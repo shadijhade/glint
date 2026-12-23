@@ -431,7 +431,7 @@ impl PictureView {
                 own: clip.own,
                 see_through: clip.transparent(),
                 viewport: self.viewport_of(clip.own, window),
-                fitted: Held::new(clip.first.clone(), true),
+                fitted: Held::new(clip.first.clone(), !clip.reduced()),
                 sharper: None,
             });
             self.playback = Some(Playback::new(ticket));
@@ -497,6 +497,10 @@ impl PictureView {
     /// Reads the picture again when more of its pixels are wanted than are held, and lets go of those that aren't
     /// wanted any more. What is there stays on screen meanwhile.
     fn keep_sharp(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.playback.is_some() {
+            self.keep_gif_colors(cx);
+            return;
+        }
         let Load::Ready(ready) = &self.load else { return };
         let useful = self.useful(ready.own, ready.viewport);
         if ready.fitted.is_enough_for(useful) {

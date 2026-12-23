@@ -27,9 +27,15 @@ impl Plan {
     pub(super) fn of(bytes: &[u8], (width, height): (u32, u32)) -> Option<Self> {
         let delays = frames::gif_delays(bytes)?;
         let count = u64::try_from(delays.len()).ok()?;
-        let scale = Scale::new(width, height, count);
+        let encoded = u64::try_from(bytes.len()).ok()?;
+        let scale = Scale::new(width, height, count, encoded);
         let (w, h) = scale.size(width, height);
-        let held = u64::from(w) * u64::from(h) * 4 * count;
+        let pixels = u64::from(w) * u64::from(h) * 4 * count;
+        let held = if matches!(scale, Scale::Native) {
+            pixels
+        } else {
+            pixels + encoded
+        };
         if held > PER_MOVIE {
             return None;
         }
@@ -52,7 +58,9 @@ impl Plan {
             return None;
         }
         let first = self.scale.convert(picture.into_rgba8())?;
+        let bytes = Arc::new(bytes);
         let clip = Arc::new(Clip {
+            original: (!first.sharpest).then(|| bytes.clone()),
             own: OwnSize {
                 size: size(nearest_f32(self.width), nearest_f32(self.height)),
                 shapes: false,
@@ -96,14 +104,16 @@ fn weights(input: u32, output: u32) -> Vec<(usize, usize, u32)> {
         .collect()
 }
 impl Scale {
-    fn new(w: u32, h: u32, count: u64) -> Self {
+    fn new(w: u32, h: u32, count: u64, encoded: u64) -> Self {
         let all = u64::from(w) * u64::from(h) * 4 * count;
-        let factor = (nearest_f64(PER_MOVIE) / nearest_f64(all))
-            .sqrt()
-            .min(4096. / f64::from(w.max(h)));
-        if factor >= 1. {
+        if all <= PER_MOVIE && w.max(h) <= 4096 {
             return Self::Native;
         }
+        // Reduced previews keep the compressed source for Colors, within the same budget.
+        let budget = PER_MOVIE.saturating_sub(encoded);
+        let factor = (nearest_f64(budget) / nearest_f64(all))
+            .sqrt()
+            .min(4096. / f64::from(w.max(h)));
         if factor <= 0.5 {
             return Self::Blocks(saturating_u32((1. / factor).ceil()).max(2));
         }
@@ -182,13 +192,15 @@ impl Scale {
         Some(Decoded {
             image: Arc::new(RenderImage::new([Frame::new(bgra)])),
             see_through: alpha != 255,
-            sharpest: true,
+            sharpest: matches!(self, Self::Native),
         })
     }
 }
 
-/// Only CPU pixels are kept. Picture wrappers (and thus GPU tiles) belong to the views.
+/// Picture wrappers (and thus GPU tiles) belong to the views.
 pub(super) struct Clip {
+    // Share the worker's input so the lens sees the same file even after an edit on disk.
+    original: Option<Arc<Vec<u8>>>,
     pub own: OwnSize,
     pub first: Arc<RenderImage>,
     pub rest: Vec<OnceLock<Arc<RenderImage>>>,
@@ -198,6 +210,29 @@ pub(super) struct Clip {
     held: u64,
 }
 impl Clip {
+    pub(super) fn reduced(&self) -> bool {
+        self.original.is_some()
+    }
+
+    /// Composite up to the paused frame, keeping just that canvas at native size.
+    pub(super) fn for_colors(&self, frame: usize, needed: impl Fn() -> bool) -> Option<Decoded> {
+        let mut stream = frames::Stream::open(self.original.as_ref()?, ImageFormat::Gif)?;
+        for _ in 0..frame {
+            if !needed() {
+                return None;
+            }
+            stream.next_frame()?;
+        }
+        if !needed() {
+            return None;
+        }
+        let canvas = stream.next_frame()?.into_buffer();
+        if !needed() {
+            return None;
+        }
+        Scale::Native.convert(canvas)
+    }
+
     pub(super) fn transparent(&self) -> bool {
         self.transparent.load(Ordering::Relaxed)
     }
@@ -210,7 +245,7 @@ impl Clip {
 }
 
 pub(super) struct Source {
-    bytes: Vec<u8>,
+    bytes: Arc<Vec<u8>>,
     permit: Option<Permit>,
     scale: Scale,
     pub clip: Arc<Clip>,
@@ -317,9 +352,45 @@ mod tests {
     }
 
     #[test]
+    fn colors_replays_subframes_up_to_the_paused_one_only() {
+        let mut bytes = gif((8192, 2), (1, 1), 3, &[]);
+        // Each frame paints one red pixel just to the right of the last.
+        bytes[13] = 255;
+        let offsets: Vec<_> = bytes
+            .windows(4)
+            .enumerate()
+            .filter_map(|(i, block)| (block == [0x21, 0xf9, 4, 0]).then_some(i + 9))
+            .collect();
+        bytes[offsets[1]] = 1;
+        bytes[offsets[2]] = 2;
+        let plan = Plan::of(&bytes, (8192, 2)).unwrap();
+        let encoded = u64::try_from(bytes.len()).unwrap();
+        let (first, source) = plan.first(RgbaImage::new(8192, 2).into(), bytes, None).unwrap();
+        let clip = source.clip.clone();
+        assert!(!first.sharpest);
+        assert_eq!(clip.held, 4096 * 4 * 3 + encoded);
+        source.fill(|| true).unwrap();
+        let native = clip.for_colors(1, || true).unwrap();
+        assert!(native.sharpest);
+        let pixels = native.image.as_bytes(0).unwrap();
+        assert_eq!(pixels.len(), 8192 * 2 * 4);
+        assert_eq!(&pixels[..12], &[0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 0, 0]);
+        let calls = std::cell::Cell::new(0);
+        assert!(
+            clip.for_colors(2, || {
+                calls.set(calls.get() + 1);
+                calls.get() < 2
+            })
+            .is_none()
+        );
+        assert_eq!(calls.get(), 2);
+        assert!(!sample(2).clip.reduced());
+    }
+
+    #[test]
     fn the_budget_is_chosen_before_a_pixel_is_decoded() {
         for (w, h, n) in [(800, 1207, 64), (638, 640, 171), (1920, 1080, 250), (264, 300, 10)] {
-            let scale = Scale::new(w, h, n);
+            let scale = Scale::new(w, h, n, 0);
             let (x, y) = scale.size(w, h);
             assert!(u64::from(x) * u64::from(y) * 4 * n <= PER_MOVIE);
             assert!(x <= w && y <= h);

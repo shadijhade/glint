@@ -36,7 +36,12 @@ impl PictureView {
         }
         let mut placed = ready.viewport.placed(ready.viewport.times(self.zoom), self.pan);
         placed.origin += self.space.get().origin;
-        Loupe::over(self.shown_frame(ready).get()?, placed, at)
+        let picture = if self.playback.is_some() && !ready.fitted.sharpest {
+            &ready.sharper.as_ref()?.picture
+        } else {
+            self.shown_frame(ready)
+        };
+        Loupe::over(picture.get()?, placed, at)
     }
 
     /// The picture's space with the picture in it. All of it takes the mouse, and the keyboard.

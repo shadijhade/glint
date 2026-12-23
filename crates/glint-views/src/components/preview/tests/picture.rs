@@ -685,6 +685,41 @@ fn the_text_in_a_picture_reaches_the_clipboard_after_its_window_closes(cx: &mut 
     assert_eq!(testing::clipboard_text(&mut env.visual).as_deref(), Some("Invoice"));
 }
 
+#[gpui_kit::test]
+fn colors_on_a_reduced_gif_copies_original_pixels_and_releases_them_afterwards(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    // The playback limit halves the width. Every pair of columns gets blended.
+    let mut bytes = Vec::new();
+    {
+        let mut encoder = image::codecs::gif::GifEncoder::new(&mut bytes);
+        for background in [0, 255] {
+            let stripes = image::RgbaImage::from_fn(8192, 64, |x, _| {
+                image::Rgba(match x {
+                    4000 => [255, 0, 0, 255],
+                    4001 => [0, 0, 255, 255],
+                    _ => [background, background, background, 255],
+                })
+            });
+            encoder.encode_frame(image::Frame::new(stripes)).unwrap();
+        }
+    }
+    let mut picture = Picture::open(cx, "stripes.gif", &bytes);
+    let fitted = picture.held_and_drawn().0;
+    assert_eq!(fitted, size(4096., 32.));
+    picture.click("preview-colors");
+    let placed = picture.placed();
+    for (column, color) in [(4000., "#FF0000"), (4001., "#0000FF")] {
+        let at = placed.origin + point(placed.size.width * ((column + 0.5) / 8192.), placed.size.height / 2.);
+        picture.env.visual.simulate_mouse_move(at, None, Modifiers::default());
+        assert!(picture.env.has(color), "column {column}");
+        picture.env.visual.simulate_click(at, Modifiers::default());
+        assert_eq!(testing::clipboard_text(&mut picture.env.visual).as_deref(), Some(color));
+    }
+    assert_eq!(picture.held_and_drawn().0, size(8192., 64.));
+    picture.click("preview-colors");
+    assert_eq!(picture.held_and_drawn().0, fitted);
+}
+
 /// A photo drawn smaller than it is has fewer pixels on screen. The lens names its own, not a mix of them.
 #[gpui_kit::test]
 fn the_colors_lens_names_every_pixel_of_a_photo_drawn_smaller(cx: &mut TestAppContext) {

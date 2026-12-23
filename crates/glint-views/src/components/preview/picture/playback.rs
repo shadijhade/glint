@@ -1,7 +1,7 @@
 //! Playback for file previews. The native image tools still operate on the displayed frame.
 //! A single wake-up is scheduled from render. Closing or replacing a picture drops the task.
 
-use super::{Load, PictureView, Place, Ready, movie::Ticket};
+use super::{Held, Load, PERMITS, PictureView, Place, Ready, movie::Ticket, while_waited_for};
 use crate::components::preview::{quick_look, toolbar::tool_button};
 use crate::components::wallpaper::frames;
 use crate::kit::prelude::*;
@@ -86,18 +86,64 @@ fn wants_motion(manual: Option<bool>, reduced: bool, sampling: bool) -> bool {
 }
 
 impl PictureView {
+    /// Keep one full-size canvas only while Colors is on. It belongs to this view,
+    /// not the shared cache. Closing the lens drops the task or the result.
+    pub(super) fn keep_gif_colors(&mut self, cx: &mut Context<Self>) {
+        let Some(movie) = &self.playback else { return };
+        let Load::Ready(ready) = &mut self.load else { return };
+        if !self.colors {
+            self.sharpening = None;
+            ready.sharper = None;
+            return;
+        }
+        if !movie.ticket.clip.reduced() || ready.sharper.is_some() || self.sharpening.is_some() {
+            return;
+        }
+        let frame = movie.time.frame;
+        let clip = movie.ticket.clip.clone();
+        let permits = PERMITS.with(Clone::clone);
+        let background = cx.background_executor().clone();
+        self.sharpening = Some(cx.spawn(async move |this, cx| {
+            let permit = permits.take().await;
+            let exact = while_waited_for(&background, move |needed| {
+                let _permit = permit;
+                clip.for_colors(frame, needed)
+            })
+            .await;
+            this.update(cx, |this, cx| {
+                this.sharpening = None;
+                let Load::Ready(ready) = &mut this.load else { return };
+                if let Some(decoded) = exact {
+                    ready.sharper = Some(Held::new(decoded.image, true));
+                } else {
+                    this.colors = false;
+                    this.pointer = None;
+                }
+                cx.notify();
+            })
+            .ok();
+        }));
+    }
+
     pub(super) fn shown_frame<'a>(&'a self, ready: &'a Ready) -> &'a Picture {
-        self.playback
-            .as_ref()
-            .and_then(|movie| movie.rest.get(movie.time.frame.checked_sub(1)?))
+        let Some(movie) = &self.playback else {
+            return &ready.held().picture;
+        };
+        // Keep the native canvas off the GPU. A GIF may exceed its texture limit.
+        movie
+            .time
+            .frame
+            .checked_sub(1)
+            .and_then(|index| movie.rest.get(index))
             .and_then(Option::as_ref)
-            .unwrap_or_else(|| &ready.held().picture)
+            .unwrap_or(&ready.fitted.picture)
     }
 
     pub(super) fn sync_playback(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(movie) = &mut self.playback else { return };
         if movie.ticket.clip.failed() {
-            self.playback = None;
+            // Freeze the last good frame. Colors still needs its original pixels.
+            movie.wake = None;
             return;
         }
         if let Load::Ready(ready) = &mut self.load {
@@ -132,6 +178,9 @@ impl PictureView {
 
     pub(super) fn play_button(&self, cx: &Context<Self>) -> Option<Button> {
         let movie = self.playback.as_ref()?;
+        if movie.ticket.clip.failed() {
+            return None;
+        }
         let playing = movie.wants_motion(cx.reduce_motion(), self.colors);
         let (icon, title) = if playing {
             (IconName::Pause, t!("Pause"))

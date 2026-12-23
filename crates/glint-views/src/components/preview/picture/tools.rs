@@ -201,6 +201,9 @@ impl PictureView {
     fn look(&self, tool: Tool) -> (IconName, SharedString) {
         let (glyph, name) = match tool {
             Tool::Rotate => (IconName::RotateCwSquare, t!("Rotate")),
+            Tool::Colors if self.colors && self.playback.is_some() && self.sharpening.is_some() => {
+                (IconName::LoaderCircle, t!("Colors"))
+            }
             Tool::Colors => (IconName::Pipette, t!("Colors")),
             Tool::CopyText => (IconName::ScanText, t!("Copy text")),
             Tool::Wallpaper => (IconName::Wallpaper, t!("Wallpaper")),
