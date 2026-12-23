@@ -3,12 +3,14 @@
 
 use super::{
     Arc, ContentPoint, Context, DRAG_AFTER, FileEntry, FileGrid, FileGridEvent, Instant, MARQUEE_AFTER, MARQUEE_EDGE,
-    MARQUEE_TICK, Marquee, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Path, PathBuf, PinchEvent,
-    Pixels, Point, Press, ScrollEvent, Window, i18n, is_archive_file, is_archived, is_recycled, marquee_hits,
-    nearest_f32, scrub,
+    Marquee, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Path, PathBuf, PinchEvent, Pixels, Point,
+    Press, ScrollEvent, Window, i18n, is_archive_file, is_archived, is_recycled, marquee_hits, nearest_f32, scrub,
 };
 use crate::components::file_list::goes_up;
+use crate::components::file_list::pointer::EDGE_ROWS;
+use crate::frames::each_frame;
 use glint_model::paths::into_text;
+use std::time::Duration;
 
 impl FileGrid {
     /// A press on tile `index`, and the double-click that opens.
@@ -160,14 +162,7 @@ impl FileGrid {
             last: None,
         });
         // Held near the top or bottom, the body scrolls, and what comes into view is covered too.
-        self.marquee_scroll = Some(cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor().timer(MARQUEE_TICK).await;
-                if this.update(cx, FileGrid::marquee_scroll_tick).is_err() {
-                    break;
-                }
-            }
-        }));
+        self.marquee_scroll = Some(each_frame(FileGrid::scroll_at_edge, window, cx));
         self.sync_busy();
     }
 
@@ -246,8 +241,8 @@ impl FileGrid {
         });
     }
 
-    /// Every so often while a marquee is held near the top or bottom: scroll that way by half a row.
-    fn marquee_scroll_tick(&mut self, cx: &mut Context<Self>) {
+    /// One step of the grid scrolling under a marquee that is held near the top or bottom.
+    fn scroll_at_edge(&mut self, since: Duration, _: &mut Window, cx: &mut Context<Self>) {
         let (Some(metrics), Some(marquee)) = (self.metrics, &self.marquee) else {
             return;
         };
@@ -268,7 +263,8 @@ impl FileGrid {
         let rows = self.snapshot(cx).map_or(0, |(rows, _)| rows.len());
         let content = nearest_f32(rows.div_ceil(metrics.cols.max(1))) * metrics.row_height;
         let most = (content - f32::from(body.size.height)).max(0.0);
-        let to = (self.scroll_top() + step * metrics.row_height / 2.0).clamp(0.0, most);
+        let by = step * metrics.row_height * EDGE_ROWS * since.as_secs_f32();
+        let to = (self.scroll_top() + by).clamp(0.0, most);
         if (to - self.scroll_top()).abs() > f32::EPSILON {
             self.set_scroll_top(to);
             self.marquee_apply(cx);

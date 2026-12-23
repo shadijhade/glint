@@ -2,6 +2,7 @@
 //! read when it is copied.
 
 use super::PdfView;
+use crate::frames::each_frame;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use glint_model::page_text::PageText;
@@ -11,10 +12,9 @@ use std::ops::Range;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// How often the pages scroll on while the pointer, selecting text, is above or below them: each frame at 60 Hz.
-const TICK: Duration = Duration::from_millis(16);
-/// How far they scroll each time, for every pixel that the pointer is away from them.
-const PULL: f32 = 0.16;
+/// How far the pages scroll in a second while the pointer, selecting text, is above or below them, for every pixel that
+/// it is away from them.
+const PULL: f32 = 10.;
 
 /// A place in the PDF's text: a byte of the text of a page (0 is the first).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -191,21 +191,15 @@ impl PdfView {
     /// The pointer selects text until the button comes up. The pages scroll on while it is above or below them.
     fn draw_selection(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.drag = Some(Drag::Text);
-        self.pulling.hold(cx.spawn_in(window, async move |this, cx| {
-            loop {
-                cx.background_executor().timer(TICK).await;
-                if this.update_in(cx, Self::pull).is_err() {
-                    return;
-                }
-            }
-        }));
+        self.pulling.hold(each_frame(Self::pull, window, cx));
     }
 
     /// Scrolls toward the pointer when it is past an edge of the pages, and selects as far as it is.
-    fn pull(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn pull(&mut self, since: Duration, window: &mut Window, cx: &mut Context<Self>) {
         let at = window.mouse_position();
         let pages = self.scroll.get().viewport;
-        let past = |at: Pixels, from: Pixels, to: Pixels| f32::from(at - at.clamp(from, to)) * PULL;
+        let past =
+            |at: Pixels, from: Pixels, to: Pixels| f32::from(at - at.clamp(from, to)) * PULL * since.as_secs_f32();
         let (across, down) = (
             past(at.x, pages.left(), pages.right()),
             past(at.y, pages.top(), pages.bottom()),

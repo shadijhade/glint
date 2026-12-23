@@ -2021,24 +2021,21 @@ fn a_marquee_held_beyond_the_bottom_scrolls_the_list_and_covers_what_comes_into_
     assert!(before < 28., "{before}");
     let covered = ui.selected().len();
     for _ in 0..10 {
-        let list = ui.list.clone();
-        ui.visual.update(|window, cx| {
-            list.update(cx, |list, cx| {
-                assert!(list.scroll_tick(window, cx));
-            });
-        });
+        testing::frame_after(&mut ui.visual, Duration::from_millis(32));
         ui.frame();
     }
-    // Half a row (14 px) a tick, and more as the focus follows the last row covered.
+    // Sixteen rows a second, and more as the focus follows the last row covered.
     let after = ui.list.read_with(&ui.visual, |list, _| list.scroll_top());
     assert!(after >= before + 140., "{before} -> {after}");
     assert!(ui.selected().len() > covered, "more rows are covered after the scroll");
     ui.up(held);
-    // The ticks stop once the marquee is over.
-    let list = ui.list.clone();
-    ui.visual.update(|window, cx| {
-        list.update(cx, |list, cx| assert!(!list.scroll_tick(window, cx)));
-    });
+    // It stops once the marquee is over.
+    let stopped = ui.list.read_with(&ui.visual, |list, _| list.scroll_top());
+    for _ in 0..10 {
+        testing::frame_after(&mut ui.visual, Duration::from_millis(32));
+    }
+    let still = ui.list.read_with(&ui.visual, |list, _| list.scroll_top());
+    assert!((still - stopped).abs() < 0.5, "{stopped} -> {still}");
 }
 
 #[gpui_kit::test]
@@ -2048,8 +2045,7 @@ fn the_middle_button_scrolls_the_list_held_or_clicked(cx: &mut TestAppContext) {
     let top = |ui: &Ui| ui.list.read_with(&ui.visual, |list, _| list.scroll_top());
     let ticks = |ui: &mut Ui| {
         for _ in 0..10 {
-            ui.visual.executor().advance_clock(Duration::from_millis(16));
-            ui.visual.run_until_parked();
+            testing::frame_after(&mut ui.visual, Duration::from_millis(16));
         }
         ui.frame();
     };
@@ -3241,8 +3237,7 @@ fn the_wheel_never_leaves_the_row_at_the_top_cut(cx: &mut TestAppContext) {
     list.update(&mut ui.visual, |list, cx| list.begin_marquee(from, false, cx));
     let edge = point(from.x, area.bottom() - px(4.));
     ui.drag_to(edge);
-    ui.visual
-        .update(|window, cx| list.update(cx, |list, cx| assert!(list.scroll_tick(window, cx))));
+    testing::frame_after(&mut ui.visual, Duration::from_millis(32));
     ui.frame();
     let held = list.read_with(&ui.visual, |list, _| list.scroll_top()) / row;
     assert!(near(held, end), "{held}, the end {end}");

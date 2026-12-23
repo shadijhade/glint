@@ -9,22 +9,19 @@
 //! A view keeps an `Option<Autoscroll>` ([`Autoscrolls`]), starts it from its middle-button press ([`press`]) and
 //! draws [`layer`] while it is on.
 
+use crate::frames::{Frames, each_frame};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::theme;
 use glint_model::location::Location;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// A press that moves less than this far (pixels) before the button goes up is a click, as a press on an item
 /// becomes a drag only past this far.
 const CLICK_SLOP: f32 = crate::components::file_list::pointer::DRAG_AFTER;
 /// How far the pointer may be from the mark, up or down, with the view at rest (pixels).
 const REST: f32 = 12.;
-/// How often the view moves while the scrolling is on: each frame at 60 Hz.
-const TICK: Duration = Duration::from_millis(16);
-/// A late step moves the view this much time's worth at most, so a stall doesn't end in a jump.
-const LONGEST_STEP: Duration = Duration::from_millis(64);
 /// The fastest the view goes, pixels a second.
 const FASTEST: f32 = 8000.;
 /// The mark's width and height (pixels).
@@ -63,10 +60,8 @@ pub struct Autoscroll {
     handle: ScrollHandle,
     /// Whether its window was the active one when it started: the scrolling ends when that changes.
     active: bool,
-    /// When the view last moved, by the executor's clock.
-    last: Option<Instant>,
-    /// The task that moves the view every [`TICK`].
-    ticker: Keep<Task<()>>,
+    /// The frames that the view moves with.
+    frames: Keep<Frames>,
     /// Esc, taken before the key bindings see it (in the list it would step back).
     escape: Keep<Subscription>,
 }
@@ -94,18 +89,10 @@ pub fn press<V: Autoscrolls>(
         opens,
         handle,
         active: window.is_window_active(),
-        last: None,
-        ticker: Keep::default(),
+        frames: Keep::default(),
         escape: Keep::default(),
     };
-    scroll.ticker.hold(cx.spawn_in(window, async move |this, cx| {
-        loop {
-            cx.background_executor().timer(TICK).await;
-            if !matches!(this.update_in(cx, step::<V>), Ok(true)) {
-                break;
-            }
-        }
-    }));
+    scroll.frames.hold(each_frame(step::<V>, window, cx));
     let (this, ours) = (cx.weak_entity(), window.window_handle().window_id());
     scroll.escape.hold(cx.intercept_keystrokes(move |event, window, cx| {
         if event.keystroke.key == "escape" && window.window_handle().window_id() == ours {
@@ -117,30 +104,24 @@ pub fn press<V: Autoscrolls>(
     cx.notify();
 }
 
-/// One step: the view moves by the speed times the time since the last step. False once the scrolling is off.
-fn step<V: Autoscrolls>(view: &mut V, window: &mut Window, cx: &mut Context<V>) -> bool {
-    let now = cx.background_executor().now();
+/// One step: the view moves by the speed times the time since the last step.
+fn step<V: Autoscrolls>(view: &mut V, since: Duration, window: &mut Window, cx: &mut Context<V>) {
     let active = window.is_window_active();
     let Some(scroll) = view.autoscroll().as_mut() else {
-        return false;
+        return;
     };
     if active != scroll.active {
         // Another window came to the front (or this one did): it ends rather than scrolling on behind it.
         end(view, cx);
-        return false;
+        return;
     }
-    let since = scroll
-        .last
-        .replace(now)
-        .map_or(TICK, |last| now.saturating_duration_since(last));
     let dy = match scroll.phase {
         Phase::Held { .. } | Phase::Free => speed(f32::from(scroll.pointer.y - scroll.origin.y)),
         Phase::Ending(_) => 0.,
     };
-    if dy != 0. && scroll_by(&scroll.handle, dy * since.min(LONGEST_STEP).as_secs_f32()) {
+    if dy != 0. && scroll_by(&scroll.handle, dy * since.as_secs_f32()) {
         cx.notify();
     }
-    true
 }
 
 /// Scrolls `handle` by `dy` pixels (down above zero), no further than its content goes. False when it was already

@@ -21,6 +21,7 @@ use glint_model::plugins::OfPlugin;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{InputEvent as _, TestAppContext, VisualTestContext};
 use std::cell::{Cell, RefCell};
+use std::time::Duration;
 
 /// A folder `C:\x` with a folder, pictures, an Arabic name and `more` plain files.
 fn disk(more: usize) -> FakeDisk {
@@ -1330,10 +1331,9 @@ fn a_marquee_held_at_the_bottom_scrolls_and_selects_what_comes_into_view(cx: &mu
     });
     let (before, picked) = (top(&env), env.selected().len());
     assert!(picked > 0 && picked < 604);
-    // Held there, it scrolls every so often, and the rectangle covers more.
+    // Held there, it scrolls, and the rectangle covers more.
     for _ in 0..10 {
-        env.visual.executor().advance_clock(Duration::from_millis(40));
-        env.visual.run_until_parked();
+        testing::frame_after(&mut env.visual, Duration::from_millis(40));
     }
     env.frame();
     assert!(top(&env) > before, "scrolled from {before} to {}", top(&env));
@@ -1342,8 +1342,7 @@ fn a_marquee_held_at_the_bottom_scrolls_and_selects_what_comes_into_view(cx: &mu
     env.visual
         .update(|window, cx| window.pointer_up(to, MouseButton::Left, cx));
     let stopped = top(&env);
-    env.visual.executor().advance_clock(Duration::from_millis(200));
-    env.visual.run_until_parked();
+    testing::frame_after(&mut env.visual, Duration::from_millis(40));
     assert_eq!(top(&env), stopped);
 }
 
@@ -1365,8 +1364,7 @@ fn the_middle_button_held_on_a_folder_scrolls_the_grid_and_opens_nothing(cx: &mu
         window.pointer_move(below, Some(MouseButton::Middle), cx);
     });
     for _ in 0..10 {
-        env.visual.executor().advance_clock(Duration::from_millis(16));
-        env.visual.run_until_parked();
+        testing::frame_after(&mut env.visual, Duration::from_millis(16));
     }
     env.frame();
     let scrolled = top(&env);
@@ -1374,8 +1372,7 @@ fn the_middle_button_held_on_a_folder_scrolls_the_grid_and_opens_nothing(cx: &mu
     // Let go after moving: it stops, and the folder it went down on stays where it is.
     env.visual
         .update(|window, cx| window.pointer_up(below, MouseButton::Middle, cx));
-    env.visual.executor().advance_clock(Duration::from_millis(200));
-    env.visual.run_until_parked();
+    testing::frame_after(&mut env.visual, Duration::from_millis(40));
     assert!((top(&env) - scrolled).abs() < 0.5, "{scrolled} -> {}", top(&env));
     assert_eq!(tabs(&env), tabs_before);
 }

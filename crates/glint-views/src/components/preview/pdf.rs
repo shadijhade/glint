@@ -23,6 +23,7 @@ use super::sources::{ArchiveError, Ask, sources};
 use super::states::Waiting;
 use super::toolbar::ZoomCommand;
 use super::trouble::Trouble;
+use crate::frames::Frames;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::t;
@@ -220,7 +221,7 @@ pub struct PdfView {
     password_busy: bool,
     drag: Option<Drag>,
     /// Scrolls on while text is being selected.
-    pulling: Keep<Task<()>>,
+    pulling: Keep<Frames>,
     selection: Option<Selection>,
     copying: Option<Copying>,
     /// There is text under the pointer, as it was drawn last.

@@ -41,6 +41,7 @@ use crate::components::row_facts::{self, RowFacts};
 use crate::components::shown::{Shown, shown_in};
 use crate::components::{disk_usage, time_machine};
 use crate::explorer::{self, Explorer, ExplorerEvent, LoadState, Rows, Selection, TabId};
+use crate::frames::Frames;
 use crate::kit::prelude::*;
 use crate::plugins::{self, PluginMarks, Signs};
 use crate::{i18n, state, t, theme};
@@ -56,7 +57,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use thumbnail::Thumbnails;
 
 /// How far a press on a tile moves, in pixels, before it becomes a drag.
@@ -67,9 +68,6 @@ const MARQUEE_AFTER: f32 = 4.0;
 
 /// Held within this many rems of the body's top or bottom, a marquee scrolls.
 const MARQUEE_EDGE: f32 = 1.5;
-
-/// How often a marquee at the edge scrolls.
-const MARQUEE_TICK: Duration = Duration::from_millis(30);
 
 thread_local! {
     /// How big each pane's grid was last, so the next folder's grid has its tiles in its first frame.
@@ -301,7 +299,7 @@ pub struct FileGrid {
     asked: Rc<RefCell<Option<tile::Asked>>>,
     marquee: Option<Marquee>,
     /// Scrolls the body while a marquee is held at its edge; dropped with the marquee.
-    marquee_scroll: Option<Task<()>>,
+    marquee_scroll: Option<Frames>,
     /// The middle button's scrolling, while it is on.
     autoscroll: Option<Autoscroll>,
     /// The items being dragged out of the window, dimmed until it is over.

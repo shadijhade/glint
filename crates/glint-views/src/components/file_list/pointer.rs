@@ -9,6 +9,7 @@
 use super::{DragFromArchive, FileList, FileListEvent, NameClick, Press, ROW_HEIGHT};
 use crate::components::autoscroll::{self, Autoscroll, Autoscrolls};
 use crate::explorer::Rows;
+use crate::frames::{Frames, each_frame};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{self, DragEnd, DragError, Offer};
@@ -28,8 +29,8 @@ use std::time::{Duration, Instant};
 pub(crate) const DRAG_AFTER: f32 = 6.;
 /// A marquee shows only once the pointer has moved this far on either axis (`< 4` on both: nothing yet).
 const MARQUEE_AFTER: f32 = 4.;
-/// How often the list scrolls while the pointer is held at its edge.
-const SCROLL_EVERY: Duration = Duration::from_millis(30);
+/// How many rows a second the list and the grid scroll while a marquee is held at their edge.
+pub(crate) const EDGE_ROWS: f32 = 16.;
 
 /// The lines a marquee covers.
 #[derive(Clone, Copy, PartialEq)]
@@ -60,8 +61,8 @@ pub(super) struct Marquee {
     drawn: bool,
     /// What the rectangle covered last: a move that changes neither of its lines changes nothing.
     last: Covered,
-    /// The task scrolling the list while the pointer is held beyond its top or bottom.
-    scroller: Keep<Task<()>>,
+    /// The frames that the list scrolls with while the pointer is held beyond its top or bottom.
+    scroller: Keep<Frames>,
 }
 
 /// The window-level mouse listeners a canvas under the list registers each frame: they do nothing unless a
@@ -336,14 +337,7 @@ impl FileList {
         };
         if newly_drawn {
             // Held beyond the top or bottom, the list scrolls, and what comes into view is covered too.
-            let scroller = cx.spawn_in(window, async move |this, cx| {
-                loop {
-                    cx.background_executor().timer(SCROLL_EVERY).await;
-                    if !matches!(this.update_in(cx, FileList::scroll_tick), Ok(true)) {
-                        break;
-                    }
-                }
-            });
+            let scroller = each_frame(FileList::scroll_at_edge, window, cx);
             if let Some(marquee) = self.marquee.as_mut() {
                 marquee.scroller.hold(scroller);
             }
@@ -352,11 +346,10 @@ impl FileList {
         self.commit_marquee(window, cx);
     }
 
-    /// One step of the list scrolling under a held marquee: half a row towards the edge the pointer is at or beyond.
-    /// False once there is no marquee.
-    pub(super) fn scroll_tick(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    /// One step of the list scrolling under a held marquee, towards the edge the pointer is at or beyond.
+    pub(super) fn scroll_at_edge(&mut self, since: Duration, window: &mut Window, cx: &mut Context<Self>) {
         let Some(marquee) = self.marquee.as_ref().filter(|marquee| marquee.drawn) else {
-            return self.marquee.is_some();
+            return;
         };
         let area = self.area.get();
         let edge = space(6.).to_pixels(window.rem_size());
@@ -371,11 +364,10 @@ impl FileList {
             let row = f32::from(ROW_HEIGHT.to_pixels(window.rem_size()));
             let handle = self.scroll.0.borrow().base_handle.clone();
             let most = f32::from(handle.max_offset().y).max(0.);
-            let top = (self.scroll_top() + step * row / 2.).clamp(0., most);
+            let top = (self.scroll_top() + step * row * EDGE_ROWS * since.as_secs_f32()).clamp(0., most);
             handle.set_offset(point(px(0.), px(-top)));
             self.update_marquee(window, cx);
         }
-        true
     }
 
     /// Selects what the rectangle covers now, if that differs from last time: the rows it crosses, added to what was

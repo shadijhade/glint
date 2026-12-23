@@ -14,6 +14,7 @@
 
 pub mod actions;
 pub mod art;
+pub mod frames;
 pub mod i18n;
 pub mod interface_size;
 pub mod keep;

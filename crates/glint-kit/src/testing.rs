@@ -220,6 +220,14 @@ pub fn passes_on(cx: &mut VisualTestContext, key: &str) -> bool {
     unused.get()
 }
 
+/// Lets `time` go by on the app's clock, then plays the window's next frame, which takes what moves with the frames on
+/// ([`crate::frames`]).
+pub fn frame_after(cx: &mut VisualTestContext, time: Duration) {
+    cx.executor().advance_clock(time);
+    cx.update(Window::simulate_next_frame);
+    cx.run_until_parked();
+}
+
 /// Renders three frames, letting the app settle after each.
 pub fn frames(cx: &mut VisualTestContext) {
     for _ in 0..3 {

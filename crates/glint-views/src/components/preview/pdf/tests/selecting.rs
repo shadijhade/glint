@@ -191,8 +191,7 @@ fn a_drag_past_the_edge_scrolls_and_selects_on_to_the_next_pages(cx: &mut TestAp
     let under = point(from.x, px(1400.));
     drag_to(&mut visual, under);
     for _ in 0..400 {
-        visual.executor().advance_clock(Duration::from_millis(16));
-        visual.run_until_parked();
+        testing::frame_after(&mut visual, Duration::from_millis(16));
         if view.read_with(&visual, |v, _| v.current_page()) == Some(3) {
             break;
         }
@@ -203,7 +202,7 @@ fn a_drag_past_the_edge_scrolls_and_selects_on_to_the_next_pages(cx: &mut TestAp
     });
     up(&mut visual, under);
     let scrolled = view.read_with(&visual, |v, _| v.scrolled());
-    visual.executor().advance_clock(Duration::from_secs(1));
+    testing::frame_after(&mut visual, Duration::from_secs(1));
     frames(&mut visual);
     assert_eq!(
         view.read_with(&visual, |v, _| v.scrolled()),
