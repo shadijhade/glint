@@ -6463,6 +6463,7 @@ msgid "Resume"
 msgstr "Devam et"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Pause"
 msgstr "Duraklat"
@@ -7761,6 +7762,7 @@ msgid "Code"
 msgstr "Kod"
 
 #: crates/glint-views/src/components/menus/custom.rs
+#: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Play"
 msgstr "Oynat"
@@ -8621,12 +8623,12 @@ msgstr ""
 "halinde"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Hide preview pane"
-msgstr "Önizleme bölmesini gizle"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show preview pane"
 msgstr "Önizleme bölmesini göster"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Hide preview pane"
+msgstr "Önizleme bölmesini gizle"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
@@ -11166,6 +11168,20 @@ msgstr "Izgara"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Expand the sidebar on hover"
+msgstr "Üzerine gelindiğinde kenar çubuğunu genişlet"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A strip of icons until the pointer is on it, so the files have more room. "
+"Quick access is a list then, and the preview is beside the files"
+msgstr ""
+"İşaretçi üzerine gelene kadar yalnızca simgelerden oluşan bir şerit olur; "
+"böylece dosyalara daha çok yer kalır. Bu durumda Hızlı erişim liste olarak, "
+"önizleme ise dosyaların yanında gösterilir"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Folders in the sidebar"
 msgstr "Kenar çubuğundaki klasörler"
 
@@ -11275,14 +11291,6 @@ msgid "Where the preview pane is"
 msgstr "Önizleme bölmesinin konumu"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid ""
-"In the sidebar it keeps its place under the folders, and the files have the "
-"whole width"
-msgstr ""
-"Kenar çubuğunda önizleme klasörlerin altında kalır. Böylece dosya listesi "
-"tüm genişliği kullanır."
-
-#: crates/glint-views/src/components/settings/files.rs
 msgid "Beside the files"
 msgstr "Dosyaların yanında"
 
@@ -11380,6 +11388,19 @@ msgstr "Silme"
 #: crates/glint-views/src/components/settings/files.rs
 msgid "File Explorer"
 msgstr "Dosya Gezgini"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Beside the files for as long as the sidebar expands on hover"
+msgstr ""
+"Kenar çubuğu üzerine gelindiğinde genişlediği sürece dosyaların yanındadır"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In the sidebar it keeps its place under the folders, and the files have the "
+"whole width"
+msgstr ""
+"Kenar çubuğunda önizleme klasörlerin altında kalır. Böylece dosya listesi "
+"tüm genişliği kullanır."
 
 #: crates/glint-views/src/components/settings/frame.rs
 msgid "Settings sections"

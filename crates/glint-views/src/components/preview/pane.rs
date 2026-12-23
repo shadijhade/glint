@@ -28,6 +28,7 @@ use super::states::{Middle, middle};
 use crate::components::file_grid::thumbnail::{self, Thumbnails, Want};
 use crate::components::menus::OpenMenu;
 use crate::components::seen_listing::SeenListing;
+use crate::components::slim;
 use crate::explorer::{self, Explorer, ExplorerEvent, Rows, Selection};
 use crate::i18n::{self, Separator};
 use crate::keep::Keep;
@@ -507,12 +508,22 @@ pub fn should_show(cx: &App) -> bool {
 /// Whether the pane's place is the foot of the sidebar.
 #[must_use]
 pub fn is_in_sidebar(cx: &App) -> bool {
-    state::settings(cx).preview_place == PreviewPlace::Sidebar
+    state::settings(cx).preview_place == PreviewPlace::Sidebar && can_move(cx)
+}
+
+/// Whether the pane has two places to be in: a sidebar that opens on hover has no room for it, and it is beside the
+/// files.
+#[must_use]
+pub fn can_move(cx: &App) -> bool {
+    !slim::is_on(cx)
 }
 
 /// Puts the pane at the foot of the sidebar, or back beside the files, and shows it if it was hidden (the
 /// `MovePreview` action).
 pub fn move_pane(cx: &mut App) {
+    if !can_move(cx) {
+        return;
+    }
     let place = if is_in_sidebar(cx) {
         PreviewPlace::Files
     } else {

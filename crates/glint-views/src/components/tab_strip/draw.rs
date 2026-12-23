@@ -8,6 +8,7 @@ use crate::components::command_bar::keyed;
 use crate::components::mosaic::Carried;
 use crate::components::pane_head::SheetTop;
 use crate::components::peek_card::{self, PeekHost};
+use crate::components::slim::{self, Along};
 use crate::explorer::TabId;
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, Under};
@@ -170,9 +171,6 @@ impl TabStrip {
             .id(SharedString::from(format!("tab-fill-{}", id.0)))
             .relative()
             .size_full()
-            .gap(space(1.5))
-            .ps(2.5)
-            .pe(1.)
             .rounded(theme::size::RADIUS_TAB)
             .border_1()
             .border_color(transparent_black())
@@ -201,10 +199,18 @@ impl TabStrip {
             })
             .when(loading_bar, move |d| d.child(Self::spring_bar(id, primary)))
             // Where a dragged tab would land: a line above this one, or below the last.
-            .when_some(mark, move |d, edge| d.child(Self::drop_line(edge, across, primary)))
-            .child(glyph)
-            .child(div().flex_1().min_w_0().truncate().child(d.shown.clone()))
-            .children(close);
+            .when_some(mark, move |d, edge| d.child(Self::drop_line(edge, across, primary)));
+        let along = Along {
+            start: 2.5,
+            icon: 4.5,
+            gap: 1.5,
+            end: 1.,
+        };
+        let name = div().flex_1().min_w_0().truncate().child(d.shown.clone());
+        let words = [name.into_any_element()]
+            .into_iter()
+            .chain(close.map(IntoElement::into_any_element));
+        let fill = along.lay(fill, self.slim.get(), glyph, words, cx);
         // A tab that has just been made comes the last pixels into its place from the start edge.
         let away = if i18n::is_rtl() { 10. } else { -10. };
         arrives(
@@ -392,7 +398,8 @@ impl TabStrip {
         // or the places.
         .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<ExternalPaths>, _, cx| {
             let at = event.event.position;
-            let inside = event.bounds.contains(&at) && this.scrolls[list].bounds().contains(&at);
+            let inside =
+                slim::is_at(this.slim.get(), event.bounds, at, cx) && this.scrolls[list].bounds().contains(&at);
             if inside {
                 this.spring_to(Some(id), cx);
                 if let Some(folder) = &drop_into {
@@ -440,6 +447,8 @@ impl TabStrip {
         let count = data.tabs.len();
         let scroll = self.scrolls[index].clone();
         let scrolls = glint_model::num::nearest_f32(count) > MOST_SHOWN;
+        // The strip of a sidebar that opens on hover has room for the icons alone.
+        let has_bar = scrolls && self.slim.get().is_none_or(|slim| slim.open >= 1.);
         // A list that scrolls moves its tabs itself (it scrolls back to give up a closed tab's room), and one
         // that is past its edge isn't drawn on its way in or out: there the tabs are simply in their places.
         let glides = !scrolls && scroll.offset().y > px(-1.);
@@ -461,7 +470,7 @@ impl TabStrip {
                 .max_h(TAB_HEIGHT * MOST_SHOWN)
                 // Beside the scrollbar, not under it: it hid a tab's × and took its presses (#47). The bar is on the
                 // right in Arabic too, over the tabs' icons there.
-                .when(scrolls, |list| list.pr(Scrollbar::width()))
+                .when(has_bar, |list| list.pr(Scrollbar::width()))
                 // A tab closed: the room it had is given up as the tabs under it come up, and they are drawn
                 // in it meanwhile.
                 .when(more > 0., |list| list.h(tall))
@@ -495,7 +504,7 @@ impl TabStrip {
                 )
             })
             .child(list)
-            .when(scrolls, |wrap| wrap.vertical_scrollbar(&scroll))
+            .when(has_bar, |wrap| wrap.vertical_scrollbar(&scroll))
     }
 
     /// A list of tabs in a row, and its buttons after the last of them. What is left of its room is the window's
@@ -541,7 +550,7 @@ impl TabStrip {
             .flex_1()
             .h(TAB_HEIGHT)
             .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedTab>, _, cx| {
-                if event.bounds.contains(&event.event.position) {
+                if slim::is_at(this.slim.get(), event.bounds, event.event.position, cx) {
                     let end = Slot {
                         list: index,
                         index: count,
@@ -658,7 +667,7 @@ impl TabStrip {
     ) -> E {
         let scroll = scroll.clone();
         list.on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedTab>, _, cx| {
-            let at = Some(event.event.position).filter(|at| event.bounds.contains(at));
+            let at = Some(event.event.position).filter(|at| slim::is_at(this.slim.get(), event.bounds, *at, cx));
             let slot = at.map(|at| Slot {
                 list: index,
                 index: gap_at(this.across, at, count, &scroll),
@@ -736,13 +745,36 @@ impl TabStrip {
         let pane_button = data.side.map(|_| self.pane_menu_button(data, cx));
         let heading = data.side.map_or_else(|| t!("Open tabs"), pane_at);
         let id = ("tab-header", index);
-        row_start()
-            .id(id)
-            .w_full()
-            .h(HEADER_HEIGHT)
+        let slim = self.slim.get();
+        // What is in it is as wide as the open sidebar where that opens on hover, and is uncovered with the rest.
+        let inside = row_start()
+            .h_full()
             .ps(2.)
             .pe(0.5)
             .gap(space(0.5))
+            .map(|inside| match slim {
+                Some(slim) => slim.uncover(inside.flex_none().w(slim.whole_row(cx))),
+                None => inside.w_full(),
+            })
+            .child(div().flex_1().min_w_0().truncate().child(heading))
+            .children(pane_button)
+            // The + shows while the section is under the pointer (or a tab is being dragged over it).
+            .child(
+                div()
+                    .id(SharedString::from(format!("new-tab-wrap-{index}")))
+                    .flex_none()
+                    .track_focus(&self.plus_focus[index])
+                    .opacity(if dragging { 1. } else { 0. })
+                    .group_hover(group, |s| s.opacity(1.))
+                    // Never an invisible button with the keyboard on it.
+                    .in_focus(|s| s.opacity(1.))
+                    .child(new_tab),
+            );
+        row_start()
+            .id(id)
+            .relative()
+            .w_full()
+            .h(HEADER_HEIGHT)
             .text_size(theme::size::XS)
             .font_weight(FontWeight::MEDIUM)
             .text_color(if data.current && data.side.is_some() {
@@ -760,7 +792,7 @@ impl TabStrip {
                 });
             }))
             .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedTab>, _, cx| {
-                if event.bounds.contains(&event.event.position) {
+                if slim::is_at(this.slim.get(), event.bounds, event.event.position, cx) {
                     let end = Slot {
                         list: index,
                         index: count,
@@ -771,20 +803,9 @@ impl TabStrip {
             .on_drop(cx.listener(move |this, dragged: &DraggedTab, _, cx| {
                 this.drop_tab(index, count, dragged.id, cx);
             }))
-            .child(div().flex_1().min_w_0().truncate().child(heading))
-            .children(pane_button)
-            // The + shows while the section is under the pointer (or a tab is being dragged over it).
-            .child(
-                div()
-                    .id(SharedString::from(format!("new-tab-wrap-{index}")))
-                    .flex_none()
-                    .track_focus(&self.plus_focus[index])
-                    .opacity(if dragging { 1. } else { 0. })
-                    .group_hover(group, |s| s.opacity(1.))
-                    // Never an invisible button with the keyboard on it.
-                    .in_focus(|s| s.opacity(1.))
-                    .child(new_tab),
-            )
+            .child(inside)
+            // The second pane's tabs are parted from the first one's in the strip too.
+            .children(slim.filter(|_| index > 0).map(|slim| slim.rule(t)))
     }
 }
 

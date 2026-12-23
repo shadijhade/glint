@@ -118,6 +118,17 @@ fn the_window_has_the_strip_in_place_of_the_tabs_the_dock_and_the_mark(cx: &mut 
     assert!(testing::has(&mut rig.visual, "Save"));
 }
 
+/// What it offers beside the dialog are words, and the window is gone before anyone learned which icon is which.
+#[gpui_kit::test]
+fn the_window_keeps_its_whole_sidebar_where_others_open_it_on_hover(cx: &mut TestAppContext) {
+    let mut rig = rig(cx, Wants::Save);
+    let before = testing::bounds_of(&mut rig.visual, "content");
+    rig.visual
+        .update(|_, cx| crate::state::update(cx, |s| s.rail.opens_on_hover = true));
+    rig.visual.run_until_parked();
+    assert_eq!(testing::bounds_of(&mut rig.visual, "content"), before);
+}
+
 #[gpui_kit::test]
 fn the_keyboard_starts_in_the_name_box_and_alt_n_brings_it_back(cx: &mut TestAppContext) {
     let mut rig = rig(cx, Wants::Save);

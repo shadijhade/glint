@@ -3,7 +3,7 @@
 
 use super::{style, tokens};
 use glint_model::style::Depth;
-use gpui_kit::{App, BoxShadow, Hsla, Pixels, hsla, point, px};
+use gpui_kit::{App, Background, BoxShadow, Hsla, Pixels, hsla, linear_color_stop, linear_gradient, point, px};
 
 fn shadow(y: f32, blur: f32, spread: f32, alpha: f32) -> BoxShadow {
     BoxShadow {
@@ -83,4 +83,24 @@ pub fn floating(cx: &App) -> Vec<BoxShadow> {
         ],
         Depth::Hard => vec![hard(px(4.), tokens(cx).foreground)],
     }
+}
+
+/// The shadow that something floating casts on what is beside it, for a thing that the window is seen through: a shadow
+/// round it ([`floating`]) would be seen there too. Strips along its edge, each with how far it reaches and what it is filled
+/// with, to the `left` of the thing or to the right.
+pub fn cast(left: bool, cx: &App) -> Vec<(Pixels, Background)> {
+    let strip = |shadow: BoxShadow| {
+        if shadow.blur_radius <= px(0.) {
+            // It falls to the right, as sharp as the thing.
+            let reach = shadow.offset.x + shadow.spread_radius;
+            return (!left && reach > px(0.)).then(|| (reach, shadow.color.into()));
+        }
+        // A blurred edge is about half as strong at its own place, and all but gone three quarters of the blur away.
+        let reach = shadow.blur_radius * 0.75 + shadow.spread_radius;
+        let (from, to) = (shadow.color.opacity(0.4), shadow.color.opacity(0.));
+        let angle = if left { 270. } else { 90. };
+        let fill = linear_gradient(angle, linear_color_stop(from, 0.), linear_color_stop(to, 1.));
+        (reach > px(0.)).then_some((reach, fill))
+    };
+    floating(cx).into_iter().filter_map(strip).collect()
 }

@@ -6619,6 +6619,7 @@ msgid "Resume"
 msgstr "Wznów"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Pause"
 msgstr "Wstrzymaj"
@@ -7951,6 +7952,7 @@ msgid "Code"
 msgstr "Kod"
 
 #: crates/glint-views/src/components/menus/custom.rs
+#: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Play"
 msgstr "Odtwórz"
@@ -8845,12 +8847,12 @@ msgstr ""
 "Widok płaski: wszystkie pliki z tego folderu i podfolderów na jednej liście"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Hide preview pane"
-msgstr "Ukryj okienko podglądu"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show preview pane"
 msgstr "Pokaż okienko podglądu"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Hide preview pane"
+msgstr "Ukryj okienko podglądu"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
@@ -11463,6 +11465,20 @@ msgstr "Siatka"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Expand the sidebar on hover"
+msgstr "Rozwijaj pasek boczny po najechaniu kursorem"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A strip of icons until the pointer is on it, so the files have more room. "
+"Quick access is a list then, and the preview is beside the files"
+msgstr ""
+"Wąski pas ikon, dopóki nie najedziesz na niego kursorem, dzięki czemu pliki "
+"mają więcej miejsca. Szybki dostęp jest wtedy listą, a podgląd znajduje się "
+"obok plików"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Folders in the sidebar"
 msgstr "Foldery w pasku bocznym"
 
@@ -11572,14 +11588,6 @@ msgid "Where the preview pane is"
 msgstr "Położenie okienka podglądu"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid ""
-"In the sidebar it keeps its place under the folders, and the files have the "
-"whole width"
-msgstr ""
-"W pasku bocznym zajmuje miejsce pod folderami, dzięki czemu pliki mają całą "
-"szerokość"
-
-#: crates/glint-views/src/components/settings/files.rs
 msgid "Beside the files"
 msgstr "Obok plików"
 
@@ -11678,6 +11686,18 @@ msgstr "Usuwanie"
 #: crates/glint-views/src/components/settings/files.rs
 msgid "File Explorer"
 msgstr "Eksplorator plików"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Beside the files for as long as the sidebar expands on hover"
+msgstr "Obok plików, dopóki pasek boczny rozwija się po najechaniu kursorem"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In the sidebar it keeps its place under the folders, and the files have the "
+"whole width"
+msgstr ""
+"W pasku bocznym zajmuje miejsce pod folderami, dzięki czemu pliki mają całą "
+"szerokość"
 
 #: crates/glint-views/src/components/settings/frame.rs
 msgid "Settings sections"

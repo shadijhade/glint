@@ -7,6 +7,7 @@ use crate::components::menus::tooltip_under;
 use crate::components::mosaic::{MosaicEvent, TileIsland, TileZone, mosaic, shuts};
 use crate::components::preview::PreviewPane;
 use crate::components::shown::{Shown, shown_in};
+use crate::components::slim;
 use crate::components::studio::Studio;
 use crate::components::tab_strip::TabStrip;
 use crate::components::{frequent_folders, preview, wallpaper};
@@ -347,17 +348,16 @@ impl Workspace {
             // The tabs, when they are over the files, are on the chrome the sheet starts under.
             beside.children(tabs).child(room)
         };
-        let (first, last) = if state::settings(cx).style.sidebar == SidebarAt::End {
-            (beside.into_any_element(), rail)
-        } else {
-            (rail, beside.into_any_element())
+        let row = row_start().relative().size_full();
+        let row = match self.slim_now() {
+            Some(drawn) => row.child(self.over_files(drawn, rail, beside.into_any_element(), sheet, cx)),
+            None if state::settings(cx).style.sidebar == SidebarAt::End => row.child(beside).child(rail),
+            None => row.child(rail).child(beside),
         };
-        row_start()
-            .relative()
-            .size_full()
-            .child(first)
-            .child(last)
-            .child(Region::Window.within(|| self.sidebar_handle(rail_right, cx)))
+        let handle = self
+            .rail_is_whole()
+            .then(|| Region::Window.within(|| self.sidebar_handle(rail_right, cx)));
+        row.children(handle)
             // While the edge is held, a layer over the window takes the pointer.
             .when(self.sidebar_drag.is_some(), |body| {
                 body.child(Self::sidebar_drag_layer(rail_right, cx))
@@ -489,8 +489,17 @@ impl Workspace {
     }
 
     /// The preview pane when its place is beside the files.
-    fn preview_beside(&self, cx: &App) -> Option<&Entity<PreviewPane>> {
+    pub(super) fn preview_beside(&self, cx: &App) -> Option<&Entity<PreviewPane>> {
         self.preview.as_ref().filter(|_| !preview::is_in_sidebar(cx))
+    }
+
+    /// How wide the room is that the files and the preview pane beside them share, and how much of it the pane has.
+    pub(super) fn preview_room(&self, window: &Window, cx: &App) -> (f32, f32) {
+        let taken = self.rail_room() + self.studio_width(window);
+        let container = f32::from((window.viewport_size().width - taken).max(px(0.)));
+        let rem = f32::from(theme::rem_size(cx));
+        let width = preview::pane_width(state::settings(cx).preview_width, container, rem, false);
+        (container, width)
     }
 
     /// `files` with the preview pane at the end edge, its width kept in the settings. Each is on a card of its own where the
@@ -540,10 +549,7 @@ impl Workspace {
             Some(pane) => {
                 // At the end edge, its width kept in the settings: a drag of its handle saves the new width back to
                 // `preview_width`.
-                let rem = f32::from(theme::rem_size(cx));
-                let taken = self.sidebar_width + self.studio_width(window);
-                let container = f32::from((window.viewport_size().width - taken).max(px(0.)));
-                let width = preview::pane_width(state::settings(cx).preview_width, container, rem, false);
+                let (_, width) = self.preview_room(window, cx);
                 let shown = resizable_panel().child(on_card(files, true, Some(!rtl), cx));
                 let pane = region::on(Region::Preview, || {
                     let own = theme::stands_apart(Region::Preview, cx) && !islands;
@@ -598,14 +604,20 @@ impl Workspace {
             } else {
                 (outer, inner)
             };
+            let slim = self.slim_now();
             let rail = region::on(Region::Rail, || {
-                let rail = self.rail_itself(window, cx).w_full().pt(space(1.5));
-                card(rail.text_color(theme::tokens(cx).foreground), None, false, cx)
+                let rail = self.rail_itself(window, cx).pt(space(1.5));
+                let rail = rail.text_color(theme::tokens(cx).foreground);
+                let rail = match slim {
+                    Some(drawn) => slim::uncovered(drawn.slim, rail).into_any_element(),
+                    None => rail.w_full().into_any_element(),
+                };
+                card(rail, None, false, cx)
             });
             return div()
                 .flex_none()
                 .h_full()
-                .w(self.sidebar_width)
+                .w(slim.map_or(self.sidebar_width, |drawn| drawn.now))
                 .pl(left)
                 .pr(right)
                 .pb(CARD_GAP)
@@ -619,10 +631,14 @@ impl Workspace {
             && Self::rail_stands_apart(cx);
         region::on(Region::Rail, || {
             let t = theme::tokens(cx);
-            self.rail_itself(window, cx)
-                .w(self.sidebar_width)
+            let rail = self
+                .rail_itself(window, cx)
                 .when(aside, |rail| rail.bg(t.ground))
-                .text_color(t.foreground)
+                .text_color(t.foreground);
+            match self.slim_now() {
+                Some(drawn) => slim::uncovered(drawn.slim, rail).into_any_element(),
+                None => rail.w(self.sidebar_width).into_any_element(),
+            }
         })
         .into_any_element()
     }
@@ -652,7 +668,12 @@ impl Workspace {
             // A window that answers a dialog has one tab, which its address names.
             .when(tabbed, |rail| {
                 let tabs = div().relative().flex_none().px(space(2.));
-                rail.child(tabs.child(probe(Part::Tabs)).child(self.tabs.clone()))
+                let tabs = tabs.child(probe(Part::Tabs)).child(self.tabs.clone());
+                rail.child(match self.slim_now() {
+                    // As wide as the sidebar is: a tab is where it is seen, for what is dragged over it.
+                    Some(drawn) => row_start().flex_none().w_full().child(tabs.w(drawn.slim.now)),
+                    None => tabs,
+                })
             })
             .child(div().flex_1().min_h_0().child(places))
     }
@@ -850,6 +871,7 @@ impl Workspace {
             .id("sidebar-resizing")
             .absolute()
             .inset_0()
+            .occlude()
             .cursor_col_resize()
             .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| {
                 if let Some((from, width)) = this.sidebar_drag {

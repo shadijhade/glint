@@ -5,10 +5,12 @@ mod escape;
 mod handlers;
 mod layout;
 mod sheet;
+mod slim;
 mod staging;
 mod studio;
 
 pub(super) use behind::Light;
+pub(super) use slim::SlimRail;
 pub(super) use studio::Open as Studio;
 
 use super::{
@@ -168,7 +170,7 @@ impl Workspace {
     fn bar_start(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         // The address begins where the sheet does. With the rail at the other side that is where the window does.
         let at_start = state::settings(cx).style.sidebar == SidebarAt::Start;
-        let rail = if at_start { self.sidebar_width } else { px(0.) };
+        let rail = if at_start { self.rail_room() } else { px(0.) };
         let width = bar_start_width(
             f32::from(window.viewport_size().width),
             f32::from(rail),
@@ -177,11 +179,15 @@ impl Workspace {
             title_bar_ends(window),
         );
         let start = row_start().id("bar-start").test_support().flex_none().w(px(width));
-        match &self.dialog {
+        if let Some(dialog) = &self.dialog {
             // Its icon where the mark's picture is, inside the mark's button.
-            Some(dialog) => start.ps(1.5).pe(3.).child(dialog.asking.clone()),
-            None => start.child(self.mark(cx)),
+            return start.ps(1.5).pe(3.).child(dialog.asking.clone());
         }
+        // One column with the icons of a sidebar that is a strip under it.
+        let middle = TITLE_BAR_ENDS.0 + f32::from(space(2.).to_pixels(theme::rem_size(cx)) + MARK_SIZE / 2.);
+        let strip = self.slim_now().filter(|_| at_start && !crate::i18n::is_rtl());
+        let aside = strip.map(|strip| strip.middle - px(middle));
+        start.child(div().when_some(aside, Styled::ml).child(self.mark(cx)))
     }
 
     /// The end of the bar, before the window's own buttons: what is being shared, and Update while a newer Glint
@@ -205,6 +211,7 @@ impl Render for Workspace {
         parts::begin(window);
         self.cue_stages(window, cx);
         self.follow_active_pane(cx);
+        self.follow_slim(window, cx);
         // Pictures of previews that are gone leave memory and the GPU's atlas here too: a preview's own frame does
         // it, but with the pane hidden, the picture a closed Quick Look showed (a photo is hundreds of MB decoded)
         // stayed until the next preview was drawn.

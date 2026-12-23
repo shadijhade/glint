@@ -8622,12 +8622,12 @@ msgid "Flat view: every file in this folder and its subfolders as one list"
 msgstr "תצוגה שטוחה: כל הקבצים בתיקייה זו ובתת-התיקיות שלה ברשימה אחת"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Hide preview pane"
-msgstr "הסתר חלונית תצוגה מקדימה"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show preview pane"
 msgstr "הצג חלונית תצוגה מקדימה"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Hide preview pane"
+msgstr "הסתר חלונית תצוגה מקדימה"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
@@ -11197,6 +11197,19 @@ msgstr "הרשת"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Expand the sidebar on hover"
+msgstr "הרחב את סרגל הצד כשהסמן מעליו"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A strip of icons until the pointer is on it, so the files have more room. "
+"Quick access is a list then, and the preview is beside the files"
+msgstr ""
+"רצועת סמלים עד שהסמן מעליה, כדי שלקבצים יהיה יותר מקום. הגישה המהירה מוצגת "
+"אז כרשימה, והתצוגה המקדימה לצד הקבצים"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Folders in the sidebar"
 msgstr "תיקיות בסרגל הצד"
 
@@ -11305,12 +11318,6 @@ msgid "Where the preview pane is"
 msgstr "מיקום חלונית התצוגה המקדימה"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid ""
-"In the sidebar it keeps its place under the folders, and the files have the "
-"whole width"
-msgstr "בסרגל הצד היא נשארת במקומה מתחת לתיקיות, ולקבצים יש את כל הרוחב"
-
-#: crates/glint-views/src/components/settings/files.rs
 msgid "Beside the files"
 msgstr "לצד הקבצים"
 
@@ -11405,6 +11412,16 @@ msgstr "מחיקה"
 #: crates/glint-views/src/components/settings/files.rs
 msgid "File Explorer"
 msgstr "סייר הקבצים"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Beside the files for as long as the sidebar expands on hover"
+msgstr "לצד הקבצים כל עוד סרגל הצד מתרחב כשהסמן מעליו"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In the sidebar it keeps its place under the folders, and the files have the "
+"whole width"
+msgstr "בסרגל הצד היא נשארת במקומה מתחת לתיקיות, ולקבצים יש את כל הרוחב"
 
 #: crates/glint-views/src/components/settings/frame.rs
 msgid "Settings sections"

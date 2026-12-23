@@ -8,6 +8,7 @@
 
 use super::Sidebar;
 use crate::components::menus::{Entry, Node};
+use crate::components::slim::Along;
 use crate::components::tab_strip::menu as tab_menu;
 use crate::dialogs::{cancel_button, last_line};
 use crate::explorer::explorer;
@@ -407,11 +408,21 @@ impl Render for NameDialog {
     }
 }
 
+/// Where the Workspaces menu opens: right under its `button`, once that was drawn.
+fn under(button: Bounds<Pixels>) -> Option<Point<Pixels>> {
+    let start = if crate::i18n::is_rtl() {
+        button.right()
+    } else {
+        button.left()
+    };
+    let is_drawn = button.size.width > px(0.) && button.size.height > px(0.);
+    is_drawn.then(|| point(start, button.bottom() + px(2.)))
+}
+
 impl Sidebar {
     /// The Workspaces selector row at the top of the sidebar, below a subtle hairline.
     pub(super) fn draw_workspaces(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        let rtl = crate::i18n::is_rtl();
         let active = listed(cx).into_iter().find(|w| w.current);
         let shown: SharedString = active
             .as_ref()
@@ -433,8 +444,6 @@ impl Sidebar {
             .relative()
             .w_full()
             .h(space(7.5))
-            .px(space(2.))
-            .gap(space(2.))
             .rounded(theme::size::RADIUS_ROW)
             .border_1()
             .border_color(if open { t.stroke } else { transparent_black() })
@@ -454,29 +463,38 @@ impl Sidebar {
                 "Save the tabs and panes as a workspace, or switch to one"
             )))
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                let b = click_bounds.get();
-                let at = if b.size.width > px(0.) && b.size.height > px(0.) {
-                    point(if rtl { b.right() } else { b.left() }, b.bottom() + px(2.))
-                } else {
-                    event.position()
-                };
+                let at = under(click_bounds.get()).unwrap_or_else(|| event.position());
                 this.open_workspaces_menu(at, window, cx);
             }))
-            .child(measure)
-            .child(crate::art::emblem(
-                crate::art::Emblem::Workspaces,
-                theme::rem_size(cx) * 1.125,
-                t.primary,
-                active.is_some(),
-                cx,
-            ))
-            .child(div().flex_1().min_w_0().truncate().child(isolate(shown)))
-            .child(
-                icon(IconName::ChevronsUpDown)
-                    .size_3p5()
-                    .flex_none()
-                    .text_color(t.muted_foreground),
-            );
+            .child(measure);
+        let along = Along {
+            start: 2.,
+            icon: 4.5,
+            gap: 2.,
+            end: 2.,
+        };
+        let picture = crate::art::emblem(
+            crate::art::Emblem::Workspaces,
+            theme::rem_size(cx) * 1.125,
+            t.primary,
+            active.is_some(),
+            cx,
+        );
+        let words = [
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .child(isolate(shown))
+                .into_any_element(),
+            icon(IconName::ChevronsUpDown)
+                .size_3p5()
+                .flex_none()
+                .text_color(t.muted_foreground)
+                .into_any_element(),
+        ];
+        let slim = self.slim.get();
+        let button = along.lay(button, slim, picture, words, cx);
         let button = crate::components::hop::mark(button, || {
             let view = cx.entity();
             let bounds = self.workspace_bounds.clone();
@@ -485,25 +503,24 @@ impl Sidebar {
                 cx.entity_id().as_u64(),
                 t!("Workspaces"),
                 move |window, cx| {
-                    let b = bounds.get();
-                    let at = if b.size.width > px(0.) && b.size.height > px(0.) {
-                        point(if rtl { b.right() } else { b.left() }, b.bottom() + px(2.))
-                    } else {
-                        point(px(12.), px(64.))
-                    };
+                    let at = under(bounds.get()).unwrap_or(point(px(12.), px(64.)));
                     view.update(cx, |this, cx| this.open_workspaces_menu(at, window, cx));
                 },
             )
         });
         // The line is between these places and the tabs over them. With the tabs over the files there is nothing to part.
         let under_tabs = state::settings(cx).style.tabs == TabsAt::Sidebar;
-        div()
+        let place = div()
             .w_full()
             .when(under_tabs, |place| {
                 place.pt(space(1.5)).mt(space(0.5)).border_t_1().border_color(t.stroke)
             })
             .pb(space(1.))
-            .child(button)
+            .child(button);
+        match slim {
+            Some(slim) => slim.narrow(place, cx),
+            None => place,
+        }
     }
 
     /// Opens the Workspaces menu at `at`.

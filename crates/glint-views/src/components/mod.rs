@@ -37,6 +37,7 @@ pub mod segments;
 pub mod settings;
 pub mod shown;
 pub mod sidebar;
+pub mod slim;
 pub mod status_bar;
 pub mod studio;
 pub mod tab_strip;

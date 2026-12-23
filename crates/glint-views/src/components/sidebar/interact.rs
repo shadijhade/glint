@@ -6,6 +6,7 @@ use super::tag_dialogs::{open_rename_tag, open_take_off_tag};
 use super::{Sidebar, SidebarEvent, SidebarRequest, drop, hidden, pins, row_name};
 use crate::components::menus::{Entry, Node, SidebarSeat};
 use crate::components::preview;
+use crate::components::slim::{self, Slim};
 use crate::components::tab_strip::menu as tab_menu;
 use crate::explorer::{DropAction, Explorer, NavOptions};
 use crate::kit::prelude::*;
@@ -102,7 +103,15 @@ impl Sidebar {
                 cx.entity_id().as_u64(),
                 name,
                 move |window, cx| {
-                    me.update(cx, |this, cx| this.click(ix, window, cx)).ok();
+                    me.update(cx, |this, cx| {
+                        // The keyboard would open a sidebar that is a strip now, and hold it open.
+                        if this.slim.get().is_some_and(Slim::is_strip) {
+                            this.activate(ix, cx);
+                        } else {
+                            this.click(ix, window, cx);
+                        }
+                    })
+                    .ok();
                 },
             )
         })
@@ -242,12 +251,14 @@ impl Sidebar {
         } else {
             (t!("Move the preview to the sidebar"), IconName::PanelLeft)
         };
-        let rows = vec![
-            Self::edit_row(),
-            Entry::pick(words, glyph, SidebarChoice::MovePreview).node(),
+        let mut rows = vec![Self::edit_row()];
+        if preview::can_move(cx) {
+            rows.push(Entry::pick(words, glyph, SidebarChoice::MovePreview).node());
+        }
+        rows.extend([
             Node::Separator,
             Entry::pick(t!("Add a connection"), IconName::Plus, SidebarChoice::AddConnection).node(),
-        ];
+        ]);
         self.show_own_menu(rows, t!("Places"), at, window, cx);
     }
 
@@ -396,7 +407,7 @@ impl Sidebar {
             return;
         };
         let key = row.key();
-        if !event.bounds.contains(&event.event.position) {
+        if !slim::is_at(self.slim.get(), event.bounds, event.event.position, cx) {
             if self.drop_hover.as_deref() == Some(&key) {
                 self.drop_hover = None;
                 cx.notify();

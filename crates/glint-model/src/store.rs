@@ -37,8 +37,8 @@ pub use session::{
 pub use settings::{
     Accent, AppSettings, Backdrop, CleanupSettings, CloudSettings, Column, ColumnWidths, CompareSettings,
     FileOpSettings, FolderSettings, FontSize, GridSettings, InterfaceSize, ListSettings, PanesSettings, PreviewPlace,
-    PreviewSettings, QuickLookSettings, Settings, SidebarSettings, StartFolder, StartupSettings, StripSettings,
-    TextSearchSettings, TextWeight, Theme, TransferSettings, TraySettings,
+    PreviewSettings, QuickLookSettings, RailSettings, Settings, SidebarSettings, StartFolder, StartupSettings,
+    StripSettings, TextSearchSettings, TextWeight, Theme, TransferSettings, TraySettings,
 };
 pub use travel::{Anchors, Travel, Volume};
 

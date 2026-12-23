@@ -328,6 +328,8 @@ pub struct Settings {
     pub sidebar: SidebarSettings,
     /// The cloud drives' folders.
     pub clouds: CloudSettings,
+    /// The room the sidebar takes.
+    pub rail: RailSettings,
     /// Copying and deleting.
     pub file_ops: FileOpSettings,
     /// Copying and moving without the queue.
@@ -459,6 +461,13 @@ pub struct SidebarSettings {
 pub struct CloudSettings {
     /// Whether they are in the sidebar, under This PC, off by default.
     pub in_sidebar: bool,
+}
+
+/// The room the sidebar takes from the files.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RailSettings {
+    /// Whether it is a strip of icons that opens over the files while the pointer is on it, off by default.
+    pub opens_on_hover: bool,
 }
 
 /// Copying and moving without the queue.
@@ -681,6 +690,7 @@ impl Default for Settings {
                 sidebar_tiles: true,
             },
             clouds: CloudSettings::default(),
+            rail: RailSettings::default(),
             transfers: TransferSettings { fast: true },
             file_ops: FileOpSettings {
                 copy_queue: false,
@@ -750,6 +760,7 @@ impl Settings {
             is_chosen(&self.sidebar_hidden),
             is_chosen(&self.sidebar_order),
             self.clouds.in_sidebar,
+            self.rail.opens_on_hover,
             is_chosen(&self.custom_commands),
             !self.transfers.fast,
             !self.grid.folder_pictures,
@@ -838,6 +849,7 @@ impl Serialize for Settings {
         write_chosen(&mut out, "sidebarHidden", &self.sidebar_hidden)?;
         write_chosen(&mut out, "sidebarOrder", &self.sidebar_order)?;
         write_chosen(&mut out, "sidebarClouds", &self.clouds.in_sidebar)?;
+        write_chosen(&mut out, "sidebarOpensOnHover", &self.rail.opens_on_hover)?;
         out.serialize_field("quickRenames", &self.quick_renames)?;
         out.serialize_field("quickFolders", &self.quick_folders)?;
         out.serialize_field("windowsPreviewers", &self.preview.windows_previewers)?;
@@ -938,6 +950,7 @@ lenient_deserialize!(Settings {
     "sidebarHidden" => sidebar_hidden,
     "sidebarOrder" => sidebar_order,
     "sidebarClouds" => clouds.in_sidebar,
+    "sidebarOpensOnHover" => rail.opens_on_hover,
     "quickRenames" => quick_renames,
     "quickFolders" => quick_folders,
     "windowsPreviewers" => preview.windows_previewers,

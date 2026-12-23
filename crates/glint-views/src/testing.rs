@@ -14,8 +14,8 @@ pub use glint_explorer::testing::{
     Board, drag_for, entry_of, marks, name_of, plain_drag, read_of, send_answer, share, under,
 };
 pub use glint_kit::testing::{
-    Host, bounds_of, by_id, click, click_label, element, frames, has, has_id, lock, open_window, press, press_at,
-    role_of, second_click_at, set_rtl, settle, settle_notifications, tab_reaches, type_into, until,
+    Host, bounds_of, by_id, click, click_label, element, frames, has, has_id, lock, open_window, passes_on, press,
+    press_at, role_of, second_click_at, set_rtl, settle, settle_notifications, tab_reaches, type_into, until,
 };
 
 use crate::clipboard::{NotCopied, Refusing, refusing};

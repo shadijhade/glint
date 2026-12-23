@@ -6488,6 +6488,7 @@ msgid "Resume"
 msgstr "Retomar"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Pause"
 msgstr "Pausar"
@@ -7790,6 +7791,7 @@ msgid "Code"
 msgstr "Código"
 
 #: crates/glint-views/src/components/menus/custom.rs
+#: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Play"
 msgstr "Reproduzir"
@@ -8647,12 +8649,12 @@ msgid "Flat view: every file in this folder and its subfolders as one list"
 msgstr "Lista única com os arquivos desta pasta e das subpastas"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Hide preview pane"
-msgstr "Ocultar painel de visualização"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show preview pane"
 msgstr "Mostrar painel de visualização"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Hide preview pane"
+msgstr "Ocultar painel de visualização"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
@@ -11187,6 +11189,20 @@ msgstr "Grade"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Expand the sidebar on hover"
+msgstr "Expandir a barra lateral ao passar o mouse"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A strip of icons until the pointer is on it, so the files have more room. "
+"Quick access is a list then, and the preview is beside the files"
+msgstr ""
+"Uma faixa de ícones até você passar o mouse sobre ela, para dar mais espaço "
+"aos arquivos. O Acesso rápido vira uma lista e a prévia fica ao lado dos "
+"arquivos"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Folders in the sidebar"
 msgstr "Pastas na barra lateral"
 
@@ -11296,14 +11312,6 @@ msgid "Where the preview pane is"
 msgstr "Posição do painel de visualização"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid ""
-"In the sidebar it keeps its place under the folders, and the files have the "
-"whole width"
-msgstr ""
-"Na barra lateral, a prévia fica abaixo das pastas e a lista de arquivos "
-"ocupa toda a largura"
-
-#: crates/glint-views/src/components/settings/files.rs
 msgid "Beside the files"
 msgstr "Ao lado dos arquivos"
 
@@ -11401,6 +11409,19 @@ msgstr "Excluir"
 #: crates/glint-views/src/components/settings/files.rs
 msgid "File Explorer"
 msgstr "Explorador de Arquivos"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Beside the files for as long as the sidebar expands on hover"
+msgstr ""
+"Ao lado dos arquivos enquanto a barra lateral se expandir ao passar o mouse"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In the sidebar it keeps its place under the folders, and the files have the "
+"whole width"
+msgstr ""
+"Na barra lateral, a prévia fica abaixo das pastas e a lista de arquivos "
+"ocupa toda a largura"
 
 #: crates/glint-views/src/components/settings/frame.rs
 msgid "Settings sections"

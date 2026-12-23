@@ -13,7 +13,7 @@ use glint_model::aware::Clip;
 use glint_model::grid::TileSize;
 use glint_model::location::Place;
 use glint_model::rank::Visit;
-use glint_model::store::AppState;
+use glint_model::store::{AppState, PreviewPlace};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -345,6 +345,22 @@ fn what_is_offered_follows_the_tab() {
         bin.iter()
             .any(|c| c.id == "find" && c.label == "Filter what's in the Recycle Bin")
     );
+    // The preview is moved where it has two places to be.
+    for (preview, moves) in [
+        (Preview::At(PreviewPlace::Files), true),
+        (Preview::Kept, false),
+        (Preview::Hidden, false),
+    ] {
+        let shown = commands::actions(&Inputs {
+            look: Look {
+                preview,
+                ..Look::default()
+            },
+            ..inputs()
+        });
+        assert_eq!(ids(&shown).contains(&"move-preview"), moves, "{preview:?}");
+        assert!(ids(&shown).contains(&"preview"));
+    }
     // Pinned or not changes the label.
     let pinned = commands::actions(&Inputs {
         pinned: vec![Location::from_path(HOME)],

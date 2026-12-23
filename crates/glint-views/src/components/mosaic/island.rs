@@ -7,6 +7,7 @@
 
 use super::miniature::as_icon;
 use super::{MosaicHand, VISITOR, mosaic, rect_of};
+use crate::components::slim;
 use crate::components::tab_strip::{Glyph, glyph_of, name_of};
 use crate::explorer;
 use crate::kit::prelude::*;
@@ -144,14 +145,14 @@ impl Seen {
     fn dragged_over(&self, hand: &MosaicHand, event: &DragMoveEvent<ExternalPaths>, window: &mut Window, cx: &mut App) {
         let pointer = event.event.position;
         drops::cover(Some(event.bounds), cx);
-        let is_near = event.bounds.dilate(px(NEAR)).contains(&pointer);
+        let is_near = slim::is_at(None, event.bounds.dilate(px(NEAR)), pointer, cx);
         self.near.update(cx, |near, cx| {
             if *near != is_near {
                 *near = is_near;
                 cx.notify();
             }
         });
-        let inside = event.bounds.contains(&pointer);
+        let inside = slim::is_at(None, event.bounds, pointer, cx);
         if inside {
             let words = t!("Open side by side").to_string();
             let under = Under {

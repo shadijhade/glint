@@ -6574,6 +6574,7 @@ msgid "Resume"
 msgstr "Fortsetzen"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Pause"
 msgstr "Anhalten"
@@ -7885,6 +7886,7 @@ msgid "Code"
 msgstr "Code"
 
 #: crates/glint-views/src/components/menus/custom.rs
+#: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Play"
 msgstr "Wiedergabe"
@@ -8744,12 +8746,12 @@ msgstr ""
 "Liste"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Hide preview pane"
-msgstr "Vorschaufenster ausblenden"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show preview pane"
 msgstr "Vorschaufenster anzeigen"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Hide preview pane"
+msgstr "Vorschaufenster ausblenden"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
@@ -11303,6 +11305,20 @@ msgstr "Das Raster"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Expand the sidebar on hover"
+msgstr "Seitenleiste beim Darüberfahren ausklappen"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A strip of icons until the pointer is on it, so the files have more room. "
+"Quick access is a list then, and the preview is beside the files"
+msgstr ""
+"Nur Symbole, bis der Zeiger darauf ist, damit die Dateien mehr Platz haben. "
+"Der Schnellzugriff ist dann eine Liste, und die Vorschau steht neben den "
+"Dateien"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Folders in the sidebar"
 msgstr "Ordner in der Seitenleiste"
 
@@ -11412,14 +11428,6 @@ msgid "Where the preview pane is"
 msgstr "Platz des Vorschaufensters"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid ""
-"In the sidebar it keeps its place under the folders, and the files have the "
-"whole width"
-msgstr ""
-"In der Seitenleiste behält es seinen Platz unter den Ordnern, und die "
-"Dateien haben die ganze Breite"
-
-#: crates/glint-views/src/components/settings/files.rs
 msgid "Beside the files"
 msgstr "Neben den Dateien"
 
@@ -11518,6 +11526,19 @@ msgstr "Löschen"
 #: crates/glint-views/src/components/settings/files.rs
 msgid "File Explorer"
 msgstr "Datei-Explorer"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Beside the files for as long as the sidebar expands on hover"
+msgstr ""
+"Neben den Dateien, solange sich die Seitenleiste beim Darüberfahren ausklappt"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In the sidebar it keeps its place under the folders, and the files have the "
+"whole width"
+msgstr ""
+"In der Seitenleiste behält es seinen Platz unter den Ordnern, und die "
+"Dateien haben die ganze Breite"
 
 #: crates/glint-views/src/components/settings/frame.rs
 msgid "Settings sections"

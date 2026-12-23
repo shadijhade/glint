@@ -28,7 +28,8 @@ struct Open(Vec<WeakEntity<MenuView>>);
 impl Global for Open {}
 
 /// Whether one of the chrome's menus is on screen.
-pub(crate) fn is_open(cx: &App) -> bool {
+#[must_use]
+pub fn is_open(cx: &App) -> bool {
     cx.try_global::<Open>()
         .is_some_and(|open| open.0.iter().any(|view| view.upgrade().is_some()))
 }

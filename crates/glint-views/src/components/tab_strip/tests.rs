@@ -1175,3 +1175,47 @@ fn the_list_gives_up_a_closed_tabs_room_and_takes_a_new_ones_as_its_tabs_get_the
     assert!((strip_height(&mut cx) - (four - row)).abs() < 0.5);
     testing::set_rtl(false);
 }
+
+/// Has the strip be in a sidebar that is that far open, from its strip of icons (0) to all of it (1).
+fn opens(cx: &mut VisualTestContext, strip: &Entity<TabStrip>, open: f32) {
+    let whole = cx.update(|window, _| window.viewport_size().width);
+    let least = slim::STRIP.to_pixels(px(16.));
+    strip.update(cx, |strip, cx| {
+        strip.slim().set(Some(slim::Slim {
+            whole,
+            now: least + (whole - least) * open,
+            open,
+            at_start: true,
+        }));
+        cx.notify();
+    });
+}
+
+/// The tabs are as wide as the sidebar is at that moment, and in the strip a tab is its icon: a click shows it, and the
+/// pointer has no × to press by mistake.
+#[gpui_kit::test]
+fn in_the_strip_of_icons_a_tab_is_shown_by_a_click_and_has_nothing_else_to_press(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut cx, strip) = open(cx, false);
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
+    opens(&mut cx, &strip, 1.);
+    let open = (bounds(&mut cx, "tab-1"), bounds(&mut cx, "tab-2"));
+    let seen = |cx: &mut VisualTestContext, tab: &'static str, label: &str| {
+        hover(cx, tab);
+        testing::element(cx, label).is_some_and(|button| button.visible())
+    };
+    assert!(seen(&mut cx, "tab-2", "Close a") && seen(&mut cx, "tab-2", "New tab"));
+
+    opens(&mut cx, &strip, 0.);
+    let strip_of = (bounds(&mut cx, "tab-1"), bounds(&mut cx, "tab-2"));
+    assert_eq!((open.0.top(), open.1.top()), (strip_of.0.top(), strip_of.1.top()));
+    assert_eq!(open.1.size.height, strip_of.1.size.height);
+    assert!(!seen(&mut cx, "tab-2", "Close a") && !seen(&mut cx, "tab-2", "New tab"));
+    // It is the same tab, by the name of its folder.
+    assert_eq!(snapshot(&mut cx, "a").unwrap().0, Some(Role::Tab));
+    click(&mut cx, "tab-2");
+    assert_eq!(active(&mut cx), TabId(2));
+    middle_click(&mut cx, "tab-2");
+    assert_eq!(names(&mut cx, 0), ["This PC", "b"]);
+}

@@ -8296,11 +8296,11 @@ msgid "Flat view: every file in this folder and its subfolders as one list"
 msgstr ""
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Hide preview pane"
+msgid "Show preview pane"
 msgstr ""
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Show preview pane"
+msgid "Hide preview pane"
 msgstr ""
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
@@ -10745,6 +10745,17 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Expand the sidebar on hover"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A strip of icons until the pointer is on it, so the files have more room. "
+"Quick access is a list then, and the preview is beside the files"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Folders in the sidebar"
 msgstr ""
 
@@ -10841,12 +10852,6 @@ msgid "Where the preview pane is"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid ""
-"In the sidebar it keeps its place under the folders, and the files have the "
-"whole width"
-msgstr ""
-
-#: crates/glint-views/src/components/settings/files.rs
 msgid "Beside the files"
 msgstr ""
 
@@ -10928,6 +10933,16 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "File Explorer"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Beside the files for as long as the sidebar expands on hover"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In the sidebar it keeps its place under the folders, and the files have the "
+"whole width"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/frame.rs

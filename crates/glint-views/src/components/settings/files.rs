@@ -156,6 +156,16 @@ impl SettingsView {
         let rows = vec![
             Self::edit_sidebar(t),
             Self::flag(
+                "sidebar-opens-on-hover",
+                t!("Expand the sidebar on hover"),
+                Some(t!(
+                    "A strip of icons until the pointer is on it, so the files have more room. Quick access is a list then, and the preview is beside the files"
+                )),
+                s.rail.opens_on_hover,
+                |s, v| s.rail.opens_on_hover = v,
+                t,
+            ),
+            Self::flag(
                 "folder-tree",
                 t!("Folders in the sidebar"),
                 Some(t!(
@@ -184,7 +194,7 @@ impl SettingsView {
                     "Two places to a line in the sidebar. Off, one to a line, each opening its folders with its arrow"
                 )),
                 s.sidebar.sidebar_tiles,
-                false,
+                s.rail.opens_on_hover,
                 |on, _, cx| state::update(cx, |s| s.sidebar.sidebar_tiles = on),
                 t,
             )
@@ -348,9 +358,7 @@ impl SettingsView {
                 named(
                     "preview-place",
                     t!("Where the preview pane is"),
-                    Some(t!(
-                        "In the sidebar it keeps its place under the folders, and the files have the whole width"
-                    )),
+                    Some(where_the_preview_is(s)),
                 ),
                 &s.preview_place,
                 vec![
@@ -444,6 +452,16 @@ impl SettingsView {
     pub(super) fn file_explorer(&self, t: &theme::Tokens) -> AnyElement {
         let rows = vec![self.integration.clone().into_any_element()];
         widgets::section("file-explorer", t!("File Explorer"), None, rows, t)
+    }
+}
+
+/// What is under the choice of the preview pane's place. A sidebar that opens on hover has no room for the pane, so the choice
+/// waits for one that stays open.
+pub(super) fn where_the_preview_is(s: &Settings) -> SharedString {
+    if s.rail.opens_on_hover {
+        t!("Beside the files for as long as the sidebar expands on hover")
+    } else {
+        t!("In the sidebar it keeps its place under the folders, and the files have the whole width")
     }
 }
 

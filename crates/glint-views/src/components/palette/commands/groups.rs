@@ -2,7 +2,7 @@
 //! the basket and the app.
 
 use super::files::{custom_commands, inspect_and_clean, marks, marks_files, share_and_files, to_the_other_pane, tools};
-use super::{Change, Closed, Command, Inputs, Kind, Listing, Run, WorkspaceDo, shortcut_of};
+use super::{Change, Closed, Command, Inputs, Kind, Listing, Preview, Run, WorkspaceDo, shortcut_of};
 use crate::actions;
 use crate::components::menus::MenuEvent;
 use crate::components::menus::kinds::{can_rotate, on_a_drive, shared_by};
@@ -239,21 +239,21 @@ pub(super) fn toggles_and_navigation(inputs: &Inputs, in_folder: bool, push: &mu
         true,
         Command::action(
             "preview",
-            if inputs.look.preview.is_some() {
-                t!("Hide preview pane")
-            } else {
+            if inputs.look.preview == Preview::Hidden {
                 t!("Show preview pane")
+            } else {
+                t!("Hide preview pane")
             },
             I::PanelRight,
             || Box::new(actions::TogglePreview),
         ),
     );
     let (words, glyph) = match inputs.look.preview {
-        Some(PreviewPlace::Sidebar) => (t!("Move the preview beside the files"), I::PanelRight),
+        Preview::At(PreviewPlace::Sidebar) => (t!("Move the preview beside the files"), I::PanelRight),
         _ => (t!("Move the preview to the sidebar"), I::PanelLeft),
     };
     push(
-        inputs.look.preview.is_some(),
+        matches!(inputs.look.preview, Preview::At(_)),
         Command::action("move-preview", words, glyph, || Box::new(actions::MovePreview)),
     );
     push(

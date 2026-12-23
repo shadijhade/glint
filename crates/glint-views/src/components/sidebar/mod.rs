@@ -30,6 +30,7 @@ pub mod workspaces;
 
 use crate::components::menus::SidebarSeat;
 use crate::components::seen_listing::SeenListing;
+use crate::components::slim::{self, SlimCell};
 use crate::components::tab_strip::menu as tab_menu;
 use crate::core_bridge;
 use crate::explorer::tags;
@@ -309,6 +310,7 @@ pub struct Sidebar {
     offer: Option<Offer>,
     /// The eject buttons' focus, by drive, so Tab reaches them.
     eject_focus: HashMap<String, FocusHandle>,
+    slim: SlimCell,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -397,6 +399,7 @@ impl Sidebar {
             switched: 0,
             offer,
             eject_focus: HashMap::new(),
+            slim: SlimCell::default(),
             _subscriptions: subscriptions,
         };
         // The bottom edge's fade follows the scroll: the view is drawn again only when it flips. The list still
@@ -417,6 +420,12 @@ impl Sidebar {
         this.read_tags(cx);
         this.refresh(cx);
         this
+    }
+
+    /// Where the window says how far open the sidebar is, where it opens on hover.
+    #[must_use]
+    pub fn slim(&self) -> &SlimCell {
+        &self.slim
     }
 
     /// Whether the list has rows below the ones in view (as of the last layout).
@@ -490,7 +499,7 @@ impl Sidebar {
                     tree_follows: s.sidebar.tree_follows,
                     show_hidden: s.show_hidden,
                 },
-                s.sidebar.sidebar_tiles,
+                Self::has_tiles(cx),
                 s.sidebar_folded.clone(),
                 s.sidebar_hidden.clone(),
                 s.sidebar_order.clone(),
@@ -684,11 +693,17 @@ impl Sidebar {
                     show_hidden: s.show_hidden,
                 }
             && seen.clouds == s.clouds
-            && seen.tiles == s.sidebar.sidebar_tiles
+            && seen.tiles == Self::has_tiles(cx)
             && seen.folded == s.sidebar_folded
             && seen.hidden == s.sidebar_hidden
             && seen.order == s.sidebar_order
             && seen.exclusions == s.find_exclusions
+    }
+
+    /// Whether Quick access is tiles. In a sidebar that opens on hover it is a list: the strip has room for one icon a
+    /// line.
+    fn has_tiles(cx: &App) -> bool {
+        state::settings(cx).sidebar.sidebar_tiles && !slim::is_on(cx)
     }
 
     /// Replaces the rows, and the part of the list that differs. The keyboard's row stays on the same thing.

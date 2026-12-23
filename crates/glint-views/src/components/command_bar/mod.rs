@@ -1071,7 +1071,7 @@ impl Render for CommandBar {
             .children(drawer)
             // Files dragged onto the dock go into the basket (the drag's words say so); nothing moves or copies.
             .on_drag_move(cx.listener(|_, event: &DragMoveEvent<ExternalPaths>, _, cx| {
-                if event.bounds.contains(&event.event.position) {
+                if crate::drops::are_over(event, cx) {
                     crate::drops::answer(
                         cx,
                         Answer::Accept(Under {

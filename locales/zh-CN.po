@@ -6234,6 +6234,7 @@ msgid "Resume"
 msgstr "继续"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Pause"
 msgstr "暂停"
@@ -7459,6 +7460,7 @@ msgid "Code"
 msgstr "代码"
 
 #: crates/glint-views/src/components/menus/custom.rs
+#: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Play"
 msgstr "播放"
@@ -8309,12 +8311,12 @@ msgid "Flat view: every file in this folder and its subfolders as one list"
 msgstr "平铺视图：此文件夹及其子文件夹中的每个文件合并为一个列表"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Hide preview pane"
-msgstr "隐藏预览窗格"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show preview pane"
 msgstr "显示预览窗格"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Hide preview pane"
+msgstr "隐藏预览窗格"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
@@ -10766,6 +10768,17 @@ msgstr "网格"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Expand the sidebar on hover"
+msgstr "指针悬停时展开侧边栏"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A strip of icons until the pointer is on it, so the files have more room. "
+"Quick access is a list then, and the preview is beside the files"
+msgstr "指针移到上面之前只显示一条图标，让文件有更多空间。此时快速访问为列表，预览位于文件旁边"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Folders in the sidebar"
 msgstr "侧边栏中的文件夹"
 
@@ -10863,12 +10876,6 @@ msgid "Where the preview pane is"
 msgstr "预览窗格的位置"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid ""
-"In the sidebar it keeps its place under the folders, and the files have the "
-"whole width"
-msgstr "在侧边栏中，它固定在文件夹下方，文件则占满整个宽度"
-
-#: crates/glint-views/src/components/settings/files.rs
 msgid "Beside the files"
 msgstr "在文件旁边"
 
@@ -10956,6 +10963,16 @@ msgstr "删除"
 #: crates/glint-views/src/components/settings/files.rs
 msgid "File Explorer"
 msgstr "文件资源管理器"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Beside the files for as long as the sidebar expands on hover"
+msgstr "只要侧边栏在指针悬停时展开，预览就在文件旁边"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In the sidebar it keeps its place under the folders, and the files have the "
+"whole width"
+msgstr "在侧边栏中，它固定在文件夹下方，文件则占满整个宽度"
 
 #: crates/glint-views/src/components/settings/frame.rs
 msgid "Settings sections"

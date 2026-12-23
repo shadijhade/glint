@@ -235,6 +235,8 @@ pub(crate) struct Workspace {
     sidebar_width: Pixels,
     /// While the sidebar's edge is held: where the pointer was pressed and the width then.
     sidebar_drag: Option<(Pixels, Pixels)>,
+    /// The sidebar while it opens on hover.
+    slim: chrome::SlimRail,
     /// The light behind the window: the one it has, and the one it is leaving.
     light: chrome::Light,
     /// The known folder the active pane's folder is in, which colors the light.
@@ -338,6 +340,7 @@ impl Workspace {
             command_bar,
             sidebar_width: SIDEBAR_START,
             sidebar_drag: None,
+            slim: chrome::SlimRail::default(),
             light: chrome::Light::default(),
             frame: Frame::USUAL,
             known_place: KnownPlace::default(),

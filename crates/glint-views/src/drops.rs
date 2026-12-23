@@ -4,6 +4,7 @@
 //! says what the drop does, by File Explorer's rule). Glint's drop target (`platform::dragdrop`) shows Windows' cursor and
 //! drag picture; this module turns its events into GPUI's, and carries the view's answer back.
 
+use crate::components::slim;
 use crate::explorer::DropAction;
 use crate::platform::dragdrop::{
     Answer, DropAnswers, DropEffect, DropEvent, DropPlace, Under, drive_of_all, effect_for,
@@ -56,13 +57,13 @@ pub fn cover(bounds: Option<Bounds<Pixels>>, cx: &mut App) {
     }
 }
 
-/// Whether the files that are dragged are over the element that hears `event`, with nothing over it there that takes
-/// them ([`cover`]): only then does it light and answer.
+/// Whether the files that are dragged are over the element beside the sidebar that hears `event`, with nothing over it there
+/// that takes them ([`cover`], or a sidebar that opens on hover): only then does it light and answer.
 #[must_use]
 pub fn are_over(event: &DragMoveEvent<ExternalPaths>, cx: &App) -> bool {
     let at = event.event.position;
     let covered = cx.try_global::<FolderDrag>().and_then(|drag| drag.covered);
-    event.bounds.contains(&at) && !covered.is_some_and(|bounds| bounds.contains(&at))
+    slim::is_at(None, event.bounds, at, cx) && !covered.is_some_and(|bounds| bounds.contains(&at))
 }
 
 /// A drag of `files` has come over a window: whether they are folders is found out off the UI thread, as a share that is

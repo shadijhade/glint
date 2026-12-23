@@ -42,7 +42,7 @@ pub use cover::Cover;
 #[cfg(test)]
 pub(crate) use cover::is_covered;
 pub use frame::{EntryEvent, EntryView, Place};
-pub use pane::{PreviewPane, is_in_sidebar, move_pane, should_show, toggle as toggle_pane};
+pub use pane::{PreviewPane, can_move, is_in_sidebar, move_pane, should_show, toggle as toggle_pane};
 pub use shell::unblocked;
 
 /// A line of a file to show in its preview: a search's matching line that was pressed in the list. The text

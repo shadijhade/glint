@@ -10,9 +10,9 @@
 //!
 //! [`actions::EditSidebar`]: crate::actions::EditSidebar
 
-use super::draw::{Command, title_gap};
+use super::draw::{Command, Look, title_gap};
 use super::order::Movable;
-use super::rows::{Edit, Place, Row};
+use super::rows::{Edit, Row};
 use super::{Sidebar, hidden, ring, row_name, row_pad};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
@@ -27,6 +27,12 @@ impl Sidebar {
     pub fn edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus, cx);
         self.set_editing(true, cx);
+    }
+
+    /// Whether the sidebar is being edited.
+    #[must_use]
+    pub fn is_edited(&self) -> bool {
+        self.editing
     }
 
     /// Edits the sidebar, or ends that.
@@ -91,7 +97,7 @@ impl Sidebar {
         ix: usize,
         edit: &Edit,
         t: &Tokens,
-        focused: bool,
+        look: Look,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let name = SharedString::from(row_name(&edit.row));
@@ -114,7 +120,7 @@ impl Sidebar {
             .items_center()
             .rounded(theme::size::RADIUS_ROW)
             .border_1()
-            .border_color(ring(t, focused))
+            .border_color(ring(t, look.focused))
             .hover(move |s| s.bg(accent))
             .when(edit.part.is_some(), |row| {
                 row.cursor_pointer()
@@ -141,15 +147,14 @@ impl Sidebar {
         let faded = |el: Div| el.when(!edit.shown, |el| el.opacity(FADED));
         match &*edit.row {
             Row::Place(place) => {
-                let (gap, sides) = if tile { (1., 1.) } else { (2.5, 2.) };
-                let row = row
-                    .gap(space(gap))
-                    .px(space(sides))
-                    .py(row_pad())
-                    .when(place.gutter && !tile, |row| row.ps(6.))
-                    .child(faded(self.picture(place, t, cx)))
-                    .child(faded(words))
-                    .child(signs);
+                let mut along = Self::along_place(place);
+                if tile {
+                    // The signs stand beside its name as well.
+                    along.gap = 1.;
+                }
+                let picture = faded(self.glyph_art(place, theme::rem_size(cx) * 1.125, false, t, cx));
+                let words = [faded(words).into_any_element(), signs.into_any_element()];
+                let row = along.lay(row.py(row_pad()), look.slim, picture, words, cx);
                 let row = Self::dragged_by(row, &edit.row);
                 div().w_full().pb(space(0.25)).child(row).into_any_element()
             }
@@ -171,19 +176,15 @@ impl Sidebar {
         }
     }
 
-    fn picture(&self, place: &Place, t: &Tokens, cx: &App) -> Div {
-        self.glyph_art(place, theme::rem_size(cx) * 1.125, false, t, cx)
-    }
-
     /// The last row of the edit, while there is something to put back.
-    pub(super) fn draw_reset(ix: usize, t: &Tokens, focused: bool, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn draw_reset(ix: usize, t: &Tokens, look: Look, cx: &mut Context<Self>) -> AnyElement {
         let command = Command {
             id: "reset",
             sign: IconName::RotateCcw,
             label: t!("Reset"),
             name: t!("Reset"),
         };
-        let reset = Self::draw_command(ix, command, t, focused, cx);
+        let reset = Self::draw_command(ix, command, t, look, cx);
         // Apart from the last section, which it isn't of.
         div().w_full().pt(title_gap(false)).child(reset).into_any_element()
     }

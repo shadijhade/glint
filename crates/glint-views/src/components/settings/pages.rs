@@ -836,6 +836,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Expand the sidebar on hover"),
+        "collapse collapsed auto hide autohide strip icons narrow slim compact navigation pane rail",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Folders in the sidebar"),
         "tree navigation pane sidebar",
     ),

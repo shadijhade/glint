@@ -25,6 +25,7 @@ use std::sync::Mutex;
 mod edit;
 mod groups;
 mod order;
+mod slim;
 
 const HOME: &str = "C:\\Users\\me";
 const DOCS: &str = "C:\\Users\\me\\Documents";

@@ -1,10 +1,12 @@
 //! The pinned groups in the sidebar: several folders tiled in one tab, kept under Pinned. A click opens them all as they
 //! were left, or brings their tab in front when they are open.
 
+use super::draw::Look;
 use super::rows::{self, Group};
 use super::{Sidebar, hidden, ring, row_pad, shown_here};
 use crate::components::menus::{Entry, Node};
 use crate::components::mosaic::miniature::as_icon;
+use crate::components::slim::{self, Along};
 use crate::components::tab_strip::{menu as tab_menu, names_drawn};
 use crate::kit::prelude::*;
 use crate::{explorer, i18n, t, theme};
@@ -88,13 +90,7 @@ pub(super) fn front(explorer: &explorer::Explorer) -> Option<&str> {
 
 impl Sidebar {
     /// The row of a pinned group: how it is laid out in small, and its name.
-    pub(super) fn draw_group(
-        ix: usize,
-        group: &Group,
-        t: &Tokens,
-        focused: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    pub(super) fn draw_group(ix: usize, group: &Group, t: &Tokens, look: Look, cx: &mut Context<Self>) -> AnyElement {
         let (accent, pressed, foreground) = (t.accent, t.pressed, t.foreground);
         let name = SharedString::from(group.name.clone());
         let button = row_start()
@@ -105,10 +101,7 @@ impl Sidebar {
             .aria_selected(group.active)
             .test_support()
             .w_full()
-            .gap(space(2.5))
-            .px(space(2.))
             .py(row_pad())
-            .when(group.gutter, |row| row.ps(6.))
             .rounded(theme::size::RADIUS_ROW)
             .border_1()
             .cursor_pointer()
@@ -118,18 +111,19 @@ impl Sidebar {
             .when(group.active, |d| {
                 shown_here(d, cx).text_color(foreground).font_weight(FontWeight::MEDIUM)
             })
-            .when(focused || !group.active, |d| d.border_color(ring(t, focused)))
+            .when(look.focused || !group.active, |d| d.border_color(ring(t, look.focused)))
             .on_click(cx.listener(move |this, _, window, cx| this.click(ix, window, cx)))
             .on_mouse_up(MouseButton::Right, Self::menu_at(ix, cx))
-            .tooltip(tab_menu::tip(SharedString::from(group.detail.clone())))
-            .child(as_icon(
-                &group.laid,
-                None,
-                theme::rem_size(cx) * 1.125,
-                group.active,
-                cx,
-            ))
-            .child(div().flex_1().min_w_0().truncate().child(group.shown.clone()));
+            .tooltip(tab_menu::tip(SharedString::from(group.detail.clone())));
+        let along = Along {
+            start: if group.gutter { slim::GUTTER } else { 2. },
+            icon: 4.5,
+            gap: 2.5,
+            end: 2.,
+        };
+        let picture = as_icon(&group.laid, None, theme::rem_size(cx) * 1.125, group.active, cx);
+        let words = div().flex_1().min_w_0().truncate().child(group.shown.clone());
+        let button = along.lay(button, look.slim, picture, [words.into_any_element()], cx);
         let button = Self::hop(button, ix, name, cx);
         div().w_full().pb(space(0.25)).child(button).into_any_element()
     }

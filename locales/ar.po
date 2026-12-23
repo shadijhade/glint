@@ -6672,6 +6672,7 @@ msgid "Resume"
 msgstr "استئناف"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Pause"
 msgstr "إيقاف مؤقت"
@@ -8038,6 +8039,7 @@ msgid "Code"
 msgstr "شيفرة"
 
 #: crates/glint-views/src/components/menus/custom.rs
+#: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Play"
 msgstr "تشغيل"
@@ -9020,12 +9022,12 @@ msgid "Flat view: every file in this folder and its subfolders as one list"
 msgstr "العرض المسطّح: كل ملفات هذا المجلد ومجلداته الفرعية في قائمة واحدة"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Hide preview pane"
-msgstr "إخفاء جزء المعاينة"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show preview pane"
 msgstr "إظهار جزء المعاينة"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Hide preview pane"
+msgstr "إخفاء جزء المعاينة"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
@@ -11783,6 +11785,19 @@ msgstr "الشبكة"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Expand the sidebar on hover"
+msgstr "توسيع الشريط الجانبي عند تمرير المؤشر فوقه"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A strip of icons until the pointer is on it, so the files have more room. "
+"Quick access is a list then, and the preview is beside the files"
+msgstr ""
+"يبقى شريطًا من الأيقونات حتى يمر المؤشر فوقه، فيتسع المكان للملفات. ويكون "
+"الوصول السريع عندها قائمة، والمعاينة بجانب الملفات"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Folders in the sidebar"
 msgstr "المجلدات في الشريط الجانبي"
 
@@ -11892,12 +11907,6 @@ msgid "Where the preview pane is"
 msgstr "مكان جزء المعاينة"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid ""
-"In the sidebar it keeps its place under the folders, and the files have the "
-"whole width"
-msgstr "في الشريط الجانبي يبقى في مكانه أسفل المجلدات، وتأخذ الملفات العرض كله"
-
-#: crates/glint-views/src/components/settings/files.rs
 msgid "Beside the files"
 msgstr "بجانب الملفات"
 
@@ -11994,6 +12003,16 @@ msgstr "الحذف"
 #: crates/glint-views/src/components/settings/files.rs
 msgid "File Explorer"
 msgstr "مستكشف الملفات"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Beside the files for as long as the sidebar expands on hover"
+msgstr "بجانب الملفات ما دام الشريط الجانبي يتوسع عند تمرير المؤشر فوقه"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In the sidebar it keeps its place under the folders, and the files have the "
+"whole width"
+msgstr "في الشريط الجانبي يبقى في مكانه أسفل المجلدات، وتأخذ الملفات العرض كله"
 
 #: crates/glint-views/src/components/settings/frame.rs
 msgid "Settings sections"

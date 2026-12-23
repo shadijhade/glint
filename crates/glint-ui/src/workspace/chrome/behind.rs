@@ -5,7 +5,7 @@ use crate::components::{menus, wallpaper};
 use crate::kit::parts::{self, Part};
 use crate::kit::prelude::*;
 use crate::theme::{self, Region};
-use crate::workspace::{LIGHT_TURNS_IN, Workspace};
+use crate::workspace::{LIGHT_TURNS_IN, TITLE_BAR_HEIGHT, Workspace};
 use crate::{explorer, state};
 use glint_model::style::{GlowFrom, SheetShape, StickOn};
 use std::time::Instant;
@@ -88,21 +88,40 @@ impl Workspace {
             .children(scene)
             .children(pattern)
             .children(weather)
-            .children(self.rail_ground(cx))
+            .children(self.rail_ground(window, cx))
             .children(stuck)
     }
 
     /// The sidebar's own color, where it has one: from the window's top to its foot, under the start of the title bar too.
     /// On a card of its own the card has it.
-    fn rail_ground(&self, cx: &App) -> Option<impl IntoElement + use<>> {
+    fn rail_ground(&self, window: &Window, cx: &App) -> Option<Div> {
         Self::rail_stands_apart(cx).then(|| {
             let ground = Region::Rail.within(|| theme::tokens(cx).ground);
-            let rail = div().absolute().top_0().bottom_0().w(self.sidebar_width).bg(ground);
-            if Self::rail_is_right(cx) {
-                rail.right_0()
-            } else {
-                rail.left_0()
-            }
+            let at_edge = |part: Div| {
+                let part = part.absolute();
+                if Self::rail_is_right(cx) {
+                    part.right_0()
+                } else {
+                    part.left_0()
+                }
+            };
+            let whole = || at_edge(div()).w(self.sidebar_width).bg(ground);
+            let Some(slim) = self.slim_now() else {
+                return whole().top_0().bottom_0();
+            };
+            // What is uncovered of it: beside the title bar's content its strip, and under that all that is over the files.
+            let tall = window.viewport_size().height;
+            let part = |wide: Pixels, from: Pixels, to: Pixels| {
+                at_edge(div())
+                    .top(from)
+                    .w(wide)
+                    .h(to - from)
+                    .overflow_hidden()
+                    .child(whole().top(-from).h(tall))
+            };
+            layer()
+                .child(part(slim.strip, px(0.), TITLE_BAR_HEIGHT))
+                .child(part(slim.now, TITLE_BAR_HEIGHT, tall))
         })
     }
 

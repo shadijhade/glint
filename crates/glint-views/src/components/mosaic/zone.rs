@@ -2,6 +2,7 @@
 
 use super::MosaicHand;
 use crate::components::sidebar::{self, DraggedPlace};
+use crate::components::slim;
 use crate::components::tab_strip::{self, DraggedTab};
 use crate::explorer;
 use crate::kit::prelude::*;
@@ -22,10 +23,10 @@ impl TileZone {
     }
 
     /// Lights the place that what is dragged would land in, or none outside the panes and where it can't land.
-    fn held_over<T>(hand: &MosaicHand, event: &DragMoveEvent<T>, lands: bool, window: &mut Window) {
+    fn held_over<T>(hand: &MosaicHand, event: &DragMoveEvent<T>, lands: bool, window: &mut Window, cx: &App) {
         let at = event.event.position;
         let spot = Some(at)
-            .filter(|at| lands && event.bounds.contains(at))
+            .filter(|at| lands && slim::is_at(None, event.bounds, *at, cx))
             .and_then(|at| hand.spot_at(at));
         if hand.visit(spot) {
             window.refresh();
@@ -52,7 +53,7 @@ impl RenderOnce for TileZone {
                 let id = event.drag(cx).id;
                 let explorer = explorer::explorer(cx).read(cx);
                 let own = explorer.set_of(id).is_some() && explorer.lead_of(explorer.active_tab_id()) == id;
-                Self::held_over(&tab_over, event, !own, window);
+                Self::held_over(&tab_over, event, !own, window, cx);
             })
             .on_drop(move |dragged: &DraggedTab, _, cx| {
                 tab_strip::drop_taken();
@@ -63,7 +64,7 @@ impl RenderOnce for TileZone {
             })
             .on_drag_move(move |event: &DragMoveEvent<DraggedPlace>, window, cx| {
                 let lands = event.drag(cx).folder().is_some();
-                Self::held_over(&place_over, event, lands, window);
+                Self::held_over(&place_over, event, lands, window, cx);
             })
             .on_drop(move |dragged: &DraggedPlace, _, cx| {
                 if let Some((spot, folder)) = place_lands.visit_lands().zip(dragged.folder().cloned()) {

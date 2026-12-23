@@ -6532,6 +6532,7 @@ msgid "Resume"
 msgstr "Reanudar"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Pause"
 msgstr "Pausar"
@@ -7841,6 +7842,7 @@ msgid "Code"
 msgstr "Código"
 
 #: crates/glint-views/src/components/menus/custom.rs
+#: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Play"
 msgstr "Reproducir"
@@ -8701,12 +8703,12 @@ msgstr ""
 "sola lista"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Hide preview pane"
-msgstr "Ocultar panel de vista previa"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show preview pane"
 msgstr "Mostrar panel de vista previa"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Hide preview pane"
+msgstr "Ocultar panel de vista previa"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
@@ -11250,6 +11252,20 @@ msgstr "La cuadrícula"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Expand the sidebar on hover"
+msgstr "Desplegar la barra lateral al pasar el puntero"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A strip of icons until the pointer is on it, so the files have more room. "
+"Quick access is a list then, and the preview is beside the files"
+msgstr ""
+"Una tira de iconos hasta que el puntero está encima, para dejar más espacio "
+"a los archivos. Acceso rápido pasa a ser una lista y la vista previa queda "
+"junto a los archivos"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Folders in the sidebar"
 msgstr "Carpetas en la barra lateral"
 
@@ -11358,14 +11374,6 @@ msgid "Where the preview pane is"
 msgstr "Dónde está el panel de vista previa"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid ""
-"In the sidebar it keeps its place under the folders, and the files have the "
-"whole width"
-msgstr ""
-"En la barra lateral mantiene su sitio bajo las carpetas, y los archivos "
-"ocupan todo el ancho"
-
-#: crates/glint-views/src/components/settings/files.rs
 msgid "Beside the files"
 msgstr "Junto a los archivos"
 
@@ -11465,6 +11473,20 @@ msgstr "Eliminar"
 #: crates/glint-views/src/components/settings/files.rs
 msgid "File Explorer"
 msgstr "Explorador de archivos"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Beside the files for as long as the sidebar expands on hover"
+msgstr ""
+"Junto a los archivos mientras la barra lateral se despliegue al pasar el "
+"puntero"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In the sidebar it keeps its place under the folders, and the files have the "
+"whole width"
+msgstr ""
+"En la barra lateral mantiene su sitio bajo las carpetas, y los archivos "
+"ocupan todo el ancho"
 
 #: crates/glint-views/src/components/settings/frame.rs
 msgid "Settings sections"

@@ -256,6 +256,17 @@ fn the_sidebars_cloud_drives_are_off_and_kept_once_they_were_chosen() {
 }
 
 #[test]
+fn a_sidebar_that_opens_on_hover_is_off_and_kept_once_it_was_chosen() {
+    let mut state = AppState::default();
+    assert!(!state.settings.rail.opens_on_hover);
+    assert!(!persisted_json(&state).unwrap().contains("sidebarOpensOnHover"));
+    state.settings.rail.opens_on_hover = true;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""sidebarOpensOnHover":true"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn hiding_the_tray_icon_is_kept_once_it_was_chosen() {
     let mut state = AppState::default();
     assert!(!persisted_json(&state).unwrap().contains("hideTrayIcon"));

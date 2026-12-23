@@ -14,6 +14,7 @@
 
 use super::rows::{Line, Row};
 use super::{Sidebar, pins, row_name};
+use crate::components::slim;
 use crate::kit::prelude::*;
 use crate::{state, theme};
 use glint_model::location::Location;
@@ -269,7 +270,8 @@ impl Sidebar {
     /// A title or a pinned place is dragged over the list: shows where it would land.
     pub(super) fn reorder_over(&mut self, event: &DragMoveEvent<DraggedPlace>, _: &mut Window, cx: &mut Context<Self>) {
         let at = event.event.position;
-        let what = event.drag(cx).what.clone().filter(|_| event.bounds.contains(&at));
+        let over = slim::is_at(self.slim.get(), event.bounds, at, cx);
+        let what = event.drag(cx).what.clone().filter(|_| over);
         let landing = what.and_then(|what| self.landing(&what, at));
         if self.landing != landing {
             self.landing = landing;

@@ -14,10 +14,10 @@ use glint_model::rank::Visit;
 use glint_model::store::{
     Accent, AppSettings, AppState, Backdrop, CleanupSettings, CloudSettings, ColumnWidths, CompareSettings,
     FileOpSettings, FolderSettings, FolderView, FontSize, GridSettings, HistoryItem, InterfaceSize, ListSettings,
-    MatchOptions, Mode, OrderedMap, PanesSettings, PreviewPlace, PreviewSettings, QuickLookSettings, RemoteConnection,
-    SavedSearch, SearchOptions, Session, SessionPane, Settings, SidebarSettings, StartFolder, StartupSettings,
-    StripSettings, TabScroll, TextSearchSettings, TextWeight, Theme, TransferSettings, TraySettings, ViewMode,
-    Workspace, parse_persisted, persisted_json,
+    MatchOptions, Mode, OrderedMap, PanesSettings, PreviewPlace, PreviewSettings, QuickLookSettings, RailSettings,
+    RemoteConnection, SavedSearch, SearchOptions, Session, SessionPane, Settings, SidebarSettings, StartFolder,
+    StartupSettings, StripSettings, TabScroll, TextSearchSettings, TextWeight, Theme, TransferSettings, TraySettings,
+    ViewMode, Workspace, parse_persisted, persisted_json,
 };
 use glint_model::{Location, Place};
 use serde::{Deserialize, Serialize};
@@ -218,6 +218,7 @@ fn expected() -> AppState {
             },
             // Newer than the file.
             clouds: CloudSettings::default(),
+            rail: RailSettings::default(),
             transfers: TransferSettings { fast: true },
             file_ops: FileOpSettings {
                 copy_queue: true,

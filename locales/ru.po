@@ -6620,6 +6620,7 @@ msgid "Resume"
 msgstr "Продолжить"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Pause"
 msgstr "Приостановить"
@@ -7962,6 +7963,7 @@ msgid "Code"
 msgstr "Код"
 
 #: crates/glint-views/src/components/menus/custom.rs
+#: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Play"
 msgstr "Воспроизвести"
@@ -8884,12 +8886,12 @@ msgid "Flat view: every file in this folder and its subfolders as one list"
 msgstr "Плоский вид: все файлы в этой папке и её подпапках одним списком"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Hide preview pane"
-msgstr "Скрыть панель предпросмотра"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show preview pane"
 msgstr "Показать панель предпросмотра"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Hide preview pane"
+msgstr "Скрыть панель предпросмотра"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
@@ -11557,6 +11559,20 @@ msgstr "Сетка"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Expand the sidebar on hover"
+msgstr "Раскрывать боковую панель при наведении"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"A strip of icons until the pointer is on it, so the files have more room. "
+"Quick access is a list then, and the preview is beside the files"
+msgstr ""
+"Узкая полоса значков, пока на неё не наведён указатель: так у файлов больше "
+"места. Быстрый доступ при этом показан списком, а предпросмотр — рядом с "
+"файлами"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Folders in the sidebar"
 msgstr "Папки на боковой панели"
 
@@ -11666,13 +11682,6 @@ msgid "Where the preview pane is"
 msgstr "Где находится панель предпросмотра"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid ""
-"In the sidebar it keeps its place under the folders, and the files have the "
-"whole width"
-msgstr ""
-"На боковой панели она остаётся под папками, а файлы занимают всю ширину"
-
-#: crates/glint-views/src/components/settings/files.rs
 msgid "Beside the files"
 msgstr "Рядом с файлами"
 
@@ -11770,6 +11779,17 @@ msgstr "Удаление"
 #: crates/glint-views/src/components/settings/files.rs
 msgid "File Explorer"
 msgstr "Проводник"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Beside the files for as long as the sidebar expands on hover"
+msgstr "Рядом с файлами, пока боковая панель раскрывается при наведении"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"In the sidebar it keeps its place under the folders, and the files have the "
+"whole width"
+msgstr ""
+"На боковой панели она остаётся под папками, а файлы занимают всю ширину"
 
 #: crates/glint-views/src/components/settings/frame.rs
 msgid "Settings sections"

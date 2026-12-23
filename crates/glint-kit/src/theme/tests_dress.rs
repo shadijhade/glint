@@ -370,3 +370,33 @@ fn what_floats_has_the_shadow_that_was_chosen(cx: &mut gpui_kit::TestAppContext)
         assert!(reach(&hard.0) < 0.5 && reach(&hard.1) < 0.5 && hard.0.len() == 1);
     });
 }
+
+/// Where the window is seen through what floats, the shadow is beside it and nowhere under it.
+#[gpui_kit::test]
+fn a_shadow_that_is_beside_a_thing_alone_is_as_deep_as_one_round_it(cx: &mut gpui_kit::TestAppContext) {
+    let _guard = crate::testing::lock();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        let mut cast = |depth, left| {
+            wear(
+                cx,
+                Style {
+                    depth,
+                    ..Style::default()
+                },
+            );
+            elevation::cast(left, cx)
+        };
+        let reach = |of: &[(Pixels, gpui_kit::Background)]| of.iter().map(|one| f32::from(one.0)).fold(0., f32::max);
+        for left in [true, false] {
+            assert_eq!(cast(Depth::None, left), []);
+            let (soft, deep) = (cast(Depth::Soft, left), cast(Depth::Deep, left));
+            assert!(reach(&soft) > 0. && reach(&deep) > reach(&soft));
+        }
+        // A print's shadow falls to the right, and is as sharp as the print.
+        assert_eq!(cast(Depth::Hard, true), []);
+        let hard = cast(Depth::Hard, false);
+        let ink = tokens(cx).foreground;
+        assert_eq!(hard, [(px(4.), ink.into())]);
+    });
+}

@@ -13,10 +13,13 @@ mod keys;
 #[cfg(test)]
 mod tests;
 
-use self::commands::{Closed, Command, History, Inputs, Kind, Listing, Look, Panes, Run, Selection, Tiles, View};
+use self::commands::{
+    Closed, Command, History, Inputs, Kind, Listing, Look, Panes, Preview, Run, Selection, Tiles, View,
+};
 use self::keys::{PaletteAccept, PaletteCancel, PaletteDown, PaletteKeep, PaletteUp};
 use crate::aware::{self, Aware};
 use crate::components::command_bar::Facts;
+use crate::components::preview;
 use crate::components::tab_strip::glyph_at;
 use crate::explorer::{Explorer, NavOptions, explorer};
 use crate::keep::Keep;
@@ -621,7 +624,7 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
         }),
         // The files are rewritten in their place, and Undo is offered in a notification over the window.
         Run::ToUtf8(paths) => window.defer(cx, move |window, cx| {
-            crate::components::preview::text::convert_to_utf8(paths, None, window, cx).detach();
+            preview::text::convert_to_utf8(paths, None, window, cx).detach();
         }),
     }
 }
@@ -738,7 +741,11 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
             .collect(),
         look: Look {
             show_hidden: settings.show_hidden,
-            preview: settings.preview.show_preview_pane.then_some(settings.preview_place),
+            preview: match settings.preview.show_preview_pane {
+                false => Preview::Hidden,
+                true if preview::can_move(cx) => Preview::At(settings.preview_place),
+                true => Preview::Kept,
+            },
             dark: theme::tokens(cx).dark,
             wallpaper: (!settings.wallpaper.pictures.is_empty()).then_some(settings.wallpaper.on),
             wallpapers: crate::components::wallpaper::showing(cx).is_some_and(|showing| showing.of > 1),

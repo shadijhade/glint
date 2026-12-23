@@ -53,6 +53,36 @@ fn a_dependent_switch_is_disabled_until_what_it_needs_is_on(cx: &mut TestAppCont
     visual.update(|_, cx| state::update(cx, |s| s.startup.start_with_windows = true));
 }
 
+/// A sidebar that expands on hover has no tiles and no preview in it. What the settings for those were is kept for a sidebar
+/// that stays open.
+#[gpui_kit::test]
+fn the_sidebar_expands_on_hover_by_a_switch_and_what_that_overrules_waits(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    go_to(&mut visual, "files");
+    let (switch, tiles) = (
+        "settings-switch-sidebar-opens-on-hover",
+        "settings-switch-sidebar-tiles",
+    );
+    reveal(&mut visual, &view, switch);
+    let before = settings(&mut visual);
+    assert!(!before.rail.opens_on_hover, "it is off until it is asked for");
+    assert_eq!(disabled(&mut visual, tiles), Some(false));
+    assert!(files::where_the_preview_is(&before).contains("under the folders"));
+    click(&mut visual, switch);
+    let after = settings(&mut visual);
+    assert!(after.rail.opens_on_hover);
+    assert_eq!(disabled(&mut visual, tiles), Some(true));
+    assert!(files::where_the_preview_is(&after).contains("Beside the files"));
+    assert_eq!(
+        (after.sidebar.sidebar_tiles, after.preview_place),
+        (before.sidebar.sidebar_tiles, before.preview_place)
+    );
+    click(&mut visual, switch);
+    assert_eq!(settings(&mut visual), before);
+}
+
 /// Nothing on the PC starts a portable copy: Start with Windows shows off, whatever its settings came with, and says why.
 #[gpui_kit::test]
 fn a_portable_copy_cant_start_with_windows(cx: &mut TestAppContext) {

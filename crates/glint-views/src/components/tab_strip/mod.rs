@@ -20,6 +20,7 @@ use crate::components::pane_head::SheetTop;
 use crate::components::peek_card::PeekHost;
 use crate::components::places::KnownPlace;
 use crate::components::sidebar;
+use crate::components::slim::{self, SlimCell};
 use crate::components::this_pc::drive_title;
 use crate::explorer::{self, DriveKind, Explorer, Tab, TabId, TabSet};
 use crate::kit::joined::JoinedTabs;
@@ -571,6 +572,7 @@ pub struct TabStrip {
     under: Vec<SheetTop>,
     /// The places the shown folders are in.
     places: [KnownPlace; 2],
+    slim: SlimCell,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -604,8 +606,15 @@ impl TabStrip {
             joined: JoinedTabs::default(),
             under: Vec::new(),
             places: Default::default(),
+            slim: SlimCell::default(),
             _subscriptions: subscriptions,
         }
+    }
+
+    /// Where the window says how far open the sidebar is that the tabs are in, where it opens on hover.
+    #[must_use]
+    pub fn slim(&self) -> &SlimCell {
+        &self.slim
     }
 
     /// What to draw, from the explorer; also makes the scroll handles and focus handles it needs.
@@ -844,9 +853,13 @@ impl TabStrip {
     pub fn takes_panes(strip: &Entity<Self>, rail: Stateful<Div>) -> Stateful<Div> {
         let (over, lands) = (strip.downgrade(), strip.downgrade());
         rail.on_drag_move(move |event: &DragMoveEvent<Carried>, _, cx| {
-            let at = Some(event.event.position).filter(|at| event.bounds.contains(at));
+            let (at, bounds) = (event.event.position, event.bounds);
             let pane = event.drag(cx).pane;
-            over.update(cx, |strip, cx| strip.pane_over(pane, at, cx)).ok();
+            over.update(cx, |strip, cx| {
+                let at = Some(at).filter(|at| slim::is_at(strip.slim.get(), bounds, *at, cx));
+                strip.pane_over(pane, at, cx);
+            })
+            .ok();
         })
         .on_drop(move |carried: &Carried, _, cx| {
             lands.update(cx, |strip, cx| strip.drop_pane(carried.pane, cx)).ok();

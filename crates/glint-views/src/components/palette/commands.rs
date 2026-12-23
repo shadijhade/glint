@@ -282,13 +282,25 @@ pub struct Panes {
     pub uneven: bool,
 }
 
+/// Where the preview pane is shown.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Preview {
+    /// It is hidden.
+    #[default]
+    Hidden,
+    /// In one of its two places.
+    At(PreviewPlace),
+    /// Beside the files, and with no other place to go to.
+    Kept,
+}
+
 /// The settings that change what is offered.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Look {
     /// Hidden items are shown.
     pub show_hidden: bool,
-    /// Where the preview pane is shown; none while it is hidden.
-    pub preview: Option<PreviewPlace>,
+    /// Where the preview pane is.
+    pub preview: Preview,
     /// The dark theme is showing.
     pub dark: bool,
     /// Whether Glint's wallpaper is on; none while no picture is chosen for it.
