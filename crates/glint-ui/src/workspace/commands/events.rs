@@ -19,6 +19,7 @@ use crate::platform::{haptics, secondary};
 use crate::workspace::{MAIN, Workspace};
 use crate::{actions, components, core_bridge, dialogs, explorer, state, t};
 use glint_core::file_lego::SingleCheckResult;
+use glint_model::file_lego::LegoAction;
 use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text};
 use std::path::PathBuf;
@@ -280,13 +281,12 @@ impl Workspace {
     }
 
     /// Executes a contextual file-on-file drop recipe ("File Lego").
-    fn run_file_lego(recipe: glint_model::file_lego::LegoRecipe, window: &mut Window, cx: &mut App) {
-        use glint_model::file_lego::LegoAction;
+    fn run_file_lego(recipe: LegoAction, window: &mut Window, cx: &mut App) {
         haptics::trigger(
             HapticCue::BasketSnap,
             state::try_settings(cx).is_none_or(|s| s.app.haptics),
         );
-        match recipe.action {
+        match recipe {
             LegoAction::CompareFiles { left, right } => {
                 // The compare dialog holds its two sides as text.
                 dialogs::compare_files::open(window, cx, into_text(left), into_text(right));

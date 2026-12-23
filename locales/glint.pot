@@ -7076,8 +7076,17 @@ msgstr ""
 msgid "Group by"
 msgstr ""
 
+#. said beside files held over an archive, such as "photos.zip".
 #: crates/glint-views/src/components/file_list/lego.rs
-msgid "{verb} → {name}"
+msgid "Add to “{name}”"
+msgstr ""
+
+#: crates/glint-views/src/components/file_list/lego.rs
+msgid "Compare with “{name}”"
+msgstr ""
+
+#: crates/glint-views/src/components/file_list/lego.rs
+msgid "Check “{file}” against “{sums}”"
 msgstr ""
 
 #: crates/glint-views/src/components/file_list/lego.rs

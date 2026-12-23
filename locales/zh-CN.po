@@ -7086,9 +7086,18 @@ msgstr "再次与其他 {kind} 文件夹一样"
 msgid "Group by"
 msgstr "分组方式"
 
+#. said beside files held over an archive, such as "photos.zip".
 #: crates/glint-views/src/components/file_list/lego.rs
-msgid "{verb} → {name}"
-msgstr "{verb} → {name}"
+msgid "Add to “{name}”"
+msgstr "添加到“{name}”"
+
+#: crates/glint-views/src/components/file_list/lego.rs
+msgid "Compare with “{name}”"
+msgstr "与“{name}”比较"
+
+#: crates/glint-views/src/components/file_list/lego.rs
+msgid "Check “{file}” against “{sums}”"
+msgstr "用“{sums}”校验“{file}”"
 
 #: crates/glint-views/src/components/file_list/lego.rs
 msgid "Getting ready to combine"
@@ -18158,6 +18167,9 @@ msgstr "已将“{name}”从“最近”移除"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "已将 {what} 从“最近”移除"
+
+#~ msgid "{verb} → {name}"
+#~ msgstr "{verb} → {name}"
 
 #~ msgid "Theme, colors, and the font, size and weight of text"
 #~ msgstr "主题、颜色，以及文本的字体、大小和粗细"

@@ -9,6 +9,7 @@ use crate::testing::{self, under};
 use glint_model::columns::ColumnId;
 use glint_model::entries::{RawEntry, SortKey, attr, with_details};
 use glint_model::file_dialog::FileKind;
+use glint_model::file_lego::LegoAction;
 use glint_model::groups::GroupBy;
 use glint_model::num::nearest_f64;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
@@ -3482,12 +3483,12 @@ fn file_lego_hover_dwell_lights_target_and_emits_compare(cx: &mut TestAppContext
 
     let answer = answers.get();
     assert!(
-        matches!(&answer, Answer::Accept(u) if u.copy == "Compare with a.txt"),
-        "expected Compare with a.txt, got {answer:?}"
+        matches!(&answer, Answer::Accept(u) if u.copy == "Compare with “a.txt”"),
+        "expected Compare with “a.txt”, got {answer:?}"
     );
     assert_eq!(
         ui.frame_of().drop_pill,
-        Some((PathBuf::from("C:\\notes\\a.txt"), "Compare with a.txt".to_string()))
+        Some((PathBuf::from("C:\\notes\\a.txt"), "Compare with “a.txt”".to_string()))
     );
 
     // Dropping executes the File Lego event rather than regular file copy.
@@ -3501,10 +3502,11 @@ fn file_lego_hover_dwell_lights_target_and_emits_compare(cx: &mut TestAppContext
         },
     );
     ui.frame();
-    assert!(ui.events().iter().any(|ev| matches!(
-        ev,
-        FileListEvent::FileLego(r) if r.verb == "Compare"
-    )));
+    assert!(
+        ui.events()
+            .iter()
+            .any(|ev| matches!(ev, FileListEvent::FileLego(LegoAction::CompareFiles { .. })))
+    );
 }
 
 #[gpui_kit::test]
@@ -3544,7 +3546,7 @@ fn file_lego_dwell_fills_a_ring_then_arms_with_the_cue_and_names_what_it_fills(c
     ui.frame();
     assert_eq!(lego::SNAPS.with(Cell::get), 1);
     assert_eq!(ui.frame_of().lego_arming, None);
-    let words = "Pack archive → bundle.zip";
+    let words = "Add to “bundle.zip”";
     assert_eq!(
         ui.frame_of().drop_pill,
         Some((PathBuf::from(r"C:\pack\bundle.zip"), words.to_string()))

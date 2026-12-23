@@ -5,9 +5,7 @@
 //! comparison).
 
 use crate::archives::archive_in_path;
-use crate::paths::{
-    base_name, into_text, is_gallery, is_recent, is_recycle_bin, is_shadow_path, parent_path, same_path,
-};
+use crate::paths::{into_text, is_gallery, is_recent, is_recycle_bin, is_shadow_path, parent_path, same_path};
 use std::path::{Path, PathBuf};
 
 /// Deterministic action proposed when dropping file(s) onto another file.
@@ -34,30 +32,6 @@ pub enum LegoAction {
         /// The archive dropped onto.
         target_archive: PathBuf,
     },
-}
-
-/// A matched drop recipe with short verb and user-facing description (used on the drag picture
-/// and hover pill).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LegoRecipe {
-    /// What dropping does.
-    pub action: LegoAction,
-    /// The action's name in English, for the drag picture.
-    pub verb: &'static str,
-    /// A sentence in English naming the files involved, for the hover pill.
-    pub summary: String,
-}
-
-impl LegoRecipe {
-    /// The name of what dropping fills, when the recipe fills one: the archive a pack goes into. Nothing for the
-    /// recipes that open a window or only say a result.
-    #[must_use]
-    pub fn makes(&self) -> Option<String> {
-        match &self.action {
-            LegoAction::PackArchive { target_archive, .. } => Some(base_name(&into_text(target_archive)).to_string()),
-            _ => None,
-        }
-    }
 }
 
 fn ext_lower(path: &Path) -> String {
@@ -141,7 +115,7 @@ fn is_virtual_or_readonly_location(path: &Path) -> bool {
 /// Returns `None` if `target_is_dir`, `sources` is empty, `target_path` is among `sources`, or
 /// the target resides in an archive or a virtual shell location.
 #[must_use]
-pub fn classify_drop(sources: &[PathBuf], target_path: &Path, target_is_dir: bool) -> Option<LegoRecipe> {
+pub fn classify_drop(sources: &[PathBuf], target_path: &Path, target_is_dir: bool) -> Option<LegoAction> {
     if target_is_dir || sources.is_empty() || target_path.as_os_str().is_empty() {
         return None;
     }
@@ -154,47 +128,30 @@ pub fn classify_drop(sources: &[PathBuf], target_path: &Path, target_is_dir: boo
         return None;
     }
 
-    let target_name = base_name(&target_text);
-
     // 2. Single-source pair recipes.
     if sources.len() == 1 {
         let src = sources[0].as_path();
-        // A name for the summary, which is text.
-        let src_text = into_text(src);
-        let src_name = base_name(&src_text);
 
         // 2a. Checksum verification (either direction).
         if is_checksum(target_path) && !is_checksum(src) {
-            return Some(LegoRecipe {
-                action: LegoAction::VerifyChecksum {
-                    file: src.to_path_buf(),
-                    sums_file: target_path.to_path_buf(),
-                },
-                verb: "Verify checksum",
-                summary: format!("Verify {src_name} against {target_name}"),
+            return Some(LegoAction::VerifyChecksum {
+                file: src.to_path_buf(),
+                sums_file: target_path.to_path_buf(),
             });
         }
         if is_checksum(src) && !is_checksum(target_path) {
-            return Some(LegoRecipe {
-                action: LegoAction::VerifyChecksum {
-                    file: target_path.to_path_buf(),
-                    sums_file: src.to_path_buf(),
-                },
-                verb: "Verify checksum",
-                summary: format!("Verify {target_name} against {src_name}"),
+            return Some(LegoAction::VerifyChecksum {
+                file: target_path.to_path_buf(),
+                sums_file: src.to_path_buf(),
             });
         }
     }
 
     // 3. Drop onto `.zip` / `.7z` archive -> pack together beside it.
     if is_packable_archive(target_path) {
-        return Some(LegoRecipe {
-            action: LegoAction::PackArchive {
-                files: sources.to_vec(),
-                target_archive: target_path.to_path_buf(),
-            },
-            verb: "Pack archive",
-            summary: format!("Pack with {target_name}"),
+        return Some(LegoAction::PackArchive {
+            files: sources.to_vec(),
+            target_archive: target_path.to_path_buf(),
         });
     }
 
@@ -204,13 +161,9 @@ pub fn classify_drop(sources: &[PathBuf], target_path: &Path, target_is_dir: boo
         let comparable =
             (is_image(target_path) && is_image(src)) || (is_text_or_code(target_path) && is_text_or_code(src));
         if comparable {
-            return Some(LegoRecipe {
-                action: LegoAction::CompareFiles {
-                    left: target_path.to_path_buf(),
-                    right: src.to_path_buf(),
-                },
-                verb: "Compare",
-                summary: format!("Compare with {target_name}"),
+            return Some(LegoAction::CompareFiles {
+                left: target_path.to_path_buf(),
+                right: src.to_path_buf(),
             });
         }
     }
@@ -234,8 +187,7 @@ mod tests {
             false,
         )
         .unwrap();
-        assert_eq!(sum.verb, "Verify checksum");
-        assert!(matches!(sum.action, LegoAction::VerifyChecksum { .. }));
+        assert!(matches!(sum, LegoAction::VerifyChecksum { .. }));
 
         let pack = classify_drop(
             &sources(&[r"C:\a\notes.txt", r"C:\a\photo.png"]),
@@ -243,32 +195,20 @@ mod tests {
             false,
         )
         .unwrap();
-        assert_eq!(pack.verb, "Pack archive");
-        assert!(matches!(pack.action, LegoAction::PackArchive { .. }));
+        assert!(matches!(pack, LegoAction::PackArchive { .. }));
     }
 
     #[test]
     fn compares_text_or_images_and_rejects_self_or_dirs() {
         let cmp_txt = classify_drop(&sources(&[r"C:\a\v2.rs"]), Path::new(r"C:\a\v1.rs"), false).unwrap();
-        assert_eq!(cmp_txt.verb, "Compare");
+        assert!(matches!(cmp_txt, LegoAction::CompareFiles { .. }));
 
         let cmp_img = classify_drop(&sources(&[r"C:\a\b.webp"]), Path::new(r"C:\a\a.png"), false).unwrap();
-        assert_eq!(cmp_img.verb, "Compare");
+        assert!(matches!(cmp_img, LegoAction::CompareFiles { .. }));
 
         assert!(classify_drop(&sources(&[r"C:\a\a.png"]), Path::new(r"C:\A\a.png"), false).is_none());
         assert!(classify_drop(&sources(&[r"C:\a\a.png"]), Path::new(r"C:\a\folder"), true).is_none());
         assert!(classify_drop(&sources(&[r"C:\a\a.png"]), Path::new(r"C:\a\pack.zip\b.png"), false).is_none());
-    }
-
-    #[test]
-    fn a_pack_names_what_it_fills() {
-        let pack = classify_drop(&sources(&[r"C:\a\notes.txt"]), Path::new(r"C:\a\bundle.zip"), false).unwrap();
-        assert_eq!(pack.makes().as_deref(), Some("bundle.zip"));
-        let compare = classify_drop(&sources(&[r"C:\a\v2.rs"]), Path::new(r"C:\a\v1.rs"), false).unwrap();
-        assert_eq!(compare.makes(), None);
-        // Arabic names keep their letters.
-        let arabic = classify_drop(&sources(&[r"C:\v\ملاحظات.txt"]), Path::new(r"C:\v\أرشيف.zip"), false).unwrap();
-        assert_eq!(arabic.makes().as_deref(), Some("أرشيف.zip"));
     }
 
     #[cfg(windows)]
@@ -281,7 +221,7 @@ mod tests {
         let path = PathBuf::from(name);
         let recipe = classify_drop(std::slice::from_ref(&path), Path::new(r"C:\a\bundle.zip"), false).unwrap();
         assert_eq!(
-            recipe.action,
+            recipe,
             LegoAction::PackArchive {
                 files: vec![path],
                 target_archive: PathBuf::from(r"C:\a\bundle.zip"),

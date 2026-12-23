@@ -11,16 +11,18 @@
 
 use crate::drops;
 use crate::kit::prelude::*;
+use crate::kit::spoken;
 use crate::platform::dragdrop::{Answer, Under};
 use crate::platform::haptics::{self, HapticCue};
 use crate::theme::Tokens;
 use crate::{state, t, theme};
 use glint_model::entries::FileEntry;
-use glint_model::file_lego::{LegoRecipe, classify_drop};
+use glint_model::file_lego::{LegoAction, classify_drop};
 use glint_model::num::{nearest_f32, saturating_usize, usize_from_u64};
+use glint_model::paths::{base_name, into_text};
 use gpui_kit::AnimationExt as _;
 use std::f32::consts::{FRAC_PI_2, TAU};
-use std::path::PathBuf;
+use std::path::{Path as FilePath, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
@@ -57,12 +59,21 @@ pub(crate) fn snap(cx: &App) {
     );
 }
 
-/// What the pill says: the recipe's verb and the name of what it fills, or its own summary where it fills nothing
-/// (a comparison, a check).
-pub(crate) fn pill_text(recipe: &LegoRecipe) -> SharedString {
-    match recipe.makes() {
-        Some(name) => t!("{verb} → {name}", verb = recipe.verb, name = isolate(name)),
-        None => SharedString::from(recipe.summary.clone()),
+/// What the pill says: what the drop does, and with which file.
+pub(crate) fn pill_text(recipe: &LegoAction) -> SharedString {
+    let name = |path: &FilePath| isolate(base_name(&into_text(path)).to_owned());
+    match recipe {
+        // For translators: said beside files held over an archive, such as "photos.zip".
+        LegoAction::PackArchive { target_archive, .. } => t!("Add to “{name}”", name = name(target_archive)),
+        LegoAction::CompareFiles { left, .. } => t!("Compare with “{name}”", name = name(left)),
+        // For translators: {sums} is a file that lists checksums, such as "SHA256SUMS.sha256".
+        LegoAction::VerifyChecksum { file, sums_file } => {
+            t!(
+                "Check “{file}” against “{sums}”",
+                file = name(file),
+                sums = name(sums_file)
+            )
+        }
     }
 }
 
@@ -70,7 +81,7 @@ pub(crate) fn pill_text(recipe: &LegoRecipe) -> SharedString {
 pub(crate) struct Hover {
     pub path: PathBuf,
     name: String,
-    recipe: LegoRecipe,
+    recipe: LegoAction,
     started: Instant,
     pub ready: bool,
     /// Keys the badge's ring for this dwell.
@@ -83,12 +94,12 @@ pub(crate) trait Host: 'static {
     /// Where the view keeps the dwell.
     fn hover(&mut self) -> &mut Option<Hover>;
     /// The recipe became ready while the pointer rested: a drop now runs it on the file at `path`.
-    fn armed(&mut self, path: PathBuf, recipe: LegoRecipe);
+    fn armed(&mut self, path: PathBuf, recipe: LegoAction);
 }
 
 /// Tells Windows that a drop here runs `recipe` on the file called `name`: the pill's words go on the dragged
 /// picture.
-pub(crate) fn accept(name: String, recipe: &LegoRecipe, cx: &App) {
+pub(crate) fn accept(name: String, recipe: &LegoAction, cx: &App) {
     let words = pill_text(recipe).to_string();
     drops::answer(
         cx,
@@ -102,7 +113,7 @@ pub(crate) fn accept(name: String, recipe: &LegoRecipe, cx: &App) {
 }
 
 /// The File Lego recipe for dropping `dragged` on `entry`, if there is one.
-pub(crate) fn recipe(dragged: &[PathBuf], entry: &FileEntry) -> Option<LegoRecipe> {
+pub(crate) fn recipe(dragged: &[PathBuf], entry: &FileEntry) -> Option<LegoAction> {
     classify_drop(dragged, &entry.path, entry.dir)
 }
 
@@ -113,7 +124,7 @@ pub(crate) fn under<V: Host>(
     hovered_file: Option<FileEntry>,
     dragged: &[PathBuf],
     cx: &mut Context<V>,
-) -> Option<(PathBuf, String, LegoRecipe)> {
+) -> Option<(PathBuf, String, LegoAction)> {
     let recipe = hovered_file.as_ref().and_then(|entry| recipe(dragged, entry));
     let (Some(entry), Some(recipe)) = (hovered_file, recipe) else {
         *view.hover() = None;
@@ -148,7 +159,7 @@ pub(crate) fn under<V: Host>(
 
 /// The pointer has come onto a file that takes `recipe`: the ring starts filling, and the recipe arms when the
 /// pointer has dwelt.
-fn start<V: Host>(view: &mut V, entry: &FileEntry, recipe: LegoRecipe, now: Instant, cx: &mut Context<V>) {
+fn start<V: Host>(view: &mut V, entry: &FileEntry, recipe: LegoAction, now: Instant, cx: &mut Context<V>) {
     let timer_path = entry.path.clone();
     let timer = cx.spawn(async move |this, cx| {
         cx.background_executor().timer(DWELL).await;
@@ -275,7 +286,7 @@ pub(crate) fn badge(
         Some(words) => row_start()
             .id(id)
             .role(Role::Status)
-            .aria_label(words.clone())
+            .aria_label(spoken(words.clone()))
             .test_support()
             .flex_none()
             .max_w_full()
@@ -309,24 +320,22 @@ pub(crate) fn row_overlay(badge: AnyElement) -> impl IntoElement {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glint_model::file_lego::classify_drop;
+    use glint_model::i18n::{Language, speaking};
 
     #[test]
-    fn the_pill_names_what_a_pack_fills_and_says_the_summary_otherwise() {
-        let pack = classify_drop(
-            &[PathBuf::from(r"C:\a\notes.txt")],
-            std::path::Path::new(r"C:\a\bundle.zip"),
-            false,
-        )
-        .unwrap();
-        assert_eq!(pill_text(&pack), "Pack archive → bundle.zip");
-        let compare = classify_drop(
-            &[PathBuf::from(r"C:\a\v2.rs")],
-            std::path::Path::new(r"C:\a\v1.rs"),
-            false,
-        )
-        .unwrap();
-        assert_eq!(pill_text(&compare), "Compare with v1.rs");
+    fn the_pill_says_what_the_drop_does_in_the_language_of_the_app() {
+        let says = |dropped: &str, on: &str| {
+            let recipe = classify_drop(&[PathBuf::from(dropped)], FilePath::new(on), false).unwrap();
+            pill_text(&recipe).to_string()
+        };
+        assert_eq!(says(r"C:\a\notes.txt", r"C:\a\bundle.zip"), "Add to “bundle.zip”");
+        assert_eq!(says(r"C:\a\v2.rs", r"C:\a\v1.rs"), "Compare with “v1.rs”");
+        // The file is the one that is checked, whichever is dropped on the other.
+        let check = "Check “setup.exe” against “setup.sha256”";
+        assert_eq!(says(r"C:\a\setup.exe", r"C:\a\setup.sha256"), check);
+        assert_eq!(says(r"C:\a\setup.sha256", r"C:\a\setup.exe"), check);
+        let arabic = speaking(Language::Ar, || says(r"C:\v\ملاحظات.txt", r"C:\v\أرشيف.zip"));
+        assert!(arabic.contains("أرشيف.zip") && !arabic.contains("Add"), "{arabic}");
     }
 
     #[test]

@@ -7323,9 +7323,18 @@ msgstr "כמו תיקיות {kind} אחרות שוב"
 msgid "Group by"
 msgstr "קבץ לפי"
 
+#. said beside files held over an archive, such as "photos.zip".
 #: crates/glint-views/src/components/file_list/lego.rs
-msgid "{verb} → {name}"
-msgstr "{verb} ← {name}"
+msgid "Add to “{name}”"
+msgstr "הוסף אל \"{name}\""
+
+#: crates/glint-views/src/components/file_list/lego.rs
+msgid "Compare with “{name}”"
+msgstr "השווה עם \"{name}\""
+
+#: crates/glint-views/src/components/file_list/lego.rs
+msgid "Check “{file}” against “{sums}”"
+msgstr "בדוק את \"{file}\" מול \"{sums}\""
 
 #: crates/glint-views/src/components/file_list/lego.rs
 msgid "Getting ready to combine"
@@ -19292,6 +19301,9 @@ msgstr "הוסר \"{name}\" מ\"אחרונים\""
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "הוסרו מ\"אחרונים\": {what}"
+
+#~ msgid "{verb} → {name}"
+#~ msgstr "{verb} ← {name}"
 
 #~ msgid "Commands of your own, and names given in one press"
 #~ msgstr "פקודות משלך, ושמות שניתנים בלחיצה אחת"

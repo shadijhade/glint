@@ -7529,9 +7529,18 @@ msgstr "Znów tak jak inne foldery typu {kind}"
 msgid "Group by"
 msgstr "Grupuj według"
 
+#. said beside files held over an archive, such as "photos.zip".
 #: crates/glint-views/src/components/file_list/lego.rs
-msgid "{verb} → {name}"
-msgstr "{verb} → {name}"
+msgid "Add to “{name}”"
+msgstr "Dodaj do „{name}”"
+
+#: crates/glint-views/src/components/file_list/lego.rs
+msgid "Compare with “{name}”"
+msgstr "Porównaj z „{name}”"
+
+#: crates/glint-views/src/components/file_list/lego.rs
+msgid "Check “{file}” against “{sums}”"
+msgstr "Sprawdź „{file}” według „{sums}”"
 
 #: crates/glint-views/src/components/file_list/lego.rs
 msgid "Getting ready to combine"
@@ -19676,6 +19685,9 @@ msgstr "Usunięto „{name}” z Ostatnich"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "Usunięto {what} z Ostatnich"
+
+#~ msgid "{verb} → {name}"
+#~ msgstr "{verb} → {name}"
 
 #~ msgid "Theme, colors, and the font, size and weight of text"
 #~ msgstr "Motyw, kolory oraz czcionka, rozmiar i grubość tekstu"

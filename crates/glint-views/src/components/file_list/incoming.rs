@@ -17,7 +17,7 @@ use crate::drops;
 use crate::explorer::{Explorer, droppable, is_bin};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::Answer;
-use glint_model::file_lego::LegoRecipe;
+use glint_model::file_lego::LegoAction;
 use glint_model::location::Location;
 use glint_model::num::saturating_usize;
 use std::path::{Path, PathBuf};
@@ -28,7 +28,7 @@ pub(super) enum DropAt {
     /// A folder row.
     Row(PathBuf),
     /// A file row ready for a contextual File Lego recipe.
-    Lego { path: PathBuf, recipe: LegoRecipe },
+    Lego { path: PathBuf, recipe: LegoAction },
     /// The folder shown: the empty area, the header, a row that is not a folder.
     Folder,
 }
@@ -38,7 +38,7 @@ impl lego::Host for FileList {
         &mut self.lego_hover
     }
 
-    fn armed(&mut self, path: PathBuf, recipe: LegoRecipe) {
+    fn armed(&mut self, path: PathBuf, recipe: LegoAction) {
         self.drop_at = Some(DropAt::Lego { path, recipe });
     }
 }

@@ -118,7 +118,7 @@ pub enum FileListEvent {
     /// size). The pane's stage gives a little, to say so.
     Limit { inward: bool },
     /// Contextual file-on-file drop ("File Lego") was dropped onto a target file row.
-    FileLego(glint_model::file_lego::LegoRecipe),
+    FileLego(glint_model::file_lego::LegoAction),
 }
 
 impl EventEmitter<FileListEvent> for FileList {}

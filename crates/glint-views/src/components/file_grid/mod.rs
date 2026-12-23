@@ -97,7 +97,7 @@ pub enum FileGridEvent {
     /// The zoom has nowhere to go: the tiles are at their biggest. The pane's stage gives a little, to say so.
     Limit { inward: bool },
     /// Contextual file-on-file drop ("File Lego") was dropped onto a target file tile.
-    FileLego(glint_model::file_lego::LegoRecipe),
+    FileLego(glint_model::file_lego::LegoAction),
 }
 
 impl EventEmitter<FileGridEvent> for FileGrid {}
@@ -230,7 +230,7 @@ enum DropOver {
     /// A file tile ready for a File Lego recipe.
     Lego {
         path: PathBuf,
-        recipe: glint_model::file_lego::LegoRecipe,
+        recipe: glint_model::file_lego::LegoAction,
     },
     /// The folder the grid shows.
     Pane,

@@ -15,7 +15,7 @@ impl lego::Host for FileGrid {
         &mut self.lego_hover
     }
 
-    fn armed(&mut self, path: PathBuf, recipe: glint_model::file_lego::LegoRecipe) {
+    fn armed(&mut self, path: PathBuf, recipe: glint_model::file_lego::LegoAction) {
         self.drop_over = Some(DropOver::Lego { path, recipe });
     }
 }
