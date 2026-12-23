@@ -64,6 +64,7 @@ pub mod tags;
 mod testing;
 mod text_search;
 pub mod textenc;
+pub mod themes;
 mod threads;
 pub mod thumbs;
 pub mod time_machine;

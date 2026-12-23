@@ -13,6 +13,7 @@ mod unpack;
 mod winget;
 
 pub use command_line::cli;
+pub(crate) use download::client;
 pub use download::install_tls_provider;
 pub use installs::{Installs, Progress, Stage, tool_cancel_install, tool_install, tool_remove};
 pub use replace::sweep;
