@@ -495,6 +495,17 @@ pub fn send_close(window: Hwnd) {
     unsafe { SendMessageW(window.get(), WM_CLOSE, Some(WPARAM(0)), Some(LPARAM(0))) };
 }
 
+/// Sends `window` what Windows sends every window when something happens to a device, without saying which device it
+/// is, and waits until it has handled that. `change` is what happened, such as `DBT_DEVICEARRIVAL`.
+#[cfg(any(test, feature = "test-support"))]
+pub fn send_device_change(window: Hwnd, change: u32) {
+    use windows::Win32::UI::WindowsAndMessaging::WM_DEVICECHANGE;
+
+    let change = WPARAM(change as usize);
+    // SAFETY: Windows checks the handle, and the message carries no pointers.
+    unsafe { SendMessageW(window.get(), WM_DEVICECHANGE, Some(change), Some(LPARAM(0))) };
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

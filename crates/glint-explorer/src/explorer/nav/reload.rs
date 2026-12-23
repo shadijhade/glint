@@ -4,7 +4,7 @@ use super::walk::{Walk, navigate_in};
 use super::{Landed, REREAD_PAUSE_MAX, REREAD_SLOW, Refresh, failure_notice};
 use crate::explorer::model::Explorer;
 use crate::explorer::tab::Rereading;
-use crate::explorer::types::{ExplorerEvent, ListKind, NavOptions, Notice, TabId};
+use crate::explorer::types::{Drive, DriveKind, ExplorerEvent, ListKind, NavOptions, Notice, TabId};
 use glint_model::location::{Location, Place};
 use glint_model::paths::{into_text, same_path};
 use gpui_kit::AppContext as _;
@@ -185,22 +185,24 @@ impl Explorer {
 
     /// Sends the tabs showing `folder` or a folder in it to This PC: a Windows share's connection was removed.
     pub fn leave_place(&mut self, folder: &str, cx: &mut Context<Self>) {
+        self.leave(folder, self.tabs.keys().copied().collect(), cx);
+    }
+
+    /// Sends those of `tabs` that show `folder` or a folder in it to This PC.
+    fn leave(&mut self, folder: &str, tabs: Vec<TabId>, cx: &mut Context<Self>) {
         let top = folder.trim_end_matches('\\').to_lowercase();
         if top.is_empty() {
             return;
         }
-        let leaving: Vec<TabId> = self
-            .tabs
-            .values()
-            .filter(|t| {
-                // The share comes as text, so the tab's location is compared as text.
+        for tab in tabs {
+            let inside = self.tabs.get(&tab).is_some_and(|t| {
+                // The folder comes as text, so the tab's location is compared as text.
                 let path = t.location.text().to_lowercase();
                 path == top || path.strip_prefix(&top).is_some_and(|rest| rest.starts_with('\\'))
-            })
-            .map(|t| t.id)
-            .collect();
-        for tab in leaving {
-            self.navigate(Location::Place(Place::ThisPc), NavOptions::in_tab(tab), cx);
+            });
+            if inside {
+                self.navigate(Location::Place(Place::ThisPc), NavOptions::in_tab(tab), cx);
+            }
         }
     }
 
@@ -269,18 +271,39 @@ impl Explorer {
     /// Reads the drives again. A failure keeps the drives already known.
     #[must_use = "dropping the task cancels the read; `.detach()` it to let it run"]
     pub fn refresh_drives(&mut self, cx: &mut Context<Self>) -> Task<()> {
+        let asked = Some(cx.background_executor().now());
         let reading = self.source.drives();
         cx.spawn(async move |this, cx| {
             if let Ok(drives) = reading.await {
                 this.update(cx, |this, cx| {
-                    this.drives = drives.into();
-                    cx.emit(ExplorerEvent::DrivesChanged);
-                    // The drives name their tabs ("Local Disk (C:)").
-                    cx.notify();
+                    // A drive that is slow to answer holds its list up, and a newer one can be here first.
+                    if asked >= this.drives_asked {
+                        this.drives_asked = asked;
+                        this.show_drives(drives, cx);
+                    }
                 })
                 .ok();
             }
         })
+    }
+
+    /// Shows the drives as Windows has them now. A tab on screen with a drive that went goes to This PC, where Back
+    /// leads to it again once the drive is back. The other tabs find out when they are shown.
+    fn show_drives(&mut self, drives: Vec<Drive>, cx: &mut Context<Self>) {
+        let before = std::mem::replace(&mut self.drives, drives.into());
+        let drives = self.drives.clone();
+        cx.emit(ExplorerEvent::DrivesChanged);
+        // The drives name their tabs ("Local Disk (C:)").
+        cx.notify();
+        // The Linux distributions in the list aren't plugged in. Without any other drive in it, Windows couldn't tell.
+        let plugged_in = |drive: &&Drive| drive.kind != DriveKind::Wsl;
+        if drives.iter().any(|drive| plugged_in(&drive)) {
+            for drive in before.iter().filter(plugged_in) {
+                if drives.iter().all(|now| now.path != drive.path) {
+                    self.leave(&drive.path, self.visible_tabs(), cx);
+                }
+            }
+        }
     }
 
     /// The folder's own date, read now in the background: milliseconds since 1970, as its row in its parent's list

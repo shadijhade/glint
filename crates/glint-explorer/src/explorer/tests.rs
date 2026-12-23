@@ -2123,6 +2123,89 @@ fn start_runs_once_and_removing_a_share_sends_its_tabs_to_this_pc(cx: &mut TestA
     assert!(h.disk.listed().len() > reads);
 }
 
+/// Reads the drives again, and finds those at `paths`.
+fn plug_in(h: &Harness, cx: &mut TestAppContext, paths: &[&str]) {
+    h.disk.set_drives(drives_at(paths));
+    h.run(cx, |e, cx| e.refresh_drives(cx).detach());
+}
+
+fn drives_at(paths: &[&str]) -> Vec<Drive> {
+    let drive = |path: &&str| Drive {
+        path: (*path).to_string(),
+        label: String::new(),
+        kind: if path.starts_with("\\\\wsl") {
+            DriveKind::Wsl
+        } else {
+            DriveKind::Removable
+        },
+        fs: "exFAT".into(),
+        total: 100,
+        free: 50,
+    };
+    paths.iter().map(drive).collect()
+}
+
+/// Bug: a tab went on showing the files of a USB stick that was pulled out.
+#[gpui_kit::test]
+fn a_tab_on_screen_leaves_a_drive_that_went_and_back_leads_to_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    h.disk.folder("E:\\", vec![folder("E:\\", "photos")]);
+    h.disk.folder("E:\\photos", vec![]);
+    plug_in(&h, cx, &["C:\\", "E:\\"]);
+    assert!(h.go(cx, "E:\\photos"));
+    h.run(cx, |e, cx| e.open_in_new_tab(Location::parse("E:\\"), cx));
+    h.run(cx, Explorer::toggle_dual);
+    assert!(h.go(cx, "C:\\a"));
+    plug_in(&h, cx, &["C:\\"]);
+    assert_eq!(h.tab_paths(cx, 0), ["", "E:\\"], "the tab out of sight stays");
+    assert_eq!(h.tab_paths(cx, 1), ["C:\\a"]);
+    plug_in(&h, cx, &["C:\\", "E:\\"]);
+    h.run(cx, |e, cx| e.focus_pane(0, cx));
+    h.run(cx, |e, cx| e.go_back(cx).detach());
+    assert_eq!(h.path(cx), "E:\\photos");
+}
+
+#[gpui_kit::test]
+fn a_tab_stays_when_no_drive_of_its_own_went(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    let linux = "\\\\wsl.localhost\\Ubuntu";
+    h.disk.folder(linux, vec![]);
+    plug_in(&h, cx, &["C:\\", linux]);
+    assert!(h.go(cx, linux));
+    h.events.borrow_mut().clear();
+    // A stick comes. A Linux distribution isn't plugged in, and says nothing when it goes.
+    plug_in(&h, cx, &["C:\\", "E:\\"]);
+    assert_eq!(h.path(cx), linux);
+    assert_eq!(h.read(cx, |e| e.drives().len()), 2);
+    assert_eq!(h.events(), [ExplorerEvent::DrivesChanged]);
+    // No drive at all: Windows couldn't tell.
+    assert!(h.go(cx, "C:\\a"));
+    plug_in(&h, cx, &[]);
+    assert_eq!(h.path(cx), "C:\\a");
+}
+
+#[gpui_kit::test]
+fn a_list_of_the_drives_that_was_held_up_doesnt_replace_a_newer_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let stick = h.disk.hold_drives();
+    h.run(cx, |e, cx| e.refresh_drives(cx).detach());
+    cx.executor().advance_clock(Duration::from_millis(250));
+    let without = h.disk.hold_drives();
+    h.run(cx, |e, cx| e.refresh_drives(cx).detach());
+    h.disk.set_drives(drives_at(&["C:\\"]));
+    drop(without);
+    cx.run_until_parked();
+    h.disk.set_drives(drives_at(&["C:\\", "E:\\"]));
+    drop(stick);
+    cx.run_until_parked();
+    assert_eq!(h.read(cx, |e| e.drives().len()), 1);
+}
+
 #[gpui_kit::test]
 fn a_folder_read_ahead_can_be_peeked_at_and_stays_put_while_it_is_read_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();

@@ -52,7 +52,7 @@ use crate::components::time_machine::{self, TimeMachineView};
 use crate::explorer::{self, ExplorerEvent};
 use crate::frame::Frame;
 use crate::kit::prelude::*;
-use crate::platform::dragdrop;
+use crate::platform::{dragdrop, drive_events};
 use crate::{core_bridge, dialogs, interface_size, notices, stage, state, theme};
 use glint_model::entries::FileEntry;
 use glint_model::mosaic::Mosaic;
@@ -300,6 +300,9 @@ impl Workspace {
         core_bridge::register_window(cx, MAIN, window);
         // Leaving core's window list when this view goes away with its window.
         subscriptions.push(cx.on_release(|_, cx| core_bridge::unregister_window(cx, MAIN)));
+        if let Some(hwnd) = core_bridge::hwnd_of(window) {
+            drive_events::follow(hwnd, &explorer::explorer(cx), cx);
+        }
 
         let tabs = cx.new(|cx| TabStrip::new(window, cx));
         let address = cx.new(|cx| AddressBar::new(window, cx));

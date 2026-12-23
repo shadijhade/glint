@@ -263,6 +263,8 @@ pub struct Explorer {
     /// How the panes of the first list and the second (0 and 1) are laid out while neither shows a set.
     pub(super) beside: Mosaic<usize>,
     pub(super) drives: Arc<[Drive]>,
+    /// When the list in `drives` was asked for.
+    pub(super) drives_asked: Option<std::time::Instant>,
     pub(super) known: Arc<[KnownFolder]>,
     /// The known folders being read since [`Explorer::read_ahead_for_start`], for [`Explorer::init_explorer`]
     /// to take.
@@ -345,6 +347,7 @@ impl Explorer {
             arranged: Mosaic::of(0),
             beside: side_by_side(2),
             drives: Arc::from(Vec::new()),
+            drives_asked: None,
             known: Arc::from(Vec::new()),
             known_reading: None,
             gallery_sent: None,
