@@ -1,5 +1,7 @@
 //! Glint.exe's icon and version info (resources/glint.rc). The manifest comes from the vendored GPUI.
 //!
+//! A debug build gets a bigger stack.
+//!
 //! The version numbers come from the workspace version (`CARGO_PKG_VERSION`), written to glint-version.h in
 //! `OUT_DIR` for the resource compiler. Only Windows builds get resources; other targets skip this.
 //!
@@ -26,6 +28,12 @@ fn main() {
 
     if let Err(err) = write_version_header(&out_dir, &version) {
         panic!("failed to write glint-version.h: {err}");
+    }
+
+    // Unoptimised, a window's elements take several times the stack they take in a release build, which uses about a
+    // third of the 1 MB a program gets: opening a rename box in the list overflowed it.
+    if std::env::var("PROFILE").as_deref() == Ok("debug") {
+        println!("cargo:rustc-link-arg-bins=/STACK:8388608");
     }
 
     // The .rc names the icon and the manifest by relative path, so it compiles from the resources folder.
