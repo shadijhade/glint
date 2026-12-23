@@ -284,9 +284,9 @@ fn what_text_is_written_in_is_kept_once_it_was_chosen() {
     assert!(!json.contains("textWeight") && !json.contains(r#""font""#) && !json.contains("codeFont"));
     let s = &mut state.settings;
     (s.font_size, s.text_weight) = (FontSize::ExtraLarge, TextWeight::Semibold);
-    (s.font, s.code_font) = ("Georgia".into(), "Consolas".into());
+    (s.font, s.head_font, s.code_font) = ("Georgia".into(), "Impact".into(), "Consolas".into());
     let json = persisted_json(&state).unwrap();
-    let text = r#""fontSize":"extralarge","textWeight":"semibold","font":"Georgia","codeFont":"Consolas","#;
+    let text = r#""fontSize":"extralarge","textWeight":"semibold","font":"Georgia","headFont":"Impact","codeFont":"Consolas","#;
     assert!(json.contains(text), "{json}");
     assert_eq!(load_persisted(&json), state);
     // Each weight is heavier than the one before it, and none is more than bold.

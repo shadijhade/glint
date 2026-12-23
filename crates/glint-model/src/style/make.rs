@@ -1,0 +1,276 @@
+//! The theme maker: a whole look of Glint from the throw of a die, from a few words or from the colors of a picture,
+//! ready to be changed by hand.
+//!
+//! Nothing here throws options together. A family (`families`) is a point of view on how a window should look, with a
+//! few cuts for every [`Facet`] that somebody chose to go together (`cuts`) and a few stories of colors (`story`).
+//! A seed picks a family, then one cut of each facet and one telling of a story, and the rules that hold for a whole
+//! window (`fit`) turn down what doesn't go together. The palettes are made in the colors of the eye and tuned until
+//! everything on them reads (`harmony`).
+//!
+//! Words and pictures lead to a family too (`words`, `photo`), with a `Wish` that bends its tables: rain falls
+//! where rain was said, and the window has the colors that the picture has.
+//!
+//! It is all pure: the same seed, words or colors make the same theme every time.
+
+mod blend;
+mod cuts;
+mod dice;
+mod families;
+mod fit;
+mod glance;
+mod harmony;
+mod kinship;
+mod moods;
+mod names;
+mod oklch;
+mod photo;
+mod shades;
+mod speech;
+mod stickers;
+mod story;
+#[cfg(test)]
+mod tests;
+mod wish;
+mod words;
+
+use super::{BarFill, BarShape, Color, GlowFrom, HeadCover, Marks, Palette, Pattern, Role, ThemeFile, choice};
+use crate::english;
+use crate::store::{Backdrop, Theme};
+use crate::wallpaper::Percent;
+use cuts::{Cut, Shapes, Toolbar, cut};
+use dice::Dice;
+use families::{Body, FAMILIES, Family, Kin};
+pub use names::name;
+use serde::{Deserialize, Serialize};
+use wish::Wish;
+
+/// How often one facet is thrown until it goes with the others.
+const TRIES: usize = 24;
+
+/// The facets as they are made, each to go with those before it: what the files are on decides how loud a scene can be.
+const ORDER: [Facet; 6] = [
+    Facet::Colors,
+    Facet::Shapes,
+    Facet::Background,
+    Facet::Files,
+    Facet::Header,
+    Facet::Bar,
+];
+
+choice! {
+    /// What a die changes of a theme.
+    Facet {
+        /// Both palettes.
+        Colors "colors" english!("Colors"),
+        /// The light, the pattern, the scene and the weather behind the window, and their colors.
+        Background "background" english!("Background"),
+        /// Corners, lines, shadows, what the files are on and what marks them.
+        Shapes "shapes" english!("Shapes"),
+        /// The pictures and names of files, and the rows and tiles they are in.
+        Files "files" english!("Files"),
+        /// The head over the files, the address, the tabs and the window's own buttons.
+        Header "header" english!("Header"),
+        /// The toolbar, and the side the sidebar is at.
+        Bar "bar" english!("Toolbar"),
+    } default Colors
+}
+
+/// The most tags of a theme.
+const TAGS: usize = 5;
+
+/// A theme that `seed` makes: a look of its own with a name, both palettes and the mode it is made for.
+#[must_use]
+pub fn surprise(seed: u64) -> ThemeFile {
+    let dice = Dice::new(seed);
+    let family = dice
+        .about("family")
+        .weighed(FAMILIES, |_, family| f64::from(family.often))
+        .copied()
+        .unwrap_or(FAMILIES[0]);
+    let mut theme = made(family, &Wish::default(), &dice);
+    theme.name = name(seed, &theme);
+    theme
+}
+
+/// A theme of what `words` say, in any of the app's languages: `rainy night in Tokyo`, `coffee`, `80s arcade`. It is
+/// called what they say, where that makes a name. Another `seed` is another theme of the same words, and words that say
+/// nothing are a [`surprise`].
+#[must_use]
+pub fn from_words(words: &str, seed: u64) -> ThemeFile {
+    asked(words::asked(words, seed), seed)
+}
+
+/// A theme in the `colors` of a picture, each with its share of the picture: dark or light as that is, with the other
+/// mode in the same colors. Another `seed` is another window for them, and no colors are a [`surprise`].
+#[must_use]
+pub fn from_colors(colors: &[(Color, f32)], seed: u64) -> ThemeFile {
+    asked(photo::asked(colors, seed), seed)
+}
+
+/// The theme of the family that was asked for, thrown with its dice. A surprise, where nothing was asked.
+fn asked(asked: Option<(&'static Family, Wish, Dice)>, seed: u64) -> ThemeFile {
+    let Some((family, wish, dice)) = asked else {
+        return surprise(seed);
+    };
+    let mut theme = made(family, &wish, &dice);
+    theme.name = wish.name.unwrap_or_else(|| name(seed, &theme));
+    theme
+}
+
+/// Throws one facet of `theme` again, for another look of it that goes with the rest. Nothing else of it changes.
+pub fn shuffle(theme: &mut ThemeFile, facet: Facet, seed: u64) {
+    let mut dice = Dice::new(seed).about(facet.slot());
+    let family = kinship::family_of(theme, facet, &mut dice);
+    *theme = thrown(theme, facet, family, &Wish::default(), true, &mut dice);
+    if facet == Facet::Colors {
+        keep_used_fills(theme);
+    }
+}
+
+/// A theme of `family` as `wish` asks.
+fn made(family: &'static Family, wish: &Wish, dice: &Dice) -> ThemeFile {
+    let is_dark = wish.dark.unwrap_or_else(|| dice.about("mode").chance(family.dark));
+    let body = dice.about("body").early(family.bodies).copied().unwrap_or(Body::USUAL);
+    let mut theme = ThemeFile {
+        tags: tags(family, wish),
+        mode: Some(if is_dark { Theme::Dark } else { Theme::Light }),
+        backdrop: Some(Backdrop::Solid),
+        font: body.font.to_owned(),
+        code_font: body.code.to_owned(),
+        text_weight: body.weight,
+        ..ThemeFile::default()
+    };
+    // Until these are thrown they stand in no color's way: a dark window can't have light files that much of it is seen
+    // through, nor every accent a breath of itself for a mark.
+    theme.style.glow.through = Percent::new(0);
+    theme.style.marks = Marks::Line;
+    for facet in ORDER {
+        theme = thrown(&theme, facet, family, wish, false, &mut dice.about(facet.slot()));
+    }
+    keep_used_fills(&mut theme);
+    fit::evened(&mut theme);
+    if is_clear(family.kin, &theme) && dice.about("backdrop").chance(35) {
+        theme.backdrop = Some(Backdrop::Mica);
+    }
+    theme.style.stickers = wish.stickers(family, &mut dice.about("stickers"));
+    if let Some(emoji) = &wish.emoji {
+        theme.style.emblem = Some(emoji.clone());
+    }
+    theme
+}
+
+/// What a theme of `family` is found by: what `wish` says it is, and then what the family is.
+fn tags(family: &Family, wish: &Wish) -> Vec<String> {
+    let mut tags: Vec<String> = Vec::new();
+    let own = family.tags.iter().map(|tag| (*tag).to_owned());
+    for tag in wish.tags.iter().cloned().chain(own) {
+        if tags.len() < TAGS && !tags.contains(&tag) {
+            tags.push(tag);
+        }
+    }
+    tags
+}
+
+/// Whether `theme` of the family `kin` can let the desktop through: its window is glass or air, in one color.
+fn is_clear(kin: Kin, theme: &ThemeFile) -> bool {
+    let is_plain = |dark: bool| {
+        let window = theme.style.palette(dark).window;
+        window.is_some_and(|window| window.second.is_none())
+    };
+    matches!(kin, Kin::Glass | Kin::Aurora | Kin::Fog | Kin::Dusk) && is_plain(false) && is_plain(true)
+}
+
+/// `theme` with `facet` thrown from the tables of `family`, as `wish` bends them, until it goes with the others: the
+/// first that does, or else the one that breaks the fewest rules. `anew`: never what there is already, nor what looks
+/// like it where there is something else.
+fn thrown(theme: &ThemeFile, facet: Facet, family: &Family, wish: &Wish, anew: bool, dice: &mut Dice) -> ThemeFile {
+    let mut best: Option<((usize, bool), ThemeFile)> = None;
+    for _ in 0..TRIES {
+        let mut tried = theme.clone();
+        match facet {
+            Facet::Colors => color(&mut tried, family, wish, dice),
+            Facet::Background => {
+                let scenery = wish.scenery(family, dice);
+                scenery.put_on(&mut tried);
+                fit::quieted(&mut tried);
+                light(&mut tried, scenery.thread, dice);
+            }
+            Facet::Shapes => cut::<Shapes>(family, dice).put_on(&mut tried),
+            Facet::Files => wish.files(family, dice).put_on(&mut tried),
+            Facet::Header => wish.header(family, dice).put_on(&mut tried),
+            Facet::Bar => cut::<Toolbar>(family, dice).put_on(&mut tried),
+        }
+        if anew && tried == *theme {
+            continue;
+        }
+        let is_stale = anew && !glance::is_another(&tried, theme, facet);
+        let wrong = (fit::broken(&tried), is_stale);
+        if wrong == (0, false) {
+            return tried;
+        }
+        if best.as_ref().is_none_or(|(least, _)| wrong < *least) {
+            best = Some((wrong, tried));
+        }
+    }
+    best.map_or_else(|| theme.clone(), |(_, theme)| theme)
+}
+
+/// Gives `theme` both palettes of a story of `family`, in the colors that `wish` has. What the modes have behind the
+/// window is kept, as that is another facet's.
+fn color(theme: &mut ThemeFile, family: &Family, wish: &Wish, dice: &mut Dice) {
+    let own = wish
+        .story
+        .or_else(|| dice.early(family.stories))
+        .or_else(|| FAMILIES[0].stories.first());
+    let Some(own) = own else {
+        return;
+    };
+    let story = wish.tints.map_or(*own, |tints| tints.told_as(own));
+    let (by_day, by_night) = harmony::palettes(&story.told_again(dice), dice);
+    for (dark, made) in [(false, by_day), (true, by_night)] {
+        let own = theme.style.palette_mut(dark);
+        let made = harmony::threaded(made, harmony::thread_of(own));
+        *own = Palette {
+            scene: own.scene,
+            pattern: own.pattern,
+            weather: own.weather,
+            ..made
+        };
+    }
+}
+
+/// Gives the light behind the window of `theme` its colors, and the pattern that of its `thread`.
+fn light(theme: &mut ThemeFile, thread: Option<Role>, dice: &mut Dice) {
+    let style = &mut theme.style;
+    for dark in [false, true] {
+        // Stars are white in the dark, and on paper they would be black.
+        let is_inked = !dark && style.texture_in(dark).pattern == Pattern::Stars;
+        let thread = thread.or_else(|| is_inked.then_some(Role::Second));
+        let own = style.palette_mut(dark);
+        *own = if own.accent.is_some() {
+            harmony::threaded(harmony::lit_again(*own, dark, dice), thread)
+        } else {
+            // Its accent is the person's own, which isn't known here.
+            Palette {
+                glow: None,
+                pattern_color: None,
+                ..*own
+            }
+        };
+    }
+    if style.light.accent.is_none() && style.dark.accent.is_none() && style.glow.from == GlowFrom::Own {
+        style.glow.from = GlowFrom::Accent;
+    }
+}
+
+/// Takes the fills out of `theme` that its head and its toolbar have no use for.
+fn keep_used_fills(theme: &mut ThemeFile) {
+    let style = &mut theme.style;
+    let is_covered = matches!(style.head.cover, HeadCover::Block | HeadCover::Card);
+    let is_filled = style.bar.shape != BarShape::Flat && style.bar.fill == BarFill::Panel;
+    for dark in [false, true] {
+        let own = style.palette_mut(dark);
+        own.head = own.head.filter(|_| is_covered);
+        own.toolbar = own.toolbar.filter(|_| is_filled);
+    }
+}

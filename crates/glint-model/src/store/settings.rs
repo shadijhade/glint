@@ -10,6 +10,7 @@ use crate::grid::TileSize;
 use crate::groups::GroupBy;
 use crate::marks::{Label, default_labels};
 use crate::path_json;
+use crate::style::{Style, ThemeFile};
 use crate::wallpaper::WallpaperSettings;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::path::PathBuf;
@@ -224,12 +225,18 @@ pub struct Settings {
     pub text_weight: TextWeight,
     /// The font family of everything but code. Empty, which isn't written, for Glint's own.
     pub font: String,
+    /// The font family of the folder's name over its files. Empty for the one of everything else.
+    pub head_font: String,
     /// The font family of code, paths and other text whose characters are all as wide. Empty for Glint's own.
     pub code_font: String,
     /// How large the interface is drawn, text included, 100 percent by default.
     pub interface_size: InterfaceSize,
     /// The picture behind the window, off until chosen.
     pub wallpaper: WallpaperSettings,
+    /// How the window is dressed: its colors, its corners and where its parts are. Not written while it is Glint's own.
+    pub style: Style,
+    /// The themes the person saved, in the order they were. Not written while there are none.
+    pub themes: Vec<ThemeFile>,
     /// The most matching lines a text search returns, 10 000 by default. `None` means no limit.
     pub max_results: Option<u64>,
     /// Program used to open files; empty = system default.
@@ -581,6 +588,13 @@ fn default_exclusions() -> Vec<String> {
     .collect()
 }
 
+/// The patterns "Rename as" offers until others are chosen.
+const QUICK_RENAMES: [&str; 3] = [
+    "{now:yyyyMMdd}_{name}",
+    "{now:yyyyMMdd_HHmm}_{name}",
+    "{name}_{now:yyyyMMdd}",
+];
+
 impl Default for Settings {
     fn default() -> Self {
         let strings = |items: &[&str]| items.iter().map(|s| (*s).to_string()).collect::<Vec<String>>();
@@ -591,9 +605,12 @@ impl Default for Settings {
             font_size: FontSize::Medium,
             text_weight: TextWeight::default(),
             font: String::new(),
+            head_font: String::new(),
             code_font: String::new(),
             interface_size: InterfaceSize::default(),
             wallpaper: WallpaperSettings::default(),
+            style: Style::default(),
+            themes: Vec::new(),
             max_results: Some(10000),
             editor_path: PathBuf::new(),
             exclusions: default_exclusions(),
@@ -623,11 +640,7 @@ impl Default for Settings {
             sidebar_folded: Vec::new(),
             sidebar_hidden: Vec::new(),
             sidebar_order: Vec::new(),
-            quick_renames: strings(&[
-                "{now:yyyyMMdd}_{name}",
-                "{now:yyyyMMdd_HHmm}_{name}",
-                "{name}_{now:yyyyMMdd}",
-            ]),
+            quick_renames: strings(&QUICK_RENAMES),
             quick_folders: strings(&["{now:yyyy-MM-dd}", "{now:yyyyMMdd_HHmm}"]),
             custom_commands: Vec::new(),
             text_search: TextSearchSettings {
@@ -719,15 +732,18 @@ where
     }
 }
 
-impl Serialize for Settings {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        use serde::ser::SerializeStruct as _;
+impl Settings {
+    /// How many of the settings that a file says nothing of while they are at their default aren't.
+    fn chosen(&self) -> usize {
         let chosen = [
             is_chosen(&self.text_weight),
             is_chosen(&self.font),
+            is_chosen(&self.head_font),
             is_chosen(&self.code_font),
             is_chosen(&self.interface_size),
             is_chosen(&self.wallpaper),
+            is_chosen(&self.style),
+            is_chosen(&self.themes),
             is_chosen(&self.cleanup),
             is_chosen(&self.preview_place),
             is_chosen(&self.preview_height),
@@ -744,7 +760,14 @@ impl Serialize for Settings {
             self.tray.hide_icon,
             is_chosen(&self.file_dialogs),
         ];
-        let fields = 52 + chosen.iter().filter(|chosen| **chosen).count();
+        chosen.iter().filter(|chosen| **chosen).count()
+    }
+}
+
+impl Serialize for Settings {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct as _;
+        let fields = 52 + self.chosen();
         let mut out = serializer.serialize_struct("Settings", fields)?;
         out.serialize_field("theme", &self.theme)?;
         out.serialize_field("backdrop", &self.backdrop)?;
@@ -752,9 +775,12 @@ impl Serialize for Settings {
         out.serialize_field("fontSize", &self.font_size)?;
         write_chosen(&mut out, "textWeight", &self.text_weight)?;
         write_chosen(&mut out, "font", &self.font)?;
+        write_chosen(&mut out, "headFont", &self.head_font)?;
         write_chosen(&mut out, "codeFont", &self.code_font)?;
         write_chosen(&mut out, "interfaceSize", &self.interface_size)?;
         write_chosen(&mut out, "wallpaper", &self.wallpaper)?;
+        write_chosen(&mut out, "style", &self.style)?;
+        write_chosen(&mut out, "themes", &self.themes)?;
         out.serialize_field("showLineNumbers", &self.text_search.show_line_numbers)?;
         out.serialize_field("maxResults", &self.max_results)?;
         out.serialize_field("editorPath", &PathOut(&self.editor_path))?;
@@ -849,9 +875,12 @@ lenient_deserialize!(Settings {
     "fontSize" => font_size,
     "textWeight" => text_weight,
     "font" => font,
+    "headFont" => head_font,
     "codeFont" => code_font,
     "interfaceSize" => interface_size,
     "wallpaper" => wallpaper,
+    "style" => style,
+    "themes" => themes,
     "showLineNumbers" => text_search.show_line_numbers,
     "maxResults" => max_results,
     "editorPath" => editor_path with path_json::deserialize,

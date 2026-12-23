@@ -159,6 +159,12 @@ pub fn saturating_u8(x: impl Into<f64>) -> u8 {
     saturate(x.into())
 }
 
+/// `x` as an `i16`, saturating (see the crate's notes).
+#[must_use]
+pub fn saturating_i16(x: impl Into<f64>) -> i16 {
+    saturate(x.into())
+}
+
 /// `x` as a `u16`, saturating (see the crate's notes).
 #[must_use]
 pub fn saturating_u16(x: impl Into<f64>) -> u16 {
@@ -205,6 +211,7 @@ mod tests {
         assert_eq!(saturating_u8(256.0), 255);
         assert_eq!(saturating_u8(-3.0), 0);
         assert_eq!(saturating_u8(-0.5), 0);
+        assert_eq!(saturating_i16(-70_000), i16::MIN);
         assert_eq!(saturating_u16(70_000), u16::MAX);
         assert_eq!(saturating_u32(f64::NAN), 0);
         assert_eq!(saturating_u64(1e30), u64::MAX);
