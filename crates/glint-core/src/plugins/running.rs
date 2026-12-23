@@ -721,21 +721,24 @@ impl Process {
             let _ = tell.send(ran_full);
         });
         process.talk.hear(stdout, process.clone());
-        drop(spawn(process.clone().begin(start())));
+        process.begin();
         Ok(process)
     }
 
-    /// Tells the code what it has to know. What it is asked for meanwhile waits in the pipe.
-    async fn begin(self: Arc<Self>, start: Start) {
-        let begun = self.talk.call(self.talk.number(), "start", json!(start));
-        let why = match timeout(self.patience.start, begun).await {
-            Ok(Ok(_)) => return self.ready.add_permits(1),
-            // Whoever reads tells of its end.
-            Ok(Err(NoAnswer::Ended)) => return,
-            Ok(Err(NoAnswer::Failed(why))) => self.why(why),
-            Err(_) => Some(Stopped::Slow),
-        };
-        self.end(why);
+    /// Tells the code what it has to know, before anything else. What it is asked for meanwhile waits in the pipe.
+    fn begin(self: &Arc<Self>) {
+        let begun = self.talk.call(self.talk.number(), "start", json!(start()));
+        let this = self.clone();
+        drop(spawn(async move {
+            let why = match timeout(this.patience.start, begun).await {
+                Ok(Ok(_)) => return this.ready.add_permits(1),
+                // Whoever reads tells of its end.
+                Ok(Err(NoAnswer::Ended)) => return,
+                Ok(Err(NoAnswer::Failed(why))) => this.why(why),
+                Err(_) => Some(Stopped::Slow),
+            };
+            this.end(why);
+        }));
     }
 
     /// Whether this process is the one for the next call of a plugin that is made of these `parts`. If so, it stays for
@@ -807,10 +810,11 @@ impl Process {
         let (page, items) = self.begins(How::Chosen, targets, |now, page| {
             now.pages.insert(page, running);
         })?;
-        let params = and(params, "items", json!(items));
+        // Asked before anybody has the page, who could close it.
+        let answer = self.talk.call(page, method, and(params, "items", json!(items)));
         let process = self.clone();
         drop(spawn(async move {
-            let answer = process.talk.call(page, method, params).await;
+            let answer = answer.await;
             // Code that couldn't start may answer all the same, and that means nothing.
             let is_ready = process.ready.acquire().await.is_ok();
             process.answered(page, if is_ready { answer } else { Err(NoAnswer::Ended) });

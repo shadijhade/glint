@@ -204,24 +204,33 @@ impl Talk {
         self.last.fetch_add(1, Ordering::Relaxed) + 1
     }
 
-    /// Asks the code for something, as the call `id` ([`Self::number`]). When nobody waits for this any more, the code
-    /// is told so.
+    /// Asks the code for something, as the call `id` ([`Self::number`]). That goes out at once, before anybody waits for
+    /// the answer, so the code hears things in the order in which they are asked. When nobody waits any more, it is told
+    /// so.
     ///
     /// # Errors
     ///
     /// When it says that it can't, or its process ends first.
-    pub(super) async fn call(&self, id: u64, method: &str, params: Json) -> Result<Answer, NoAnswer> {
+    pub(super) fn call(
+        self: &Arc<Self>,
+        id: u64,
+        method: &str,
+        params: Json,
+    ) -> impl Future<Output = Result<Answer, NoAnswer>> + Send + 'static + use<> {
         let (answer, answered) = oneshot::channel();
-        match &mut *self.open() {
-            Some(open) => open.waiting.insert(id, answer),
-            None => return Err(NoAnswer::Ended),
-        };
-        let _asked = Asked { talk: self, id };
+        // Once the process has ended, there is nobody to keep this, and so no answer.
+        if let Some(open) = &mut *self.open() {
+            open.waiting.insert(id, answer);
+        }
+        let asked = Asked { talk: self.clone(), id };
         let method = method.to_owned();
         self.send(Message::new(Said::Call { id, method, params }), Vec::new());
-        match answered.await {
-            Ok(answer) => answer.map_err(NoAnswer::Failed),
-            Err(_) => Err(NoAnswer::Ended),
+        async move {
+            let _asked = asked;
+            match answered.await {
+                Ok(answer) => answer.map_err(NoAnswer::Failed),
+                Err(_) => Err(NoAnswer::Ended),
+            }
         }
     }
 
@@ -271,12 +280,12 @@ impl<R: BufRead> BufRead for Counted<R> {
 }
 
 /// A call that somebody waits for.
-struct Asked<'a> {
-    talk: &'a Talk,
+struct Asked {
+    talk: Arc<Talk>,
     id: u64,
 }
 
-impl Drop for Asked<'_> {
+impl Drop for Asked {
     fn drop(&mut self) {
         self.talk.take_back(self.id);
     }
@@ -395,6 +404,26 @@ mod tests {
         assert_eq!(block_on(first).expect("it ran"), Ok((json!(1), Arc::from([]))));
         let said = NoAnswer::Failed(Failure::Said("No tables".into()));
         assert_eq!(block_on(second).expect("it ran"), Err(said));
+    }
+
+    #[test]
+    fn what_is_asked_first_is_heard_first_whoever_waits_first() {
+        let (talk, mut code, _) = talk();
+        let (first, second) = (talk.number(), talk.number());
+        let start = talk.call(first, "start", json!(null));
+        let place = talk.call(second, "place", json!(null));
+        // Nobody waits for either yet.
+        assert_eq!(code.hears(), Some(call(first, "start", json!(null))));
+        assert_eq!(code.hears(), Some(call(second, "place", json!(null))));
+        // Nor will anybody for this one.
+        drop(place);
+        let taken_back = Said::Tell {
+            method: "cancel".into(),
+            params: json!({ "id": second }),
+        };
+        assert_eq!(code.hears(), Some(Message::new(taken_back)));
+        code.says(answer(first, Ok(json!(1))));
+        assert_eq!(block_on(start), Ok((json!(1), Arc::from([]))));
     }
 
     #[test]
