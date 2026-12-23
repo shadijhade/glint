@@ -981,6 +981,33 @@ fn selection_select_only_toggle_range_all_and_invert(cx: &mut TestAppContext) {
     assert_eq!(h.selected(cx), Vec::<String>::new());
 }
 
+#[gpui_kit::test]
+fn the_newest_item_is_selected_and_pressed_again_the_ones_before_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let entries = vec![
+        folder("C:\\a", "sub"),
+        file("C:\\a", "first.txt", 1, 30),
+        file("C:\\a", "second.txt", 1, 50),
+        file("C:\\a", "third.txt", 1, 50),
+    ];
+    h.disk.folder("C:\\a", entries);
+    assert!(h.go(cx, "C:\\a"));
+    // Two with the same date in the order they are in, then the oldest, where it stays.
+    for name in ["second.txt", "third.txt", "first.txt", "sub", "sub"] {
+        h.run(cx, Explorer::select_newest);
+        assert_eq!(h.selected(cx), [name]);
+    }
+    // After anything else was selected it begins with the newest.
+    h.run(cx, |e, cx| e.select_only(Some(&in_a("third.txt")), cx));
+    h.run(cx, Explorer::select_newest);
+    assert_eq!(h.selected(cx), ["second.txt"]);
+    // Among the rows that a filter leaves.
+    h.run(cx, |e, cx| e.set_filter("ir", None, cx));
+    h.run(cx, Explorer::select_newest);
+    assert_eq!(h.selected(cx), ["third.txt"]);
+}
+
 /// The files [`picked`] selects one by one.
 const PICKED: [&str; 3] = ["notes.md", "file2.txt", "file10.txt"];
 

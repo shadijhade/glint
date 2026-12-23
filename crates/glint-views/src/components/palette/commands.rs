@@ -621,7 +621,7 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
 
 /// The commands that help to find files and to choose among them. A window that answers a program's dialog has no others:
 /// they take a tab, a pane or a window of their own, or change what Glint's own window keeps.
-pub(super) const FOR_CHOOSING: [&str; 26] = [
+pub(super) const FOR_CHOOSING: [&str; 27] = [
     "get-access",
     "find",
     "view-list",
@@ -647,6 +647,7 @@ pub(super) const FOR_CHOOSING: [&str; 26] = [
     "properties",
     "select-all",
     "reselect",
+    "select-newest",
     "invert-selection",
 ];
 /// What the ids of more of them begin with.

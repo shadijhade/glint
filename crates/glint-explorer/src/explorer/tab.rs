@@ -461,6 +461,8 @@ pub struct Tab {
     /// What was selected before two or more items of it were dropped at once, until the tab shows another folder or
     /// search ([`Explorer::reselect`](super::Explorer::reselect)).
     pub(super) lost: Option<Selection>,
+    /// What [`Explorer::select_newest`](super::Explorer::select_newest) selected last.
+    pub(super) newest: Option<PathBuf>,
     /// The item being renamed (`rename.rs` sets it; navigating to another folder clears it).
     pub renaming: Option<PathBuf>,
     /// A rename started with Enter or Tab is being done (the box stays open until it is known whether it worked).
@@ -538,6 +540,7 @@ impl Tab {
                 focus: None,
             },
             lost: None,
+            newest: None,
             renaming: None,
             rename_busy: false,
             view,

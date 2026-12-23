@@ -19,6 +19,7 @@ use glint_model::groups::{GroupBy, GroupHeader, GroupedOrder, SizeOf as GroupSiz
 use glint_model::natural::NameKeys;
 use glint_model::plugins::OfPlugin;
 use glint_model::plugins::value::Value;
+use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -408,6 +409,20 @@ impl Rows {
     /// Every row in display order.
     pub fn iter(&self) -> impl Iterator<Item = &FileEntry> + Clone + '_ {
         (0..self.len()).filter_map(|i| self.get(i))
+    }
+
+    /// The item that changed last, or, given the item at `than`, the last of those that changed before it. Items with the
+    /// same date follow each other as the rows do.
+    pub(super) fn newest(&self, than: Option<&Path>) -> Option<&FileEntry> {
+        let age = |(row, entry): (usize, &FileEntry)| (entry.modified, Reverse(row));
+        let than = than
+            .and_then(|path| self.position_of(path))
+            .and_then(|row| Some(age((row, self.get(row)?))));
+        self.iter()
+            .enumerate()
+            .filter(|&row| than.is_none_or(|than| age(row) < than))
+            .max_by_key(|&row| age(row))
+            .map(|(_, entry)| entry)
     }
 
     /// The index of the row with this path (`findIndex`), compared exactly, unit by unit. The row found last and the

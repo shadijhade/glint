@@ -80,6 +80,7 @@ mod commands {
             Undo,
             SelectAll,
             Reselect,
+            SelectNewest,
             Copy,
             Cut,
             Paste,
@@ -269,6 +270,12 @@ pub static BINDINGS: &[Binding] = &[
     bind!("ctrl-z", "FileList", Undo, "Undo"),
     bind!("ctrl-a", "FileList", SelectAll, "Select all"),
     bind!("ctrl-shift-a", "FileList", Reselect, "Select what was selected before"),
+    bind!(
+        "ctrl-j",
+        "FileList",
+        SelectNewest,
+        "The newest item (again: the one before it)"
+    ),
     bind!("ctrl-c", "FileList", Copy, "Copy"),
     bind!("ctrl-x", "FileList", Cut, "Cut"),
     bind!("ctrl-v", "FileList", Paste, "Paste"),

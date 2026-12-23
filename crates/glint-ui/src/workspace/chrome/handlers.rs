@@ -165,6 +165,7 @@ impl Workspace {
             )
             .on_action(cx.listener(|_, _: &actions::BatchRename, _, cx| Self::explorer(cx, Explorer::batch_rename)))
             .on_action(cx.listener(|_, _: &actions::Reselect, _, cx| Self::explorer(cx, Explorer::reselect)))
+            .on_action(cx.listener(|_, _: &actions::SelectNewest, _, cx| Self::explorer(cx, Explorer::select_newest)))
             .on_action(cx.listener(|_, _: &actions::Undo, _, cx| Self::explorer(cx, |e, cx| e.undo(None, cx).detach())))
             .on_action(cx.listener(|_, _: &actions::NewFolder, _, cx| {
                 Self::explorer(cx, |e, cx| e.new_item(NewItem::Folder, cx).detach());

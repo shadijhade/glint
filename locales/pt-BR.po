@@ -2531,6 +2531,10 @@ msgstr "Selecionar tudo"
 msgid "Select what was selected before"
 msgstr "Selecionar o que estava selecionado antes"
 
+#: crates/glint-kit/src/actions.rs
+msgid "The newest item (again: the one before it)"
+msgstr "O item mais recente (de novo: o anterior a ele)"
+
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -9304,6 +9308,10 @@ msgstr "Fixar esta pasta na barra lateral"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Invert selection"
 msgstr "Inverter seleção"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Go to the newest item"
+msgstr "Ir para o item mais recente"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Rename the selected items"

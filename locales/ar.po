@@ -2668,6 +2668,10 @@ msgstr "تحديد الكل"
 msgid "Select what was selected before"
 msgstr "تحديد ما كان محددًا من قبل"
 
+#: crates/glint-kit/src/actions.rs
+msgid "The newest item (again: the one before it)"
+msgstr "أحدث عنصر (مرة أخرى: العنصر الذي قبله)"
+
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -9716,6 +9720,10 @@ msgstr "تثبيت هذا المجلد في الشريط الجانبي"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Invert selection"
 msgstr "عكس التحديد"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Go to the newest item"
+msgstr "الانتقال إلى أحدث عنصر"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Rename the selected items"

@@ -695,6 +695,12 @@ pub(super) fn edit_commands(inputs: &Inputs, in_folder: bool, writable: bool, pu
             Box::new(actions::SelectAll)
         }),
     );
+    push(
+        in_folder || inputs.listing.finding,
+        Command::action("select-newest", t!("Go to the newest item"), I::Clock, || {
+            Box::new(actions::SelectNewest)
+        }),
+    );
     if let Some(count) = inputs.selection.can_reselect {
         push(
             true,

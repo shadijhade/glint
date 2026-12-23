@@ -70,6 +70,23 @@ impl Explorer {
         self.put_selection(id, again, cx);
     }
 
+    /// Selects the item that changed last, however the rows are sorted. Again, while that one is still what is selected,
+    /// the item that changed before it.
+    pub fn select_newest(&mut self, cx: &mut Context<Self>) {
+        let id = self.active_tab_id();
+        let Some(tab) = self.tabs.get_mut(&id) else {
+            return;
+        };
+        let last = tab.newest.as_deref();
+        let last = last.filter(|path| tab.selection.len() == 1 && tab.selection.contains(path));
+        let Some(next) = tab.rows.newest(last).map(|entry| entry.path.clone()) else {
+            return;
+        };
+        let selection = Selection::only(&next);
+        tab.newest = Some(next);
+        self.apply_selection(id, selection, cx);
+    }
+
     /// Ctrl-click: adds the item to the selection, or takes it out; the focus and the anchor go to
     /// it.
     pub fn toggle_selected(&mut self, path: &Path, cx: &mut Context<Self>) {

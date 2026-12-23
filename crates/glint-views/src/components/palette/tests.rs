@@ -176,6 +176,7 @@ fn the_commands_of_a_normal_folder_keep_their_order() {
         "pin",
         "invert-selection",
         "select-all",
+        "select-newest",
         "batch-rename",
         "new-folder",
         "new-file",

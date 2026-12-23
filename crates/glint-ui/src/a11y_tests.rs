@@ -526,7 +526,7 @@ fn the_command_palette_has_every_control_and_result_named(cx: &mut TestAppContex
         let all = options(&mut visual);
         assert_all_named(&mut visual, "the palette");
         // Typing narrows the list; what is left is named too.
-        visual.update(|window, cx| palette::type_query("new", window, cx));
+        visual.update(|window, cx| palette::type_query("new folder", window, cx));
         settle(&mut visual, &workspace, "the palette's list narrowed", |cx| {
             options(cx) < all
         });
