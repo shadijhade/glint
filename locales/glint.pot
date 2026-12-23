@@ -6227,6 +6227,7 @@ msgid "Resume"
 msgstr ""
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Pause"
 msgstr ""
@@ -7444,6 +7445,7 @@ msgid "Code"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/custom.rs
+#: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Play"
 msgstr ""

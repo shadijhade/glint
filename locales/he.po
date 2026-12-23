@@ -1309,6 +1309,30 @@ msgstr "Glint אינו מכיר תוכנה זו."
 msgid "{name} isn't installed anymore."
 msgstr "{name} אינו מותקן יותר."
 
+#: crates/glint-core/src/plugins.rs
+msgid "Plugins don't run while Glint runs as administrator."
+msgstr "תוספים אינם פועלים כאשר Glint פועל כמנהל מערכת."
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"Glint can't use its {file} as it is now. Settings → Right-click menu says "
+"why."
+msgstr ""
+"Glint אינו יכול להשתמש בקובץ ה-{file} של התוסף במצבו הנוכחי. הסיבה מופיעה "
+"בהגדרות ← תפריט לחיצה ימנית."
+
+#: crates/glint-core/src/plugins.rs
+msgid "The plugin doesn't have this command anymore."
+msgstr "פקודה זו כבר אינה קיימת בתוסף."
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"There are more than {count} files and folders or {size} in its folder, too "
+"much to check before each run."
+msgstr ""
+"בתיקיית התוסף יש יותר מ-{count} קבצים ותיקיות או יותר מ-{size}, יותר מדי "
+"לבדיקה לפני כל הפעלה."
+
 #: crates/glint-core/src/proc.rs
 msgid "{exe} is missing next to the app; reinstall the app"
 msgstr "{exe} חסר ליד האפליקציה; התקן את האפליקציה מחדש"
@@ -2212,6 +2236,7 @@ msgstr "יציאה מ-Glint"
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/settings/plugins.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
@@ -4840,6 +4865,7 @@ msgid "That command is no longer in Settings"
 msgstr "פקודה זו כבר אינה נמצאת בהגדרות"
 
 #: crates/glint-ui/src/workspace/commands/menu.rs
+#: crates/glint-views/src/dialogs/plugin.rs
 msgid "Couldn't run “{name}”"
 msgstr "לא ניתן להפעיל את \"{name}\""
 
@@ -6406,6 +6432,7 @@ msgid "Resume"
 msgstr "המשך"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Pause"
 msgstr "השהה"
@@ -7704,6 +7731,7 @@ msgid "Code"
 msgstr "קוד"
 
 #: crates/glint-views/src/components/menus/custom.rs
+#: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Play"
 msgstr "נגן"
@@ -10857,6 +10885,34 @@ msgid ""
 msgstr "הסר את התו ^ שלפני {token}: בגללו שורת הפקודה עלולה להריץ חלק משם"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"Take out the character {code}: it can't be seen, or turns the text around"
+msgstr "הסר את התו {code}: הוא בלתי נראה, או הופך את כיוון הטקסט"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Take out the long row of spaces: what comes after it is easy to miss"
+msgstr "הסר את רצף הרווחים הארוך: קל לפספס את מה שבא אחריו"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "A command line has {count} characters at most"
+msgstr "שורת פקודה מוגבלת ל-{count} תווים לכל היותר"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"Glint doesn't check “{path}” before each run. Use an ordinary file in the "
+"plugin's folder instead."
+msgstr ""
+"Glint אינו בודק את \"{path}\" לפני כל הפעלה. השתמש במקום זאת בקובץ רגיל "
+"בתיקיית התוסף."
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"“{text}” isn't an extension. Write what comes after the last dot of a name, "
+"such as png."
+msgstr ""
+"\"{text}\" אינה סיומת. כתוב את מה שבא אחרי הנקודה האחרונה בשם, כגון png."
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Empty space"
 msgstr "שטח ריק"
 
@@ -10944,6 +11000,7 @@ msgid "Run for each"
 msgstr "הפעל עבור כל אחד"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/plugins.rs
 msgid "{count} commands at most"
 msgstr "עד {count} פקודות לכל היותר"
 
@@ -12189,8 +12246,8 @@ msgid "Colors, tags and comments on your files, and where they are kept"
 msgstr "צבעים, תגיות והערות על הקבצים שלך, והיכן הם נשמרים"
 
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "Commands of your own, and names given in one press"
-msgstr "פקודות משלך, ושמות שניתנים בלחיצה אחת"
+msgid "Commands of your own, plugins, and names given in one press"
+msgstr "פקודות משלך, תוספים, ושמות שניתנים בלחיצה אחת"
 
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Where you've been, and what Glint remembers of it"
@@ -12667,6 +12724,11 @@ msgstr "חלוניות חלביות"
 msgid "Pane opacity"
 msgstr "אטימות חלוניות"
 
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Plugins folder"
+msgstr "תיקיית התוספים"
+
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Add a folder or pattern"
 msgstr "הוסף תיקייה או תבנית"
@@ -12716,6 +12778,49 @@ msgstr "הסר את {name}"
 #: crates/glint-views/src/components/studio/choose.rs
 msgid "Add"
 msgstr "הוסף"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "There is no {file} in this folder"
+msgstr "אין {file} בתיקייה זו"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} is over {size}"
+msgstr "קובץ ה-{file} שלו גדול מ-{size}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} isn't saved as UTF-8"
+msgstr "קובץ ה-{file} שלו אינו שמור כ-UTF-8"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Couldn't read its {file}: {reason}"
+msgstr "לא ניתן לקרוא את קובץ ה-{file} שלו: {reason}"
+
+#. {reason} is in English, and says what isn't as JSON has it, and in which line.
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} is wrong: {reason}"
+msgstr "יש שגיאה בקובץ ה-{file} שלו: {reason}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} has no commands"
+msgstr "אין פקודות בקובץ ה-{file} שלו"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Command {number}: {problem}"
+msgstr "פקודה {number}: {problem}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid ""
+"Each folder in it with a {file} adds commands to the right-click menus and "
+"the command palette. Glint asks before a plugin runs for the first time, and "
+"again once its files change."
+msgstr ""
+"כל תיקייה בתוכה שיש בה {file} מוסיפה פקודות לתפריטי הלחיצה הימנית וללוח "
+"הפקודות. Glint שואל לפני שתוסף פועל בפעם הראשונה, ושוב לאחר שהקבצים שלו "
+"משתנים."
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Plugins"
+msgstr "תוספים"
 
 #: crates/glint-views/src/components/settings/shortcut.rs
 msgid ""
@@ -16984,6 +17089,40 @@ msgstr "דחוס את \"{name}\" עם סיסמה"
 msgid "Compress {what} with a password"
 msgstr "דחוס את {what} עם סיסמה"
 
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Run the plugin “{name}”?"
+msgstr "להפעיל את התוסף \"{name}\"?"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "What it runs"
+msgstr "מה הוא מפעיל"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid ""
+"It can do whatever you can: change and delete your files, and use the "
+"internet. Allow it only if you trust where it comes from. Glint asks again "
+"once its files change."
+msgstr ""
+"הוא יכול לעשות כל מה שאתה יכול: לשנות ולמחוק את הקבצים שלך, ולהשתמש "
+"באינטרנט. אפשר אותו רק אם אתה סומך על המקור שלו. Glint ישאל שוב לאחר שהקבצים "
+"שלו ישתנו."
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Its files have changed since you allowed it."
+msgstr "הקבצים שלו השתנו מאז שאפשרת אותו."
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Some of its files came from the internet."
+msgstr "חלק מהקבצים שלו הגיעו מהאינטרנט."
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Look at its files"
+msgstr "הצג את הקבצים שלו"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Allow and run"
+msgstr "אפשר והפעל"
+
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Connected: there's nothing there yet"
 msgstr "מחובר: עדיין אין שם דבר"
@@ -19096,6 +19235,9 @@ msgstr "הוסר \"{name}\" מ\"אחרונים\""
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "הוסרו מ\"אחרונים\": {what}"
+
+#~ msgid "Commands of your own, and names given in one press"
+#~ msgstr "פקודות משלך, ושמות שניתנים בלחיצה אחת"
 
 #~ msgid ""
 #~ "Which share? Its address goes in the connection, as \\\\server\\share"
