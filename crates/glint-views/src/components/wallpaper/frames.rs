@@ -16,7 +16,7 @@ use std::io::{self, BufRead, Cursor, Read, Seek, SeekFrom};
 use std::rc::Rc;
 
 /// The most memory an animation's frames take, and as much again on the GPU while they are drawn.
-pub(super) const MOST_BYTES: u64 = 128 << 20;
+pub(crate) const MOST_BYTES: u64 = 128 << 20;
 /// The most frames read. What comes after them is left out.
 const MOST_FRAMES: usize = 600;
 /// The most pixels a frame may have by itself: each is decoded whole before it is made smaller.
@@ -84,7 +84,10 @@ fn frames_of(bytes: &[u8], format: ImageFormat, at: Rc<Cell<u64>>) -> Option<((u
     };
     match format {
         ImageFormat::Gif => {
-            let decoder = GifDecoder::new(bytes).ok()?;
+            let mut decoder = GifDecoder::new(bytes).ok()?;
+            let mut limits = image::Limits::default();
+            limits.max_alloc = Some(MOST_BYTES);
+            decoder.set_limits(limits).ok()?;
             Some((decoder.dimensions(), decoder.into_frames()))
         }
         ImageFormat::Webp => {
@@ -117,7 +120,7 @@ fn milliseconds(delay: Delay) -> u32 {
 
 /// Which frame of an animation shows once it has played for `played` milliseconds, its frames staying for `delays`,
 /// and for how many more milliseconds. After its last frame it starts again. `None` for what doesn't move.
-pub(super) fn at(delays: &[u32], played: u64) -> Option<(usize, u64)> {
+pub(crate) fn at(delays: &[u32], played: u64) -> Option<(usize, u64)> {
     let whole: u64 = delays.iter().map(|stays| u64::from(*stays)).sum();
     let mut into = played.checked_rem(whole)?;
     for (frame, stays) in delays.iter().enumerate() {
@@ -128,6 +131,59 @@ pub(super) fn at(delays: &[u32], played: u64) -> Option<(usize, u64)> {
         into -= stays;
     }
     None
+}
+
+/// Frame count and timing for a preview. Skip compressed pixels so we can choose
+/// one size for the whole sequence without waiting for the last frame to decode.
+/// Unlike a wallpaper, a preview must not loop only the beginning of a long GIF.
+pub(crate) fn gif_delays(bytes: &[u8]) -> Option<Vec<u32>> {
+    let mut options = gif::DecodeOptions::new();
+    options.skip_frame_decoding(true);
+    options.check_frame_consistency(true);
+    let mut info = options.read_info(bytes).ok()?;
+    if !fits_canvas(u32::from(info.width()), u32::from(info.height())) {
+        return None;
+    }
+    let mut delays = Vec::new();
+    while let Some(frame) = info.next_frame_info().ok()? {
+        if delays.len() == MOST_FRAMES || frame.width == 0 || frame.height == 0 {
+            return None;
+        }
+        delays.push(milliseconds(Delay::from_numer_denom_ms(u32::from(frame.delay) * 10, 1)));
+    }
+    (delays.len() >= 2).then_some(delays)
+}
+
+fn fits_canvas(width: u32, height: u32) -> bool {
+    (1..=MOST_CANVAS).contains(&(u64::from(width) * u64::from(height)))
+}
+
+/// The decoder, limits and compositing are shared. A wallpaper needs all the
+/// frames for its effects, but a preview can start showing them as they arrive.
+pub(crate) struct Stream<'a> {
+    own: (u32, u32),
+    frames: std::iter::Take<Frames<'a>>,
+    at: Rc<Cell<u64>>,
+}
+
+impl<'a> Stream<'a> {
+    pub(crate) fn open(bytes: &'a [u8], format: ImageFormat) -> Option<Self> {
+        let at = Rc::new(Cell::new(0));
+        let (own, frames) = frames_of(bytes, format, at.clone())?;
+        if !fits_canvas(own.0, own.1) {
+            return None;
+        }
+        Some(Self {
+            own,
+            frames: frames.take(MOST_FRAMES),
+            at,
+        })
+    }
+
+    /// A broken frame ends the animation. Callers decide whether to keep the earlier ones.
+    pub(crate) fn next_frame(&mut self) -> Option<image::Frame> {
+        self.frames.next()?.ok()
+    }
 }
 
 /// Reads the animation in `bytes` for as long as `waited_for` says somebody waits for it. `drawn` says how large a
@@ -152,11 +208,8 @@ fn read_within(
     drawn: impl Fn((f32, f32)) -> (f32, f32),
     waited_for: impl Fn() -> bool,
 ) -> Option<Animation> {
-    let at = Rc::new(Cell::new(0));
-    let (own, frames) = frames_of(bytes, format, at.clone())?;
-    if own.0 == 0 || own.1 == 0 || u64::from(own.0) * u64::from(own.1) > MOST_CANVAS {
-        return None;
-    }
+    let mut stream = Stream::open(bytes, format)?;
+    let own = stream.own;
     let (wide, tall) = whole(drawn(floats(own)));
     let mut size = (wide.min(own.0), tall.min(own.1));
     let mut read = Animation {
@@ -165,14 +218,9 @@ fn read_within(
         own,
         see_through: false,
     };
-    for frame in frames {
+    while let Some(frame) = stream.next_frame() {
         if !waited_for() {
             return None;
-        }
-        // A frame that can't be read ends the animation at the one before it.
-        let Ok(frame) = frame else { break };
-        if read.frames.len() == MOST_FRAMES {
-            break;
         }
         let stays = milliseconds(frame.delay());
         let canvas = frame.into_buffer();
@@ -186,7 +234,7 @@ fn read_within(
         read.frames.push(pixels);
         read.delays.push(stays);
         if held(&read.frames) > most {
-            let Some(smaller) = smaller(most, size, read.frames.len(), at.get(), bytes.len()) else {
+            let Some(smaller) = smaller(most, size, read.frames.len(), stream.at.get(), bytes.len()) else {
                 // No smaller: the animation ends before the frame that was one too many.
                 read.frames.pop();
                 read.delays.pop();
@@ -229,6 +277,29 @@ mod tests {
 
     fn as_it_is(own: (f32, f32)) -> (f32, f32) {
         own
+    }
+
+    #[test]
+    fn count_and_delays_ignore_palette_and_lzw_data_and_reject_truncation() {
+        let mut data = gif((15, 8), (8, 6), 3, &[]);
+        data[13] = 0x2c;
+        data[14] = 0x3b;
+        let controls: Vec<_> = data
+            .windows(3)
+            .enumerate()
+            .filter_map(|(i, block)| (block == [0x21, 0xf9, 4]).then_some(i))
+            .collect();
+        data[controls[0] + 4] = 4;
+        data[controls[1] + 4] = 19;
+        assert_eq!(gif_delays(&data), Some(vec![40, 190, 100]));
+        let decoded = read(&data, ImageFormat::Gif, as_it_is, || true).unwrap();
+        assert_eq!(gif_delays(&data), Some(decoded.delays));
+        for n in 0..data.len() {
+            assert!(gif_delays(&data[..n]).is_none());
+        }
+        assert!(gif_delays(&gif((8, 6), (8, 6), 1, &[])).is_none());
+        assert!(gif_delays(&gif((1, 1), (1, 1), 600, &[])).is_some());
+        assert!(gif_delays(&gif((1, 1), (1, 1), 601, &[])).is_none());
     }
 
     #[test]

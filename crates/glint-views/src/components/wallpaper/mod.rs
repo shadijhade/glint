@@ -12,7 +12,7 @@
 
 pub(crate) mod colors;
 mod effects;
-mod frames;
+pub(crate) mod frames;
 mod layer;
 mod prepare;
 mod set;

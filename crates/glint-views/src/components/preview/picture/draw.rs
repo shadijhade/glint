@@ -36,7 +36,12 @@ impl PictureView {
         }
         let mut placed = ready.viewport.placed(ready.viewport.times(self.zoom), self.pan);
         placed.origin += self.space.get().origin;
-        Loupe::over(held.picture.get()?, placed, at)
+        let picture = if self.playback.is_some() && !ready.fitted.sharpest {
+            &ready.sharper.as_ref()?.picture
+        } else {
+            self.shown_frame(ready)
+        };
+        Loupe::over(picture.get()?, placed, at)
     }
 
     /// The picture's space with the picture in it. All of it takes the mouse, and the keyboard.
@@ -101,7 +106,7 @@ impl PictureView {
             .on_hover(cx.listener(|this, over: &bool, _, cx| this.on_hover(*over, cx)))
             .children(behind)
             .children(under)
-            .children(layer(&ready.held().picture))
+            .children(layer(self.shown_frame(ready)))
             .children(focus_ring(&self.focus, window, cx))
     }
 }
@@ -151,6 +156,7 @@ impl Render for PictureView {
         release_retired(window);
         self.follow_space(window);
         self.keep_sharp(window, cx);
+        self.sync_playback(window, cx);
         let (picture, tools) = match &self.load {
             Load::Failed(trouble) => {
                 let told = Told::new(trouble).or_again(cx.listener(|this, _, window, cx| this.again(window, cx)));

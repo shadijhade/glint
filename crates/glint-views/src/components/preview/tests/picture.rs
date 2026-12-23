@@ -150,6 +150,56 @@ fn close(a: f32, b: f32) -> bool {
 }
 
 #[gpui_kit::test]
+fn gif_controls_in_the_pane_and_quick_look_leave_stills_and_space_alone(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let moving = testing::pictures::gif((60, 34), (60, 34), 5, &[]);
+    let still = testing::pictures::gif((60, 34), (60, 34), 1, &[]);
+    env.open_files("motion", &[("moving.gif", &moving), ("still.gif", &still)]);
+    env.select("moving.gif");
+    let button = "preview-gif-play";
+    assert!(env.has_id(button));
+    let label = |env: &mut Env| testing::by_id(&mut env.visual, button).label().unwrap().to_string();
+    let initial = label(&mut env);
+    assert!(matches!(initial.as_str(), "Play" | "Pause"));
+    env.click(button);
+    assert_ne!(label(&mut env), initial);
+    env.click(button);
+    assert_eq!(label(&mut env), initial);
+    env.look();
+    env.click_in_look(button);
+    env.press("space");
+    assert!(env.looked_at().is_none());
+    env.select("still.gif");
+    assert!(!env.has_id(button));
+    env.select("moving.gif");
+    assert!(env.has_id(button), "reopening should still animate");
+}
+
+#[gpui_kit::test]
+fn switching_back_or_opening_quick_look_reuses_the_decoded_gif(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let animated = testing::pictures::gif((64, 40), (64, 40), 9, &[]);
+    let still = testing::pictures::gif((20, 14), (20, 14), 1, &[]);
+    env.open_files("reuse", &[("active.gif", &animated), ("static.gif", &still)]);
+    env.select("active.gif");
+    assert!(env.has_id("preview-gif-play"));
+    // A second disk access would fail. Only the harness's temporary fixture goes away.
+    std::fs::remove_file(env.path("active.gif")).expect("remove temporary test file");
+    env.look();
+    env.click_in_look("preview-gif-play");
+    env.press("space");
+    env.select("static.gif");
+    assert!(!env.has_id("preview-gif-play"));
+    env.select("active.gif");
+    assert!(
+        env.has_id("preview-gif-play"),
+        "the cached animation must survive switching away"
+    );
+}
+
+#[gpui_kit::test]
 fn a_picture_is_drawn_here_and_says_its_size(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut picture = Picture::small(cx);
@@ -634,6 +684,41 @@ fn the_text_in_a_picture_reaches_the_clipboard_after_its_window_closes(cx: &mut 
     release.try_send(()).expect("the gate opens");
     env.visual.run_until_parked();
     assert_eq!(testing::clipboard_text(&mut env.visual).as_deref(), Some("Invoice"));
+}
+
+#[gpui_kit::test]
+fn colors_on_a_reduced_gif_copies_original_pixels_and_releases_them_afterwards(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    // The playback limit halves the width. Every pair of columns gets blended.
+    let mut bytes = Vec::new();
+    {
+        let mut encoder = image::codecs::gif::GifEncoder::new(&mut bytes);
+        for background in [0, 255] {
+            let stripes = image::RgbaImage::from_fn(8192, 64, |x, _| {
+                image::Rgba(match x {
+                    4000 => [255, 0, 0, 255],
+                    4001 => [0, 0, 255, 255],
+                    _ => [background, background, background, 255],
+                })
+            });
+            encoder.encode_frame(image::Frame::new(stripes)).unwrap();
+        }
+    }
+    let mut picture = Picture::open(cx, "stripes.gif", &bytes);
+    let fitted = picture.held_and_drawn().0;
+    assert_eq!(fitted, size(4096., 32.));
+    picture.click("preview-colors");
+    let placed = picture.placed();
+    for (column, color) in [(4000., "#FF0000"), (4001., "#0000FF")] {
+        let at = placed.origin + point(placed.size.width * ((column + 0.5) / 8192.), placed.size.height / 2.);
+        picture.env.visual.simulate_mouse_move(at, None, Modifiers::default());
+        assert!(picture.env.has(color), "column {column}");
+        picture.env.visual.simulate_click(at, Modifiers::default());
+        assert_eq!(testing::clipboard_text(&mut picture.env.visual).as_deref(), Some(color));
+    }
+    assert_eq!(picture.held_and_drawn().0, size(8192., 64.));
+    picture.click("preview-colors");
+    assert_eq!(picture.held_and_drawn().0, fitted);
 }
 
 /// A photo drawn smaller than it is has fewer pixels on screen. The lens names its own, not a mix of them.

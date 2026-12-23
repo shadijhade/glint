@@ -12,6 +12,8 @@ mod decode;
 mod draw;
 mod loupe;
 mod moves;
+mod movie;
+mod playback;
 mod reduce;
 pub(crate) mod stet;
 mod tools;
@@ -37,6 +39,7 @@ use glint_model::entries::{FileEntry, is_archived};
 use glint_model::format::plural;
 use glint_model::num::saturating_u64;
 use gpui_kit::{AsyncWindowContext, EntityId, IsZero as _, RenderImage, ScrollEvent, Size, Task, WeakEntity, canvas};
+use playback::Playback;
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -146,7 +149,11 @@ struct Ready {
 }
 
 impl Ready {
-    fn new(Reading { own, viewport, decoded }: Reading) -> Self {
+    fn new(
+        Reading {
+            own, viewport, decoded, ..
+        }: Reading,
+    ) -> Self {
         Self {
             own,
             see_through: decoded.see_through,
@@ -168,6 +175,7 @@ struct Reading {
     /// The picture in the space it was made for.
     viewport: Viewport,
     decoded: Decoded,
+    movie: Option<movie::Source>,
 }
 
 /// What a kept picture is kept for: its file, and the date and size it had. A file written since is another
@@ -325,6 +333,8 @@ impl From<&NoPicture> for Trouble {
 /// A picture on screen, with its tools.
 pub struct PictureView {
     entry: FileEntry,
+    place: Place,
+    playback: Option<Playback>,
     sources: Sources,
     load: Load,
     waiting: Entity<Waiting>,
@@ -362,6 +372,8 @@ impl PictureView {
         let waiting = cx.new(|cx| Waiting::new(&entry, extracting, cx));
         let mut view = PictureView {
             entry,
+            place: Place::Pane,
+            playback: None,
             sources: sources(cx),
             load: Load::Loading,
             waiting,
@@ -390,6 +402,7 @@ impl PictureView {
     /// The picture drawn at `place`, which says how much room there is for its tools.
     #[must_use]
     pub(super) fn at(mut self, place: Place) -> Self {
+        self.place = place;
         self.room.is_at(place);
         self
     }
@@ -408,9 +421,23 @@ impl PictureView {
 
     /// Reads the picture, to show all of it in place of what is there now.
     fn load(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.playback = None;
         self.sharpening = None;
         self.zoom = Zoom::Fit;
         self.pan = Point::default();
+        if let Some(ticket) = movie::cached(&KeptKey::of(&self.entry)) {
+            let clip = &ticket.clip;
+            self.load = Load::Ready(Ready {
+                own: clip.own,
+                see_through: clip.transparent(),
+                viewport: self.viewport_of(clip.own, window),
+                fitted: Held::new(clip.first.clone(), !clip.reduced()),
+                sharper: None,
+            });
+            self.playback = Some(Playback::new(ticket));
+            self.loading.hold(None);
+            return;
+        }
         if let Some(ready) = self.kept(window) {
             self.load = Load::Ready(ready);
             self.loading.hold(None);
@@ -418,8 +445,16 @@ impl PictureView {
         }
         let loading = self.read(1., window, cx, |this, read, cx| {
             this.load = match read {
-                Ok(reading) => {
-                    KEPT.with_borrow_mut(|kept| kept.remember(KeptKey::of(&this.entry), Kept::of(&reading)));
+                Ok(mut reading) => {
+                    if let Some(source) = reading.movie.take() {
+                        let ticket = source.start(KeptKey::of(&this.entry), cx.background_executor());
+                        // The other view may have finished reading the same GIF in the meantime.
+                        reading.decoded.image = ticket.clip.first.clone();
+                        reading.decoded.see_through = ticket.clip.transparent();
+                        this.playback = Some(Playback::new(ticket));
+                    } else {
+                        KEPT.with_borrow_mut(|kept| kept.remember(KeptKey::of(&this.entry), Kept::of(&reading)));
+                    }
                     Load::Ready(Ready::new(reading))
                 }
                 Err(trouble) => {
@@ -462,6 +497,10 @@ impl PictureView {
     /// Reads the picture again when more of its pixels are wanted than are held, and lets go of those that aren't
     /// wanted any more. What is there stays on screen meanwhile.
     fn keep_sharp(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.playback.is_some() {
+            self.keep_gif_colors(cx);
+            return;
+        }
         let Load::Ready(ready) = &self.load else { return };
         let useful = self.useful(ready.own, ready.viewport);
         if ready.fitted.is_enough_for(useful) {
@@ -534,8 +573,14 @@ impl PictureView {
         let (viewport, useful) = placed.map_err(|_| NoPicture::Unknown)?;
         let drawn = useful.map(|side| side * headroom);
         let background = cx.background_executor().clone();
-        let decoded = while_waited_for(&background, move |waited_for| whole.at(drawn, waited_for)).await?;
-        Ok(Reading { own, viewport, decoded })
+        let (decoded, movie) =
+            while_waited_for(&background, move |waited_for| whole.preview(drawn, waited_for)).await?;
+        Ok(Reading {
+            own,
+            viewport,
+            decoded,
+            movie,
+        })
     }
 
     /// The whole picture, read from its file.
