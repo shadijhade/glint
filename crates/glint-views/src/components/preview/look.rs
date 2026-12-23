@@ -6,8 +6,8 @@
 //! text, and a space is typed. Escape hands the keyboard back to the box, clearing the text box it leaves; from the box
 //! itself it closes it.
 //!
-//! Space closes the box as it is let go of. The Space that opened the box does so too if it was held, which its repeats
-//! tell: held, it shows the item for only as long, and a tap leaves the box open.
+//! Space closes the box as it is let go of. The Space that opened the box does so too, unless it was a quick tap: held,
+//! it shows the item for only as long.
 //!
 //! Quick Look's goes through a list. Its owner says where in it the item is ([`Look::set_position`]), and hears which
 //! item is asked for next and what is to be done to the one shown ([`LookEvent`]). Time Machine listens to neither: its
@@ -23,6 +23,7 @@ use glint_model::entries::FileEntry;
 use gpui_kit::Action;
 use std::cell::Cell;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 /// The most the dialog measures in the usual state, and the margin it keeps to the window's edges, in rem.
 const MAX_WIDTH: f32 = 80.;
@@ -35,6 +36,10 @@ const MAXIMIZED_MARGIN: f32 = 0.625;
 const NARROW: f32 = 40.;
 /// The width of the buttons to the items beside this one, over the start of the header, as [`space`] counts.
 pub(super) const STEPS: f32 = 16.;
+
+/// A Space that opened the box and is down for this long is held, and no tap. Its repeats don't tell: another key ends them,
+/// and right after a tap the next key may be down before Space is up.
+const PEEK: Duration = Duration::from_millis(600);
 
 /// Which item of the list a key or a button of the box's asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,10 +97,9 @@ pub struct Look {
     next: FocusHandle,
     /// Read by the dialog's builder, which runs again whenever the window draws.
     maximized: Rc<Cell<bool>>,
-    /// Space was pressed in the box, or opened it and is held: letting go of it closes the box.
-    space_held: bool,
-    /// Whether Space is down as the key being handled is pressed.
-    space_down: fn() -> bool,
+    /// From when on letting go of Space closes the box (the executor's clock). None for a Space that isn't the box's: one
+    /// pressed in something inside it, or with Ctrl, Shift or Alt.
+    closes_from: Option<Instant>,
     _subscriptions: [Subscription; 2],
 }
 
@@ -127,8 +131,7 @@ impl Look {
             previous: cx.focus_handle().tab_stop(true),
             next: cx.focus_handle().tab_stop(true),
             maximized: Rc::default(),
-            space_held: false,
-            space_down: glint_win::input::space_down,
+            closes_from: Some(cx.background_executor().now() + PEEK),
             _subscriptions: [focus_lost, header],
         }
     }
@@ -156,12 +159,6 @@ impl Look {
     #[must_use]
     pub fn is_maximized(&self) -> bool {
         self.maximized.get()
-    }
-
-    /// Tests only: Space is down from now on.
-    #[cfg(test)]
-    pub fn hold_space(&mut self) {
-        self.space_down = || true;
     }
 
     /// Shows `entry` in place of the item before it, once its preview is ready.
@@ -260,8 +257,6 @@ impl Look {
     ) -> impl Fn(&A, &mut Window, &mut App) + 'static {
         cx.listener(move |this, _: &A, window, cx| {
             if this.focus.is_focused(window) {
-                // Space repeats no more once another key is pressed with it, but it is held all the same.
-                this.space_held |= (this.space_down)();
                 act(this, window, cx);
             } else {
                 cx.propagate();
@@ -312,14 +307,19 @@ impl Look {
     /// Keys that nothing inside took. Those that a text box has a use for, such as Space and Delete, are the box's own;
     /// Page Down and Page Up scroll the preview from its buttons too.
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if self.focus.is_focused(window) {
-            let is_space = event.keystroke.key == "space" && !event.keystroke.modifiers.modified();
-            // As in `own`, for the keys that are no actions.
-            self.space_held |= is_space || (self.space_down)();
-            if is_space {
-                cx.stop_propagation();
-                return;
+        let own = self.focus.is_focused(window);
+        if event.keystroke.key == "space" {
+            let closes = own && !event.keystroke.modifiers.modified();
+            // A repeat is no press of its own.
+            if !event.is_held {
+                self.closes_from = closes.then(|| cx.background_executor().now());
             }
+            if closes {
+                cx.stop_propagation();
+            }
+            return;
+        }
+        if own {
             if let Some(change) = LookEvent::of(&event.keystroke) {
                 // One press is one change, however long the key is held.
                 if !event.is_held {
@@ -345,7 +345,11 @@ impl Look {
     /// Space was let go of. The box closes now and not at the press, or the key's repeats would come to the list, which
     /// opens it again with each. No action is bound to Space here: an action isn't told that its key is held or let go of.
     fn on_key_up(&mut self, event: &KeyUpEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if event.keystroke.key == "space" && std::mem::take(&mut self.space_held) && self.focus.is_focused(window) {
+        if event.keystroke.key != "space" {
+            return;
+        }
+        let from = self.closes_from.take();
+        if from.is_some_and(|from| from <= cx.background_executor().now()) && self.focus.is_focused(window) {
             Self::close(window, cx);
         }
     }

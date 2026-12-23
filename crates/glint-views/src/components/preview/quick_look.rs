@@ -128,13 +128,6 @@ impl QuickLook {
         self.look.read(cx).view(cx).clone()
     }
 
-    /// The box, for tests.
-    #[cfg(test)]
-    #[must_use]
-    pub fn look(&self) -> &Entity<Look> {
-        &self.look
-    }
-
     /// Whether its preview is all there.
     #[cfg(test)]
     pub fn at_rest(&self, cx: &App) -> bool {

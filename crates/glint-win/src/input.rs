@@ -1,11 +1,11 @@
-//! The state of the mouse's buttons and of Space and the Shift, Ctrl, Alt and Windows keys, the time a double click has,
-//! whether a press is a pen's, and what the keys type on each of the person's keyboards.
+//! The state of the mouse's buttons and of the Shift, Ctrl, Alt and Windows keys, the time a double click has, whether a
+//! press is a pen's, and what the keys type on each of the person's keyboards.
 
 use std::time::Duration;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetDoubleClickTime, GetKeyState, GetKeyboardLayout, GetKeyboardLayoutList, HKL,
     MAPVK_VSC_TO_VK_EX, MapVirtualKeyExW, ToUnicodeEx, VIRTUAL_KEY, VK_CONTROL, VK_LBUTTON, VK_LWIN, VK_MENU,
-    VK_RBUTTON, VK_RWIN, VK_SHIFT, VK_SPACE,
+    VK_RBUTTON, VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{GetMessageExtraInfo, GetSystemMetrics, SM_SWAPBUTTON};
 
@@ -44,12 +44,6 @@ pub fn shift_down() -> bool {
 #[must_use]
 pub fn control_down() -> bool {
     key_down(VK_CONTROL)
-}
-
-/// Whether Space was down as of the latest keyboard message this thread read, rather than now.
-#[must_use]
-pub fn space_down() -> bool {
-    key_down(VK_SPACE)
 }
 
 /// Whether Shift is down now, for a thread that reads no keyboard messages of its own.

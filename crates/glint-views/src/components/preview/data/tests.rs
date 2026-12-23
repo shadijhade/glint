@@ -614,6 +614,8 @@ fn in_quick_look_the_tree_keeps_its_keys_until_escape(cx: &mut TestAppContext) {
     );
     let rows = |env: &Env| tree.read_with(&env.visual, |tree, _| tree.rows.len());
     let before = rows(&env);
+    // Letting go of the Space that opened Quick Look would close it by now.
+    env.executor.advance_clock(std::time::Duration::from_secs(1));
     env.press("space");
     assert_ne!(rows(&env), before, "Space opens or closes the row");
     env.press("pageup");

@@ -70,21 +70,41 @@ fn space_opens_quick_look_on_the_focused_item_and_space_or_escape_closes_it(cx: 
     assert!(!env.explorer.read_with(&env.visual, |e, _| e.quick_look()));
 }
 
-/// An arrow ends the repeats of a Space that is held, which may not have begun: letting go of it closes the box all the
-/// same.
+/// The arrows go through the list while Space is held. After a tap the next key may be down before Space is up, which
+/// closes nothing.
 #[gpui_kit::test]
-fn the_arrows_go_through_the_list_while_space_is_held(cx: &mut TestAppContext) {
+fn the_space_that_opened_quick_look_closes_it_only_if_it_was_held(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx);
-    env.look_in(&["a.txt", "b.txt", "c.txt"], "a.txt");
-    let ql = env.visual.update(|_, cx| quick_look::current(cx)).expect("it is open");
-    let look = ql.read_with(&env.visual, |ql, _| ql.look().clone());
-    look.update(&mut env.visual, |look, _| look.hold_space());
-    env.press("right");
-    assert_eq!(env.stands_at().0, "b.txt");
-    env.visual.update(|window, cx| window.key_up("space", cx));
-    env.visual.run_until_parked();
-    assert!(!env.dialog_open());
+    env.open_folder("texts", |dir| {
+        ["a.txt", "b.txt"].map(|name| file(dir, name, 10, 1)).to_vec()
+    });
+    for (held_for, stays) in [(700, false), (80, true)] {
+        env.select("a.txt");
+        env.visual.update(quick_look::toggle);
+        env.visual.run_until_parked();
+        env.press("right");
+        env.executor.advance_clock(Duration::from_millis(held_for));
+        env.visual.update(|window, cx| window.key_up("space", cx));
+        env.settle();
+        assert_eq!(env.dialog_open(), stays, "after {held_for} ms");
+        let on = env.explorer.read_with(&env.visual, |e, _| quick_look::looked(e));
+        assert_eq!(on.expect("there is one").name, "b.txt");
+    }
+}
+
+#[gpui_kit::test]
+fn space_with_ctrl_shift_or_alt_doesnt_close_quick_look(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.select("notes.txt");
+    for key in ["ctrl-space", "shift-space", "ctrl-shift-space", "alt-space"] {
+        env.look();
+        // Letting go of the Space that opened it would close it by now.
+        env.executor.advance_clock(Duration::from_secs(1));
+        assert_eq!(env.after(key).as_deref(), Some("notes.txt"), "{key}");
+        assert_eq!(env.after("escape"), None);
+    }
 }
 
 #[gpui_kit::test]

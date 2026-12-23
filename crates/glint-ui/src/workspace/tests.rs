@@ -1565,27 +1565,33 @@ fn the_keys_do_what_they_are_bound_to(cx: &mut TestAppContext) {
 fn quick_look_is_there_while_space_is_held_and_stays_after_a_tap(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _workspace, _disk) = window_on_notes(cx, ViewMode::List, Shown::List);
-    // Presses Space, holds it, and says whether Quick Look was open at the press and at each repeat.
-    let hold = |visual: &mut VisualTestContext| {
-        [false, true, true, true, true].map(|repeats| {
-            visual.update(|window, cx| window.key_down("space", repeats, cx));
-            visual.run_until_parked();
-            visual.update(WindowExt::has_active_dialog)
-        })
-    };
-    let open_once_let_go = |visual: &mut VisualTestContext| {
-        visual.update(|window, cx| window.key_up("space", cx));
+    let is_open = |visual: &mut VisualTestContext| {
         visual.run_until_parked();
         visual.update(WindowExt::has_active_dialog)
     };
-    assert_eq!(hold(&mut visual), [true; 5]);
+    // Presses Space and holds it for so many repeats, and says whether Quick Look was open at the press and at each.
+    let press = |visual: &mut VisualTestContext, repeats: usize| -> Vec<bool> {
+        let down = |nth: usize| {
+            visual.update(|window, cx| window.key_down("space", nth > 0, cx));
+            let open = is_open(visual);
+            visual.executor().advance_clock(std::time::Duration::from_millis(200));
+            open
+        };
+        (0..=repeats).map(down).collect()
+    };
+    let open_once_let_go = |visual: &mut VisualTestContext| {
+        visual.update(|window, cx| window.key_up("space", cx));
+        is_open(visual)
+    };
+    assert_eq!(press(&mut visual, 4), [true; 5]);
     assert!(
         !open_once_let_go(&mut visual),
         "held, it is there only while Space is down"
     );
-    testing::press(&mut visual, "space");
-    assert!(visual.update(WindowExt::has_active_dialog), "a tap leaves it open");
-    hold(&mut visual);
+    // A slow tap, in which the key repeats once.
+    assert_eq!(press(&mut visual, 1), [true; 2]);
+    assert!(open_once_let_go(&mut visual), "a tap leaves it open");
+    assert_eq!(press(&mut visual, 4), [true; 5]);
     assert!(!open_once_let_go(&mut visual), "the next Space closes it, held or not");
 }
 
