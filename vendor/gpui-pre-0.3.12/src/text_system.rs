@@ -319,9 +319,14 @@ impl TextSystem {
         }
     }
 
+    /// Glint: how much heavier every font is than it is asked for.
+    pub fn heavier(&self) -> u16 {
+        self.heavier.load(Ordering::Acquire)
+    }
+
     /// Glint: the platform's font for `font`, as much heavier as [`Self::set_heavier`] asks for.
     fn platform_font_id(&self, font: &Font) -> Result<FontId> {
-        let by = f32::from(self.heavier.load(Ordering::Acquire));
+        let by = f32::from(self.heavier());
         if by == 0. || font.weight >= FontWeight::BOLD {
             return self.platform_text_system.font_id(font);
         }

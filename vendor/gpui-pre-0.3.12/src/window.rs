@@ -1046,6 +1046,8 @@ pub(crate) struct DeferredDraw {
 
 pub(crate) struct Frame {
     pub(crate) focus: Option<FocusId>,
+    /// Where the element with the focus is, once this frame has laid it out.
+    pub(crate) focused_bounds: Option<Bounds<Pixels>>,
     pub(crate) window_active: bool,
     pub(crate) element_states: FxHashMap<(GlobalElementId, TypeId), ElementStateBox>,
     accessed_element_states: Vec<(GlobalElementId, TypeId)>,
@@ -1102,6 +1104,7 @@ impl Frame {
     pub(crate) fn new(dispatch_tree: DispatchTree) -> Self {
         Frame {
             focus: None,
+            focused_bounds: None,
             window_active: false,
             element_states: FxHashMap::default(),
             accessed_element_states: Vec::new(),
@@ -1143,6 +1146,7 @@ impl Frame {
         self.deferred_draws.clear();
         self.tab_stops.clear();
         self.focus = None;
+        self.focused_bounds = None;
 
         #[cfg(any(test, feature = "test-support"))]
         {
@@ -4499,6 +4503,7 @@ impl Window {
 
         if reused_subtree.contains_focus() {
             self.next_frame.focus = self.focus;
+            self.next_frame.focused_bounds = self.rendered_frame.focused_bounds;
         }
 
         self.next_frame.deferred_draws.extend(
@@ -4771,6 +4776,44 @@ impl Window {
         }
         self.paint_transform = previous;
         result
+    }
+
+    /// Glint: runs `f`, which lays out, prepaints or paints something, as in a window of its own that lies at `place`
+    /// and is drawn `times` as large: its corner is at zero, its viewport is `place.size / times`, and its text and
+    /// pictures are made as large as they are seen, so that they are as sharp as any. Call it around an element's
+    /// prepaint as well as its paint, with the same `place`. For what is only looked at: a hitbox made in it is
+    /// where it would be in that other window.
+    pub fn with_window_in_small<R>(
+        &mut self,
+        place: Bounds<Pixels>,
+        times: f32,
+        f: impl FnOnce(&mut Self) -> R,
+    ) -> R {
+        self.invalidator.debug_assert_paint_or_prepaint();
+
+        let own = |length: Pixels| Pixels(length.0 / times);
+        let mask = self.content_mask().bounds;
+        let room = place.size.map(own);
+        let whole = Bounds {
+            origin: Point::default(),
+            size: room,
+        };
+        let seen = Bounds {
+            origin: (mask.origin - place.origin).map(own),
+            size: mask.size.map(own),
+        };
+        let before = (self.scale_factor, self.viewport_size);
+        self.with_paint_transform(Some(PaintTransform::moved(place.origin)), |window| {
+            window.scale_factor = before.0 * times;
+            window.viewport_size = room;
+            window.content_mask_stack.push(ContentMask {
+                bounds: seen.intersect(&whole),
+            });
+            let result = f(window);
+            window.content_mask_stack.pop();
+            (window.scale_factor, window.viewport_size) = before;
+            result
+        })
     }
 
     /// Glint: the paint transform in force (see [`Self::with_paint_transform`]), if any.
@@ -5920,6 +5963,14 @@ impl Window {
             self.next_frame.focus = Some(focus_handle.id);
         }
         self.next_frame.dispatch_tree.set_focus_id(focus_handle.id);
+    }
+
+    /// Where the element that has the focus is, in the frame that is being laid out: `None` until that has come to it.
+    ///
+    /// This method should only be called as part of the prepaint phase of element drawing.
+    pub fn focused_bounds(&self) -> Option<Bounds<Pixels>> {
+        self.invalidator.debug_assert_prepaint();
+        self.next_frame.focused_bounds
     }
 
     /// Sets the view id for the current element, which will be used to manage view caching.

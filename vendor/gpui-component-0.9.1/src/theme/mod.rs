@@ -331,6 +331,16 @@ impl Theme {
         cx.set_global(Regions(themes));
     }
 
+    /// Glint: puts this theme and those of the parts of a window ([`Self::set_regions`]) among `globals`, for what is to be
+    /// drawn in them while another theme is on (`App::swap_globals`).
+    pub fn lend(self, parts: Vec<Option<Theme>>, globals: &mut gpui::Globals) {
+        let base = parts.iter().map(|theme| Some(theme.as_ref()?.base_theme()));
+        globals.set(gpui_base::Regions(base.collect()));
+        globals.set(Regions(parts));
+        globals.set(self.base_theme());
+        globals.set(self);
+    }
+
     /// The write path behind [`Theme::update`] and [`Theme::change`].
     ///
     /// `reload_mode` loads the current mode's registered theme even when the

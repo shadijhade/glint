@@ -878,6 +878,17 @@ enum PlatformOwnedDragState {
     RestoredInSourceWindow,
 }
 
+/// Glint: globals that no app has now, one of each type ([`App::swap_globals`]).
+#[derive(Default)]
+pub struct Globals(TypeIdHashMap<Option<Box<dyn Any>>>);
+
+impl Globals {
+    /// Puts `global` among them, in the place of the one of its type.
+    pub fn set<G: Global>(&mut self, global: G) {
+        self.0.insert(TypeId::of::<G>(), Some(Box::new(global)));
+    }
+}
+
 /// Contains the state of the full application, and passed as a reference to a variety of callbacks.
 /// Other [Context] derefs to this type.
 /// You need a reference to an `App` to access the state of a [Entity].
@@ -2596,6 +2607,18 @@ impl App {
             .unwrap_or_else(|| panic!("no global added for {}", type_name::<G>()))
             .downcast()
             .unwrap()
+    }
+
+    /// Glint: puts `other` globals in the place of those of their types, and those in `other`: a second time puts back
+    /// what was there. Nobody who observes a global is told. For what is made, laid out and painted as it would be with
+    /// others: a picture of the window in a theme that isn't on.
+    pub fn swap_globals(&mut self, other: &mut Globals) {
+        for (global_type, there) in &mut other.0 {
+            let own = self.globals_by_type.remove(global_type);
+            if let Some(global) = std::mem::replace(there, own) {
+                self.globals_by_type.insert(*global_type, global);
+            }
+        }
     }
 
     /// Register a callback to be invoked when a global of the given type is updated.
