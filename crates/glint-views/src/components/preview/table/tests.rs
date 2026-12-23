@@ -729,6 +729,30 @@ fn a_column_is_fitted_to_its_widest_cell(cx: &mut TestAppContext) {
     assert!(whole > shaped && whole < shaped + px(40.), "{whole} for {shaped}");
 }
 
+#[gpui_kit::test]
+fn a_column_is_fitted_when_both_clicks_were_on_its_end(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let columns = ["a", "b"].map(|name| (name, ColumnKind::Text));
+    let long = "a text that is a good deal longer than a column begins with room for";
+    let mut table = open(cx, table_of("CSV", &columns, &[&[long, "2"]]));
+    let width = |table: &Opened| {
+        let grid = table.grid();
+        grid.read_with(&table.visual, |grid, _| grid.col_width(0).expect("it is there"))
+    };
+    let began = width(&table);
+    let name = by_id(&mut table.visual, ("col-header", 0_usize)).bounds();
+    let end = point(name.right() - px(1.), name.center().y);
+    testing::second_click_at(&mut table.visual, end);
+    frames(&mut table.visual);
+    assert_eq!(width(&table), began, "its end had one click");
+    for count in 1..=2 {
+        testing::press_at(&mut table.visual, end, count);
+    }
+    frames(&mut table.visual);
+    assert!(width(&table) > began + px(100.), "{began} and then {}", width(&table));
+}
+
 /// The lines of a cell are under one another, so they need no more than the widest of them does alone.
 #[gpui_kit::test]
 fn a_column_is_as_wide_as_the_widest_line_in_its_cells(cx: &mut TestAppContext) {

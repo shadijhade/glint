@@ -831,7 +831,7 @@ impl Workspace {
                 MouseButton::Left,
                 cx.listener(|this, event: &MouseDownEvent, window, cx| {
                     window.prevent_default();
-                    if event.click_count >= 2 {
+                    if window.clicks_on("sidebar-resize", event.click_count) >= 2 {
                         this.sidebar_width = SIDEBAR_START;
                         this.sidebar_drag = None;
                     } else {

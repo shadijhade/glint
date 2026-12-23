@@ -586,6 +586,9 @@ fn a_double_click_on_the_header_shows_it_larger(cx: &mut TestAppContext) {
         env.visual.run_until_parked();
     };
     env.select("notes.txt");
+    let name = env.bounds("preview-name").center();
+    testing::second_click_at(&mut env.visual, name);
+    assert_eq!(env.looked_at(), None, "the header had one click");
     double_click(&mut env, "preview-name");
     assert_eq!(env.looked_at().as_deref(), Some("notes.txt"));
     env.settle();

@@ -735,8 +735,9 @@ impl TabStrip {
         let new_tab = Self::new_tab_button(data, cx);
         let pane_button = data.side.map(|_| self.pane_menu_button(data, cx));
         let heading = data.side.map_or_else(|| t!("Open tabs"), pane_at);
+        let id = ("tab-header", index);
         row_start()
-            .id(SharedString::from(format!("tab-header-{index}")))
+            .id(id)
             .w_full()
             .h(HEADER_HEIGHT)
             .ps(2.)
@@ -749,10 +750,11 @@ impl TabStrip {
             } else {
                 t.muted_foreground
             })
-            .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                let clicks = window.clicks_on(id, event.click_count());
                 this.explorer.update(cx, |e, cx| {
                     e.focus_list(pane, cx);
-                    if event.click_count() == 2 {
+                    if clicks == 2 {
                         e.new_tab(None, cx);
                     }
                 });

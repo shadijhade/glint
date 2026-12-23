@@ -13,7 +13,7 @@ use gpui_kit::base::Root;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{
     App, Bounds, Entity, FocusHandle, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point, Render, TestAppContext,
-    VisualTestContext, Window, WindowBounds, WindowOptions, px, size,
+    VisualTestContext, Window, WindowBounds, WindowOptions, point, px, size,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -161,6 +161,14 @@ pub fn press_at(cx: &mut VisualTestContext, position: Point<Pixels>, click_count
         click_count,
         ..MouseUpEvent::default()
     });
+}
+
+/// The second click of a double click at `position`, whose first went to something that is no longer there: the button
+/// of a dialog that it closed, say.
+pub fn second_click_at(cx: &mut VisualTestContext, position: Point<Pixels>) {
+    // Outside the window, where nothing takes it.
+    press_at(cx, point(px(-9.), px(-9.)), 1);
+    press_at(cx, position, 2);
 }
 
 /// Renders a frame, presses the key, then lets the app settle.

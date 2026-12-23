@@ -212,7 +212,12 @@ fn a_seam_follows_the_pointer_until_it_is_let_go_of(cx: &mut TestAppContext) {
 
     // Pressed twice, the two have as much room as each other again.
     let line = drawn(&mut cx, 0).2;
-    testing::press_at(&mut cx, point(px(line), px(300.)), 2);
+    let seam = point(px(line), px(300.));
+    testing::second_click_at(&mut cx, seam);
+    assert_eq!(drawn(&mut cx, 1).2, least, "it was pressed once");
+    for count in 1..=2 {
+        testing::press_at(&mut cx, seam, count);
+    }
     assert_eq!(drawn(&mut cx, 0), (0., 0., 500., 700.));
     let told = board.read_with(&cx, |board, _| board.told.clone());
     assert!(matches!(told.last(), Some(MosaicEvent::SeamEvened(_))), "{told:?}");

@@ -767,6 +767,21 @@ fn the_new_tab_button_is_in_the_lists_header_over_the_tabs(cx: &mut TestAppConte
     assert!(last.origin.y >= first.origin.y + first.size.height);
 }
 
+#[gpui_kit::test]
+fn a_double_click_on_the_lists_heading_makes_a_tab(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut cx, _) = open(cx, false);
+    // In a line with the +, over the start of the tabs.
+    let line = snapshot(&mut cx, "New tab").unwrap().2.center().y;
+    let heading = point(bounds(&mut cx, "tab-1").left() + px(20.), line);
+    testing::second_click_at(&mut cx, heading);
+    assert_eq!(names(&mut cx, 0), ["This PC"], "the heading had one click");
+    for count in 1..=2 {
+        testing::press_at(&mut cx, heading, count);
+    }
+    assert_eq!(names(&mut cx, 0).len(), 2);
+}
+
 use crate::platform::secondary::{self, Spawn};
 use std::sync::{Arc, Mutex, PoisonError};
 

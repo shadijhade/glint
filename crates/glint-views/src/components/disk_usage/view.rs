@@ -659,9 +659,9 @@ impl DiskUsage {
                     this.pointer_left(cx);
                 }
             }))
-            .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
+            .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
                 if !event.is_keyboard() && !event.is_right_click() && !event.is_middle_click() {
-                    this.clicked(event.position(), event.click_count(), cx);
+                    this.clicked(event.position(), event.click_count(), window, cx);
                 }
             }))
             .on_mouse_up(

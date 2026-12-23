@@ -202,8 +202,10 @@ fn the_heads_buttons_zoom_and_close_a_pane(cx: &mut TestAppContext) {
     assert_eq!(pane_at(&mut visual, "pane", 1).size.width, whole);
     testing::click(&mut visual, ("pane-zoom", 1usize));
     assert!(pane_at(&mut visual, "pane", 1).size.width < whole * 0.6);
-    // A double-click on the name does the same.
+    // A double-click on the name does the same, when both clicks were on it.
     let name = pane_at(&mut visual, "pane-head-name", 1).center();
+    testing::second_click_at(&mut visual, name);
+    assert!(pane_at(&mut visual, "pane", 1).size.width < whole * 0.6);
     for click in 1..=2 {
         testing::press_at(&mut visual, name, click);
     }

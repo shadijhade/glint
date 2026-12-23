@@ -1222,6 +1222,13 @@ enum InputModality {
     Touch,
 }
 
+/// Glint: the clicks in a row that went to one thing, by the platform's count of them ([`Window::clicks_on`]).
+struct ClicksOn {
+    id: ElementId,
+    first: usize,
+    last: usize,
+}
+
 /// Holds the state for a specific window.
 pub struct Window {
     pub(crate) handle: AnyWindowHandle,
@@ -1275,8 +1282,8 @@ pub struct Window {
     focus_lost_path: SmallVec<[FocusId; 8]>,
     default_prevented: bool,
     mouse_position: Point<Pixels>,
-    /// Glint: counts the presses that began a series of clicks ([`Window::click_series`]).
-    click_series: usize,
+    /// Glint: what the platform's series of clicks went to, as far as anything asked ([`Window::clicks_on`]).
+    clicks_on: SmallVec<[ClicksOn; 1]>,
     mouse_hit_test: HitTest,
     modifiers: Modifiers,
     capslock: Capslock,
@@ -2518,7 +2525,7 @@ impl Window {
             focus_lost_path: SmallVec::new(),
             default_prevented: true,
             mouse_position,
-            click_series: 0,
+            clicks_on: SmallVec::new(),
             mouse_hit_test: HitTest::default(),
             modifiers,
             capslock,
@@ -3750,11 +3757,23 @@ impl Window {
         self.mouse_position
     }
 
-    /// Glint: the series of clicks the last press belongs to. A press begins one unless it is the second or a later
-    /// one of a double click. The platform counts those by the time and the place alone, so the first of them may
-    /// have gone to something that is no longer there: a dialog's button, a menu.
-    pub fn click_series(&self) -> usize {
-        self.click_series
+    /// Glint: how many clicks in a row went to what is called `id`, up to the one that the platform counts as `click`.
+    /// The platform counts by the time and the place alone, so the click before may have gone to something that is
+    /// no longer there, such as the button of a dialog that it closed. What acts on a double click asks this at
+    /// every click on it, the first one too.
+    pub fn clicks_on(&mut self, id: impl Into<ElementId>, click: usize) -> usize {
+        let id = id.into();
+        let known = self.clicks_on.iter().position(|clicks| clicks.id == id);
+        let ix = known.unwrap_or_else(|| {
+            self.clicks_on.push(ClicksOn { id, first: click, last: click });
+            self.clicks_on.len() - 1
+        });
+        let clicks = &mut self.clicks_on[ix];
+        if !(clicks.first..=clicks.last + 1).contains(&click) {
+            clicks.first = click;
+        }
+        clicks.last = click;
+        click + 1 - clicks.first
     }
 
     /// Captures the pointer for the given hitbox. While captured, all mouse move and mouse up
@@ -6565,7 +6584,7 @@ impl Window {
         if let Some(press) = event.downcast_ref::<crate::MouseDownEvent>()
             && press.click_count <= 1
         {
-            self.click_series += 1;
+            self.clicks_on.clear();
         }
 
         #[cfg(any(feature = "inspector", debug_assertions))]

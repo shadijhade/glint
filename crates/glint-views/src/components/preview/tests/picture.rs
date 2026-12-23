@@ -433,10 +433,13 @@ fn a_press_takes_hold_of_a_photo_and_two_go_to_its_own_size_and_back(cx: &mut Te
             .update(|window, cx| window.double_click("preview-picture", cx));
         picture.rest();
     };
+    let middle = picture.space().center();
+    testing::second_click_at(&mut picture.env.visual, middle);
+    picture.rest();
+    assert_eq!(picture.placed(), fitted, "the photo had one click");
     double_click(&mut picture);
     assert_eq!(picture.zoom(), "Zoom: 100%");
     let before = picture.placed();
-    let middle = picture.space().center();
     picture
         .env
         .visual

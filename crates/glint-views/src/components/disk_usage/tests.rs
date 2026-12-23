@@ -399,6 +399,15 @@ impl Env {
         self.settle();
     }
 
+    /// The second click of a double click on `path`'s tile, whose first went to something else.
+    fn second_click_node(&mut self, path: &str) {
+        let node = self.node(path);
+        let at = self.middle_of(node);
+        let origin = self.view.read_with(&self.visual, |v, _| v.body.get().origin);
+        testing::second_click_at(&mut self.visual, origin + at);
+        self.settle();
+    }
+
     /// The pointer over node `path`'s tile.
     fn hover_node(&mut self, path: &str) {
         let node = self.node(path);
@@ -735,6 +744,32 @@ fn a_file_at_the_top_is_selected_by_a_click_and_opened_by_the_second(cx: &mut Te
         ["C:\\data\\movie.mp4"],
         "the second click opens it with its app"
     );
+}
+
+#[gpui_kit::test]
+fn a_second_click_opens_only_a_file_that_the_first_selected(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let maps = vec![data_map(UsageEngine::Pdu), photos_map(UsageEngine::Pdu)];
+    let mut env = setup(cx, false, Fake::with(maps));
+    env.show_map();
+    env.second_click_node("C:\\data\\movie.mp4");
+    assert_eq!(env.selection(), ["C:\\data\\movie.mp4"]);
+    assert!(env.tried.borrow().is_empty(), "the file had one click");
+
+    // The first click went to the file's folder, whose map has the file somewhere else.
+    env.click_node("C:\\data\\photos\\a.png", 1);
+    env.settle_until("photos is mapped", |env| {
+        env.run()
+            .is_some_and(|r| r.folder == Location::parse("C:\\data\\photos") && r.current().is_some() && !r.running)
+    });
+    env.wait_drawn();
+    let node = env.node("C:\\data\\photos\\a.png");
+    let at = env.view.read_with(&env.visual, |v, _| v.body.get().origin) + env.middle_of(node);
+    testing::press_at(&mut env.visual, at, 2);
+    env.settle();
+    assert_eq!(env.path(), "C:\\data\\photos");
+    assert_eq!(env.selection(), ["C:\\data\\photos\\a.png"]);
+    assert!(env.tried.borrow().is_empty(), "the first click only went to it");
 }
 
 #[gpui_kit::test]

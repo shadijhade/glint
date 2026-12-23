@@ -1078,7 +1078,11 @@ fn dragging_a_column_edge_resizes_it_and_the_width_is_kept_in_the_settings(cx: &
         .visual
         .update(|window, _| window.find("file-list-sort-Size").bounds().size.width);
     assert_eq!(f32::from(after), 118.);
-    // A double-click on the edge gives the usual width back.
+    // A double-click on the edge gives the usual width back, when both clicks were on it.
+    let edge = testing::bounds_of(&mut ui.visual, "file-list-edge-size").center();
+    testing::second_click_at(&mut ui.visual, edge);
+    ui.frame();
+    assert_eq!(ui.visual.update(|_, cx| state::settings(cx).columns.size), kept);
     ui.visual
         .update(|window, cx| window.double_click("file-list-edge-size", cx));
     ui.frame();

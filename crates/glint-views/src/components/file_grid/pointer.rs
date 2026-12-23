@@ -7,6 +7,7 @@ use super::{
     Pixels, Point, Press, ScrollEvent, Window, i18n, is_archive_file, is_archived, is_recycled, marquee_hits,
     nearest_f32, scrub,
 };
+use glint_model::paths::into_text;
 
 impl FileGrid {
     /// A press on tile `index`, and the double-click that opens.
@@ -65,8 +66,7 @@ impl FileGrid {
                     narrow_to: keep.then(|| entry.path.clone()),
                 });
                 self.sync_busy();
-                let doubled = self.first_press.doubled(&entry.path, event, window);
-                if doubled && event.click_count == 2 {
+                if window.clicks_on(into_text(&entry.path), event.click_count) == 2 {
                     self.explorer
                         .update(cx, |explorer, cx| explorer.open_entry(&entry, cx).detach());
                 }

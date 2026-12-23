@@ -571,13 +571,14 @@ impl EntryView {
                 .text_color(t.muted_foreground)
                 .child(position.text())
         });
+        let id = SharedString::from(format!("{prefix}-header"));
         col()
-            .id(format!("{prefix}-header"))
+            .id(id.clone())
             .flex_none()
             .border_b_1()
             .border_color(t.border)
-            .on_click(cx.listener(|_, event: &ClickEvent, _, cx| {
-                if event.click_count() == 2 {
+            .on_click(cx.listener(move |_, event: &ClickEvent, window, cx| {
+                if window.clicks_on(id.clone(), event.click_count()) == 2 {
                     cx.emit(EntryEvent::ToggleMaximize);
                 }
             }))

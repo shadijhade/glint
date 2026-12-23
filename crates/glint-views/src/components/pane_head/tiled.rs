@@ -44,12 +44,13 @@ impl PaneHead {
             return name.into_any_element();
         }
         let pane = self.pane;
+        let id = ("pane-head-name", pane);
         // It gives way to the buttons in a narrow pane.
-        name.id(("pane-head-name", pane))
+        name.id(id)
             .test_support()
             .flex_shrink(1.)
-            .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
-                if event.click_count() == 2 {
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                if window.clicks_on(id, event.click_count()) == 2 {
                     this.explorer.update(cx, |explorer, cx| explorer.zoom_pane(pane, cx));
                 }
             }))

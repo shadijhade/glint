@@ -227,8 +227,6 @@ pub struct DiskUsage {
     body: Rc<Cell<Bounds<Pixels>>>,
     /// The pointer over the map, in window pixels.
     pointer: Option<Point<Pixels>>,
-    /// The file a click selected, which a double-click may then open (`picked`).
-    picked: Option<String>,
     /// Files dragged in could be dropped on the map (into the folder mapped): it is outlined.
     drop_over: bool,
     labels: Rc<RefCell<LabelCache>>,
@@ -285,7 +283,6 @@ impl DiskUsage {
             arrived: None,
             body: Rc::new(Cell::new(Bounds::default())),
             pointer: None,
-            picked: None,
             drop_over: false,
             labels: Rc::new(RefCell::new(LabelCache::default())),
             ticker: None,
@@ -489,13 +486,12 @@ impl DiskUsage {
 
     /// Click: a folder (or its smaller items) is mapped; a file is selected, in its own folder if it's deeper.
     /// A second click on a file the first one selected opens it.
-    fn clicked(&mut self, position: Point<Pixels>, count: usize, cx: &mut Context<Self>) {
+    fn clicked(&mut self, position: Point<Pixels>, count: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(hover) = self.hit_at(position, cx) else { return };
         let Some(drawn) = self.live(cx) else { return };
         let shown = drawn.shown.clone();
         let map = &shown.map;
         let tab = self.tab(cx);
-        self.picked = None;
         self.take_pane(cx);
         let node = hover.node;
         if node == 0 {
@@ -513,23 +509,20 @@ impl DiskUsage {
         } else {
             let folder = map.parent.get(node).copied().unwrap_or(0) as usize;
             if folder == 0 {
-                self.picked = Some(path.clone());
                 self.explorer
                     .update(cx, |e, cx| e.select_only(Some(Path::new(&path)), cx));
+                // A double-click opens a file that the first click selected, not one that a click took you to.
+                if window.clicks_on(path, count) >= 2
+                    && let Some(entry) = shown.entry(node).cloned()
+                {
+                    self.explorer.update(cx, |e, cx| e.open_entry(&entry, cx).detach());
+                }
             } else if let Some(folder_path) = map.paths.get(folder) {
                 let folder = Location::parse(folder_path);
                 self.explorer.update(cx, |e, cx| {
                     e.navigate(folder, NavOptions::in_tab(tab).selecting(path.clone()), cx);
                 });
             }
-        }
-        // Double-click opens a file the first click selected (not one that a click took you to).
-        if count >= 2
-            && !hover.rest
-            && self.picked.as_deref() == map.paths.get(node).map(String::as_str)
-            && let Some(entry) = shown.entry(node).cloned()
-        {
-            self.explorer.update(cx, |e, cx| e.open_entry(&entry, cx).detach());
         }
     }
 

@@ -1959,7 +1959,16 @@ fn the_sidebars_edge_drags_its_width_within_its_limits_and_the_sheet_takes_the_r
         window.pointer_up(far, MouseButton::Left, cx);
         window.pointer_move(point(px(20.), edge.y), None, cx);
     });
+    let widest = bounds_of(&mut visual, "sidebar");
+    assert_eq!(widest.size.width, SIDEBAR.end);
+    // A double-click on it puts it back, when both clicks were on it.
+    let edge = point(widest.right(), edge.y);
+    testing::second_click_at(&mut visual, edge);
     assert_eq!(bounds_of(&mut visual, "sidebar").size.width, SIDEBAR.end);
+    for count in 1..=2 {
+        testing::press_at(&mut visual, edge, count);
+    }
+    assert_eq!(bounds_of(&mut visual, "sidebar").size.width, SIDEBAR_START);
 }
 
 #[gpui_kit::test]

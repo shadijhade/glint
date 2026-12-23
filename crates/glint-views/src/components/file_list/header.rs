@@ -148,8 +148,9 @@ impl FileList {
     ) -> impl IntoElement + use<> {
         let after = id.def().width;
         let lit = t.primary.opacity(0.4);
+        let edge_id = SharedString::from(format!("file-list-edge-{}", id.as_str()));
         let edge = div()
-            .id(SharedString::from(format!("file-list-edge-{}", id.as_str())))
+            .id(edge_id.clone())
             .role(Role::Splitter)
             .aria_orientation(Orientation::Vertical)
             .aria_label(t!("{name} column width", name = label))
@@ -172,7 +173,7 @@ impl FileList {
             cx.listener(move |this, event: &MouseDownEvent, window, cx| {
                 // Not a click on the button it sits on: that would sort.
                 cx.stop_propagation();
-                if event.click_count >= 2 {
+                if window.clicks_on(edge_id.clone(), event.click_count) >= 2 {
                     state::update(cx, |settings| {
                         for column in before.into_iter().chain([after]) {
                             layout::set_saved_width(&mut settings.columns, column, None);

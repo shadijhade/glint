@@ -122,7 +122,7 @@ impl PictureView {
             if let Some(hex) = self.color_at(event.position) {
                 copy_color(&hex, window, cx);
             }
-        } else if event.click_count == 2 {
+        } else if window.clicks_on("preview-picture", event.click_count) == 2 {
             self.zoom_to(Viewport::toggled, Some(event.position), cx);
         } else {
             self.drag = Some(event.position);

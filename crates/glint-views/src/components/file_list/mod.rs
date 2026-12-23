@@ -37,7 +37,6 @@ pub(crate) use states::{no_differences_note, nothing_found_hint};
 use crate::actions;
 use crate::components::autoscroll::{self, Autoscroll};
 use crate::components::file_grid::thumbnail::{self, Thumbnails};
-use crate::components::first_press::FirstPress;
 use crate::components::read_ahead::ReadAhead;
 use crate::components::row_facts::{self, Media, RowFacts, Want};
 use crate::components::seen_listing::SeenListing;
@@ -494,8 +493,6 @@ pub struct FileList {
     rename: Option<RenameBox>,
     typeahead: TypeAhead,
     press: Option<Press>,
-    /// The press that a next one on the same item makes a double click with.
-    first_press: FirstPress,
     /// Pixels scrolled when last saved to the explorer.
     saved_top: f32,
     /// The scroll was just restored: the focused row is not scrolled to (`restoring`).
@@ -579,7 +576,6 @@ impl FileList {
             rename: None,
             typeahead: TypeAhead::default(),
             press: None,
-            first_press: FirstPress::default(),
             saved_top: 0.,
             restoring: false,
             read_ahead: ReadAhead::default(),

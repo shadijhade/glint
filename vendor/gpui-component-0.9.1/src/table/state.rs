@@ -2208,9 +2208,11 @@ where
                         x: e.position.x,
                         width: col_group.width,
                     });
-                    if e.click_count == 1 {
+                    // Glint: only the clicks on this column's end count, on either of its two bands.
+                    let clicks = window.clicks_on(("resizable-handle", ix), e.click_count);
+                    if clicks == 1 {
                         view.fitted_col = None;
-                    } else if e.click_count == 2 && view.fit_col(ix, window, cx) {
+                    } else if clicks == 2 && view.fit_col(ix, window, cx) {
                         view.fitted_col = Some(ix);
                     }
                 }),

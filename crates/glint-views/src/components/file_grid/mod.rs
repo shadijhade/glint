@@ -35,7 +35,6 @@ use crate::actions::{GridLarger, GridReset, GridSmaller, OpenInNewTab, OpenItem,
 use crate::components::autoscroll::{self, Autoscroll, Autoscrolls};
 use crate::components::file_list::calm::{self, Eased};
 use crate::components::file_list::lego;
-use crate::components::first_press::FirstPress;
 use crate::components::read_ahead::ReadAhead;
 use crate::components::row_facts::{self, RowFacts};
 use crate::components::shown::{Shown, shown_in};
@@ -286,8 +285,6 @@ pub struct FileGrid {
     /// It had no row then: a new file in a big folder is selected a moment before the rows are in order with it.
     awaits_row: bool,
     press: Option<Press>,
-    /// The press that a next one on the same item makes a double click with.
-    first_press: FirstPress,
     /// The pointer rests on a tile: the wait before its item is looked at ahead (`aware::rest_on`).
     resting: Option<Task<()>>,
     /// The folder the keyboard is on, read ahead after a moment.
@@ -336,7 +333,8 @@ impl FileGrid {
     /// A grid for pane `pane` (0 is the left or only pane). Its thumbnails come from the app's thumbnail service
     /// ([`thumbnail::thumbnails`], made on first use).
     pub fn new(pane: usize, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let (explorer, thumbs) = (explorer::explorer(cx), thumbnail::thumbnails(cx));
+        let explorer = explorer::explorer(cx);
+        let thumbs = thumbnail::thumbnails(cx);
         let covers = cx.new(|_| FolderCovers::new(explorer.clone()));
         let facts = row_facts::shared(cx);
         let asked: Rc<RefCell<Option<tile::Asked>>> = Rc::default();
@@ -421,7 +419,6 @@ impl FileGrid {
             awaits_row: false,
             scroll_ahead: ahead::ScrollAhead::default(),
             press: None,
-            first_press: FirstPress::default(),
             resting: None,
             read_ahead: ReadAhead::default(),
             facts,

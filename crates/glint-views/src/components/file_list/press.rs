@@ -4,7 +4,7 @@ use super::{FileList, FileListEvent};
 use crate::explorer::OpenHow;
 use crate::kit::prelude::*;
 use glint_model::entries::{is_archive_file, is_recycled};
-use glint_model::paths::in_archive_path;
+use glint_model::paths::{in_archive_path, into_text};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -72,7 +72,7 @@ impl FileList {
             .is_some_and(|at| at.elapsed() < Duration::from_millis(600));
         if let (MouseButton::Left, false, Some((path, line))) = (event.button, after_expanding, spot)
             && !in_archive_path(path)
-            && self.first_press.doubled(path, event, window)
+            && window.clicks_on(path.clone(), event.click_count) >= 2
         {
             cx.stop_propagation();
             self.take_focus(window, cx);
@@ -158,7 +158,7 @@ impl FileList {
                     }
                 });
                 self.begin_press(keep.then(|| entry.path.clone()), event.position);
-                if self.first_press.doubled(&entry.path, event, window) {
+                if window.clicks_on(into_text(&entry.path), event.click_count) >= 2 {
                     self.press = None;
                     self.explorer
                         .update(cx, |explorer, cx| explorer.open_entry(&entry, cx).detach());

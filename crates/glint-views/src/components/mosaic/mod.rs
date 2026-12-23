@@ -617,6 +617,7 @@ impl MosaicEl {
         let t = theme::tokens(cx).clone();
         let upright = at.axis == Axis::Row;
         let (hand, tell, seam) = (self.hand.clone(), self.tell.clone(), at.seam.clone());
+        let id = ("mosaic-seam", index);
         let group = SharedString::from(format!("mosaic-seam-{index}"));
         let line = div().flex_none().bg(t.stroke);
         let pill = div()
@@ -628,7 +629,7 @@ impl MosaicEl {
                     .group_hover(group.clone(), |pill| pill.bg(t.muted_foreground.opacity(0.35)))
             });
         div()
-            .id(("mosaic-seam", index))
+            .id(id)
             .group(group)
             .role(Role::Splitter)
             .aria_label(t!("Resize the panes"))
@@ -654,7 +655,7 @@ impl MosaicEl {
             .on_mouse_down(MouseButton::Left, move |event: &MouseDownEvent, window, cx| {
                 window.prevent_default();
                 cx.stop_propagation();
-                if event.click_count >= 2 {
+                if window.clicks_on(id, event.click_count) >= 2 {
                     hand.0.borrow_mut().seam = None;
                     tell(MosaicEvent::SeamEvened(seam.clone()), window, cx);
                 } else {
