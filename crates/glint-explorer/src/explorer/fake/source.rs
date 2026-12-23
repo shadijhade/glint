@@ -136,12 +136,13 @@ impl Source for FakeDisk {
         })
     }
 
-    fn watch(&self, folders: Vec<PathBuf>) -> bool {
+    fn watch(&self, folders: Vec<PathBuf>, again: bool) -> bool {
         let mut state = self.state.borrow_mut();
         if !state.window {
             return false;
         }
         state.watched.push(folders);
+        state.looks += usize::from(again);
         true
     }
 

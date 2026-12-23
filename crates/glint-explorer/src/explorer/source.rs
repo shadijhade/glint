@@ -67,9 +67,10 @@ pub trait Source {
     fn open_item(&self, path: &Path) -> Fut<Result<Option<PathBuf>, OpenError>>;
     /// Get access to a folder Windows keeps closed. `Err(AccessError::Cancelled)` when the approval was declined.
     fn grant_access(&self, folder: &Path) -> Fut<Result<Access, AccessError>>;
-    /// Watches exactly these folders; each change raises core's "dir-changed". Returns whether it took (false when
-    /// there is no window yet to watch for: the model asks again at its next change).
-    fn watch(&self, folders: Vec<PathBuf>) -> bool;
+    /// Watches exactly these folders; each change raises core's "dir-changed". A watch can end without a word: with
+    /// `again` each folder is watched anew, and one that may have changed unheard is told as stale. Returns whether it
+    /// took (false when there is no window yet to watch for: the model asks again at its next change).
+    fn watch(&self, folders: Vec<PathBuf>, again: bool) -> bool;
     /// Fire and forget.
     fn effect(&self, effect: Effect);
 

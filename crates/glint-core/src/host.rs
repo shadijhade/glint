@@ -58,6 +58,9 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub enum Event {
     /// A folder on screen changed on disk (`watch.rs`).
     DirChanged(String),
+    /// A folder on screen may have changed without a word since it was read, so it is to be read again (`watch.rs`).
+    /// That doesn't make it one that is changing now.
+    DirStale(String),
     /// What a search inside files found so far, or how it ended (`search_text`).
     Search(crate::SearchEvent),
     /// The copy queue's jobs as they are now (`queue.rs`).

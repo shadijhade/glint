@@ -1068,7 +1068,7 @@ impl Explorer {
         match event {
             // What a search inside files found (`inside.rs`).
             CoreEvent::Search(search) => self.inside_heard(search, cx),
-            CoreEvent::DirChanged(folder) => self.reload_folder(folder, cx),
+            CoreEvent::DirChanged(folder) | CoreEvent::DirStale(folder) => self.reload_folder(folder, cx),
             CoreEvent::GalleryDated => {
                 let galleries: Vec<TabId> = self
                     .tabs

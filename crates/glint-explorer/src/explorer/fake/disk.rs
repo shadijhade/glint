@@ -225,6 +225,12 @@ impl FakeDisk {
         self.state.borrow().watched.len()
     }
 
+    /// How many times the watched folders were to be looked at again.
+    #[must_use]
+    pub fn looks(&self) -> usize {
+        self.state.borrow().looks
+    }
+
     /// The effects the model sent, in order.
     #[must_use]
     pub fn effects(&self) -> Vec<Effect> {

@@ -2611,6 +2611,23 @@ fn the_files_have_the_keyboard_once_the_folder_the_window_starts_on_is_there(cx:
     assert_eq!(place_shown(&mut visual).2, Some(PathBuf::from("C:\\Work\\src")));
 }
 
+#[gpui_kit::test]
+fn the_folder_on_screen_is_looked_at_again_when_the_window_is_back_in_front(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut kept = None;
+    let (mut visual, _workspace) = open_workspace_on(cx, false, |disk| kept = Some(disk.clone()));
+    let disk = kept.expect("the disk");
+    visual.update(|window, _| window.activate_window());
+    visual.run_until_parked();
+    let looks = disk.looks();
+    visual.deactivate_window();
+    assert_eq!(disk.looks(), looks, "nobody is there to see it");
+    visual.update(|window, _| window.activate_window());
+    visual.run_until_parked();
+    assert_eq!(disk.looks(), looks + 1);
+    assert_eq!(disk.watched(), [PathBuf::from("C:\\Work")]);
+}
+
 /// Dual view moves the keyboard to the second pane before that pane's views are made.
 #[gpui_kit::test]
 fn the_second_panes_files_have_the_keyboard_once_dual_view_opens(cx: &mut TestAppContext) {

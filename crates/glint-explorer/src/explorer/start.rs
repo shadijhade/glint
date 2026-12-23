@@ -230,6 +230,17 @@ impl Explorer {
     /// Watches the folders on screen, and only those: a tab out of sight is re-read when it's
     /// shown. A folder changing raises core's "dir-changed", which `reload_folder` answers.
     pub(super) fn sync_watches(&mut self) {
+        self.watch_shown(false);
+    }
+
+    /// Someone is back at the window: what is on screen is looked at again. Windows can have stopped telling of a
+    /// folder without a word, and never tells of a USB stick, which isn't watched, or the Recycle Bin.
+    pub fn look_again(&mut self, cx: &mut Context<Self>) {
+        self.watch_shown(true);
+        self.reload_recycle_bins(cx);
+    }
+
+    fn watch_shown(&mut self, again: bool) {
         let _span = crate::perf::span("sync watches");
         let mut folders: Vec<(String, PathBuf)> = Vec::new();
         for id in self.visible_tabs() {
@@ -250,13 +261,13 @@ impl Explorer {
             }
         }
         let key = folders.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>().join("|");
-        if key == self.watching {
+        if key == self.watching && !again {
             return;
         }
         // If there was no window to watch for yet, the key stays as it was and the next change asks again.
         if self
             .source
-            .watch(folders.into_iter().map(|(_, folder)| folder).collect())
+            .watch(folders.into_iter().map(|(_, folder)| folder).collect(), again)
         {
             self.watching = key;
         }

@@ -137,6 +137,8 @@ struct State {
     resolves: HashMap<String, Resolved>,
     opens: HashMap<PathBuf, Option<PathBuf>>,
     watched: Vec<Vec<PathBuf>>,
+    /// How many times the watched folders were to be looked at again.
+    looks: usize,
     effects: Vec<Effect>,
     listed: Vec<String>,
     /// The folders asked for what stands for them ([`Source::covers`](super::Source::covers)), in order.

@@ -487,6 +487,10 @@ fn core_dir_changed_rereads_the_tabs_showing_that_folder(cx: &mut TestAppContext
     cx.update(|cx| crate::core_bridge::emit(cx, crate::core_bridge::CoreEvent::DirChanged("c:\\B".into())));
     cx.run_until_parked();
     assert_eq!(h.names(cx), ["b1.txt"]);
+    h.disk.folder("C:\\b", vec![file("C:\\b", "b2.txt", 1, 1)]);
+    cx.update(|cx| crate::core_bridge::emit(cx, crate::core_bridge::CoreEvent::DirStale("C:\\b".into())));
+    cx.run_until_parked();
+    assert_eq!(h.names(cx), ["b2.txt"], "it may have changed unheard");
     // Another folder's change is none of this tab's business.
     let before = h.disk.listed().len();
     cx.update(|cx| crate::core_bridge::emit(cx, crate::core_bridge::CoreEvent::DirChanged("C:\\a".into())));
@@ -2045,6 +2049,27 @@ fn only_the_folders_on_screen_are_watched_and_a_missing_window_is_retried(cx: &m
     h.disk.folder("\\\\nas", vec![folder("\\\\nas", "photos")]);
     assert!(h.go(cx, "\\\\nas"));
     assert_eq!(h.disk.watched(), [Path::new("C:\\b")]);
+}
+
+/// Bug: a folder Windows had stopped telling of, and the Recycle Bin, stayed as they were until F5.
+#[gpui_kit::test]
+fn what_is_on_screen_is_looked_at_again_when_someone_is_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    assert!(h.go(cx, "C:\\a"));
+    h.run(cx, |e, cx| e.open_in_new_tab(Location::parse("C:\\b"), cx));
+    h.run(cx, Explorer::toggle_dual);
+    assert!(h.go(cx, "shell:RecycleBinFolder"));
+    let (read, looks) = (h.disk.listed().len(), h.disk.looks());
+    h.run(cx, Explorer::look_again);
+    assert_eq!(h.disk.looks(), looks + 1);
+    assert_eq!(h.disk.watched(), [Path::new("C:\\a")], "a tab out of sight can wait");
+    assert_eq!(
+        h.disk.listed()[read..],
+        ["shell:RecycleBinFolder"],
+        "nothing watches it"
+    );
 }
 
 #[gpui_kit::test]

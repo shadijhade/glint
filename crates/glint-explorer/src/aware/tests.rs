@@ -928,6 +928,8 @@ fn a_change_in_the_shown_folder_tells_the_views_and_one_elsewhere_does_not(cx: &
     let world = world(cx, &fake, &empty_disk(), "C:\\x");
     let heard = count_notices(cx, &world.aware);
     cx.update(|cx| core_bridge::emit(cx, CoreEvent::DirChanged("C:\\other".into())));
+    // One that is only to be read again isn't changing.
+    cx.update(|cx| core_bridge::emit(cx, CoreEvent::DirStale("C:\\x".into())));
     cx.run_until_parked();
     assert_eq!(heard.get(), 0);
     assert!(world.aware.read_with(cx, |a, _| a.pulse("C:\\x").is_none()));
