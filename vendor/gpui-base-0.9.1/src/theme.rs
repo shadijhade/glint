@@ -34,6 +34,10 @@ impl Global for Theme {}
 
 impl Theme {
     pub fn global(cx: &App) -> Self {
+        // Glint: the theme of the part of the window that is drawn, where it has its own.
+        if let Some(theme) = Regions::theme(cx) {
+            return theme.clone();
+        }
         cx.try_global::<Self>().cloned().unwrap_or_default()
     }
 
@@ -42,6 +46,21 @@ impl Theme {
             cx.set_global(Self::default());
         }
         cx.global_mut::<Self>()
+    }
+}
+
+/// Glint: the themes of the parts of a window that have their own (`gpui::region`), the first one's first. None for one
+/// that has the window's.
+#[derive(Default)]
+pub struct Regions(pub Vec<Option<Theme>>);
+
+impl Global for Regions {}
+
+impl Regions {
+    /// The theme of the part that is made, laid out or painted now, where it has its own.
+    fn theme(cx: &App) -> Option<&Theme> {
+        let at = usize::from(gpui::region()).checked_sub(1)?;
+        cx.try_global::<Self>()?.0.get(at)?.as_ref()
     }
 }
 

@@ -46,6 +46,8 @@ mod keymap;
 mod path_builder;
 mod platform;
 mod platform_scheduler;
+// Glint: parts of a window with a theme of their own.
+mod region;
 mod scene;
 mod shared_uri;
 mod spring;
@@ -139,6 +141,8 @@ pub use path_builder::*;
 pub use platform::*;
 pub use profiler::*;
 pub use refineable::*;
+// Glint: parts of a window with a theme of their own.
+pub use region::{in_region, region};
 pub use scene::*;
 pub use shared_uri::*;
 pub use spring::*;
