@@ -17,7 +17,7 @@ use crate::plugins::draw::{sign, sign_words};
 use crate::theme::{self, Ground, Region, region};
 use crate::{i18n, t};
 use glint_model::entries::{CloudState, DiffStatus, FileEntry, cloud_state, is_hidden, is_locked, is_recycled};
-use glint_model::file_types::{has_own_icon, kind_of, type_label};
+use glint_model::file_types::{has_own_icon, is_known_type, kind_of, type_label};
 use glint_model::format::{format_full_date, format_size};
 use glint_model::grid::GridTile;
 use glint_model::marks::{Shown, shown};
@@ -783,8 +783,11 @@ impl Plate {
         let pictured = !entry.dir
             && !has_own_icon(entry)
             && (frame.scrubs(entry, cx)
-                || thumbs.is_coming(entry, frame.square, frame.scale)
-                || !matches!(thumbs.look(entry, frame.tile.thumb, frame.scale), Look::Icon));
+                || (is_known_type(entry) && thumbs.is_coming(entry, frame.square, frame.scale))
+                || match thumbs.look(entry, frame.tile.thumb, frame.scale) {
+                    Look::Picture(drawn) | Look::StandIn(drawn) => !drawn.icon,
+                    Look::Icon | Look::Folder(_) => false,
+                });
         if pictured && !told {
             Plate::Pointed
         } else {

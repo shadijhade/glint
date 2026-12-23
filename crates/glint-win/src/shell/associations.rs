@@ -5,8 +5,8 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::E_POINTER;
 use windows::Win32::UI::Shell::{
-    ASSOCF, ASSOCF_INIT_BYEXENAME, ASSOCF_NOTRUNCATE, ASSOCSTR, ASSOCSTR_EXECUTABLE, ASSOCSTR_FRIENDLYAPPNAME,
-    ASSOCSTR_FRIENDLYDOCNAME, ASSOCSTR_PROGID, ASSOCSTR_SHELLEXTENSION, AssocQueryStringW,
+    ASSOCF, ASSOCF_INIT_BYEXENAME, ASSOCF_NOTRUNCATE, ASSOCSTR, ASSOCSTR_DEFAULTICON, ASSOCSTR_EXECUTABLE,
+    ASSOCSTR_FRIENDLYAPPNAME, ASSOCSTR_FRIENDLYDOCNAME, ASSOCSTR_PROGID, ASSOCSTR_SHELLEXTENSION, AssocQueryStringW,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
@@ -46,6 +46,13 @@ pub fn program_title(program: &Path) -> Option<String> {
 #[must_use]
 pub fn type_name(assoc: &OsStr) -> Option<String> {
     text(ASSOCSTR_FRIENDLYDOCNAME, assoc, None, 512).filter(|name| !name.is_empty())
+}
+
+/// Where the icon of the type `assoc` is: a file, and mostly a comma and which of its icons, as the program wrote it that
+/// the type belongs to.
+#[must_use]
+pub fn default_icon(assoc: &OsStr) -> Option<String> {
+    text(ASSOCSTR_DEFAULTICON, assoc, None, 512).filter(|place| !place.is_empty())
 }
 
 /// The CLSID, in braces, of the shell extension registered for the type `assoc` as the handler that `interface`

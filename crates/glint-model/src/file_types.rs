@@ -634,6 +634,12 @@ pub fn is_known_type(entry: &FileEntry) -> bool {
     !std::ptr::eq(kind_of(entry), &raw const GENERIC)
 }
 
+/// [`is_known_type`] for a file called `name`.
+#[must_use]
+pub fn is_known_name(name: &str) -> bool {
+    !std::ptr::eq(kind_of_name(name), &raw const GENERIC)
+}
+
 /// A file's color group on the disk-usage map.
 #[must_use]
 pub fn type_group(entry: &FileEntry) -> &'static TypeGroup {
@@ -656,11 +662,11 @@ pub fn has_own_icon(entry: &FileEntry) -> bool {
     !entry.dir && matches!(entry.ext(), "exe" | "scr" | "lnk" | "url")
 }
 
-/// What a row draws a picture of its own for, in place of its type's: pictures and videos, as they are, and programs and
-/// shortcuts, by their icon.
+/// What a row draws another picture for than Glint's own of its type: pictures and videos, as they are, programs and
+/// shortcuts, by their icon, and files of a type we know nothing about, by the one Windows has for it.
 #[must_use]
 pub fn has_row_picture(entry: &FileEntry) -> bool {
-    has_own_icon(entry) || is_picture_or_video(entry)
+    has_own_icon(entry) || is_picture_or_video(entry) || (!is_known_type(entry) && !entry.ext().is_empty())
 }
 
 /// A video (by its type), whose tile can be scrubbed.
@@ -874,6 +880,18 @@ mod tests {
         assert!(is_known_type(&entry("LICENSE")));
         assert!(!is_known_type(&entry("a.xyz")));
         assert!(!is_known_type(&entry("noext")));
+        assert!(is_known_name("A.PNG") && is_known_name("LICENSE"));
+        assert!(!is_known_name("a.xyz") && !is_known_name("noext"));
+    }
+
+    #[test]
+    fn a_row_has_a_picture_where_it_tells_more_than_the_types() {
+        for name in ["a.png", "clip.mp4", "setup.exe", "Notes.lnk", "match.replay"] {
+            assert!(has_row_picture(&entry(name)), "{name}");
+        }
+        for name in ["a.txt", "report.pdf", "noext", "pics.png/", "folder.replay/"] {
+            assert!(!has_row_picture(&entry(name)), "{name}");
+        }
     }
 
     #[test]

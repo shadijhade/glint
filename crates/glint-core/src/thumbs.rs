@@ -206,7 +206,7 @@ pub(crate) enum Outcome {
         pixels: Pixels,
         ms: f32,
     },
-    /// The file's own icon (only from making it).
+    /// The file's own icon (only from making it), or its type's.
     Icon {
         pixels: Pixels,
         ms: f32,
@@ -783,11 +783,19 @@ async fn request(state: State<'_, Thumbs>, ask: Ask, ahead: bool) -> Result<Thum
     if ahead && crate::archive::maybe_inside(&path) {
         return Ok(Thumb::none(false).answer(ThumbFrom::Cache));
     }
-    // A file in an archive is drawn from a copy of it; the check looks at the disk, so it's made on a blocking thread,
-    // and only for a path whose names say it could be in one.
+    // A file in an archive is drawn from a copy of it, unless it is shown by its type's icon; the check looks at the
+    // disk, so it's made on a blocking thread, and only for a path whose names say it could be in one.
     let path = if crate::archive::maybe_inside(&path) {
         let asked = path.clone();
-        match spawn_blocking(move || crate::archive::thumbnail_source(&asked)).await? {
+        let copied = move || {
+            let needs_none = icon::of_type::is_shown_by(Path::new(&asked));
+            if needs_none {
+                None
+            } else {
+                crate::archive::thumbnail_source(&asked)
+            }
+        };
+        match spawn_blocking(copied).await? {
             None => path,
             Some(Ok(copy)) => copy,
             Some(Err(_)) => return Ok(Thumb::none(true).answer(ThumbFrom::Cache)),

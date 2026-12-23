@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 mod file;
+pub(super) mod of_type;
 mod picture;
 
 /// The most bytes that are read of an internet shortcut, which has a few lines.

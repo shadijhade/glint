@@ -14,7 +14,7 @@ use std::ops::Range;
 #[derive(Clone)]
 pub struct Drawn {
     pub image: Arc<RenderImage>,
-    /// It is the file's own icon (a program's, a shortcut's), not a picture of what is in the file.
+    /// It is the file's own icon (a program's, a shortcut's) or its type's, not a picture of what is in the file.
     pub icon: bool,
     pub width: f32,
     pub height: f32,
@@ -32,7 +32,7 @@ pub enum Look {
     /// The icon of the file's kind: no thumbnail yet, or none at all. It stays until the picture is in, so a tile
     /// never blinks out first.
     Icon,
-    /// This size's picture, or the file's own icon for it.
+    /// This size's picture, or the icon that the file or its type has for it.
     Picture(Drawn),
     /// Another size's picture, until this size's is in (a zoom), filling the square as the new one will.
     StandIn(Drawn),

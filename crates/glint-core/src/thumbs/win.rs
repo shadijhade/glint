@@ -30,6 +30,8 @@ const NOT_CACHED: [HRESULT; 3] = [STG_E_FILENOTFOUND, WTS_E_EXTRACTIONPENDING, E
 const TRANSIENT: [HRESULT; 2] = [WTS_E_EXTRACTIONTIMEDOUT, WTS_E_SURROGATEUNAVAILABLE];
 /// `IThumbnailProvider`, the key a file type's thumbnail handler is registered under.
 const THUMBNAIL_PROVIDER: &str = "{e357fccd-a995-4576-b01f-234630154e96}";
+/// `IExtractImage`, the key of the kind of handler there was before, which Windows still asks.
+const IMAGE_EXTRACTOR: &str = "{BB2E617C-0920-11d1-9A0B-00C04FC2D6C1}";
 /// Windows' own Photo Thumbnail Provider (PhotoMetadataHandler.dll, decoding with WIC): JPEG, GIF,
 /// TIFF, WebP, HEIC, camera RAW…
 const PHOTO_PROVIDER: &str = "{C7657C4A-9F68-40fa-A4DF-96BC08EB3551}";
@@ -71,6 +73,10 @@ pub(crate) fn outcome(path: &Path, size: u32, lookup: bool) -> Outcome {
         if let Some(icon) = icon::outcome(carrier, path, size) {
             return icon;
         }
+    }
+    // Nothing of the file is read for its type's icon, which is remembered: it comes with the lookups.
+    if let Some(icon) = icon::of_type::outcome(path, size) {
+        return icon;
     }
     // A type Windows has no thumbnail handler for, and Glint makes its own of: nothing is cached to
     // look up, so it's made with the rest, on the threads that make.
@@ -307,6 +313,16 @@ pub(crate) fn pdf_page(path: &Path, size: u32) -> windows::core::Result<Pixels> 
             .join()
             .unwrap_or_else(|_| Err(E_FAIL.into()))
     })
+}
+
+/// Whether Windows makes thumbnails of files with the extension `dot_ext`: it has a handler for them, or for the app
+/// chosen to open them.
+pub(super) fn makes_thumbnails(dot_ext: &str) -> bool {
+    let has_one = |assoc: &str| {
+        let extension = |interface| associations::shell_extension(OsStr::new(assoc), interface);
+        handler(assoc).or_else(|| extension(IMAGE_EXTRACTOR)).is_some()
+    };
+    has_one(dot_ext) || user_choice(dot_ext).is_some_and(|prog_id| has_one(&prog_id))
 }
 
 /// The thumbnail handler registered for `assoc` (an extension or a `ProgID`), as a CLSID string.
