@@ -90,7 +90,8 @@ fn same_label(a: &str, b: &str) -> bool {
 }
 
 /// Just the label name and its place in `labels` for `marks`, borrowing without cloning `marks.tags`.
-pub(crate) fn shown_label<'a>(labels: &'a [Label], marks: &'a Marks) -> (Option<&'a str>, Option<usize>) {
+#[must_use]
+pub fn shown_label<'a>(labels: &'a [Label], marks: &'a Marks) -> (Option<&'a str>, Option<usize>) {
     if let Some(l) = &marks.label {
         let found = label_of(labels, l);
         return (

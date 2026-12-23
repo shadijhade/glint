@@ -207,12 +207,29 @@ fn how_typed_text_shared_tags_toggles_and_offers_read() {
         ["work", "netplan"]
     );
     assert_eq!(offered(&[], &labels), Vec::<String>::new());
-    let renamed = vec![glint_model::marks::Label {
+    let renamed = vec![Label {
         name: "Urgent".into(),
         color: 0x00ef_4444,
         was: strings(&["Red"]),
     }];
     assert_eq!(offered(&strings(&["Red", "Urgent", "x"]), &renamed), ["x"]);
+}
+
+#[test]
+fn a_label_has_its_own_color_and_one_this_pc_lacks_the_color_of_its_name() {
+    let mut labels = glint_model::marks::default_labels();
+    labels.push(Label {
+        name: "Urgent".into(),
+        color: 0x0012_3456,
+        was: strings(&["Soon"]),
+    });
+    let color = |label: Option<&str>, tags: &[&str]| label_color(&labels, &testing::marks(label, tags, Some("x")));
+    let (red, urgent) = (theme::label_tone(0x00ef_4444), theme::label_tone(0x0012_3456));
+    assert_eq!(color(Some("red"), &["Blue"]), Some(red));
+    assert_eq!(color(Some("Soon"), &[]), Some(urgent), "by a name it had");
+    assert_eq!(color(Some("Mauve"), &[]), Some(tag_color("Mauve")));
+    assert_eq!(color(None, &["Work", "Red"]), Some(red), "a 0.16 color tag is a label");
+    assert_eq!(color(None, &["Work"]), None, "tags and a comment have no say in it");
 }
 
 #[test]

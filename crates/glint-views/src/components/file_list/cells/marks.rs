@@ -3,8 +3,8 @@
 use super::{
     AnyElement, FileEntry, Hsla, IconName, InteractiveElement as _, IntoElement, Label, Logical as _, Marks,
     MediaCells, ParentElement as _, Pixels, Role, SharedString, StatefulInteractiveElement as _, Styled as _,
-    TestSupportExt as _, Tokens, comment_brief, div, icon, isolate, nearest_f32, push_type_label, rems, row_start,
-    shown, space, t, tag_color, text_cell, theme, tooltip_under,
+    TestSupportExt as _, Tokens, comment_brief, div, icon, isolate, label_color, nearest_f32, push_type_label, rems,
+    row_start, shown, space, t, tag_color, text_cell, theme, tooltip_under,
 };
 
 /// "Document, 12 KB, Today 9:31 PM": what a row says besides its name, for a screen reader: its kind, size and date,
@@ -72,28 +72,14 @@ pub(in crate::components::file_list) struct LabelLook {
     pub wash: Hsla,
 }
 
-/// What `marks` are drawn as, with the labels this PC has. A label this PC lacks is drawn in `tag_color` of its
-/// name, as strongly washed as any label is (`theme::label_wash`).
+/// What `marks` are drawn as, with the labels this PC has. Any label's wash is as strong as `theme::label_wash`.
 pub(in crate::components::file_list) fn row_marks(marks: &Marks, labels: &[Label]) -> RowMarks {
     let shown = shown(labels, marks);
-    let label = shown.label.map(|name| {
-        if let Some(own) = shown.place.and_then(|at| labels.get(at)) {
-            LabelLook {
-                tone: theme::label_tone(own.color),
-                wash: theme::label_wash(own.color),
-                name,
-            }
-        } else {
-            let tone = tag_color(&name);
-            LabelLook {
-                wash: Hsla {
-                    a: theme::label_wash(0).a,
-                    ..tone
-                },
-                tone,
-                name,
-            }
-        }
+    let label = shown.label.zip(label_color(labels, marks));
+    let label = label.map(|(name, tone)| LabelLook {
+        name,
+        tone,
+        wash: tone.opacity(theme::label_wash(0).a),
     });
     RowMarks {
         label,

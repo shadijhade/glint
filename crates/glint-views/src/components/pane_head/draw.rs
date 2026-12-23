@@ -7,6 +7,7 @@ use super::{CHIPS, PaneHead, cover};
 use crate::components::menus::{MenuViewEvent, Opens};
 use crate::components::places;
 use crate::components::status_bar::summary::{Category, chip_active, chip_title};
+use crate::components::tab_strip::Glyph;
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::format::{format_count, plural, plural_sentence};
@@ -393,7 +394,7 @@ impl PaneHead {
                 row_start()
                     .items_center()
                     .gap(space(0.5))
-                    .child(head.glyph.picture(across, true, cx))
+                    .child(self.picture(head, across, cx))
                     .child(
                         icon(IconName::ChevronDown)
                             .size_3()
@@ -408,6 +409,14 @@ impl PaneHead {
             place.ml(-px(2.))
         };
         place.child(button).child(self.places.place())
+    }
+
+    /// The picture of the place. A folder is in the color of its label.
+    fn picture(&self, head: &Head, across: Pixels, cx: &App) -> Div {
+        match head.glyph {
+            Glyph::Folder => crate::art::folder(across, self.folder_color(&head.location, cx), None, cx),
+            glyph => glyph.picture(across, true, cx),
+        }
     }
 
     fn open_places(&mut self, window: &mut Window, cx: &mut Context<Self>) {

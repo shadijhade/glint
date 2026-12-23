@@ -1,6 +1,6 @@
 //! Tags for files and folders: the dots a row shows, and the "Edit tags…" dialog.
 //!
-//! - [`COLOR_TAGS`], [`tag_color`]: the color tags, and a tag's color.
+//! - [`COLOR_TAGS`], [`tag_color`], [`label_color`]: the color tags, and a tag's color or a label's.
 //! - [`tag_dots`]: a row's tags as dots, for the list and the grid.
 //! - [`Tags::recent`]: the tags used lately (see the note on [`Tags`]).
 //! - [`set_tags`], [`set_marks`], [`change_marks`]: change the tags or marks of items, word a failure, tell
@@ -17,7 +17,7 @@ use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use glint_core::host::async_runtime::JoinError;
 use glint_model::format::{plural, plural_sentence};
-use glint_model::marks::{Change, Marks, NotMarked, Outcome};
+use glint_model::marks::{Change, Label, Marks, NotMarked, Outcome, shown_label};
 use glint_model::paths::base_name;
 use std::rc::Rc;
 
@@ -69,6 +69,17 @@ pub fn tag_color(tag: &str) -> Hsla {
     rgb(OTHER_COLORS[ix]).into()
 }
 
+/// The color of the label that `marks` are shown with: its own, or for one this PC lacks the color its name has as a
+/// tag. None without a label.
+#[must_use]
+pub fn label_color(labels: &[Label], marks: &Marks) -> Option<Hsla> {
+    let (name, place) = shown_label(labels, marks);
+    match place.and_then(|place| labels.get(place)) {
+        Some(own) => Some(theme::label_tone(own.color)),
+        None => name.map(tag_color),
+    }
+}
+
 /// What stands between two tags as they are typed: a comma, as any keyboard types it. A Chinese keyboard's is `，`
 /// (and `、` lists things), an Arabic one's `،`; someone typing in their own language shouldn't have to switch to
 /// English for it.
@@ -115,7 +126,7 @@ pub fn shared_tags(lists: &[Vec<String>]) -> Vec<String> {
 /// The tags the dialog offers: those used lately that are not a label's name (colors are labels now, 5.6: the
 /// labels have their own place in the dialog), `MOST_OFFERED` at most.
 #[must_use]
-pub fn offered(recent: &[String], labels: &[glint_model::marks::Label]) -> Vec<String> {
+pub fn offered(recent: &[String], labels: &[Label]) -> Vec<String> {
     recent
         .iter()
         .filter(|t| glint_model::marks::label_of(labels, t).is_none())

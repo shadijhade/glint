@@ -838,13 +838,22 @@ struct World {
     beside_asks: Arc<AtomicUsize>,
     moved: Arc<AtomicUsize>,
     changed: Arc<AtomicUsize>,
+    /// The marks every folder has itself, and the folders asked for theirs.
+    own: Arc<Mutex<Marks>>,
+    own_asks: Arc<Mutex<Vec<String>>>,
 }
 
 impl World {
     fn probes(&self) -> Probes {
         let (index, asks, silent) = (self.index.clone(), self.index_asks.clone(), self.silent.clone());
         let (beside, beside_asks, moved) = (self.beside.clone(), self.beside_asks.clone(), self.moved.clone());
+        let (own, own_asks) = (self.own.clone(), self.own_asks.clone());
         Probes {
+            own: Arc::new(move |folder| {
+                own_asks.lock().unwrap().push(folder.text().into_owned());
+                let marks = own.lock().unwrap().clone();
+                Box::pin(async move { Ok(marks) })
+            }),
             marks_in: Arc::new(move |_| {
                 asks.fetch_add(1, Ordering::SeqCst);
                 let (answer, silent) = (
@@ -872,7 +881,8 @@ impl World {
     }
 }
 
-/// `C:\Work` with `n` files named f0000.txt.., the marks backend knowing `marks`, and a head on the fake index.
+/// `C:\Work` with `n` files named f0000.txt.., the marks backend knowing `marks`, and a head on the fake index. There are
+/// two empty folders to go to, one of them on another computer.
 fn open_marks(
     cx: &mut TestAppContext,
     n: usize,
@@ -886,6 +896,8 @@ fn open_marks(
             .map(|i| file("C:\\Work", &format!("f{i:04}.txt"), 10, 0))
             .collect(),
     );
+    disk.folder("C:\\Other", Vec::new());
+    disk.folder("\\\\nas\\media", Vec::new());
     let backend = facts_fake::MarksBackend::with(marks);
     cx.executor().allow_parking();
     cx.update(|cx| {
@@ -1091,6 +1103,77 @@ fn marks_changed_in_the_folder_ask_again_and_the_count_changes(cx: &mut TestAppC
     });
     wait_for_chips(&head, &mut visual, &[("Red", 2)]);
     assert_eq!(world.index_asks.load(Ordering::SeqCst), before + 1);
+}
+
+/// The color the folder in the head is drawn in, which is the one at `path`.
+fn folder_color(head: &Entity<PaneHead>, path: &str, visual: &mut VisualTestContext) -> Hsla {
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        let head = head.read(cx);
+        let at = &head.head.as_ref().expect("a folder is open").location;
+        assert_eq!(at.text(), path);
+        head.folder_color(at, cx)
+    })
+}
+
+#[gpui_kit::test]
+fn the_folder_in_the_head_is_in_the_color_of_its_label_and_follows_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let world = World::default();
+    *world.own.lock().unwrap() = marked(Some("Red"), &[]);
+    let (head, mut visual, _) = open_marks(cx, 3, &[], &world);
+    let red = theme::label_tone(0x00ef_4444);
+    testing::settle(&mut visual, "a red folder", |visual| {
+        folder_color(&head, "C:\\Work", visual) == red
+    });
+    let hub = visual.update(|_, cx| tags_hub::hub(cx));
+    let changed = |visual: &mut VisualTestContext, path: &str| {
+        let paths = vec![path.to_string()];
+        hub.update(visual, |_, cx| cx.emit(TagsChanged { paths }));
+    };
+    *world.own.lock().unwrap() = Marks::default();
+    changed(&mut visual, "C:\\Work\\f0001.txt");
+    quiet_for(&mut visual);
+    assert_eq!(
+        folder_color(&head, "C:\\Work", &mut visual),
+        red,
+        "that was a file in it"
+    );
+    changed(&mut visual, "c:\\work");
+    let ordinary = visual.update(|_, cx| theme::folder_tone(cx));
+    testing::settle(&mut visual, "an ordinary folder", |visual| {
+        folder_color(&head, "C:\\Work", visual) == ordinary
+    });
+    assert_eq!(*world.own_asks.lock().unwrap(), ["C:\\Work"; 2]);
+    go(&mut visual, "\\\\nas\\media");
+    quiet_for(&mut visual);
+    assert_eq!(folder_color(&head, "\\\\nas\\media", &mut visual), ordinary);
+    assert_eq!(
+        world.own_asks.lock().unwrap().len(),
+        2,
+        "nothing is asked over the network"
+    );
+}
+
+#[gpui_kit::test]
+fn until_its_marks_are_read_the_folder_in_the_head_has_the_color_its_row_had(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let red = marked(Some("Red"), &[]);
+    let (head, mut visual, _) = open_marks(cx, 3, &[("C:\\Other", red)], &World::default());
+    let facts = visual.update(|_, cx| row_facts::shared(cx));
+    facts.update(&mut visual, |facts, cx| {
+        facts.ask_tags_of("dir:c:\\", ["C:\\Other"], cx);
+    });
+    quiet_for(&mut visual);
+    let slow = |head: &mut PaneHead, _: &mut Context<PaneHead>| {
+        head.probes.own = Arc::new(|_| Box::pin(std::future::pending()));
+    };
+    head.update(&mut visual, slow);
+    let ordinary = visual.update(|_, cx| theme::folder_tone(cx));
+    assert_eq!(folder_color(&head, "C:\\Work", &mut visual), ordinary);
+    go(&mut visual, "C:\\Other");
+    let red = theme::label_tone(0x00ef_4444);
+    assert_eq!(folder_color(&head, "C:\\Other", &mut visual), red);
 }
 
 #[test]

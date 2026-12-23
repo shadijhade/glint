@@ -2177,15 +2177,19 @@ mod marked_tiles {
 
     const ARABIC: &str = "تقرير الربع.pdf";
 
-    /// The grid on `C:\x` (docs, a.jpg, b.txt, the Arabic pdf) whose marks are `items`, before any is read.
-    fn marked_env(cx: &mut TestAppContext, items: &[(&str, Marks)]) -> Env {
-        let backend = fake::MarksBackend::with(items);
+    /// Has the marks read from `backend`, for the grid opened next.
+    pub(super) fn read_from(cx: &mut TestAppContext, backend: &Arc<fake::MarksBackend>) {
         let media = fake::Media::with(vec![]);
-        let (backend, source): (Arc<dyn tags::Backend>, Arc<dyn row_facts::MediaSource>) = (backend, media);
+        let (backend, source): (Arc<dyn tags::Backend>, Arc<dyn row_facts::MediaSource>) = (backend.clone(), media);
         cx.update(|cx| {
             tags::init_with(cx, backend);
             row_facts::init_with(cx, source);
         });
+    }
+
+    /// The grid on `C:\x` (docs, a.jpg, b.txt, the Arabic pdf) whose marks are `items`, before any is read.
+    fn marked_env(cx: &mut TestAppContext, items: &[(&str, Marks)]) -> Env {
+        read_from(cx, &fake::MarksBackend::with(items));
         env(cx, &disk(0), plain())
     }
 
@@ -2207,6 +2211,26 @@ mod marked_tiles {
         assert_eq!(pill_of(&mut env, 0), None);
         let path = IconName::StickyNote.path();
         assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
+    }
+
+    #[gpui_kit::test]
+    fn a_labeled_folder_is_in_its_labels_color_until_the_label_is_taken_off(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let red = marks(Some("Red"), &[], None);
+        let backend = fake::MarksBackend::with(&[("C:\\x\\a.jpg", red.clone())]);
+        read_from(cx, &backend);
+        let disk = disk(0);
+        let mut env = env(cx, &disk, plain());
+        let is_red = |env: &mut Env, tile: usize| testing::has_id(&mut env.visual, ("file-grid-labeled", tile));
+        env.settle(|env| pill_of(env, 1).is_some());
+        assert!(!is_red(&mut env, 0) && !is_red(&mut env, 1), "no folder has a label");
+        let listed = disk.listed();
+        env.visual.update(|_, cx| backend.change("C:\\x\\docs", red, cx));
+        env.settle(|env| is_red(env, 0) && pill_of(env, 0).is_some());
+        env.visual
+            .update(|_, cx| backend.change("C:\\x\\docs", Marks::default(), cx));
+        env.settle(|env| !is_red(env, 0) && pill_of(env, 0).is_none());
+        assert_eq!(disk.listed(), listed, "nothing was listed again for it");
     }
 
     #[gpui_kit::test]

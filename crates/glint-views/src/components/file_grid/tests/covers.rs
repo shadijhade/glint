@@ -2,7 +2,10 @@
 
 use super::*;
 use crate::components::file_grid::covers::PrintSize;
+use crate::components::row_facts::fake::MarksBackend;
+use crate::testing::marks;
 use glint_model::entries::{FileEntry, attr};
+use glint_model::marks::Marks;
 
 /// `C:\x` with a folder of photos, one of notes, and a photo of its own.
 fn disk() -> FakeDisk {
@@ -69,6 +72,11 @@ impl Env {
         })
     }
 
+    /// Whether the folder on tile `i` is drawn in the color of a label.
+    fn is_labeled(&mut self, i: usize) -> bool {
+        testing::has_id(&mut self.visual, ("file-grid-labeled", i))
+    }
+
     fn rest(&mut self) {
         for _ in 0..4 {
             self.visual.run_until_parked();
@@ -89,6 +97,30 @@ fn the_first_pictures_in_a_folder_stand_in_it(cx: &mut TestAppContext) {
     // A folder with no pictures is the plain one, and its tile says what it did.
     assert!(!env.is_open(0));
     assert_eq!(env.tile_names(), ["notes", "trip", "own.jpg"]);
+}
+
+#[gpui_kit::test]
+fn a_labeled_folder_with_pictures_in_it_is_open_in_its_labels_color_also_in_the_preview(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let red = marks(Some("Red"), &[], None);
+    let backend = MarksBackend::with(&[("C:\\x\\trip", red)]);
+    marked_tiles::read_from(cx, &backend);
+    let mut env = env(cx, &disk(), pictures(&IN_TRIP));
+    env.settle(|env| env.is_open(1) && env.is_labeled(1));
+    assert!(!env.is_labeled(0));
+    let previewed = |env: &mut Env, name: &str| {
+        env.visual
+            .update(|_, cx| cx.new(|cx| FolderPicture::new(folder("C:\\x", name), rems(8.), cx)))
+    };
+    let (trip, notes) = (previewed(&mut env, "trip"), previewed(&mut env, "notes"));
+    let color = |env: &mut Env, of: &Entity<FolderPicture>| env.visual.update(|_, cx| of.read(cx).color(cx));
+    let ordinary = env.visual.update(|_, cx| theme::folder_tone(cx));
+    assert_eq!(color(&mut env, &trip), theme::label_tone(0x00ef_4444));
+    assert_eq!(color(&mut env, &notes), ordinary);
+    env.visual
+        .update(|_, cx| backend.change("C:\\x\\trip", Marks::default(), cx));
+    env.settle(|env| env.is_open(1) && !env.is_labeled(1));
+    assert_eq!(color(&mut env, &trip), ordinary);
 }
 
 #[gpui_kit::test]
@@ -146,6 +178,8 @@ fn folders_elsewhere_and_links_are_not_looked_into(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_known_folder_keeps_its_own_picture(cx: &mut TestAppContext) {
     let _guard = testing::lock();
+    let label = marks(Some("Red"), &[], None);
+    marked_tiles::read_from(cx, &MarksBackend::with(&[("C:\\x\\trip", label)]));
     let disk = disk();
     disk.set_known(vec![explorer::KnownFolder {
         id: glint_model::paths::KnownId::Pictures,
@@ -164,8 +198,8 @@ fn a_known_folder_keeps_its_own_picture(cx: &mut TestAppContext) {
     });
     env.go("C:\\x");
     env.rest();
-    assert_eq!(env.tile_names(), ["notes", "trip", "own.jpg"]);
-    assert!(!env.is_open(1));
+    assert_eq!(env.tile_names(), ["notes", "trip, label Red", "own.jpg"]);
+    assert!(!env.is_open(1) && !env.is_labeled(1));
 }
 
 #[gpui_kit::test]

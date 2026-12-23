@@ -873,23 +873,26 @@ impl RowFacts {
             .collect()
     }
 
+    /// The marks read for `path` in any folder, or None while they are unread.
+    #[must_use]
+    pub fn marks_anywhere(&self, path: &str) -> Option<&Marks> {
+        // In any case: the store keeps the spelling the listing gave.
+        let read = self.stores.values().find_map(|store| {
+            store
+                .spellings
+                .of(path)
+                .iter()
+                .find_map(|spelling| store.tags.get(spelling))
+        });
+        read.map(|read| &read.marks)
+    }
+
     /// The marks read for these paths in any folder, by path in lower case. Paths not read are left out.
     pub fn marks_among<'a>(&self, paths: impl IntoIterator<Item = &'a str>) -> HashMap<String, Marks> {
-        let mut found = HashMap::new();
-        for path in paths {
-            // In any case: the store keeps the spelling the listing gave.
-            let read = self.stores.values().find_map(|store| {
-                store
-                    .spellings
-                    .of(path)
-                    .iter()
-                    .find_map(|spelling| store.tags.get(spelling))
-            });
-            if let Some(read) = read {
-                found.insert(path.to_lowercase(), read.marks.clone());
-            }
-        }
-        found
+        paths
+            .into_iter()
+            .filter_map(|path| Some((path.to_lowercase(), self.marks_anywhere(path)?.clone())))
+            .collect()
     }
 
     /// How many folders are kept (tests).
@@ -1273,6 +1276,13 @@ pub(crate) mod fake {
             if let Ok(mut map) = self.marks.lock() {
                 map.insert(path.to_lowercase(), marks);
             }
+        }
+
+        /// Gives `path` other marks, and says so as the app does.
+        pub(crate) fn change(&self, path: &str, marks: Marks, cx: &mut App) {
+            self.put(path, marks);
+            let paths = vec![path.to_string()];
+            tags::hub(cx).update(cx, |_, cx| cx.emit(TagsChanged { paths }));
         }
 
         /// The paths of each `read_marks` so far.

@@ -9,7 +9,7 @@ use crate::components::file_list::gone::Painted;
 use crate::components::file_list::name_click::NameClick;
 use crate::components::menus::tooltip_under;
 use crate::components::row_facts::{Media, RowFacts, Want as FactsWant};
-use crate::dialogs::tags::{tag_color, tag_dots};
+use crate::dialogs::tags::{label_color, tag_color, tag_dots};
 use crate::explorer::Comparison;
 use crate::kit::prelude::*;
 use crate::theme::{self, Ground, Region, region};
@@ -620,6 +620,14 @@ fn picture_square(
         .dir
         .then(|| crate::explorer::explorer(cx).read(cx).known_id_of(&entry.path))
         .flatten();
+    // A folder is in the color of its label.
+    let label = frame
+        .facts
+        .read(cx)
+        .marks_of(&frame.facts_key, &entry.path)
+        .filter(|_| entry.dir && known.is_none())
+        .and_then(|marks| label_color(&crate::state::settings(cx).labels, marks));
+    let color = label.unwrap_or_else(|| theme::kind_tone(kind, cx).color);
     let framed = |picture: Div| {
         div()
             .relative()
@@ -635,14 +643,17 @@ fn picture_square(
         (Some(known), _) => framed(crate::art::known_folder(known, px(icon_px), cx)),
         // A folder with pictures in it: the first of them stand in its pocket.
         (None, [front, behind @ ..]) => {
-            let color = theme::kind_tone(kind, cx).color;
             let open = crate::art::folder_holding(px(icon_px), color, front, behind.first(), cx);
             framed(open).child(div().id(("file-grid-prints", i)).test_support().absolute().inset_0())
         }
+        (None, []) if entry.dir => framed(crate::art::folder(px(icon_px), color, None, cx)),
         // A frame of the video stands in the picture's place while the pointer is on it: one of the two, never both.
         (None, []) if frame.scrubs(entry, cx) => framed(div()),
         (None, []) => thumbnail_square(&look, kind, thumb, icon_px, true, cx),
     };
+    if label.is_some() {
+        square = square.child(div().id(("file-grid-labeled", i)).test_support().absolute());
+    }
     // How it differs from the other pane, over the thumbnail.
     let status = frame.diffs.as_ref().and_then(|diffs| diffs.status(entry));
     if let Some(badge) = status.and_then(diff::diff_badge) {

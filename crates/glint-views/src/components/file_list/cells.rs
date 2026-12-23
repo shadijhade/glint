@@ -6,7 +6,7 @@ use super::{FileList, Frame, InsideInfo, NameClick, Track};
 use crate::components::file_grid::thumbnail::thumbnail_square;
 use crate::components::menus::{on_disk, tooltip_under};
 use crate::components::row_facts::{Media, MediaCells, media_cells};
-use crate::dialogs::tags::{tag_color, tag_dots};
+use crate::dialogs::tags::{label_color, tag_color, tag_dots};
 use crate::explorer::{HitLine, Line};
 use crate::kit::prelude::*;
 use crate::theme::{self, Region, Tailwind, Tokens, region};
@@ -582,16 +582,20 @@ impl FileList {
         let RowCtx { frame, entry, i, t, .. } = *row;
         let kind = kind_of(entry);
         let renaming = frame.renaming.as_deref() == Some(entry.path.as_path());
-        let mark = match self.look_of(frame, entry, cx) {
-            Some(look) => thumbnail_square(&look, kind, frame.box_px, frame.box_px, false, cx).into_any_element(),
-            None => match entry
-                .dir
-                .then(|| self.explorer.read(cx).known_id_of(&entry.path))
-                .flatten()
-            {
-                Some(known) => crate::art::known_folder(known, px(frame.box_px), cx).into_any_element(),
-                None => crate::art::kind(kind, px(frame.box_px), cx).into_any_element(),
-            },
+        let known = entry
+            .dir
+            .then(|| self.explorer.read(cx).known_id_of(&entry.path))
+            .flatten();
+        let label = read.marked.as_ref().and_then(|marked| marked.label.as_ref());
+        let mark = match (self.look_of(frame, entry, cx), known, label) {
+            (Some(look), ..) => thumbnail_square(&look, kind, frame.box_px, frame.box_px, false, cx).into_any_element(),
+            (None, Some(known), _) => crate::art::known_folder(known, px(frame.box_px), cx).into_any_element(),
+            // A folder is in the color of its label.
+            (None, None, Some(label)) if entry.dir => crate::art::folder(px(frame.box_px), label.tone, None, cx)
+                .id(("file-list-labeled", i))
+                .test_support()
+                .into_any_element(),
+            (None, None, _) => crate::art::kind(kind, px(frame.box_px), cx).into_any_element(),
         };
         // The grid has just given way to the list: the picture is on its way from its tile.
         let flying = frame
