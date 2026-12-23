@@ -4,6 +4,7 @@
 
 use super::marks_id;
 use crate::components::preview::cover::Cover;
+use crate::components::suggestion_list::{self, Place, suggestion};
 use crate::dialogs::tags::suggest::{MOST_SUGGESTED, Suggesting, step};
 use crate::dialogs::tags::{is_comma, parse_typed, tag_color};
 use crate::explorer::tags::{self, has_tag};
@@ -11,10 +12,8 @@ use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::kit::{Z_POPUP, one_line};
 use crate::theme::{self, Region};
-use crate::{core_bridge, i18n, state, t};
+use crate::{core_bridge, state, t};
 use glint_model::marks::label_of;
-use glint_model::num::nearest_f32;
-use gpui_kit::accesskit::Live;
 use gpui_kit::{Task, actions};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -34,44 +33,11 @@ pub(super) const CONTEXT: &str = "AddTag";
 
 /// The height of one suggestion, in spacing units.
 const ROW: f32 = 6.;
-/// What is around the suggestions, in spacing units.
-const PADDING: f32 = 1.;
 /// The list is as wide as the box, and at least this, in spacing units.
 const LEAST_WIDE: f32 = 40.;
-/// Between the box and the list.
-const GAP: Pixels = px(4.);
-/// Between the list and the window's edges.
-const MARGIN: Pixels = px(4.);
 
 /// The person adds these tags. The items have none of them, as far as is known.
 pub(super) struct Add(pub(super) Vec<String>);
-
-/// Which side of the box the list is on, and how tall it can be there.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Place {
-    above: bool,
-    room: Pixels,
-}
-
-impl Place {
-    /// Below `field` when a list `tall` fits there, or else where there is more room. Above, it is over the whole `row`
-    /// the box is in, whose tags stay in sight.
-    fn beside(field: Bounds<Pixels>, row: Bounds<Pixels>, window: Size<Pixels>, tall: Pixels) -> Self {
-        let below = window.height - MARGIN - field.bottom() - GAP;
-        let above = row.top() - GAP - MARGIN;
-        if tall <= below || below >= above {
-            Self {
-                above: false,
-                room: below,
-            }
-        } else {
-            Self {
-                above: true,
-                room: above,
-            }
-        }
-    }
-}
 
 /// The suggestions on screen.
 struct List {
@@ -301,9 +267,8 @@ impl AddTag {
     fn show(&mut self, tags: Vec<String>, picked: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
         self.scroll.scroll_to_item(picked.unwrap_or(0));
         self.list = (!tags.is_empty()).then(|| {
-            let rows = space(ROW * nearest_f32(tags.len()) + 2. * PADDING).to_pixels(window.rem_size());
-            let (field, row) = (self.field.get(), self.row.get());
-            let place = Place::beside(field, row, window.viewport_size(), rows + px(2.));
+            let tall = suggestion_list::height(tags.len(), ROW, window);
+            let place = Place::beside(self.field.get(), self.row.get(), tall, window.viewport_size());
             List {
                 _cover: place.above.then(|| Cover::new(cx)),
                 tags,
@@ -337,23 +302,9 @@ impl AddTag {
     fn row(&self, at: usize, tag: &str, picked: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let name = SharedString::from(tag.to_string());
         let chosen = tag.to_string();
-        align_row(2.)
-            .id((marks_id(&self.prefix, "suggestion"), at))
-            .role(Role::ListBoxOption)
-            .aria_label(name.clone())
-            .aria_selected(picked)
-            // The keyboard stays in the box, so a screen reader has to be told.
-            .when(picked, |row| row.aria_live(Live::Polite))
+        suggestion((marks_id(&self.prefix, "suggestion"), at), name.clone(), picked, t)
             .test_support()
-            .flex_none()
             .h(space(ROW))
-            .px(space(2.))
-            .items_center()
-            .rounded(theme::size::RADIUS_SM)
-            .cursor_pointer()
-            .when(picked, |row| row.bg(t.accent))
-            .hover(|row| row.bg(t.accent))
-            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .on_click(cx.listener(move |this, _, window, cx| this.add(vec![chosen.clone()], window, cx)))
             .child(div().flex_none().size(space(2.)).rounded_full().bg(tag_color(tag)))
             .child(one_line((marks_id(&self.prefix, "suggestion-name"), at), isolate(name)))
@@ -370,54 +321,23 @@ impl AddTag {
             .enumerate()
             .map(|(at, tag)| self.row(at, tag, *picked == Some(at), t, cx))
             .collect();
-        let (field, over) = (self.field.get(), self.row.get().top() - GAP);
-        let wide = field.size.width.max(space(LEAST_WIDE).to_pixels(window.rem_size()));
-        let panel = col()
-            .id(marks_id(&self.prefix, "suggestions"))
-            .role(Role::ListBox)
-            .aria_label(t!("Suggested tags"))
+        let least = space(LEAST_WIDE).to_pixels(window.rem_size());
+        let id = marks_id(&self.prefix, "suggestions");
+        let list = suggestion_list::list(id.clone(), t!("Suggested tags"), cx)
             .test_support()
-            .occlude()
             .on_mouse_down_out(cx.listener(|this, event: &MouseDownEvent, _, cx| {
                 // In the box it only puts the caret elsewhere.
                 if !this.field.get().contains(&event.position) {
                     this.close(cx);
                 }
             }))
-            .w(wide)
+            .w(self.field.get().size.width.max(least))
             .max_h(place.room)
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
-            .p(space(PADDING))
-            .rounded(theme::size::RADIUS_FLOAT)
-            .border_1()
-            .border_color(t.stroke)
-            .bg(t.popover)
-            .text_color(t.popover_foreground)
             .text_size(theme::size::XS)
-            .text_start()
-            .shadow(theme::elevation::floating(cx))
             .children(rows);
-        // The corner of the list that is at the box's corner on that side, where lines begin.
-        let (corner, at) = match (place.above, i18n::is_rtl()) {
-            (false, false) => (Anchor::TopLeft, field.bottom_left() + point(px(0.), GAP)),
-            (false, true) => (Anchor::TopRight, field.bottom_right() + point(px(0.), GAP)),
-            (true, false) => (Anchor::BottomLeft, point(field.left(), over)),
-            (true, true) => (Anchor::BottomRight, point(field.right(), over)),
-        };
-        Some(
-            deferred(
-                anchored()
-                    .position(at)
-                    .anchor(corner)
-                    .snap_to_window_with_margin(MARGIN)
-                    .child(leaves(
-                        marks_id(&self.prefix, "suggestions"),
-                        arrives(marks_id(&self.prefix, "suggestions-in"), panel, Arrival::pop()),
-                    )),
-            )
-            .with_priority(Z_POPUP),
-        )
+        Some(place.put(self.field.get(), self.row.get(), id, list, Z_POPUP))
     }
 }
 
@@ -438,35 +358,5 @@ impl Render for AddTag {
             )
             .child(self.follows(&self.field, cx))
             .children(Region::Sheet.within(|| self.list(window, cx)))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn field(top: f32) -> Bounds<Pixels> {
-        Bounds::new(point(px(20.), px(top)), size(px(200.), px(24.)))
-    }
-
-    /// The row of a box at `top`, which has a line of tags over it.
-    fn row(top: f32) -> Bounds<Pixels> {
-        Bounds::new(point(px(20.), px(top - 28.)), size(px(300.), px(52.)))
-    }
-
-    #[test]
-    fn the_list_is_below_the_box_unless_it_only_fits_above() {
-        let window = size(px(600.), px(500.));
-        let below = Place::beside(field(100.), row(100.), window, px(200.));
-        assert_eq!((below.above, below.room), (false, px(500. - 4. - 124. - 4.)));
-        let above = Place::beside(field(400.), row(400.), window, px(200.));
-        assert_eq!((above.above, above.room), (true, px(400. - 28. - 4. - 4.)));
-    }
-
-    #[test]
-    fn a_list_that_fits_on_neither_side_is_where_there_is_more_room() {
-        let window = size(px(600.), px(300.));
-        assert!(!Place::beside(field(100.), row(100.), window, px(200.)).above);
-        assert!(Place::beside(field(200.), row(200.), window, px(200.)).above);
     }
 }

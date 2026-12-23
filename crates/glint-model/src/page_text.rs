@@ -18,6 +18,12 @@ const BELOW: f64 = 0.25;
 const ABOVE: f64 = 0.85;
 /// The gap that sets two words apart, in shares of the line's size. Letters are moved closer or apart by less.
 const WORD_GAP: f64 = 0.1;
+/// How much larger than the rest of its page a title is written, at the least.
+const TITLE_SIZE: f64 = 1.15;
+/// Lines whose sizes differ by less than this are written in one: how high the signs of a line are depends on which.
+const SAME_SIZE: f64 = 1.05;
+/// The most lines of a title.
+const TITLE_LINES: usize = 3;
 
 /// A point on a page as it is shown, or the way from one to another: `x` to the right and `y` down.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -298,6 +304,22 @@ fn stands_by_itself(c: char) -> bool {
         | '\u{20000}'..='\u{3FFFF}')
 }
 
+/// Whether the characters at `areas` stand beside one another, as on a page that was scanned a little askew too.
+fn are_level(areas: &[&Area]) -> bool {
+    let least = |side: fn(&Area) -> u16| areas.iter().map(|area| side(area)).min().unwrap_or(0);
+    let most = |side: fn(&Area) -> u16| areas.iter().map(|area| side(area)).max().unwrap_or(0);
+    let rise = most(|area| area.bottom) - least(|area| area.bottom);
+    let run = most(|area| area.right).saturating_sub(least(|area| area.left));
+    rise <= run / 10
+}
+
+/// A line as it is printed: how high its characters are and where it begins, in shares of the page's height.
+struct Printed<'a> {
+    text: &'a str,
+    high: u16,
+    top: u16,
+}
+
 /// The text of a page, a line for each of its lines, and where its characters are.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PageText {
@@ -475,6 +497,72 @@ impl PageText {
             from = place.end + 1;
             place
         })
+    }
+
+    /// The title of the page: what is written largest on the upper two thirds of it, where that is larger than the rest.
+    /// Lines of one size that follow one another are one title.
+    #[must_use]
+    pub fn title(&self) -> Option<String> {
+        let lines = self.printed();
+        // Most of a page's characters have the size of its text.
+        let long = |line: &Printed<'_>| line.text.chars().count();
+        let mut sizes: Vec<(u16, usize)> = lines.iter().map(|line| (line.high, long(line))).collect();
+        sizes.sort_unstable();
+        let half = sizes.iter().map(|(_, length)| length).sum::<usize>() / 2;
+        let mut passed = 0;
+        let (of_text, _) = sizes.iter().find(|(_, length)| {
+            passed += length;
+            passed > half
+        })?;
+        let is_above = |line: &&Printed<'_>| line.top < u16::MAX / 3 * 2;
+        let largest = lines.iter().filter(is_above).map(|line| line.high).max()?;
+        if f64::from(largest) < f64::from(*of_text) * TITLE_SIZE {
+            return None;
+        }
+        let is_as_large = |line: &&Printed<'_>| f64::from(line.high) * SAME_SIZE >= f64::from(largest);
+        let mut title = String::new();
+        for line in lines
+            .iter()
+            .skip_while(|line| !is_above(line) || !is_as_large(line))
+            .take(TITLE_LINES)
+            .take_while(is_as_large)
+        {
+            // A word can go on in the next line, after its hyphen.
+            let ends_a_word = |c: char| !stands_by_itself(c) && (c != '-' || title.ends_with(" -"));
+            if title.chars().next_back().is_some_and(ends_a_word) {
+                title.push(' ');
+            }
+            title.push_str(line.text);
+        }
+        Some(title)
+    }
+
+    /// The page's lines that have words, with how large they are printed. A line is as large as most of its characters:
+    /// a paragraph can begin with a larger one. A stamp that goes up or askew across the page is none of its lines.
+    fn printed(&self) -> Vec<Printed<'_>> {
+        let mut areas = self.areas.iter();
+        let mut lines = Vec::new();
+        for place in self.lines() {
+            let text = self.text.cut(place);
+            // The line's end has an area too.
+            let of_line = areas.by_ref().take(text.chars().count() + 1);
+            let of_line: Vec<&Area> = of_line.filter(|area| **area != Area::default()).collect();
+            if !are_level(&of_line) {
+                continue;
+            }
+            let (mut heights, tops): (Vec<u16>, Vec<u16>) = of_line
+                .into_iter()
+                .map(|area| (area.bottom.saturating_sub(area.top), area.top))
+                .unzip();
+            heights.sort_unstable();
+            let letters = text.chars().filter(|c| c.is_alphabetic()).count();
+            let has_words = letters > 2 || letters > 1 && text.contains(stands_by_itself);
+            if let (true, Some(&high), Some(&top)) = (has_words, heights.get(heights.len() / 2), tops.iter().min()) {
+                let text = text.trim();
+                lines.push(Printed { text, high, top });
+            }
+        }
+        lines
     }
 
     /// The areas that cover each of `places`, ranges of the text's bytes that follow one another: one for each stretch

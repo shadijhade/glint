@@ -23,6 +23,7 @@ use glint_core::host::ipc::Channel;
 use glint_core::host::{AppHandle, Manager as _, Window};
 use glint_core::links;
 use glint_core::shell::Mover;
+use glint_model::better_names::Told;
 use glint_model::covers::{self, Covers};
 use glint_model::location::Location;
 use glint_model::paths::into_text;
@@ -601,6 +602,19 @@ impl Source for CoreSource {
             let _ = found.try_send(covers::covers(rows));
         });
         Box::pin(async move { finding.recv().await.unwrap_or_default() })
+    }
+
+    fn told(&self, path: &Path) -> Fut<Told> {
+        // It goes with the future, which tells the reading that nobody waits for it any more.
+        let waiting = Arc::new(());
+        let waited_for = Arc::downgrade(&waiting);
+        let goes_on = move || waited_for.strong_count() > 0;
+        let running = async_runtime::spawn(glint_core::told::told(path.to_path_buf(), goes_on));
+        Box::pin(async move {
+            let told = running.await.unwrap_or_default();
+            drop(waiting);
+            told
+        })
     }
 
     fn search_index(&self) -> Fut<Option<SearchIndex>> {

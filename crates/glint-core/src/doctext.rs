@@ -14,7 +14,7 @@ pub(crate) static SEARCH_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 mod cache;
 pub(crate) mod formats;
-mod pdf;
+pub(crate) mod pdf;
 mod reading;
 mod search;
 mod walk;
@@ -25,6 +25,7 @@ use crate::said;
 use crate::sheet::extension;
 use formats::{epub, numbered, odf_slides, paragraphs, part, pdf, sheets, slides};
 use glint_model::english;
+use glint_model::file_types::NOTES;
 pub use reading::{INSIDE, READABLE, Reading, picture};
 pub use search::{DocSearch, begin, cancel, pattern, search};
 use std::io::{self, Read};
@@ -37,8 +38,6 @@ pub const DOCUMENTS: &[&str] = &[
     "pdf", "docx", "docm", "dotx", "dotm", "pptx", "pptm", "ppsx", "potx", "xlsx", "xlsm", "xlsb", "xls", "ods", "odt",
     "ott", "odp", "epub",
 ];
-/// Notes, read as text when a worker is handed one (ripgrep searches their words).
-const NOTES: &[&str] = &["txt", "md", "markdown", "rst", "org", "adoc"];
 /// A document bigger than this isn't read.
 const MAX_FILE: u64 = 256 << 20;
 /// A document's text past this is left out.
@@ -126,7 +125,8 @@ pub fn read(path: &Path) -> Result<Lines, Error> {
             .enumerate()
             .map(|(i, line)| (format!("line {}", i + 1), line))
             .collect(),
-        // Notes: their lines as they are (each with its number in the file).
+        // Notes, when a worker is handed one (ripgrep searches their words): their lines as they are, each with its
+        // number in the file.
         ext if NOTES.contains(&ext) => {
             let mut file = std::fs::File::open(path)?;
             let mut bytes = Vec::new();
@@ -175,4 +175,4 @@ fn cut(label: String, text: String) -> Vec<(String, String)> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

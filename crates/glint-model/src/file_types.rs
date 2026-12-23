@@ -597,6 +597,8 @@ pub fn is_postscript(entry: &FileEntry) -> bool {
 
 /// The extensions of delimited text, whose rows the preview shows as a table.
 pub const DELIMITED: &[&str] = &["csv", "tsv"];
+/// Extensions of the plain text files that people write words in.
+pub const NOTES: &[&str] = &["txt", "text", "md", "markdown", "rst", "org", "adoc"];
 
 /// The extensions of JSON Lines, a value in each line, which the preview shows as a table or as a tree.
 pub const JSON_LINES: &[&str] = &["jsonl", "ndjson"];

@@ -20,6 +20,7 @@ use glint_core::access::Access;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::links;
 use glint_core::shell::Mover;
+use glint_model::better_names::Told;
 use glint_model::covers::Covers;
 use glint_model::location::Location;
 use std::future::Future;
@@ -186,6 +187,9 @@ pub trait Source {
     /// The files that stand for `folder` on its picture, from the first of its items; none when it can't be read.
     /// Looked up when nothing else wants the disk. One no longer waited for (its future dropped) isn't looked up.
     fn covers(&self, folder: &Path) -> Fut<Covers>;
+    /// What a file on this PC says of itself that a name can be made of. One no longer waited for (its future dropped)
+    /// isn't begun, and a document is left in the middle.
+    fn told(&self, path: &Path) -> Fut<Told>;
 
     /// Shows items in File Explorer with them selected, one window for each folder they are in.
     fn reveal(&self, paths: Vec<PathBuf>) -> Fut<Result<(), RevealError>>;

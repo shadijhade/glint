@@ -5,7 +5,7 @@ use std::path::Path;
 use windows::Win32::Foundation::PROPERTYKEY;
 use windows::Win32::System::Com::IBindCtx;
 use windows::Win32::UI::Shell::PropertiesSystem::{GPS_DEFAULT, IPropertyStore, SHGetPropertyStoreFromParsingName};
-use windows::core::{GUID, HSTRING};
+use windows::core::{BSTR, GUID, HSTRING};
 
 /// A property, by its set and its number in the set.
 #[derive(Clone, Copy, Debug)]
@@ -17,6 +17,18 @@ impl PropertyKey {
         fmtid: GUID::from_u128(0x14b81da1_0135_4d31_96d9_6cbfc9671a99),
         pid: 274,
     });
+    /// The name of the product a program belongs to, as its maker wrote it into it (`System.Software.ProductName`).
+    pub const PRODUCT_NAME: Self = Self::of_a_program(7);
+    /// The version of that product (`System.Software.ProductVersion`).
+    pub const PRODUCT_VERSION: Self = Self::of_a_program(8);
+
+    /// One of the properties of a program's version resource.
+    const fn of_a_program(pid: u32) -> Self {
+        Self(PROPERTYKEY {
+            fmtid: GUID::from_u128(0x0cef7d53_fa64_11d1_a203_0000f81fedee),
+            pid,
+        })
+    }
 }
 
 /// An item's properties.
@@ -51,6 +63,16 @@ impl Properties {
         let value = unsafe { self.0.GetValue(&raw const key.0) }.ok()?;
         u16::try_from(&value).ok()
     }
+
+    /// The value of `key` as text, without the blanks around it. `None` when the item has none.
+    #[must_use]
+    pub fn text(&self, key: PropertyKey) -> Option<String> {
+        // SAFETY: a method of a live store, given a key that lives until the call returns.
+        let value = unsafe { self.0.GetValue(&raw const key.0) }.ok()?;
+        let text = String::from_utf16(&BSTR::try_from(&value).ok()?).ok()?;
+        let text = text.trim();
+        (!text.is_empty()).then(|| text.to_owned())
+    }
 }
 
 #[cfg(test)]
@@ -59,16 +81,31 @@ mod tests {
     use crate::com::Sta;
 
     #[test]
+    fn a_program_says_its_product() {
+        let _apartment = Sta::enter().expect("COM starts on the test's thread");
+        let windows = std::env::var_os("SystemRoot").expect("Windows has a folder");
+        let regedit = Properties::of(&Path::new(&windows).join("regedit.exe")).expect("a program has properties");
+        let product = regedit.text(PropertyKey::PRODUCT_NAME).expect("it is of a product");
+        let version = regedit.text(PropertyKey::PRODUCT_VERSION).expect("that has a version");
+        assert!(
+            product.contains("Windows") && version.starts_with("10."),
+            "{product} {version}"
+        );
+    }
+
+    #[test]
     fn an_orientation_a_file_lacks_reads_as_zero_and_a_missing_file_has_no_properties() {
         let _apartment = Sta::enter().expect("COM starts on the test's thread");
         let folder = std::env::temp_dir().join(format!("glint-win-properties-{}", std::process::id()));
         std::fs::create_dir_all(&folder).expect("the folder is made");
         let file = folder.join("words.txt");
         std::fs::write(&file, "no picture here").expect("the file is written");
-        let orientation = Properties::of(&file).map(|properties| properties.u16(PropertyKey::PHOTO_ORIENTATION));
+        let words = Properties::of(&file).expect("a text file has properties");
+        let orientation = words.u16(PropertyKey::PHOTO_ORIENTATION);
+        let product = words.text(PropertyKey::PRODUCT_NAME);
         let missing = Properties::of(&folder.join("no such.txt"));
         std::fs::remove_dir_all(&folder).expect("the folder is removed");
-        assert_eq!(orientation.expect("a text file has properties"), Some(0));
+        assert_eq!((orientation, product), (Some(0), None));
         assert!(missing.is_err());
     }
 }

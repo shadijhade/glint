@@ -5,6 +5,7 @@
 //! hint. Committing is the explorer's rename part: the box only says what was typed ([`finish_in`], [`step_in`]).
 
 use super::FileList;
+use super::rename_ideas::{NameIdeas, NextIdea, PreviousIdea, Taken};
 use crate::explorer::{Explorer, TabId};
 use crate::kit::prelude::*;
 use crate::kit::take_focus_back;
@@ -29,9 +30,10 @@ struct Bound;
 
 impl Global for Bound {}
 
-/// Binds Tab and Shift+Tab in the rename box, once per app. They are bound here, not in `actions::BINDINGS`: they
-/// mean something only inside the box, and the shortcut sheet lists commands. The box's own context comes first
-/// (`RenameBox > Input`), which is deeper than the root's Tab (the next control) and so wins over it.
+/// Binds Tab and Shift+Tab in the rename box, and the arrows to the better names beside it, once per app. They are bound
+/// here, not in `actions::BINDINGS`: they mean something only inside the box, and the shortcut sheet lists commands. The
+/// box's own context comes first (`RenameBox > Input`), which is deeper than the root's Tab (the next control) and so
+/// wins over it.
 ///
 /// The list's own keys that are typing in the box are switched off there the same way (`NoAction` outranks the
 /// list's binding): Space is a space in a name, not Quick Look (it opened Quick Look instead, as the list binds it
@@ -44,6 +46,8 @@ pub fn ensure_bound(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("tab", RenameNext, Some("RenameBox > Input")),
         KeyBinding::new("shift-tab", RenamePrevious, Some("RenameBox > Input")),
+        KeyBinding::new("down", NextIdea, Some("RenameBox > Input")),
+        KeyBinding::new("up", PreviousIdea, Some("RenameBox > Input")),
         KeyBinding::new("space", NoAction, Some("RenameBox > Input")),
         KeyBinding::new("shift-delete", NoAction, Some("RenameBox > Input")),
     ]);
@@ -66,9 +70,11 @@ pub(super) struct RenameBox {
     pub path: PathBuf,
     /// What is typed.
     pub state: Entity<InputState>,
+    /// Better names for the item.
+    ideas: Entity<NameIdeas>,
     /// Set once the box has said what it has to say, so leaving it after Enter doesn't say it twice.
     pub done: bool,
-    _subscription: Subscription,
+    _subscriptions: [Subscription; 2],
 }
 
 /// How a rename box ends.
@@ -122,15 +128,30 @@ impl FileList {
         ensure_bound(cx);
         let text = name.to_string();
         let state = cx.new(|cx| InputState::new(window, cx).default_value(text));
-        let subscription = cx.subscribe_in(&state, window, |this, _, event: &InputEvent, _, cx| match event {
-            InputEvent::PressEnter { .. } | InputEvent::Blur => this.finish_rename(Finish::Commit, cx),
-            _ => {}
-        });
+        let tab = self.explorer.read(cx).pane_tab_id(self.pane);
+        let ideas = cx.new(|cx| NameIdeas::new(&self.explorer, tab, path, (name, dir), cx));
+        let subscriptions = [
+            cx.subscribe_in(&state, window, |this, state, event: &InputEvent, _, cx| match event {
+                InputEvent::PressEnter { .. } | InputEvent::Blur => this.finish_rename(Finish::Commit, cx),
+                InputEvent::Change => {
+                    let typed = state.read(cx).value();
+                    if let Some(rename) = &this.rename {
+                        rename.ideas.update(cx, |ideas, cx| ideas.heard(&typed, cx));
+                    }
+                }
+                InputEvent::Focus => {}
+            }),
+            cx.subscribe_in(&ideas, window, |this, _, Taken(name, end), window, cx| {
+                this.put_name(name.clone(), *end, window, cx);
+                this.finish_rename(Finish::Commit, cx);
+            }),
+        ];
         self.rename = Some(RenameBox {
             path: path.to_path_buf(),
             state: state.clone(),
+            ideas,
             done: false,
-            _subscription: subscription,
+            _subscriptions: subscriptions,
         });
         let end = selection_end(name, dir);
         // Focus and selection after this frame: both change the window's focus, which isn't done mid-render.
@@ -161,8 +182,27 @@ impl FileList {
             return;
         }
         rename.done = true;
-        let typed = rename.state.read(cx).value().to_string();
+        let typed = rename.state.read(cx).value();
         finish_in(&self.explorer, tab, finish, &typed, cx);
+    }
+
+    /// Down or Up: puts a better name in the box.
+    fn step_idea(&mut self, step: Step, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(rename) = &self.rename else { return };
+        let typed = rename.state.read(cx).value();
+        match rename.ideas.update(cx, |ideas, cx| ideas.step(step, &typed, cx)) {
+            Some((name, end)) => self.put_name(name, end, window, cx),
+            None => cx.propagate(),
+        }
+    }
+
+    /// Puts `name` in the box, selected up to `end`.
+    fn put_name(&self, name: String, end: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(rename) = &self.rename else { return };
+        rename.state.update(cx, |input, cx| {
+            input.set_value(name, window, cx);
+            input.set_selected_range(0..end, cx);
+        });
     }
 
     /// Tab or Shift+Tab: renames to what is typed and opens the box on the next or previous row, in the order the
@@ -180,9 +220,11 @@ impl FileList {
     pub(super) fn rename_input(rename: &RenameBox, cx: &mut Context<Self>) -> AnyElement {
         div()
             .key_context(BOX_CONTEXT)
+            .relative()
             .flex_1()
             .min_w_0()
-            .h(rems(1.5))
+            // As high as the input, which so sits in the middle of the row.
+            .h(rems(2.))
             // The row under it takes presses and double-clicks; the box keeps its own.
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             // Enter in a single-line input is also passed on, and would run the list's own Enter (open the
@@ -195,6 +237,8 @@ impl FileList {
             .on_action(cx.listener(|_, _: &actions::BackOrUp, _, _| {}))
             .on_action(cx.listener(|this, _: &RenameNext, _, cx| this.step_rename(Step::Next, cx)))
             .on_action(cx.listener(|this, _: &RenamePrevious, _, cx| this.step_rename(Step::Previous, cx)))
+            .on_action(cx.listener(|this, _: &NextIdea, window, cx| this.step_idea(Step::Next, window, cx)))
+            .on_action(cx.listener(|this, _: &PreviousIdea, window, cx| this.step_idea(Step::Previous, window, cx)))
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 let key = event.keystroke.key.as_str();
                 if key == "escape" {
@@ -222,6 +266,7 @@ impl FileList {
                     .h_full()
                     .into_any_element(),
             )
+            .child(rename.ideas.clone())
             .into_any_element()
     }
 }

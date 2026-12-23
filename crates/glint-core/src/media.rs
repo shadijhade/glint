@@ -45,6 +45,8 @@ pub struct MediaDetails {
     pub rows: Vec<(&'static str, String)>,
     /// When it was taken (or recorded), as milliseconds since 1970: the local time it says.
     pub taken: Option<f64>,
+    /// The time that a photo's camera had, where it was taken: this PC can be in another time zone.
+    pub clock: Option<NaiveDateTime>,
     /// The camera's make and model.
     pub camera: Option<String>,
     /// A song's artist.
@@ -296,19 +298,19 @@ pub(crate) fn taken_ms(value: &ExifDateTime) -> Option<i64> {
     }
 }
 
-fn when(value: &ExifDateTime) -> (String, Option<f64>) {
-    let shown = match value {
+/// A date as the preview shows it.
+fn shown(date: &ExifDateTime) -> String {
+    match date {
         ExifDateTime::Aware(t) => format!("{} {}", t.format("%Y-%m-%d %H:%M:%S"), t.offset()),
         ExifDateTime::Naive(t) => t.format("%Y-%m-%d %H:%M:%S").to_string(),
-    };
-    (shown, taken_ms(value).map(nearest_f64))
+    }
 }
 
-fn date_of(value: &EntryValue) -> Option<(String, Option<f64>)> {
+fn date_of(value: &EntryValue) -> Option<ExifDateTime> {
     match value {
-        EntryValue::DateTime(t) => Some(when(&ExifDateTime::Aware(*t))),
-        EntryValue::NaiveDateTime(t) => Some(when(&ExifDateTime::Naive(*t))),
-        other => other.as_datetime().map(|d| when(&d)),
+        EntryValue::DateTime(t) => Some(ExifDateTime::Aware(*t)),
+        EntryValue::NaiveDateTime(t) => Some(ExifDateTime::Naive(*t)),
+        other => other.as_datetime(),
     }
 }
 
@@ -368,12 +370,16 @@ fn picture_details<R: std::io::Read + std::io::Seek>(
 ) -> Option<()> {
     let exif: nom_exif::Exif = parser.parse_exif(source).ok()?.into();
     let get = |tag| exif.get(tag);
-    if let Some((shown, ms)) = [ExifTag::DateTimeOriginal, ExifTag::CreateDate]
+    if let Some(date) = [ExifTag::DateTimeOriginal, ExifTag::CreateDate]
         .into_iter()
         .find_map(|t| get(t).and_then(date_of))
     {
-        out.rows.push((english!("Taken"), shown));
-        out.taken = ms;
+        out.rows.push((english!("Taken"), shown(&date)));
+        out.taken = taken_ms(&date).map(nearest_f64);
+        out.clock = Some(match date {
+            ExifDateTime::Aware(t) => t.naive_local(),
+            ExifDateTime::Naive(t) => t,
+        });
     }
     out.camera = camera_name(text(get(ExifTag::Make)), text(get(ExifTag::Model)));
     if let Some(camera) = &out.camera {
@@ -451,12 +457,13 @@ fn video_details<R: std::io::Read + std::io::Seek>(
     out: &mut MediaDetails,
 ) -> Option<()> {
     let track = parser.parse_track(source).ok()?;
-    if let Some((shown, ms)) = track.get(TrackInfoTag::CreateDate).and_then(date_of) {
+    if let Some(date) = track.get(TrackInfoTag::CreateDate).and_then(date_of) {
+        let shown = shown(&date);
         // An unset date reads as 1904 (QuickTime's zero).
         if !shown.starts_with("1904") && !shown.starts_with("1970") {
             // For translators: when a video was recorded, under its preview.
             out.rows.push((english!("Recorded"), shown));
-            out.taken = ms;
+            out.taken = taken_ms(&date).map(nearest_f64);
         }
     }
     if let Some(ms) = track
@@ -826,7 +833,8 @@ mod tests {
 
     /// A date with its offset, as the preview says it (a fixed offset converts without the PC's zone).
     fn aware(t: DateTime<FixedOffset>) -> (String, Option<f64>) {
-        when(&ExifDateTime::Aware(t))
+        let date = ExifDateTime::Aware(t);
+        (shown(&date), taken_ms(&date).map(nearest_f64))
     }
 
     #[test]

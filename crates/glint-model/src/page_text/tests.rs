@@ -363,3 +363,83 @@ fn a_pages_text_is_sent_and_read_again() {
     assert!(sent.contains("[[0,"), "an area is four numbers: {sent}");
     assert_eq!(serde_json::from_str::<PageText>(&sent).expect("what was sent"), text);
 }
+
+/// A page of lines, each of a size and at a height of its own.
+fn page(lines: &[(&str, f64, f64)]) -> PageText {
+    let glyphs = lines.iter().flat_map(|&(text, size, y)| {
+        let glyphs = string(text, 10., y);
+        glyphs.into_iter().map(move |glyph| Glyph {
+            up: glyph.up * (size / glyph.up.length()),
+            ..glyph
+        })
+    });
+    PageText::written(glyphs, Vector::new(100., 200.))
+}
+
+#[test]
+fn a_pages_title_is_what_is_written_largest_near_its_top() {
+    let text = [
+        ("Dear reader, this", 4., 60.),
+        ("is all there is to", 4., 66.),
+        ("say about it now.", 4., 72.),
+    ];
+    let titled = |title: &[(&str, f64, f64)]| page(&[title, &text].concat()).title();
+    assert_eq!(
+        titled(&[("ACME Ltd", 4.5, 10.), ("Invoice 2026-0147", 8., 30.)]).as_deref(),
+        Some("Invoice 2026-0147")
+    );
+    // Lines of one size are one title.
+    assert_eq!(
+        titled(&[("How to read", 8., 20.), ("a map", 8., 30.)]).as_deref(),
+        Some("How to read a map")
+    );
+    assert_eq!(
+        titled(&[("In real-", 8., 20.), ("time", 8., 30.)]).as_deref(),
+        Some("In real-time")
+    );
+    assert_eq!(
+        titled(&[("地図の", 8., 20.), ("読み方", 8., 30.)]).as_deref(),
+        Some("地図の読み方")
+    );
+}
+
+#[test]
+fn a_page_of_one_size_and_large_print_that_is_no_title_give_none() {
+    let text = [
+        ("Dear reader, this", 4., 60.),
+        ("is all there is to", 4., 66.),
+        ("say about it now.", 4., 72.),
+    ];
+    assert_eq!(page(&text).title(), None);
+    assert_eq!(PageText::default().title(), None);
+    // A letter that a paragraph begins with, a number, and what stands at the foot of the page.
+    for (large, y) in [("D", 60.), ("2026", 20.), ("THE END", 190.)] {
+        assert_eq!(page(&[&[(large, 12., y)][..], &text].concat()).title(), None, "{large}");
+    }
+}
+
+#[test]
+fn a_stamp_across_the_page_is_no_title() {
+    let large = |glyph: Glyph| Glyph {
+        up: glyph.up * 2.,
+        ..glyph
+    };
+    let up = Vector::new(0., -1.);
+    let askew = Vector::new(0.8, -0.6);
+    let a_little = Vector::new(0.98, -0.2);
+    for along in [up, askew, a_little] {
+        let stamp = string_along("CONFIDENTIAL", (300., 400.), along).into_iter().map(large);
+        let title = string("The plan", 100., 100.).into_iter().map(|glyph| Glyph {
+            up: glyph.up * 1.5,
+            ..glyph
+        });
+        let text = ["Dear reader, this", "is all there is to", "say about it now."];
+        let text = text
+            .iter()
+            .zip([200., 212., 224.])
+            .flat_map(|(line, y)| string(line, 100., y));
+        let page = PageText::written(stamp.chain(title).chain(text), PAGE);
+        assert!(page.as_str().contains("CONFIDENTIAL"));
+        assert_eq!(page.title().as_deref(), Some("The plan"));
+    }
+}

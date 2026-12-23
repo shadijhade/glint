@@ -12,6 +12,7 @@ use glint_model::location::{Location, Place};
 use glint_model::store::SavedSearch;
 use gpui_kit::{Entity, TestAppContext};
 use std::cell::RefCell;
+use std::path::Path;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -24,6 +25,27 @@ struct Rig {
 fn rig(cx: &mut TestAppContext) -> Rig {
     let (explorer, disk, events) = explorer_on_disk(cx);
     Rig { explorer, disk, events }
+}
+
+#[gpui_kit::test]
+fn a_better_name_that_a_search_does_not_find_is_taken_all_the_same(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig(cx);
+    let files = ["report.pdf", "report (1).pdf", "plan (1).pdf"];
+    rig.disk
+        .folder("C:\\a", files.map(|name| file("C:\\a", name, 10, 1)).into());
+    rig.go(cx, "C:\\a");
+    rig.find(cx, "(1)");
+    let better = |cx: &mut TestAppContext, name: &str| {
+        let path = Path::new("C:\\a").join(name);
+        let task = rig
+            .explorer
+            .update(cx, |e, cx| e.better_names(e.active_tab_id(), &path, cx));
+        let ideas = cx.foreground_executor().block_test(task);
+        Vec::from_iter(ideas.into_iter().map(|idea| idea.name))
+    };
+    assert_eq!(better(cx, "plan (1).pdf"), ["plan.pdf"]);
+    assert_eq!(better(cx, "report (1).pdf"), [""; 0]);
 }
 
 /// `C:\` with folders `a` and `b`; reports in both, an Arabic name in `b`, a hidden one in `a`.

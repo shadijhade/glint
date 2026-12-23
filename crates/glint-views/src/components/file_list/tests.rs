@@ -2625,6 +2625,7 @@ mod facts;
 mod find_states;
 mod marks;
 mod name_click;
+mod rename_ideas;
 
 #[gpui_kit::test]
 fn a_folder_read_ahead_says_what_it_holds_in_its_row(cx: &mut TestAppContext) {

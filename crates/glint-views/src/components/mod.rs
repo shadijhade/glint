@@ -40,6 +40,7 @@ pub mod sidebar;
 pub mod slim;
 pub mod status_bar;
 pub mod studio;
+pub(crate) mod suggestion_list;
 pub mod tab_strip;
 pub mod this_pc;
 pub mod time_machine;

@@ -11,6 +11,7 @@
 
 pub mod archives;
 pub mod aware;
+pub mod better_names;
 pub mod calendar;
 pub mod chardiff;
 pub mod collate;

@@ -14,8 +14,8 @@ use super::tile::Handler;
 use super::{FileGrid, keys};
 use crate::actions::{BackOrUp, OpenInNewTab, OpenItem, Properties, Rename};
 use crate::components::file_list::{
-    Finish, RENAME_CONTEXT, RenameNext, RenamePrevious, Step, ensure_rename_keys_bound, finish_rename_in,
-    selection_end, step_rename_in, without_line_breaks,
+    Finish, NameIdeas, NextIdea, PreviousIdea, RENAME_CONTEXT, RenameNext, RenamePrevious, Step, Taken,
+    ensure_rename_keys_bound, finish_rename_in, selection_end, step_rename_in, without_line_breaks,
 };
 use crate::kit::prelude::*;
 use crate::kit::take_focus_back;
@@ -29,9 +29,11 @@ pub(super) struct RenameBox {
     pub path: PathBuf,
     /// What is typed.
     pub state: Entity<TextareaState>,
+    /// Better names for the item.
+    ideas: Entity<NameIdeas>,
     /// Set once the box has said what it has to say, so leaving it after Enter doesn't say it twice.
     done: bool,
-    _subscription: Subscription,
+    _subscriptions: [Subscription; 2],
 }
 
 /// What a frame's tile needs to draw the box: which item it is for, its text, and where to report to.
@@ -39,10 +41,13 @@ pub(super) struct RenameBox {
 pub(super) struct RenameView {
     pub path: PathBuf,
     pub state: Entity<TextareaState>,
+    ideas: Entity<NameIdeas>,
     /// Enter (or a click elsewhere) commits, Escape cancels.
     pub on_finish: Handler<Finish>,
     /// Tab goes on to the next tile, Shift+Tab to the one before.
     pub on_step: Handler<Step>,
+    /// Down and Up put a better name in the box.
+    on_idea: Handler<Step>,
 }
 
 impl FileGrid {
@@ -57,21 +62,34 @@ impl FileGrid {
                 .submit_on_enter(true)
                 .default_value(text)
         });
-        let subscription = cx.subscribe_in(
+        let tab = self.explorer.read(cx).pane_tab_id(self.pane);
+        let ideas = cx.new(|cx| NameIdeas::new(&self.explorer, tab, path, (name, dir), cx));
+        let typing = cx.subscribe_in(
             &state,
             window,
             |this, input, event: &InputEvent, window, cx| match event {
                 // Shift+Enter has added a line break, which no name has: it comes out again, and the box stays.
                 InputEvent::PressEnter { shift: true, .. } => drop_line_breaks(input, window, cx),
                 InputEvent::PressEnter { .. } | InputEvent::Blur => this.finish_rename(Finish::Commit, cx),
-                _ => {}
+                InputEvent::Change => {
+                    let typed = input.read(cx).value();
+                    if let Some(rename) = &this.rename {
+                        rename.ideas.update(cx, |ideas, cx| ideas.heard(&typed, cx));
+                    }
+                }
+                InputEvent::Focus => {}
             },
         );
+        let taking = cx.subscribe_in(&ideas, window, |this, _, Taken(name, end), window, cx| {
+            this.put_name(name.clone(), *end, window, cx);
+            this.finish_rename(Finish::Commit, cx);
+        });
         self.rename = Some(RenameBox {
             path: path.to_path_buf(),
             state: state.clone(),
+            ideas,
             done: false,
-            _subscription: subscription,
+            _subscriptions: [typing, taking],
         });
         let end = selection_end(name, dir);
         // Focus and selection after this frame: both change the window's focus, which isn't done mid-render.
@@ -102,8 +120,27 @@ impl FileGrid {
             return;
         }
         rename.done = true;
-        let typed = rename.state.read(cx).value().to_string();
+        let typed = rename.state.read(cx).value();
         finish_rename_in(&self.explorer, tab, finish, &typed, cx);
+    }
+
+    /// Down or Up: puts a better name in the box. Without one the caret goes a line down or up.
+    fn step_idea(&mut self, step: Step, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(rename) = &self.rename else { return };
+        let typed = rename.state.read(cx).value();
+        match rename.ideas.update(cx, |ideas, cx| ideas.step(step, &typed, cx)) {
+            Some((name, end)) => self.put_name(name, end, window, cx),
+            None => cx.propagate(),
+        }
+    }
+
+    /// Puts `name` in the box, selected up to `end`.
+    fn put_name(&self, name: String, end: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(rename) = &self.rename else { return };
+        rename.state.update(cx, |input, cx| {
+            input.set_value(name, window, cx);
+            input.set_selected_range(0..end, cx);
+        });
     }
 
     /// Tab or Shift+Tab: renames to what is typed and opens the box on the next or previous tile, in the order the
@@ -145,8 +182,10 @@ impl FileGrid {
         Some(RenameView {
             path: rename.path.clone(),
             state: rename.state.clone(),
+            ideas: rename.ideas.clone(),
             on_finish: super::handler(cx, |this, finish: &Finish, _, cx| this.finish_rename(*finish, cx)),
             on_step: super::handler(cx, |this, step: &Step, _, cx| this.step_rename(*step, cx)),
+            on_idea: super::handler(cx, |this, step: &Step, window, cx| this.step_idea(*step, window, cx)),
         })
     }
 
@@ -178,8 +217,10 @@ fn drop_line_breaks(input: &Entity<TextareaState>, window: &mut Window, cx: &mut
 pub(super) fn box_element(view: &RenameView, t: &theme::Tokens) -> AnyElement {
     let (commit, cancel) = (view.on_finish.clone(), view.on_finish.clone());
     let (next, previous) = (view.on_step.clone(), view.on_step.clone());
+    let (down, up) = (view.on_idea.clone(), view.on_idea.clone());
     div()
         .key_context(RENAME_CONTEXT)
+        .relative()
         .id("file-grid-rename")
         .test_support()
         .mt(space(1.5))
@@ -208,6 +249,8 @@ pub(super) fn box_element(view: &RenameView, t: &theme::Tokens) -> AnyElement {
         .on_action(|_: &BackOrUp, _, _| {})
         .on_action(move |_: &RenameNext, window, cx| next(&Step::Next, window, cx))
         .on_action(move |_: &RenamePrevious, window, cx| previous(&Step::Previous, window, cx))
+        .on_action(move |_: &NextIdea, window, cx| down(&Step::Next, window, cx))
+        .on_action(move |_: &PreviousIdea, window, cx| up(&Step::Previous, window, cx))
         .capture_key_down(move |event: &KeyDownEvent, window, cx| {
             let keystroke = &event.keystroke;
             if keystroke.key == "escape" {
@@ -229,6 +272,7 @@ pub(super) fn box_element(view: &RenameView, t: &theme::Tokens) -> AnyElement {
                 .xsmall()
                 .aria_label(t!("New name")),
         )
+        .child(view.ideas.clone())
         .into_any_element()
 }
 

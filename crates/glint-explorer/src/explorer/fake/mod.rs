@@ -9,6 +9,7 @@ use super::ops_types::{ClipboardFiles, FileOp, JobKind, NewKind};
 use super::source::{CompressRequest, Effect, Resolved};
 use super::types::{Drive, KnownFolder, ListKind};
 use glint_core::shell::Mover;
+use glint_model::better_names::Told;
 use glint_model::entries::{FileEntry, InArchive, RawEntry, Sort, SortKey, attr, sort_entries, with_details};
 use glint_model::paths::into_text;
 use std::cell::RefCell;
@@ -140,6 +141,8 @@ struct State {
     listed: Vec<String>,
     /// The folders asked for what stands for them ([`Source::covers`](super::Source::covers)), in order.
     looked_into: Vec<PathBuf>,
+    /// What files say of themselves.
+    told: HashMap<PathBuf, Told>,
     window: bool,
     bin_seq: u64,
     clipboard: Option<ClipboardFiles>,

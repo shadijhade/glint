@@ -117,6 +117,43 @@ fn f2_on_a_tile_opens_a_named_box_with_the_name_selected_without_its_extension(c
 }
 
 #[gpui_kit::test]
+fn down_puts_a_better_name_in_the_box_and_moves_the_caret_once_another_is_typed(cx: &mut TestAppContext) {
+    use glint_model::better_names::{Origin, Told};
+    let _guard = testing::lock();
+    let disk = disk(0);
+    let names = vec![("Shopping list".to_owned(), Origin::Text)];
+    disk.on_told("C:\\x\\b.txt", Told { names, taken: None });
+    let mut env = env(cx, &disk, plain());
+    let offered = |env: &mut Env| {
+        env.visual.background_executor.advance_clock(Duration::from_millis(250));
+        env.visual.run_until_parked();
+        env.frame();
+        env.visual.update(|window, _| window.try_find("rename-ideas").is_some())
+    };
+    env.click(2);
+    env.f2();
+    assert!(offered(&mut env));
+    env.press("down");
+    assert_eq!(
+        env.box_text(),
+        Some(("Shopping list".to_owned(), "Shopping list.txt".to_owned()))
+    );
+    env.visual.update(|window, cx| window.input("a", cx));
+    assert!(!offered(&mut env));
+    env.press("down");
+    assert_eq!(env.box_text(), Some((String::new(), "a.txt".to_owned())));
+    env.press("escape");
+    env.frame();
+    // A click takes one at once.
+    env.f2();
+    assert!(offered(&mut env));
+    env.visual
+        .update(|window, cx| window.click(("rename-idea", 0usize), cx));
+    env.settle(|env| env.names().contains(&"Shopping list.txt".to_owned()));
+    assert_eq!(env.renaming(), None);
+}
+
+#[gpui_kit::test]
 fn a_folder_is_selected_whole_and_an_arabic_name_without_its_extension(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = env(cx, &disk(0), plain());

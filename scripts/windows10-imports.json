@@ -560,6 +560,7 @@
         ],
         "propsys.dll": [
             "InitVariantFromBuffer",
+            "PropVariantToBSTR",
             "PropVariantToUInt16",
             "PropVariantToUInt64"
         ],

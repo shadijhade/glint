@@ -3,6 +3,7 @@
 use super::{BIN_STORE, FakeDisk, Folder, empty_folder, key};
 use crate::explorer::source::{Effect, Resolved, Source};
 use crate::explorer::types::{Drive, KnownFolder, ListKind};
+use glint_model::better_names::Told;
 use glint_model::entries::{FileEntry, Sort, SortKey, sort_entries};
 use glint_model::location::Location;
 use glint_model::paths::RECYCLE_BIN;
@@ -179,6 +180,11 @@ impl FakeDisk {
             Resolved::File(PathBuf::from(path))
         };
         self.state.borrow_mut().resolves.insert(text.to_string(), found);
+    }
+
+    /// The file at `path` says this of itself.
+    pub fn on_told(&self, path: impl Into<PathBuf>, told: Told) {
+        self.state.borrow_mut().told.insert(path.into(), told);
     }
 
     /// Makes opening `path` succeed. `folder` is the folder it turns out to be (a shortcut's target), or `None` when

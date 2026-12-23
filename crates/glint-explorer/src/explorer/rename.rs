@@ -10,10 +10,12 @@ use super::ops::{notify_failed, run_op, sharing};
 use super::ops_types::{Failing, FileOp, OpNotice, RenameStep};
 use super::tab::Selection;
 use super::types::{ExplorerEvent, TabId};
-use glint_model::entries::{FileEntry, RawEntry, is_archived, is_closed, is_recycled, with_details};
+use glint_model::better_names::{Idea, Told, ideas, today};
+use glint_model::entries::{FileEntry, RawEntry, is_archived, is_closed, is_online_only, is_recycled, with_details};
 use glint_model::paths::into_text;
 use glint_model::text::trim;
 use gpui_kit::{Context, Task};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// The characters no Windows file name can contain.
@@ -139,6 +141,47 @@ impl Explorer {
         } else {
             self.begin_rename(None, cx);
         }
+    }
+
+    /// Better names for the item at `path` in `tab`, the best first: made of the name it has, and of what a file says of
+    /// itself ([`Source::told`](super::source::Source::told)). That is read in the background, but not where Windows
+    /// would have to download the file first.
+    #[must_use = "dropping the task gives up on the names"]
+    pub fn better_names(&self, tab: TabId, path: &Path, cx: &mut Context<Self>) -> Task<Vec<Idea>> {
+        let Some(entry) = self.renamed_entry(tab, path) else {
+            return Task::ready(Vec::new());
+        };
+        let source = self.source.clone();
+        let telling = (!entry.dir && !is_online_only(&entry)).then(|| source.told(path));
+        cx.spawn(async move |this, cx| {
+            let told = match telling {
+                Some(telling) => telling.await,
+                None => Told::default(),
+            };
+            let listed = this.read_with(cx, |this, _| {
+                let tab = this.tabs.get(&tab)?;
+                Some((tab.listed_shared()?, tab.find.is_some()))
+            });
+            let Ok(Some((listed, is_search))) = listed else {
+                return Vec::new();
+            };
+            let path = entry.path.clone();
+            let making = cx.background_executor().spawn(async move {
+                let folder = entry.path.parent();
+                let beside = listed.iter().filter(|other| other.path.parent() == folder);
+                let taken: HashSet<&str> = beside.map(|other| other.lower.as_str()).collect();
+                let is_taken = |name: &str| taken.contains(name.to_lowercase().as_str());
+                ideas(&entry.name, entry.dir, &told, &today(), is_taken)
+            });
+            let mut ideas = making.await;
+            if is_search {
+                // Its results don't say what else is in the item's folder.
+                let places = ideas.iter().map(|idea| path.with_file_name(&idea.name)).collect();
+                let free = source.missing(places).await;
+                ideas.retain(|idea| free.contains(&path.with_file_name(&idea.name)));
+            }
+            ideas
+        })
     }
 
     /// Escape in the rename box: closes it, renaming nothing. The active tab's.
@@ -297,11 +340,7 @@ impl Explorer {
 
     /// The item at `path` in the tab's listing, or in its search's results when it shows them.
     fn renamed_entry(&self, tab: TabId, path: &Path) -> Option<FileEntry> {
-        let tab = self.tabs.get(&tab)?;
-        let entries: &[FileEntry] = match &tab.find {
-            Some(find) => &find.entries,
-            None => tab.entries(),
-        };
+        let entries = self.tabs.get(&tab)?.listed();
         entries.iter().find(|e| e.path.as_os_str() == path.as_os_str()).cloned()
     }
 

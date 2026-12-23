@@ -570,6 +570,19 @@ impl Tab {
         self.listing.as_ref().map_or(&[], |l| &l.entries[..])
     }
 
+    /// [`Tab::listed`], shared: to be read on another thread.
+    pub(super) fn listed_shared(&self) -> Option<Arc<[FileEntry]>> {
+        let found = self.find.as_ref().map(|find| &find.entries);
+        found
+            .or_else(|| self.listing.as_ref().map(|listing| &listing.entries))
+            .cloned()
+    }
+
+    /// The entries that the rows are chosen from: a search's results, or else the folder's.
+    pub(super) fn listed(&self) -> &[FileEntry] {
+        self.find.as_ref().map_or_else(|| self.entries(), |find| &find.entries)
+    }
+
     /// The selected rows' paths, in row order: what Copy paths copies, Batch rename renames, Zip packs.
     pub fn selected_paths(&self) -> Vec<PathBuf> {
         self.rows

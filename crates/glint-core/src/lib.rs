@@ -70,6 +70,7 @@ mod threads;
 pub mod thumbs;
 pub mod time_machine;
 pub mod timeline;
+pub mod told;
 pub mod tools;
 pub mod usage;
 pub mod verbs;

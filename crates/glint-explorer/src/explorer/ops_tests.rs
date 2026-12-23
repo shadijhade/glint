@@ -1651,6 +1651,38 @@ fn f2_renames_the_focused_item_and_enter_commits_the_new_name(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
+fn a_better_name_comes_of_what_the_file_says_unless_it_is_taken_or_only_online(cx: &mut TestAppContext) {
+    use glint_model::better_names::{Origin, Told};
+    use glint_model::entries::attr;
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let names = ["scan0001.pdf", "scan0002.pdf", "The plan.pdf"];
+    let mut online = file("C:\\x", "scan0003.pdf", 5, 0);
+    online.attrs |= attr::RECALL_ON_DATA_ACCESS;
+    let files = names.map(|name| file("C:\\x", name, 5, 0));
+    let others = [online, folder("C:\\x", "my%20things")];
+    h.disk.folder("C:\\x", files.into_iter().chain(others).collect());
+    let says = |name: &str, title: &str| {
+        let names = vec![(title.to_owned(), Origin::Text)];
+        h.disk.on_told(format!("C:\\x\\{name}"), Told { names, taken: None });
+    };
+    says("scan0001.pdf", "Minutes: May");
+    says("scan0002.pdf", "the plan");
+    says("scan0003.pdf", "Not here");
+    assert!(h.go(cx, "C:\\x"));
+    let mut better = |name: &str| {
+        let path = Path::new("C:\\x").join(name);
+        let ideas = h.task(cx, |e, cx| e.better_names(e.active_tab_id(), &path, cx));
+        Vec::from_iter(ideas.into_iter().map(|idea| idea.name))
+    };
+    assert_eq!(better("scan0001.pdf"), ["Minutes - May.pdf"]);
+    assert_eq!(better("scan0002.pdf"), [""; 0], "another file is called that");
+    assert_eq!(better("scan0003.pdf"), [""; 0], "it would have to be downloaded");
+    assert_eq!(better("my%20things"), ["my things"]);
+    assert_eq!(better("gone.pdf"), [""; 0]);
+}
+
+#[gpui_kit::test]
 fn renaming_to_nothing_the_same_name_or_a_bad_one_renames_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);

@@ -141,7 +141,7 @@ fn saying(texts: &[&str]) -> Draft {
 }
 
 /// The bytes of a PDF that says one of `texts` on each page.
-pub(in crate::doctext) fn written(texts: &[&str]) -> Vec<u8> {
+pub(crate) fn written(texts: &[&str]) -> Vec<u8> {
     saying(texts).written()
 }
 

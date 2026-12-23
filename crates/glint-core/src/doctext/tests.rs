@@ -27,7 +27,7 @@ fn why_a_document_was_not_read_is_said_in_the_interfaces_language() {
     );
 }
 
-pub(super) fn zip(path: &Path, files: &[(&str, &str)]) {
+pub(crate) fn zip(path: &Path, files: &[(&str, &str)]) {
     let mut z = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
     for (name, body) in files {
         z.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();

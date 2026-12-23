@@ -4,7 +4,7 @@
 
 use crate::front_matter::front_matter;
 use crate::text::trim;
-use regex::Regex;
+use regex::{Captures, Regex};
 use std::sync::LazyLock;
 
 /// JavaScript's `\s`, as a regex class body: tab, line feed, vertical tab, form feed, carriage return,
@@ -78,20 +78,26 @@ pub fn safe_href(href: &str) -> Option<&str> {
     Some(value)
 }
 
-/// A line of Markdown as plain text: links as their text, without pictures, emphasis, code marks or HTML tags.
+/// A line of Markdown as plain text: links as their text, without pictures, emphasis, code marks or HTML tags, and a
+/// blank for `<br>`. A sign after a backslash is only itself: `\*` begins no emphasis.
 fn plain(line: &str) -> String {
-    // Patterns are compiled once, because every line shares them.
-    static IMAGE: LazyLock<Regex> = LazyLock::new(|| compile(r"!\[[^\]]*\]\([^)]*\)"));
-    static LINK: LazyLock<Regex> = LazyLock::new(|| compile(r"\[([^\]]*)\]\([^)]*\)"));
-    static TAG: LazyLock<Regex> = LazyLock::new(|| compile("<[^>]*>"));
-    static EMPHASIS: LazyLock<Regex> = LazyLock::new(|| compile("[*_`~]+"));
+    // Patterns are compiled once, because every line shares them. The first part of each is a sign after a backslash,
+    // which it leaves as it is, and the last one takes the backslash away.
+    static IMAGE: LazyLock<Regex> = LazyLock::new(|| compile(r"(\\[[:punct:]])|!\[(?:\\.|[^\]\\])*\]\([^)]*\)"));
+    static LINK: LazyLock<Regex> = LazyLock::new(|| compile(r"(\\[[:punct:]])|\[((?:\\.|[^\]\\])*)\]\([^)]*\)"));
+    static TAG: LazyLock<Regex> = LazyLock::new(|| compile(r"(\\[[:punct:]])|<[^>]*>"));
     static CLOSING_HASHES: LazyLock<Regex> = LazyLock::new(|| compile(&format!("[{JS_SPACE}]+#+[{JS_SPACE}]*$")));
+    static EMPHASIS: LazyLock<Regex> = LazyLock::new(|| compile(r"\\([[:punct:]])|[*_`~]+"));
 
-    let s = IMAGE.replace_all(line, "");
-    let s = LINK.replace_all(&s, "${1}");
-    let s = TAG.replace_all(&s, "");
-    let s = EMPHASIS.replace_all(&s, "");
+    let s = IMAGE.replace_all(line, "${1}");
+    let s = LINK.replace_all(&s, "${1}${2}");
+    let s = TAG.replace_all(&s, |tag: &Captures<'_>| match (tag.get(0), tag.get(1)) {
+        (_, Some(sign)) => sign.as_str().to_owned(),
+        (Some(tag), None) if has_prefix_ignore_case(tag.as_str(), "<br") => " ".to_owned(),
+        _ => String::new(),
+    });
     let s = CLOSING_HASHES.replace(&s, "");
+    let s = EMPHASIS.replace_all(&s, "${1}");
     let s: String = s.replace("&nbsp;", " ");
     trim(&s).to_string()
 }
@@ -253,6 +259,19 @@ mod tests {
     #[test]
     fn markdown_title_drops_closing_hashes_and_link_targets() {
         assert_eq!(markdown_title("# [Docs](https://example.com) #\n"), "Docs");
+    }
+
+    #[test]
+    fn markdown_title_keeps_the_signs_after_a_backslash() {
+        assert_eq!(markdown_title(r"# R\&D budget \#4"), "R&D budget #4");
+        assert_eq!(
+            markdown_title(r"# a \< b \> c, snake\_case and *more*"),
+            "a < b > c, snake_case and more"
+        );
+        assert_eq!(
+            markdown_title(r"# [The \[old\] plan](x) in C:\Work"),
+            r"The [old] plan in C:\Work"
+        );
     }
 
     #[test]
