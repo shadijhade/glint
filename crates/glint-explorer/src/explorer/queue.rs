@@ -85,7 +85,7 @@ impl Explorer {
                 cx.emit(ExplorerEvent::Operation(OpNotice::Copied {
                     count,
                     dest,
-                    undo: Some(undo),
+                    undo,
                 }));
             }
         }

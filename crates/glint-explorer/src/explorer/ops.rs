@@ -233,7 +233,7 @@ impl Explorer {
                     cx.emit(ExplorerEvent::Operation(OpNotice::Copied {
                         count,
                         dest: dest.clone(),
-                        undo: Some(undo),
+                        undo,
                     }));
                 }
                 // Sync's copies land in subfolders, out of sight: it says so.
@@ -507,18 +507,8 @@ impl Explorer {
                 Ok(true) => {
                     let shown = this
                         .update(cx, |this, cx| {
-                            let shown = this
-                                .showing(&dest)
-                                .and_then(|tab| this.show_again(tab, &dest, select, cx));
-                            // A move said so already, with Undo.
-                            if shown.is_none() && kind == JobKind::Copy {
-                                cx.emit(ExplorerEvent::Operation(OpNotice::Copied {
-                                    count,
-                                    dest: dest.clone(),
-                                    undo: None,
-                                }));
-                            }
-                            shown
+                            this.showing(&dest)
+                                .and_then(|tab| this.show_again(tab, &dest, select, cx))
                         })
                         .ok()
                         .flatten();

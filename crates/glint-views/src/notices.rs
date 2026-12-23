@@ -97,10 +97,7 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
         }
         OpNotice::Copied { count, dest, undo } => {
             let message = t!("Copied {what} to “{dest}”", what = items(*count), dest = name_of(dest));
-            match undo {
-                Some(undo) => undo_offer(message, *undo),
-                None => Notification::success(message),
-            }
+            undo_offer(message, *undo)
         }
         OpNotice::Synced { count, undo } => undo_offer(t!("Synced {what}", what = items(*count)), *undo),
         OpNotice::Moved { count, dest, undo } => {

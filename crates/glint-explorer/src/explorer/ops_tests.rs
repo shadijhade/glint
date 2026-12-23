@@ -76,8 +76,8 @@ impl Harness {
     /// The undo offered by the newest notice that offers one.
     fn last_undo(&self) -> Option<UndoId> {
         self.said().into_iter().rev().find_map(|n| match n {
-            OpNotice::Copied { undo, .. } => undo,
-            OpNotice::Moved { undo, .. }
+            OpNotice::Copied { undo, .. }
+            | OpNotice::Moved { undo, .. }
             | OpNotice::Synced { undo, .. }
             | OpNotice::Renamed { undo, .. }
             | OpNotice::Recycled { undo, .. }
@@ -155,7 +155,7 @@ fn pasting_copies_into_the_open_folder_selects_the_copies_and_offers_undo(cx: &m
     h.read(cx, |e| assert!(e.flashed().contains(Path::new("C:\\b\\one.txt"))));
     assert!(h.said().iter().any(|n| matches!(
         n,
-        OpNotice::Copied { count: 2, dest, undo: Some(_) } if dest == "C:\\b"
+        OpNotice::Copied { count: 2, dest, .. } if dest == "C:\\b"
     )));
     assert!(matches!(
         &h.disk.ops()[..],
@@ -954,7 +954,7 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
     Harness::queue_says(cx, job(JobState::Done));
     assert!(h.said().iter().any(|n| matches!(
         n,
-        OpNotice::Copied { count: 1, dest, undo: Some(_) } if dest == "C:\\b"
+        OpNotice::Copied { count: 1, dest, .. } if dest == "C:\\b"
     )));
     assert!(h.said().contains(&OpNotice::QueueErrors {
         kind: JobKind::Copy,
@@ -1465,27 +1465,28 @@ fn a_drop_does_something_only_outside_the_items_folder_and_above_its_destination
 }
 
 #[gpui_kit::test]
-fn a_drop_on_another_folder_says_it_copied_and_a_drop_on_the_recycle_bin_recycles(cx: &mut TestAppContext) {
+fn a_drop_on_another_folder_says_once_that_it_copied_and_a_drop_on_the_recycle_bin_recycles(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\b"));
+    let copied = |h: &Harness| {
+        let said = h.said().into_iter();
+        said.filter(|n| matches!(n, OpNotice::Copied { dest, .. } if dest == "C:\\c"))
+            .count()
+    };
     // The folder isn't on screen: it can only be said.
     h.task(cx, |_, cx| {
         Explorer::drop_files(vec!["C:\\a\\one.txt".into()], Path::new("C:\\c"), DropAction::Copy, cx)
     });
     assert!(h.disk.exists("C:\\c\\one.txt"));
-    let copied: Vec<_> = h
-        .said()
-        .into_iter()
-        .filter(|n| matches!(n, OpNotice::Copied { dest, .. } if dest == "C:\\c"))
-        .collect();
-    assert_eq!(
-        copied.len(),
-        2,
-        "Windows' copy offers Undo, and the drop says it too, as the web app did"
-    );
-    assert!(matches!(copied[1], OpNotice::Copied { undo: None, .. }));
+    assert_eq!(copied(&h), 1);
     assert_eq!(h.names(cx), ["b1.txt"], "this tab isn't showing it");
+    // The copy queue says it once it has copied, not when it is asked to.
+    cx.update(|cx| crate::state::update(cx, |s| s.file_ops.copy_queue = true));
+    h.task(cx, |_, cx| {
+        Explorer::drop_files(vec!["C:\\a\\two.txt".into()], Path::new("C:\\c"), DropAction::Copy, cx)
+    });
+    assert_eq!((h.disk.queued().len(), copied(&h)), (1, 1));
 
     // On the Recycle Bin: recycled, with Windows asking where Settings say.
     h.task(cx, |_, cx| {
@@ -2677,7 +2678,7 @@ fn a_copy_that_fails_partway_says_what_it_copied_and_offers_undo(cx: &mut TestAp
     assert!(
         h.said()
             .iter()
-            .any(|n| matches!(n, OpNotice::Copied { count: 1, dest, undo: Some(_) } if dest == "C:\\b")),
+            .any(|n| matches!(n, OpNotice::Copied { count: 1, dest, .. } if dest == "C:\\b")),
         "{:?}",
         h.said()
     );

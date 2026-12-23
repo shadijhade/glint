@@ -269,14 +269,14 @@ pub enum Failing {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OpNotice {
     /// Success, 8 s, id "undo", with an Undo button that calls `Explorer::undo(Some(undo))`:
-    /// `Copied {what} to “{dest name}”`. A drop that has no undo (`undo: None`) says the same without a button.
+    /// `Copied {what} to “{dest name}”`.
     Copied {
         /// How many items were copied.
         count: usize,
         /// The folder they were copied into.
         dest: PathBuf,
-        /// The step that takes the copy back, or `None` when it can't be undone.
-        undo: Option<UndoId>,
+        /// The step that takes the copies back.
+        undo: UndoId,
     },
     /// The same, `Synced {what}` (Sync's copies land in subfolders, out of sight).
     Synced {
