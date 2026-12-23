@@ -63,6 +63,19 @@ pub fn window(cx: &mut TestAppContext) -> VisualTestContext {
     open_window(cx, |_, cx| cx.new(|_| Host)).0
 }
 
+/// What the keys type on an English and on an Arabic keyboard, for a person who has both and the English one on: the
+/// rows from the top, the same with Shift, and the space bar.
+#[must_use]
+pub fn english_and_arabic() -> Vec<Vec<String>> {
+    let english = "1 2 3 4 5 6 7 8 9 0 - = q w e r t y u i o p [ ] a s d f g h j k l ; ' ` \\ z x c v b n m , . /
+        ! @ # $ % ^ & * ( ) _ + Q W E R T Y U I O P { } A S D F G H J K L : \" ~ | Z X C V B N M < > ?";
+    let arabic = "1 2 3 4 5 6 7 8 9 0 - = ض ص ث ق ف غ ع ه خ ح ج د ش س ي ب ل ا ت ن م ك ط ذ \\ ئ ء ؤ ر لا ى ة و ز ظ
+        ! @ # $ % ^ & * ) ( _ + \u{64e} \u{64b} \u{64f} \u{64c} لإ إ ‘ ÷ × ؛ < > \u{650} \u{64d} ] [ لأ أ ـ ، / :
+        \" \u{651} | ~ \u{652} } { لآ آ ’ , . ؟";
+    let keys = |texts: &str| texts.split_whitespace().chain([" "]).map(str::to_owned).collect();
+    vec![keys(english), keys(arabic)]
+}
+
 /// A table that was read whole, of a workbook if nothing says otherwise.
 #[cfg(test)]
 #[must_use]

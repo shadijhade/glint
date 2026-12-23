@@ -84,6 +84,9 @@ pub trait Source {
     /// Ends the search in flight, if there is one.
     fn cancel(&self);
 
+    /// What the keys type on each of the person's keyboards, asked for when the index finds nothing.
+    fn keyboards(&self) -> Vec<Vec<String>>;
+
     /// Opens a file with its app, a program, a folder in File Explorer's way: `Some(folder)` when the item was a
     /// shortcut to a folder, for Glint to open.
     fn open(&self, path: PathBuf) -> Fut<Result<Option<PathBuf>, SourceError>>;
@@ -209,6 +212,10 @@ impl Source for CoreSource {
                 glint_core::find::cancel_find(&state, LANE);
             }
         });
+    }
+
+    fn keyboards(&self) -> Vec<Vec<String>> {
+        glint_win::input::keyboards()
     }
 
     fn open(&self, path: PathBuf) -> Fut<Result<Option<PathBuf>, SourceError>> {

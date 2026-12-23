@@ -746,6 +746,22 @@ pub fn rank(commands: &[Command], query: &str) -> Vec<Command> {
     scored.into_iter().take(MOST_MATCHES).map(|(_, c)| c.clone()).collect()
 }
 
+/// The one of `readings` to list the matches of: the first that a command has in one piece, or else the first with any
+/// match. The Arabic text for "light" could be "libt" too, whose letters are somewhere in many a long name.
+#[must_use]
+pub fn best_reading(commands: &[Command], readings: &[String]) -> Option<String> {
+    let in_one_piece = |read: &&String| {
+        let read = read.to_lowercase();
+        let texts = commands
+            .iter()
+            .flat_map(|c| [Some(&c.label), c.english.as_ref(), c.detail.as_ref()]);
+        texts.flatten().any(|text| text.to_lowercase().contains(&read))
+    };
+    let matches = |read: &&String| !rank(commands, read).is_empty();
+    let best = readings.iter().find(in_one_piece);
+    best.or_else(|| readings.iter().find(matches)).cloned()
+}
+
 /// How much less a match in a command's English name counts than the same match in the name shown: a tie goes to
 /// the name on screen.
 const ENGLISH_BEHIND: f64 = 1.0;

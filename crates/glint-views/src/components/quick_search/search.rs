@@ -98,7 +98,7 @@ fn word_starts_with(lower: &str, first: &str) -> bool {
 /// How well each entry fits the words, lower is better: a name that is what was typed, then one that starts
 /// with it, then one with a word that does, then the index's close matches (fewest typos first); then what's
 /// outside Windows' own folders and not hidden.
-fn score(entry: &FileEntry, words: &[String]) -> usize {
+pub(super) fn score(entry: &FileEntry, words: &[String]) -> usize {
     let first = words.first().map_or("", String::as_str);
     let stem = match entry.lower.rfind('.') {
         Some(dot) => entry.lower.get(..dot).unwrap_or(""),

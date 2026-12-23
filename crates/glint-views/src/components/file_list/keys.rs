@@ -3,6 +3,7 @@
 use super::pointer::layout_rows;
 use super::{FileList, FileListEvent, ROW_HEIGHT};
 use crate::components::cursor::cursor_move;
+use crate::components::type_ahead;
 use crate::explorer::{NavOptions, Rows, ViewMode};
 use crate::kit::prelude::*;
 use glint_model::entries::{is_archive_file, is_recycled};
@@ -127,15 +128,8 @@ impl FileList {
         }
         // Type-ahead: a printable key (not Space, which previews) jumps to the next name starting with what
         // was typed.
-        let typed = keystroke
-            .key_char
-            .as_deref()
-            .filter(|text| text.chars().count() == 1 && key != "space")
-            .map(str::to_lowercase);
-        if let Some(letter) = typed {
-            let jump = self.typeahead.press(&letter, Instant::now(), at, rows.len(), |i| {
-                rows.get(i).map(|e| e.lower.as_str())
-            });
+        if let Some(letter) = type_ahead::letter(keystroke) {
+            let jump = self.typeahead.press(&letter, Instant::now(), at, &rows);
             if let Some(path) = jump.and_then(|i| rows.get(i)).map(|entry| entry.path.clone()) {
                 self.explorer
                     .update(cx, |explorer, cx| explorer.select_only(Some(&path), cx));

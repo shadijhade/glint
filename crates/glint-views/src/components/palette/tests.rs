@@ -856,6 +856,7 @@ fn the_commands_of_a_plugin_come_while_the_palette_is_open(cx: &mut TestAppConte
             };
             Box::pin(async { Tools { openers: vec![editor] } })
         }),
+        ..Sources::none()
     });
     let has = |w: &mut World, label: &str| w.results().iter().any(|result| result == label);
     w.settle(|w| has(w, "Open this folder in VS Code"));
@@ -1120,5 +1121,6 @@ fn the_english_name_and_the_path_are_set_apart_by_the_languages_separator() {
 
 mod files_and_tools;
 mod marks;
+mod read_as;
 mod rest;
 mod searches;

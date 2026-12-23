@@ -27,7 +27,6 @@ mod states;
 #[cfg(test)]
 mod tests;
 mod thumbs;
-mod typeahead;
 
 pub use cells::{ROW_HEIGHT, drop_path};
 pub(crate) use press::goes_up;
@@ -49,6 +48,7 @@ use crate::components::read_ahead::ReadAhead;
 use crate::components::row_facts::{self, Media, RowFacts, Want};
 use crate::components::seen_listing::SeenListing;
 use crate::components::shown;
+use crate::components::type_ahead::TypeAhead;
 use crate::components::{disk_usage, time_machine};
 use crate::explorer::{
     self, Comparison, Explorer, ExplorerEvent, FindError, FindRun, LoadState, NoAccess, NotSearched, Rows, Selection,
@@ -79,7 +79,6 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
-use typeahead::TypeAhead;
 
 /// Selections up to this many items have their tags read (the Tags submenu's checks need them, and the rows may be
 /// off screen); a bigger one reads only what is shown.
@@ -609,7 +608,7 @@ impl FileList {
             header_menu: None,
             header_dismissed: None,
             rename: None,
-            typeahead: TypeAhead::default(),
+            typeahead: TypeAhead::new(glint_win::input::keyboards),
             press: None,
             name_click,
             saved_top: 0.,

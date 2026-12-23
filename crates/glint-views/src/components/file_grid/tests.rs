@@ -59,7 +59,10 @@ fn env(cx: &mut TestAppContext, disk: &FakeDisk, thumbs: Rc<Fake>) -> Env {
     });
     cx.foreground_executor().block_test(task);
     explorer.update(cx, |e, cx| e.set_view(ViewMode::Grid, None, cx));
-    let (visual, grid) = testing::open_window(cx, |window, cx| cx.new(|cx| FileGrid::new(0, window, cx)));
+    let (mut visual, grid) = testing::open_window(cx, |window, cx| cx.new(|cx| FileGrid::new(0, window, cx)));
+    grid.update(&mut visual, |grid, _| {
+        grid.type_ahead = TypeAhead::new(testing::english_and_arabic);
+    });
     Env {
         visual,
         grid,
@@ -640,8 +643,8 @@ fn typing_jumps_to_a_name_and_escape_clears_the_selection(cx: &mut TestAppContex
     env.click(0);
     env.press("b");
     assert_eq!(env.selected(), ["b.txt"]);
-    // Within a second, more letters make a word ("bx" matches nothing: the selection stays).
-    env.press("x");
+    // Within a second, more letters make a word ("bx" matches nothing: the selection stays, and the key goes on).
+    assert!(glint_kit::testing::passes_on(&mut env.visual, "x"));
     assert_eq!(env.selected(), ["b.txt"]);
     // Ctrl+Space toggles the focused one out.
     env.press("ctrl-space");
@@ -649,6 +652,15 @@ fn typing_jumps_to_a_name_and_escape_clears_the_selection(cx: &mut TestAppContex
     env.click(2);
     env.press("escape");
     assert!(env.selected().is_empty(), "Escape clears the selection");
+}
+
+#[gpui_kit::test]
+fn typing_jumps_to_an_arabic_name_with_the_english_keyboard_on(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(0), plain());
+    env.click(0);
+    env.press("j");
+    assert_eq!(env.selected(), ["تقرير الربع.pdf"]);
 }
 
 #[gpui_kit::test]

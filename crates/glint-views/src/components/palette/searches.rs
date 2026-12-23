@@ -77,6 +77,11 @@ impl Found {
 }
 
 impl Searches {
+    /// Whether the text begins with the keyword of one, and so is meant for that alone.
+    pub(super) fn have_keyword(&self) -> bool {
+        self.found.iter().any(|found| found.search.keyword.is_some())
+    }
+
     /// Whether an answer is yet to come.
     pub(super) fn are_asked(&self) -> bool {
         self.found.iter().any(|found| found.is_asked)
@@ -85,9 +90,8 @@ impl Searches {
     /// The `results` and their `rows` with what was found: below them, or above them for a text that begins with the
     /// keyword of a search. Then nothing else is there until it has answered, as Enter would take that.
     pub(super) fn beside(&self, results: Vec<Command>, rows: Vec<Row>) -> (Vec<Command>, Vec<Row>) {
-        let has_keyword = self.found.iter().any(|found| found.search.keyword.is_some());
         let has_any = self.found.iter().any(|found| !found.answers.is_empty());
-        if !has_keyword {
+        if !self.have_keyword() {
             return self.found.iter().fold((results, rows), add);
         }
         let (mut all, mut lines) = self.found.iter().fold((vec![], vec![]), add);

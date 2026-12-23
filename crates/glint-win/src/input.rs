@@ -1,9 +1,10 @@
 //! The state of the mouse's buttons and of Space and the Shift, Ctrl, Alt and Windows keys, the time a double click has,
-//! and whether a press is a pen's.
+//! whether a press is a pen's, and what the keys type on each of the person's keyboards.
 
 use std::time::Duration;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, GetDoubleClickTime, GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_LBUTTON, VK_LWIN, VK_MENU,
+    GetAsyncKeyState, GetDoubleClickTime, GetKeyState, GetKeyboardLayout, GetKeyboardLayoutList, HKL,
+    MAPVK_VSC_TO_VK_EX, MapVirtualKeyExW, ToUnicodeEx, VIRTUAL_KEY, VK_CONTROL, VK_LBUTTON, VK_LWIN, VK_MENU,
     VK_RBUTTON, VK_RWIN, VK_SHIFT, VK_SPACE,
 };
 use windows::Win32::UI::WindowsAndMessaging::{GetMessageExtraInfo, GetSystemMetrics, SM_SWAPBUTTON};
@@ -89,6 +90,72 @@ fn key_down(key: VIRTUAL_KEY) -> bool {
     state < 0
 }
 
+/// What the keys type on each of the person's keyboards, read anew each time, since one can be added at any moment. The
+/// one that is on in this thread's window comes first. The keys are in the same order for all of them, each alone and
+/// with Shift. A key that types no text by itself, as an accent that waits for its letter, has an empty one.
+///
+/// There is nothing to compare for a person with one keyboard: the list is empty then.
+#[must_use]
+pub fn keyboards() -> Vec<Vec<String>> {
+    // SAFETY: a number only.
+    keyboards_from(unsafe { GetKeyboardLayout(0) })
+}
+
+/// [`keyboards`], with `on` as the one that is on.
+fn keyboards_from(on: HKL) -> Vec<Vec<String>> {
+    let mut layouts = layouts();
+    if layouts.len() < 2 {
+        return Vec::new();
+    }
+    // False goes before true.
+    layouts.sort_by_key(|&layout| layout != on);
+    layouts.into_iter().map(keys_of).collect()
+}
+
+/// The person's keyboards.
+fn layouts() -> Vec<HKL> {
+    // SAFETY: with no list to fill, the call only counts the layouts.
+    let count = usize::try_from(unsafe { GetKeyboardLayoutList(None) }).unwrap_or(0);
+    let mut layouts = vec![HKL::default(); count];
+    // SAFETY: the call writes no more layouts than the list has room for, which the binding tells it.
+    let count = usize::try_from(unsafe { GetKeyboardLayoutList(Some(&mut layouts)) }).unwrap_or(0);
+    layouts.truncate(count);
+    layouts
+}
+
+/// What each key types on `layout`, alone and with Shift.
+fn keys_of(layout: HKL) -> Vec<String> {
+    // The keys by their places, as scan codes: from 1 to the last one of the bottom row, the space bar, and the one
+    // beside the left Shift that only some keyboards have.
+    (0x02..=0x35)
+        .chain([0x39, 0x56])
+        .flat_map(|key| [false, true].map(|shift| typed_by(key, shift, layout)))
+        .collect()
+}
+
+/// What the key with the scan code `key` types on `layout`, alone or with Shift.
+fn typed_by(key: u32, shift: bool, layout: HKL) -> String {
+    /// The keyboard's own state stays as it is, and with it an accent that somebody has typed and that waits for its
+    /// letter (Windows 10 1607 and later).
+    const STATE_STAYS: u32 = 1 << 2;
+    let mut held = [0; 256];
+    if shift {
+        held[usize::from(VK_SHIFT.0)] = 0x80;
+    }
+    let mut text = [0; 16];
+    // SAFETY: the calls read `held` and write no more to `text` than it has room for, which the binding tells them.
+    let length = unsafe {
+        let code = MapVirtualKeyExW(key, MAPVK_VSC_TO_VK_EX, Some(layout));
+        ToUnicodeEx(code, key, &held, &mut text, STATE_STAYS, Some(layout))
+    };
+    // An accent's length is below zero, and Tab, Enter and Backspace type a control character.
+    usize::try_from(length)
+        .ok()
+        .and_then(|length| String::from_utf16(text.get(..length)?).ok())
+        .filter(|text| !text.contains(char::is_control))
+        .unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -111,6 +178,37 @@ mod tests {
             // SAFETY: a number only.
             unsafe { SetMessageExtraInfo(LPARAM(maker)) };
             assert_eq!(by_pen(), pen, "{maker:#x}");
+        }
+    }
+
+    #[test]
+    fn the_keys_of_a_keyboard_are_the_texts_they_type() {
+        // SAFETY: a number only.
+        let keys = keys_of(unsafe { GetKeyboardLayout(0) });
+        assert!(!keys.concat().contains(char::is_control), "{keys:?}");
+        // Whatever this PC's keyboard is, every row has keys that type something, and with Shift something else.
+        let keys: Vec<&[String]> = keys.chunks(2).collect();
+        for first in [0x02, 0x10, 0x1E, 0x2C] {
+            let row = &keys[first - 0x02..first - 0x02 + 10];
+            assert!(row.iter().filter(|key| !key[0].is_empty()).count() > 5, "{row:?}");
+            assert!(row.iter().filter(|key| key[0] != key[1]).count() > 5, "{row:?}");
+        }
+        // The space bar comes after the rows.
+        assert_eq!(keys[0x36 - 0x02][0], " ");
+    }
+
+    #[test]
+    fn all_keyboards_have_the_same_keys_and_the_one_that_is_on_comes_first() {
+        let layouts = layouts();
+        for &on in &layouts {
+            let keyboards = keyboards_from(on);
+            // One keyboard alone has nothing to be compared with.
+            assert_eq!(keyboards.len(), if layouts.len() < 2 { 0 } else { layouts.len() });
+            assert!(keyboards.first().is_none_or(|first| *first == keys_of(on)), "{on:?}");
+            assert!(
+                keyboards.iter().all(|keys| keys.len() == keyboards[0].len()),
+                "{keyboards:?}"
+            );
         }
     }
 }

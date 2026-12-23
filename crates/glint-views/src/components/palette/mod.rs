@@ -1,9 +1,10 @@
 //! Ctrl+K: commands, and folders by frecency.
 //!
 //! Type a few letters of a folder you have been to or of a command and Enter takes you there or does it. Text that
-//! looks like a path gets a "Go to" line first. [`Palette`] is opened with [`open`] / [`toggle`]; `commands` holds the
-//! commands, their ranking and highlights; [`Sources`] finds the editors. It is a dialog of the kit's dialog layer; its
-//! keys are bound here, not in `actions::BINDINGS`. A command that does things to files tells the window a
+//! looks like a path gets a "Go to" line first. When nothing matches, the text is read as the person's other keyboards
+//! type its keys (`read_as`). [`Palette`] is opened with [`open`] / [`toggle`]; `commands` holds the commands, their
+//! ranking and highlights; [`Sources`] finds the editors. It is a dialog of the kit's dialog layer; its keys are bound
+//! here, not in `actions::BINDINGS`. A command that does things to files tells the window a
 //! [`MenuEvent`](crate::components::menus::MenuEvent) through the menus' host ([`crate::components::menus::run`]); one
 //! that only changes the explorer or a setting is a [`commands::Change`].
 
@@ -23,6 +24,7 @@ use crate::aware::{self, Aware};
 use crate::components::command_bar::Facts;
 use crate::components::menus::custom;
 use crate::components::preview;
+use crate::components::read_as;
 use crate::components::tab_strip::glyph_at;
 use crate::explorer::{Explorer, NavOptions, explorer};
 use crate::keep::Keep;
@@ -30,6 +32,7 @@ use crate::kit::DialogView;
 use crate::kit::prelude::*;
 use crate::notices::report;
 use crate::{persistence, state, t, theme};
+use glint_model::keyboard::readings;
 use glint_model::location::Location;
 use glint_model::paths::into_text;
 use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, Task, UniformListScrollHandle};
@@ -60,10 +63,12 @@ pub type ToolsSource = Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Tools> 
 pub struct Sources {
     /// The editors, asked for when the palette opens.
     pub tools: ToolsSource,
+    /// What the keys type on each of the person's keyboards, asked for when nothing matches.
+    pub keyboards: fn() -> Vec<Vec<String>>,
 }
 
 impl Sources {
-    /// glint-core's openers.
+    /// glint-core's openers, and Windows' keyboards.
     #[must_use]
     pub fn core() -> Self {
         Sources {
@@ -75,15 +80,17 @@ impl Sources {
                     }
                 })
             }),
+            keyboards: glint_win::input::keyboards,
         }
     }
 
-    /// Sources that find no editors, so a test asks nothing of this PC.
+    /// Sources that find no editors and no other keyboard, so a test asks nothing of this PC.
     #[cfg(any(test, feature = "test-support"))]
     #[must_use]
     pub fn none() -> Self {
         Sources {
             tools: Arc::new(|_| Box::pin(async { Tools::default() })),
+            keyboards: Vec::new,
         }
     }
 }
@@ -107,6 +114,8 @@ pub struct Palette {
     /// What the box held when the results were last made.
     query: SharedString,
     searches: Searches,
+    /// What they were made for instead, when nothing matched that: how it reads on another of the person's keyboards.
+    read_as: Option<SharedString>,
     results: Vec<Command>,
     rows: Vec<Row>,
     /// The highlighted result.
@@ -150,6 +159,7 @@ impl Palette {
             input: input.clone(),
             query: SharedString::default(),
             searches: Searches::default(),
+            read_as: None,
             results: Vec::new(),
             rows: Vec::new(),
             active: 0,
@@ -266,7 +276,16 @@ impl Palette {
 
     /// Ranks again for the box's text, keeping the highlight on the same row when it still exists.
     fn remake_results(&mut self) {
-        let results = commands::results(&self.all, &self.query);
+        let mut results = commands::results(&self.all, &self.query);
+        self.read_as = None;
+        if results.is_empty() && !self.searches.have_keyword() {
+            let readings = readings(self.query.trim(), &(self.sources.keyboards)());
+            if let Some(read) = commands::best_reading(&self.all, &readings) {
+                // Without "Go to": that is for a path somebody typed.
+                results = commands::rank(&self.all, &read);
+                self.read_as = Some(read.into());
+            }
+        }
         let rows = rows_for(&results, self.query.trim().is_empty());
         (self.results, self.rows) = self.searches.beside(results, rows);
         self.active = self.active.min(self.results.len().saturating_sub(1));
@@ -330,7 +349,12 @@ impl Palette {
         };
         let active = item == self.active;
         // A match in the label is highlighted; a folder's path, where the letters must be close together.
-        let typed = command.found_for.as_ref().unwrap_or(&self.query).clone();
+        let typed = command
+            .found_for
+            .as_ref()
+            .or(self.read_as.as_ref())
+            .unwrap_or(&self.query)
+            .clone();
         // A place has the picture it has in the sidebar, and a command its sign.
         let picture = match &command.run {
             Run::Navigate(place) => {
@@ -500,7 +524,9 @@ impl Palette {
         let rows = self.rows.len();
         let list_height = {
             let row = ROW.to_pixels(window.rem_size());
-            let cap = (menu_max_height(window) - INPUT_BAND).max(row);
+            // The line that says how the text was read is as tall as a row.
+            let line = if self.read_as.is_some() { row } else { px(0.) };
+            let cap = (menu_max_height(window) - INPUT_BAND - line).max(row);
             (row * glint_model::num::nearest_f32(rows.min(MOST_ROWS))).min(cap)
         };
         if self.results.is_empty() {
@@ -598,6 +624,12 @@ impl Render for Palette {
             // The box keeps the keyboard; the arrows move through the list.
             .on_action(cx.listener(|_, _: &PaletteKeep, _, _| {}))
             .child(self.input_band(&t))
+            // Where a heading is while nothing is typed.
+            .children(
+                self.read_as
+                    .as_ref()
+                    .map(|read| read_as::line(read, &t).h(ROW).pt(space(2.)).px(space(3.5))),
+            )
             .child(
                 div()
                     .id("palette-list")

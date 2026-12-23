@@ -11324,6 +11324,11 @@ msgstr "ähnliche Treffer: {found} gefunden in {time}"
 msgid "the best {n} shown"
 msgstr "die besten {n} angezeigt"
 
+#. under a search box. Nothing was found for the text as it was typed, so the same keys were read as another of the person's keyboards types them: “سثففهىلس” typed with the Arabic one on is read as “settings”.
+#: crates/glint-views/src/components/read_as.rs
+msgid "Read as “{text}”"
+msgstr "Gelesen als „{text}“"
+
 #: crates/glint-views/src/components/readme/mod.rs
 msgid "Fold the README"
 msgstr "README einklappen"

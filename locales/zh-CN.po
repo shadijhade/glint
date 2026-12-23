@@ -10823,6 +10823,11 @@ msgstr "近似匹配：用时 {time} 找到 {found} 个"
 msgid "the best {n} shown"
 msgstr "显示最佳的 {n} 个"
 
+#. under a search box. Nothing was found for the text as it was typed, so the same keys were read as another of the person's keyboards types them: “سثففهىلس” typed with the Arabic one on is read as “settings”.
+#: crates/glint-views/src/components/read_as.rs
+msgid "Read as “{text}”"
+msgstr "已按“{text}”查找"
+
 #: crates/glint-views/src/components/readme/mod.rs
 msgid "Fold the README"
 msgstr "折叠 README"

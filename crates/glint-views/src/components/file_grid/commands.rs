@@ -5,6 +5,7 @@ use super::{
     is_recycled, nearest_f32, point, px, saturating_usize,
 };
 use crate::components::cursor::cursor_move;
+use crate::components::type_ahead;
 use glint_model::location::Location;
 
 impl FileGrid {
@@ -79,13 +80,9 @@ impl FileGrid {
             }
             // Type-ahead: jump to the next name starting with what was typed; one letter repeated cycles.
             _ if !ctrl && !modifiers.alt => {
-                let typed = keystroke
-                    .key_char
-                    .as_deref()
-                    .filter(|text| text.chars().count() == 1 && *text != " ");
-                if let Some(typed) = typed {
+                if let Some(letter) = type_ahead::letter(keystroke) {
                     let at = Self::focus_index(&rows, &selection);
-                    if let Some(found) = self.type_ahead.find(typed, Instant::now(), at, &rows) {
+                    if let Some(found) = self.type_ahead.press(&letter, Instant::now(), at, &rows) {
                         cx.stop_propagation();
                         if let Some(path) = rows.get(found).map(|entry| entry.path.clone()) {
                             self.explorer

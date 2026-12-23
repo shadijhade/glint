@@ -1,4 +1,4 @@
-//! What a search means when it was typed on a keyboard that isn't an English one.
+//! What a search means when it was typed on a keyboard that isn't an English one, or with the wrong one on.
 //!
 //! A Chinese input method types its punctuation full width (`：` for the colon, `！` for not, `》` for `>`), so
 //! `label：重要` would need the English layout. [`ascii_syntax`] reads those as the ASCII that the search syntax uses,
@@ -7,8 +7,12 @@
 //!
 //! [`label_names`] is the other half: `label:红色` finds the label named Red, and `label:red` the one an import from
 //! a Chinese XYplorer named 红色.
+//!
+//! [`readings`] is for the wrong keyboard: with the Arabic one on, the keys of "settings" type "سثففهىلس".
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
+use std::slice;
 
 /// Every filter key of the search box, in lower case: after one of these and a colon comes syntax, not a name.
 pub const KEYS: [&str; 22] = [
@@ -210,6 +214,77 @@ pub fn as_meant<'a>(query: &'a str, labels: &[&str]) -> Cow<'a, str> {
     }
 }
 
+/// The longest text that is read as another keyboard's, in characters: a longer one was hardly typed.
+const LONGEST: usize = 64;
+/// The most ways to read a text.
+const MOST: usize = 4;
+
+/// What `typed` would have been with another of the person's `keyboards` on: the same keys, as that one types them. For
+/// when nothing is found for the text itself, which is never among them.
+///
+/// A keyboard is what each of its keys types, the keys in the same order for all of them. The one that is on comes
+/// first, and the text was typed with the first that has all of it: `/` has a key of its own on the English keyboard,
+/// and is Shift and L on the Arabic one. A text with a character that is on none of them reads as nothing else.
+#[must_use]
+pub fn readings(typed: &str, keyboards: &[Vec<String>]) -> Vec<String> {
+    let mut readings = Vec::new();
+    if typed.chars().nth(LONGEST).is_some() {
+        return readings;
+    }
+    let mut ways = keyboards.iter().map(|keyboard| ways_to_type(typed, keyboard));
+    let ways = ways.find(|ways| !ways.is_empty()).unwrap_or_default();
+    for reading in ways.iter().flat_map(|keys| readings_of_keys(keys, keyboards)) {
+        if !readings.contains(&reading) {
+            readings.push(reading);
+        }
+    }
+    readings.truncate(MOST);
+    readings
+}
+
+/// The [`readings`] of keys that were pressed one after another, as what each of them typed. With the Arabic keyboard on,
+/// لا is the B key, and ل and then ا are G and H: a text doesn't tell which it was.
+#[must_use]
+pub fn readings_of_keys(pressed: &[String], keyboards: &[Vec<String>]) -> Vec<String> {
+    let has_all = |keyboard: &&Vec<String>| pressed.iter().all(|key| keyboard.contains(key));
+    let Some(on) = keyboards.iter().find(has_all) else {
+        return Vec::new();
+    };
+    let read_on = |other: &Vec<String>| -> Option<String> {
+        let read = |key| {
+            let (_, read) = on.iter().zip(other).find(|(typed, _)| *typed == key)?;
+            // A key that types nothing by itself, as an accent does, is no letter of a text.
+            (!read.is_empty()).then_some(read.as_str())
+        };
+        pressed.iter().map(read).collect()
+    };
+    let typed = pressed.concat();
+    let readings = keyboards.iter().filter_map(read_on);
+    readings.filter(|reading| *reading != typed).collect()
+}
+
+/// The ways to type `text` on `keyboard`, each as what its keys type one after another. A key can type two letters
+/// which two other keys type as well (the Arabic لا), so there can be more than one: the longest keys come first.
+fn ways_to_type(text: &str, keyboard: &[String]) -> Vec<Vec<String>> {
+    let lengths: BTreeSet<usize> = keyboard.iter().map(String::len).filter(|&length| length > 0).collect();
+    // The ways to type the rest from each place on, worked out from the end back, so that none is worked out twice.
+    let mut from_here = vec![Vec::new(); text.len() + 1];
+    from_here[text.len()].push(Vec::new());
+    for (at, _) in text.char_indices().rev() {
+        let keys = lengths.iter().rev().filter_map(|length| text.get(at..at + length));
+        from_here[at] = keys
+            .filter_map(|key| keyboard.iter().find(|typed| *typed == key))
+            .flat_map(|key| {
+                from_here[at + key.len()]
+                    .iter()
+                    .map(move |rest| [slice::from_ref(key), rest].concat())
+            })
+            .take(MOST)
+            .collect();
+    }
+    from_here.swap_remove(0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -293,5 +368,111 @@ mod tests {
         assert_eq!(as_meant("label:蓝色", &["Sky blue", "blue"]), "label:blue");
         // Only label: is read this way.
         assert_eq!(as_meant("tag:红色 红色", &english), "tag:红色 红色");
+    }
+
+    /// A keyboard whose keys type `texts`, in the order of [`ENGLISH`], and the space bar.
+    fn keyboard(texts: &str) -> Vec<String> {
+        texts.split(' ').chain([" "]).map(str::to_string).collect()
+    }
+
+    // The last are the key beside the left Shift, and R and L with Shift.
+    const ENGLISH: &str = "1 q w e r t y u i o p [ a s d f g h j k l ; ' \\ z x c v b n m , . / \\ R L";
+    const ARABIC: &str = "1 ض ص ث ق ف غ ع ه خ ح ج ش س ي ب ل ا ت ن م ك ط \\ ئ ء ؤ ر لا ى ة و ز ظ \\ \u{64c} /";
+    const RUSSIAN: &str = "1 й ц у к е н г ш щ з х ф ы в а п р о л д ж э \\ я ч с м и т ь б ю . \\ К Д";
+    const HEBREW: &str = "1 / ' ק ר א ט ו ן ם פ ] ש ד ג כ ע י ח ל ך ף , \\ ז ס ב ה נ מ צ ת ץ . \\ R L";
+    const GERMAN: &str = "1 q w e r t z u i o p ü a s d f g h j k l ö ä # y x c v b n m , . - < R L";
+
+    #[test]
+    fn a_text_typed_with_the_wrong_keyboard_on_is_read_as_the_other_types_its_keys() {
+        for (other, meant, typed) in [
+            (ARABIC, "settings", "سثففهىلس"),
+            (ARABIC, "new report 1", "ىثص قثحخقف 1"),
+            (RUSSIAN, "settings", "ыуеештпы"),
+            (HEBREW, "settings", "דקאאןמעד"),
+        ] {
+            let keyboards = [keyboard(ENGLISH), keyboard(other)];
+            assert_eq!(readings(typed, &keyboards), [meant]);
+            assert_eq!(readings(meant, &keyboards), [typed], "the other way round");
+        }
+        // A capital is the same key, with Shift.
+        assert_eq!(readings("Кузщке", &[keyboard(RUSSIAN), keyboard(ENGLISH)]), ["Report"]);
+        // Y and Z are the other way round in German, whichever of the two was on.
+        assert_eq!(readings("yip", &[keyboard(ENGLISH), keyboard(GERMAN)]), ["zip"]);
+    }
+
+    #[test]
+    fn a_sign_is_the_key_of_the_keyboard_that_is_on() {
+        let [english, arabic] = [ENGLISH, ARABIC].map(keyboard);
+        let (on_english, on_arabic) = ([english.clone(), arabic.clone()], [arabic, english]);
+        // The Arabic keyboard has `/` too, on L with Shift.
+        assert_eq!(readings("/", &on_english), ["ظ"]);
+        assert_eq!(readings("/", &on_arabic), ["L"]);
+        assert_eq!(readings("[", &on_english), ["ج"]);
+        // The one that is on has no such letters: the other one was on when they were typed.
+        assert_eq!(readings("قثحخقف", &on_english), ["report"]);
+        assert_eq!(readings("report", &on_arabic), ["قثحخقف"]);
+    }
+
+    #[test]
+    fn a_text_is_read_on_each_of_the_other_keyboards() {
+        let keyboards = [ENGLISH, ARABIC, RUSSIAN].map(keyboard);
+        assert_eq!(readings("report", &keyboards), ["قثحخقف", "кузщке"]);
+        assert_eq!(readings("кузщке", &keyboards), ["report", "قثحخقف"]);
+    }
+
+    #[test]
+    fn one_key_can_type_what_two_others_type_as_well() {
+        let keyboards = [keyboard(ENGLISH), keyboard(ARABIC)];
+        // Lam-alef has a key of its own on the Arabic keyboard, B, and is Lam (G) and then Alef (H) too.
+        assert_eq!(readings("لاخخن", &keyboards), ["book", "ghook"]);
+        assert_eq!(readings("مهلاف", &keyboards), ["libt", "light"]);
+        assert_eq!(readings("book", &keyboards), ["لاخخن"]);
+        assert_eq!(readings("light", &keyboards), ["مهلاف"]);
+        // The keys tell the two apart.
+        let of_keys =
+            |keys: &str| readings_of_keys(&keys.split(' ').map(str::to_string).collect::<Vec<_>>(), &keyboards);
+        assert_eq!(of_keys("لا خ خ ن"), ["book"]);
+        assert_eq!(of_keys("م ه ل ا ف"), ["light"]);
+        assert_eq!(of_keys("ف 设"), [""; 0]);
+        // Two keys that type the same are no two ways to read it.
+        assert_eq!(
+            readings("ىهلاف\\مهلاف", &keyboards),
+            ["nibt\\libt", "nibt\\light", "night\\libt", "night\\light"]
+        );
+        // The keyboard that is on has no such key here, as the Persian one hasn't.
+        let [english, arabic] = keyboards;
+        let without = keyboard(&ARABIC.replace("لا", "ذ"));
+        assert_eq!(readings("لا", &[without, arabic.clone(), english]), ["gh"]);
+        // Both ways read the same on another keyboard that has it.
+        let mut moved = arabic.clone();
+        moved.swap(1, 2);
+        assert_eq!(readings("صلا", &[arabic, moved]), ["ضلا"]);
+    }
+
+    #[test]
+    fn what_no_other_keyboard_types_differently_reads_as_nothing_else() {
+        let keyboards = [keyboard(ENGLISH), keyboard(ARABIC)];
+        // What an input method makes of the keys is on none of them, and one such character is enough.
+        for typed in ["设置", "report 设", "é", "", " ", "1 1"] {
+            assert_eq!(readings(typed, &keyboards), [""; 0], "{typed}");
+        }
+        assert_eq!(readings("report", &[keyboard(ENGLISH), keyboard(ENGLISH)]), [""; 0]);
+        assert_eq!(readings("report", &[]), [""; 0]);
+        // A key that types nothing by itself, as an accent does, is no letter of a text.
+        assert_eq!(
+            readings("an", &[keyboard("a n"), vec!["ä".into(), String::new()]]),
+            [""; 0]
+        );
+    }
+
+    #[test]
+    fn a_long_text_takes_no_longer_and_a_longer_one_is_not_read() {
+        let keyboards = [ENGLISH, ARABIC, RUSSIAN].map(keyboard);
+        // Two ways to read each pair: a try of all of them wouldn't come to an end.
+        let pairs = "لا".repeat(LONGEST / 2);
+        assert_eq!(readings(&pairs, &keyboards).len(), MOST);
+        assert_eq!(readings(&pairs.replacen('ل', "é", 1), &keyboards), [""; 0]);
+        assert_eq!(readings(&"r".repeat(LONGEST), &keyboards).len(), 2);
+        assert_eq!(readings(&"r".repeat(LONGEST + 1), &keyboards), [""; 0]);
     }
 }

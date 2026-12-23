@@ -7,6 +7,7 @@ use super::*;
 use crate::explorer::fake::path_with_unit;
 use crate::platform::dragdrop::{DragEnd, DragError, DropEffect};
 use crate::testing;
+use glint_core::find::Engine;
 use glint_model::entries::{RawEntry, with_details};
 use glint_model::store::AppState;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
@@ -36,6 +37,13 @@ enum Fail {
 struct FakeSource {
     drives: Vec<String>,
     corpus: Vec<FileEntry>,
+    /// Close matches, each with the query it is one of: they are found when no name in the corpus has that.
+    close: Vec<(&'static str, FileEntry)>,
+    /// Who answers.
+    engine: Engine,
+    /// The searches answer once this is closed.
+    gate: Option<async_channel::Receiver<()>>,
+    keyboards: fn() -> Vec<Vec<String>>,
     open_answer: Result<Option<PathBuf>, SourceError>,
     dialog: bool,
     jump_answer: Result<bool, SourceError>,
@@ -57,6 +65,10 @@ impl FakeSource {
                 folder(r"D:\Work\Reports"),
                 file(r"C:\Users\me\notes.txt", 12),
             ],
+            close: Vec::new(),
+            engine: Engine::Index,
+            gate: None,
+            keyboards: Vec::new,
             open_answer: Ok(None),
             dialog: false,
             jump_answer: Ok(true),
@@ -64,6 +76,14 @@ impl FakeSource {
             fail: Rc::default(),
             drag_fails: false,
             log: Rc::default(),
+        }
+    }
+
+    /// For a person with an English and an Arabic keyboard.
+    fn with_two_keyboards() -> Self {
+        Self {
+            keyboards: testing::english_and_arabic,
+            ..Self::new()
         }
     }
 }
@@ -85,19 +105,20 @@ impl Source for FakeSource {
             return Box::pin(async move { Err(SourceError::Refused(refused)) });
         }
         let words = words_of(&query);
-        let matching: Vec<FileEntry> = self
+        let mut matching: Vec<FileEntry> = self
             .corpus
             .iter()
             .filter(|e| words.iter().all(|w| e.lower.contains(w.as_str())))
             .cloned()
             .collect();
+        let as_typed = matching.len();
+        if as_typed == 0 {
+            let close = self.close.iter().filter(|(of, _)| *of == query);
+            matching.extend(close.map(|(_, entry)| entry.clone()));
+        }
         let count = matching.len();
         let (sender, receiver) = async_channel::unbounded();
-        sender
-            .try_send(Found::Started {
-                engine: glint_core::find::Engine::Index,
-            })
-            .ok();
+        sender.try_send(Found::Started { engine: self.engine }).ok();
         let fail = self.fail.borrow().clone();
         if let Some(Fail::AtOnce(reason)) = fail {
             sender.try_send(Found::Error(reason)).ok();
@@ -117,14 +138,24 @@ impl Source for FakeSource {
                 count,
                 elapsed: 4.0,
                 limited: false,
-                fuzzy: false,
+                fuzzy: count > as_typed,
             })
             .ok();
-        Box::pin(async move { Ok(receiver) })
+        let gate = self.gate.clone();
+        Box::pin(async move {
+            if let Some(gate) = gate {
+                gate.recv().await.ok();
+            }
+            Ok(receiver)
+        })
     }
 
     fn cancel(&self) {
         self.log.borrow_mut().cancelled += 1;
+    }
+
+    fn keyboards(&self) -> Vec<Vec<String>> {
+        (self.keyboards)()
     }
 
     fn open(&self, path: PathBuf) -> Fut<Result<Option<PathBuf>, SourceError>> {
@@ -286,6 +317,12 @@ impl Rig {
         })
     }
 
+    /// What has been searched for since this was last asked.
+    fn asked(&self) -> Vec<String> {
+        let asked = std::mem::take(&mut self.log.borrow_mut().asked);
+        asked.into_iter().map(|(_, query, _)| query).collect()
+    }
+
     fn events(&self) -> Vec<QuickSearchEvent> {
         self.events.borrow().clone()
     }
@@ -375,6 +412,123 @@ fn a_query_with_nothing_found_says_so_and_a_refused_one_says_why(cx: &mut TestAp
         rig.description("The search failed").as_deref(),
         Some("Unknown size: huge")
     );
+}
+
+#[gpui_kit::test]
+fn a_name_is_found_with_the_arabic_keyboard_on(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, FakeSource::with_two_keyboards());
+    // The keys of "report", and then of " pdf". What was typed is looked for first.
+    rig.search("قثحخقف");
+    assert_eq!(rig.asked(), ["قثحخقف", "report"]);
+    assert_eq!(rig.rows(), ["report.pdf", "Reports", "annual report.docx"]);
+    assert_eq!(rig.role("Read as “report”"), Some(Role::Status));
+    assert_eq!(rig.role("index · 3 found in 4.0 ms"), Some(Role::Status));
+    // Its letters are the ones marked in the names.
+    assert_eq!(rig.view.read_with(&rig.visual, |quick, _| quick.words()), ["report"]);
+    rig.search(" حيب");
+    assert_eq!(rig.asked(), ["قثحخقف حيب", "report pdf"]);
+    assert_eq!(rig.rows(), ["report.pdf"]);
+    assert_eq!(rig.role("Read as “report pdf”"), Some(Role::Status));
+}
+
+#[gpui_kit::test]
+fn how_a_text_was_read_is_said_only_over_what_was_found_for_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let source = FakeSource::with_two_keyboards();
+    let fail = source.fail.clone();
+    let mut rig = rig(cx, false, source);
+    let line = "Read as “report”";
+    // Finds "report" by its Arabic keys, and leaves them selected to type over.
+    let read = |rig: &mut Rig| {
+        rig.press("ctrl-a");
+        rig.search("قثحخقف");
+        assert_eq!(rig.role(line), Some(Role::Status));
+        rig.asked();
+        rig.press("ctrl-a");
+    };
+    // The next text finds something as it is.
+    read(&mut rig);
+    rig.search("notes");
+    assert_eq!(rig.asked(), ["notes"]);
+    assert_eq!(rig.rows(), ["notes.txt"]);
+    assert!(!rig.has(line));
+    // It finds nothing, and neither does its other reading.
+    read(&mut rig);
+    rig.search("سسس");
+    assert_eq!(rig.asked(), ["سسس", "sss"]);
+    assert_eq!(rig.rows(), Vec::<String>::new());
+    assert_eq!(rig.role("index · 0 found in 4.0 ms"), Some(Role::Status));
+    assert!(!rig.has(line) && !rig.has("Read as “sss”"));
+    // The box is emptied.
+    read(&mut rig);
+    rig.press("backspace");
+    assert!(!rig.has(line));
+    // The search fails, which it says, and nothing else is looked for.
+    read(&mut rig);
+    *fail.borrow_mut() = Some(Fail::AtOnce("The index stopped answering".into()));
+    rig.search("سسس");
+    assert_eq!(rig.asked(), ["سسس"]);
+    assert_eq!(rig.role("The search failed"), Some(Role::Alert));
+    assert!(!rig.has(line));
+}
+
+#[gpui_kit::test]
+fn of_two_readings_the_one_that_fits_better_is_listed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut source = FakeSource::with_two_keyboards();
+    let names = [
+        "libtommath.dll",
+        "light.jpg",
+        "hibernate.txt",
+        "high tide.jpg",
+        "highway.jpg",
+        "my ghost.png",
+    ];
+    source.corpus = names.map(|name| file(&format!(r"C:\Pictures\{name}"), 1)).to_vec();
+    source.close = vec![("bost", file(r"C:\Pictures\boot.png", 1))];
+    let mut rig = rig(cx, false, source);
+    // The Arabic لا is one key, B, or two, G and H. One name is "light", and "libt" only starts one. As many as two
+    // start with "high", and one with "hib". None has "bost" in it, though one is close.
+    for (typed, readings, rows) in [
+        ("مهلاف", ["libt", "light"], ["light.jpg"].as_slice()),
+        ("اهلا", ["hib", "high"], &["highway.jpg", "high tide.jpg"]),
+        ("لاخسف", ["bost", "ghost"], &["my ghost.png"]),
+    ] {
+        rig.press("ctrl-a");
+        rig.search(typed);
+        assert_eq!(rig.asked(), [typed, readings[0], readings[1]]);
+        assert_eq!(rig.rows(), rows);
+        assert_eq!(rig.role(&format!("Read as “{}”", readings[1])), Some(Role::Status));
+    }
+}
+
+#[gpui_kit::test]
+fn a_window_that_is_put_away_looks_for_no_other_reading(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut source = FakeSource::with_two_keyboards();
+    let (closing, gate) = async_channel::bounded(1);
+    source.gate = Some(gate);
+    let mut rig = rig(cx, false, source);
+    rig.search("قثحخقف");
+    assert!(rig.has("Searching…"));
+    rig.press("escape");
+    // The search for what was typed ends now.
+    drop(closing);
+    rig.settle();
+    assert_eq!(rig.asked(), ["قثحخقف"]);
+    assert_eq!(rig.role("index · 0 found in 4.0 ms"), Some(Role::Status));
+}
+
+#[gpui_kit::test]
+fn fd_looks_for_what_was_typed_and_nothing_else(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut source = FakeSource::with_two_keyboards();
+    source.engine = Engine::Fd;
+    let mut rig = rig(cx, false, source);
+    rig.search("قثحخقف");
+    assert_eq!(rig.asked(), ["قثحخقف"]);
+    assert_eq!(rig.role("fd · 0 found in 4.0 ms"), Some(Role::Status));
 }
 
 #[gpui_kit::test]

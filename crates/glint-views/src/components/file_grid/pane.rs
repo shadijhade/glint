@@ -210,7 +210,7 @@ impl FileGrid {
         if self.placed_for.as_ref() != Some(&place_key) {
             self.placed_for = Some(place_key);
             self.autoscroll = None;
-            self.type_ahead.reset();
+            self.type_ahead.clear();
             self.scrolled_to = None;
             self.shown.set(0);
             self.set_scroll_top(if pane.saved > 0.0 {

@@ -76,6 +76,9 @@ fn open_setting(
     });
     cx.foreground_executor().block_test(task);
     let (mut visual, list) = testing::open_window(cx, |window, cx| cx.new(|cx| FileList::new(0, window, cx)));
+    list.update(&mut visual, |list, _| {
+        list.typeahead = TypeAhead::new(testing::english_and_arabic);
+    });
     let events = Rc::new(RefCell::new(Vec::new()));
     let sink = events.clone();
     visual.update(|_, cx| {
@@ -326,8 +329,20 @@ fn letters_jump_to_the_next_name_that_starts_with_them(cx: &mut TestAppContext) 
     assert_eq!(ui.selected(), ["beta.md"]);
     ui.press("b");
     assert_eq!(ui.selected(), ["berry.png"], "and wraps");
-    ui.press("z");
-    assert_eq!(ui.selected(), ["berry.png"], "nothing starts with z");
+    // Nothing starts with z. The list has the key all the same.
+    assert!(!glint_kit::testing::passes_on(&mut ui.visual, "z"));
+    assert_eq!(ui.selected(), ["berry.png"]);
+}
+
+#[gpui_kit::test]
+fn a_letter_jumps_with_the_arabic_keyboard_on(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    // B, which types two letters there.
+    ui.press("b->لا");
+    assert_eq!(ui.selected(), ["berry.png"]);
+    ui.press("b->لا");
+    assert_eq!(ui.selected(), ["beta.md"]);
 }
 
 #[gpui_kit::test]

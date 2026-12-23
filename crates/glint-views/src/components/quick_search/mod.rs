@@ -2,23 +2,27 @@
 //!
 //! Names on every drive as you type, from the instant search index where it runs (fd where it doesn't). Enter opens,
 //! Alt+Enter shows the item in Glint ([`QuickSearchEvent::Reveal`]), Esc or a click elsewhere puts it away. Before
-//! anything is typed it offers the folders used most. [`QuickSearch`] is a GPUI view in a window of its own (`window`);
+//! anything is typed it offers the folders used most. When the index finds nothing, the text is looked for as the
+//! person's other keyboards type its keys (`read_as`). [`QuickSearch`] is a GPUI view in a window of its own (`window`);
 //! a [`Source`] finds, opens and drags (core in the app, a fake in tests); `search` has the words and the ranking.
 //! Start-up calls [`init`], then [`warm`]; the shortcut and tray call [`toggle`]. Its keys are bound in the context
 //! `QuickSearch > Input`, not in `actions::BINDINGS`.
 
 use crate::components::file_grid::thumbnail::kind_icon_filled;
+use crate::components::read_as;
 use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::{clipboard, core_bridge, persistence, state, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::file_types::kind_of;
 use glint_model::format::format_size;
+use glint_model::keyboard::readings;
 use glint_model::location::Location;
 use glint_model::paths::{into_text, parent_path};
 use glint_model::plain::{Plain, plain_query_with};
 use glint_model::rank::Visit;
 use search::{USED_FOLDERS, folder_entry, mark_range, used_folders, words_of};
+use std::cmp::Reverse;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -160,6 +164,9 @@ pub struct QuickSearch {
     over_dialog: bool,
     /// The best results of the current query, best first.
     found: Vec<FileEntry>,
+    /// What they were found for, when there is nothing for the query itself: how it reads on another of the person's
+    /// keyboards.
+    read_as: Option<SharedString>,
     /// The folders used most, shown before anything is typed.
     recent: Vec<FileEntry>,
     /// The drives searched, read when summoned.
@@ -213,6 +220,7 @@ impl QuickSearch {
             plain: None,
             over_dialog: false,
             found: Vec::new(),
+            read_as: None,
             recent: Vec::new(),
             roots: Vec::new(),
             outcome: Outcome::Unsaid,
@@ -340,6 +348,7 @@ impl QuickSearch {
             self.search = None;
             self.source.cancel();
             self.found.clear();
+            self.read_as = None;
             self.outcome = Outcome::Unsaid;
             self.progress.busy = false;
             self.active = 0;
@@ -375,7 +384,7 @@ impl QuickSearch {
             } else {
                 known
             };
-            let receiver = match source.find(roots, text, options).await {
+            let receiver = match source.find(roots.clone(), text.clone(), options.clone()).await {
                 Ok(receiver) => receiver,
                 Err(error) => {
                     this.update(cx, |this, cx| {
@@ -389,6 +398,9 @@ impl QuickSearch {
                 }
             };
             let mut heard = Heard::default();
+            // The end of a search for which the index found nothing: it waits until the text's other readings have been
+            // looked for. That takes the index milliseconds; fd would walk every drive again for each.
+            let mut nothing = None;
             while let Ok(first) = receiver.recv().await {
                 // Everything that arrived meanwhile is applied together: one redraw a frame at most.
                 let mut batch = vec![first];
@@ -400,7 +412,11 @@ impl QuickSearch {
                         return false;
                     }
                     for found in batch {
-                        this.apply(found, &mut heard);
+                        if this.progress.instant && matches!(found, Found::Finished { count: 0, .. }) {
+                            nothing = Some(found);
+                        } else {
+                            this.apply(found, &mut heard);
+                        }
                     }
                     cx.notify();
                     true
@@ -409,15 +425,63 @@ impl QuickSearch {
                     return;
                 }
             }
-            // The search ended without saying so (core went away): don't leave the spinner turning.
+            let read = match nothing {
+                Some(_) => Self::read_otherwise(&this, &*source, &text, &roots, &options, cx).await,
+                None => None,
+            };
             this.update(cx, |this, cx| {
                 if this.serial == serial && this.progress.busy {
+                    if let Some((read, said)) = read {
+                        for found in said {
+                            this.apply(found, &mut heard);
+                        }
+                        this.read_as = Some(read.into());
+                    } else if let Some(nothing) = nothing {
+                        this.apply(nothing, &mut heard);
+                    }
+                    // The search can end without saying so (core went away): don't leave the spinner turning.
                     this.progress.busy = false;
                     cx.notify();
                 }
             })
             .ok();
         }));
+    }
+
+    /// How `text` reads on another of the person's keyboards, and what a search for that said, if it finds anything. Of
+    /// several readings it is the one with the name that fits best, or with the most names where that is no different.
+    /// The Arabic text for "light" could be "libt" too, and some names start with that.
+    async fn read_otherwise(
+        this: &WeakEntity<Self>,
+        source: &dyn Source,
+        text: &str,
+        roots: &[String],
+        options: &Options,
+        cx: &mut AsyncApp,
+    ) -> Option<(String, Vec<Found>)> {
+        let mut tried = Vec::new();
+        for read in readings(text, &source.keyboards()) {
+            // Nobody waits for more once the window is put away.
+            if !this.read_with(cx, |this, _| this.was_active).unwrap_or(false) {
+                break;
+            }
+            let Ok(receiver) = source.find(roots.to_vec(), read.clone(), options.clone()).await else {
+                continue;
+            };
+            let mut said = Vec::new();
+            while let Ok(found) = receiver.recv().await {
+                said.push(found);
+            }
+            let best = said.iter().rev().find_map(|found| match found {
+                Found::Results(results) => results.first(),
+                _ => None,
+            });
+            if let (Some(best), Some(Found::Finished { count, .. })) = (best, said.last()) {
+                let fits = (search::score(best, &words_of(&read)), Reverse(*count));
+                tried.push((fits, (read, said)));
+            }
+        }
+        tried.into_iter().min_by_key(|(fits, _)| *fits).map(|(_, read)| read)
     }
 
     /// One thing the search said; `heard` is what it said before.
@@ -430,6 +494,7 @@ impl QuickSearch {
             Found::Results(results) => {
                 heard.results = true;
                 self.found = results;
+                self.read_as = None;
             }
             Found::Error(reason) => {
                 self.ended(heard);
@@ -456,6 +521,7 @@ impl QuickSearch {
         self.progress.busy = false;
         if !heard.results {
             self.found.clear();
+            self.read_as = None;
             self.active = 0;
         }
     }
@@ -604,10 +670,15 @@ impl QuickSearch {
         .detach();
     }
 
+    /// The words that the results were found for: they are marked in the names.
+    fn words(&self) -> Vec<String> {
+        words_of(self.read_as.as_deref().unwrap_or(&self.query))
+    }
+
     /// The rows in view: `row` of each, in `range`.
     fn rows(&mut self, range: Range<usize>, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let t = theme::tokens(cx).clone();
-        let words = words_of(&self.query);
+        let words = self.words();
         let active = self.active_row();
         range
             .filter_map(|row| Some((row, self.shown_entries().get(row)?.clone())))
@@ -914,6 +985,14 @@ impl QuickSearch {
                         .child(t!("Folders you use most")),
                 )
             })
+            // Where the heading is while nothing is typed.
+            .children(self.read_as.as_ref().map(|read| {
+                read_as::line(read, t)
+                    .flex_none()
+                    .px(space(3.))
+                    .pt(space(1.5))
+                    .pb(space(1.))
+            }))
             .child(
                 col()
                     .id("quick-search-results")
