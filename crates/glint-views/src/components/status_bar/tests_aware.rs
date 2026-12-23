@@ -73,6 +73,12 @@ fn inside(files: u64, bytes: u64, done: bool) -> Probed {
     }
 }
 
+/// What the bar says of two files with these names, sizes and dates (in ms).
+fn differ(one: (&str, u64, i64), other: (&str, u64, i64)) -> Option<SharedString> {
+    let entry = |(name, size, modified)| file("C:\\x", name, size, modified);
+    deep_of(&[entry(one), entry(other)], &[None, None]).detail
+}
+
 /// What `deep` makes of `selected`, with `answers` given to them in order (None: not answered).
 fn deep_of(selected: &[FileEntry], answers: &[Option<Probed>]) -> Deep {
     deep(selected, &|entry| {
@@ -103,6 +109,57 @@ fn drive(path: &str, kind: DriveKind, total: u64, free: u64) -> Drive {
 }
 
 const GB: u64 = 1 << 30;
+
+#[test]
+fn the_newer_of_two_files_is_said_to_be_so_much_newer_and_bigger_or_smaller() {
+    let _guard = testing::lock();
+    let day = 86_400_000;
+    let (then, size) = (20_000 * day, format_size(14_336));
+    let old = ("report.docx", 40_960, then);
+    let new = ("report (2).docx", 55_296, then + 3 * day);
+    let words = format!("“report (2).docx” is 3 days newer and {size} bigger");
+    assert_eq!(differ(old, new).as_deref(), Some(&*words));
+    assert_eq!(differ(new, old).as_deref(), Some(&*words), "in either order");
+    let smaller = ("report (2).docx", 26_624, then + 5_400_000);
+    let words = format!("“report (2).docx” is 1 h 30 min newer and {size} smaller");
+    assert_eq!(differ(old, smaller).as_deref(), Some(&*words));
+    let edited = ("report (2).docx", 40_960, then + day);
+    let words = "“report (2).docx” is 1 day newer and the same size";
+    assert_eq!(differ(old, edited).as_deref(), Some(words));
+}
+
+#[test]
+fn of_two_files_whose_dates_dont_tell_only_the_sizes_are_said() {
+    let _guard = testing::lock();
+    let words = format!("“b.bin” is {} bigger", format_size(1_024));
+    // The same date, one that a FAT drive rounded, and one that isn't known.
+    for (one, other) in [(5_000_000, 5_000_000), (5_000_000, 5_002_000), (0, 5_000_000)] {
+        let said = differ(("a.bin", 1_024, one), ("b.bin", 2_048, other));
+        assert_eq!(said.as_deref(), Some(&*words), "{one} and {other}");
+        assert_eq!(differ(("a.bin", 1_024, one), ("b.bin", 1_024, other)), None, "as big");
+    }
+}
+
+#[test]
+fn of_two_deleted_files_no_difference_is_said() {
+    let _guard = testing::lock();
+    let deleted = |name, size, modified| {
+        let mut entry = file("C:\\x", name, size, modified);
+        entry.attrs |= glint_model::entries::attr::RECYCLED;
+        entry
+    };
+    let both = [deleted("a.txt", 10, 5_000_000), deleted("b.txt", 20, 9_000_000)];
+    assert_eq!(deep_of(&both, &[None, None]), Deep::default());
+}
+
+#[test]
+fn how_two_files_differ_comes_after_what_they_hold_together() {
+    let _guard = testing::lock();
+    let two = [a_file("a.txt"), file("C:\\x", "b.txt", 2_024, 0)];
+    let found = deep_of(&two, &[Some(lines(10, false)), Some(lines(20, false))]);
+    let words = format!("30 lines · “b.txt” is {} bigger", format_size(1_024));
+    assert_eq!(found.detail.as_deref(), Some(&*words));
+}
 
 #[test]
 fn one_file_is_said_to_match_a_copied_checksum_after_what_else_is_known_of_it_and_never_to_differ() {

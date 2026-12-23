@@ -7379,12 +7379,14 @@ msgstr "يطلب Windows موافقة المسؤول"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} day"
 msgstr "يوم واحد"
 
 #. a count other than one: {n} is the number
 #. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
 #: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} days"
 msgstr "{n} يوم"
 
@@ -15304,6 +15306,23 @@ msgstr ""
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Show everything again"
 msgstr "إظهار كل شيء مجددًا"
+
+#: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "“{name}” is {size} bigger"
+msgstr "«{name}» أكبر بمقدار {size}"
+
+#. {time} is how much newer, such as "3 days" or "1 h 30 min", and {size} how much bigger, "14 KB".
+#: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "“{name}” is {time} newer and the same size"
+msgstr "«{name}» أحدث بمقدار {time} وبالحجم نفسه"
+
+#: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "“{name}” is {time} newer and {size} bigger"
+msgstr "«{name}» أحدث بمقدار {time} وأكبر بمقدار {size}"
+
+#: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "“{name}” is {time} newer and {size} smaller"
+msgstr "«{name}» أحدث بمقدار {time} وأصغر بمقدار {size}"
 
 #: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{h} h"

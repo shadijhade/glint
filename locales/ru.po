@@ -7332,12 +7332,14 @@ msgstr "Windows запросит разрешение администратор
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} day"
 msgstr "{n} день"
 
 #. a count other than one: {n} is the number
 #. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
 #: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} days"
 msgstr "{n} дней"
 
@@ -14983,6 +14985,23 @@ msgstr ""
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Show everything again"
 msgstr "Снова показать всё"
+
+#: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "“{name}” is {size} bigger"
+msgstr "«{name}» больше на {size}"
+
+#. {time} is how much newer, such as "3 days" or "1 h 30 min", and {size} how much bigger, "14 KB".
+#: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "“{name}” is {time} newer and the same size"
+msgstr "«{name}» новее на {time}, размер тот же"
+
+#: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "“{name}” is {time} newer and {size} bigger"
+msgstr "«{name}» новее на {time} и больше на {size}"
+
+#: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "“{name}” is {time} newer and {size} smaller"
+msgstr "«{name}» новее на {time} и меньше на {size}"
 
 #: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{h} h"

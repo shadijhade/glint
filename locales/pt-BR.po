@@ -7204,11 +7204,13 @@ msgstr "O Windows pedirá autorização de administrador"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} day"
 msgstr "{n} dia"
 
 #. a count other than one: {n} is the number
 #: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} days"
 msgstr "{n} dias"
 
@@ -14472,6 +14474,23 @@ msgstr ""
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Show everything again"
 msgstr "Voltar a mostrar tudo"
+
+#: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "“{name}” is {size} bigger"
+msgstr "“{name}” é {size} maior"
+
+#. {time} is how much newer, such as "3 days" or "1 h 30 min", and {size} how much bigger, "14 KB".
+#: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "“{name}” is {time} newer and the same size"
+msgstr "“{name}” é {time} mais recente e do mesmo tamanho"
+
+#: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "“{name}” is {time} newer and {size} bigger"
+msgstr "“{name}” é {time} mais recente e {size} maior"
+
+#: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "“{name}” is {time} newer and {size} smaller"
+msgstr "“{name}” é {time} mais recente e {size} menor"
 
 #: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{h} h"

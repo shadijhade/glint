@@ -6927,11 +6927,13 @@ msgstr "Windows 会请求管理员批准"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} day"
 msgstr "{n} 天"
 
 #. a count other than one: {n} is the number
 #: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} days"
 msgstr "{n} 天"
 
@@ -13901,6 +13903,23 @@ msgstr "在毫秒级查找每个驱动器上的文件（Windows 会请求管理�
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Show everything again"
 msgstr "再次显示全部"
+
+#: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "“{name}” is {size} bigger"
+msgstr "“{name}”大 {size}"
+
+#. {time} is how much newer, such as "3 days" or "1 h 30 min", and {size} how much bigger, "14 KB".
+#: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "“{name}” is {time} newer and the same size"
+msgstr "“{name}”新 {time}，大小相同"
+
+#: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "“{name}” is {time} newer and {size} bigger"
+msgstr "“{name}”新 {time}，大 {size}"
+
+#: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "“{name}” is {time} newer and {size} smaller"
+msgstr "“{name}”新 {time}，小 {size}"
 
 #: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{h} h"

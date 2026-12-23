@@ -7,12 +7,14 @@
 
 use super::summary::{self, Summary, count_parts, counts, format_size};
 use crate::i18n::{self, Separator};
+use crate::kit::isolate_name;
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::aware::{CopiedHash, Media, Probed, Verdict, verdict};
-use glint_model::entries::FileEntry;
+use glint_model::entries::{FileEntry, is_recycled};
 use glint_model::format::plural;
-use glint_model::num::usize_from_u64;
+use glint_model::num::{nearest_f64, usize_from_u64};
+use glint_model::text::shortened;
 use std::borrow::Borrow;
 
 /// What is known about the selection beyond its count and its files' bytes.
@@ -22,7 +24,7 @@ pub struct Deep {
     pub bytes: Option<u64>,
     /// The files inside the selected folders; None when not known.
     pub inside: Option<u64>,
-    /// "1,230 lines", "12 min 31 s", "1920 × 1080", "48 pages".
+    /// "1,230 lines", "12 min 31 s", "1920 × 1080", "48 pages", and how two files differ.
     pub detail: Option<SharedString>,
     /// Every folder's inside is finished (the numbers have stopped growing).
     pub done: bool,
@@ -39,8 +41,8 @@ pub fn deep(selected: &[FileEntry], probed: &dyn Fn(&FileEntry) -> Option<Probed
 
 /// What is known about `selected`, given what was found out about each, and for one selected file whether it agrees
 /// with the checksum `copied` from the clipboard, once that has been checked: "Matches copied SHA-256" after what
-/// else is known (a mismatch is not said here). The answers may be borrowed, as the bar's are from Aware on each
-/// frame.
+/// else is known (a mismatch is not said here). Of two files, it is how they differ that is said there. The answers may
+/// be borrowed, as the bar's are from Aware on each frame.
 pub fn deep_with<P: Borrow<Probed>>(
     selected: &[FileEntry],
     probed: &dyn Fn(&FileEntry) -> Option<P>,
@@ -57,6 +59,7 @@ pub fn deep_with<P: Borrow<Probed>>(
     let detail = detail_of(&answers);
     let said = match (selected, answers.as_slice(), copied) {
         ([only], [Some(probed)], Some(copied)) if !only.dir => checksum_words(probed, copied),
+        ([one, other], ..) => difference(one, other),
         _ => None,
     };
     let detail = match (detail, said) {
@@ -66,6 +69,64 @@ pub fn deep_with<P: Borrow<Probed>>(
     Deep {
         detail,
         ..Deep::default()
+    }
+}
+
+/// How two files differ in date and size, said of the newer one, or of the bigger one when their dates don't tell.
+/// `None` when they differ in neither: they may still differ inside. In the Recycle Bin the date is when an item was
+/// deleted, which says nothing of the file.
+fn difference(one: &FileEntry, other: &FileEntry) -> Option<SharedString> {
+    if is_recycled(one) {
+        return None;
+    }
+    let (newer, older) = if one.modified >= other.modified {
+        (one, other)
+    } else {
+        (other, one)
+    };
+    let named = |entry: &FileEntry| isolate_name(shortened(&entry.name, LONGEST_NAME).into_owned());
+    let (bigger, size) = (newer.size > older.size, format_size(newer.size.abs_diff(older.size)));
+    // A date of 0 isn't known.
+    let known = older.modified > 0;
+    let apart = u64::try_from(newer.modified.saturating_sub(older.modified)).unwrap_or(0);
+    if !known || apart <= DATES_ROUNDED_TO {
+        let bigger = if bigger { newer } else { older };
+        return (newer.size != older.size).then(|| t!("“{name}” is {size} bigger", name = named(bigger), size = size));
+    }
+    let (name, time) = (named(newer), time_apart(apart));
+    // For translators: {time} is how much newer, such as "3 days" or "1 h 30 min", and {size} how much bigger, "14 KB".
+    Some(if newer.size == older.size {
+        t!("“{name}” is {time} newer and the same size", name = name, time = time)
+    } else if bigger {
+        t!(
+            "“{name}” is {time} newer and {size} bigger",
+            name = name,
+            time = time,
+            size = size
+        )
+    } else {
+        t!(
+            "“{name}” is {time} newer and {size} smaller",
+            name = name,
+            time = time,
+            size = size
+        )
+    })
+}
+
+/// The most characters of a name in the bar's line.
+const LONGEST_NAME: usize = 28;
+
+/// A FAT drive keeps a file's date to 2 seconds, so that a copy there can seem that much newer or older. In ms.
+const DATES_ROUNDED_TO: u64 = 2_000;
+
+/// "3 days", or a shorter time as [`length`] says it. `ms` is more than 0.
+fn time_apart(ms: u64) -> SharedString {
+    const DAY: u64 = 24 * 60 * 60 * 1_000;
+    if ms < DAY {
+        length(nearest_f64(ms) / 1_000.)
+    } else {
+        plural(usize_from_u64((ms + DAY / 2) / DAY), "day").into()
     }
 }
 
