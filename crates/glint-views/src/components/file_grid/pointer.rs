@@ -7,6 +7,7 @@ use super::{
     Pixels, Point, Press, ScrollEvent, Window, i18n, is_archive_file, is_archived, is_recycled, marquee_hits,
     nearest_f32, scrub,
 };
+use crate::components::file_list::goes_up;
 use glint_model::paths::into_text;
 
 impl FileGrid {
@@ -138,7 +139,7 @@ impl FileGrid {
         if event.button == MouseButton::Middle {
             self.middle_down(None, event.position, window, cx);
         }
-        if event.button != MouseButton::Left {
+        if event.button != MouseButton::Left || goes_up(&self.explorer, event, window, cx) {
             return;
         }
         if !event.modifiers.control && !event.modifiers.shift {

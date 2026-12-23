@@ -11655,6 +11655,15 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Double-click an empty part to go up"
+msgstr "Clicar duas vezes em uma área vazia para subir um nível"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Beside the files, in the list and the grid. Alt+Up does the same"
+msgstr "Ao lado dos arquivos, na lista e na grade. Alt+↑ faz o mesmo"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Thumbnails in the list"
 msgstr "Miniaturas na lista"
 

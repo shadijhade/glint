@@ -1218,6 +1218,26 @@ fn marquee_shown(env: &Env) -> bool {
 }
 
 #[gpui_kit::test]
+fn a_double_click_on_the_empty_part_goes_up_once_settings_say_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = disk(0);
+    disk.folder("C:\\", vec![folder("C:\\", "x")]);
+    let mut env = env(cx, &disk, plain());
+    let (_, below) = spots(&mut env, 1);
+    let double_click = |env: &mut Env| {
+        testing::press_at(&mut env.visual, below, 1);
+        testing::press_at(&mut env.visual, below, 2);
+        env.visual.run_until_parked();
+    };
+    double_click(&mut env);
+    assert_eq!(env.path(), "C:\\x", "nothing until Settings say so");
+    env.visual
+        .update(|_, cx| state::update(cx, |s| s.list.double_click_up = true));
+    double_click(&mut env);
+    assert_eq!(env.path(), "C:\\");
+}
+
+#[gpui_kit::test]
 fn a_marquee_selects_the_tiles_it_covers_and_ctrl_adds_to_what_was_selected(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = env(cx, &disk(0), plain());

@@ -30,6 +30,7 @@ mod thumbs;
 mod typeahead;
 
 pub use cells::{ROW_HEIGHT, drop_path};
+pub(crate) use press::goes_up;
 pub use rename::{
     BOX_CONTEXT as RENAME_CONTEXT, INVALID_NAME_CHARS, RenameNext, RenamePrevious,
     ensure_bound as ensure_rename_keys_bound, next_part as next_name_part, selection_end,

@@ -434,6 +434,51 @@ fn a_double_click_that_begins_on_a_dialogs_button_opens_nothing_under_it(cx: &mu
 }
 
 #[gpui_kit::test]
+fn a_double_click_on_the_empty_part_goes_up_once_settings_say_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x\\docs");
+    let row = ui.row_at(0);
+    let below = point(row.center().x, row.bottom() + px(40.));
+    let double_click = |ui: &mut Ui| {
+        testing::press_at(&mut ui.visual, below, 1);
+        testing::press_at(&mut ui.visual, below, 2);
+        ui.frame();
+    };
+    double_click(&mut ui);
+    assert_eq!(ui.path(), "C:\\x\\docs", "nothing until Settings say so");
+    ui.visual
+        .update(|_, cx| state::update(cx, |s| s.list.double_click_up = true));
+    testing::press_at(&mut ui.visual, below, 1);
+    ui.frame();
+    assert_eq!(ui.path(), "C:\\x\\docs", "one click stays");
+    double_click(&mut ui);
+    assert_eq!(ui.path(), "C:\\x");
+    assert_eq!(
+        ui.selected(),
+        ["docs"],
+        "the folder it came from is selected, as Alt+Up leaves it"
+    );
+}
+
+#[gpui_kit::test]
+fn a_double_click_on_an_empty_folders_button_doesnt_go_up(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = small_disk();
+    disk.folder("C:\\x\\kept", vec![hidden("C:\\x\\kept", ".secret")]);
+    let mut ui = open(cx, &disk, "C:\\x\\kept");
+    ui.visual
+        .update(|_, cx| state::update(cx, |s| s.list.double_click_up = true));
+    ui.frame();
+    let button = testing::bounds_of(&mut ui.visual, "file-list-show-hidden").center();
+    // The first click shows the hidden file, and the second one lands on the empty part under it.
+    testing::press_at(&mut ui.visual, button, 1);
+    ui.frame();
+    testing::press_at(&mut ui.visual, button, 2);
+    ui.frame();
+    assert_eq!(ui.path(), "C:\\x\\kept");
+}
+
+#[gpui_kit::test]
 fn quick_clicks_go_one_folder_deeper_with_every_second_one(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut ui = open(cx, &many_folders(), "C:\\x");

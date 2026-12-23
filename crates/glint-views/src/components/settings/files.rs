@@ -78,6 +78,14 @@ impl SettingsView {
                 t,
             ),
             Self::flag(
+                "double-click-up",
+                t!("Double-click an empty part to go up"),
+                Some(t!("Beside the files, in the list and the grid. Alt+Up does the same")),
+                s.list.double_click_up,
+                |s, v| s.list.double_click_up = v,
+                t,
+            ),
+            Self::flag(
                 "list-thumbnails",
                 t!("Thumbnails in the list"),
                 Some(t!(

@@ -1,8 +1,9 @@
 //! A press on a row or on the empty part and what it opens or selects, and resting the pointer on a row.
 
 use super::{FileList, FileListEvent};
-use crate::explorer::OpenHow;
+use crate::explorer::{Explorer, OpenHow};
 use crate::kit::prelude::*;
+use crate::state;
 use glint_model::entries::{is_archive_file, is_recycled};
 use glint_model::paths::{in_archive_path, into_text};
 use std::path::Path;
@@ -95,7 +96,7 @@ impl FileList {
 
     /// Opens `path` in the editor Settings names, at `line` (from 1); with none named, in the file's own app.
     fn open_at_line(&mut self, path: &str, line: u64, cx: &mut Context<Self>) {
-        let how = match crate::state::editor(cx) {
+        let how = match state::editor(cx) {
             Some(editor) => OpenHow::EditorAt { editor, line },
             None => OpenHow::Default,
         };
@@ -174,6 +175,7 @@ impl FileList {
     pub(super) fn background_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         self.take_focus(window, cx);
         match event.button {
+            MouseButton::Left if goes_up(&self.explorer, event, window, cx) => {}
             MouseButton::Left => {
                 let additive = event.modifiers.control || event.modifiers.platform;
                 if !additive && !event.modifiers.shift {
@@ -204,4 +206,18 @@ impl FileList {
         }
         self.name_click.update(cx, |click, cx| click.release(window, cx));
     }
+}
+
+/// Goes up a folder, as Alt+Up does, when `event` is the second press of a double-click on the empty part beside the
+/// files and Settings say so. `true` when it was that. The buttons that an empty folder shows aren't the empty part.
+pub(crate) fn goes_up(explorer: &Entity<Explorer>, event: &MouseDownEvent, window: &mut Window, cx: &mut App) -> bool {
+    if window.default_prevented() || event.modifiers.modified() || !state::settings(cx).list.double_click_up {
+        return false;
+    }
+    // Four quick clicks are two double-clicks, and go up twice.
+    let again = window.clicks_on("empty-part", event.click_count).is_multiple_of(2);
+    if again {
+        explorer.update(cx, |explorer, cx| explorer.go_up(cx).detach());
+    }
+    again
 }

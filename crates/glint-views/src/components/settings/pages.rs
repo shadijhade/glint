@@ -801,6 +801,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Double-click an empty part to go up"),
+        "double click background blank space parent folder back mouse",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("A path over each pane"),
         "dual two panes side by side breadcrumbs address bar folders split",
     ),

@@ -413,11 +413,13 @@ pub struct GridSettings {
     pub names: bool,
 }
 
-/// How the list's rows look.
+/// How the list's rows look, and what a double-click beside them and beside the grid's cells does.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ListSettings {
     /// Whether every other row has a light ground, off by default.
     pub stripes: bool,
+    /// Whether a double-click on the empty part beside the files goes up a folder, off by default.
+    pub double_click_up: bool,
 }
 
 /// What Quick Look does when Space opens it.
@@ -787,6 +789,7 @@ impl Settings {
             !self.quick_look.plays,
             self.panes.paths,
             !self.for_good.confirm,
+            self.list.double_click_up,
             self.tray.hide_icon,
             is_chosen(&self.file_dialogs),
         ];
@@ -860,6 +863,7 @@ impl Serialize for Settings {
         out.serialize_field("growthDays", &self.growth_days)?;
         out.serialize_field("showReadme", &self.folder.show_readme)?;
         out.serialize_field("readmeOpen", &self.folder.readme_open)?;
+        write_chosen(&mut out, "doubleClickUp", &self.list.double_click_up)?;
         out.serialize_field("autoUpdate", &self.app.auto_update)?;
         out.serialize_field("haptics", &self.app.haptics)?;
         out.serialize_field("labels", &self.labels)?;
@@ -963,6 +967,7 @@ lenient_deserialize!(Settings {
     "growthDays" => growth_days,
     "showReadme" => folder.show_readme,
     "readmeOpen" => folder.readme_open,
+    "doubleClickUp" => list.double_click_up,
     "autoUpdate" => app.auto_update,
     "haptics" => app.haptics,
     "labels" => labels,

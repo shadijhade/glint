@@ -229,6 +229,17 @@ fn fast_moves_stay_out_of_the_file_until_they_are_switched_off() {
 }
 
 #[test]
+fn a_double_click_that_goes_up_is_off_and_kept_once_it_was_chosen() {
+    let mut state = AppState::default();
+    assert!(!state.settings.list.double_click_up);
+    assert!(!persisted_json(&state).unwrap().contains("doubleClickUp"));
+    state.settings.list.double_click_up = true;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""doubleClickUp":true"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn deleting_for_good_asks_and_is_saved_once_it_doesnt() {
     let mut state = AppState::default();
     assert!(state.settings.for_good.confirm);

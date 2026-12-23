@@ -12269,6 +12269,15 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Double-click an empty part to go up"
+msgstr "النقر المزدوج على مكان فارغ للانتقال إلى الأعلى"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Beside the files, in the list and the grid. Alt+Up does the same"
+msgstr "بجانب الملفات، في القائمة والشبكة. ويفعل Alt+Up الشيء نفسه"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Thumbnails in the list"
 msgstr "الصور المصغرة في القائمة"
 

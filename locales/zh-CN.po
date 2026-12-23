@@ -11236,6 +11236,15 @@ msgstr "其列、排序、分组和列表或网格，如你上次在那里设置
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Double-click an empty part to go up"
+msgstr "双击空白处转到上级文件夹"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Beside the files, in the list and the grid. Alt+Up does the same"
+msgstr "在列表和网格中文件旁边的空白处。Alt+↑ 的作用相同"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Thumbnails in the list"
 msgstr "列表中的缩略图"
 
