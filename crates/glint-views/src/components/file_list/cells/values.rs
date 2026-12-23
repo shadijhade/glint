@@ -254,7 +254,7 @@ pub(super) fn size_cell(width: Pixels, text: String, percent: u32, t: &Tokens) -
         .w(width)
         .flex_none()
         .h(rems(1.25))
-        .justify_end()
+        .pack_end()
         .overflow_hidden()
         .rounded(theme::size::RADIUS_SM)
         .px(space(1.))

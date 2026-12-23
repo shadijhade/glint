@@ -1,6 +1,6 @@
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement as _, IntoElement, ParentElement, RenderOnce,
-    StyleRefinement, Styled, Window, prelude::FluentBuilder,
+    StyleRefinement, Styled, TextAlign, Window, prelude::FluentBuilder,
 };
 
 use crate::{
@@ -94,7 +94,9 @@ impl Styled for SearchableListItemElement {
 }
 
 impl RenderOnce for SearchableListItemElement {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        // Glint: in text that is aligned to the right, as all of a right-to-left interface is, the check is at the left.
+        let mirrored = window.text_style().text_align == TextAlign::Right;
         h_flex()
             .id(self.id)
             .relative()
@@ -132,8 +134,10 @@ impl RenderOnce for SearchableListItemElement {
                     .items_center()
                     .justify_between()
                     .gap_x_1()
+                    .when(mirrored, |this| this.flex_row_reverse())
                     .child(
                         h_flex()
+                            .when(mirrored, |this| this.flex_row_reverse())
                             .flex_1()
                             .min_w_0()
                             .overflow_hidden()

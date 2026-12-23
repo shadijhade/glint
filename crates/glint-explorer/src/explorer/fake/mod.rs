@@ -114,8 +114,6 @@ struct Folder {
 /// What a test makes the file operations do.
 #[derive(Default)]
 struct OpAnswers {
-    /// Whether a delete goes to the Recycle Bin when asked to.
-    recycle: bool,
     /// A New menu file whose app has not made it yet.
     new_pending: bool,
     /// The next operation is cancelled by the person.

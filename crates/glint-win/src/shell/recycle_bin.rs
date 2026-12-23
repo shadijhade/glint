@@ -8,8 +8,8 @@ use glint_num::size_u32;
 use std::path::PathBuf;
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows::Win32::UI::Shell::{
-    FOLDERID_RecycleBinFolder, IShellItem, KF_FLAG_DEFAULT, SHEmptyRecycleBinW, SHGetKnownFolderItem, SHQUERYRBINFO,
-    SHQueryRecycleBinW,
+    FOLDERID_RecycleBinFolder, IShellItem, KF_FLAG_DEFAULT, SHERB_NOCONFIRMATION, SHEmptyRecycleBinW,
+    SHGetKnownFolderItem, SHQUERYRBINFO, SHQueryRecycleBinW,
 };
 use windows::core::{PCWSTR, s, w};
 
@@ -38,15 +38,17 @@ pub fn item_count() -> Option<i64> {
     Some(info.i64NumItems)
 }
 
-/// Empties the Recycle Bin: Windows asks first, in a dialog `owner` owns, and then shows its progress.
+/// Empties the Recycle Bin without asking: the caller has asked already, in Glint's own dialog (#84). Windows shows its
+/// progress in a window `owner` owns.
 ///
 /// # Errors
 ///
-/// When the bin isn't emptied, as when the person says no, and also when it was empty already.
+/// When the bin isn't emptied, as when the person cancels it while it runs, and also when it was empty already.
 pub fn empty(owner: Option<Hwnd>) -> Result<(), CallError> {
-    // SAFETY: the owner goes by value (a window that is gone leaves the dialog without one), a null root means every
-    // drive, and no flags are passed.
-    unsafe { SHEmptyRecycleBinW(owner.map(Hwnd::get), PCWSTR::null(), 0) }.named("SHEmptyRecycleBinW")
+    // SAFETY: the owner goes by value (a window that is gone leaves the progress without one), a null root means every
+    // drive, and the flag is a number.
+    unsafe { SHEmptyRecycleBinW(owner.map(Hwnd::get), PCWSTR::null(), SHERB_NOCONFIRMATION) }
+        .named("SHEmptyRecycleBinW")
 }
 
 /// Has the desktop's icon show again whether the bin is empty. Windows doesn't see to it for what another program

@@ -29,6 +29,41 @@ impl World {
             row.checked()
         })
     }
+
+    /// How opaque the most opaque thing that a row or a button filled in the last frame is.
+    fn filled(&mut self) -> f32 {
+        self.cx.update(|window, _| {
+            let row = px(40.).scale(window.scale_factor());
+            let quads = window.painted_quads().into_iter();
+            quads
+                .filter(|quad| quad.bounds.size.height < row)
+                .filter_map(|quad| quad.background.as_solid())
+                .fold(0., |most, fill| fill.a.max(most))
+        })
+    }
+}
+
+#[gpui_kit::test]
+fn what_is_listed_comes_in_as_the_edit_begins_and_as_it_ends(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut w = world(cx);
+    w.cx.update(|_, cx| cx.set_reduce_motion(false));
+    w.rest(400);
+    let before = w.filled();
+    for editing in [true, false] {
+        w.sidebar.update(&mut w.cx, |s, cx| s.set_editing(editing, cx));
+        w.frame();
+        let coming = w.filled();
+        w.rest(400);
+        let there = w.filled();
+        assert!(coming > 0. && coming < there * 0.9, "{coming} of {there}");
+        // What is done in it is simply there.
+        w.press("end");
+        w.frame();
+        assert!(w.filled() > there * 0.99);
+    }
+    assert!((w.filled() - before).abs() < 0.01);
 }
 
 #[gpui_kit::test]
@@ -163,20 +198,20 @@ fn a_folder_dropped_on_the_title_of_pinned_or_quick_access_is_pinned(cx: &mut Te
     let title = w.row_of("h:Quick access");
     let hold = |w: &mut World, files: &[PathBuf]| {
         // What is dragged is looked at once, and the next move knows.
-        w.drag_over(&answers, files, ("heading", title), DropEffect::Copy);
+        w.drag_over(&answers, files, ("heading", title));
         w.settle(|w| {
             w.sidebar.read_with(&w.cx, |s, _| {
                 s.dragged_folders.as_ref().is_some_and(|(of, _)| of == files)
             })
         });
-        w.drag_over(&answers, files, ("heading", title), DropEffect::Copy);
+        w.drag_over(&answers, files, ("heading", title));
         answers.get()
     };
     assert_eq!(hold(&mut w, std::slice::from_ref(&file)), Answer::Refuse);
     assert_eq!(w.lit(), None);
 
     let both = [folder.clone(), file];
-    w.drag_over(&answers, &both, ("heading", title), DropEffect::Copy);
+    w.drag_over(&answers, &both, ("heading", title));
     testing::until(
         &mut w,
         "the folder to be told from the file",
@@ -189,17 +224,38 @@ fn a_folder_dropped_on_the_title_of_pinned_or_quick_access_is_pinned(cx: &mut Te
             })
         },
     );
-    assert!(matches!(hold(&mut w, &both), Answer::Accept(says) if says.copy == "Pin to sidebar"));
+    assert!(matches!(hold(&mut w, &both), Answer::Accept(says) if says.copy == "Pin to Quick access"));
     assert_eq!(w.lit().as_deref(), Some("h:Quick access"));
     w.drop_at(&answers, &both, ("heading", title), DropEffect::Copy);
     w.frame();
     let place = Location::from_path(&folder);
-    assert_eq!(w.pinned(), [place.text().into_owned()]);
+    let place = place.text().into_owned();
+    assert_eq!(w.pinned(), std::slice::from_ref(&place));
+    assert_eq!(
+        w.names()[..6],
+        ["# Quick access", "Recent", "Gallery", "Home", "Documents", "Plans"]
+    );
     assert!(folder.is_dir(), "it stays where it is");
-    // Once more: it is pinned already, and isn't taken out.
-    let title = w.row_of("h:Pinned");
-    w.drag_over(&answers, &both, ("heading", title), DropEffect::Copy);
-    w.settle(|w| w.sidebar.read_with(&w.cx, |s, _| s.dragged_folders.is_some()));
-    w.drop_at(&answers, &both, ("heading", title), DropEffect::Copy);
-    assert_eq!(w.pinned().len(), 1);
+    // On Pinned's title it goes there, as it is pinned already. Once more, and it isn't taken out.
+    w.pin(DOCS);
+    for _ in 0..2 {
+        let title = w.row_of("h:Pinned");
+        w.drag_over(&answers, &both, ("heading", title));
+        testing::until(
+            &mut w,
+            "the folder to be told from the file",
+            |w| w.cx.run_until_parked(),
+            |w| {
+                w.sidebar.read_with(&w.cx, |s, _| {
+                    s.dragged_folders
+                        .as_ref()
+                        .is_some_and(|(_, folders)| !folders.is_empty())
+                })
+            },
+        );
+        w.drop_at(&answers, &both, ("heading", title), DropEffect::Copy);
+        w.frame();
+        assert_eq!(w.names()[4..8], ["Documents", "# Pinned", "Documents", "Plans"]);
+        assert_eq!(w.pinned(), [DOCS.to_string(), place.clone()]);
+    }
 }

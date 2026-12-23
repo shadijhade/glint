@@ -11,10 +11,10 @@ use crate::explorer::{DropAction, Explorer, NavOptions};
 use crate::kit::prelude::*;
 use crate::notices::kept::{self, Change};
 use crate::platform::dragdrop::Answer;
-use crate::{core_bridge, drops, persistence, t};
+use crate::{core_bridge, drops, t};
 use glint_model::location::Location;
 use glint_model::paths::RECYCLE_BIN;
-use glint_model::sidebar::SidebarPart;
+use glint_model::sidebar::{SidebarPart, SidebarSection};
 use glint_model::store::SavedSearch;
 use std::path::{Path, PathBuf};
 
@@ -65,6 +65,7 @@ impl Sidebar {
                         .update(cx, |e, cx| e.navigate(target, NavOptions::default(), cx));
                 }
             }
+            Row::Group(group) => self.explorer.update(cx, |e, cx| e.open_pinned(&group.id, cx)),
             Row::Search(s) => cx.emit(SidebarEvent::RunSavedSearch(SavedSearch {
                 query: s.query,
                 folder: s.folder,
@@ -79,8 +80,8 @@ impl Sidebar {
                 section,
                 folded: Some(_),
                 ..
-            } => Self::toggle_fold(section, cx),
-            Row::Heading { .. } | Row::Note { .. } => {}
+            } => self.toggle_fold(section, cx),
+            Row::Heading { .. } | Row::Offer { .. } | Row::Note { .. } => {}
         }
     }
 
@@ -167,6 +168,10 @@ impl Sidebar {
                 self.open_tag_menu(name, position, window, cx);
             }
             Row::Heading { .. } => self.open_title_menu(ix, position, window, cx),
+            Row::Group(group) => {
+                let group = group.clone();
+                self.open_group_menu(&group, position, window, cx);
+            }
             Row::Label(_) => {
                 if let Some(title) = self.rows[..ix].iter().rposition(Row::is_title) {
                     self.open_title_menu(title, position, window, cx);
@@ -179,8 +184,11 @@ impl Sidebar {
                         Some(Movable::Section(_)) | None => None,
                     };
                     let (above, below) = self.beside(ix);
+                    let part = place.part();
                     let seat = SidebarSeat {
-                        part: place.part(),
+                        // What is there by itself stays there, also when it is pinned as well.
+                        elsewhere: pins::elsewhere(&path, cx).filter(|_| part.is_none()),
+                        part,
                         above: pin(above),
                         below: pin(below),
                     };
@@ -195,7 +203,7 @@ impl Sidebar {
     /// Opens the menu of the section title in row `ix` at `at`: the section goes up, down or away, and the rest of the
     /// sidebar is a press further.
     fn open_title_menu(&mut self, ix: usize, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(row) = self.rows.get(ix) else {
+        let Some(row) = self.rows.get(ix).filter(|_| self.offer.is_none()) else {
             return;
         };
         let (Some(section), label) = (Movable::of(row), row_name(row)) else {
@@ -225,7 +233,8 @@ impl Sidebar {
 
     /// Opens the menu of the sidebar's empty part at `at`.
     pub(super) fn open_empty_menu(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        if self.editing {
+        // What it does is for Glint's own window to keep, not for one that answers a program's dialog.
+        if self.editing || self.offer.is_some() {
             return;
         }
         let (words, glyph) = if preview::is_in_sidebar(cx) {
@@ -390,7 +399,7 @@ impl Sidebar {
         }
         let name = row_name(row);
         let files = drops::dragged(event);
-        let pins = drop::target_of(row) == Some(drop::Target::Pins);
+        let pins = matches!(drop::target_of(row), Some(drop::Target::Pins(_)));
         let row = row.clone();
         let folders = pins && self.has_folders(files, cx);
         let accepted = drop::under(&row, &name, files, folders);
@@ -431,15 +440,21 @@ impl Sidebar {
         false
     }
 
-    /// Pins the folders among the `files` that were dropped, the ones that aren't pinned yet.
-    fn pin_dropped(&mut self, files: &[PathBuf], window: &mut Window, cx: &mut Context<Self>) {
+    /// Pins the folders among the `files` that were dropped in `section`, or puts them there: the ones that aren't
+    /// there yet.
+    fn pin_dropped(&mut self, files: &[PathBuf], section: SidebarSection, window: &mut Window, cx: &mut Context<Self>) {
         let Some((_, folders)) = self.dragged_folders.take().filter(|(of, _)| of == files) else {
             return;
         };
         for folder in folders {
             let place = Location::from_path(&folder);
-            if !persistence::app(cx).is_some_and(|app| app.pinned.contains(&place)) {
-                pins::toggle(&place, window, cx);
+            // A share dropped on Pinned is in Network.
+            let there = match section {
+                SidebarSection::QuickAccess => section,
+                _ => SidebarSection::home_of_pin(&place),
+            };
+            if pins::section_of(&place, cx) != Some(there) {
+                pins::put_in(&place, there, None, window, cx);
             }
         }
     }
@@ -456,14 +471,15 @@ impl Sidebar {
         if paths.is_empty() {
             return;
         }
-        let Some(action) = drops::action(cx) else {
-            return;
-        };
         match target {
-            drop::Target::Pins => self.pin_dropped(&paths, window, cx),
-            drop::Target::Folder(dest) => self.explorer.update(cx, |_, cx| {
-                Explorer::drop_files(paths, &dest, action, cx).detach();
-            }),
+            drop::Target::Pins(section) => self.pin_dropped(&paths, section, window, cx),
+            drop::Target::Folder(dest) => {
+                let Some(action) = drops::action(&paths, &dest, cx) else {
+                    return;
+                };
+                self.explorer
+                    .update(cx, |_, cx| Explorer::drop_files(paths, &dest, action, cx).detach());
+            }
             drop::Target::Bin => self.explorer.update(cx, |_, cx| {
                 Explorer::drop_files(paths, Path::new(RECYCLE_BIN), DropAction::Move, cx).detach();
             }),

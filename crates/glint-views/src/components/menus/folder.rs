@@ -3,11 +3,12 @@
 //! [`folder_menu`] reads and returns data, like [`item_menu`](super::item::item_menu). In an archive what would
 //! change it is greyed out, as it is in a folder Windows keeps this account out of ([`FolderView::no_access`]),
 //! where Get access comes first and what needs to read the folder goes, unless the index listed it
-//! ([`FolderView::from_index`]).
+//! ([`FolderView::from_index`]). A server's list of shares is no folder on a disk: what needs one goes, and only the
+//! server adds to it.
 
 use super::data::MenuData;
 use super::event::MenuEvent;
-use super::item::{closed_note, open_in_menu, read_only_note};
+use super::item::{closed_note, open_in_menu, read_only_note, shared_note};
 use super::kinds::on_a_drive;
 use super::spec::{Command, Entry, Node, Task, separator, visible_items, when};
 use super::{NoCleanup, custom, quick, why_not_clean_up};
@@ -20,7 +21,7 @@ use glint_model::grid::{TILE_SIZES, TileSize};
 use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::location::Location;
 use glint_model::paths::is_folder_path;
-use glint_model::sidebar::SidebarPart;
+use glint_model::sidebar::{SidebarPart, SidebarSection};
 use glint_model::store::ViewMode;
 use std::path::{Path, PathBuf};
 
@@ -94,6 +95,8 @@ pub struct FolderCtx {
     pub files_on_clipboard: bool,
     /// Where in the sidebar the menu was opened on it, if it was there.
     pub seat: SidebarSeat,
+    /// The pane that the folder can be opened beside, in the same tab: the active one.
+    pub beside: Option<usize>,
 }
 
 /// Where in the sidebar a place is, for what its menu can do with it there.
@@ -105,6 +108,8 @@ pub struct SidebarSeat {
     pub above: Option<Location>,
     /// The one below it.
     pub below: Option<Location>,
+    /// The other section that it can be put in, when it is a pinned place: Quick access, or back from there.
+    pub elsewhere: Option<SidebarSection>,
 }
 
 /// "Undo", saying what it takes back.
@@ -127,6 +132,8 @@ struct Facts<'a> {
     /// Windows keeps this account out of the folder (the open one).
     shut: Option<Shut>,
     in_archive: bool,
+    /// The server whose shared folders it lists.
+    server: Option<&'a str>,
 }
 
 /// What is known of a folder Windows keeps this account out of.
@@ -165,6 +172,7 @@ impl<'a> Facts<'a> {
             archive,
             shut,
             in_archive,
+            server: place.server(),
         }
     }
 
@@ -184,10 +192,37 @@ impl<'a> Facts<'a> {
         self.shut.is_some_and(|shut| shut.can_get)
     }
 
-    /// The folder can be read: it isn't in an archive, and Windows lets the account in.
+    /// The folder can be read as one on a disk: it isn't in an archive or a server's list of shares, and Windows lets
+    /// the account in.
     fn reads(&self) -> bool {
-        !self.in_archive && !self.is_shut()
+        !self.in_archive && !self.is_shut() && self.server.is_none()
     }
+
+    /// Why nothing is put in the folder: the first cause that holds (inside an archive, a folder Windows keeps closed,
+    /// a server's list of shares, a search's results shown). None when it takes what is put in it.
+    fn why_not(&self) -> Option<SharedString> {
+        if self.in_archive {
+            Some(t!("Nothing changes inside an archive"))
+        } else if self.is_shut() {
+            Some(why_shut())
+        } else if let Some(server) = self.server {
+            Some(notices::on_server_only(server))
+        } else if self.find {
+            Some(why_find())
+        } else {
+            None
+        }
+    }
+}
+
+/// Why Windows doesn't let anything be read or changed in the folder.
+fn why_shut() -> SharedString {
+    t!("Windows keeps this folder closed")
+}
+
+/// Why what is about the folder waits while a search's results are shown in its place.
+fn why_find() -> SharedString {
+    t!("Not while a search's results are shown")
 }
 
 /// The menu of `folder`. `current` is the folder open in a pane (right-click on empty space) rather than a
@@ -255,16 +290,27 @@ fn name_pin_row(pinned: bool, current: bool, place: &Location) -> Option<Node> {
     })
 }
 
-/// A pinned place up or down among the others in the sidebar, from its own menu there.
-fn move_pin_rows(place: &Location, seat: &SidebarSeat) -> [Option<Node>; 2] {
+/// A pinned place up or down among the others in the sidebar, or to another section, from its own menu there.
+fn move_pin_rows(place: &Location, seat: &SidebarSeat) -> [Option<Node>; 3] {
     let row = |label, icon, target: &Option<Location>| {
         let target = target.clone()?;
         let place = place.clone();
         Some(Entry::task(label, icon, Task::MovePin { place, target }).node())
     };
+    let elsewhere = seat.elsewhere.and_then(|section| {
+        let label = match section {
+            SidebarSection::QuickAccess => t!("Move to Quick access"),
+            SidebarSection::Pinned => t!("Move to Pinned"),
+            SidebarSection::Network => t!("Move to Network"),
+            _ => return None,
+        };
+        let place = place.clone();
+        Some(Entry::task(label, IconName::PanelLeft, Task::PutPin { place, section }).node())
+    });
     [
         row(t!("Move up in sidebar"), IconName::ArrowUp, &seat.above),
         row(t!("Move down in sidebar"), IconName::ArrowDown, &seat.below),
+        elsewhere,
     ]
 }
 
@@ -291,7 +337,7 @@ fn refresh_entry() -> Entry {
 
 fn select_all_entry(disabled: bool) -> Entry {
     Entry::command(t!("Select all"), IconName::ListChecks, Command::SelectAll)
-        .disabled_because(disabled, why_not(false, true, false).as_ref())
+        .disabled_because(disabled, Some(&why_shut()))
 }
 
 fn undo_entry(c: &FolderCtx) -> Entry {
@@ -341,15 +387,8 @@ impl Facts<'_> {
 
     /// The strip: Paste, Undo, Copy path, Pin and Refresh.
     fn strip_entries(&self) -> Vec<Entry> {
-        let Facts {
-            folder,
-            current,
-            c,
-            find,
-            in_archive,
-            ..
-        } = *self;
-        let (pinned, shut) = (self.pinned(), self.is_shut());
+        let Facts { folder, current, c, .. } = *self;
+        let (pinned, why_not) = (self.pinned(), self.why_not());
         let mut strip: Vec<Entry> = Vec::new();
         strip.push(
             if current {
@@ -363,10 +402,7 @@ impl Facts<'_> {
                     },
                 )
             }
-            .disabled_because(
-                (current && find) || in_archive || shut,
-                why_not(in_archive, shut, current && find).as_ref(),
-            ),
+            .disabled_because(why_not.is_some(), why_not.as_ref()),
         );
         if current {
             strip.push(undo_entry(c));
@@ -390,16 +426,14 @@ impl Facts<'_> {
             current,
             c,
             view,
-            find,
-            ref archive,
-            in_archive,
             ..
         } = *self;
-        let (pinned, shut, unlisted, can_get) = (self.pinned(), self.is_shut(), self.unlisted(), self.can_get());
+        let (pinned, unlisted, can_get) = (self.pinned(), self.unlisted(), self.can_get());
+        let why_not = self.why_not();
         let new_menu = when(current, || Node::Menu {
             label: t!("New"),
             icon: Some(IconName::FilePlus),
-            disabled: find || archive.is_some() || shut,
+            disabled: why_not.is_some(),
             items: new_items(folder, &c.data),
         });
         vec![
@@ -414,6 +448,17 @@ impl Facts<'_> {
             when(can_get, || Node::Separator),
             when(!current, || Node::Item(open_entry(place))),
             when(!current, || Node::Item(open_in_new_tab_entry(place))),
+            c.beside.filter(|_| !current).map(|from| {
+                Entry::task(
+                    t!("Open side by side"),
+                    IconName::Columns2,
+                    Task::OpenSideBySide {
+                        paths: vec![place.clone()],
+                        from,
+                    },
+                )
+                .node()
+            }),
             name_pin_row(pinned, current, place),
             hide_row(c.seat.part.as_ref()),
             connection_row(c, t!("Edit the connection…"), IconName::PlugZap, |id| {
@@ -424,17 +469,15 @@ impl Facts<'_> {
             }),
             when(current, || {
                 Node::Item(
-                    Entry::command(t!("New folder"), IconName::FolderPlus, Command::NewFolder).disabled_because(
-                        find || archive.is_some() || shut,
-                        why_not(archive.is_some(), shut, find).as_ref(),
-                    ),
+                    Entry::command(t!("New folder"), IconName::FolderPlus, Command::NewFolder)
+                        .disabled_because(why_not.is_some(), why_not.as_ref()),
                 )
             }),
             new_menu,
             when(current && c.files_on_clipboard, || {
                 Node::Item(
                     Entry::command(t!("Paste"), IconName::ClipboardPaste, Command::Paste)
-                        .disabled_because(find || in_archive || shut, why_not(in_archive, shut, find).as_ref()),
+                        .disabled_because(why_not.is_some(), why_not.as_ref()),
                 )
             }),
             when(current && view.is_some(), || Node::Item(select_all_entry(unlisted))),
@@ -450,6 +493,7 @@ impl Facts<'_> {
             current,
             c,
             find,
+            server,
             ..
         } = *self;
         let (unlisted, reads) = (self.unlisted(), self.reads());
@@ -477,10 +521,11 @@ impl Facts<'_> {
                 },
             ))
         }));
-        m.push(when(current, || {
+        m.push(when(current && server.is_none(), || {
+            let why = if unlisted { why_shut() } else { why_find() };
             Node::Item(
                 Entry::ask(t!("Folder sizes"), IconName::HardDrive, MenuEvent::FolderSizes)
-                    .disabled_because(find || unlisted, why_not(false, unlisted, find).as_ref()),
+                    .disabled_because(find || unlisted, Some(&why)),
             )
         }));
         m.push(Some(self.clean_up_row()));
@@ -513,12 +558,10 @@ impl Facts<'_> {
             place,
             current,
             c,
-            find,
             ref archive,
-            in_archive,
             ..
         } = *self;
-        let (shut, reads) = (self.is_shut(), self.reads());
+        let (reads, why_not) = (self.reads(), self.why_not());
         let mut more: Vec<Option<Node>> = vec![
             Some(
                 match &archive {
@@ -554,7 +597,7 @@ impl Facts<'_> {
                         folder: self.folder_path(),
                     },
                 )
-                .disabled_because(find || in_archive || shut, why_not(in_archive, shut, find).as_ref()),
+                .disabled_because(why_not.is_some(), why_not.as_ref()),
             )
         }));
         more.push(when(c.files_on_clipboard, || {
@@ -566,10 +609,7 @@ impl Facts<'_> {
                         folder: self.folder_path(),
                     },
                 )
-                .disabled_because(
-                    (current && find) || in_archive || shut,
-                    why_not(in_archive, shut, current && find).as_ref(),
-                ),
+                .disabled_because(why_not.is_some(), why_not.as_ref()),
             )
         }));
         more.push(Some(separator()));
@@ -626,15 +666,17 @@ impl Facts<'_> {
         )));
     }
 
-    /// The end of the menu: Properties and the notes on why things are greyed out.
+    /// The end of the menu: Properties, which Windows has none of for a server, and the notes on why things are greyed
+    /// out.
     fn end_rows(&self, m: &mut Vec<Option<Node>>) {
         let Facts {
             current,
             view,
             ref archive,
+            server,
             ..
         } = *self;
-        m.push(Some(
+        m.push(when(server.is_none(), || {
             if let Some(archive) = archive {
                 Entry::task(
                     t!("Archive properties"),
@@ -654,10 +696,10 @@ impl Facts<'_> {
                     entry
                 }
             }
-            .node(),
-        ));
+            .node()
+        }));
         let from_index = view.is_some_and(|v| v.from_index);
-        if archive.is_some() || from_index {
+        if archive.is_some() || from_index || server.is_some() {
             m.push(Some(separator()));
         }
         if archive.is_some() {
@@ -665,6 +707,9 @@ impl Facts<'_> {
         }
         if from_index {
             m.push(Some(closed_note()));
+        }
+        if let Some(server) = server {
+            m.push(Some(shared_note(server)));
         }
     }
 }
@@ -751,20 +796,6 @@ fn group_menu(group: GroupBy) -> Node {
         })
         .collect();
     Node::menu(t!("Group by"), IconName::ListTree, items)
-}
-
-/// Why a row of the folder's menu is greyed out: the first cause that holds (inside an archive, a folder
-/// Windows keeps closed, a search's results shown).
-fn why_not(in_archive: bool, closed: bool, find: bool) -> Option<SharedString> {
-    if in_archive {
-        Some(t!("Nothing changes inside an archive"))
-    } else if closed {
-        Some(t!("Windows keeps this folder closed"))
-    } else if find {
-        Some(t!("Not while a search's results are shown"))
-    } else {
-        None
-    }
 }
 
 fn open_entry(place: &Location) -> Entry {

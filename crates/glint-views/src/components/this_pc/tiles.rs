@@ -7,7 +7,7 @@ use crate::{t, theme};
 
 impl ThisPc {
     /// A folder tile: a click opens it, a middle click opens it in a new tab, a right click asks for the menu.
-    /// Files dragged over it light it, and a drop copies them into it.
+    /// Files dragged over it light it, and a drop puts them into it.
     pub(super) fn render_folder(
         &self,
         index: usize,
@@ -154,19 +154,22 @@ impl ThisPc {
             .children(used)
     }
 
-    /// The drive's chip: red when it is nearly full, as its bar is.
+    /// The drive's emblem: engraved with its letter and a status LED that turns red when nearly full.
     fn drive_glyph(tile: &DriveTile, nearly: bool, cx: &App) -> Div {
-        let chip_tone = if nearly {
+        let tone = if nearly {
             theme::tokens(cx).destructive
         } else if tile.kind == DriveKind::Wsl {
             theme::place_tone(theme::Place::Wsl, cx)
         } else {
             theme::place_tone(theme::Place::Drive, cx)
         };
-        div().mt(space(0.5)).child(crate::art::chip(
+        let path = tile.path.text();
+        let mark = crate::art::Emblem::for_drive(tile.kind, &path, nearly);
+        div().mt(space(0.5)).child(crate::art::emblem(
+            mark,
             (theme::rem_size(cx) * 2.5).round(),
-            chip_tone,
-            drive_icon(tile.kind),
+            tone,
+            nearly,
             cx,
         ))
     }
@@ -196,13 +199,13 @@ impl ThisPc {
             .align_start()
             .text_start()
             .child(name_line)
-            .child(div().my(space(2.)).w_full().children(capacity_bar(
-                tile.total,
-                tile.free,
-                space(1.5),
-                CapacityTone::Accent,
-                cx,
-            )))
+            .child(
+                match capacity_bar(tile.total, tile.free, space(1.5), CapacityTone::Accent, cx) {
+                    Some(bar) => div().my(space(2.)).w_full().child(bar),
+                    // Nothing is known of how full it is: its place stands under its name.
+                    None => div().h(space(1.)),
+                },
+            )
             .child(
                 row_start()
                     .w_full()
@@ -256,7 +259,7 @@ impl ThisPc {
     }
 
     /// A drive tile: its icon, name, file system, health, used share, capacity bar, free space and quick actions.
-    /// Files dragged over it light it, and a drop copies them into it, unless it is a CD or DVD drive.
+    /// Files dragged over it light it, and a drop puts them into it, unless it is a CD or DVD drive.
     pub(super) fn render_drive(
         &self,
         index: usize,

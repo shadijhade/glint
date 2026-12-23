@@ -20,11 +20,13 @@ use std::sync::Arc;
 /// for one another, and the signs that some fonts join.
 const CODE_SAMPLE: &str = r"C:\Projects\glint\main.rs   0O 1lI {} => !=";
 
-/// Which of the two fonts a list chooses.
+/// Which of the fonts a list chooses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Written {
     /// Everything but code.
     Text,
+    /// The names of folders and pages, over what is in them.
+    Head,
     Code,
 }
 
@@ -33,6 +35,7 @@ impl Written {
     fn chosen(self, s: &Settings) -> &str {
         match self {
             Written::Text => &s.font,
+            Written::Head => &s.head_font,
             Written::Code => &s.code_font,
         }
     }
@@ -41,6 +44,7 @@ impl Written {
         state::update(cx, |s| {
             let chosen = match self {
                 Written::Text => &mut s.font,
+                Written::Head => &mut s.head_font,
                 Written::Code => &mut s.code_font,
             };
             family.clone_into(chosen);
@@ -52,6 +56,8 @@ impl Written {
         let own = theme::own_families(cx);
         match self {
             Written::Text => own.text,
+            // As all text is.
+            Written::Head => theme::ui_font(cx),
             Written::Code => own.code,
         }
     }
@@ -106,7 +112,11 @@ fn faces(written: Written, families: Option<&[Family]>, chosen: &str, cx: &mut A
     let mut faces = vec![Face {
         family: SharedString::default(),
         written_in: own.clone(),
-        title: t!("Default ({font})", font = own.clone()),
+        title: if written == Written::Head {
+            t!("The font of the text")
+        } else {
+            t!("Default ({font})", font = own.clone())
+        },
     }];
     let known = |family: &Family| family.name == chosen;
     if !chosen.is_empty() && !families.is_some_and(|families| families.iter().any(known)) {
@@ -125,7 +135,7 @@ fn faces(written: Written, families: Option<&[Family]>, chosen: &str, cx: &mut A
         });
     }
     let fitting = families.unwrap_or_default().iter();
-    let mut fitting: Vec<&Family> = fitting.filter(|f| written == Written::Text || f.monospaced).collect();
+    let mut fitting: Vec<&Family> = fitting.filter(|f| written != Written::Code || f.monospaced).collect();
     fitting.sort_by_cached_key(|family| family.title.to_lowercase());
     faces.extend(fitting.into_iter().map(|family| Face {
         family: family.name.clone().into(),
@@ -141,13 +151,13 @@ type Faces = SelectState<SearchableVec<Face>>;
 pub(crate) struct TextPanel {
     /// The fonts installed, once they are read.
     families: Option<Vec<Family>>,
-    lists: [(Written, Entity<Faces>); 2],
+    lists: [(Written, Entity<Faces>); 3],
     _subscriptions: Vec<Subscription>,
 }
 
 impl TextPanel {
-    pub(super) fn new(backend: &Arc<dyn Backend>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let lists = [Written::Text, Written::Code].map(|written| {
+    pub(crate) fn new(backend: &Arc<dyn Backend>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let lists = [Written::Text, Written::Head, Written::Code].map(|written| {
             let list = cx.new(|cx| SelectState::new(SearchableVec::new(Vec::new()), None, window, cx).searchable(true));
             (written, list)
         });
@@ -255,6 +265,7 @@ impl TextPanel {
     fn reset(s: &Settings) -> Option<AnyElement> {
         let own = Settings::default();
         let changed = !s.font.is_empty()
+            || !s.head_font.is_empty()
             || !s.code_font.is_empty()
             || s.font_size != own.font_size
             || s.text_weight != own.text_weight;
@@ -263,7 +274,7 @@ impl TextPanel {
                 .on_click(|_, _, cx| {
                     state::update(cx, |s| {
                         let own = Settings::default();
-                        (s.font, s.code_font) = (own.font, own.code_font);
+                        (s.font, s.head_font, s.code_font) = (own.font, own.head_font, own.code_font);
                         (s.font_size, s.text_weight) = (own.font_size, own.text_weight);
                     });
                 })
@@ -279,6 +290,7 @@ impl Render for TextPanel {
         let rows = vec![
             Self::sample(&t, cx),
             self.list(Written::Text, "settings-font", t!("Font"), &t),
+            self.list(Written::Head, "settings-head-font", t!("Font of titles"), &t),
             SettingsView::choice(
                 named("font-size", t!("Text size"), None),
                 &s.font_size,
@@ -331,7 +343,8 @@ mod tests {
 
     impl TextPanel {
         fn list_of(&self, written: Written) -> Entity<Faces> {
-            self.lists[usize::from(written == Written::Code)].1.clone()
+            let list = self.lists.iter().find(|(of, _)| *of == written);
+            list.expect("a list for each").1.clone()
         }
     }
 
@@ -377,6 +390,8 @@ mod tests {
         let s = settings(&mut visual);
         assert_eq!((s.font_size, s.text_weight), (FontSize::ExtraLarge, TextWeight::Bold));
 
+        // Back up to the section's title, which its choices are below.
+        go_to(&mut visual, "text");
         click(&mut visual, "settings-button-text-reset");
         let (s, own) = (settings(&mut visual), Settings::default());
         assert_eq!((s.font, s.code_font), (own.font, own.code_font));

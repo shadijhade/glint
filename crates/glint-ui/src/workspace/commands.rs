@@ -105,11 +105,11 @@ impl Workspace {
     }
 
     /// The two files Ctrl+M compares: the two selected here, the one selected here against the one selected in the
-    /// other pane, or its namesake in the other pane's folder. The first pane's is on the left.
+    /// other pane, or its namesake in the other pane's folder. The one of the pane that reads first is on the left.
     pub(super) fn compare_pair(cx: &App) -> Option<(String, String)> {
         let explorer = explorer::explorer(cx);
         let explorer = explorer.read(cx);
-        let here = explorer.active_pane().min(1);
+        let here = explorer.active_pane();
         let files_chosen = |tab: &explorer::Tab| -> Vec<FileEntry> {
             tab.rows
                 .chosen(&tab.selection)
@@ -126,12 +126,10 @@ impl Workspace {
             return Some((text(&own[0]), text(&own[1])));
         }
         let [one] = own.as_slice() else { return None };
-        if !explorer.is_dual() {
-            return None;
-        }
-        let other = explorer.pane_tab(1 - here)?;
+        let beside = explorer.other_pane(here)?;
+        let other = explorer.pane_tab(beside)?;
         let ordered = |a: &FileEntry, b: &FileEntry| {
-            if here == 0 {
+            if explorer.reads_before(here, beside) {
                 (text(a), text(b))
             } else {
                 (text(b), text(a))

@@ -1,6 +1,6 @@
-//! Small pieces the panes draw with: the sides' colors and the toolbar pill.
+//! Small pieces the panes draw with: the sides' colors, and a line's text for a screen reader.
 
-use super::{Div, Hsla, Styled, row, space, theme};
+use super::{Hsla, theme};
 
 /// The color of a side: red for the left file, green for the right.
 pub(in super::super) fn side_tone(side: usize) -> Hsla {
@@ -20,13 +20,4 @@ pub(super) fn clipped(text: &str, max: usize) -> String {
         cut.push('…');
         cut
     }
-}
-
-/// A pill-shaped group of options in the toolbar, on a faint fill.
-pub(in super::super) fn pill(t: &theme::Tokens) -> Div {
-    row()
-        .gap(space(0.5))
-        .p(space(0.5))
-        .rounded(theme::size::RADIUS)
-        .bg(t.foreground.opacity(0.05))
 }

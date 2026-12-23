@@ -1256,6 +1256,29 @@ fn escape_closes_the_dialog_and_focus_starts_inside_it(cx: &mut TestAppContext) 
     visual.update(|window, cx| assert!(!window.has_active_dialog(cx), "Escape must close the dialog"));
 }
 
+/// The dialog's own Escape is a key binding, which would run before a listener on the box.
+#[gpui_kit::test]
+fn escape_clears_the_search_before_it_closes_the_dialog(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Hold);
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    visual.run_until_parked();
+    let query = view.read_with(&visual, |view, _| view.query.clone());
+    visual.update(|window, cx| query.update(cx, |query, cx| query.focus(window, cx)));
+    visual.simulate_input("rust");
+    visual.run_until_parked();
+    for (typed, open) in [("rust", true), ("", false)] {
+        assert_eq!(query.read_with(&visual, |query, _| query.value().to_string()), typed);
+        visual.update(|window, cx| {
+            window.press("escape", cx);
+        });
+        visual.run_until_parked();
+        visual.update(|window, cx| assert_eq!(window.has_active_dialog(cx), open, "after {typed:?}"));
+    }
+}
+
 #[gpui_kit::test]
 fn letting_go_of_the_model_stops_the_scan_it_started(cx: &mut TestAppContext) {
     let _guard = testing::lock();

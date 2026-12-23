@@ -8,10 +8,14 @@
 //! menu is the window's shared menu ([`SidebarRequest::ContextMenu`]). [`workspaces`] has the Workspaces button,
 //! [`hidden`] what of it all isn't shown, `order.rs` the order of its sections and pinned places, and `edit.rs` the way to
 //! change both.
+//!
+//! In a window that answers a program's dialog the folders to offer come first (`rows::Offer`), and what Glint's own
+//! window keeps is left out: the Workspaces button, the connections to add and the menus that arrange the sidebar.
 
 mod draw;
 mod drop;
 mod edit;
+pub mod groups;
 pub mod hidden;
 mod interact;
 mod keys;
@@ -32,25 +36,29 @@ use crate::explorer::tags;
 use crate::explorer::{Explorer, explorer};
 use crate::kit::prelude::*;
 use crate::persistence::Persistence;
+use crate::platform::file_dialog;
 use crate::state::UiState;
 use crate::{persistence, state, t, theme};
+use glint_core::fsx::CloudDrive;
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::file_types::kind_of;
 use glint_model::location::Location;
 use glint_model::marks::Label as MarkLabel;
 use glint_model::paths::into_text;
 use glint_model::sidebar::{SidebarPart, SidebarSection};
-use glint_model::store::{RemoteConnection, SavedSearch};
+use glint_model::store::{CloudSettings, PinnedSet, RemoteConnection, SavedSearch};
 use order::Landing;
+pub use order::{DraggedPlace, place_is_dragged};
 use rows::{
-    Inputs, Label, LabelRow, Line, Row, build_edit_rows, build_rows, is_label, lines as lay_out, shown_labels,
+    Inputs, Label, LabelRow, Line, Offer, Row, build_edit_rows, build_rows, is_label, lines as lay_out, shown_labels,
     shown_tags,
 };
-use std::cell::Cell;
-use std::collections::{BTreeMap, HashMap};
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Instant;
 use theme::{KindTone, Tokens};
 
 /// What a press on a label or a tag runs (the window's tests run it as the sidebar would).
@@ -61,12 +69,78 @@ pub use tree::{Tree, reveal_chain};
 /// Rows the list draws beyond the visible ones, so scrolling doesn't show blanks.
 const OVERDRAW: Pixels = px(300.);
 
+/// The most lines that come in one after another when a section or a folder opens, where the rail has room
+/// for so many: they are all drawn from the first frame on, with no height yet. The lines after the ones
+/// there is room for are under them as they are, and go out of sight as these come.
+const MOST_UNFOLDED: usize = 48;
+
+/// What the person has just opened or folded, until the list shows what that put under it or took away.
+#[derive(Clone, Debug)]
+enum Cue {
+    Section(SidebarSection),
+    Folder(Location),
+}
+
+impl Cue {
+    /// Whether `row` is the title or the folder it is about.
+    fn is(&self, row: &Row) -> bool {
+        match self {
+            Cue::Section(section) => matches!(row, Row::Heading { section: titled, .. } if titled == section),
+            Cue::Folder(folder) => row.tree_path().is_some_and(|path| path.same(folder)),
+        }
+    }
+}
+
+/// Lines on their way, after the person opened or folded a section or a folder. Every other change of the
+/// list is simply there.
+enum Shift {
+    /// Lines were put in from `from` on, and the first of them, as many as `tall` has, come one after another,
+    /// as one sheet drawn out from under the line over them: what is under them is pushed down as they come.
+    /// `tall` is how tall each is in full, once a frame has measured it.
+    In {
+        from: usize,
+        began: Instant,
+        tall: Rc<RefCell<Vec<Option<Pixels>>>>,
+    },
+    /// Lines were taken out over line `from`: it and the lines after it come up the `by` they were under.
+    Out { from: usize, by: Pixels, began: Instant },
+}
+
+/// What a change of the list's lines means for the lines on their way.
+enum Turn {
+    /// They go on: the list has the same lines, with something about them changed (a folder now known to hold
+    /// folders).
+    On,
+    /// They are where they belong, and these go instead, if any do.
+    Over(Option<Shift>),
+}
+
+impl Shift {
+    /// How far along it is at `now`, from 0 to 1.
+    fn along(&self, now: Instant) -> f32 {
+        let (Shift::In { began, .. } | Shift::Out { began, .. }) = self;
+        let over = theme::motion::BASE.mul_f32(theme::motion::slowed());
+        let t = (now.saturating_duration_since(*began) + theme::motion::HEAD_START).as_secs_f32() / over.as_secs_f32();
+        if t >= 1. { 1. } else { theme::motion::glide(t) }
+    }
+}
+
 /// A tree folder's text (`text-[13px]`): between the theme's `XS` and `SM`.
 const TREE_TEXT: Rems = rems(0.8125);
 
 /// Spacing units above and below a row's words: with them a row is 30 px at the usual text size (it was 36), and
 /// the whole rail of a new PC is in sight without a scroll.
-pub(super) const ROW_PAD: f32 = 1.;
+pub(super) fn row_pad() -> Rems {
+    theme::size::row_pad(space(1.))
+}
+
+/// `row` marked as the place that is shown: a quiet fill, or what else the person has things marked by.
+pub(super) fn shown_here<E: Styled + ParentElement>(row: E, cx: &App) -> E {
+    let mark = theme::here_mark(cx);
+    row.bg(mark.fill)
+        .border_color(mark.edge)
+        .children(mark.line.map(|line| edge_line(line, LineAt::Start)))
+}
 
 /// The rail's width, in rems, from which a drive's line has room for how much is free on it after its whole name
 /// (at the width the rail starts with, the number would cut "New Volume (D:)" before its letter; the bar says how
@@ -119,6 +193,7 @@ struct Seen {
     drives: Arc<[crate::explorer::Drive]>,
     listing: Option<SeenListing>,
     switches: Switches,
+    clouds: CloudSettings,
     /// Quick access as tiles, the sections folded, the parts hidden, and the sections' order (the settings').
     tiles: bool,
     folded: Vec<String>,
@@ -126,6 +201,10 @@ struct Seen {
     order: Vec<String>,
     pinned: Vec<Location>,
     pin_names: BTreeMap<String, String>,
+    quick_pins: BTreeSet<String>,
+    /// The pinned groups, and the one that is on screen.
+    groups: Vec<PinnedSet>,
+    front_group: Option<String>,
     saved: Vec<SavedSearch>,
     remotes: Vec<RemoteConnection>,
     labels: Vec<MarkLabel>,
@@ -154,6 +233,15 @@ struct Frame {
     roomy: bool,
 }
 
+/// The cloud drives (`read_clouds`).
+#[derive(Default)]
+struct Clouds {
+    /// As they were last found while they were wanted.
+    found: Vec<CloudDrive>,
+    /// Whether they are being looked for.
+    reading: bool,
+}
+
 /// The places and the folder tree.
 pub struct Sidebar {
     explorer: Entity<Explorer>,
@@ -163,11 +251,16 @@ pub struct Sidebar {
     rows: Vec<Row>,
     /// The lines the rows are drawn in: the list's items ([`rows::lines`]).
     lines: Vec<Line>,
+    /// What the person has just opened or folded.
+    cue: Option<Cue>,
+    /// The lines that are on their way because of it.
+    shift: Option<Shift>,
     /// The row the keyboard is on, drawn with a ring while the sidebar has focus.
     cursor: Option<usize>,
     tree: Tree,
     /// Saved searches' counts, by [`rows::count_key`].
     counts: HashMap<String, String>,
+    clouds: Clouds,
     /// Every tag instant search lists, with its count (empty where it lists none), and how many times it was asked
     /// (an older answer arriving late is dropped).
     indexed_tags: Vec<(String, u64)>,
@@ -210,6 +303,10 @@ pub struct Sidebar {
     landing: Option<Landing>,
     /// The sidebar is being edited (`edit.rs`).
     editing: bool,
+    /// How many times the edit began or ended: what is drawn from then on arrives.
+    switched: usize,
+    /// What is offered beside the dialog of a program, in a window that answers one.
+    offer: Option<Offer>,
     /// The eject buttons' focus, by drive, so Tab reaches them.
     eject_focus: HashMap<String, FocusHandle>,
     _subscriptions: Vec<Subscription>,
@@ -246,13 +343,18 @@ impl Sidebar {
                     this.refresh(cx);
                 })
             },
-            // Coming back to the window: the saved searches' counts are read again.
+            // Coming back to the window: the saved searches' counts and the cloud drives are read again.
             cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
                     this.recount(cx);
+                    this.read_clouds(cx);
                 }
             }),
         ];
+        let offer = file_dialog::asked(cx).map(|asked| Offer {
+            folders: file_dialog::offered(cx),
+            program: asked.program_title.clone().into(),
+        });
         let mut this = Sidebar {
             explorer,
             sources,
@@ -260,9 +362,12 @@ impl Sidebar {
             list: ListState::new(0, ListAlignment::Top, OVERDRAW),
             rows: Vec::new(),
             lines: Vec::new(),
+            cue: None,
+            shift: None,
             cursor: None,
             tree: Tree::default(),
             counts: HashMap::new(),
+            clouds: Clouds::default(),
             indexed_tags: Vec::new(),
             indexed_labels: Vec::new(),
             tags_asked: 0,
@@ -289,6 +394,8 @@ impl Sidebar {
             dragged_folders: None,
             landing: None,
             editing: false,
+            switched: 0,
+            offer,
             eject_focus: HashMap::new(),
             _subscriptions: subscriptions,
         };
@@ -391,11 +498,12 @@ impl Sidebar {
                 s.find_exclusions.clone(),
             )
         };
-        let (pinned, pin_names, saved, remotes) = persistence::app(cx)
+        let (pinned, pin_names, quick_pins, saved, remotes) = persistence::app(cx)
             .map(|a| {
                 (
                     a.pinned.clone(),
                     a.pin_names.clone(),
+                    a.quick_pins.clone(),
                     a.saved_searches.clone(),
                     a.remotes.clone(),
                 )
@@ -407,12 +515,16 @@ impl Sidebar {
             listing: listing.as_ref().map(|(_, entries)| SeenListing::of(entries)),
             location,
             switches,
+            clouds: state::settings(cx).clouds,
             tiles,
             folded,
             hidden,
             order,
             pinned,
             pin_names,
+            quick_pins,
+            groups: persistence::pinned_sets(cx).to_vec(),
+            front_group: groups::front(self.explorer.read(cx)).map(str::to_string),
             saved,
             remotes,
             labels,
@@ -430,6 +542,11 @@ impl Sidebar {
             tree_follows,
             show_hidden,
         } = now.switches;
+        // The cloud drives: once they are wanted, and when the drives change, as they do when a cloud's program starts.
+        let looked = |seen: &Seen| seen.clouds.in_sidebar && Arc::ptr_eq(&seen.drives, &now.drives);
+        if now.clouds.in_sidebar && !self.seen.as_ref().is_some_and(looked) {
+            self.read_clouds(cx);
+        }
         // Hidden folders shown or hidden: what is open is read again.
         if show_hidden != self.last_hidden {
             self.last_hidden = show_hidden;
@@ -451,13 +568,22 @@ impl Sidebar {
             if folder_tree && tree_follows {
                 // The places whose folders the sidebar draws: a tile hangs none, and a hidden place isn't there.
                 // The tree holds its folders as text.
+                let is_tile = |p: &Location| {
+                    now.tiles && SidebarSection::of_pin(p, &now.quick_pins) == SidebarSection::QuickAccess
+                };
                 let roots: Vec<String> = now
                     .known
                     .iter()
                     .filter(|k| !now.tiles && !SidebarPart::Known(k.id).is_hidden(&now.hidden))
                     .map(|k| into_text(&k.path))
-                    .chain(now.pinned.iter().map(|p| p.text().into_owned()))
+                    .chain(now.pinned.iter().filter(|p| !is_tile(p)).map(|p| p.text().into_owned()))
                     .chain(now.drives.iter().map(|d| d.path.clone()))
+                    .chain(
+                        self.shown_clouds(now)
+                            .iter()
+                            .map(|c| into_text(&c.path))
+                            .filter(|c| !now.hidden.contains(c)),
+                    )
                     .collect();
                 self.reveal_in_tree(&now.location.text(), &roots, cx);
             }
@@ -474,6 +600,11 @@ impl Sidebar {
         }
     }
 
+    /// The cloud drives, while the settings have them in the sidebar.
+    fn shown_clouds(&self, now: &Seen) -> &[CloudDrive] {
+        if now.clouds.in_sidebar { &self.clouds.found } else { &[] }
+    }
+
     /// Something the list is made from may have changed: reads it, follows what changed
     /// ([`Sidebar::follow_changes`]), then rebuilds the rows and replaces the part of the list that differs.
     fn refresh(&mut self, cx: &mut Context<Self>) {
@@ -485,8 +616,11 @@ impl Sidebar {
             location: &now.location,
             known: &now.known,
             drives: &now.drives,
+            clouds: self.shown_clouds(&now),
             pinned: &now.pinned,
             pin_names: &now.pin_names,
+            quick_pins: &now.quick_pins,
+            groups: &groups::listed(&now.groups, now.front_group.as_deref()),
             saved: &now.saved,
             remotes: &now.remotes,
             labels: &label_rows,
@@ -498,6 +632,7 @@ impl Sidebar {
             order: &now.order,
             tree: &self.tree,
             counts: &self.counts,
+            offer: self.offer.as_ref(),
         });
         self.set_rows(built, cx);
         #[cfg(test)]
@@ -524,6 +659,8 @@ impl Sidebar {
             Some(app) => {
                 seen.pinned == app.pinned
                     && seen.pin_names == app.pin_names
+                    && seen.quick_pins == app.quick_pins
+                    && seen.groups == app.pinned_sets
                     && seen.saved == app.saved_searches
                     && seen.remotes == app.remotes
             }
@@ -536,6 +673,7 @@ impl Sidebar {
         };
         kept && same_listing
             && seen.labels == s.labels
+            && seen.front_group.as_deref() == groups::front(e)
             && seen.location == *e.current_location()
             && Arc::ptr_eq(&seen.known, e.known_folders())
             && Arc::ptr_eq(&seen.drives, e.drives())
@@ -545,6 +683,7 @@ impl Sidebar {
                     tree_follows: s.sidebar.tree_follows,
                     show_hidden: s.show_hidden,
                 }
+            && seen.clouds == s.clouds
             && seen.tiles == s.sidebar.sidebar_tiles
             && seen.folded == s.sidebar_folded
             && seen.hidden == s.sidebar_hidden
@@ -582,10 +721,19 @@ impl Sidebar {
                 .cursor
                 .and_then(|c| self.rows.get(c))
                 .map(|r| (r.key(), self.cursor.unwrap_or(0)));
+            // Read while the list still has the lines that go.
+            let next = self.shift_to(&built, &laid, cx);
             self.rows = built;
             self.lines = laid;
             self.list
                 .splice(same_start..old - same_end, new - same_start - same_end);
+            // Lines that were coming in are where they are now; one that went out of sight before it was whole
+            // was measured as it was then.
+            if let Turn::Over(next) = next
+                && let Some(Shift::In { .. }) = std::mem::replace(&mut self.shift, next)
+            {
+                self.list.remeasure();
+            }
             self.cursor = kept.and_then(|(key, at)| {
                 (0..self.rows.len())
                     .filter(|&i| self.rows[i].key() == key)
@@ -602,13 +750,120 @@ impl Sidebar {
         }
     }
 
+    /// The way the lines go from the ones the list has to `laid`, the lines of `built`, when what differs is
+    /// what the person has just opened or folded: lines put in right under its line and nothing else, or lines
+    /// taken out from there and nothing else.
+    fn shift_to(&mut self, built: &[Row], laid: &[Line], cx: &App) -> Turn {
+        if self.cue.is_none() && self.shift.is_none() {
+            return Turn::On;
+        }
+        if cx.reduce_motion() {
+            self.cue = None;
+            return Turn::Over(None);
+        }
+        // The same things in the same lines, however they stand now: a title is its section's, folded or not.
+        let alike = |a: &Line, b: &Line| {
+            let (was, is) = (a.rows(), b.rows());
+            std::mem::discriminant(a) == std::mem::discriminant(b)
+                && was.len() == is.len()
+                && was
+                    .iter()
+                    .zip(&is)
+                    .all(|(o, n)| match (self.rows.get(*o), built.get(*n)) {
+                        (Some(o), Some(n)) => o.key() == n.key(),
+                        _ => false,
+                    })
+        };
+        let (old, new) = (self.lines.len(), laid.len());
+        let start = self.lines.iter().zip(laid).take_while(|(a, b)| alike(a, b)).count();
+        let end = self
+            .lines
+            .iter()
+            .rev()
+            .zip(laid.iter().rev())
+            .take(old.min(new) - start)
+            .take_while(|(a, b)| alike(a, b))
+            .count();
+        let (gone, come) = (old - start - end, new - start - end);
+        if (gone, come) == (0, 0) {
+            return Turn::On;
+        }
+        let under = self.cue.as_ref().is_some_and(|cue| {
+            start
+                .checked_sub(1)
+                .and_then(|over| laid.get(over))
+                .is_some_and(|line| {
+                    line.rows()
+                        .iter()
+                        .any(|ix| built.get(*ix).is_some_and(|row| cue.is(row)))
+                })
+        });
+        if !under {
+            return Turn::Over(None);
+        }
+        let began = cx.background_executor().now();
+        let shift = match (gone, come) {
+            (0, _) => {
+                let room = start.checked_sub(1).and_then(|over| self.fits_under(over));
+                let first = come.min(room.unwrap_or(MOST_UNFOLDED)).min(MOST_UNFOLDED);
+                Some(Shift::In {
+                    from: start,
+                    began,
+                    tall: Rc::new(RefCell::new(vec![None; first])),
+                })
+            }
+            (_, 0) => self
+                .room_of(start..start + gone)
+                .map(|by| Shift::Out { from: start, by, began }),
+            _ => return Turn::Over(None),
+        };
+        self.cue = None;
+        Turn::Over(shift)
+    }
+
+    /// How many lines as tall as line `over` the rail has room for under it, and one more: the lines put in
+    /// under it that are seen coming.
+    fn fits_under(&self, over: usize) -> Option<usize> {
+        let (line, view) = (self.list.bounds_for_item(over)?, self.list.viewport_bounds());
+        let room = (view.bottom() - line.bottom()).max(px(0.));
+        (line.size.height > px(0.)).then(|| glint_model::num::saturating_usize((room / line.size.height).ceil()) + 1)
+    }
+
+    /// How much of the rail the list's lines `gone` take, which the lines after them come up once they are
+    /// taken out. None where they take none of it, and where the list would scroll back to fill what they
+    /// leave: that moves the lines over them too.
+    fn room_of(&self, gone: std::ops::Range<usize>) -> Option<Pixels> {
+        let view = self.list.viewport_bounds();
+        let top = self.list.bounds_for_item(gone.start)?.top();
+        // Down to the first that is out of sight, or was never measured.
+        let mut bottom = top;
+        let mut whole = true;
+        for line in gone {
+            match self.list.bounds_for_item(line) {
+                Some(bounds) if bottom < view.bottom() => bottom = bounds.bottom(),
+                _ => {
+                    whole = false;
+                    break;
+                }
+            }
+        }
+        let scrolled = -self.list.scroll_px_offset_for_scrollbar().y;
+        let below = self.list.max_offset_for_scrollbar().y - scrolled;
+        if scrolled > px(0.5) && (!whole || bottom - top > below) {
+            return None;
+        }
+        let by = bottom.min(view.bottom()) - top.max(view.top());
+        (by > px(0.)).then_some(by)
+    }
+
     /// The line row `ix` is drawn in.
     fn line_of(&self, ix: usize) -> usize {
         self.lines.iter().position(|line| line.holds(ix)).unwrap_or(0)
     }
 
     /// Folds `section` to its title, or opens it again (kept in the settings).
-    fn toggle_fold(section: SidebarSection, cx: &mut Context<Self>) {
+    fn toggle_fold(&mut self, section: SidebarSection, cx: &mut Context<Self>) {
+        self.cue = Some(Cue::Section(section));
         let title = section.title();
         state::update(cx, |s| match s.sidebar_folded.iter().position(|f| f == title) {
             Some(at) => {
@@ -628,6 +883,7 @@ impl Sidebar {
         // The tree keeps its folders as text, as glint-core lists them.
         let path = folder.text();
         let open = open.unwrap_or_else(|| !self.tree.is_open(&path));
+        self.cue = Some(Cue::Folder(folder.clone()));
         self.tree.set_open(&path, open);
         if open {
             self.load(path.into_owned(), cx);
@@ -665,6 +921,7 @@ fn row_name(row: &Row) -> String {
             Label::Plain(text) => text.to_string(),
         },
         Row::Folder(f) => f.name.to_string(),
+        Row::Group(group) => group.name.clone(),
         _ => String::new(),
     }
 }
@@ -681,6 +938,16 @@ impl Sidebar {
                 .iter()
                 .position(|r| matches!(r, Row::Place(p) if p.active))
                 .or_else(|| self.rows.iter().position(Row::focusable));
+        }
+        // Lines on their way are drawn again until they are there.
+        if let Some(shift) = &self.shift {
+            if shift.along(cx.background_executor().now()) < 1. {
+                window.request_animation_frame();
+            } else if let Some(Shift::In { from, tall, .. }) = self.shift.take() {
+                // One that went out of sight before it was whole was measured as it was then.
+                let count = tall.borrow().len();
+                self.list.remeasure_items(from..from + count);
+            }
         }
         // Rows are measured in rems, and the tags wrap by how wide they are: text drawn another way means measuring again.
         let look = theme::text_look(cx);
@@ -708,7 +975,7 @@ impl Sidebar {
     }
 
     /// The edge over the last visible row while more rows are below: a delicate hairline over translucent
-    /// Mica/aurora or a picture, or a soft gradient fade on opaque chrome.
+    /// Mica/aurora, a picture or a color that goes to another, or a soft gradient fade on chrome of one color.
     fn fade_below(t: &Tokens, cx: &App) -> AnyElement {
         if theme::chrome_clear(cx) {
             div()
@@ -752,6 +1019,17 @@ impl Render for Sidebar {
         let t = theme::tokens(cx).clone();
         self.prepare_frame(window, cx);
         let fade = self.frame.fade_below.then(|| Self::fade_below(&t, cx));
+        // The edit lists the places closer together and more of them, so none stays where it was as it begins or ends.
+        let switched = self.switched;
+        let arriving = move |part: &'static str, drawn: Div| match switched {
+            0 => drawn.into_any_element(),
+            _ => arrives((part, switched), drawn, Arrival::fade()),
+        };
+        let head = match &self.offer {
+            _ if self.editing => Some(Self::draw_edit_head(cx)),
+            Some(_) => None,
+            None => Some(self.draw_workspaces(cx).into_any_element()),
+        };
         div()
             .id("places")
             .role(Role::Navigation)
@@ -767,12 +1045,9 @@ impl Render for Sidebar {
             .pt(space(2.))
             .text_size(theme::size::SM)
             .text_color(t.foreground)
-            .child(if self.editing {
-                Self::draw_edit_head(cx)
-            } else {
-                self.draw_workspaces(cx).into_any_element()
-            })
-            .child(
+            .children(head.map(|head| arriving("places-head", div().flex_none().w_full().child(head))))
+            .child(arriving(
+                "places-list",
                 div()
                     .relative()
                     .flex_1()
@@ -789,7 +1064,7 @@ impl Render for Sidebar {
                     .child(list(self.list.clone(), cx.processor(Sidebar::draw_line)).size_full())
                     .children(fade)
                     .children(self.landing_mark(&t, cx)),
-            )
+            ))
             .children(
                 self.workspace_menu
                     .as_ref()

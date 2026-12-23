@@ -11,7 +11,7 @@ use crate::components::sidebar::{Sidebar, SidebarEvent, SidebarRequest};
 use crate::components::status_bar::{Insight, StatusBar, StatusBarEvent};
 use crate::components::this_pc::ThisPcEvent;
 use crate::components::time_machine::TimeMachineEvent;
-use crate::explorer::{Explorer, TabId};
+use crate::explorer::{Explorer, Tab, TabId};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{self, DragEnd, DragError, Offer};
 use crate::platform::haptics::HapticCue;
@@ -45,13 +45,15 @@ impl Workspace {
         }
     }
 
-    /// Whether the active tab can show a map: a folder on a drive, no search running in it.
+    /// Whether the active tab can show a map: a folder on a drive or a share, no search running in it.
     pub(super) fn can_map(cx: &App) -> bool {
+        // Not in a window that answers a program's dialog, which shows the files to choose from.
+        if crate::platform::file_dialog::is_one(cx) {
+            return false;
+        }
         let explorer = explorer::explorer(cx);
         let explorer = explorer.read(cx);
-        explorer
-            .active_tab()
-            .is_some_and(|tab| tab.find.is_none() && tab.location.is_folder_path())
+        explorer.active_tab().is_some_and(Tab::shows_a_folder)
     }
 
     /// The chip at the dock's end was pressed: what it points at is shown.
@@ -103,6 +105,8 @@ impl Workspace {
             // one at a drop point itself. A failure says so in this window.
             explorer::Request::NewWindow { folder } => secondary::open_window(window, cx, &folder, None, |_, _| {}),
             explorer::Request::OpenMany { files } => Self::open_many(files, window, cx),
+            // The strip of a window that answers another program's dialog hears these itself.
+            explorer::Request::Choose { .. } | explorer::Request::EveryKind => {}
         }
     }
 
@@ -236,7 +240,7 @@ impl Workspace {
                 menus.open_background_menu(pane, Some(*position), window, cx);
             }),
             FileGridEvent::DragStart { paths, from_archive } => {
-                let Some(grid) = self.panes[pane].as_ref().map(|views| views.grid.clone()) else {
+                let Some(grid) = self.views(pane).map(|views| views.grid.clone()) else {
                     return;
                 };
                 if *from_archive {
@@ -349,7 +353,8 @@ impl Workspace {
             ThisPcEvent::RecentChanges { path } => dialogs::timeline::open(window, cx, path.clone()),
             // The drive's tile: This PC already opened the drive in the tab; its map comes up.
             ThisPcEvent::DiskUsage { tab } => {
-                if !disk_usage::shows(cx, *tab) {
+                // A window that answers a program's dialog shows the files to choose from.
+                if !crate::platform::file_dialog::is_one(cx) && !disk_usage::shows(cx, *tab) {
                     disk_usage::toggle(cx, *tab);
                 }
             }

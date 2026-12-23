@@ -48,7 +48,23 @@ pub trait ActiveTheme {
 impl ActiveTheme for App {
     #[inline(always)]
     fn theme(&self) -> &Theme {
-        Theme::global(self)
+        // Glint: the theme of the part of the window that is drawn, where it has its own.
+        match gpui::region() {
+            0 => Theme::global(self),
+            region => Regions::theme(region, self).unwrap_or_else(|| Theme::global(self)),
+        }
+    }
+}
+
+/// Glint: the themes of the parts of a window that have their own (`gpui::region`), the first one's first. None for one
+/// that has the window's.
+struct Regions(Vec<Option<Theme>>);
+
+impl Global for Regions {}
+
+impl Regions {
+    fn theme(region: u8, cx: &App) -> Option<&Theme> {
+        cx.try_global::<Self>()?.0.get(usize::from(region) - 1)?.as_ref()
     }
 }
 
@@ -296,6 +312,23 @@ impl Theme {
     /// loaded over its edits.
     pub fn update<R>(cx: &mut App, edit: impl FnOnce(&mut Theme) -> R) -> R {
         Self::edit(cx, false, edit)
+    }
+
+    /// Glint: this theme with `edit` made to it, as [`Theme::update`] makes one to the global theme.
+    pub fn edited(&self, edit: impl FnOnce(&mut Theme)) -> Theme {
+        let mut theme = self.clone();
+        let (colors, tokens) = (theme.colors, theme.tokens);
+        edit(&mut theme);
+        theme.tokens.reconcile(&mut theme.colors, &colors, &tokens);
+        theme
+    }
+
+    /// Glint: gives parts of every window a theme of their own, the first part's first: None for one that has the global
+    /// one. A window shows them once it is drawn again.
+    pub fn set_regions(cx: &mut App, themes: Vec<Option<Theme>>) {
+        let base = themes.iter().map(|theme| Some(theme.as_ref()?.base_theme()));
+        cx.set_global(gpui_base::Regions(base.collect()));
+        cx.set_global(Regions(themes));
     }
 
     /// The write path behind [`Theme::update`] and [`Theme::change`].

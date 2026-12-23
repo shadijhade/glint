@@ -8,11 +8,13 @@ use crate::dialogs::action_run::CoreError;
 use crate::dialogs::tags::set_tags;
 use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, NavOptions, init_with};
-use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
+use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent, DropPlace};
+use crate::platform::file_dialog::testing::{FakeDialog, asked_with};
 use crate::testing;
+use glint_model::file_dialog::Wants;
 use glint_model::location::{Location, Place};
 use glint_model::paths::THIS_PC;
-use glint_model::store::{AppState, RemoteConnection};
+use glint_model::store::{AppState, RemoteConnection, Session, SessionPane};
 use gpui_kit::test::{ClickOptions, ElementSnapshot, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -21,6 +23,7 @@ use std::rc::Rc;
 use std::sync::Mutex;
 
 mod edit;
+mod groups;
 mod order;
 
 const HOME: &str = "C:\\Users\\me";
@@ -50,6 +53,9 @@ struct Fakes {
     /// While set, the `tagged` source waits until this channel is closed or sent to (a drive the index doesn't cover).
     tagged_hold: Mutex<Option<async_channel::Receiver<()>>>,
     sets: Mutex<Vec<TagsChange>>,
+    /// The cloud drives on this PC, and how many times they were looked for.
+    clouds: Mutex<Vec<CloudDrive>>,
+    clouds_asked: Mutex<usize>,
 }
 
 impl Default for Fakes {
@@ -66,6 +72,8 @@ impl Default for Fakes {
             tagged_asked: Mutex::default(),
             tagged_hold: Mutex::default(),
             sets: Mutex::default(),
+            clouds: Mutex::default(),
+            clouds_asked: Mutex::default(),
         }
     }
 }
@@ -92,7 +100,7 @@ impl tags::Backend for NoTags {
 impl Fakes {
     fn sources(self: &Arc<Self>) -> Sources {
         let (for_folders, for_counts, for_tags) = (self.clone(), self.clone(), self.clone());
-        let (for_marks, for_tagged) = (self.clone(), self.clone());
+        let (for_marks, for_tagged, for_clouds) = (self.clone(), self.clone(), self.clone());
         Sources {
             subfolders: Arc::new(move |path, hidden| {
                 let folders = for_folders.clone();
@@ -131,6 +139,13 @@ impl Fakes {
                         let _ = hold.recv().await;
                     }
                     tagged.tagged.lock().unwrap().clone()
+                })
+            }),
+            clouds: Arc::new(move || {
+                let clouds = for_clouds.clone();
+                Box::pin(async move {
+                    *clouds.clouds_asked.lock().unwrap() += 1;
+                    Ok(clouds.clouds.lock().unwrap().clone())
                 })
             }),
         }
@@ -172,6 +187,11 @@ struct World {
 /// A window with the sidebar over an explorer on a fake disk: Home with Documents and Pictures, drives C: and a
 /// USB drive E:, opened at Home.
 fn world(cx: &mut TestAppContext) -> World {
+    world_with(cx, |_| {})
+}
+
+/// [`world`], with `before` done to the app before its window is made.
+fn world_with(cx: &mut TestAppContext, before: impl FnOnce(&mut App)) -> World {
     cx.update(testing::init);
     let disk = FakeDisk::new();
     disk.set_known(vec![
@@ -222,6 +242,7 @@ fn world(cx: &mut TestAppContext) -> World {
     cx.update(|cx| {
         init_with(cx, disk.source());
         persistence::init_with(cx, AppState::default());
+        before(cx);
         tags::init_with(cx, Arc::new(NoTags(fakes.clone())));
         // Settings start with the seven labels, which would add a section to every list below: the tests of
         // labels set their own. And Quick access is a list here, each place with its tree, as these tests were
@@ -297,6 +318,7 @@ impl World {
             .iter()
             .map(|r| match r {
                 Row::Heading { section, .. } => format!("# {}", section.title()),
+                Row::Offer { why, .. } => format!("= {why:?}"),
                 Row::Place(p) => match &p.label {
                     Label::Fixed(s) => (*s).to_string(),
                     Label::Plain(s) => s.to_string(),
@@ -308,6 +330,7 @@ impl World {
                 Row::Tag(t) => format!("# {}", t.name),
                 Row::AddConnection => "+ add".to_string(),
                 Row::Edit(edit) => format!("{} {}", if edit.shown { "+" } else { "-" }, row_name(&edit.row)),
+                Row::Group(group) => format!("[{}]", group.name),
                 Row::Reset => "reset".to_string(),
             })
             .collect()
@@ -641,6 +664,113 @@ fn the_tree_opens_and_closes_from_the_keyboard(cx: &mut TestAppContext) {
     assert_eq!(w.cursor_row().as_deref(), Some("p:shell:Recent"));
     w.press("end");
     assert_eq!(w.cursor_row().as_deref(), Some("add"));
+}
+
+impl World {
+    /// Where the top of the row called `label` is laid out, from a fresh frame.
+    fn top_of(&mut self, label: &str) -> f32 {
+        self.cx.update(|window, cx| {
+            window.render_frame(cx);
+            f32::from(window.find_by_label(label).bounds().top())
+        })
+    }
+
+    /// How far down the lines under what was folded are still drawn, while they come up.
+    fn coming_up(&mut self) -> Option<f32> {
+        self.sidebar.read_with(&self.cx, |s, _| match &s.shift {
+            Some(Shift::Out { by, .. }) => Some(f32::from(*by)),
+            _ => None,
+        })
+    }
+
+    /// How many lines are coming in under what was opened.
+    fn coming_in(&mut self) -> Option<usize> {
+        self.sidebar.read_with(&self.cx, |s, _| match &s.shift {
+            Some(Shift::In { tall, .. }) => Some(tall.borrow().len()),
+            _ => None,
+        })
+    }
+
+    /// Lets `ms` pass and draws what the list shows then.
+    fn rest(&mut self, ms: u64) {
+        self.cx.executor().advance_clock(std::time::Duration::from_millis(ms));
+        self.cx.run_until_parked();
+        self.frame();
+    }
+}
+
+#[gpui_kit::test]
+fn a_section_that_folds_or_opens_takes_what_is_under_it_along(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    w.focus();
+    let open = w.top_of("Local Disk (C:)");
+    w.press("home");
+    assert_eq!(w.cursor_row().as_deref(), Some("h:Quick access"));
+
+    // With motion reduced a fold is simply there.
+    w.press("left");
+    let folded = w.top_of("Local Disk (C:)");
+    assert!(folded < open && w.coming_up().is_none());
+    w.press("right");
+    assert!((w.top_of("Local Disk (C:)") - open).abs() < 0.5 && w.coming_in().is_none());
+
+    // Folded: its places are gone, and what was under them comes up from where it was.
+    w.cx.update(|_, cx| cx.set_reduce_motion(false));
+    w.press("left");
+    assert!((w.top_of("Local Disk (C:)") - folded).abs() < 0.5);
+    let by = w.coming_up().expect("the lines under the fold are on their way");
+    assert!((by - (open - folded)).abs() < 1., "{by} of {}", open - folded);
+    w.rest(400);
+    assert!(w.coming_up().is_none());
+
+    // Opened: its places come one after another, and what is under them is pushed down as they do.
+    w.press("right");
+    let lines = w.coming_in().expect("the section's lines are on their way");
+    assert!(lines > 0);
+    w.frame();
+    w.rest(60);
+    let half = w.top_of("Local Disk (C:)");
+    assert!(
+        half > folded + 1. && half < open - 1.,
+        "{half} between {folded} and {open}"
+    );
+    w.rest(400);
+    assert!(w.coming_in().is_none());
+    assert!((w.top_of("Local Disk (C:)") - open).abs() < 0.5);
+}
+
+#[gpui_kit::test]
+fn a_folders_folders_come_in_under_it_once_they_are_read_and_nothing_else_does(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    w.focus();
+    w.cx.update(|_, cx| cx.set_reduce_motion(false));
+    let closed = w.top_of("Local Disk (C:)");
+    // Home's folders are read after it opens: they come in when they are there.
+    w.press("right");
+    w.settle(|w| w.names().contains(&"> Pictures".to_string()));
+    assert_eq!(w.coming_in(), Some(2));
+    // What is found out about them meanwhile leaves them on their way: Pictures holds a folder after all.
+    w.fakes
+        .set(HOME, &[("Documents", Some(true)), ("Pictures", Some(true))]);
+    w.sidebar.update(&mut w.cx, |s, cx| {
+        s.load(HOME.to_string(), cx);
+    });
+    w.settle(|w| w.expanded("Pictures") == Some(false));
+    assert_eq!(w.coming_in(), Some(2));
+    w.rest(400);
+    assert!(w.coming_in().is_none());
+    let opened = w.top_of("Local Disk (C:)");
+    assert!(opened > closed);
+    // A place the person pins is not what they opened: it is simply there.
+    w.pin("C:\\Pinned");
+    assert!(w.coming_in().is_none() && w.coming_up().is_none());
+    // Closed again, what was under its folders comes up.
+    w.press("left");
+    assert!(w.coming_up().is_some());
+    w.rest(400);
+    assert!(w.coming_up().is_none());
 }
 
 #[gpui_kit::test]
@@ -1510,14 +1640,14 @@ impl World {
     }
 
     /// Drags `files` over the middle of element `id` (entering, then moving), as File Explorer would.
-    fn drag_over(&mut self, answers: &DropAnswers, files: &[PathBuf], id: impl Into<ElementId>, effect: DropEffect) {
+    fn drag_over(&mut self, answers: &DropAnswers, files: &[PathBuf], id: impl Into<ElementId>) {
         let at = self.bounds_of(id).center();
         let (x, y) = (f32::from(at.x), f32::from(at.y));
         let paths = files.to_vec();
         self.cx.update(|window, cx| {
             crate::drops::dispatch(DropEvent::Leave, answers, window, cx);
-            crate::drops::dispatch(DropEvent::Enter { paths, x, y, effect }, answers, window, cx);
-            crate::drops::dispatch(DropEvent::Over { x, y, effect }, answers, window, cx);
+            crate::drops::dispatch(DropEvent::Enter { paths, x, y }, answers, window, cx);
+            crate::drops::dispatch(DropEvent::Over { x, y }, answers, window, cx);
         });
         self.frame();
     }
@@ -1525,9 +1655,9 @@ impl World {
     fn drop_at(&mut self, answers: &DropAnswers, files: &[PathBuf], id: impl Into<ElementId>, effect: DropEffect) {
         let at = self.bounds_of(id).center();
         let (x, y) = (f32::from(at.x), f32::from(at.y));
-        let paths = files.to_vec();
+        let (paths, drag) = (files.to_vec(), testing::drag_for(effect));
         self.cx.update(|window, cx| {
-            crate::drops::dispatch(DropEvent::Drop { paths, x, y, effect }, answers, window, cx);
+            crate::drops::dispatch(DropEvent::Drop { paths, x, y, drag }, answers, window, cx);
         });
         self.cx.run_until_parked();
     }
@@ -1629,13 +1759,13 @@ fn files_dropped_on_a_place_or_a_tree_folder_are_copied_or_moved_into_it(cx: &mu
     let answers = DropAnswers::default();
     let docs = w.row_of(&format!("p:{DOCS}"));
     // Over Documents: the drag says where it goes, and the row is lit.
-    w.drag_over(&answers, &files, ("place", docs), DropEffect::Copy);
+    w.drag_over(&answers, &files, ("place", docs));
     match answers.get() {
         Answer::Accept(under) => {
             assert_eq!(under.name, "Documents");
             assert_eq!(under.copy, "Copy to %1");
             assert_eq!(under.moves, "Move to %1");
-            assert!(!under.always_move);
+            assert_eq!(under.place, DropPlace::Folder { drive: "C:".into() });
         }
         other => panic!("expected Accept, got {other:?}"),
     }
@@ -1648,7 +1778,7 @@ fn files_dropped_on_a_place_or_a_tree_folder_are_copied_or_moved_into_it(cx: &mu
     // Shift moves them.
     w.disk.folder("D:\\Box", vec![file("D:\\Box", "b.txt", 3, 1)]);
     let moved = vec![PathBuf::from("D:\\Box\\b.txt")];
-    w.drag_over(&answers, &moved, ("place", docs), DropEffect::Move);
+    w.drag_over(&answers, &moved, ("place", docs));
     w.drop_at(&answers, &moved, ("place", docs), DropEffect::Move);
     w.settle(|w| w.disk.names(DOCS).contains(&"b.txt".to_string()));
     assert_eq!(w.disk.names("D:\\Box"), Vec::<String>::new());
@@ -1657,11 +1787,11 @@ fn files_dropped_on_a_place_or_a_tree_folder_are_copied_or_moved_into_it(cx: &mu
     w.press("right");
     w.settle(|w| w.names().contains(&"> Pictures".to_string()));
     let pictures = w.row_of(&format!("f:{HOME}\\Pictures"));
-    w.drag_over(&answers, &files, ("folder", pictures), DropEffect::Copy);
+    w.drag_over(&answers, &files, ("folder", pictures));
     assert!(matches!(answers.get(), Answer::Accept(u) if u.name == "Pictures"));
     let home_files = vec![PathBuf::from(format!("{HOME}\\readme.txt"))];
     let home = w.row_of(&format!("p:{HOME}"));
-    w.drag_over(&answers, &home_files, ("place", home), DropEffect::Copy);
+    w.drag_over(&answers, &home_files, ("place", home));
     assert_eq!(answers.get(), Answer::Refuse, "already in Home");
     assert_eq!(w.lit(), None);
 }
@@ -1680,16 +1810,16 @@ fn views_and_titles_refuse_files_and_the_bin_takes_them(cx: &mut TestAppContext)
         ("h:This PC", "heading"),
     ] {
         let ix = w.row_of(key);
-        w.drag_over(&answers, &files, (id, ix), DropEffect::Copy);
+        w.drag_over(&answers, &files, (id, ix));
         assert_eq!(answers.get(), Answer::Refuse, "{key}");
         assert_eq!(w.lit(), None, "{key}");
     }
     // The Recycle Bin always moves.
     let bin = w.row_of(&format!("p:{}", glint_model::paths::RECYCLE_BIN));
-    w.drag_over(&answers, &files, ("place", bin), DropEffect::Copy);
-    assert!(matches!(answers.get(), Answer::Accept(u) if u.always_move && u.name == "Recycle Bin"));
+    w.drag_over(&answers, &files, ("place", bin));
+    assert!(matches!(answers.get(), Answer::Accept(u) if u.place == DropPlace::RecycleBin && u.name == "Recycle Bin"));
     // A drop on the Recycle Bin recycles them.
-    w.drag_over(&answers, &files, ("place", bin), DropEffect::Move);
+    w.drag_over(&answers, &files, ("place", bin));
     w.drop_at(&answers, &files, ("place", bin), DropEffect::Move);
     w.settle(|w| !w.disk.names("D:\\Inbox").contains(&"a.txt".to_string()));
     assert_eq!(w.disk.bin_names(), ["a.txt"]);
@@ -2014,6 +2144,60 @@ mod workspace_tests {
         }
         assert!(matches!(&find("workspace-delete-ws-1").run, Run::Workspace(WorkspaceDo::Delete(id)) if id == "ws-1"));
     }
+}
+
+#[gpui_kit::test]
+fn beside_a_programs_dialog_the_likely_folders_lead_and_nothing_is_arranged(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut state = AppState {
+        session: Some(Session {
+            panes: vec![SessionPane {
+                paths: vec![Location::parse(DOCS)],
+                ..SessionPane::default()
+            }],
+            ..Session::default()
+        }),
+        ..AppState::default()
+    };
+    state.file_dialogs.used("paint.exe", &Location::parse("C:\\"));
+    let mut secondary = None;
+    let mut w = world_with(cx, |cx| {
+        secondary = Some(testing::secondary_state(cx, state));
+        let dialog = Arc::new(FakeDialog::default());
+        file_dialog::answer(cx, asked_with(&dialog, Wants::Open { several: false }));
+    });
+    assert_eq!(
+        w.names()[..5],
+        [
+            "= OpenInGlint",
+            "Documents",
+            "= UsedIn(\"Paint\")",
+            "Local Disk (C:)",
+            "# Quick access"
+        ]
+    );
+    assert!(w.has("Open in Glint") && w.has("Used in Paint"));
+    assert!(!w.has("Workspaces") && !w.has("Add a connection"));
+    // The first one: the sidebar has Documents in Quick access too.
+    testing::click(&mut w.cx, ("place", 1usize));
+    w.settle(|w| w.path() == DOCS && !w.tab_loading());
+    let active: Vec<usize> = (0..)
+        .zip(w.rows())
+        .filter(|(_, row)| matches!(row, Row::Place(p) if p.active))
+        .map(|(at, _)| at)
+        .collect();
+    assert_eq!(active.len(), 2, "lit in both places");
+    // The menus that arrange the sidebar are for Glint's own window. A folder has its own.
+    let menu = |w: &mut World, ix: usize| {
+        w.sidebar.update_in(&mut w.cx, |sidebar, window, cx| {
+            sidebar.right_click(ix, point(px(5.), px(5.)), window, cx);
+            sidebar.row_menu.is_some()
+        })
+    };
+    assert!(!menu(&mut w, 0) && !menu(&mut w, 4));
+    assert!(w.requests.borrow().is_empty());
+    assert!(!menu(&mut w, 1));
+    assert_eq!(w.requests.borrow().len(), 1);
 }
 
 #[gpui_kit::test]
@@ -2377,6 +2561,95 @@ fn a_places_menu_is_asked_for_with_what_of_the_sidebar_it_is(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
+fn the_cloud_drives_are_looked_for_and_shown_only_while_they_are_wanted(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let folder = format!("{HOME}\\iCloudDrive");
+    w.disk.folder(&folder, vec![file(&folder, "a.txt", 5, 1)]);
+    let cloud = |name: &str, path: &str| CloudDrive {
+        name: name.into(),
+        path: path.into(),
+    };
+    *w.fakes.clouds.lock().unwrap() = vec![cloud("iCloud Drive", &folder)];
+    let without = w.names();
+    let want = |w: &mut World, on: bool| {
+        w.cx.update(|_, cx| state::update(cx, |s| s.clouds.in_sidebar = on));
+        w.cx.run_until_parked();
+    };
+    w.explorer.update(&mut w.cx, |_, cx| cx.notify());
+    w.cx.run_until_parked();
+    assert_eq!(*w.fakes.clouds_asked.lock().unwrap(), 0, "nobody wants them");
+
+    want(&mut w, true);
+    w.settle(|w| w.names().contains(&"iCloud Drive".to_string()));
+    let mut with = without.clone();
+    let bin = with.iter().position(|name| name == "Recycle Bin").unwrap();
+    with.insert(bin, "iCloud Drive".into());
+    assert_eq!(w.names(), with);
+    w.click("iCloud Drive");
+    w.settle(|w| w.path() == folder && !w.tab_loading());
+    assert_eq!(w.selected("iCloud Drive"), Some(true));
+
+    // Another cloud's program started, and brought a drive with it.
+    let google = cloud("Meu Drive", &format!("{HOME}\\Meu Drive"));
+    w.fakes.clouds.lock().unwrap().push(google);
+    let mut drives = w.explorer.read_with(&w.cx, |e, _| e.drives().to_vec());
+    drives[1].label = "Backup".into();
+    w.disk.set_drives(drives);
+    let read = w.explorer.update(&mut w.cx, Explorer::refresh_drives);
+    w.cx.foreground_executor().block_test(read);
+    w.settle(|w| w.names().contains(&"Meu Drive".to_string()));
+
+    // One set up in another window is there on coming back to this one.
+    w.cx.deactivate_window();
+    w.cx.run_until_parked();
+    let dropbox = cloud("Dropbox", &format!("{HOME}\\Dropbox"));
+    w.fakes.clouds.lock().unwrap().push(dropbox);
+    w.cx.update(|window, _| window.activate_window());
+    w.settle(|w| w.names().contains(&"Dropbox".to_string()));
+
+    want(&mut w, false);
+    let names = w.names();
+    assert!(!names.contains(&"iCloud Drive".to_string()) && !names.contains(&"Meu Drive".to_string()));
+}
+
+#[gpui_kit::test]
+fn the_tree_follows_the_folder_below_its_cloud_drive_also_when_that_is_a_tile(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let icloud = format!("{HOME}\\iCloudDrive");
+    let photos = format!("{icloud}\\Photos");
+    w.disk.folder(&icloud, vec![folder(&icloud, "Photos")]);
+    w.disk.folder(&photos, vec![file(&photos, "a.txt", 5, 1)]);
+    *w.fakes.clouds.lock().unwrap() = vec![CloudDrive {
+        name: "iCloud Drive".into(),
+        path: icloud.clone().into(),
+    }];
+    w.pin(&icloud);
+    w.cx.update(|_, cx| {
+        persistence::update_app(cx, |app| {
+            app.put_pin(&Location::parse(&icloud), SidebarSection::QuickAccess, None);
+        });
+        state::update(cx, |s| s.clouds.in_sidebar = true);
+    });
+    w.tiles(true);
+    let cloud = |w: &mut World| {
+        let is_cloud = |row: &Row| matches!(row, Row::Place(place) if place.glyph == rows::Glyph::Cloud);
+        w.rows().iter().find(|row| is_cloud(row)).map(Row::is_open)
+    };
+    w.settle(|w| cloud(w) == Some(false));
+    w.explorer.update(&mut w.cx, |e, cx| {
+        e.navigate(Location::from_path(&photos), NavOptions::default(), cx);
+    });
+    w.settle(|w| w.path() == photos && !w.tab_loading());
+    // Followed only from here: the drive opens down to Home, where it began, and stays open.
+    w.cx.update(|_, cx| state::update(cx, |s| s.sidebar.tree_follows = true));
+    w.settle(|w| cloud(w) == Some(true));
+    let drive = w.row_of("p:C:\\");
+    assert!(!w.rows()[drive].is_open(), "and the drive it is on doesn't");
+}
+
+#[gpui_kit::test]
 fn the_tree_follows_the_folder_below_its_drive_where_the_closer_places_hang_no_folders(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx);
@@ -2407,6 +2680,59 @@ fn the_tree_follows_the_folder_below_its_drive_where_the_closer_places_hang_no_f
     });
     w.settle(|w| w.path() == HOME && !w.tab_loading());
     assert!(open(&mut w), "and for a tile's folder");
+}
+
+#[gpui_kit::test]
+fn dots_that_do_not_all_fit_after_their_title_go_under_it_together(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let names = ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Gray"];
+    let colors = [
+        0x00ef_4444,
+        0x00f9_7316,
+        0x00ea_b308,
+        0x0022_c55e,
+        0x003b_82f6,
+        0x00a8_55f7,
+        0x009c_a3af,
+    ];
+    w.set_labels(
+        names
+            .iter()
+            .zip(colors)
+            .map(|(name, color)| mark_label(name, color, &[]))
+            .collect(),
+    );
+    let dots = |w: &mut World| {
+        w.frame();
+        let title = w.drawn("heading", "h:Labels");
+        (title, names.map(|name| w.drawn("label", &format!("l:{name}"))))
+    };
+    // In a rail wide enough they follow their title, on its line.
+    w.cx.simulate_resize(size(px(300.), px(900.)));
+    let (title, line) = dots(&mut w);
+    assert!(line.iter().all(|dot| dot.top() == line[0].top()), "{line:?}");
+    assert!(
+        title.top() < line[0].bottom() && line[0].top() < title.bottom(),
+        "on its line"
+    );
+    // Narrower, until the last has no room there (as after a longer word for "Labels" in another language):
+    // they all go under the title, not the last of them alone.
+    let narrow = (180..300u16).rev().step_by(4).find(|&width| {
+        w.cx.simulate_resize(size(px(f32::from(width)), px(900.)));
+        let (title, line) = dots(&mut w);
+        line[6].top() >= title.bottom()
+    });
+    let (title, line) = dots(&mut w);
+    assert!(narrow.is_some(), "never too narrow: {title:?} {line:?}");
+    assert!(
+        line.iter().all(|dot| dot.top() == line[0].top()),
+        "at {narrow:?}: {line:?}"
+    );
+    assert!(
+        line[0].left() < title.right(),
+        "from the line's start: {title:?} {line:?}"
+    );
 }
 
 #[gpui_kit::test]

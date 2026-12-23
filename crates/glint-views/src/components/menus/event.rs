@@ -131,6 +131,8 @@ pub enum MenuEvent {
     SetWallpaper { path: PathBuf },
     /// "Set as Glint's wallpaper": these pictures, and no others, behind Glint's own window.
     SetOwnWallpaper { paths: Vec<PathBuf> },
+    /// "Make a theme of its colors": the Theme Studio, with themes made of this picture's colors.
+    ThemeFromPicture { path: PathBuf },
     /// "Rotate right" / "Rotate left".
     Rotate { paths: Vec<PathBuf>, turn: QuarterTurn },
     /// "Always keep on this device" / "Free up space".

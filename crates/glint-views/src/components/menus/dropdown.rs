@@ -49,8 +49,8 @@ impl Dropdown {
             .inset_0()
     }
 
-    /// Shows `nodes` under the button, taking the keyboard, unless this is the press that closed the menu. `heard` is
-    /// told what came of it, and gives it to [`Dropdown::heard`].
+    /// Shows `nodes` under the button, or over it where the menu `opens` up, taking the keyboard, unless this is the
+    /// press that closed the menu. `heard` is told what came of it, and gives it to [`Dropdown::heard`].
     pub(crate) fn open<T: 'static>(
         &mut self,
         nodes: Vec<Node>,
@@ -65,13 +65,17 @@ impl Dropdown {
         if closed.is_some_and(|at| pressed.saturating_duration_since(at) < SAME_PRESS) {
             return;
         }
-        // Under the button's edge that the menu opens from, the end of its line or the start.
+        // At the button's edge that the menu opens from, the end of its line or the start.
         let from_right = (opens == Opens::DownToStart) != i18n::is_rtl();
         let at = self.button.get().map_or_else(
             || window.mouse_position(),
             |button| {
                 let edge = if from_right { button.right() } else { button.left() };
-                point(edge, (button.bottom() + px(4.)).max(self.below.get()))
+                let height = match opens {
+                    Opens::Up => button.top() - px(6.),
+                    Opens::Down | Opens::DownToStart => (button.bottom() + px(4.)).max(self.below.get()),
+                };
+                point(edge, height)
             },
         );
         self.menu = Some(OpenMenu::open(nodes, label, at, opens, window, cx, heard));

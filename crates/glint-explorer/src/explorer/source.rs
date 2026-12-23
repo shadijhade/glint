@@ -60,7 +60,7 @@ pub trait Source {
     fn drives(&self) -> Fut<Result<Vec<Drive>, JoinError>>;
     /// Home, Desktop, Documents… with their paths (the ones this PC has).
     fn known_folders(&self) -> Fut<Vec<KnownFolder>>;
-    /// Checks a typed location.
+    /// Checks a typed location, given with the spaces typed around it: a name on the disk may end in one.
     fn resolve(&self, text: &str) -> Fut<Result<Resolved, ResolveError>>;
     /// Opens a file as a double-click in File Explorer does; a shortcut to a folder comes back as that folder.
     fn open_item(&self, path: &Path) -> Fut<Result<Option<PathBuf>, OpenError>>;
@@ -95,7 +95,7 @@ pub trait Source {
     /// Paste as link: links to `sources` made in `dest` (junctions, hardlinks, shortcuts), what was made and what
     /// couldn't be (`glint_core::links::paste_as_links`). It fails only when core's task gave no answer.
     fn paste_as_links(&self, sources: Vec<PathBuf>, dest: PathBuf) -> Fut<Result<links::Report, JoinError>>;
-    /// Empties the Recycle Bin, every drive's, after Windows' own question: whether it's empty now.
+    /// Empties the Recycle Bin, every drive's, without asking: whether it's empty now (false when it was cancelled).
     fn recycle_empty(&self) -> Fut<Result<bool, FileOpError>>;
     /// A folder or empty file in `parent`, numbered like Explorer when the name is taken: its path.
     fn create_entry(&self, parent: &Path, name: &str, item: NewItem) -> Fut<Result<PathBuf, CreateError>>;

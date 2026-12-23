@@ -5,8 +5,9 @@
 //! takes them out again: installer/hooks.nsh), or one Scoop installed, run through the app's
 //! `current` link (`scoop uninstall` takes them out: the manifest from scripts/package-manifests.mjs).
 //! Any copy that starts and finds them running an exe that's gone points them at itself or removes
-//! them. File Explorer is never left running a missing program. Turning an option off removes
-//! exactly what turning it on added, and puts back what folders opened with before.
+//! them, except a portable one, which leaves them alone: they are never its own. File Explorer is never left
+//! running a missing program. Turning an option off removes exactly what turning it on added, and puts back
+//! what folders opened with before.
 
 use crate::host::AppHandle;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
@@ -92,7 +93,7 @@ pub async fn set_explorer_integration(
 
 /// At start: entries that run an exe that's gone (a copy deleted without its uninstaller, an install
 /// that moved) are pointed at this copy if the setup program or Scoop installed it, and removed
-/// otherwise.
+/// otherwise. A portable copy leaves them as they are: the drive with that program may only be unplugged.
 pub fn repair(app: &AppHandle) {
     imp::repair(app);
     crate::win_e::follow();
@@ -119,6 +120,7 @@ pub fn win_e_opens_here() -> bool {
 mod imp {
     use super::{Entries, Error, Integration};
     use crate::host::AppHandle;
+    use crate::portable::is_portable;
     use glint_model::paths::into_text;
     use glint_win::registry;
     use std::io;
@@ -483,11 +485,11 @@ mod imp {
 
     /// The folders' default verb is the app's: its name, as `Verbs::for_app` gives it (`AppHandle::package_info`).
     pub(super) fn folders_open_here() -> bool {
-        opens_folders(CLASSES, "Glint")
+        !is_portable() && opens_folders(CLASSES, "Glint")
     }
 
     pub(super) fn win_e_opens_here() -> bool {
-        Verbs::named("Glint".into()).is_some_and(|verbs| verbs.is_win_e())
+        !is_portable() && Verbs::named("Glint".into()).is_some_and(|verbs| verbs.is_win_e())
     }
 
     /// The folders' default verb under `classes` is `name`.
@@ -496,6 +498,10 @@ mod imp {
     }
 
     pub(super) fn status(app: &AppHandle) -> Integration {
+        // Any entries there are another Glint's.
+        if is_portable() {
+            return Integration::default();
+        }
         let Some(verbs) = Verbs::for_app(app) else {
             return Integration::default();
         };
@@ -533,6 +539,9 @@ mod imp {
     }
 
     pub(super) fn repair(app: &AppHandle) {
+        if is_portable() {
+            return;
+        }
         let Some(verbs) = Verbs::for_app(app) else { return };
         let installed = installed_exe().is_some();
         if verbs.exes().iter().all(|exe| Path::new(exe).exists()) {
@@ -551,8 +560,9 @@ mod imp {
     }
 
     /// The exe the entries can run for as long as this copy is installed: the one the setup program
-    /// installed, or a Scoop copy's through its `current` link. A portable copy or a dev build has
-    /// none, as it could be moved or deleted with nothing to take the entries out.
+    /// installed, or a Scoop copy's through its `current` link. A portable copy, one that was only
+    /// unpacked or a dev build has none, as it could be moved or deleted with nothing to take the
+    /// entries out.
     #[must_use]
     pub fn installed_exe() -> Option<PathBuf> {
         let exe = std::env::current_exe().ok()?;

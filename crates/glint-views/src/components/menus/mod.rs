@@ -16,6 +16,7 @@ pub mod filter;
 mod folder;
 
 pub mod head;
+mod in_dialog;
 mod item;
 pub(crate) mod kinds;
 mod open;
@@ -413,6 +414,16 @@ impl MenuHost {
         with_head(nodes, head(), extra)
     }
 
+    /// `nodes` as this window has them: a window that answers a program's dialog can do less. `files` says that a file is
+    /// among what the menu is for.
+    fn fitted(nodes: Vec<Node>, files: bool, cx: &App) -> Vec<Node> {
+        if try_explorer(cx).is_some_and(|explorer| explorer.read(cx).choosing().is_some()) {
+            in_dialog::fitted(nodes, files)
+        } else {
+            nodes
+        }
+    }
+
     /// What the head needs besides the items and the answers: the time, and what the one file's checksums say.
     fn extras(one: Option<&FileEntry>, cx: &App) -> head::Extras {
         let now = SystemTime::now()
@@ -451,7 +462,9 @@ impl MenuHost {
                 .collect(),
             _ => Vec::new(),
         };
-        let nodes = item_menu(chosen, ctx);
+        let files = chosen.iter().any(|entry| !entry.dir);
+        let nodes = Self::fitted(item_menu(chosen, ctx), files, cx);
+        let extra = Self::fitted(extra, files, cx);
         let one = match chosen {
             [only] => Some(only),
             _ => None,

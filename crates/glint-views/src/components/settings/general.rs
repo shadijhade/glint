@@ -1,20 +1,18 @@
-//! The sections of Settings that are settings and nothing else (or a picker and a list): Appearance, Files, Find files
-//! by name, Quick search, Search text, Text search skips, Check and History. Each control reads
-//! `state::settings` and writes through `state::update`.
+//! The sections of Settings that are settings and nothing else (or a picker and a list), but for the pages with a file of
+//! their own: Find files by name, Quick search, Search inside files, Text search skips, Quick renames and folders, and
+//! History. Each control reads `state::settings` and writes through `state::update`.
 
 use super::SettingsView;
+use super::integration::needs_installing;
 use super::labels;
-use super::shortcut;
 use super::widgets::{self, Named, named, setting_row};
-use crate::explorer::same_item;
+use super::{picture, shortcut};
+use crate::components::studio::{knobs::Section, rows::Knobs};
 use crate::kit::prelude::*;
 use crate::notices::OFFER_FOR;
 use crate::persistence;
-use crate::platform::pickers;
-use crate::{actions, core_bridge, state, t, theme};
-use glint_model::grid::TILE_SIZES;
-use glint_model::grid::TileSize;
-use glint_model::store::{Accent, Backdrop, InterfaceSize, OrderedMap, PreviewPlace, Settings, StartFolder, Theme};
+use crate::{state, t, theme};
+use glint_model::store::{OrderedMap, Settings};
 
 /// The presets of "Text search skips": a name, an icon and the patterns it adds (`PRESETS`).
 struct Preset {
@@ -119,6 +117,17 @@ fn pressed(exclusions: &[String], items: &[&str]) -> Vec<String> {
     }
 }
 
+/// What the results of a search inside files open in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum OpensIn {
+    /// What Windows opens the file in.
+    Default,
+    /// An editor found on this PC, by its id.
+    Editor(&'static str),
+    /// A program that was typed.
+    Typed,
+}
+
 /// What a bit of history is cleared by: the searches kept for Home, or the folders Ctrl+K ranks.
 #[derive(Clone, Copy)]
 pub(super) enum Clear {
@@ -212,13 +221,48 @@ impl SettingsView {
 
     /// The section `slot` draws (`settings-<slot>`), or None for one that draws nothing. The Overview is drawn by
     /// the view itself.
-    pub(super) fn section_of(&mut self, slot: &str, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn section_of(
+        &mut self,
+        slot: &str,
+        window: &mut Window,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if let Some(section) = Section::called(slot) {
+            let knobs = self.knobs.entry(section.slot);
+            let knobs = knobs.or_insert_with(|| cx.new(|cx| Knobs::new(section, false, window, cx)));
+            let knobs = knobs.clone();
+            return Some(if section.slot == "layout" {
+                // The whole window in small, over what says where its parts are.
+                col()
+                    .gap(space(5.))
+                    .child(Self::in_small(cx))
+                    .child(knobs)
+                    .into_any_element()
+            } else {
+                knobs.into_any_element()
+            });
+        }
         let s = state::settings(cx).clone();
         Some(match slot {
             "appearance" => Self::appearance(&s, t, cx),
+            "touchpad" => Self::touchpad(&s, t),
             "text" => self.text.clone().into_any_element(),
+            "themes" => self.themes.clone().into_any_element(),
             "wallpaper" => self.wallpaper.clone().into_any_element(),
-            "files" => self.files(&s, t, cx),
+            "files" => Self::starting(&s, t, cx),
+            "listing" => Self::listing(&s, t),
+            "grid" => Self::grid(&s, t, cx),
+            "sidebar" => Self::sidebar(&s, t),
+            "panes" => Self::panes(&s, t),
+            "gallery" => Self::gallery(&s, t, cx),
+            "preview" => Self::preview(&s, t, cx),
+            "quick-look" => Self::quick_look(&s, t),
+            "copying" => Self::copying(&s, t),
+            "deleting" => Self::deleting(&s, t),
+            "main-explorer" => self.main_explorer(&s, t, cx),
+            "file-explorer" => self.file_explorer(t),
+            "file-dialogs" => Self::file_dialogs(&s, t),
             "context-menu" => self.custom_menu.clone().into_any_element(),
             "labels" => labels::panels(cx).0.into_any_element(),
             "marks" => labels::panels(cx).1.into_any_element(),
@@ -232,6 +276,7 @@ impl SettingsView {
             ),
             "find-files-by-name" => self.find(&s, t, cx),
             "quick-search" => self.quick_search(&s, t, cx),
+            "background" => Self::background(&s, t),
             "search-text-ripgrep" => self.search_text(&s, t, cx),
             "text-search-skips" => self.text_skips(&s, t, cx),
             "tools" => self.tools.clone().into_any_element(),
@@ -242,80 +287,16 @@ impl SettingsView {
         })
     }
 
-    fn appearance(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let mica_missing = s.backdrop == Backdrop::Mica && !theme::backdrop_on(cx);
-        let rows = vec![
-            Self::choice(
-                named("theme", t!("Theme"), None),
-                &s.theme,
-                vec![
-                    (Theme::Light, t!("Light")),
-                    (Theme::Dark, t!("Dark")),
-                    (Theme::System, t!("System")),
-                ],
-                |s, v| s.theme = v,
-                t,
-                cx,
-            ),
-            Self::choice(
-                named(
-                    "backdrop",
-                    t!("Backdrop"),
-                    Some(if mica_missing {
-                        t!("Mica needs Windows 11: the window stays solid here")
-                    } else {
-                        t!("Windows 11's Mica behind the title bar and the sidebar, as in File Explorer")
-                    }),
-                ),
-                &s.backdrop,
-                vec![(Backdrop::Mica, t!("Mica")), (Backdrop::Solid, t!("Solid"))],
-                |s, v| s.backdrop = v,
-                t,
-                cx,
-            ),
-            Self::choice(
-                named(
-                    "accent",
-                    t!("Accent color"),
-                    Some(t!(
-                        "Glint's pink, or the color chosen in Windows' Settings → Personalization → Colors"
-                    )),
-                ),
-                &s.accent,
-                vec![(Accent::Glint, t!("Glint")), (Accent::Windows, t!("Windows"))],
-                |s, v| s.accent = v,
-                t,
-                cx,
-            ),
-            Self::choice(
-                named(
-                    "interface-size",
-                    t!("Interface size"),
-                    Some(t!(
-                        "Text, icons and the space around them, on top of the scale set in Windows"
-                    )),
-                ),
-                &s.interface_size,
-                InterfaceSize::OFFERED
-                    .into_iter()
-                    .map(|size| (size, t!("{n}%", n = size.percent())))
-                    .collect(),
-                |s, v| s.interface_size = v,
-                t,
-                cx,
-            ),
-            Self::flag(
-                "haptics",
-                t!("Touchpad haptics"),
-                Some(t!(
-                    "Subtle tactile feedback on haptic touchpads for zoom detents, boundary bumps, and checksum matches"
-                )),
-                s.app.haptics,
-                |s, v| s.app.haptics = v,
-                t,
-            ),
-        ];
-        widgets::section("appearance", t!("Appearance"), None, rows, t)
+    /// The window as it looks now, in small.
+    fn in_small(cx: &mut App) -> Div {
+        let (style, dress) = (
+            state::settings(cx).style.clone(),
+            theme::dress_in(theme::is_dark(cx), cx),
+        );
+        row_start()
+            .w_full()
+            .justify_center()
+            .child(picture::window(&dress, &style, 2., cx))
     }
 
     /// The patterns of the item menu's "Rename as" and the names of New's quick folders, each used in one press.
@@ -359,409 +340,6 @@ impl SettingsView {
             .into_any_element(),
         ];
         widgets::section("quick-names", t!("Quick renames and folders"), None, rows, t)
-    }
-
-    fn files(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let mut rows = Self::browsing_rows(s, t, cx);
-        rows.extend(Self::gallery_folders(s, t, cx));
-        rows.extend(Self::copying_rows(s, t));
-        rows.extend(self.showing_rows(s, t, cx));
-        widgets::section("files", t!("Files"), None, rows, t)
-    }
-
-    /// How a folder is opened and listed, and the sidebar.
-    fn browsing_rows(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let mut rows = Self::start_rows(s, t, cx);
-        rows.extend(Self::listing_rows(s, t, cx));
-        rows.extend(Self::sidebar_rows(s, t));
-        rows
-    }
-
-    /// What Glint opens on.
-    fn start_rows(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        vec![
-            Self::flag(
-                "restore-tabs",
-                t!("Reopen my tabs"),
-                Some(t!("Each pane's tabs, as they were when the app closed")),
-                s.startup.restore_tabs,
-                |s, v| s.startup.restore_tabs = v,
-                t,
-            ),
-            Self::choice(
-                named(
-                    "start-folder",
-                    if s.startup.restore_tabs {
-                        t!("Otherwise open")
-                    } else {
-                        t!("Open on start")
-                    },
-                    None,
-                ),
-                &s.start_folder,
-                vec![
-                    (StartFolder::Home, t!("Home")),
-                    (StartFolder::Recent, t!("Recent")),
-                    (StartFolder::ThisPc, t!("This PC")),
-                    (StartFolder::Last, t!("Last folder")),
-                ],
-                |s, v| s.start_folder = v,
-                t,
-                cx,
-            ),
-        ]
-    }
-
-    /// How a folder is listed.
-    fn listing_rows(s: &Settings, t: &theme::Tokens, cx: &App) -> Vec<AnyElement> {
-        vec![
-            Self::flag(
-                "show-hidden",
-                t!("Show hidden items"),
-                Some(t!("Files and folders Windows marks as hidden · Ctrl+H")),
-                s.show_hidden,
-                |s, v| s.show_hidden = v,
-                t,
-            ),
-            Self::flag(
-                "folders-first",
-                t!("Folders first"),
-                None,
-                s.folders_first,
-                |s, v| s.folders_first = v,
-                t,
-            ),
-            Self::flag(
-                "per-folder-views",
-                t!("Each folder keeps its own view"),
-                Some(t!(
-                    "Its columns, sort, grouping and list or grid, as you last set them there; until then, its kind's (a folder of pictures shows dimensions and when each was taken). Right-click the list's header for the columns"
-                )),
-                s.folder.per_folder_views,
-                |s, v| s.folder.per_folder_views = v,
-                t,
-            ),
-            Self::flag(
-                "pane-paths",
-                t!("A path over each pane"),
-                Some(t!(
-                    "With two panes side by side, each has its own line of folders to press, whichever pane the keyboard is in"
-                )),
-                s.panes.paths,
-                |s, v| s.panes.paths = v,
-                t,
-            ),
-            Self::flag(
-                "preview-pane",
-                t!("Preview pane"),
-                Some(t!("Alt+P")),
-                s.preview.show_preview_pane,
-                |s, v| s.preview.show_preview_pane = v,
-                t,
-            ),
-            Self::choice(
-                named(
-                    "preview-place",
-                    t!("Where the preview pane is"),
-                    Some(t!(
-                        "In the sidebar it keeps its place under the folders, and the files have the whole width"
-                    )),
-                ),
-                &s.preview_place,
-                vec![
-                    (PreviewPlace::Files, t!("Beside the files")),
-                    (PreviewPlace::Sidebar, t!("In the sidebar")),
-                ],
-                |s, v| s.preview_place = v,
-                t,
-                cx,
-            ),
-            Self::flag(
-                "quick-look-plays",
-                t!("Play music and videos with Space"),
-                Some(t!(
-                    "Quick Look starts them as it opens. The preview pane waits for Play."
-                )),
-                s.quick_look.plays,
-                |s, v| s.quick_look.plays = v,
-                t,
-            ),
-            Self::flag(
-                "windows-previewers",
-                t!("Use Windows' previewers"),
-                Some(t!(
-                    "For the files Glint doesn't show itself, such as older Office documents and fonts, as File Explorer's preview pane does"
-                )),
-                s.preview.windows_previewers,
-                |s, v| s.preview.windows_previewers = v,
-                t,
-            ),
-        ]
-    }
-
-    /// The way to edit the sidebar, which happens in the sidebar itself.
-    fn edit_sidebar(t: &theme::Tokens) -> AnyElement {
-        let edit = widgets::button("edit-sidebar", t!("Edit sidebar"), Some(IconName::SlidersHorizontal)).on_click(
-            |_, window, cx| {
-                window.close_dialog(cx);
-                window.dispatch_action(Box::new(actions::EditSidebar), cx);
-            },
-        );
-        setting_row(
-            t!("What the sidebar shows"),
-            Some(t!("Hide sections and places, or put them in another order")),
-            vec![edit.into_any_element()],
-            t,
-        )
-    }
-
-    /// The sidebar's places, folders and tiles.
-    fn sidebar_rows(s: &Settings, t: &theme::Tokens) -> Vec<AnyElement> {
-        vec![
-            Self::flag(
-                "folder-tree",
-                t!("Folders in the sidebar"),
-                Some(t!(
-                    "Drives, Quick access and pinned folders open with their arrow to show the folders in them"
-                )),
-                s.sidebar.folder_tree,
-                |s, v| s.sidebar.folder_tree = v,
-                t,
-            ),
-            widgets::switch_row(
-                "tree-follows",
-                t!("Open the sidebar to the folder shown"),
-                Some(t!(
-                    "Its drive opens down to it as you go, as File Explorer's Expand to open folder"
-                )),
-                s.sidebar.tree_follows,
-                !s.sidebar.folder_tree,
-                |on, _, cx| state::update(cx, |s| s.sidebar.tree_follows = on),
-                t,
-            )
-            .into_any_element(),
-            widgets::switch_row(
-                "sidebar-tiles",
-                t!("Quick access as tiles"),
-                Some(t!(
-                    "Two places to a line in the sidebar. Off, one to a line, each opening its folders with its arrow"
-                )),
-                s.sidebar.sidebar_tiles,
-                false,
-                |on, _, cx| state::update(cx, |s| s.sidebar.sidebar_tiles = on),
-                t,
-            )
-            .into_any_element(),
-            Self::edit_sidebar(t),
-        ]
-    }
-
-    /// Who copies and moves, and how.
-    fn copying_rows(s: &Settings, t: &theme::Tokens) -> Vec<AnyElement> {
-        vec![
-            Self::flag(
-                "copy-queue",
-                t!("Copy and move with Glint's queue"),
-                Some(t!(
-                    "Paste, drops and the other pane's copies wait their turn in the copy queue, with Pause and Resume, instead of Windows' copy dialog. It copies small files several at a time, so folders of thousands of them go much faster. Paste with the copy queue is in the folder's menu either way"
-                )),
-                s.file_ops.copy_queue,
-                |s, v| s.file_ops.copy_queue = v,
-                t,
-            ),
-            Self::flag(
-                "fast-transfers",
-                t!("Copy and move faster"),
-                Some(t!(
-                    "Glint copies small files and folders between this PC's SSDs itself, several at a time, and moves files to another place on their drive at once. Big copies, folders to move, and what needs a question are left to Windows. Off, Windows does all of it"
-                )),
-                s.transfers.fast,
-                |s, v| s.transfers.fast = v,
-                t,
-            ),
-            Self::flag(
-                "verify-copies",
-                t!("Check each copy the queue makes"),
-                Some(t!(
-                    "Each copy is read back from the disk and compared with its original (BLAKE3): it takes longer, and catches a disk or a cable that changes what it's given"
-                )),
-                s.file_ops.verify_copies,
-                |s, v| s.file_ops.verify_copies = v,
-                t,
-            ),
-        ]
-    }
-
-    /// Thumbnails, the README, the grid and deleting, then the shell integration.
-    fn showing_rows(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        vec![
-            Self::flag(
-                "list-thumbnails",
-                t!("Thumbnails in the list"),
-                Some(t!(
-                    "Pictures and videos show a small one in place of their type's icon. Programs and shortcuts show their own icon. The grid view (Ctrl+Shift+2) shows thumbnails for every file Windows has one of."
-                )),
-                s.preview.list_thumbnails,
-                |s, v| s.preview.list_thumbnails = v,
-                t,
-            ),
-            Self::flag(
-                "list-stripes",
-                t!("Stripes in the list"),
-                Some(t!("A light shade on every other row")),
-                s.list.stripes,
-                |s, v| s.list.stripes = v,
-                t,
-            ),
-            Self::flag(
-                "tile-names",
-                t!("Names in the grid"),
-                Some(t!(
-                    "Off, a picture stands alone and says its name while the pointer is on it. Folders and other files keep theirs, over the foot of the tile."
-                )),
-                s.grid.names,
-                |s, v| s.grid.names = v,
-                t,
-            ),
-            Self::flag(
-                "folder-pictures",
-                t!("Pictures on folders"),
-                Some(t!(
-                    "In the grid, the first pictures in a folder stand in its pocket, or its album's cover does. The folders of a network drive stay plain."
-                )),
-                s.grid.folder_pictures,
-                |s, v| s.grid.folder_pictures = v,
-                t,
-            ),
-            Self::flag(
-                "show-readme",
-                t!("A folder's README above the list"),
-                Some(t!("Its README.md, folded to its title until you open it")),
-                s.folder.show_readme,
-                |s, v| s.folder.show_readme = v,
-                t,
-            ),
-            Self::choice(
-                named(
-                    "tile-size",
-                    t!("Tile size in the grid"),
-                    Some(t!(
-                        "In every tab. Ctrl+wheel, Ctrl+= and Ctrl+- in the grid change it for one tab."
-                    )),
-                ),
-                &s.tile_size,
-                TILE_SIZES
-                    .iter()
-                    .map(|spec| (spec.size, tile_label(spec.size)))
-                    .collect::<Vec<(TileSize, SharedString)>>(),
-                |s, v| s.tile_size = v,
-                t,
-                cx,
-            ),
-            Self::flag(
-                "confirm-delete",
-                t!("Ask before moving to the Recycle Bin"),
-                Some(t!("Deleting permanently (Shift+Del) always asks")),
-                s.file_ops.confirm_delete,
-                |s, v| s.file_ops.confirm_delete = v,
-                t,
-            ),
-            self.integration.clone().into_any_element(),
-        ]
-    }
-
-    /// The gallery's folders besides Pictures and Videos: added with a folder picker, each taken out with its
-    /// cross.
-    fn gallery_folders(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let mut rows: Vec<AnyElement> = vec![setting_row(
-            t!("Gallery folders"),
-            Some(t!(
-                "Besides Pictures and Videos: their photos and videos show in the Gallery, with everything below them"
-            )),
-            vec![widgets::button("gallery-add", t!("Add a folder"), Some(IconName::Plus))
-                .on_click(cx.listener(|this, _, window, cx| {
-                    this.browse(
-                        &t!("A folder for the gallery"),
-                        String::new(),
-                        window,
-                        cx,
-                        |s, picked| {
-                            // The picker names the folder as text.
-                            let picked = std::path::PathBuf::from(picked);
-                            if !s.gallery_folders.iter().any(|f| same_item(f, &picked)) {
-                                s.gallery_folders.push(picked);
-                            }
-                        },
-                    );
-                }))
-                .into_any_element()],
-            t,
-        )
-        .into_any_element()];
-        let amber = theme::Tailwind::Amber500.hsla();
-        for (i, path) in s.gallery_folders.iter().enumerate() {
-            let removed = path.clone();
-            #[expect(clippy::disallowed_methods, reason = "the row names the folder on screen")]
-            let folder = path.to_string_lossy().into_owned();
-            rows.push(
-                row_start()
-                    .id(widgets::id(&["settings-gallery", &i.to_string()]))
-                    .role(Role::ListItem)
-                    .aria_label(SharedString::from(folder.clone()))
-                    .test_support()
-                    .gap(space(2.))
-                    .px(space(4.))
-                    .py(space(1.5))
-                    .text_size(theme::size::SM)
-                    .child(icon(IconName::Folder).size_4().flex_none().text_color(amber))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .text_start()
-                            .child(isolate(folder.clone())),
-                    )
-                    .child(
-                        Button::new(widgets::id(&["settings-gallery-remove", &i.to_string()]))
-                            .ghost()
-                            .small()
-                            .icon(IconName::X)
-                            .tooltip(t!("Take it out of the gallery"))
-                            .accessibility_label(t!("Take {folder} out of the gallery", folder = folder))
-                            .on_click(move |_, _, cx| {
-                                let removed = removed.clone();
-                                state::update(cx, |s| {
-                                    s.gallery_folders.retain(|f| f.as_os_str() != removed.as_os_str());
-                                });
-                            }),
-                    )
-                    .into_any_element(),
-            );
-        }
-        rows
-    }
-
-    /// Asks for a folder and hands it to `apply` (which changes the settings) when one is picked (`browse`).
-    pub(crate) fn browse(
-        &mut self,
-        title: &str,
-        start: String,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-        apply: fn(&mut Settings, String),
-    ) {
-        let owner = core_bridge::hwnd_of(window);
-        let picked = self
-            .backend
-            .pick_folder(title.to_owned(), Some(start).filter(|s| !s.is_empty()), owner);
-        cx.spawn_in(window, async move |_, cx| {
-            if let Some(folder) = pickers::chosen(picked, cx).await {
-                cx.update(|_, cx| state::update(cx, |settings| apply(settings, folder)))
-                    .ok();
-            }
-        })
-        .detach();
     }
 
     fn find(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
@@ -818,7 +396,6 @@ impl SettingsView {
             options.push((Some(custom.clone()), custom.clone().into()));
         }
         let hint = shortcut::hint(self.quick_taken.as_deref(), s.quick_shortcut.as_deref());
-        let has_custom = !self.shortcut_box.read(cx).value().trim().is_empty();
         let rows = vec![
             Self::choice(
                 named("quick-shortcut", t!("Keyboard shortcut"), Some(hint)),
@@ -828,30 +405,42 @@ impl SettingsView {
                 t,
                 cx,
             ),
-            col()
-                .gap(space(1.5))
-                .px(space(4.))
-                .py(space(3.))
-                .child(
-                    row_start()
-                        .gap(space(2.))
-                        .child(
-                            div()
-                                .w(space(56.))
-                                .child(Input::new(&self.shortcut_box).aria_label(t!("Another quick search shortcut"))),
-                        )
-                        .child(
-                            widgets::button("quick-shortcut-set", t!("Set"), None)
-                                .disabled(!has_custom)
-                                .on_click(cx.listener(|this, _, window, cx| this.set_custom_shortcut(window, cx))),
-                        ),
-                )
-                .children(
-                    self.shortcut_error
-                        .clone()
-                        .map(|error| widgets::refusal(&["settings-shortcut-error"], error, t)),
-                )
-                .into_any_element(),
+            self.own_shortcut(t, cx),
+        ];
+        widgets::section("quick-search", t!("Quick search"), None, rows, t)
+    }
+
+    /// A shortcut that is none of those offered, typed.
+    fn own_shortcut(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let typed = !self.shortcut_box.read(cx).value().trim().is_empty();
+        let input = div().w(space(56.)).child(
+            Input::new(&self.shortcut_box)
+                .small()
+                .aria_label(t!("Another quick search shortcut")),
+        );
+        let set = widgets::button("quick-shortcut-set", t!("Set"), None)
+            .disabled(!typed)
+            .on_click(cx.listener(|this, _, window, cx| this.set_custom_shortcut(window, cx)));
+        let controls = vec![input.into_any_element(), set.into_any_element()];
+        let refused = self.shortcut_error.clone().map(|error| {
+            let refusal = widgets::refusal(&["settings-shortcut-error"], error, t);
+            div().px(space(4.)).pb(space(3.)).child(refusal)
+        });
+        col()
+            .child(setting_row(t!("A shortcut of your own"), None, controls, t))
+            .children(refused)
+            .into_any_element()
+    }
+
+    /// Glint without its window: in the tray, and from when a person signs in, which a portable copy can't be.
+    fn background(s: &Settings, t: &theme::Tokens) -> AnyElement {
+        let portable = glint_core::portable::is_portable();
+        let starts_hint = if portable {
+            needs_installing()
+        } else {
+            t!("In the tray, when you sign in")
+        };
+        let rows = vec![
             Self::flag(
                 "keep-in-tray",
                 t!("Keep running in the tray"),
@@ -877,60 +466,25 @@ impl SettingsView {
             widgets::switch_row(
                 "start-with-windows",
                 t!("Start with Windows"),
-                Some(t!("In the tray, when you sign in")),
-                s.startup.start_with_windows && s.startup.keep_in_tray,
-                !s.startup.keep_in_tray,
+                Some(starts_hint),
+                s.startup.start_with_windows && s.startup.keep_in_tray && !portable,
+                portable || !s.startup.keep_in_tray,
                 |on, _, cx| state::update(cx, |s| s.startup.start_with_windows = on),
                 t,
             )
             .into_any_element(),
         ];
-        widgets::section("quick-search", t!("Quick search"), None, rows, t)
+        widgets::section("background", t!("In the background"), None, rows, t)
     }
 
     fn search_text(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "glint-core names the editors it finds by text, and this only picks the one shown as chosen"
-        )]
-        let chosen = self
-            .editors
-            .iter()
-            .find(|e| e.path.to_lowercase() == s.editor_path.to_string_lossy().trim().to_lowercase())
-            .map(|e| e.id);
-        let editor_picker: Vec<AnyElement> = if self.editors.is_empty() {
-            Vec::new()
-        } else {
-            vec![widgets::segmented(
-                "editor-picker",
-                t!("An editor found on this PC"),
-                &chosen,
-                self.editors
-                    .iter()
-                    .map(|e| (Some(e.id), SharedString::from(e.name)))
-                    .collect::<Vec<_>>(),
-                {
-                    let editors = self.editors.clone();
-                    move |picked, _, cx| {
-                        if let Some(editor) = editors.iter().find(|e| Some(e.id) == picked) {
-                            let path = editor.path.clone();
-                            state::update(cx, move |s| s.editor_path = path.into());
-                        }
-                    }
-                },
-                cx,
-            )]
-        };
-        let mut editor_controls = vec![
-            div()
-                .w(space(52.))
-                .child(Input::new(&self.editor_path).aria_label(t!("Open files with")))
-                .into_any_element(),
-        ];
-        editor_controls.extend(editor_picker);
         let rows = vec![
             Self::choice(
-                named("max-results", t!("Result limit"), Some(t!("Stops searching after this many matching lines"))),
+                named(
+                    "max-results",
+                    t!("Line limit"),
+                    Some(t!("Stops searching after this many matching lines")),
+                ),
                 &s.max_results,
                 vec![
                     (Some(1_000), "1k".into()),
@@ -942,15 +496,63 @@ impl SettingsView {
                 t,
                 cx,
             ),
-            setting_row(
-                t!("Open files with"),
-                Some(t!("A program name or path, e.g. code or notepad++ (results open at their line), or an editor found on this PC")),
-                editor_controls,
-                t,
-            )
-            .into_any_element(),
+            self.opening_files(s, t, cx),
         ];
         widgets::section("search-text-ripgrep", t!("Search inside files"), None, rows, t)
+    }
+
+    /// What a result opens in: Windows' choice, an editor found on this PC, or the program typed.
+    fn opening_files(&self, s: &Settings, t: &theme::Tokens, cx: &App) -> AnyElement {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "glint-core names the editors it finds by text, and this only picks the one shown as chosen"
+        )]
+        let path = s.editor_path.to_string_lossy().trim().to_lowercase();
+        let found = self.editors.iter().find(|editor| editor.path.to_lowercase() == path);
+        let chosen = match found {
+            Some(editor) => OpensIn::Editor(editor.id),
+            None if path.is_empty() => OpensIn::Default,
+            None => OpensIn::Typed,
+        };
+        let editors = self.editors.iter();
+        let editors = editors.map(|editor| (OpensIn::Editor(editor.id), SharedString::from(editor.name)));
+        let options: Vec<_> = std::iter::once((OpensIn::Default, t!("System default")))
+            .chain(editors)
+            .collect();
+        let picker = (options.len() > 1).then(|| {
+            let editors = self.editors.clone();
+            widgets::segmented(
+                "editor-picker",
+                t!("An editor found on this PC"),
+                &chosen,
+                options,
+                move |picked, _, cx| {
+                    let path = match picked {
+                        OpensIn::Editor(id) => editors.iter().find(|editor| editor.id == id).map(|e| e.path.clone()),
+                        OpensIn::Default | OpensIn::Typed => None,
+                    };
+                    state::update(cx, |s| s.editor_path = path.unwrap_or_default().into());
+                },
+                cx,
+            )
+        });
+        let typed = div()
+            .flex_1()
+            .min_w(space(52.))
+            .child(Input::new(&self.editor_path).small().aria_label(t!("Open files with")));
+        widgets::stacked_row(
+            t!("Open files with"),
+            Some(t!(
+                "A program name or path, e.g. code or notepad++ (results open at their line), or an editor found on this PC"
+            )),
+            row_start()
+                .flex_wrap()
+                .gap(space(2.))
+                .children(picker)
+                .child(typed)
+                .into_any_element(),
+            t,
+        )
     }
 
     fn text_skips(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
@@ -993,13 +595,7 @@ impl SettingsView {
                 .h_auto()
                 .py(space(2.))
                 .border_1()
-                .border_color(if all {
-                    t.primary.opacity(0.4)
-                } else if active > 0 {
-                    t.ring.opacity(0.6)
-                } else {
-                    t.border
-                })
+                .border_color(if all { t.primary.opacity(0.4) } else { t.border })
                 .on_click(move |_, _, cx| {
                     state::update(cx, |s| s.exclusions = pressed(&s.exclusions, items));
                 })
@@ -1019,7 +615,7 @@ impl SettingsView {
                                 .flex_1()
                                 .text_end()
                                 .text_size(theme::size::XS)
-                                .text_color(t.muted_foreground)
+                                .text_color(if active > 0 { t.foreground } else { t.muted_foreground })
                                 .child(format!("{active}/{}", items.len())),
                         ),
                 )
@@ -1096,19 +692,6 @@ impl SettingsView {
             .into_any_element(),
         ];
         widgets::section("history", t!("History"), None, rows, t)
-    }
-}
-
-/// A grid tile size's name (`TILE_SIZES`' labels).
-fn tile_label(size: TileSize) -> SharedString {
-    match size {
-        TileSize::Small => t!("Small"),
-        TileSize::Medium => t!("Medium"),
-        TileSize::Large => t!("Large"),
-        TileSize::XLarge => t!("Extra large"),
-        TileSize::Huge => t!("Huge"),
-        TileSize::Enormous => t!("Enormous"),
-        TileSize::Gigantic => t!("Gigantic"),
     }
 }
 

@@ -11,6 +11,7 @@
 
 use super::frame::{EntryEvent, EntryView, HEADER, Place, Position, header_action};
 use super::handover::Handover;
+use super::player::SEEK_SMALL;
 use super::toolbar::ZoomCommand;
 use crate::kit::prelude::*;
 use crate::{actions, i18n, t, theme};
@@ -256,6 +257,16 @@ impl Look {
         view.update(cx, |view, cx| view.page(page, cx));
     }
 
+    /// Ctrl and an arrow: on in what plays, or back, by as much as the arrows do in the player itself. Time goes to the
+    /// left where text does.
+    fn seek(&mut self, to_the_right: bool, cx: &mut Context<Self>) {
+        let on = to_the_right != i18n::is_rtl();
+        let view = self.view(cx).clone();
+        view.update(cx, |view, cx| {
+            view.seek_by(if on { SEEK_SMALL } else { -SEEK_SMALL }, cx)
+        });
+    }
+
     /// Keys that nothing inside took. The zoom's are typed in a text box, so they are the box's own; Page Down and Page
     /// Up scroll the preview from its buttons too.
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -372,6 +383,8 @@ impl Render for Look {
                 |this, _, cx| this.page(Page::Up, cx),
                 cx,
             ))
+            .on_action(cx.listener(|this, _: &actions::QuickLookSeekLeft, _, cx| this.seek(false, cx)))
+            .on_action(cx.listener(|this, _: &actions::QuickLookSeekRight, _, cx| this.seek(true, cx)))
             .on_key_down(cx.listener(Self::on_key_down))
             // Tab goes as the header reads: from the box to its own buttons, which are drawn over the preview, and then
             // into the preview.

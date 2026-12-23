@@ -12,17 +12,17 @@ use glint_model::groups::GroupBy;
 use glint_model::marks::Label;
 use glint_model::rank::Visit;
 use glint_model::store::{
-    Accent, AppSettings, AppState, Backdrop, CleanupSettings, ColumnWidths, CompareSettings, FileOpSettings,
-    FolderSettings, FolderView, FontSize, GridSettings, HistoryItem, InterfaceSize, ListSettings, MatchOptions, Mode,
-    OrderedMap, PanesSettings, PreviewPlace, PreviewSettings, QuickLookSettings, RemoteConnection, SavedSearch,
-    SearchOptions, Session, SessionPane, Settings, SidebarSettings, StartFolder, StartupSettings, StripSettings,
-    TabScroll, TextSearchSettings, TextWeight, Theme, TransferSettings, TraySettings, ViewMode, Workspace,
-    parse_persisted, persisted_json,
+    Accent, AppSettings, AppState, Backdrop, CleanupSettings, CloudSettings, ColumnWidths, CompareSettings,
+    FileOpSettings, FolderSettings, FolderView, FontSize, GridSettings, HistoryItem, InterfaceSize, ListSettings,
+    MatchOptions, Mode, OrderedMap, PanesSettings, PreviewPlace, PreviewSettings, QuickLookSettings, RemoteConnection,
+    SavedSearch, SearchOptions, Session, SessionPane, Settings, SidebarSettings, StartFolder, StartupSettings,
+    StripSettings, TabScroll, TextSearchSettings, TextWeight, Theme, TransferSettings, TraySettings, ViewMode,
+    Workspace, parse_persisted, persisted_json,
 };
 use glint_model::{Location, Place};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 const SAVED: &str = include_str!("fixtures/saved_state_0_21_0.json");
@@ -86,6 +86,7 @@ fn ordered<V>(entries: Vec<(&str, V)>) -> OrderedMap<V> {
 )]
 fn expected() -> AppState {
     AppState {
+        pinned_sets: Vec::new(),
         query: "invoice".to_string(),
         path: Location::parse(r"D:\Projects"),
         history: vec![
@@ -121,9 +122,12 @@ fn expected() -> AppState {
             font_size: FontSize::Large,
             text_weight: TextWeight::default(),
             font: String::new(),
+            head_font: String::new(),
             code_font: String::new(),
             interface_size: InterfaceSize::default(),
             wallpaper: glint_model::wallpaper::WallpaperSettings::default(),
+            style: glint_model::style::Style::default(),
+            themes: Vec::new(),
             max_results: Some(2500),
             editor_path: PathBuf::from(r"C:\Program Files\Notepad++\notepad++.exe"),
             exclusions: strings(&["node_modules", "target"]),
@@ -206,12 +210,14 @@ fn expected() -> AppState {
             },
             // Newer than the file.
             tray: TraySettings::default(),
+            file_dialogs: glint_model::file_dialog::FileDialogSettings::default(),
             sidebar: SidebarSettings {
                 folder_tree: false,
                 tree_follows: true,
                 sidebar_tiles: false,
             },
             // Newer than the file.
+            clouds: CloudSettings::default(),
             transfers: TransferSettings { fast: true },
             file_ops: FileOpSettings {
                 copy_queue: true,
@@ -241,6 +247,7 @@ fn expected() -> AppState {
             (r"D:\Projects".to_string(), "Work".to_string()),
             (r"\\192.168.1.6\share".to_string(), "nShare".to_string()),
         ]),
+        quick_pins: BTreeSet::new(),
         saved_searches: vec![
             SavedSearch {
                 query: "*.pdf".to_string(),
@@ -261,18 +268,21 @@ fn expected() -> AppState {
         session: Some(Session {
             dual: true,
             active_pane: 1,
+            mosaic: None,
             panes: vec![
                 SessionPane {
                     paths: locations(&[r"C:\Users\me\Downloads\photos.zip\2024\summer", "", "shell:Recent"]),
                     active: 2,
                     views: Some(vec![ViewMode::Grid, ViewMode::List, ViewMode::Columns]),
                     tiles: None,
+                    sets: None,
                 },
                 SessionPane {
                     paths: locations(&["shell:RecycleBinFolder", r"\\nas\photos\2024", r"D:\Projects"]),
                     active: 1,
                     views: Some(vec![ViewMode::List, ViewMode::Grid, ViewMode::List]),
                     tiles: None,
+                    sets: None,
                 },
             ],
         }),
@@ -282,18 +292,21 @@ fn expected() -> AppState {
             session: Session {
                 dual: true,
                 active_pane: 1,
+                mosaic: None,
                 panes: vec![
                     SessionPane {
                         paths: locations(&["shell:Gallery", r"\\wsl.localhost\Ubuntu\home\me"]),
                         active: 1,
                         views: Some(vec![ViewMode::Grid, ViewMode::List]),
                         tiles: None,
+                        sets: None,
                     },
                     SessionPane {
                         paths: locations(&[r"\\nas\photos\2024", r"D:\Camera\backup.7z"]),
                         active: 1,
                         views: Some(vec![ViewMode::Grid, ViewMode::Grid]),
                         tiles: None,
+                        sets: None,
                     },
                 ],
             },
@@ -388,6 +401,8 @@ fn expected() -> AppState {
             ("offer-instant-search".to_string(), "1".to_string()),
             ("whats-new".to_string(), "0.21.0".to_string()),
         ]),
+        // Newer than the file.
+        file_dialogs: glint_model::file_dialog::DialogMemory::default(),
     }
 }
 

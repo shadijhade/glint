@@ -1,25 +1,38 @@
 //! The tabs: a list of the open folders at the top of the side rail, one under the other.
 //!
-//! [`TabStrip`] is one entity drawing a list for each shown pane. It keeps no copy of what the explorer holds: it
-//! acts through the explorer's methods and redraws when the explorer changes. A list grows with its tabs up to
-//! `MOST_SHOWN` rows, then scrolls. Dragging uses GPUI's `on_drag` with [`DraggedTab`], and [`PaneDropZone`] is
-//! the drop zone over a pane's files.
+//! [`TabStrip`] is one entity drawing the list of tabs, and dual-pane view's second one under it. It keeps no copy of
+//! what the explorer holds: it acts through the explorer's methods and redraws when the explorer changes. A list grows
+//! with its tabs up to `MOST_SHOWN` rows, then scrolls. Dragging uses GPUI's `on_drag` with [`DraggedTab`], which the
+//! panes take too ([`TileZone`](crate::components::mosaic::TileZone)).
+//!
+//! Several folders tiled in one tab (a group, [`TabSet`]) are one row, with a picture of how
+//! they are laid out. Folders dropped on it open among them, and a pane that is carried here by its head has a tab of its
+//! own again.
 //!
 //! A tab dropped on nothing that took it, beyond the window's edge or well away (90 px) from where the drag began,
 //! opens its folder in a window of its own and closes, unless it is the last tab. Whatever takes a tab says so with
 //! `drop_taken`.
 
 use crate::components::menus::{Entry, Node};
+use crate::components::mosaic::Carried;
+use crate::components::mosaic::miniature::as_icon;
+use crate::components::pane_head::SheetTop;
 use crate::components::peek_card::PeekHost;
+use crate::components::places::KnownPlace;
+use crate::components::sidebar;
 use crate::components::this_pc::drive_title;
-use crate::explorer::{self, DriveKind, Explorer, Pane, Tab, TabId};
+use crate::explorer::{self, DriveKind, Explorer, Tab, TabId, TabSet};
+use crate::kit::joined::JoinedTabs;
 use crate::kit::prelude::*;
 use crate::platform::secondary;
-use crate::{i18n, state, t, theme};
+use crate::theme::Tokens;
+use crate::{i18n, persistence, state, t, theme};
 use glint_model::location::{Location, Place};
+use glint_model::mosaic::{Mosaic, Side};
 use glint_model::paths::is_shadow_path;
+use glint_model::style::TabsAt;
 use std::cell::Cell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
@@ -27,21 +40,28 @@ use std::time::Duration;
 /// How long files held over a tab that isn't showing wait before it opens (450 ms).
 const SPRING_DELAY: Duration = Duration::from_millis(450);
 /// A tab's height: 30 px at the usual size, as a place's row under it.
-const TAB_HEIGHT: Rems = rems(1.875);
+const TAB_HEIGHT: theme::size::Row = theme::size::Row::of(1.875);
 /// How many tabs a pane's list shows before it scrolls.
 const MOST_SHOWN: f32 = 8.;
+/// The height of the line over a list, that says whose it is (28 px).
+const HEADER_HEIGHT: Rems = rems(1.75);
+/// How wide a tab in a row is while there is room, and the least it is made before the row scrolls.
+const TAB_WIDTH: Rems = rems(12.5);
+const TAB_WIDTH_LEAST: Rems = rems(6.5);
+/// The room between one pane's part and the next one's.
+const BETWEEN: Rems = rems(0.25);
 
 /// How far from where a tab's drag began a release counts as pulling it out of the strip.
 const PULL_AWAY: Pixels = px(90.);
 
 thread_local! {
-    /// Set by whatever took the tab that was just dropped (a strip, a pane's drop zone); read after the drop
-    /// to tell a tab dropped on nothing.
+    /// Set by whatever took the tab that was just dropped (a strip, the panes); read after the drop to tell a tab
+    /// dropped on nothing.
     static DROP_TAKEN: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Says that the dropped tab was taken, so it isn't torn off into a window.
-fn drop_taken() {
+pub(crate) fn drop_taken() {
     DROP_TAKEN.with(|taken| taken.set(true));
 }
 
@@ -52,7 +72,7 @@ enum TearOff {
     No,
     /// A window of its own, at once: past the window's edge no strip or zone can take it.
     Now,
-    /// A window of its own, unless the drop that follows is taken by a strip or a pane's zone.
+    /// A window of its own, unless the drop that follows is taken by a strip or by the panes.
     IfNotTaken,
 }
 
@@ -61,10 +81,16 @@ enum TearOff {
 enum TabAction {
     /// Opens a copy of the tab beside it.
     Duplicate(TabId),
-    /// Shows the tab's folder in the other pane, opening it if there is one pane.
+    /// Shows the tab's folder in the other pane, or tiles the tab beside the one in front while there is one pane.
     Side(TabId),
-    /// Moves the tab to the other pane.
+    /// Moves the tab to the other list.
     Move(TabId),
+    /// Gives each folder of the group a tab of its own.
+    Ungroup(TabId),
+    /// Keeps the group in the sidebar.
+    Pin(TabId),
+    /// Takes it off the sidebar.
+    Unpin(TabId),
     Close(TabId),
     /// Closes the other tabs of the tab's pane.
     CloseOthers(TabId),
@@ -100,43 +126,77 @@ pub(crate) enum Glyph {
     Recent,
     Gallery,
     Folder,
-    /// Home, Documents…: the folder in the place's own color.
+    /// Home, Documents…: the known folder's emblem in the rail, or its sculpted folder at header sizes.
     Known(explorer::KnownId),
-    Drive(DriveKind),
+    Drive {
+        kind: DriveKind,
+        letter: Option<char>,
+        nearly_full: bool,
+    },
 }
 
 impl Glyph {
-    fn icon(self) -> IconName {
-        match self {
-            Glyph::Known(id) => known_icon(id),
-            Glyph::Search => IconName::Search,
-            Glyph::ThisPc => IconName::Monitor,
-            Glyph::RecycleBin => IconName::Trash,
-            Glyph::Recent => IconName::Clock,
-            Glyph::Gallery => IconName::Images,
-            Glyph::Folder => IconName::Folder,
-            Glyph::Drive(kind) => drive_icon(kind),
-        }
-    }
-
-    /// The tab's picture: a folder (a known one in its own color, with its sign where there is room), or the
-    /// place's chip in its own color.
-    pub(crate) fn picture(self, across: Pixels, cx: &App) -> Div {
+    /// The tab's picture: a folder, or the place's sculpted emblem (waking into its place's color when `active`).
+    pub(crate) fn picture(self, across: Pixels, active: bool, cx: &App) -> Div {
+        use crate::art::{Emblem, emblem, is_system_drive};
         use theme::Place;
-        let tone = match self {
+        let (mark, tone, lit) = match self {
             Glyph::Folder => return crate::art::folder(across, theme::folder_tone(cx), None, cx),
             Glyph::Known(id) => {
-                let tone = theme::place_tone(Place::Known(id), cx);
-                return crate::art::folder(across, tone, Some(known_icon(id)), cx);
+                if across >= px(28.) {
+                    return crate::art::known_folder(id, across, cx);
+                }
+                (Emblem::for_known(id), theme::place_tone(Place::Known(id), cx), active)
             }
-            Glyph::Search | Glyph::ThisPc => theme::tokens(cx).primary,
-            Glyph::RecycleBin => theme::place_tone(Place::RecycleBin, cx),
-            Glyph::Recent => theme::place_tone(Place::Recent, cx),
-            Glyph::Gallery => theme::place_tone(Place::Gallery, cx),
-            Glyph::Drive(DriveKind::Wsl) => theme::place_tone(Place::Wsl, cx),
-            Glyph::Drive(_) => theme::place_tone(Place::Drive, cx),
+            Glyph::Search => (Emblem::Search, theme::tokens(cx).primary, active),
+            Glyph::ThisPc => (Emblem::ThisPc, theme::tokens(cx).primary, active),
+            Glyph::RecycleBin => (Emblem::RecycleBin, theme::place_tone(Place::RecycleBin, cx), active),
+            Glyph::Recent => (Emblem::Recent, theme::place_tone(Place::Recent, cx), active),
+            Glyph::Gallery => (Emblem::Gallery, theme::place_tone(Place::Gallery, cx), active),
+            Glyph::Drive {
+                kind,
+                letter,
+                nearly_full,
+            } => {
+                let mark = match kind {
+                    DriveKind::Fixed | DriveKind::Ram | DriveKind::Unknown => Emblem::Drive {
+                        letter,
+                        system: letter.is_some_and(is_system_drive),
+                        nearly_full,
+                    },
+                    DriveKind::Removable => Emblem::Removable { nearly_full },
+                    DriveKind::Network => Emblem::Network,
+                    DriveKind::Cdrom => Emblem::Disc,
+                    DriveKind::Wsl => Emblem::Wsl,
+                };
+                let tone = if nearly_full {
+                    theme::tokens(cx).destructive
+                } else if kind == DriveKind::Wsl {
+                    theme::place_tone(Place::Wsl, cx)
+                } else {
+                    theme::place_tone(Place::Drive, cx)
+                };
+                (mark, tone, active || nearly_full)
+            }
         };
-        crate::art::chip(across, tone, self.icon(), cx)
+        emblem(mark, across, tone, lit, cx)
+    }
+}
+
+/// What the row of a tab with several folders shows of them.
+#[derive(Clone, Debug)]
+struct Group {
+    /// How they are laid out.
+    laid: Rc<Mosaic<TabId>>,
+    /// The one that has the keyboard, or had it last.
+    active: TabId,
+}
+
+/// A tab's picture: its folders in small when it has several, else what `glyph` is.
+fn picture_of(glyph: Glyph, group: Option<&Group>, across: Pixels, active: bool, cx: &App) -> Div {
+    match group {
+        Some(group) => as_icon(&group.laid, Some(group.active), across, active, cx),
+        None => glyph.picture(across, active, cx),
     }
 }
 
@@ -150,6 +210,8 @@ struct TabData {
     /// The tooltip: the path, or what the special place is.
     tooltip: SharedString,
     glyph: Glyph,
+    /// Its folders, when it has several.
+    group: Option<Group>,
     /// A loading folder or a running search: the icon pulses.
     busy: bool,
     /// The folder files dropped on the tab go into: not a search, an archive, a closed folder, This PC, Recent or the
@@ -160,13 +222,28 @@ struct TabData {
     peek: Option<Location>,
 }
 
-/// A pane's strip as drawn.
-struct PaneData {
+/// A list of tabs as drawn.
+struct ListData {
+    /// Which list it is: 0 for the first, 1 for dual-pane view's second.
     index: usize,
+    /// The number of the pane it is the list of.
+    pane: usize,
     tabs: Vec<TabData>,
     active: TabId,
-    /// The pane the keyboard acts on.
+    /// The keyboard acts on its pane, or on another folder of the group that is in front there.
     current: bool,
+    /// While there are two lists, the side its panes are at.
+    side: Option<Side>,
+}
+
+/// What the pane at `side` is called.
+fn pane_at(side: Side) -> SharedString {
+    match if i18n::is_rtl() { side.mirrored() } else { side } {
+        Side::Start => t!("Left pane"),
+        Side::End => t!("Right pane"),
+        Side::Top => t!("Top pane"),
+        Side::Bottom => t!("Bottom pane"),
+    }
 }
 
 /// What a tab is called: a search's query, the fixed names translated, a drive's name, a folder's name.
@@ -191,11 +268,15 @@ pub(crate) fn name_of(explorer: &Explorer, tab: Option<&Tab>) -> String {
 
 /// The picture for what a tab shows: a search, a special place, a known folder, a drive, else a folder.
 pub(crate) fn glyph_of(explorer: &Explorer, tab: Option<&Tab>) -> Glyph {
-    if tab.is_some_and(|t| t.find.is_some()) {
-        return Glyph::Search;
+    match tab {
+        Some(tab) if tab.find.is_some() => Glyph::Search,
+        Some(tab) => glyph_at(explorer, &tab.location),
+        None => Glyph::ThisPc,
     }
-    let this_pc = Location::default();
-    let location = tab.map_or(&this_pc, |t| &t.location);
+}
+
+/// The picture for a place: a special one, a known folder, a drive, else a folder.
+pub(crate) fn glyph_at(explorer: &Explorer, location: &Location) -> Glyph {
     match location {
         Location::Place(Place::ThisPc) => Glyph::ThisPc,
         Location::Place(Place::RecycleBin) => Glyph::RecycleBin,
@@ -211,15 +292,85 @@ pub(crate) fn glyph_of(explorer: &Explorer, tab: Option<&Tab>) -> Glyph {
             } else if !location.is_root() {
                 Glyph::Folder
             } else {
-                let kind = explorer::drive_at(explorer.drives(), location).map_or(DriveKind::Fixed, |d| d.kind);
-                Glyph::Drive(kind)
+                let drive = explorer::drive_at(explorer.drives(), location);
+                let kind = drive.map_or(DriveKind::Fixed, |d| d.kind);
+                let letter = crate::art::drive_letter(&location.text());
+                let nearly_full = drive.is_some_and(|d| is_nearly_full(d.total, d.free));
+                Glyph::Drive {
+                    kind,
+                    letter,
+                    nearly_full,
+                }
             }
         }
     }
 }
 
+/// What a group is called, as it is said and as it is drawn: what a person named it when it was pinned, or its folders in
+/// the order they read in.
+fn group_name(explorer: &Explorer, set: &TabSet, cx: &App) -> (String, SharedString) {
+    let given = set.pin.as_deref().and_then(|pin| {
+        let kept = persistence::pinned_sets(cx).iter().find(|kept| kept.id == pin)?;
+        kept.name.clone()
+    });
+    if let Some(name) = given {
+        let shown = isolate(name.clone());
+        return (name, shown);
+    }
+    let names = set
+        .laid
+        .panes()
+        .into_iter()
+        .map(|tab| name_of(explorer, explorer.tab(tab)));
+    let names: Vec<String> = names.collect();
+    (i18n::list(&names), names_drawn(&names))
+}
+
+/// The `names` of a group's folders as a line of text: it runs as the interface does, whatever way each name does.
+pub(crate) fn names_drawn(names: &[String]) -> SharedString {
+    let apart: Vec<String> = names.iter().map(|name| format!("\u{2068}{name}\u{2069}")).collect();
+    let line = i18n::list(&apart);
+    if i18n::is_rtl() {
+        format!("\u{202B}{line}\u{202C}").into()
+    } else {
+        line.into()
+    }
+}
+
+/// A tab with several folders, as drawn.
+fn group_data(explorer: &Explorer, lead: TabId, set: &TabSet, cx: &App) -> TabData {
+    let (name, shown) = group_name(explorer, set, cx);
+    let tabs = set.laid.panes();
+    let paths = tabs.iter().filter_map(|&tab| explorer.tab(tab));
+    let paths: Vec<String> = paths
+        .map(|tab| isolate(tab.location.text().into_owned()).to_string())
+        .collect();
+    TabData {
+        id: lead,
+        shown,
+        name: name.into(),
+        tooltip: paths.join("\n").into(),
+        glyph: Glyph::Folder,
+        group: Some(Group {
+            laid: Rc::new(set.laid.clone()),
+            active: set.active,
+        }),
+        busy: tabs.iter().any(|&tab| explorer.tab(tab).is_some_and(is_busy)),
+        drop_into: None,
+        peek: None,
+    }
+}
+
+/// Whether the tab's folder is being read, or its search is running.
+fn is_busy(tab: &Tab) -> bool {
+    tab.loading || tab.find.as_ref().is_some_and(|find| find.running)
+}
+
 /// The tab as drawn.
-fn tab_data(explorer: &Explorer, id: TabId) -> TabData {
+fn tab_data(explorer: &Explorer, id: TabId, cx: &App) -> TabData {
+    if let Some(set) = explorer.set_of(id) {
+        return group_data(explorer, id, set, cx);
+    }
     let tab = explorer.tab(id);
     let this_pc = Location::default();
     let location = tab.map_or(&this_pc, |t| &t.location);
@@ -244,7 +395,8 @@ fn tab_data(explorer: &Explorer, id: TabId) -> TabData {
         name: name.into(),
         tooltip: tooltip.into(),
         glyph,
-        busy: tab.is_some_and(|t| t.loading || t.find.as_ref().is_some_and(|f| f.running)),
+        group: None,
+        busy: tab.is_some_and(is_busy),
         drop_into: tab
             .filter(|t| {
                 t.find.is_none()
@@ -268,19 +420,32 @@ fn tab_data(explorer: &Explorer, id: TabId) -> TabData {
     }
 }
 
-/// A tab being dragged (GPUI's drag payload). The strips take it to reorder or to move it to the other pane;
-/// the file panes take it too, with [`PaneDropZone`], to move it into the pane or open it side by side.
+/// A tab being dragged (GPUI's drag payload). The strips take it to reorder or to move it to the other list, and the
+/// panes to tile it among them.
 #[derive(Clone, Debug)]
 pub struct DraggedTab {
     pub id: TabId,
     name: SharedString,
     glyph: Glyph,
+    group: Option<Group>,
 }
 
 /// What follows the pointer while a tab is dragged: the tab's chip.
 struct DragChip {
     name: SharedString,
     glyph: Glyph,
+    group: Option<Group>,
+}
+
+/// The chip of the tab dragged last, which GPUI holds until that drag is over.
+struct TabDrag(WeakEntity<DragChip>);
+
+impl Global for TabDrag {}
+
+/// Whether a tab is being dragged, and not files or a row of the places.
+pub(crate) fn tab_is_dragged(cx: &App) -> bool {
+    cx.try_global::<TabDrag>()
+        .is_some_and(|drag| drag.0.upgrade().is_some())
 }
 
 impl Render for DragChip {
@@ -298,34 +463,44 @@ impl Render for DragChip {
             .text_color(t.foreground)
             .text_size(theme::size::SM)
             .shadow(theme::elevation::floating(cx))
-            .child(self.glyph.picture(theme::rem_size(cx) * 1.125, cx))
+            .child(picture_of(
+                self.glyph,
+                self.group.as_ref(),
+                theme::rem_size(cx) * 1.125,
+                true,
+                cx,
+            ))
             .child(div().min_w_0().truncate().child(isolate(self.name.clone())))
     }
 }
 
-/// Where a dragged tab would land: the gap before tab `index` of pane `pane` (counted with the dragged tab
+/// Where a dragged tab would land: the gap before tab `index` of list `list` (counted with the dragged tab
 /// still where it was, as [`Explorer::place_tab`] takes it).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Slot {
-    pane: usize,
+    list: usize,
     index: usize,
 }
 
-/// Where a tab sits in its pane, and how it stands there.
+/// Where a tab sits in its list, and how it stands there.
 #[derive(Clone, Copy)]
 struct Seat {
-    pane: usize,
+    list: usize,
     index: usize,
-    /// How many tabs the pane has.
+    /// How many tabs the list has.
     count: usize,
     /// Where a dragged tab's drop marker is drawn on this one.
     mark: Option<Edge>,
-    /// It is the pane's active tab.
+    /// It is the tab in front of its list.
     selected: bool,
-    /// It is the active tab of the pane the keyboard acts on.
+    /// It is in front, and the keyboard acts on it.
     current: bool,
-    /// A tab can be closed: the pane has others, or there is a second pane.
+    /// A tab can be closed: the list has others, or there is a second one.
     can_close: bool,
+    /// How far below its place it is drawn, on its way there: a tab above it has just closed, or opened.
+    off: Pixels,
+    /// How much of it, from its top and from its bottom, is still under a tab on its way out of its place.
+    under: (Pixels, Pixels),
 }
 
 /// Which edge of a tab the drop marker is drawn on: above it, or below the last one.
@@ -343,136 +518,34 @@ fn slot_at(y: Pixels, tabs: &[Bounds<Pixels>]) -> usize {
         .unwrap_or(tabs.len())
 }
 
-/// The overlay shown over a pane's files while a tab is dragged: dropping there moves the tab into that pane (not its
-/// pane's only tab), or, with one pane, from its far half, opens a second pane beside it. Put it last in the pane's
-/// container (which must be `relative`); it draws nothing, and takes no mouse, unless a tab is being dragged.
-#[derive(IntoElement)]
-pub struct PaneDropZone {
-    pane: usize,
+/// [`slot_at`] for tabs in a row, dropped at `x`. The row runs from the right when it is `mirrored`; `tabs` are in
+/// their own order either way.
+fn slot_along(x: Pixels, tabs: &[Bounds<Pixels>], mirrored: bool) -> usize {
+    let before = |b: &Bounds<Pixels>| {
+        let middle = b.origin.x + b.size.width / 2.;
+        if mirrored { x > middle } else { x < middle }
+    };
+    tabs.iter().position(before).unwrap_or(tabs.len())
 }
 
-impl PaneDropZone {
-    #[must_use]
-    pub fn new(pane: usize) -> Self {
-        Self { pane }
-    }
-}
-
-impl RenderOnce for PaneDropZone {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let dragged = cx.has_active_drag();
-        if !dragged {
-            return div().into_any_element();
-        }
-        let pane = self.pane;
-        let explorer = explorer::explorer(cx);
-        let (dual, from_len_ok) = {
-            let e = explorer.read(cx);
-            (e.is_dual(), e.panes().iter().any(|p| p.tabs.len() > 1))
-        };
-        let t = theme::tokens(cx).clone();
-        let rtl = i18n::is_rtl();
-        // With two panes: the whole pane (not for a pane's only tab). With one: the far half.
-        let zone = |split: bool| {
-            let label = if split {
-                t!("Open side by side")
-            } else {
-                t!("Move the tab here")
-            };
-            let reduce = cx.reduce_motion();
-            let card = div()
-                .id(SharedString::from(format!("pane-drop-{pane}")))
-                .role(Role::Group)
-                .aria_label(label.clone())
-                .absolute()
-                .top_0()
-                .bottom_0()
-                .map(|d| {
-                    if split {
-                        // The far half: the right in English, the left in Arabic.
-                        let d = d.w_1_2();
-                        if rtl { d.left_0() } else { d.right_0() }
-                    } else {
-                        d.left_0().right_0()
-                    }
-                })
-                .m(space(2.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(theme::size::RADIUS_SHEET)
-                .border_1()
-                .border_color(t.stroke)
-                .bg(t.primary.opacity(0.08))
-                .shadow(theme::elevation::raised(cx))
-                .child(
-                    row_start()
-                        .gap(space(1.5))
-                        .px(space(3.))
-                        .py(space(1.5))
-                        .rounded(theme::size::RADIUS_LG)
-                        .border_1()
-                        .border_color(t.stroke)
-                        .bg(t.popover.opacity(0.95))
-                        .text_size(theme::size::SM)
-                        .text_color(t.primary)
-                        .shadow(theme::elevation::floating(cx))
-                        .child(icon(IconName::Columns2).size_4())
-                        .child(label),
-                )
-                .on_drop({
-                    let explorer = explorer.clone();
-                    move |dragged: &DraggedTab, _, cx| {
-                        drop_taken();
-                        let id = dragged.id;
-                        explorer.update(cx, |e, cx| {
-                            if split {
-                                e.split_with_tab(id, cx);
-                            } else {
-                                e.move_tab_to_pane(id, pane, cx);
-                            }
-                        });
-                    }
-                });
-            if reduce {
-                card.into_any_element()
-            } else {
-                card.with_animation(
-                    ("pane-drop-in", pane),
-                    Animation::new(theme::motion::FAST).with_easing(theme::motion::enter),
-                    |el, delta| el.opacity(0.35 + 0.65 * delta),
-                )
-                .into_any_element()
-            }
-        };
-        if dual {
-            if from_len_ok {
-                zone(false)
-            } else {
-                div().into_any_element()
-            }
-        } else {
-            zone(true)
-        }
-    }
-}
-
-/// The tabs of the title bar: one strip for each pane on screen (two in dual-pane view), each with its `+`
-/// button and, in dual-pane view, its pane menu button.
+/// The open tabs: a list, and dual-pane view's second one, each with its `+` button and, in dual-pane view, its pane menu
+/// button.
 pub struct TabStrip {
     explorer: Entity<Explorer>,
-    /// Each pane's strip scroll, by pane.
+    /// Each list's scroll.
     scrolls: Vec<ScrollHandle>,
-    /// Around each pane's + button, to show it while the keyboard is on it (it is hidden otherwise).
+    /// Around each list's + button, to show it while the keyboard is on it (it is hidden otherwise).
     plus_focus: Vec<FocusHandle>,
-    /// Where each pane's menu button sits, so keyboard invocation opens its menu below it.
+    /// Where each pane menu button sits, so keyboard invocation opens its menu below it.
     pane_menu_bounds: Vec<Rc<Cell<Bounds<Pixels>>>>,
-    /// The tab last scrolled into view in each pane, to scroll again only when another becomes active.
+    /// The tab last scrolled into view in each list, to scroll again only when another becomes active.
     scrolled_to: Vec<Option<TabId>>,
     /// Where a dragged tab would drop.
     slot: Option<Slot>,
     /// The tab being dragged and the pointer where the drag began, for pulling it out of the window.
     drag_from: Option<(TabId, Point<Pixels>)>,
+    /// The tab that was in front of the list until the one that is pressed came there.
+    behind: Option<TabId>,
     /// The tab's menu or the pane's, while one is open (one at a time).
     popup: Option<menu::Popup>,
     /// What had the keyboard before the menu took it.
@@ -487,6 +560,17 @@ pub struct TabStrip {
     close_focus: HashMap<TabId, FocusHandle>,
     /// The card a background tab shows when the pointer rests on it: what its folder holds.
     peek: Entity<PeekHost>,
+    /// How tall the second pane's part was when last drawn, the room over it included: given up on the way
+    /// once that pane has closed.
+    beside: Rems,
+    /// The tabs are in a row over the files, and not in a list in the rail.
+    across: bool,
+    /// Where the tabs are that are a part of the sheet under them.
+    joined: JoinedTabs,
+    /// What each list's shown tab goes on with where it is one of those.
+    under: Vec<SheetTop>,
+    /// The places the shown folders are in.
+    places: [KnownPlace; 2],
     _subscriptions: Vec<Subscription>,
 }
 
@@ -507,6 +591,7 @@ impl TabStrip {
             scrolled_to: Vec::new(),
             slot: None,
             drag_from: None,
+            behind: None,
             popup: None,
             popup_focus: None,
             spring: None,
@@ -514,46 +599,48 @@ impl TabStrip {
             focus: HashMap::new(),
             close_focus: HashMap::new(),
             peek,
+            beside: rems(0.),
+            across: is_across(cx),
+            joined: JoinedTabs::default(),
+            under: Vec::new(),
+            places: Default::default(),
             _subscriptions: subscriptions,
         }
     }
 
     /// What to draw, from the explorer; also makes the scroll handles and focus handles it needs.
-    fn collect(&mut self, cx: &mut Context<Self>) -> Vec<PaneData> {
-        let explorer = self.explorer.clone();
-        let (panes, active_pane, data): (Vec<Pane>, usize, HashMap<TabId, TabData>) = {
-            let e = explorer.read(cx);
-            let panes = e.shown_panes().to_vec();
-            let data = panes
-                .iter()
-                .flat_map(|p| p.tabs.iter().copied())
-                .map(|id| (id, tab_data(e, id)))
-                .collect();
-            (panes, e.active_pane(), data)
+    fn collect(&mut self, cx: &mut Context<Self>) -> Vec<ListData> {
+        let lists: Vec<ListData> = {
+            let e = self.explorer.read(cx);
+            let current = e.list_of(e.active_pane());
+            let lists = e.lists().iter().enumerate();
+            let list = |(index, &pane): (usize, &usize)| {
+                let held = e.panes().get(pane)?;
+                Some(ListData {
+                    index,
+                    pane,
+                    active: held.active,
+                    current: pane == current,
+                    side: e.list_side(index),
+                    tabs: held.tabs.iter().map(|&id| tab_data(e, id, cx)).collect(),
+                })
+            };
+            lists.filter_map(list).collect()
         };
-        while self.scrolls.len() < panes.len() {
+        while self.scrolls.len() < lists.len() {
             self.scrolls.push(ScrollHandle::new());
             self.plus_focus.push(cx.focus_handle());
             self.pane_menu_bounds.push(Rc::default());
             self.scrolled_to.push(None);
         }
-        self.focus.retain(|id, _| data.contains_key(id));
-        self.close_focus.retain(|id, _| data.contains_key(id));
-        for id in data.keys() {
-            self.focus.entry(*id).or_insert_with(|| cx.focus_handle());
-            self.close_focus.entry(*id).or_insert_with(|| cx.focus_handle());
+        let tabs: HashSet<TabId> = lists.iter().flat_map(|list| &list.tabs).map(|tab| tab.id).collect();
+        self.focus.retain(|id, _| tabs.contains(id));
+        self.close_focus.retain(|id, _| tabs.contains(id));
+        for id in tabs {
+            self.focus.entry(id).or_insert_with(|| cx.focus_handle());
+            self.close_focus.entry(id).or_insert_with(|| cx.focus_handle());
         }
-        let mut data = data;
-        panes
-            .into_iter()
-            .enumerate()
-            .map(|(index, pane)| PaneData {
-                index,
-                active: pane.active,
-                current: index == active_pane,
-                tabs: pane.tabs.iter().filter_map(|id| data.remove(id)).collect(),
-            })
-            .collect()
+        lists
     }
 
     /// Opens `nodes` as the strip's menu at `at`; what is chosen comes back to [`Self::chose`].
@@ -601,7 +688,7 @@ impl TabStrip {
 
     /// Opens the pane menu below the click (the pane button).
     fn open_pane_menu(&mut self, pane: usize, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        let nodes = pane_menu(self.explorer.read(cx), pane, state::settings(cx).dual_split.is_none());
+        let nodes = pane_menu(self.explorer.read(cx), pane);
         self.open_popup(nodes, t!("Pane"), at, window, cx);
     }
 
@@ -613,10 +700,24 @@ impl TabStrip {
                 explorer.update(cx, |e, cx| e.duplicate_tab(id, cx));
             }
             TabAction::Side(id) => explorer.update(cx, |e, cx| {
+                let in_front = e.lead_of(e.active_tab_id()) == id;
+                if !in_front && !e.is_dual() {
+                    // It joins what is in front instead of having a tab of its own.
+                    let spot = e.spot_beside(e.active_pane());
+                    e.tile_tab(id, &spot, cx);
+                    return;
+                }
                 let location = e.tab(id).map(|t| t.location.clone());
                 let from = e.pane_of(id);
                 if let Some(location) = location {
                     e.open_in_other_pane(location, from, cx).detach();
+                }
+            }),
+            TabAction::Ungroup(id) => explorer.update(cx, |e, cx| e.split_up(id, cx)),
+            TabAction::Pin(id) => sidebar::groups::pin(id, cx),
+            TabAction::Unpin(id) => explorer.update(cx, |e, cx| {
+                if let Some(pin) = e.set_of(id).and_then(|set| set.pin.clone()) {
+                    e.unpin_set(&pin, cx);
                 }
             }),
             TabAction::Move(id) => {
@@ -636,10 +737,31 @@ impl TabStrip {
                     e.open_in_other_pane(location, Some(of), cx).detach();
                 }
             }),
-            TabAction::Even => state::update(cx, |settings| settings.dual_split = None),
+            TabAction::Even => explorer.update(cx, Explorer::even_out),
             TabAction::ClosePane(pane) => {
-                explorer.update(cx, |e, cx| e.close_pane(pane, cx));
+                explorer.update(cx, |e, cx| e.close_side(pane, cx));
             }
+        }
+    }
+
+    /// Tab `id` is pressed: it comes in front at once.
+    fn press(&mut self, id: TabId, cx: &mut Context<Self>) {
+        self.peek.update(cx, PeekHost::hide);
+        let e = self.explorer.read(cx);
+        let front = e
+            .pane_of(id)
+            .and_then(|pane| e.panes().get(pane))
+            .map(|pane| pane.active);
+        self.behind = front.filter(|&front| front != id);
+        self.explorer.update(cx, |e, cx| e.activate_tab(id, cx));
+    }
+
+    /// The press on a tab became a drag, at `position`: the tab that was in front comes back, whose folders the dragged
+    /// one can be tiled with.
+    fn drag_began(&mut self, id: TabId, position: Point<Pixels>, cx: &mut Context<Self>) {
+        self.drag_from = Some((id, position));
+        if let Some(behind) = self.behind.take() {
+            self.explorer.update(cx, |e, cx| e.activate_tab(behind, cx));
         }
     }
 
@@ -655,8 +777,9 @@ impl TabStrip {
         let Some(id) = tab else {
             return;
         };
-        let hidden = !self.explorer.read(cx).shown_panes().iter().any(|p| p.active == id);
-        if !hidden {
+        let e = self.explorer.read(cx);
+        let in_front = |list: &usize| e.panes().get(*list).is_some_and(|pane| pane.active == id);
+        if e.lists().iter().any(in_front) {
             return;
         }
         self.spring_timer = Some(cx.spawn(async move |this, cx| {
@@ -672,13 +795,24 @@ impl TabStrip {
         }));
     }
 
+    /// Folders dropped on a group's tab are opened among its own.
+    fn drop_folders_on(&mut self, group: TabId, folders: &[PathBuf], cx: &mut Context<Self>) {
+        self.spring_to(None, cx);
+        let folders: Vec<Location> = folders.iter().map(Location::from_path).collect();
+        self.explorer.update(cx, |e, cx| {
+            e.activate_tab(group, cx);
+            let spot = e.spot_beside(e.active_pane());
+            e.tile_folders(folders, &spot, cx);
+        });
+    }
+
     /// Files dropped on a tab go into its folder: copied, moved or linked, as the drop says.
     fn drop_files_on(&mut self, dest: Option<&Path>, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
         self.spring_to(None, cx);
         let Some(dest) = dest else {
             return;
         };
-        let Some(action) = crate::drops::action(cx) else {
+        let Some(action) = crate::drops::action(&paths, dest, cx) else {
             return;
         };
         self.explorer.update(cx, |_, cx| {
@@ -686,13 +820,75 @@ impl TabStrip {
         });
     }
 
-    /// A tab dropped on pane `pane`'s strip (`count` tabs): into the gap it was shown for, else at the end.
-    fn drop_tab(&mut self, pane: usize, count: usize, id: TabId, cx: &mut Context<Self>) {
+    /// Where something dropped on list `list` (of `count` tabs) goes: into the gap it was shown for, else at the end.
+    fn take_slot(&mut self, list: usize, count: usize) -> usize {
+        let slot = self.slot.take().filter(|slot| slot.list == list);
+        slot.map_or(count, |slot| slot.index)
+    }
+
+    /// A tab dropped on list `list` (of `count` tabs) goes there.
+    fn drop_tab(&mut self, list: usize, count: usize, id: TabId, cx: &mut Context<Self>) {
         drop_taken();
-        let to = self.slot.filter(|s| s.pane == pane).map_or(count, |s| s.index);
-        self.slot = None;
-        self.explorer.update(cx, |e, cx| e.place_tab(id, pane, to, cx));
+        let to = self.take_slot(list, count);
+        self.explorer.update(cx, |e, cx| {
+            if let Some(&pane) = e.lists().get(list) {
+                e.place_tab(id, pane, to, cx);
+            }
+        });
         cx.notify();
+    }
+
+    /// Has `rail`, which the strip is at the top of, take a pane that is carried to it by its head: its folder has a tab of
+    /// its own there, in the gap of the list that it is held at.
+    #[must_use]
+    pub fn takes_panes(strip: &Entity<Self>, rail: Stateful<Div>) -> Stateful<Div> {
+        let (over, lands) = (strip.downgrade(), strip.downgrade());
+        rail.on_drag_move(move |event: &DragMoveEvent<Carried>, _, cx| {
+            let at = Some(event.event.position).filter(|at| event.bounds.contains(at));
+            let pane = event.drag(cx).pane;
+            over.update(cx, |strip, cx| strip.pane_over(pane, at, cx)).ok();
+        })
+        .on_drop(move |carried: &Carried, _, cx| {
+            lands.update(cx, |strip, cx| strip.drop_pane(carried.pane, cx)).ok();
+        })
+    }
+
+    /// Pane `pane` is carried over the rail at `at`, or somewhere else: the gap it would have is marked.
+    fn pane_over(&mut self, pane: usize, at: Option<Point<Pixels>>, cx: &mut Context<Self>) {
+        let slot = at.zip(self.list_taking(pane, cx)).and_then(|(at, (list, count))| {
+            let index = gap_at(self.across, at, count, self.scrolls.get(list)?);
+            Some(Slot { list, index })
+        });
+        if self.slot != slot {
+            self.slot = slot;
+            cx.notify();
+        }
+    }
+
+    /// A pane was let go of over the rail: its folder has a tab of its own in the gap that was marked.
+    fn drop_pane(&mut self, pane: usize, cx: &mut Context<Self>) {
+        if let Some((list, count)) = self.list_taking(pane, cx) {
+            let to = self.take_slot(list, count);
+            self.explorer.update(cx, |e, cx| e.untile(pane, Some(to), cx));
+        }
+        cx.notify();
+    }
+
+    /// The list that takes pane `pane`, and how many tabs it has: the one with the tab of the group the pane is of.
+    fn list_taking(&self, pane: usize, cx: &App) -> Option<(usize, usize)> {
+        let e = self.explorer.read(cx);
+        let of = e.is_in_set(pane).then_some(e.list_of(pane))?;
+        let list = e.lists().iter().position(|&list| list == of)?;
+        Some((list, e.panes().get(of)?.tabs.len()))
+    }
+
+    /// What is dragged would land in `slot`, or nowhere in list `list`.
+    fn slot_over(&mut self, list: usize, slot: Option<Slot>, cx: &mut Context<Self>) {
+        let new = slot.or_else(|| self.slot.filter(|slot| slot.list != list));
+        if new != self.slot {
+            self.slot = new;
+            cx.notify();
+        }
     }
 
     /// The mouse button went up outside the strip while a tab was dragged: a tab pulled out of the window opens its
@@ -702,8 +898,12 @@ impl TabStrip {
             return;
         };
         let viewport = Bounds::new(point(px(0.), px(0.)), window.viewport_size());
-        // The list runs down the rail: pulled sideways is pulled out of it.
-        let away = (position.x - from.x).abs();
+        // The list runs down the rail: pulled sideways is pulled out of it. Out of a row it is up or down.
+        let away = if self.across {
+            (position.y - from.y).abs()
+        } else {
+            (position.x - from.x).abs()
+        };
         match tear_off_for(viewport.contains(&position), away) {
             TearOff::No => {}
             TearOff::Now => self.tear_off(id, position, window, cx),
@@ -744,18 +944,14 @@ impl TabStrip {
 
     /// A key on a focused tab: Enter and Space show it, the arrows (Home, End) move to and show the next tab
     /// (Down and Up; Right and Left too, in the reading direction, as when the tabs were a strip), Delete closes it.
-    fn key(&mut self, pane: usize, id: TabId, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn key(&mut self, list: usize, id: TabId, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if event.keystroke.modifiers.modified() {
             return;
         }
         let rtl = i18n::is_rtl();
-        let tabs = self
-            .explorer
-            .read(cx)
-            .panes()
-            .get(pane)
-            .map(|p| p.tabs.clone())
-            .unwrap_or_default();
+        let e = self.explorer.read(cx);
+        let held = e.lists().get(list).and_then(|&pane| e.panes().get(pane));
+        let tabs = held.map(|pane| pane.tabs.clone()).unwrap_or_default();
         let here = tabs.iter().position(|&t| t == id).unwrap_or(0);
         let go_to = match event.keystroke.key.as_str() {
             "enter" | "space" => Some(here),
@@ -794,51 +990,149 @@ impl TabStrip {
     }
 }
 
+/// Whether Settings has the tabs in a row over the files.
+fn is_across(cx: &App) -> bool {
+    state::settings(cx).style.tabs.are_over_files()
+}
+
+/// Whether the tab shown is a part of the sheet under the row, as the tab of a paper folder is.
+fn is_joined(cx: &App) -> bool {
+    state::settings(cx).style.tabs == TabsAt::Folder
+}
+
+/// Which of a list's children tab `i` of `count` is. A row that is read from the right has its tabs the other way round,
+/// so that it scrolls as a row from the left does.
+fn child_of(across: bool, i: usize, count: usize) -> usize {
+    if across && i18n::is_rtl() {
+        count.saturating_sub(i + 1)
+    } else {
+        i
+    }
+}
+
+/// The gap of a list of `count` tabs, scrolled as `scroll` is, that `at` is over.
+fn gap_at(across: bool, at: Point<Pixels>, count: usize, scroll: &ScrollHandle) -> usize {
+    let tabs: Vec<Bounds<Pixels>> = (0..count)
+        .filter_map(|i| scroll.bounds_for_item(child_of(across, i, count)))
+        .collect();
+    // These are the tabs' bounds with the list at its start: the pointer's place is found there too.
+    let at = at - scroll.offset();
+    if across {
+        slot_along(at.x, &tabs, i18n::is_rtl())
+    } else {
+        slot_at(at.y, &tabs)
+    }
+}
+
+impl TabStrip {
+    /// Where the tabs are that are a part of the sheet under them, as they are drawn. None where no tab is.
+    #[must_use]
+    pub fn joined(&self, cx: &App) -> Option<JoinedTabs> {
+        is_joined(cx).then(|| self.joined.clone())
+    }
+
+    /// The tabs in a row over the files: each list with its buttons after its last tab, and two lists beside each
+    /// other as their panes are.
+    fn row_of_lists(&mut self, lists: &[ListData], slot: Option<Slot>, t: &Tokens, cx: &mut Context<Self>) -> Div {
+        let mut row = row_start().w_full().gap(space(2.));
+        for data in lists {
+            let index = data.index;
+            if self.scrolled_to[index] != Some(data.active) {
+                self.scrolled_to[index] = Some(data.active);
+                if let Some(at) = data.tabs.iter().position(|d| d.id == data.active) {
+                    self.scrolls[index].scroll_to_item(child_of(true, at, data.tabs.len()));
+                }
+            }
+            row = row.child(self.tab_row(data, lists.len() > 1, slot, t, cx));
+        }
+        row
+    }
+}
+
 impl Render for TabStrip {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _span = crate::perf::span("tab strip");
         let t = theme::tokens(cx).clone();
-        let panes = self.collect(cx);
-        let dual = panes.len() > 1;
+        let lists = self.collect(cx);
+        self.joined.forget();
+        self.under.clear();
+        if is_joined(cx) {
+            let under = lists.iter().zip(&mut self.places);
+            self.under
+                .extend(under.map(|(list, place)| SheetTop::of(list.pane, place, cx)));
+        }
+        if self.across != is_across(cx) {
+            self.across = !self.across;
+            // What was scrolled to is somewhere else now.
+            self.scrolled_to.fill(None);
+        }
+        let dual = lists.len() > 1;
         let dragging = cx.has_active_drag();
         let slot = self.slot.filter(|_| dragging);
         if !dragging {
             self.drag_from = None;
         }
 
-        let mut strips = Vec::with_capacity(panes.len());
-        for pane in &panes {
-            let index = pane.index;
+        // A second pane's list comes under the first one's, and what is under the strip would jump: the list
+        // unfolds, and its room is given up as it goes. `more` is how many lists more than there are the strip
+        // is drawn with, on the way.
+        let across = self.across;
+        let more = settling("tab-strips", lists.len(), !across, window, cx);
+        let mut strips = Vec::with_capacity(lists.len());
+        if across {
+            strips.push(self.row_of_lists(&lists, slot, &t, cx).into_any_element());
+        }
+        for data in lists.iter().filter(|_| !across) {
+            let index = data.index;
             // Another tab became active: keep it in view.
-            if self.scrolled_to[index] != Some(pane.active) {
-                self.scrolled_to[index] = Some(pane.active);
-                if let Some(at) = pane.tabs.iter().position(|d| d.id == pane.active) {
+            if self.scrolled_to[index] != Some(data.active) {
+                self.scrolled_to[index] = Some(data.active);
+                if let Some(at) = data.tabs.iter().position(|d| d.id == data.active) {
                     self.scrolls[index].scroll_to_item(at);
                 }
             }
-            let list = self.tab_list(pane, dual, slot, &t, cx);
+            let list = self.tab_list(data, dual, slot, &t, window, cx);
             let header_group = SharedString::from(format!("tab-section-{index}"));
-            let header = self.pane_header(pane, dual, dragging, header_group.clone(), &t, cx);
+            let header = self.list_header(data, dragging, header_group.clone(), &t, cx);
+            let strip = col()
+                .id(SharedString::from(format!("tab-strip-{index}")))
+                .test_support()
+                .group(header_group)
+                .w_full()
+                .flex_none()
+                .child(header)
+                .child(list);
+            if index == 0 {
+                strips.push(strip.into_any_element());
+                continue;
+            }
+            let rows = data.tabs.len().min(glint_model::num::saturating_usize(MOST_SHOWN));
+            let tall = BETWEEN + HEADER_HEIGHT + TAB_HEIGHT * glint_model::num::nearest_f32(rows);
+            self.beside = tall;
             strips.push(
-                col()
-                    .id(SharedString::from(format!("tab-strip-{index}")))
-                    .group(header_group)
+                div()
                     .w_full()
-                    .child(header)
-                    .child(list),
+                    .flex_none()
+                    .pt(BETWEEN)
+                    // Shown as far as it has unfolded: cut there, not squeezed.
+                    .when(more < 0., |part| part.h(tall * (1. + more)).overflow_hidden())
+                    .child(strip)
+                    .into_any_element(),
             );
         }
+        // The second pane has closed: the room its list had, as far as it is still to give up.
+        let closing = (!dual && more > 0.).then(|| div().w_full().flex_none().h(self.beside * more));
 
         let menu = self.popup.as_ref().map(menu::Popup::element);
         col()
             .id("tab-strip")
+            .test_support()
             .w_full()
             .flex_none()
-            .gap(space(1.))
             // Where a tab's drag began, and where it ended if that was outside the lists.
             .on_drag_move(cx.listener(|this, event: &DragMoveEvent<DraggedTab>, _, cx| {
                 if this.drag_from.is_none() {
-                    this.drag_from = Some((event.drag(cx).id, event.event.position));
+                    this.drag_began(event.drag(cx).id, event.event.position, cx);
                 }
             }))
             .on_mouse_up_out(
@@ -846,6 +1140,7 @@ impl Render for TabStrip {
                 cx.listener(|this, event: &MouseUpEvent, window, cx| this.released(event.position, window, cx)),
             )
             .children(strips)
+            .children(closing)
             .children(menu)
             .child(self.peek.clone())
     }
@@ -859,29 +1154,57 @@ fn key_of(action: &dyn Action) -> Option<SharedString> {
         .map(|binding| crate::components::menus::key_text(binding.keys).into())
 }
 
-/// The tab's menu: duplicate, show beside, move, close, close the others, reopen. Built when it opens, so what can't
-/// apply is left out, and what can't now (the last tab's close) is grey.
+/// The tab's menu: duplicate, show beside, move, close, close the others, reopen; and for a group, give its folders tabs
+/// of their own and keep it in the sidebar. Built when it opens, so what can't apply is left out, and what can't now (the
+/// last tab's close) is grey.
 fn tab_menu(e: &Explorer, id: TabId) -> Vec<Node> {
     let dual = e.is_dual();
     let pane = e.pane_of(id);
     let tabs = pane.and_then(|p| e.panes().get(p)).map_or(0, |p| p.tabs.len());
-    let has_path = e.tab(id).is_some();
+    let group = e.set_of(id);
+    // A group has no one folder to show elsewhere, and in front it is what others are shown beside.
+    let in_front = e.lead_of(e.active_tab_id()) == id;
+    let beside = e.tab(id).is_some() && (group.is_none() || !in_front && !dual);
     let side = if dual {
         t!("Open in the other pane")
     } else {
         t!("Open side by side")
     };
-    let mut close = Entry::pick(t!("Close tab"), IconName::X, TabAction::Close(id)).disabled(tabs < 2 && !dual);
-    close.hint = key_of(&crate::actions::CloseTab);
+    let close = if group.is_some() {
+        t!("Close group")
+    } else {
+        t!("Close tab")
+    };
+    let mut close = Entry::pick(close, IconName::X, TabAction::Close(id)).disabled(tabs < 2 && !dual);
+    // Ctrl+W closes one folder of a group.
+    close.hint = key_of(&crate::actions::CloseTab).filter(|_| group.is_none());
     let mut reopen =
         Entry::pick(t!("Reopen closed tab"), IconName::RotateCcw, TabAction::Reopen).disabled(!e.can_reopen_tab());
     reopen.hint = key_of(&crate::actions::ReopenClosedTab);
+    let pin = group.map(|group| {
+        if group.pin.is_some() {
+            Entry::pick(t!("Unpin group"), IconName::PinOff, TabAction::Unpin(id))
+        } else {
+            Entry::pick(t!("Pin group"), IconName::Pin, TabAction::Pin(id))
+        }
+    });
+    let duplicate = if group.is_some() {
+        t!("Duplicate group")
+    } else {
+        t!("Duplicate tab")
+    };
     vec![
-        Some(Entry::pick(t!("Duplicate tab"), IconName::Copy, TabAction::Duplicate(id)).node()),
-        has_path
+        pin.map(Entry::node),
+        group
+            .is_some()
+            .then(|| Entry::pick(t!("Ungroup"), IconName::Rows3, TabAction::Ungroup(id)))
+            .map(Entry::node),
+        group.is_some().then_some(Node::Separator),
+        Some(Entry::pick(duplicate, IconName::Copy, TabAction::Duplicate(id)).node()),
+        beside
             .then(|| Entry::pick(side, IconName::Columns2, TabAction::Side(id)))
             .map(Entry::node),
-        // Moving to the other pane is for two panes (and a pane with another tab to keep).
+        // Moving to the other pane is for two lists (and one with another tab to keep).
         dual.then(|| {
             Entry::pick(
                 t!("Move to the other pane"),
@@ -906,12 +1229,12 @@ fn tab_menu(e: &Explorer, id: TabId) -> Vec<Node> {
 
 /// A pane's menu: swap, show this folder in the other pane, bring the other pane's folder here, even out the panes,
 /// close the pane.
-fn pane_menu(e: &Explorer, pane: usize, even: bool) -> Vec<Node> {
-    let other = 1 - pane.min(1);
-    let folder = |of: usize| e.pane_tab(of).is_some_and(|t| !t.is_this_pc());
+fn pane_menu(e: &Explorer, pane: usize) -> Vec<Node> {
+    let folder = |of: &usize| e.pane_tab(*of).is_some_and(|t| !t.is_this_pc());
+    let other = e.other_pane(pane).filter(folder);
     vec![
         Some(Entry::pick(t!("Swap panes"), IconName::ArrowLeftRight, TabAction::Swap).node()),
-        folder(pane)
+        folder(&pane)
             .then(|| {
                 Entry::pick(
                     t!("Show this folder in the other pane"),
@@ -920,8 +1243,8 @@ fn pane_menu(e: &Explorer, pane: usize, even: bool) -> Vec<Node> {
                 )
             })
             .map(Entry::node),
-        folder(other)
-            .then(|| {
+        other
+            .map(|other| {
                 Entry::pick(
                     t!("Open the other pane's folder here"),
                     IconName::FolderInput,
@@ -931,7 +1254,7 @@ fn pane_menu(e: &Explorer, pane: usize, even: bool) -> Vec<Node> {
             .map(Entry::node),
         Some(Node::Separator),
         // Already even: nothing to do, so no row.
-        (!even)
+        e.is_uneven()
             .then(|| Entry::pick(t!("Even out the panes"), IconName::Columns2, TabAction::Even))
             .map(Entry::node),
         Some(Entry::pick(t!("Close this pane"), IconName::X, TabAction::ClosePane(pane)).node()),

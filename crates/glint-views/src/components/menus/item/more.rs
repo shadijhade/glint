@@ -2,7 +2,8 @@
 
 use super::{
     Command, Entry, Facts, IconName, MenuEvent, Node, Task, can_backdrop, closed_note, is_archive_file, is_browsable,
-    is_recycled, marks_menu, on_a_drive, open_in_menu, path_text, quick, read_only_note, separator, shell_menu_fits, t,
+    is_recycled, marks_menu, on_a_drive, open_in_menu, path_text, quick, read_only_note, separator, shared_note,
+    shell_menu_fits, t,
 };
 use crate::components::menus::{NoCleanup, why_not_clean_up};
 use glint_model::location::Location;
@@ -89,6 +90,16 @@ impl Facts<'_> {
                 .node(),
             ));
         }
+        if let Some(e) = one.filter(|e| can_backdrop(e)) {
+            more.push(Some(
+                Entry::ask(
+                    t!("Make a theme of its colors"),
+                    IconName::SwatchBook,
+                    MenuEvent::ThemeFromPicture { path: e.path.clone() },
+                )
+                .node(),
+            ));
+        }
     }
 
     /// Where to see the item: Quick Look, a new window, File Explorer and its earlier versions.
@@ -158,16 +169,17 @@ impl Facts<'_> {
             one,
             ref paths,
             fixed,
+            kept,
             folder_one,
             ..
         } = *self;
         if let Some(e) = one.filter(|_| !fixed && !c.data.openers.is_empty()) {
             more.push(Some(open_in_menu(&e.path, &c.data)));
         }
-        if !fixed {
+        if !kept {
             more.push(Some(marks_menu(paths, &c.data)));
         }
-        if one.is_some() && !c.find && !fixed {
+        if one.is_some() && !c.find && !kept {
             more.push(Some(
                 Entry::ask(
                     t!("Rename items in this folder…"),
@@ -178,7 +190,7 @@ impl Facts<'_> {
                 .node(),
             ));
         }
-        if one.is_some() && !fixed {
+        if one.is_some() && !kept {
             more.push(quick::rename_as_menu(targets, &c.data));
         }
         if let Some(e) = folder_one.filter(|_| !fixed) {
@@ -248,6 +260,7 @@ impl Facts<'_> {
             one,
             ref archived,
             closed,
+            server,
             ..
         } = *self;
         if one.is_some() && archived.is_none() {
@@ -272,6 +285,9 @@ impl Facts<'_> {
         }
         if closed {
             m.push(Some(closed_note()));
+        }
+        if let Some(server) = server {
+            m.push(Some(shared_note(server)));
         }
     }
 }

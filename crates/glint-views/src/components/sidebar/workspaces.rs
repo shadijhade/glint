@@ -9,12 +9,14 @@
 use super::Sidebar;
 use crate::components::menus::{Entry, Node};
 use crate::components::tab_strip::menu as tab_menu;
+use crate::dialogs::{cancel_button, last_line};
 use crate::explorer::explorer;
 use crate::kit::prelude::*;
 use crate::notices::kept::{self, Change};
 use crate::persistence::{self, NotChanged};
 use crate::{state, t, theme};
 use glint_model::store::{Workspace, WorkspaceNotSaved};
+use glint_model::style::TabsAt;
 use std::rc::Rc;
 
 /// One workspace as the menus and the palette list it.
@@ -394,25 +396,14 @@ impl Render for NameDialog {
                     .text_size(theme::size::XS)
                     .text_color(color)
                     .child(line)
-            }))
-            .child(
-                row_start()
-                    .justify_end()
-                    .gap(space(2.))
-                    .child(
-                        Button::new("workspace-cancel")
-                            .ghost()
-                            .label(t!("Cancel"))
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        Button::new("workspace-ok")
-                            .primary()
-                            .label(self.ok.clone())
-                            .disabled(!self.allowed(cx))
-                            .on_click(cx.listener(|this, _, window, cx| this.accept(window, cx))),
-                    ),
-            )
+            })).child(last_line([
+                cancel_button("workspace-cancel"),
+                Button::new("workspace-ok")
+                    .primary()
+                    .label(self.ok.clone())
+                    .disabled(!self.allowed(cx))
+                    .on_click(cx.listener(|this, _, window, cx| this.accept(window, cx))),
+            ]))
     }
 }
 
@@ -472,16 +463,13 @@ impl Sidebar {
                 this.open_workspaces_menu(at, window, cx);
             }))
             .child(measure)
-            .child(
-                icon(IconName::Layers)
-                    .size_4()
-                    .flex_none()
-                    .text_color(if active.is_some() {
-                        t.primary
-                    } else {
-                        t.muted_foreground
-                    }),
-            )
+            .child(crate::art::emblem(
+                crate::art::Emblem::Workspaces,
+                theme::rem_size(cx) * 1.125,
+                t.primary,
+                active.is_some(),
+                cx,
+            ))
             .child(div().flex_1().min_w_0().truncate().child(isolate(shown)))
             .child(
                 icon(IconName::ChevronsUpDown)
@@ -507,12 +495,13 @@ impl Sidebar {
                 },
             )
         });
+        // The line is between these places and the tabs over them. With the tabs over the files there is nothing to part.
+        let under_tabs = state::settings(cx).style.tabs == TabsAt::Sidebar;
         div()
             .w_full()
-            .pt(space(1.5))
-            .mt(space(0.5))
-            .border_t_1()
-            .border_color(t.stroke)
+            .when(under_tabs, |place| {
+                place.pt(space(1.5)).mt(space(0.5)).border_t_1().border_color(t.stroke)
+            })
             .pb(space(1.))
             .child(button)
     }

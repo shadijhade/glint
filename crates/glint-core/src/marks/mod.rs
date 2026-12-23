@@ -37,7 +37,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, RwLock};
 
-/// The labels of this PC, handed over by the interface (Settings → Files → Labels); None until it does.
+/// The labels of this PC, handed over by the interface (Settings → Labels); None until it does.
 static LABELS: RwLock<Option<Vec<Label>>> = RwLock::new(None);
 
 /// Tells core the PC's labels, so a write settles a 0.16 color tag into the label it is shown as.
@@ -321,8 +321,9 @@ impl Batch {
     ///
     /// # Errors
     ///
-    /// `NotMarked::Drive` for a drive's root, `Beside` when the item's marks aren't known, `TooManyTags` or
-    /// `LongComment` past a cap, or why the item's streams refused the write where no later home may keep it.
+    /// `NotMarked::Drive` for a drive's root, `Share` for a whole share, `Beside` when the item's marks aren't known,
+    /// `TooManyTags` or `LongComment` past a cap, or why the item's streams refused the write where no later home may
+    /// keep it.
     fn place(
         &mut self,
         i: usize,
@@ -333,7 +334,7 @@ impl Batch {
         w: &World<'_>,
     ) -> Result<(Marks, Home), NotMarked> {
         let Some((folder, name)) = split(path) else {
-            return Err(NotMarked::Drive);
+            return Err(NotMarked::root(Path::new(path)));
         };
         let real = real_path(path);
         if let Some(error) = &found.unread
@@ -1479,11 +1480,13 @@ mod tests {
     }
 
     #[test]
-    fn a_drive_itself_cannot_be_marked() {
+    fn a_drive_or_a_share_itself_cannot_be_marked() {
         let dir = folder();
         let l = ledger_in(&dir);
-        let out = set(&[&"C:\\".to_string()], &label("Red"), &world(&l, &none));
+        let [drive, share] = ["C:\\", "\\\\nas\\photos"].map(String::from);
+        let out = set(&[&drive, &share], &label("Red"), &world(&l, &none));
         assert_eq!(out[0].after, Err(NotMarked::Drive));
+        assert_eq!(out[1].after, Err(NotMarked::Share));
         assert!(read("C:\\").is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }

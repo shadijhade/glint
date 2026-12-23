@@ -11,11 +11,12 @@ use crate::components::preview::markdown::{Document, MarkdownPreview};
 use crate::components::preview::sources::{TEXT_BYTES, read_text};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
-use crate::{i18n, state, t, theme};
+use crate::{state, t, theme};
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::entries::{FileEntry, is_locked, is_online_only};
 use glint_model::markdown::markdown_title;
 use gpui_kit::Task;
+use gpui_kit::base::{SignedDuration, Transition, transition};
 
 /// The names a folder's README goes by, in the order one is picked.
 const README_NAMES: [&str; 5] = [
@@ -154,28 +155,30 @@ impl ReadmeCard {
         cx.notify();
     }
 
+    /// What a click on the toggle does now.
+    fn tip(cx: &App) -> SharedString {
+        if state::settings(cx).folder.readme_open {
+            t!("Fold the README")
+        } else {
+            t!("Show the README")
+        }
+    }
+
     /// The always-visible line: the toggle with the README's name and title, and the button that hides READMEs.
     fn header(&self, open: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let title = self.title().filter(|title| !title.is_empty()).cloned();
         let name = self.entry.name.clone();
-        let tip = if open {
-            t!("Fold the README")
-        } else {
-            t!("Show the README")
-        };
 
-        let chevron = if open {
-            IconName::ChevronDown
-        } else if i18n::is_rtl() {
-            IconName::ChevronLeft
-        } else {
-            IconName::ChevronRight
-        };
+        let chevron =
+            div()
+                .flex_none()
+                .text_color(t.muted_foreground)
+                .child(fold_arrow("readme-turn", open, rems(0.875)));
         let toggle = row_start()
             .id("readme-toggle")
             .role(Role::Button)
             .aria_label(t!("README: {name}", name = name.clone()))
-            .aria_description(tip.clone())
+            .aria_description(Self::tip(cx))
             .aria_expanded(open)
             .test_support()
             .tab_index(0)
@@ -189,9 +192,11 @@ impl ReadmeCard {
             .cursor_pointer()
             .hover(|style| style.text_color(t.foreground))
             .focus_visible(|style| style.bg(t.accent))
-            .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
+            // Worded when it comes up: one that was on its way when the click came would offer what the click
+            // has just done.
+            .tooltip(|window, cx| tooltip(Self::tip(cx), window, cx))
             .on_click(cx.listener(|_, _, _, cx| Self::toggle(cx)))
-            .child(icon(chevron).size_3p5().flex_none().text_color(t.muted_foreground))
+            .child(chevron)
             .child(icon(IconName::BookOpen).size_3p5().flex_none().text_color(t.primary))
             .child(div().flex_none().font_weight(FontWeight::MEDIUM).child(isolate(name)))
             .children(title.map(|title| {
@@ -237,16 +242,23 @@ impl Render for ReadmeCard {
         }
         // It opens to a share of the window: the document scrolls inside it.
         let height = (window.viewport_size().height * 0.4).max(space_px(10., cx));
+        // How much of that it has. It opens and folds over a moment, and the files under the card are pushed
+        // down as it comes and follow it back: they don't jump its height in one frame. A card first drawn
+        // open is open.
+        let unfolded = transition("readme-unfolded", if open { 1. } else { 0. }, unfolding(), window, cx);
         let header = self.header(open, &t, cx);
         let document = match &self.load {
-            Load::Shown { view: Some(view), .. } if open => Some(
+            Load::Shown { view: Some(view), .. } if unfolded > 0. => Some(
                 div()
                     .id("readme-document")
-                    .h(height)
+                    .test_support()
+                    .h((height * unfolded).round())
                     .min_h_0()
                     .overflow_hidden()
                     .bg(t.card)
-                    .child(view.clone()),
+                    // As tall as it is once open, all the way: the document is drawn out from under the
+                    // card's line, and isn't laid out again for every height its box has on the way.
+                    .child(div().h(height).child(view.clone())),
             ),
             _ => None,
         };
@@ -264,6 +276,15 @@ impl Render for ReadmeCard {
             .children(document)
             .into_any_element()
     }
+}
+
+/// How the document's box opens and folds: as things move between two places, and a frame in already, so that
+/// the frame after the click shows it.
+fn unfolding() -> Transition {
+    let slowed = theme::motion::slowed();
+    Transition::new(theme::motion::BASE.mul_f32(slowed))
+        .delay(SignedDuration::negative(theme::motion::HEAD_START.mul_f32(slowed)))
+        .ease(theme::motion::glide)
 }
 
 /// `n` rems in pixels at the text-size setting.

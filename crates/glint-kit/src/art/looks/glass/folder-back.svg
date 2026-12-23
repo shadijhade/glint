@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<defs>
+<linearGradient id="b" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="46"><stop offset="0" stop-color="@COLOR"/><stop offset=".24" stop-color="@DEEP"/><stop offset="1" stop-color="@DARK"/></linearGradient>
+<linearGradient id="t" gradientUnits="userSpaceOnUse" x1="7" y1="8" x2="17" y2="17"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".42" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity=".1"/></linearGradient>
+<clipPath id="c"><path d="M0 0H48V24.1H0Z"/></clipPath>
+</defs>
+<path d="M6 14C6 10.16 8.16 8 12 8H17.2C19.6 8 20.9 8.6 22.3 10.1L23.4 11.3C24.5 12.5 25.6 13 27.4 13H36C39.84 13 42 15.16 42 19V18.4C42 21 40.6 21.4 40.6 24.1H7.4C7.4 21.4 6 21 6 18.4Z" fill="url(#b)"/>
+<g clip-path="url(#c)">
+<path d="M6.35 14C6.35 10.38 8.38 8.35 12 8.35H17.2C19.6 8.35 20.69 8.95 22.09 10.45L23.19 11.65C24.39 12.85 25.6 13.35 27.4 13.35H36C39.62 13.35 41.65 15.38 41.65 19V18.4C41.65 21 40.25 21.4 40.25 24.1H7.75C7.75 21.4 6.35 21 6.35 18.4" fill="none" stroke="url(#t)" stroke-width=".7"/>
+</g>
+</svg>

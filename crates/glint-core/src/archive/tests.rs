@@ -396,6 +396,24 @@ fn copies_a_selection_out_with_its_folders() {
 }
 
 #[test]
+fn a_file_for_a_program_to_open_is_a_read_only_copy_that_stays() {
+    let dir = scratch("program");
+    let zip = dir.join("a.zip");
+    write_zip(&zip, &[("in/a.txt", b"A")], zip::CompressionMethod::Stored);
+    let channel = Channel::new(|_| Ok(()));
+    let paths = [format!("{}\\in\\a.txt", text(&zip))];
+    let staged = stage(&paths, StagePurpose::Program, &AtomicBool::new(false), &channel).unwrap();
+    let copy = Path::new(&staged.paths[0]);
+    assert_eq!(fs::read_to_string(copy).unwrap(), "A");
+    assert!(fs::metadata(copy).unwrap().permissions().readonly());
+    // Beside the ones for the clipboard, and not among this run's own, which go when Glint closes.
+    let folder = Path::new(&staged.folder);
+    assert!(folder.parent().is_some_and(|out| out.ends_with("out")), "{folder:?}");
+    extract::remove_tree(folder);
+    assert!(!folder.exists());
+}
+
+#[test]
 fn a_copy_for_other_apps_clears_those_of_an_hour_ago_that_are_off_the_clipboard() {
     use glint_win::clipboard::{Clipboard, testing::with_own_clipboard};
     use std::os::windows::fs::OpenOptionsExt;

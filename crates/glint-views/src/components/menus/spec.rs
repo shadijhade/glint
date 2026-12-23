@@ -14,6 +14,7 @@ use crate::i18n;
 use crate::kit::prelude::*;
 use glint_model::file_types::Kind;
 use glint_model::location::Location;
+use glint_model::mosaic::Arrangement;
 use std::any::Any;
 use std::fmt::Debug;
 use std::path::PathBuf;
@@ -159,6 +160,8 @@ pub struct Entry {
     pub tone: Option<u32>,
     /// How deep it is under the rows before it, from 0, in a menu that is an outline: it is indented by that.
     pub level: Option<usize>,
+    /// A way to lay so many panes out, drawn in small in the icon's place.
+    pub arranged: Option<(Arrangement, usize)>,
 }
 
 impl Entry {
@@ -179,6 +182,7 @@ impl Entry {
             why_not: None,
             tone: None,
             level: None,
+            arranged: None,
         }
     }
 
@@ -291,6 +295,13 @@ impl Entry {
     #[must_use]
     pub fn at_level(mut self, level: usize) -> Entry {
         self.level = Some(level);
+        self
+    }
+
+    /// Drawn with `panes` panes laid out as `how` says.
+    #[must_use]
+    pub fn arranged(mut self, how: Arrangement, panes: usize) -> Entry {
+        self.arranged = Some((how, panes));
         self
     }
 
@@ -501,8 +512,10 @@ pub enum Task {
     Navigate(Location),
     /// Opens each in a new tab.
     OpenInNewTabs(Vec<Location>),
-    /// Opens a folder in the pane beside the one the menu is for, turning on two panes if need be.
+    /// Opens a folder in the other pane than the one the menu is for, of those on screen.
     OpenInOtherPane { path: Location, from: usize },
+    /// Tiles the folders beside the pane the menu is for, in the same tab.
+    OpenSideBySide { paths: Vec<Location>, from: usize },
     /// Puts text on the clipboard and says "Copied path" or "Copied paths".
     CopyText { text: String, paths: usize },
     /// Pins a folder to the sidebar, or unpins it.
@@ -511,6 +524,11 @@ pub enum Task {
     NamePin(Location),
     /// Puts a pinned place where another one is in the sidebar ("Move up in sidebar", "Move down in sidebar").
     MovePin { place: Location, target: Location },
+    /// Puts a pinned place in another section of the sidebar ("Move to Quick access", "Move to Pinned").
+    PutPin {
+        place: Location,
+        section: glint_model::sidebar::SidebarSection,
+    },
     /// Hides a place Glint put in the sidebar ("Hide from sidebar"), with Undo.
     HideInSidebar(glint_model::sidebar::SidebarPart),
     /// Reads the drives again: This PC's Refresh.

@@ -37,7 +37,7 @@ impl Shown {
 pub fn shown_in(pane: usize, cx: &App) -> Option<Shown> {
     let explorer = explorer::explorer(cx);
     let explorer = explorer.read(cx);
-    if pane >= explorer.shown_panes().len() {
+    if !explorer.is_on_screen(pane) {
         return None;
     }
     let tab = explorer.pane_tab(pane)?;

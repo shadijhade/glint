@@ -1,4 +1,4 @@
-//! The quick names' rows (Settings → Files → Quick renames and folders): "Rename as", the items renamed by a saved
+//! The quick names' rows (Settings → Right-click menu → Quick renames and folders): "Rename as", the items renamed by a saved
 //! pattern in one press, and New's quick folders, a folder made by a saved name in one press. Each row is named by
 //! what it makes, so it says what one press does.
 

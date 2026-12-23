@@ -838,7 +838,7 @@ fn growth_colors_show_what_grew_and_the_days_picker_maps_again(cx: &mut TestAppC
     let before = env.fake.asked().len();
     env.visual.update(|window, cx| {
         window.render_frame(cx);
-        window.click(("disk-usage-days", 30usize), cx);
+        window.click("disk-usage-days-2", cx);
     });
     env.settle();
     assert_eq!(env.visual.update(|_, cx| crate::state::settings(cx).growth_days), 30);
@@ -905,6 +905,28 @@ fn stop_ends_a_slow_measurement_and_measure_again_runs_it_again(cx: &mut TestApp
     env.wait_drawn();
     assert_eq!(fake.asked().len(), 2);
     assert!(env.run().is_some_and(|r| r.current().is_some()));
+}
+
+#[gpui_kit::test]
+fn the_status_line_is_read_from_the_right_in_arabic_after_the_engines_name(cx: &mut TestAppContext) {
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    let fake = Fake::with(vec![data_map(UsageEngine::Pdu)]);
+    fake.hold("C:\\data");
+    let mut env = setup(cx, false, fake.clone());
+    let tab = env.tab;
+    env.visual.update(|_, cx| set(cx, tab, true));
+    env.settle();
+    let said =
+        |env: &mut Env| speaking(Language::Ar, || env.visual.update(|_, cx| status(cx, tab))).expect("a status line");
+    let measuring = said(&mut env);
+    fake.release("C:\\data");
+    env.wait_drawn();
+    let measured = said(&mut env);
+    assert!(measuring.busy && !measured.busy);
+    for line in [measuring, measured] {
+        assert!(line.text.starts_with("\u{200F}pdu · "), "{:?}", line.text);
+    }
 }
 
 #[gpui_kit::test]
@@ -1122,6 +1144,19 @@ fn free_up_space_and_the_instant_search_buttons_ask_the_window(cx: &mut TestAppC
             DiskUsageEvent::EnableInstantSearch
         ]
     );
+}
+
+/// A portable copy can't change the service it uses, so its map has no button for that.
+#[gpui_kit::test]
+fn a_portable_copys_map_has_no_button_for_instant_search(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
+    let mut old = data_map(UsageEngine::Pdu);
+    old.service_too_old = true;
+    let mut env = setup(cx, false, Fake::with(vec![old]));
+    env.show_map();
+    assert_eq!(env.role_of("Free up space"), Some(Role::Button));
+    assert_eq!(env.role_of("Update instant search"), None);
 }
 
 /// A run on `folder` showing `map`, as the model keeps it.
@@ -1346,14 +1381,9 @@ impl Dragging {
                     paths: self.files.clone(),
                     x,
                     y,
-                    effect: DropEffect::Copy,
                 }
             } else {
-                DropEvent::Over {
-                    x,
-                    y,
-                    effect: DropEffect::Copy,
-                }
+                DropEvent::Over { x, y }
             };
             drops::dispatch(event, &self.answers, window, cx);
             window.render_frame(cx);
@@ -1370,7 +1400,7 @@ impl Dragging {
                     paths: self.files.clone(),
                     x,
                     y,
-                    effect,
+                    drag: testing::drag_for(effect),
                 },
                 &self.answers,
                 window,
@@ -1384,7 +1414,7 @@ impl Dragging {
 #[gpui_kit::test]
 fn files_dropped_on_the_map_go_into_the_folder_mapped(cx: &mut TestAppContext) {
     use crate::explorer::FileOp;
-    use crate::platform::dragdrop::Answer;
+    use crate::platform::dragdrop::{Answer, DropPlace};
     let _guard = testing::lock();
     let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
     env.show_map();
@@ -1399,10 +1429,8 @@ fn files_dropped_on_the_map_go_into_the_folder_mapped(cx: &mut TestAppContext) {
     let Answer::Accept(under) = files.over(&mut env, on_a_tile, true) else {
         panic!("the map takes files")
     };
-    assert_eq!(
-        (under.name.as_str(), under.copy.as_str(), under.always_move),
-        ("data", "Copy to %1", false)
-    );
+    assert_eq!((under.name.as_str(), under.copy.as_str()), ("data", "Copy to %1"));
+    assert_eq!(under.place, DropPlace::Folder { drive: "C:".into() });
     assert!(env.view.read_with(&env.visual, |v, _| v.drop_over));
     assert!(env.has_id("disk-usage-drop"));
     files.drop_at(&mut env, on_a_tile, DropEffect::Copy);

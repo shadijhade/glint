@@ -20,7 +20,10 @@ use std::path::Path;
 
 /// The catalogs src/i18n.rs's `Language` names. One that's missing becomes an empty table (all English), so the
 /// crate still builds; a file not listed here is left out until its language joins.
-const KNOWN: &[&str] = &["zh-CN", "de", "ar", "ru", "es", "tr", "pl", "he"];
+const KNOWN: &[&str] = &["zh-CN", "de", "ar", "ru", "es", "tr", "pl", "pt-BR", "he"];
+
+/// Those of them that are written right to left, as src/i18n.rs's `is_rtl` has it.
+const RIGHT_TO_LEFT: &[&str] = &["ar", "he"];
 
 fn main() {
     let locales = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../locales");
@@ -61,7 +64,7 @@ fn main() {
         }
         let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("locales/{name}: {e}"));
         let catalog = po::parse(&text).unwrap_or_else(|e| panic!("locales/{name}, {e}"));
-        let (kept, left_out) = po::usable(catalog);
+        let (kept, left_out) = po::usable(catalog, RIGHT_TO_LEFT.contains(&code.as_str()));
         rejected.extend(left_out.into_iter().map(|r| (name.clone(), r)));
         let _ = writeln!(
             out,

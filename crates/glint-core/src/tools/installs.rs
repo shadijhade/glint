@@ -98,7 +98,7 @@ impl Installs {
 }
 
 /// Installs or updates a tool (or puts a bundled one back): from the tool's own release, else, when that can't be
-/// had, with winget.
+/// had, with winget (not in a portable copy).
 ///
 /// # Errors
 ///
@@ -128,9 +128,10 @@ pub(crate) async fn install(
     // about: slow, now and then a prompt, a newer version than Glint knows, and a copy on PATH that the one Glint
     // downloaded earlier stood in front of, so Update never ended. winget is tried only when the release can't be
     // had (a network that blocks GitHub), and never over a copy Glint downloaded, which would still stand in front.
+    // Never by a portable copy: it would install the tool on the PC, where nobody looks for it once the copy has gone.
     let downloaded = spawn_blocking(move || matches!(proc::locate(tool.exe), Some((_, Origin::Downloaded)))).await?;
     let mut ways: Vec<Option<PathBuf>> = vec![None];
-    if !tool.bundled && !downloaded && !tool.winget.is_empty() {
+    if !tool.bundled && !downloaded && !tool.winget.is_empty() && !crate::portable::is_portable() {
         ways.extend(winget().map(Some));
     }
     let mut failed = Vec::new();

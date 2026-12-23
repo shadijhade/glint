@@ -763,7 +763,15 @@ impl<M: InputModeKind> TextElement<M> {
 
     /// Set the placeholder text of the input field.
     pub(super) fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
-        self.placeholder = placeholder.into();
+        let placeholder = placeholder.into();
+        // Glint: one that begins right to left is a right-to-left line (an embedding around it): a name or an ellipsis
+        // at its end is at the left.
+        let from_right = crate::text::utils::first_strong_rtl(&placeholder) == Some(true);
+        self.placeholder = if from_right {
+            format!("\u{202B}{placeholder}\u{202C}").into()
+        } else {
+            placeholder
+        };
         self
     }
 

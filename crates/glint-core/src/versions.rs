@@ -154,7 +154,7 @@ impl Drop for Ended {
 /// When `path` can't be resolved, isn't on a drive that has shadow copies, or the task fails.
 pub async fn previous_versions(path: String) -> Result<Vec<Version>, Error> {
     spawn_blocking(move || {
-        let path = crate::fsx::normalize(&path)?;
+        let path = crate::fsx::normalize_exact(&path)?;
         let (drive, rest) = path
             .split_at_checked(2)
             .filter(|(drive, _)| drive.ends_with(':'))
@@ -478,6 +478,9 @@ fn digest(path: &Path) -> String {
     hasher.finalize().to_hex().chars().take(16).collect()
 }
 
+/// The folder in the temp folder that versions are copied to.
+pub(crate) const COPIES: &str = "Previous versions";
+
 /// Where a version is copied to be read: under the temp folder, in a folder of its own per shadow copy and
 /// item, so two files of one name in different folders never share a staged copy.
 ///
@@ -486,9 +489,9 @@ fn digest(path: &Path) -> String {
 /// [`Error::NoName`] when `path` has no file name.
 fn staged(text: &str, path: &Path) -> Result<PathBuf, Error> {
     let name = path.file_name().ok_or(Error::NoName)?;
-    Ok(std::env::temp_dir()
-        .join("Glint")
-        .join("Previous versions")
+    Ok(crate::host::PathResolver
+        .temp_dir()
+        .join(COPIES)
         .join(format!("{}-{}", stamp(text), digest(path)))
         .join(name))
 }

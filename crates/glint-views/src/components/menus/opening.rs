@@ -336,7 +336,7 @@ impl MenuHost {
         };
         let mut ctx = self.folder_ctx(&folder, cx);
         ctx.view = Some(view);
-        let nodes = folder_menu(&folder, true, &ctx);
+        let nodes = Self::fitted(folder_menu(&folder, true, &ctx), false, cx);
         // The tab may have gone to another folder while the menu waited.
         let follow = Self::folder_shown(pane, cx).map(|path| FolderHead {
             entry: dated.filter(|entry| same_item(&entry.path, Path::new(&path))),
@@ -387,7 +387,7 @@ impl MenuHost {
         let pane = try_explorer(cx).map_or(0, |e| e.read(cx).active_pane());
         let mut ctx = self.folder_ctx(folder, cx);
         ctx.seat = seat;
-        let nodes = folder_menu(folder, false, &ctx);
+        let nodes = Self::fitted(folder_menu(folder, false, &ctx), false, cx);
         // The title names the folder by its text.
         let nodes = Self::folder_nodes(nodes, Self::folder_title(&folder.text(), cx), None, None, cx);
         let label = t!("Folder menu");
@@ -502,15 +502,12 @@ impl MenuHost {
             ctx.find = tab.find.is_some();
             ctx.archive = tab.archive().cloned();
         }
-        ctx.dual = ex.is_dual();
-        if ctx.dual {
+        ctx.split = ex.is_split();
+        ctx.tiles = !ex.is_dual();
+        if ctx.split {
             const MOST_TO_PAIR: usize = 64;
-            let other = ex
-                .panes()
-                .get(1usize.saturating_sub(ex.active_pane()).min(1))
-                .filter(|_| ex.panes().len() > 1)
-                .and_then(|p| ex.tab(p.active));
-            if let Some(tab) = other {
+            let other = ex.other_pane(ex.active_pane());
+            if let Some(tab) = other.and_then(|other| ex.pane_tab(other)) {
                 if tab.ready
                     && tab.location.is_folder_path()
                     && tab.find.is_none()
@@ -552,6 +549,7 @@ impl MenuHost {
         };
         ctx.files_on_clipboard = aware::try_shared(cx)
             .is_some_and(|aware| matches!(aware.read(cx).clip(), glint_model::aware::Clip::Files { .. }));
+        ctx.beside = try_explorer(cx).map(|e| e.read(cx).active_pane());
         // What Undo would take back, said in the menu's Undo.
         ctx.data.undo = try_explorer(cx).and_then(|e| e.read(cx).next_undo().map(|(_, what)| what.clone()));
         ctx.data.read_quick(cx);

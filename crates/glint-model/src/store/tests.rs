@@ -147,6 +147,52 @@ fn a_pinned_place_takes_the_place_of_another_and_both_stay_pinned() {
 }
 
 #[test]
+fn a_pinned_place_put_in_quick_access_is_kept_there_until_it_is_put_back_or_unpinned() {
+    use crate::sidebar::SidebarSection::{Network, Pinned, QuickAccess};
+    let [a, b, share] = ["C:\\a", "C:\\b", r"\\nas\photos"].map(Location::parse);
+    let mut state = AppState::default();
+    for place in [&a, &b, &share] {
+        state.toggle_pin(place);
+    }
+    assert!(!persisted_json(&state).unwrap().contains("quickPins"));
+    assert_eq!(
+        [&a, &b, &share].map(|p| state.pin_section(p)),
+        [Pinned, Pinned, Network]
+    );
+
+    // Last there, or before another one, wherever the two were in the list.
+    state.put_pin(&a, QuickAccess, None);
+    assert_eq!(state.pinned, [b.clone(), share.clone(), a.clone()]);
+    state.put_pin(&share, QuickAccess, Some(&a));
+    state.put_pin(&b, QuickAccess, Some(&a));
+    assert_eq!(state.pinned, [share.clone(), b.clone(), a.clone()]);
+    assert_eq!([&a, &b, &share].map(|p| state.pin_section(p)), [QuickAccess; 3]);
+    let json = persisted_json(&state).unwrap();
+    assert!(
+        json.contains(r#""quickPins":["C:\\a","C:\\b","\\\\nas\\photos"]"#),
+        "{json}"
+    );
+    assert_eq!(load_persisted(&json), state);
+
+    // Out of there, each goes home, whichever section is named.
+    state.put_pin(&share, Pinned, None);
+    state.put_pin(&b, Pinned, None);
+    assert_eq!([&share, &b].map(|p| state.pin_section(p)), [Network, Pinned]);
+
+    // Unpinned, it is forgotten that it was there, and what isn't pinned is put nowhere.
+    state.toggle_pin(&a);
+    state.toggle_pin(&a);
+    assert_eq!(state.pin_section(&a), Pinned);
+    state.put_pin(&Location::parse("C:\\d"), QuickAccess, None);
+    assert!(state.quick_pins.is_empty());
+    let unpinned_since = r#"{"state":{"pinned":["D:\\Work"],"quickPins":["D:\\Work","D:\\Gone"]},"version":0}"#;
+    assert_eq!(
+        load_persisted(unpinned_since).quick_pins,
+        [r"D:\Work".to_string()].into()
+    );
+}
+
+#[test]
 fn the_order_of_the_sidebar_is_kept_once_a_section_was_moved() {
     use crate::sidebar::SidebarSection;
     let mut state = AppState::default();
@@ -199,6 +245,17 @@ fn what_the_list_the_tiles_quick_look_and_the_panes_show_is_kept_once_it_was_cho
 }
 
 #[test]
+fn the_sidebars_cloud_drives_are_off_and_kept_once_they_were_chosen() {
+    let mut state = AppState::default();
+    assert!(!state.settings.clouds.in_sidebar);
+    assert!(!persisted_json(&state).unwrap().contains("sidebarClouds"));
+    state.settings.clouds.in_sidebar = true;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""sidebarClouds":true"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn hiding_the_tray_icon_is_kept_once_it_was_chosen() {
     let mut state = AppState::default();
     assert!(!persisted_json(&state).unwrap().contains("hideTrayIcon"));
@@ -227,9 +284,9 @@ fn what_text_is_written_in_is_kept_once_it_was_chosen() {
     assert!(!json.contains("textWeight") && !json.contains(r#""font""#) && !json.contains("codeFont"));
     let s = &mut state.settings;
     (s.font_size, s.text_weight) = (FontSize::ExtraLarge, TextWeight::Semibold);
-    (s.font, s.code_font) = ("Georgia".into(), "Consolas".into());
+    (s.font, s.head_font, s.code_font) = ("Georgia".into(), "Impact".into(), "Consolas".into());
     let json = persisted_json(&state).unwrap();
-    let text = r#""fontSize":"extralarge","textWeight":"semibold","font":"Georgia","codeFont":"Consolas","#;
+    let text = r#""fontSize":"extralarge","textWeight":"semibold","font":"Georgia","headFont":"Impact","codeFont":"Consolas","#;
     assert!(json.contains(text), "{json}");
     assert_eq!(load_persisted(&json), state);
     // Each weight is heavier than the one before it, and none is more than bold.
@@ -358,11 +415,13 @@ fn optional_fields_round_trip_and_stay_out_when_unset() {
     state.session = Some(Session {
         dual: true,
         active_pane: 1,
+        mosaic: None,
         panes: vec![SessionPane {
             paths: vec![place("C:\\")],
             active: 0,
             views: None,
             tiles: None,
+            sets: None,
         }],
     });
     let json = persisted_json(&state).unwrap();
@@ -380,6 +439,7 @@ fn a_tabs_own_tile_size_round_trips_and_stays_out_while_no_tab_has_one() {
         active: 0,
         views: Some(vec![ViewMode::Grid, ViewMode::Grid]),
         tiles: Some(vec![None, Some(TileSize::Huge)]),
+        sets: None,
     };
     let json = serde_json::to_string(&pane).unwrap();
     assert!(json.contains(r#""tiles":[null,"huge"]"#), "{json}");
@@ -792,6 +852,7 @@ fn layout(paths: &[&str], dual_split: Option<f64>) -> Workspace {
         session: Session {
             dual: paths.len() > 1,
             active_pane: 0,
+            mosaic: None,
             panes: paths
                 .iter()
                 .map(|p| SessionPane {
@@ -799,6 +860,7 @@ fn layout(paths: &[&str], dual_split: Option<f64>) -> Workspace {
                     active: 0,
                     views: Some(vec![ViewMode::Grid]),
                     tiles: None,
+                    sets: None,
                 })
                 .collect(),
         },
@@ -993,11 +1055,13 @@ fn paths_that_are_not_valid_unicode_are_saved_and_loaded_whole() {
     let session = Session {
         dual: false,
         active_pane: 0,
+        mosaic: None,
         panes: vec![SessionPane {
             paths: vec![folder.clone(), other.clone()],
             active: 1,
             views: None,
             tiles: None,
+            sets: None,
         }],
     };
     s.session = Some(session.clone());

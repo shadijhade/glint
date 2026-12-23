@@ -1,7 +1,9 @@
 //! The grid's "Search subfolders too" button under a filter that matches nothing.
 
 use super::*;
+use crate::explorer::Choosing;
 use crate::explorer::fake::FindCall;
+use glint_model::file_dialog::FileKind;
 
 fn filtered(env: &mut Env, filter: &str) {
     let explorer = env.explorer.clone();
@@ -41,6 +43,23 @@ fn a_filter_that_hides_every_tile_offers_to_search_subfolders(cx: &mut TestAppCo
         ("inner", ["C:\\x".to_string()].as_slice())
     );
     assert_eq!(env.tile_names(), ["inner.txt"]);
+}
+
+#[gpui_kit::test]
+fn beside_a_programs_dialog_the_grid_says_that_the_files_are_of_other_kinds(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = disk(0);
+    let mut env = env(cx, &disk, plain());
+    let explorer = env.explorer.clone();
+    let music = FileKind::typed("*.mp3").expect("a pattern");
+    env.visual
+        .update(|_, cx| explorer.update(cx, |e, cx| e.set_choosing(Choosing::Files(music), cx)));
+    assert_eq!(env.tile_names(), ["docs"], "the way to a file goes through the folders");
+    filtered(&mut env, "a.jpg");
+    env.visual.update(|window, _| {
+        assert_eq!(window.find_by_label("No files of this kind").role(), Some(Role::Status));
+        assert_eq!(window.find_by_label("Show every file").role(), Some(Role::Button));
+    });
 }
 
 #[gpui_kit::test]

@@ -13,7 +13,7 @@
 use super::draw::{Command, title_gap};
 use super::order::Movable;
 use super::rows::{Edit, Place, Row};
-use super::{ROW_PAD, Sidebar, hidden, ring, row_name};
+use super::{Sidebar, hidden, ring, row_name, row_pad};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use gpui_kit::Toggled;
@@ -33,6 +33,7 @@ impl Sidebar {
     pub(super) fn set_editing(&mut self, editing: bool, cx: &mut Context<Self>) {
         if self.editing != editing {
             self.editing = editing;
+            self.switched += 1;
             self.refresh(cx);
             cx.notify();
         }
@@ -144,7 +145,7 @@ impl Sidebar {
                 let row = row
                     .gap(space(gap))
                     .px(space(sides))
-                    .py(space(ROW_PAD))
+                    .py(row_pad())
                     .when(place.gutter && !tile, |row| row.ps(6.))
                     .child(faded(self.picture(place, t, cx)))
                     .child(faded(words))
@@ -171,7 +172,7 @@ impl Sidebar {
     }
 
     fn picture(&self, place: &Place, t: &Tokens, cx: &App) -> Div {
-        self.glyph_art(&place.glyph, theme::rem_size(cx) * 1.125, t, cx)
+        self.glyph_art(place, theme::rem_size(cx) * 1.125, false, t, cx)
     }
 
     /// The last row of the edit, while there is something to put back.

@@ -4,6 +4,7 @@ use super::rows::tag_search;
 use super::tree::{SubfolderSource, core_subfolders};
 use crate::dialogs::action_run::CoreError;
 use crate::{core_bridge, t};
+use glint_core::fsx::CloudDrive;
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -37,6 +38,10 @@ pub(super) type MarksSource = Arc<
 pub(super) type TaggedSource =
     Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<Vec<String>, CoreError>> + Send>> + Send + Sync>;
 
+/// The cloud drives with a folder on this PC.
+pub(super) type CloudsSource =
+    Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Result<Vec<CloudDrive>, CoreError>> + Send>> + Send + Sync>;
+
 /// The most paths a tag's menu works on.
 pub(super) const MOST_TAGGED: usize = 100_000;
 
@@ -53,6 +58,8 @@ pub struct Sources {
     pub marks: MarksSource,
     /// What has a tag (its menu's *Rename everywhere…* and *Take off every file…*).
     pub tagged: TaggedSource,
+    /// The cloud drives, asked for only while they are wanted in the sidebar.
+    pub clouds: CloudsSource,
 }
 
 impl Sources {
@@ -89,6 +96,7 @@ impl Sources {
             }),
             // Needs the app handle, which `Sidebar::new` gives it ([`Sources::core_tagged`]).
             tagged: Arc::new(|_| Box::pin(async { Err(CoreError::SearchNotReady) })),
+            clouds: Arc::new(|| Box::pin(async { glint_core::fsx::cloud_drives().await.map_err(CoreError::failed) })),
         }
     }
 

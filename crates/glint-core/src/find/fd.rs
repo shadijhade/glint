@@ -1,10 +1,12 @@
 //! fd's part of a search: the arguments a query becomes, and fd run over the folders the index doesn't cover.
 
 use super::{Error, FindOptions, Out};
-use crate::fsx::entry_for_path;
+use crate::fsx::{Entry, entry_for_path, shares_at};
 use crate::proc::{self, Slot};
+use glint_index::query::NameMatcher;
 use glint_model::marks::Wanted;
-use glint_query::{Kind, Query, parse, without_marks};
+use glint_model::paths::into_text;
+use glint_query::{Item, Kind, Query, fold, parse, without_marks};
 use std::io::{BufRead, BufReader, Read};
 use std::path::Path;
 use std::process::{Child, Stdio};
@@ -122,6 +124,58 @@ pub(super) fn fd_side(query: &str) -> (String, Wanted) {
     }
     let rest = without_marks(query);
     (if rest.trim().is_empty() { "*".to_string() } else { rest }, wanted)
+}
+
+/// `roots` as fd can open them, and what is found on the way. A server on its own (`\\nas`) is no folder on a disk, so
+/// what it shares is searched in its place; the shares that `query` matches are found themselves, as any root's folders are.
+///
+/// # Errors
+///
+/// When Windows doesn't sign in to a server or can't list what it shares, or the query can't be parsed.
+pub(super) fn openable(
+    roots: Vec<String>,
+    query: &str,
+    options: &FindOptions,
+) -> Result<(Vec<String>, Vec<Entry>), Error> {
+    let (mut opened, mut found) = (Vec::with_capacity(roots.len()), Vec::new());
+    for root in roots {
+        let Some(shared) = shares_at(&root, options.hidden, &options.exclude) else {
+            opened.push(root);
+            continue;
+        };
+        let shared = shared.map_err(Error::Shares)?;
+        opened.extend(shared.iter().filter_map(|share| share.path.as_ref()).map(into_text));
+        found.extend(matching(shared, query)?);
+    }
+    Ok((opened, found))
+}
+
+/// The shares that `query` finds by their own names. A server doesn't say when it last changed a share, so none is found
+/// by its date.
+///
+/// # Errors
+///
+/// When the query can't be parsed.
+pub(super) fn matching(mut shares: Vec<Entry>, query: &str) -> Result<Vec<Entry>, Error> {
+    let Query { names, filters } = parse(query)?;
+    let (matcher, age) = (NameMatcher::from_terms(names), filters.age());
+    if age.min.is_some() || age.max.is_some() {
+        return Ok(Vec::new());
+    }
+    shares.retain(|share| {
+        let (name, path) = (into_text(&share.name), share.path.as_ref().map(into_text));
+        let (folded, path) = (fold(&name), fold(&path.unwrap_or_default()));
+        let folded = Some(folded.as_bytes());
+        matcher.matches_in(name.as_bytes(), folded, path.as_bytes())
+            && filters.accepts(Item {
+                name: name.as_bytes(),
+                folded,
+                kind: Kind::Folder,
+                size: None,
+                age_secs: 0,
+            })
+    });
+    Ok(shares)
 }
 
 /// Searches `roots` with fd, streaming what it finds. Returns whether it hit `options.max_results`. fd isn't

@@ -117,9 +117,10 @@ pub fn init_with(cx: &mut App, housekeeping: bool) {
     })
     .detach();
 
-    // At quit, the engine finishes its archive work.
+    // At quit, the engine finishes its archive work, and a portable copy's temp folder goes.
     cx.on_app_quit(|_| async {
         glint_core::archive::finish();
+        glint_core::portable::clear_temp(crate::platform::secondary::is_secondary());
     })
     .detach();
 
@@ -141,7 +142,7 @@ fn register_states(app: &AppHandle) {
 }
 
 /// What start-up sets up that is not a window: crash reports, the tools folder, secrets' app name, the thumbnail
-/// workers and the sweeps of what earlier runs left behind.
+/// workers and, in the main Glint, the sweeps of what earlier runs left behind.
 fn start_housekeeping(app: &AppHandle) {
     // `glint_core::startup::begin` ran already, before GPUI (glint-ui's `run`).
     if let Ok(data) = app.path().app_local_data_dir() {
@@ -150,6 +151,10 @@ fn start_housekeeping(app: &AppHandle) {
     }
     glint_core::remote::init("Glint");
     app.state::<glint_core::thumbs::Thumbs>().warm_up();
+    // A second window starts while others run: its sweep would take the copies that they have just handed to a program.
+    if crate::platform::secondary::is_secondary() {
+        return;
+    }
     // Entries that run an exe that's gone are repaired or removed (verbs.rs). Release builds only: a build
     // run from a target folder must not rewrite the registry entries of the installed copy.
     if !cfg!(debug_assertions) {

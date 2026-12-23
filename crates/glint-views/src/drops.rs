@@ -1,33 +1,114 @@
 //! Files dragged over a Glint window from File Explorer or another app, handed to GPUI as its own file drops
 //! (`ExternalPaths`), so a view takes them with GPUI's element listeners: `drag_over` to highlight the place under the
 //! pointer, `on_drag_move` to say what a drop there would do ([`answer`]), and `on_drop` to take the files ([`action`]
-//! says what the drop does). Glint's drop target (`platform::dragdrop`) decides the effect (copy by default, Shift
-//! moves, Alt links) and shows Windows' cursor and drag picture; this module turns its events into GPUI's, and
-//! carries the view's answer back.
+//! says what the drop does, by File Explorer's rule). Glint's drop target (`platform::dragdrop`) shows Windows' cursor and
+//! drag picture; this module turns its events into GPUI's, and carries the view's answer back.
 
 use crate::explorer::DropAction;
-use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent, Under};
+use crate::platform::dragdrop::{
+    Answer, DropAnswers, DropEffect, DropEvent, DropPlace, Under, drive_of_all, effect_for,
+};
 use crate::t;
+use glint_win::window::drop::Drag;
 use gpui_kit::{
-    App, Context, DragMoveEvent, ExternalPaths, FileDropEvent, Global, Hsla, PlatformInput, StyleRefinement, Styled,
-    Window, point, px,
+    App, AppContext as _, Bounds, Context, DragMoveEvent, ExternalPaths, FileDropEvent, Global, Hsla, Pixels,
+    PlatformInput, StyleRefinement, Styled, Window, point, px,
 };
 use std::cell::Cell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-/// The drag in progress over a window: what a drop would do, and where the views' answers go.
+/// The drag in progress over a window: where the views' answers go, and how the files were dragged once they are dropped.
 struct Drops {
     answers: DropAnswers,
-    effect: DropEffect,
+    dropped: Option<Drag>,
 }
 
 impl Global for Drops {}
 
-/// What the drop being made does with its files: copy, move or link them (from the keys held and what the source
-/// allows). `None` only outside a drop: a refused drop isn't handed over, so a view's `on_drop` always has one.
-pub fn action(cx: &App) -> Option<DropAction> {
-    match cx.try_global::<Drops>()?.effect {
+/// The most folders that are opened side by side at once.
+pub(crate) const MOST_FOLDERS: usize = 8;
+
+/// The folders that are dragged over a window now, while they are all that is.
+#[derive(Default)]
+struct FolderDrag {
+    /// Which drag it is, to know the one a look at the disk was for.
+    serial: usize,
+    folders: Vec<PathBuf>,
+    /// Where something over the lists takes the folders, which the lists then leave alone.
+    covered: Option<Bounds<Pixels>>,
+}
+
+impl Global for FolderDrag {}
+
+/// The folders being dragged over a window from File Explorer, another app or a list of Glint's: empty when anything
+/// else is dragged with them, and until the disk has said that they are folders.
+pub fn folders(cx: &App) -> &[PathBuf] {
+    cx.try_global::<FolderDrag>()
+        .map(|drag| drag.folders.as_slice())
+        .unwrap_or_default()
+}
+
+/// Has `bounds` of the window take the folders that are dragged, over whatever list is under it (None: nothing does).
+pub fn cover(bounds: Option<Bounds<Pixels>>, cx: &mut App) {
+    if cx.has_global::<FolderDrag>() {
+        cx.global_mut::<FolderDrag>().covered = bounds;
+    }
+}
+
+/// Whether the files that are dragged are over the element that hears `event`, with nothing over it there that takes
+/// them ([`cover`]): only then does it light and answer.
+#[must_use]
+pub fn are_over(event: &DragMoveEvent<ExternalPaths>, cx: &App) -> bool {
+    let at = event.event.position;
+    let covered = cx.try_global::<FolderDrag>().and_then(|drag| drag.covered);
+    event.bounds.contains(&at) && !covered.is_some_and(|bounds| bounds.contains(&at))
+}
+
+/// A drag of `files` has come over a window: whether they are folders is found out off the UI thread, as a share that is
+/// asleep can take its time to say.
+fn look_for_folders(files: &[PathBuf], cx: &mut App) {
+    let serial = cx.default_global::<FolderDrag>().serial.wrapping_add(1);
+    cx.set_global(FolderDrag {
+        serial,
+        ..FolderDrag::default()
+    });
+    if files.is_empty() || files.len() > MOST_FOLDERS {
+        return;
+    }
+    let files = files.to_vec();
+    let looking = cx.background_spawn(async move { files.iter().all(|path| path.is_dir()).then_some(files) });
+    cx.spawn(async move |cx| {
+        let Some(folders) = looking.await else {
+            return;
+        };
+        cx.update(|cx| {
+            let now = cx.default_global::<FolderDrag>();
+            if now.serial == serial {
+                now.folders = folders;
+                cx.refresh_windows();
+            }
+        });
+    })
+    .detach();
+}
+
+/// The drag has left the window, or was dropped.
+fn forget_folders(cx: &mut App) {
+    let over = cx.default_global::<FolderDrag>();
+    over.serial = over.serial.wrapping_add(1);
+    over.covered = None;
+    if !std::mem::take(&mut over.folders).is_empty() {
+        cx.refresh_windows();
+    }
+}
+
+/// What the drop being made does with `files` in the folder `dest`: copy, move or link them. It is worked out for the
+/// folder that takes them, as the dragged picture may still be of the place the pointer was over just before. `None`
+/// only outside a drop: a refused drop isn't handed over, so a view's `on_drop` always has one.
+pub fn action(files: &[PathBuf], dest: &Path, cx: &App) -> Option<DropAction> {
+    let drag = cx.try_global::<Drops>()?.dropped?;
+    match effect_for(&drag, drive_of_all(files).as_deref(), &DropPlace::of(dest)) {
         DropEffect::None => None,
         DropEffect::Copy => Some(DropAction::Copy),
         DropEffect::Move => Some(DropAction::Move),
@@ -59,52 +140,51 @@ pub fn dragged(event: &DragMoveEvent<ExternalPaths>) -> &[PathBuf] {
 pub fn dispatch(event: DropEvent, answers: &DropAnswers, window: &mut Window, cx: &mut App) {
     let at = |x: f32, y: f32| point(px(x), px(y));
     let input = match event {
-        DropEvent::Enter { paths, x, y, effect } => {
+        DropEvent::Enter { paths, x, y } => {
             cx.set_global(Drops {
                 answers: answers.clone(),
-                effect,
+                dropped: None,
             });
             answers.set(Answer::Refuse);
+            look_for_folders(&paths, cx);
             let paths = ExternalPaths(paths.into_iter().collect());
             FileDropEvent::Entered {
                 position: at(x, y),
                 paths,
             }
         }
-        DropEvent::Over { x, y, effect } => {
-            if cx.has_global::<Drops>() {
-                cx.global_mut::<Drops>().effect = effect;
-            }
+        DropEvent::Over { x, y } => {
             // Only the view under the pointer answers; anywhere else takes nothing.
             answers.set(Answer::Refuse);
             FileDropEvent::Pending { position: at(x, y) }
         }
-        DropEvent::Leave => FileDropEvent::Exited,
-        DropEvent::Drop { x, y, effect, .. } => {
-            // Only a drop that was taken where it landed is handed over.
-            if effect != DropEffect::None {
-                if cx.has_global::<Drops>() {
-                    cx.global_mut::<Drops>().effect = effect;
-                }
-                window.dispatch_event(
-                    PlatformInput::FileDrop(FileDropEvent::Submit { position: at(x, y) }),
-                    cx,
-                );
+        DropEvent::Leave => {
+            forget_folders(cx);
+            FileDropEvent::Exited
+        }
+        DropEvent::Drop { x, y, drag, .. } => {
+            if cx.has_global::<Drops>() {
+                cx.global_mut::<Drops>().dropped = Some(drag);
             }
+            window.dispatch_event(
+                PlatformInput::FileDrop(FileDropEvent::Submit { position: at(x, y) }),
+                cx,
+            );
+            forget_folders(cx);
             FileDropEvent::Exited
         }
     };
     window.dispatch_event(PlatformInput::FileDrop(input), cx);
 }
 
-/// What the dragged picture says for a drop into the folder called `name`: "Copy to Documents", "Move to
-/// Documents". `always_move`: the Recycle Bin, where every drop moves.
-pub fn into_folder(name: impl Into<String>, always_move: bool) -> Under {
+/// What the dragged picture says for a drop into the folder `dest`, called `name`: "Copy to Documents", "Move to
+/// Documents".
+pub fn into_folder(name: impl Into<String>, dest: &Path) -> Under {
     Under {
         name: name.into(),
         copy: t!("Copy to %1").to_string(),
         moves: t!("Move to %1").to_string(),
-        always_move,
+        place: DropPlace::of(dest),
     }
 }
 
@@ -161,38 +241,48 @@ impl Lit {
 mod tests {
     use super::*;
     use crate::kit::prelude::*;
-    use crate::platform::dragdrop::Under;
-    use crate::testing;
+    use crate::testing::{self, drag_for, plain_drag};
     use gpui_kit::test::TestWindowExt as _;
-    use gpui_kit::{DragMoveEvent, TestAppContext};
+    use gpui_kit::{DragMoveEvent, TestAppContext, VisualTestContext};
+    use std::path::Path;
 
-    /// A view that takes drops over its whole area and answers for them, as the file list will.
+    /// The folders of a [`Target`]'s two halves.
+    const FOLDERS: [&str; 2] = [r"C:\Docs", r"D:\Docs"];
+
+    /// A view that takes drops into a folder on C: over its left half and into one on D: over its right half, and answers
+    /// for them, as two rows of the sidebar do.
     struct Target {
-        dropped: Vec<(Vec<PathBuf>, Option<DropAction>)>,
+        dropped: Vec<(Vec<PathBuf>, &'static str, Option<DropAction>)>,
     }
 
     impl Render for Target {
         fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            div()
-                .id("target")
-                .size_full()
-                .on_drag_move::<ExternalPaths>(cx.listener(|_, event: &DragMoveEvent<ExternalPaths>, _, cx| {
-                    if event.bounds.contains(&event.event.position) {
-                        answer(
-                            cx,
-                            Answer::Accept(Under {
-                                name: "here".into(),
-                                copy: "Copy to %1".into(),
-                                moves: "Move to %1".into(),
-                                always_move: false,
-                            }),
-                        );
-                    }
-                }))
-                .on_drop::<ExternalPaths>(cx.listener(|this, drop: &ExternalPaths, _, cx| {
-                    this.dropped.push((drop.paths().to_vec(), action(cx)));
-                }))
+            let halves = FOLDERS.map(|folder| {
+                div()
+                    .id(folder)
+                    .flex_1()
+                    .on_drag_move::<ExternalPaths>(cx.listener(
+                        move |_, event: &DragMoveEvent<ExternalPaths>, _, cx| {
+                            if event.bounds.contains(&event.event.position) {
+                                answer(cx, Answer::Accept(into_folder(folder, Path::new(folder))));
+                            }
+                        },
+                    ))
+                    .on_drop::<ExternalPaths>(cx.listener(move |this, drop: &ExternalPaths, _, cx| {
+                        let action = action(drop.paths(), Path::new(folder), cx);
+                        this.dropped.push((drop.paths().to_vec(), folder, action));
+                    }))
+            });
+            div().flex().size_full().children(halves)
         }
+    }
+
+    /// A window with a [`Target`], drawn once.
+    fn target(cx: &mut TestAppContext) -> (VisualTestContext, Entity<Target>) {
+        cx.update(testing::init);
+        let (mut visual, view) = testing::open_window(cx, |_, cx| cx.new(|_| Target { dropped: Vec::new() }));
+        visual.update(Window::render_frame);
+        (visual, view)
     }
 
     #[gpui_kit::test]
@@ -209,12 +299,10 @@ mod tests {
 
     fn a_drop_reaches_the_view(cx: &mut TestAppContext, key_first: bool) {
         let _guard = testing::lock();
-        cx.update(testing::init);
-        let (mut visual, view) = testing::open_window(cx, |_, cx| cx.new(|_| Target { dropped: Vec::new() }));
+        let (mut visual, view) = target(cx);
         let answers = DropAnswers::default();
         let files = vec![PathBuf::from(r"C:\Work.txt"), PathBuf::from(r"C:\Work\ملف.txt")];
         visual.update(|window, cx| {
-            window.render_frame(cx);
             if key_first {
                 // Any key press: GPUI then treats the input as keyboard, and hover is off until the mouse moves.
                 window.press("a", cx);
@@ -225,25 +313,15 @@ mod tests {
                     paths: files.clone(),
                     x: 50.,
                     y: 50.,
-                    effect: DropEffect::Copy,
                 },
                 &answers,
                 window,
                 cx,
             );
-            dispatch(
-                DropEvent::Over {
-                    x: 60.,
-                    y: 60.,
-                    effect: DropEffect::Move,
-                },
-                &answers,
-                window,
-                cx,
-            );
+            dispatch(DropEvent::Over { x: 60., y: 60. }, &answers, window, cx);
         });
         assert!(
-            matches!(answers.get(), Answer::Accept(_)),
+            matches!(answers.get(), Answer::Accept(under) if under.name == FOLDERS[0]),
             "the view under the pointer answered"
         );
         visual.update(|window, cx| {
@@ -252,7 +330,7 @@ mod tests {
                     paths: files.clone(),
                     x: 60.,
                     y: 60.,
-                    effect: DropEffect::Move,
+                    drag: plain_drag(),
                 },
                 &answers,
                 window,
@@ -261,29 +339,48 @@ mod tests {
         });
         visual.run_until_parked();
         let dropped = visual.update(|_, cx| view.read(cx).dropped.clone());
-        assert_eq!(dropped, vec![(files, Some(DropAction::Move))]);
+        assert_eq!(dropped, vec![(files, FOLDERS[0], Some(DropAction::Move))]);
+    }
+
+    /// The target can answer Windows with what it was told of the place the pointer has just left: the files of C:
+    /// would then move to D:.
+    #[gpui_kit::test]
+    fn a_drop_does_what_the_folder_that_takes_it_says_not_the_place_passed_before(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (mut visual, view) = target(cx);
+        let answers = DropAnswers::default();
+        let files = vec![PathBuf::from(r"C:\Work.txt")];
+        visual.update(|window, cx| {
+            let (width, y) = (f32::from(window.viewport_size().width), 50.);
+            let paths = files.clone();
+            dispatch(DropEvent::Enter { paths, x: 50., y }, &answers, window, cx);
+            assert!(matches!(answers.get(), Answer::Accept(under) if under.name == FOLDERS[0]));
+            let (paths, x) = (files.clone(), width - 50.);
+            let drag = plain_drag();
+            dispatch(DropEvent::Drop { paths, x, y, drag }, &answers, window, cx);
+        });
+        visual.run_until_parked();
+        let dropped = visual.update(|_, cx| view.read(cx).dropped.clone());
+        assert_eq!(dropped, vec![(files, FOLDERS[1], Some(DropAction::Copy))]);
     }
 
     #[gpui_kit::test]
-    fn the_drop_targets_effect_is_the_action_a_view_takes(cx: &mut TestAppContext) {
-        assert_eq!(cx.update(|cx| action(cx)), None, "no drag yet");
-        let actions = [DropEffect::None, DropEffect::Copy, DropEffect::Move, DropEffect::Link].map(|effect| {
+    fn the_keys_held_at_the_drop_are_the_action_a_view_takes(cx: &mut TestAppContext) {
+        let files = [PathBuf::from(r"C:\Work.txt")];
+        let into = Path::new(FOLDERS[1]);
+        assert_eq!(cx.update(|cx| action(&files, into, cx)), None, "no drag yet");
+        let actions = [DropEffect::Copy, DropEffect::Move, DropEffect::Link].map(|effect| {
             cx.update(|cx| {
                 cx.set_global(Drops {
                     answers: DropAnswers::default(),
-                    effect,
+                    dropped: Some(drag_for(effect)),
                 });
-                action(cx)
+                action(&files, into, cx)
             })
         });
         assert_eq!(
             actions,
-            [
-                None,
-                Some(DropAction::Copy),
-                Some(DropAction::Move),
-                Some(DropAction::Link)
-            ]
+            [DropAction::Copy, DropAction::Move, DropAction::Link].map(Some)
         );
     }
 }

@@ -64,6 +64,13 @@ pub enum Event {
     CopyQueue(Vec<crate::queue::JobView>),
     /// The Gallery read the dates of more of its pictures (`gallery.rs`).
     GalleryDated,
+    /// A Glint that stood in for another program's file dialog has something to remember (`file_dialog.rs`).
+    FileDialog {
+        /// The program, as the settings name it.
+        program: String,
+        /// What it said.
+        said: crate::file_dialog::Said,
+    },
 }
 
 type EventSink = dyn Fn(Event) + Send + Sync;
@@ -146,7 +153,8 @@ impl<T: Send + Sync + 'static> Clone for State<'_, T> {
 }
 
 /// Where the app's folders are on Windows, named for [`identifier`] (`IDENTIFIER`, or the Store copy's), as
-/// copies before 0.10 made them.
+/// copies before 0.10 made them. A portable copy has one folder, beside its program, in place of the two
+/// ([`crate::portable`]): no file has the same name in both.
 #[derive(Debug)]
 pub struct PathResolver;
 
@@ -159,21 +167,42 @@ impl PathResolver {
     fn known(var: &'static str) -> Result<PathBuf> {
         std::env::var_os(var).map(PathBuf::from).ok_or(Error::Unset(var))
     }
-    /// %APPDATA%\com.shado.shadui-ripgrep
+    /// %APPDATA%\com.shado.shadui-ripgrep, or a portable copy's own.
     ///
     /// # Errors
     ///
     /// When `APPDATA` isn't set.
     pub fn app_data_dir(&self) -> Result<PathBuf> {
-        Ok(Self::known("APPDATA")?.join(identifier()))
+        Self::beside_program_or("APPDATA")
     }
-    /// %LOCALAPPDATA%\com.shado.shadui-ripgrep
+    /// %LOCALAPPDATA%\com.shado.shadui-ripgrep, or a portable copy's own.
     ///
     /// # Errors
     ///
     /// When `LOCALAPPDATA` isn't set.
     pub fn app_local_data_dir(&self) -> Result<PathBuf> {
-        Ok(Self::known("LOCALAPPDATA")?.join(identifier()))
+        Self::beside_program_or("LOCALAPPDATA")
+    }
+    /// The data folder of a portable copy, or the one named for the app in the folder that `var` names.
+    ///
+    /// # Errors
+    ///
+    /// When `var` is needed and isn't set.
+    fn beside_program_or(var: &'static str) -> Result<PathBuf> {
+        match crate::portable::data() {
+            Some(data) => Ok(data.to_path_buf()),
+            None => Ok(Self::known(var)?.join(identifier())),
+        }
+    }
+    /// %TEMP%\Glint, for what is unpacked, converted or drawn to be looked at. A portable copy's is one of its own, so
+    /// that it can go with the copy ([`crate::portable::clear_temp`]), and so that neither Glint clears away what the
+    /// other has handed to a program.
+    #[must_use]
+    pub fn temp_dir(&self) -> PathBuf {
+        std::env::temp_dir().join(match crate::portable::name() {
+            Some(name) => format!("Glint {name}"),
+            None => "Glint".to_owned(),
+        })
     }
 }
 

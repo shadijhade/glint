@@ -68,6 +68,12 @@ pub trait Previewer: Render {
         false
     }
 
+    /// Goes on by so many seconds in what it plays, or back by them below zero (Ctrl and the arrows in Quick Look).
+    /// Returns whether it plays something.
+    fn seek_by(&mut self, _seconds: f64, _cx: &mut Context<Self>) -> bool {
+        false
+    }
+
     /// Zooms it (the zoom keys in Quick Look). Returns whether it is something that zooms.
     fn zoom_with(&mut self, _command: ZoomCommand, _cx: &mut Context<Self>) -> bool {
         false
@@ -126,6 +132,7 @@ trait Erased {
     fn is_ready(&self, cx: &App) -> bool;
     fn is_native(&self, cx: &App) -> bool;
     fn page(&self, page: Page, cx: &mut App) -> bool;
+    fn seek_by(&self, seconds: f64, cx: &mut App) -> bool;
     fn zoom_with(&self, command: ZoomCommand, cx: &mut App) -> bool;
     fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable>;
     fn copy_unread(&self, window: &mut Window, cx: &mut App);
@@ -156,6 +163,10 @@ impl<V: Previewer> Erased for Entity<V> {
 
     fn page(&self, page: Page, cx: &mut App) -> bool {
         self.update(cx, |view, cx| view.page(page, cx))
+    }
+
+    fn seek_by(&self, seconds: f64, cx: &mut App) -> bool {
+        self.update(cx, |view, cx| view.seek_by(seconds, cx))
     }
 
     fn zoom_with(&self, command: ZoomCommand, cx: &mut App) -> bool {
@@ -277,6 +288,11 @@ impl AnyPreviewer {
     /// [`Previewer::page`].
     pub fn page(&self, page: Page, cx: &mut App) -> bool {
         self.0.page(page, cx)
+    }
+
+    /// [`Previewer::seek_by`].
+    pub fn seek_by(&self, seconds: f64, cx: &mut App) -> bool {
+        self.0.seek_by(seconds, cx)
     }
 
     /// [`Previewer::zoom_with`].

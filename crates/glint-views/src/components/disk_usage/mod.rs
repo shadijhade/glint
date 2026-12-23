@@ -42,7 +42,7 @@ pub fn shows(cx: &App, tab: TabId) -> bool {
 }
 
 /// Whether the tab's pane should draw its map: the tab shows it and its folder is a real folder (not This PC, the
-/// Recycle Bin, Recent, a remote, or a search's results).
+/// Recycle Bin, Recent, a server's list of shares, or a search's results).
 pub fn visible(cx: &App, tab: TabId) -> bool {
     shows(cx, tab) && explorer(cx).read(cx).tab(tab).is_some_and(Tab::shows_a_folder)
 }
@@ -66,13 +66,16 @@ pub struct StatusLine {
     pub busy: bool,
     /// "pdu · measuring…", "index · mapped 12 GB in 3.2 ms · shown in 41 ms".
     pub text: SharedString,
+    /// The same in a word or two, for where there is little room: "mapped in 3.2 ms".
+    pub brief: Option<SharedString>,
     /// Who mapped it and how long it took, for the hover.
     pub tooltip: Option<SharedString>,
 }
 
 impl StatusLine {
-    /// The line as the status bar draws its work: a spinner or a bolt in the primary color, then the text.
-    pub fn element(&self, cx: &App) -> AnyElement {
+    /// The line as the status bar draws its work: a spinner or a bolt in the primary color, then the text, or the `brief`
+    /// one where it has it.
+    pub fn element(&self, brief: bool, cx: &App) -> AnyElement {
         let t = crate::theme::tokens(cx);
         let lead = if self.busy {
             Spinner::new().color(t.primary).into_any_element()
@@ -91,7 +94,14 @@ impl StatusLine {
             .items_center()
             .gap(space(1.))
             .child(lead)
-            .child(div().child(self.text.clone()));
+            .child(
+                div().child(
+                    self.brief
+                        .clone()
+                        .filter(|_| brief)
+                        .unwrap_or_else(|| self.text.clone()),
+                ),
+            );
         match self.tooltip.clone() {
             Some(tip) => line
                 .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
@@ -116,6 +126,7 @@ pub fn status(cx: &App, tab: TabId) -> Option<StatusLine> {
         return Some(StatusLine {
             busy: true,
             text,
+            brief: None,
             tooltip: None,
         });
     }
@@ -157,6 +168,7 @@ pub fn status(cx: &App, tab: TabId) -> Option<StatusLine> {
     Some(StatusLine {
         busy: false,
         text,
+        brief: Some(t!("mapped in {duration}", duration = took)),
         tooltip,
     })
 }
@@ -593,16 +605,13 @@ impl DiskUsage {
 
     /// The words on the drag's picture for a drop into `dest`.
     fn drop_words(&self, dest: &Path, cx: &App) -> Under {
-        drops::into_folder(
-            self.explorer.read(cx).tab_name(&Location::from_path(dest)),
-            is_bin(dest),
-        )
+        drops::into_folder(self.explorer.read(cx).tab_name(&Location::from_path(dest)), dest)
     }
 
     /// Files dragged over the window moved (every listener hears every move): when the pointer is over the map,
     /// answer what a drop would do and outline the map.
     fn files_over(&mut self, event: &DragMoveEvent<ExternalPaths>, cx: &mut Context<Self>) {
-        let target = if event.bounds.contains(&event.event.position) && self.live(cx).is_some() {
+        let target = if drops::are_over(event, cx) && self.live(cx).is_some() {
             self.drop_target(drops::dragged(event), cx)
         } else {
             None
@@ -624,7 +633,7 @@ impl DiskUsage {
         let Some(dest) = self.drop_target(drop.paths(), cx) else {
             return;
         };
-        let Some(action) = drops::action(cx) else {
+        let Some(action) = drops::action(drop.paths(), &dest, cx) else {
             return;
         };
         let paths = drop.paths().to_vec();
@@ -655,7 +664,7 @@ impl DiskUsage {
             width,
             height,
             mode: self.mode,
-            colors: MapColors::new(crate::theme::tokens(cx)),
+            colors: MapColors::new(crate::theme::settled(cx)),
             now_ms,
             rtl: i18n::is_rtl(),
         };

@@ -10,6 +10,7 @@ pub(crate) mod asks;
 pub(crate) mod calm;
 mod cells;
 pub mod diff;
+pub(crate) mod gone;
 mod header;
 mod incoming;
 mod keys;
@@ -18,6 +19,7 @@ pub(crate) mod lego;
 pub(crate) mod pointer;
 mod press;
 mod rename;
+pub(crate) mod settle;
 mod states;
 #[cfg(test)]
 mod tests;
@@ -54,6 +56,7 @@ use glint_model::location::Location;
 use glint_model::num::{nearest_f32, saturating_usize};
 use glint_model::paths::RelativeTo;
 use glint_model::store::Column;
+use glint_model::style;
 use incoming::DropAt;
 use pointer::{Marquee, layout_rows};
 use rename::RenameBox;
@@ -203,6 +206,8 @@ pub(crate) struct TabView {
     pub find: Option<FindInfo>,
     /// Entries in the listing, before hidden ones and the filter take any out.
     pub entries: usize,
+    /// Nothing is listed, for what a program's dialog asks for.
+    pub left_out: Option<calm::LeftOut>,
     pub archive: Archive,
     pub no_access: Option<NoAccess>,
     /// What the rows are of: a folder's, a search's, or a special place's.
@@ -289,6 +294,8 @@ pub(crate) struct Frame {
     pub focus_path: Option<PathBuf>,
     pub renaming: Option<PathBuf>,
     pub tracks: Vec<Track>,
+    /// How the dates in them are written.
+    pub dates: layout::Dates,
     /// What the rows' tags and media facts are kept under (`TabView::facts_key`).
     pub facts_key: String,
     /// What the shown columns need read of the media files (none unless one of their columns is shown).
@@ -327,6 +334,8 @@ pub(crate) struct Frame {
     pub thumbnails: bool,
     /// The light ground of every other row, while Settings has stripes in the list.
     pub stripe: Option<Hsla>,
+    /// How the rows are set apart.
+    pub apart: style::Rows,
     pub lane: String,
     pub box_px: f32,
     pub scale: f32,
@@ -336,6 +345,10 @@ pub(crate) struct Frame {
     pub hovered_folder: Option<PathBuf>,
     /// The grid has just given way to the list: each row's picture is on its way from its tile, this far along.
     pub morph: Option<(crate::stage::Morph, f32)>,
+    /// A few rows have just come or gone: the lines in view are on their way to their places, this far along.
+    pub settle: Option<(Rc<settle::Settle>, f32)>,
+    /// The order the rows are in and how they are grouped (none before the first frame).
+    pub order: Option<(Sort, GroupBy)>,
     /// Whether assistive technology (or tests inspecting descriptions) needs per-row `aria_description`.
     pub a11y_active: bool,
     /// Theme tokens snapshotted once in `FileList::render` so `render_lines` does not re-clone them.
@@ -468,6 +481,8 @@ pub struct FileList {
     frame: Rc<Frame>,
     /// The width the list was last laid out at, measured by the canvas under it.
     width: Rc<Cell<f32>>,
+    /// And the width of the box the whole view was drawn in.
+    box_width: f32,
     resizing: Option<Resize>,
     /// Which rows were selected just now: their fill eases in.
     eased: calm::Eased,
@@ -512,6 +527,10 @@ pub struct FileList {
     landing: Option<crate::stage::Anchor>,
     /// And the rows' pictures on their way from their tiles, while that lasts.
     morph: Option<crate::stage::Morph>,
+    /// The lines on their way to their places since a few rows came or went, while that lasts (`settle.rs`).
+    settle: Option<Rc<settle::Settle>>,
+    /// What each line painted last, for one that goes to be painted on its way out (`gone.rs`).
+    painted: gone::Painted,
     /// A press or a marquee is under way: the window-level mouse listeners act.
     tracking: Rc<Cell<bool>>,
     /// A rectangle being dragged over the empty part.
@@ -549,6 +568,7 @@ impl FileList {
             dirty: true,
             frame: Rc::new(Frame::blank(cx)),
             width: Rc::new(Cell::new(0.)),
+            box_width: 0.,
             resizing: None,
             eased: calm::Eased::default(),
             header_menu: None,
@@ -572,6 +592,8 @@ impl FileList {
             wheel: crate::stage::Notches::default(),
             landing: None,
             morph: None,
+            settle: None,
+            painted: gone::Painted::default(),
             tracking: Rc::new(Cell::new(false)),
             marquee: None,
             autoscroll: None,
@@ -808,6 +830,7 @@ impl FileList {
             filter: tab.filter.clone(),
             find,
             entries: tab.entries().len(),
+            left_out: calm::LeftOut::of(explorer, tab),
             archive: match tab.archive() {
                 None => Archive::No,
                 Some(archive) if archive.path.same(&tab.location) => Archive::Root,
@@ -816,7 +839,7 @@ impl FileList {
             no_access: tab.no_access().copied(),
             source,
             scope,
-            inactive: explorer.is_dual() && explorer.active_pane() != self.pane,
+            inactive: explorer.is_split() && explorer.active_pane() != self.pane,
             show_hidden: settings.show_hidden,
             own_view,
             sizes: sizes.map(|run| Sizes {
@@ -986,25 +1009,23 @@ impl FileList {
         }
     }
 
-    /// The tracks of a row for the width the list has now, with their widths in pixels.
-    fn tracks(&self, view: &TabView, window: &Window, cx: &App) -> Vec<Track> {
+    /// The tracks of a row for the width the list has now, with their widths in pixels, and how the dates in them are
+    /// written.
+    fn tracks(&self, view: &TabView, window: &Window, cx: &App) -> (Vec<Track>, layout::Dates) {
         let rem = f32::from(window.rem_size());
         let width = self.width.get();
         let rems_wide = if width > 0. { width / rem } else { FIRST_WIDTH / rem };
-        let mut tracks = layout::tracks_for(&view.columns, view.source.located(), rems_wide);
         let width_of = |id: ColumnId| f32::from(self.column_width(id.def().width, window, cx));
-        layout::leave_room(&mut tracks, width_of, rems_wide * rem, layout::NAME_ROOM * rem);
-        tracks
-            .into_iter()
-            .map(|track| match track {
-                GridTrack::Name => Track::Name,
-                GridTrack::Where => Track::Where,
-                GridTrack::Column(id) => Track::Column {
-                    id,
-                    width: self.column_width(id.def().width, window, cx),
-                },
-            })
-            .collect()
+        let (tracks, dates) = layout::fit(&view.columns, view.source.located(), rems_wide, |id| width_of(id) / rem);
+        let tracks = tracks.into_iter().map(|track| match track {
+            GridTrack::Name => Track::Name,
+            GridTrack::Where => Track::Where,
+            GridTrack::Column(id) => Track::Column {
+                id,
+                width: px(layout::drawn_width(id, dates, width_of(id), rem)),
+            },
+        });
+        (tracks.collect(), dates)
     }
 
     /// The lines of the list that are on screen.
@@ -1013,8 +1034,26 @@ impl FileList {
         let frame = self.frame.clone();
         self.show_thumbnails(&frame, &range, window, cx);
         self.ask_facts(&frame, &range, cx);
+        let row = ROW_HEIGHT.to_pixels(window.rem_size());
         range
-            .map(|line| self.line_element(&frame, &frame.tokens, line, cx))
+            .map(|line| {
+                let drawn = self.line_element(&frame, &frame.tokens, line, cx);
+                let drawn = self
+                    .painted
+                    .noted(line, drawn)
+                    .w_full()
+                    .h(ROW_HEIGHT)
+                    .into_any_element();
+                // A few rows have just come or gone: the line is on its way to its place.
+                let way = frame
+                    .settle
+                    .as_ref()
+                    .and_then(|(settle, along)| settle.way(line, *along));
+                match way {
+                    Some(way) => settle::drawn(drawn, way, row),
+                    None => drawn,
+                }
+            })
             .collect()
     }
 
@@ -1098,6 +1137,7 @@ impl Frame {
             focus_path: None,
             renaming: None,
             tracks: Vec::new(),
+            dates: layout::Dates::default(),
             facts_key: String::new(),
             media: Media::None,
             inactive: false,
@@ -1120,12 +1160,15 @@ impl Frame {
             inside: InsideInfo::default(),
             thumbnails: false,
             stripe: None,
+            apart: style::Rows::Plain,
             lane: String::new(),
             box_px: 16.,
             scale: 1.,
             peeks: Rc::new(Vec::new()),
             hovered_folder: None,
             morph: None,
+            settle: None,
+            order: None,
             a11y_active: cfg!(any(test, feature = "test-support")),
             tokens: theme::tokens(cx).clone(),
         }
@@ -1146,6 +1189,43 @@ impl Focusable for FileList {
 }
 
 impl FileList {
+    /// The rows are not the ones drawn last. Where they are the same list with a few rows more or fewer, the
+    /// lines in view go to their places from where they were (`settle.rs`); anything else is simply shown.
+    fn settle_rows(&mut self, view: &TabView, window: &Window, cx: &App) {
+        let old = self.frame.clone();
+        if old.rows.same_lists(&view.rows) {
+            return;
+        }
+        let same_list =
+            old.tab == view.id && old.facts_key == view.facts_key && old.order == Some((view.sort, view.group));
+        let coming = view.listing.loading || view.find.as_ref().is_some_and(|find| find.running);
+        self.settle = (same_list && !coming && !cx.reduce_motion())
+            .then(|| {
+                let row = f32::from(ROW_HEIGHT.to_pixels(window.rem_size())).max(1.);
+                // What the list was last laid out with: how high its view is, and how high all of it was, the
+                // room it keeps under its last row included (its end is on a row's edge).
+                let last = self.scroll.0.borrow().last_item_size?;
+                let (tall, was) = (f32::from(last.item.height), f32::from(last.contents.height));
+                let room = (was - nearest_f32(layout_rows::line_count(&old.rows)) * row).max(0.);
+                let all = nearest_f32(layout_rows::line_count(&view.rows)) * row;
+                // A list scrolled to its end is scrolled back when it has fewer lines.
+                let end = if all > tall { all + room - tall } else { 0. };
+                let (top, back) = (self.scroll_top().min(end), (self.scroll_top() - end).max(0.));
+                // The lines in view, and the ones a turn of the wheel brings in before they are in their places.
+                let first = saturating_usize((top / row).floor());
+                let seen = settle::View {
+                    seen: first.saturating_sub(settle::MOST)
+                        ..first + saturating_usize((tall / row).ceil()) + 1 + settle::MOST,
+                    drawn: self.painted.lines(),
+                    back: back / row,
+                };
+                let (before, now) = (self.settle.as_deref(), cx.background_executor().now());
+                settle::Settle::between(&old.rows, &view.rows, &seen, before, now)
+            })
+            .flatten()
+            .map(|settle| Rc::new(settle.with_images(&self.painted, window)));
+    }
+
     /// What this frame's lines are drawn from.
     fn frame_for(
         &mut self,
@@ -1155,7 +1235,7 @@ impl FileList {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Rc<Frame> {
-        let tracks = self.tracks(view, window, cx);
+        let (tracks, dates) = self.tracks(view, window, cx);
         let (fresh, fresh_turn) = self.eased.read(view.id, &view.selection, cx);
         let explorer = self.explorer.read(cx);
         let (cut, flashed) = (explorer.cut_paths().clone(), explorer.flashed().clone());
@@ -1173,8 +1253,19 @@ impl FileList {
             self.morph = Some(flying.clone());
             window.request_animation_frame();
         }
+        // And the lines on their way to their places.
+        let settle = self.settle.take().and_then(|settle| {
+            let along = settle.progress(cx.background_executor().now())?;
+            Some((settle, along))
+        });
+        if let Some((settling, _)) = &settle {
+            self.settle = Some(settling.clone());
+            window.request_animation_frame();
+        }
         Rc::new(Frame {
             morph,
+            settle,
+            order: Some((view.sort, view.group)),
             rows: view.rows.clone(),
             selected: view.selection.clone(),
             focus_path: view.selection.focus().map(Path::to_path_buf),
@@ -1188,6 +1279,7 @@ impl FileList {
                 Media::None
             },
             tracks,
+            dates,
             facts_key: view.facts_key.clone(),
             inactive: view.inactive,
             source: view.source,
@@ -1221,6 +1313,7 @@ impl FileList {
             inside: view.find.as_ref().map(|find| find.inside.clone()).unwrap_or_default(),
             thumbnails,
             stripe,
+            apart: theme::rows(cx),
             lane: view.id.to_string(),
             // A row's picture: a quarter larger than its text.
             box_px: (f32::from(window.rem_size()) * 1.25).round(),
@@ -1243,6 +1336,13 @@ impl FileList {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let measure = self.width_probe(cx);
+        let (gone, along) = frame
+            .settle
+            .as_ref()
+            .map_or((Vec::new(), 1.), |(settle, along)| (settle.gone().to_vec(), *along));
+        let gone = gone::layer(&self.painted, &self.scroll, gone, move |gone, place| {
+            settle::going(gone, along, place)
+        });
         let list = uniform_list("file-list-lines", frame.lines, cx.processor(Self::render_lines))
             // Every line is a row high (`cells.rs`): said, so that no row is built and laid out each frame to
             // measure it.
@@ -1256,6 +1356,7 @@ impl FileList {
             .min_h_0()
             .overflow_hidden()
             .child(measure)
+            .child(gone)
             .child(
                 div()
                     .id("file-list-box")
@@ -1356,8 +1457,33 @@ impl FileList {
 }
 
 impl Render for FileList {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Built once its box is laid out, for the width it has in this frame.
+        let list = cx.entity();
+        fitted(move |bounds, window, cx| list.update(cx, |list, cx| list.drawn(bounds.size.width, window, cx)))
+            .size_full()
+            .min_h_0()
+    }
+}
+
+impl FileList {
+    /// The view's box is `wide` in this frame. The width the list was measured at in the last one changes by as
+    /// much as the box did: when the room changes at once (a pane opens beside this one), this frame already has
+    /// the columns that fit it, not the last frame's with the names squeezed out.
+    fn fit(&mut self, wide: f32) {
+        let was = std::mem::replace(&mut self.box_width, wide);
+        let list = self.width.get();
+        if list <= 0. {
+            self.width.set(wide);
+        } else if was > 0. && (wide - was).abs() > 0.5 {
+            self.width.set((list + wide - was).max(1.));
+        }
+    }
+
+    /// The view, in a box `wide`.
+    fn drawn(&mut self, wide: Pixels, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let _span = crate::perf::span("file list");
+        self.fit(f32::from(wide));
         let t: Tokens = theme::tokens(cx).clone();
         let root = col()
             .id(("file-list", self.pane))
@@ -1372,6 +1498,7 @@ impl Render for FileList {
         drop(reading);
         let syncing = crate::perf::span("list sync");
         self.sync(&view, window, cx);
+        self.settle_rows(&view, window, cx);
         drop(syncing);
 
         // Files being dragged over the list light the folder under them; nothing once the drag has left.

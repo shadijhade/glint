@@ -1,14 +1,15 @@
 //! A folder listed for the explorer: on disk, a server's shares, a place such as the Recycle Bin, or a folder in an
 //! archive, and why one couldn't be listed.
 
-use super::network::{on_other_computer, server_of, shares};
-use super::paths::{normalize, normalize_path};
+use super::network::{on_other_computer, shares};
+use super::paths::{normalize_exact, normalize_path};
 use super::sort::sort_entries;
 use super::win::{read_dir, stat};
 use super::{Entry, describe, ms_since};
 use crate::remote::smb::{Refusal, Trouble};
 use crate::{archive, said};
 use glint_model::english;
+use glint_model::paths::server_alone;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -135,7 +136,7 @@ where
     crate::host::async_runtime::spawn_blocking(move || {
         // Read already, as Glint started (startup.rs), and the folder is as it was then.
         // Checked inside spawn_blocking because startup::take runs a stat (`folder_stamp`) on disk.
-        if let Some(warm) = crate::startup::take(path.trim()) {
+        if let Some(warm) = crate::startup::take(&path) {
             return Ok(shape(warm));
         }
         read_listing(&path).map(shape)
@@ -160,7 +161,7 @@ pub(super) fn read_listing(path: &str) -> Result<Listing, ListError> {
     if crate::gallery::is_place(path.trim()) {
         return Ok(crate::gallery::listing(started));
     }
-    let path = normalize(path).map_err(|e| ListError::other(path, e.to_string()))?;
+    let path = normalize_exact(path).map_err(|e| ListError::other(path, e.to_string()))?;
     if let Some(listing) = archive::list(&path, started) {
         return listing.map_err(|e| ListError::of_archive(&path, &e));
     }
@@ -175,7 +176,7 @@ pub(super) fn read_listing(path: &str) -> Result<Listing, ListError> {
         Ok(moved) => moved.unwrap_or(path),
         Err(refusal) => return Err(share_error(&path, refusal)),
     };
-    if let Some(server) = server_of(&path) {
+    if let Some(server) = server_alone(&path) {
         let mut entries = shares(server).map_err(|e| match refused_share(&path, &e) {
             Some(refused) => refused,
             None => ListError {

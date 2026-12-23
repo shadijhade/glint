@@ -5,7 +5,7 @@ use super::files::{custom_commands, inspect_and_clean, marks, marks_files, share
 use super::{Change, Closed, Command, Inputs, Kind, Listing, Run, WorkspaceDo, shortcut_of};
 use crate::actions;
 use crate::components::menus::MenuEvent;
-use crate::components::menus::kinds::{can_rotate, on_a_drive};
+use crate::components::menus::kinds::{can_rotate, on_a_drive, shared_by};
 use crate::explorer::{QuarterTurn, is_disk_image};
 use crate::kit::prelude::*;
 use crate::{i18n, notices, t};
@@ -30,14 +30,11 @@ pub(super) enum Shape {
 }
 
 /// Get access, Find, the Recycle Bin's selection, folder sizes, the list or grid, disk usage and Time Machine.
-pub(super) fn find_and_view(
-    inputs: &Inputs,
-    bin: bool,
-    in_folder: bool,
-    shape: Shape,
-    push: &mut impl FnMut(bool, Command),
-) {
+pub(super) fn find_and_view(inputs: &Inputs, place: &Place, shape: Shape, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
+    let bin = place.bin;
+    // What is measured or gone through is a folder on a disk, not a server's list of shares.
+    let on_disk = place.in_folder && !inputs.listing.finding && !place.shares.listed;
     if let Some(tab) = inputs.tab {
         push(
             inputs.closed.can_get_access,
@@ -80,7 +77,7 @@ pub(super) fn find_and_view(
         }),
     );
     push(
-        in_folder && !inputs.listing.finding && !inputs.closed.unlisted,
+        on_disk && !inputs.closed.unlisted,
         menu(
             "sizes",
             t!("Calculate folder sizes"),
@@ -105,7 +102,7 @@ pub(super) fn find_and_view(
     );
     sort_rows(shape, push);
     push(
-        in_folder && !inputs.listing.finding && !inputs.listing.in_archive,
+        on_disk && !inputs.listing.in_archive,
         Command::action(
             "disk-usage",
             if inputs.view.mapped {
@@ -118,7 +115,7 @@ pub(super) fn find_and_view(
         ),
     );
     push(
-        in_folder && !inputs.listing.finding && !inputs.listing.in_archive,
+        on_disk && !inputs.listing.in_archive,
         Command::action("time-machine", t!("Time Machine scrubber"), I::RotateCcwClock, || {
             Box::new(actions::ToggleTimeMachine)
         }),
@@ -362,7 +359,7 @@ pub(super) fn places_and_windows(inputs: &Inputs, bin: bool, push: &mut impl FnM
 pub(super) fn tab_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
     push(
-        inputs.tabs > 1 || inputs.panes.dual,
+        inputs.tabs > 1 || inputs.panes.split,
         Command::action("close-tab", t!("Close tab"), I::X, || Box::new(actions::CloseTab)),
     );
     if let Some(tab) = inputs.tab {
@@ -411,7 +408,7 @@ pub(super) fn tab_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)
     );
 }
 
-/// The second pane: opening it, grouping, comparing, switching, swapping and sizing.
+/// The panes: opening a second one, grouping, comparing, switching, swapping, laying out and sizing.
 pub(super) fn pane_commands(inputs: &Inputs, in_folder: bool, place: &Place, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
     push(
@@ -456,13 +453,13 @@ pub(super) fn pane_commands(inputs: &Inputs, in_folder: bool, place: &Place, pus
         ),
     );
     push(
-        inputs.panes.dual,
+        inputs.panes.split,
         Command::action("switch-pane", t!("Switch to the other pane"), I::ArrowRightLeft, || {
             Box::new(actions::OtherPane)
         }),
     );
     push(
-        inputs.panes.dual,
+        inputs.panes.split,
         Command::action("swap-panes", t!("Swap panes"), I::ArrowLeftRight, || {
             Box::new(actions::SwapPanes)
         }),
@@ -471,7 +468,7 @@ pub(super) fn pane_commands(inputs: &Inputs, in_folder: bool, place: &Place, pus
         in_folder && !inputs.listing.finding,
         Command::change(
             "open-other",
-            if inputs.panes.dual {
+            if inputs.panes.split {
                 t!("Show this folder in the other pane")
             } else {
                 t!("Show this folder side by side")
@@ -490,10 +487,37 @@ pub(super) fn pane_commands(inputs: &Inputs, in_folder: bool, place: &Place, pus
             Run::Navigate(place.other.clone().unwrap_or_default()),
         ),
     );
+    layout_commands(inputs, push);
+}
+
+/// How several panes are laid out, and keeping the group they are.
+fn layout_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)) {
+    use IconName as I;
     push(
-        inputs.panes.dual && inputs.panes.uneven,
+        inputs.panes.split && inputs.panes.uneven,
         Command::change("even-panes", t!("Even out the panes"), I::Columns2, Change::EvenPanes),
     );
+    push(
+        inputs.panes.split,
+        Command::action(
+            "arrange-panes",
+            t!("Arrange the panes another way"),
+            I::LayoutGrid,
+            || Box::new(actions::ArrangePanes),
+        ),
+    );
+    push(
+        inputs.panes.split,
+        Command::action("zoom-pane", t!("Zoom this pane, or put it back"), I::Maximize2, || {
+            Box::new(actions::ZoomPane)
+        }),
+    );
+    if let Some(group) = inputs.panes.group {
+        push(
+            true,
+            Command::change("pin-group", t!("Pin group"), I::Pin, Change::PinGroup(group)),
+        );
+    }
 }
 
 /// What is done to the files: share, extract, copy to the other pane, marks, tools.
@@ -827,7 +851,8 @@ pub(super) fn basket_and_properties(
         );
     }
     push(
-        writable,
+        // A server has none, but what it shares does.
+        writable || (place.shares.listed && inputs.selection.chosen),
         Command::action("properties", t!("Properties"), I::Info, || {
             Box::new(actions::Properties)
         }),
@@ -906,6 +931,12 @@ pub(super) fn app_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)
     );
     push(
         true,
+        Command::action("theme-studio", t!("Theme Studio"), I::Paintbrush, || {
+            Box::new(actions::OpenStudio)
+        }),
+    );
+    push(
+        true,
         Command::action("edit-sidebar", t!("Edit sidebar"), I::SlidersHorizontal, || {
             Box::new(actions::EditSidebar)
         }),
@@ -973,6 +1004,15 @@ pub(super) fn app_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)
     }
 }
 
+/// Where a server's shares come in (`\\nas\photos`): only that server adds to them, renames, moves and deletes them.
+#[derive(Clone, Copy)]
+pub(super) struct Shares {
+    /// The tab is in the list of them, or searches it.
+    pub(super) listed: bool,
+    /// Something in the selection is one.
+    pub(super) chosen: bool,
+}
+
 /// Where the tab is, worked out once for every condition.
 pub(super) struct Place {
     /// In the Recycle Bin (not a search of it).
@@ -981,6 +1021,8 @@ pub(super) struct Place {
     pub(super) in_folder: bool,
     /// Something in the selection is in a closed folder.
     pub(super) closed_items: bool,
+    /// Whether the folder, or the selection, is a server's to change.
+    pub(super) shares: Shares,
     /// What the tab lists.
     pub(super) listing: Listing,
     /// Whether Windows keeps this account out of the folder.
@@ -995,15 +1037,19 @@ impl Place {
             bin: inputs.path.is_recycle_bin() && !inputs.listing.finding,
             in_folder: inputs.path.is_folder_path(),
             closed_items: inputs.chosen_entries.iter().any(is_closed),
+            shares: Shares {
+                listed: inputs.path.server().is_some(),
+                chosen: inputs.chosen_entries.iter().any(|e| shared_by(e).is_some()),
+            },
             listing: inputs.listing,
             closed: inputs.closed,
             other: inputs.other_pane.clone(),
         }
     }
 
-    /// A folder where things can be made and changed: on disk, not inside an archive.
+    /// A folder where things can be made and changed: on disk, not inside an archive, nor a server's list of shares.
     pub(super) fn writable(&self) -> bool {
-        self.in_folder && !self.listing.in_archive
+        self.in_folder && !self.listing.in_archive && !self.shares.listed
     }
 
     /// Windows keeps this account out of the folder.

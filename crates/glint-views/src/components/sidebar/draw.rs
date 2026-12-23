@@ -1,13 +1,18 @@
 //! Drawing the sidebar's lines: rows, headings, places, the tree's folders, saved searches, labels and tags.
 
-use super::rows::{self, Glyph, Label, LabelRow, Line, Place, Row};
-use super::{ROW_PAD, Sidebar, TREE_INDENT, TREE_STEP, TREE_TEXT, drop, ring};
+use super::rows::{self, Glyph, Label, LabelRow, Line, Place, Row, Why};
+use super::{Shift, Sidebar, TREE_INDENT, TREE_STEP, TREE_TEXT, drop, ring, row_pad, shown_here};
 use crate::dialogs::tags;
 use crate::kit::prelude::*;
+use crate::kit::{isolate_name, spoken};
 use crate::{t, theme};
 use glint_model::format::{format_size, plural};
+use glint_model::location::Location;
 use glint_model::sidebar::SidebarSection;
-use theme::Tokens;
+use theme::{Region, Tokens, region};
+
+/// How wide and high the place of a label's dot is (`space`).
+const DOT: f32 = 5.;
 
 /// The room over a section's title: the one at the rail's top has less than one between two sections.
 pub(super) fn title_gap(first: bool) -> Rems {
@@ -20,16 +25,67 @@ impl Sidebar {
         let Some(line) = self.lines.get(at).cloned() else {
             return div().into_any_element();
         };
-        match line {
+        let drawn = self.draw_whole_line(&line, window, cx);
+        self.on_its_way(at, drawn, cx)
+    }
+
+    /// Line `at` as a fold or an opening has it at this moment: shown as far as it has come in, or drawn as
+    /// far down as it still is. The list isn't read here: it holds its own state while it draws.
+    fn on_its_way(&self, at: usize, line: AnyElement, cx: &App) -> AnyElement {
+        let Some(shift) = &self.shift else {
+            return line;
+        };
+        let along = shift.along(cx.background_executor().now());
+        match shift {
+            Shift::In { from, tall, .. } => {
+                let count = tall.borrow().len();
+                let Some(nth) = at.checked_sub(*from).filter(|nth| *nth < count) else {
+                    return line;
+                };
+                let (count, before) = (glint_model::num::nearest_f32(count), glint_model::num::nearest_f32(nth));
+                let shown = (along * count - before).clamp(0., 1.);
+                if shown >= 1. {
+                    return line;
+                }
+                let full = tall.borrow().get(nth).copied().flatten();
+                let tall = tall.clone();
+                div()
+                    .w_full()
+                    .overflow_hidden()
+                    .h(full.map_or(px(0.), |full| full * shown))
+                    .on_children_prepainted(move |lines, _, _| {
+                        if let (Some(line), Some(full)) = (lines.first(), tall.borrow_mut().get_mut(nth)) {
+                            *full = Some(line.size.height);
+                        }
+                    })
+                    .child(line)
+                    .into_any_element()
+            }
+            Shift::Out { from, by, .. } if at >= *from && along < 1. => div()
+                .w_full()
+                .paint_offset(px(0.), *by * (1. - along))
+                .child(line)
+                .into_any_element(),
+            Shift::Out { .. } => line,
+        }
+    }
+
+    /// A line as it is at rest: a row across the rail, two tiles, the labels' dots or the tags' chips.
+    fn draw_whole_line(&mut self, line: &Line, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        match *line {
             Line::One(ix) => self.draw_row(ix, window, cx),
             Line::Pair(first, second) => {
                 let first = self.draw_row(first, window, cx);
-                let second = second.map(|ix| self.draw_row(ix, window, cx));
+                let Some(second) = second.map(|ix| self.draw_row(ix, window, cx)) else {
+                    // One that is alone has room for a long name on one line.
+                    let alone = div().flex_none().min_w(relative(0.5)).max_w_full().child(first);
+                    return row_start().w_full().child(alone).into_any_element();
+                };
                 row_start()
                     .w_full()
                     .gap(space(0.5))
                     .child(div().flex_1().min_w_0().child(first))
-                    .child(div().flex_1().min_w_0().children(second))
+                    .child(div().flex_1().min_w_0().child(second))
                     .into_any_element()
             }
             // The title starts the line and what it titles follows it, wrapping where there is more than a line of it.
@@ -43,6 +99,23 @@ impl Sidebar {
                 let cells: Vec<AnyElement> = (from..to).map(|ix| self.draw_row(ix, window, cx)).collect();
                 // Dots stand close, as one mark of several colors; chips need air between their edges.
                 let dots = matches!(line, Line::Dots { .. });
+                let cells = if dots {
+                    // And they stay together: where they don't all fit after their title (a longer word in
+                    // another language, a narrow rail) they all go under it, never the last of them alone.
+                    let count = glint_model::num::nearest_f32(cells.len());
+                    let together = row_start()
+                        .flex_wrap()
+                        .gap_x(space(0.5))
+                        .gap_y(space(1.))
+                        .flex_grow(1.)
+                        .flex_shrink(1.)
+                        .min_w_0()
+                        .flex_basis(space(DOT * count + 0.5 * (count - 1.).max(0.)))
+                        .children(cells);
+                    vec![together.into_any_element()]
+                } else {
+                    cells
+                };
                 row_start()
                     .group("heading")
                     .w_full()
@@ -77,6 +150,21 @@ impl Sidebar {
     }
 
     fn draw_row(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let here = match self.rows.get(ix) {
+            Some(Row::Place(place)) => place.active,
+            Some(Row::Group(group)) => group.active,
+            Some(Row::Folder(folder)) => folder.active,
+            _ => false,
+        };
+        // What is marked with a whole color is made in the colors that go with that.
+        if here && theme::marks_are_solid(cx) {
+            return region::on(Region::Mark, || self.draw_plain(ix, window, cx)).into_any_element();
+        }
+        self.draw_plain(ix, window, cx)
+    }
+
+    /// Row `ix`, in the colors of the part of the window it is made in.
+    fn draw_plain(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(row) = self.rows.get(ix) else {
             return div().into_any_element();
         };
@@ -86,6 +174,7 @@ impl Sidebar {
         let dropping = self.drop_hover.as_ref().is_some_and(|key| *key == row.key());
         match row {
             Row::Heading { .. } => Self::draw_heading(ix, row, &t, Look { focused, dropping }, cx),
+            Row::Offer { why, first } => Self::draw_offer(ix, why, *first, &t),
             Row::Place(p) => {
                 // A drive that can be ejected has a button of its own that Tab reaches.
                 let eject = p.eject.is_some().then(|| {
@@ -99,6 +188,7 @@ impl Sidebar {
                 });
                 self.draw_place(ix, p, &t, Look { focused, dropping }, eject, cx)
             }
+            Row::Group(group) => Self::draw_group(ix, group, &t, focused, cx),
             Row::Folder(f) => self.draw_folder(ix, f, &t, Look { focused, dropping }, cx),
             Row::Note { depth, reason } => Self::draw_note(ix, *depth, reason, &t),
             Row::Search(s) => Self::draw_search(ix, s, &t, focused, cx),
@@ -179,6 +269,22 @@ impl Sidebar {
         div().w_full().pt(title_gap(*first)).child(line).into_any_element()
     }
 
+    /// The title over folders that are offered beside a program's dialog.
+    fn draw_offer(ix: usize, why: &Why, first: bool, t: &Tokens) -> AnyElement {
+        let words = match why {
+            Why::OpenInGlint => t!("Open in Glint"),
+            Why::UsedIn(program) => t!("Used in {program}", program = isolate_name(program.clone())),
+        };
+        let title = Self::title_words(ix, words, t, false).max_w_full().truncate();
+        row_start()
+            .w_full()
+            .pt(title_gap(first))
+            .pb(space(0.5))
+            .px(space(2.))
+            .child(title)
+            .into_any_element()
+    }
+
     /// A section's title, and after it the arrow that folds the section where it folds. The title opens what it
     /// names where it names a place (This PC); another that folds does so on a press as well, so the whole word is
     /// the target and the arrow is what a screen reader and the Tab key find.
@@ -253,10 +359,26 @@ impl Sidebar {
         focused: bool,
         cx: &mut Context<Self>,
     ) -> impl StatefulInteractiveElement + IntoElement + use<> {
-        let words = div()
+        let strong = t.foreground;
+        Self::title_words(ix, name, t, focused).when(folds, |words| {
+            words
+                .cursor_pointer()
+                .hover(move |s| s.text_color(strong))
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_fold(section, cx)))
+        })
+    }
+
+    /// The words of a title, with nothing to press.
+    fn title_words(
+        ix: usize,
+        name: SharedString,
+        t: &Tokens,
+        focused: bool,
+    ) -> impl StatefulInteractiveElement + Styled + ParentElement + IntoElement + FluentBuilder + use<> {
+        div()
             .id(("heading", ix))
             .role(Role::Heading)
-            .aria_label(name.clone())
+            .aria_label(spoken(name.clone()))
             .aria_level(2)
             .test_support()
             .rounded(theme::size::RADIUS_SM)
@@ -265,14 +387,7 @@ impl Sidebar {
             .text_size(theme::size::XS)
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(t.muted_foreground)
-            .child(name);
-        let strong = t.foreground;
-        words.when(folds, |words| {
-            words
-                .cursor_pointer()
-                .hover(move |s| s.text_color(strong))
-                .on_click(cx.listener(move |_, _, _, cx| Self::toggle_fold(section, cx)))
-        })
+            .child(name)
     }
 
     /// The arrow after a title that folds its section.
@@ -289,13 +404,6 @@ impl Sidebar {
             t!("Show {section}", section = name.clone())
         } else {
             t!("Fold {section}", section = name.clone())
-        };
-        let sign = if !folded {
-            IconName::ChevronDown
-        } else if crate::i18n::is_rtl() {
-            IconName::ChevronLeft
-        } else {
-            IconName::ChevronRight
         };
         let (hover, pressed, strong) = (t.accent, t.pressed, t.foreground);
         div()
@@ -315,8 +423,12 @@ impl Sidebar {
             .hover(move |s| s.bg(hover).text_color(strong))
             .active(move |s| s.bg(pressed))
             .tooltip(tooltip_of(say, ""))
-            .on_click(cx.listener(move |_, _, _, cx| Self::toggle_fold(section, cx)))
-            .child(icon(sign).size_3())
+            .on_click(cx.listener(move |this, _, _, cx| this.toggle_fold(section, cx)))
+            .child(fold_arrow(
+                SharedString::from(format!("fold-turn-{}", section.title())),
+                !folded,
+                rems(0.75),
+            ))
             .into_any_element()
     }
 
@@ -331,19 +443,22 @@ impl Sidebar {
     }
 
     /// The arrow by a place or a folder that opens it: softened while collapsed, clear on hover, open, or focus.
-    fn arrow(ix: usize, opens: rows::Opens, offset: Rems, focused: bool, t: &Tokens, cx: &mut Context<Self>) -> Div {
-        let name = if opens.open {
-            IconName::ChevronDown
-        } else if crate::i18n::is_rtl() {
-            IconName::ChevronLeft
-        } else {
-            IconName::ChevronRight
-        };
+    fn arrow(
+        ix: usize,
+        folder: &Location,
+        opens: rows::Opens,
+        offset: Rems,
+        focused: bool,
+        t: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let (hover, pressed) = (t.accent, t.pressed);
         let arrow_el = if opens.loading {
             Spinner::new().xsmall().into_any_element()
         } else {
-            icon(name).size_3p5().into_any_element()
+            // By the folder, not the row: the rows under an opened folder are other rows afterwards.
+            let turn = SharedString::from(format!("turn-{}", folder.map_key()));
+            fold_arrow(turn, opens.open, rems(0.875)).into_any_element()
         };
         Self::at_start(offset).child(
             div()
@@ -373,31 +488,33 @@ impl Sidebar {
         )
     }
 
-    fn glyph_icon(glyph: &Glyph) -> IconName {
-        match glyph {
-            Glyph::Recent => IconName::Clock,
-            Glyph::Gallery => IconName::Images,
-            Glyph::Known(id) => known_icon(*id),
-            Glyph::Folder => IconName::Folder,
-            Glyph::Drive(kind) => drive_icon(*kind),
-            Glyph::RecycleBin => IconName::Trash,
-        }
-    }
-
-    /// A place's picture: a folder for a pinned folder, else a chip in the place's own color with its glyph.
-    pub(super) fn glyph_art(&self, glyph: &Glyph, across: Pixels, t: &Tokens, cx: &App) -> Div {
+    /// A place's picture: a folder for a pinned folder, else its sculpted emblem in its place color.
+    pub(super) fn glyph_art(&self, place: &Place, across: Pixels, active: bool, t: &Tokens, cx: &App) -> Div {
+        use crate::art::{Emblem, emblem};
         use crate::explorer::DriveKind;
-        use theme::Place;
-        let place = match glyph {
+        use theme::Place as Tone;
+        let nearly = place.capacity.is_some_and(|(total, free)| is_nearly_full(total, free));
+        let (mark, tone) = match &place.glyph {
             Glyph::Folder => return crate::art::folder(across, self.folder_color(t), None, cx),
-            Glyph::Recent => Place::Recent,
-            Glyph::Gallery => Place::Gallery,
-            Glyph::Known(id) => Place::Known(*id),
-            Glyph::Drive(DriveKind::Wsl) => Place::Wsl,
-            Glyph::Drive(_) => Place::Drive,
-            Glyph::RecycleBin => Place::RecycleBin,
+            Glyph::Recent => (Emblem::Recent, theme::place_tone(Tone::Recent, cx)),
+            Glyph::Gallery => (Emblem::Gallery, theme::place_tone(Tone::Gallery, cx)),
+            Glyph::Known(id) => (Emblem::for_known(*id), theme::place_tone(Tone::Known(*id), cx)),
+            Glyph::Drive(kind) => {
+                let path = place.location.text();
+                let mark = Emblem::for_drive(*kind, &path, nearly);
+                let tone = if nearly {
+                    t.destructive
+                } else if *kind == DriveKind::Wsl {
+                    theme::place_tone(Tone::Wsl, cx)
+                } else {
+                    theme::place_tone(Tone::Drive, cx)
+                };
+                (mark, tone)
+            }
+            Glyph::Cloud => (Emblem::Cloud, theme::place_tone(Tone::Drive, cx)),
+            Glyph::RecycleBin => (Emblem::RecycleBin, theme::place_tone(Tone::RecycleBin, cx)),
         };
-        crate::art::chip(across, theme::place_tone(place, cx), Self::glyph_icon(glyph), cx)
+        emblem(mark, across, tone, active || nearly, cx)
     }
 
     /// A place's name, how much room a drive has left, and the bar of it.
@@ -520,7 +637,7 @@ impl Sidebar {
         if let Some(opens) = p.tree {
             button = button.aria_expanded(opens.open);
         }
-        let (here, pressed, foreground) = (t.current, t.pressed, t.foreground);
+        let (pressed, foreground) = (t.pressed, t.foreground);
         let button = button
             .test_support()
             .relative()
@@ -528,19 +645,19 @@ impl Sidebar {
             // A tile is half the rail wide: its picture and its name sit closer, and it keeps no room for an arrow.
             .gap(space(if p.tile { 1.5 } else { 2.5 }))
             .px(space(if p.tile { 1. } else { 2. }))
-            .py(space(ROW_PAD))
+            .py(row_pad())
             .when(p.gutter && !p.tile, |d| d.ps(6.))
             .rounded(theme::size::RADIUS_ROW)
             .border_1()
-            .border_color(ring(t, focused))
             .cursor_pointer()
             .text_color(t.foreground.opacity(0.9))
             .hover(move |s| s.bg(accent))
             .active(move |s| s.bg(pressed))
-            // The folder shown: a quiet fill and its name in full strength. Nothing else marks it.
-            .when(active, move |d| {
-                d.bg(here).text_color(foreground).font_weight(FontWeight::MEDIUM)
+            // The folder shown: marked, and its name in full strength.
+            .when(active, |d| {
+                shown_here(d, cx).text_color(foreground).font_weight(FontWeight::MEDIUM)
             })
+            .when(focused || !active, |d| d.border_color(ring(t, focused)))
             .when(dropping, move |d| {
                 d.drag_over::<ExternalPaths>(move |s, _, _, _| s.bg(lit).border_color(lit_ring))
             })
@@ -557,7 +674,7 @@ impl Sidebar {
                 cx.listener(move |this, files: &ExternalPaths, window, cx| this.drop_on(ix, files, window, cx)),
             )
             .tooltip(tip)
-            .child(self.glyph_art(&p.glyph, theme::rem_size(cx) * 1.125, t, cx))
+            .child(self.glyph_art(p, theme::rem_size(cx) * 1.125, p.active, t, cx))
             .child(text);
         let button = Self::hop(button, ix, label, cx);
         let button = match self.rows.get(ix) {
@@ -567,7 +684,7 @@ impl Sidebar {
 
         let mut cell = div().group("row").relative().w_full().pb(space(0.25)).child(button);
         if let Some(opens) = p.tree {
-            cell = cell.child(Self::arrow(ix, opens, space(1.), focused, t, cx));
+            cell = cell.child(Self::arrow(ix, &p.location, opens, space(1.), focused, t, cx));
         }
         if let (Some(name), Some((handle, on))) = (&p.eject, eject) {
             cell = cell.child(Self::eject_button(ix, p, name, (handle, on), t, cx));
@@ -584,7 +701,6 @@ impl Sidebar {
         let path = f.location.text();
         let tip = tooltip_of(f.name.clone(), &path);
         let (active, accent, pressed, foreground) = (f.active, t.accent, t.pressed, t.foreground);
-        let here = t.current;
         let button = row_start()
             .id(("folder", ix))
             .role(Role::TreeItem)
@@ -602,16 +718,16 @@ impl Sidebar {
             .ps(indent)
             .rounded(theme::size::RADIUS_ROW)
             .border_1()
-            .border_color(ring(t, focused))
             .cursor_pointer()
             .text_size(TREE_TEXT)
             .text_color(t.foreground.opacity(0.85))
             .hover(move |s| s.bg(accent))
             .active(move |s| s.bg(pressed))
-            // The folder shown: a quiet fill and its name in full strength. Nothing else marks it.
-            .when(active, move |d| {
-                d.bg(here).text_color(foreground).font_weight(FontWeight::MEDIUM)
+            // The folder shown: marked, and its name in full strength.
+            .when(active, |d| {
+                shown_here(d, cx).text_color(foreground).font_weight(FontWeight::MEDIUM)
             })
+            .when(focused || !active, |d| d.border_color(ring(t, focused)))
             .when(dropping, move |d| {
                 d.drag_over::<ExternalPaths>(move |s, _, _, _| s.bg(lit).border_color(lit_ring))
             })
@@ -638,7 +754,7 @@ impl Sidebar {
                 open: f.open,
                 loading: f.loading,
             };
-            cell = cell.child(Self::arrow(ix, opens, space(indent - 4.5), focused, t, cx));
+            cell = cell.child(Self::arrow(ix, &f.location, opens, space(indent - 4.5), focused, t, cx));
         }
         cell.into_any_element()
     }
@@ -708,7 +824,7 @@ impl Sidebar {
             .gap(space(2.5))
             .ps(2.)
             .pe(7.)
-            .py(space(ROW_PAD))
+            .py(row_pad())
             .rounded(theme::size::RADIUS_ROW)
             .border_1()
             .border_color(ring(t, focused))
@@ -800,8 +916,8 @@ impl Sidebar {
             .aria_description(title)
             .test_support()
             .flex_none()
-            // Seven of them and their title fit the rail's narrowest line.
-            .size(space(5.))
+            // Seven of them and their title ("Labels") fit the rail's narrowest line.
+            .size(space(DOT))
             .flex()
             .items_center()
             .justify_center()
@@ -898,7 +1014,7 @@ impl Sidebar {
             .mb(space(0.25))
             .gap(space(2.5))
             .px(space(2.))
-            .py(space(ROW_PAD))
+            .py(row_pad())
             .rounded(theme::size::RADIUS_ROW)
             .border_1()
             .border_color(ring(t, focused))

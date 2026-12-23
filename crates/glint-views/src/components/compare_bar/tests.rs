@@ -9,6 +9,7 @@ use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{Explorer, NavOptions};
 use crate::testing;
 use glint_model::location::Location;
+use glint_model::mosaic::{Mosaic, Spot};
 use glint_model::store::StartFolder;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
@@ -471,6 +472,21 @@ fn the_sync_arrow_points_at_the_other_pane_in_both_directions(cx: &mut TestAppCo
     };
     assert_eq!(sync(&mut rig, 0), "Sync 2 →");
     assert_eq!(sync(&mut rig, 1), "← Sync 1");
+    // One above the other, there is no side to point at.
+    rig.act(|explorer, cx| {
+        let mut stacked = Mosaic::of(0);
+        assert!(stacked.place(1, &Spot::Edge(Side::Bottom)));
+        explorer.set_mosaic(stacked, cx);
+    });
+    assert_eq!(
+        (sync(&mut rig, 0), sync(&mut rig, 1)),
+        ("Sync 2".into(), "Sync 1".into())
+    );
+    rig.act(|explorer, cx| {
+        let mut beside = Mosaic::of(0);
+        assert!(beside.place(1, &Spot::Edge(Side::End)));
+        explorer.set_mosaic(beside, cx);
+    });
     testing::set_rtl(true);
     rig.act(|_, cx| cx.notify());
     // The panes are mirrored, so the left pane's other pane is on its left.

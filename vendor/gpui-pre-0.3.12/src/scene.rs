@@ -505,9 +505,23 @@ impl SceneTransform {
         }
     }
 
+    /// All of each pixel that the mask is over, as a mask is where nothing is transformed: one that ended inside a
+    /// pixel would take the last column off the text it is as wide as.
     fn mask(&self, mask: ContentMask<ScaledPixels>) -> ContentMask<ScaledPixels> {
+        let bounds = self.bounds(mask.bounds);
+        let (from, to) = (bounds.origin, bounds.bottom_right());
+        let whole = Bounds::from_corners(
+            Point {
+                x: ScaledPixels(from.x.0.floor()),
+                y: ScaledPixels(from.y.0.floor()),
+            },
+            Point {
+                x: ScaledPixels(to.x.0.ceil()),
+                y: ScaledPixels(to.y.0.ceil()),
+            },
+        );
         ContentMask {
-            bounds: self.bounds(mask.bounds).intersect(&self.clip),
+            bounds: whole.intersect(&self.clip),
         }
     }
 

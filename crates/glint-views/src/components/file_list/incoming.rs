@@ -123,7 +123,7 @@ impl FileList {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !event.bounds.contains(&event.event.position) {
+        if !drops::are_over(event, cx) {
             self.lego_hover = None;
             if self.drop_at.take().is_some() {
                 cx.notify();
@@ -148,10 +148,7 @@ impl FileList {
 
         let found = self.drop_dest(event.event.position, dragged, window, cx);
         if let Some((_, dest)) = &found {
-            drops::answer(
-                cx,
-                Answer::Accept(drops::into_folder(self.drop_name(dest, cx), is_bin(dest))),
-            );
+            drops::answer(cx, Answer::Accept(drops::into_folder(self.drop_name(dest, cx), dest)));
         }
         let place = found.map(|(place, _)| place);
         if self.drop_at != place {
@@ -169,9 +166,6 @@ impl FileList {
         };
         self.lego_hover = None;
         cx.notify();
-        let Some(action) = drops::action(cx) else {
-            return;
-        };
         let paths = dropped.paths();
         let at = window.mouse_position();
         if let Some((lego_path, _)) = lego
@@ -183,6 +177,9 @@ impl FileList {
             return;
         }
         let Some((_, dest)) = self.drop_dest(at, paths, window, cx) else {
+            return;
+        };
+        let Some(action) = drops::action(paths, &dest, cx) else {
             return;
         };
         let paths = paths.to_vec();

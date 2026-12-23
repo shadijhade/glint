@@ -297,12 +297,19 @@ jobs:
           name: release
           path: dist
 
+      # The setup's own programs with the .portable file beside them (docs/portable.md). Made here and not in the build, as
+      # it needs no key, only the setup as it is released.
+      - name: Make the portable zip
+        run: node scripts/portable.mjs "dist/Glint_${VERSION}_x64-setup.exe"
+
       # A signed record, kept by GitHub, that this workflow built these files from this commit. Anyone can check it:
       # gh attestation verify <file> --repo shadijhade/glint
-      - name: Attest where the installer was built
+      - name: Attest where the installer and the portable zip were built
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: dist/*.exe
+          subject-path: |
+            dist/*.exe
+            dist/*.zip
 
       - name: Draft the notes
         env:
@@ -320,7 +327,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          files=(dist/Glint-setup.exe "dist/Glint_${VERSION}_x64-setup.exe" "dist/Glint_${VERSION}_x64-setup.exe.sig" dist/latest.json)
+          files=(dist/Glint-setup.exe "dist/Glint_${VERSION}_x64-setup.exe" "dist/Glint_${VERSION}_x64-setup.exe.sig" dist/latest.json dist/Glint-portable.zip)
           draft=$(gh release list --limit 20 --json tagName,isDraft --jq ".[] | select(.tagName == \"$TAG\") | .isDraft")
           if [ -z "$draft" ]; then
             gh release create "$TAG" "${files[@]}" --draft --target "$GITHUB_SHA" --title "Glint $TAG" --notes-file "release/$TAG/notes.md"

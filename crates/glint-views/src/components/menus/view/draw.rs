@@ -2,14 +2,16 @@
 //! flyout as a whole.
 
 use super::{
-    Arrival, Column, HEAD_WANTS, LEVEL_STEP, MenuRow, MenuView, MenuViewEvent, OVERLAP, Spot, Stop, Strip, TIP_AFTER,
-    fit, forward_chevron,
+    Column, HEAD_WANTS, LEVEL_STEP, MenuRow, MenuView, MenuViewEvent, OVERLAP, Spot, Stop, Strip, TIP_AFTER, fit,
+    forward_chevron,
 };
 use crate::components::menus::spec::{Badge, Entry, Head, HeadPicture, Node, Run, Tone};
+use crate::components::mosaic::miniature;
 use crate::kit::prelude::*;
 use crate::kit::rtl_line;
 use crate::{art, i18n, t, theme};
 use glint_model::num::nearest_f32;
+use gpui_kit::base::actions::{Cancel, Confirm};
 
 impl MenuView {
     /// What a row begins with: its picture, its dot, its check mark or its icon, if it has any.
@@ -17,6 +19,11 @@ impl MenuView {
         // A row with a picture of its own (the New menu's kinds, as Windows draws them) shows it.
         if let (None, Some(picture)) = (entry.check, entry.picture.clone()) {
             return Some(img(picture).size_4().flex_none().into_any_element());
+        }
+        if let Some((how, panes)) = entry.arranged {
+            let tone = if entry.active { t.primary } else { t.muted_foreground };
+            let small = miniature(&how.mosaic(panes), None, px(16.), tone);
+            return Some(small.into_any_element());
         }
         // A row with a color of its own (a kind of file, in a folder's head) shows it as a dot, or as its check mark.
         if let Some(tone) = entry.tone.map(theme::label_tone) {
@@ -984,7 +991,12 @@ impl MenuView {
             .child(scroller)
             .child(note)
             .children(extras);
-        Self::arrive(column, arrival, cx)
+        // It arrives once, when it opens, and what closes fades out where it was. A flyout that gives way to
+        // another is simply gone: the next one is in its place.
+        let (key, how) = arrival;
+        leaves(("menu-column", lv), arrives(key, column, how))
+            .toward(how.origin())
+            .into_any_element()
     }
 
     /// The frame of the menu or flyout at level `lv`, with the look, the mouse handling and, for the menu itself,
@@ -1012,7 +1024,7 @@ impl MenuView {
             .w(self.width(lv))
             .max_h(cap)
             .p(space(fit::FRAME_PAD))
-            .rounded(theme::size::RADIUS_SHEET)
+            .rounded(theme::size::RADIUS_FLOAT)
             .border_1()
             .border_color(t.stroke)
             .bg(t.popover)
@@ -1025,32 +1037,10 @@ impl MenuView {
                 menu.key_context("Menu")
                     .track_focus(&self.focus)
                     .on_key_down(cx.listener(Self::on_key_down))
+                    // In a dialog these two keys are the dialog's own, as actions: a menu open in it has them first.
+                    .on_action(cx.listener(|this, _: &Confirm, _, cx| _ = this.press("enter", cx)))
+                    .on_action(cx.listener(|this, _: &Cancel, _, cx| _ = this.press("escape", cx)))
             })
-    }
-
-    /// A column arrives once, when it opens: it fades in and grows the last few percent from where it hangs.
-    /// Reduced motion has it there at once.
-    fn arrive(column: impl IntoElement + Styled + 'static, arrival: Arrival, cx: &App) -> AnyElement {
-        if cx.reduce_motion() {
-            return column.into_any_element();
-        }
-        let Arrival {
-            key,
-            duration,
-            from: (grow_x, grow_y),
-        } = arrival;
-        column
-            .with_animation(
-                key,
-                Animation::new(duration).with_easing(theme::motion::enter),
-                move |menu, delta| {
-                    let pop = theme::motion::POP;
-                    menu.opacity(delta)
-                        .paint_origin(grow_x, grow_y)
-                        .paint_scale(pop + (1. - pop) * delta)
-                },
-            )
-            .into_any_element()
     }
 
     /// A flyout: column `lv`, placed at the end side of the column before it, level with the row that opened
@@ -1088,11 +1078,10 @@ impl MenuView {
                 cap,
                 typing: false,
                 extras: Vec::new(),
-                arrival: Arrival {
-                    key: ("flyout-enter", level.born).into(),
-                    duration: theme::motion::FAST,
-                    from: (if i18n::is_rtl() { 1. } else { 0. }, 0.),
-                },
+                arrival: (
+                    ("flyout-enter", level.born).into(),
+                    Arrival::pop().about(if i18n::is_rtl() { 1. } else { 0. }, 0.),
+                ),
             },
             t,
             window,

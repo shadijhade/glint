@@ -3,12 +3,15 @@
 use super::draw::drop_marker;
 use super::*;
 use crate::components::menus::MenuViewEvent;
+use crate::components::mosaic::{MosaicEvent, MosaicHand, TileIsland, TileZone, mosaic};
 use crate::explorer::Drive;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::platform::dragdrop::Answer;
 use crate::testing::{self, bounds_of as bounds, card};
 use glint_model::location::Location;
-use gpui_kit::test::{ClickOptions, TestQueryExt as _, TestWindowExt};
+use glint_model::mosaic::Spot;
+use glint_model::paths::into_text;
+use gpui_kit::test::{ClickOptions, TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 /// A fake disk with a few folders, one of them with an Arabic name.
@@ -347,7 +350,7 @@ fn the_gap_a_tab_would_take_is_before_the_first_tab_whose_middle_is_below_the_po
 
 #[test]
 fn a_dragged_tab_marks_the_tab_at_its_slot_and_the_last_one_past_the_end() {
-    let slot = |pane, index| Some(Slot { pane, index });
+    let slot = |list, index| Some(Slot { list, index });
     assert!(drop_marker(slot(0, 1), 0, 1, 3) == Some(Edge::Start));
     assert!(drop_marker(slot(0, 1), 0, 0, 3).is_none());
     assert!(drop_marker(slot(0, 3), 0, 2, 3) == Some(Edge::End));
@@ -414,18 +417,9 @@ fn files_held_over_a_hidden_tab_open_it_after_a_moment_and_a_drop_goes_into_its_
             paths: files.clone(),
             x,
             y,
-            effect: DropEffect::Copy,
         },
     );
-    drag_event(
-        &mut cx,
-        &answers,
-        DropEvent::Over {
-            x,
-            y,
-            effect: DropEffect::Copy,
-        },
-    );
+    drag_event(&mut cx, &answers, DropEvent::Over { x, y });
     match answers.get() {
         Answer::Accept(under) => assert_eq!(under.name, "a"),
         other => panic!("the tab under the pointer should take the drop, got {other:?}"),
@@ -437,15 +431,7 @@ fn files_held_over_a_hidden_tab_open_it_after_a_moment_and_a_drop_goes_into_its_
 
     // Dropped on the tab for B (now hidden): the files are copied into its folder.
     let (x, y) = middle(&mut cx, "tab-3");
-    drag_event(
-        &mut cx,
-        &answers,
-        DropEvent::Over {
-            x,
-            y,
-            effect: DropEffect::Copy,
-        },
-    );
+    drag_event(&mut cx, &answers, DropEvent::Over { x, y });
     drag_event(
         &mut cx,
         &answers,
@@ -453,7 +439,7 @@ fn files_held_over_a_hidden_tab_open_it_after_a_moment_and_a_drop_goes_into_its_
             paths: files.clone(),
             x,
             y,
-            effect: DropEffect::Copy,
+            drag: testing::drag_for(DropEffect::Copy),
         },
     );
     assert!(
@@ -480,18 +466,9 @@ fn files_dropped_on_a_tab_with_an_arabic_folder_move_there_with_the_move_effect_
             paths: files.clone(),
             x,
             y,
-            effect: DropEffect::Move,
         },
     );
-    drag_event(
-        &mut cx,
-        &answers,
-        DropEvent::Over {
-            x,
-            y,
-            effect: DropEffect::Move,
-        },
-    );
+    drag_event(&mut cx, &answers, DropEvent::Over { x, y });
     assert!(matches!(answers.get(), Answer::Accept(under) if under.name == "تقارير"));
     drag_event(
         &mut cx,
@@ -500,7 +477,7 @@ fn files_dropped_on_a_tab_with_an_arabic_folder_move_there_with_the_move_effect_
             paths: files,
             x,
             y,
-            effect: DropEffect::Move,
+            drag: testing::drag_for(DropEffect::Move),
         },
     );
     assert!(
@@ -526,18 +503,9 @@ fn the_first_tab_of_this_pc_refuses_files(cx: &mut TestAppContext) {
             paths: vec!["C:\\a\\one.txt".into()],
             x,
             y,
-            effect: DropEffect::Copy,
         },
     );
-    drag_event(
-        &mut cx,
-        &answers,
-        DropEvent::Over {
-            x,
-            y,
-            effect: DropEffect::Copy,
-        },
-    );
+    drag_event(&mut cx, &answers, DropEvent::Over { x, y });
     assert_eq!(answers.get(), Answer::Refuse);
 }
 
@@ -548,13 +516,237 @@ fn files_held_where_a_tab_is_scrolled_out_of_sight_leave_it_shut(cx: &mut TestAp
     let answers = DropAnswers::default();
     // Over the list's top edge, on the header: the second tab is there, unseen.
     let (x, y) = middle(&mut cx, "tab-2");
-    let effect = DropEffect::Copy;
     let paths = vec!["C:\\a\\one.txt".into()];
-    drag_event(&mut cx, &answers, DropEvent::Enter { paths, x, y, effect });
-    drag_event(&mut cx, &answers, DropEvent::Over { x, y, effect });
+    drag_event(&mut cx, &answers, DropEvent::Enter { paths, x, y });
+    drag_event(&mut cx, &answers, DropEvent::Over { x, y });
     assert_eq!(answers.get(), Answer::Refuse);
     rest(&mut cx, 500);
     assert_eq!(active(&mut cx), TabId(10), "the tab shown stays");
+}
+
+/// The strip beside the panes, 700 by 600 px, with what takes what is dragged over them, as the window has them.
+struct OverFiles {
+    strip: Entity<TabStrip>,
+    hand: MosaicHand,
+}
+
+/// The heads of the panes, by their numbers.
+const HEADS: [&str; 4] = ["head-0", "head-1", "head-2", "head-3"];
+
+impl Render for OverFiles {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let laid_out = explorer::explorer(cx).read(cx).mosaic().clone();
+        let mut panes = mosaic(&self.hand, &laid_out, |event, _, cx| {
+            if let MosaicEvent::Rearranged(mosaic) = event {
+                explorer::explorer(cx).update(cx, |e, cx| e.set_mosaic(mosaic, cx));
+            }
+        });
+        for pane in laid_out.panes() {
+            let head = div().id(HEADS[pane]).w_full().h(px(40.));
+            panes = panes.pane(
+                pane,
+                div()
+                    .size_full()
+                    .child(self.hand.grip(pane, "Pane", head).test_support()),
+            );
+        }
+        let files = div()
+            .relative()
+            .w(px(700.))
+            .h(px(600.))
+            .child(panes)
+            .child(TileZone::new(&self.hand))
+            .child(TileIsland::new(&self.hand));
+        row_start()
+            .size_full()
+            .items_start()
+            .child(TabStrip::takes_panes(&self.strip, div().id("rail").w(px(240.)).h_full()).child(self.strip.clone()))
+            .child(files)
+    }
+}
+
+/// The strip and the panes, with tabs on `folders` after the first one on This PC, which is in front.
+fn over_files(cx: &mut TestAppContext, folders: &[&str]) -> VisualTestContext {
+    cx.update(testing::init);
+    let disk = disk();
+    disk.folder(&into_text(std::env::temp_dir()), Vec::new());
+    cx.update(|cx| explorer::init_with(cx, disk.source()));
+    let (mut cx, _) = testing::open_window(cx, |window, cx| {
+        let strip = cx.new(|cx| TabStrip::new(window, cx));
+        cx.new(|_| OverFiles {
+            strip,
+            hand: MosaicHand::default(),
+        })
+    });
+    for folder in folders {
+        act(&mut cx, |e, cx| e.new_tab(Some(Location::parse(folder)), cx));
+    }
+    act(&mut cx, |e, cx| e.select_tab(1, cx));
+    cx
+}
+
+/// Every tab of the list as its row has it.
+fn listed(cx: &mut VisualTestContext) -> Vec<String> {
+    let explorer = ex(cx);
+    cx.update(|_, cx| {
+        let e = explorer.read(cx);
+        let tabs = &e.panes()[e.lists()[0]].tabs;
+        tabs.iter().map(|&id| tab_data(e, id, cx).name.to_string()).collect()
+    })
+}
+
+/// The panes on screen in reading order, each by its folder's name.
+fn tiled(cx: &mut VisualTestContext) -> Vec<String> {
+    let explorer = ex(cx);
+    cx.update(|_, cx| {
+        let e = explorer.read(cx);
+        let panes = e.mosaic().panes().into_iter();
+        panes.map(|pane| name_of(e, e.pane_tab(pane))).collect()
+    })
+}
+
+/// Drags what is at `from` to `to` and lets go of it there.
+fn drag(cx: &mut VisualTestContext, from: (f32, f32), to: (f32, f32)) {
+    let (from, to) = (point(px(from.0), px(from.1)), point(px(to.0), px(to.1)));
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.pointer_down(from, MouseButton::Left, cx);
+    });
+    cx.run_until_parked();
+    for at in [from + point(px(12.), px(0.)), to, to] {
+        cx.update(|window, cx| {
+            window.pointer_move(at, Some(MouseButton::Left), cx);
+            window.render_frame(cx);
+        });
+        cx.run_until_parked();
+    }
+    cx.update(|window, cx| window.pointer_up(to, MouseButton::Left, cx));
+    cx.run_until_parked();
+}
+
+/// Bug: files dragged over the window had "Open side by side" over half the list too, though only a tab opens there.
+#[gpui_kit::test]
+fn the_zone_over_the_panes_shows_for_a_dragged_tab_and_not_for_dragged_files(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut cx = over_files(cx, &["C:\\a"]);
+    let shown = |cx: &mut VisualTestContext| testing::has(cx, "Open side by side");
+    let (x, y) = middle(&mut cx, "tab-2");
+    let at = point(px(x), px(y));
+    let files_come = |cx: &mut VisualTestContext| {
+        let paths = vec!["C:\\b\\two.txt".into()];
+        drag_event(cx, &DropAnswers::default(), DropEvent::Enter { paths, x, y });
+        cx.run_until_parked();
+        assert!(cx.update(|_, cx| cx.has_active_drag()));
+    };
+    files_come(&mut cx);
+    assert!(!shown(&mut cx), "files open nothing beside the pane");
+    drag_event(&mut cx, &DropAnswers::default(), DropEvent::Leave);
+
+    cx.update(|window, cx| {
+        window.pointer_down(at, MouseButton::Left, cx);
+        window.pointer_move(at + point(px(20.), px(0.)), Some(MouseButton::Left), cx);
+    });
+    assert!(shown(&mut cx), "a tab does");
+    cx.update(|window, cx| window.pointer_up(at, MouseButton::Left, cx));
+    cx.run_until_parked();
+    assert!(!shown(&mut cx));
+    // The tab dragged before says nothing about the files dragged now.
+    files_come(&mut cx);
+    assert!(!shown(&mut cx));
+}
+
+#[gpui_kit::test]
+fn a_tab_is_tiled_where_it_is_let_go_of_over_the_panes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut cx = over_files(cx, &["C:\\a", "C:\\b"]);
+    // The press shows the tab, and the drag brings back the one that was there: it is tiled with that.
+    let from = middle(&mut cx, "tab-2");
+    drag(&mut cx, from, (240. + 690., 300.));
+    assert_eq!(tiled(&mut cx), ["This PC", "a"]);
+    assert_eq!(listed(&mut cx), ["This PC and a", "b"]);
+    let from = middle(&mut cx, "tab-3");
+    drag(&mut cx, from, (240. + 500., 560.));
+    assert_eq!(tiled(&mut cx), ["This PC", "a", "b"]);
+    let below = ex(&mut cx).read_with(&cx, |e, _| {
+        let panes = e.mosaic().panes();
+        e.mosaic().along(panes[2])
+    });
+    assert_eq!(below, None, "under a, not along the window");
+    // One list, one row: a group, whose × closes all of it.
+    assert_eq!(listed(&mut cx), ["This PC, a and b"]);
+    let id = active_group(&mut cx);
+    assert!(!testing::has(&mut cx, "Close This PC, a and b"), "the last tab stays");
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\")), cx));
+    act(&mut cx, |e, cx| e.close_tab(Some(id), cx));
+    assert_eq!(listed(&mut cx).len(), 1);
+}
+
+/// The tab that stands for the group in front.
+fn active_group(cx: &mut VisualTestContext) -> TabId {
+    ex(cx).read_with(cx, |e, _| {
+        let lead = e.lead_of(e.active_tab_id());
+        assert!(e.set_of(lead).is_some());
+        lead
+    })
+}
+
+#[gpui_kit::test]
+fn a_pane_carried_to_the_list_has_a_tab_of_its_own_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut cx = over_files(cx, &["C:\\a", "C:\\b"]);
+    act(&mut cx, |e, cx| {
+        e.tile_folder(Location::parse("C:\\تقارير"), &Spot::Edge(Side::End), cx);
+    });
+    assert_eq!(listed(&mut cx)[1..], ["a", "b"]);
+    let end = ex(&mut cx).read_with(&cx, |e, _| e.active_pane());
+    let from = middle(&mut cx, HEADS[end]);
+    // Between the two other tabs.
+    let (x, y) = middle(&mut cx, "tab-2");
+    drag(&mut cx, from, (x, y + 10.));
+    assert_eq!(listed(&mut cx), ["This PC", "a", "تقارير", "b"]);
+    assert_eq!(tiled(&mut cx), ["This PC"]);
+}
+
+#[gpui_kit::test]
+fn folders_dragged_over_the_panes_open_beside_them_on_the_island(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut cx = over_files(cx, &["C:\\b"]);
+    // Whether something is a folder is asked of the real disk.
+    let real = std::env::temp_dir();
+    let answers = DropAnswers::default();
+    let hold = |cx: &mut VisualTestContext, x: f32, y: f32| {
+        drag_event(cx, &answers, DropEvent::Over { x, y });
+        cx.run_until_parked();
+    };
+    let paths = vec![real.clone()];
+    let enter = DropEvent::Enter {
+        paths: paths.clone(),
+        x: 600.,
+        y: 500.,
+    };
+    drag_event(&mut cx, &answers, enter);
+    testing::settle(&mut cx, "the island", |cx| testing::has_id(cx, "tile-island"));
+    assert_eq!(answers.get(), Answer::Refuse, "the panes of this test take no files");
+    let island = bounds(&mut cx, "tile-island");
+    let (x, y) = (f32::from(island.center().x), f32::from(island.center().y));
+    hold(&mut cx, x, y);
+    assert!(
+        matches!(answers.get(), Answer::Accept(under) if under.copy == "Open side by side" && under.name.is_empty())
+    );
+    // It has unfolded into the panes in small: at their start, the folder goes to the start.
+    cx.executor().advance_clock(Duration::from_millis(600));
+    cx.run_until_parked();
+    let open = bounds(&mut cx, "tile-island");
+    assert!(open.size.height > island.size.height * 2., "{open:?} after {island:?}");
+    let (x, y) = (f32::from(open.left()) + 20., f32::from(open.center().y));
+    hold(&mut cx, x, y);
+    let drag = testing::plain_drag();
+    drag_event(&mut cx, &answers, DropEvent::Drop { paths, x, y, drag });
+    cx.run_until_parked();
+    let name = Location::from_path(&real).text().into_owned();
+    let name = glint_model::paths::base_name(name.trim_end_matches('\\')).to_string();
+    assert_eq!(tiled(&mut cx), [name, "This PC".into()]);
+    assert!(!testing::has_id(&mut cx, "tile-island"));
 }
 
 #[gpui_kit::test]
@@ -879,5 +1071,92 @@ fn the_tab_menu_is_a_menu_view_that_keeps_tooltips_away_and_does_its_rows(cx: &m
         !cx.update(|_, cx| menu::is_open(cx)),
         "the menu is gone: tooltips are back"
     );
+    testing::set_rtl(false);
+}
+
+/// How tall pane 0's strip is: its header and its list of tabs.
+fn strip_height(cx: &mut VisualTestContext) -> f32 {
+    f32::from(bounds(cx, "tab-strip-0").size.height)
+}
+
+#[gpui_kit::test]
+fn a_second_panes_list_unfolds_under_the_first_and_gives_up_its_room_as_it_goes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut cx, _) = open(cx, false);
+    let whole = |cx: &mut VisualTestContext| f32::from(bounds(cx, "tab-strip").size.height);
+    // With motion reduced it is simply there, and simply gone.
+    let one = whole(&mut cx);
+    act(&mut cx, Explorer::toggle_dual);
+    let two = whole(&mut cx);
+    let part = bounds(&mut cx, "tab-strip-1");
+    assert!(two > one + 40., "{one} -> {two}");
+    act(&mut cx, Explorer::toggle_dual);
+    assert!((whole(&mut cx) - one).abs() < 0.5);
+
+    // It comes: the strip has little more than its room at first, and all of it in the end. The list is
+    // where it will be from the start, cut at the strip's end.
+    cx.update(|_, cx| cx.set_reduce_motion(false));
+    act(&mut cx, Explorer::toggle_dual);
+    let opening = whole(&mut cx);
+    assert!(
+        opening > one - 0.5 && opening < one + (two - one) * 0.5,
+        "{opening} of {one} to {two}"
+    );
+    assert_eq!(bounds(&mut cx, "tab-strip-1"), part);
+    rest(&mut cx, 400);
+    assert!((whole(&mut cx) - two).abs() < 0.5);
+    // It goes: its room is given up on the way.
+    act(&mut cx, Explorer::toggle_dual);
+    let closing = whole(&mut cx);
+    assert!(
+        closing < two + 0.5 && closing > one + (two - one) * 0.5,
+        "{closing} of {two} to {one}"
+    );
+    rest(&mut cx, 400);
+    assert!((whole(&mut cx) - one).abs() < 0.5);
+}
+
+#[gpui_kit::test]
+fn the_list_gives_up_a_closed_tabs_room_and_takes_a_new_ones_as_its_tabs_get_there(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut cx, _) = open(cx, false);
+    for folder in ["C:\\a", "C:\\b", "C:\\a"] {
+        act(&mut cx, |e, cx| e.new_tab(Some(Location::parse(folder)), cx));
+    }
+    let row = f32::from(bounds(&mut cx, "tab-1").size.height);
+    let four = strip_height(&mut cx);
+    cx.update(|_, cx| cx.set_reduce_motion(false));
+
+    // A tab closes: the tabs under it are on their way up, and the list still has most of its room.
+    act(&mut cx, |e, cx| e.close_tab(Some(TabId(2)), cx));
+    assert_eq!(order(&mut cx, 0), [1, 3, 4]);
+    let closing = strip_height(&mut cx);
+    assert!(closing > four - row * 0.5 && closing < four, "{closing} of {four}");
+    rest(&mut cx, 400);
+    assert!((strip_height(&mut cx) - (four - row)).abs() < 0.5);
+
+    // A tab opens over two others: they are on their way down, and the list is shown as far as they are.
+    act(&mut cx, |e, cx| e.activate_tab(TabId(1), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
+    assert_eq!(order(&mut cx, 0), [1, 5, 3, 4]);
+    let opening = strip_height(&mut cx);
+    assert!(
+        opening < four - row * 0.5 && opening > four - row,
+        "{opening} of {four}"
+    );
+    // The new tab is cut where the one it took the place of still is, and under the cut it is whole: its ×
+    // is where it will be.
+    let (tab, close) = (bounds(&mut cx, "tab-5"), bounds(&mut cx, "tab-close-5"));
+    assert!(
+        (f32::from(close.center().y) - f32::from(tab.center().y)).abs() < 1.,
+        "{close:?} in {tab:?}"
+    );
+    rest(&mut cx, 400);
+    assert!((strip_height(&mut cx) - four).abs() < 0.5);
+
+    // With motion reduced, the room is given up at once.
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    act(&mut cx, |e, cx| e.close_tab(Some(TabId(5)), cx));
+    assert!((strip_height(&mut cx) - (four - row)).abs() < 0.5);
     testing::set_rtl(false);
 }

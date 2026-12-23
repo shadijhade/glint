@@ -9,6 +9,7 @@
 //!
 //! [`build_rows`] is a pure function of its inputs so a huge folder can be ordered on a background thread.
 
+use super::choose::Choosing;
 use super::types::{Hit, Hits};
 use glint_model::entries::{
     DiffStatus, EntryTest, FactsOf, FileEntry, MarkReads, MarksOf, MediaFacts, Reads, SizeOf, Sort, SortKey, TakenOf,
@@ -136,6 +137,8 @@ pub struct RowSpec {
     pub folders_first: bool,
     /// Settings → Files → Show hidden items.
     pub show_hidden: bool,
+    /// What another program's dialog asks for, in a window that answers it: the files it doesn't are left out.
+    pub choosing: Option<Choosing>,
     /// The search box's text, narrowing what's shown (`matcher`: terms, `ext:pdf`, `size:>10mb`…).
     pub filter: String,
     /// Group by headers. Only the list shows them: the grid and columns views pass [`GroupBy::None`].
@@ -167,6 +170,7 @@ impl Default for RowSpec {
             },
             folders_first: true,
             show_hidden: false,
+            choosing: None,
             filter: String::new(),
             group: GroupBy::None,
             presorted: true,
@@ -238,6 +242,8 @@ pub struct Rows {
     inside: Option<Arc<[Arc<[Hit]>]>>,
     /// How many items the Show hidden items setting left out.
     pub hidden: usize,
+    /// How many files were left out only because a program's dialog doesn't ask for them ([`RowSpec::choosing`]).
+    pub other_kinds: usize,
     /// The row [`Rows::position_of`] found last.
     found: Hint,
     /// These rows' own number ([`Rows::id`]).
@@ -278,6 +284,7 @@ impl Rows {
             groups: None,
             inside: None,
             hidden: 0,
+            other_kinds: 0,
             found: Hint::default(),
             id: new_id(),
         }
@@ -292,6 +299,7 @@ impl Rows {
             groups: None,
             inside: None,
             hidden: 0,
+            other_kinds: 0,
             found: Hint::default(),
             id: new_id(),
         }
@@ -367,7 +375,7 @@ impl Rows {
     }
 
     /// Every row in display order.
-    pub fn iter(&self) -> impl Iterator<Item = &FileEntry> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = &FileEntry> + Clone + '_ {
         (0..self.len()).filter_map(|i| self.get(i))
     }
 
@@ -520,16 +528,16 @@ pub(super) fn build_rows_while(
         Some(of) => matcher_marks(&spec.filter, None, Some(&**of), now),
         None => matcher(&spec.filter, None),
     };
-    let mut hidden = 0usize;
+    let (mut hidden, mut other_kinds) = (0usize, 0usize);
     let diffs = spec.diffs.as_ref().map(|d| &d.comparison.diffs);
-    let narrowing = test.is_some() || !spec.show_hidden || diffs.is_some();
+    let narrowing = test.is_some() || !spec.show_hidden || spec.choosing.is_some() || diffs.is_some();
 
     let mut order: Option<Vec<u32>> = None;
     if narrowing {
         let Some(kept) = kept_positions(entries, spec, test.as_ref(), diffs, wanted) else {
             return Rows::identity(entries.clone());
         };
-        hidden = kept.hidden;
+        (hidden, other_kinds) = (kept.hidden, kept.other_kinds);
         // Nothing was left out and the order is the engine's: the listing is the rows.
         if kept.order.len() != entries.len() || !by_default {
             order = Some(kept.order);
@@ -570,6 +578,7 @@ pub(super) fn build_rows_while(
         groups: None,
         inside: None,
         hidden,
+        other_kinds,
         found: Hint::default(),
         id: new_id(),
     };
@@ -625,6 +634,7 @@ fn grouped(sorted: &Rows, spec: &RowSpec, now: i64, mark_reads: Option<MarkReads
         })),
         inside: None,
         hidden: sorted.hidden,
+        other_kinds: sorted.other_kinds,
         found: Hint::default(),
         id: new_id(),
     }
@@ -636,9 +646,11 @@ struct Kept {
     order: Vec<u32>,
     /// How many were left out for being hidden.
     hidden: usize,
+    /// How many were left out only for being what a dialog doesn't ask for.
+    other_kinds: usize,
 }
 
-/// Which entries pass the hidden, comparison and filter tests of `spec`. `None` once `wanted` says no.
+/// Which entries pass the hidden, comparison, filter and dialog tests of `spec`. `None` once `wanted` says no.
 fn kept_positions(
     entries: &Arc<[FileEntry]>,
     spec: &RowSpec,
@@ -646,7 +658,7 @@ fn kept_positions(
     diffs: Option<&HashMap<String, DiffStatus>>,
     wanted: &dyn Fn() -> bool,
 ) -> Option<Kept> {
-    let mut hidden = 0usize;
+    let (mut hidden, mut other_kinds) = (0usize, 0usize);
     let mut order = Vec::new();
     for (i, entry) in entries.iter().enumerate() {
         if i % 8192 == 0 && !wanted() {
@@ -665,9 +677,17 @@ fn kept_positions(
         if !by_contents && test.is_some_and(|test| !test(entry)) {
             continue;
         }
+        if spec.choosing.as_ref().is_some_and(|choosing| !choosing.lists(entry)) {
+            other_kinds += 1;
+            continue;
+        }
         order.push(u32::try_from(i).unwrap_or(u32::MAX));
     }
-    Some(Kept { order, hidden })
+    Some(Kept {
+        order,
+        hidden,
+        other_kinds,
+    })
 }
 
 /// Puts `order` (positions in `entries`) in the order of `spec`'s sort. A stable sort, so ties keep the engine's
@@ -748,6 +768,7 @@ fn with_hits(rows: Rows, inside: &RowInside) -> Rows {
         groups: None,
         inside: None,
         hidden: rows.hidden,
+        other_kinds: rows.other_kinds,
         found: Hint::default(),
         id: new_id(),
     };

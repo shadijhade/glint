@@ -10,7 +10,9 @@ use crate::marks::carry::{Uncarried, carry, given, taken};
 use crate::recycle::{Recycled, by_rename};
 use crate::{archive, fsx};
 use glint_model::paths::into_text;
-use std::ffi::OsString;
+use glint_win::files::move_no_replace;
+use glint_win::text::is_misread;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
 /// Where Delete sends items.
@@ -167,7 +169,8 @@ pub(super) struct Begun {
 /// # Errors
 ///
 /// When Windows' copy engine can't be started or fails, a path doesn't exist, an item is too big for the Recycle Bin or
-/// its name is taken where it goes back to, a share refuses the sign-in, or the task fails.
+/// its name is taken where it goes back to, a share refuses the sign-in or would itself be renamed, moved, deleted or
+/// given a neighbor, or the task fails.
 pub async fn file_op(window: Window, op: FileOp, mover: Mover) -> Result<Performed, Error> {
     let owner = owner(&window);
     spawn_blocking(move || {
@@ -236,6 +239,9 @@ pub async fn file_op(window: Window, op: FileOp, mover: Mover) -> Result<Perform
             } => items.iter().map(|b| text(&b.place())).collect(),
             FileOp::Copy { .. } | FileOp::Restore { .. } | FileOp::CopyInto { .. } => Vec::new(),
         };
+        if let Some(server) = fsx::server_that_must(&touched, &leaving) {
+            return Err(fsx::Error::OnlyOnServer(server.to_owned()).into());
+        }
         let _freed = crate::host::previews::release(&leaving);
         match op {
             FileOp::Delete {
@@ -257,7 +263,30 @@ pub async fn file_op(window: Window, op: FileOp, mover: Mover) -> Result<Perform
     .await?
 }
 
-/// Does `op` with Windows' copy engine, after Glint did what it can of a copy or a move itself if `mover` is Glint.
+/// Renames the item at `path` to `name` when Windows' copy engine can't: it drops the dots and spaces that end a name,
+/// and would rename another item, or find none. A name that is taken is an error, not a question.
+///
+/// # Errors
+///
+/// When Windows can't rename the item.
+fn rename_exact(path: PathBuf, name: &OsStr) -> Result<Performed, Error> {
+    let to = path.with_file_name(name);
+    move_no_replace(&path, &to).map_err(|error| Error::Item {
+        path: text(&path),
+        error: windows::core::Error::from(error).into(),
+    })?;
+    Ok(Performed {
+        completed: true,
+        uncarried: carry(&[(text(&path), text(&to))], Transfer::Move),
+        items: vec![Done {
+            from: path,
+            to: Some(to),
+        }],
+    })
+}
+
+/// Does `op` with Windows' copy engine, after Glint did what it can of a copy or a move itself if `mover` is Glint. A
+/// rename the engine would do to another item is Glint's too.
 ///
 /// # Errors
 ///
@@ -267,6 +296,9 @@ pub(crate) fn transfer(owner: isize, op: FileOp, mover: Mover) -> Result<Perform
         (Mover::Glint, FileOp::Copy { sources, dest }) => copy_into(sources, dest),
         (Mover::Glint, FileOp::Move { sources, dest }) => move_into(sources, dest),
         (Mover::Glint, FileOp::MoveBack { items }) => move_back(items),
+        (_, FileOp::Rename { path, name }) if is_misread(&path) || is_misread(&path.with_file_name(&name)) => {
+            return rename_exact(path, &name);
+        }
         (_, op) => return imp::file_op(owner, op),
     };
     let mut performed = do_rest(owner, done, rest)?;

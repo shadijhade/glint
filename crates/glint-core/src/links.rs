@@ -14,7 +14,7 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::said;
 use crate::shell::{self, WindowsError};
 use glint_model::english;
-use glint_model::paths::into_text;
+use glint_model::paths::{into_text, name_there};
 use glint_win::shell::Shortcut;
 use reflink_copy::ReflinkSupport;
 use std::ffi::OsStr;
@@ -175,7 +175,7 @@ fn free_in(dest: &Path, name: &OsStr, item: NewItem) -> Result<PathBuf, fsx::Err
 /// When `source` can't be read, is a drive, no free name is left, or the shortcut or junction can't be made.
 fn make_link(source: &Path, dest: &Path) -> Result<Made, Error> {
     let meta = std::fs::metadata(source).map_err(Error::item(source))?;
-    let name = source.file_name().ok_or(Error::Drive)?;
+    let name = name_there(source).ok_or(Error::Drive)?;
     let mut shortcut_name = name.to_os_string();
     shortcut_name.push(".lnk");
     // The target is only shown, so the report names it as text; the path is what Undo acts on.

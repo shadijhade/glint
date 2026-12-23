@@ -480,17 +480,8 @@ impl HopOverlay {
             .when(!matching, |badge| badge.opacity(0.16))
             .children((!gone.is_empty()).then(|| div().opacity(0.42).child(gone)))
             .child(div().child(rest));
-        let badge = if cx.reduce_motion() {
-            badge.into_any_element()
-        } else {
-            badge
-                .with_animation(
-                    ("hop-badge-in", index),
-                    Animation::new(theme::motion::FAST).with_easing(theme::motion::enter),
-                    |el, delta| el.paint_scale(theme::motion::POP + (1. - theme::motion::POP) * delta),
-                )
-                .into_any_element()
-        };
+        // Its opacity says whether it still matches what is typed: it only grows in.
+        let badge = arrives(("hop-badge-in", index), badge, Arrival::pop().solid());
         place
             .flex()
             .flex_row()

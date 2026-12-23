@@ -3,8 +3,8 @@
 //! [`ThisPc`] is shown while the pane's tab is This PC. The drives and known folders are the explorer model's; tiles
 //! are `KnownTile` and `DriveTile` (titles in [`drive_title`]). Every tile is a tab stop; the arrows move by tile
 //! and row (reversed in Arabic) and Enter opens one. A click opens it in this pane, a middle click in a new tab, a
-//! right click emits [`ThisPcEvent::ContextMenu`]. Files dragged over a tile light it and a drop copies them in, or
-//! moves with Shift. The instant search card reads the service's state from `IndexModel`. The disk-usage map, recent
+//! right click emits [`ThisPcEvent::ContextMenu`]. Files dragged over a tile light it and a drop copies, moves
+//! or links them in. The instant search card reads the service's state from `IndexModel`. The disk-usage map, recent
 //! changes and duplicates are the window's; this view only says which drive was asked for.
 
 mod model;
@@ -21,6 +21,7 @@ use crate::{drops, i18n, t, theme};
 use glint_model::format::format_size;
 use glint_model::location::Location;
 use model::Step;
+pub(crate) use model::card_width;
 use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::rc::Rc;
@@ -416,12 +417,12 @@ impl ThisPc {
         event: &DragMoveEvent<ExternalPaths>,
         cx: &mut Context<Self>,
     ) {
-        if !event.bounds.contains(&event.event.position) {
+        if !drops::are_over(event, cx) {
             self.drop_over.leave(index, cx);
             return;
         }
         if model::drop_accepted(drops::dragged(event), dest, disc) {
-            drops::answer(cx, Answer::Accept(drops::into_folder(name, false)));
+            drops::answer(cx, Answer::Accept(drops::into_folder(name, &dest.to_path_buf())));
             self.drop_over.enter(index, cx);
         } else {
             drops::answer(cx, Answer::Refuse);
@@ -437,14 +438,12 @@ impl ThisPc {
         if !model::drop_accepted(dropped.paths(), dest, disc) {
             return;
         }
-        let Some(action) = drops::action(cx) else {
+        let (dest, paths) = (dest.to_path_buf(), dropped.paths().to_vec());
+        let Some(action) = drops::action(&paths, &dest, cx) else {
             return;
         };
-        let paths = dropped.paths().to_vec();
         let explorer = crate::explorer::explorer(cx);
-        explorer.update(cx, |_, cx| {
-            Explorer::drop_files(paths, Path::new(&*dest.os_text()), action, cx).detach();
-        });
+        explorer.update(cx, |_, cx| Explorer::drop_files(paths, &dest, action, cx).detach());
     }
 
     /// Keys on the tiles: the arrows move, Home and End jump, Enter and Space open the tile under the focus.
@@ -519,7 +518,7 @@ impl Render for ThisPc {
         // shared out between them, the last row's cards the same width (left-aligned).
         let rem = f32::from(window.rem_size());
         let row = f32::from(self.width.get());
-        let card_of = |min: f32, gap: f32| px(model::card_width(row, min * rem, gap * rem).unwrap_or(min * rem));
+        let card_of = |min: f32, gap: f32| px(card_width(row, min * rem, gap * rem).unwrap_or(min * rem));
         let folder_card = card_of(model::FOLDER_TILE_REM, model::FOLDER_GAP_REM);
         let drive_card = card_of(model::DRIVE_TILE_REM, model::DRIVE_GAP_REM);
 
@@ -555,6 +554,8 @@ impl Render for ThisPc {
             .role(Role::Group)
             .aria_label(t!("Devices and drives"))
             .test_support()
+            // The tiles of a row are as tall as the tallest of them.
+            .items_stretch()
             .flex_wrap()
             .gap(space(3.))
             .children(drives);

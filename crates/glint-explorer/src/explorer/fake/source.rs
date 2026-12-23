@@ -107,7 +107,13 @@ impl Source for FakeDisk {
     }
 
     fn resolve(&self, text: &str) -> Fut<Result<Resolved, ResolveError>> {
-        let found = self.state.borrow().resolves.get(text).cloned();
+        // As it is written when that is there, and else without the spaces around it, as core does.
+        let state = self.state.borrow();
+        let found = state
+            .resolves
+            .get(text)
+            .or_else(|| state.resolves.get(text.trim()))
+            .cloned();
         let text = text.to_string();
         Box::pin(async move { found.ok_or_else(|| glint_core::fsx::Error::NotFound(text).into()) })
     }
@@ -256,7 +262,7 @@ impl Source for FakeDisk {
             if let Some(message) = state.fail.take() {
                 return Err(FileOpError::Shell(core_error(message)));
             }
-            if !state.answers.recycle {
+            if std::mem::take(&mut state.answers.cancel) {
                 return Ok(false);
             }
             state.folders.insert(key(RECYCLE_BIN), empty_folder());

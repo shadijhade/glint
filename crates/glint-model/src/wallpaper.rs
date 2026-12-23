@@ -33,7 +33,7 @@ pub fn is_picture(name: &Path) -> bool {
 }
 
 /// A share of the whole, from 0 to 100. A larger number, which only an edited file has, is 100.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(from = "u8", into = "u8")]
 pub struct Percent(u8);
 

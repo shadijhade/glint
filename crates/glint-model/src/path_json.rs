@@ -13,7 +13,7 @@ use std::fmt;
 use std::os::windows::ffi::{OsStrExt as _, OsStringExt as _};
 
 /// The field of the object that holds a path's UTF-16 units.
-const WIDE: &str = "wide";
+pub(crate) const WIDE: &str = "wide";
 
 /// The start of a map key that holds a path's UTF-16 units in hex.
 const KEY_PREFIX: &str = "wide:";

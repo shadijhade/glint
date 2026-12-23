@@ -330,6 +330,50 @@ fn russian_counts_agree_with_their_last_digits() {
 }
 
 #[test]
+fn brazilian_portuguese_numbers_and_nouns() {
+    crate::i18n::speaking(Language::PtBr, || {
+        assert_eq!(format_size_in(1536, Some("pt-BR")), "1,5 KB");
+        assert_eq!(format_duration_in(0.42, Some("pt-BR")), "0,4 ms");
+        assert_eq!(format_duration_in(1234.0, Some("pt-BR")), "1,23 s");
+        assert_eq!(plural(1, "folder"), "1 pasta");
+        assert_eq!(plural(2, "folder"), "2 pastas");
+        assert_eq!(plural(0, "file"), "0 arquivos");
+        assert_eq!(plural(1, "file"), "1 arquivo");
+        assert_eq!(plural(2, "file"), "2 arquivos");
+        assert_eq!(plural(2, "item"), "2 itens");
+        assert_eq!(plural(2, "label"), "2 rótulos");
+    });
+}
+
+/// The groups came from Windows' region and the decimals had a point, so a Glint on a German region wrote "1.023 KB"
+/// beside "1.5 KB". The language has no say in either.
+#[test]
+fn decimals_follow_the_region_as_the_groups_do() {
+    let written = |locale| {
+        [
+            format_size_in(1023 * 1024, locale),
+            format_size_in(1536, locale),
+            format_duration_in(0.42, locale),
+            format_duration_in(1234.0, locale),
+            format_decimal_in(3.16, 1, locale),
+            format_number_in(44.1, locale),
+            format_number_in(48.0, locale),
+        ]
+    };
+    let comma = ["1.023 KB", "1,5 KB", "0,4 ms", "1,23 s", "3,2", "44,1", "48"];
+    let point = ["1,023 KB", "1.5 KB", "0.4 ms", "1.23 s", "3.2", "44.1", "48"];
+    for language in [Language::En, Language::De, Language::PtBr, Language::Ar] {
+        crate::i18n::speaking(language, || {
+            assert_eq!(written(Some("de-DE")), comma, "{language:?}");
+            assert_eq!(written(Some("pt-BR")), comma, "{language:?}");
+            assert_eq!(written(Some("en-US")), point, "{language:?}");
+            // As in English until the window asks for Windows' settings, so that tests read the same on every PC.
+            assert_eq!(written(None), point, "{language:?}");
+        });
+    }
+}
+
+#[test]
 fn polish_counts_agree_with_their_last_digits() {
     let files = |n| plural_in(n, "file", Some("en-US"), Language::Pl);
     assert_eq!(
@@ -421,6 +465,16 @@ fn groups_follow_their_sizes_from_the_right() {
     assert_eq!(grouped(0, "1234567"), "1234567");
     assert_eq!(grouped(3, "999"), "999");
     assert_eq!(grouped(3, "0"), "0");
+}
+
+#[test]
+fn numbers_are_written_as_in_english_until_the_window_asks_for_windows_settings() {
+    // No test calls `use_windows_numbers`, so this holds on a Windows that writes "1.204" and "1,5" too.
+    assert_eq!(format_count(1204), "1,204");
+    assert_eq!(format_size(1_024_000), "1,000 KB");
+    assert_eq!(format_size(1536), "1.5 KB");
+    assert_eq!(format_decimal(1.5, 1), "1.5");
+    assert_eq!(format_number(1.5), "1.5");
 }
 
 /// The result of Windows' `GetNumberFormatEx` for `digits` with the locale's separator and grouping, which is
@@ -548,6 +602,29 @@ fn the_cached_labels_follow_the_day_of_the_now_given() {
 }
 
 #[test]
+fn a_day_without_its_time_is_the_time_alone_today() {
+    let now = now_ms();
+    let noon = local_midnight(now) + 12 * 3_600_000;
+    let said = |ms: i64| format_day_shared(ms, noon, Language::En).to_string();
+    let full = |ms: i64| format_date_shared(ms, noon, Language::En).to_string();
+    let this_morning = noon - 3 * 3_600_000;
+    assert_eq!(format!("Today {}", said(this_morning)), full(this_morning));
+    assert_eq!(said(noon - DAY), "Yesterday");
+    let older = noon - 40 * DAY;
+    let day = said(older);
+    assert!(
+        !day.is_empty() && full(older).starts_with(&format!("{day} ")),
+        "{day} of {}",
+        full(older)
+    );
+    assert_eq!(said(0), "");
+    assert_eq!(
+        &*format_day_shared(noon - DAY, noon, Language::De),
+        crate::i18n::translate(Language::De, "Yesterday")
+    );
+}
+
+#[test]
 fn the_short_date_picture_is_worked_out_once() {
     let first = user_short_picture();
     let date = local_datetime(local_ms(2026, 1, 2, 9, 5)).expect("2 January 2026 is a local date");
@@ -565,4 +642,21 @@ fn sizes_round_exactly_at_the_edges() {
     assert_eq!(format_size_in(1_048_576, Some("en-US")), "1.0 MB");
     assert_eq!(format_size_in(u64::MAX, Some("en-US")), "16,384 PB");
     assert_eq!(format_size_in(1023u64 * 1024u64.pow(5), Some("de-DE")), "1.023 PB");
+}
+
+/// Beside Arabic words the unit would be drawn before its number.
+#[test]
+fn a_size_and_a_time_keep_their_unit_after_the_number_beside_arabic_words() {
+    use crate::i18n::speaking;
+    let said = |language| speaking(language, || (format_size(1536), format_duration(72.0)));
+    assert_eq!(
+        said(Language::Ar),
+        ("\u{202A}1.5 KB\u{202C}".into(), "\u{202A}72 ms\u{202C}".into())
+    );
+    assert_eq!(said(Language::En), ("1.5 KB".into(), "72 ms".into()));
+    // A time too, wherever its letters are Latin ones.
+    assert_eq!(in_order("9:31 PM".into(), Language::Ar), "\u{202A}9:31 PM\u{202C}");
+    for as_it_is in ["21:31", "9:31 م", ""] {
+        assert_eq!(in_order(as_it_is.into(), Language::Ar), as_it_is);
+    }
 }

@@ -160,7 +160,7 @@ impl Sidebar {
         if let Row::Heading { section, folded, .. } = row {
             let (section, folded) = (*section, *folded);
             if folded == Some(true) {
-                Self::toggle_fold(section, cx);
+                self.toggle_fold(section, cx);
             }
             return folded.is_some();
         }
@@ -190,7 +190,7 @@ impl Sidebar {
         if let Row::Heading { section, folded, .. } = row {
             let (section, folded) = (*section, *folded);
             if folded == Some(false) {
-                Self::toggle_fold(section, cx);
+                self.toggle_fold(section, cx);
             }
             return folded.is_some();
         }

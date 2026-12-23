@@ -3,7 +3,7 @@
 
 use crate::archive::tree::{clean_name, clean_path};
 use crate::fsx::{expand_vars, normalize};
-use crate::remote::smb::{address, share_of};
+use crate::remote::smb::{address, place_of};
 use crate::versions::{is_shadow, is_shadow_root};
 use glint_index::shadow::DEVICES;
 use proptest::prelude::*;
@@ -106,7 +106,7 @@ proptest! {
     #[test]
     fn any_address_can_be_read(text in any_text()) {
         if let Some(path) = address(&text) {
-            prop_assert!(share_of(&path).is_some(), "{}", path);
+            prop_assert!(place_of(&path).is_some(), "{}", path);
         }
     }
 

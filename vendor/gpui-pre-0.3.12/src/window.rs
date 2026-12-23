@@ -3703,8 +3703,14 @@ impl Window {
 
     #[inline]
     fn snapped_content_mask(&self) -> ContentMask<ScaledPixels> {
+        let bounds = self.content_mask().bounds;
         ContentMask {
-            bounds: self.cover_bounds(self.content_mask().bounds),
+            // Nothing is seen through a mask without an area: taken to whole pixels, it let a line of them through.
+            bounds: if bounds.is_empty() {
+                Bounds::default()
+            } else {
+                self.cover_bounds(bounds)
+            },
         }
     }
 

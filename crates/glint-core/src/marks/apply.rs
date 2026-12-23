@@ -54,7 +54,7 @@ pub enum TakeBackError {
     Task(#[from] JoinError),
 }
 
-/// The last import that can still be taken back (Settings → Files → Marks).
+/// The last import that can still be taken back (Settings → Labels → Marks).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LastImport {
     /// Its journal of befores.

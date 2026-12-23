@@ -10,7 +10,6 @@ use crate::actions::{self, Binding};
 use crate::components::menus::{MenuEvent, key_text};
 use crate::explorer::{Drive, KnownId, TabId, UndoWhat};
 use crate::kit::prelude::*;
-use crate::theme::Tailwind;
 use crate::{i18n, t};
 use glint_core::openers::Opener;
 use glint_model::custom::CustomCommand;
@@ -57,7 +56,7 @@ pub enum Change {
     CloseOthers(TabId),
     /// A second tab of this folder.
     Duplicate(TabId),
-    /// Show the folder in the other pane (opening the second pane first).
+    /// Show the folder in the other pane, or tiled beside this one while there is one pane.
     SideBySide(Location),
     /// Pin the folder to the sidebar, or take it off.
     TogglePin(Location),
@@ -77,8 +76,10 @@ pub enum Change {
     Wallpaper(bool),
     /// The next of the wallpapers that take turns.
     NextWallpaper,
-    /// Every pane the same width again.
+    /// Every pane the same room again.
     EvenPanes,
+    /// The group in front goes to the sidebar.
+    PinGroup(TabId),
     /// What isn't selected, and only that.
     InvertSelection,
     /// Get access to the tab's closed folder.
@@ -154,8 +155,6 @@ pub struct Command {
     pub shortcut: Option<SharedString>,
     /// Its icon.
     pub icon: IconName,
-    /// The icon's color, or (None) the muted text color.
-    pub tone: Option<Tailwind>,
     /// A place or a command.
     pub kind: Kind,
     /// Ranking boost, e.g. how often a folder is opened.
@@ -175,7 +174,6 @@ impl Command {
             detail: None,
             shortcut: None,
             icon,
-            tone: None,
             kind,
             weight: 0.,
             search_only: false,
@@ -273,9 +271,13 @@ pub struct Selection {
 /// How the window's panes are laid out.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Panes {
-    /// Two panes are showing.
+    /// Dual-pane view is on.
     pub dual: bool,
-    /// The panes aren't of equal width.
+    /// Several panes are showing.
+    pub split: bool,
+    /// The tab whose folders they are, a group's, while that isn't pinned.
+    pub group: Option<TabId>,
+    /// Some panes have more room than they need have.
     pub uneven: bool,
 }
 
@@ -385,6 +387,8 @@ pub struct Inputs {
     pub new_kinds: Vec<(String, String)>,
     /// The commands the person added to the right-click menus.
     pub custom: Vec<CustomCommand>,
+    /// The window answers a program's dialog.
+    pub in_dialog: bool,
 }
 
 /// The archive file a tab is at the top of.
@@ -437,7 +441,7 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
     let scores = UsedScores::new(inputs);
     let mut seen: HashSet<String> = HashSet::new();
     let mut out: Vec<Command> = Vec::new();
-    let mut add = |place: &Location, label: SharedString, icon: IconName, weight: f64, tone: Option<Tailwind>| {
+    let mut add = |place: &Location, label: SharedString, icon: IconName, weight: f64| {
         // A folder is offered once whatever the case of its text, which also names its row and is shown under it.
         let text = place.text();
         let key = text.to_lowercase();
@@ -452,12 +456,11 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
             Run::Navigate(place.clone()),
         );
         command.detail = Some(text.into_owned().into());
-        command.tone = tone;
         command.weight = weight + (1. + scores.of(place)).log2();
         out.push(command);
     };
     for place in &inputs.pinned {
-        add(place, place.base_name().into_owned().into(), IconName::Pin, 1.5, None);
+        add(place, place.base_name().into_owned().into(), IconName::Pin, 1.5);
     }
     for (id, path) in &inputs.known {
         add(
@@ -465,17 +468,10 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
             i18n::translate(id.name()),
             known_icon(*id),
             0.5,
-            None,
         );
     }
     for place in used_folders(inputs, &scores, USED_FOLDERS) {
-        add(
-            &place,
-            place.base_name().into_owned().into(),
-            IconName::Folder,
-            0.,
-            Some(Tailwind::Amber500),
-        );
+        add(&place, place.base_name().into_owned().into(), IconName::Folder, 0.);
     }
     for drive in &inputs.drives {
         add(
@@ -484,7 +480,6 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
             crate::explorer::drive_name(drive).into(),
             drive_icon(drive.kind),
             0.,
-            None,
         );
     }
     for remote in &inputs.remotes {
@@ -494,7 +489,6 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
             remote.name.clone().into(),
             IconName::Server,
             0.5,
-            None,
         );
     }
     for saved in &inputs.saved_searches {
@@ -533,16 +527,14 @@ pub fn actions(inputs: &Inputs) -> Vec<Command> {
 /// Files → Labels, in their order (`Label: Red`…).
 #[must_use]
 pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
+    let place = Place::of(inputs);
     // The Recycle Bin is a place, not a folder: what's done to folders isn't done to it.
-    let bin = inputs.path.is_recycle_bin() && !inputs.listing.finding;
-    let in_folder = inputs.path.is_folder_path();
-    let writable = in_folder && !inputs.listing.in_archive;
+    let (bin, in_folder, writable) = (place.bin, place.in_folder, place.writable());
     let can_grid = in_folder || bin || inputs.listing.finding;
     let grid = can_grid && inputs.view.mode == ViewMode::Grid;
-    let place = Place::of(inputs);
     let mut out: Vec<Command> = Vec::new();
     let mut push = |condition: bool, command: Command| {
-        if condition {
+        if condition && (!inputs.in_dialog || helps_to_choose(&command.id)) {
             out.push(command);
         }
     };
@@ -553,7 +545,7 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
         (true, ViewMode::Grid) => Shape::Grid,
         (true, ViewMode::Columns) => Shape::Columns,
     };
-    find_and_view(inputs, bin, in_folder, shape, &mut push);
+    find_and_view(inputs, &place, shape, &mut push);
     tile_commands(inputs, can_grid, grid, &mut push);
     toggles_and_navigation(inputs, in_folder, &mut push);
     places_and_windows(inputs, bin, &mut push);
@@ -564,6 +556,42 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
     basket_and_properties(inputs, writable, &place, &mut push);
     app_commands(inputs, &mut push);
     out
+}
+
+/// The commands that help to find files and to choose among them. A window that answers a program's dialog has no others:
+/// they take a tab, a pane or a window of their own, or change what Glint's own window keeps.
+pub(super) const FOR_CHOOSING: [&str; 25] = [
+    "get-access",
+    "find",
+    "view-list",
+    "view-grid",
+    "zoom-in",
+    "zoom-out",
+    "quick-look",
+    "hidden",
+    "flat-view",
+    "preview",
+    "refresh",
+    "back",
+    "forward",
+    "up",
+    "hop",
+    "go-to-copied",
+    "this-pc",
+    "recent",
+    "gallery",
+    "copy-path",
+    "new-folder",
+    "undo",
+    "properties",
+    "select-all",
+    "invert-selection",
+];
+/// What the ids of more of them begin with.
+const SETS_FOR_CHOOSING: [&str; 3] = ["sort-", "group-", "tiles-"];
+
+fn helps_to_choose(id: &str) -> bool {
+    FOR_CHOOSING.contains(&id) || SETS_FOR_CHOOSING.iter().any(|set| id.starts_with(set))
 }
 
 /// [`all_with`] without labels.

@@ -1,4 +1,4 @@
-//! Tests of Settings → Files → Right-click menu: a command added, edited, moved, switched off and taken out through the
+//! Tests of Settings → Right-click menu: a command added, edited, moved, switched off and taken out through the
 //! page, what is refused, what is kept when, the keyboard and the mirrored layout.
 
 use super::tests::*;
@@ -27,9 +27,15 @@ fn open_commands(cx: &mut TestAppContext, labels: &[&str]) -> (VisualTestContext
         // Focus events (and so blur) only reach an active window.
         window.activate_window();
     });
-    go_to(&mut visual, "files");
+    go_to(&mut visual, "context-menu");
     settle(&mut visual, |_| true);
     (visual, view)
+}
+
+/// Presses the button that adds a command, which is over the others: at the page's top.
+fn add(cx: &mut VisualTestContext) {
+    go_to(cx, "context-menu");
+    click(cx, ADD);
 }
 
 fn commands(cx: &mut VisualTestContext) -> Vec<CustomCommand> {
@@ -66,8 +72,8 @@ fn type_in(cx: &mut VisualTestContext, input: &Entity<InputState>, text: &str) {
 fn a_command_is_added_and_made_into_another_through_its_boxes_and_choices(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, view) = open_commands(cx, &[]);
-    assert_eq!(role_of(&mut visual, "Right-click menu"), Some(Role::Group));
-    click(&mut visual, ADD);
+    assert_eq!(role_of(&mut visual, "Right-click menu"), Some(Role::Heading));
+    add(&mut visual);
     assert_eq!(labels(&mut visual), ["New command"]);
     let [name, line] = boxes(&mut visual, &view, "cmd-1").expect("a new command is opened");
     assert!(
@@ -226,7 +232,7 @@ fn a_command_taken_out_comes_back_with_what_was_typed_and_under_a_name_of_its_ow
     type_in(&mut visual, &line, "code {folder}");
     click(&mut visual, "settings-button-command-remove-cmd-2");
     // The new one has the place, the id and the name of the one taken out.
-    click(&mut visual, ADD);
+    add(&mut visual);
     assert_eq!(labels(&mut visual), ["One", "New command"]);
     visual.update(|_, cx| view.read(cx).scroll_by(px(-4000.)));
     click(&mut visual, UNDO);
@@ -318,7 +324,7 @@ fn there_is_room_for_fifty_and_then_adding_is_off(cx: &mut TestAppContext) {
     click(&mut visual, "settings-button-command-remove-cmd-1");
     assert_eq!(disabled(&mut visual, ADD), Some(false));
     assert!(testing::has_id(&mut visual, UNDO) && !has(&mut visual, "50 commands at most"));
-    click(&mut visual, ADD);
+    add(&mut visual);
     assert_eq!(commands(&mut visual).len(), MOST_COMMANDS);
     assert_eq!(disabled(&mut visual, ADD), Some(true));
     assert!(has(&mut visual, "50 commands at most"));
@@ -345,7 +351,7 @@ fn a_command_whose_boxes_open_or_close_is_in_view(cx: &mut TestAppContext) {
     assert!(shows(&mut visual, "cmd-12"), "opened at the bottom of the page");
     click(&mut visual, "settings-button-command-done-cmd-12");
     assert!(shows(&mut visual, "cmd-12"), "closed from its end");
-    click(&mut visual, ADD);
+    add(&mut visual);
     assert!(shows(&mut visual, "cmd-13"), "added under the others");
 }
 

@@ -96,7 +96,7 @@ pub(crate) fn accept(name: String, recipe: &LegoRecipe, cx: &App) {
             name,
             copy: words.clone(),
             moves: words,
-            always_move: false,
+            ..Under::default()
         }),
     );
 }

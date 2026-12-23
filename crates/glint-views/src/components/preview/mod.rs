@@ -71,11 +71,11 @@ pub fn spot(cx: &mut gpui_kit::App, path: &str, line: u64) {
 pub const MIN_WIDTH: f32 = 256.;
 
 /// The pane's width in pixels: the saved width, else 28% of `container` up to 28 rem, kept between
-/// `min(16rem, container - the list's share)` and `min(60%, container - the list's share)` so the list keeps
-/// 16 rem beside the sidebar (3 rem as a rail, 14 rem when `medium`): the list's share is 19 rem, 30 rem when
-/// `medium`. Where the two limits cross, the lower one wins.
+/// `min(16rem, container - the list's share)` and `min(60%, container - the list's share)`. The list's share is 14 rem,
+/// room for names alone, as a pane that is narrower than its own text is of no use; 30 rem when `medium`. Where the two
+/// limits cross, the lower one wins.
 pub fn pane_width(saved: Option<f64>, container: f32, rem: f32, medium: bool) -> f32 {
-    let list = if medium { 30. } else { 19. } * rem;
+    let list = if medium { 30. } else { 14. } * rem;
     let min = (16. * rem).min(container - list).max(0.);
     let max = (0.6 * container).min(container - list);
     let wanted = saved.map_or_else(|| (0.28 * container).min(28. * rem), glint_model::num::nearest_f32);

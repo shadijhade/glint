@@ -26,6 +26,7 @@ use glint_core::shell::Mover;
 use glint_model::covers::{self, Covers};
 use glint_model::location::Location;
 use glint_model::paths::into_text;
+use glint_win::text::exact_path;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -413,14 +414,14 @@ impl Source for CoreSource {
     }
 
     fn all_exist(&self, paths: Vec<PathBuf>) -> Fut<bool> {
-        let running = async_runtime::spawn_blocking(move || paths.iter().all(|path| path.exists()));
+        let running = async_runtime::spawn_blocking(move || paths.iter().all(|path| exact_path(path).exists()));
         Box::pin(async move { running.await.unwrap_or(false) })
     }
 
     fn missing(&self, paths: Vec<PathBuf>) -> Fut<Vec<PathBuf>> {
         let running = async_runtime::spawn_blocking(move || {
             let gone = |path: &PathBuf| {
-                std::fs::symlink_metadata(path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+                std::fs::symlink_metadata(exact_path(path)).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
             };
             paths.into_iter().filter(|path| gone(path)).collect::<Vec<_>>()
         });
@@ -609,10 +610,11 @@ impl Source for CoreSource {
             let on = info.state == glint_core::index::IndexState::On;
             Some(SearchIndex {
                 on,
-                can_turn_on: matches!(
-                    info.state,
-                    glint_core::index::IndexState::Off | glint_core::index::IndexState::Stopped
-                ),
+                can_turn_on: glint_core::index::can_change()
+                    && matches!(
+                        info.state,
+                        glint_core::index::IndexState::Off | glint_core::index::IndexState::Stopped
+                    ),
                 outdated: SearchIndex::outdated_by(on, info.version.as_deref(), info.app_version),
                 ready: info
                     .volumes

@@ -13,9 +13,9 @@ use glint_model::format::{format_count, format_size};
 use std::rc::Rc;
 
 impl CleanupDialog {
-    /// The folder as a breadcrumb, the badge for what was found, another folder, and Refresh (the dialog layer
-    /// draws the title).
-    pub(super) fn header(snap: &Snap, t: &theme::Tokens, mono: &SharedString, cx: &mut Context<Self>) -> Div {
+    /// What is looked for and the badge for what was found, over the folder as a breadcrumb, with another folder and
+    /// Refresh at its end.
+    pub(super) fn header(snap: &Snap, t: &theme::Tokens, cx: &mut Context<Self>) -> Div {
         let badge = match &snap.outcome {
             Some(Outcome::Ready(ready))
                 if !ready.scan.items.is_empty() && (snap.kind == Kind::Empty || ready.scan.total > 0) =>
@@ -24,39 +24,68 @@ impl CleanupDialog {
             }
             _ => None,
         };
+        let badge = badge.map(|(badge, tier)| {
+            // The badge's words are the kind's; only how loud it is changes: quiet when there is nothing to
+            // free, amber for something, red for a very large amount (`HUGE`).
+            let (words, fill) = match tier {
+                BadgeTier::Neutral => (t.muted_foreground, t.muted),
+                BadgeTier::Amber => (t.warning, t.warning.opacity(0.15)),
+                BadgeTier::Red => (t.destructive, t.destructive.opacity(0.15)),
+            };
+            div()
+                .id("cleanup-badge")
+                .role(Role::Status)
+                .aria_label(badge.clone())
+                .test_support()
+                .flex_none()
+                .rounded_full()
+                .bg(fill)
+                .px(space(2.5))
+                .py(space(0.5))
+                .text_size(theme::size::XS)
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(words)
+                .child(badge)
+        });
+        let title = col()
+            // Clear of the dialog's close button.
+            .map(|words| {
+                if i18n::is_rtl() {
+                    words.pl(space(8.))
+                } else {
+                    words.pr(space(8.))
+                }
+            })
+            .gap(space(0.5))
+            .child(
+                row_start()
+                    .gap(space(2.5))
+                    .child(
+                        div()
+                            .text_size(rems(1.375))
+                            .line_height(rems(1.75))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(snap.kind.label()),
+                    )
+                    .children(badge),
+            )
+            .child(div().text_color(t.muted_foreground).child(snap.kind.about()));
+        col()
+            .flex_none()
+            .gap(space(3.))
+            .px(space(6.))
+            .pt(space(5.))
+            .pb(space(2.))
+            .child(title)
+            .child(Self::place(snap, t, cx))
+    }
+
+    /// The folder that is looked through, another one, and Refresh.
+    fn place(snap: &Snap, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let refreshing = matches!(snap.outcome, Some(Outcome::Loading)) || snap.busy;
         row_start()
-            .gap(space(2.))
-            .child(
-                icon(IconName::BrushCleaning)
-                    .size_4()
-                    .flex_none()
-                    .text_color(t.muted_foreground),
-            )
-            .child(Self::root_crumb(snap, t, mono))
-            .children(badge.map(|(badge, tier)| {
-                // The badge's words are the kind's; only how loud it is changes: quiet when there is nothing to
-                // free, amber for something, red for a very large amount (`HUGE`).
-                let (words, fill) = match tier {
-                    BadgeTier::Neutral => (t.muted_foreground, t.muted),
-                    BadgeTier::Amber => (t.warning, t.warning.opacity(0.15)),
-                    BadgeTier::Red => (t.destructive, t.destructive.opacity(0.15)),
-                };
-                div()
-                    .id("cleanup-badge")
-                    .role(Role::Status)
-                    .aria_label(badge.clone())
-                    .test_support()
-                    .flex_none()
-                    .rounded(theme::size::RADIUS)
-                    .bg(fill)
-                    .px(space(2.))
-                    .py(space(0.5))
-                    .text_size(theme::size::XS)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(words)
-                    .child(badge)
-            }))
+            .gap(space(1.))
+            .child(Self::root_crumb(snap, t))
             .child(
                 Button::new("cleanup-change-folder")
                     .ghost()
@@ -87,7 +116,7 @@ impl CleanupDialog {
 
     /// The folder being cleaned, as its drive and each folder below it, a chevron between them; the whole path is
     /// the tooltip and the group's name.
-    fn root_crumb(snap: &Snap, t: &theme::Tokens, mono: &SharedString) -> impl IntoElement {
+    fn root_crumb(snap: &Snap, t: &theme::Tokens) -> impl IntoElement + use<> {
         let full = SharedString::from(snap.root.clone());
         let chevron = if i18n::is_rtl() {
             IconName::ChevronLeft
@@ -106,7 +135,6 @@ impl CleanupDialog {
             .text_size(theme::size::XS)
             .text_start()
             .text_color(t.muted_foreground)
-            .font_family(mono.clone())
             .tooltip(move |window, cx| tooltip(full.clone(), window, cx));
         for (ix, name) in crumb_names(&snap.root).into_iter().enumerate() {
             if ix > 0 {
@@ -122,26 +150,21 @@ impl CleanupDialog {
         trail
     }
 
-    /// The kinds, under their section's title.
+    /// The kinds, under the dialog's name and their section's title: the dialog's start side, from its top to its foot.
     pub(super) fn nav(&self, snap: &Snap, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let model = self.model.read(cx);
-        let mut nav = col()
+        let mut kinds_of = col()
             .id("cleanup-nav")
             .role(Role::Navigation)
             .aria_label(t!("What to look for"))
             .test_support()
-            .w(rems(12.))
-            .flex_none()
+            .w_full()
+            .flex_1()
+            .min_h_0()
             .gap(space(3.))
-            .p(space(2.))
-            .bg(t.chrome.opacity(0.6))
+            .px(space(2.5))
+            .pb(space(3.))
             .overflow_y_scrollbar();
-        nav = if i18n::is_rtl() {
-            nav.border_l_1()
-        } else {
-            nav.border_r_1()
-        };
-        nav = nav.border_color(t.border);
         for (s, (title, kinds)) in Kind::section_list().into_iter().enumerate() {
             let mut section = col()
                 .id(("cleanup-section", s))
@@ -153,11 +176,11 @@ impl CleanupDialog {
                 .child(
                     div()
                         .px(space(2.))
-                        .pb(space(0.5))
-                        .text_size(theme::size::XXS)
-                        .font_weight(FontWeight::SEMIBOLD)
+                        .pb(space(1.))
+                        .text_size(theme::size::XS)
+                        .font_weight(FontWeight::MEDIUM)
                         .text_color(t.muted_foreground)
-                        .child(title.to_uppercase()),
+                        .child(title),
                 );
             for kind in kinds {
                 let label = kind.label();
@@ -183,7 +206,11 @@ impl CleanupDialog {
                         },
                         t,
                     )
-                    .child(icon(kind.icon()).size_3p5().flex_none())
+                    .child(icon(kind.icon()).size_4().flex_none().text_color(if on {
+                        t.primary
+                    } else {
+                        t.muted_foreground
+                    }))
                     .child(div().flex_1().min_w_0().truncate().text_start().child(label))
                     .children(count.map(|n| {
                         div()
@@ -194,9 +221,31 @@ impl CleanupDialog {
                     })),
                 );
             }
-            nav = nav.child(section);
+            kinds_of = kinds_of.child(section);
         }
-        nav
+        // As round as the dialog inside its border, whose corners it has.
+        let corner = theme::size::RADIUS_XL - px(1.);
+        let nav = col()
+            .flex_none()
+            .w(space(52.))
+            .h_full()
+            .bg(t.chrome)
+            .border_color(t.border);
+        let nav = if i18n::is_rtl() {
+            nav.border_l_1().rounded_tr(corner).rounded_br(corner)
+        } else {
+            nav.border_r_1().rounded_tl(corner).rounded_bl(corner)
+        };
+        nav.child(
+            div()
+                .flex_none()
+                .px(space(4.5))
+                .pt(space(4.5))
+                .pb(space(4.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(t!("Clean up")),
+        )
+        .child(kinds_of)
     }
 
     /// A choice: its label, then the drop-down.
@@ -217,7 +266,7 @@ impl CleanupDialog {
             .text_size(theme::size::XS)
             .child(div().text_color(t.muted_foreground).child(label.clone()))
             .child(
-                div().w(space(44.)).child(
+                div().w(space(36.)).child(
                     Select::new(state)
                         .id((id, 0usize))
                         .small()
@@ -299,43 +348,28 @@ impl CleanupDialog {
         };
         col()
             .gap(space(2.))
-            .px(space(3.5))
-            .py(space(2.))
+            .flex_none()
+            .px(space(6.))
+            .pb(space(3.))
             .border_b_1()
             .border_color(t.border)
             .child(
                 row_start()
-                    .gap(space(3.))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .text_start()
-                            .text_size(theme::size::XXS)
-                            .text_color(t.muted_foreground)
-                            .child(snap.kind.about()),
-                    )
-                    .children(picker)
-                    .children(grouping),
-            )
-            .child(
-                row_start()
-                    .gap(space(2.))
+                    .flex_wrap()
+                    .gap_x(space(3.))
+                    .gap_y(space(2.))
                     .items_center()
                     .child(
-                        div()
-                            .id("cleanup-search")
-                            .flex_1()
-                            .min_w_0()
-                            .max_w(rems(30.))
-                            .on_key_down(clears_on_escape(&self.query))
-                            .child(
-                                Input::new(&self.query)
-                                    .small()
-                                    .cleanable(true)
-                                    .aria_label(t!("Search the results by path")),
-                            ),
+                        div().id("cleanup-search").flex_1().min_w(rems(12.)).child(
+                            Input::new(&self.query)
+                                .small()
+                                .prefix(icon(IconName::Search).size_3p5().text_color(t.muted_foreground))
+                                .cleanable(true)
+                                .aria_label(t!("Search the results by path")),
+                        ),
                     )
+                    .children(picker)
+                    .children(grouping)
                     .child(Self::select_row(
                         "cleanup-sort",
                         t!("Sort by"),
@@ -490,9 +524,13 @@ impl CleanupDialog {
         snap: &Snap,
         t: &theme::Tokens,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
+    ) -> Option<impl IntoElement + use<>> {
         let shown = self.footer_shown(snap);
         let line = shown.as_ref().map(|(foot, _)| foot.words());
+        // With nothing found there is nothing to say or to choose.
+        if line.is_none() && !snap.empties_hint {
+            return None;
+        }
         let greyed = shown.as_ref().is_some_and(|(_, greyed)| *greyed);
         let show_everything = Self::show_everything_button(shown.as_ref(), snap, cx);
         // A recycle's rescan listed fewer: folders may be empty now. It only offers to look; it never recycles.
@@ -511,16 +549,15 @@ impl CleanupDialog {
                     this.model.update(cx, Cleanup::check_empties);
                 }))
         });
-        // Both rows keep their height with nothing in them, so the dialog doesn't resize as looks come and go.
+        // Both rows keep their height with nothing in them, so the results don't move as looks come and go.
         let actions = Self::footer_actions(shown.as_ref(), snap, cx).unwrap_or_else(|| div().h(rems(1.5)));
-        col()
+        let footer = col()
             .flex_none()
             .gap(space(1.))
-            .px(space(3.5))
-            .py(space(1.5))
+            .px(space(6.))
+            .py(space(2.5))
             .border_t_1()
             .border_color(t.border)
-            .bg(t.chrome)
             .text_size(theme::size::XS)
             .text_color(t.muted_foreground)
             .child(
@@ -547,7 +584,8 @@ impl CleanupDialog {
                     .children(check_empties)
                     .children(show_everything),
             )
-            .child(actions)
+            .child(actions);
+        Some(footer)
     }
 
     /// The ignored paths, each with a button that shows it again; nothing when there are none.

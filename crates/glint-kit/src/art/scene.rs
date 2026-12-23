@@ -1,0 +1,716 @@
+//! The scene behind the window ([`style::Scene`]): mountains, a reef, a cat on the roofs. It is an SVG in the window's own
+//! colors, as strong as leaves what is written on it readable, and drawn off the UI thread at about the pixels it covers:
+//! until it is ready the one before it stays.
+//!
+//! A theme can bring one of its own ([`Drawings::SCENE`]), and one for the head over the files ([`Drawings::HEAD`]): those are
+//! drawn as they are, and then as faint, color by color, as what is written on them needs.
+//!
+//! Where the window is mirrored they look the other way ([`Mirrors`]).
+//!
+//! In a file, `@G1` to `@G6` are the ground toward the color of text, from barely there to plain, `@A1` to `@A4` toward the
+//! accent, `@B1` to `@B4` toward the theme's second color, `@LIT` is a dot of light and `@GROUND` the ground.
+
+use super::own::safely;
+use super::page::{Finish, Page, Words};
+use super::{Held, MadeCache, Named, keep, looks, rasterized};
+use crate::theme::{self, Inks, Region, Tokens};
+use glint_model::num::saturating_u16;
+use glint_model::style::{self, Backcloth, Color, Drawings, HeadAlign, HeadCover, Mirrors};
+use gpui_kit::prelude::*;
+use gpui_kit::{
+    Animation, AnimationExt as _, AnyElement, App, Bounds, Corners, Pixels, RenderImage, Size, SvgRenderer, Window,
+    canvas, div, ease_in_out, point, px, size,
+};
+use std::cell::RefCell;
+use std::collections::HashSet;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+/// How large a scene is in its file.
+const WIDE: u16 = 1600;
+const HIGH: u16 = 1000;
+/// A scene is drawn this many pixels wide, or twice as many, three times: a window that is made larger by a little is not
+/// worth another picture.
+const STEP: u16 = 160;
+/// What is behind a head is made anew each time that gets this much wider: words are on a part of it.
+const HEAD_STEP: u16 = 32;
+/// And no wider than this, which is 16 MB.
+const WIDEST: u16 = 2560;
+/// The most pixels of what is behind a head, across.
+const WIDEST_HEAD: u16 = 5120;
+/// The bytes to keep: the window's, and those Settings shows to choose from.
+const KEPT: usize = 24 << 20;
+/// How many are drawn at a time. The others wait for the next frame.
+const AT_ONCE: usize = 2;
+/// How long one scene takes to give way to the next.
+const FADE: Duration = Duration::from_millis(420);
+
+/// How far each color of a file is from the ground to the one it goes toward.
+const TOWARD_INK: [f64; 6] = [0.035, 0.065, 0.1, 0.145, 0.2, 0.27];
+const TOWARD_TINT: [f64; 4] = [0.08, 0.17, 0.3, 0.48];
+/// How well text has to read on all of it, and text that stands back (WCAG's contrast).
+const READS: f64 = 4.5;
+const READS_QUIETLY: f64 = 3.;
+
+thread_local! {
+    static SCENES: RefCell<MadeCache<Drawing>> = RefCell::new(MadeCache::within(KEPT));
+    /// The ones being drawn.
+    static MAKING: RefCell<HashSet<Drawing>> = RefCell::new(HashSet::new());
+    /// What this process's window shows.
+    static SHOWN: RefCell<Shown> = const { RefCell::new(Shown::NOTHING) };
+}
+
+/// Starts a frame for the scenes, as [`super::take_evicted`] does for the other pictures.
+pub(super) fn begin_frame(evicted: &mut Vec<Arc<RenderImage>>) {
+    SCENES.with(|scenes| scenes.borrow_mut().begin_frame(evicted));
+}
+
+/// The SVG of `scene`. None for no scene.
+const fn file(scene: style::Scene) -> Option<&'static str> {
+    macro_rules! file {
+        ($name:literal) => {
+            Some(include_str!(concat!("scenes/", $name, ".svg")))
+        };
+    }
+    match scene {
+        style::Scene::None | style::Scene::Own => None,
+        style::Scene::Peaks => file!("peaks"),
+        style::Scene::Dunes => file!("dunes"),
+        style::Scene::Forest => file!("forest"),
+        style::Scene::Meadow => file!("meadow"),
+        style::Scene::Sea => file!("sea"),
+        style::Scene::Reef => file!("reef"),
+        style::Scene::Clouds => file!("clouds"),
+        style::Scene::Blossom => file!("blossom"),
+        style::Scene::City => file!("city"),
+        style::Scene::Rooftops => file!("rooftops"),
+        style::Scene::Planets => file!("planets"),
+        style::Scene::Sunset => file!("sunset"),
+        style::Scene::Rays => file!("rays"),
+        style::Scene::Shapes => file!("shapes"),
+        style::Scene::Ribbons => file!("ribbons"),
+        style::Scene::Circuit => file!("circuit"),
+    }
+}
+
+/// A scene in its colors, at a size.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+struct Drawing {
+    scene: style::Scene,
+    ground: Color,
+    text: Color,
+    quiet: Color,
+    accent: Color,
+    second: Color,
+    /// How many device pixels it is across and down.
+    device: (u16, u16),
+    /// Whether it looks the other way than it was drawn.
+    over: bool,
+    /// What tells one of the person's own from the others.
+    own: Option<Own>,
+}
+
+/// A scene of the person's own, or what they have behind a head.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+struct Own {
+    /// Which drawing it is.
+    id: u64,
+    /// How wide and high it is in its file.
+    sides: (u16, u16),
+    /// How much of its width is shown, from its end.
+    shown: u16,
+    /// Every color it can name.
+    inks: Inks,
+    /// Where words are on it.
+    words: Words,
+    /// How many device pixels wide all of that is which it is at the end of.
+    whole: u16,
+}
+
+/// The theme's own drawing called `name` for the `dark` or for the light.
+fn own_drawing(name: &'static str, dark: bool, cx: &App) -> Option<style::Drawing> {
+    looks::own(&[Drawings::of_mode(name, dark), name], cx)
+}
+
+/// The person's own scene for the `dark` or for the light, where `scene` is that.
+fn own_scene(scene: style::Scene, dark: bool, cx: &App) -> Option<style::Drawing> {
+    (scene == style::Scene::Own)
+        .then(|| own_drawing(Drawings::SCENE, dark, cx))
+        .flatten()
+}
+
+/// Whether what covers a part of the window looks the other way than it was drawn, as the window does.
+fn over(cx: &App) -> bool {
+    crate::i18n::is_rtl() && looks::mirrors(cx) != Mirrors::Nothing
+}
+
+impl Named for Drawing {
+    fn bytes(self) -> usize {
+        let (wide, high) = self.device;
+        usize::from(wide) * usize::from(high) * 4
+    }
+}
+
+impl Drawing {
+    /// `scene` on a window of the colors `t`, whose second color is `second`, at no size yet.
+    fn new(scene: style::Scene, t: &Tokens, second: Color) -> Self {
+        Self {
+            scene,
+            ground: theme::as_color(t.chrome),
+            text: theme::as_color(t.foreground),
+            quiet: theme::as_color(t.muted_foreground),
+            accent: theme::as_color(t.primary),
+            second,
+            device: (0, 0),
+            over: false,
+            own: None,
+        }
+    }
+
+    /// `file` in its place, with `words` where those are.
+    fn with(self, file: &style::Drawing, words: Words, cx: &App) -> Self {
+        let sides = file.sides();
+        let own = Own {
+            id: file.id(),
+            sides,
+            shown: sides.0,
+            inks: looks::inks(cx),
+            words,
+            whole: 0,
+        };
+        Self { own: Some(own), ..self }
+    }
+
+    /// [`Self::new`], with the drawing of the person's own that `scene` is, where it is one. On what has the colors `t`,
+    /// with `words` where those are.
+    fn asked(scene: style::Scene, t: &Tokens, second: Color, words: Words, cx: &App) -> (Self, Option<style::Drawing>) {
+        let drawing = Self {
+            over: over(cx),
+            ..Self::new(scene, t, second)
+        };
+        let file = own_scene(scene, t.dark, cx);
+        let drawing = file.as_ref().map_or(drawing, |file| drawing.with(file, words, cx));
+        (drawing, file)
+    }
+
+    /// It at the size that covers `room` on a screen with `scale` pixels to a logical one.
+    fn over_all(self, room: Size<Pixels>, scale: f32) -> Self {
+        let sides = self.own.map_or((WIDE, HIGH), |own| own.sides);
+        let across = cover(sides, room).width / px(1.) * scale;
+        let steps = saturating_u16((across / f32::from(STEP)).ceil().max(1.));
+        let wide = steps.saturating_mul(STEP).min(WIDEST);
+        let down = f32::from(wide) * f32::from(sides.1) / f32::from(sides.0.max(1));
+        let own = self.own.map(|own| Own { whole: wide, ..own });
+        Self {
+            device: (wide, saturating_u16(down.round().clamp(1., f32::from(WIDEST)))),
+            own,
+            ..self
+        }
+    }
+
+    /// It as high as `room` on such a screen, and as much of it from its end as there is room for.
+    fn at_the_end(self, room: Size<Pixels>, scale: f32) -> Self {
+        let Some(own) = self.own else { return self };
+        let device = |side: Pixels| (f32::from(side) * scale).ceil().max(1.);
+        let steps = saturating_u16((device(room.width) / f32::from(HEAD_STEP)).ceil());
+        let whole = steps.saturating_mul(HEAD_STEP).clamp(HEAD_STEP, WIDEST_HEAD);
+        let high = device(room.height).min(f32::from(WIDEST));
+        // How many of its pixels are one of its units.
+        let times = high / f32::from(own.sides.1.max(1));
+        let wide = f32::from(whole).min((f32::from(own.sides.0) * times).round().max(1.));
+        let shown = saturating_u16((wide / times).round()).clamp(1, own.sides.0.max(1));
+        Self {
+            device: (saturating_u16(wide), saturating_u16(high)),
+            own: Some(Own { shown, whole, ..own }),
+            ..self
+        }
+    }
+
+    /// Whether it shows what `other` does, at another size.
+    fn is_as(self, other: Self) -> bool {
+        let sized = |own: Own| Own {
+            shown: 0,
+            whole: 0,
+            ..own
+        };
+        let without = |drawing: Self| Self {
+            device: (0, 0),
+            own: drawing.own.map(sized),
+            ..drawing
+        };
+        without(self) == without(other)
+    }
+
+    /// The most of `color` there can be on the ground, up to `most`, for what is written there to be read.
+    fn toward(self, color: Color, most: f64) -> Color {
+        let share = |text, reads| self.ground.most_light(color, text, reads, most);
+        let share = share(self.text, READS).min(share(self.quiet, READS_QUIETLY));
+        self.ground.toward(color, share)
+    }
+
+    /// The scene in these colors.
+    fn svg(self) -> Option<String> {
+        let file = file(self.scene)?;
+        let ink = self.text.toward(self.accent, 0.35);
+        let light = if self.ground.is_dark() {
+            Color::WHITE
+        } else {
+            self.accent
+        };
+        let mut svg = file.to_owned();
+        let sets = [
+            ("@G", ink, TOWARD_INK.as_slice()),
+            ("@A", self.accent, TOWARD_TINT.as_slice()),
+            ("@B", self.second, TOWARD_TINT.as_slice()),
+        ];
+        svg = svg
+            .replace("@GROUND", &self.ground.hex())
+            .replace("@LIT", &self.ground.toward(self.accent.toward(light, 0.5), 0.72).hex());
+        for (name, color, shares) in sets {
+            for (at, share) in (1..).zip(shares) {
+                svg = svg.replace(&format!("{name}{at}"), &self.toward(color, *share).hex());
+            }
+        }
+        Some(svg)
+    }
+
+    /// Its picture, which is drawn anywhere but on the UI thread. `file` is the person's own one.
+    fn draw(self, file: Option<&style::Drawing>, renderer: &SvgRenderer) -> Option<Arc<RenderImage>> {
+        let (Some(file), Some(own)) = (file, self.own) else {
+            let picture = rasterized(&self.svg()?, self.device, renderer)?;
+            let finish = Finish {
+                under: None,
+                over: self.over,
+            };
+            return finish.of(&picture);
+        };
+        let page = Page {
+            ground: self.ground,
+            text: self.text,
+            quiet: self.quiet,
+        };
+        let svg = file.svg(None, self.accent, |role| own.inks.of(role));
+        let svg = if own.shown < own.sides.0 {
+            end_of(&svg, own.sides, own.shown)
+        } else {
+            svg
+        };
+        let finish = Finish {
+            under: Some((page, own.words, own.whole)),
+            over: self.over,
+        };
+        finish.of(&*safely(&svg, self.device, renderer)?)
+    }
+
+    /// Its picture, once it is drawn: until then it is being drawn, and the window draws again when it is there. `file` is the
+    /// person's own one.
+    fn picture(self, file: Option<style::Drawing>, cx: &mut App) -> Option<Arc<RenderImage>> {
+        match SCENES.with(|scenes| scenes.borrow_mut().get(self)) {
+            Held::Picture(kept) => return Some(kept),
+            Held::Undrawable => return None,
+            Held::Nothing => {}
+        }
+        let begins = MAKING.with(|making| {
+            let mut making = making.borrow_mut();
+            making.len() < AT_ONCE && making.insert(self)
+        });
+        if begins {
+            let renderer = cx.svg_renderer();
+            let drawn = cx.background_spawn(async move { self.draw(file.as_ref(), &renderer) });
+            cx.spawn(async move |cx| {
+                let drawn = drawn.await;
+                MAKING.with(|making| making.borrow_mut().remove(&self));
+                keep(&SCENES, self, drawn);
+                cx.update(App::refresh_windows);
+            })
+            .detach();
+        }
+        None
+    }
+
+    /// [`Self::picture`], or until it is drawn the last one there was of the same drawing.
+    fn picture_soon(self, file: Option<style::Drawing>, cx: &mut App) -> Option<Arc<RenderImage>> {
+        let last = || SCENES.with(|scenes| scenes.borrow_mut().last(|other| other.is_as(self)));
+        self.picture(file, cx).or_else(|| last().map(|(_, picture)| picture))
+    }
+}
+
+/// The last `shown` of `svg`, a drawing of `sides`, in units of its file.
+fn end_of(svg: &str, sides: (u16, u16), shown: u16) -> String {
+    let (wide, high) = sides;
+    let before = wide.saturating_sub(shown);
+    // A drawing says how large it is by its box alone, so it is given a place and sides in another.
+    let inner = svg.replacen(
+        "<svg ",
+        &format!("<svg x=\"-{before}\" width=\"{wide}\" height=\"{high}\" "),
+        1,
+    );
+    format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {shown} {high}\">{inner}</svg>")
+}
+
+/// How large a scene of the `sides` is drawn to cover all of `room`.
+fn cover(sides: (u16, u16), room: Size<Pixels>) -> Size<Pixels> {
+    let (wide, high) = (f32::from(sides.0.max(1)), f32::from(sides.1.max(1)));
+    let times = (room.width / px(wide)).max(room.height / px(high));
+    size(px(wide * times), px(high * times))
+}
+
+/// `picture` over all of the box this is put in, whose corners are `round`: as much of it is gone at one side as at the
+/// other, and of what is gone above and below it the part `above` is above.
+fn covering(picture: Arc<RenderImage>, above: f32, round: Corners<Pixels>) -> impl IntoElement {
+    let paint = move |bounds: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App| {
+        let all = around(bounds, &picture, above);
+        paint_in(bounds, all, round, picture, window);
+    };
+    canvas(|_, _, _| (), paint).size_full()
+}
+
+/// Where `picture` is when it covers `bounds` as [`covering`] says.
+fn around(bounds: Bounds<Pixels>, picture: &RenderImage, above: f32) -> Bounds<Pixels> {
+    let sides = picture.size(0);
+    let all = cover(
+        (saturating_u16(sides.width.0), saturating_u16(sides.height.0)),
+        bounds.size,
+    );
+    let gone = all.height - bounds.size.height;
+    Bounds::new(
+        point(bounds.center().x - all.width / 2., bounds.top() - gone * above),
+        all,
+    )
+}
+
+/// Where `picture` is when it is as high as `bounds` and at their end. `ready`: it was made for them, on a screen with `scale`
+/// pixels to a logical one.
+fn ending(bounds: Bounds<Pixels>, picture: &RenderImage, ready: bool, scale: f32) -> Bounds<Pixels> {
+    let sides = picture.size(0).map(|side| f32::from(saturating_u16(side.0)));
+    let all = if ready {
+        size(px(sides.width / scale), px(sides.height / scale))
+    } else {
+        size(
+            bounds.size.height * (sides.width / sides.height.max(1.)),
+            bounds.size.height,
+        )
+    };
+    let left = if crate::i18n::is_rtl() {
+        bounds.left()
+    } else {
+        bounds.right() - all.width
+    };
+    Bounds::new(point(left, bounds.top()), all)
+}
+
+/// Draws `picture` at `all`, as much of it as is in `bounds`, whose corners are `round`.
+fn paint_in(
+    bounds: Bounds<Pixels>,
+    all: Bounds<Pixels>,
+    round: Corners<Pixels>,
+    picture: Arc<RenderImage>,
+    window: &mut Window,
+) {
+    if let Err(e) = window.paint_image(bounds, all, round, picture, 0, false) {
+        glint_core::crash::note(format_args!("can't draw the scene: {e:#}"));
+    }
+}
+
+/// What the window shows of scenes.
+struct Shown {
+    now: Option<(Drawing, Arc<RenderImage>)>,
+    /// The one before it, on its way out since then.
+    before: Option<(Drawing, Arc<RenderImage>)>,
+    since: Option<Instant>,
+    /// How often one took another's place.
+    turn: usize,
+}
+
+impl Shown {
+    const NOTHING: Self = Self {
+        now: None,
+        before: None,
+        since: None,
+        turn: 0,
+    };
+
+    /// Takes in that `drawing` is to be shown, and is `ready` or not yet.
+    fn follow(&mut self, drawing: Drawing, ready: Option<Arc<RenderImage>>) {
+        if self.since.is_some_and(|since| since.elapsed() >= FADE) {
+            (self.before, self.since) = (None, None);
+        }
+        // What is still drawn is still kept: one that is let go in between would be sent to the GPU again, and stay there.
+        SCENES.with(|scenes| {
+            let mut scenes = scenes.borrow_mut();
+            for (drawing, _) in self.now.iter().chain(&self.before) {
+                scenes.get(*drawing);
+            }
+        });
+        let Some(ready) = ready else { return };
+        match &mut self.now {
+            Some((shown, picture)) if shown.is_as(drawing) => (*shown, *picture) = (drawing, ready),
+            now => {
+                self.before = now.replace((drawing, ready));
+                self.since = Some(Instant::now());
+                self.turn += 1;
+            }
+        }
+    }
+}
+
+/// Whether the theme has a drawing for the head over the files alone.
+fn has_head_drawing(cx: &App) -> bool {
+    own_drawing(Drawings::HEAD, theme::is_dark(cx), cx).is_some()
+}
+
+/// Whether the head over the files has the scene behind it, which then isn't behind the window: that is so where the theme has
+/// no drawing for the head alone.
+fn scene_is_in_head(cx: &App) -> bool {
+    theme::head_cover(cx) == HeadCover::Scene && !has_head_drawing(cx)
+}
+
+/// Whether there is a picture for the head over the files, where that has one behind it ([`banner`]).
+#[must_use]
+pub fn has_banner(cx: &App) -> bool {
+    !theme::scene(cx).is_none() || has_head_drawing(cx)
+}
+
+/// The scene the person chose, over all of the window. None while there is none, and where it is over the files instead.
+pub fn scene(window: &Window, cx: &mut App) -> Option<AnyElement> {
+    let chosen = theme::scene(cx);
+    if chosen.is_none() || scene_is_in_head(cx) {
+        SHOWN.with(|shown| *shown.borrow_mut() = Shown::NOTHING);
+        return None;
+    }
+    let t = Region::Window.within(|| theme::settled(cx)).clone();
+    let (room, scale) = (window.viewport_size(), window.scale_factor());
+    let (drawing, file) =
+        Region::Window.within(|| Drawing::asked(chosen.scene, &t, theme::second(cx), Words::Everywhere, cx));
+    let drawing = drawing.over_all(room, scale);
+    let ready = drawing.picture(file, cx);
+    let (now, before, turn) = SHOWN.with(|shown| {
+        let mut shown = shown.borrow_mut();
+        shown.follow(drawing, ready);
+        let picture = |shown: &Option<(Drawing, Arc<RenderImage>)>| Some(shown.as_ref()?.1.clone());
+        let turning = shown.since.is_some() && !cx.reduce_motion();
+        let before = picture(&shown.before).filter(|_| turning);
+        Some((picture(&shown.now)?, before, turning.then_some(shown.turn)))
+    })?;
+    let layer = || div().absolute().inset_0();
+    let fade = || Animation::new(FADE).with_easing(ease_in_out);
+    // A window that is lower than the scene has its foot.
+    let whole = |picture| covering(picture, 1., Corners::default());
+    let coming = layer().child(whole(now));
+    let coming = match turn {
+        Some(turn) => coming
+            .with_animation(("scene-coming", turn), fade(), Styled::opacity)
+            .into_any_element(),
+        None => coming.into_any_element(),
+    };
+    let going = before.map(|before| {
+        let going = layer().child(whole(before));
+        going.with_animation(("scene-going", turn.unwrap_or_default()), fade(), |old, delta| {
+            old.opacity(1. - delta)
+        })
+    });
+    let both = layer().opacity(chosen.strength.share()).children(going).child(coming);
+    Some(both.into_any_element())
+}
+
+/// `chosen` in small, over all of the box of `room` it is put in, whose corners are `round`, for a window of the colors `t`
+/// whose second color is `second`. None while there is none, or until it is drawn.
+pub fn scene_swatch(
+    chosen: Backcloth,
+    t: &Tokens,
+    second: Color,
+    room: Size<Pixels>,
+    round: Corners<Pixels>,
+    cx: &mut App,
+) -> Option<AnyElement> {
+    if chosen.is_none() {
+        return None;
+    }
+    let scale = super::SCALE.with(std::cell::Cell::get);
+    let (drawing, file) = Drawing::asked(chosen.scene, t, second, Words::Everywhere, cx);
+    let picture = drawing.over_all(room, scale).picture(file, cx)?;
+    let layer = div().absolute().inset_0().opacity(chosen.strength.share());
+    Some(layer.child(covering(picture, 1., round)).into_any_element())
+}
+
+/// How far down a scene the part of it is that says most, from 0 to 1: what a band across it shows.
+const fn heart(scene: style::Scene) -> f32 {
+    match scene {
+        style::Scene::Planets | style::Scene::Clouds => 0.35,
+        style::Scene::Sunset
+        | style::Scene::Rays
+        | style::Scene::Shapes
+        | style::Scene::Circuit
+        | style::Scene::Own => 0.5,
+        style::Scene::None
+        | style::Scene::Peaks
+        | style::Scene::Dunes
+        | style::Scene::Forest
+        | style::Scene::Meadow
+        | style::Scene::Sea
+        | style::Scene::Reef
+        | style::Scene::Blossom
+        | style::Scene::City
+        | style::Scene::Rooftops
+        | style::Scene::Ribbons => 0.68,
+    }
+}
+
+/// What is behind the head over the files where its cover is the scene, over all of the box this is put in, whose corners are
+/// `round`: the theme's own drawing for it, as high as the box and kept at its end, or else a band of the scene. The words on
+/// it stand where `align` puts them, and there alone it is as faint as they need: all over it where that is `None`. On what
+/// has the colors `t`, whose second color is `second`. `None` where there is neither.
+pub fn banner(
+    chosen: Backcloth,
+    align: Option<HeadAlign>,
+    t: &Tokens,
+    second: Color,
+    round: Corners<Pixels>,
+    cx: &App,
+) -> Option<AnyElement> {
+    let on_sheet = Tokens {
+        chrome: t.background,
+        ..t.clone()
+    };
+    let words = match align {
+        None => Words::Everywhere,
+        Some(HeadAlign::Center) => Words::InMiddle,
+        Some(HeadAlign::Start) if crate::i18n::is_rtl() && !over(cx) => Words::AtRight,
+        Some(HeadAlign::Start) => Words::AtLeft,
+    };
+    let own = own_drawing(Drawings::HEAD, t.dark, cx);
+    let of_head = own.is_some();
+    let (drawing, file) = match own {
+        Some(file) => {
+            let drawing = Drawing {
+                over: over(cx),
+                ..Drawing::new(style::Scene::Own, &on_sheet, second)
+            };
+            (drawing.with(&file, words, cx), Some(file))
+        }
+        None if chosen.is_none() => return None,
+        None => Drawing::asked(chosen.scene, &on_sheet, second, words, cx),
+    };
+    let strength = if of_head { 1. } else { chosen.strength.share() };
+    let paint = move |bounds: Bounds<Pixels>, (): (), window: &mut Window, cx: &mut App| {
+        let scale = window.scale_factor();
+        let drawing = if of_head {
+            drawing.at_the_end(bounds.size, scale)
+        } else {
+            drawing.over_all(size(bounds.size.width, px(1.)), scale)
+        };
+        let Some(picture) = drawing.picture_soon(file, cx) else {
+            return;
+        };
+        let all = if of_head {
+            let made = picture.size(0).map(|side| saturating_u16(side.0));
+            ending(bounds, &picture, (made.width, made.height) == drawing.device, scale)
+        } else {
+            around(bounds, &picture, heart(drawing.scene))
+        };
+        paint_in(bounds, all, round, picture, window);
+    };
+    let layer = div().absolute().inset_0().opacity(strength);
+    Some(layer.child(canvas(|_, _, _| (), paint).size_full()).into_any_element())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glint_model::num::nearest_f32;
+
+    fn drawing(scene: style::Scene, t: &Tokens, room: Size<Pixels>) -> Drawing {
+        Drawing::new(scene, t, theme::as_color(t.folder)).over_all(room, 1.)
+    }
+
+    #[gpui_kit::test]
+    fn every_scene_draws_and_leaves_text_readable(cx: &mut gpui_kit::TestAppContext) {
+        let _guard = crate::testing::lock();
+        cx.update(|cx| {
+            for (scene, dark) in style::Scene::ALL
+                .iter()
+                .flat_map(|scene| [(*scene, true), (*scene, false)])
+            {
+                let t = Tokens::new(dark, None);
+                let made = drawing(scene, &t, size(px(400.), px(250.)));
+                assert_eq!(made.device, (480, 300));
+                let Some(svg) = made.svg() else {
+                    assert!(matches!(scene, style::Scene::None | style::Scene::Own));
+                    continue;
+                };
+                assert!(!svg.contains('@'), "{scene:?} has a name left");
+                let picture = rasterized(&svg, made.device, &cx.svg_renderer()).expect("it draws");
+                let pixels = picture.as_bytes(0).expect("one frame").as_chunks::<4>().0;
+                // Dots of light are few and small; all else leaves text readable.
+                let unreadable = pixels.iter().filter(|[b, g, r, a]| {
+                    let there = made.ground.toward(Color([*r, *g, *b]), f64::from(*a) / 255.);
+                    made.text.contrast(there) < READS - 0.1
+                });
+                let share = nearest_f32(unreadable.count()) / nearest_f32(pixels.len());
+                assert!(share < 0.01, "{scene:?} dark={dark}: {share} is too plain for text");
+                assert!(pixels.iter().any(|pixel| pixel[3] > 0), "{scene:?} draws something");
+            }
+        });
+    }
+
+    #[test]
+    fn a_scene_covers_the_window_from_its_foot_up() {
+        let near = |a: Size<Pixels>, wide: f32, high: f32| {
+            assert!(
+                (a.width - px(wide)).abs() < px(0.01) && (a.height - px(high)).abs() < px(0.01),
+                "{a:?}"
+            );
+        };
+        let cover = |wide: f32, high: f32| cover((WIDE, HIGH), size(px(wide), px(high)));
+        near(cover(1600., 1000.), 1600., 1000.);
+        near(cover(1600., 500.), 1600., 1000.);
+        near(cover(500., 1000.), 1600., 1000.);
+    }
+
+    #[test]
+    fn a_window_a_little_larger_has_the_picture_it_had() {
+        let t = Tokens::dark();
+        let of = |wide: f32| drawing(style::Scene::Peaks, &t, size(px(wide), px(700.)));
+        assert_eq!(of(1300.), of(1400.));
+        assert_ne!(of(1400.), of(1500.));
+        assert!(of(1400.).is_as(of(1500.)));
+        assert!(!of(1400.).is_as(drawing(style::Scene::Sea, &t, size(px(1400.), px(700.)))));
+        assert_eq!(of(9000.).device.0, WIDEST);
+    }
+
+    #[gpui_kit::test]
+    fn what_is_behind_a_head_is_as_high_as_it_and_ends_where_it_ends(cx: &mut gpui_kit::TestAppContext) {
+        let _guard = crate::testing::lock();
+        cx.update(crate::testing::init);
+        cx.update(|cx| {
+            // A red end on a blue strip that is ten times as wide as it is high.
+            let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1000 100\"><path fill=\"#2040ff\" d=\"M0 0h1000v100H0z\"/><path fill=\"#ff2020\" d=\"M900 0h100v100H900z\"/></svg>";
+            let file = style::Drawing::read(svg).expect("it reads");
+            let t = Tokens::dark();
+            let made = |wide: f32, words: Words, over: bool| {
+                let drawing = Drawing {
+                    over,
+                    ..Drawing::new(style::Scene::Own, &t, Color::WHITE)
+                };
+                let drawing = drawing.with(&file, words, cx).at_the_end(size(px(wide), px(50.)), 1.);
+                let picture = drawing.draw(Some(&file), &cx.svg_renderer()).expect("it draws");
+                (drawing, picture.as_bytes(0).expect("one frame").as_chunks::<4>().0.to_vec())
+            };
+            // Where there is less room than it is wide, its start is left out.
+            let (narrow, pixels) = made(310., Words::AtLeft, false);
+            assert_eq!((narrow.device, narrow.own.map(|own| own.shown)), ((320, 50), Some(640)));
+            let row = &pixels[320 * 25..320 * 26];
+            assert!(row[319][2] > 240 && row[319][0] < 60, "the end is red as it was drawn: {:?}", row[319]);
+            assert!(row[265][0] > 240, "and blue before it: {:?}", row[265]);
+            assert!(row[4][0] < 235, "but fainter under the words: {:?}", row[4]);
+            // Set over, all of that is at the other side.
+            let (_, pixels) = made(310., Words::AtLeft, true);
+            assert!(pixels[320 * 25][2] > 240);
+            // Where there is more, it is whole and at the end.
+            let (wide, pixels) = made(800., Words::AtLeft, false);
+            assert_eq!((wide.device, wide.own.map(|own| own.whole)), ((500, 50), Some(800)));
+            assert!(pixels[499][2] > 240 && pixels[2][0] < 235);
+            assert!(narrow.is_as(wide));
+        });
+    }
+}

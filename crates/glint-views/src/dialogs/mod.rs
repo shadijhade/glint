@@ -8,6 +8,7 @@
 //! 4. A headless test opens it with fake data from a `Source` the model takes, so no test touches the real core.
 //! 5. An action (`ShowRecentChanges`), and where it makes sense a button, opens it; the workspace handles the action.
 
+use crate::i18n;
 use crate::kit::prelude::*;
 use std::path::Path;
 
@@ -119,6 +120,12 @@ pub fn show<V: Render>(window: &mut Window, cx: &mut App, title: SharedString, w
     show_unless(window, cx, title, width, view, |_| false);
 }
 
+/// [`show`] for a view that is the whole dialog, from edge to edge, and says itself what it is: Settings, whose list of
+/// pages goes up to the dialog's corners. The dialog's close button lies over its top end corner.
+pub fn show_whole<V: Render>(window: &mut Window, cx: &mut App, width: Pixels, view: Entity<V>) {
+    show_with(window, cx, None, width, view, |_| false, None);
+}
+
 /// [`show`] for a dialog about one item of the pane the keyboard is in: it opens out of that item's row or tile
 /// (`Dialog::opens_from`, as Quick Look does), and plainly when the item isn't on screen.
 pub fn show_out_of<V: Render>(
@@ -129,7 +136,7 @@ pub fn show_out_of<V: Render>(
     view: Entity<V>,
     path: String,
 ) {
-    show_with(window, cx, title, width, view, |_| false, Some(path));
+    show_with(window, cx, Some(title), width, view, |_| false, Some(path));
 }
 
 /// [`show`] for a dialog that can't be left while `busy` says so (a run under way): Escape, the close button and
@@ -142,14 +149,14 @@ pub fn show_unless<V: Render>(
     view: Entity<V>,
     busy: impl Fn(&App) -> bool + 'static,
 ) {
-    show_with(window, cx, title, width, view, busy, None);
+    show_with(window, cx, Some(title), width, view, busy, None);
 }
 
-/// What [`show_unless`] and [`show_out_of`] share: `from` is the item the dialog opens out of, if any.
+/// What the others share: `from` is the item the dialog opens out of, if any. With no `title` the view is the whole dialog.
 fn show_with<V: Render>(
     window: &mut Window,
     cx: &mut App,
-    title: SharedString,
+    title: Option<SharedString>,
     width: Pixels,
     view: Entity<V>,
     busy: impl Fn(&App) -> bool + 'static,
@@ -166,7 +173,7 @@ fn show_with<V: Render>(
         // Out of the row or tile of the item it is about, when that is on screen.
         let spot = from.as_deref().and_then(|path| {
             let explorer = crate::explorer::try_explorer(cx)?;
-            let pane = explorer.read(cx).active_pane().min(1);
+            let pane = explorer.read(cx).active_pane();
             crate::stage::spot_of(pane, Path::new(path), window, cx)
         });
         let dialog = match spot {
@@ -175,8 +182,12 @@ fn show_with<V: Render>(
         };
         // Enter in a text box belongs to the box (the dialog listens to its PressEnter); anywhere else in the
         // dialog it is the main button. Returning false keeps the dialog open: the main action closes it itself.
+        let dialog = match title.clone() {
+            Some(title) => dialog.title(title),
+            None => dialog.p_0(),
+        };
         dialog
-            .title(title.clone())
+            .right_to_left(i18n::is_rtl())
             .w(width)
             .on_cancel({
                 let busy = busy.clone();
@@ -190,6 +201,20 @@ fn show_with<V: Render>(
             })
             .child(view.clone())
     });
+}
+
+/// A dialog's Cancel: the quiet button before its main one, which closes it as Escape does.
+#[must_use]
+pub fn cancel_button(id: &'static str) -> Button {
+    Button::new(id)
+        .ghost()
+        .label(crate::t!("Cancel"))
+        .on_click(|_, window, cx| window.close_dialog(cx))
+}
+
+/// A dialog's last line: `buttons` at its end, the main one last.
+pub fn last_line(buttons: impl IntoIterator<Item = Button>) -> Div {
+    row_start().pack_end().gap(space(2.)).pt(space(1.)).children(buttons)
 }
 
 /// What kind of question [`confirm`] or [`choose`] asks, which decides how its main button is drawn and whether Enter
@@ -272,6 +297,7 @@ pub fn choose(
         };
         dialog
             .title(title.clone())
+            .right_to_left(i18n::is_rtl())
             .w(px(440.))
             // Enter is the main button, unless that button destroys something that can't be taken back: then
             // only a deliberate click does it, and Enter does nothing (Escape still cancels).
@@ -293,6 +319,8 @@ pub fn choose(
             )
             .footer(
                 DialogFooter::new()
+                    .when(i18n::is_rtl(), Styled::flex_row_reverse)
+                    .pack_end()
                     .children(others.iter().map(Choice::button))
                     .child(main_button),
             )
@@ -377,6 +405,20 @@ mod tests {
             window.press("enter", cx);
         });
         assert_eq!(main.get(), 1, "enabled again, Enter works");
+    }
+
+    /// The kit draws the button that closes a dialog; its name is Glint's, in the interface's language.
+    #[gpui_kit::test]
+    fn the_button_that_closes_it_is_named_in_the_interfaces_language(cx: &mut TestAppContext) {
+        use glint_model::i18n::{Language, speaking};
+        let _guard = testing::lock();
+        let (mut visual, ..) = open(cx, 3, true);
+        assert!(testing::has(&mut visual, "Close"));
+        let named = speaking(Language::De, || {
+            visual.update(|window, _| window.refresh());
+            testing::has(&mut visual, "Schließen")
+        });
+        assert!(named);
     }
 
     #[gpui_kit::test]

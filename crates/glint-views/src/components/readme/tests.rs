@@ -60,11 +60,22 @@ fn with_readme(
     rtl: bool,
     read: Result<TextRead, fn() -> Unread>,
 ) -> (Env, Entity<ReadmeCard>) {
+    with_readme_after(cx, rtl, read, |_| ())
+}
+
+/// [`with_readme`], with the app prepared further before the window opens.
+fn with_readme_after(
+    cx: &mut TestAppContext,
+    rtl: bool,
+    read: Result<TextRead, fn() -> Unread>,
+    prepare: impl FnOnce(&mut App),
+) -> (Env, Entity<ReadmeCard>) {
     cx.update(testing::init);
     testing::set_rtl(rtl);
     cx.update(|cx| {
         explorer::init_with(cx, FakeDisk::new().source());
         fake::texts(cx, move || read.clone().map_err(|failure| failure()));
+        prepare(cx);
     });
     let (visual, host) = testing::open_window(cx, move |_, cx| {
         let entry = file("C:\\repo", "README.md", 40, 4);
@@ -104,6 +115,76 @@ fn a_readme_is_folded_to_its_title_until_it_is_opened(cx: &mut TestAppContext) {
     // Folding it again.
     env.click("readme-toggle");
     assert!(!env.visual.update(|_, cx| crate::state::settings(cx).folder.readme_open));
+}
+
+/// How tall the document's box is in the frame on screen: nothing while there is none.
+fn document_height(env: &mut Env) -> Pixels {
+    env.visual.update(|window, _| {
+        window
+            .try_find("readme-document")
+            .map_or(px(0.), |document| document.bounds().size.height)
+    })
+}
+
+/// The document's box opens and folds over a moment, so that the files under the card are pushed down as it
+/// comes and follow it back. With motion reduced it is open, and folded, at once.
+#[gpui_kit::test]
+fn the_document_opens_and_folds_over_a_moment(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, card) = with_readme(cx, false, Ok(read_of("# Glint\n\nA fast file explorer.\n")));
+    env.settle_until("the title", |env| {
+        card.read_with(&env.visual, |c, _| c.title().is_some())
+    });
+    let later = |env: &mut Env| {
+        env.visual
+            .executor()
+            .advance_clock(std::time::Duration::from_millis(400));
+        env.visual.run_until_parked();
+        env.visual.update(TestWindowExt::render_frame);
+    };
+    env.click("readme-toggle");
+    let whole = document_height(&mut env);
+    assert!(whole > px(100.), "{whole:?}");
+    env.click("readme-toggle");
+    assert_eq!(document_height(&mut env), px(0.));
+    // Opened: the frame after the click shows a little of it, and a moment later it is whole.
+    env.visual.update(|_, cx| cx.set_reduce_motion(false));
+    env.click("readme-toggle");
+    let coming = document_height(&mut env);
+    assert!(coming > px(0.) && coming < whole * 0.5, "{coming:?} of {whole:?}");
+    later(&mut env);
+    assert_eq!(document_height(&mut env), whole);
+    // Folded: most of it is still there in the frame after the click, and then none.
+    env.click("readme-toggle");
+    let going = document_height(&mut env);
+    assert!(going > whole * 0.5 && going < whole, "{going:?} of {whole:?}");
+    later(&mut env);
+    assert_eq!(document_height(&mut env), px(0.));
+}
+
+/// A card first drawn while READMEs are open is open: it doesn't unfold in every folder that has one.
+#[gpui_kit::test]
+fn a_card_first_drawn_open_is_open(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let read = Ok(read_of("# Glint\n\nA fast file explorer.\n"));
+    let (mut env, _card) = with_readme_after(cx, false, read, |cx| {
+        cx.set_reduce_motion(false);
+        crate::state::update(cx, |s| s.folder.readme_open = true);
+    });
+    // As tall as it is in the first frame that draws it.
+    let mut first = px(0.);
+    env.settle_until("the document", |env| {
+        first = document_height(env);
+        first > px(0.)
+    });
+    env.visual
+        .executor()
+        .advance_clock(std::time::Duration::from_millis(400));
+    env.visual.run_until_parked();
+    env.visual.update(TestWindowExt::render_frame);
+    let whole = document_height(&mut env);
+    assert!(whole > px(100.), "{whole:?}");
+    assert_eq!(first, whole);
 }
 
 #[gpui_kit::test]

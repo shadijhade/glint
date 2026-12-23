@@ -10,32 +10,62 @@
 
 use crate::{i18n, theme};
 use glint_model::num::nearest_f64;
-use glint_model::text::{self, is_line_break, is_rtl_letter};
+use glint_model::text::{self, is_direction_control, is_line_break, is_rtl_letter};
 use gpui_kit::component::{h_flex, v_flex};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
 mod edit_menu;
+pub mod joined;
+pub mod parts;
+mod presence;
 
-/// Gives the kit's controls what they take from Glint: the menu of a text box, in the interface's language. It comes
-/// after `gpui_kit::init`.
+#[cfg(any(test, feature = "test-support"))]
+pub use presence::leaving;
+pub use presence::{
+    Arrival, FoldArrow, Leaves, Uncovered, afterimages, arrives, fold_arrow, leaves, settling, uncovered,
+};
+
+/// Gives the kit's controls what they take from Glint, in the interface's language: the menu of a text box, what the
+/// button is called that closes a dialog or a notice, and the lines signs are drawn with. It comes after `gpui_kit::init`.
 pub fn init(cx: &mut App) {
+    gpui_kit::component::set_icon_resolver(cx, crate::art::path_for);
     gpui_kit::component::input::set_context_menu(edit_menu::of, cx);
+    gpui_kit::component::set_close_name(|| crate::t!("Close"), cx);
+}
+
+/// What `build` makes for the box it is given, built once that box is laid out: in the same frame, so it is
+/// made for the room it has now. A view that reads its own size back from the frame before is a frame late
+/// when its room changes at once (a pane opens beside it), and shows that one frame laid out for the room it
+/// had. The box itself is laid out like any other (give it a size), and what is built fills it.
+#[must_use]
+pub fn fitted(
+    build: impl FnOnce(Bounds<Pixels>, &mut Window, &mut App) -> gpui_kit::AnyElement + 'static,
+) -> Canvas<gpui_kit::AnyElement> {
+    canvas(
+        move |bounds, window, cx| {
+            let mut made = build(bounds, window, cx);
+            made.prepaint_as_root(bounds.origin, bounds.size.into(), window, cx);
+            made
+        },
+        |_, mut made, window, cx| made.paint(window, cx),
+    )
 }
 
 /// Everything a view imports.
 pub mod prelude {
+    pub use super::{Arrival, afterimages, arrives, fitted, fold_arrow, leaves, settling, uncovered};
     pub use super::{
         Button, ButtonCustomVariant, ButtonVariants, Checkbox, Column, DataTable, DialogFooter, Disableable, Icon,
         IconName, Input, InputEvent, InputState, Kbd, Notification, ScrollableElement, Selectable, Sizable, Spinner,
         Switch, TableDelegate, TableState, TitleBar, WindowExt,
     };
     pub use super::{
-        CapacityTone, Logical, Page, Picture, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, bring_into_view,
-        capacity_bar, clears_on_escape, col, drive_icon, focus_ring, forward_icon, free_of, icon, isolate, keeps_wheel,
-        kind_icon, known_icon, loading_sweep, menu_max_height, release_images, release_returned, row, row_start, space,
-        tooltip,
+        CapacityTone, LineAt, Logical, Page, Picture, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, bring_into_view,
+        capacity_bar, clears_on_escape, col, drive_icon, edge_line, escape_clears, focus_ring, forward_icon, free_of,
+        icon, is_nearly_full, isolate, keeps_wheel, kind_icon, known_icon, loading_sweep, menu_max_height,
+        release_images, release_returned, row, row_start, space, tooltip,
     };
     pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{h_resizable, resizable_panel, v_resizable};
@@ -195,6 +225,16 @@ pub enum CapacityTone {
     Accent,
 }
 
+/// Whether a drive's used share rounds to 90% or more (its bar and status LED turn destructive red).
+#[must_use]
+pub fn is_nearly_full(total: u64, free: u64) -> bool {
+    if total == 0 {
+        return false;
+    }
+    let used = (nearest_f64(total.saturating_sub(free)) / nearest_f64(total)).clamp(0., 1.);
+    (used * 100. + 0.5).floor() >= 90.
+}
+
 /// The used-space bar of a drive (or a cloud), red when nearly full like Explorer's, else in `tone`: `height` tall,
 /// filling from the reading direction's start. None when the total isn't known.
 pub fn capacity_bar(total: u64, free: u64, height: Rems, tone: CapacityTone, cx: &App) -> Option<Div> {
@@ -205,7 +245,7 @@ pub fn capacity_bar(total: u64, free: u64, height: Rems, tone: CapacityTone, cx:
     let used = (nearest_f64(total.saturating_sub(free)) / nearest_f64(total)).clamp(0., 1.);
     // One even color for a drive with room; plain red for one nearly full (matching
     // `this_pc::model::nearly_full`), whatever the tone.
-    let fill = if (used * 100. + 0.5).floor() >= 90. {
+    let fill = if is_nearly_full(total, free) {
         t.destructive
     } else {
         match tone {
@@ -328,10 +368,11 @@ pub use gpui_kit::component::input::{RangeDecoration, RangeDecorationCollection,
 pub use gpui_kit::component::kbd::Kbd;
 #[cfg(any(test, feature = "test-support"))]
 pub use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
-pub use gpui_kit::component::notification::Notification;
+pub use gpui_kit::component::notification::{Notification, NotificationType};
 /// A scrolling element's scrollbar: `.overflow_y_scrollbar()` makes an element scroll with one, and
-/// `.vertical_scrollbar(&handle)` lays one over an element whose list scrolls by `handle`. Never the base `Scrollbar`
-/// as a plain child: a `div()` lays that out after its other children, below the list, where nobody sees it (#14).
+/// `.vertical_scrollbar(&handle)` lays one over an element whose list scrolls by `handle`. Never over the element that
+/// scrolls, as its bar would go away with what it scrolls (#77). And never the base `Scrollbar` as a plain child: a
+/// `div()` lays that out after its other children, below the list, where nobody sees it (#14).
 pub use gpui_kit::component::scroll::ScrollableElement;
 
 /// Keeps the mouse wheel for a list inside another scrolling area. One of the kit's (a dialog's body, which scrolls
@@ -416,8 +457,8 @@ pub use gpui_kit::component::{h_resizable, resizable_panel, v_resizable};
 
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Div, ElementId, EntityId, FocusHandle, InteractiveText, IntoElement, Pixels, Rems, ScrollHandle, SharedString,
-    StyledText, TestSupportExt as _, TextLayout, Window, div, px, rems,
+    App, Bounds, Canvas, Div, ElementId, EntityId, FocusHandle, InteractiveText, IntoElement, Pixels, Rems,
+    ScrollHandle, SharedString, StyledText, TestSupportExt as _, TextLayout, Window, canvas, div, px, rems,
 };
 
 /// A horizontal flex row, children centred vertically (`flex items-center`).
@@ -586,6 +627,11 @@ impl<T: Styled + Sized> Logical for T {}
 /// never put the wrapped string in a path, an input's value or an accessibility label ([`spoken`] takes the controls
 /// out of a label made of drawn text).
 pub fn isolate(text: impl Into<SharedString>) -> SharedString {
+    if i18n::is_rtl() {
+        // Beside other text that reads the same way: an embedding, which the window's text honours to the end of the
+        // line, where it leaves an ellipsis or an extension after an isolate at the wrong side.
+        return rtl_line(text);
+    }
     enclose_if_rtl(text.into(), '\u{2067}', '\u{2069}')
 }
 
@@ -624,19 +670,21 @@ pub fn rtl_line(text: impl Into<SharedString>) -> SharedString {
 /// LRE … PDF around `text` while the interface's language is written right to left (Arabic), else as it is.
 /// Without it, "158 KB" at the end of an Arabic line reads "KB 158": the bidirectional algorithm sets the number
 /// apart from its unit. An embedding, as [`rtl_line`] uses: the window's text doesn't honour the newer isolates
-/// for this (LRI … PDI changed nothing on screen). Visual text only, as with [`isolate`].
+/// for this (LRI … PDI changed nothing on screen). Visual text only, as with [`isolate`]. What `format_size` and
+/// `format_duration` give is in order already, and stays as it is.
 pub fn ltr_unit(text: impl Into<SharedString>) -> SharedString {
     let text = text.into();
-    if glint_model::i18n::is_rtl(i18n::language()) {
+    if glint_model::i18n::is_rtl(i18n::language()) && !text.starts_with('\u{202A}') {
         format!("\u{202A}{text}\u{202C}").into()
     } else {
         text
     }
 }
 
-/// `text` without the direction controls [`isolate`], [`rtl_line`] and [`ltr_unit`] put in, for an accessibility
-/// label made of drawn text. A screen reader reads text in its logical order, which needs none of them, and NVDA
-/// passes invisible direction characters on to a braille display, each in a cell of its own (nvaccess/nvda#10634).
+/// `text` without the direction controls [`isolate`], [`rtl_line`] and [`ltr_unit`] put in and the marks of an Arabic
+/// line ([`glint_model::i18n::from_its_side`], [`glint_model::i18n::put`]), for an accessibility label made of drawn
+/// text. A screen reader reads text in its logical order, which needs none of them, and NVDA passes invisible direction
+/// characters on to a braille display, each in a cell of its own (nvaccess/nvda#10634).
 #[must_use]
 pub fn spoken(text: impl Into<SharedString>) -> SharedString {
     let text = text.into();
@@ -656,11 +704,6 @@ pub fn spoken(text: impl Into<SharedString>) -> SharedString {
 pub fn label_and_value(label: &str, value: &str) -> SharedString {
     // For translators: an accessible name made of a label and its value, as "Size: 2 KB" or "SHA-256: 3a7f…".
     spoken(crate::t!("{label}: {value}", label = label, value = value))
-}
-
-/// Whether `ch` is one of the embeddings, overrides and isolates that set the direction of the text it encloses.
-fn is_direction_control(ch: char) -> bool {
-    matches!(ch, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }
 
 /// Which way Page Up or Page Down moves what scrolls.
@@ -764,6 +807,33 @@ pub fn take_focus_back(view: &FocusHandle, input: &impl gpui_kit::Focusable, win
     });
 }
 
+/// Which edge the line is at that marks something ([`edge_line`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LineAt {
+    /// Where reading starts: of a row.
+    Start,
+    /// Under it: of a tile, and of a tab in a row.
+    Foot,
+    /// Over it: of a tab that is a part of what is under it.
+    Head,
+}
+
+/// The line that marks what is selected or shown, where the person has lines mark it ([`theme::Mark::line`]): the last
+/// child of what it marks, at its edge. It takes no room.
+#[must_use]
+pub fn edge_line(color: gpui_kit::Hsla, at: LineAt) -> Div {
+    let line = div().absolute().rounded(theme::size::RADIUS_PILL).bg(color);
+    match at {
+        LineAt::Start => {
+            let short = || gpui_kit::relative(0.2);
+            let line = line.top(short()).bottom(short()).w(px(3.));
+            if i18n::is_rtl() { line.right_0() } else { line.left_0() }
+        }
+        LineAt::Foot => line.bottom_0().left(space(2.5)).right(space(2.5)).h(px(3.)),
+        LineAt::Head => line.top_0().left(space(2.5)).right(space(2.5)).h(px(2.)),
+    }
+}
+
 /// The ring of a large element that takes the keyboard (pages, a picture), while `focus` has it: its last child, over the
 /// rest of it. It takes no room, so nothing in the element moves when the keyboard arrives. A press that brought the
 /// keyboard shows none, as [`InteractiveElement::focus_visible`] does.
@@ -798,6 +868,20 @@ pub fn clears_on_escape(
             cx.stop_propagation();
         }
     }
+}
+
+/// [`clears_on_escape`] for a box in a dialog. A dialog's own Escape is a key binding, which runs before any listener, so
+/// there the box itself takes the key while it has text, and lets an empty one's go on. It does for as long as the
+/// subscription is kept.
+pub fn escape_clears<V: 'static>(input: &gpui_kit::Entity<InputState>, cx: &mut Context<V>) -> gpui_kit::Subscription {
+    cx.subscribe(input, |_, input, event: &InputEvent, cx| {
+        if matches!(event, InputEvent::Change) {
+            input.update(cx, |input, _| {
+                let typed = !input.value().is_empty();
+                input.set_clean_on_escape(typed);
+            });
+        }
+    })
 }
 
 /// Takes `images` out of `window`'s GPU atlas: pictures no view draws any more, such as those a cache let go of.

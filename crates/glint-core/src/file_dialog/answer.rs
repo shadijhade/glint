@@ -1,0 +1,378 @@
+//! The dialog as the window that stands in for it uses it, and the answer it is given: typed into its own box, with its
+//! button pressed after that.
+
+use super::asked::{folder_shown, shows};
+use super::{LOOK_EVERY, Said, leave};
+use crate::fsx::{self, NewItem, numbered};
+use glint_model::file_dialog::{Answer, Asks, SaveAs, There, Typed, written};
+use glint_model::paths::into_text;
+use glint_win::CallError;
+use glint_win::file_dialog::{FileDialog, Group, choose, press, write};
+use glint_win::window::Hwnd;
+use std::ffi::{OsStr, OsString};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+/// How long a dialog has to close or to ask something, once its button is pressed, before it is taken to stay.
+const SETTLED_WITHIN: Duration = Duration::from_millis(1500);
+/// How long it has when a file of the name is there, so it asks or closes for certain: on a busy PC it can take longer
+/// than [`SETTLED_WITHIN`] to ask.
+const ASKS_WITHIN: Duration = Duration::from_secs(8);
+/// How long it has to go to a folder, which can be on a share.
+const GOES_WITHIN: Duration = Duration::from_secs(8);
+/// How long a dialog that has just gone to a folder is left before its button is pressed. One pressed at once missed
+/// the press in half of the tries here, one left for 40 ms in none.
+const MOVED_SETTLES: Duration = Duration::from_millis(60);
+/// How long its program has to change the name, once another kind of file or one of its own controls was used.
+const RENAMED_WITHIN: Duration = Duration::from_millis(100);
+/// The most files that are given by their whole paths: the dialog looks each of them up from the desktop down, which
+/// takes it eight seconds for three thousand. In a folder it shows already, their names take it a third of a second.
+const MOST_BY_PATH: usize = 20;
+
+/// What came of an answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    /// The dialog has gone: the program has the answer, or ended.
+    Closed,
+    /// Windows asks whether to replace the file that is there. Nobody sees its box: Glint's window asks, and
+    /// [`Dialog::replace`] gives the answer.
+    Replaces,
+    /// The dialog or its program says something in a box in front of everything, and waits for the person
+    /// ([`Dialog::heard_out`]).
+    Says,
+    /// The dialog is still there and says nothing.
+    Stays,
+}
+
+/// What a person does with a control that the program put in its dialog.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Use {
+    /// Presses the button, the box to tick or the option at this window.
+    Press(Hwnd),
+    /// Chooses this line of the list at this window.
+    Choose(Hwnd, usize),
+    /// Writes this into the field at this window.
+    Write(Hwnd, String),
+}
+
+/// Where a dialog stands.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Stands {
+    /// The name in its box.
+    pub name: String,
+    /// The folder it shows. `None` for a place that isn't a folder.
+    pub folder: Option<PathBuf>,
+}
+
+/// A dialog that a window of Glint's stands in for, as that window uses it: a [`FileDialog`] of Windows', or one that a
+/// test makes up. Each call waits for the program that asks, so none runs on the window's thread.
+pub trait Dialog: Send + Sync {
+    /// Gives it the answer.
+    ///
+    /// # Errors
+    ///
+    /// When it has gone, or its program doesn't answer.
+    fn give(&self, answer: &Answer) -> Result<Outcome, CallError>;
+
+    /// Answers whether to replace the file that is there ([`Outcome::Replaces`]). With No it stays as it was.
+    ///
+    /// # Errors
+    ///
+    /// When it has gone, or its program doesn't answer.
+    fn replace(&self, yes: bool) -> Result<Outcome, CallError>;
+
+    /// Waits until what it says is heard ([`Outcome::Says`]), for as long as the person takes.
+    fn heard_out(&self) -> Outcome;
+
+    /// Chooses the kind of file `index` with `name` in its box, and gives the name it makes of that. It puts the kind's
+    /// extension on the name of a file to save, as far as the program lets it.
+    ///
+    /// # Errors
+    ///
+    /// When it has gone, or its program doesn't answer.
+    fn choose_kind(&self, index: usize, name: &str) -> Result<String, CallError>;
+
+    /// Where it stands now. `None` once it has gone.
+    fn stands(&self) -> Option<Stands>;
+
+    /// The controls the program put in it, as they are now.
+    fn controls(&self) -> Vec<Group>;
+
+    /// Uses one of them and, for a file to save, gives the name that the program makes of `name`, which is put in its box
+    /// first: a program can have the format in a list of its own, and change the extension with it.
+    ///
+    /// # Errors
+    ///
+    /// When it has gone, or its program doesn't answer.
+    fn uses(&self, control: &Use, name: Option<&str>) -> Result<String, CallError>;
+
+    /// Closes it without an answer, and waits a moment for it to go. One that is still there after that asks something
+    /// first, or its program is busy.
+    fn cancel(&self);
+
+    /// Leaves it to Windows: it is seen again, and nothing stands in for it any more.
+    fn leave(&self);
+
+    /// Tells the Glint that has it in hand.
+    fn say(&self, said: &Said);
+}
+
+impl Dialog for FileDialog {
+    fn give(&self, answer: &Answer) -> Result<Outcome, CallError> {
+        glint_win::com::mta();
+        match answer {
+            Answer::Files(files) => open(self, files),
+            Answer::Folder(folder) => choose_folder(self, folder),
+            Answer::Save(SaveAs { path, exactly, taken }) => {
+                let mut name = path.clone().into_os_string();
+                if *exactly {
+                    let mut quoted = OsString::from("\"");
+                    quoted.push(name);
+                    quoted.push("\"");
+                    name = quoted;
+                }
+                enter(self, &name, taken.is_some())
+            }
+            Answer::Address(address) => enter(self, OsStr::new(address), false),
+        }
+    }
+
+    fn replace(&self, yes: bool) -> Result<Outcome, CallError> {
+        glint_win::com::mta();
+        let Some(question) = self.question() else {
+            return Ok(outcome(self, false));
+        };
+        question.answer(yes)?;
+        let since = Instant::now();
+        while question.window().is_window() && since.elapsed() < SETTLED_WITHIN {
+            std::thread::sleep(LOOK_EVERY);
+        }
+        Ok(if yes { outcome(self, false) } else { Outcome::Stays })
+    }
+
+    fn heard_out(&self) -> Outcome {
+        while self.question().is_some() {
+            // A person reads it, so this waits long and needn't be quick.
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        outcome(self, false)
+    }
+
+    fn choose_kind(&self, index: usize, name: &str) -> Result<String, CallError> {
+        self.set_name(OsStr::new(name))?;
+        FileDialog::choose_kind(self, index)?;
+        renamed(self, name)
+    }
+
+    fn stands(&self) -> Option<Stands> {
+        glint_win::com::mta();
+        self.window().is_window().then(|| Stands {
+            name: into_text(self.name().unwrap_or_default()),
+            folder: folder_shown(self),
+        })
+    }
+
+    fn controls(&self) -> Vec<Group> {
+        glint_win::com::mta();
+        FileDialog::controls(self).unwrap_or_default()
+    }
+
+    fn uses(&self, control: &Use, name: Option<&str>) -> Result<String, CallError> {
+        if let Some(name) = name {
+            self.set_name(OsStr::new(name))?;
+        }
+        match control {
+            Use::Press(button) => press(*button)?,
+            Use::Choose(list, index) => choose(*list, *index)?,
+            Use::Write(field, text) => write(*field, OsStr::new(text))?,
+        }
+        name.map_or_else(|| Ok(String::new()), |name| renamed(self, name))
+    }
+
+    fn cancel(&self) {
+        // It fails only for a dialog that has gone.
+        if FileDialog::cancel(self).is_ok() {
+            outcome(self, false);
+        }
+    }
+
+    fn leave(&self) {
+        leave(self.window());
+    }
+
+    fn say(&self, said: &Said) {
+        said.say();
+    }
+}
+
+/// What `text` means, typed into the name box of a dialog that `asks`. The disk says what is there, and it can be a
+/// share that takes its time: this runs off the window's thread.
+#[must_use]
+pub fn read(asks: &Asks<'_>, text: &str) -> Typed {
+    asks.read(
+        text,
+        &|path| fsx::normalize(path).ok(),
+        &|path| match std::fs::metadata(path) {
+            Ok(there) if there.is_dir() => There::Folder,
+            Ok(_) => There::File,
+            Err(_) => There::Nothing,
+        },
+    )
+}
+
+/// The first name beside the file at `taken` that is free, as Glint numbers a copy: `report (2).txt`. `None` when there
+/// is none, or it has no folder.
+#[must_use]
+pub fn beside(taken: &Path) -> Option<PathBuf> {
+    /// Far more than anyone keeps of one name.
+    const MOST: u32 = 10_000;
+    let (folder, name) = (taken.parent()?, taken.file_name()?);
+    (2..MOST)
+        .map(|n| folder.join(numbered(name, NewItem::File, n)))
+        .find(|path| std::fs::symlink_metadata(path).is_err())
+}
+
+/// The name in the dialog's box once its program had a moment to change it from `name`.
+///
+/// # Errors
+///
+/// When the dialog has gone, or its program doesn't answer.
+fn renamed(dialog: &FileDialog, name: &str) -> Result<String, CallError> {
+    let since = Instant::now();
+    loop {
+        let now = into_text(dialog.name()?);
+        if now != name || since.elapsed() > RENAMED_WITHIN {
+            return Ok(now);
+        }
+        std::thread::sleep(LOOK_EVERY);
+    }
+}
+
+/// Types `name` into the dialog's box and presses its button. `taken` says that a file of that name is there, so the
+/// dialog may ask whether to replace it.
+///
+/// # Errors
+///
+/// When the dialog has gone, or its program doesn't answer.
+fn enter(dialog: &FileDialog, name: &OsStr, taken: bool) -> Result<Outcome, CallError> {
+    dialog.set_name(name)?;
+    dialog.accept()?;
+    Ok(outcome(dialog, taken))
+}
+
+/// Gives the dialog the files to open.
+///
+/// # Errors
+///
+/// When the dialog has gone, or its program doesn't answer.
+fn open(dialog: &FileDialog, files: &[PathBuf]) -> Result<Outcome, CallError> {
+    if files.len() > MOST_BY_PATH
+        && let Some(folder) = files.first().and_then(|file| file.parent())
+        && files.iter().all(|file| file.parent() == Some(folder))
+        && go_to(dialog, folder)?.is_none()
+    {
+        let names: Vec<PathBuf> = files
+            .iter()
+            .filter_map(|file| file.file_name())
+            .map(PathBuf::from)
+            .collect();
+        let names = written(&names);
+        let came = enter(dialog, &names, false)?;
+        if came != Outcome::Stays || dialog.name()? != names {
+            return Ok(came);
+        }
+        if shows(dialog, folder) {
+            // It missed the press ([`enter_moved`]).
+            dialog.accept()?;
+            return Ok(outcome(dialog, false));
+        }
+        // Taken to a folder from one inside it, a dialog selects that one a moment later. A press that comes after that
+        // opens it, and the names stay in the box, where they mean nothing. The whole paths do from any folder.
+    }
+    enter(dialog, &written(files), false)
+}
+
+/// [`enter`] in a folder that the dialog was taken to. A dialog that misses the press leaves the name in its box, as
+/// one that takes it doesn't: it is pressed once more then.
+///
+/// # Errors
+///
+/// When the dialog has gone, or its program doesn't answer.
+fn enter_moved(dialog: &FileDialog, name: &OsStr) -> Result<Outcome, CallError> {
+    let came = enter(dialog, name, false)?;
+    if came != Outcome::Stays || dialog.name()? != name {
+        return Ok(came);
+    }
+    dialog.accept()?;
+    Ok(outcome(dialog, false))
+}
+
+/// Gives a folder dialog its answer. It goes to the folder first: with no name in its box, the one it shows is its
+/// answer.
+///
+/// # Errors
+///
+/// When the dialog has gone, or its program doesn't answer.
+fn choose_folder(dialog: &FileDialog, folder: &Path) -> Result<Outcome, CallError> {
+    match go_to(dialog, folder)? {
+        None => enter_moved(dialog, OsStr::new("")),
+        Some(instead) => Ok(instead),
+    }
+}
+
+/// Takes the dialog to `folder`. `None` once it shows it, else what came instead.
+///
+/// # Errors
+///
+/// When the dialog has gone, or its program doesn't answer.
+fn go_to(dialog: &FileDialog, folder: &Path) -> Result<Option<Outcome>, CallError> {
+    if shows(dialog, folder) {
+        return Ok(None);
+    }
+    dialog.set_name(folder.as_os_str())?;
+    dialog.accept()?;
+    let since = Instant::now();
+    loop {
+        if shows(dialog, folder) {
+            // Its address says the folder a moment before it takes a press in it.
+            std::thread::sleep(MOVED_SETTLES);
+            return Ok(None);
+        }
+        if let Some(instead) = now(dialog, false) {
+            return Ok(Some(instead));
+        }
+        if since.elapsed() > GOES_WITHIN {
+            return Ok(Some(Outcome::Stays));
+        }
+        std::thread::sleep(LOOK_EVERY);
+    }
+}
+
+/// Waits for what the dialog does once its button was pressed.
+fn outcome(dialog: &FileDialog, taken: bool) -> Outcome {
+    let within = if taken { ASKS_WITHIN } else { SETTLED_WITHIN };
+    let since = Instant::now();
+    loop {
+        if let Some(outcome) = now(dialog, taken) {
+            return outcome;
+        }
+        if since.elapsed() > within {
+            return Outcome::Stays;
+        }
+        std::thread::sleep(LOOK_EVERY);
+    }
+}
+
+/// What the dialog does now. `None` while nothing is to be seen of it.
+fn now(dialog: &FileDialog, taken: bool) -> Option<Outcome> {
+    // One that has its answer goes from the screen first, and its window after that.
+    if !dialog.window().is_visible() {
+        return Some(Outcome::Closed);
+    }
+    let question = dialog.question()?;
+    // Its buttons are there a moment before it is seen: hidden then, it never shows.
+    if taken && question.is_yes_or_no() && question.window().set_faded(true).is_ok() {
+        return Some(Outcome::Replaces);
+    }
+    question.is_shown().then_some(Outcome::Says)
+}

@@ -32,9 +32,10 @@ const ROW: Rems = rems(3.);
 const THUMB: f32 = 40.;
 /// Lines past the ones on screen whose thumbnails are asked for early.
 const OVERSCAN: usize = 8;
-/// The share of the window's height the dialog may take, and what the rest of it needs, in rems.
+/// The share of the window's height the dialog takes, how tall it is at most, and what is round the results, in rems.
 const OF_WINDOW: f32 = 0.88;
-const OTHER_REMS: f32 = 22.;
+const TALLEST: f32 = 48.;
+const OTHER_REMS: f32 = 17.;
 
 /// The width the dialog reads well at, the share of the window's width it may take, and the narrowest it goes:
 /// under that the kinds and the results can't sit beside each other.
@@ -185,6 +186,7 @@ impl CleanupDialog {
                     this.pick_size(title, cx);
                 }
             }),
+            escape_clears(&query, cx),
             // Typing narrows the list as it comes: the projection is made here, once, not in the frame.
             cx.subscribe_in(&query, window, |this, _, event: &InputEvent, _, cx| {
                 if matches!(event, InputEvent::Change) {
@@ -833,23 +835,23 @@ impl CleanupDialog {
 impl Render for CleanupDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        let mono = theme::mono_font(cx);
         let snap = self.snapshot(cx);
-        // At most 88% of the window's height, the results filling what the rest of the dialog leaves.
         let rem = window.rem_size();
-        let height = (window.viewport_size().height * OF_WINDOW - rem * OTHER_REMS).clamp(rem * 16., rem * 34.);
+        let height = (window.viewport_size().height * OF_WINDOW).min(rem * TALLEST);
+        // About what is left for the results: how far Page Down goes.
+        let page = (height - rem * OTHER_REMS).max(rem * 8.);
         let folder = base_name(&snap.root).to_string();
         let folder = if folder.is_empty() { snap.root.clone() } else { folder };
 
-        let header = Self::header(&snap, &t, &mono, cx);
+        let header = Self::header(&snap, &t, cx);
         let nav = self.nav(&snap, &t, cx);
         self.sync_selects(snap.options, window, cx);
         let options = self.options_bar(&snap, &t, cx);
         let ignored = self.ignored_bar(&snap, &t, cx);
-        let results = self.results(&snap, height, &t, window, cx);
+        let results = self.results(&snap, page, &t, window, cx);
         let footer = self.footer(&snap, &t, cx);
 
-        col()
+        row_start()
             .id("cleanup")
             .role(Role::Group)
             .aria_label(t!("Clean up {folder}", folder = folder))
@@ -864,25 +866,23 @@ impl Render for CleanupDialog {
                     cx.propagate();
                 }
             }))
-            .gap(space(2.))
+            .h(height)
+            .w_full()
+            .items_stretch()
             .text_size(theme::size::SM)
             // The dialog layer sits outside the workspace's tree, so the start-aligned text is set here too.
             .text_start()
-            .pt(space(1.))
-            .child(header)
+            .child(nav)
             .child(
                 col()
-                    .rounded(theme::size::RADIUS_LG)
-                    .border_1()
-                    .border_color(t.border)
-                    .overflow_hidden()
-                    .child(
-                        row_start()
-                            .items_stretch()
-                            .child(nav)
-                            .child(col().flex_1().min_w_0().child(options).children(ignored).child(results)),
-                    )
-                    .child(footer),
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .child(header)
+                    .child(options)
+                    .children(ignored)
+                    .child(results)
+                    .children(footer),
             )
             // The row menu draws over everything, at its point.
             .children(self.line_menu_layer())
@@ -941,20 +941,9 @@ fn open_in(
     });
     remember_kind(kind, cx);
     let root = root.text().into_owned();
-    let title_folder = base_name(&root).to_string();
-    let title_folder = if title_folder.is_empty() {
-        root.clone()
-    } else {
-        title_folder
-    };
     let model = cx.new(|cx| Cleanup::new(root, kind, source, ignored, cx));
     let view = cx.new(|cx| CleanupDialog::new(model, window, cx));
-    crate::dialogs::show(
-        window,
-        cx,
-        t!("Clean up “{folder}”", folder = isolate(title_folder)),
-        dialog_width(window.viewport_size().width),
-        view.clone(),
-    );
+    let width = dialog_width(window.viewport_size().width);
+    crate::dialogs::show_whole(window, cx, width, view.clone());
     Some(view)
 }

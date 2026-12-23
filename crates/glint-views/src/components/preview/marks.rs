@@ -5,9 +5,12 @@
 //! that isn't the items' yet. What there is to say about the marks is said in words at the end of the row, and about
 //! the comment where the comment is.
 //!
-//! Every change goes through [`set_marks`], so it is one Undo step with its notice. Where the marks are kept
-//! comes from a source the block takes (`init_home`; core's [`home_of`](glint_core::marks::home_of) on a blocking
-//! thread in the app), so the UI thread never asks a volume.
+//! Every change goes through [`change_marks`], so it is one Undo step. What one item has is on show here, so no notice
+//! comes up for a change of it ([`Told::InPlace`]). Of several, the block shows only what they share, and a notice says
+//! how many were changed.
+//!
+//! Where the marks are kept comes from a source the block takes (`init_home`; core's
+//! [`home_of`](glint_core::marks::home_of) on a blocking thread in the app), so the UI thread never asks a volume.
 //!
 //! While the marks are read, the block is drawn as it is for an item with none, so what is around it moves at most
 //! once. A label and a tag can be put on the items from the start. A comment has to wait, as it takes the place of one
@@ -24,7 +27,7 @@ use self::adding::{Add, AddTag, NextSuggested, PreviousSuggested};
 use self::comment::{Comment, Sending};
 use super::on_core::{self, TaskError};
 use crate::components::row_facts;
-use crate::dialogs::tags::{set_marks, set_marks_then, shared_tags};
+use crate::dialogs::tags::{Told, change_marks, set_marks, shared_tags};
 use crate::explorer::tags::{self, TagsChanged};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
@@ -172,6 +175,9 @@ pub struct MarksBlock {
     home_of: HomeSource,
     add_tag: Entity<AddTag>,
     comment: Comment,
+    /// What was changed here last, for a screen reader to say, and how many changes there were: the same words are
+    /// news again.
+    news: Option<(usize, SharedString)>,
     /// The block's own place for the keyboard, for when a button it was on goes.
     focus: FocusHandle,
     /// The button that brings the tag box out, where Escape in the box leaves the keyboard.
@@ -239,6 +245,7 @@ impl MarksBlock {
             home_of,
             add_tag,
             comment,
+            news: None,
             focus: cx.focus_handle(),
             tag_button: cx.focus_handle().tab_stop(true),
             comment_button: cx.focus_handle().tab_stop(true),
@@ -283,6 +290,7 @@ impl MarksBlock {
         self.save_comment(Sending::Last, window, cx);
         self.comment.leave_items(cx);
         self.add_tag.update(cx, |add_tag, cx| add_tag.clear(window, cx));
+        self.news = None;
         self.paths = paths.to_vec();
         let known = match std::mem::replace(&mut self.known, Known::NotYet) {
             Known::Shared(facts) | Known::Before(facts) => Known::Before(facts),
@@ -358,7 +366,8 @@ impl MarksBlock {
                 Vec::new()
             }
         };
-        self.add_tag.update(cx, |add_tag, _| add_tag.set_have(have));
+        self.add_tag
+            .update(cx, |add_tag, cx| add_tag.set_have(have, window, cx));
         self.known = known;
         cx.notify();
     }
@@ -476,8 +485,25 @@ impl MarksBlock {
         }
     }
 
-    fn change(&self, change: Change, window: &mut Window, cx: &mut App) {
-        set_marks(window, cx, self.paths.clone(), change);
+    fn change(&self, change: Change, window: &mut Window, cx: &mut Context<Self>) {
+        let told = self.told(cx);
+        change_marks(window, cx, self.paths.clone(), change, told, |_, _, _| {});
+    }
+
+    /// What tells of a change of the label or the tags that is made here.
+    fn told(&self, cx: &Context<Self>) -> Told {
+        if self.paths.len() != 1 {
+            return Told::ByNotice;
+        }
+        let this = cx.weak_entity();
+        Told::InPlace(Rc::new(move |said, cx| {
+            this.update(cx, |this, cx| {
+                let before = this.news.take().map_or(0, |(nth, _)| nth);
+                this.news = Some((before + 1, said));
+                cx.notify();
+            })
+            .ok();
+        }))
     }
 
     /// Puts the label on the items, or takes it off when it is theirs.
@@ -493,7 +519,7 @@ impl MarksBlock {
             .map(|p| self.read.get(&p.to_lowercase()).cloned().unwrap_or_default())
             .collect();
         let labels = state::settings(cx).labels.clone();
-        crate::marking::take_label_off(self.paths.clone(), &marks, &labels, window, cx);
+        crate::marking::take_label_off(self.paths.clone(), &marks, &labels, &self.told(cx), window, cx);
     }
 
     fn remove_tag(&mut self, tag: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -511,7 +537,13 @@ impl MarksBlock {
             return;
         };
         let this = cx.weak_entity();
-        set_marks_then(window, cx, self.paths.clone(), change, move |taken, _, cx| {
+        // The comment's line says itself that it is saved, unless the block goes on to other items.
+        let told = if self.paths.len() == 1 && why != Sending::Last {
+            Told::InPlace(Rc::new(|_, _| {}))
+        } else {
+            Told::ByNotice
+        };
+        change_marks(window, cx, self.paths.clone(), change, told, move |taken, _, cx| {
             this.update(cx, |this, cx| this.comment_answered(turn, taken, cx)).ok();
         });
     }

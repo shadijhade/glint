@@ -44,6 +44,15 @@ pub struct TitleBar {
     style: StyleRefinement,
     children: SmallVec<[AnyElement; 1]>,
     on_close_window: Option<Rc<Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>>>,
+    dots: Option<WindowDots>,
+}
+
+/// Glint: the colors of the window's buttons drawn as dots.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WindowDots {
+    pub minimize: Hsla,
+    pub maximize: Hsla,
+    pub close: Hsla,
 }
 
 impl TitleBar {
@@ -53,7 +62,15 @@ impl TitleBar {
             style: StyleRefinement::default(),
             children: SmallVec::new(),
             on_close_window: None,
+            dots: None,
         }
+    }
+
+    /// Glint: draws the window's buttons as dots of these colors, each with its sign while the pointer is over them. What
+    /// is pressed for each stays as large as it was.
+    pub fn dots(mut self, dots: Option<WindowDots>) -> Self {
+        self.dots = dots;
+        self
     }
 
     /// Returns the default title bar options for compatible with the [`crate::TitleBar`].
@@ -108,7 +125,7 @@ impl TitleBar {
 //
 // We don't need implementation the click event for the control buttons.
 // If user clicked in the bounds, the window event will be triggered.
-#[derive(IntoElement, Clone)]
+#[derive(Clone)]
 enum ControlIcon {
     Minimize,
     Restore,
@@ -191,10 +208,59 @@ impl ControlIcon {
             cx.theme().secondary_active
         }
     }
+
+    /// Glint: the color of its dot.
+    fn dot(&self, dots: WindowDots) -> Hsla {
+        match self {
+            Self::Minimize => dots.minimize,
+            Self::Restore | Self::Maximize => dots.maximize,
+            Self::Close { .. } => dots.close,
+        }
+    }
 }
 
-impl RenderOnce for ControlIcon {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+/// Glint: one of the window's buttons, and its color where they are dots.
+#[derive(IntoElement)]
+struct Control(ControlIcon, Option<WindowDots>);
+
+/// Glint: the group the three are, whose dots show their signs together.
+const CONTROLS: &str = "window-controls";
+
+impl RenderOnce for Control {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let Self(this, dots) = self;
+        // Glint: gray while another window is in front, and square where corners are.
+        let dot = dots.map(|dots| {
+            let resting = cx.theme().foreground.opacity(0.22);
+            let color = if window.is_window_active() { this.dot(dots) } else { resting };
+            let sign = Icon::new(this.icon())
+                .size(px(9.))
+                .text_color(gpui::black().opacity(0.65));
+            div()
+                .flex()
+                .flex_none()
+                .size(px(13.))
+                .items_center()
+                .justify_center()
+                .when(cx.theme().radius > px(0.), |dot| dot.rounded_full())
+                .bg(color)
+                .group_hover(CONTROLS, {
+                    let own = this.dot(dots);
+                    move |style| style.bg(own)
+                })
+                .child(
+                    div()
+                        .opacity(0.)
+                        .group_hover(CONTROLS, |style| style.opacity(1.))
+                        .child(sign),
+                )
+        });
+        this.render(dot, cx)
+    }
+}
+
+impl ControlIcon {
+    fn render(self, dot: Option<gpui::Div>, cx: &mut App) -> impl IntoElement {
         let is_linux = cfg!(target_os = "linux");
         let is_windows = cfg!(target_os = "windows");
         let hover_fg = self.hover_fg(cx);
@@ -217,8 +283,10 @@ impl RenderOnce for ControlIcon {
             .content_center()
             .items_center()
             .text_color(cx.theme().foreground)
-            .hover(|style| style.bg(hover_bg).text_color(hover_fg))
-            .active(|style| style.bg(active_bg).text_color(hover_fg))
+            .when(dot.is_none(), |this| {
+                this.hover(|style| style.bg(hover_bg).text_color(hover_fg))
+                    .active(|style| style.bg(active_bg).text_color(hover_fg))
+            })
             .when(is_windows, |this| {
                 this.window_control_area(self.window_control_area())
             })
@@ -242,13 +310,17 @@ impl RenderOnce for ControlIcon {
                     }
                 })
             })
-            .child(Icon::new(self.icon()).small())
+            .map(|this| match dot {
+                Some(dot) => this.child(dot),
+                None => this.child(Icon::new(self.icon()).small()),
+            })
     }
 }
 
 #[derive(IntoElement)]
 struct WindowControls {
     on_close_window: Option<Rc<Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>>>,
+    dots: Option<WindowDots>,
 }
 
 impl RenderOnce for WindowControls {
@@ -275,24 +347,29 @@ impl RenderOnce for WindowControls {
         // compositor may support neither minimize nor maximize. Close is
         // always ours to offer.
         let supported = window.window_controls();
+        let dots = self.dots;
 
         h_flex()
             .id("window-controls")
+            .group(CONTROLS)
             .test_support()
             .items_center()
             .flex_shrink_0()
             .h_full()
-            .when(supported.minimize, |this| {
-                this.child(ControlIcon::minimize())
+            // Glint: none for a window that can't be minimized, which gpui-pre-windows already leaves out of the
+            // hit tests and of the window's style.
+            .when(supported.minimize && window.is_minimizable(), |this| {
+                this.child(Control(ControlIcon::minimize(), dots))
             })
             .when(supported.maximize, |this| {
-                this.child(if window.is_maximized() {
+                let icon = if window.is_maximized() {
                     ControlIcon::restore()
                 } else {
                     ControlIcon::maximize()
-                })
+                };
+                this.child(Control(icon, dots))
             })
-            .child(ControlIcon::close(self.on_close_window))
+            .child(Control(ControlIcon::close(self.on_close_window), dots))
     }
 }
 
@@ -407,6 +484,7 @@ impl RenderOnce for TitleBar {
                 )
                 .child(WindowControls {
                     on_close_window: self.on_close_window,
+                    dots: self.dots,
                 }),
         )
     }

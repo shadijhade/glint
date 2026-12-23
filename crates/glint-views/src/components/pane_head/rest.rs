@@ -112,7 +112,7 @@ impl PaneHead {
                     .active(over),
             )
             .compact()
-            .rounded(px(999.))
+            .rounded(theme::size::RADIUS_PILL)
             .border_1()
             .border_color(lit.map_or(t.stroke, |color| color.opacity(0.55)))
             .tooltip(names.clone())

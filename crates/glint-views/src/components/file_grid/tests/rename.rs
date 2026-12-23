@@ -2,6 +2,9 @@
 
 use super::*;
 use crate::actions::Rename;
+use crate::explorer::Choosing;
+use glint_kit::testing::passes_on;
+use glint_model::file_dialog::FileKind;
 
 impl Env {
     /// The window is the active one, as a person's is: focus events (the box losing the keyboard to another tile)
@@ -305,6 +308,24 @@ fn escape_ends_a_search_and_clears_a_filter(cx: &mut TestAppContext) {
     env.click(0);
     env.press("escape");
     env.settle(|env| env.names().len() == 4);
+}
+
+#[gpui_kit::test]
+fn escape_leaves_what_is_chosen_for_a_programs_dialog(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(0), plain());
+    env.click(1);
+    assert!(!passes_on(&mut env.visual, "escape"));
+    assert_eq!(env.selected(), Vec::<String>::new());
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.set_choosing(Choosing::Files(FileKind::default()), cx);
+    });
+    env.click(1);
+    let chosen = env.selected();
+    assert_eq!(chosen.len(), 1);
+    // It is for the window, which cancels the dialog.
+    assert!(passes_on(&mut env.visual, "escape"));
+    assert_eq!(env.selected(), chosen);
 }
 
 #[gpui_kit::test]

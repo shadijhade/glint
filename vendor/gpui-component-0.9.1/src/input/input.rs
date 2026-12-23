@@ -561,7 +561,15 @@ impl Styled for Input {
 impl RenderOnce for Input {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         const LINE_HEIGHT: Rems = Rems(1.25);
-        let text_align = self.style.text.text_align.unwrap_or(TextAlign::Left);
+        // Glint: in text that is aligned to the right, as all of a right-to-left interface is, a box that has no
+        // alignment of its own starts at the right too, and what stands before and after its text changes sides.
+        let mirrored = self.style.text.text_align.is_none()
+            && window.text_style().text_align == TextAlign::Right;
+        let text_align = if mirrored {
+            TextAlign::Right
+        } else {
+            self.style.text.text_align.unwrap_or(TextAlign::Left)
+        };
         let state = self.state.clone();
         state.install_token_presentation(
             Some(self.token_renderer.unwrap_or_else(|| {
@@ -828,6 +836,7 @@ impl RenderOnce for Input {
             })
             .items_center()
             .gap(gap_x)
+            .when(mirrored, |this| this.flex_row_reverse())
             .refine_style(&self.style)
             .when(
                 focused && self.appearance && self.bordered && self.focus_bordered,
@@ -848,6 +857,7 @@ impl RenderOnce for Input {
                 this.pr(self.size.input_px()).child(
                     h_flex()
                         .id("suffix")
+                        .when(mirrored, |this| this.flex_row_reverse())
                         .gap(gap_x)
                         .items_center()
                         .cursor_default()

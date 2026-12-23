@@ -4,7 +4,7 @@
 
 pub use glint_kit::testing::{lock, open_window, set_rtl};
 
-use crate::platform::dragdrop::{Answer as DropAnswer, Under};
+use crate::platform::dragdrop::{Answer as DropAnswer, DropEffect, DropPlace, Under};
 use crate::{aware, core_bridge, state};
 use glint_core::aware::Answer;
 use glint_model::aware::{Clip, Part};
@@ -12,6 +12,9 @@ use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::marks::Marks;
 use glint_model::paths::{base_name, into_text};
 use glint_model::store::{Backdrop, RemoteConnection};
+use glint_win::shell::drag::DropEffect as Effects;
+use glint_win::window::Point;
+use glint_win::window::drop::{Drag, Keys};
 use gpui_kit::{App, Task};
 use std::cell::{Cell, RefCell};
 use std::path::Path;
@@ -93,15 +96,40 @@ impl Board {
     }
 }
 
-/// A drop answer that accepts, with the copy and move words for a target called `name`.
+/// A drop answer that accepts, with the copy and move words for a folder on C: called `name`.
 #[must_use]
 pub fn under(name: &str) -> DropAnswer {
     DropAnswer::Accept(Under {
         name: name.into(),
         copy: "Copy to %1".into(),
         moves: "Move to %1".into(),
-        always_move: false,
+        place: DropPlace::Folder { drive: "C:".into() },
     })
+}
+
+/// A drag as File Explorer's is, with no key held: a drop may do anything, and nothing is asked for.
+#[must_use]
+pub fn plain_drag() -> Drag {
+    Drag {
+        at: Point { x: 0, y: 0 },
+        keys: Keys::default(),
+        right_button: false,
+        allowed: Effects::COPY | Effects::MOVE | Effects::LINK,
+        preferred: Effects::NONE,
+    }
+}
+
+/// [`plain_drag`] with the key held that asks for `effect`.
+#[must_use]
+pub fn drag_for(effect: DropEffect) -> Drag {
+    Drag {
+        keys: Keys {
+            shift: effect == DropEffect::Move,
+            control: effect == DropEffect::Copy,
+            alt: effect == DropEffect::Link,
+        },
+        ..plain_drag()
+    }
 }
 
 /// A remote connection with only an id, a name and an endpoint.

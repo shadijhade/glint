@@ -1,4 +1,4 @@
-//! The commands a person adds to the right-click menus (Settings → Files → Right-click menu): what one holds, the rules
+//! The commands a person adds to the right-click menus (Settings → Right-click menu): what one holds, the rules
 //! it keeps, and the programs it starts on the items a menu was opened on.
 //!
 //! A command is a program and its arguments, never a line for a shell. Each argument is a template that is filled in on

@@ -5,7 +5,7 @@ use super::model::bar_percent;
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_core::timeline::{HotSubfolder, TimelineReport};
-use glint_model::format::{format_count, format_size, plural};
+use glint_model::format::{format_count, format_decimal, format_size, plural};
 
 /// What the banner says was looked at and how long it took, and whether the index answered or the folder had more,
 /// joined as the language joins facts on one line.
@@ -13,7 +13,7 @@ pub(super) fn looked(report: &TimelineReport) -> String {
     let mut parts = vec![t!(
         "Looked at {files} in {ms} ms",
         files = plural(report.files_scanned, "file"),
-        ms = format!("{:.1}", report.elapsed_ms)
+        ms = format_decimal(report.elapsed_ms, 1)
     )];
     if report.from_index {
         parts.push(t!("from the index"));
@@ -58,12 +58,6 @@ impl TimelineDialog {
             .items_center()
             .justify_between()
             .gap(space(2.))
-            .px(space(3.5))
-            .py(space(2.5))
-            .rounded(theme::size::RADIUS_LG)
-            .border_1()
-            .border_color(t.border)
-            .bg(t.muted.opacity(0.2))
             .text_size(theme::size::XS)
             .child(div().font_weight(FontWeight::SEMIBOLD).child(touched))
             .child(div().text_color(t.muted_foreground).child(looked));

@@ -12,7 +12,8 @@ Glint's interface is written in English, and each language's translation is a ge
 | `es.po` | Spanish, translated by Trsitamskull ([#30](https://github.com/shadijhade/glint/issues/30)) |
 | `tr.po` | Turkish |
 | `pl.po` | Polish, translated by uxandai ([#30](https://github.com/shadijhade/glint/issues/30)) |
-| `he.po` | Hebrew, written right to left: the window mirrors itself for it |
+| `pt-BR.po` | Portuguese (Brazil), translated by PortgasDev ([#30](https://github.com/shadijhade/glint/issues/30)) |
+| `he.po` | Hebrew, written right to left as Arabic is, translated by Amlaach ([#65](https://github.com/shadijhade/glint/issues/65)) |
 
 Glint shows a language when Windows' display language is that language. Any text a catalog hasn't translated yet
 shows in English, so a catalog can be finished a piece at a time. The German, Arabic and Russian catalogs are
@@ -87,7 +88,8 @@ and the website are in English only.
   | --- | --- | --- |
   | `two` | 2 | יומיים |
 
-  The entry without a context is for the rest: 0, 3 and up ({n} ימים). 1 has the text for 1 (יום). `two` may leave `{n}` out.
+  The entry without a context is for the rest: 0, 3 and up ({n} ימים). 1 has the text for 1 (יום). `two` may leave
+  `{n}` out.
 - **`{0}`, `{1}` in a menu's text are its keys** ("Cut ({0})" shows "Cut (Ctrl+X)"). Put them where your language
   puts them.
 - **Use Windows' own words** where Windows has them: 此电脑, 回收站, 快速访问, 桌面, 文档, 下载, 图片, 音乐, 视频,
@@ -110,8 +112,13 @@ and the website are in English only.
   ({what})"), or make the count the subject of a passive verb ("نُقل {what} إلى «{dest}»"). Russian nouns change
   their case too, so its sentences put the counted words, and names such as `{folder}`, after a colon
   ("Перемещено: {what}").
-- **Arabic and Hebrew menu paths step with "←"** ("الإعدادات ← الأدوات", "הגדרות ← כלים"): between right-to-left words, "→" points back to where the
-  path starts.
+- **Arabic and Hebrew menu paths step with "←"** ("الإعدادات ← الأدوات", "הגדרות ← כלים"): between words read from the
+  right, "→" points back to where the path starts.
+- **An Arabic or Hebrew text may begin with a Latin word or a name** ("Glint متوقف", "«{name}» موجود"): Glint has it
+  read from the right. It also keeps a number before its unit ("16 KB"), a sign at the edge of its Latin word
+  (".gitignore", "Ctrl+=") and a Hebrew prefix's hyphen beside the prefix ("ב-Glint"). Only a colon that belongs to a
+  Latin word ("label:") needs your help, as it could be the sentence's: put a left-to-right mark (U+200E, which is
+  never seen) after it.
 - **The joins are punctuation.** "{line}, {part}", "{line} · {part}", "{line} {part}" and "{line} / {part}" set
   the parts of one line side by side. Give them your language's marks, as Arabic's "{line}، {part}". Chinese
   writes "{line}，{part}", and whole sentences follow each other with no space: "{line}{part}".
@@ -134,6 +141,9 @@ and the website are in English only.
   language puts its own words between the two.
 - `kit::isolate`, `kit::rtl_line` and `kit::ltr_unit` put direction controls around drawn text, so an Arabic line
   shows in its order. An accessible name made of that text goes through `kit::spoken`, which takes them out again.
+- A line is read from the side of its first letter. `t!`, `plural_sentence` and `i18n::join` put a right-to-left mark
+  before an Arabic one that begins with a Latin word (`i18n::from_its_side`), and hold a sign at the edge of a Latin
+  value, as the colon of "C:" (`i18n::put`). A line made in any other way has neither, so make it with one of them.
 - A comment that starts `// For translators:` just above a text goes to the translators with it. Just above a
   table, it goes with every text in the table.
 - `node scripts/i18n.mjs extract --verbose` writes [`locales/glint.pot`](../locales/glint.pot), every text in the
@@ -141,10 +151,10 @@ and the website are in English only.
   where it's written. Run `node scripts/i18n.mjs update` before a release so the catalogs carry the new texts.
 - `GLINT_LANGUAGE=qps-ploc` shows every text accented, a third longer and in brackets: `[Ďéĺéťé ··]`. A text that
   stays plain skips the catalog. A text that lost its `]` is cut off where a longer language would be.
-- `GLINT_LANGUAGE=en` (or `zh-CN`, `de`, `ar`, `ru`, `es`, `tr`, `pl`, `he`) picks a language whatever Windows speaks. The e2e run pins
-  `en`, because its checks find controls by their English names.
-- Arabic and Hebrew mirror the window: views lay out with the kit's start/end helpers and ask `i18n::is_rtl()` where they
-  must. The view tests check them mirrored (`testing::set_rtl`).
+- `GLINT_LANGUAGE=en` (or `zh-CN`, `de`, `ar`, `ru`, `es`, `tr`, `pl`, `pt-BR`, `he`) picks a language whatever
+  Windows speaks. The e2e run pins `en`, because its checks find controls by their English names.
+- Arabic and Hebrew mirror the window: views lay out with the kit's start/end helpers and ask `i18n::is_rtl()` where
+  they must. The view tests check them mirrored (`testing::set_rtl`).
 - `glint_model::i18n::speaking(Language::ZhHans, || …)` runs code in another language on that thread only. Ctrl+K
   makes its commands again in English that way, so their English names find them in any language, and tests
   check a view in another language without changing the one the other tests read.
@@ -166,7 +176,7 @@ forms are keyed `few\u{4}{n} files` in the same table, and `count_form` says whi
 1. Give it a `Language` in i18n.rs: its code in `code` and `from_code`, its table in `catalog`, its byte in
    `from_byte`.
 2. Add it to build.rs's `KNOWN`.
-3. If it's written right to left, add it to `is_rtl`.
+3. If it's written right to left, add it to `is_rtl`, and to build.rs's `RIGHT_TO_LEFT`.
 4. If its counts have more forms than one and other (Polish, Czech…), add them:
    - its rules in `count_form`;
    - its forms in `COUNT_FORMS` in scripts/lib/i18n.mjs, each with its note for the translators.

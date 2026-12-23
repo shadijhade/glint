@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<path d="M8 18.67H42.67V40.5H8Z" fill="@INK"/>
+<path d="M5.33 8H18.67L26.67 16H40V37.33H5.33Z" fill="@INK"/>
+<path d="M8 10.67H18.67V16H8Z" fill="@LIGHT"/>
+<path d="M8 18.67H37.33V34.67H8Z" fill="@COLOR"/>
+</svg>

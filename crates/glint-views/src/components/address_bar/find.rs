@@ -9,7 +9,8 @@ use super::search::{FILTERS, Offer, PROP_FILTERS, ready_query, starts_with_drive
 use super::{AddressBar, AddressBarEvent};
 use crate::kit::prelude::*;
 use crate::notices::kept::{self, Change};
-use crate::{i18n, t, theme};
+use crate::theme::{self, Region};
+use crate::{i18n, t};
 use glint_model::location::Location;
 use glint_model::plain::plain_query_with;
 use glint_model::store::{SavedSearch, SearchOptionKey, SearchOptions};
@@ -80,23 +81,9 @@ fn field_width(viewport_width: Pixels, rem: Pixels, open: bool) -> Pixels {
     }
 }
 
-/// A panel under the search field, over everything, growing in unless motion is reduced.
-fn hint_overlay(id: &'static str, content: AnyElement, reduce_motion: bool, rtl: bool) -> impl IntoElement {
-    let content = if reduce_motion {
-        content
-    } else {
-        div()
-            .with_animation(
-                id,
-                Animation::new(theme::motion::FAST).with_easing(theme::motion::enter),
-                |el, delta| {
-                    el.opacity(0.35 + 0.65 * delta)
-                        .paint_scale(theme::motion::POP + (1. - theme::motion::POP) * delta)
-                },
-            )
-            .child(content)
-            .into_any_element()
-    };
+/// A panel under the search field, over everything: it grows in, and fades out where it was when it goes.
+fn hint_overlay(id: &'static str, content: AnyElement, rtl: bool) -> impl IntoElement {
+    let content = leaves(id, arrives(id, div().child(content), Arrival::pop()));
     deferred(
         div()
             .absolute()
@@ -128,10 +115,7 @@ impl AddressBar {
             self.plain = self.read_plain(&filter, cx);
             self.search.update(cx, |input, cx| input.set_value(filter, window, cx));
         }
-        let placeholder = crate::kit::rtl_line(t!(
-            "Search {folder}",
-            folder = crate::kit::isolate_name(self.seen.folder_name.clone())
-        ));
+        let placeholder = t!("Search {folder}", folder = self.seen.folder_name);
         if self.placeholder != placeholder {
             self.placeholder = placeholder.clone();
             self.search
@@ -463,12 +447,15 @@ impl AddressBar {
 
         let input = self.search_input(t, &seen.folder_name, has_text, open, options, cx);
 
-        let plain = self.plain_hint(t, cx);
-
         let current_hint = self.current_hint();
-        let hints = self
-            .hints_open()
-            .then(|| Self::hints_panel(t, current_hint, options, window, cx));
+        let (plain, hints) = Region::Sheet.within(|| {
+            let t = theme::tokens(cx).clone();
+            let plain = self.plain_hint(&t, cx);
+            let hints = self
+                .hints_open()
+                .then(|| Self::hints_panel(&t, current_hint, options, window, cx));
+            (plain, hints)
+        });
 
         let reduce_motion = cx.reduce_motion();
         let search_div = div()
@@ -499,14 +486,14 @@ impl AddressBar {
                 )))
             })
             .child(input)
-            .children(plain.map(|p| hint_overlay("address-plain-in", p.into_any_element(), reduce_motion, rtl)))
-            .children(hints.map(|h| hint_overlay("address-hints-in", h.into_any_element(), reduce_motion, rtl)));
+            .children(plain.map(|p| hint_overlay("address-plain-in", p.into_any_element(), rtl)))
+            .children(hints.map(|h| hint_overlay("address-hints-in", h.into_any_element(), rtl)));
         if self.find_width_turn > 0 && !reduce_motion {
             let from = self.find_prev_width;
             search_div
                 .with_animation(
                     ("address-search-w", self.find_width_turn),
-                    Animation::new(theme::motion::FAST).with_easing(ease_in_out),
+                    Animation::new(theme::motion::FAST).with_easing(theme::motion::enter),
                     move |el, delta| el.w(from + (width - from) * delta),
                 )
                 .into_any_element()
@@ -726,7 +713,7 @@ impl AddressBar {
             .overflow_y_scroll()
             .track_scroll(&scroll)
             .p(space(HINTS_ROOM))
-            .rounded(theme::size::RADIUS_SHEET)
+            .rounded(theme::size::RADIUS_FLOAT)
             .border_1()
             .border_color(t.stroke)
             .bg(t.popover)

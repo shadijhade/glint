@@ -1,4 +1,4 @@
-//! Settings → Files → Right-click menu: the commands a person adds to the right-click menus, made, changed, put in
+//! Settings → Right-click menu: the commands a person adds to the right-click menus, made, changed, put in
 //! order, switched off and taken out.
 //!
 //! A command is edited in its own row, in two boxes and a few choices. A choice is kept as it is made. What is typed is
@@ -214,7 +214,7 @@ impl Editing {
     }
 }
 
-/// Settings → Files → Right-click menu: a row a command, those being edited with their boxes and choices under them.
+/// Settings → Right-click menu: a row a command, those being edited with their boxes and choices under them.
 pub(crate) struct CommandRows {
     editing: Vec<Editing>,
     /// The command taken out last and the place it had, while it can be put back there.
@@ -531,7 +531,7 @@ impl CommandRows {
             .child(head)
             .children(editing.map(|editing| {
                 Self::editor(editing, command, t, cx).child(
-                    row_start().justify_end().px(space(4.)).py(space(1.5)).child(
+                    row_start().pack_end().px(space(4.)).py(space(1.5)).child(
                         widgets::button(&format!("command-done-{id}"), t!("Done"), None).on_click(does(Self::done)),
                     ),
                 )
@@ -647,48 +647,35 @@ impl Render for CommandRows {
         let t = theme::tokens(cx).clone();
         let commands = state::settings(cx).custom_commands.clone();
         let full = commands.len() >= MOST_COMMANDS;
-        let mut rows = vec![
-            widgets::note(
-                t!("Your own commands, in the right-click menus and the command palette"),
-                &t,
-            )
-            .into_any_element(),
-        ];
+        let most = t!("{count} commands at most", count = MOST_COMMANDS);
+        let most = full.then(|| {
+            div()
+                .id("settings-command-full")
+                .role(Role::Label)
+                .aria_label(most.clone())
+                .test_support()
+                .text_size(theme::size::XS)
+                .text_color(t.muted_foreground)
+                .child(most)
+                .into_any_element()
+        });
+        let add = widgets::button("command-add", t!("Add a command"), Some(IconName::Plus))
+            .disabled(full)
+            .on_click(cx.listener(|this, _, window, cx| this.add(window, cx)));
+        let mut rows = vec![widgets::setting_row(
+            t!("Your own commands"),
+            Some(t!("In the right-click menus and the command palette")),
+            most.into_iter().chain([add.into_any_element()]).collect(),
+            &t,
+        )];
         for (at, command) in commands.iter().enumerate() {
             rows.push(self.row(at, commands.len(), command, &t, cx));
         }
         self.changed = None;
         if let Some((at, command)) = &self.removed {
-            // The note is the first row.
+            // The first row is the button that adds one.
             rows.insert(1 + commands.len().min(*at), Self::removed_row(command, &t, cx));
         }
-        let most = t!("{count} commands at most", count = MOST_COMMANDS);
-        rows.push(
-            row_start()
-                .px(space(4.))
-                .py(space(3.))
-                .gap(space(2.))
-                .flex_wrap()
-                .items_center()
-                .child(
-                    widgets::button("command-add", t!("Add a command"), Some(IconName::Plus))
-                        .disabled(full)
-                        .on_click(cx.listener(|this, _, window, cx| this.add(window, cx))),
-                )
-                .when(full, |row| {
-                    row.child(
-                        div()
-                            .id("settings-command-full")
-                            .role(Role::Label)
-                            .aria_label(most.clone())
-                            .test_support()
-                            .text_size(theme::size::XS)
-                            .text_color(t.muted_foreground)
-                            .child(most),
-                    )
-                })
-                .into_any_element(),
-        );
         let left_is_here = commands.iter().any(|command| Some(&command.id) == self.left.as_ref());
         div()
             .w_full()

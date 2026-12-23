@@ -7,7 +7,7 @@ use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Runs each of `queries` on the index below `root`, handing it every hit. What below `root` it
-/// can't answer for (for fd), or None when the service isn't this version (an older one reads
+/// can't answer for (for fd), or None when the service is older than this app (such a one may read
 /// "folder:" as part of a name) or answers for none of it.
 pub(super) fn index_search(
     root: &str,
@@ -18,7 +18,7 @@ pub(super) fn index_search(
     mut each: impl FnMut(glint_index::proto::Hit),
 ) -> Option<Vec<String>> {
     use glint_index::client::{self, Event};
-    if !crate::find::same_service() {
+    if !crate::find::service_is_current() {
         return None;
     }
     let mut skipped = None;

@@ -112,14 +112,14 @@ export const FIND = {
 export const MORE = {
   label: "More",
   lines: ["What File Explorer", "leaves out."],
-  /** The hero clip (site/public/media/glint-demo.mp4, recorded in a made-up project folder). */
+  /** The trailer (site/public/media/glint-trailer*.mp4, the README's as a video, filmed in made-up folders). */
   demo: {
-    alt: "Glint at work: into a folder of photos, from the list to tiles on the wheel, Quick Look on Space, and two panes from Ctrl+K",
-    caption: "Nineteen seconds of Glint: into a folder, from the list to tiles on the wheel, Quick Look on Space, and two panes from Ctrl+K.",
+    alt: "Glint over a mountain lake, from sunrise to the northern lights: a folder of photos opens and its tiles grow with the wheel, an archive shows the size of every folder and then a map of them, a search finds files as it is typed, Quick Look shows them on Space, and two more folders join the first in one tab",
+    caption: "Thirty-nine seconds of Glint, from sunrise to the northern lights: into a folder, the size of every folder, any file as you type, Quick Look on Space, and three folders in one tab.",
   },
   cards: [
     { shot: "disk-usage", title: "A map of your drive", text: "Every folder and file as a block the size of the space it takes, like WizTree.", alt: "The disk usage map of a studio's archive: every folder and file as a block sized by how much space it takes" },
-    { shot: "dual-pane", title: "Tabs, and two panes", text: "Copy and move between two folders, or compare them and sync.", alt: "Two panes side by side, each with its own list of tabs in the rail" },
+    { shot: "panes", title: "Several folders in one tab", text: "Drag a tab or a folder onto the files, and they share the tab, beside or above one another.", alt: "Three folders in one tab: photos as large tiles, a website's folder and a folder of films beside them, and the group pinned in the sidebar" },
     { shot: "grid-view", title: "Thumbnails that never wait", text: "1,200 photos on screen in 9.3 ms, thumbnails from Windows' own cache.", alt: "A folder of photos as a grid of thumbnails" },
     { shot: "quick-look", title: "Quick Look on Space", text: "Any file full size without opening it: code, pictures, PDFs, Office files.", alt: "Quick Look showing a photo full size, with its size and when it was taken" },
     { shot: "text-search", title: "One search", text: "Names and what the files hold, in one list: a file found by its contents is a row like any other.", alt: "A search for one word: the files with it in their names, then the files with it inside them, each with the lines that matched" },
@@ -128,7 +128,7 @@ export const MORE = {
     { shot: "batch-rename", title: "Rename them all at once", text: "By pattern or by example, with every new name shown first, and one Undo puts them all back.", alt: "Batch rename of ten photos to a name, the date each was taken and a number, with each new name previewed" },
     { shot: "hop-mode", title: "Hop anywhere", text: "Alt+J puts letters on everything in sight: type them to go there, without the mouse.", alt: "Hop mode: a letter on every tab, part of the address, place and file in the window" },
   ],
-  also: ["Archives that open like folders", "Checksums and File X-Ray", "Clean up of old build output", "Time Machine for a folder's past", "Windows shares without a drive letter", "Named workspaces", "A copy queue that checks every copy", "Ctrl+K for every command", "Ctrl+G in any Open or Save dialog", "In Chinese, German and Arabic"],
+  also: ["Two panes to copy, compare and sync", "Archives that open like folders", "Checksums and File X-Ray", "Clean up of old build output", "Time Machine for a folder's past", "Windows shares without a drive letter", "Named workspaces", "A copy queue that checks every copy", "Ctrl+K for every command", "Ctrl+G in any Open or Save dialog", "In Chinese, German and Arabic"],
 };
 
 export const GET = {

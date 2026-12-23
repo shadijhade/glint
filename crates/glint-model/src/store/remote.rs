@@ -2,7 +2,8 @@
 
 use serde::{Deserialize, Deserializer, Serialize};
 
-/// A connection to a Windows share (remote/smb.rs in glint-core): no password, which Windows Credential Manager keeps.
+/// A connection to a Windows share or a whole server (remote/smb.rs in glint-core): no password, which Windows Credential
+/// Manager keeps.
 /// `id` is made from the first name it's given, and kept through renames.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RemoteConnection {
@@ -10,7 +11,7 @@ pub struct RemoteConnection {
     pub id: String,
     /// The name shown for the connection.
     pub name: String,
-    /// The share's path (`\\nas\photos`, or a folder in it), where its folders start.
+    /// The path of the share (`\\nas\photos`, or a folder in it) or of the server (`\\nas`), where its folders start.
     pub endpoint: String,
     /// The user name to sign in with: "" for this account, or what Windows keeps for the server.
     pub user: String,

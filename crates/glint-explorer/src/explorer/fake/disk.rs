@@ -17,7 +17,6 @@ impl FakeDisk {
         {
             let mut state = disk.state.borrow_mut();
             state.window = true;
-            state.answers.recycle = true;
             // The Recycle Bin and where its items really are start empty.
             state.folders.insert(key(RECYCLE_BIN), empty_folder());
             state.folders.insert(key(BIN_STORE), empty_folder());

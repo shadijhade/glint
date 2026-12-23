@@ -32,6 +32,13 @@ pub fn is_rtl_letter(c: char) -> bool {
         && c.is_alphabetic()
 }
 
+/// Whether `c` is one of the marks that set the direction of a line, or of the embeddings, overrides and isolates that
+/// set the one of the text they enclose. None of them is ever seen.
+#[must_use]
+pub fn is_direction_control(c: char) -> bool {
+    matches!(c, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+}
+
 /// `name` in at most `most` characters, for a line of words that it stands in. A longer one keeps its beginning and its
 /// end, where a file's extension is, around "…". A character and the marks on it stay together.
 #[must_use]

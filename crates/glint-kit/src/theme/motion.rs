@@ -5,8 +5,33 @@
 //! second on a curve that starts fast (`enter`); something that leaves goes quicker than it came. Nothing waits
 //! for an animation: every one starts from what is already on screen and can be interrupted.
 
+use glint_model::style::Motion;
 use gpui_kit::App;
+use std::cell::Cell;
 use std::time::Duration;
+
+thread_local! {
+    /// How the person has things move: the UI thread's, which alone moves them.
+    static MOTION: Cell<Motion> = const { Cell::new(Motion::Usual) };
+}
+
+/// Moves things as `motion` says from here on.
+pub(super) fn set(motion: Motion) {
+    if MOTION.replace(motion) != motion {
+        fade_hovers();
+    }
+}
+
+/// How many times as long as Glint has it things take.
+const fn times(motion: Motion) -> f32 {
+    match motion {
+        Motion::Quick => 0.5,
+        Motion::Usual => 1.,
+        Motion::Slow => 1.9,
+        // There and a little further, and back.
+        Motion::Springy => 1.7,
+    }
+}
 
 /// Hover fills fading in: almost at once, so the fill never lags the pointer.
 pub const HOVER_IN: Duration = Duration::from_millis(70);
@@ -18,6 +43,11 @@ pub const FAST: Duration = Duration::from_millis(110);
 pub const BASE: Duration = Duration::from_millis(170);
 /// Big surfaces: dialogs, sheets sliding in.
 pub const SLOW: Duration = Duration::from_millis(240);
+/// Things leaving: a menu closing, a card going. Over before it is looked at.
+pub const LEAVE: Duration = Duration::from_millis(90);
+/// How far along a move already is in the first frame that shows it. That frame is the answer to what was
+/// asked for, so it isn't spent on showing things as they were.
+pub const HEAD_START: Duration = Duration::from_millis(16);
 /// The step into a folder or out of one (`crate::stage`): over before it is noticed as a wait, and the folder
 /// is usable from its first frame.
 pub const DIVE: Duration = Duration::from_millis(190);
@@ -35,20 +65,59 @@ pub const PRESS: f32 = 0.97;
 pub const RECEDE: f32 = 0.988;
 /// How much smaller something that pops in (a menu, a dialog) starts.
 pub const POP: f32 = 0.97;
+/// How much of something that arrives is there in its first frame: enough to read, so no frame is spent on
+/// nothing.
+pub const DIM: f32 = 0.35;
 
 /// The spring the window's content stands back and comes forward on: quick, and it doesn't swing.
 pub const DEPTH_SPRING: gpui_kit::SpringConfig = gpui_kit::SpringConfig::new(420., 38., 1.);
 
-/// The curve things arrive on: fast out of the gate, a long soft landing (`cubic-bezier(0.16, 1, 0.3, 1)`).
+/// The curve things arrive on: fast out of the gate, a long soft landing (`cubic-bezier(0.16, 1, 0.3, 1)`). Where the
+/// person has things spring, they go past where they land, and so past 1, and back.
 #[must_use]
 pub fn enter(t: f32) -> f32 {
-    bezier(0.16, 1.0, 0.3, 1.0, t)
+    match MOTION.get() {
+        Motion::Springy => bezier(0.3, 1.7, 0.45, 1.0, t),
+        Motion::Quick | Motion::Usual | Motion::Slow => bezier(0.16, 1.0, 0.3, 1.0, t),
+    }
 }
 
-/// The curve things move between two places on (`cubic-bezier(0.2, 0, 0, 1)`).
+/// The curve things move between two places on (`cubic-bezier(0.2, 0, 0, 1)`), and past the second one where they spring.
 #[must_use]
 pub fn glide(t: f32) -> f32 {
-    bezier(0.2, 0.0, 0.0, 1.0, t)
+    match MOTION.get() {
+        Motion::Springy => bezier(0.3, 1.45, 0.4, 1.0, t),
+        Motion::Quick | Motion::Usual | Motion::Slow => bezier(0.2, 0.0, 0.0, 1.0, t),
+    }
+}
+
+/// How many times as long as Glint has it the stage's flights, what arrives and what leaves take: as the person chose, and
+/// longer where a debug build is asked to slow them for a look.
+#[must_use]
+pub fn slowed() -> f32 {
+    times(MOTION.get()) * for_a_look()
+}
+
+/// How many times as long everything takes in a debug build that is asked for it (`GLINT_SLOW_MOTION=8`).
+fn for_a_look() -> f32 {
+    // Read once: the environment is set when the process starts.
+    static BY: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    *BY.get_or_init(|| {
+        std::env::var("GLINT_SLOW_MOTION")
+            .ok()
+            .filter(|_| cfg!(debug_assertions))
+            .and_then(|by| by.parse::<f32>().ok())
+            .filter(|by| by.is_finite() && *by >= 1.)
+            .unwrap_or(1.)
+    })
+}
+
+/// How much of something that leaves is still there at `t` (0 to 1) of its way out: most of it goes at once,
+/// the last of it gently. What takes its place comes as `1. - going(t)`, so the two are never both in full.
+#[must_use]
+pub fn going(t: f32) -> f32 {
+    let left = 1. - t.clamp(0., 1.);
+    left * left
 }
 
 /// A CSS cubic-bezier timing curve at `t` (0 to 1): solved for the curve's parameter with a few Newton steps.
@@ -94,14 +163,33 @@ pub fn sync_with_windows(cx: &mut App) {
 /// Turns on what the vendored GPUI adds for Glint: hover styles that fade in and out. (The wheel's glide
 /// needs no switch: it follows reduced motion by itself.)
 pub fn init(cx: &mut App) {
-    gpui_kit::set_hover_fade(Some((HOVER_IN, HOVER_OUT)));
+    fade_hovers();
     sync_with_windows(cx);
+}
+
+/// Has what is under the pointer light up and go out in the time that is chosen.
+fn fade_hovers() {
+    let over = |usual: Duration| usual.mul_f32(times(MOTION.get()));
+    gpui_kit::set_hover_fade(Some((over(HOVER_IN), over(HOVER_OUT))));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use glint_model::num::nearest_f32;
+
+    #[test]
+    fn what_springs_goes_past_where_it_lands_and_ends_there() {
+        set(Motion::Springy);
+        for curve in [enter, glide] {
+            assert!(curve(0.).abs() < 1e-3 && (curve(1.) - 1.).abs() < 1e-3);
+            let furthest = (0..=40).map(|step| curve(nearest_f32(step) / 40.)).fold(0., f32::max);
+            assert!((1.02..1.25).contains(&furthest), "{furthest}");
+        }
+        assert!(slowed() > 1.);
+        set(Motion::Usual);
+        assert!((slowed() - 1.).abs() < 1e-6);
+    }
 
     #[test]
     fn the_curves_start_at_nothing_end_at_everything_and_front_load() {
@@ -170,7 +258,36 @@ mod tests {
     }
 
     #[test]
+    fn a_wheel_notch_over_short_rows_ends_on_a_rows_edge() {
+        use gpui_kit::{px, wheel_end, wheel_rest};
+        let row = px(32.);
+        // Three lines are 100 px, three rows and an eighth: it goes three, down and up.
+        assert_eq!(wheel_rest(px(0.), px(-100.), row), px(-96.));
+        assert_eq!(wheel_rest(px(-96.), px(-100.), row), px(-192.));
+        assert_eq!(wheel_rest(px(-192.), px(100.), row), px(-96.));
+        // From within a row, where a touchpad or the scroll bar left the list.
+        assert_eq!(wheel_rest(px(-110.), px(-100.), row), px(-192.));
+        assert_eq!(wheel_rest(px(-110.), px(100.), row), px(0.));
+        // A line a notch (a setting of Windows), over rows higher than a line: a row all the same.
+        assert_eq!(wheel_rest(px(-44.), px(-33.3), px(44.)), px(-88.));
+        // Sideways: up and down it stays.
+        assert_eq!(wheel_rest(px(-110.), px(0.), row), px(-110.));
+        // A million rows down, where an f32 can't tell every pixel apart.
+        assert_eq!(wheel_rest(px(-32_000_000.), px(-100.), row), px(-32_000_096.));
+        // 500 px show fifteen rows and 20 px of another: with that much room under the last row, the first one in
+        // view is whole.
+        assert_eq!(wheel_end(px(3200.), px(500.), row), px(20.));
+        // Fifteen rows in view, give or take what a layout loses, or all of them: no room.
+        assert_eq!(wheel_end(px(3200.), px(480.), row), px(0.));
+        assert_eq!(wheel_end(px(3200.), px(479.9), row), px(0.));
+        assert_eq!(wheel_end(px(320.), px(500.), row), px(0.));
+    }
+
+    #[test]
     fn leaving_is_quicker_than_arriving() {
-        assert!(HOVER_IN < HOVER_OUT && FAST < BASE && BASE < SLOW);
+        assert!(HOVER_IN < HOVER_OUT && LEAVE < FAST && FAST < BASE && BASE < SLOW);
+        // What leaves is whole at first, gone at the end, and more than half gone a third of the way.
+        assert!((going(0.) - 1.).abs() < 1e-6 && going(1.).abs() < 1e-6);
+        assert!(going(0.33) < 0.5, "{}", going(0.33));
     }
 }

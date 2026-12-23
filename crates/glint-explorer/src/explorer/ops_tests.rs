@@ -1248,6 +1248,84 @@ fn a_closed_folder_cant_be_changed(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn what_a_server_shares_is_changed_on_the_server_itself(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let (nas, photos) = (Path::new("\\\\nas"), "\\\\nas\\photos");
+    h.disk
+        .folder("\\\\nas", vec![folder("\\\\nas", "music"), folder("\\\\nas", "photos")]);
+    h.disk.folder(photos, vec![file(photos, "beach.jpg", 1, 1)]);
+    h.disk.set_clipboard(&["C:\\a\\one.txt"], ClipboardMode::Copy);
+    assert!(h.go(cx, "\\\\nas"));
+    h.task(cx, |e, cx| {
+        e.delete_paths(vec![photos.into()], Deleting::ToRecycleBin, None, cx)
+    });
+    h.task(cx, |e, cx| {
+        e.copy_to_clipboard(vec![photos.into()], ClipboardMode::Cut, cx)
+    });
+    h.task(cx, |e, cx| e.new_item(NewItem::Folder, cx));
+    h.task(cx, |e, cx| e.paste(None, cx));
+    h.task(cx, |e, cx| e.paste_queued(None, cx));
+    h.run(cx, |e, cx| e.begin_rename(Some(Path::new(photos)), cx));
+    h.run(cx, Explorer::batch_rename_folder);
+    let said = Notice::SharedBy { server: "nas".into() };
+    assert_eq!(h.notices(), vec![said; 7]);
+    assert_eq!((h.disk.ops(), h.disk.queued().len()), (vec![], 0));
+    assert_eq!(h.renaming(cx), None);
+    // A drop there does nothing, as in the folder it comes from.
+    h.task(cx, |_, cx| {
+        Explorer::drop_files(vec!["C:\\a\\one.txt".into()], nas, DropAction::Copy, cx)
+    });
+    assert_eq!(h.disk.ops(), []);
+
+    // A share is copied, and what is in one changes, as anywhere else.
+    h.task(cx, |e, cx| {
+        e.copy_to_clipboard(vec![photos.into()], ClipboardMode::Copy, cx)
+    });
+    let copied = h.disk.clipboard().expect("the share is on the clipboard");
+    assert_eq!(copied.paths, [PathBuf::from(photos)]);
+    assert!(h.go(cx, photos));
+    h.task(cx, |e, cx| {
+        e.delete_paths(
+            vec![format!("{photos}\\beach.jpg").into()],
+            Deleting::ToRecycleBin,
+            None,
+            cx,
+        )
+    });
+    assert!(!h.disk.exists("\\\\nas\\photos\\beach.jpg"));
+}
+
+/// A whole share is copied under its own name, though its path has no file name, and the copy is selected like any other.
+#[gpui_kit::test]
+fn a_share_is_copied_and_its_copy_is_selected(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    two_panes(&h, cx);
+    let share = "\\\\nas\\photos";
+    h.disk.folder("\\\\nas", vec![folder("\\\\nas", "photos")]);
+    h.disk.folder(share, vec![file(share, "beach.jpg", 10, 50)]);
+    h.task(cx, |e, cx| {
+        e.copy_to_other_pane(JobKind::Copy, Some(vec![share.into()]), cx)
+    });
+    assert!(h.disk.exists("C:\\b\\photos\\beach.jpg"));
+    h.read(cx, |e| {
+        let other = e.pane_tab(1).expect("right pane");
+        assert!(other.selection.contains(Path::new("C:\\b\\photos")));
+    });
+    h.disk.set_clipboard(&[share], ClipboardMode::Copy);
+    h.task(cx, |e, cx| e.paste(None, cx));
+    assert!(h.disk.exists("C:\\a\\photos\\beach.jpg"));
+    assert_eq!(h.selected(cx), ["photos"]);
+    assert!(h.go(cx, "C:\\a\\sub"));
+    h.task(cx, |_, cx| {
+        Explorer::drop_files(vec![share.into()], Path::new("C:\\a\\sub"), DropAction::Copy, cx)
+    });
+    assert!(h.disk.exists("C:\\a\\sub\\photos\\beach.jpg"));
+    assert_eq!(h.selected(cx), ["photos"]);
+}
+
+#[gpui_kit::test]
 fn dropping_files_on_the_open_folder_copies_or_moves_and_selects_them(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
@@ -1377,6 +1455,8 @@ fn a_drop_does_something_only_outside_the_items_folder_and_above_its_destination
     assert!(!drops("C:\\a", "C:\\a\\sub"));
     assert!(drops("C:\\ab", "C:\\a\\sub"));
     assert!(drops("D:\\photos", "C:\\"));
+    // Into a share, and not in among them.
+    assert!(drops("C:\\a\\x.txt", "\\\\nas\\photos") && !drops("C:\\a\\x.txt", "\\\\nas"));
     // A name with an unpaired surrogate is compared unit for unit.
     let lone = path_with_unit("C:\\a\\d", 0xDC00, "");
     assert!(!droppable(&lone, &lone.join("sub")));
@@ -1505,6 +1585,16 @@ fn copying_to_the_other_pane_says_why_when_there_is_no_folder_there(cx: &mut Tes
         e.copy_to_other_pane(JobKind::Copy, Some(vec!["C:\\a\\one.txt".into()]), cx)
     });
     assert_eq!(h.said().last(), Some(&OpNotice::OtherPane(OtherPane::Closed)));
+
+    // A server's list of shares.
+    h.disk.folder("\\\\nas", vec![folder("\\\\nas", "photos")]);
+    h.run(cx, |e, cx| e.focus_pane(1, cx));
+    assert!(h.go(cx, "\\\\nas"));
+    h.run(cx, |e, cx| e.focus_pane(0, cx));
+    h.task(cx, |e, cx| {
+        e.copy_to_other_pane(JobKind::Copy, Some(vec!["C:\\a\\one.txt".into()]), cx)
+    });
+    assert_eq!(h.notices().last(), Some(&Notice::SharedBy { server: "nas".into() }));
     assert_eq!(h.disk.ops(), []);
 }
 
@@ -1584,6 +1674,28 @@ fn renaming_to_nothing_the_same_name_or_a_bad_one_renames_nothing(cx: &mut TestA
     assert!(h.disk.exists("C:\\a\\one.txt"));
     // With no box open there is nothing to commit.
     assert!(!h.task(cx, |e, cx| e.commit_rename("x.txt", cx)));
+}
+
+/// A name that ends in a space or a dot is left alone by Enter, and is changed by another name.
+#[gpui_kit::test]
+fn a_folder_whose_name_ends_in_a_space_or_a_dot_is_renamed_only_to_another_name(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.disk
+        .folder("C:\\b", vec![folder("C:\\b", "foo "), folder("C:\\b", "foo.")]);
+    assert!(h.go(cx, "C:\\b"));
+    for (name, new) in [("foo ", "space"), ("foo.", "dot")] {
+        let path = Path::new("C:\\b").join(name);
+        h.run(cx, |e, cx| e.begin_rename(Some(&path), cx));
+        assert!(!h.task(cx, |e, cx| e.commit_rename(name, cx)));
+        assert_eq!(h.renaming(cx), None);
+        assert_eq!(h.disk.ops().len(), usize::from(name == "foo."), "nothing to rename");
+        h.run(cx, |e, cx| e.begin_rename(Some(&path), cx));
+        assert!(h.task(cx, |e, cx| e.commit_rename(new, cx)));
+        assert!(
+            matches!(h.disk.ops().last(), Some(FileOp::Rename { path: from, name }) if *from == path && name == new)
+        );
+    }
 }
 
 #[gpui_kit::test]
@@ -2144,13 +2256,12 @@ fn emptying_the_recycle_bin_says_so_only_when_windows_emptied_it(cx: &mut TestAp
     assert!(h.go(cx, glint_model::paths::RECYCLE_BIN));
     assert_eq!(h.names(cx), ["one.txt"]);
 
-    // Windows asked and the answer was no.
-    h.disk.set_recycle_answer(false);
+    // Cancelled while Windows emptied it.
+    h.disk.cancel_next();
     h.task(cx, Explorer::empty_recycle_bin);
     assert!(!h.said().contains(&OpNotice::EmptiedBin));
     assert_eq!(h.disk.bin_names(), ["one.txt"]);
 
-    h.disk.set_recycle_answer(true);
     h.task(cx, Explorer::empty_recycle_bin);
     assert!(h.said().contains(&OpNotice::EmptiedBin));
     assert_eq!(h.disk.bin_names(), Vec::<String>::new());

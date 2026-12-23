@@ -362,7 +362,7 @@ proptest! {
             let lines = text.lines().count();
             prop_assert!(catalog.entries.iter().all(|e| (1..=lines).contains(&e.line)), "{lines} lines");
             // What parse kept is read by usable without panicking.
-            let _ = usable(catalog);
+            let _ = usable(catalog, true);
         }
     }
 

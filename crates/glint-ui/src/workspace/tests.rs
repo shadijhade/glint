@@ -1,7 +1,7 @@
 //! Tests of the main window.
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 
-use super::chrome::{KnownPlace, MarkItem, bar_start_width, dragged_preview_width};
+use super::chrome::{MarkItem, bar_start_width, dragged_preview_width};
 use super::commands::unblock_failure;
 use super::{SIDEBAR, SIDEBAR_START, Workspace};
 use crate::components::disk_usage;
@@ -183,28 +183,6 @@ fn the_about_cards_shortcuts_row_opens_the_sheet(cx: &mut TestAppContext) {
 }
 
 #[test]
-fn the_known_folder_of_a_folder_is_found_again_when_the_folder_or_the_known_folders_change() {
-    let documents = |path: &str| -> Arc<[explorer::KnownFolder]> {
-        Arc::from([explorer::KnownFolder {
-            id: explorer::KnownId::Documents,
-            name: "Documents",
-            path: path.into(),
-        }])
-    };
-    let mut place = KnownPlace::default();
-    let known = documents("C:\\Users\\Ann\\Documents");
-    let taxes = Location::parse("C:\\Users\\Ann\\documents\\Taxes");
-    assert_eq!(place.of(&taxes, &known), Some(explorer::KnownId::Documents));
-    assert_eq!(place.of(&taxes, &known), Some(explorer::KnownId::Documents));
-    // Documents moved: the same folder is looked up in the new list.
-    let moved = documents("D:\\Documents");
-    assert_eq!(place.of(&taxes, &moved), None);
-    // Another folder is looked up in the same list.
-    let moved_taxes = Location::parse("D:\\Documents\\Taxes");
-    assert_eq!(place.of(&moved_taxes, &moved), Some(explorer::KnownId::Documents));
-}
-
-#[test]
 fn each_row_of_the_marks_menu_hands_back_its_own_item() {
     let picked: Vec<Option<MarkItem>> = Workspace::mark_nodes()
         .iter()
@@ -217,6 +195,7 @@ fn each_row_of_the_marks_menu_hands_back_its_own_item() {
         picked,
         [
             Some(MarkItem::Settings),
+            Some(MarkItem::Studio),
             Some(MarkItem::Palette),
             Some(MarkItem::Shortcuts),
             Some(MarkItem::NewWindow)
@@ -264,14 +243,17 @@ fn a_long_path_gives_way_to_the_window_and_never_pushes_its_buttons_out(cx: &mut
 #[test]
 fn the_bars_start_reaches_the_rails_edge_and_gives_way_in_a_narrow_window() {
     // As far as the rail's edge, from the bar's padding at the left, or from the window's buttons in Arabic.
-    assert_eq!(bar_start_width(1240., 240., 16., false).round(), 228.);
-    assert_eq!(bar_start_width(1240., 240., 16., true).round(), 138.);
-    assert_eq!(bar_start_width(1240., 420., 16., false).round(), 408.);
+    let ends = super::TITLE_BAR_ENDS;
+    assert_eq!(bar_start_width(1240., 240., 16., false, ends).round(), 228.);
+    assert_eq!(bar_start_width(1240., 240., 16., true, ends).round(), 138.);
+    assert_eq!(bar_start_width(1240., 420., 16., false, ends).round(), 408.);
     // Narrower, the address has its room first, and the start no less than its least.
-    assert_eq!(bar_start_width(900., 240., 16., false).round(), 146.);
-    assert_eq!(bar_start_width(720., 240., 16., false).round(), 104.);
-    assert_eq!(bar_start_width(520., 240., 16., false).round(), 104.);
-    assert_eq!(bar_start_width(1240., 160., 16., true).round(), 104.);
+    assert_eq!(bar_start_width(900., 240., 16., false, ends).round(), 146.);
+    assert_eq!(bar_start_width(720., 240., 16., false, ends).round(), 104.);
+    assert_eq!(bar_start_width(520., 240., 16., false, ends).round(), 104.);
+    assert_eq!(bar_start_width(1240., 160., 16., true, ends).round(), 104.);
+    // The window of a program's dialog has two buttons at that end.
+    assert_eq!(bar_start_width(1240., 240., 16., true, (12., 2. * 34.)).round(), 172.);
 }
 
 /// Issue 24: in a window of any size there is empty room beside the mark to move it by.
@@ -327,15 +309,21 @@ fn the_windows_light_is_the_color_of_the_place_shown_and_turns_when_the_place_ch
     };
     let (documents, accent) = visual.update(|_, cx| {
         (
-            theme::place_tone(theme::Place::Known(explorer::KnownId::Documents), cx),
+            theme::place_light(theme::Place::Known(explorer::KnownId::Documents), cx),
             theme::tokens(cx).primary,
         )
     });
     let tone = |visual: &mut VisualTestContext| visual.update(|_, cx| workspace.update(cx, |w, cx| w.place_tone(cx)));
+    let light_of = |visual: &mut VisualTestContext, tone: Hsla| {
+        visual.update(|_, cx| {
+            crate::art::Light::of(theme::glow(cx), theme::glow_colors(cx), tone, theme::tokens(cx), false)
+        })
+    };
     go(&mut visual, "C:\\Work");
     assert_eq!(tone(&mut visual), documents);
     let light = workspace.read_with(&visual, |workspace, _| workspace.light);
-    assert_eq!(light.hue, Some(documents.h));
+    assert!(light.now.is_some());
+    assert_eq!(light.now, light_of(&mut visual, documents));
     let turns = light.turn;
     // A folder in Documents is lit as Documents is.
     go(&mut visual, "C:\\Work\\src");
@@ -346,9 +334,30 @@ fn the_windows_light_is_the_color_of_the_place_shown_and_turns_when_the_place_ch
     assert_eq!(tone(&mut visual), accent);
     let light = workspace.read_with(&visual, |workspace, _| workspace.light);
     assert_eq!(
-        (light.hue, light.from, light.turn),
-        (Some(accent.h), Some(documents.h), turns + 1)
+        (light.now, light.from, light.turn),
+        (
+            light_of(&mut visual, accent),
+            light_of(&mut visual, documents),
+            turns + 1
+        )
     );
+    // While the theme turns the accent is another in every frame: the light goes straight for the last of them.
+    let (now, last) = visual.update(|_, cx| {
+        use glint_model::store::Theme;
+        cx.set_reduce_motion(false);
+        let other = if theme::tokens(cx).dark {
+            Theme::Light
+        } else {
+            Theme::Dark
+        };
+        state::update(cx, |settings| settings.theme = other);
+        let looks = theme::Looks::from(state::settings(cx));
+        theme::set_looks(cx, looks);
+        theme::apply(cx);
+        (theme::tokens(cx).primary, theme::settled(cx).primary)
+    });
+    assert!(now == accent && last != accent);
+    assert_eq!(tone(&mut visual), last);
 }
 
 #[gpui_kit::test]
@@ -550,7 +559,7 @@ fn a_pane_is_cued_into_a_folder_out_of_it_and_over_to_somewhere_else(cx: &mut Te
         visual.run_until_parked();
         visual.update(|window, cx| {
             window.render_frame(cx);
-            let cue = workspace.read(cx).stages[0].cue.as_ref();
+            let cue = workspace.read(cx).panes[0].stage.cue.as_ref();
             cue.map_or((0, "none"), |cue| (cue.serial, cue.plan.name()))
         })
     };
@@ -579,9 +588,148 @@ fn a_pane_is_cued_into_a_folder_out_of_it_and_over_to_somewhere_else(cx: &mut Te
     // The same place laid out another way: its items go from the list's rows to the grid's tiles.
     visual.update(|_, cx| Workspace::choose_view(ViewMode::Grid, cx));
     assert_eq!(cue(&mut visual), (start + 6, "morph"));
+    // And back: the list's rows from the grid's tiles.
+    visual.update(|_, cx| Workspace::choose_view(ViewMode::List, cx));
+    assert_eq!(cue(&mut visual), (start + 7, "morph"));
     // The zoom with nowhere to go: the view gives.
     visual.update(|window, cx| workspace.update(cx, |workspace, cx| workspace.bump(0, true, window, cx)));
-    assert_eq!(cue(&mut visual), (start + 7, "bump"));
+    assert_eq!(cue(&mut visual), (start + 8, "bump"));
+}
+
+/// In columns the folders stand side by side: into one or out of it they move on one, and the views step that
+/// way (mirrored in Arabic). Another folder of the same column, and the same folder as columns, are drawn
+/// where they are.
+#[gpui_kit::test]
+fn columns_step_the_way_the_folders_went(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for rtl in [false, true] {
+        let (mut visual, workspace) = open_workspace_on(cx, rtl, |disk| {
+            disk.folder("C:\\Work\\docs", Vec::new());
+            disk.folder("D:\\Else", Vec::new());
+        });
+        // The pane's last cue: its name, and the way it steps when it is a sidestep.
+        let cue = |visual: &mut VisualTestContext| {
+            visual.run_until_parked();
+            visual.update(|window, cx| {
+                window.render_frame(cx);
+                let cue = workspace.read(cx).panes[0].stage.cue.as_ref().expect("a cue");
+                let to_the_left = match cue.plan {
+                    crate::stage::Plan::Sidestep { to_the_left } => Some(to_the_left),
+                    _ => None,
+                };
+                (cue.plan.name(), to_the_left)
+            })
+        };
+        let go = |visual: &mut VisualTestContext, path: &str| {
+            let location = Location::parse(path);
+            visual.update(|_, cx| {
+                Workspace::explorer(cx, |e, cx| e.navigate(location, explorer::NavOptions::default(), cx));
+            });
+        };
+        // The same folder as columns: its head stays, and nothing steps.
+        visual.update(|_, cx| Workspace::choose_view(ViewMode::Columns, cx));
+        assert_eq!(cue(&mut visual), ("twin", None), "rtl {rtl}");
+        // Into a folder: the columns move on one toward the start.
+        go(&mut visual, "C:\\Work\\src");
+        assert_eq!(cue(&mut visual), ("sidestep", Some(!rtl)), "rtl {rtl}");
+        // Another folder of the same column.
+        go(&mut visual, "C:\\Work\\docs");
+        assert_eq!(cue(&mut visual), ("twin", None), "rtl {rtl}");
+        // Out again: the other way.
+        visual.update(|_, cx| Workspace::explorer(cx, |e, cx| e.go_up(cx).detach()));
+        assert_eq!(cue(&mut visual), ("sidestep", Some(rtl)), "rtl {rtl}");
+        // Somewhere else is somewhere else, in columns too.
+        go(&mut visual, "D:\\Else");
+        assert_eq!(cue(&mut visual), ("swap", None), "rtl {rtl}");
+        // And the list again, in the same folder.
+        visual.update(|_, cx| Workspace::choose_view(ViewMode::List, cx));
+        assert_eq!(cue(&mut visual), ("twin", None), "rtl {rtl}");
+        testing::set_rtl(false);
+    }
+}
+
+/// A tab opened on the folder shown draws the same rows where the other drew them. Were it to arrive as a view
+/// of somewhere else does, the one growing as it leaves, every name would be drawn twice a little apart.
+#[gpui_kit::test]
+fn a_tab_on_the_folder_shown_takes_the_others_place_without_a_step(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| {
+        disk.folder("D:\\Else", Vec::new());
+    });
+    let cue = |visual: &mut VisualTestContext| {
+        visual.run_until_parked();
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            let cue = workspace.read(cx).panes[0].stage.cue.as_ref();
+            cue.map_or((0, "none"), |cue| (cue.serial, cue.plan.name()))
+        })
+    };
+    let tab = |visual: &mut VisualTestContext, path: Option<&str>| {
+        let location = path.map(Location::parse);
+        visual.update(|_, cx| Workspace::explorer(cx, |e, cx| e.new_tab(location, cx)));
+    };
+    let (start, _) = cue(&mut visual);
+    tab(&mut visual, None);
+    assert_eq!(cue(&mut visual), (start + 1, "twin"));
+    // A tab on another folder is somewhere else, and so is the way back from it.
+    tab(&mut visual, Some("D:\\Else"));
+    assert_eq!(cue(&mut visual), (start + 2, "swap"));
+    visual.update(|_, cx| Workspace::explorer(cx, |e, cx| e.close_tab(None, cx)));
+    assert_eq!(cue(&mut visual), (start + 3, "swap"));
+    // The same folder as tiles is not the same picture.
+    visual.update(|_, cx| Workspace::choose_view(ViewMode::Grid, cx));
+    assert_eq!(cue(&mut visual), (start + 4, "morph"));
+    visual.update(|_, cx| Workspace::explorer(cx, |e, cx| e.cycle_tab(-1, cx)));
+    assert_eq!(cue(&mut visual), (start + 5, "swap"));
+}
+
+/// The grid lets go of what it drew as soon as it is out of sight, which is before the list's first frame:
+/// where its tiles were is taken first, so the list knows what the grid showed.
+#[gpui_kit::test]
+fn the_list_that_takes_the_grids_place_shows_first_what_the_grid_did(cx: &mut TestAppContext) {
+    use gpui_kit::InputEvent as _;
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| {
+        let files = (0..400).map(|at| file("D:\\Many", &format!("{at:03}.txt"), 10, 0));
+        disk.folder("D:\\Many", files.collect());
+    });
+    let frame = |visual: &mut VisualTestContext| {
+        visual.run_until_parked();
+        visual.update(TestWindowExt::render_frame);
+    };
+    // What the pane's grid, or its list, shows first.
+    let first = |visual: &mut VisualTestContext, grid: bool| {
+        let anchor = visual.update(|window, cx| {
+            let views = workspace.read(cx).views(0)?;
+            if grid {
+                views.grid.read(cx).anchor_at(None)
+            } else {
+                views.list.read(cx).anchor_at(None, window)
+            }
+        });
+        anchor.map(|(path, _)| path)
+    };
+    let many = Location::parse("D:\\Many");
+    visual.update(|_, cx| Workspace::explorer(cx, |e, cx| e.navigate(many, explorer::NavOptions::default(), cx)));
+    frame(&mut visual);
+    visual.update(|_, cx| Workspace::choose_view(ViewMode::Grid, cx));
+    frame(&mut visual);
+    // The grid, scrolled well down.
+    visual.update(|window, cx| {
+        let turn = ScrollEvent {
+            position: window.find("file-grid-body").bounds().center(),
+            delta: ScrollDelta::Lines(point(0., -40.)),
+            ..Default::default()
+        };
+        window.dispatch_event(turn.to_platform_input(), cx);
+    });
+    frame(&mut visual);
+    let shown = first(&mut visual, true).expect("the grid's first tile");
+    assert_ne!(shown, PathBuf::from("D:\\Many\\000.txt"), "the grid is scrolled");
+    visual.update(|_, cx| Workspace::choose_view(ViewMode::List, cx));
+    frame(&mut visual);
+    frame(&mut visual);
+    assert_eq!(first(&mut visual, false), Some(shown));
 }
 
 #[gpui_kit::test]
@@ -621,7 +769,13 @@ fn the_zoom_goes_from_the_list_to_the_grids_tiles_and_back_and_the_folder_stays(
     // A notch in over a folder's row: the same folder as tiles, at their smallest (not the folder's inside).
     zoom(&mut visual, ("file-row", 0), 3.);
     assert_eq!(state(&mut visual), (Some(Shown::Grid), TileSize::Small, folder.clone()));
-    let cue = visual.update(|_, cx| workspace.read(cx).stages[0].cue.as_ref().map(|cue| cue.plan.name()));
+    let cue = visual.update(|_, cx| {
+        workspace.read(cx).panes[0]
+            .stage
+            .cue
+            .as_ref()
+            .map(|cue| cue.plan.name())
+    });
     assert_eq!(cue, Some("morph"));
     // On in: bigger tiles.
     zoom(&mut visual, ("file-grid-tile", 0), 3.);
@@ -773,7 +927,7 @@ fn grid_of(visual: &mut VisualTestContext, workspace: &Entity<Workspace>) -> Ent
     visual.run_until_parked();
     workspace
         .read_with(visual, |workspace, _| {
-            workspace.panes[0].as_ref().map(|views| views.grid.clone())
+            workspace.views(0).map(|views| views.grid.clone())
         })
         .expect("the first pane has its views")
 }
@@ -1217,6 +1371,39 @@ fn disk_usage_shows_the_map_in_the_pane_and_the_list_again(cx: &mut TestAppConte
     assert_eq!(shown(&mut visual), Some(Shown::List));
     let tab = visual.update(|_, cx| explorer::explorer(cx).read(cx).active_tab_id());
     assert!(!visual.update(|_, cx| disk_usage::shows(cx, tab)));
+}
+
+/// A server's list of shares is no folder to measure: up from a share's map is the list, which no key turns into a map.
+#[gpui_kit::test]
+fn a_servers_list_of_shares_is_never_drawn_as_a_map(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (nas, films) = (r"\\nas", r"\\nas\films");
+    let (mut visual, _workspace) = open_workspace_on(cx, false, |disk| {
+        disk.folder(nas, vec![folder(nas, "films")]);
+        disk.folder(films, vec![file(films, "a.mkv", 10, 0)]);
+    });
+    visual.update(|_, cx| {
+        Workspace::explorer(cx, |e, cx| {
+            e.navigate(Location::from_path(films), explorer::NavOptions::default(), cx);
+        });
+    });
+    settle(&mut visual);
+    visual.dispatch_action(actions::DiskUsage);
+    settle(&mut visual);
+    assert_eq!(place_shown(&mut visual).1, Some(Shown::DiskUsage));
+    visual.dispatch_action(actions::Up);
+    settle(&mut visual);
+    let listed = |visual: &mut VisualTestContext| {
+        let (path, shown, _) = place_shown(visual);
+        path == nas && shown == Some(Shown::List)
+    };
+    assert!(listed(&mut visual), "the list of what the server shares");
+    visual.dispatch_action(actions::DiskUsage);
+    settle(&mut visual);
+    assert!(listed(&mut visual), "Disk usage");
+    visual.dispatch_action(actions::ToggleTimeMachine);
+    settle(&mut visual);
+    assert!(listed(&mut visual), "Time Machine");
 }
 
 #[gpui_kit::test]
@@ -2069,16 +2256,13 @@ fn hop_mode_jumps_to_a_row_of_the_second_pane_a_place_and_a_tab_with_their_hints
 #[gpui_kit::test]
 fn dual_split_setting_wires_pane_proportions_and_mark_menu_lists_shortcuts(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, workspace) = open_workspace(cx, false);
+    let (mut visual, _) = open_workspace(cx, false);
     visual.update(|_, cx| {
         explorer::explorer(cx).update(cx, Explorer::toggle_dual);
     });
     settle(&mut visual);
-    let gen0 = workspace.read_with(&visual, |w, _| w.dual_split_gen);
     visual.update(|_, cx| state::update(cx, |s| s.dual_split = Some(0.3)));
     settle(&mut visual);
-    let gen1 = workspace.read_with(&visual, |w, _| w.dual_split_gen);
-    assert!(gen1 > gen0, "changing dual_split externally re-keys split layout");
     let (left, right) = visual.update(|window, cx| {
         window.render_frame(cx);
         (
@@ -2094,8 +2278,7 @@ fn dual_split_setting_wires_pane_proportions_and_mark_menu_lists_shortcuts(cx: &
     );
     visual.update(|_, cx| state::update(cx, |s| s.dual_split = None));
     settle(&mut visual);
-    let gen2 = workspace.read_with(&visual, |w, _| w.dual_split_gen);
-    assert!(gen2 > gen1, "clearing dual_split externally re-keys split layout");
+
     let (left_eq, right_eq) = visual.update(|window, cx| {
         window.render_frame(cx);
         (
@@ -2275,8 +2458,9 @@ fn a_rename_waits_while_time_machine_has_the_pane(cx: &mut TestAppContext) {
     testing::settle(&mut visual, "the keyboard in Time Machine", |visual| {
         visual.update(|window, cx| {
             window.render_frame(cx);
-            workspace.read(cx).panes[0]
-                .as_ref()
+            workspace
+                .read(cx)
+                .views(0)
                 .is_some_and(|views| views.time_machine.read(cx).focus_handle().contains_focused(window, cx))
         })
     });
@@ -2351,7 +2535,8 @@ fn the_second_panes_files_have_the_keyboard_once_dual_view_opens(cx: &mut TestAp
 /// The title of pane 0's README card, once it is read.
 fn readme_title(workspace: &Entity<Workspace>, visual: &VisualTestContext) -> Option<String> {
     workspace.read_with(visual, |workspace, cx| {
-        workspace.readmes[0]
+        workspace.panes[0]
+            .readme
             .as_ref()
             .and_then(|(_, card)| card.read(cx).title().map(ToString::to_string))
     })
@@ -2402,8 +2587,9 @@ fn the_readme_card_follows_its_setting_at_once(cx: &mut TestAppContext) {
     disk.folder("C:\\Work", vec![file("C:\\Work", "README.md", 10, 1)]);
     visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.reload(None, cx).detach()));
     settle(&mut visual);
-    let has_card =
-        |visual: &mut VisualTestContext| workspace.read_with(visual, |workspace, _| workspace.readmes[0].is_some());
+    let has_card = |visual: &mut VisualTestContext| {
+        workspace.read_with(visual, |workspace, _| workspace.panes[0].readme.is_some())
+    };
     assert!(has_card(&mut visual), "the folder has a README");
     visual.update(|_, cx| state::update(cx, |settings| settings.folder.show_readme = false));
     settle(&mut visual);
@@ -2416,17 +2602,24 @@ fn the_readme_card_follows_its_setting_at_once(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn properties_at_a_place_with_nothing_selected_asks_for_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut visual = open(cx, false);
-    let said = |visual: &mut VisualTestContext| visual.update(|window, cx| window.notifications(cx).len());
-    visual.update(|_, cx| {
-        explorer::explorer(cx).update(cx, |e, cx| {
-            e.navigate(Location::Place(Place::ThisPc), explorer::NavOptions::default(), cx);
-        });
+    let nas = r"\\nas";
+    let (mut visual, _workspace) = open_workspace_on(cx, false, |disk| {
+        disk.folder(nas, vec![folder(nas, "films")]);
     });
-    settle(&mut visual);
-    visual.dispatch_action(actions::Properties);
-    settle(&mut visual);
-    assert_eq!(said(&mut visual), 0, "a place is no path to show the properties of");
+    let said = |visual: &mut VisualTestContext| visual.update(|window, cx| window.notifications(cx).len());
+    // A place is no path to show the properties of, and Windows has none for a server on its own.
+    for place in [Location::Place(Place::ThisPc), Location::from_path(nas)] {
+        visual.update(|_, cx| {
+            explorer::explorer(cx).update(cx, |e, cx| {
+                e.navigate(place.clone(), explorer::NavOptions::default(), cx);
+            });
+        });
+        settle(&mut visual);
+        assert_eq!(place_shown(&mut visual).0, place.text());
+        visual.dispatch_action(actions::Properties);
+        settle(&mut visual);
+        assert_eq!(said(&mut visual), 0, "{}", place.text());
+    }
 }
 
 #[gpui_kit::test]
@@ -2436,13 +2629,370 @@ fn the_second_panes_views_are_let_go_when_dual_view_closes(cx: &mut TestAppConte
     visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
     settle(&mut visual);
     assert!(
-        workspace.read_with(&visual, |workspace, _| workspace.panes[1].is_some()),
+        workspace.read_with(&visual, |workspace, _| workspace.views(1).is_some()),
         "dual view made the second pane"
     );
     visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
     settle(&mut visual);
     assert!(
-        workspace.read_with(&visual, |workspace, _| workspace.panes[1].is_none()),
+        workspace.read_with(&visual, |workspace, _| workspace.views(1).is_none()),
         "closing dual view let the second pane go"
     );
+}
+
+/// A pane the person opens in a window that shows a folder arrives. What the window opens with, and what a
+/// change of folder brings, is simply there.
+#[gpui_kit::test]
+fn a_pane_the_person_opens_arrives_and_what_the_window_opens_with_is_there(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    let came = |visual: &mut VisualTestContext| {
+        visual.run_until_parked();
+        visual.update(TestWindowExt::render_frame);
+        workspace.read_with(visual, |w, _| {
+            (
+                w.panes.get(1).is_some_and(|pane| pane.came.is_some()),
+                w.beside.preview_came,
+            )
+        })
+    };
+    let act = |visual: &mut VisualTestContext, action: &dyn Action| {
+        visual.update(|window, cx| window.dispatch_action(action.boxed_clone(), cx));
+    };
+    let go = |visual: &mut VisualTestContext, to: &str| {
+        let to = Location::parse(to);
+        visual.update(|_, cx| {
+            Workspace::explorer(cx, |e, cx| e.navigate(to, explorer::NavOptions::default(), cx));
+        });
+    };
+    // The window opened with its preview pane.
+    assert_eq!(came(&mut visual), (false, false));
+    let beside = bounds_of(&mut visual, "preview-pane");
+    // Hidden and asked for again, it comes, to where it was.
+    act(&mut visual, &actions::TogglePreview);
+    came(&mut visual);
+    assert!(workspace.read_with(&visual, |w, _| w.preview.is_none()));
+    act(&mut visual, &actions::TogglePreview);
+    assert_eq!(came(&mut visual), (false, true));
+    assert_eq!(bounds_of(&mut visual, "preview-pane"), beside);
+    // This PC has none, and the one the next folder brings is there, where it was.
+    go(&mut visual, glint_model::paths::THIS_PC);
+    came(&mut visual);
+    assert!(workspace.read_with(&visual, |w, _| w.preview.is_none()));
+    go(&mut visual, "C:\\Work");
+    assert_eq!(came(&mut visual), (false, false));
+    assert_eq!(bounds_of(&mut visual, "preview-pane"), beside);
+    // Asked for while This PC shows, it is not what the next folder is about.
+    go(&mut visual, glint_model::paths::THIS_PC);
+    came(&mut visual);
+    act(&mut visual, &actions::TogglePreview);
+    act(&mut visual, &actions::TogglePreview);
+    go(&mut visual, "C:\\Work");
+    assert_eq!(came(&mut visual), (false, false));
+    // The second pane comes when dual view opens.
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
+    assert_eq!(came(&mut visual), (true, false));
+}
+
+/// The preview pane moved to its other place comes there as one that was asked for does, also in a window
+/// that opened with it: the person asked for it there.
+#[gpui_kit::test]
+fn the_preview_pane_comes_to_the_place_it_is_moved_to(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    let came = |visual: &mut VisualTestContext| {
+        visual.run_until_parked();
+        visual.update(TestWindowExt::render_frame);
+        workspace.read_with(visual, |w, _| w.beside.preview_came)
+    };
+    assert!(!came(&mut visual), "the window opened with its preview pane");
+    let beside = bounds_of(&mut visual, "preview-pane");
+    visual.update(|window, cx| window.dispatch_action(Box::new(actions::MovePreview), cx));
+    assert!(came(&mut visual), "it comes to the sidebar's foot");
+    assert!(visual.update(|window, _| window.try_find("sidebar-preview").is_some()));
+    visual.update(|window, cx| window.dispatch_action(Box::new(actions::MovePreview), cx));
+    assert!(came(&mut visual), "and back beside the files");
+    assert!(visual.update(|window, _| window.try_find("sidebar-preview").is_none()));
+    assert_eq!(bounds_of(&mut visual, "preview-pane"), beside);
+    // A change of folder brings it back as it brings any: it is simply there.
+    for to in [glint_model::paths::THIS_PC, "C:\\Work"] {
+        let to = Location::parse(to);
+        visual.update(|_, cx| {
+            Workspace::explorer(cx, |e, cx| e.navigate(to, explorer::NavOptions::default(), cx));
+        });
+        came(&mut visual);
+    }
+    assert!(!came(&mut visual));
+}
+
+/// The preview pane at the sidebar's foot is painted on its way out for a moment, where it was: hidden, and
+/// moved back beside the files.
+#[gpui_kit::test]
+fn the_preview_at_the_sidebars_foot_is_painted_on_its_way_out(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace) = open_workspace(cx, false);
+    let going = |visual: &mut VisualTestContext| {
+        visual.run_until_parked();
+        visual.update(TestWindowExt::render_frame);
+        visual.update(|_, cx| crate::kit::leaving(cx))
+    };
+    let act = |visual: &mut VisualTestContext, action: &dyn Action| {
+        visual.update(|window, cx| window.dispatch_action(action.boxed_clone(), cx));
+    };
+    let a_moment = std::time::Duration::from_millis(400);
+    visual.update(|_, cx| cx.set_reduce_motion(false));
+    // Moved to the sidebar's foot: the pane beside the files is the one that goes.
+    act(&mut visual, &actions::MovePreview);
+    assert_eq!(going(&mut visual), 1);
+    visual.executor().advance_clock(a_moment);
+    assert_eq!(going(&mut visual), 0);
+    assert!(visual.update(|window, _| window.try_find("sidebar-preview").is_some()));
+    // Hidden there.
+    act(&mut visual, &actions::TogglePreview);
+    assert_eq!(going(&mut visual), 1);
+    assert!(visual.update(|window, _| window.try_find("sidebar-preview").is_none()));
+    visual.executor().advance_clock(a_moment);
+    assert_eq!(going(&mut visual), 0);
+    // Shown again, and moved back beside the files.
+    act(&mut visual, &actions::TogglePreview);
+    going(&mut visual);
+    visual.executor().advance_clock(a_moment);
+    assert_eq!(going(&mut visual), 0);
+    act(&mut visual, &actions::MovePreview);
+    assert_eq!(going(&mut visual), 1);
+    visual.executor().advance_clock(a_moment);
+    assert_eq!(going(&mut visual), 0);
+}
+
+/// The preview pane's coming and going leaves the panes where they are in the window's tree: nothing in them
+/// arrives a second time. The line under a head, which grows to its width as the head arrives, is whole in the
+/// first frame of the room the files have next.
+#[gpui_kit::test]
+fn nothing_in_the_panes_arrives_again_as_the_preview_pane_comes_and_goes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for rtl in [false, true] {
+        let (mut visual, workspace) = open_workspace(cx, rtl);
+        let a_moment = std::time::Duration::from_millis(600);
+        visual.update(|_, cx| cx.set_reduce_motion(false));
+        // How wide the line under the head is in the next frame, and how wide its pane.
+        let line = |visual: &mut VisualTestContext| {
+            visual.run_until_parked();
+            visual.update(|window, cx| {
+                window.render_frame(cx);
+                let line = window.find("pane-head-band").bounds().size.width;
+                (
+                    f32::from(line),
+                    f32::from(window.find(("pane", 0usize)).bounds().size.width),
+                )
+            })
+        };
+        let settled = |visual: &mut VisualTestContext| {
+            for _ in 0..3 {
+                line(visual);
+                visual.executor().advance_clock(a_moment);
+            }
+            line(visual)
+        };
+        let (whole, pane) = settled(&mut visual);
+        assert!(whole > pane / 2., "the line is as wide as its head: {whole} of {pane}");
+        for shown in [false, true] {
+            visual.update(|window, cx| window.dispatch_action(actions::TogglePreview.boxed_clone(), cx));
+            let first = line(&mut visual);
+            assert_eq!(workspace.read_with(&visual, |w, _| w.preview.is_some()), shown);
+            let then = settled(&mut visual);
+            assert!(
+                (first.1 - then.1).abs() < 0.5,
+                "the files have their room at once: {first:?} {then:?}"
+            );
+            assert!(
+                (first.0 - then.0).abs() < 0.5,
+                "rtl {rtl}, shown {shown}: {first:?} {then:?}"
+            );
+            assert!(shown == ((then.1 - pane).abs() < 0.5), "{then:?} of {pane}");
+        }
+    }
+}
+
+/// A pane's head is made for the width its pane has in the same frame: low in a narrow pane, tall where there is
+/// room. Read back from the frame before, it stayed tall for the first frame of panes the preview pane had just
+/// made narrow, and the files under it moved up a frame later.
+#[gpui_kit::test]
+fn a_panes_head_is_made_for_the_width_its_pane_has_in_the_same_frame(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
+    // How tall and how wide the first pane's head is in the frame on screen, and how wide its pane. No other
+    // frame is drawn to find out.
+    let head = |visual: &mut VisualTestContext| {
+        visual.update(|window, _| {
+            let head = window.find(("pane-head", 0usize)).bounds().size;
+            let pane = window.find(("pane", 0usize)).bounds().size.width;
+            (f32::from(head.height), f32::from(head.width), f32::from(pane))
+        })
+    };
+    let settled = |visual: &mut VisualTestContext| {
+        for _ in 0..3 {
+            visual.run_until_parked();
+            visual.update(TestWindowExt::render_frame);
+            visual.executor().advance_clock(std::time::Duration::from_millis(600));
+        }
+        head(visual)
+    };
+    settled(&mut visual);
+    let mut tall = Vec::new();
+    for _ in 0..3 {
+        // The toggle draws one frame.
+        visual.update(|window, cx| window.dispatch_action(actions::TogglePreview.boxed_clone(), cx));
+        let first = head(&mut visual);
+        let then = settled(&mut visual);
+        let shown = workspace.read_with(&visual, |w, _| w.preview.is_some());
+        assert!(
+            (first.1 - first.2).abs() < 0.5,
+            "the head is as wide as its pane: {first:?}"
+        );
+        assert!(
+            (first.2 - then.2).abs() < 0.5,
+            "the pane has its room at once: {first:?} {then:?}"
+        );
+        assert!(
+            (first.0 - then.0).abs() < 0.5,
+            "preview pane {shown}: {first:?} {then:?}"
+        );
+        tall.push(then.0);
+    }
+    assert!(
+        (tall[0] - tall[1]).abs() > 4. && (tall[0] - tall[2]).abs() < 0.5,
+        "the head is lower in the narrow panes: {tall:?}"
+    );
+}
+
+/// The line over the pane the keyboard is in goes across when the keyboard changes panes: out of the one, into
+/// the other. With one pane coming or going it stays with its pane, and with motion reduced it is simply there.
+/// Panes that lie one above the other each draw it whole, the one left for as long as it takes to clear.
+#[gpui_kit::test]
+fn the_line_over_the_active_pane_goes_across_to_the_other(cx: &mut TestAppContext) {
+    use glint_model::mosaic::{Side, Spot};
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    // How wide each pane draws the line; None for a pane that draws none.
+    let lines = |visual: &mut VisualTestContext| {
+        visual.run_until_parked();
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            [0usize, 1].map(|pane| {
+                window
+                    .try_find(("pane-active-line", pane))
+                    .map(|line| f32::from(line.bounds().size.width))
+            })
+        })
+    };
+    let other = |visual: &mut VisualTestContext| {
+        visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::switch_pane));
+    };
+    let a_moment = std::time::Duration::from_millis(400);
+    visual.update(|_, cx| cx.set_reduce_motion(false));
+    assert_eq!(lines(&mut visual), [None, None], "one pane has no line");
+    // The second pane opens with the keyboard in it: its line is there, whole, and came from nowhere.
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
+    let [None, Some(whole)] = lines(&mut visual) else {
+        panic!("the second pane has the line");
+    };
+    assert!(whole > 100., "{whole}");
+    assert_eq!(workspace.read_with(&visual, |w, _| w.active_line.left), None);
+    // The keyboard goes to the first pane: both draw their part, and after a moment only the first has any.
+    other(&mut visual);
+    let [Some(coming), Some(going)] = lines(&mut visual) else {
+        panic!("each pane draws its part of the line");
+    };
+    assert!(coming < whole && going <= whole, "{coming} {going} of {whole}");
+    visual.executor().advance_clock(a_moment);
+    let [Some(first), Some(second)] = lines(&mut visual) else {
+        panic!("the line has arrived");
+    };
+    assert!(first > 100. && second < 0.5, "{first} {second}");
+    // The second pane is carried under the first: the line has nowhere to run, and each draws it whole.
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| {
+            let mut stacked = e.mosaic().clone();
+            assert!(stacked.move_to(1, &Spot::Edge(Side::Bottom)));
+            e.set_mosaic(stacked, cx);
+        });
+    });
+    for _ in 0..3 {
+        lines(&mut visual);
+        visual.executor().advance_clock(a_moment);
+    }
+    other(&mut visual);
+    let [Some(left), Some(came)] = lines(&mut visual) else {
+        panic!("each pane draws the line");
+    };
+    assert!(left > 100. && (left - came).abs() < 0.5, "{left} {came}");
+    visual.executor().advance_clock(a_moment);
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| {
+            let mut beside = e.mosaic().clone();
+            assert!(beside.move_to(1, &Spot::Edge(Side::End)));
+            e.set_mosaic(beside, cx);
+        });
+    });
+    for _ in 0..3 {
+        lines(&mut visual);
+        visual.executor().advance_clock(a_moment);
+    }
+    // With motion reduced it is over the pane the keyboard is in, and the other draws none.
+    visual.update(|_, cx| cx.set_reduce_motion(true));
+    other(&mut visual);
+    other(&mut visual);
+    let [None, Some(there)] = lines(&mut visual) else {
+        panic!("only the second pane has the line");
+    };
+    assert!(there > 100., "{there}");
+    // Closing the second pane takes the line with it.
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
+    assert_eq!(lines(&mut visual), [None, None]);
+}
+
+/// A pane that is no longer beside the files is painted on its way out for a moment, where it was. With motion
+/// reduced it is gone.
+#[gpui_kit::test]
+fn a_pane_closed_beside_the_files_is_painted_on_its_way_out(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    let going = |visual: &mut VisualTestContext| {
+        visual.run_until_parked();
+        visual.update(TestWindowExt::render_frame);
+        visual.update(|_, cx| crate::kit::leaving(cx))
+    };
+    let dual = |visual: &mut VisualTestContext| {
+        visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
+    };
+    let preview = |visual: &mut VisualTestContext| {
+        visual.update(|window, cx| window.dispatch_action(actions::TogglePreview.boxed_clone(), cx));
+    };
+    let a_moment = std::time::Duration::from_millis(400);
+    visual.update(|_, cx| cx.set_reduce_motion(false));
+    assert_eq!(going(&mut visual), 0);
+    // The preview pane the window opened with is hidden.
+    preview(&mut visual);
+    assert_eq!(going(&mut visual), 1);
+    assert!(workspace.read_with(&visual, |w, _| w.preview.is_none()));
+    visual.executor().advance_clock(a_moment);
+    assert_eq!(going(&mut visual), 0);
+    // The second pane is opened, and closed.
+    dual(&mut visual);
+    going(&mut visual);
+    visual.executor().advance_clock(a_moment);
+    assert_eq!(going(&mut visual), 0);
+    dual(&mut visual);
+    assert_eq!(going(&mut visual), 1);
+    visual.executor().advance_clock(a_moment);
+    assert_eq!(going(&mut visual), 0);
+    // With motion reduced neither is painted again.
+    visual.update(|_, cx| cx.set_reduce_motion(true));
+    preview(&mut visual);
+    dual(&mut visual);
+    going(&mut visual);
+    preview(&mut visual);
+    dual(&mut visual);
+    assert_eq!(going(&mut visual), 0);
 }

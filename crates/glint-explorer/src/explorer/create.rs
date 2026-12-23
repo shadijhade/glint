@@ -65,7 +65,7 @@ impl Explorer {
     }
 
     /// Where a new item can be made: the open folder, if it is a folder on disk that can be changed. Says why not
-    /// when it can't (an archive, a folder Windows keeps closed).
+    /// when it can't (an archive, a folder Windows keeps closed, a server's list of shares).
     fn new_item_folder(&mut self, cx: &mut Context<Self>) -> Option<(TabId, Location)> {
         let tab = self.active_tab_id();
         let folder = self.tabs.get(&tab)?.location.clone();
@@ -78,6 +78,9 @@ impl Explorer {
         }
         if self.closed_of(Some(tab)) {
             self.closed_notice(Some(tab), cx);
+            return None;
+        }
+        if Self::shared_notice(self.tabs.get(&tab)?.server(), cx) {
             return None;
         }
         Some((tab, folder))

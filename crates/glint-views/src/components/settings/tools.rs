@@ -373,7 +373,7 @@ impl Tools {
                     None => t!("Install"),
                 };
                 controls.push(
-                    widgets::primary_button(&format!("{slot}-install"), label, Some(IconName::Download))
+                    widgets::button(&format!("{slot}-install"), label, Some(IconName::Download))
                         .tooltip(install_hint(tool))
                         .on_click(cx.listener(move |this, _, window, cx| this.install(id.clone(), window, cx)))
                         .into_any_element(),
@@ -527,13 +527,7 @@ impl Render for Tools {
             }
             sections.push(group_card(group, rows, &t));
         }
-        sections.push(
-            widgets::note(
-                t!("ripgrep and fd come with Glint, and pdu's engine is built in. Other tools install when a feature needs them, for your account only, from the tool's own release, which Glint checks against the checksum it knows for it before unpacking anything. winget is only tried when that download can't be had."),
-                &t,
-            )
-            .into_any_element(),
-        );
+        sections.push(widgets::note(where_from(), &t).into_any_element());
         col()
             .id("settings-tools")
             .role(Role::Group)
@@ -545,43 +539,30 @@ impl Render for Tools {
     }
 }
 
+/// Where the tools come from, and where they go. A portable copy keeps what it downloads in its folder, and has winget
+/// install nothing on the PC.
+pub(super) fn where_from() -> SharedString {
+    if glint_core::portable::is_portable() {
+        t!(
+            "ripgrep and fd come with Glint, and pdu's engine is built in. Other tools install when a feature needs them, in this Glint's own folder, from the tool's own release, which Glint checks against the checksum it knows for it before unpacking anything."
+        )
+    } else {
+        t!(
+            "ripgrep and fd come with Glint, and pdu's engine is built in. Other tools install when a feature needs them, for your account only, from the tool's own release, which Glint checks against the checksum it knows for it before unpacking anything. winget is only tried when that download can't be had."
+        )
+    }
+}
+
 /// One group's card: its sign and name over its tools' rows.
 fn group_card(group: Group, rows: Vec<AnyElement>, t: &theme::Tokens) -> AnyElement {
-    let divided = rows.into_iter().enumerate().map(|(i, row)| {
-        div()
-            .when(i > 0, |this| this.border_t_1().border_color(t.border))
-            .child(row)
-    });
     col()
         .id(widgets::id(&["settings-tools-group", group.slot()]))
         .role(Role::Group)
         .aria_label(group.name())
         .test_support()
         .w_full()
-        .child(
-            row_start()
-                .h(space(7.))
-                .px(space(1.))
-                .mb(space(2.))
-                .gap(space(2.))
-                .child(icon(group.icon()).size_4().flex_none().text_color(t.muted_foreground))
-                .child(
-                    div()
-                        .text_size(theme::size::SM)
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(group.name()),
-                ),
-        )
-        .child(
-            col()
-                .w_full()
-                .rounded(theme::size::RADIUS_LG)
-                .border_1()
-                .border_color(t.border)
-                .bg(t.card)
-                .overflow_hidden()
-                .children(divided),
-        )
+        .child(widgets::title_row(group.name(), Some(group.icon()), None, t))
+        .child(widgets::card(rows, t))
         .into_any_element()
 }
 
@@ -650,7 +631,7 @@ pub fn needed(tools: &Entity<Tools>, id: &str, why: SharedString, icon_name: Ico
                 row_start()
                     .w_full()
                     .flex_wrap()
-                    .justify_end()
+                    .pack_end()
                     .gap(space(3.))
                     .child(icon(icon_name).size_4().flex_none().text_color(t.primary))
                     .child(

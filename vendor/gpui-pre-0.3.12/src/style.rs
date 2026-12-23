@@ -717,6 +717,15 @@ impl Style {
                     max.y -= self.border_widths.bottom.to_pixels(rem_size);
                 }
 
+                // Text that is cut short is cut at its sides. The letters of some scripts, such as Arabic, and of some
+                // fonts reach out of a low line at its foot: the further, the larger they are.
+                if self.text.text_overflow.is_some() || self.text.line_clamp.is_some() {
+                    let letters = self.text.font_size.map_or(px(0.), |size| size.to_pixels(rem_size));
+                    let room = (rem_size * 0.25).max(letters * 0.3);
+                    min.y -= room;
+                    max.y += room;
+                }
+
                 let bounds = match (
                     self.overflow.x == Overflow::Visible,
                     self.overflow.y == Overflow::Visible,

@@ -22,6 +22,7 @@ pub mod crash;
 pub mod data_lens;
 pub mod dialogs;
 pub mod doctext;
+pub mod file_dialog;
 pub mod file_lego;
 pub mod filediff;
 pub mod find;
@@ -39,6 +40,7 @@ pub mod media_tools;
 pub mod newmenu;
 pub mod ocr;
 pub mod openers;
+pub mod portable;
 pub mod postscript;
 pub mod proc;
 #[cfg(test)]
@@ -62,6 +64,7 @@ pub mod tags;
 mod testing;
 mod text_search;
 pub mod textenc;
+pub mod themes;
 mod threads;
 pub mod thumbs;
 pub mod time_machine;
@@ -138,8 +141,8 @@ pub async fn stop_tools(state: State<'_, AppState>) -> Result<(), host::async_ru
 }
 
 /// Whether the setup program installed this copy (it leaves `uninstall.exe` next to the app; the Scoop
-/// manifest deletes the one 7-Zip extracts). Only those update themselves: a Scoop or portable copy, or
-/// a dev build, is updated by whatever put it there, so the app just links to the new release.
+/// manifest deletes the one 7-Zip extracts). Only those update themselves: a Scoop or [portable] copy, one that was only
+/// unpacked, or a dev build, is updated by whatever put it there, so the app just links to the new release.
 #[must_use]
 pub fn installed_by_setup() -> bool {
     std::env::current_exe().is_ok_and(|exe| exe.with_file_name("uninstall.exe").exists())

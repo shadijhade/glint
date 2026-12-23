@@ -17,12 +17,12 @@ use self::commands::{Closed, Command, History, Inputs, Kind, Listing, Look, Pane
 use self::keys::{PaletteAccept, PaletteCancel, PaletteDown, PaletteKeep, PaletteUp};
 use crate::aware::{self, Aware};
 use crate::components::command_bar::Facts;
+use crate::components::tab_strip::glyph_at;
 use crate::explorer::{Explorer, NavOptions, explorer};
 use crate::keep::Keep;
 use crate::kit::DialogView;
 use crate::kit::prelude::*;
 use crate::notices::report;
-use crate::theme::Tailwind;
 use crate::{persistence, state, t, theme};
 use glint_model::location::Location;
 use glint_model::paths::into_text;
@@ -268,7 +268,17 @@ impl Palette {
         let active = item == self.active;
         // A match in the label is highlighted; a folder's path, where the letters must be close together.
         let typed = self.query.clone();
-        let tone = command.tone.map_or(t.muted_foreground, Tailwind::hsla);
+        // A place has the picture it has in the sidebar, and a command its sign.
+        let picture = match &command.run {
+            Run::Navigate(place) => {
+                let glyph = glyph_at(explorer(cx).read(cx), place);
+                glyph.picture(theme::rem_size(cx) * 1.125, true, cx).into_any_element()
+            }
+            _ => icon(command.icon)
+                .size_4()
+                .text_color(t.muted_foreground)
+                .into_any_element(),
+        };
         let highlight = |text: &SharedString, tight: bool| {
             let ranges: Vec<(Range<usize>, HighlightStyle)> = if command.id == "go" {
                 Vec::new()
@@ -310,7 +320,8 @@ impl Palette {
                 }
             }))
             .on_click(cx.listener(move |this, _, window, cx| this.choose(item, window, cx)))
-            .child(icon(command.icon).size_4().flex_none().text_color(tone))
+            // As wide for both, so that the names stand under each other.
+            .child(row().flex_none().justify_center().w(space(4.5)).child(picture))
             // A long label is cut short too (not scrolled sideways), once its detail is gone.
             .child(
                 div()
@@ -638,7 +649,8 @@ fn apply(change: commands::Change, window: &mut Window, cx: &mut App) {
         }),
         C::Wallpaper(on) => state::update(cx, |settings| settings.wallpaper.on = on),
         C::NextWallpaper => crate::components::wallpaper::next(cx),
-        C::EvenPanes => state::update(cx, |settings| settings.dual_split = None),
+        C::EvenPanes => explorer(cx).update(cx, Explorer::even_out),
+        C::PinGroup(group) => crate::components::sidebar::groups::pin(group, cx),
         C::InvertSelection => {
             explorer(cx).update(cx, |e, cx| {
                 if let Some(rows) = e.active_tab().map(|tab| tab.rows.clone()) {
@@ -670,7 +682,10 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
         tabs: e.panes().get(e.active_pane()).map_or(0, |pane| pane.tabs.len()),
         panes: Panes {
             dual: e.is_dual(),
-            uneven: settings.dual_split.is_some(),
+            split: e.is_split(),
+            group: Some(e.lead_of(e.active_tab_id()))
+                .filter(|&lead| e.set_of(lead).is_some_and(|set| set.pin.is_none())),
+            uneven: e.is_uneven(),
         },
         history: History {
             can_reopen: e.can_reopen_tab(),
@@ -711,6 +726,7 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
         copied_path: copied_path(e.current_location(), cx),
         now: glint_model::format::now_ms(),
         openers: Vec::new(),
+        in_dialog: e.choosing().is_some(),
         ..Inputs::default()
     };
     match e.active_tab() {

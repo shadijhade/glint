@@ -14,6 +14,7 @@ use glint_model::paths::into_text;
 // Not std's rename, which replaces what is at `to`: if something appeared there after the checks, the batch rolls back
 // instead of overwriting it.
 use glint_win::files::move_no_replace;
+use glint_win::text::exact_path;
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fmt;
@@ -376,7 +377,7 @@ fn check(active: &[(PathBuf, PathBuf)]) -> Result<(), Error> {
     let mut target_keys = HashSet::with_capacity(active.len());
 
     for (from_path, to_path) in active {
-        if !from_path.exists() {
+        if !exact_path(from_path).exists() {
             return Err(Error::NotFound(into_text(from_path.as_os_str())));
         }
         let to_name = to_path
@@ -403,7 +404,7 @@ fn check(active: &[(PathBuf, PathBuf)]) -> Result<(), Error> {
     // A name that is taken may only be taken by a file this batch moves away.
     for (_, to_path) in active {
         let dst_key = into_text(to_path.as_os_str()).to_lowercase();
-        if !source_keys.contains(&dst_key) && to_path.exists() {
+        if !source_keys.contains(&dst_key) && exact_path(to_path).exists() {
             let to_name = to_path
                 .file_name()
                 .map_or_else(|| into_text(to_path.as_os_str()), into_text);

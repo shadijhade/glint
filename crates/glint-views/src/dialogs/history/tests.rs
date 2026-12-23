@@ -362,7 +362,7 @@ fn the_day_list_is_built_once_per_answer_and_filter(cx: &mut TestAppContext) {
     // A new filter builds a new one: only the deletion is kept.
     visual.update(|window, cx| {
         window.render_frame(cx);
-        window.click(("history-filter", 1usize), cx);
+        window.click("history-filter-1", cx);
     });
     visual.run_until_parked();
     assert!(has(&mut visual, "Deleted: a.txt, C:\\"));
@@ -445,7 +445,7 @@ fn a_span_button_asks_the_service_again_over_that_span(cx: &mut TestAppContext) 
     settle(&mut visual, |cx| has(cx, "Moved: a.txt, C:\\ → D:\\"));
     visual.update(|window, cx| {
         window.render_frame(cx);
-        window.click(("history-span", 2usize), cx);
+        window.click("history-span-2", cx);
     });
     settle(&mut visual, |_| fake.asked().len() == 2);
     assert!((now_ms() - 30 * DAY - fake.asked()[1].1).abs() < 60_000, "30 days");
@@ -502,6 +502,38 @@ fn an_index_that_is_off_offers_to_turn_it_on_and_then_reads_it(cx: &mut TestAppC
     // The model every view reads now has it on.
     let on = visual.update(|_, cx| index::shared_model(cx).read(cx).info().map(|info| info.state));
     assert_eq!(on, Some(IndexState::On));
+}
+
+/// A portable copy can't turn it on or update it: it says whose service it uses instead.
+#[gpui_kit::test]
+fn a_portable_copy_offers_no_instant_search_for_the_history(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
+    let mut visual = window(cx);
+    for (problem, title) in [
+        (Problem::Off, "This comes from instant search, which isn't on"),
+        (
+            Problem::TooOld,
+            "The instant search service running is from before this history",
+        ),
+    ] {
+        let fake = Fake::new(Err(problem));
+        visual.update(|window, cx| open_with(window, cx, fake.source(), ""));
+        settle(&mut visual, |cx| has(cx, title));
+        let (why, button) = visual.update(|window, cx| {
+            window.render_frame(cx);
+            let notice = window.find("history-problem");
+            (
+                notice.description().map(str::to_owned),
+                window.try_find("history-enable").is_some(),
+            )
+        });
+        assert_eq!(why.as_deref(), Some(glint_core::index::ONLY_ASKS));
+        assert!(!button, "{title}");
+        visual.update(WindowExt::close_dialog);
+        visual.run_until_parked();
+    }
 }
 
 /// A declined approval prompt says nothing, and the history isn't read again.

@@ -7,12 +7,14 @@
 //! one of the places that are there by themselves (Quick access', the drives, the Linux systems, the Recycle Bin). A
 //! pinned folder, a saved search or a connection is there because someone added it, and is taken out the same way.
 
-use crate::paths::KnownId;
+use crate::location::Location;
+use crate::paths::{KnownId, is_network_path};
+use std::collections::BTreeSet;
 
 /// A section of the sidebar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SidebarSection {
-    /// The files opened lately, the photos and videos, and Windows' known folders.
+    /// The files opened lately, the photos and videos, Windows' known folders, and the pinned places put with them.
     QuickAccess,
     /// The folders pinned on this PC.
     Pinned,
@@ -73,6 +75,29 @@ impl SidebarSection {
         }
     }
 
+    /// The section that a place is in once it is pinned, and until it is put in Quick access: Network for one on
+    /// another computer, else Pinned.
+    #[must_use]
+    pub fn home_of_pin(place: &Location) -> Self {
+        // A share is told by its path's text.
+        if is_network_path(&place.text()) {
+            SidebarSection::Network
+        } else {
+            SidebarSection::Pinned
+        }
+    }
+
+    /// The section that the pinned place `place` is in: Quick access when it is one of `quick`
+    /// ([`AppState::quick_pins`](crate::store::AppState::quick_pins)), else its home.
+    #[must_use]
+    pub fn of_pin(place: &Location, quick: &BTreeSet<String>) -> Self {
+        if quick.contains(&*place.map_key()) {
+            SidebarSection::QuickAccess
+        } else {
+            SidebarSection::home_of_pin(place)
+        }
+    }
+
     /// Every section, in the order `saved` (`Settings::sidebar_order`) gives them.
     #[must_use]
     pub fn in_order(saved: &[String]) -> Vec<Self> {
@@ -127,7 +152,7 @@ pub enum SidebarPart {
     Known(KnownId),
     /// The Recycle Bin, under the drives.
     RecycleBin,
-    /// A drive or a Linux system, by its root: `E:\`, `\\wsl.localhost\Ubuntu`.
+    /// A drive or a Linux system, by its root: `E:\`, `\\wsl.localhost\Ubuntu`. A cloud drive, by its folder.
     Drive(String),
     /// A section, with all that is in it.
     Section(SidebarSection),

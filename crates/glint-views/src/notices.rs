@@ -68,6 +68,15 @@ fn undo_offer(message: SharedString, undo: UndoId) -> Notification {
         .hide_after(OFFER_FOR)
 }
 
+/// Why a shared folder isn't renamed, moved or deleted here, and nothing is put beside it: `server` does that itself.
+#[must_use]
+pub fn on_server_only(server: &str) -> SharedString {
+    t!(
+        "Shared folders are added, renamed and removed on {server} itself",
+        server = server
+    )
+}
+
 /// Why nothing can be copied into the other pane.
 fn other_pane(why: OtherPane) -> SharedString {
     match why {
@@ -427,10 +436,14 @@ fn updating_service() -> Notification {
 /// the one that ships with the app by itself when it can (from after 0.9, and when the build has the release's
 /// signature for it), with "Updating instant search…" while it does and "Instant search is updated" after. Otherwise it
 /// keeps running the version it had, and a notice offers the update with administrator approval, once per app version
-/// (remembered in the saved state). Nothing waits on the UI thread.
+/// (remembered in the saved state). A portable copy leaves the service to the installed Glint that turned it on. Nothing
+/// waits on the UI thread.
 pub fn service_update(window: &mut Window, cx: &mut App) {
     // The main process looks after the service; a secondary window would offer the same update twice.
     if crate::platform::secondary::is_secondary() || cx.has_global::<ServiceChecked>() {
+        return;
+    }
+    if !glint_core::index::can_change() {
         return;
     }
     let Some(source) = service_source(cx) else {
@@ -1145,6 +1158,22 @@ mod service_tests {
         assert_eq!(rig.notifications(), 0);
     }
 
+    /// The service is the installed Glint's to update, not a portable copy's beside it.
+    #[gpui_kit::test]
+    fn a_portable_copy_leaves_the_service_to_the_installed_glint(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
+        let mut rig = rig(
+            cx,
+            Ok(info(IndexState::On, "0.9.5", "0.10.0")),
+            Ok(info(IndexState::On, "0.10.0", "0.10.0")),
+            Err(IndexError::Failed("never asked".into())),
+        );
+        rig.start();
+        assert!(rig.asked().is_empty(), "not even its status is asked");
+        assert_eq!(rig.notifications(), 0);
+    }
+
     #[gpui_kit::test]
     fn an_older_service_is_updated_quietly_once_and_says_so(cx: &mut TestAppContext) {
         let _guard = testing::lock();
@@ -1351,5 +1380,36 @@ mod service_tests {
         rig.settle();
         assert!(!rig.has("Turn on"), "never again");
         assert_eq!(rig.notifications(), 0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::kit::prelude::*;
+    use crate::{testing, theme};
+    use gpui_kit::TestAppContext;
+
+    /// A notice stands at the end that the interface reads to, and what is pressed on it is at that end of it.
+    #[gpui_kit::test]
+    fn a_notice_is_mirrored_with_the_interface(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut visual = testing::window(cx);
+        for rtl in [false, true] {
+            testing::set_rtl(rtl);
+            visual.update(|window, cx| {
+                theme::apply(cx);
+                let notice = Notification::info("words").title("title");
+                let notice = notice.action(|_, _, _| Button::new("notice-action").label("Do it"));
+                window.push_notification(notice, cx);
+            });
+            visual.run_until_parked();
+            let action = testing::bounds_of(&mut visual, "notice-action");
+            let across = visual.update(|window, _| window.viewport_size().width);
+            let from_the_end = if rtl { action.left() } else { across - action.right() };
+            assert!(from_the_end < px(60.), "{rtl}: {action:?} of {across:?}");
+            visual.update(Window::clear_notifications);
+            testing::settle_notifications(&mut visual);
+        }
+        testing::set_rtl(false);
     }
 }

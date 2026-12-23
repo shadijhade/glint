@@ -13,7 +13,8 @@ use crate::components::pane_head::{holds, shares};
 use crate::components::status_bar::summary::spectrum_sized;
 use crate::explorer::{Explorer, KnownId, Listed};
 use crate::kit::prelude::*;
-use crate::{i18n, state, theme};
+use crate::theme::{self, Region};
+use crate::{i18n, state};
 use glint_model::entries::{FileEntry, is_hidden};
 use glint_model::location::Location;
 use std::time::Duration;
@@ -97,10 +98,7 @@ fn known(explorer: &Explorer, location: &Location, show_hidden: bool) -> (Option
         .find(|k| location.same(&Location::from_path(&k.path)))
         .map(|k| k.id);
     let shown = explorer
-        .panes()
-        .iter()
-        .flat_map(|pane| pane.tabs.iter())
-        .filter_map(|id| explorer.tab(*id))
+        .tabs()
         .filter(|tab| tab.find.is_none())
         .filter_map(|tab| tab.listing.as_ref())
         .find(|listed| listed.path.same(location));
@@ -407,13 +405,7 @@ fn facts_block(facts: &Facts, arrival: u64, reduce: bool, t: &theme::Tokens) -> 
     if reduce || arrival <= 1 {
         inner.into_any_element()
     } else {
-        inner
-            .with_animation(
-                ("peek-card-facts-in", arrival),
-                Animation::new(theme::motion::FAST).with_easing(theme::motion::enter),
-                |el, delta| el.opacity(0.35 + 0.65 * delta),
-            )
-            .into_any_element()
+        arrives(("peek-card-facts-in", arrival), inner, Arrival::fade())
     }
 }
 
@@ -466,7 +458,7 @@ fn placement(rtl: bool, is_tab: bool) -> (Anchor, f32, f32) {
 }
 
 /// The card: the picture and name, the path, what is known of the folder, and the hint.
-fn card(shown: &Shown, rtl: bool, reduce: bool, t: &theme::Tokens, cx: &App) -> impl IntoElement + Styled + 'static {
+fn card(shown: &Shown, rtl: bool, reduce: bool, t: &theme::Tokens, cx: &App) -> impl IntoElement + Styled + use<> {
     let folder_art = folder_art(shown.known, cx);
     let facts_block = shown
         .facts
@@ -525,31 +517,28 @@ fn arriving(card: impl IntoElement + Styled + 'static, arrival: u64, reduce: boo
     if reduce {
         return card.into_any_element();
     }
-    card.with_animation(
-        ("peek-card-in", arrival),
-        Animation::new(theme::motion::FAST).with_easing(theme::motion::enter),
-        |card, delta| {
-            card.opacity(0.35 + 0.65 * delta)
-                .paint_offset(px(0.), px(4. * (1. - delta)))
-        },
-    )
-    .into_any_element()
+    arrives(("peek-card-in", arrival), card, Arrival::from(0., 4.))
 }
 
 impl Render for PeekHost {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.forget_undrawn(cx);
         if suppressed(cx) {
-            return div().hidden().into_any_element();
+            // A menu has come up where the card was, or a drag has begun: nothing of the card is left over it.
+            return leaves("peek-card", div().hidden()).into_any_element();
         }
         let Some(shown) = self.shown.as_ref() else {
             return div().hidden().into_any_element();
         };
-        let t = theme::tokens(cx).clone();
         let rtl = i18n::is_rtl();
         let (anchor, dx, dy) = placement(rtl, shown.target.element.starts_with("tab-"));
         let reduce = cx.reduce_motion();
-        let card = arriving(card(shown, rtl, reduce, &t, cx), shown.arrival, reduce);
+        let card = Region::Sheet.within(|| {
+            let t = theme::tokens(cx).clone();
+            card(shown, rtl, reduce, &t, cx)
+        });
+        // It fades out where it was when the pointer has gone; going to the next thing, it is the next card.
+        let card = leaves("peek-card", arriving(card, shown.arrival, reduce));
         deferred(
             anchored()
                 .position(shown.at)

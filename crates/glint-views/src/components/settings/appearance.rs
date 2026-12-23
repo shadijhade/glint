@@ -1,0 +1,165 @@
+//! Settings → Appearance: the theme, chosen by its picture, the window's colors and material, and the size of it all.
+
+use super::widgets::{self, named, setting_row, stacked_row};
+use super::{SettingsView, picture};
+use crate::components::segments::{self, Segment};
+use crate::kit::prelude::*;
+use crate::theme;
+use crate::{state, t};
+use glint_model::store::{Accent, Backdrop, InterfaceSize, Settings, Theme};
+
+impl SettingsView {
+    /// The theme and its colors.
+    pub(super) fn appearance(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let mica_missing = s.backdrop == Backdrop::Mica && !theme::backdrop_on(cx);
+        let rows = vec![
+            stacked_row(t!("Theme"), None, themes("theme", s.theme, cx), t),
+            setting_row(
+                t!("Accent color"),
+                Some(t!("Glint's pink, or the color chosen in Windows")),
+                vec![segments::segmented(
+                    "settings-choice-accent",
+                    t!("Accent color"),
+                    &s.accent,
+                    vec![
+                        Segment::new(Accent::Glint, t!("Glint")).colored(Some(theme::glint_accent(cx))),
+                        Segment::new(Accent::Windows, t!("Windows")).colored(theme::windows_accent(cx)),
+                    ],
+                    |value, _, cx| state::update(cx, |settings| settings.accent = value),
+                    cx,
+                )],
+                t,
+            ),
+            Self::choice(
+                named(
+                    "backdrop",
+                    t!("Backdrop"),
+                    Some(if mica_missing {
+                        t!("Mica needs Windows 11: the window stays solid here")
+                    } else {
+                        t!("Windows 11's Mica behind the title bar and the sidebar, as in File Explorer")
+                    }),
+                ),
+                &s.backdrop,
+                vec![(Backdrop::Mica, t!("Mica")), (Backdrop::Solid, t!("Solid"))],
+                |s, v| s.backdrop = v,
+                t,
+                cx,
+            ),
+            Self::choice(
+                named(
+                    "interface-size",
+                    t!("Interface size"),
+                    Some(t!(
+                        "Text, icons and the space around them, on top of the scale set in Windows"
+                    )),
+                ),
+                &s.interface_size,
+                InterfaceSize::OFFERED
+                    .into_iter()
+                    .map(|size| (size, t!("{n}%", n = size.percent())))
+                    .collect(),
+                |s, v| s.interface_size = v,
+                t,
+                cx,
+            ),
+        ];
+        widgets::section("appearance", t!("Appearance"), None, rows, t)
+    }
+
+    /// What a touchpad does back.
+    pub(super) fn touchpad(s: &Settings, t: &theme::Tokens) -> AnyElement {
+        let rows = vec![Self::flag(
+            "haptics",
+            t!("Touchpad haptics"),
+            Some(t!(
+                "Subtle tactile feedback on haptic touchpads for zoom detents, boundary bumps, and checksum matches"
+            )),
+            s.app.haptics,
+            |s, v| s.app.haptics = v,
+            t,
+        )];
+        widgets::section("touchpad", t!("Touchpad"), None, rows, t)
+    }
+}
+
+/// The three themes, each a picture of Glint's window in it with its name under it.
+pub(crate) fn themes(slot: &str, chosen: Theme, cx: &mut App) -> AnyElement {
+    let t = theme::tokens(cx).clone();
+    let (light, dark) = (theme::dress_in(false, cx), theme::dress_in(true, cx));
+    let style = state::settings(cx).style.clone();
+    let mut small = |dress: &theme::Dress| picture::window(dress, &style, 1., cx);
+    let options = [
+        (Theme::Light, t!("Light")),
+        (Theme::Dark, t!("Dark")),
+        (Theme::System, t!("System")),
+    ];
+    let (primary, ring) = (t.primary, t.ring);
+    row_start()
+        .id(widgets::id(&["settings-choice", slot]))
+        .role(Role::RadioGroup)
+        .aria_label(t!("Theme"))
+        .test_support()
+        .flex_wrap()
+        .gap(space(4.))
+        .children(options.into_iter().enumerate().map(move |(i, (option, label))| {
+            let is_chosen = option == chosen;
+            let picture = match option {
+                Theme::Light => small(&light),
+                Theme::Dark => small(&dark),
+                // One half of it in each.
+                Theme::System => small(&light).child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .right_0()
+                        .h_full()
+                        .w(relative(0.5))
+                        .overflow_hidden()
+                        .child(small(&dark).absolute().top_0().right_0()),
+                ),
+            };
+            let (outline, hover) = if is_chosen {
+                (primary, primary)
+            } else {
+                (transparent_black(), t.stroke)
+            };
+            col()
+                .id(widgets::id(&["settings-choice", slot, &i.to_string()]))
+                .role(Role::RadioButton)
+                .aria_label(label.clone())
+                .aria_toggled(if is_chosen { Toggled::True } else { Toggled::False })
+                .test_support()
+                .tab_index(0)
+                .flex_none()
+                .items_center()
+                .gap(space(1.5))
+                // The keyboard's ring is round the picture and its name, clear of the outline of the one chosen, and
+                // takes no room.
+                .p(px(3.))
+                .m(px(-4.))
+                .rounded(theme::size::RADIUS_LG + px(8.))
+                .border_1()
+                .border_color(transparent_black())
+                .cursor_pointer()
+                .child(
+                    div()
+                        .p(px(2.))
+                        .rounded(theme::size::RADIUS_LG + px(4.))
+                        .border_2()
+                        .border_color(outline)
+                        .hover(move |style| style.border_color(hover))
+                        .child(picture),
+                )
+                .child(
+                    div()
+                        .text_size(theme::size::XS)
+                        .text_color(if is_chosen { t.foreground } else { t.muted_foreground })
+                        .when(is_chosen, |name| name.font_weight(FontWeight::MEDIUM))
+                        .child(label),
+                )
+                .focus_visible(move |style| style.border_color(ring))
+                .on_click(move |_, _, cx| state::update(cx, |settings| settings.theme = option))
+        }))
+        .into_any_element()
+}

@@ -502,14 +502,28 @@ pub fn folder_kind() -> &'static Kind {
 }
 
 /// What kind of file an entry is.
+#[must_use]
 pub fn kind_of(entry: &FileEntry) -> &'static Kind {
     if entry.dir {
         return &FOLDER;
     }
-    if let Some(kind) = BY_EXT.get(entry.ext()) {
+    kind_of_lower(&entry.lower, entry.ext())
+}
+
+/// What kind of file one called `name` is, for a file that isn't there yet.
+#[must_use]
+pub fn kind_of_name(name: &str) -> &'static Kind {
+    let lower = name.to_lowercase();
+    let ext = lower.rsplit_once('.').map_or("", |(_, ext)| ext);
+    kind_of_lower(&lower, ext)
+}
+
+/// What kind of file one of this name is, in lower case and with its extension known.
+fn kind_of_lower(lower: &str, ext: &str) -> &'static Kind {
+    if let Some(kind) = BY_EXT.get(ext) {
         return kind;
     }
-    if TEXT_NAMES.contains(&entry.lower.as_str()) || entry.lower == ".env" {
+    if TEXT_NAMES.contains(&lower) || lower == ".env" {
         // "txt" is always in the table.
         return BY_EXT.get("txt").copied().unwrap_or(&GENERIC);
     }
@@ -739,6 +753,23 @@ mod tests {
         assert_eq!(kind_of(&entry(".env")).preview, Some(PreviewKind::Text));
         assert_eq!(kind_of(&entry(".ENV")).preview, Some(PreviewKind::Text));
         assert_eq!(kind_of(&entry("prod.env")).preview, Some(PreviewKind::Text));
+    }
+
+    #[test]
+    fn a_name_alone_says_what_the_file_would_be() {
+        for name in [
+            "a.PNG",
+            "report.final.pdf",
+            "LICENSE",
+            ".gitignore",
+            ".ENV",
+            "noext",
+            "a.xyz",
+            "a.",
+        ] {
+            let (named, listed) = (kind_of_name(name), kind_of(&entry(name)));
+            assert_eq!((named.icon, named.preview), (listed.icon, listed.preview), "{name}");
+        }
     }
 
     #[test]

@@ -3,7 +3,8 @@
 //! - [`COLOR_TAGS`], [`tag_color`]: the color tags, and a tag's color.
 //! - [`tag_dots`]: a row's tags as dots, for the list and the grid.
 //! - [`Tags::recent`]: the tags used lately (see the note on [`Tags`]).
-//! - [`set_tags`], [`set_marks`]: change the tags or marks of items, word a failure, tell [`TagsChanged`].
+//! - [`set_tags`], [`set_marks`], [`change_marks`]: change the tags or marks of items, word a failure, tell
+//!   [`TagsChanged`].
 //! - [`suggest`]: the tags suggested while one is typed.
 //! - [`open`] and `dialog::TagsDialog`: "Edit tags…".
 //!
@@ -18,6 +19,7 @@ use glint_core::host::async_runtime::JoinError;
 use glint_model::format::{plural, plural_sentence};
 use glint_model::marks::{Change, Marks, NotMarked, Outcome};
 use glint_model::paths::base_name;
+use std::rc::Rc;
 
 /// The color tags, in the order the dialog offers them, with their colors (Tailwind's 500s). These are the colors of
 /// the tags themselves, the same in both themes, so they aren't tokens.
@@ -158,11 +160,28 @@ pub fn set_tags(window: &mut Window, cx: &mut App, paths: Vec<String>, add: Vec<
     set_marks(window, cx, paths, Change::Tags { add, remove });
 }
 
+/// Has a screen reader say something.
+pub type Say = Rc<dyn Fn(SharedString, &mut App)>;
+
+/// What tells that marks were changed. Ctrl+Z takes the change back either way.
+#[derive(Clone)]
+pub enum Told {
+    /// A notice, which offers Undo.
+    ByNotice,
+    /// The marks themselves, which are on show where they were changed. This gets what the notice would say, for a
+    /// screen reader.
+    InPlace(Say),
+}
+
 /// The notification that offers Undo for a change of marks. There is one: file after file is marked in a row, so a
-/// newer one takes the older one's place instead of piling up over the files ([#49]). Ctrl+Z takes the older ones back.
+/// newer one takes the older one's place instead of piling up ([#49]). Ctrl+Z takes the older ones back.
 ///
 /// [#49]: https://github.com/shadijhade/glint/issues/49
 struct MarksToast;
+
+/// Where it stands: over the head of the folder, away from the last files, the preview and its marks. Those are what
+/// someone who goes on marking looks at.
+const MARKS_OFFER_AT: Anchor = Anchor::TopCenter;
 
 /// How long it stays: 4 s, half of what other offers have, because the marks themselves show what was done.
 const MARKS_OFFER_FOR: std::time::Duration = std::time::Duration::from_secs(4);
@@ -221,6 +240,7 @@ fn offer_undo(said: SharedString, step: UndoId, window: &mut Window, cx: &mut Ap
                     }
                 })
         })
+        .placement(MARKS_OFFER_AT)
         .hide_after(MARKS_OFFER_FOR);
     window.push_notification(note, cx);
 }
@@ -258,15 +278,17 @@ fn failure_words(tags: bool, result: &Result<Vec<Outcome>, JoinError>) -> Option
 /// remembered as recent; and [`TagsChanged`] is emitted every time (it means any mark, and whatever got written
 /// still shows).
 pub fn set_marks(window: &mut Window, cx: &mut App, paths: Vec<String>, change: Change) {
-    set_marks_then(window, cx, paths, change, |_, _, _| {});
+    change_marks(window, cx, paths, change, Told::ByNotice, |_, _, _| {});
 }
 
-/// [`set_marks`], which tells `done` whether every item took the change, before anyone reads the marks again for it.
-pub fn set_marks_then(
+/// [`set_marks`], with what tells of it. It also tells `done` whether every item took the change, before anyone reads the
+/// marks again for it.
+pub fn change_marks(
     window: &mut Window,
     cx: &mut App,
     paths: Vec<String>,
     change: Change,
+    told: Told,
     done: impl FnOnce(bool, &mut Window, &mut App) + 'static,
 ) {
     let tags = hub(cx);
@@ -294,8 +316,10 @@ pub fn set_marks_then(
                     let (what, said) = change_words(&change, items.len());
                     let step = explorer::try_explorer(cx)
                         .map(|e| e.update(cx, |e, cx| e.remember_undo(what, UndoAction::Marks(items), cx)));
-                    if let Some(step) = step {
-                        offer_undo(said, step, window, cx);
+                    match (told, step) {
+                        (Told::InPlace(say), _) => say(said, cx),
+                        (Told::ByNotice, Some(step)) => offer_undo(said, step, window, cx),
+                        (Told::ByNotice, None) => {}
                     }
                 }
                 let added = match (&change, &result) {

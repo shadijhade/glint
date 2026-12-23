@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+<mask id="c" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path d="M0 0H24V24H0Z" fill="@COLOR"/></mask>
+<mask id="i" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path d="M0 0H24V24H0Z" fill="#fff" fill-opacity=".5"/><path id="k" d="M0 0H24V24H0Z" mask="url(#c)"/><use href="#k"/><use href="#k"/><use href="#k"/><use href="#k"/><path d="M0 0H24V24H0Z" fill="#fff" fill-opacity=".2"/></mask>
+<path d="M21.46 8.18A10.2 10.2 0 1 1 15.82 2.54A.19 .19 0 0 1 15.87 2.93A9.42 9.42 0 1 0 21.07 8.13A.19 .19 0 0 1 21.46 8.18Z" fill="@COLOR"/>
+<g mask="url(#i)">
+<path d="M21.46 8.18A10.2 10.2 0 1 1 15.82 2.54A.19 .19 0 0 1 15.87 2.93A9.42 9.42 0 1 0 21.07 8.13A.19 .19 0 0 1 21.46 8.18Z" fill="@INK"/>
+</g>
+<g transform="translate(5.76 5.76) scale(.52)" fill="none" stroke="@COLOR" color="@COLOR" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">@MARK</g>
+<g mask="url(#i)"><g transform="translate(5.76 5.76) scale(.52)" fill="none" stroke="@INK" color="@INK" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">@MARK</g></g>
+</svg>

@@ -16,7 +16,7 @@ Nothing watches the Recycle Bin. Glint reads it again after it deletes, restores
 
 `Delete` in the Recycle Bin, or **Delete for good**, asks first in Glint's own dialog, naming what goes (Windows' dialog would name each item by its `$R` file). Then each `$R` file or folder is deleted through Windows' file engine, and its `$I` record after it. Nothing takes this back.
 
-**Empty the Recycle Bin** is Windows' own: Windows asks, shows its progress and empties every drive's bin. Glint then reads what's left.
+**Empty the Recycle Bin** asks once, in Glint's own dialog. Windows then empties every drive's bin and shows its progress, without asking again. Glint then reads what's left.
 
 ## What doesn't happen there
 

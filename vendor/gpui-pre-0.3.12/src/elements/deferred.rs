@@ -47,7 +47,9 @@ impl Element for Deferred {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, ()) {
-        let layout_id = self.child.as_mut().unwrap().request_layout(window, cx);
+        // Glint: what is drawn over everything belongs to no part of the window, wherever in it it was opened.
+        let layout_id =
+            crate::in_region(0, || self.child.as_mut().unwrap().request_layout(window, cx));
         (layout_id, ())
     }
 

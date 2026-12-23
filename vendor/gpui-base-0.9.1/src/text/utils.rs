@@ -19,7 +19,7 @@ fn is_rtl_letter(ch: char) -> bool {
 /// An explicit right-to-left or left-to-right mark counts as a strong character, as it does where the
 /// text is laid out (`paragraph_reads_right_to_left` in the platform's line layout), so a block is aligned
 /// the way its rows are set.
-pub(super) fn first_strong_rtl(text: &str) -> Option<bool> {
+pub(crate) fn first_strong_rtl(text: &str) -> Option<bool> {
     for ch in text.chars() {
         match ch {
             '\u{200F}' => return Some(true),

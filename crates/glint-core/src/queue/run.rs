@@ -51,7 +51,7 @@ pub(super) fn run(job: &Job) {
     });
     if !enough_room(job, &sources, &dest, total) {
         tell_left(job, kind, &renamed_left);
-        return finish(job, JobState::Failed);
+        return finish(job, ended(job));
     }
     // What each item made there: a folder that wasn't there is Undo's to take back whole; a file, or
     // what went into a folder that was there already, is taken back file by file (never what was there).
@@ -103,7 +103,17 @@ pub(super) fn run(job: &Job) {
         return work.end(JobState::Cancelled);
     }
     work.list_made_and_remove_originals();
-    work.end_done();
+    work.end(ended(job));
+}
+
+/// How a job that nobody stopped has ended: done when anything was copied or moved or nothing failed, else failed.
+fn ended(job: &Job) -> JobState {
+    let view = job.view();
+    if view.files_done > 0 || view.renamed > 0 || view.failures(FailureKind::NotDone) == 0 {
+        JobState::Done
+    } else {
+        JobState::Failed
+    }
 }
 
 /// A job being copied: what it copies and what has been made so far.
@@ -130,19 +140,6 @@ impl Work<'_> {
         self.copies.carry();
         tell_left(self.job, self.kind, &self.copies.take_left());
         finish(self.job, state);
-    }
-
-    /// Ends a job that ran to its end, as done when anything was copied or nothing failed, else as failed.
-    fn end_done(&self) {
-        let state = {
-            let view = self.job.view();
-            if view.failures(FailureKind::NotDone) == 0 || view.files_done > 0 {
-                JobState::Done
-            } else {
-                JobState::Failed
-            }
-        };
-        self.end(state);
     }
 
     /// Asks about the names that are taken: the files left to copy, each with where it goes. None when the job

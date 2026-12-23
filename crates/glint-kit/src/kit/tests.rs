@@ -17,6 +17,52 @@ fn no_menu_is_as_tall_as_the_window() {
     }
 }
 
+/// Arabic letters reached below the low lines under names, and lost their foot there.
+#[test]
+fn text_that_is_cut_short_is_cut_at_its_sides() {
+    let bounds = Bounds::new(gpui_kit::point(px(10.), px(20.)), gpui_kit::size(px(100.), px(16.)));
+    let mask = |mut element: Div| {
+        let mut style = gpui_kit::Style::default();
+        style.refine(element.style());
+        style.overflow_mask(bounds, px(16.)).map(|mask| mask.bounds)
+    };
+    let cut = mask(div().truncate()).expect("it is cut");
+    assert_eq!((cut.left(), cut.right()), (bounds.left(), bounds.right()));
+    assert_eq!((cut.top(), cut.bottom()), (px(16.), px(40.)));
+    assert_eq!(mask(div().overflow_hidden()), Some(bounds));
+    assert_eq!(mask(div()), None);
+}
+
+/// A line of a picture was seen under a dialog it had been scrolled out of.
+#[gpui_kit::test]
+fn nothing_is_drawn_of_what_is_cut_away_whole(cx: &mut gpui_kit::TestAppContext) {
+    /// Two boxes in one that is as high as the first is, and ends between two pixels.
+    struct Cut;
+
+    impl Render for Cut {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let filled = |color| {
+                let fill = div().flex_none().size(px(20.3)).bg(color);
+                div().flex_none().size(px(20.3)).overflow_hidden().child(fill)
+            };
+            div()
+                .flex()
+                .flex_col()
+                .size(px(20.3))
+                .overflow_hidden()
+                .child(filled(gpui_kit::green()))
+                .child(filled(gpui_kit::red()))
+        }
+    }
+
+    let _guard = crate::testing::lock();
+    cx.update(crate::testing::init);
+    let (mut visual, _) = crate::testing::open_window(cx, |_, cx| cx.new(|_| Cut));
+    let quads = visual.update(|window, _| window.painted_quads());
+    let drawn = |color: gpui_kit::Hsla| quads.iter().filter(|quad| quad.background == color.into()).count();
+    assert_eq!((drawn(gpui_kit::green()), drawn(gpui_kit::red())), (1, 0));
+}
+
 #[test]
 fn page_up_and_page_down_turn_pages_only_by_themselves() {
     for (key, page) in [
@@ -45,6 +91,15 @@ fn space_is_a_quarter_rem_a_unit() {
     assert_eq!(space(0.), rems(0.));
     assert_eq!(space(3.), rems(0.75));
     assert_eq!(space(0.5), rems(0.125));
+}
+
+#[test]
+fn nearly_full_rounds_at_ninety_percent() {
+    assert!(!is_nearly_full(0, 0));
+    assert!(!is_nearly_full(1000, 106)); // 89.4% -> 89%
+    assert!(is_nearly_full(1000, 105)); // 89.5% -> 90%
+    assert!(is_nearly_full(1000, 100)); // 90%
+    assert!(is_nearly_full(1000, 0));
 }
 
 /// Every icon the views draw.
@@ -286,6 +341,7 @@ fn every_icon_the_skeleton_draws_is_in_the_embedded_assets() {
 
 #[test]
 fn isolate_wraps_only_text_that_starts_right_to_left() {
+    let _guard = crate::testing::lock();
     // Arabic and Hebrew names get RLI … PDI.
     assert_eq!(isolate("تقرير الربع 1.pdf"), "\u{2067}تقرير الربع 1.pdf\u{2069}");
     assert_eq!(isolate("קובץ.txt"), "\u{2067}קובץ.txt\u{2069}");
@@ -331,6 +387,7 @@ fn spoken_text_has_no_direction_controls() {
         spoken("\u{202B}10 ملفات · \u{202A}8.7 MB\u{202C}\u{202C}"),
         "10 ملفات · 8.7 MB"
     );
+    assert_eq!(spoken("\u{200F}Glint متاح"), "Glint متاح");
     // Text without them is the same text, and other invisible characters are not direction controls.
     assert_eq!(spoken("6 folders · 13 MB"), "6 folders · 13 MB");
     assert_eq!(spoken("a\u{200D}b"), "a\u{200D}b");
@@ -846,5 +903,88 @@ mod lines {
         assert_eq!(lines.all.borrow().len(), 0, "{:?}", lines.all.borrow());
         assert_eq!(*lines.narrow.borrow(), [THREE]);
         assert_eq!(*lines.two.borrow(), [THREE]);
+    }
+}
+
+/// A text box in a line that reads from the right: what is typed starts at the right, and what stands before it is
+/// there too. The kit's box is a vendored one: this holds what was changed in it.
+mod a_box_reads_as_its_line_does {
+    use super::*;
+    use crate::testing;
+    use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
+    use gpui_kit::{Entity, TestAppContext};
+
+    struct Search(Entity<InputState>);
+
+    impl Render for Search {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let mark = div().id("before").test_support().size_4();
+            let after = div().id("after").test_support().size_4();
+            let input = Input::new(&self.0).aria_label("Find").prefix(mark).suffix(after);
+            div().w(px(300.)).text_start().child(input)
+        }
+    }
+
+    /// Where what stands before the text, the text and what stands after it are, by their middles.
+    fn places(cx: &mut TestAppContext, rtl: bool) -> [Pixels; 3] {
+        testing::set_rtl(rtl);
+        let (mut visual, _) = testing::open_window(cx, |window, cx| {
+            let input = cx.new(|cx| InputState::new(window, cx).placeholder("ابحث…"));
+            cx.new(|_| Search(input))
+        });
+        let places = visual.update(|window, cx| {
+            window.render_frame(cx);
+            let text = window.find_by_label("Find").bounds().center().x;
+            [
+                window.find("before").bounds().center().x,
+                text,
+                window.find("after").bounds().center().x,
+            ]
+        });
+        testing::set_rtl(false);
+        places
+    }
+
+    #[gpui_kit::test]
+    fn from_the_left_and_from_the_right(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let [before, text, after] = places(cx, false);
+        assert!(before < text && text < after, "{before} {text} {after}");
+        let [before, text, after] = places(cx, true);
+        assert!(before > text && text > after, "{before} {text} {after}");
+    }
+}
+
+/// The controls that set the direction of a drawn text never get into an element's name or description. GPUI is a
+/// vendored one: this holds what was changed in it.
+mod names_have_no_direction_controls {
+    use super::*;
+    use crate::testing;
+    use gpui_kit::TestAppContext;
+    use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
+
+    struct Named;
+
+    impl Render for Named {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let drawn = "\u{202B}3 ملفات · \u{202A}1.5 KB\u{202C}\u{202C}";
+            div()
+                .child(div().id("size").aria_label(drawn).test_support())
+                .child(Button::new("button").label("x").accessibility_label(drawn))
+                .child(div().id("line").aria_label("\u{200F}Glint متاح").test_support())
+        }
+    }
+
+    #[gpui_kit::test]
+    fn in_an_element_and_in_a_button(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Named));
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            assert_eq!(window.find_all_by_label("3 ملفات · 1.5 KB").len(), 2);
+            assert_eq!(window.find_all_by_label("Glint متاح").len(), 1);
+        });
     }
 }

@@ -1,4 +1,4 @@
-//! Settings → Files → Labels and Marks: the labels renamed, recolored, added,
+//! Settings → Labels: the labels renamed, recolored, added,
 //! reordered and taken out; following XYplorer; taking back the last import.
 //!
 //! The edits are pure functions of the list ([rename], [recolor], [add], [`move_by`], [remove]), so they are tested
@@ -292,7 +292,7 @@ fn apply(window: &mut Window, cx: &mut App, before: Vec<Label>, after: Vec<Label
     );
 }
 
-/// Settings → Files → Labels: a row a label.
+/// Settings → Labels: a row a label.
 pub(super) struct LabelRows {
     /// A name box a label, in the labels' order; each with what it is subscribed to and the name it was made for.
     boxes: Vec<(Entity<InputState>, Subscription, String)>,
@@ -425,7 +425,7 @@ impl LabelRows {
                 .flex_1()
                 .min_w(space(24.))
                 .gap(space(1.))
-                .child(Input::new(input).aria_label(t!("Name of the label")))
+                .child(Input::new(input).small().aria_label(t!("Name of the label")))
                 .children(
                     self.error
                         .clone()
@@ -557,7 +557,7 @@ impl Render for LabelRows {
     }
 }
 
-/// Settings → Files → Marks: following XYplorer, and taking back the last import.
+/// Settings → Labels → Marks: following XYplorer, and taking back the last import.
 pub(super) struct MarksRows {
     /// The last import that can be taken back; None until asked, or when there is none.
     last: Option<LastImport>,

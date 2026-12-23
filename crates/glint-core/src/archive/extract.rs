@@ -1,5 +1,5 @@
 //! Where extracted entries go, and writing them there. Everything lands under one folder in the user's temp folder,
-//! `%TEMP%\Glint\archives`:
+//! `%TEMP%\Glint\archives` (a portable copy's is in its own, which goes as it quits: `clear`):
 //!
 //! - `s<pid>-<n>`: this run's copies, for previews, thumbnails, opening a file, archives inside archives, and copies to
 //!   the other pane on their way through Windows' file engine. A lock file in it, held open while the app runs, keeps
@@ -15,7 +15,7 @@ use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, SystemTime};
 
 /// Disk space left free on the drive an extraction writes to.
@@ -23,7 +23,7 @@ pub(crate) const SPACE_MARGIN: u64 = 1 << 30;
 
 #[cfg(not(test))]
 fn root() -> PathBuf {
-    std::env::temp_dir().join("Glint").join("archives")
+    crate::host::PathResolver.temp_dir().join("archives")
 }
 
 /// Tests extract into a folder of the test process's own, never the app's, and it goes once no test
@@ -35,8 +35,16 @@ fn root() -> PathBuf {
 
 struct Session {
     path: PathBuf,
-    /// Held open without sharing for as long as the app runs: see the module's comment.
-    _lock: File,
+    /// Held open without sharing for as long as the app runs: see the module's comment. [`Session::end`] lets go of it.
+    lock: Mutex<Option<File>>,
+}
+
+impl Session {
+    /// Deletes the folder, lock and all: the run extracts nothing more. What another program has open stays, for a sweep.
+    fn end(&self) {
+        drop(self.lock.lock().unwrap_or_else(PoisonError::into_inner).take());
+        remove_tree(&self.path);
+    }
 }
 
 /// This run's folder, made once so that its lock file stays held until the process ends.
@@ -52,8 +60,20 @@ static SEQ: AtomicU64 = AtomicU64::new(0);
 fn session() -> Result<&'static Path, Failure> {
     let session = SESSION.get_or_init(|| {
         let path = root().join(format!("s{}-{}", std::process::id(), now_ms()));
-        let made = fs::create_dir_all(&path).and_then(|()| lock_file(&path.join("lock")));
-        made.map(|lock| Session { path, _lock: lock }).map_err(Arc::new)
+        let made = fs::create_dir_all(&path).and_then(|()| {
+            let lock = path.join("lock");
+            // Tests delete their whole temp folder when they're done, lock included.
+            if cfg!(test) {
+                File::create(lock)
+            } else {
+                lock_file(&lock)
+            }
+        });
+        made.map(|lock| Session {
+            path,
+            lock: Mutex::new(Some(lock)),
+        })
+        .map_err(Arc::new)
     });
     session
         .as_ref()
@@ -67,7 +87,6 @@ fn session() -> Result<&'static Path, Failure> {
 /// # Errors
 ///
 /// When `path` can't be created or opened without sharing.
-#[cfg(not(test))]
 fn lock_file(path: &Path) -> io::Result<File> {
     use std::os::windows::fs::OpenOptionsExt;
     fs::OpenOptions::new()
@@ -76,16 +95,6 @@ fn lock_file(path: &Path) -> io::Result<File> {
         .truncate(true)
         .share_mode(0)
         .open(path)
-}
-
-/// Tests delete their whole temp folder when they're done, lock included.
-///
-/// # Errors
-///
-/// When `path` can't be created.
-#[cfg(test)]
-fn lock_file(path: &Path) -> io::Result<File> {
-    File::create(path)
 }
 
 /// What an extraction is for, which names the folder of this run's folder that [`new_folder`] makes its folder in.
@@ -165,15 +174,20 @@ pub(crate) fn remove_tree(path: &Path) {
 /// At start, off the UI's way: deletes what earlier runs left (those that aren't running any more),
 /// and copies handed to other apps that aren't on the clipboard.
 pub(crate) fn sweep() {
-    let root = root();
-    let Ok(entries) = fs::read_dir(&root) else { return };
-    let ours = SESSION.get().and_then(|s| s.as_ref().ok()).map(|s| s.path.as_path());
-    for entry in entries.flatten() {
+    sweep_runs(&root(), ours());
+    sweep_out(Duration::ZERO);
+}
+
+/// This run's folder, if it has extracted anything.
+fn ours() -> Option<&'static Path> {
+    SESSION.get().and_then(|s| s.as_ref().ok()).map(|s| s.path.as_path())
+}
+
+/// Deletes from `root` what runs that have ended extracted, and leaves `ours`.
+fn sweep_runs(root: &Path, ours: Option<&Path>) {
+    for entry in fs::read_dir(root).into_iter().flatten().flatten() {
         let path = entry.path();
-        let name = entry.file_name();
-        if name == "out" {
-            sweep_out(Duration::ZERO);
-        } else if name.as_encoded_bytes().starts_with(b"s") && Some(path.as_path()) != ours {
+        if entry.file_name().as_encoded_bytes().starts_with(b"s") && Some(path.as_path()) != ours {
             // The lock only goes when its run has ended.
             if fs::remove_file(path.join("lock")).is_ok() || !path.join("lock").exists() {
                 remove_tree(&path);
@@ -185,7 +199,12 @@ pub(crate) fn sweep() {
 /// Deletes copies handed to other apps that are older than `age` and not on the clipboard. When the clipboard can't be
 /// read, any of them may be on it, so they all stay for a later sweep.
 pub(crate) fn sweep_out(age: Duration) {
-    let Ok(entries) = fs::read_dir(root().join("out")) else {
+    sweep_out_of(&root().join("out"), age);
+}
+
+/// [`sweep_out`] of the copies in `out`.
+fn sweep_out_of(out: &Path, age: Duration) {
+    let Ok(entries) = fs::read_dir(out) else {
         return;
     };
     let now = SystemTime::now();
@@ -217,6 +236,49 @@ pub(crate) fn finish() {
                 remove_tree(&entry.path());
             }
         }
+    }
+}
+
+/// As the last window of a portable copy quits: its temp folder goes, with all that this run and earlier ones left in
+/// it. A copy made for another program stays while it is on the clipboard or open there. With `just_given` every one of
+/// them stays, as the window may have handed one over right before, and the program reads it only now.
+pub(crate) fn clear(temp: &Path, just_given: bool) {
+    let archives = temp.join("archives");
+    let given = given_in(temp);
+    sweep_runs(&archives, ours());
+    if !just_given {
+        for copies in &given {
+            sweep_out_of(copies, Duration::ZERO);
+        }
+    }
+    for entry in fs::read_dir(temp).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if path != archives && !given.contains(&path) {
+            remove_tree(&path);
+        }
+    }
+    leave(temp);
+}
+
+/// The folders in `temp` with the copies made for other programs: files out of archives, and previous versions.
+fn given_in(temp: &Path) -> [PathBuf; 2] {
+    [temp.join("archives").join("out"), temp.join(crate::versions::COPIES)]
+}
+
+/// As a portable copy quits that shares its temp folder: only what this run extracted goes.
+pub(crate) fn leave(temp: &Path) {
+    leave_as(SESSION.get().and_then(|session| session.as_ref().ok()), temp);
+}
+
+/// [`leave`] of the run of `session`, which has extracted nothing when there is none.
+fn leave_as(session: Option<&Session>, temp: &Path) {
+    if let Some(session) = session {
+        session.end();
+    }
+    let [out, versions] = given_in(temp);
+    // Each goes only with nothing left in it.
+    for folder in [&out, &temp.join("archives"), &versions, temp] {
+        let _ = fs::remove_dir(folder);
     }
 }
 
@@ -290,9 +352,7 @@ pub(crate) fn write_entry(
         }
         drop(file);
         if read_only {
-            let mut permissions = fs::metadata(dest)?.permissions();
-            permissions.set_readonly(true);
-            fs::set_permissions(dest, permissions)?;
+            make_read_only(dest)?;
         }
         Ok(())
     })();
@@ -300,6 +360,17 @@ pub(crate) fn write_entry(
         crate::fsx::tidy(fs::remove_file(dest));
     }
     result
+}
+
+/// Makes a copy read-only, as what is in an archive is: a program that opens it then doesn't save into a file that goes.
+///
+/// # Errors
+///
+/// When Windows doesn't let the file's attributes be read or changed.
+pub(super) fn make_read_only(copy: &Path) -> io::Result<()> {
+    let mut permissions = fs::metadata(copy)?.permissions();
+    permissions.set_readonly(true);
+    fs::set_permissions(copy, permissions)
 }
 
 /// What a read error from a decompressor means, judged by what the error is and never by its words: the failure that
@@ -529,6 +600,82 @@ mod tests {
                 assert!(!copied.exists(), "nothing is");
             },
         );
+    }
+
+    #[test]
+    fn a_portable_copys_temp_folder_goes_but_for_what_is_still_to_be_pasted() {
+        with_own_clipboard(
+            "archive::extract::tests::a_portable_copys_temp_folder_goes_but_for_what_is_still_to_be_pasted",
+            || {
+                let scratch = Scratch::new("clear");
+                let temp = scratch.join("Glint portable-test");
+                let archives = temp.join("archives");
+                let put = |file: PathBuf| {
+                    fs::create_dir_all(file.parent().unwrap()).unwrap();
+                    fs::write(&file, "x").unwrap();
+                    make_read_only(&file).unwrap();
+                    file
+                };
+                let copied = put(archives.join("out").join("1-1").join("a.txt"));
+                let given = [
+                    put(archives.join("out").join("1-2").join("b.txt")),
+                    put(temp.join("Previous versions").join("1-3").join("c.txt")),
+                ];
+                let gone = [
+                    put(archives.join("s1-1").join("open").join("0").join("d.txt")),
+                    put(temp.join("eps").join("e.pdf")),
+                ];
+                let mut clipboard = Clipboard::open().unwrap();
+                clipboard.empty().unwrap();
+                clipboard.put_files(std::slice::from_ref(&copied)).unwrap();
+                drop(clipboard);
+
+                clear(&temp, true);
+                for file in gone {
+                    assert!(!file.exists(), "{}", file.display());
+                }
+                assert!(
+                    given.iter().all(|file| file.exists()),
+                    "a program may be about to read them"
+                );
+                clear(&temp, false);
+                assert!(copied.exists(), "it can still be pasted");
+                for file in given {
+                    assert!(!file.exists(), "{}", file.display());
+                }
+                Clipboard::open().unwrap().empty().unwrap();
+                clear(&temp, false);
+                assert!(!temp.exists(), "and nothing is left once nothing is");
+            },
+        );
+    }
+
+    #[test]
+    fn a_run_that_leaves_takes_out_what_it_extracted_and_nobody_elses() {
+        let scratch = Scratch::new("leave");
+        let temp = scratch.join("Glint portable-test");
+        let archives = temp.join("archives");
+        let run = |name: &str| {
+            let path = archives.join(name);
+            fs::create_dir_all(path.join("open")).unwrap();
+            fs::write(path.join("open").join("a.txt"), "x").unwrap();
+            let lock = lock_file(&path.join("lock")).unwrap();
+            Session {
+                path,
+                lock: Mutex::new(Some(lock)),
+            }
+        };
+        let (main, further) = (run("s1-1"), run("s2-2"));
+        sweep_runs(&archives, None);
+        assert!(main.path.exists() && further.path.exists(), "both still run");
+
+        leave_as(Some(&further), &temp);
+        assert!(!further.path.exists(), "its lock went with it");
+        assert!(main.path.join("open").join("a.txt").exists());
+        leave_as(None, &temp);
+        assert!(main.path.exists(), "one that extracted nothing has nothing to take out");
+        leave_as(Some(&main), &temp);
+        assert!(!temp.exists(), "the last one out leaves nothing");
     }
 
     #[test]

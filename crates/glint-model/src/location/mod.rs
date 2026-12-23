@@ -10,9 +10,10 @@ mod stand_in;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use stand_in::StandIns;
+
 use crate::{archives, path_json, paths};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use stand_in::StandIns;
 use std::borrow::Cow;
 use std::ffi::{OsStr, OsString};
 use std::hash::{Hash, Hasher};
@@ -189,6 +190,16 @@ impl Location {
     pub fn is_root(&self) -> bool {
         // The rule looks only at separators and ASCII, so U+FFFD can stand for an unpaired surrogate.
         paths::is_root(&self.text())
+    }
+
+    /// The server this names alone (`\\nas`), as [`paths::server_alone`] tells: a list of the folders that server shares,
+    /// which is no folder on a disk.
+    #[must_use]
+    pub fn server(&self) -> Option<&str> {
+        match self {
+            Location::Disk(path) => path.to_str().and_then(paths::server_alone),
+            Location::Archive { .. } | Location::Place(_) => None,
+        }
     }
 
     /// The folder above, as [`paths::parent_path`] finds it. A root's parent is This PC.

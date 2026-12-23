@@ -9,6 +9,8 @@ use super::{
 use crate::components::settings::Backend as _;
 use crate::explorer::ReadingNote;
 use crate::i18n::Separator;
+use crate::kit::NotificationType;
+use crate::notices;
 use glint_model::location::Location;
 
 /// Says what the explorer has to say in the main window: a notification, or for an archive whose list of files
@@ -100,6 +102,9 @@ pub(super) fn notice_for(notice: &explorer::Notice) -> Option<Notification> {
             "Glint opens archives to look inside and copy out. To change what's in one, copy it out first."
         ))
         .title(t!("Archives are read-only")),
+        Notice::SharedBy { server } => {
+            Notification::info(notices::on_server_only(server)).title(t!("Shared by {server}", server = server))
+        }
         Notice::CouldNotOpenFile { path, message } => {
             Notification::error(message.clone()).title(t!("Couldn't open “{name}”", name = name_of(path)))
         }
@@ -205,7 +210,9 @@ fn install_seven_zip(
                 match result {
                     Ok(()) => {
                         window.push_notification(
-                            Notification::success("").title(t!("{name} is installed", name = t!("7-Zip"))),
+                            Notification::new()
+                                .with_type(NotificationType::Success)
+                                .title(t!("{name} is installed", name = t!("7-Zip"))),
                             cx,
                         );
                         if let Some(explorer) = explorer::try_explorer(cx) {

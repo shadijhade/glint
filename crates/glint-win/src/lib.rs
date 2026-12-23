@@ -17,6 +17,7 @@ pub mod desktop;
 pub mod dialogs;
 mod direct3d;
 mod error;
+pub mod file_dialog;
 pub mod files;
 pub mod fonts;
 pub mod gdi;

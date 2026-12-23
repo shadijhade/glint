@@ -25,8 +25,17 @@ struct TrayApplied {
 
 impl Global for TrayApplied {}
 
+/// A change of the quick search shortcut.
+#[derive(Clone)]
+pub(super) struct ShortcutAsk {
+    /// The shortcut, or None for none.
+    pub(super) keys: Option<String>,
+    /// It is the one Glint starts with, not one chosen in Settings.
+    pub(super) at_start: bool,
+}
+
 /// Where changes of the quick search shortcut are asked for ([`one_at_a_time`]).
-struct ShortcutAsks(Sender<Option<String>>);
+struct ShortcutAsks(Sender<ShortcutAsk>);
 
 impl Global for ShortcutAsks {}
 
@@ -70,7 +79,7 @@ pub(super) fn start_tray(cx: &mut App, in_tray: bool) {
     // The shortcut's listener thread is started and stopped off the UI thread: it waits for it.
     let shortcut = one_at_a_time(
         cx,
-        |shortcut: Option<String>| tray::set_hotkey(shortcut.as_deref()),
+        |ask: ShortcutAsk| tray::set_hotkey(ask.keys.as_deref()),
         shortcut_set,
     );
     cx.set_global(ShortcutAsks(shortcut));
@@ -95,6 +104,7 @@ pub(super) fn configure_tray(cx: &mut App, in_tray: bool) {
     if applied == Some(&wanted) {
         return;
     }
+    let at_start = applied.is_none();
     let shortcut_changed = applied.is_none_or(|applied| applied.shortcut != shortcut);
     let icon = wanted.icon;
     cx.set_global(wanted);
@@ -112,7 +122,13 @@ pub(super) fn configure_tray(cx: &mut App, in_tray: bool) {
     }
     if shortcut_changed
         && let Some(asks) = cx.try_global::<ShortcutAsks>()
-        && asks.0.try_send(shortcut).is_err()
+        && asks
+            .0
+            .try_send(ShortcutAsk {
+                keys: shortcut,
+                at_start,
+            })
+            .is_err()
     {
         glint_core::crash::note(format_args!(
             "the quick search shortcut wasn't changed: nothing takes the change"
@@ -120,12 +136,16 @@ pub(super) fn configure_tray(cx: &mut App, in_tray: bool) {
     }
 }
 
-/// How the last change of the quick search shortcut went: Settings' Shortcut row hears whether another app holds it.
-fn shortcut_set(cx: &mut App, wanted: Option<String>, result: Result<(), tray::HotkeyError>) {
+/// How the last change of the quick search shortcut went: Settings' Shortcut row hears whether another app holds it. A
+/// portable copy starts without a word about it: the PC's own Glint has it, as a rule, and at every start.
+pub(super) fn shortcut_set(cx: &mut App, ask: ShortcutAsk, result: Result<(), tray::HotkeyError>) {
     match result {
         Ok(()) => crate::components::settings::tell_quick_taken(None, cx),
         Err(error) => {
-            crate::components::settings::tell_quick_taken(wanted, cx);
+            crate::components::settings::tell_quick_taken(ask.keys, cx);
+            if ask.at_start && glint_core::portable::is_portable() {
+                return;
+            }
             notify(
                 cx,
                 Notification::error(error.to_string()).title(t!("Couldn't set the quick search shortcut")),

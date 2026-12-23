@@ -1,11 +1,11 @@
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
-use super::fd::fd_args;
-use super::index::{Answered, Ask, add_hits, any_service_reads, index_request, search_index};
+use super::fd::{fd_args, matching, openable};
+use super::index::{Answered, Ask, add_hits, any_service_reads, index_request, reads_all_of, search_index};
 use super::*;
 use glint_index::client::{self, PathEvent};
 use glint_index::proto::{HitOf, SearchRequest};
 use glint_model::marks::{Line, Marks};
-use glint_model::paths::path_key;
+use glint_model::paths::{into_text, path_key};
 use std::path::{Path, PathBuf};
 use std::thread;
 
@@ -82,6 +82,75 @@ fn builds_fixed_string_and_glob_queries() {
     );
 }
 
+/// A folder that a server shares, as the server's list gives it to a search.
+fn share(name: &str) -> Entry {
+    Entry {
+        name: name.into(),
+        path: Some(Path::new(r"\\nas").join(name)),
+        dir: true,
+        size: 0,
+        modified: 0,
+        attrs: 0,
+    }
+}
+
+#[test]
+fn a_servers_shares_are_found_by_name_as_the_folders_they_are() {
+    let found = |query: &str| -> Vec<String> {
+        let shares = ["films", "Music", "Photos 2026", "Übungen"].map(share).into();
+        let found = matching(shares, query).unwrap();
+        found.into_iter().map(|share| into_text(share.name)).collect()
+    };
+    assert_eq!(found("film"), ["films"]);
+    assert_eq!(found("*s"), ["films"]);
+    assert_eq!(found("photos 26"), ["Photos 2026"]);
+    assert_eq!(found("übung"), ["Übungen"]);
+    assert_eq!(found(r"nas\mus"), ["Music"], "by its path");
+    assert_eq!(found("folder: u"), ["Music", "Übungen"]);
+    // A share is no file, and its server tells neither how big it is nor when it changed.
+    for query in [
+        "file: films",
+        "ext:mkv films",
+        "size:>1kb",
+        "dm:7d films",
+        "dm:>1y films",
+    ] {
+        assert!(found(query).is_empty(), "{query}: {:?}", found(query));
+    }
+}
+
+#[test]
+fn a_search_in_a_server_goes_through_what_it_shares() {
+    let mut options = options();
+    let folder = r"C:\Work".to_string();
+    let (roots, found) = openable(vec![folder.clone()], "c$", &options).unwrap();
+    assert_eq!((roots, found.len()), (vec![folder.clone()], 0));
+    let missing = openable(vec![r"\\no such server.invalid".into()], "c$", &options);
+    assert!(matches!(missing, Err(Error::Shares(_))), "{missing:?}");
+    // This PC's own shares (where its Server service runs): the administrative ones, which are hidden.
+    let local = || vec![r"\\localhost".to_string(), folder.clone()];
+    options.hidden = true;
+    let Ok((roots, found)) = openable(local(), "c$", &options) else {
+        return;
+    };
+    let drive = r"\\localhost\C$";
+    assert!(roots.iter().any(|root| root == drive), "{roots:?}");
+    assert_eq!(roots.last(), Some(&folder));
+    assert!(
+        found
+            .iter()
+            .any(|share| share.path.as_deref() == Some(Path::new(drive))),
+        "{found:?}"
+    );
+    options.exclude = vec!["c$".into()];
+    let (roots, found) = openable(local(), "c$", &options).unwrap();
+    assert!(!roots.iter().any(|root| root == drive), "excluded: {roots:?}");
+    assert!(found.is_empty(), "{found:?}");
+    (options.hidden, options.exclude) = (false, Vec::new());
+    let (roots, _) = openable(local(), "c$", &options).unwrap();
+    assert!(!roots.iter().any(|root| root == drive), "hidden: {roots:?}");
+}
+
 #[test]
 fn an_age_becomes_fds_bounds_which_leave_their_edge_out() {
     let roots = vec![r"C:\Users".to_string()];
@@ -113,6 +182,14 @@ fn an_older_service_is_asked_only_for_names() {
     ] {
         assert!(!reads(query), "{query}");
     }
+}
+
+#[test]
+fn a_service_of_this_version_or_a_newer_one_is_asked_for_everything() {
+    assert!(reads_all_of("0.27.0", "0.27.0") && reads_all_of("0.30.0", "0.27.0"));
+    // A build from the repository beside a service of its own version.
+    assert!(reads_all_of("0.27.0-dev", "0.27.0-dev"));
+    assert!(!reads_all_of("0.26.0", "0.27.0") && !reads_all_of("", "0.27.0"));
 }
 
 #[test]

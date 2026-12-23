@@ -722,6 +722,49 @@ fn cycling_and_numbered_tab_keys_stay_inside_the_active_pane(cx: &mut TestAppCon
     );
 }
 
+/// Ctrl+T and a duplicate show the folder the tab they come from has, before it is read again: a tab that
+/// began empty would show nothing for as long as the read takes.
+#[gpui_kit::test]
+fn a_new_tab_on_the_open_folder_has_its_files_before_the_folder_is_read_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    assert!(h.go(cx, "C:\\a"));
+    let first = h.read(cx, Explorer::active_tab_id);
+    let names = |h: &Harness, cx: &TestAppContext| {
+        h.read(cx, |e| {
+            let tab = e.active_tab().expect("a tab");
+            let names: Vec<String> = tab.rows.iter().map(|row| row.name.clone()).collect();
+            (tab.ready, tab.loading, names)
+        })
+    };
+    let (_, _, there) = names(&h, cx);
+    assert_eq!(there.len(), 4);
+    // The disk does not answer: whatever the new tabs show, they had from the first.
+    let gate = h.disk.hold("C:\\a");
+    h.run(cx, |e, cx| e.new_tab(None, cx));
+    let second = h.read(cx, Explorer::active_tab_id);
+    assert_ne!(second, first);
+    assert_eq!(names(&h, cx), (true, false, there.clone()));
+    h.run(cx, |e, cx| e.duplicate_tab(first, cx));
+    assert_ne!(h.read(cx, Explorer::active_tab_id), second);
+    assert_eq!(names(&h, cx), (true, false, there.clone()));
+    // A tab on another folder has nothing of this one's to show, and waits for its own.
+    let waits = h.disk.hold("C:\\b");
+    h.run(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
+    assert!(!names(&h, cx).0);
+    drop(waits);
+    cx.run_until_parked();
+    assert!(names(&h, cx).0);
+    // The folder is read again once the disk answers: a file that came meanwhile is in both new tabs.
+    h.disk.folder("C:\\a", vec![file("C:\\a", "new.txt", 1, 1)]);
+    drop(gate);
+    cx.run_until_parked();
+    h.run(cx, |e, cx| e.activate_tab(second, cx));
+    cx.run_until_parked();
+    assert_eq!(names(&h, cx).2, ["new.txt"]);
+}
+
 #[gpui_kit::test]
 fn duplicating_and_opening_in_new_tabs_place_tabs_like_a_browser(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -778,10 +821,9 @@ fn dual_pane_view_keeps_the_right_panes_tabs_while_hidden(cx: &mut TestAppContex
     });
     h.run(cx, Explorer::toggle_dual);
     assert_eq!(h.path(cx), "C:\\b");
-    // The panes trade places; the keyboard stays with its folder.
+    // The panes trade places; each keeps its number, and the keyboard stays with its folder.
     h.run(cx, Explorer::swap_panes);
-    assert_eq!(h.tab_paths(cx, 0), ["C:\\b"]);
-    assert_eq!(h.read(cx, Explorer::active_pane), 0);
+    assert_eq!(h.read(cx, |e| e.mosaic().panes()), [1, 0]);
     assert_eq!(h.path(cx), "C:\\b");
     // Closing a pane's only tab closes the pane.
     h.run(cx, |e, cx| e.close_tab(None, cx));
@@ -816,54 +858,40 @@ fn tabs_move_between_panes_but_never_a_panes_only_tab(cx: &mut TestAppContext) {
     // Reordering inside a pane: drag `c` before `b`.
     h.run(cx, |e, cx| e.place_tab(left[1], 1, 0, cx));
     assert_eq!(h.tab_paths(cx, 1), ["C:\\c", "C:\\b"]);
-    // And drop it on the left pane's files.
-    h.run(cx, |e, cx| e.move_tab_to_pane(left[1], 0, cx));
+    // And back among the left pane's tabs.
+    h.run(cx, |e, cx| e.place_tab(left[1], 0, 1, cx));
     assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\c"]);
     assert_eq!(h.tab_paths(cx, 1), ["C:\\b"]);
 }
 
 #[gpui_kit::test]
-fn opening_in_the_other_pane_turns_dual_view_on_and_keeps_the_keyboard_where_it_was(cx: &mut TestAppContext) {
+fn opening_in_the_other_pane_keeps_the_keyboard_where_it_was(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\a"));
-    let task = h
-        .explorer
-        .update(cx, |e, cx| e.open_in_other_pane(Location::from_path("C:\\b"), None, cx));
-    assert!(cx.foreground_executor().block_test(task));
-    h.read(cx, |e| {
-        assert!(e.is_dual());
-        assert_eq!(e.active_pane(), 0, "the keyboard stays");
-    });
-    assert_eq!(h.tab_paths(cx, 0), ["C:\\a"]);
-    assert_eq!(h.tab_paths(cx, 1), ["C:\\b"]);
-}
-
-#[gpui_kit::test]
-fn dragging_a_tab_onto_the_far_half_splits_the_window(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let h = harness(cx);
-    standard_disk(&h.disk);
-    assert!(h.go(cx, "C:\\a"));
-    let only = h.read(cx, Explorer::active_tab_id);
-    // A pane's only tab stays; the second pane opens on its folder.
-    h.run(cx, |e, cx| e.split_with_tab(only, cx));
-    h.read(cx, |e| {
-        assert!(e.is_dual());
-        assert_eq!(e.active_pane(), 1);
-    });
-    assert_eq!(h.tab_paths(cx, 0), ["C:\\a"]);
-    assert_eq!(h.tab_paths(cx, 1), ["C:\\a"]);
-    h.run(cx, Explorer::toggle_dual);
-    // With two tabs, the dragged one moves to the second pane.
-    h.run(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
-    let b = h.read(cx, Explorer::active_tab_id);
-    h.run(cx, Explorer::toggle_dual);
+    let open = |h: &Harness, cx: &mut TestAppContext, folder: &str| {
+        let folder = Location::from_path(folder);
+        let task = h.explorer.update(cx, |e, cx| e.open_in_other_pane(folder, None, cx));
+        assert!(cx.foreground_executor().block_test(task));
+        cx.run_until_parked();
+        assert_eq!(h.read(cx, Explorer::active_pane), 0, "the keyboard stays");
+    };
+    // Beside the only pane there is, in the same tab.
+    open(&h, cx, "C:\\b");
+    assert!(h.read(cx, |e| e.is_split() && !e.is_dual()));
+    assert_eq!(
+        (h.tab_paths(cx, 0), h.tab_paths(cx, 1)),
+        (vec!["C:\\a".into()], vec!["C:\\b".into()])
+    );
+    // From then on in the other pane, and so in dual-pane view.
+    open(&h, cx, "C:\\c");
+    assert_eq!(h.tab_paths(cx, 1), ["C:\\c"]);
     h.run(cx, |e, cx| e.close_pane(1, cx));
-    h.run(cx, |e, cx| e.split_with_tab(b, cx));
+    h.run(cx, Explorer::toggle_dual);
+    h.run(cx, |e, cx| e.focus_pane(0, cx));
+    open(&h, cx, "C:\\b");
     assert!(h.read(cx, Explorer::is_dual));
-    assert_eq!(h.read(cx, |e| e.pane_of(b)), Some(1));
     assert_eq!(h.tab_paths(cx, 1), ["C:\\b"]);
 }
 
@@ -1521,6 +1549,11 @@ fn typed_locations_open_places_folders_and_files(cx: &mut TestAppContext) {
     assert!(go_to(&h, cx, "  C:\\a\\notes.md "));
     assert_eq!(h.path(cx), "C:\\a");
     assert_eq!(h.selected(cx), ["notes.md"]);
+    // A name that ends in a space is asked for as it is.
+    h.disk.folder("C:\\foo ", vec![]);
+    h.disk.on_resolve("C:\\foo ", "C:\\foo ", true);
+    assert!(go_to(&h, cx, "C:\\foo "));
+    assert_eq!(h.path(cx), "C:\\foo ");
     assert!(go_to(&h, cx, "This PC"));
     assert_eq!(h.path(cx), "");
     assert!(go_to(&h, cx, "recycle bin"));
@@ -1691,6 +1724,7 @@ fn start_restores_last_times_tabs_and_panes_and_opens_the_shown_ones(cx: &mut Te
     let session = Session {
         dual: true,
         active_pane: 1,
+        mosaic: None,
         panes: vec![
             SessionPane {
                 paths: vec![
@@ -1701,12 +1735,14 @@ fn start_restores_last_times_tabs_and_panes_and_opens_the_shown_ones(cx: &mut Te
                 active: 1,
                 views: Some(vec![ViewMode::List, ViewMode::Grid, ViewMode::Columns]),
                 tiles: Some(vec![None, Some(TileSize::Huge)]),
+                sets: None,
             },
             SessionPane {
                 paths: vec![Location::from_path("C:\\c")],
                 active: 7,
                 views: None,
                 tiles: None,
+                sets: None,
             },
         ],
     };
@@ -1876,6 +1912,10 @@ fn only_the_folders_on_screen_are_watched_and_a_missing_window_is_retried(cx: &m
     let calls = h.disk.watch_calls();
     h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\notes.md")), cx));
     assert_eq!(h.disk.watch_calls(), calls, "nothing changed: nothing re-asked");
+    // Windows tells no changes of the folders a server shares.
+    h.disk.folder("\\\\nas", vec![folder("\\\\nas", "photos")]);
+    assert!(h.go(cx, "\\\\nas"));
+    assert_eq!(h.disk.watched(), [Path::new("C:\\b")]);
 }
 
 #[gpui_kit::test]
@@ -1891,7 +1931,21 @@ fn the_folder_shown_is_told_to_the_outside_world(cx: &mut TestAppContext) {
     assert!(!effects.iter().any(|e| matches!(e, Effect::StartupHint(_))));
     cx.executor().advance_clock(Duration::from_millis(1600));
     cx.run_until_parked();
+    let hints = |h: &Harness| {
+        let effects = h.disk.effects();
+        effects.iter().filter(|e| matches!(e, Effect::StartupHint(_))).count()
+    };
     assert!(h.disk.effects().contains(&Effect::StartupHint(vec!["C:\\a".into()])));
+    assert_eq!(hints(&h), 1);
+    // Another window's folders aren't what the next start opens.
+    {
+        use crate::platform::secondary::{as_secondary, window_on};
+        let _mode = as_secondary(window_on("C:\\b"));
+        assert!(h.go(cx, "C:\\b"));
+        cx.executor().advance_clock(Duration::from_millis(1600));
+        cx.run_until_parked();
+        assert_eq!(hints(&h), 1);
+    }
     // The bench mark is written once.
     h.run(cx, |e, _| {
         e.first_folder_painted();

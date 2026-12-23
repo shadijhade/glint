@@ -14,11 +14,13 @@ mod flyout;
 mod keys;
 mod look;
 mod navigate;
+mod panes;
 mod roots;
 mod search;
 mod typing;
 
 use crate::components::peek_card::{self, PeekHost};
+use crate::components::tab_strip::menu::Popup;
 use crate::core_bridge::Core;
 use crate::explorer::{
     self, CoreSource, Drive, DriveKind, Explorer, KnownFolder, NavOptions, Refresh, Source, TabId, Visit,
@@ -28,8 +30,9 @@ use crate::{aware, clipboard, i18n, t, theme};
 use completion::{Look, Suggestion, Typed};
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
+use glint_model::mosaic::Mosaic;
 use look::{eased, look_icon, suggestion_name, tip};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -199,7 +202,8 @@ struct Seen {
     tab_state: TabState,
     filter: String,
     editing: bool,
-    dual: bool,
+    /// How the panes are laid out, while there are several: what the button at the start shows.
+    panes: Option<Mosaic<usize>>,
     pane: usize,
     drives: Arc<[Drive]>,
     known: Arc<[KnownFolder]>,
@@ -232,11 +236,21 @@ impl Seen {
             && self.tab_state == TabState::of(tab)
             && self.filter == tab.map_or("", |t| t.filter.as_str())
             && self.editing == explorer.editing_address
-            && self.dual == explorer.is_dual()
+            && self.same_panes(explorer)
             && self.pane == explorer.active_pane()
             && Arc::ptr_eq(&self.drives, explorer.drives())
             && Arc::ptr_eq(&self.known, explorer.known_folders())
             && self.rtl == i18n::is_rtl()
+    }
+
+    /// Whether the panes are laid out as they were. How much room each has isn't looked at: a seam that is dragged would
+    /// draw the bar anew at every step.
+    fn same_panes(&self, explorer: &Explorer) -> bool {
+        let now = explorer.mosaic();
+        match &self.panes {
+            Some(panes) => explorer.is_split() && panes.same_shape(now) && panes.zoomed() == now.zoomed(),
+            None => !explorer.is_split(),
+        }
     }
 
     fn of(explorer: &Explorer) -> Seen {
@@ -250,7 +264,7 @@ impl Seen {
             tab_state: TabState::of(tab),
             filter: tab.map(|t| t.filter.clone()).unwrap_or_default(),
             editing: explorer.editing_address,
-            dual: explorer.is_dual(),
+            panes: explorer.is_split().then(|| explorer.mosaic().clone()),
             pane: explorer.active_pane(),
             folder_name: explorer.tab_name(location),
             location: location.clone(),
@@ -262,15 +276,39 @@ impl Seen {
     }
 }
 
-/// What the last frame measured of the crumbs, which decides how many fold into the "…" menu.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Layout {
-    /// Crumbs from the start that don't fit and are in the "…" menu.
-    folded: usize,
-    /// Narrower than 16 rem: "This PC" and its chevron give way to the folder you're in.
-    narrow: bool,
-    /// Narrower than 9 rem: the "…" goes too.
-    tiny: bool,
+/// "This PC" at the start of the crumbs, with its chevron.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Start {
+    /// Left out: a bar narrower than 16 rem has the folder you're in instead.
+    Gone,
+    /// Its picture.
+    Picture,
+    /// On This PC, where it carries its name.
+    Named,
+}
+
+/// What stands beside the crumbs in their bar, which its width and the place decide.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Beside {
+    root: Start,
+    /// The copy button.
+    copy: bool,
+    /// The "…" for the folders that don't fit: a bar narrower than 9 rem has none.
+    dots: bool,
+}
+
+/// What the parts of the crumbs' bar need across, each measured by laying it out without drawing it.
+struct Needs {
+    /// What they were measured for: the crumbs' names, the letters and what stands beside them.
+    of: u64,
+    /// Each crumb's cell: its button and the chevron after it.
+    crumbs: Vec<Pixels>,
+    /// The "…" with its chevron.
+    dots: Pixels,
+    /// "This PC" with its chevron, when the bar has them.
+    root: Pixels,
+    /// The copy button, when the bar has one.
+    copy: Pixels,
 }
 
 /// The address bar. See the module notes; build it with [`AddressBar::new`] and place it in the toolbar.
@@ -320,6 +358,9 @@ pub struct AddressBar {
     crumb_press: Option<(PathBuf, Point<Pixels>)>,
     /// The crumb dragged files are held over, lit while they are.
     drop_over: Option<usize>,
+    /// Where the button that shows how the panes are laid out was drawn, and its menu while it is open.
+    panes_at: Rc<Cell<Bounds<Pixels>>>,
+    panes_menu: Option<Popup>,
     /// The card a parent folder's crumb or arrow shows when the pointer rests on it: what the folder holds.
     peek: Entity<PeekHost>,
     /// What the box's placeholder says now ("Search {folder}").
@@ -328,13 +369,14 @@ pub struct AddressBar {
     _subscriptions: Vec<Subscription>,
 }
 
-/// What the paint of a frame learned: handed from the measuring callbacks to the next render.
+/// What the crumbs' bar keeps from one frame for the next.
 #[derive(Default)]
 struct Measure {
-    layout: Layout,
-    /// How far the crumbs are moved toward the start edge, to close the gap the last folded crumb leaves.
-    shift: Pixels,
-    /// Where each crumb's cell was painted (window coordinates), for the crumb under dragged files.
+    /// What its parts need across (`AddressBar::needs`), kept while nothing they depend on changes.
+    needs: Option<Rc<Needs>>,
+    /// The first crumb shown: those before it are in the "…".
+    first: usize,
+    /// Where each crumb shown was painted (window coordinates), for the crumb under dragged files.
     cells: Vec<Bounds<Pixels>>,
 }
 
@@ -358,10 +400,7 @@ impl AddressBar {
         };
         let seen = Rc::new(Seen::of(explorer.read(cx)));
         let edit = cx.new(|cx| InputState::new(window, cx));
-        let placeholder = crate::kit::rtl_line(t!(
-            "Search {folder}",
-            folder = crate::kit::isolate_name(seen.folder_name.clone())
-        ));
+        let placeholder = t!("Search {folder}", folder = seen.folder_name);
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder.clone()));
         let mut subscriptions = vec![
             cx.observe_in(&explorer, window, |this, _, window, cx| this.sync(window, cx)),
@@ -404,6 +443,8 @@ impl AddressBar {
             find_timer: None,
             crumb_press: None,
             drop_over: None,
+            panes_at: Rc::default(),
+            panes_menu: None,
             peek,
             placeholder,
             _subscriptions: subscriptions,
@@ -528,11 +569,6 @@ impl AddressBar {
         }));
         cx.notify();
     }
-
-    /// Dual-pane view: shows the other pane's folder (F6).
-    fn switch_pane(&mut self, cx: &mut Context<Self>) {
-        self.explorer.update(cx, Explorer::switch_pane);
-    }
 }
 
 impl Render for AddressBar {
@@ -622,6 +658,7 @@ impl Render for AddressBar {
                     .children(refresh),
             )
             .child(omni)
+            .children(self.panes_menu.as_ref().map(Popup::element))
     }
 }
 

@@ -1,7 +1,8 @@
 //! What [`crate::run`] starts once the shared services are up, and the glue between the app's services.
 //!
 //! Each service knows nothing of the others: it exposes calls and events, and the wiring between them lives here.
-//! A secondary window (a second Glint.exe) goes through the same [`start`] and brings up what [`services`] says.
+//! A secondary window (a second Glint.exe) goes through the same [`start`] and brings up what [`services`] says. A
+//! Glint that answers another program's file dialog has a start of its own (`dialog`).
 //! Win32 calls on the main window go through [`core_bridge::post_to_ui`]: `ShowWindow`, `SetWindowPlacement` and
 //! `SetForegroundWindow` send GPUI's window procedure messages at once, and its handlers take the app, which every
 //! GPUI callback already holds, so called from one they panic. A posted job runs from the message pump, outside them.
@@ -14,15 +15,17 @@ use crate::explorer::Explorer;
 use crate::kit::prelude::*;
 use crate::notices::name_of;
 use crate::platform::window_state::ProgressState;
-use crate::platform::{launch, preview_host, secondary, tray, window_state};
+use crate::platform::{file_dialog, launch, preview_host, secondary, tray, window_state};
 use crate::{core_bridge, explorer, persistence, state, t, workspace};
 use glint_model::location::Location;
+use glint_model::paths::into_text;
 use glint_win::window::{Hwnd, Show};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::OnceLock;
 
+mod dialog;
 mod jump_list;
 mod toasts;
 mod tray_settings;
@@ -57,6 +60,12 @@ impl Global for MainWindow {}
 /// folders. `request` is what this copy was started with (folders, `--tray`, `--quick-search`).
 pub(crate) fn start(cx: &mut App, request: launch::Request) {
     persistence::on_save_failed(cx, notify_save_failed);
+    match file_dialog::read() {
+        file_dialog::Read::NoDialog => {}
+        file_dialog::Read::Asked(asked) => return dialog::start(cx, *asked),
+        // It is Windows' again once this Glint ends.
+        file_dialog::Read::Gone => return cx.quit(),
+    }
     let secondary_window = secondary::current();
     let services = services(secondary_window.is_some());
     start_shared_services(cx, secondary_window.is_none(), request.tray);
@@ -71,7 +80,7 @@ pub(crate) fn start(cx: &mut App, request: launch::Request) {
         return;
     }
     glint_core::startup::mark("window placed");
-    notify_corrupt_settings(cx);
+    notify_settings_trouble(cx);
 
     // The first folders (last time's tabs, or what Glint was started with), then later launches: those wait
     // for the first ones, since the restored session would replace tabs placed before it. (A secondary window has
@@ -147,6 +156,25 @@ fn start_shared_services(cx: &mut App, main: bool, started_in_tray: bool) {
 /// Opens the main window and puts it where it was last time (or where a secondary window's command line says),
 /// hidden until its first folder is in. False when it can't be opened, which quits.
 fn open_window(cx: &mut App, secondary_window: Option<&secondary::SecondaryWindow>, thumb_buttons: bool) -> bool {
+    if !open_main(cx, close_to_tray) {
+        return false;
+    }
+    match secondary_window {
+        // Opened hidden: put where its command line says, then shown.
+        Some(secondary_window) => place_secondary_window(secondary_window),
+        // Opened hidden: put where it was last time. It is shown once its first folder is in (below), unless
+        // it starts in the tray.
+        None => place_main_window(cx, false),
+    }
+    if thumb_buttons {
+        keep_thumb_buttons(cx);
+    }
+    true
+}
+
+/// Opens the main window, hidden, and keeps it as this process's main window: `on_close` says what closing it does. False
+/// when it can't be opened, which quits.
+fn open_main(cx: &mut App, on_close: fn(&mut Window, &mut App)) -> bool {
     let (window, main_workspace) = match workspace::open_main_window(cx) {
         Ok(opened) => opened,
         Err(error) => {
@@ -163,21 +191,11 @@ fn open_window(cx: &mut App, secondary_window: Option<&secondary::SecondaryWindo
         if let Some(hwnd) = core_bridge::hwnd_of(window) {
             MAIN_HWND.get_or_init(|| hwnd);
         }
-        close_to_tray(window, cx);
+        on_close(window, cx);
     });
     if let Err(error) = set_up {
         // The window is gone only as Glint quits: there is nothing left to set up, but say what was missed.
         glint_core::crash::note(format_args!("couldn't set up the main window: {error}"));
-    }
-    match secondary_window {
-        // Opened hidden: put where its command line says, then shown.
-        Some(secondary_window) => place_secondary_window(secondary_window),
-        // Opened hidden: put where it was last time. It is shown once its first folder is in (below), unless
-        // it starts in the tray.
-        None => place_main_window(cx, false),
-    }
-    if thumb_buttons {
-        keep_thumb_buttons(cx);
     }
     true
 }
@@ -196,9 +214,14 @@ fn notify_save_failed(cx: &mut App, why: &persistence::SaveError) {
 fn save_failed_words(why: &persistence::SaveError) -> SharedString {
     match why {
         persistence::SaveError::Encode(_) => t!("Glint couldn't write them out as text."),
-        persistence::SaveError::Write(_) => match crate::i18n::os_reason(why) {
-            Some(reason) => t!("Couldn't write the settings file: {reason}", reason = reason),
-            None => t!("Couldn't write the settings file."),
+        persistence::SaveError::Write(error) => match (error.folder(), crate::i18n::os_reason(why)) {
+            // The folder is the person's to look after in a portable copy, on a stick that may be full or unplugged.
+            (Some(folder), Some(reason)) => t!(
+                "Couldn't write in {folder}: {reason}",
+                folder = into_text(folder),
+                reason = reason
+            ),
+            _ => t!("Couldn't write the settings file."),
         },
         persistence::SaveError::NoWorker(_) => {
             t!("Glint couldn't start saving them as they change. They will be saved when Glint quits.")
@@ -206,17 +229,12 @@ fn save_failed_words(why: &persistence::SaveError) -> SharedString {
     }
 }
 
-/// Tells the person when the saved settings couldn't be read: they were set aside, or left where they are, and then
-/// this run saves nothing.
-fn notify_corrupt_settings(cx: &mut App) {
-    if persistence::file_kept(cx) {
-        notify(
-            cx,
-            Notification::warning(t!(
-                "Glint started with its defaults and left the file as it is. What you change now won't be saved."
-            ))
-            .title(t!("Your saved settings couldn't be read")),
-        );
+/// Tells the person when this run saves nothing, and why, and when what was saved couldn't be read and was set aside.
+fn notify_settings_trouble(cx: &mut App) {
+    for why in persistence::unsaved(cx).to_vec() {
+        let (title, text) = unsaved_words(why);
+        // It is so until Glint ends, so the notice goes when it is closed.
+        notify(cx, Notification::warning(text).title(title).autohide(false));
     }
     if let Some(aside) = persistence::corrupt_file_set_aside(cx) {
         #[expect(
@@ -236,6 +254,28 @@ fn notify_corrupt_settings(cx: &mut App) {
             .title(t!("Your saved settings couldn't be read")),
         );
     }
+}
+
+/// What the person is told when this run saves nothing: a title, and why.
+fn unsaved_words(why: persistence::Unsaved) -> (SharedString, SharedString) {
+    let title = match why {
+        persistence::Unsaved::Unreadable => t!("Your saved settings couldn't be read"),
+        persistence::Unsaved::InUse | persistence::Unsaved::ReadOnly => t!("Changes won't be saved"),
+    };
+    let text = match why {
+        persistence::Unsaved::Unreadable => {
+            t!("Glint started with its defaults and left the file as it is. What you change now won't be saved.")
+        }
+        // On another PC, in another session of Windows, or one here that no longer answers.
+        persistence::Unsaved::InUse => t!(
+            "This portable Glint is also open elsewhere, on this PC or on another one, and that one does the saving. To save here, close it there and start Glint again."
+        ),
+        persistence::Unsaved::ReadOnly => {
+            let folder = glint_core::host::PathResolver.app_data_dir().unwrap_or_default();
+            t!("Glint can't write in {folder}.", folder = into_text(folder))
+        }
+    };
+    (title, text)
 }
 
 /// The function that shows the main window once (when `wanted`), also called by a timer. The main window comes up
@@ -303,7 +343,12 @@ fn start_after_first_folder(
             if services.contains(&Service::Background) {
                 start_background(cx);
             }
-            // The file dialog jump's keys follow which window is in front, from a thread of their own.
+            // Other programs' file dialogs, as Settings says. Off, nothing is done when one comes.
+            if services.contains(&Service::FileDialogs) {
+                file_dialog::serve(cx);
+            }
+            // The file dialog jump's keys follow which window is in front, from a thread of their own, which also
+            // hears the file dialogs come.
             if services.contains(&Service::DialogJump) {
                 glint_core::dialogs::listen();
             }
@@ -331,6 +376,8 @@ enum Service {
     SearchServiceUpdate,
     /// The engine's background work: cleaning up after removed features and old tools.
     Background,
+    /// Other programs' Open, Save As and folder dialogs, answered in a window of Glint's when Settings says so.
+    FileDialogs,
     /// The file dialog jump's keys (Ctrl+Alt+G, Ctrl+G), to this window's folder: a secondary window's too.
     DialogJump,
 }
@@ -346,6 +393,7 @@ impl Service {
         Self::Selftest,
         Self::SearchServiceUpdate,
         Self::Background,
+        Self::FileDialogs,
         Self::DialogJump,
     ];
 }

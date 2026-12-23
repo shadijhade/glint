@@ -236,6 +236,49 @@ fn the_bar_is_a_status_region_and_counts_the_folder_and_hidden_items(cx: &mut Te
     assert_eq!((s.shown, s.hidden), (4, 1));
 }
 
+/// The bar counts what there is. Of a folder whose first listing is on its way it says nothing: "0 items" would be said
+/// of a folder that has some.
+#[gpui_kit::test]
+fn the_bar_counts_no_items_before_the_folder_is_read(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
+    go(&mut setup, "C:\\a");
+    let held = setup.disk.hold("C:\\a\\sub");
+    with_explorer(&mut setup, |e, cx| {
+        e.new_tab(Some(Location::parse("C:\\a\\sub")), cx);
+    });
+    assert_eq!(summary::counts(&bar_summary(&setup)), "");
+    assert!(!has(&mut setup.visual, "0 items"), "nothing is counted yet");
+    drop(held);
+    settle(&mut setup.visual, |visual| has(visual, "1 item"));
+}
+
+/// Nor does it count what a search has found while it has found nothing and is still looking: the bar's other end says
+/// that it searches.
+#[gpui_kit::test]
+fn the_bar_counts_no_items_while_a_search_has_found_none(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
+    go(&mut setup, "C:\\a");
+    let live = setup.disk.live_find("rep");
+    with_explorer(&mut setup, |e, cx| {
+        e.run_find("rep", &explorer::Wider::default(), cx).detach();
+    });
+    let s = bar_summary(&setup);
+    assert!(s.find.as_ref().is_some_and(|find| find.running && find.found == 0));
+    assert_eq!(summary::counts(&s), "");
+    assert!(!has(&mut setup.visual, "0 items"), "nothing is counted while it looks");
+    // One that ends without a find has counted them.
+    let ended = explorer::Found::Finished {
+        count: 0,
+        elapsed: 1.,
+        limited: false,
+        fuzzy: false,
+    };
+    live.try_send(ended).expect("the search listens");
+    settle(&mut setup.visual, |visual| has(visual, "0 items"));
+}
+
 #[gpui_kit::test]
 fn selecting_a_file_adds_its_count_and_size(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -328,10 +371,10 @@ fn the_bar_and_its_details_name_things_without_direction_controls(cx: &mut TestA
                 .map(str::to_string)
                 .collect()
         });
-        (named, glint_model::format::format_size(601))
+        (named, crate::kit::spoken(glint_model::format::format_size(601)))
     });
     assert!(
-        named.iter().any(|name| name.contains(&size)),
+        named.iter().any(|name| name.contains(size.as_str())),
         "the measured size is said: {named:?}"
     );
     let controlled: Vec<&String> = named

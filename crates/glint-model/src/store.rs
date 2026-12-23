@@ -8,7 +8,7 @@
 //! understand affects only its own field, which gets its default.
 
 use serde::{Deserialize, Deserializer, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[macro_use]
 mod lenient;
@@ -21,24 +21,26 @@ mod session;
 mod settings;
 #[cfg(test)]
 mod tests;
+mod travel;
 
 pub(crate) use lenient::lenient_deserialize;
 pub use ordered::OrderedMap;
-pub use persist::{load_persisted, parse_persisted, persisted_json};
+pub use persist::{load_persisted, parse_persisted, parse_persisted_at, persisted_json};
 pub use remote::RemoteConnection;
 pub(crate) use saved_paths::{PathsOut, read_paths};
 pub use search::{HistoryItem, MatchOptions, Mode, SearchOptionKey, SearchOptions};
 pub(crate) use session::clean_name;
 pub use session::{
-    LONGEST_PIN_NAME, LONGEST_WORKSPACE_NAME, MOST_WORKSPACES, Session, SessionPane, TabScroll, ViewMode, Workspace,
-    WorkspaceNotSaved, clean_pin_name, clean_workspace_name,
+    FolderSet, LONGEST_PIN_NAME, LONGEST_WORKSPACE_NAME, MOST_PINNED_SETS, MOST_WORKSPACES, PinnedSet, Session,
+    SessionPane, SessionSet, TabScroll, ViewMode, Workspace, WorkspaceNotSaved, clean_pin_name, clean_workspace_name,
 };
 pub use settings::{
-    Accent, AppSettings, Backdrop, CleanupSettings, Column, ColumnWidths, CompareSettings, FileOpSettings,
-    FolderSettings, FontSize, GridSettings, InterfaceSize, ListSettings, PanesSettings, PreviewPlace, PreviewSettings,
-    QuickLookSettings, Settings, SidebarSettings, StartFolder, StartupSettings, StripSettings, TextSearchSettings,
-    TextWeight, Theme, TransferSettings, TraySettings,
+    Accent, AppSettings, Backdrop, CleanupSettings, CloudSettings, Column, ColumnWidths, CompareSettings,
+    FileOpSettings, FolderSettings, FontSize, GridSettings, InterfaceSize, ListSettings, PanesSettings, PreviewPlace,
+    PreviewSettings, QuickLookSettings, Settings, SidebarSettings, StartFolder, StartupSettings, StripSettings,
+    TextSearchSettings, TextWeight, Theme, TransferSettings, TraySettings,
 };
+pub use travel::{Anchors, Travel, Volume};
 
 /// The saved wrapper's version, always 0. A file of another version is not read.
 pub const PERSIST_VERSION: i64 = 0;
@@ -51,9 +53,11 @@ pub const MAX_VISITS: usize = 300;
 
 use crate::columns::ColumnId;
 use crate::entries::Sort;
+use crate::file_dialog::DialogMemory;
 use crate::groups::GroupBy;
 use crate::location::Location;
 use crate::rank::{Visit, frecency};
+use crate::sidebar::SidebarSection;
 
 /// A folder's own view as last set there: its columns, sort, grouping, list or grid, and when it was set. The least
 /// recently set views are forgotten first.
@@ -121,6 +125,10 @@ pub struct AppState {
     /// [`Location::map_key`] of the place in `pinned`. Other places use their own name. Not written while empty.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub pin_names: BTreeMap<String, String>,
+    /// The pinned places that are in Quick access instead of their home ([`SidebarSection::home_of_pin`]), each by the
+    /// [`Location::map_key`] of the place in `pinned`. Not written while empty.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub quick_pins: BTreeSet<String>,
     /// The name searches kept in the sidebar, in display order.
     pub saved_searches: Vec<SavedSearch>,
     /// The saved connections to Windows shares.
@@ -132,6 +140,9 @@ pub struct AppState {
     /// Layouts kept under a name, in the order they were first saved. Not written while empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub workspaces: Vec<Workspace>,
+    /// The sets of folders pinned in the sidebar, in display order. Not written while empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pinned_sets: Vec<PinnedSet>,
     /// Folders opened, for ranking in the command palette, by [`Location::map_key`].
     pub visits: OrderedMap<Visit>,
     /// Each folder's own view, by [`Location::lower_key`].
@@ -142,6 +153,14 @@ pub struct AppState {
     /// The notices already shown, by key, with the value each was shown for. Not written while empty.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub notices: BTreeMap<String, String>,
+    /// Where the dialogs that Glint answered for other programs were used. Not written before one was.
+    #[serde(skip_serializing_if = "is_untouched")]
+    pub file_dialogs: DialogMemory,
+}
+
+/// Whether nothing was kept in a part of the state yet.
+fn is_untouched<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
 }
 
 impl Default for AppState {
@@ -155,15 +174,18 @@ impl Default for AppState {
             mode: Mode::Files,
             pinned: Vec::new(),
             pin_names: BTreeMap::new(),
+            quick_pins: BTreeSet::new(),
             saved_searches: Vec::new(),
             remotes: Vec::new(),
             last_folder: None,
             session: None,
             workspaces: Vec::new(),
+            pinned_sets: Vec::new(),
             visits: OrderedMap::new(),
             folder_views: OrderedMap::new(),
             recent_tags: Vec::new(),
             notices: BTreeMap::new(),
+            file_dialogs: DialogMemory::default(),
         }
     }
 }
@@ -185,16 +207,31 @@ lenient_deserialize!(AppState {
     "mode" => mode,
     "pinned" => pinned,
     "pinNames" => pin_names,
+    "quickPins" => quick_pins,
     "savedSearches" => saved_searches,
     "remotes" => remotes,
     "lastFolder" => last_folder,
     "session" => session,
     "workspaces" => workspaces,
+    "pinnedSets" => pinned_sets,
     "visits" => visits,
     "folderViews" => folder_views,
     "recentTags" => recent_tags,
     "notices" => notices,
+    "fileDialogs" => file_dialogs,
 });
+
+/// An id that starts with `prefix` and that none of `ids` is: it counts on from the highest in use. A damaged id at u64's
+/// end can't go on, so the first free one is given instead: two things never share an id.
+fn next_id(prefix: &str, ids: &[&str]) -> String {
+    let number = |id: &str| id.strip_prefix(prefix).and_then(|n| n.parse::<u64>().ok());
+    let highest = ids.iter().filter_map(|id| number(id)).max();
+    let mut next = highest.and_then(|n| n.checked_add(1)).unwrap_or(1);
+    while ids.iter().any(|id| number(id) == Some(next)) {
+        next = next.checked_add(1).unwrap_or(1);
+    }
+    format!("{prefix}{next}")
+}
 
 impl AppState {
     /// Whether `value`, such as a version, is new for the notice `key`, and records it. A notice is shown once per
@@ -247,11 +284,13 @@ impl AppState {
         }
     }
 
-    /// Pins a folder, or unpins it if pinned, and forgets the sidebar name it was given.
+    /// Pins a folder, or unpins it if pinned, and forgets the sidebar name it was given and that it was in Quick
+    /// access.
     pub fn toggle_pin(&mut self, folder: &Location) {
         if self.pinned.contains(folder) {
             self.pinned.retain(|p| p != folder);
             self.pin_names.remove(&*folder.map_key());
+            self.quick_pins.remove(&*folder.map_key());
         } else {
             self.pinned.push(folder.clone());
         }
@@ -265,6 +304,30 @@ impl AppState {
             let moved = self.pinned.remove(from);
             self.pinned.insert(to, moved);
         }
+    }
+
+    /// The section of the sidebar that the pinned place `pin` is in.
+    #[must_use]
+    pub fn pin_section(&self, pin: &Location) -> SidebarSection {
+        SidebarSection::of_pin(pin, &self.quick_pins)
+    }
+
+    /// Puts the pinned place `pin` in `section`: Quick access, or any other for its home
+    /// ([`SidebarSection::home_of_pin`]). It goes where `before` stands, another pinned place, which makes room, and
+    /// without one after them all. Does nothing for a place that isn't pinned.
+    pub fn put_pin(&mut self, pin: &Location, section: SidebarSection, before: Option<&Location>) {
+        let Some(from) = self.pinned.iter().position(|p| p == pin) else {
+            return;
+        };
+        let moved = self.pinned.remove(from);
+        let key = moved.map_key().into_owned();
+        if section == SidebarSection::QuickAccess {
+            self.quick_pins.insert(key);
+        } else {
+            self.quick_pins.remove(&key);
+        }
+        let before = before.and_then(|before| self.pinned.iter().position(|p| p == before));
+        self.pinned.insert(before.unwrap_or(self.pinned.len()), moved);
     }
 
     /// The name a pinned place was given in the sidebar, if it was given one.
@@ -286,6 +349,56 @@ impl AppState {
             self.pin_names.insert(folder.map_key().into_owned(), name);
         }
         true
+    }
+
+    /// Pins a set of folders at the end of those pinned, under `name` or by its folders' names, and gives its id. None,
+    /// with nothing pinned, for fewer than two folders and when [`MOST_PINNED_SETS`] are pinned already.
+    pub fn pin_set(&mut self, set: FolderSet, name: Option<&str>) -> Option<String> {
+        if set.folders.paths.len() < 2 || self.pinned_sets.len() >= MOST_PINNED_SETS {
+            return None;
+        }
+        let id = next_id(
+            "set-",
+            &self.pinned_sets.iter().map(|pin| pin.id.as_str()).collect::<Vec<_>>(),
+        );
+        let name = name.map(clean_pin_name).filter(|name| !name.is_empty());
+        self.pinned_sets.push(PinnedSet {
+            id: id.clone(),
+            name,
+            set,
+        });
+        Some(id)
+    }
+
+    /// The pinned set with this id.
+    #[must_use]
+    pub fn pinned_set(&self, id: &str) -> Option<&PinnedSet> {
+        self.pinned_sets.iter().find(|pin| pin.id == id && !pin.id.is_empty())
+    }
+
+    /// Keeps `set` as what the pinned set `id` is now. False when that changes nothing, or there is no such set.
+    pub fn keep_pinned_set(&mut self, id: &str, set: FolderSet) -> bool {
+        match self.pinned_sets.iter_mut().find(|pin| pin.id == id) {
+            Some(pin) if pin.set != set => {
+                pin.set = set;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Gives a pinned set a name, or takes it away with one that has nothing in it: it is called by its folders then.
+    pub fn name_pinned_set(&mut self, id: &str, name: &str) {
+        if let Some(pin) = self.pinned_sets.iter_mut().find(|pin| pin.id == id) {
+            pin.name = Some(clean_pin_name(name)).filter(|name| !name.is_empty());
+        }
+    }
+
+    /// Takes a set off the sidebar. False when it isn't there.
+    pub fn unpin_set(&mut self, id: &str) -> bool {
+        let before = self.pinned_sets.len();
+        self.pinned_sets.retain(|pin| pin.id != id);
+        self.pinned_sets.len() != before
     }
 
     /// The workspace with this id.
@@ -321,18 +434,10 @@ impl AppState {
         if self.workspaces.len() >= MOST_WORKSPACES {
             return Err(WorkspaceNotSaved::TooMany);
         }
-        // The next id counts on from the highest in use. A damaged id at u64's end can't go on,
-        // so the first free id is used instead: two workspaces never share one.
-        let highest = self
-            .workspaces
-            .iter()
-            .filter_map(|w| w.id.strip_prefix("ws-").and_then(|n| n.parse::<u64>().ok()))
-            .max();
-        let mut next = highest.and_then(|n| n.checked_add(1)).unwrap_or(1);
-        while self.workspaces.iter().any(|w| w.id == format!("ws-{next}")) {
-            next = next.checked_add(1).unwrap_or(1);
-        }
-        layout.id = format!("ws-{next}");
+        layout.id = next_id(
+            "ws-",
+            &self.workspaces.iter().map(|w| w.id.as_str()).collect::<Vec<_>>(),
+        );
         let id = layout.id.clone();
         self.workspaces.push(layout);
         Ok(id)

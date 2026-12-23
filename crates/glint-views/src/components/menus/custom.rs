@@ -1,4 +1,4 @@
-//! The commands a person added to the right-click menus (Settings → Files → Right-click menu), as rows.
+//! The commands a person added to the right-click menus (Settings → Right-click menu), as rows.
 
 use super::event::MenuEvent;
 use super::spec::{Entry, Node};

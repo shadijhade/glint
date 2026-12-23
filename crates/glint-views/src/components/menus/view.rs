@@ -83,22 +83,14 @@ pub(super) fn inside_triangle(p: Point<Pixels>, a: Point<Pixels>, b: Point<Pixel
     !(negative && positive)
 }
 
-/// How a column arrives: what keys its animation, how long it takes, and the corner it grows from (0 to 1 of
-/// its box along each side).
-struct Arrival {
-    key: ElementId,
-    duration: Duration,
-    from: (f32, f32),
-}
-
 /// A column to draw: which, how tall it may be, whether a filter is being typed, the flyouts drawn over it, and how
-/// it arrives.
+/// it arrives (what keys its arrival, and the arrival: it grows from the corner it hangs from).
 struct Column {
     lv: usize,
     cap: Pixels,
     typing: bool,
     extras: Vec<AnyElement>,
-    arrival: Arrival,
+    arrival: (ElementId, Arrival),
 }
 
 /// A submenu's row to draw: its place in its column, its name and picture, and whether it can be opened.
@@ -654,6 +646,18 @@ impl MenuView {
             return;
         }
         let key = event.keystroke.key.as_str();
+        if !self.press(key, cx) {
+            // Anything else that is text starts or goes on a filter.
+            let Some(text) = event.keystroke.key_char.as_deref().filter(|text| visible_text(text)) else {
+                return;
+            };
+            self.type_text(text, cx);
+        }
+        cx.stop_propagation();
+    }
+
+    /// What `key` does in the menu. False when it does nothing there.
+    pub(super) fn press(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
         // The keyboard waits for Windows' menu: these take it back to this one, and go on from the row.
         if self.windows_column() == Some(self.active) && matches!(key, "up" | "down" | "home" | "end") {
             self.leave(cx);
@@ -693,15 +697,9 @@ impl MenuView {
                     self.say_dismissed(cx);
                 }
             }
-            _ => {
-                // Anything else that is text starts or goes on a filter.
-                let Some(text) = event.keystroke.key_char.as_deref().filter(|text| visible_text(text)) else {
-                    return;
-                };
-                self.type_text(text, cx);
-            }
+            _ => return false,
         }
-        cx.stop_propagation();
+        true
     }
 
     /// Tells the host the menu was dismissed (once).
@@ -985,11 +983,10 @@ impl Render for MenuView {
                 cap,
                 typing,
                 extras: flyouts,
-                arrival: Arrival {
-                    key: "menu-enter".into(),
-                    duration: theme::motion::BASE,
-                    from: (grow_x, grow_y),
-                },
+                arrival: (
+                    "menu-enter".into(),
+                    Arrival::pop().about(grow_x, grow_y).over(theme::motion::BASE),
+                ),
             },
             &t,
             window,

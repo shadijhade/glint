@@ -5,6 +5,7 @@
 
 #![deny(clippy::indexing_slicing)]
 
+use crate::fsx::held_open;
 use glint_model::marks::{Marks, NotMarked};
 use glint_model::paths::into_text;
 use std::path::{Path, PathBuf};
@@ -56,7 +57,8 @@ fn read_within(path: &Path, patience: Duration) -> Option<Marks> {
 /// # Errors
 ///
 /// `NotMarked::LongLabel`, `TooManyTags` or `LongComment` when a mark is over its limit, `Drive` for a drive's root,
-/// `Streams` when a stream can't be written, and `Partly` when the streams written before it can't all be put back.
+/// `Share` for a whole share, `Streams` when a stream can't be written, and `Partly` when the streams written before it
+/// can't all be put back.
 pub fn write(path: &Path, marks: &Marks) -> Result<(), NotMarked> {
     write_within(path, marks, HOLD_WAIT)
 }
@@ -89,7 +91,7 @@ fn write_within(path: &Path, marks: &Marks, patience: Duration) -> Result<(), No
         return Err(NotMarked::LongComment);
     }
     if is_root(path) {
-        return Err(NotMarked::Drive);
+        return Err(NotMarked::root(path));
     }
     // What is written always reads back: a label is one line, a comment has plain line ends.
     let label_text = marks
@@ -260,21 +262,9 @@ fn put(target: &Path, bytes: Option<&[u8]>, patience: Duration) -> Result<(), Un
 /// reads a stream just written holds it for far less, and a hold that outlasts it fails the read or write.
 pub(crate) const HOLD_WAIT: Duration = Duration::from_millis(200);
 
-/// Whether `error` is another program holding the stream for a moment: a lock on the part read or written, which
-/// fails the read or write at once rather than waiting (`ERROR_LOCK_VIOLATION`), or an open that shares nothing
-/// (`ERROR_SHARING_VIOLATION`). Unlike [`crate::fsx::Transient`] it leaves out a refused access, which trying again
-/// doesn't get past for a stream: a read-only file, or one whose permissions refuse its contents.
-fn is_hold(error: &std::io::Error) -> bool {
-    use windows::Win32::Foundation::{ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION};
-    error.raw_os_error().is_some_and(|code| {
-        [ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION]
-            .iter()
-            .any(|held| held.0.cast_signed() == code)
-    })
-}
-
-/// Does `io` again while another program holds the stream ([`is_hold`]), for up to `patience`, as Glint's whole-file
-/// writes wait such a hold out.
+/// Does `io` again while another program holds the stream ([`held_open`]), for up to `patience`, as Glint's whole-file
+/// writes wait such a hold out. A refused access isn't waited out, as trying again doesn't get past it for a stream: a
+/// read-only file, or one whose permissions refuse its contents.
 ///
 /// # Errors
 ///
@@ -283,7 +273,7 @@ fn past_holds<T>(patience: Duration, mut io: impl FnMut() -> std::io::Result<T>)
     let started = Instant::now();
     loop {
         match io() {
-            Err(e) if is_hold(&e) && started.elapsed() < patience => std::thread::sleep(Duration::from_millis(20)),
+            Err(e) if held_open(&e) && started.elapsed() < patience => std::thread::sleep(Duration::from_millis(20)),
             done => return done,
         }
     }
@@ -809,6 +799,6 @@ mod tests {
     fn a_drive_itself_is_not_marked() {
         assert_eq!(read(Path::new("C:\\")), None);
         assert_eq!(write(Path::new("C:\\"), &all()), Err(NotMarked::Drive));
-        assert_eq!(write(Path::new(r"\\server\share\"), &all()), Err(NotMarked::Drive));
+        assert_eq!(write(Path::new(r"\\server\share\"), &all()), Err(NotMarked::Share));
     }
 }

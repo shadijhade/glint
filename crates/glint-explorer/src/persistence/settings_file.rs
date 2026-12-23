@@ -13,7 +13,7 @@ use serde_json::{Map, Value};
 use std::path::Path;
 
 /// The biggest settings file Import takes.
-const MAX_SETTINGS_FILE: u64 = 4 << 20;
+const MAX_SETTINGS_FILE: u64 = 32 << 20;
 
 /// The parts of a settings file, in the order the dialog lists them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -75,6 +75,9 @@ pub struct SettingsFileOut<'a> {
     /// The names the pinned places were given in the sidebar, with the Pinned part (none while there are none).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pin_names: Option<&'a std::collections::BTreeMap<String, String>>,
+    /// The pinned places that are in Quick access, with the Pinned part (none while there are none).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quick_pins: Option<&'a std::collections::BTreeSet<String>>,
     /// The name searches kept in the sidebar.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub saved_searches: Option<&'a Vec<SavedSearch>>,
@@ -145,6 +148,7 @@ pub fn export_settings(state: &AppState, parts: &[Part], now_ms: i64) -> Result<
         settings,
         pinned: has(Part::Pinned).then_some(&state.pinned),
         pin_names: (has(Part::Pinned) && !state.pin_names.is_empty()).then_some(&state.pin_names),
+        quick_pins: (has(Part::Pinned) && !state.quick_pins.is_empty()).then_some(&state.quick_pins),
         saved_searches: has(Part::SavedSearches).then_some(&state.saved_searches),
         remotes: has(Part::Remotes).then_some(&state.remotes),
         history: has(Part::History).then_some(&state.history),
@@ -455,8 +459,8 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
 
 /// The Settings part: the file's options laid over the current ones (or the defaults when replacing), each on its
 /// own. An option whose value doesn't read keeps what it had, as one the file doesn't have does, and is left out. The
-/// right-click menu's commands are a list, so the file's are added to those here. Returns the labels an old file
-/// carried inside it.
+/// right-click menu's commands are a list, and so are the themes saved here, so the file's are added to those here. Returns
+/// the labels an old file carried inside it.
 fn import_settings_part(
     state: &mut AppState,
     file: &SettingsFile,
@@ -464,26 +468,54 @@ fn import_settings_part(
     labels_here: &[Label],
 ) -> SettingsTaken {
     let mut known = known_settings(file.part_value(Part::Settings));
+    let portable = glint_core::portable::is_portable();
+    if portable {
+        known.retain(|option, _| !OUTSIDE.contains(&option.as_str()));
+    }
     let old_labels = known
         .remove("labels")
         .filter(|_| file.part_value(Part::Labels).is_none());
     let mut settings = if replace {
-        Settings::default()
+        super::first_settings()
     } else {
         state.settings.clone()
     };
     let commands_here = settings.custom_commands.clone();
+    let themes_here = settings.themes.clone();
     let offered = known.len();
     let left_out = settings.read_fields(known).len();
     settings.custom_commands = custom::merged(&commands_here, &settings.custom_commands);
+    let themes = std::mem::replace(&mut settings.themes, themes_here);
+    for theme in themes {
+        if !settings.themes.iter().any(|here| here.is_named(&theme.name)) {
+            settings.themes.push(theme);
+        }
+    }
     // The Settings part leaves the labels to the Labels part (or to an old file's own).
     settings.labels = labels_here.to_vec();
+    if portable {
+        keep_to_its_window(&mut settings, &state.settings);
+    }
     state.settings = settings;
     SettingsTaken {
         count: offered - left_out,
         left_out,
         old_labels,
     }
+}
+
+/// The options that reach past Glint's own window, by their names in a file, which a portable copy doesn't take. The file
+/// is mostly an installed Glint's, and with these on it would take from that one on its own PC, and stay running on
+/// another. So would the switch of Open and Save dialogs, an option with a list of programs beside it, which is taken.
+const OUTSIDE: [&str; 3] = ["quickShortcut", "keepInTray", "startWithWindows"];
+
+/// Leaves [`OUTSIDE`] and the switch of the dialogs in `settings` as they are `here`, where replacing or the file has
+/// changed them.
+fn keep_to_its_window(settings: &mut Settings, here: &Settings) {
+    settings.quick_shortcut.clone_from(&here.quick_shortcut);
+    settings.file_dialogs.on = here.file_dialogs.on;
+    settings.startup.keep_in_tray = here.startup.keep_in_tray;
+    settings.startup.start_with_windows = here.startup.start_with_windows;
 }
 
 /// What taking the Settings part did.
@@ -536,7 +568,7 @@ fn import_labels(
     Some(from_file.took(Part::Labels))
 }
 
-/// The Pinned part, with the names the sidebar shows for the pins.
+/// The Pinned part, with the names the sidebar shows for the pins and which of them are in Quick access.
 fn import_pinned(state: &mut AppState, file: &SettingsFile, replace: bool) -> Took {
     let (pins, left_out): (Vec<Location>, usize) = match file.part_value(Part::Pinned) {
         Some(Value::Array(items)) => {
@@ -557,6 +589,7 @@ fn import_pinned(state: &mut AppState, file: &SettingsFile, replace: bool) -> To
     // Their names in the sidebar come along: a pin this PC has already keeps the name it has here.
     if replace {
         state.pin_names.clear();
+        state.quick_pins.clear();
     }
     if let Some(Value::Object(names)) = file.root.get("pinNames") {
         for (key, name) in names {
@@ -572,10 +605,21 @@ fn import_pinned(state: &mut AppState, file: &SettingsFile, replace: bool) -> To
             }
         }
     }
+    // So does being in Quick access: a pin this PC has already stays in the section it is in here.
+    if let Some(Value::Array(quick)) = file.root.get("quickPins") {
+        for key in quick.iter().filter_map(Value::as_str) {
+            let pin = Location::from_map_key(key).lower_key();
+            if !lower.contains(&pin)
+                && let Some(here) = state.pinned.iter().find(|p| p.lower_key() == pin)
+            {
+                state.quick_pins.insert(here.map_key().into_owned());
+            }
+        }
+    }
     let pinned = &state.pinned;
-    state
-        .pin_names
-        .retain(|key, _| pinned.iter().any(|p| p.map_key() == key.as_str()));
+    let is_pinned = |key: &str| pinned.iter().any(|p| p.map_key() == key);
+    state.pin_names.retain(|key, _| is_pinned(key));
+    state.quick_pins.retain(|key| is_pinned(key));
     Took {
         part: Part::Pinned,
         count: pins.len(),

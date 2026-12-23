@@ -11,7 +11,7 @@ use glint_model::entries::{RawEntry, attr, with_details};
 use glint_model::location::Place;
 use glint_model::marks::{Marks, default_labels};
 use glint_model::paths::{KnownId, RECYCLE_BIN};
-use glint_model::sidebar::SidebarPart;
+use glint_model::sidebar::{SidebarPart, SidebarSection};
 use glint_model::store::AppState;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
@@ -502,7 +502,7 @@ fn copy_and_clear_marks_are_greyed_out_and_say_why_when_nothing_is_known_to_be_m
 fn in_the_other_pane_items_copy_move_and_compare() {
     let _guard = english();
     let mut c = ctx();
-    c.dual = true;
+    c.split = true;
     c.other_folder = Some("Docs".into());
     c.other_selected = vec![file("C:\\y", "alpha.txt", 1, 0)];
     c.other_listing = Some((
@@ -540,7 +540,7 @@ fn in_the_other_pane_items_copy_move_and_compare() {
     ));
     // With nothing to copy into, the commands are greyed out and keep their plain words.
     let mut none = ctx();
-    none.dual = true;
+    none.split = true;
     let menu = item_menu(&[text("alpha.txt")], &none);
     assert_eq!(find(&menu, "Copy to the other pane").map(|e| e.disabled), Some(true));
     assert_eq!(find(&menu, "Move to the other pane").map(|e| e.disabled), Some(true));
@@ -549,7 +549,7 @@ fn in_the_other_pane_items_copy_move_and_compare() {
     assert!(find(&menu, "Open in the other pane").is_some() && find(&menu, "Open side by side").is_none());
     // A file with a namesake in the other pane compares with it, and Ctrl+M is its key when it is the only way.
     let mut namesake = ctx();
-    namesake.dual = true;
+    namesake.split = true;
     namesake.other_listing = Some(("C:\\y".into(), vec![file("C:\\y", "alpha.txt", 1, 0)].into()));
     let menu = item_menu(&[text("alpha.txt")], &namesake);
     assert_eq!(
@@ -608,6 +608,82 @@ fn in_a_folder_windows_keeps_closed_only_folders_open_and_a_note_says_so() {
     );
     assert!(find(&menu, "Open with…").is_none() && find(&menu, "Show more options").is_none());
     assert_eq!(find(&menu, "Cut").map(|e| e.disabled), Some(true));
+}
+
+/// Why what would change `\\nas`'s shared folders is greyed out.
+const ON_NAS: &str = "Shared folders are added, renamed and removed on nas itself";
+
+#[test]
+fn a_share_opens_and_copies_and_only_its_server_changes_it() {
+    let _guard = english();
+    let mut c = ItemCtx {
+        folder: "\\\\nas".into(),
+        split: true,
+        other_folder: Some("b".into()),
+        ..ItemCtx::default()
+    };
+    c.data.labels = default_labels();
+    let menu = item_menu(&[folder("\\\\nas", "photos")], &c);
+    for off in ["Cut", "Rename", "Delete", "Move to “b” in the other pane"] {
+        let row = find(&menu, off).map(|e| (e.disabled, e.why_not.as_deref()));
+        assert_eq!(row, Some((true, Some(ON_NAS))), "{off}");
+    }
+    for on in [
+        "Open",
+        "Open in new tab",
+        "Open in Terminal",
+        "Copy",
+        "Paste into folder",
+        "Copy to “b” in the other pane",
+        "Search here",
+        "Properties",
+    ] {
+        assert_eq!(find(&menu, on).map(|e| e.disabled), Some(false), "{on}");
+    }
+    // Moving it to a folder that is chosen is off too, and copying it there isn't.
+    let send_to = submenu(&menu, "Move or copy to").iter().filter_map(|node| match node {
+        Node::Item(choose) => Some(choose.disabled),
+        _ => None,
+    });
+    assert_eq!(send_to.collect::<Vec<_>>(), [true, false]);
+    // There is no folder over it that could keep its marks.
+    assert!(!has_submenu(&menu, "Marks") && !menu.iter().any(|node| matches!(node, Node::Swatches(_))));
+    assert!(!has_submenu(&menu, "Compress to") && find(&menu, "Rename items in this folder…").is_none());
+    assert_eq!(labels(&menu).last().map(String::as_str), Some("Shared by nas"));
+
+    // What is in a share changes as anywhere else.
+    let menu = item_menu(&[folder("\\\\nas\\photos", "2024")], &c);
+    assert_eq!(find(&menu, "Delete").map(|e| e.disabled), Some(false));
+    assert!(has_submenu(&menu, "Marks") && find(&menu, "Shared by nas").is_none());
+}
+
+#[test]
+fn a_servers_list_of_shares_takes_nothing_new_and_says_why() {
+    let _guard = english();
+    let nas = Location::from_path("\\\\nas");
+    let menu = folder_menu(&nas, true, &shown_folder());
+    for off in ["Paste", "New folder"] {
+        let row = find(&menu, off).map(|e| (e.disabled, e.why_not.as_deref()));
+        assert_eq!(row, Some((true, Some(ON_NAS))), "{off}");
+    }
+    // Windows has no properties for a server.
+    for gone in ["Folder sizes", "Open in Terminal", "Search here", "Properties"] {
+        assert!(find(&menu, gone).is_none(), "{gone}");
+    }
+    assert_eq!(find(&menu, "Select all").map(|e| e.disabled), Some(false));
+    assert_eq!(labels(&menu).last().map(String::as_str), Some("Shared by nas"));
+
+    // In the sidebar it can be a connection's top, whose rows it has like a share's.
+    let c = FolderCtx {
+        remote: Some(Connection {
+            id: "nas".into(),
+            name: "My NAS".into(),
+        }),
+        ..FolderCtx::default()
+    };
+    let menu = folder_menu(&nas, false, &c);
+    assert!(find(&menu, "Edit the connection…").is_some());
+    assert_eq!(find(&menu, "Paste into folder").map(|e| e.disabled), Some(true));
 }
 
 #[test]
@@ -986,6 +1062,39 @@ fn a_pinned_place_takes_the_place_of_the_one_above_or_below_it_in_the_sidebar() 
 }
 
 #[test]
+fn a_pinned_places_menu_puts_it_in_another_section_of_the_sidebar() {
+    let _guard = english();
+    let docs = Location::from_path(DOCS);
+    let rows = ["Move to Quick access", "Move to Pinned", "Move to Network"];
+    let on = |elsewhere: Option<SidebarSection>| {
+        let menu = folder_menu(
+            &docs,
+            false,
+            &FolderCtx {
+                seat: SidebarSeat {
+                    elsewhere,
+                    ..SidebarSeat::default()
+                },
+                ..FolderCtx::default()
+            },
+        );
+        rows.map(|row| find(&menu, row).map(|e| e.run.clone()))
+    };
+    let sections = [
+        SidebarSection::QuickAccess,
+        SidebarSection::Pinned,
+        SidebarSection::Network,
+    ];
+    for (at, section) in sections.into_iter().enumerate() {
+        let mut only = [None, None, None];
+        let place = docs.clone();
+        only[at] = Some(Run::Do(Task::PutPin { place, section }));
+        assert_eq!(on(Some(section)), only);
+    }
+    assert_eq!(on(None), [None, None, None], "it isn't pinned");
+}
+
+#[test]
 fn a_place_glint_put_in_the_sidebar_is_hidden_from_its_own_menu_there() {
     let _guard = english();
     let on = |part: SidebarPart| FolderCtx {
@@ -1176,7 +1285,7 @@ fn every_icon_the_menus_draw_is_in_the_embedded_assets() {
     }
     let _guard = english();
     let mut c = ctx();
-    c.dual = true;
+    c.split = true;
     c.other_folder = Some("Docs".into());
     c.editor_name = "Code".into();
     c.data.openers = vec![
@@ -1728,15 +1837,17 @@ fn open_in_new_tab_opens_a_tab(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn open_side_by_side_turns_on_two_panes(cx: &mut TestAppContext) {
+fn open_side_by_side_tiles_the_folder_in_the_same_tab(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut ui = open(cx, &disk(), "C:\\x");
     ui.select(&[DOCS]);
     ui.open_menu(Some(DOCS), Some(at(100., 10.)), false);
     ui.click("Open side by side");
     ui.frame();
-    let dual = ui.explorer.read_with(&ui.visual, |e, _| e.is_dual());
-    assert!(dual);
+    let shown = ui
+        .explorer
+        .read_with(&ui.visual, |e, _| (e.on_screen().len(), e.lists().len()));
+    assert_eq!(shown, (2, 1), "two panes, and one list of tabs");
 }
 
 #[gpui_kit::test]

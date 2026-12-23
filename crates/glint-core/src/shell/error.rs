@@ -113,6 +113,9 @@ pub enum Error {
     /// The path doesn't start with a drive letter.
     #[error("{}", said(english!("Only a drive with a letter can be ejected"), &[]))]
     NotADrive,
+    /// Glint's own program is on the drive, which Windows can't eject while it runs.
+    #[error("{}", said(english!("Glint is running from this drive. Quit Glint, then eject the drive in File Explorer."), &[]))]
+    RunsFromHere,
     /// The drive was still there after Windows ejected it.
     #[error("{}", said(english!("Windows didn't eject it: something on it may still be open"), &[]))]
     NotEjected,

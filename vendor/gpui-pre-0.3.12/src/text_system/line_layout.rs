@@ -920,26 +920,28 @@ impl LineLayoutCache {
         // Right-to-left text that wraps: the break points come from the text's reading order and
         // every row is laid out (and reordered) as a line of its own. An English paragraph, with or
         // without a few Arabic words, that fits or never gets here, wraps the way it always did.
-        let rtl_base = wrap_width.is_some() && paragraph_reads_right_to_left(&text);
+        // Text that never wraps has its direction too: it is one row, however wide, and needs no second
+        // embedding when it is in one.
+        let rtl_base = paragraph_reads_right_to_left(&text)
+            && (wrap_width.is_some() || !text.starts_with('\u{202B}'));
         let mut rows = None;
         let mut unwrapped_layout = None;
-        if let Some(wrap_width) = wrap_width {
-            if rtl_base {
-                rows = self.layout_rtl_rows(&text, None, font_size, runs, wrap_width, max_lines);
-            } else {
-                let whole = self.layout_line::<&SharedString>(&text, font_size, runs, None);
-                if whole.width > wrap_width && has_rtl_text(&text) {
-                    rows = self.layout_rtl_rows(
-                        &text,
-                        Some(&*whole),
-                        font_size,
-                        runs,
-                        wrap_width,
-                        max_lines,
-                    );
-                }
-                unwrapped_layout = Some(whole);
+        if rtl_base {
+            let room = wrap_width.unwrap_or(Pixels::MAX);
+            rows = self.layout_rtl_rows(&text, None, font_size, runs, room, max_lines);
+        } else if let Some(wrap_width) = wrap_width {
+            let whole = self.layout_line::<&SharedString>(&text, font_size, runs, None);
+            if whole.width > wrap_width && has_rtl_text(&text) {
+                rows = self.layout_rtl_rows(
+                    &text,
+                    Some(&*whole),
+                    font_size,
+                    runs,
+                    wrap_width,
+                    max_lines,
+                );
             }
+            unwrapped_layout = Some(whole);
         }
         let (unwrapped_layout, wrap_boundaries) = match rows {
             Some((layout, boundaries)) => (Arc::new(layout), boundaries),
@@ -1287,20 +1289,26 @@ fn has_rtl_text(text: &str) -> bool {
 }
 
 /// Whether a paragraph's first strong character reads right to left (Unicode's rule for a paragraph
-/// without a direction of its own), so it is set in a right-to-left embedding. Text that has direction
-/// controls of its own is left alone.
+/// without a direction of its own), so it is set in a right-to-left embedding. So is text that is in one
+/// already, for each of its rows to be. Text that begins with another direction control was given its
+/// direction, and is left alone. What a part with a direction of its own holds inside the text (a size in
+/// a sentence, a file's name) says nothing about the rest, as Unicode's rule P2 has it for isolates.
 fn paragraph_reads_right_to_left(text: &str) -> bool {
     if !has_rtl_text(text) {
         return false;
     }
-    if text
-        .chars()
-        .any(|c| matches!(c as u32, 0x202A..=0x202E | 0x2066..=0x2069))
-    {
+    if text.starts_with('\u{202B}') {
+        return text.ends_with('\u{202C}');
+    }
+    if text.starts_with(['\u{202D}', '\u{202E}', '\u{2066}', '\u{2067}', '\u{2068}']) {
         return false;
     }
+    let mut depth = 0usize;
     for c in text.chars() {
         match c as u32 {
+            0x202A | 0x202B | 0x202D | 0x202E | 0x2066..=0x2068 => depth += 1,
+            0x202C | 0x2069 => depth = depth.saturating_sub(1),
+            _ if depth > 0 => {}
             0x200F => return true,
             0x200E => return false,
             _ if c.is_alphabetic() => {

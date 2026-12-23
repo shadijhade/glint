@@ -49,6 +49,9 @@ pub enum Error {
         )
     )]
     Protected(String),
+    /// A share would be moved, or something put beside it, which only its server does. Holds the server.
+    #[error("{}", crate::fsx::only_on_server(.0))]
+    OnlyOnServer(String),
     /// The id names no job, or the job was cleared from the list.
     #[error("{}", crate::said(english!("That job isn't in the queue any more"), &[]))]
     NoJob,
@@ -180,7 +183,8 @@ pub enum JobState {
     Done,
     /// Stopped by the user before it finished.
     Cancelled,
-    /// Nothing was copied, there was no room, or the worker panicked. `errors` says which.
+    /// Nothing was copied or moved (each item failed, or there was no room), or the worker panicked. `errors` says
+    /// which.
     Failed,
 }
 
@@ -217,6 +221,9 @@ pub struct JobView {
     pub bytes_done: u64,
     /// Files read back and found the same as their originals.
     pub verified: u64,
+    /// The items a move has renamed into place, within a drive. None of their files was copied, so they are in no
+    /// other count.
+    pub renamed: u64,
     /// The file being processed, as a path. None when the job isn't at a file.
     pub current: Option<String>,
     /// Bytes a second, lately.
@@ -438,6 +445,7 @@ fn told(job: &Job) -> JobView {
         bytes: view.bytes,
         bytes_done: view.bytes_done,
         verified: view.verified,
+        renamed: view.renamed,
         current: view.current.clone(),
         speed: view.speed,
         started: view.started,

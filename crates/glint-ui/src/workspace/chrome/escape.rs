@@ -3,6 +3,7 @@
 use crate::components::menus;
 use crate::explorer::{self, Explorer};
 use crate::kit::prelude::*;
+use crate::platform::file_dialog;
 use crate::workspace::Workspace;
 
 /// What the window does with an Escape that nothing in it used.
@@ -12,6 +13,8 @@ enum Fallback {
     ClearSearch,
     /// There is nothing left to back out of: the window is minimized, as with its own button.
     Minimize,
+    /// The same in a window that answers a program's dialog, which can't be minimized: the dialog is given up.
+    GiveUp,
 }
 
 impl Fallback {
@@ -31,6 +34,8 @@ impl Fallback {
             .is_some_and(|tab| tab.find.is_some() || !tab.filter.is_empty());
         if searching {
             Some(Self::ClearSearch)
+        } else if file_dialog::is_one(cx) {
+            Some(Self::GiveUp)
         } else {
             window.is_minimizable().then_some(Self::Minimize)
         }
@@ -43,11 +48,15 @@ impl Workspace {
     /// It is a listener on the root, the last place a key comes to, and not a row of `actions::BINDINGS`: a binding runs
     /// before every listener, so it would take the key from the list, the menus and the panels.
     pub(super) fn escape_fallback(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
-        root.on_key_down(cx.listener(|_, event: &KeyDownEvent, window, cx| {
+        root.on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
             match Fallback::of(event, window, cx) {
                 Some(Fallback::ClearSearch) => Self::explorer(cx, Explorer::clear_find),
+                Some(Fallback::GiveUp) => {
+                    this.give_up_dialog(window, cx);
+                }
                 // Safe in a listener, where `ShowWindow` is not: GPUI uses `ShowWindowAsync`, which only posts, so
                 // Windows sends the window nothing before this returns.
+                Some(Fallback::Minimize) if this.close_studio(window, cx) => {}
                 Some(Fallback::Minimize) => window.minimize_window(),
                 None => return,
             }

@@ -1,4 +1,5 @@
-//! The reads the sidebar starts on core's runtime: a folder's subfolders, the saved searches' counts and the tags.
+//! The reads the sidebar starts on core's runtime: a folder's subfolders, the cloud drives, the saved searches' counts
+//! and the tags.
 
 use super::Sidebar;
 use super::rows::{count_key, reads_files};
@@ -15,6 +16,30 @@ impl Sidebar {
             let found = core_bridge::call(reading).await;
             this.update(cx, |this, cx| {
                 if this.tree.finish_read(&path, read, found) {
+                    this.refresh(cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Looks for the cloud drives on this PC, when they are wanted in the sidebar. One look at a time: a folder that
+    /// doesn't answer keeps its thread, and every look in that time would leave one more waiting.
+    pub(super) fn read_clouds(&mut self, cx: &mut Context<Self>) {
+        if self.clouds.reading || !state::settings(cx).clouds.in_sidebar {
+            return;
+        }
+        self.clouds.reading = true;
+        let reading = (self.sources.clouds)();
+        cx.spawn(async move |this, cx| {
+            let found = core_bridge::call(reading).await;
+            this.update(cx, |this, cx| {
+                this.clouds.reading = false;
+                if let Ok(found) = found
+                    && this.clouds.found != found
+                {
+                    this.clouds.found = found;
                     this.refresh(cx);
                 }
             })

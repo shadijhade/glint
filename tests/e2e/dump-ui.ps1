@@ -10,7 +10,7 @@
     ctrl+shift+f      a key chord (Enter, Escape, F2, alt+left...)
     text:hello        types text
     clickat:x,y       clicks a screen point (rclickat: right-click)
-    drag:A>B          drags element A onto element B (sdrag: holding Shift)
+    drag:A>B          drags element A onto element B (cdrag: holding Ctrl; sdrag: holding Shift)
     capture:<file>    saves a picture of the main window as a PNG
     click:Name        clicks the first element called Name (exact); rclick:Name right-clicks; dclick:Name double-clicks
     wait:1.5          waits seconds
@@ -42,10 +42,10 @@ try {
         if ($step -match '^text:(.*)$') { Send-Text $Matches[1] }
         elseif ($step -match '^capture:(.*)$') { Write-Log ('  capture: ' + [GlintE2E.Win]::Capture((Get-MainWindow).Handle, $Matches[1])) }
         elseif ($step -match '^(clickat|rclickat):(\d+),(\d+)$') { Set-Foreground; Invoke-ClickAt ([int]$Matches[2]) ([int]$Matches[3]) -Right:($Matches[1] -eq 'rclickat') }
-        elseif ($step -match '^(drag|sdrag):(.*)>(.*)$') {
+        elseif ($step -match '^(drag|cdrag|sdrag):(.*)>(.*)$') {
             $from = Find-El -Name $Matches[2]; $to = Find-El -Name $Matches[3]
             if (-not $from -or -not $to) { Write-Log '  drag: an element is missing'; continue }
-            Invoke-Drag $from $to -Shift:($Matches[1] -eq 'sdrag')
+            Invoke-Drag $from $to -Ctrl:($step -like 'cdrag:*') -Shift:($step -like 'sdrag:*')
         }
         elseif ($step -match '^wait:(.*)$') { Start-Sleep -Milliseconds ([int]([double]$Matches[1] * 1000)) }
         elseif ($step -match '^(click|rclick|dclick):(.*)$') {

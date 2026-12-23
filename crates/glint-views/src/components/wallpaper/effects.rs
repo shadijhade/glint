@@ -166,6 +166,11 @@ impl Pixels {
         Self::new(image, self.see_through)
     }
 
+    /// Its pixels, blue first.
+    pub(super) fn raw(&self) -> &[u8] {
+        self.image.as_raw()
+    }
+
     /// How bright they are as a whole.
     pub(super) fn tone(&self) -> Option<Tone> {
         Tone::of_bgra(self.image.as_raw())

@@ -62,17 +62,30 @@ impl TextPane {
                     .h(LINE)
                     .w_full()
                     .flex_none()
-                    .when(current, |this| {
-                        this.bg(t.primary.opacity(0.04))
-                            .border_1()
-                            .border_color(t.primary.opacity(0.4))
-                    })
                     .child(left)
                     .child(gutter)
                     .child(right)
+                    .when(current, |this| this.relative().child(Self::outline(vix, block, frame)))
                     .into_any_element()
             }
         }
+    }
+
+    /// The line around the current change, as far as it goes along row `vix`: down both its sides, over its first row and
+    /// under its last. It lies over the row, whose words stay where they are.
+    fn outline(vix: usize, block: Option<usize>, frame: &Frame) -> impl IntoElement + use<> {
+        let goes_on = |at: Option<usize>| {
+            let beside = at.and_then(|at| frame.items.get(at));
+            matches!(beside, Some(Item::Row { block: other, .. }) if *other == block)
+        };
+        div()
+            .absolute()
+            .inset_0()
+            .border_l_1()
+            .border_r_1()
+            .when(!goes_on(vix.checked_sub(1)), Styled::border_t_1)
+            .when(!goes_on(vix.checked_add(1)), Styled::border_b_1)
+            .border_color(frame.t.primary.opacity(0.5))
     }
 
     /// The middle strip of a row, between the two files.

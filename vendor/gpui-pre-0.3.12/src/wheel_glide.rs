@@ -11,6 +11,8 @@
 //! - Anything else that moves the offset (the element clamping it at an end, a drag of the scroll bar, a jump to
 //!   an item) ends the glide where that left it: every step checks the offset is still the one it wrote.
 //! - Steps land on whole device pixels, so hairlines and text stay sharp while they move.
+//! - A list of short rows goes by whole rows and comes to rest on a row's edge ([`wheel_rest`]), its end included
+//!   ([`wheel_end`]): a notch's 100 px left the row at the top cut.
 //! - Fine-grained deltas (a precision touchpad, a free-spinning wheel) are not notches and are applied as they
 //!   come, as before. So is everything when the app asks for reduced motion ([`App::reduce_motion`]).
 //!
@@ -20,7 +22,9 @@
 //! This crate's own tests don't build as published, so the steps are tested from Glint, through
 //! [`wheel_glide_advance`] (glint-ui's `theme::motion` tests).
 
-use crate::{App, EntityId, ListState, Pixels, Point, ScrollDelta, Window, px};
+use crate::{
+    App, EntityId, ListState, Pixels, Point, ScrollDelta, Size, Window, point, px, wheel_screens,
+};
 use std::{
     cell::RefCell,
     collections::HashMap,
@@ -157,10 +161,73 @@ fn on_grid(value: Pixels, scale: f32) -> Pixels {
     px((f32::from(value) * scale).round() / scale)
 }
 
+/// How far `delta` goes over a view of `size`. A wheel that goes by screens ([`crate::WHEEL_SCREEN`]) goes by what the
+/// view shows, less a line to read on from.
+pub(crate) fn over(delta: &ScrollDelta, line: Pixels, size: Size<Pixels>) -> Point<Pixels> {
+    let ScrollDelta::Lines(lines) = delta else {
+        return delta.pixel_delta(line);
+    };
+    let along = |lines: f32, view: Pixels| match wheel_screens(lines) {
+        Some(screens) => (view - line).max(line) * screens,
+        None => line * lines,
+    };
+    point(along(lines.x, size.width), along(lines.y, size.height))
+}
+
+/// Whether a scroll is a wheel notch: whole lines, not a touchpad's or a free-spinning wheel's fine steps.
+pub(crate) fn is_notch(delta: &ScrollDelta) -> bool {
+    // By screens, a third of a notch is what a line is by lines.
+    let whole = |lines: f32| wheel_screens(lines).map_or(lines, |screens| screens * 3.).abs() >= 0.9;
+    matches!(delta, ScrollDelta::Lines(lines) if whole(lines.x) || whole(lines.y))
+}
+
 /// Whether a scroll is a wheel notch that should glide: whole lines, and motion not reduced.
 pub(crate) fn wants(delta: &ScrollDelta, cx: &App) -> bool {
-    !cx.reduce_motion()
-        && matches!(delta, ScrollDelta::Lines(lines) if lines.x.abs().max(lines.y.abs()) >= 0.9)
+    !cx.reduce_motion() && is_notch(delta)
+}
+
+/// Rows as high as this many of a wheel's lines, or lower, are gone by whole: rows of text are. The tiles of a grid are
+/// higher, and are scrolled by a notch's own distance.
+const TALLEST_ROW: f32 = 1.5;
+
+/// How high the rows are that a notch goes by over a list whose items are `height` high: None where they are too high
+/// for it.
+pub(crate) fn whole_rows(height: Pixels, window: &Window) -> Option<Pixels> {
+    (height >= px(1.) && height <= line_height(window) * TALLEST_ROW).then_some(height)
+}
+
+/// Where a notch of `delta` brings the offset `from` of a list whose rows are `row` high: past as many whole rows as
+/// come nearest to `delta`, one at least, and on a row's edge.
+pub fn wheel_rest(from: Pixels, delta: Pixels, row: Pixels) -> Pixels {
+    if delta == px(0.) {
+        return from;
+    }
+    // In f64: the offsets of a very long list are past the whole numbers an f32 can tell apart.
+    let (row, by) = (row.to_f64(), delta.to_f64());
+    let rows = (by / row).abs().round().max(1.).copysign(by);
+    px((((from.to_f64() / row) + rows).round() * row) as f32)
+}
+
+/// The room to leave under the last row of a list, `content` high in all, for its end to be a row's edge as well: with
+/// the last row at the bottom of the view, the one at the top would be cut. Nothing where all of it is in view.
+pub fn wheel_end(content: Pixels, view: Pixels, row: Pixels) -> Pixels {
+    let cut = view % row;
+    // As good as a whole number of rows in view.
+    if content <= view || row - cut < px(0.5) {
+        return px(0.);
+    }
+    cut
+}
+
+/// Where a notch of `delta` brings `from`: on a row's edge in a list of rows `row` high, else on a whole device pixel.
+fn rest(from: Point<Pixels>, delta: Point<Pixels>, row: Option<Pixels>, scale: f32) -> Point<Pixels> {
+    Point {
+        x: from.x + on_grid(delta.x, scale),
+        y: match row {
+            Some(row) => wheel_rest(from.y, delta.y, row),
+            None => from.y + on_grid(delta.y, scale),
+        },
+    }
 }
 
 /// For an element that scrolls itself (the kit's text editor keeps its own offset and bounds): whether a scroll
@@ -184,10 +251,12 @@ pub fn wheel_glide_advance(left: Pixels, elapsed: Option<std::time::Duration>, s
     advance(px(0.), on_grid(left, scale), 1. - (-seconds / TIME_CONSTANT).exp(), scale)
 }
 
-/// Moves `offset` by `delta` over the next frames, redrawing `view` as it goes.
+/// Moves `offset` by `delta` over the next frames, redrawing `view` as it goes. `row` is how high the rows are that it
+/// goes by ([`whole_rows`]).
 pub(crate) fn push(
     offset: &Rc<RefCell<Point<Pixels>>>,
     delta: Point<Pixels>,
+    row: Option<Pixels>,
     view: EntityId,
     window: &mut Window,
     cx: &mut App,
@@ -195,10 +264,6 @@ pub(crate) fn push(
     let key = Rc::as_ptr(offset) as *const () as usize;
     let current = *offset.borrow();
     let scale = window.scale_factor();
-    let delta = Point {
-        x: on_grid(delta.x, scale),
-        y: on_grid(delta.y, scale),
-    };
     let started = GLIDES.with(|glides| {
         let mut glides = glides.borrow_mut();
         match glides.get_mut(&key) {
@@ -217,8 +282,7 @@ pub(crate) fn push(
                 if f32::from(glide.target.y - current.y) * f32::from(delta.y) < 0. {
                     glide.target.y = current.y;
                 }
-                glide.target.x += delta.x;
-                glide.target.y += delta.y;
+                glide.target = rest(glide.target, delta, row, scale);
                 glide.view = view;
                 false
             }
@@ -227,10 +291,7 @@ pub(crate) fn push(
                     key,
                     Glide {
                         offset: Rc::downgrade(offset),
-                        target: Point {
-                            x: current.x + delta.x,
-                            y: current.y + delta.y,
-                        },
+                        target: rest(current, delta, row, scale),
                         written: current,
                         last_step: Instant::now(),
                         view,

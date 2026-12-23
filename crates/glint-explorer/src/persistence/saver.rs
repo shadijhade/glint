@@ -1,10 +1,9 @@
 //! The worker thread that writes the state: debounced, atomic, never on the app's thread.
 
 use super::error::SaveError;
-use super::file::save_to;
+use super::file::StateFile;
 use crate::unheard::{Unheard, unheard};
 use glint_model::store::AppState;
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
@@ -57,11 +56,11 @@ const ASK_AGAIN: Duration = Duration::from_secs(10);
 pub struct Saver {
     to_worker: Sender<Message>,
     /// The state's file, for [`Saver::flush`] to write without the worker.
-    path: Arc<Path>,
+    file: Arc<StateFile>,
 }
 
 impl Saver {
-    /// Starts the worker for `path`. The app says only that its state changed ([`Saver::changed`]): once things
+    /// Starts the worker for `file`. The app says only that its state changed ([`Saver::changed`]): once things
     /// settle, the worker asks for the state on the returned channel, and the app hands it over ([`Saver::write`]).
     /// The state is copied once per save, not once per change: a folder opened changed it (and copied all of it,
     /// the visits, the folders' views, the session) every time. The worker ends when every `Saver` is dropped.
@@ -70,13 +69,15 @@ impl Saver {
     /// on its own thread, so the channel is never closed by the worker as it ends (which would wake the task
     /// waiting on it from the wrong thread).
     #[must_use]
-    pub fn start_asking(path: PathBuf) -> (Saver, async_channel::Sender<Said>, async_channel::Receiver<Said>) {
+    pub fn start_asking(
+        file: impl Into<StateFile>,
+    ) -> (Saver, async_channel::Sender<Said>, async_channel::Receiver<Said>) {
         let (asks, asked) = async_channel::bounded(1);
-        (Self::start_with(path, asks.downgrade()), asks, asked)
+        (Self::start_with(file.into(), asks.downgrade()), asks, asked)
     }
 
-    fn start_with(path: PathBuf, asks: async_channel::WeakSender<Said>) -> Saver {
-        Self::start_on(path, asks, |work| {
+    fn start_with(file: StateFile, asks: async_channel::WeakSender<Said>) -> Saver {
+        Self::start_on(file, asks, |work| {
             std::thread::Builder::new()
                 .name("glint-persist".into())
                 .spawn(work)
@@ -87,18 +88,18 @@ impl Saver {
     /// [`Saver::start_with`], with the worker started by `spawn` (tests hand it one that fails). When the worker can't
     /// start, the app is told on `asks`, as it is of a write that failed.
     pub(super) fn start_on(
-        path: PathBuf,
+        file: impl Into<StateFile>,
         asks: async_channel::WeakSender<Said>,
         spawn: impl FnOnce(Box<dyn FnOnce() + Send>) -> std::io::Result<()>,
     ) -> Saver {
-        let path: Arc<Path> = path.into();
+        let file = Arc::new(file.into());
         let (to_worker, inbox) = mpsc::channel::<Message>();
-        let file = path.clone();
+        let target = file.clone();
         let tell = asks.clone();
         let spawned = spawn(Box::new(move || {
             // Whether the app was told that writing fails: it hears of it once, not at every change while it lasts.
             let told = std::cell::Cell::new(false);
-            let write = |state: &AppState| match save_to(&file, state) {
+            let write = |state: &AppState| match target.save(state) {
                 Ok(()) => told.set(false),
                 // With the channel full (an ask the app hasn't taken yet), the next write that fails says it.
                 Err(why) => {
@@ -181,7 +182,7 @@ impl Saver {
                 None => glint_core::crash::note(format_args!("couldn't start the saving thread: {e}")),
             }
         }
-        Saver { to_worker, path }
+        Saver { to_worker, file }
     }
 
     /// The app's state changed: it's asked for once things settle (see [`Saver::start_asking`]).
@@ -211,7 +212,7 @@ impl Saver {
             },
             Err(mpsc::SendError(unsent)) => {
                 if let Some(state) = unsent.into_state()
-                    && let Err(e) = save_to(&self.path, &state)
+                    && let Err(e) = self.file.save(&state)
                 {
                     glint_core::crash::note(format_args!("couldn't write the state: {e}"));
                 }

@@ -5,13 +5,14 @@ use super::{
     NARROW, Phase, Playback, PlayerView, SEEK_BIG, SEEK_SMALL, SeekBack10, SeekForward10, SeekLeft, SeekRight, ToEnd,
     ToStart, ToggleMute, TogglePlay, VOLUME_STEP, VolumeDown, VolumeLeft, VolumeRight, VolumeUp, wave,
 };
+use crate::components::command_bar::keyed;
 use crate::components::preview::picture::{measuring, release_retired};
 use crate::components::preview::previewer::Previewer;
 use crate::components::preview::room::Room;
 use crate::components::preview::states::middle;
 use crate::components::preview::trouble::{Told, cant_show};
 use crate::kit::prelude::*;
-use crate::{i18n, t, theme};
+use crate::{actions, i18n, t, theme};
 use glint_model::file_types::{kind_of, type_label};
 use gpui_kit::{ClickEvent, MouseButton, MouseMoveEvent, ObjectFit, Pixels, canvas, img};
 use std::cell::Cell;
@@ -24,6 +25,14 @@ impl Previewer for PlayerView {
 
     fn suspend(&mut self, cx: &mut Context<Self>) {
         self.pause(cx);
+    }
+
+    fn seek_by(&mut self, seconds: f64, cx: &mut Context<Self>) -> bool {
+        let plays = matches!(self.phase, Phase::Playing);
+        if plays {
+            self.go_by(seconds, cx);
+        }
+        plays
     }
 }
 
@@ -88,13 +97,13 @@ impl Render for PlayerView {
             .text_color(t.muted_foreground)
             .on_action(cx.listener(|this, _: &TogglePlay, _, cx| this.toggle_play(cx)))
             .on_action(cx.listener(|this, _: &SeekLeft, _, cx| {
-                this.seek_by(if i18n::is_rtl() { SEEK_SMALL } else { -SEEK_SMALL }, cx);
+                this.go_by(if i18n::is_rtl() { SEEK_SMALL } else { -SEEK_SMALL }, cx);
             }))
             .on_action(cx.listener(|this, _: &SeekRight, _, cx| {
-                this.seek_by(if i18n::is_rtl() { -SEEK_SMALL } else { SEEK_SMALL }, cx);
+                this.go_by(if i18n::is_rtl() { -SEEK_SMALL } else { SEEK_SMALL }, cx);
             }))
-            .on_action(cx.listener(|this, _: &SeekBack10, _, cx| this.seek_by(-SEEK_BIG, cx)))
-            .on_action(cx.listener(|this, _: &SeekForward10, _, cx| this.seek_by(SEEK_BIG, cx)))
+            .on_action(cx.listener(|this, _: &SeekBack10, _, cx| this.go_by(-SEEK_BIG, cx)))
+            .on_action(cx.listener(|this, _: &SeekForward10, _, cx| this.go_by(SEEK_BIG, cx)))
             .on_action(cx.listener(|this, _: &VolumeUp, _, cx| this.set_volume(this.volume.level + VOLUME_STEP, cx)))
             .on_action(cx.listener(|this, _: &VolumeDown, _, cx| this.set_volume(this.volume.level - VOLUME_STEP, cx)))
             .on_action(cx.listener(|this, _: &VolumeLeft, _, cx| {
@@ -365,6 +374,7 @@ impl PlayerView {
         } else {
             0.
         };
+        let keys: [&dyn Action; 2] = [&actions::QuickLookSeekLeft, &actions::QuickLookSeekRight];
         slider(
             Slider {
                 id: "player-seek",
@@ -372,6 +382,7 @@ impl PlayerView {
                 focus: &self.seek_focus,
                 context: "Player",
                 name: t!("Seek"),
+                tip: Some(keyed("In Quick Look, {0} and {1} go back and on", &keys)),
                 value: self.time_text(),
                 at: played,
                 fill_color: Some(t.primary),
@@ -397,6 +408,7 @@ impl PlayerView {
                 focus: &self.volume_focus,
                 context: "PlayerVolume",
                 name: t!("Volume"),
+                tip: None,
                 value: t!("{n}%", n = (shown * 100.).round()),
                 at: shown,
                 fill_color: None,
@@ -421,6 +433,8 @@ struct Slider<'a> {
     focus: &'a FocusHandle,
     context: &'static str,
     name: SharedString,
+    /// What its tooltip says.
+    tip: Option<SharedString>,
     value: SharedString,
     /// How far along the track the thumb is, 0 to 1.
     at: f64,
@@ -442,6 +456,7 @@ fn slider(
         focus,
         context,
         name,
+        tip,
         value,
         at,
         fill_color,
@@ -493,6 +508,9 @@ fn slider(
         .track_focus(focus)
         .relative()
         .h(space(6.))
+        .when_some(tip, |slider, tip| {
+            slider.tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
+        })
         .when_some(width, |slider, width| slider.w(width).flex_none())
         .when(width.is_none(), Styled::w_full)
         .cursor_pointer()

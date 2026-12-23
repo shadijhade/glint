@@ -5,7 +5,7 @@
 //!
 //! Each binding is one row. Bindings that do the same thing share a row, such as Space and Esc in Quick Look and the
 //! nine tab keys. There is no core call, so there is no model and no `Source`. The sheet redraws when the settings
-//! change, because the Quick search shortcut comes from them.
+//! change, because the Quick search shortcut comes from them. What is typed in its box leaves the rows it is about.
 
 use crate::actions::{BINDINGS, Binding};
 use crate::kit::label_and_value;
@@ -69,7 +69,16 @@ const TAB_KEYS: &[&str] = &[
     "ctrl-shift-m",
     "f6",
     "ctrl-shift-u",
-    "ctrl-`",
+    "ctrl-shift-g",
+    "ctrl-shift-enter",
+    "ctrl-alt-left",
+    "ctrl-alt-right",
+    "ctrl-alt-up",
+    "ctrl-alt-down",
+    "ctrl-alt-shift-left",
+    "ctrl-alt-shift-right",
+    "ctrl-alt-shift-up",
+    "ctrl-alt-shift-down",
 ];
 
 /// The Workspace keys about the app as a whole, not the folder or the tabs.
@@ -98,57 +107,86 @@ pub fn group_of(binding: &Binding) -> Group {
 /// Rows the sheet shows that no binding carries yet: (section, keys, what, the row to put them before). `before` names
 /// a row by its English text; a row not found goes last. They are in the order they are shown, so inserting each before
 /// the same anchor keeps that order.
-const DOCUMENTED: &[(Group, &str, &str, &str)] = &[
+const DOCUMENTED: &[(Group, &[&str], &str, &str)] = &[
     (
         Group::Files,
-        "A–Z",
+        &["A–Z"],
         glint_model::english!("The next name starting with what's typed"),
         "Rename (several selected: all at once)",
     ),
     (
         Group::Files,
-        "Shift+Alt+↑ / Shift+Alt+↓",
+        &["Shift+Alt+↑", "Shift+Alt+↓"],
         glint_model::english!("Move a section or a pin of the sidebar"),
         "",
     ),
     (
         Group::Tabs,
-        "Shift+drop",
-        glint_model::english!("Move what's dropped (a plain drop copies)"),
-        "The terminal, under the files (it follows the folder shown)",
+        &["Ctrl+drop"],
+        glint_model::english!("Copy what's dropped (a plain drop moves on the same drive)"),
+        "",
+    ),
+    (
+        Group::Tabs,
+        &["Shift+drop"],
+        glint_model::english!("Move what's dropped (a plain drop copies to another drive)"),
+        "",
     ),
     (
         Group::Text,
-        "Enter",
+        &["Enter"],
         glint_model::english!("Search below the folder: names, and inside the files"),
         "Match case, inside files",
     ),
     (
         Group::Text,
-        "↓",
+        &["↓"],
         glint_model::english!("From the search box on to the results"),
         "Match case, inside files",
     ),
     (
         Group::Text,
-        "Tab",
+        &["Tab"],
         glint_model::english!("Take the filters read from plain words"),
         "Match case, inside files",
     ),
     (
         Group::Text,
-        "Esc",
+        &["Esc"],
         glint_model::english!("Clear the search, then minimize the window"),
         "",
     ),
 ];
 
-/// One row of the sheet: the keys (one label, or several set apart by the catalog's slash) and what they do, as the
-/// English text the catalog is keyed by.
+/// One row of the sheet: its keys and what they do, as the English text the catalog is keyed by.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Row {
-    pub keys: String,
+    /// A label for each, "F5" and "Ctrl+R": any of them does it.
+    pub keys: Vec<String>,
     pub what: &'static str,
+}
+
+impl Row {
+    /// Its keys as they are read out, set apart by the catalog's slash: "F5 / Ctrl+R".
+    fn keys_in_words(&self) -> String {
+        i18n::join(&self.keys, i18n::Separator::Slash)
+    }
+
+    /// It is about every one of these words, which are in lower case: what it does has a word that starts with it, in the
+    /// language on screen or in English, or it is one of the keys ("k", "shift") or a part of a combination ("ctrl+s").
+    fn is_about(&self, words: &[String]) -> bool {
+        let (shown, english) = (i18n::translate(self.what).to_lowercase(), self.what.to_lowercase());
+        let starts = |text: &str, word: &str| text.split(|c: char| !c.is_alphanumeric()).any(|w| w.starts_with(word));
+        let keys: Vec<String> = self.keys.iter().map(|label| label.to_lowercase()).collect();
+        words.iter().all(|word| {
+            // Chinese puts no spaces between its words, and Arabic puts the article on them.
+            let said = starts(&english, word) || (shown != english && shown.contains(word.as_str()));
+            let pressed = keys.iter().any(|label| {
+                parts(label).any(|key| key == word) || (word.chars().count() > 1 && label.contains(word.as_str()))
+            });
+            said || pressed
+        })
+    }
 }
 
 /// A GPUI keystroke as the sheet writes it: "ctrl-shift-r" is "Ctrl+Shift+R", "alt-left" is "Alt+←".
@@ -156,12 +194,13 @@ pub struct Row {
 pub fn key_label(keys: &str) -> String {
     let mut rest = keys;
     let mut parts: Vec<String> = Vec::new();
-    // Modifiers come first, in this order, in every binding.
-    for (prefix, name) in [("ctrl-", "Ctrl"), ("shift-", "Shift"), ("alt-", "Alt")] {
-        if let Some(after) = rest.strip_prefix(prefix) {
-            parts.push(name.to_string());
-            rest = after;
-        }
+    // Modifiers come first in every binding, in the order they are said in.
+    while let Some((name, after)) = [("ctrl-", "Ctrl"), ("shift-", "Shift"), ("alt-", "Alt")]
+        .into_iter()
+        .find_map(|(prefix, name)| Some((name, rest.strip_prefix(prefix)?)))
+    {
+        parts.push(name.to_string());
+        rest = after;
     }
     parts.push(key_name(rest));
     parts.join("+")
@@ -195,10 +234,40 @@ fn key_name(key: &str) -> String {
     }
 }
 
-/// The labels of one row's keys, as one string: "Ctrl+1…9" for the nine tab keys, else set apart by the catalog's
-/// slash, "F5 / Ctrl+R".
-fn join_keys(labels: &[String]) -> String {
-    digit_run(labels).unwrap_or_else(|| i18n::join(labels, i18n::Separator::Slash))
+/// The labels of one row's keys as the sheet shows them: "Ctrl+1…9" for the nine tab keys and "Ctrl+Alt+← → ↑ ↓" for the
+/// four arrows, else each of them.
+fn short(labels: Vec<String>) -> Vec<String> {
+    match digit_run(&labels).or_else(|| arrow_run(&labels)) {
+        Some(run) => vec![run],
+        None => labels,
+    }
+}
+
+/// The keys of a combination, one at a time: "Ctrl", "Shift" and "R" of "Ctrl+Shift+R". The plus itself can be the last.
+fn parts(label: &str) -> impl Iterator<Item = &str> {
+    let (rest, plus) = match label.strip_suffix("++") {
+        Some(rest) => (rest, Some("+")),
+        None => (label, None),
+    };
+    rest.split('+').chain(plus)
+}
+
+/// "Ctrl+Alt+←", "Ctrl+Alt+→", … as "Ctrl+Alt+← → ↑ ↓", for three arrows or more. None for any other list.
+fn arrow_run(labels: &[String]) -> Option<String> {
+    if labels.len() < 3 {
+        return None;
+    }
+    let mut stem: Option<&str> = None;
+    let mut arrows = Vec::new();
+    for label in labels {
+        let at = label.find(['←', '→', '↑', '↓'])?;
+        let (before, arrow) = label.split_at(at);
+        if *stem.get_or_insert(before) != before {
+            return None;
+        }
+        arrows.push(arrow);
+    }
+    Some(format!("{}{}", stem?, arrows.join(" ")))
 }
 
 /// "Ctrl+1", "Ctrl+2", … "Ctrl+9" as "Ctrl+1…9". None for any other list.
@@ -259,70 +328,115 @@ pub fn sheet(quick_shortcut: Option<&str>) -> Vec<(Group, Vec<Row>)> {
                 );
             }
             for &(_, keys, what, before) in DOCUMENTED.iter().filter(|(in_group, ..)| *in_group == group) {
-                insert_before(&mut rows, before, vec![keys.to_string()], what);
+                let keys = keys.iter().map(ToString::to_string).collect();
+                insert_before(&mut rows, before, keys, what);
             }
-            let rows = rows
-                .into_iter()
-                .map(|(keys, what)| Row {
-                    keys: join_keys(&keys),
-                    what,
-                })
-                .collect();
-            (group, rows)
+            let rows = rows.into_iter().map(|(keys, what)| Row {
+                keys: short(keys),
+                what,
+            });
+            (group, rows.collect())
         })
         .collect()
 }
 
-/// The sheet. It holds nothing but its subscription: the keys come from [`crate::actions::BINDINGS`] and the settings.
+/// The sections of `sheet` with the rows that `typed` is about: all of them while nothing is typed.
+fn found(sheet: Vec<(Group, Vec<Row>)>, typed: &str) -> Vec<(Group, Vec<Row>)> {
+    let words: Vec<String> = typed.split_whitespace().map(str::to_lowercase).collect();
+    sheet
+        .into_iter()
+        .map(|(group, rows)| (group, rows.into_iter().filter(|row| row.is_about(&words)).collect()))
+        .filter(|(_, rows): &(Group, Vec<Row>)| !rows.is_empty())
+        .collect()
+}
+
+/// The sheet: the keys come from [`crate::actions::BINDINGS`] and the settings, and what is typed in its box picks among
+/// them.
 pub struct Shortcuts {
-    _redraw_with_settings: Subscription,
+    typed: Entity<InputState>,
+    _subscriptions: [Subscription; 3],
 }
 
 impl Shortcuts {
     /// A sheet that redraws when the settings change (the Quick search key can be turned off).
-    pub fn new(cx: &mut Context<Self>) -> Self {
-        let redraw = cx.observe_global::<state::UiState>(|_, cx| cx.notify());
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let typed = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Find a shortcut")));
+
+        let subscriptions = [
+            cx.observe_global::<state::UiState>(|_, cx| cx.notify()),
+            escape_clears(&typed, cx),
+            cx.subscribe(&typed, |_, _, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    cx.notify();
+                }
+            }),
+        ];
         Self {
-            _redraw_with_settings: redraw,
+            typed,
+            _subscriptions: subscriptions,
         }
     }
 }
 
-/// A key, drawn as a key cap. Its text is kept left to right, so "Ctrl+Shift+R" reads the same in Arabic.
-fn key_cap(keys: &str, t: &theme::Tokens) -> Div {
-    div()
+/// One key, drawn as the cap of a key.
+fn key_cap(key: &str, t: &theme::Tokens) -> Div {
+    row()
         .flex_none()
+        .justify_center()
+        .h(space(5.5))
+        .min_w(space(5.5))
         .px(space(1.5))
-        .py(space(0.5))
         .rounded(theme::size::RADIUS_SM)
         .border_1()
+        .border_b_2()
         .border_color(t.border)
-        .bg(t.muted)
+        .bg(t.muted.opacity(0.5))
         .text_size(theme::size::XS)
         .text_color(t.foreground)
-        .child(isolate(keys.to_string()))
+        .child(key.to_string())
 }
 
-/// One binding's row: its keys in a column that hugs the text, then what it does.
+/// Keys pressed together. They stand left to right in Arabic too, as "Ctrl+Shift+R" is said.
+fn combination(label: &str, t: &theme::Tokens) -> Div {
+    row()
+        .flex_none()
+        .gap(space(1.))
+        .children(parts(label).map(|key| key_cap(key, t)))
+}
+
+/// One binding's row: what it does, and its keys at the end.
 fn sheet_row(group: Group, index: usize, row: &Row, t: &theme::Tokens) -> impl IntoElement {
     let what = i18n::translate(row.what);
-    let label = label_and_value(&row.keys, &what);
+    let label = label_and_value(&row.keys_in_words(), &what);
+    let mut keys = row_start()
+        .flex_none()
+        .max_w(relative(0.62))
+        .flex_wrap()
+        .pack_end()
+        .gap_x(space(2.))
+        .gap_y(space(1.));
+    for (n, combo) in row.keys.iter().enumerate() {
+        keys = keys
+            .children((n > 0).then(|| {
+                div()
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    .child("/")
+            }))
+            .child(combination(combo, t));
+    }
     row_start()
         .id(("shortcut-row", group as usize * 64 + index))
         .role(Role::Group)
         .aria_label(label)
         .test_support()
         .items_center()
-        .gap(space(3.))
+        .gap(space(4.))
+        .py(space(1.25))
         .text_size(theme::size::SM)
-        .child(
-            row_start()
-                .w(space(36.))
-                .flex_none()
-                .justify_end()
-                .child(key_cap(&row.keys, t)),
-        )
-        .child(div().flex_1().min_w_0().text_color(t.muted_foreground).child(what))
+        .when(index > 0, |row| row.border_t_1().border_color(t.border.opacity(0.5)))
+        .child(div().flex_1().min_w_0().text_color(t.foreground).child(what))
+        .child(keys)
 }
 
 /// One section: its heading, then its rows.
@@ -333,7 +447,7 @@ fn sheet_section(group: Group, rows: &[Row], t: &theme::Tokens) -> impl IntoElem
         .role(Role::Group)
         .aria_label(title.clone())
         .test_support()
-        .gap(space(2.))
+        .gap(space(1.))
         .child(
             div()
                 .text_size(theme::size::XS)
@@ -341,11 +455,7 @@ fn sheet_section(group: Group, rows: &[Row], t: &theme::Tokens) -> impl IntoElem
                 .text_color(t.muted_foreground)
                 .child(title),
         )
-        .child(
-            col()
-                .gap(space(1.5))
-                .children(rows.iter().enumerate().map(|(i, row)| sheet_row(group, i, row, t))),
-        )
+        .children(rows.iter().enumerate().map(|(i, row)| sheet_row(group, i, row, t)))
 }
 
 /// A column of sections, with space between them.
@@ -353,30 +463,40 @@ fn sheet_column(groups: &[(Group, Vec<Row>)], t: &theme::Tokens) -> Div {
     col()
         .flex_1()
         .min_w_0()
-        .gap(space(5.))
+        .gap(space(6.))
         .children(groups.iter().map(|(group, rows)| sheet_section(*group, rows, t)))
 }
 
 impl Render for Shortcuts {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
+        let rem = window.rem_size();
         let quick = state::settings(cx).quick_shortcut.clone();
+        let typed = self.typed.read(cx).value();
         // Two columns: Files down the left with Quick Look under it, and the rest on the right.
-        let (left, right): (Vec<_>, Vec<_>) = sheet(quick.as_deref())
+        let (left, right): (Vec<_>, Vec<_>) = found(sheet(quick.as_deref()), &typed)
             .into_iter()
             .partition(|(group, _)| matches!(group, Group::Files | Group::QuickLook));
+        let nothing = (left.is_empty() && right.is_empty()).then(|| {
+            div()
+                .py(space(10.))
+                .text_center()
+                .text_color(t.muted_foreground)
+                .child(t!("No shortcut has “{words}” in it", words = typed.trim()))
+        });
+        // What is found stands in one column when it is all of one: half a sheet with nothing in it reads as a fault.
+        let columns = [left, right]
+            .into_iter()
+            .filter(|column| !column.is_empty())
+            .map(|column| sheet_column(&column, &t));
 
         let body = div()
             .id("shortcuts-body")
-            .max_h(space(160.))
+            // The sheet keeps its height while its rows are searched, so nothing jumps.
+            .h((window.viewport_size().height * 0.85 - rem * 8.).min(rem * 40.))
             .overflow_y_scrollbar()
-            .child(
-                row_start()
-                    .items_start()
-                    .gap(space(6.))
-                    .child(sheet_column(&left, &t))
-                    .child(sheet_column(&right, &t)),
-            );
+            .child(row_start().items_start().gap(space(10.)).pe(3.).children(columns))
+            .children(nothing);
 
         col()
             .id("shortcuts")
@@ -389,10 +509,25 @@ impl Render for Shortcuts {
             .pt(space(1.))
             .gap(space(4.))
             .child(
-                div()
-                    .text_size(theme::size::XS)
-                    .text_color(t.muted_foreground)
-                    .child(t!("F1 or Ctrl+/ shows this sheet from anywhere in Glint")),
+                row_start()
+                    .gap(space(4.))
+                    .child(
+                        div().w(space(72.)).flex_none().child(
+                            Input::new(&self.typed)
+                                .prefix(icon(IconName::Search).size_4().text_color(t.muted_foreground))
+                                .cleanable(true)
+                                .aria_label(t!("Find a shortcut")),
+                        ),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_size(theme::size::XS)
+                            .text_color(t.muted_foreground)
+                            .text_end()
+                            .child(t!("F1 or Ctrl+/ shows this sheet from anywhere in Glint")),
+                    ),
             )
             .child(body)
     }
@@ -400,8 +535,11 @@ impl Render for Shortcuts {
 
 /// Opens the sheet in `window`: from F1, Ctrl+/ or the `ShowShortcuts` action.
 pub fn open(window: &mut Window, cx: &mut App) {
-    let view = cx.new(Shortcuts::new);
-    super::show(window, cx, t!("Keyboard shortcuts"), px(880.), view);
+    let view = cx.new(|cx| Shortcuts::new(window, cx));
+    let typed = view.read(cx).typed.clone();
+    let width = (window.viewport_size().width * 0.92).min(window.rem_size() * 60.);
+    super::show(window, cx, t!("Keyboard shortcuts"), width, view);
+    typed.update(cx, |input, cx| input.focus(window, cx));
 }
 
 #[cfg(test)]
@@ -441,6 +579,7 @@ mod tests {
         assert_eq!(key_label("shift-delete"), "Shift+Delete");
         assert_eq!(key_label("f2"), "F2");
         assert_eq!(key_label("ctrl-shift-2"), "Ctrl+Shift+2");
+        assert_eq!(key_label("ctrl-alt-shift-left"), "Ctrl+Alt+Shift+←");
     }
 
     #[test]
@@ -448,11 +587,63 @@ mod tests {
         let tabs = rows_of(None, Group::Tabs);
         let run: Vec<_> = tabs.iter().filter(|row| row.what == "Go to a tab").collect();
         assert_eq!(run.len(), 1, "one row for the nine keys");
-        assert_eq!(run[0].keys, "Ctrl+1…9");
-        assert_eq!(
-            join_keys(&["Ctrl+1".into(), "Ctrl+3".into(), "Ctrl+4".into()]),
-            "Ctrl+1 / Ctrl+3 / Ctrl+4"
-        );
+        assert_eq!(run[0].keys, ["Ctrl+1…9"]);
+        let apart = ["Ctrl+1", "Ctrl+3", "Ctrl+4"].map(String::from).to_vec();
+        assert_eq!(short(apart.clone()), apart);
+    }
+
+    #[test]
+    fn the_four_arrows_share_a_label() {
+        let tabs = rows_of(None, Group::Tabs);
+        let row = |what: &str| tabs.iter().find(|row| row.what == what).map(|row| row.keys.clone());
+        assert_eq!(row("The pane on that side").unwrap_or_default(), ["Ctrl+Alt+← → ↑ ↓"]);
+        // Two are written out, and so are arrows with other keys before them.
+        let two = ["Alt+←", "Alt+→"].map(String::from).to_vec();
+        assert_eq!(short(two.clone()), two);
+        let mixed = ["Alt+←", "Ctrl+→", "Alt+↑"].map(String::from).to_vec();
+        assert_eq!(short(mixed.clone()), mixed);
+    }
+
+    #[test]
+    fn a_combination_is_drawn_key_by_key() {
+        let keys = |label: &'static str| parts(label).collect::<Vec<_>>();
+        assert_eq!(keys("Ctrl+Shift+R"), ["Ctrl", "Shift", "R"]);
+        assert_eq!(keys("F5"), ["F5"]);
+        assert_eq!(keys("Ctrl+-"), ["Ctrl", "-"]);
+        assert_eq!(keys("Ctrl++"), ["Ctrl", "+"]);
+        assert_eq!(keys("Ctrl+Alt+← → ↑ ↓"), ["Ctrl", "Alt", "← → ↑ ↓"]);
+    }
+
+    #[test]
+    fn a_shortcut_is_found_by_what_it_does_and_by_its_keys() {
+        let whats = |typed: &str| -> Vec<&'static str> {
+            let rows = found(sheet(None), typed).into_iter().flat_map(|(_, rows)| rows);
+            rows.map(|row| row.what).collect()
+        };
+        assert_eq!(whats("hidden"), ["Hidden items"]);
+        assert_eq!(whats("F2"), ["Rename (several selected: all at once)"]);
+        assert!(whats("ctrl+shift+r").contains(&"Rename several, with find and replace"));
+        assert!(whats("ctrl shift r").contains(&"Rename several, with find and replace"));
+        // One letter is a key, or the start of a word: not any letter in one.
+        assert!(whats("k").iter().all(|what| !what.contains("Back")));
+        assert_eq!(found(sheet(None), "  "), sheet(None));
+        assert_eq!(whats("zzzz"), [""; 0]);
+    }
+
+    /// The sheet is read in the language on screen, so that is what is typed as well.
+    #[test]
+    fn a_shortcut_is_found_in_the_language_on_screen() {
+        use glint_model::i18n::{Language, speaking};
+        for language in [Language::De, Language::ZhHans, Language::Ar] {
+            speaking(language, || {
+                let shown = i18n::translate("New folder");
+                let rows: Vec<_> = found(sheet(None), &shown)
+                    .into_iter()
+                    .flat_map(|(_, rows)| rows)
+                    .collect();
+                assert!(rows.iter().any(|row| row.what == "New folder"), "{language:?}: {shown}");
+            });
+        }
     }
 
     /// Keys that each do the same are set apart by the catalog's slash, which the pseudo-language brackets: a screen
@@ -460,8 +651,11 @@ mod tests {
     #[test]
     fn keys_that_do_the_same_are_set_apart_by_the_catalogs_slash() {
         use glint_model::i18n::{Language, speaking};
-        let keys = speaking(Language::Pseudo, || join_keys(&["F5".into(), "Ctrl+R".into()]));
-        assert_eq!(keys, "[F5 / Ctrl+R ·]");
+        let row = Row {
+            keys: vec!["F5".into(), "Ctrl+R".into()],
+            what: "Refresh",
+        };
+        assert_eq!(speaking(Language::Pseudo, || row.keys_in_words()), "[F5 / Ctrl+R ·]");
     }
 
     #[test]
@@ -470,7 +664,7 @@ mod tests {
         let whats: Vec<_> = tabs.iter().map(|row| row.what).collect();
         let at = whats.iter().position(|what| *what == "New window on the folder shown");
         let row = at.map(|at| &tabs[at]);
-        assert_eq!(row.map(|row| row.keys.as_str()), Some("Ctrl+N"));
+        assert_eq!(row.map(Row::keys_in_words).as_deref(), Some("Ctrl+N"));
         // After Close the tab and before Reopen, where the bindings list it.
         let of = |text: &str| whats.iter().position(|what| *what == text).unwrap_or(usize::MAX);
         assert!(of("Close the tab") < at.unwrap_or(usize::MAX));
@@ -503,9 +697,9 @@ mod tests {
         assert_eq!(groups, Group::ALL);
         // Files starts with Enter; Text starts with the search box's keys.
         let files = rows_of(None, Group::Files);
-        assert_eq!(files[0].keys, "Enter");
+        assert_eq!(files[0].keys, ["Enter"]);
         assert_eq!(files[0].what, "Open");
-        let text: Vec<_> = rows_of(None, Group::Text).into_iter().map(|row| row.keys).collect();
+        let text: Vec<_> = rows_of(None, Group::Text).iter().map(Row::keys_in_words).collect();
         assert_eq!(&text[..4], ["Enter", "↓", "Tab", "Alt+C"]);
         assert_eq!(text.last().map(String::as_str), Some("Esc"));
     }
@@ -517,7 +711,7 @@ mod tests {
             .iter()
             .position(|row| row.what == "Quick search, from any app")
             .expect("the quick search row");
-        assert_eq!(anywhere[quick].keys, "Ctrl+Alt+F");
+        assert_eq!(anywhere[quick].keys, ["Ctrl+Alt+F"]);
         assert_eq!(anywhere[quick + 1].what, "Settings");
         assert!(
             !rows_of(None, Group::Anywhere)
@@ -533,7 +727,7 @@ mod tests {
                 .into_iter()
                 .map(|(_, row)| row)
                 .find(|row| row.what == what)
-                .map(|row| row.keys)
+                .map(|row| row.keys_in_words())
         };
         assert_eq!(row("Type a path").as_deref(), Some("Ctrl+L / Alt+D / F4"));
         assert_eq!(
@@ -556,7 +750,7 @@ mod tests {
         let ups: Vec<_> = all_rows(None)
             .into_iter()
             .filter(|(_, row)| row.what == "Up")
-            .map(|(_, row)| row.keys)
+            .map(|(_, row)| row.keys_in_words())
             .collect();
         assert_eq!(ups, ["Alt+↑ / Ctrl+Backspace"]);
     }
@@ -568,7 +762,7 @@ mod tests {
             .map(|(_, row)| row)
             .find(|row| row.what == "This sheet")
             .expect("the sheet's own row");
-        assert_eq!(row.keys, "F1 / Ctrl+/");
+        assert_eq!(row.keys, ["F1", "Ctrl+/"]);
     }
 
     #[gpui_kit::test]
@@ -607,6 +801,32 @@ mod tests {
         // Turned off in the settings, the open sheet loses the row without being reopened.
         visual.update(|_, cx| state::update(cx, |settings| settings.quick_shortcut = None));
         assert!(!has(&mut visual, "Ctrl+Alt+F: Quick search, from any app"));
+    }
+
+    #[gpui_kit::test]
+    fn typing_leaves_the_rows_it_is_about_and_escape_brings_the_others_back(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut visual = window(cx);
+        testing::set_rtl(false);
+        visual.update(open);
+        visual.run_until_parked();
+        let (rename, back) = ("F2: Rename (several selected: all at once)", "Alt+←: Back");
+        assert!(has(&mut visual, rename) && has(&mut visual, back));
+        // The keyboard is in the box from the start.
+        visual.simulate_input("rename");
+        visual.run_until_parked();
+        assert!(has(&mut visual, rename) && !has(&mut visual, back));
+        assert_eq!(
+            role_of(&mut visual, "Tabs and panes"),
+            None,
+            "a section with no row goes"
+        );
+        visual.update(|window, cx| {
+            window.press("escape", cx);
+        });
+        visual.run_until_parked();
+        assert!(has(&mut visual, back), "Escape clears the box first");
+        visual.update(|window, cx| assert!(window.has_active_dialog(cx)));
     }
 
     #[gpui_kit::test]

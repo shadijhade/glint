@@ -5,7 +5,8 @@
 //! copies, worded and ordered the same.
 
 use crate::components::file_list::asks::add_gallery_folder;
-use crate::components::file_list::{calm, no_differences_note, nothing_found_hint};
+use crate::components::file_list::calm::{self, LeftOut};
+use crate::components::file_list::{no_differences_note, nothing_found_hint};
 use crate::explorer::{Explorer, FindError, NotSearched, TabId, Wider};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
@@ -48,6 +49,8 @@ pub(super) enum Empty {
         skipped: Vec<NotSearched>,
         show_hidden: bool,
     },
+    /// Only what a program's dialog doesn't ask for.
+    LeftOut(LeftOut),
     /// The Gallery has no photos or videos.
     Gallery,
     /// Recent has nothing; `off` when Windows is set not to keep recently opened items.
@@ -159,6 +162,7 @@ pub(super) fn view(empty: &Empty, tab: TabId, cx: &App) -> impl IntoElement {
                 show_hidden: *show_hidden,
             },
         ),
+        Empty::LeftOut(left_out) => left_out.message(centered, t),
         Empty::Gallery => gallery_empty(centered, t, tab),
         Empty::Recent { off } => recent_empty(centered, t, *off),
         Empty::NoMatch { filter, bin } => no_match(centered, t, tab, filter, *bin),

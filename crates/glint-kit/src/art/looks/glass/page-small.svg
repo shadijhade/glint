@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<defs>
+<linearGradient id="f" gradientUnits="userSpaceOnUse" x1="0" y1="3" x2="0" y2="45"><stop offset="0" stop-color="@COLOR"/><stop offset=".45" stop-color="@DEEP"/><stop offset=".75" stop-color="@DEEP"/><stop offset="1" stop-color="@LIGHT"/></linearGradient>
+<linearGradient id="t" gradientUnits="userSpaceOnUse" x1="8" y1="0" x2="30" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity=".38"/></linearGradient>
+<clipPath id="c"><path d="M8 7.2C8 4.4 9.4 3 12.2 3H28.6L40 14.4V40.8C40 43.6 38.6 45 35.8 45H12.2C9.4 45 8 43.6 8 40.8Z"/></clipPath>
+</defs>
+<g clip-path="url(#c)">
+<path d="M8 7.2C8 4.4 9.4 3 12.2 3H28.6L40 14.4V40.8C40 43.6 38.6 45 35.8 45H12.2C9.4 45 8 43.6 8 40.8Z" fill="url(#f)"/>
+<path d="M8 3H29.33V5.67H8Z" fill="url(#t)"/>
+<path d="M29.33 3V13.67H40V3Z" fill="@DARK"/>
+<g transform="translate(8 10.667) scale(1.3333)" fill="none" stroke="@DARK" color="@DARK" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" opacity=".3">@MARK</g>
+</g>
+<g transform="translate(8 10.667) scale(1.3333)" fill="none" stroke="#fff" color="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">@MARK</g>
+</svg>

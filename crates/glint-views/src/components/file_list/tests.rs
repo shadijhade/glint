@@ -3,11 +3,12 @@
 
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, inside_event, inside_match, path_with_unit};
-use crate::explorer::{ClipboardMode, ExplorerEvent, NavOptions, OpenHow, Request, ViewMode};
+use crate::explorer::{Choosing, ClipboardMode, ExplorerEvent, NavOptions, OpenHow, Request, ViewMode};
 use crate::testing::allocations::allocations_of;
 use crate::testing::{self, under};
 use glint_model::columns::ColumnId;
 use glint_model::entries::{RawEntry, SortKey, attr, with_details};
+use glint_model::file_dialog::FileKind;
 use glint_model::groups::GroupBy;
 use glint_model::num::nearest_f64;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
@@ -179,6 +180,15 @@ impl Ui {
         testing::role_of(&mut self.visual, label)
     }
 
+    /// What a screen reader says of what `label` names, after its name.
+    fn described(&mut self, label: &str) -> Option<String> {
+        self.visual.update(|window, cx| {
+            window.render_frame(cx);
+            let element = window.try_find_by_label(label)?;
+            element.description().map(str::to_owned)
+        })
+    }
+
     fn events(&self) -> Vec<FileListEvent> {
         self.events.borrow().clone()
     }
@@ -330,6 +340,23 @@ fn ctrl_space_toggles_the_focused_item_and_escape_clears(cx: &mut TestAppContext
     assert_eq!(ui.selected(), ["alpha.txt"]);
     ui.press("escape");
     assert_eq!(ui.selected(), Vec::<String>::new());
+}
+
+#[gpui_kit::test]
+fn escape_leaves_what_is_chosen_for_a_programs_dialog(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    let explorer = ui.explorer.clone();
+    ui.visual.update(|_, cx| {
+        explorer.update(cx, |e, cx| e.set_choosing(Choosing::Files(FileKind::default()), cx));
+    });
+    ui.frame();
+    ui.click(1);
+    let chosen = ui.selected();
+    assert_eq!(chosen.len(), 1);
+    // It is for the window, which cancels the dialog.
+    assert!(glint_kit::testing::passes_on(&mut ui.visual, "escape"));
+    assert_eq!(ui.selected(), chosen);
 }
 
 #[gpui_kit::test]
@@ -619,6 +646,50 @@ fn a_folder_of_only_hidden_items_offers_to_show_them(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn beside_a_programs_dialog_a_folder_says_what_it_leaves_out(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = FakeDisk::new();
+    disk.folder("C:\\h", vec![file("C:\\h", "a.txt", 1, 0), hidden("C:\\h", "b.png")]);
+    let mut ui = open(cx, &disk, "C:\\h");
+    let explorer = ui.explorer.clone();
+    let act = |ui: &mut Ui, change: &dyn Fn(&mut Explorer, &mut Context<Explorer>)| {
+        ui.visual.update(|_, cx| explorer.update(cx, |e, cx| change(e, cx)));
+        ui.frame();
+    };
+    let pictures = FileKind::typed("*.png").expect("a pattern");
+    act(&mut ui, &|e, cx| e.set_choosing(Choosing::Files(pictures.clone()), cx));
+    assert_eq!(ui.role_of("No files of this kind"), Some(Role::Status));
+    let asked = Rc::new(Cell::new(0));
+    let heard = asked.clone();
+    ui.visual.update(|_, cx| {
+        cx.subscribe(&explorer, move |_, event: &ExplorerEvent, _| {
+            if matches!(event, ExplorerEvent::Request(Request::EveryKind)) {
+                heard.set(heard.get() + 1);
+            }
+        })
+        .detach();
+    });
+    ui.visual.update(|window, cx| window.click("show-every-file", cx));
+    ui.frame();
+    assert_eq!(asked.get(), 1);
+    // Files are no way to a folder, so there is nothing to press.
+    act(&mut ui, &|e, cx| e.set_choosing(Choosing::Folder, cx));
+    assert_eq!(ui.role_of("No folders here"), Some(Role::Status));
+    assert_eq!(ui.role_of("Show every file"), None);
+    // Words that match nothing say that, and an empty folder is empty.
+    act(&mut ui, &|e, cx| e.set_filter("zz", None, cx));
+    assert_eq!(ui.role_of("No folders here"), None);
+    assert_eq!(ui.role_of("Nothing in this folder matches “zz”."), Some(Role::Status));
+    disk.folder("C:\\e", vec![]);
+    act(&mut ui, &|e, cx| {
+        e.navigate(Location::parse("C:\\e"), NavOptions::default(), cx);
+    });
+    until(&mut ui, "the empty folder", |ui| {
+        ui.role_of("This folder is empty").is_some()
+    });
+}
+
+#[gpui_kit::test]
 fn a_folder_windows_keeps_closed_says_why_and_offers_to_get_access(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let disk = FakeDisk::new();
@@ -700,6 +771,68 @@ fn a_share_that_wants_a_password_offers_a_sign_in_right_there(cx: &mut TestAppCo
         }
     }
     assert_eq!(ui.labels(), ["beach.jpg"]);
+}
+
+#[gpui_kit::test]
+fn a_server_that_wants_a_password_is_signed_in_to_for_all_it_shares(cx: &mut TestAppContext) {
+    use glint_core::remote::smb::Trouble;
+    let _guard = testing::lock();
+    let disk = FakeDisk::new();
+    let server = "\\\\nas-alone-for-glint";
+    disk.refuse_share(server, Trouble::SignIn);
+    let mut ui = open(cx, &disk, server);
+    // It names no share: it is the server that is signed in to.
+    assert_eq!(
+        ui.described("Sign in to nas-alone-for-glint").as_deref(),
+        Some(
+            "nas-alone-for-glint wants a user name and password. Glint keeps them in Windows Credential Manager and signs in by itself from then on."
+        )
+    );
+    ui.visual
+        .update(|window, cx| window.click("file-list-share-sign-in", cx));
+    ui.frame();
+    assert!(
+        matches!(ui.events.borrow().last(), Some(FileListEvent::SignInToShare { path }) if path == server),
+        "{:?}",
+        ui.events.borrow()
+    );
+    disk.refuse_share(server, Trouble::Asleep { wakeable: false });
+    ui.explorer.update(&mut ui.visual, |e, cx| e.reload(None, cx).detach());
+    ui.frame();
+    assert_eq!(
+        ui.described("nas-alone-for-glint isn't answering").as_deref(),
+        Some("It may be asleep, switched off, or on another network. What it shares shows as soon as it answers.")
+    );
+}
+
+/// A connection from another PC's settings has its user name and no password: that is said, not that the password was
+/// refused. A portable copy, which keeps a password until its person signs out of Windows, says so where it asks for one.
+#[gpui_kit::test]
+fn a_share_without_a_password_on_this_pc_asks_for_it(cx: &mut TestAppContext) {
+    use glint_core::remote::smb::Trouble;
+    let _guard = testing::lock();
+    let disk = FakeDisk::new();
+    let share = "\\\\nas\\photos";
+    disk.refuse_share(share, Trouble::NoPassword);
+    let mut ui = open(cx, &disk, share);
+    assert_eq!(
+        ui.described("Sign in to nas").as_deref(),
+        Some("Glint knows your user name for “photos”, but no password is kept on this PC. Type it to sign in.")
+    );
+    assert_eq!(ui.role_of("Sign in…"), Some(Role::Button));
+    let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
+    for trouble in [Trouble::NoPassword, Trouble::SignIn] {
+        disk.refuse_share(share, trouble);
+        ui.explorer.update(&mut ui.visual, |e, cx| e.reload(None, cx).detach());
+        ui.frame();
+        assert_eq!(
+            ui.described("Sign in to nas").as_deref(),
+            Some(
+                "nas wants a user name and password for “photos”. A portable Glint keeps the password until you sign out of Windows, and never in its folder."
+            ),
+            "{trouble:?}"
+        );
+    }
 }
 
 #[gpui_kit::test]
@@ -1019,15 +1152,50 @@ fn a_narrow_list_leaves_columns_out_as_the_web_did(cx: &mut TestAppContext) {
         ui.visual
             .update(|window, _| window.try_find("file-list-sort-Type").is_some())
     );
-    ui.visual.simulate_resize(size(px(400.), px(700.)));
+    ui.visual.simulate_resize(size(px(290.), px(700.)));
     ui.frame();
     ui.frame();
-    // 400 px is 25rem: names and sizes only.
+    // 290 px is 18rem: names and sizes only.
     ui.visual.update(|window, _| {
         assert!(window.try_find("file-list-sort-Type").is_none());
         assert!(window.try_find("file-list-sort-Modified").is_none());
         assert!(window.try_find("file-list-sort-Size").is_some());
     });
+}
+
+/// The first frame that draws the list in less room has the columns that fit it. It is not drawn once with the
+/// columns it had, and the names squeezed out between them.
+#[gpui_kit::test]
+fn a_list_given_less_room_at_once_has_the_columns_for_it_in_its_first_frame(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    // The columns of the frame drawn last, after the name's.
+    let columns = |ui: &Ui| {
+        ui.list.read_with(&ui.visual, |list, _| {
+            let column = |track: &Track| match track {
+                Track::Column { id, .. } => Some(*id),
+                _ => None,
+            };
+            list.frame.tracks.iter().filter_map(column).collect::<Vec<_>>()
+        })
+    };
+    ui.frame();
+    let all = columns(&ui);
+    assert!(
+        all.contains(&ColumnId::Modified) && all.contains(&ColumnId::Type),
+        "{all:?}"
+    );
+    // The resize draws one frame: no other is asked for here.
+    ui.visual.simulate_resize(size(px(290.), px(700.)));
+    assert_eq!(columns(&ui), [ColumnId::Size]);
+    // Issue #68: with a little more, the date is there without its time rather than not at all.
+    ui.visual.simulate_resize(size(px(400.), px(700.)));
+    assert_eq!(columns(&ui), [ColumnId::Modified, ColumnId::Size]);
+    let dates = ui.list.read_with(&ui.visual, |list, _| list.frame.dates);
+    assert_eq!(dates, layout::Dates::Short);
+    // With its room back, so are they.
+    ui.visual.simulate_resize(size(px(1000.), px(700.)));
+    assert_eq!(columns(&ui), all);
 }
 
 /// `C:\big` with this many files, named so they sort in order.
@@ -1515,7 +1683,7 @@ fn the_recycle_bin_says_where_each_item_was_deleted_from(cx: &mut TestAppContext
 }
 
 use crate::components::file_grid::thumbnail::{Ask, Fut, ThumbSource};
-use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent, Offer};
+use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent, DropPlace, Offer};
 use gpui_kit::MouseButton;
 
 impl Ui {
@@ -2030,13 +2198,7 @@ impl Ui {
     }
 
     /// Files come over `at`, and what the list answered.
-    fn over(
-        &mut self,
-        answers: &DropAnswers,
-        paths: &[impl AsRef<Path>],
-        at: Point<Pixels>,
-        effect: DropEffect,
-    ) -> Answer {
+    fn over(&mut self, answers: &DropAnswers, paths: &[impl AsRef<Path>], at: Point<Pixels>) -> Answer {
         let paths: Vec<PathBuf> = paths.iter().map(|path| path.as_ref().to_path_buf()).collect();
         // Each drag starts anew: GPUI keeps the files of the first one entered until the drag exits.
         self.dispatch(answers, DropEvent::Leave);
@@ -2046,7 +2208,6 @@ impl Ui {
                 paths,
                 x: f32::from(at.x),
                 y: f32::from(at.y),
-                effect,
             },
         );
         self.dispatch(
@@ -2054,7 +2215,6 @@ impl Ui {
             DropEvent::Over {
                 x: f32::from(at.x),
                 y: f32::from(at.y),
-                effect,
             },
         );
         answers.get()
@@ -2070,20 +2230,20 @@ fn files_dragged_over_a_folder_row_go_into_it_and_elsewhere_into_the_folder_show
     let outside = ["D:\\Work\\report.docx"];
     // Over the folder row: "Copy to docs", and the row is lit.
     let docs = ui.row_at(0).center();
-    assert_eq!(ui.over(&answers, &outside, docs, DropEffect::Copy), under("docs"));
+    assert_eq!(ui.over(&answers, &outside, docs), under("docs"));
     assert_eq!(ui.frame_of().drop_row.as_deref(), Some(Path::new("C:\\x\\docs")));
     // Over a file row, and the empty part: the folder shown.
     let file_row = ui.row_at(1).center();
-    assert_eq!(ui.over(&answers, &outside, file_row, DropEffect::Copy), under("x"));
+    assert_eq!(ui.over(&answers, &outside, file_row), under("x"));
     assert_eq!(ui.frame_of().drop_row, None);
     let area = ui.area();
     let empty = point(area.center().x, area.bottom() - px(20.));
-    assert_eq!(ui.over(&answers, &outside, empty, DropEffect::Copy), under("x"));
+    assert_eq!(ui.over(&answers, &outside, empty), under("x"));
     // The header is part of the list too.
     let header = ui
         .visual
         .update(|window, _| window.find("file-list-header").bounds().center());
-    assert_eq!(ui.over(&answers, &outside, header, DropEffect::Copy), under("x"));
+    assert_eq!(ui.over(&answers, &outside, header), under("x"));
     ui.dispatch(&answers, DropEvent::Leave);
     assert_eq!(ui.frame_of().drop_row, None, "nothing is lit once the drag has left");
 }
@@ -2099,14 +2259,14 @@ fn a_drop_copies_or_moves_into_the_folder_under_the_pointer(cx: &mut TestAppCont
         PathBuf::from("D:\\Work\\ملف.txt"),
     ];
     let docs = ui.row_at(0).center();
-    ui.over(&answers, &files, docs, DropEffect::Copy);
+    ui.over(&answers, &files, docs);
     ui.dispatch(
         &answers,
         DropEvent::Drop {
             paths: files.clone(),
             x: f32::from(docs.x),
             y: f32::from(docs.y),
-            effect: DropEffect::Copy,
+            drag: testing::drag_for(DropEffect::Copy),
         },
     );
     ui.frame();
@@ -2120,14 +2280,14 @@ fn a_drop_copies_or_moves_into_the_folder_under_the_pointer(cx: &mut TestAppCont
     );
     // Shift moves; on a file row it is the folder shown.
     let beta = ui.row_at(2).center();
-    ui.over(&answers, &files, beta, DropEffect::Move);
+    ui.over(&answers, &files, beta);
     ui.dispatch(
         &answers,
         DropEvent::Drop {
             paths: files.clone(),
             x: f32::from(beta.x),
             y: f32::from(beta.y),
-            effect: DropEffect::Move,
+            drag: testing::drag_for(DropEffect::Move),
         },
     );
     ui.frame();
@@ -2139,18 +2299,6 @@ fn a_drop_copies_or_moves_into_the_folder_under_the_pointer(cx: &mut TestAppCont
         "{:?}",
         disk.ops()
     );
-    // A drop that was refused where it landed never reaches the list.
-    let before = disk.ops().len();
-    ui.dispatch(
-        &answers,
-        DropEvent::Drop {
-            paths: files.clone(),
-            x: f32::from(beta.x),
-            y: f32::from(beta.y),
-            effect: DropEffect::None,
-        },
-    );
-    assert_eq!(disk.ops().len(), before);
 }
 
 /// Bug: a drop with Alt or Ctrl+Shift showed Windows' link cursor, then copied the files.
@@ -2162,14 +2310,14 @@ fn a_link_drop_makes_links_not_copies(cx: &mut TestAppContext) {
     let answers = DropAnswers::default();
     let files = vec![PathBuf::from("D:\\Work\\report.docx")];
     let docs = ui.row_at(0).center();
-    ui.over(&answers, &files, docs, DropEffect::Link);
+    ui.over(&answers, &files, docs);
     ui.dispatch(
         &answers,
         DropEvent::Drop {
             paths: files.clone(),
             x: f32::from(docs.x),
             y: f32::from(docs.y),
-            effect: DropEffect::Link,
+            drag: testing::drag_for(DropEffect::Link),
         },
     );
     ui.frame();
@@ -2185,14 +2333,14 @@ fn a_dropped_name_with_an_unpaired_surrogate_reaches_the_copy_as_it_is(cx: &mut 
     let answers = DropAnswers::default();
     let lone = vec![path_with_unit("D:\\Work\\a", 0xDC00, "b.txt")];
     let docs = ui.row_at(0).center();
-    assert_eq!(ui.over(&answers, &lone, docs, DropEffect::Copy), under("docs"));
+    assert_eq!(ui.over(&answers, &lone, docs), under("docs"));
     ui.dispatch(
         &answers,
         DropEvent::Drop {
             paths: lone.clone(),
             x: f32::from(docs.x),
             y: f32::from(docs.y),
-            effect: DropEffect::Copy,
+            drag: testing::drag_for(DropEffect::Copy),
         },
     );
     ui.frame();
@@ -2215,27 +2363,18 @@ fn a_drop_is_refused_where_the_files_already_are_and_into_themselves(cx: &mut Te
     let docs = ui.row_at(0).center();
     let file_row = ui.row_at(1).center();
     // A folder over itself.
-    assert_eq!(
-        ui.over(&answers, &["C:\\x\\docs"], docs, DropEffect::Copy),
-        Answer::Refuse
-    );
+    assert_eq!(ui.over(&answers, &["C:\\x\\docs"], docs), Answer::Refuse);
     assert_eq!(ui.frame_of().drop_row, None);
     // Files from this folder over this folder.
-    assert_eq!(
-        ui.over(&answers, &["C:\\x\\alpha.txt"], file_row, DropEffect::Copy),
-        Answer::Refuse
-    );
+    assert_eq!(ui.over(&answers, &["C:\\x\\alpha.txt"], file_row), Answer::Refuse);
     // A folder into one of its own subfolders.
     assert_eq!(
-        ui.over(&answers, &["C:\\x"], docs, DropEffect::Copy),
+        ui.over(&answers, &["C:\\x"], docs),
         Answer::Refuse,
         "a folder can't go into one of its own"
     );
     // But a file of this folder into the folder row is fine.
-    assert_eq!(
-        ui.over(&answers, &["C:\\x\\alpha.txt"], docs, DropEffect::Copy),
-        under("docs")
-    );
+    assert_eq!(ui.over(&answers, &["C:\\x\\alpha.txt"], docs), under("docs"));
 }
 
 #[gpui_kit::test]
@@ -2250,10 +2389,7 @@ fn nothing_is_dropped_into_a_closed_folder_and_a_closed_row_means_the_folder_sho
     disk.deny("C:\\x");
     let mut ui = open(cx, &disk, "C:\\x");
     let area = ui.area();
-    assert_eq!(
-        ui.over(&answers, &outside, area.center(), DropEffect::Copy),
-        Answer::Refuse
-    );
+    assert_eq!(ui.over(&answers, &outside, area.center()), Answer::Refuse);
 
     // A closed folder's row isn't a place for files; it falls through to the folder shown.
     let disk = FakeDisk::new();
@@ -2262,7 +2398,7 @@ fn nothing_is_dropped_into_a_closed_folder_and_a_closed_row_means_the_folder_sho
     disk.folder("C:\\x", vec![closed]);
     let mut ui = open(cx, &disk, "C:\\x");
     let row = ui.row_at(0).center();
-    assert_eq!(ui.over(&answers, &outside, row, DropEffect::Copy), under("x"));
+    assert_eq!(ui.over(&answers, &outside, row), under("x"));
 }
 
 #[gpui_kit::test]
@@ -2278,11 +2414,11 @@ fn the_recycle_bin_takes_files_to_recycle_them_and_the_words_are_arabic_in_the_a
     let answers = DropAnswers::default();
     let area = ui.area();
     let at = point(area.center().x, area.bottom() - px(20.));
-    let got = ui.over(&answers, &["D:\\Work\\report.docx"], at, DropEffect::Copy);
+    let got = ui.over(&answers, &["D:\\Work\\report.docx"], at);
     let Answer::Accept(into) = got else {
         panic!("the Recycle Bin takes files: {got:?}")
     };
-    assert!(into.always_move, "a drop there always deletes");
+    assert_eq!(into.place, DropPlace::RecycleBin, "a drop there always deletes");
 
     // The Arabic interface: the words, and a folder with an Arabic name.
     let disk = FakeDisk::new();
@@ -2295,7 +2431,7 @@ fn the_recycle_bin_takes_files_to_recycle_them_and_the_words_are_arabic_in_the_a
     ui.list.update(&mut ui.visual, |_, cx| cx.notify());
     ui.frame();
     let row = ui.row_at(0).center();
-    let got = ui.over(&answers, &["D:\\Work\\ملف.txt"], row, DropEffect::Copy);
+    let got = ui.over(&answers, &["D:\\Work\\ملف.txt"], row);
     testing::set_rtl(false);
     let Answer::Accept(into) = got else {
         panic!("a folder row takes files: {got:?}")
@@ -2363,9 +2499,10 @@ fn the_menu_key_follows_the_focused_row_when_the_list_is_scrolled(cx: &mut TestA
     let Some(FileListEvent::ContextMenu { at: Some(at), .. }) = events.last() else {
         panic!("{events:?}")
     };
-    // The last row sits at the bottom of the list.
     assert!(at.y > area.origin.y && at.y <= area.bottom(), "{at:?} in {area:?}");
-    assert!(f32::from(area.bottom() - at.y) < 2., "{at:?} in {area:?}");
+    // On the last row, at the end of the list.
+    let last = ui.row_at(299);
+    assert!(at.y > last.top() && at.y <= last.bottom(), "{at:?} in {last:?}");
 }
 
 impl Ui {
@@ -2449,6 +2586,32 @@ fn a_folder_read_ahead_says_what_it_holds_in_its_row(cx: &mut TestAppContext) {
     ui.press("enter");
     assert_eq!(ui.path(), "C:\\x\\docs");
     assert_eq!(said(&mut ui, 0), None);
+}
+
+#[gpui_kit::test]
+fn a_folder_being_renamed_gives_its_names_whole_cell_to_the_box(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = small_disk();
+    let mut ui = open(cx, &disk, "C:\\x");
+    let peek = |ui: &mut Ui| -> bool {
+        ui.visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.try_find(("file-list-peek", 0usize)).is_some()
+        })
+    };
+    // The keyboard is on the folder: its row says what it holds, after the name.
+    ui.press("down");
+    ui.visual.executor().advance_clock(Duration::from_millis(300));
+    ui.frame();
+    assert!(peek(&mut ui));
+    // Its name is typed: the words would leave the box a third of the cell, and are not there.
+    ui.begin_rename("C:\\x\\docs");
+    ui.frame();
+    assert!(!peek(&mut ui), "the box shares its cell with what the folder holds");
+    // The typing is over: they are back.
+    ui.press("escape");
+    ui.frame();
+    assert!(peek(&mut ui));
 }
 
 #[gpui_kit::test]
@@ -2828,6 +2991,102 @@ fn ctrl_and_the_wheel_ask_for_the_grid_and_never_change_the_folder(cx: &mut Test
     assert!(ui.events().is_empty(), "{:?}", ui.events());
 }
 
+/// Issue #67: a notch went three rows and an eighth, and the header cut the row at the top.
+#[gpui_kit::test]
+fn the_wheel_never_leaves_the_row_at_the_top_cut(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &big_disk(300), "C:\\big");
+    let area = ui.area();
+    let row = ui
+        .visual
+        .update(|window, _| f32::from(ROW_HEIGHT.to_pixels(window.rem_size())));
+    let part = f32::from(area.size.height) % row;
+    assert!(part > 1. && part < row - 1., "whole rows in view: {part} px over");
+    // Turns the wheel, and says how many rows are above the ones in view then.
+    let mut turn = |delta: ScrollDelta| {
+        ui.visual.update(|window, cx| {
+            let event = ScrollEvent {
+                position: area.center(),
+                delta,
+                ..Default::default()
+            };
+            window.dispatch_event(event.to_platform_input(), cx);
+        });
+        ui.frame();
+        ui.list.read_with(&ui.visual, |list, _| list.scroll_top()) / row
+    };
+    let notches = |notches: f32| ScrollDelta::Lines(point(0., notches * 3.));
+    let near = |rows: f32, to: f32| (rows - to).abs() < 0.01;
+    let once = turn(notches(-1.));
+    assert!(near(once, 3.), "{once}");
+    let twice = turn(notches(-1.));
+    assert!(near(twice, 6.), "{twice}");
+    // At the end too, where the last row is whole as well.
+    let end = turn(notches(-1000.));
+    assert!(near(end, end.round()) && end > 200., "{end}");
+    let up = turn(notches(1.));
+    assert!(near(up, end - 3.), "{end} -> {up}");
+    // A touchpad goes as far as the fingers do, and the next notch ends on a row's edge again.
+    let touched = turn(ScrollDelta::Pixels(point(px(0.), px(-10.))));
+    assert!(near(touched, up + 10. / row), "{up} -> {touched}");
+    let back = turn(notches(1.));
+    assert!(near(back, up - 3.), "{touched} -> {back}");
+    // The End key goes as far as the wheel, with the last row in view.
+    ui.press("end");
+    ui.frame();
+    let by_key = ui.list.read_with(&ui.visual, |list, _| list.scroll_top()) / row;
+    assert!(near(by_key, end), "{by_key}, the wheel {end}");
+    // A rectangle held at the bottom edge leaves it there.
+    let list = ui.list.clone();
+    let from = point(area.center().x, area.origin.y + px(40.));
+    list.update(&mut ui.visual, |list, cx| list.begin_marquee(from, false, cx));
+    let edge = point(from.x, area.bottom() - px(4.));
+    ui.drag_to(edge);
+    ui.visual
+        .update(|window, cx| list.update(cx, |list, cx| assert!(list.scroll_tick(window, cx))));
+    ui.frame();
+    let held = list.read_with(&ui.visual, |list, _| list.scroll_top()) / row;
+    assert!(near(held, end), "{held}, the end {end}");
+    ui.up(edge);
+    ui.visual.update(|window, _| {
+        let bottom = window.find(("file-row", 299usize)).bounds().bottom();
+        assert!(bottom <= area.bottom(), "{bottom:?} in {area:?}");
+    });
+}
+
+/// Windows' wheel can be set to "one screen at a time", which took a list to its end in one notch.
+#[gpui_kit::test]
+fn a_wheel_that_goes_by_screens_goes_by_what_the_list_shows(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &big_disk(300), "C:\\big");
+    let area = ui.area();
+    let row = ui
+        .visual
+        .update(|window, _| f32::from(ROW_HEIGHT.to_pixels(window.rem_size())));
+    let mut turn = |screens: f32| {
+        ui.visual.update(|window, cx| {
+            let event = ScrollEvent {
+                position: area.center(),
+                delta: ScrollDelta::Lines(point(0., screens * WHEEL_SCREEN)),
+                ..Default::default()
+            };
+            window.dispatch_event(event.to_platform_input(), cx);
+        });
+        ui.frame();
+        ui.list.read_with(&ui.visual, |list, _| list.scroll_top()) / row
+    };
+    let shows = f32::from(area.size.height) / row;
+    let once = turn(-1.);
+    assert!(
+        (once - once.round()).abs() < 0.01 && once > shows - 2.5 && once <= shows,
+        "{once} rows of the {shows} in view"
+    );
+    let twice = turn(-1.);
+    assert!((twice - once * 2.).abs() < 0.01, "{twice} after {once}");
+    let back = turn(1.);
+    assert!((back - once).abs() < 0.01, "{back}");
+}
+
 #[gpui_kit::test]
 fn a_touchpads_pinch_asks_for_the_grid_once_the_fingers_are_a_notch_apart(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -3060,7 +3319,7 @@ fn file_lego_hover_dwell_lights_target_and_emits_compare(cx: &mut TestAppContext
     let dragged = ["C:\\notes\\b.txt"];
 
     // Before 250 ms dwell, dragging within the same folder does not activate Lego.
-    assert_eq!(ui.over(&answers, &dragged, row0, DropEffect::Copy), Answer::Refuse);
+    assert_eq!(ui.over(&answers, &dragged, row0), Answer::Refuse);
     assert_eq!(ui.frame_of().drop_pill, None);
 
     // Advance the simulated clock past the dwell so the hover timer fires.
@@ -3084,7 +3343,7 @@ fn file_lego_hover_dwell_lights_target_and_emits_compare(cx: &mut TestAppContext
             paths: vec![PathBuf::from("C:\\notes\\b.txt")],
             x: f32::from(row0.x),
             y: f32::from(row0.y),
-            effect: DropEffect::Copy,
+            drag: testing::drag_for(DropEffect::Copy),
         },
     );
     ui.frame();
@@ -3112,7 +3371,7 @@ fn file_lego_dwell_fills_a_ring_then_arms_with_the_cue_and_names_what_it_fills(c
     lego::SNAPS.with(|snaps| snaps.set(0));
 
     // The pointer comes to rest on the archive: the ring starts filling around the badge, and nothing is armed.
-    assert_eq!(ui.over(&answers, &dragged, archive, DropEffect::Copy), Answer::Refuse);
+    assert_eq!(ui.over(&answers, &dragged, archive), Answer::Refuse);
     let arming = ui.frame_of().lego_arming.clone();
     assert_eq!(
         arming.as_ref().map(|(path, _)| path.as_path()),
@@ -3122,7 +3381,7 @@ fn file_lego_dwell_fills_a_ring_then_arms_with_the_cue_and_names_what_it_fills(c
     assert_eq!(lego::SNAPS.with(Cell::get), 0);
     // A move within the dwell doesn't restart it, nor arm it early.
     ui.visual.background_executor.advance_clock(Duration::from_millis(100));
-    assert_eq!(ui.over(&answers, &dragged, archive, DropEffect::Copy), Answer::Refuse);
+    assert_eq!(ui.over(&answers, &dragged, archive), Answer::Refuse);
     assert_eq!(ui.frame_of().lego_arming, arming);
     assert_eq!(lego::SNAPS.with(Cell::get), 0);
 
@@ -3147,7 +3406,6 @@ fn file_lego_dwell_fills_a_ring_then_arms_with_the_cue_and_names_what_it_fills(c
         DropEvent::Over {
             x: f32::from(archive.x) + 1.,
             y: f32::from(archive.y),
-            effect: DropEffect::Copy,
         },
     );
     assert_eq!(lego::SNAPS.with(Cell::get), 1);
@@ -3174,6 +3432,141 @@ fn a_row_selected_just_now_eases_its_fill_in_until_it_has_eased(cx: &mut TestApp
     ui.visual.executor().advance_clock(Duration::from_millis(400));
     ui.frame();
     assert!(ui.frame_of().fresh.is_empty());
+}
+
+/// The folder `C:\\x` holds `names` now (and its folder), and the list has read it again: `names` in the order
+/// the list shows them.
+fn now_holds(ui: &mut Ui, disk: &FakeDisk, names: &[&str]) {
+    let mut entries = vec![folder("C:\\x", "docs")];
+    entries.extend(names.iter().map(|name| file("C:\\x", name, 100, 0)));
+    disk.folder("C:\\x", entries);
+    ui.explorer.update(&mut ui.visual, |e, cx| e.reload(None, cx).detach());
+    let mut want = vec!["docs".to_string()];
+    want.extend(names.iter().map(ToString::to_string));
+    until(ui, "the folder read again", |ui| ui.labels() == want);
+}
+
+/// How line `line` is drawn in this frame, while the rows are on their way to their places.
+fn way_of(ui: &mut Ui, line: usize) -> Option<settle::Way> {
+    let frame = ui.frame_of();
+    frame
+        .settle
+        .as_ref()
+        .and_then(|(settle, along)| settle.way(line, *along))
+}
+
+/// How many lines that went are drawn on their way out in this frame.
+fn going_out(ui: &mut Ui) -> usize {
+    let frame = ui.frame_of();
+    frame.settle.as_ref().map_or(0, |(settle, _)| settle.gone().len())
+}
+
+#[gpui_kit::test]
+fn the_rows_under_a_file_that_went_come_up_and_one_that_came_is_uncovered(cx: &mut TestAppContext) {
+    use settle::Way;
+    let _guard = testing::lock();
+    let disk = small_disk();
+    let mut ui = open(cx, &disk, "C:\\x");
+    ui.visual.update(|_, cx| cx.set_reduce_motion(false));
+    now_holds(&mut ui, &disk, &["alpha.txt", "berry.png", "beta.md"]);
+    ui.visual.executor().advance_clock(Duration::from_millis(400));
+    assert!(ui.frame_of().settle.is_none(), "nothing came or went");
+    // A file goes: the rows that were under it are drawn where they were, and come up.
+    now_holds(&mut ui, &disk, &["berry.png", "beta.md"]);
+    assert_eq!(way_of(&mut ui, 0), None, "the folder over it stays");
+    for line in [1, 2] {
+        let way = way_of(&mut ui, line);
+        assert!(
+            matches!(way, Some(Way::Off(off)) if off > 0. && off <= 1.),
+            "line {line}: {way:?}"
+        );
+    }
+    assert_eq!(
+        going_out(&mut ui),
+        1,
+        "the file that went is drawn while they come up over it"
+    );
+    // They get there, and the list is still.
+    ui.visual.executor().advance_clock(Duration::from_millis(400));
+    assert!(ui.frame_of().settle.is_none());
+    // One comes: the rows under its place go down, and uncover it as they do.
+    now_holds(&mut ui, &disk, &["apple.txt", "berry.png", "beta.md"]);
+    let (came, under) = (way_of(&mut ui, 1), way_of(&mut ui, 2));
+    assert!(
+        matches!(came, Some(Way::Shown(from, to)) if from == 0. && to < 0.5),
+        "{came:?}"
+    );
+    assert!(
+        matches!(under, Some(Way::Off(off)) if (-1. ..0.).contains(&off)),
+        "{under:?}"
+    );
+    assert_eq!(going_out(&mut ui), 0, "no file went");
+    ui.visual.executor().advance_clock(Duration::from_millis(400));
+    assert!(ui.frame_of().settle.is_none());
+    // The last one goes: nothing in view has another place, and it is still seen to go.
+    now_holds(&mut ui, &disk, &["apple.txt", "berry.png"]);
+    assert_eq!((way_of(&mut ui, 2), going_out(&mut ui)), (None, 1));
+    ui.visual.executor().advance_clock(Duration::from_millis(400));
+    assert!(ui.frame_of().settle.is_none());
+    // Another order is another list: it is simply shown.
+    ui.explorer.update(&mut ui.visual, |e, cx| {
+        e.set_sort(
+            Sort {
+                key: SortKey::Name,
+                desc: true,
+            },
+            cx,
+        );
+    });
+    assert!(ui.frame_of().settle.is_none(), "sorted the other way");
+    // And so is every change with motion reduced.
+    ui.visual.update(|_, cx| cx.set_reduce_motion(true));
+    now_holds(&mut ui, &disk, &["beta.md", "apple.txt"]);
+    assert!(ui.frame_of().settle.is_none());
+}
+
+#[gpui_kit::test]
+fn at_its_end_the_list_stays_there_and_the_rows_over_a_file_that_went_come_down(cx: &mut TestAppContext) {
+    use settle::Way;
+    let _guard = testing::lock();
+    let disk = big_disk(60);
+    let mut ui = open(cx, &disk, "C:\\big");
+    ui.visual.update(|_, cx| cx.set_reduce_motion(false));
+    ui.press("end");
+    ui.frame();
+    ui.visual.executor().advance_clock(Duration::from_millis(600));
+    ui.frame();
+    let row = ui
+        .visual
+        .update(|window, _| f32::from(ROW_HEIGHT.to_pixels(window.rem_size())));
+    let top = |ui: &Ui| ui.list.read_with(&ui.visual, |list, _| list.scroll_top()) / row;
+    let end = top(&ui);
+    assert!(end > 20., "at the end: {end}");
+    // The file six from the end goes.
+    let left = (0..60u64)
+        .filter(|i| *i != 54)
+        .map(|i| file("C:\\big", &format!("file{i:06}.txt"), i, 0))
+        .collect();
+    disk.folder("C:\\big", left);
+    ui.explorer.update(&mut ui.visual, |e, cx| e.reload(None, cx).detach());
+    until(&mut ui, "the folder read again", |ui| {
+        let rows = ui
+            .explorer
+            .read_with(&ui.visual, |e, _| e.active_tab().map(|t| t.rows.len()));
+        rows == Some(59)
+    });
+    // The rows under it are where they were: the list is a line shorter and still at its end. The rows over it
+    // were a line higher up, and come down.
+    let (over, under) = (way_of(&mut ui, 53), way_of(&mut ui, 54));
+    assert!(
+        matches!(over, Some(Way::Off(off)) if (-1. ..0.).contains(&off)),
+        "{over:?}"
+    );
+    assert_eq!(under, None);
+    assert_eq!(way_of(&mut ui, 58), None);
+    assert_eq!(going_out(&mut ui), 1);
+    let now = top(&ui);
+    assert!((now - (end - 1.)).abs() < 0.01, "{end} -> {now}");
 }
 
 #[gpui_kit::test]

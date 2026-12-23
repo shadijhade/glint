@@ -8,8 +8,8 @@ use crate::testing::allocations::allocations_of;
 use crate::testing::{self, has, role_of};
 use glint_core::queue::{Failure, FailureKind};
 use glint_model::format::plural;
-use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{TestAppContext, VisualTestContext};
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::{Mutex, PoisonError};
@@ -105,6 +105,8 @@ fn a_title_quotes_its_one_item_as_it_quotes_where_it_goes() {
                 Language::Ru,
                 Language::Es,
                 Language::Pl,
+                Language::PtBr,
+                Language::He,
             ] {
                 let title = speaking(language, || job_title(&j));
                 assert_eq!(around(&title, "trip.jpg"), around(&title, "Backup"), "{title}");
@@ -194,6 +196,37 @@ fn how_titles_and_status_lines_read() {
     over.files_done = 1;
     over.verified = 0;
     assert!(status_line(&over).ends_with("0 checked"));
+}
+
+/// A move within a drive copies no file, so its line counts the items it renamed and says nothing of a check. It read
+/// "Done: 0 files (0 B) in 1 s · each one checked" for every such move that went well (issue 86).
+#[test]
+fn what_a_move_renamed_is_counted_in_items_and_not_said_to_be_checked() {
+    let _guard = testing::lock();
+    let mut moved = JobView {
+        kind: JobKind::Move,
+        verify: true,
+        renamed: 2,
+        files: 0,
+        files_done: 0,
+        bytes: 0,
+        bytes_done: 0,
+        finished: Some(1_400),
+        ..job(1, JobState::Done)
+    };
+    assert_eq!(status_line(&moved), "Done: 2 items in 1 s");
+    moved.state = JobState::Cancelled;
+    assert_eq!(status_line(&moved), "Cancelled: 2 items in 1 s");
+    // Beside them a file had to be copied, as its name was taken: that one was checked.
+    moved.state = JobState::Done;
+    (moved.files_done, moved.bytes_done, moved.verified) = (1, 400, 1);
+    assert_eq!(
+        status_line(&moved),
+        "Done: 2 items and 1 file (400 B) in 1 s · 1 checked"
+    );
+    // An empty folder on its way to another drive: no file, and none to check.
+    (moved.renamed, moved.files_done, moved.bytes_done, moved.verified) = (0, 0, 0, 0);
+    assert_eq!(status_line(&moved), "Done: 0 files (0 B) in 1 s");
 }
 
 /// The facts of a status line are set apart by the catalog's own separator, which the pseudo-language brackets after
@@ -380,7 +413,7 @@ fn nothing_is_drawn_without_jobs_and_a_hidden_queue_is_a_pill(cx: &mut TestAppCo
 #[gpui_kit::test]
 fn the_pill_opens_the_panel_and_hide_closes_it_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, queue, _) = open(cx, Fake::default());
+    let (mut visual, queue, log) = open(cx, Fake::default());
     tell(&mut visual, &[job(1, JobState::Copying)]);
     settle(&mut visual, |cx| has(cx, "Copy queue · 40%"));
     click(&mut visual, "copy-queue-pill");
@@ -392,6 +425,160 @@ fn the_pill_opens_the_panel_and_hide_closes_it_again(cx: &mut TestAppContext) {
     visual.run_until_parked();
     assert!(!queue.read_with(&visual, |q, _| q.is_open()));
     assert!(has(&mut visual, "Copy queue · 40%"));
+    assert_eq!(sent(&log), [], "the list is left as it is while a job runs");
+}
+
+/// Lets `time` go by, and draws a frame after it.
+fn wait(cx: &mut VisualTestContext, time: Duration) {
+    cx.executor().advance_clock(time);
+    cx.run_until_parked();
+    cx.update(TestWindowExt::render_frame);
+}
+
+/// Tells of `jobs`, and draws them.
+fn tell_and_draw(cx: &mut VisualTestContext, queue: &Entity<CopyQueue>, jobs: &[JobView]) {
+    queue.update(cx, |queue, cx| queue.apply(jobs.to_vec(), cx));
+    wait(cx, Duration::ZERO);
+}
+
+const A_SECOND: Duration = Duration::from_secs(1);
+/// A second short of the time that the panel stays.
+const NEARLY: Duration = STAYS_FOR.saturating_sub(A_SECOND);
+
+/// The panel stayed after everything had gone well until someone closed it, and the next job brought all of the ended
+/// ones back (issue 86).
+#[gpui_kit::test]
+fn the_panel_goes_by_itself_once_all_went_well_and_takes_the_ended_jobs_along(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, queue, log) = open(cx, Fake::default());
+    visual.update(|_, cx| queue.update(cx, CopyQueue::show));
+    let is_open = |visual: &VisualTestContext| queue.read_with(visual, |q, _| q.is_open());
+    // While one still runs it stays, though another has ended.
+    tell_and_draw(
+        &mut visual,
+        &queue,
+        &[job(1, JobState::Done), job(2, JobState::Copying)],
+    );
+    wait(&mut visual, STAYS_FOR * 3);
+    assert!(is_open(&visual));
+    // One that the person cancelled holds nothing up.
+    let ended = [job(1, JobState::Done), job(2, JobState::Cancelled)];
+    tell_and_draw(&mut visual, &queue, &ended);
+    wait(&mut visual, NEARLY);
+    assert!(is_open(&visual));
+    assert_eq!(sent(&log), []);
+    wait(&mut visual, A_SECOND);
+    assert!(!is_open(&visual));
+    assert_eq!(sent(&log), [Command::Clear]);
+}
+
+/// A move within a drive has often ended before its panel opens, and its end is all that is told of the next one: each
+/// is there to be read for as long as any other.
+#[gpui_kit::test]
+fn a_job_that_ends_at_once_is_shown_as_long_as_any_other(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, queue, _) = open(cx, Fake::default());
+    let is_open = |visual: &VisualTestContext| queue.read_with(visual, |q, _| q.is_open());
+    tell_and_draw(&mut visual, &queue, &[job(1, JobState::Done)]);
+    wait(&mut visual, STAYS_FOR * 3);
+    visual.update(|_, cx| queue.update(cx, CopyQueue::show));
+    wait(&mut visual, NEARLY);
+    assert!(is_open(&visual));
+    tell_and_draw(&mut visual, &queue, &[job(1, JobState::Done), job(2, JobState::Done)]);
+    wait(&mut visual, NEARLY);
+    assert!(is_open(&visual));
+    // It is asked to open for a job that it isn't told of yet: it doesn't go just before that one comes.
+    visual.update(|_, cx| queue.update(cx, CopyQueue::show));
+    wait(&mut visual, NEARLY);
+    assert!(is_open(&visual));
+    wait(&mut visual, A_SECOND);
+    assert!(!is_open(&visual));
+}
+
+#[gpui_kit::test]
+fn the_panel_stays_while_something_didnt_go_until_it_is_closed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, queue, log) = open(cx, Fake::default());
+    visual.update(|_, cx| queue.update(cx, CopyQueue::show));
+    let with = |kind| JobView {
+        errors: vec![failure("C:\\Photos\\a.jpg", kind)],
+        ..job(1, JobState::Done)
+    };
+    // A job whose worker panicked has failed with no item to name.
+    for trouble in [
+        with(FailureKind::NotDone),
+        with(FailureKind::MarksLeft),
+        job(1, JobState::Failed),
+    ] {
+        tell_and_draw(&mut visual, &queue, &[trouble, job(2, JobState::Done)]);
+        wait(&mut visual, STAYS_FOR * 3);
+        assert!(queue.read_with(&visual, |q, _| q.is_open()));
+    }
+    assert_eq!(sent(&log), []);
+    // Closed by hand, they are seen to: the next job doesn't bring them back.
+    click(&mut visual, "copy-queue-hide");
+    assert!(!queue.read_with(&visual, |q, _| q.is_open()));
+    assert_eq!(sent(&log), [Command::Clear]);
+}
+
+#[gpui_kit::test]
+fn the_panel_waits_for_the_pointer_and_the_keyboard_to_leave_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, queue, _) = open(cx, Fake::default());
+    let is_open = |visual: &VisualTestContext| queue.read_with(visual, |q, _| q.is_open());
+    let pointer_leaves = |visual: &mut VisualTestContext| {
+        visual.simulate_mouse_move(point(px(5.), px(5.)), None, Modifiers::default());
+        wait(visual, Duration::ZERO);
+    };
+    let show = |visual: &mut VisualTestContext| {
+        visual.update(|_, cx| queue.update(cx, CopyQueue::show));
+        tell_and_draw(visual, &queue, &[job(1, JobState::Done)]);
+    };
+    let card = ("copy-queue-job", job_key(1));
+    // The pointer rests on it, then goes.
+    show(&mut visual);
+    visual.update(|window, cx| window.hover(card, cx));
+    wait(&mut visual, STAYS_FOR * 3);
+    assert!(is_open(&visual));
+    pointer_leaves(&mut visual);
+    wait(&mut visual, NEARLY);
+    assert!(is_open(&visual));
+    wait(&mut visual, A_SECOND);
+    assert!(!is_open(&visual));
+
+    // Closed with the pointer on it, the panel that comes next doesn't take the pointer to be there still.
+    show(&mut visual);
+    click(&mut visual, "copy-queue-hide");
+    pointer_leaves(&mut visual);
+    show(&mut visual);
+    wait(&mut visual, STAYS_FOR);
+    assert!(!is_open(&visual));
+
+    // A press inside it gives it the keyboard, which holds it only once a key is pressed there.
+    show(&mut visual);
+    click(&mut visual, card);
+    let has_keyboard = |visual: &mut VisualTestContext| {
+        let focus = queue.read_with(visual, |q, _| q.focus.clone());
+        visual.update(|window, cx| focus.contains_focused(window, cx))
+    };
+    assert!(has_keyboard(&mut visual));
+    pointer_leaves(&mut visual);
+    wait(&mut visual, STAYS_FOR);
+    assert!(!is_open(&visual));
+    show(&mut visual);
+    click(&mut visual, card);
+    visual.update(|window, cx| window.press("tab", cx));
+    assert!(has_keyboard(&mut visual));
+    wait(&mut visual, STAYS_FOR * 3);
+    assert!(is_open(&visual));
+    // The keyboard goes back to the files.
+    visual.update(|window, cx| {
+        let files = cx.focus_handle();
+        window.focus(&files, cx);
+    });
+    wait(&mut visual, Duration::ZERO);
+    wait(&mut visual, STAYS_FOR);
+    assert!(!is_open(&visual));
 }
 
 #[gpui_kit::test]

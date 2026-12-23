@@ -2,12 +2,21 @@
 
 use super::{
     AddressBar, App, Context, Div, Explorer, InteractiveElement, MouseButton, NavigationDirection, Notification,
-    Stateful, Tab, ViewMode, Window, WindowExt, Workspace, actions, dialogs, explorer, hop, into_text, palette,
-    preview, state, t,
+    Stateful, Tab, ViewMode, Window, WindowExt, Workspace, actions, dialogs, explorer, hop, palette, preview, state, t,
 };
+use crate::components::answer_bar::FocusName;
 use crate::components::menus;
 use crate::explorer::{ClipboardMode, NewItem};
+use crate::i18n;
 use crate::workspace::commands::Deleting;
+use glint_model::mosaic::Side;
+use glint_model::paths::into_text;
+
+/// The side that is meant by one as it is seen, where [`Side::Start`] is the left one: the end of a line that is read from
+/// the right is there.
+fn read_side(seen: Side) -> Side {
+    if i18n::is_rtl() { seen.mirrored() } else { seen }
+}
 
 /// The notice that an archived item has no Properties.
 struct ArchivePropertiesToast;
@@ -20,9 +29,7 @@ impl Workspace {
                 dialogs::history::open(window, cx, &action.query);
             }))
             .on_action(cx.listener(|_, _: &actions::OpenSettings, window, cx| Self::open_settings(window, cx)))
-            .on_action(cx.listener(|this, _: &actions::EditSidebar, window, cx| {
-                this.sidebar.update(cx, |sidebar, cx| sidebar.edit(window, cx));
-            }))
+            .on_action(cx.listener(|this, _: &actions::OpenStudio, window, cx| this.toggle_studio(window, cx)))
             // Ctrl+N: another window on the folder shown.
             .on_action(cx.listener(|_, _: &actions::NewWindow, _, cx| {
                 Self::explorer(cx, |e, cx| e.open_in_new_window(None, cx));
@@ -43,7 +50,12 @@ impl Workspace {
             })
             // Tabs and panes.
             .on_action(cx.listener(|_, _: &actions::NewTab, _, cx| Self::explorer(cx, |e, cx| e.new_tab(None, cx))))
-            .on_action(cx.listener(|_, _: &actions::CloseTab, _, cx| Self::explorer(cx, |e, cx| e.close_tab(None, cx))))
+            // A window that answers a dialog has one tab, and closing it closes the dialog.
+            .on_action(cx.listener(|this, _: &actions::CloseTab, _, cx| {
+                if !this.cancel_dialog(cx) {
+                    Self::explorer(cx, |e, cx| e.close_tab(None, cx));
+                }
+            }))
             .on_action(
                 cx.listener(|_, _: &actions::ReopenClosedTab, _, cx| Self::explorer(cx, Explorer::reopen_closed_tab)),
             )
@@ -58,6 +70,18 @@ impl Workspace {
             .on_action(cx.listener(|_, _: &actions::DualPane, _, cx| Self::explorer(cx, Explorer::toggle_dual)))
             .on_action(cx.listener(|_, _: &actions::OtherPane, _, cx| Self::explorer(cx, Explorer::switch_pane)))
             .on_action(cx.listener(|_, _: &actions::SwapPanes, _, cx| Self::explorer(cx, Explorer::swap_panes)))
+            .on_action(cx.listener(|_, _: &actions::ArrangePanes, _, cx| Self::explorer(cx, Explorer::arrange_next)))
+            .on_action(cx.listener(|_, _: &actions::ZoomPane, _, cx| {
+                Self::explorer(cx, |e, cx| e.zoom_pane(e.active_pane(), cx));
+            }))
+            .on_action(cx.listener(|_, action: &actions::GoToPane, _, cx| {
+                let side = read_side(action.side);
+                Self::explorer(cx, |e, cx| e.focus_toward(side, cx));
+            }))
+            .on_action(cx.listener(|_, action: &actions::MovePane, _, cx| {
+                let side = read_side(action.side);
+                Self::explorer(cx, |e, cx| e.move_pane(side, cx));
+            }))
     }
 
     /// The actions that move around: back, forward, up, the address and the search box.
@@ -106,13 +130,9 @@ impl Workspace {
             .on_action(cx.listener(|_, _: &actions::ToggleHidden, _, cx| {
                 state::update(cx, |settings| settings.show_hidden = !settings.show_hidden);
             }))
-            .on_action(cx.listener(|_, _: &actions::CompareFiles, window, cx| Self::compare_selected(window, cx)))
             .on_action(
                 cx.listener(|_, _: &actions::ComparePanes, _, cx| Self::explorer(cx, Explorer::toggle_compare_panes)),
             )
-            .on_action(cx.listener(|_, _: &actions::DiskUsage, _, cx| Self::toggle_disk_usage(cx)))
-            .on_action(cx.listener(|_, _: &actions::ToggleTimeMachine, _, cx| Self::toggle_time_machine(cx)))
-            .on_action(cx.listener(|_, _: &actions::CleanUp, window, cx| Self::clean_up(window, cx)))
             .on_action(
                 cx.listener(|_, _: &actions::FreezeOrder, _, cx| Self::explorer(cx, |e, cx| e.toggle_frozen(None, cx))),
             )
@@ -133,14 +153,6 @@ impl Workspace {
             .on_action(
                 cx.listener(|_, _: &actions::Paste, _, cx| Self::explorer(cx, |e, cx| e.paste(None, cx).detach())),
             )
-            .on_action(cx.listener(|this, _: &actions::ToggleBasket, window, cx| {
-                this.command_bar.update(cx, |bar, cx| bar.toggle_basket(window, cx));
-            }))
-            .on_action(cx.listener(|_, _: &actions::AddToBasket, _, cx| {
-                // The basket keeps paths as text.
-                let paths = Self::selection(cx).into_iter().map(into_text).collect();
-                Self::explorer(cx, |e, cx| e.add_to_basket(paths, cx));
-            }))
             .on_action(cx.listener(|_, _: &actions::CopyPath, window, cx| Self::copy_paths(window, cx)))
             .on_action(cx.listener(|_, _: &actions::Delete, _, cx| Self::delete_selection(Deleting::ToRecycleBin, cx)))
             .on_action(cx.listener(|_, _: &actions::DeletePermanently, _, cx| {
@@ -174,6 +186,34 @@ impl Workspace {
             .on_action(cx.listener(|_, _: &actions::MovePreview, _, cx| preview::move_pane(cx)))
     }
 
+    /// The tools that a window has unless it answers a program's dialog: they open over the files or stand beside them
+    /// (the map, Time Machine, Clean up, comparing two files, the basket), or change the sidebar of every window. In a
+    /// dialog's window their keys do nothing.
+    pub(super) fn tool_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        root.on_action(cx.listener(|this, _: &actions::EditSidebar, window, cx| {
+            this.sidebar.update(cx, |sidebar, cx| sidebar.edit(window, cx));
+        }))
+        .on_action(cx.listener(|_, _: &actions::CompareFiles, window, cx| Self::compare_selected(window, cx)))
+        .on_action(cx.listener(|_, _: &actions::DiskUsage, _, cx| Self::toggle_disk_usage(cx)))
+        .on_action(cx.listener(|_, _: &actions::ToggleTimeMachine, _, cx| Self::toggle_time_machine(cx)))
+        .on_action(cx.listener(|_, _: &actions::CleanUp, window, cx| Self::clean_up(window, cx)))
+        .on_action(cx.listener(|this, _: &actions::ToggleBasket, window, cx| {
+            this.command_bar.update(cx, |bar, cx| bar.toggle_basket(window, cx));
+        }))
+        .on_action(cx.listener(|_, _: &actions::AddToBasket, _, cx| {
+            // The basket keeps paths as text.
+            let paths = Self::selection(cx).into_iter().map(into_text).collect();
+            Self::explorer(cx, |e, cx| e.add_to_basket(paths, cx));
+        }))
+    }
+
+    /// The keys of a window that answers a program's dialog: Alt+N puts the keyboard in the name box.
+    pub(super) fn dialog_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        root.on_action(cx.listener(|this, _: &FocusName, window, cx| {
+            this.focus_name(window, cx);
+        }))
+    }
+
     /// Properties of the first selected item, or of the folder shown.
     pub(super) fn properties_of_selection(window: &mut Window, cx: &mut App) {
         // Properties are File Explorer's, for files on disk: an archived item's details are in the preview
@@ -198,12 +238,13 @@ impl Workspace {
             Self::explorer(cx, |_, cx| Explorer::recycled_notice(cx));
         } else {
             // With nothing selected, the folder shown: a place's name is no path, so only a folder on a disk
-            // (or in an archive, which the branch above takes) has properties to show.
+            // (or in an archive, which the branch above takes) has properties to show. Windows has none for a server
+            // on its own.
             let target = Self::selection(cx).into_iter().next().or_else(|| {
                 let explorer = explorer::explorer(cx);
                 let explorer = explorer.read(cx);
                 let tab = explorer.active_tab()?;
-                (tab.find.is_none() && tab.location.is_folder_path()).then(|| explorer.current_location().to_path_buf())
+                tab.shows_a_folder().then(|| explorer.current_location().to_path_buf())
             });
             if let Some(path) = target {
                 menus::show_properties(&path, window, cx);

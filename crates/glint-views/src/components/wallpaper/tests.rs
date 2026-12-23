@@ -378,7 +378,8 @@ fn a_look_changes_what_is_painted_and_only_what_a_picture_is_made_of_makes_it_an
     );
     visual.update(|_, cx| {
         let scene = wallpaper(cx).update(cx, |wallpaper, cx| wallpaper.scene(cx)).unwrap();
-        assert!(scene.gray && scene.edges.is_some());
+        assert!(scene.gray);
+        assert_eq!(scene.edges.len(), 1);
         assert_eq!(scene.tiles.len(), 2, "the grid and the grain");
         assert!(scene.washes[0].a >= 0.6, "dimmed as chosen, at least");
         assert_eq!(scene.layers.len(), 1);
@@ -395,6 +396,53 @@ fn a_look_changes_what_is_painted_and_only_what_a_picture_is_made_of_makes_it_an
     assert!(!Arc::ptr_eq(&first, &blurred));
     assert!(blurred.size(0).width.0 < 64);
     visual.update(|_, cx| assert!(held(cx).unwrap().showing.as_ref().unwrap().frosted.is_none()));
+}
+
+#[gpui_kit::test]
+fn what_is_drawn_in_the_themes_colors_is_made_once_for_each_theme_as_it_turns(cx: &mut TestAppContext) {
+    use gpui_kit::test::TestWindowExt as _;
+    let _guard = testing::lock();
+    let (mut visual, _folder) = window_showing(cx, &[("sea.png", photo())], |folder, wallpaper| {
+        wallpaper.pictures = vec![folder.join("sea.png")];
+        let look = &mut wallpaper.look;
+        (look.vignette, look.grain) = (Percent::new(50), Percent::new(40));
+        (look.texture, look.texture_strength) = (Texture::Dots, Percent::ALL);
+    });
+    let wear = |visual: &mut VisualTestContext, theme: glint_model::store::Theme| {
+        visual.update(|_, cx| {
+            state::update(cx, |settings| settings.theme = theme);
+            let looks = theme::Looks::from(state::settings(cx));
+            theme::set_looks(cx, looks);
+            theme::apply(cx);
+        });
+    };
+    // The pictures there are once `on` more has passed, and how much of the edges' ones shows.
+    let after = |visual: &mut VisualTestContext, on: Duration| {
+        visual.executor().advance_clock(on);
+        visual.run_until_parked();
+        visual.update(|window, cx| {
+            window.simulate_next_frame(cx);
+            window.render_frame(cx);
+            let scene = wallpaper(cx).update(cx, |wallpaper, cx| wallpaper.scene(cx)).unwrap();
+            let shows: Vec<f32> = scene.edges.iter().map(|(_, shows)| *shows).collect();
+            (held(cx).unwrap().over.keys(), shows)
+        })
+    };
+    wear(&mut visual, glint_model::store::Theme::Light);
+    settle(&mut visual);
+    let (light, shows) = after(&mut visual, Duration::ZERO);
+    assert_eq!((light.len(), shows), (3, vec![0.5]), "edges, dots and grain");
+    wear(&mut visual, glint_model::store::Theme::Dark);
+    let part = theme::motion::SLOW / 4;
+    let (first, some) = after(&mut visual, part);
+    let (second, more) = after(&mut visual, part);
+    assert_eq!(first.len(), 5, "the grain has no color of the theme's: {first:?}");
+    assert!(light.iter().all(|key| first.contains(key)));
+    assert_eq!(first, second, "none is made for the colors between the two");
+    assert!(more[0] < some[0] && more[1] > some[1], "{some:?} and then {more:?}");
+    let (dark, shows) = after(&mut visual, theme::motion::SLOW);
+    assert_eq!((dark.len(), shows), (3, vec![0.5]));
+    assert_eq!(dark.iter().filter(|key| light.contains(key)).count(), 1);
 }
 
 #[gpui_kit::test]

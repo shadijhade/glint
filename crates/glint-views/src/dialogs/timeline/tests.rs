@@ -228,8 +228,8 @@ fn scans_the_last_hour_in_the_background_then_lists_the_files(cx: &mut TestAppCo
         role_of(&mut visual, "3 files touched (6.1 KB), Looked at 250 files in 12.3 ms"),
         Some(Role::Group)
     );
-    assert_eq!(role_of(&mut visual, "Changed files (3)"), Some(Role::Tab));
-    assert_eq!(role_of(&mut visual, "Live (2)"), Some(Role::Tab));
+    assert_eq!(role_of(&mut visual, "Changed files (3)"), Some(Role::RadioButton));
+    assert_eq!(role_of(&mut visual, "Live (2)"), Some(Role::RadioButton));
     assert_eq!(role_of(&mut visual, "Last hour"), Some(Role::RadioButton));
     visual.update(|window, cx| {
         window.render_frame(cx);
@@ -275,7 +275,7 @@ fn another_time_window_scans_again_and_forgets_the_subfolder(cx: &mut TestAppCon
         Some(Role::Button)
     );
     // A week: scan again, the filter goes. The scan is held, so it is seen under way.
-    click(&mut visual, ("timeline-window", 4usize));
+    click(&mut visual, "timeline-window-4");
     assert_eq!(role_of(&mut visual, SCANNING), Some(Role::Status));
     assert_eq!(log.scans.load(Ordering::SeqCst), 2);
     assert_eq!(log.last_window.load(Ordering::SeqCst), 7 * 24 * 60 * 60 * 1000);
@@ -302,13 +302,13 @@ fn a_new_scan_stops_the_one_under_way(cx: &mut TestAppContext) {
     open_dialog(&mut visual, r"C:\Work", source, effects(&log));
     assert_eq!(role_of(&mut visual, SCANNING), Some(Role::Status));
     assert_eq!(log.stops.load(Ordering::SeqCst), 0);
-    click(&mut visual, ("timeline-window", 4usize));
+    click(&mut visual, "timeline-window-4");
     assert_eq!(
         log.stops.load(Ordering::SeqCst),
         1,
         "the first scan is stopped for the second"
     );
-    click(&mut visual, ("timeline-window", 5usize));
+    click(&mut visual, "timeline-window-5");
     assert_eq!(log.stops.load(Ordering::SeqCst), 2, "and the second for the third");
 }
 
@@ -332,7 +332,7 @@ fn typing_filters_the_files_and_the_footer_counts_them(cx: &mut TestAppContext) 
     assert!(has(&mut visual, "1 file"), "only lib.rs holds LIB");
     assert_eq!(view.read_with(&visual, |dialog, _| dialog.entries.clone()), [2]);
     // The live tab filters by the same box, and the footer counts changes.
-    click(&mut visual, "timeline-tab-live");
+    click(&mut visual, "timeline-tab-1");
     assert!(has(&mut visual, "0 changes"));
     assert_eq!(view.read_with(&visual, |dialog, _| dialog.tab()), Tab::Live);
 }
@@ -344,7 +344,7 @@ fn live_tab_lists_what_was_seen_and_deleted_files_cannot_be_opened(cx: &mut Test
     let (source, log) = fake(Ok(report()));
     open_dialog(&mut visual, "C:\\Work", source, effects(&log));
     settle(&mut visual, "the list", |cx| has(cx, "3 files"));
-    click(&mut visual, "timeline-tab-live");
+    click(&mut visual, "timeline-tab-1");
     assert!(has(&mut visual, "2 changes"));
     assert_eq!(
         width_of(&mut visual, ("timeline-live", 0usize)),

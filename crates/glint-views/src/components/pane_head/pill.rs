@@ -20,7 +20,7 @@ pub(crate) fn pill(id: impl Into<ElementId>, lit: bool, cx: &App) -> Button {
                 .active(if lit { t.primary.opacity(0.24) } else { t.pressed }),
         )
         .compact()
-        .rounded(px(999.))
+        .rounded(theme::size::RADIUS_PILL)
         .border_1()
         .border_color(if lit { t.primary.opacity(0.5) } else { t.stroke })
         .flex_none()

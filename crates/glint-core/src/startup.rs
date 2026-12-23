@@ -91,6 +91,9 @@ pub fn take(path: &str) -> Option<crate::fsx::Listing> {
 
 /// The folders shown now (the panes' tabs), for the next start to read ahead.
 pub fn startup_hint(paths: Vec<String>) {
+    if crate::portable::held_elsewhere() {
+        return;
+    }
     let Some(file) = hint_file() else { return };
     let paths: Vec<String> = paths.into_iter().filter(|p| !p.is_empty()).take(MOST).collect();
     let saved = file.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| {

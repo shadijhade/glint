@@ -4,9 +4,10 @@
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::{State, Window};
 use glint_model::paths::path_key;
+use glint_win::text::exact_path;
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -80,9 +81,18 @@ fn removable(path: &str) -> bool {
 fn watch(window: &Window, path: &str) -> notify::Result<RecommendedWatcher> {
     let pending = Arc::new(AtomicBool::new(false));
     let (window, changed) = (window.clone(), path.to_string());
+    let folder = PathBuf::from(path);
+    let exact = exact_path(&folder).into_owned();
+    let root = exact.clone();
     let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
         // A build writing thousands of files becomes one refresh, not thousands.
-        if let Ok(ev) = event {
+        if let Ok(mut ev) = event {
+            // Named by the folder's own path, without the prefix it may be watched by.
+            for path in &mut ev.paths {
+                if let Ok(below) = path.strip_prefix(&root) {
+                    *path = folder.join(below);
+                }
+            }
             crate::timeline::record_notify_event(&ev);
             if !pending.swap(true, Ordering::SeqCst) {
                 let (window, path, pending) = (window.clone(), changed.clone(), pending.clone());
@@ -95,6 +105,6 @@ fn watch(window: &Window, path: &str) -> notify::Result<RecommendedWatcher> {
             }
         }
     })?;
-    watcher.watch(Path::new(path), RecursiveMode::NonRecursive)?;
+    watcher.watch(&exact, RecursiveMode::NonRecursive)?;
     Ok(watcher)
 }

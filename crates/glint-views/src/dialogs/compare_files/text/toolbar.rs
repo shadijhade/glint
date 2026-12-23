@@ -1,12 +1,12 @@
-//! The toolbar: both files' names, the engine, the filters, the options and the change navigator.
+//! The toolbar: what changed, the engine, the rows to show and the change navigator.
 
 use super::TextPane;
-use super::helpers::{pill, side_tone};
+use crate::components::segments::{Segment, segmented_small};
 use crate::components::settings::tools::Tools;
 use crate::dialogs::compare_files::analysis::{Analysis, RowFilter};
 use crate::kit::prelude::*;
 use crate::{t, theme};
-use glint_core::filediff::{CompareOptions, IgnoreWhitespace, TextEngine};
+use glint_core::filediff::TextEngine;
 use glint_model::format::{format_count, format_duration, plural};
 
 impl TextPane {
@@ -32,67 +32,21 @@ impl TextPane {
             .text_color(t.muted_foreground)
     }
 
-    /// Both files' names.
-    pub(super) fn side_headers(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        let model = self.model.read(cx);
-        let headers: Vec<AnyElement> = (0..2)
-            .map(|n| {
-                let side = model.side(n).clone();
-                let name = side.name();
-                let tone = side_tone(n);
-                row()
-                    .id(("compare-side", n))
-                    .role(Role::Group)
-                    .aria_label(name.clone())
-                    .test_support()
-                    .flex_1()
-                    .min_w_0()
-                    .gap(space(2.))
-                    .px(space(3.5))
-                    .py(space(1.5))
-                    .when(n == 1, |this| this.border_l_1().border_color(t.border))
-                    .child(div().size_2().flex_none().rounded_full().bg(tone.opacity(0.7)))
-                    .child(
-                        div()
-                            .id(("compare-side-name", n))
-                            .truncate()
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(t.foreground)
-                            .tooltip({
-                                let path = SharedString::from(side.path);
-                                move |window, cx| tooltip(path.clone(), window, cx)
-                            })
-                            .child(isolate(name)),
-                    )
-                    .into_any_element()
-            })
-            .collect();
-        row()
-            .id("compare-sides")
-            .w_full()
-            .flex_none()
-            .border_b_1()
-            .border_color(t.border)
-            .bg(t.chrome.opacity(0.6))
-            .text_size(theme::size::XS)
-            .children(headers)
-    }
-
-    /// The toolbar under the names: what changed, how it was compared, the options, Find and the change list's
-    /// next and previous.
+    /// The toolbar over the lines: what changed and how it was compared, then the rows to show, the options, Find and
+    /// the way through the changes.
     pub(super) fn toolbar(&self, analysis: &Analysis, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        let options = self.model.read(cx).options();
         let blocks = analysis.blocks.len();
-        // Difftastic: offered when it isn't there; its AST switch is shown once it is.
-        let tool = self.tools.as_ref().and_then(|tools| {
-            let read = tools.read(cx);
-            let info = read.tool("difftastic")?;
-            Some((tools.clone(), info.origin.is_some(), read.busy("difftastic").is_some()))
-        });
-        let with_difftastic = tool.as_ref().is_some_and(|(_, installed, _)| *installed);
-        let install = tool
-            .filter(|(_, installed, _)| !installed && analysis.compare.engine == Some(TextEngine::Lines))
-            .map(|(tools, _, busy)| Self::install_difftastic(tools, busy));
+        // Difftastic is offered where it isn't installed, and its place in the menu once it is.
+        let install = self
+            .tools
+            .as_ref()
+            .filter(|_| analysis.compare.engine == Some(TextEngine::Lines))
+            .and_then(|tools| {
+                let read = tools.read(cx);
+                let missing = read.tool("difftastic")?.origin.is_none();
+                missing.then(|| (tools.clone(), read.busy("difftastic").is_some()))
+            })
+            .map(|(tools, busy)| Self::install_difftastic(tools, busy));
 
         row_start()
             .id("compare-toolbar")
@@ -111,9 +65,9 @@ impl TextPane {
             .child(Self::change_summary(analysis, t))
             .child(Self::engine_info(analysis))
             .children(install)
-            .child(self.filters(t, cx))
-            .child(self.option_buttons(options, analysis.compare.engine, with_difftastic))
             .child(div().flex_1())
+            .child(self.filters(cx))
+            .child(self.options_button(cx))
             .child(self.change_nav(blocks, cx))
     }
 
@@ -182,7 +136,7 @@ impl TextPane {
             .min_w_0()
             .tooltip(move |window, cx| tooltip(engine_tip.clone(), window, cx))
             .child(t!(
-                "· {engine} in {time}",
+                "{engine} in {time}",
                 engine = engine,
                 time = format_duration(analysis.compare.elapsed)
             ))
@@ -198,132 +152,30 @@ impl TextPane {
             .loading(busy)
             .disabled(busy)
             .tooltip(t!(
-                "Difftastic compares code by its structure: what changed in it, not its layout. It installs with winget."
+                "Difftastic compares code by its structure: what changed in it, not its layout."
             ))
             .on_click(move |_, window, cx| {
                 tools.update(cx, |tools, cx| tools.install("difftastic".to_string(), window, cx));
             })
     }
 
-    /// The row filter: all rows, the changes with their context, or the changes alone.
-    pub(super) fn filters(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        pill(t)
-            .id("compare-filters")
-            .role(Role::Group)
-            .aria_label(t!("Rows to show"))
-            .test_support()
-            .ms(2.)
-            .children(
-                [
-                    (RowFilter::All, t!("All")),
-                    (RowFilter::Context, t!("Context")),
-                    (RowFilter::Diffs, t!("Diffs")),
-                ]
-                .into_iter()
-                .enumerate()
-                .map(|(n, (filter, label))| {
-                    Button::new(("compare-filter", n))
-                        .ghost()
-                        .xsmall()
-                        .selected(self.filter == filter)
-                        .label(label.clone())
-                        .accessibility_label(label)
-                        .on_click(cx.listener(move |this, _, _, cx| this.set_filter(filter, cx)))
-                }),
-            )
-    }
-
-    /// The whitespace, case and AST switches. `engine` is the comparison the files got, which says whether
-    /// Difftastic ran (the whitespace and case options run the line engine instead).
-    pub(super) fn option_buttons(
-        &self,
-        options: CompareOptions,
-        engine: Option<TextEngine>,
-        with_difftastic: bool,
-    ) -> impl IntoElement + use<> {
-        let (ws_label, ws_tip, ws_next) = match options.ignore_whitespace {
-            IgnoreWhitespace::None => (
-                t!("WS: Exact"),
-                t!("Whitespace: comparing all whitespace (click to ignore trailing)"),
-                IgnoreWhitespace::Trailing,
-            ),
-            IgnoreWhitespace::Trailing => (
-                t!("WS: Trim"),
-                t!("Whitespace: ignoring trailing whitespace (click to ignore all whitespace)"),
-                IgnoreWhitespace::All,
-            ),
-            IgnoreWhitespace::All => (
-                t!("WS: Ignore"),
-                t!("Whitespace: ignoring all whitespace (click to compare all)"),
-                IgnoreWhitespace::None,
-            ),
-        };
-        let model_entity = self.model.clone();
-        let ws = Button::new("compare-whitespace")
-            .ghost()
-            .xsmall()
-            .selected(options.ignore_whitespace != IgnoreWhitespace::None)
-            .label(ws_label)
-            .tooltip(ws_tip.clone())
-            .accessibility_label(ws_tip)
-            .on_click(move |_, _, cx| {
-                model_entity.update(cx, |model, cx| {
-                    model.set_options(
-                        CompareOptions {
-                            ignore_whitespace: ws_next,
-                            ..model.options()
-                        },
-                        cx,
-                    );
-                });
-            });
-        let model_entity = self.model.clone();
-        let case = Button::new("compare-case")
-            .ghost()
-            .xsmall()
-            .selected(options.ignore_case)
-            .icon(IconName::CaseSensitive)
-            .tooltip(t!("Ignore case differences"))
-            .accessibility_label(t!("Ignore case differences"))
-            .on_click(move |_, _, cx| {
-                model_entity.update(cx, |model, cx| {
-                    model.set_options(
-                        CompareOptions {
-                            ignore_case: !model.options().ignore_case,
-                            ..model.options()
-                        },
-                        cx,
-                    );
-                });
-            });
-        // The switch is on only when Difftastic compared the files: the whitespace and case options run the
-        // line engine, whatever the switch says.
-        let structural = engine == Some(TextEngine::Difftastic);
-        let model_entity = self.model.clone();
-        let ast = with_difftastic.then(|| {
-            let tip = super::ast_tip(engine);
-            Button::new("compare-ast")
-                .ghost()
-                .xsmall()
-                .selected(structural)
-                .icon(IconName::Sparkles)
-                .label("AST")
-                .tooltip(tip.clone())
-                .accessibility_label(tip)
-                .on_click(move |_, _, cx| {
-                    model_entity.update(cx, |model, cx| {
-                        model.set_options(
-                            CompareOptions {
-                                line_mode: !model.options().line_mode,
-                                ..model.options()
-                            },
-                            cx,
-                        );
-                    });
-                })
-        });
-
-        row_start().gap(space(1.)).child(ws).child(case).children(ast)
+    /// The rows to show: all of them, the changes with the lines around them, or the changes alone.
+    pub(super) fn filters(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let this = cx.weak_entity();
+        segmented_small(
+            "compare-filter",
+            t!("Rows to show"),
+            &self.filter,
+            vec![
+                Segment::new(RowFilter::All, t!("All")).hinted(t!("Every line")),
+                Segment::new(RowFilter::Context, t!("Context")).hinted(t!("The changes and the lines around them")),
+                Segment::new(RowFilter::Diffs, t!("Changes")).hinted(t!("Only the lines that changed")),
+            ],
+            move |filter, _, cx| {
+                this.update(cx, |this, cx| this.set_filter(filter, cx)).ok();
+            },
+            cx,
+        )
     }
 
     /// Find, the position among the changes, and the previous and next change.

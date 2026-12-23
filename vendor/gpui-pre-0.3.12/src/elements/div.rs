@@ -1352,6 +1352,24 @@ pub trait InteractiveElement: Sized {
     }
 }
 
+/// Glint: `text` without the controls that set its direction (marks) or that of a part of it (embeddings, overrides and
+/// isolates). They are for text that is drawn: a screen reader reads a name in its logical order, and some pass each
+/// control on to a braille display as a cell of its own.
+fn without_direction_controls(text: SharedString) -> SharedString {
+    let is_control = |ch: char| {
+        matches!(ch, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+    };
+    // All of them start with this byte, which most names don't have.
+    if text.as_bytes().contains(&0xE2) && text.chars().any(is_control) {
+        text.chars()
+            .filter(|&ch| !is_control(ch))
+            .collect::<String>()
+            .into()
+    } else {
+        text
+    }
+}
+
 /// A trait for elements that want to use the standard GPUI interactivity features
 /// that require state.
 pub trait StatefulInteractiveElement: InteractiveElement {
@@ -1381,7 +1399,7 @@ pub trait StatefulInteractiveElement: InteractiveElement {
 
     /// Set the accessible label for this element.
     fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
-        self.interactivity().aria.label = Some(label.into());
+        self.interactivity().aria.label = Some(without_direction_controls(label.into()));
         self
     }
 
@@ -1390,7 +1408,8 @@ pub trait StatefulInteractiveElement: InteractiveElement {
     /// that assistive technology announces after the name, role, and value -
     /// for example a settings subtitle or a hint.
     fn aria_description(mut self, description: impl Into<SharedString>) -> Self {
-        self.interactivity().aria.description = Some(description.into());
+        self.interactivity().aria.description =
+            Some(without_direction_controls(description.into()));
         self
     }
 
@@ -2216,6 +2235,8 @@ pub struct Interactivity {
     pub(crate) scroll_anchor: Option<ScrollAnchor>,
     pub(crate) scroll_offset: Option<Rc<RefCell<Point<Pixels>>>>,
     pub(crate) ongoing_scroll: Option<Rc<RefCell<OngoingScroll>>>,
+    /// Glint: how high the rows are that a notch of the wheel goes by, in a list of short ones (see `wheel_glide`).
+    pub(crate) wheel_row: Option<Pixels>,
     pub(crate) group: Option<SharedString>,
     /// The base style of the element, before any modifications are applied
     /// by focus, active, etc.
@@ -3424,6 +3445,7 @@ impl Interactivity {
             let restrict_scroll_to_axis = style.restrict_scroll_to_axis;
             // Glint: a wheel's line is a third of 100 px, not the window's text line (see `wheel_glide`).
             let line_height = crate::wheel_glide::line_height(window);
+            let wheel_row = self.wheel_row;
             let hitbox = hitbox.clone();
             let current_view = window.current_view();
             window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
@@ -3431,7 +3453,8 @@ impl Interactivity {
                     let shared_scroll_offset = &scroll_offset;
                     let mut scroll_offset = scroll_offset.borrow_mut();
                     let old_scroll_offset = *scroll_offset;
-                    let mut delta = event.delta.pixel_delta(line_height);
+                    let mut delta =
+                        crate::wheel_glide::over(&event.delta, line_height, hitbox.bounds.size);
 
                     if restrict_scroll_to_axis
                         && event.delta.precise()
@@ -3473,13 +3496,21 @@ impl Interactivity {
                         crate::wheel_glide::push(
                             shared_scroll_offset,
                             point(delta_x, delta_y),
+                            wheel_row,
                             current_view,
                             window,
                             cx,
                         );
                         return;
                     }
-                    scroll_offset.y += delta_y;
+                    // Glint: with motion reduced, it is there at once.
+                    match wheel_row.filter(|_| crate::wheel_glide::is_notch(&event.delta)) {
+                        Some(row) => {
+                            scroll_offset.y =
+                                crate::wheel_glide::wheel_rest(scroll_offset.y, delta_y, row)
+                        }
+                        None => scroll_offset.y += delta_y,
+                    }
                     scroll_offset.x += delta_x;
                     if *scroll_offset != old_scroll_offset {
                         cx.notify(current_view);

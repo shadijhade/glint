@@ -46,6 +46,8 @@ mod keymap;
 mod path_builder;
 mod platform;
 mod platform_scheduler;
+// Glint: parts of a window with a theme of their own.
+mod region;
 mod scene;
 mod shared_uri;
 mod spring;
@@ -139,6 +141,8 @@ pub use path_builder::*;
 pub use platform::*;
 pub use profiler::*;
 pub use refineable::*;
+// Glint: parts of a window with a theme of their own.
+pub use region::{in_region, region};
 pub use scene::*;
 pub use shared_uri::*;
 pub use spring::*;
@@ -151,7 +155,7 @@ pub use text_system::*;
 pub use util::{FutureExt, Timeout};
 pub use view::*;
 // Glint: the wheel's glide, for elements that scroll themselves.
-pub use wheel_glide::{wheel_glide_advance, wheel_notch_glides};
+pub use wheel_glide::{wheel_end, wheel_glide_advance, wheel_notch_glides, wheel_rest};
 pub use window::*;
 
 #[cfg(not(target_family = "wasm"))]

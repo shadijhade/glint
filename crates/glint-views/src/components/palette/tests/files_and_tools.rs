@@ -1,7 +1,7 @@
 //! The commands that do things to files, the tools, and the saved searches: each is listed exactly when it
 //! applies, and choosing it gives the run its menu item would.
 
-use super::super::commands::{Command, Inputs, Listing, Run, Selection, actions, all, rank};
+use super::super::commands::{Command, Inputs, Listing, Run, Selection, actions, actions_with, all, rank};
 use crate::actions as keys;
 use crate::components::menus::{CompressFormat, MenuEvent};
 use crate::explorer::JobKind;
@@ -109,6 +109,73 @@ fn nothing_selected_offers_none_of_the_selection_commands() {
     for id in ["compress", "copy-other"] {
         assert!(find(&commands, id).is_none(), "{id}");
     }
+}
+
+/// What a server shares is opened, copied and looked at. Only the server itself adds a share, renames one or takes one
+/// away, so what would isn't offered.
+#[test]
+fn a_servers_shares_are_offered_only_what_can_be_done_with_them() {
+    let selected = |folder_shown: &str, name: &str| {
+        let item = folder(folder_shown, name);
+        Inputs {
+            path: Location::from_path(folder_shown),
+            other_pane: Some(Location::from_path(HERE)),
+            selection: Selection {
+                chosen: true,
+                ..Selection::default()
+            },
+            selected: vec![item.path.clone()],
+            chosen_entries: vec![item],
+            ..with_selected(&[])
+        }
+    };
+    let offered = |inputs: &Inputs, ids: &[&str]| -> Vec<bool> {
+        let commands = actions_with(inputs, &["Red".to_owned()]);
+        ids.iter().map(|id| find(&commands, id).is_some()).collect()
+    };
+    let for_a_folder = [
+        "new-folder",
+        "new-file",
+        "batch-rename",
+        "paste-queued",
+        "sizes",
+        "disk-usage",
+        "time-machine",
+        "terminal",
+        "timeline",
+        "export-marks",
+    ];
+    let for_what_is_in_one = [
+        "compress",
+        "move-other",
+        "label-0",
+        "edit-tags",
+        "edit-comment",
+        "clear-marks",
+    ];
+    let for_shares_too = [
+        "explorer",
+        "pin",
+        "copy-path",
+        "copy-other",
+        "add-to-basket",
+        "properties",
+    ];
+    let share = selected(r"\\nas", "photos");
+    assert_eq!(offered(&share, &for_a_folder), [false; 10]);
+    assert_eq!(offered(&share, &for_what_is_in_one), [false; 6]);
+    assert_eq!(offered(&share, &for_shares_too), [true; 6]);
+    // In a share everything is as on a disk.
+    let in_it = selected(r"\\nas\photos", "2026");
+    assert_eq!(offered(&in_it, &for_a_folder), [true; 10]);
+    assert_eq!(offered(&in_it, &for_what_is_in_one), [true; 6]);
+    assert_eq!(offered(&in_it, &for_shares_too), [true; 6]);
+    // With nothing selected Properties would be the server's, and Windows has none for it.
+    let server = Inputs {
+        path: Location::from_path(r"\\nas"),
+        ..with_selected(&[])
+    };
+    assert_eq!(offered(&server, &["properties"]), [false]);
 }
 
 #[test]

@@ -6,7 +6,7 @@
 
 use super::model::{Explorer, Seen};
 use super::nav::same_item;
-use super::ops::{notify_failed, run_op};
+use super::ops::{notify_failed, run_op, sharing};
 use super::ops_types::{Failing, FileOp, OpNotice, RenameStep};
 use super::tab::Selection;
 use super::types::{ExplorerEvent, TabId};
@@ -66,8 +66,8 @@ impl Explorer {
 
     /// F2 (or Rename in a menu): puts `path` (by default the focused item, else the first selected) in the rename box
     /// and selects only it. Several items selected and no `path` given open the batch rename instead
-    /// ([`ExplorerEvent::BatchRename`]). Archives, remote connections, closed folders and the Recycle Bin say they
-    /// can't be changed.
+    /// ([`ExplorerEvent::BatchRename`]). Archives, closed folders, the Recycle Bin and a server's shares say they can't be
+    /// changed.
     pub fn begin_rename(&mut self, path: Option<&Path>, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
         let Some(tab) = self.tabs.get(&id) else {
@@ -94,7 +94,9 @@ impl Explorer {
                 .map(into_text)
                 .collect::<Vec<_>>();
             if chosen.len() > 1 {
-                cx.emit(ExplorerEvent::BatchRename(chosen));
+                if !Self::shared_notice(sharing(&chosen), cx) {
+                    cx.emit(ExplorerEvent::BatchRename(chosen));
+                }
                 return;
             }
         }
@@ -102,7 +104,9 @@ impl Explorer {
             .map(Path::to_path_buf)
             .or_else(|| tab.selection.focus.clone())
             .or_else(|| tab.selection.iter().next().map(Path::to_path_buf));
-        if let Some(target) = target {
+        if let Some(target) = target
+            && !Self::shared_notice(sharing(&[&target]), cx)
+        {
             self.start_renaming(id, &target, cx);
         }
     }
@@ -253,7 +257,9 @@ impl Explorer {
             Self::recycled_notice(cx);
             return refused(self);
         }
-        let trimmed = match clean_name(name) {
+        // The name it has may end in a dot or a space: left as it is, it is no other name.
+        let typed = if name == entry.name { None } else { clean_name(name) };
+        let trimmed = match typed {
             Some(Ok(trimmed)) if trimmed != entry.name => trimmed.to_string(),
             Some(Err(())) => {
                 cx.emit(ExplorerEvent::Operation(OpNotice::InvalidName));

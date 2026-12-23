@@ -11,7 +11,9 @@ use crate::explorer::{drive_name, try_explorer};
 use crate::kit::prelude::*;
 use crate::notices::OFFER_FOR;
 use crate::{state, t};
+use glint_model::paths::into_text;
 use glint_model::sidebar::{SidebarPart, SidebarSection};
+use std::path::Path;
 
 /// Hides `part`, or shows it again.
 pub fn set(part: &SidebarPart, hide: bool, cx: &mut App) {
@@ -58,8 +60,9 @@ fn name_of(part: &SidebarPart, cx: &App) -> SharedString {
         SidebarPart::Drive(root) => {
             let explorer = try_explorer(cx).map(|explorer| explorer.read(cx));
             let drive = explorer.and_then(|e| e.drives().iter().find(|drive| drive.path == *root));
-            // One that is gone by now is called by its root.
-            drive.map_or_else(|| root.clone().into(), |drive| drive_name(drive).into())
+            // A cloud drive is called by its folder, and a drive that is gone by now by its root.
+            let folder = || Path::new(root).file_name().map_or_else(|| root.clone(), into_text);
+            drive.map_or_else(folder, drive_name).into()
         }
     }
 }

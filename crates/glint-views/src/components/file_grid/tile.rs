@@ -2,21 +2,25 @@
 //! gathered once in a [`Frame`] when the grid renders, so the list callback that draws the visible rows only reads it.
 
 use super::covers::{FolderCovers, PrintSize};
-use super::thumbnail::{FOLDER_FILLS, Look, PAGE_FILLS, Thumbnails, Want, lowered, thumbnail_square};
+use super::thumbnail::{Corners, FOLDER_FILLS, Look, PAGE_FILLS, Thumbnails, Want, corners, lowered, thumbnail_square};
 use crate::art::Print;
 use crate::components::file_list::diff;
+use crate::components::file_list::gone::Painted;
 use crate::components::menus::tooltip_under;
 use crate::components::row_facts::{Media, RowFacts, Want as FactsWant};
 use crate::dialogs::tags::{tag_color, tag_dots};
 use crate::explorer::Comparison;
 use crate::kit::prelude::*;
-use crate::{i18n, t, theme};
+use crate::theme::{self, Ground, Region, region};
+use crate::{i18n, t};
 use glint_model::entries::{CloudState, DiffStatus, FileEntry, cloud_state, is_hidden, is_locked, is_recycled};
 use glint_model::file_types::{has_own_icon, kind_of, type_label};
 use glint_model::format::{format_full_date, format_size};
 use glint_model::grid::GridTile;
 use glint_model::marks::{Shown, shown};
 use glint_model::paths::{RelativeTo, into_text};
+use glint_model::style;
+use gpui_kit::{linear_color_stop, linear_gradient};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
@@ -65,6 +69,8 @@ pub(super) struct Frame {
     pub beyond: Option<usize>,
     /// The space at either end of a row, pixels.
     pub pad: f32,
+    /// How wide the room of the scroll bar is, at the end of the rows.
+    pub gutter: f32,
     /// Where the folder is: items from many folders (search results, the Recycle Bin's) say where each is, under
     /// its name, and the Gallery's tiles are its photos alone.
     pub place: super::SortScope,
@@ -78,7 +84,6 @@ pub(super) struct Frame {
     pub scope: RelativeTo,
     pub lane: String,
     pub scale: f32,
-    pub tokens: theme::Tokens,
     pub thumbs: Entity<Thumbnails>,
     /// What is in the folders, for their pictures; none while Settings has folders plain.
     pub covers: Option<Entity<FolderCovers>>,
@@ -105,6 +110,10 @@ pub(super) struct Frame {
     pub rem: f32,
     /// The list has just given way to the grid: each tile is on its way from its row, this far along.
     pub morph: Option<(crate::stage::Morph, f32)>,
+    /// A few items came or went: the tiles are on their way to their places, this far along.
+    pub settle: Option<(Rc<super::settle::Settle>, f32)>,
+    /// What each tile painted last, for one that goes to be painted on its way out.
+    pub painted: Painted,
 }
 
 /// What was last asked of the facts, so a frame that draws the same tiles asks nothing again.
@@ -196,12 +205,19 @@ pub(super) fn rows_in(frame: &Rc<Frame>, range: Range<usize>, window: &mut Windo
         }
         release_images(window, frame.thumbs.update(cx, |thumbs, _| thumbs.take_evicted()));
     }
+    let rtl = i18n::is_rtl();
     let rows = range
         .map(|r| {
             let mut tiles = Vec::with_capacity(cols);
             for i in (r * cols).max(first)..((r + 1) * cols).min(end) {
                 if let Some(entry) = frame.rows.get(i) {
-                    tiles.push(tile(frame, i, entry, cx));
+                    let cell = frame.painted.noted(i, tile(frame, i, entry, cx));
+                    let cell = cell.flex_none().w(px(frame.tile.width)).h_full().into_any_element();
+                    let way = frame.settle.as_ref().and_then(|(settle, along)| settle.way(i, *along));
+                    tiles.push(match way {
+                        Some(way) => super::settle::drawn(cell, way, frame.tile.width, frame.tile.height, rtl),
+                        None => cell,
+                    });
                 }
             }
             row_start()
@@ -210,6 +226,7 @@ pub(super) fn rows_in(frame: &Rc<Frame>, range: Range<usize>, window: &mut Windo
                 .h(px(frame.tile.height))
                 .px(px(frame.pad))
                 .items_start()
+                .children((theme::tiles(cx) == style::Tiles::Shelf).then(|| shelf(frame, cx)))
                 .children(tiles)
                 .into_any_element()
         })
@@ -219,6 +236,38 @@ pub(super) fn rows_in(frame: &Rc<Frame>, range: Range<usize>, window: &mut Windo
         window.request_animation_frame();
     }
     rows
+}
+
+/// The board the pictures of a row stand on, where tiles are on shelves: its edge, and the shade under it.
+fn shelf(frame: &Frame, cx: &App) -> impl IntoElement + use<> {
+    /// How much of the board is behind the feet of what stands on it. At some scales of the screen a picture ends up to two
+    /// of its pixels higher than the board begins.
+    const BEHIND: f32 = 2.;
+    let t = theme::tokens(cx);
+    // One in a color of its own is a board, with light on its edge, and else it is a line.
+    let own = theme::card_color(cx);
+    let thick = if own.is_some() { 7. } else { 3. };
+    let line = || theme::as_color(t.background).toward(theme::as_color(t.foreground), if t.dark { 0.3 } else { 0.24 });
+    let board = own.unwrap_or_else(line);
+    let edge = own.map(|own| own.toward(style::Color::WHITE, 0.28));
+    let shade = hsla(0., 0., 0., if t.dark { 0.34 } else { 0.1 });
+    col()
+        .absolute()
+        .left_0()
+        .right(px(-frame.gutter))
+        .top(px(picture_top(frame.rem) + frame.tile.thumb - BEHIND))
+        .child(
+            div()
+                .w_full()
+                .h(px(thick))
+                .bg(theme::of_color(board))
+                .children(edge.map(|edge| div().w_full().h(px(1.)).bg(theme::of_color(edge)))),
+        )
+        .child(div().w_full().h(px(5.)).bg(linear_gradient(
+            180.,
+            linear_color_stop(shade, 0.),
+            linear_color_stop(shade.opacity(0.), 1.),
+        )))
 }
 
 /// Asks for the tags of the tiles in `items` (the ones on screen and those just beyond), unless that is what was asked
@@ -317,9 +366,11 @@ struct Paint {
     selected: bool,
     shown_focus: bool,
     fill: Fill,
-    background: Hsla,
+    background: Ground,
     border: Hsla,
-    over: Hsla,
+    over: Ground,
+    /// What marks it where it is selected.
+    mark: theme::Mark,
 }
 
 /// What fills a tile when it is neither plain nor just selected.
@@ -333,8 +384,19 @@ enum Fill {
 }
 
 impl Paint {
-    fn of(frame: &Frame, entry: &FileEntry) -> Paint {
-        let t = &frame.tokens;
+    fn of(frame: &Frame, entry: &FileEntry, cx: &App) -> Paint {
+        const NOTHING: Ground = Ground::plain(hsla(0., 0., 0., 0.));
+        let t = theme::tokens(cx);
+        // A tile that is a card has the card's ground and edge where nothing marks it, and under what does.
+        let card = is_card(cx);
+        let on_card = |ground: Ground| {
+            if card {
+                ground.map(|color| t.card.blend(color))
+            } else {
+                ground
+            }
+        };
+        let mark = theme::selected_mark(frame.inactive, cx);
         let selected = frame.selection.contains(&entry.path);
         let focused = frame.focus.as_deref() == Some(entry.path.as_path());
         let shown_focus = focused && !frame.inactive;
@@ -350,39 +412,39 @@ impl Paint {
         } else {
             Fill::Plain
         };
-        let background = if easing {
-            hsla(0., 0., 0., 0.)
+        let background = on_card(if easing {
+            NOTHING
         } else if dropping {
             // The folder the files would go into.
-            t.primary.opacity(0.20)
+            Ground::plain(t.primary.opacity(0.20))
         } else if selected {
             // Tinted with the accent; a quiet gray in the pane the keyboard isn't in.
-            if frame.inactive {
-                t.selected_inactive
-            } else {
-                t.selected
-            }
+            mark.fill
         } else if frame.flashed.contains(&entry.path) {
             // Just arrived (created, pasted, dropped, renamed).
-            t.primary.opacity(0.25)
+            Ground::plain(t.primary.opacity(0.25))
         } else {
-            hsla(0., 0., 0., 0.)
-        };
+            NOTHING
+        });
         // The outline: strong on the folder files would go into and where the keyboard is when the selection doesn't
         // say (an item that isn't selected, or one of several); soft round everything selected.
         let border = if dropping || (shown_focus && (!selected || frame.selection.len() > 1)) {
             t.primary.opacity(0.85)
+        } else if selected && mark.edge.a > 0. {
+            mark.edge
         } else if selected && !frame.inactive {
             t.primary.opacity(0.38)
+        } else if card {
+            t.stroke
         } else {
             hsla(0., 0., 0., 0.)
         };
         // What the pointer adds: a step up from wherever the tile is.
-        let over = if selected && !frame.inactive {
-            t.selected_hover
+        let over = on_card(if selected && !frame.inactive {
+            mark.over
         } else {
-            t.accent
-        };
+            Ground::plain(t.accent)
+        });
         Paint {
             selected,
             shown_focus,
@@ -390,21 +452,42 @@ impl Paint {
             background,
             border,
             over,
+            mark,
         }
     }
 }
 
-/// One tile.
+/// One tile. One that is marked with a whole color is made in the colors that go with that.
 fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement {
-    let t = &frame.tokens;
-    let paint = Paint::of(frame, entry);
+    let on_mark = theme::marks_are_solid(cx)
+        && !frame.inactive
+        && frame.selection.contains(&entry.path)
+        && frame.drop_tile.as_deref() != Some(entry.path.as_path());
+    if on_mark {
+        return region::on(Region::Mark, || plain_tile(frame, i, entry, cx)).into_any_element();
+    }
+    if is_card(cx) && theme::on_card(cx) == Region::Card {
+        return region::on(Region::Card, || plain_tile(frame, i, entry, cx)).into_any_element();
+    }
+    plain_tile(frame, i, entry, cx)
+}
+
+/// Whether each tile is a card.
+fn is_card(cx: &App) -> bool {
+    matches!(theme::tiles(cx), style::Tiles::Card | style::Tiles::Polaroid)
+}
+
+/// One tile, in the colors of the part of the window it is made in.
+fn plain_tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement {
+    let t = theme::tokens(cx);
+    let paint = Paint::of(frame, entry, cx);
     let (selected, shown_focus) = (paint.selected, paint.shown_focus);
     let thumb = frame.tile.thumb;
 
     let renaming = frame.rename.as_ref().filter(|rename| rename.path == entry.path);
     let plate = Plate::of(frame, entry, shown_focus || renaming.is_some(), cx);
-    let (square, status) = picture_square(frame, i, entry, thumb, plate, cx);
-    let (square, seen, comment) = marks_corner(frame, i, entry, square, plate, cx);
+    let (square, status, corners) = picture_square(frame, i, entry, thumb, plate, cx);
+    let (square, seen, comment) = marks_corner(frame, i, entry, square, (plate, corners), cx);
     let square = scrub_and_lego(frame, i, entry, square, cx);
 
     let location = if frame.place.located() && !frame.place.gallery() {
@@ -435,6 +518,11 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
         Plate::None => name_label(i, &name, renaming, wash, t),
         Plate::Shown | Plate::Pointed => name_plate(i, &name, renaming, wash, plate, t),
     };
+    let tone = theme::name_tone(kind_of(entry), cx).filter(|_| plate == Plate::None);
+    let label = match tone {
+        Some(tone) => div().w_full().text_color(tone).child(label).into_any_element(),
+        None => label,
+    };
     let renaming = renaming.is_some();
 
     let cell = div()
@@ -444,7 +532,7 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
         .flex_none()
         .p(space(0.5))
         .child(
-            pointer_handlers(tile_box(frame, i, &paint, faded, aria, &line), frame, i, renaming)
+            pointer_handlers(tile_box(frame, i, &paint, faded, aria, &line, cx), frame, i, renaming)
                 // The picture comes toward the eye under the pointer, and gives under a press (not with Windows'
                 // animation effects off: it would jump).
                 .child(
@@ -505,7 +593,7 @@ fn prints_in(frame: &Frame, entry: &FileEntry, cx: &App) -> Vec<Print> {
 }
 
 /// The picture of a tile: Glint's own for a known folder or the thumbnail, with the badges that say how it differs, and
-/// its cloud and lock marks. Also says how the item differs from the other pane's.
+/// its cloud and lock marks. Also says how the item differs from the other pane's, and where the picture's corners are.
 fn picture_square(
     frame: &Frame,
     i: usize,
@@ -513,14 +601,15 @@ fn picture_square(
     thumb: f32,
     plate: Plate,
     cx: &App,
-) -> (Div, Option<DiffStatus>) {
-    let t = &frame.tokens;
+) -> (Div, Option<DiffStatus>, Corners) {
+    let t = theme::tokens(cx);
     let look = frame.thumbs.read(cx).look_arriving(entry, thumb, frame.scale);
     if look.arriving() {
         frame.arriving.set(true);
     }
     let kind = kind_of(entry);
     let icon_px = (thumb * if entry.dir { FOLDER_FILLS } else { PAGE_FILLS }).round();
+    let corners = corners(&look, entry.dir, thumb, icon_px, cx);
     let known = entry
         .dir
         .then(|| crate::explorer::explorer(cx).read(cx).known_id_of(&entry.path))
@@ -555,12 +644,12 @@ fn picture_square(
         square = square.child(top_badge(pill, t));
     }
     if let Some(state) = cloud_state(entry) {
-        square = square.child(corner_mark(i, "cloud", cloud_mark(state, t), plate));
+        square = square.child(corner_mark(i, "cloud", cloud_mark(state, t), (plate, corners), cx));
     }
     if is_locked(entry) {
-        square = square.child(corner_mark(i, "lock", lock_mark(entry, t), plate));
+        square = square.child(corner_mark(i, "lock", lock_mark(entry, t), (plate, corners), cx));
     }
-    (square, status)
+    (square, status, corners)
 }
 
 /// The item's tags, label and comment: the dots and the note on the picture's corner. Also gives the marks the name
@@ -570,10 +659,10 @@ fn marks_corner<'a>(
     i: usize,
     entry: &FileEntry,
     mut square: Div,
-    plate: Plate,
+    (plate, corners): (Plate, Corners),
     cx: &'a App,
 ) -> (Div, Option<Shown>, Option<&'a str>) {
-    let t = &frame.tokens;
+    let t = theme::tokens(cx);
     // The item's tags, as the list's rows show them: small colored dots, on the thumbnail's bottom corner at the
     // reading direction's start (the cloud and lock marks are at its end).
     // Marks not read yet draw nothing; a label is the pill under the name, a comment the note beside the dots.
@@ -589,19 +678,13 @@ fn marks_corner<'a>(
             .and_then(|seen| tag_dots(("file-grid-tags", i), &seen.tags, cx));
         let note = comment.map(|comment| note_mark(i, comment, t));
         if dots.is_some() || note.is_some() {
-            let corner = div()
-                .absolute()
-                .bottom(plate.foot())
+            let mark = div()
                 .flex()
                 .items_center()
                 .gap(space(0.5))
                 .children(dots)
                 .children(note);
-            square = square.child(if i18n::is_rtl() {
-                corner.right(space(0.5))
-            } else {
-                corner.left(space(0.5))
-            });
+            square = square.child(on_corner(mark, i18n::is_rtl(), (plate, corners), cx));
         }
     }
     (square, seen, comment)
@@ -609,7 +692,7 @@ fn marks_corner<'a>(
 
 /// The video's scrub overlay and File Lego's badge, over the picture.
 fn scrub_and_lego(frame: &Frame, i: usize, entry: &FileEntry, mut square: Div, cx: &App) -> Div {
-    let t = &frame.tokens;
+    let t = theme::tokens(cx);
     if let Some((_, over)) = frame.scrub.as_ref().filter(|(path, _)| *path == entry.path) {
         square = square.child(over.clone());
     }
@@ -681,7 +764,7 @@ impl Plate {
     /// How far the marks on the picture's bottom corners are from its edge: over a plate that is there to stay.
     fn foot(self) -> Rems {
         match self {
-            Plate::None | Plate::Pointed => space(0.5),
+            Plate::None | Plate::Pointed => space(1.),
             Plate::Shown => space(4.),
         }
     }
@@ -748,32 +831,34 @@ fn name_label(
                 .flex()
                 .justify_center()
                 .child(
-                    div()
+                    two_lines(isolate(name.to_string()))
                         .id(("file-grid-pill", i))
                         .test_support()
                         .min_w_0()
                         .max_w_full()
                         .px(space(1.))
                         .rounded(theme::size::RADIUS_SM)
-                        .bg(wash)
-                        .text_size(theme::size::XS)
-                        .line_height(rems(1.))
-                        .line_clamp(2)
-                        .overflow_hidden()
-                        .child(isolate(name.to_string())),
+                        .bg(wash),
                 )
                 .into_any_element(),
-            None => div()
+            None => two_lines(isolate(name.to_string()))
                 .mt(space(1.5))
                 .w_full()
-                .text_size(theme::size::XS)
-                .line_height(rems(1.))
-                .line_clamp(2)
-                .overflow_hidden()
-                .child(isolate(name.to_string()))
                 .into_any_element(),
         },
     }
+}
+
+/// A name on the two lines a tile has for it. A longer one ends in "…": without it, all that is left would go on the
+/// second line, which is centered, and be cut off at both ends.
+pub(super) fn two_lines(name: impl IntoElement) -> Div {
+    div()
+        .text_size(theme::size::XS)
+        .line_height(rems(1.))
+        .text_ellipsis()
+        .line_clamp(2)
+        .overflow_hidden()
+        .child(name)
 }
 
 /// The tile's box: its look for the state it is in, and what a screen reader says of it.
@@ -784,8 +869,8 @@ fn tile_box(
     faded: Option<f32>,
     aria: String,
     line: &str,
+    cx: &App,
 ) -> impl Styled + StatefulInteractiveElement + ParentElement + IntoElement + use<> {
-    let t = &frame.tokens;
     let Paint {
         selected,
         shown_focus,
@@ -793,7 +878,15 @@ fn tile_box(
         background,
         border,
         over,
+        mark,
     } = *paint;
+    // A print has the corners of paper, and lies on the sheet.
+    let on_paper = theme::tiles(cx) == style::Tiles::Polaroid;
+    let round = if on_paper {
+        px(2.)
+    } else {
+        theme::size::RADIUS_TILE.now()
+    };
     div()
         .id(("file-grid-tile", i))
         .role(Role::ListBoxOption)
@@ -813,17 +906,24 @@ fn tile_box(
         .items_center()
         .px(space(1.5))
         .pt(space(2.))
-        .rounded(theme::size::RADIUS_LG)
+        .rounded(round)
         .border_1()
         .border_color(border)
         .bg(background)
+        .text_color(theme::tokens(cx).foreground)
+        .when(on_paper, |tile| tile.shadow(theme::elevation::raised(cx)))
         .when(fill == Fill::Easing, |tile| {
             tile.child(crate::components::file_list::calm::easing_fill(
                 ("file-grid-select", (frame.fresh_turn << 24) | i),
-                t.selected,
-                theme::size::RADIUS_LG,
+                mark.fill,
+                round,
             ))
         })
+        .children(
+            mark.line
+                .filter(|_| selected && fill != Fill::Dropping)
+                .map(|line| edge_line(line, LineAt::Foot)),
+        )
         .text_center()
         .when(!(fill == Fill::Dropping || selected && frame.inactive), |tile| {
             tile.hover(move |hover| hover.bg(over))
@@ -1043,20 +1143,31 @@ fn top_badge(pill: impl IntoElement, t: &theme::Tokens) -> Div {
 }
 
 /// A small mark on the thumbnail's bottom corner at the reading direction's end.
-fn corner_mark(i: usize, what: &'static str, mark: Mark, plate: Plate) -> impl IntoElement {
-    let corner = div()
+fn corner_mark(i: usize, what: &'static str, mark: Mark, at: (Plate, Corners), cx: &App) -> impl IntoElement + use<> {
+    let mark = div()
         .id((SharedString::from(format!("file-grid-{what}")), i))
         .role(Role::Image)
         .aria_label(mark.label)
         .test_support()
-        .absolute()
-        .bottom(plate.foot())
         .size(rems(1.))
         .child(icon(mark.glyph).size(rems(1.)).text_color(mark.color));
-    if i18n::is_rtl() {
-        corner.left(space(0.5))
+    on_corner(mark, !i18n::is_rtl(), at, cx)
+}
+
+/// Puts `mark` on the lower corner of a tile's picture at its `right` or its left, and over the plate of the name that is
+/// there to stay. It stands on a chip of its own: a green dot would be lost on a green page.
+fn on_corner(mark: impl IntoElement, right: bool, (plate, corners): (Plate, Corners), cx: &App) -> Div {
+    let chip = row()
+        .p(space(0.5))
+        .rounded_full()
+        .bg(theme::tokens(cx).background)
+        .shadow(theme::elevation::raised(cx))
+        .child(mark);
+    let corner = div().absolute().bottom(px(corners.foot)).pb(plate.foot()).child(chip);
+    if right {
+        corner.right(px(corners.side)).pr(space(1.))
     } else {
-        corner.right(space(0.5))
+        corner.left(px(corners.side)).pl(space(1.))
     }
 }
 

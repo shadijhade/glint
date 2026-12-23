@@ -114,11 +114,12 @@ fn search_text(rest: &str, cx: &mut App) {
 /// `select:<n>` selects the n-th item, `up`, `back`, `forward`, `thispc`, `grid`, `list`, `bigger`, `smaller`,
 /// `bump` (the zoom with nowhere to go), `palette` (Ctrl+K), `look` (Quick Look, and again to close it), `wait`,
 /// `quit`; the marks: `menu` (the item menu, as the menu key opens it), `tags` and `comment`
-/// (Alt+T, Alt+N), `filter:<text>`, `sort:<key>`, `group:<by>` (as settings name them: `label`, `tags`…); and
+/// (Alt+T, Alt+N), `hold:<path>;<x>;<y>` and `letgo:<path>;<x>;<y>` (a drag of files from another app), `filter:<text>`, `sort:<key>`, `group:<by>` (as settings name them: `label`, `tags`…); and
 /// the pointer, made up (the real one is left
-/// alone): `point:<x>;<y>` moves it there, `wheel:<lines>` turns the wheel with Ctrl held (3 is a notch toward
-/// bigger), `pinch:<by>` spreads the fingers (0.5 is half as far again). `GLINT_SELFTEST_PAUSE` is the moment,
-/// in milliseconds (1200 unless given).
+/// alone): `point:<x>;<y>` moves it there, `right:<x>;<y>` presses its right button there, `grab:<x>;<y>` takes hold of
+/// what is there, which `carry:<x>;<y>` moves and `drop:<x>;<y>` lets go of, `wheel:<lines>` turns the wheel with Ctrl held
+/// (3 is a notch toward bigger), `pinch:<by>` spreads the fingers (0.5 is half as far again). `GLINT_SELFTEST_PAUSE` is the
+/// moment, in milliseconds (1200 unless given).
 fn fly(rest: &str, cx: &mut App) {
     let (folder, steps) = rest.split_once('|').unwrap_or((rest, ""));
     let steps: Vec<String> = steps.split(',').map(|step| step.trim().to_string()).collect();
@@ -169,16 +170,35 @@ fn run_ops_script(script: &str, cx: &mut App) {
 
 /// One step of the `fly` script (see [`start`]).
 fn fly_step(step: &str, cx: &mut App) {
-    if let Some((what @ ("point" | "wheel" | "pinch" | "scroll"), by)) = step.split_once(':') {
+    if let Some((what @ ("point" | "press" | "wheel" | "pinch" | "scroll"), by)) = step.split_once(':') {
         fly_pointer_step(what, by, cx);
+        return;
+    }
+    if let Some((what @ ("right" | "grab" | "carry" | "drop"), by)) = step.split_once(':') {
+        fly_drag_step(what, by, cx);
         return;
     }
     // The marks' dialogs and keys: `import:<file>`, `export` (of the folder shown), `settings:<section>`,
     // `key:<keystroke>` (made up, as the pointer is: `key:enter`, `key:escape`).
-    // Also: `rename:<pattern>` (Batch rename over the folder's files, with that pattern).
+    // Also: `rename:<pattern>` (Batch rename over the folder's files, with that pattern), `do:<command>` (one of the
+    // window's commands by its name: `do:CompareFiles`), and `versions`, `xray`, `sums` and `server`, the dialogs that
+    // open for the selected item or from a menu; `quick` (the Quick Search window comes or goes) and `quick:<keystroke>` (a
+    // key pressed in it).
     let head: (&str, &str) = step.split_once(':').unwrap_or((step, ""));
+    if matches!(head.0, "do" | "versions" | "xray" | "sums" | "server") {
+        fly_item_step(head, cx);
+        return;
+    }
+    if head.0 == "quick" {
+        fly_quick_step(head.1, cx);
+        return;
+    }
     if matches!(head.0, "import" | "export" | "settings" | "key" | "rename") {
         fly_dialog_step(head, cx);
+        return;
+    }
+    if let ("hold" | "letgo", by) = head {
+        fly_files_step(head.0 == "letgo", by, cx);
         return;
     }
     if matches!(step, "bump" | "palette" | "look" | "menu" | "tags" | "comment") {
@@ -188,8 +208,8 @@ fn fly_step(step: &str, cx: &mut App) {
     fly_explorer_step(step, cx);
 }
 
-/// A made-up pointer event: `point:x;y` moves it, `wheel:n` and `scroll:n` turn the wheel with and without Ctrl,
-/// `pinch:n` pinches.
+/// A made-up pointer event: `point:x;y` moves it, `press:x;y` moves it and presses its left button there,
+/// `wheel:n` and `scroll:n` turn the wheel with and without Ctrl, `pinch:n` pinches.
 fn fly_pointer_step(what: &str, by: &str, cx: &mut App) {
     let Some(main) = startup::main_window(cx) else {
         return;
@@ -200,15 +220,36 @@ fn fly_pointer_step(what: &str, by: &str, cx: &mut App) {
     }
     main.update(cx, |_, window, cx| {
         let event = match what {
-            "point" => {
+            "point" | "press" => {
                 let (x, y) = by.split_once(';').unwrap_or((by, "0"));
                 let at = point(px(x.parse().unwrap_or(0.)), px(y.parse().unwrap_or(0.)));
                 POINTER.set(at);
-                PlatformInput::MouseMove(MouseMoveEvent {
+                let moved = PlatformInput::MouseMove(MouseMoveEvent {
                     position: at,
                     pressed_button: None,
                     modifiers: Modifiers::default(),
-                })
+                });
+                if what == "point" {
+                    moved
+                } else {
+                    window.dispatch_event(moved, cx);
+                    window.dispatch_event(
+                        PlatformInput::MouseDown(MouseDownEvent {
+                            button: MouseButton::Left,
+                            position: at,
+                            modifiers: Modifiers::default(),
+                            click_count: 1,
+                            first_mouse: false,
+                        }),
+                        cx,
+                    );
+                    PlatformInput::MouseUp(MouseUpEvent {
+                        button: MouseButton::Left,
+                        position: at,
+                        modifiers: Modifiers::default(),
+                        click_count: 1,
+                    })
+                }
             }
             "wheel" => PlatformInput::Scroll(ScrollEvent {
                 position: POINTER.get(),
@@ -229,6 +270,103 @@ fn fly_pointer_step(what: &str, by: &str, cx: &mut App) {
             }),
         };
         window.dispatch_event(event, cx);
+    })
+    .ok();
+}
+
+/// A made-up press of the right button, or a part of a drag with the left one: `right:x;y`, `grab:x;y`, `carry:x;y`,
+/// `drop:x;y`.
+fn fly_drag_step(what: &str, by: &str, cx: &mut App) {
+    let Some(main) = startup::main_window(cx) else {
+        return;
+    };
+    let (x, y) = by.split_once(';').unwrap_or((by, "0"));
+    let at = point(px(x.parse().unwrap_or(0.)), px(y.parse().unwrap_or(0.)));
+    let button = if what == "right" {
+        MouseButton::Right
+    } else {
+        MouseButton::Left
+    };
+    let down = PlatformInput::MouseDown(MouseDownEvent {
+        button,
+        position: at,
+        modifiers: Modifiers::default(),
+        click_count: 1,
+        first_mouse: false,
+    });
+    let up = PlatformInput::MouseUp(MouseUpEvent {
+        button,
+        position: at,
+        modifiers: Modifiers::default(),
+        click_count: 1,
+    });
+    let moved = |held: bool| {
+        PlatformInput::MouseMove(MouseMoveEvent {
+            position: at,
+            pressed_button: held.then_some(button),
+            modifiers: Modifiers::default(),
+        })
+    };
+    let events = match what {
+        "right" => vec![moved(false), down, up],
+        "grab" => vec![moved(false), down],
+        "carry" => vec![moved(true)],
+        _ => vec![moved(true), up],
+    };
+    main.update(cx, |_, window, cx| {
+        for event in events {
+            window.dispatch_event(event, cx);
+        }
+    })
+    .ok();
+}
+
+/// A step of a drag of files from another app, made up as the pointer is: `hold:<path>;x;y` holds the item over the
+/// window at a point (the next one moves it there), and `letgo:<path>;x;y` drops it.
+fn fly_files_step(dropped: bool, by: &str, cx: &mut App) {
+    use crate::platform::dragdrop::{DropAnswers, DropEvent};
+    use glint_win::shell::drag::DropEffect;
+    use glint_win::window::Point;
+    use glint_win::window::drop::{Drag, Keys};
+    thread_local! {
+        /// What is held, once it has come over the window, and where the views answer.
+        static HELD: std::cell::RefCell<Option<(PathBuf, DropAnswers)>> = const { std::cell::RefCell::new(None) };
+    }
+    let mut parts = by.split(';');
+    let item = PathBuf::from(parts.next().unwrap_or_default());
+    let mut number = || parts.next().and_then(|part| part.parse().ok()).unwrap_or(0.);
+    let (x, y): (f32, f32) = (number(), number());
+    let Some(main) = startup::main_window(cx) else {
+        return;
+    };
+    let held = HELD.with_borrow(Clone::clone).filter(|(held, _)| *held == item);
+    let entered = held.is_none();
+    let answers = held.map(|(_, answers)| answers).unwrap_or_default();
+    HELD.set((!dropped).then(|| (item.clone(), answers.clone())));
+    let paths = vec![item];
+    let mut events = Vec::new();
+    if entered {
+        events.push(DropEvent::Enter {
+            paths: paths.clone(),
+            x,
+            y,
+        });
+    }
+    events.push(DropEvent::Over { x, y });
+    if dropped {
+        let drag = Drag {
+            at: Point { x: 0, y: 0 },
+            keys: Keys::default(),
+            right_button: false,
+            allowed: DropEffect::COPY,
+            preferred: DropEffect::NONE,
+        };
+        events.push(DropEvent::Drop { paths, x, y, drag });
+    }
+    main.update(cx, |_, window, cx| {
+        for event in events {
+            crate::drops::dispatch(event, &answers, window, cx);
+        }
     })
     .ok();
 }
@@ -279,6 +417,53 @@ fn fly_dialog_step(head: (&str, &str), cx: &mut App) {
     .ok();
 }
 
+/// A step that runs a command by its name, or opens a dialog of the selected item: `head` is its name and what follows
+/// the colon.
+fn fly_item_step(head: (&str, &str), cx: &mut App) {
+    use crate::dialogs;
+    let Some(main) = startup::main_window(cx) else {
+        return;
+    };
+    // The dialogs take the item's path as text.
+    let item = explorer::explorer(cx)
+        .read(cx)
+        .active_tab()
+        .and_then(|tab| tab.selected_paths().into_iter().next())
+        .map(into_text)
+        .unwrap_or_default();
+    main.update(cx, |_, window, cx| match head {
+        ("do", command) => match cx.build_action(&format!("glint::{command}"), None) {
+            Ok(action) => window.dispatch_action(action, cx),
+            Err(error) => eprintln!("glint: fly: {error}"),
+        },
+        ("versions", _) => dialogs::versions::open(window, cx, item, |_, _, _| {}),
+        ("xray", _) => dialogs::xray::open(window, cx, item),
+        ("sums", _) => dialogs::check_sums::open(window, cx, item),
+        _ => dialogs::remote::open_add(window, cx),
+    })
+    .ok();
+}
+
+/// A step in the Quick Search window: `key` is pressed in it, or it comes or goes when there is none.
+fn fly_quick_step(key: &str, cx: &mut App) {
+    use crate::components::quick_search;
+    if key.is_empty() {
+        quick_search::toggle(cx);
+        return;
+    }
+    // As in the main window, the few keys of a tour live as long as the app.
+    let key: &'static str = Box::leak(key.to_string().into_boxed_str());
+    let quick = cx
+        .windows()
+        .into_iter()
+        .find(|window| quick_search::is_quick_window(cx, *window));
+    if let (Some(quick), Ok(keystroke)) = (quick, Keystroke::parse(key)) {
+        quick
+            .update(cx, |_, window, cx| window.dispatch_keystroke(keystroke, cx))
+            .ok();
+    }
+}
+
 /// A step that runs one of the window's own commands.
 fn fly_command_step(step: &str, cx: &mut App) {
     if let (Some(main), Some(workspace)) = (startup::main_window(cx), startup::main_workspace(cx)) {
@@ -321,6 +506,15 @@ fn fly_explorer_step(step: &str, cx: &mut App) {
                 .active_tab()
                 .and_then(|tab| tab.rows.get(nth).map(|entry| entry.path.clone()));
             e.select_only(path.as_deref(), cx);
+        }
+        Some(("add", nth)) => {
+            let nth: usize = nth.parse().unwrap_or(0);
+            let path = e
+                .active_tab()
+                .and_then(|tab| tab.rows.get(nth).map(|entry| entry.path.clone()));
+            if let Some(path) = path {
+                e.toggle_selected(&path, cx);
+            }
         }
         Some(("in", nth)) => {
             let nth: usize = nth.parse().unwrap_or(0);

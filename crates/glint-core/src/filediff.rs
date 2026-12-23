@@ -69,6 +69,8 @@ pub struct TextCompare {
     pub engine: Option<TextEngine>,
     /// The language Difftastic read them as ("Rust").
     pub language: Option<String>,
+    /// Difftastic was asked and knows no structure in them (notes, a log): Glint's own comparison says more.
+    pub plain: bool,
     /// Either has a NUL in its first 8 KB, as Git tells binary files: compare the bytes instead.
     pub binary: bool,
     /// Either is over `TEXT_BYTES`.
@@ -387,8 +389,15 @@ fn by_lines(left: &str, right: &str, options: CompareOptions, compare: &mut Text
     compare.engine = Some(TextEngine::Lines);
 }
 
+/// Whether `language`, as Difftastic names what it read the files as, is only text to it: a kind of file it doesn't know,
+/// or code it gave up on, whose reason follows in brackets.
+fn is_plain(language: &str) -> bool {
+    language == "Text" || language.starts_with("Text (")
+}
+
 /// Difftastic's answer, read into rows and changes: its `aligned_lines` pair lines up, its `chunks`
-/// say what changed in each. False when it's not there, took too long, or said something else.
+/// say what changed in each. False when it's not there, took too long, knows no structure in
+/// them, or said something else.
 fn by_difftastic(left: &Path, right: &Path, compare: &mut TextCompare) -> bool {
     let Ok(mut command) = crate::tools::command("difftastic") else {
         return false;
@@ -429,6 +438,12 @@ fn by_difftastic(left: &Path, right: &Path, compare: &mut TextCompare) -> bool {
     let Ok(answer) = serde_json::from_slice::<serde_json::Value>(&out) else {
         return false;
     };
+    let language = answer.get("language").and_then(|l| l.as_str());
+    if language.is_some_and(is_plain) {
+        // Of a line of plain text it lists every word as changed, not only those that did.
+        compare.plain = true;
+        return false;
+    }
     let Some(aligned) = answer.get("aligned_lines").and_then(|a| a.as_array()) else {
         return false;
     };
@@ -473,7 +488,7 @@ fn by_difftastic(left: &Path, right: &Path, compare: &mut TextCompare) -> bool {
         }
     }
     compare.engine = Some(TextEngine::Difftastic);
-    compare.language = answer.get("language").and_then(|l| l.as_str()).map(str::to_string);
+    compare.language = language.map(str::to_string);
     true
 }
 
@@ -898,6 +913,31 @@ mod tests {
             !compare.left_changes.contains_key(&3),
             "the loop's body, on a line of its own on the left, is the same code"
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Notes have no structure to go by: the words that changed are marked, not the whole of their lines, whether or not
+    /// Difftastic is installed.
+    #[test]
+    fn plain_text_is_marked_word_by_word_with_difftastic_too() {
+        assert!(is_plain("Text") && is_plain("Text (exceeded DFT_GRAPH_LIMIT)"));
+        assert!(!is_plain("Rust") && !is_plain("TeX"));
+        let dir = std::env::temp_dir().join(format!("glint-plain-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let (a, b) = (dir.join("a.txt"), dir.join("b.txt"));
+        fs::write(&a, "The film opens before dawn.\nThe end\n").unwrap();
+        fs::write(&b, "The film opens just before dawn.\nThe end\n").unwrap();
+        let compare = compare_text(&a, &b, CompareOptions::default()).unwrap();
+        assert_eq!(
+            (compare.engine, compare.language.as_deref()),
+            (Some(TextEngine::Lines), None)
+        );
+        assert_eq!(
+            compare.right_changes.get(&0),
+            Some(&vec![[15, 20]]),
+            "only the new word"
+        );
+        assert_eq!(compare.plain, crate::proc::locate("difft").is_some());
         let _ = fs::remove_dir_all(&dir);
     }
 

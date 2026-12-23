@@ -606,6 +606,118 @@ fn a_panel_that_is_open_keeps_its_pill_lit(cx: &mut TestAppContext) {
     );
 }
 
+/// Two panes beside a preview leave a head little room: the button gives way before it would run out of it.
+#[gpui_kit::test]
+fn in_a_narrow_pane_a_smart_button_loses_its_word_then_goes_and_never_leaves_the_head(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (head, mut visual, _) = open_photos(cx);
+    go(&mut visual, "C:\\Repo");
+    assert_eq!(lenses_of(&head, &mut visual), [Lens::History]);
+    let pill = |visual: &mut VisualTestContext| {
+        testing::frames(visual);
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            let head = window.find(("pane-head", 0usize)).bounds();
+            window
+                .try_find((Lens::History.id(), 0usize))
+                .map(|pill| (pill.bounds(), head))
+        })
+    };
+    let (whole, _) = pill(&mut visual).expect("a wide pane shows it");
+    let (mut icon, mut gone) = (false, false);
+    for width in (160..=700u16).rev().step_by(20) {
+        visual.simulate_resize(size(px(f32::from(width)), px(600.)));
+        match pill(&mut visual) {
+            Some((pill, head)) => {
+                assert!(
+                    pill.left() >= head.left() && pill.right() <= head.right(),
+                    "at {width}: {pill:?} in {head:?}"
+                );
+                assert!(
+                    !gone,
+                    "at {width}: left out of a wider pane, it is not back in a narrower one"
+                );
+                icon |= pill.size.width < whole.size.width;
+            }
+            None => gone = true,
+        }
+    }
+    assert!(icon, "its icon alone, where its word had no room");
+    assert!(gone, "and not drawn where not even that had");
+    // Wide again, it is whole again.
+    visual.simulate_resize(size(px(900.), px(600.)));
+    let (again, _) = pill(&mut visual).expect("it is back");
+    assert_eq!(again.size.width, whole.size.width);
+}
+
+/// What stands at the head's end is made for the width the head has in the frame that draws it. A pane made
+/// narrower at once (another opens beside it) shows no frame of the chips it had room for before, and a button
+/// never one frame out of its pane. (A head too narrow for an end at all gives it up, and has it back, a frame
+/// later: it goes by its own width as last drawn. Where the end is there it is right for the width it has.)
+#[gpui_kit::test]
+fn the_heads_end_is_right_in_the_first_frame_of_a_new_width(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    // What the frame on screen shows, without drawing another.
+    let shown = |visual: &mut VisualTestContext| {
+        visual.update(|window, _| {
+            let chips = (0..CHIPS)
+                .filter(|&chip| window.try_find(("pane-head-chip", chip)).is_some())
+                .count();
+            let rest = window
+                .try_find("pane-head-rest")
+                .and_then(|rest| rest.label().map(str::to_string));
+            let pill = window.try_find((Lens::History.id(), 0usize)).map(|pill| pill.bounds());
+            let end = window.try_find("pane-head-end").map(|end| end.bounds());
+            (chips, rest, pill, end)
+        })
+    };
+    {
+        let (_head, mut visual) = open_every_kind(cx);
+        let mut before = shown(&mut visual);
+        let mut changes = 0;
+        for width in [520u16, 340, 760, 900] {
+            // The resize draws one frame.
+            visual.simulate_resize(size(px(f32::from(width)), px(600.)));
+            let first = shown(&mut visual);
+            testing::frames(&mut visual);
+            let settled = shown(&mut visual);
+            assert!(settled.3.is_some(), "at {width}: the head has an end");
+            assert_eq!(first, settled, "at {width}");
+            changes += usize::from((settled.0, &settled.1) != (before.0, &before.1));
+            before = settled;
+        }
+        assert!(changes >= 3, "the widths ask for different chips: {changes}");
+    }
+    let (head, mut visual, _) = open_photos(cx);
+    go(&mut visual, "C:\\Repo");
+    assert_eq!(lenses_of(&head, &mut visual), [Lens::History]);
+    testing::frames(&mut visual);
+    let (.., whole, _) = shown(&mut visual);
+    let whole = whole.expect("a wide pane shows the button");
+    let mut seen = [false; 3];
+    for width in [330u16, 900, 200, 900, 160, 900] {
+        visual.simulate_resize(size(px(f32::from(width)), px(600.)));
+        let first = shown(&mut visual);
+        testing::frames(&mut visual);
+        let settled = shown(&mut visual);
+        match (first.3, settled.3) {
+            (Some(_), Some(_)) => assert_eq!(first, settled, "at {width}"),
+            (_, None) => assert_eq!(first.2, None, "at {width}: no button in a head too narrow for one"),
+            (None, Some(_)) => {}
+        }
+        let (.., pill, end) = first;
+        if let Some(pill) = pill {
+            let end = end.expect("the button is in the end");
+            assert!(
+                pill.left() >= end.left() && pill.right() <= end.right() && pill.size.height <= end.size.height,
+                "at {width}: {pill:?} in {end:?}"
+            );
+        }
+        seen[pill.map_or(2, |pill| usize::from(pill.size.width < whole.size.width))] = true;
+    }
+    assert_eq!(seen, [true; 3], "whole, its icon alone, and gone");
+}
+
 #[gpui_kit::test]
 fn an_arrival_is_a_different_place_not_a_refresh_or_a_search(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -634,8 +746,24 @@ fn an_arrival_is_a_different_place_not_a_refresh_or_a_search(cx: &mut TestAppCon
     visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.clear_find_in(tab, cx)));
     visual.run_until_parked();
     assert_eq!(arrivals(&mut visual), first, "back from a search is the same place");
+    // Another tab on the folder draws the same head: the name does not come to its place a second time.
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.new_tab(None, cx)));
+    visual.run_until_parked();
+    assert_ne!(
+        visual.update(|_, cx| explorer::explorer(cx).read(cx).active_tab_id()),
+        tab
+    );
+    assert_eq!(
+        arrivals(&mut visual),
+        first,
+        "a tab on the same folder is the same place"
+    );
     go(&mut visual, "C:\\Three");
     assert_eq!(arrivals(&mut visual), first + 1);
+    // Back to the first tab, which shows another folder.
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.close_tab(None, cx)));
+    visual.run_until_parked();
+    assert_eq!(arrivals(&mut visual), first + 2);
 }
 
 #[gpui_kit::test]
@@ -793,7 +921,7 @@ fn wait_for_chips(head: &Entity<PaneHead>, visual: &mut VisualTestContext, want:
 }
 
 fn set_labels(visual: &mut VisualTestContext, labels: Vec<Label>) {
-    visual.update(|_, cx| crate::state::update(cx, |s| s.labels = labels));
+    visual.update(|_, cx| state::update(cx, |s| s.labels = labels));
 }
 
 fn quiet_for(visual: &mut VisualTestContext) {

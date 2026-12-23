@@ -1,7 +1,7 @@
 //! The colors lens: a magnifier by the pointer that shows the pixels around it, and names the color of the one under it.
 
 use crate::kit::prelude::*;
-use crate::theme;
+use crate::theme::{self, Region};
 use glint_model::num::{nearest_f32, saturating_i64};
 use gpui_kit::{RenderImage, anchored, canvas, deferred, fill, size};
 
@@ -61,7 +61,7 @@ impl Loupe {
 
     /// The lens by the pointer, over everything else.
     pub(super) fn draw(self, cx: &App) -> impl IntoElement + use<> {
-        let t = theme::tokens(cx);
+        let t = Region::Sheet.within(|| theme::tokens(cx));
         let name = self.name();
         let below = self.at.y < ABOVE;
         let swatch = div()

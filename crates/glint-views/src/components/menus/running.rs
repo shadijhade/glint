@@ -8,6 +8,7 @@ use crate::explorer::{Explorer, NavOptions, OpenHow, try_explorer};
 use crate::kit::prelude::*;
 use crate::notices::report;
 use crate::{aware, clipboard, t};
+use glint_model::location::Location;
 use glint_model::paths::{into_text, is_network_path};
 use std::path::Path;
 use std::time::Duration;
@@ -88,6 +89,17 @@ impl MenuHost {
         }
     }
 
+    /// Tiles the folders beside pane `from`, in its tab.
+    fn open_side_by_side(folders: Vec<Location>, from: usize, cx: &mut App) {
+        let Some(explorer) = try_explorer(cx) else {
+            return;
+        };
+        explorer.update(cx, |e, cx| {
+            let spot = e.spot_beside(from);
+            e.tile_folders(folders, &spot, cx);
+        });
+    }
+
     fn perform(&mut self, task: Task, _pane: usize, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let explorer = try_explorer(cx);
         match task {
@@ -110,6 +122,7 @@ impl MenuHost {
                     explorer.update(cx, |e, cx| e.open_in_other_pane(path, Some(from), cx).detach());
                 }
             }
+            Task::OpenSideBySide { paths, from } => Self::open_side_by_side(paths, from, cx),
             Task::CopyText { text, paths } => {
                 let notice = match clipboard::copy_text(cx, text) {
                     Ok(()) => Notification::success(if paths == 1 {
@@ -129,6 +142,9 @@ impl MenuHost {
             Task::NamePin(place) => crate::components::sidebar::pins::ask_name(window, cx, place),
             Task::MovePin { place, target } => {
                 crate::components::sidebar::pins::move_to(&place, &target, window, cx);
+            }
+            Task::PutPin { place, section } => {
+                crate::components::sidebar::pins::put_in(&place, section, None, window, cx);
             }
             Task::HideInSidebar(part) => crate::components::sidebar::hidden::hide(part, window, cx),
             Task::RefreshDrives => {

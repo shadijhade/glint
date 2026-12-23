@@ -21,7 +21,7 @@ use glint_core::marks::carry::Uncarried;
 use glint_model::entries::child_path;
 use glint_model::format::plural_sentence;
 use glint_model::location::Location;
-use glint_model::paths::{base_name, into_text, is_recycle_bin};
+use glint_model::paths::{base_name, into_text, is_recycle_bin, name_there, server_alone, share_root};
 use gpui_kit::{App, AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashSet;
 use std::ffi::OsStr;
@@ -353,19 +353,12 @@ impl Explorer {
     }
 
     /// The folder open in the other pane, when there is one to copy or move into: an archive isn't one, nor a
-    /// folder Windows keeps closed, nor the Recycle Bin.
+    /// folder Windows keeps closed, nor a server's list of shares, nor the Recycle Bin.
     #[must_use]
     pub fn other_pane_folder(&self) -> Option<(TabId, PathBuf)> {
-        if !self.dual_view.shown {
-            return None;
-        }
-        let other = self.panes.get(usize::from(self.active_pane == 0))?;
-        let tab = self.tabs.get(&other.active)?;
-        let can_take = tab.ready
-            && tab.location.is_folder_path()
-            && tab.find.is_none()
-            && tab.archive().is_none()
-            && !tab.is_closed();
+        let other = self.other_pane(self.active_pane)?;
+        let tab = self.pane_tab(other)?;
+        let can_take = tab.ready && tab.shows_a_folder() && tab.archive().is_none() && !tab.is_closed();
         can_take.then(|| (tab.id, tab.location.to_path_buf()))
     }
 
@@ -386,14 +379,13 @@ impl Explorer {
                 .unwrap_or_default()
         });
         let Some((target_tab, target)) = self.other_pane_folder() else {
-            let other = self
-                .panes
-                .get(usize::from(self.active_pane == 0))
-                .map(|p| p.active)
-                .and_then(|id| self.tabs.get(&id));
+            let other = self.other_pane(self.active_pane).and_then(|other| self.pane_tab(other));
             let why = match other {
                 Some(other) if other.archive().is_some() => OtherPane::ReadOnly,
                 Some(other) if other.is_closed() => OtherPane::Closed,
+                Some(other) if other.find.is_none() && Self::shared_notice(other.server(), cx) => {
+                    return Task::ready(());
+                }
                 _ => OtherPane::NoFolder,
             };
             cx.emit(ExplorerEvent::Operation(OpNotice::OtherPane(why)));
@@ -401,6 +393,9 @@ impl Explorer {
         };
         if kind == JobKind::Move && self.closed_of(Some(tab_id)) {
             self.closed_notice(Some(tab_id), cx);
+            return Task::ready(());
+        }
+        if kind == JobKind::Move && Self::shared_notice(sharing(&paths), cx) {
             return Task::ready(());
         }
         if self.recycle_bin_of(Some(tab_id)) {
@@ -504,7 +499,7 @@ impl Explorer {
         cx.spawn(async move |this, cx| {
             let select: Vec<PathBuf> = sources
                 .iter()
-                .map(|path| child_path(&dest, path.file_name().unwrap_or_default()))
+                .map(|path| child_path(&dest, name_there(path).unwrap_or_default()))
                 .collect();
             let (op, working) = copy_or_move(kind, sources, dest.clone());
             match run_op_busy(&this, cx, op, working).await {
@@ -585,6 +580,9 @@ impl Explorer {
         }
         if self.closed_of(Some(tab)) {
             self.closed_notice(Some(tab), cx);
+            return Task::ready(());
+        }
+        if Self::shared_notice(sharing(&paths), cx) {
             return Task::ready(());
         }
         let op = FileOp::Delete {
@@ -726,7 +724,7 @@ async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto
     let count = sources.len();
     let select: Vec<PathBuf> = sources
         .iter()
-        .filter_map(|p| p.file_name())
+        .filter_map(|path| name_there(path))
         .map(|name| child_path(&target, name))
         .collect();
     let (op, working) = copy_or_move(kind, sources, target.clone());
@@ -772,11 +770,24 @@ fn copy_or_move(kind: JobKind, sources: Vec<PathBuf>, dest: PathBuf) -> (FileOp,
     }
 }
 
-/// Whether a drop on the folder `dest` would do something with `path`: it isn't in `dest` already, and it is neither
-/// `dest` nor a folder above it.
+/// Whether a drop on the folder `dest` would do something with `path`: it isn't in `dest` already, it is neither
+/// `dest` nor a folder above it, and `dest` is no server's list of shares.
 #[must_use]
 pub fn droppable(path: &Path, dest: &Path) -> bool {
-    !in_folder(path, dest) && !dest.ancestors().any(|above| same_item(above, path))
+    listed_server(dest).is_none() && !in_folder(path, dest) && !dest.ancestors().any(|above| same_item(above, path))
+}
+
+/// The server that shares one of `paths`, and so alone renames, moves and deletes it.
+pub(super) fn sharing(paths: &[impl AsRef<Path>]) -> Option<&str> {
+    let shares = paths
+        .iter()
+        .filter_map(|path| path.as_ref().to_str().and_then(share_root));
+    shares.map(|(server, _)| server).next()
+}
+
+/// The server whose shared folders `folder` lists (`\\nas`), to which it alone adds.
+pub(super) fn listed_server(folder: &Path) -> Option<&str> {
+    folder.to_str().and_then(server_alone)
 }
 
 /// Whether `dest` is the Recycle Bin, which takes every drop as a move. Glint's places are named by text.

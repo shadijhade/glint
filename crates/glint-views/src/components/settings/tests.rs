@@ -23,6 +23,7 @@ use glint_core::{openers, verbs};
 #[cfg(test)]
 use glint_model::store::Theme;
 use glint_model::store::{AppState, Backdrop};
+use glint_model::style::{Listed, ThemeFile, ThemeFileError};
 use glint_win::fonts::Family;
 use glint_win::window::Hwnd;
 #[cfg(test)]
@@ -53,6 +54,8 @@ pub struct Fake {
     pub fail_pick: Mutex<Option<PickerError>>,
     pub integration_available: bool,
     pub fail_next: Mutex<Option<IndexError>>,
+    /// The community's themes; none of them is a list that couldn't be read.
+    pub community: Mutex<Option<Vec<Listed>>>,
     /// How turning instant search off fails next.
     pub fail_disable: Mutex<Option<CallError>>,
 }
@@ -79,6 +82,7 @@ impl Fake {
             fail_pick: Mutex::new(None),
             integration_available: true,
             fail_next: Mutex::new(None),
+            community: Mutex::new(None),
             fail_disable: Mutex::new(None),
         }
     }
@@ -254,6 +258,24 @@ impl Backend for Fake {
         _owner: Option<Hwnd>,
     ) -> Fut<Option<String>, PickerError> {
         self.pick(&format!("pick_folder {title}"))
+    }
+
+    fn community_themes(&self) -> Fut<Vec<Listed>, glint_core::themes::Error> {
+        self.said("community_themes");
+        ready(
+            lock(&self.community)
+                .clone()
+                .ok_or_else(|| ThemeFileError::NotTheme.into()),
+        )
+    }
+
+    fn community_theme(&self, listed: Listed) -> Fut<ThemeFile, glint_core::themes::Error> {
+        self.said(format!("community_theme {}", listed.file));
+        ready(if listed.file.is_empty() {
+            Err(ThemeFileError::NotTheme.into())
+        } else {
+            Ok(listed.theme)
+        })
     }
 
     fn pick_settings_file(&self, _owner: Option<Hwnd>) -> Fut<Option<String>, PickerError> {
@@ -480,6 +502,57 @@ fn open_at_a_section_after_a_pages_first_scrolls_to_it(cx: &mut TestAppContext) 
     assert_ne!(offset.y, px(0.), "the last section is shown, not the page's top");
 }
 
+/// The scrollbar went away with the page that it scrolls ([#77]). It stays beside it: a press under its thumb takes the
+/// page further down, also from its middle.
+///
+/// [#77]: https://github.com/shadijhade/glint/issues/77
+#[gpui_kit::test]
+fn the_scrollbar_stays_where_it_is_as_the_page_scrolls(cx: &mut TestAppContext) {
+    use gpui_kit::base::ScrollbarMode;
+    use gpui_kit::component::Theme;
+
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    go_to(&mut visual, "files");
+    visual.update(|_, cx| {
+        Theme::set_scrollbar_mode(ScrollbarMode::Always, cx);
+        view.read(cx).scroll_by(px(600.));
+    });
+    frame(&mut visual);
+    let page_at = |visual: &VisualTestContext| view.read_with(visual, |v, _| v.scroll_offset().y);
+    assert_eq!(page_at(&visual), px(-600.));
+    let body = visual.update(|window, _| window.find("settings-body").bounds());
+    let under_the_thumb = point(body.right() - px(5.), body.bottom() - px(30.));
+    testing::press_at(&mut visual, under_the_thumb, 1);
+    assert!(page_at(&visual) < px(-900.), "{:?}", page_at(&visual));
+}
+
+/// A page with room for all of it has nowhere to scroll: the scrollbar's own layer counted as a part of it.
+#[gpui_kit::test]
+fn a_page_that_fits_does_not_scroll(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    let mut fit = Vec::new();
+    for page in Page::ALL {
+        go_to(&mut visual, page.slot());
+        let (room, further) = view.read_with(&visual, |v, _| (v.scroll.bounds(), v.scroll.max_offset().y));
+        // About is the app's: here it is a page with nothing on it.
+        let Some(last) = view.read_with(&visual, |v, _| v.order.len().checked_sub(1)) else {
+            continue;
+        };
+        let last = view.read_with(&visual, |v, _| v.scroll.bounds_for_item(last));
+        let ends = last.expect("the page's last part is drawn").bottom();
+        // With the air that is under a page.
+        if ends + px(32.) <= room.bottom() {
+            assert_eq!(further, px(0.), "{}", page.slot());
+            fit.push(page);
+        }
+    }
+    assert!(!fit.is_empty(), "no page fits the window of the tests");
+}
+
 /// The page and a list of chips taller than its room both scroll, one inside the other: a turn of the wheel over the
 /// chips moved the two at once.
 #[gpui_kit::test]
@@ -551,14 +624,19 @@ fn settings_opens_as_a_named_dialog_with_every_section_listed(cx: &mut TestAppCo
     for (slot, name) in [
         ("overview", "Overview"),
         ("appearance", "Appearance"),
+        ("wallpaper", "Wallpapers"),
         ("files", "Files"),
+        ("preview", "Preview"),
+        ("copying", "Copying and deleting"),
+        ("labels", "Labels"),
+        ("context-menu", "Right-click menu"),
         ("history", "History"),
         ("cleanup", "Clean up"),
         ("instant-search", "Instant search"),
-        ("find-files-by-name", "Find files"),
         ("quick-search", "Quick search"),
-        ("search-text-ripgrep", "Inside files"),
+        ("find-files-by-name", "Find files"),
         ("tools", "Tools"),
+        ("file-explorer", "Windows"),
         ("about", "About"),
     ] {
         let found = visual.update(|window, cx| {
@@ -574,13 +652,16 @@ fn settings_opens_as_a_named_dialog_with_every_section_listed(cx: &mut TestAppCo
     }
     assert_eq!(role_of(&mut visual, "Settings sections"), Some(Role::Navigation));
     assert!(!has(&mut visual, "Check"), "Check went with YARA-X");
-    assert!(!has(&mut visual, "Text search skips") || view.read_with(&visual, |v, _| v.page()) == Page::Inside);
-    // It opens on the Overview, one page at a time; Inside files has ripgrep's section first.
+    assert!(!has(&mut visual, "Text search skips") || view.read_with(&visual, |v, _| v.page()) == Page::Find);
+    // It opens on the Overview, one page at a time. Find files goes on inside the files.
     assert_eq!(view.read_with(&visual, |v, _| v.page()), Page::Overview);
     assert_eq!(view.read_with(&visual, |v, _| v.sections().to_vec()), ["overview"]);
     go_to(&mut visual, "search-text-ripgrep");
     let order = visual.update(|_, cx| view.read(cx).sections().to_vec());
-    assert_eq!(order, ["search-text-ripgrep", "text-search-skips"]);
+    assert_eq!(
+        order,
+        ["find-files-by-name", "search-text-ripgrep", "text-search-skips"]
+    );
     assert_eq!(SettingsView::all_sections().last().copied(), Some("about"));
 }
 
@@ -633,6 +714,36 @@ fn a_segmented_choice_marks_the_chosen_option_and_writes_the_setting(cx: &mut Te
     // The text size and the language are choices too.
     click(&mut visual, "settings-choice-font-size-2");
     assert_eq!(settings(&mut visual).font_size, glint_model::store::FontSize::Large);
+}
+
+#[gpui_kit::test]
+fn the_keyboards_ring_goes_round_each_card_of_the_theme(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, _) = open_settings(cx, &fake, None);
+    go_to(&mut visual, "appearance");
+    // The card with the ring round all of it, its picture and its name.
+    let ringed = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            let (ring, scale) = (crate::theme::tokens(cx).ring, window.scale_factor());
+            let quads = window.painted_quads();
+            (0..3).find(|i| {
+                let card = window.find(format!("settings-choice-theme-{i}")).bounds().scale(scale);
+                quads
+                    .iter()
+                    .any(|quad| quad.border_color == ring && quad.bounds == card)
+            })
+        })
+    };
+    assert_eq!(ringed(&mut visual), None);
+    let mut shown = Vec::new();
+    for _ in 0..12 {
+        visual.update(|window, cx| window.press("tab", cx));
+        visual.run_until_parked();
+        shown.extend(ringed(&mut visual));
+    }
+    assert_eq!(shown, [0, 1, 2]);
 }
 
 #[test]

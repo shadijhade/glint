@@ -54,7 +54,8 @@ pub struct FolderFacts {
 /// Whether a tab's items can be changed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Access {
-    /// Nothing in it can be changed: an archive, a remote, the Recycle Bin, a folder Windows keeps closed.
+    /// Nothing in it can be changed: an archive, the Recycle Bin, a folder Windows keeps closed, a server's list of
+    /// shares.
     pub read_only: bool,
     /// Windows keeps the folder closed to this account.
     pub closed: bool,
@@ -65,11 +66,11 @@ pub struct Access {
 /// The panes showing.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Panes {
-    /// Two panes are showing.
+    /// Dual-pane view is on.
     pub dual: bool,
-    /// Differences between the panes are highlighted (only while two panes show).
+    /// Differences between two panes are highlighted.
     pub compare: bool,
-    /// The other pane shows a folder that can take items.
+    /// There is another pane, and it shows a folder that can take items.
     pub other: bool,
 }
 
@@ -90,6 +91,8 @@ pub struct Facts {
     pub access: Access,
     /// At the top of an archive on disk, which can be extracted whole: the archive's file.
     pub whole_archive: Option<PathBuf>,
+    /// In the list of the folders a server shares, which it alone changes: the server.
+    pub server: Option<String>,
     /// How many items are selected.
     pub selected: usize,
     /// The two files Ctrl+M would compare.
@@ -116,6 +119,7 @@ impl Facts {
             view: ViewMode::List,
             access: Access::default(),
             whole_archive: None,
+            server: None,
             selected: 0,
             pair: None,
             panes: Panes::default(),
@@ -135,6 +139,7 @@ impl Facts {
         let archive = tab.archive();
         let bin = tab.is_recycle_bin() && tab.find.is_none();
         let closed = tab.is_closed();
+        let server = tab.server().filter(|_| tab.find.is_none() && !closed);
         Facts {
             tab: Some(tab.id),
             location: tab.location.clone(),
@@ -150,7 +155,7 @@ impl Facts {
             },
             view: tab.view,
             access: Access {
-                read_only: archive.is_some() || closed || bin,
+                read_only: archive.is_some() || closed || bin || server.is_some(),
                 closed,
                 bin,
             },
@@ -158,11 +163,12 @@ impl Facts {
             whole_archive: archive
                 .filter(|a| tab.location.same(&a.path) && a.path.same(&Location::from_path(&a.outer)))
                 .map(|a| a.outer.clone()),
+            server: server.map(str::to_owned),
             selected: tab.selection.len(),
             pair: compare_pair(explorer),
             panes: Panes {
                 dual: explorer.is_dual(),
-                compare: explorer.is_dual() && explorer.dual_view.compare,
+                compare: explorer.compared_panes().is_some(),
                 // An archive in the other pane is read-only, and Windows may keep its folder closed: nothing goes
                 // into either.
                 other: explorer.other_pane_folder().is_some(),
@@ -288,11 +294,11 @@ pub(super) fn selected_entries(explorer: &Explorer) -> Vec<FileEntry> {
 const MOST_TO_COMPARE: usize = 64;
 
 /// The two files Ctrl+M compares: the two selected here, the one selected here against the one selected in the other
-/// pane, or its namesake in the other pane's folder. The first pane's is on the left.
+/// pane, or its namesake in the other pane's folder. The one of the pane that reads first is on the left.
 // The workspace's compare_pair picks the same two, as paths; this one keeps the entries and looks at no more than
 // MOST_TO_COMPARE selected.
 fn compare_pair(explorer: &Explorer) -> Option<Pair> {
-    let here = explorer.active_pane().min(1);
+    let here = explorer.active_pane();
     let tab = explorer.active_tab()?;
     let files_chosen = |tab: &crate::explorer::Tab| -> Vec<FileEntry> {
         // Two files, or one: a big selection is never a pair, and the bar doesn't scan a big folder for it.
@@ -320,11 +326,10 @@ fn compare_pair(explorer: &Explorer) -> Option<Pair> {
         return Some(pair(a, b));
     }
     let [one] = own.as_slice() else { return None };
-    if !explorer.is_dual() {
-        return None;
-    }
-    let other = explorer.pane_tab(1 - here)?;
-    let ordered = |a: &FileEntry, b: &FileEntry| if here == 0 { pair(a, b) } else { pair(b, a) };
+    let beside = explorer.other_pane(here)?;
+    let other = explorer.pane_tab(beside)?;
+    let first = explorer.reads_before(here, beside);
+    let ordered = |a: &FileEntry, b: &FileEntry| if first { pair(a, b) } else { pair(b, a) };
     if let [theirs] = files_chosen(other).as_slice()
         && !same_item(&one.path, &theirs.path)
     {
@@ -353,6 +358,9 @@ pub enum Fold {
     Panes,
     /// Disk usage and Folder sizes are in the Tools menu.
     Disk,
+    /// The grid's tile sizes are in the View menu. Before the views, or choosing the grid could take them all off the bar,
+    /// from under the pointer.
+    Sizes,
     /// List, grid and columns are in the View menu.
     Views,
     /// The copied path, the other pane's two and Compare are in a "…" menu.
@@ -367,11 +375,12 @@ pub enum Fold {
 
 impl Fold {
     /// All of them, in order.
-    pub const ALL: [Fold; 9] = [
+    pub const ALL: [Fold; 10] = [
         Fold::Open,
         Fold::Toggles,
         Fold::Panes,
         Fold::Disk,
+        Fold::Sizes,
         Fold::Views,
         Fold::More,
         Fold::Words,
@@ -429,7 +438,7 @@ mod tests {
             Fold::Open => 800.,
             Fold::Toggles => 700.,
             Fold::Panes => 600.,
-            Fold::Disk => 500.,
+            Fold::Disk | Fold::Sizes => 500.,
             Fold::Views | Fold::More => 400.,
             Fold::Words => 300.,
             Fold::Pictures => 200.,
@@ -477,7 +486,7 @@ mod tests {
                 need(fold)
             });
         }
-        assert_eq!(asked, [Fold::Disk, Fold::Views], "the others are known");
+        assert_eq!(asked, [Fold::Disk, Fold::Sizes, Fold::Views], "the others are known");
     }
 
     #[test]

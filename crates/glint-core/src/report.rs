@@ -1,7 +1,7 @@
 //! The diagnostics a bug report carries.
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
-use crate::{crash, index, installed_by_setup, packaged, proc, tools};
+use crate::{crash, index, installed_by_setup, packaged, portable, proc, tools};
 use glint_index::proto::VolumeState;
 
 /// What a bug report needs (Settings → About → Copy diagnostics): versions, where the tools come
@@ -20,8 +20,10 @@ pub async fn diagnostics(app: crate::host::AppHandle) -> Result<String, JoinErro
             "Microsoft Store package"
         } else if installed_by_setup() {
             "installed by the setup"
+        } else if portable::is_portable() {
+            "portable"
         } else {
-            "Scoop or portable"
+            "Scoop or unpacked"
         };
         let mut out = format!("Glint {version} ({kind})\n");
         let _ = writeln!(out, "{}", glint_index::windows_version());

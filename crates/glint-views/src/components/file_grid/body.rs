@@ -4,8 +4,10 @@ use super::{
     Context, DispatchPhase, FileGrid, FileGridEvent, HitboxBehavior, InteractiveElement, IntoElement, Measured,
     MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement, PathBuf, PinchEvent, Pixels, Point, Rc, Role,
     ScrollEvent, ScrollableElement, SortScope, StatefulInteractiveElement, Styled, TestSupportExt, Window, autoscroll,
-    canvas, div, empty, px, t, theme, tile, uniform_list,
+    canvas, div, empty, px, settle, t, theme, tile, uniform_list,
 };
+use crate::components::file_list::gone;
+use crate::i18n;
 
 impl FileGrid {
     /// The tiles, and over them what a folder with none says, the marquee and the pointer taps.
@@ -27,7 +29,8 @@ impl FileGrid {
         .pr(px(m.gutter));
         // How a folder's tiles arrive is the pane's stage's to say (`crate::stage`): into a folder, out of one. A
         // change of their size is the grid's own: only the tiles zoom, under a header that stays.
-        let list = crate::stage::stage(&self.zooming, self.zoom_cue.clone(), div().size_full().child(list));
+        let list = div().size_full().relative().child(self.gone(frame)).child(list);
+        let list = crate::stage::stage(&self.zooming, self.zoom_cue.clone(), list);
 
         let name = if scope.in_search {
             t!("Search results")
@@ -75,6 +78,17 @@ impl FileGrid {
                     .as_ref()
                     .map(|scroll| autoscroll::layer(scroll, cx.weak_entity(), cx)),
             )
+    }
+
+    /// The layer under the tiles that draws the ones that went.
+    fn gone(&self, frame: &tile::Frame) -> impl IntoElement + use<> {
+        let (gone, along) = frame.settle.as_ref().map_or((Vec::new(), (1., 0.)), |(settle, along)| {
+            (settle.gone().to_vec(), (*along, settle.down(*along)))
+        });
+        let rtl = i18n::is_rtl();
+        gone::layer(&self.settle.painted, &self.scroll, gone, move |gone, place| {
+            settle::going(gone, along, place, rtl)
+        })
     }
 
     /// The middle button went down at `at`, on a tile of `opens` (the folder or archive its click opens in a new

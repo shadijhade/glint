@@ -23,7 +23,7 @@ use std::cell::RefCell;
 use std::ffi::{OsStr, OsString};
 use std::path::Path;
 use std::sync::atomic::{AtomicIsize, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 /// A folder to open in a new tab, and the file to select in it when a file was given.
@@ -102,7 +102,7 @@ impl Request {
                 }
                 continue;
             }
-            match target(arg, cwd) {
+            match target(&raw, cwd) {
                 Goes::Here(target) => request.open.push(target),
                 Goes::ToExplorer(other) => request.explorer.push(other),
             }
@@ -197,7 +197,7 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Goes {
     } else {
         cwd.join(arg).to_string_lossy().into_owned()
     };
-    let Ok(path) = fsx::normalize(&text) else {
+    let Ok(path) = fsx::as_there(&text) else {
         return Goes::ToExplorer(arg.to_string());
     };
     let Some(info) = fsx::stat(Path::new(&path)) else {
@@ -223,7 +223,7 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Goes {
         .unwrap_or_default();
     if !folder.is_empty() && opens_here(&folder) {
         Goes::Here(Target {
-            path: fsx::normalize(&folder).unwrap_or(folder),
+            path: fsx::normalize_exact(&folder).unwrap_or(folder),
             select: Some(path),
         })
     } else {
@@ -395,9 +395,15 @@ const FORWARD_PATIENCE: Duration = Duration::from_secs(3);
 /// build run from a target folder neither takes over from nor hands its folders to an installed Glint.
 #[must_use]
 pub fn begin() -> Startup {
+    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    // A window that answers another program's file dialog. It is read before a second window's command line, which
+    // names the main Glint with the same option.
+    if let Some(startup) = super::file_dialog::begin(&args) {
+        return startup;
+    }
     // A second window of Glint (`--window <folder>`): its own process, no single instance, nothing handed on. Its
     // folder is read with every unit kept.
-    match secondary_startup(std::env::args_os().skip(1).collect()) {
+    match secondary_startup(args) {
         Ok(Some((window, startup))) => {
             crate::platform::secondary::enter(window);
             return startup;
@@ -434,9 +440,18 @@ fn secondary_startup(
     Ok(Some((window, Startup::Run(Request::default()))))
 }
 
-/// The name this build's instances are known by: debug builds have a name of their own.
+/// The name this build's instances are known by. A portable copy goes by its folder, so that it runs beside every other
+/// Glint, and a launch reaches the one of its own folder. Debug builds have a name of their own; `GLINT_INSTANCE` gives
+/// one another, so that it runs beside a debug build that is open already, with its own Settings and tray icon.
 fn instance_name() -> &'static str {
-    if cfg!(debug_assertions) { "debug" } else { "v1" }
+    static NAME: OnceLock<String> = OnceLock::new();
+    if let Some(folder) = glint_core::portable::name() {
+        folder
+    } else if cfg!(debug_assertions) {
+        NAME.get_or_init(|| std::env::var("GLINT_INSTANCE").unwrap_or_else(|_| "debug".into()))
+    } else {
+        "v1"
+    }
 }
 
 /// From a secondary window: asks the main instance to open Settings (at `section` when given) and come to the
@@ -917,6 +932,15 @@ mod tests {
     use std::io::{self, BufRead, BufReader, Read, Write};
     use std::process::{Child, Command, Stdio};
     use std::sync::mpsc;
+
+    /// Two copies of one name are one Glint: the later one hands its folders to the first.
+    #[test]
+    fn a_portable_copy_is_an_instance_of_its_own() {
+        let other = instance_name();
+        let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
+        assert_eq!(Some(instance_name()), glint_core::portable::name());
+        assert_ne!(instance_name(), other);
+    }
 
     /// A folder of the test's own: tests run in parallel, and each deletes its folder when done.
     fn scratch(test: &str) -> std::path::PathBuf {

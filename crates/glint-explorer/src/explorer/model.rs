@@ -6,12 +6,15 @@
 
 use super::actions::ActionState;
 use super::archive::ArchiveState;
+use super::choose::Choosing;
 use super::compare::CompareState;
 use super::find::Searching;
 use super::freeze::Freezes;
 use super::memory::Memory;
+use super::mosaic::side_by_side;
 use super::ops_state::OpsState;
 use super::rows::{RowFileMarks, RowFileMedia, RowSpec, Rows, build_rows, build_rows_while};
+use super::sets::TabSet;
 use super::source::Source;
 use super::tab::Tab;
 use super::types::{Drive, ExplorerEvent, KnownFolder, KnownId, Pane, TabId, ViewMode, tab_name};
@@ -24,6 +27,7 @@ use glint_model::format::now_ms;
 use glint_model::grid::{GridRoom, TileSize};
 use glint_model::groups::GroupBy;
 use glint_model::location::{Location, Place};
+use glint_model::mosaic::Mosaic;
 use glint_model::paths::{into_text, same_path};
 use glint_model::store::{FolderViewPatch, Settings, StartFolder};
 use gpui_kit::{App, AppContext as _, AsyncApp, Context, EventEmitter, Subscription, Task, WeakEntity};
@@ -38,14 +42,69 @@ const ROWS_IN_BACKGROUND: usize = 5_000;
 /// How long a flashed path stays highlighted.
 const FLASH_FOR: Duration = Duration::from_millis(1200);
 
-/// A tab Ctrl+Shift+T can bring back.
+/// A folder of a closed tab: what its tab is made of when it comes back.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct ClosedTab {
+pub(super) struct ClosedFolder {
+    /// The tab it had.
+    pub id: TabId,
     pub location: Location,
     pub view: ViewMode,
     pub tiles: Option<TileSize>,
-    pub pane: usize,
-    pub index: usize,
+}
+
+impl ClosedFolder {
+    /// What `tab` is made of.
+    pub(super) fn of(tab: &Tab) -> Self {
+        Self {
+            id: tab.id,
+            location: tab.location.clone(),
+            view: tab.usual.view(),
+            tiles: tab.tiles,
+        }
+    }
+
+    /// The folder as a new tab `id`.
+    pub(super) fn tab(&self, id: TabId) -> Tab {
+        Tab::blank(id, self.location.clone(), self.view, None).with_tiles(self.tiles)
+    }
+}
+
+/// A tab Ctrl+Shift+T can bring back.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct ClosedTab {
+    /// Its folder, or those of its set.
+    pub folders: Vec<ClosedFolder>,
+    /// How they were laid out, each by its number in `folders`.
+    pub laid: Mosaic<usize>,
+    /// The number of the one that was in the list, and of the one that had the keyboard.
+    pub own: usize,
+    pub active: usize,
+    /// The pinned set that it was.
+    pub pin: Option<String>,
+    pub was: Was,
+}
+
+/// Where a closed tab was.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Was {
+    /// In the first list or the second (0 or 1), at this place.
+    Listed { list: usize, index: usize },
+    /// A folder of a set that went on without it: the tab it had, and the set's folders with it still among them.
+    Tiled { id: TabId, laid: Mosaic<TabId> },
+}
+
+impl ClosedTab {
+    /// One folder.
+    pub(super) fn folder(folder: ClosedFolder, was: Was) -> Self {
+        Self {
+            folders: vec![folder],
+            laid: Mosaic::of(0),
+            own: 0,
+            active: 0,
+            pin: None,
+            was,
+        }
+    }
 }
 
 /// The few settings the explorer reads, taken in one go (so no code path reads a global that a test or an
@@ -152,12 +211,12 @@ impl Prefs {
     }
 }
 
-/// Whether the window shows two panes, and what is drawn across them.
+/// Whether the window shows a second pane with a list of tabs, and what is drawn across two panes.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DualView {
-    /// Two panes are on screen (the right one keeps its tabs while hidden).
+    /// The second list's pane is on screen (it keeps its tabs while hidden).
     pub shown: bool,
-    /// Highlights unique, newer, older and size-different items across the two dual panes (`compare.rs`).
+    /// Highlights unique, newer, older and size-different items across the two panes compared (`compare.rs`).
     pub compare: bool,
     /// When comparing panes, hides identical items (`compare.rs`).
     pub diff_only: bool,
@@ -186,11 +245,23 @@ pub(super) struct Startup {
 pub struct Explorer {
     pub(super) source: Rc<dyn Source>,
     pub(super) tabs: HashMap<TabId, Tab>,
-    /// One pane, or two (the right one keeps its tabs while hidden). Never empty.
+    /// The panes, each under its number, which it has for as long as it is there: one or two with a list of tabs, and one
+    /// for each further folder of a set that is on screen. A number between them can be free ([`Pane::is_free`]).
     pub(super) panes: Vec<Pane>,
+    /// The panes with a list of tabs, the first list first: one, or two once there was dual-pane view (the second keeps
+    /// its tabs while hidden).
+    pub(super) lists: Vec<usize>,
+    /// The tabs that stand for several folders, with those folders (`sets.rs`).
+    pub(super) sets: HashMap<TabId, TabSet>,
     pub(super) active_pane: usize,
+    /// The panes on screen that had the keyboard, the last one last.
+    pub(super) visited: Vec<usize>,
     /// Dual-pane view, and the comparison drawn across its panes.
     pub dual_view: DualView,
+    /// How the panes on screen are laid out ([`Explorer::mosaic`]).
+    pub(super) arranged: Mosaic<usize>,
+    /// How the panes of the first list and the second (0 and 1) are laid out while neither shows a set.
+    pub(super) beside: Mosaic<usize>,
     pub(super) drives: Arc<[Drive]>,
     pub(super) known: Arc<[KnownFolder]>,
     /// The known folders being read since [`Explorer::read_ahead_for_start`], for [`Explorer::init_explorer`]
@@ -237,6 +308,8 @@ pub struct Explorer {
     pub(super) compare: CompareState,
     /// The tabs whose order is frozen (`freeze.rs`); empty almost always.
     pub(super) freezes: Freezes,
+    /// What a program's dialog asks for, in the window that answers it (`choose.rs`).
+    pub(super) choosing: Option<Choosing>,
     pub(super) _subscriptions: Vec<Subscription>,
 }
 
@@ -264,8 +337,13 @@ impl Explorer {
                 tabs: vec![first],
                 active: first,
             }],
+            lists: vec![0],
+            sets: HashMap::new(),
             active_pane: 0,
+            visited: vec![0],
             dual_view: DualView::default(),
+            arranged: Mosaic::of(0),
+            beside: side_by_side(2),
             drives: Arc::from(Vec::new()),
             known: Arc::from(Vec::new()),
             known_reading: None,
@@ -295,6 +373,7 @@ impl Explorer {
             actions: ActionState::default(),
             compare: CompareState::default(),
             freezes: Freezes::default(),
+            choosing: None,
             _subscriptions: subscriptions,
         }
     }
@@ -332,7 +411,8 @@ impl Explorer {
     pub fn pane_tab_id(&self, pane: usize) -> TabId {
         self.panes
             .get(pane)
-            .or_else(|| self.panes.first())
+            .filter(|p| !p.is_free())
+            .or_else(|| self.panes.get(self.main_list()))
             .map_or(TabId(0), |p| p.active)
     }
 
@@ -342,17 +422,7 @@ impl Explorer {
         self.tabs.get(&self.pane_tab_id(pane))
     }
 
-    /// The panes on screen: the left one, and the right one in dual-pane view.
-    #[must_use]
-    pub fn shown_panes(&self) -> &[Pane] {
-        if self.dual_view.shown {
-            &self.panes
-        } else {
-            self.panes.get(..1).unwrap_or(&[])
-        }
-    }
-
-    /// All panes, including the right one while hidden.
+    /// All panes under their numbers, including the second list's while hidden and the numbers that are free.
     #[must_use]
     pub fn panes(&self) -> &[Pane] {
         &self.panes
@@ -361,7 +431,10 @@ impl Explorer {
     /// The tabs on screen, one per visible pane.
     #[must_use]
     pub fn visible_tabs(&self) -> Vec<TabId> {
-        self.shown_panes().iter().map(|p| p.active).collect()
+        self.on_screen()
+            .into_iter()
+            .map(|pane| self.pane_tab_id(pane))
+            .collect()
     }
 
     /// Which pane a tab is in.
@@ -390,7 +463,7 @@ impl Explorer {
         }
     }
 
-    /// Dual-pane view is on.
+    /// Dual-pane view is on: a second pane with a list of tabs is on screen.
     #[must_use]
     pub fn is_dual(&self) -> bool {
         self.dual_view.shown
@@ -812,6 +885,7 @@ impl Explorer {
             sort,
             folders_first: held || prefs.list.folders_first,
             show_hidden: prefs.list.show_hidden,
+            choosing: self.narrowed_to(),
             filter: tab.filter.clone(),
             group,
             // A listing arrives sorted; a search's results are sorted here.
@@ -1001,6 +1075,8 @@ impl Explorer {
                 }
             }
             CoreEvent::CopyQueue(jobs) => self.on_queue_event(jobs, cx),
+            // Kept in the saved state (`platform::file_dialog`).
+            CoreEvent::FileDialog { .. } => {}
         }
     }
 }
@@ -1018,6 +1094,7 @@ fn is_plain(spec: &RowSpec) -> bool {
         && !spec.sort.desc
         && spec.filter.trim().is_empty()
         && spec.group == GroupBy::None
+        && spec.choosing.is_none()
         && spec.diffs.is_none()
 }
 

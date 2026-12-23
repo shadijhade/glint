@@ -12,7 +12,7 @@ use std::os::windows::ffi::{OsStrExt as _, OsStringExt as _};
 const PRIVATE_USE: [RangeInclusive<u32>; 3] = [0xE000..=0xF8FF, 0xF_0000..=0xF_FFFD, 0x10_0000..=0x10_FFFD];
 
 /// The unpaired surrogates of some paths, each with the private-use character that stands for it in their text.
-pub(super) struct StandIns {
+pub(crate) struct StandIns {
     swaps: Vec<(u16, char)>,
 }
 
@@ -21,7 +21,7 @@ impl StandIns {
     ///
     /// There are 137,468 private-use characters. When the paths hold so many that none is free, which takes paths far
     /// longer than Windows allows, a surrogate stands as U+FFFD and comes back as U+FFFD.
-    pub(super) fn new(paths: &[&OsStr]) -> StandIns {
+    pub(crate) fn new(paths: &[&OsStr]) -> StandIns {
         if paths.iter().all(|path| path.to_str().is_some()) {
             return StandIns { swaps: Vec::new() };
         }
@@ -48,7 +48,7 @@ impl StandIns {
     }
 
     /// The text of `path`, with each unpaired surrogate replaced by its stand-in.
-    pub(super) fn text<'a>(&self, path: &'a OsStr) -> Cow<'a, str> {
+    pub(crate) fn text<'a>(&self, path: &'a OsStr) -> Cow<'a, str> {
         match path.to_str() {
             Some(text) => Cow::Borrowed(text),
             None => Cow::Owned(
@@ -60,7 +60,7 @@ impl StandIns {
     }
 
     /// `text` with each stand-in replaced by the surrogate it stands for.
-    pub(super) fn restore(&self, text: String) -> OsString {
+    pub(crate) fn restore(&self, text: String) -> OsString {
         if self.swaps.is_empty() {
             return text.into();
         }

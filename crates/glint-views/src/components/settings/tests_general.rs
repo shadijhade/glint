@@ -53,6 +53,50 @@ fn a_dependent_switch_is_disabled_until_what_it_needs_is_on(cx: &mut TestAppCont
     visual.update(|_, cx| state::update(cx, |s| s.startup.start_with_windows = true));
 }
 
+/// Nothing on the PC starts a portable copy: Start with Windows shows off, whatever its settings came with, and says why.
+#[gpui_kit::test]
+fn a_portable_copy_cant_start_with_windows(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
+    let fake = Arc::new(Fake::new());
+    let (mut visual, _) = open_settings(cx, &fake, None);
+    visual.update(|_, cx| {
+        state::update(cx, |s| {
+            s.startup.keep_in_tray = true;
+            s.startup.start_with_windows = true;
+        });
+    });
+    go_to(&mut visual, "quick-search");
+    let switch = "settings-switch-start-with-windows";
+    assert_eq!(disabled(&mut visual, switch), Some(true));
+    let on = visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.find(switch).checked()
+    });
+    assert_eq!(on, Some(false), "it shows off");
+    // It shows off, so that a label that worked would turn it on.
+    visual.update(|_, cx| state::update(cx, |s| s.startup.start_with_windows = false));
+    click(&mut visual, "settings-label-start-with-windows");
+    assert!(
+        !settings(&mut visual).startup.start_with_windows,
+        "its label does nothing"
+    );
+    assert_eq!(disabled(&mut visual, "settings-switch-keep-in-tray"), Some(false));
+}
+
+/// What a portable copy can't do isn't advised or promised: starting with Windows, and winget.
+#[test]
+fn a_portable_copys_hints_name_nothing_it_has_not_got() {
+    let hints = || [file_dialogs::when_it_stands_in(), tools::where_from()];
+    let [dialogs, tools] = hints();
+    assert!(dialogs.contains("Keep running in the tray and Start with Windows"));
+    assert!(tools.contains("winget"));
+    let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
+    let [dialogs, tools] = hints();
+    assert!(dialogs.contains("Keep running in the tray") && !dialogs.contains("Start with Windows"));
+    assert!(tools.contains("in this Glint's own folder") && !tools.contains("winget"));
+}
+
 /// The sidebar is edited where it stands, which Settings would cover.
 #[gpui_kit::test]
 fn the_sidebars_row_closes_settings_and_asks_for_the_edit(cx: &mut TestAppContext) {
@@ -256,12 +300,16 @@ fn text_boxes_write_the_settings_as_they_are_typed_and_follow_a_change_from_else
     go_to(&mut visual, "search-text-ripgrep");
     assert!(has(&mut visual, "An editor found on this PC"));
     assert!(!has(&mut visual, "Windows Terminal"));
-    click(&mut visual, "settings-choice-editor-picker-0");
+    click(&mut visual, "settings-choice-editor-picker-1");
     assert_eq!(settings(&mut visual).editor_path, Path::new("C:\\Code.exe"));
     assert_eq!(
         visual.update(|_, cx| editor.read(cx).value().to_string()),
         "C:\\Code.exe"
     );
+    // And Windows' choice empties the box.
+    click(&mut visual, "settings-choice-editor-picker-0");
+    assert_eq!(settings(&mut visual).editor_path, Path::new(""));
+    assert_eq!(visual.update(|_, cx| editor.read(cx).value().to_string()), "");
     // Changing a setting from elsewhere (Reset, an import) puts its text back in the box.
     visual.update(|_, cx| state::update(cx, |s| s.editor_path = "E:\\Else.exe".into()));
     visual.run_until_parked();
@@ -306,6 +354,33 @@ fn browse_buttons_pick_a_folder_into_the_setting_and_cancel_changes_nothing(cx: 
     );
     click(&mut visual, "settings-gallery-remove-0");
     assert_eq!(settings(&mut visual).gallery_folders, Vec::<PathBuf>::new());
+}
+
+/// Glint's dialog for other programs is off until it is turned on, and a program left to Windows' gets it again from
+/// its row.
+#[gpui_kit::test]
+fn the_file_dialogs_switch_and_the_programs_that_keep_windows_dialogs(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    go_to(&mut visual, "file-dialogs");
+    assert!(!settings(&mut visual).file_dialogs.on);
+    click(&mut visual, "settings-switch-file-dialogs");
+    assert!(settings(&mut visual).file_dialogs.on);
+    assert!(!testing::has(&mut visual, "Programs that keep Windows' dialogs"));
+    visual.update(|_, cx| {
+        state::update(cx, |s| {
+            s.file_dialogs.leave_to_windows("paint.exe");
+            s.file_dialogs.leave_to_windows("msedge.exe");
+        });
+    });
+    visual.run_until_parked();
+    assert_eq!(role_of(&mut visual, "paint.exe"), Some(Role::ListItem));
+    assert_eq!(
+        role_of(&mut visual, "Use Glint's dialog in msedge.exe again"),
+        Some(Role::Button)
+    );
+    click(&mut visual, "settings-left-to-windows-remove-0");
+    assert_eq!(settings(&mut visual).file_dialogs.left_to_windows, ["msedge.exe"]);
 }
 
 /// Bug: the error of a picker that failed was dropped, so a Browse button seemed to do nothing.
@@ -450,7 +525,7 @@ fn opening_at_about_shows_its_page_and_marks_it_on_the_left(cx: &mut TestAppCont
     // A section that shares a page opens that page.
     visual.update(|_, cx| view.update(cx, |view, cx| view.scroll_to("text-search-skips", cx)));
     frame(&mut visual);
-    assert_eq!(visual.update(|_, cx| view.read(cx).page()), Page::Inside);
+    assert_eq!(visual.update(|_, cx| view.read(cx).page()), Page::Find);
     // A second request while it's open doesn't stack another dialog on it.
     let again = visual.update(|window, cx| {
         let backend: Arc<dyn Backend> = fake.clone();
@@ -476,17 +551,20 @@ fn the_overview_says_how_glint_is_set_up(cx: &mut TestAppContext) {
         said(cx, "instant-search").as_deref() == Some("Off: names are searched drive by drive")
     });
     assert_eq!(view.read_with(&visual, |v, _| v.page()), Page::Overview);
-    for tile in ["instant-search", "tools", "appearance"] {
+    for tile in ["instant-search", "quick-search", "tools"] {
         assert!(
             visual.update(|window, cx| {
                 window.render_frame(cx);
                 window.try_find(format!("settings-tile-{tile}")).is_some()
             }),
-            "the {tile} tile"
+            "the {tile} line"
         );
     }
-    // A tile's name opens its page.
-    click(&mut visual, "settings-tile-open-tools");
+    // The theme is chosen here too.
+    click(&mut visual, "settings-choice-overview-theme-1");
+    assert_eq!(settings(&mut visual).theme, glint_model::store::Theme::Dark);
+    // A line opens its page.
+    click(&mut visual, "settings-tile-tools");
     assert_eq!(view.read_with(&visual, |v, _| v.page()), Page::Tools);
 }
 
@@ -525,10 +603,10 @@ fn search_brings_what_it_found_into_view_in_another_language(cx: &mut TestAppCon
     let _guard = testing::lock();
     speaking(Language::De, || {
         let (mut visual, view) = open_settings(cx, &Arc::new(Fake::new()), None);
-        // Tools is the name of a page, and the app draws About.
+        // The name of a page is over it, and the app draws About.
         let rows = pages::SEARCH
             .iter()
-            .filter(|found| !matches!(found.page, Page::Tools | Page::About));
+            .filter(|found| found.page != Page::About && crate::i18n::translate(found.label) != found.page.name());
         for found in rows {
             visual.update(|window, cx| view.update(cx, |view, cx| view.open_found(found, window, cx)));
             // Drawn, scrolled to, and drawn there.
@@ -599,6 +677,23 @@ fn settings_stops_looking_for_what_search_found_once_the_mark_is_gone(cx: &mut T
     visual.executor().advance_clock(MARKED_FOR);
     visual.run_until_parked();
     assert!(!looks(&mut visual));
+}
+
+/// The mark on what search opened is whole until its last moment, and goes out over that.
+#[test]
+fn the_mark_on_what_search_opened_goes_out_over_its_last_moment() {
+    let now = Instant::now();
+    let until = Some(now + MARKED_FOR);
+    let left = |after: Duration, still: bool| SettingsView::mark_left(until, now + after, still);
+    assert_eq!(left(Duration::ZERO, false), 1.);
+    assert_eq!(left(MARKED_FOR.saturating_sub(MARK_FADES), false), 1.);
+    let midway = MARKED_FOR.saturating_sub(MARK_FADES / 2);
+    let half = left(midway, false);
+    assert!((half - 0.5).abs() < 0.01, "{half}");
+    assert_eq!(left(MARKED_FOR, false), 0.);
+    assert_eq!(left(MARKED_FOR + MARK_FADES, false), 0.);
+    assert_eq!(left(midway, true), 1., "with motion reduced it is there, then gone");
+    assert_eq!(SettingsView::mark_left(None, now, false), 1.);
 }
 
 /// A notice that came up while the Settings dialog was open was drawn under it, so its Undo could not be

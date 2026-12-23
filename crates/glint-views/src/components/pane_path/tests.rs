@@ -4,6 +4,7 @@ use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::testing;
 use glint_model::location::Place;
+use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 /// A window holding the path over the second pane, with two panes open on `C:\Work\src` and the keyboard in the first.
@@ -12,6 +13,9 @@ fn open(cx: &mut TestAppContext) -> (Entity<PanePath>, VisualTestContext) {
     disk.folder("C:\\", vec![folder("C:\\", "Work")]);
     disk.folder("C:\\Work", vec![folder("C:\\Work", "src")]);
     disk.folder("C:\\Work\\src", vec![file("C:\\Work\\src", "a.txt", 1, 0)]);
+    for deep in [DEEP_1, DEEP_2, DEEP_3] {
+        disk.folder(deep, Vec::new());
+    }
     cx.update(|cx| {
         testing::init(cx);
         explorer::init_with(cx, disk.source());
@@ -31,6 +35,11 @@ fn open(cx: &mut TestAppContext) -> (Entity<PanePath>, VisualTestContext) {
     }
     (path, visual)
 }
+
+/// Folders under folders, with names of some length.
+const DEEP_1: &str = "C:\\Work\\src\\components";
+const DEEP_2: &str = "C:\\Work\\src\\components\\address bar";
+const DEEP_3: &str = "C:\\Work\\src\\components\\address bar\\tests";
 
 fn show(visual: &mut VisualTestContext, yes: bool) {
     visual.update(|_, cx| state::update(cx, |s| s.panes.paths = yes));
@@ -112,6 +121,45 @@ fn its_menu_of_places_opens_one_in_that_pane(cx: &mut TestAppContext) {
     testing::press(&mut visual, "enter");
     let bin = Location::Place(Place::RecycleBin).text().into_owned();
     assert_eq!(panes(&mut visual), (vec!["C:\\Work\\src".into(), bin], 1));
+}
+
+/// The folders are made for the width the line has in the frame that draws it: a pane made narrower at once
+/// (a third opens, the preview comes beside it) shows no frame of the folders it had room for before.
+#[gpui_kit::test]
+fn the_folders_are_right_in_the_first_frame_of_a_new_width(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (_path, mut visual) = open(cx);
+    show(&mut visual, true);
+    visual.update(|_, cx| places::go(&explorer::explorer(cx), 1, Location::parse(DEEP_3), cx));
+    testing::frames(&mut visual);
+    // What the frame on screen shows, without drawing another: which folders, and whether the "…" is there.
+    let shown = |visual: &mut VisualTestContext| {
+        visual.update(|window, _| {
+            let folders: Vec<bool> = (0..5)
+                .map(|i| {
+                    window
+                        .try_find(SharedString::from(format!("pane-path-1-{i}")))
+                        .is_some()
+                })
+                .collect();
+            (folders, window.try_find(("pane-path-above", 1usize)).is_some())
+        })
+    };
+    let whole = shown(&mut visual);
+    assert_eq!(whole, (vec![true; 5], false), "a wide pane has them all");
+    let mut seen = vec![whole];
+    // Narrower by steps, then wide again at once.
+    for width in (5..=30u16).rev().map(|step| step * 30).chain([900]) {
+        // The resize draws one frame.
+        visual.simulate_resize(size(px(f32::from(width)), px(400.)));
+        let first = shown(&mut visual);
+        testing::frames(&mut visual);
+        assert_eq!(first, shown(&mut visual), "at {width}");
+        if !seen.contains(&first) {
+            seen.push(first);
+        }
+    }
+    assert!(seen.len() >= 3, "the widths ask for different folds: {seen:?}");
 }
 
 #[test]

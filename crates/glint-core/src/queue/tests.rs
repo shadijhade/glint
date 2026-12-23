@@ -2,7 +2,7 @@
 use super::add::protected;
 use super::copy::copy_file;
 use super::names::key;
-use super::plan::{clones_blocks, plan};
+use super::plan::{clones_blocks, item_root, plan};
 use super::run::{FORCE_WORKERS, SMALL_FILE};
 use super::verify::same;
 use super::*;
@@ -694,6 +694,7 @@ fn what_the_queue_couldnt_do_is_said_in_the_interfaces_language() {
             Error::NotAFolder(r"C:\a.txt".into()),
             Error::IntoItself(r"C:\a".into()),
             Error::Protected(r"C:\Windows".into()),
+            Error::OnlyOnServer("nas".into()),
             Error::NoJob,
         ]
         .map(|error| error.to_string());
@@ -836,6 +837,17 @@ fn a_drive_root_source_is_reported() {
         matches!(&failures[..], [failure] if failure.path == r"C:\" && failure.kind == FailureKind::NotDone),
         "{failures:?}"
     );
+}
+
+/// A whole share has no file name either, but it has a name to go under: the share's.
+#[test]
+fn a_share_is_copied_under_its_own_name() {
+    let to = Path::new(r"D:\to");
+    for share in [r"\\nas\photos", r"\\nas\photos\", r"\\?\UNC\nas\photos"] {
+        assert_eq!(item_root(to, Path::new(share)), to.join("photos"), "{share}");
+    }
+    assert_eq!(item_root(to, Path::new(r"\\nas\photos\2026")), to.join("2026"));
+    assert_eq!(item_root(to, Path::new(r"C:\")), to);
 }
 
 /// A job whose only source is a drive root says it failed, not Done having copied nothing.
@@ -992,6 +1004,28 @@ fn from_and_to(test: &str) -> (PathBuf, PathBuf, PathBuf) {
     std::fs::create_dir_all(&from).unwrap();
     std::fs::create_dir_all(&to).unwrap();
     (dir, from, to)
+}
+
+/// A move within a drive copies no file, so the items it renamed are a count of their own. With one of them a job is
+/// done, though another item had gone: it was said to have failed, as no file had been copied.
+#[test]
+fn a_move_within_its_drive_counts_the_items_it_renames() {
+    let (dir, from, to) = from_and_to("renamed");
+    let (note, album, gone) = (from.join("note.txt"), from.join("album"), from.join("gone.txt"));
+    std::fs::write(&note, "kept").unwrap();
+    std::fs::create_dir(&album).unwrap();
+    std::fs::write(album.join("song"), "kept").unwrap();
+    let job = job_on(JobKind::Move, &[&note, &album, &gone], &to);
+    run(&job);
+    let _ = std::fs::remove_dir_all(&dir);
+    let view = told(&job);
+    assert_eq!((view.renamed, view.files, view.files_done), (2, 0, 0));
+    assert_eq!(view.state, JobState::Done);
+    assert!(
+        matches!(&view.errors[..], [failure] if failure.path == into_text(&gone)),
+        "{:?}",
+        view.errors
+    );
 }
 
 #[test]

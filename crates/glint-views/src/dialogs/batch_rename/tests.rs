@@ -690,8 +690,8 @@ fn opens_with_every_current_name_and_the_cards_named(cx: &mut TestAppContext) {
         assert!(!window.find_all_by_role(Role::Dialog).is_empty());
     });
     assert_eq!(role_of(&mut visual, "Rename items"), Some(Role::Group));
-    assert_eq!(role_of(&mut visual, "1. Find and replace"), Some(Role::Group));
-    assert_eq!(role_of(&mut visual, "2. Pattern and case"), Some(Role::Group));
+    assert_eq!(role_of(&mut visual, "Find and replace"), Some(Role::Group));
+    assert_eq!(role_of(&mut visual, "Pattern and case"), Some(Role::Group));
     assert_eq!(role_of(&mut visual, "New names"), Some(Role::List));
     assert_eq!(role_of(&mut visual, "Find text"), Some(Role::TextInput));
     assert_eq!(role_of(&mut visual, "Replace with"), Some(Role::TextInput));
@@ -798,7 +798,7 @@ fn chips_case_buttons_switches_and_reset_work_the_rules(cx: &mut TestAppContext)
     // The case buttons: snake_case.
     visual.update(|window, cx| {
         window.render_frame(cx);
-        window.click(("batch-rename-case-mode", CaseMode::Snake as usize), cx);
+        window.click(format!("batch-rename-case-mode-{}", CaseMode::Snake as usize), cx);
     });
     visual.run_until_parked();
     assert_eq!(model.read_with(&visual, |m, _| m.rules().case_mode), CaseMode::Snake);
@@ -1506,7 +1506,7 @@ fn flashfill_by_example_mode_infers_and_applies_renames(cx: &mut TestAppContext)
     let view = open_items(&mut visual, &fake, items, &[]);
     visual.update(|window, cx| {
         window.render_frame(cx);
-        window.click("batch-rename-mode-example", cx);
+        window.click("batch-rename-mode-1", cx);
     });
     visual.run_until_parked();
     let (example_0, model) = view.read_with(&visual, |v, _| (v.example_0.clone(), v.model.clone()));
@@ -1566,7 +1566,7 @@ fn by_example_marks_what_goes_and_what_comes_and_names_the_rows_left_open(cx: &m
     let view = open_items(&mut visual, &fake, items, &[]);
     visual.update(|window, cx| {
         window.render_frame(cx);
-        window.click("batch-rename-mode-example", cx);
+        window.click("batch-rename-mode-1", cx);
     });
     visual.run_until_parked();
     let (example_0, model) = view.read_with(&visual, |v, _| (v.example_0.clone(), v.model.clone()));
@@ -1614,7 +1614,7 @@ fn by_example_diffs_arabic_and_hebrew_names_through_text_runs(cx: &mut TestAppCo
     let view = open_items(&mut visual, &fake, items, &[]);
     visual.update(|window, cx| {
         window.render_frame(cx);
-        window.click("batch-rename-mode-example", cx);
+        window.click("batch-rename-mode-1", cx);
     });
     visual.run_until_parked();
     let (example_0, model) = view.read_with(&visual, |v, _| (v.example_0.clone(), v.model.clone()));

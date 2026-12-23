@@ -616,7 +616,13 @@ fn a_missing_item_stops_the_whole_operation() {
 /// `to` are a normal file and folder.
 fn changes(item: &str, file: &str, to: &str) -> Vec<(&'static str, FileOp)> {
     let (folder, _) = item.rsplit_once('\\').expect("a path has a folder");
-    let into = || vec![back(file, format!(r"{folder}\new.txt"))];
+    let into = || {
+        vec![Back {
+            path: file.into(),
+            folder: folder.into(),
+            name: "new.txt".into(),
+        }]
+    };
     let out = || vec![back(item, format!(r"{to}\new.txt"))];
     vec![
         ("copy in", copy(&[file], folder)),
@@ -666,6 +672,26 @@ fn archives_cannot_be_changed() {
     let new = folder.path(r"to\archive.zip");
     assert_eq!(done(copy(&[&archive], &to)), [(archive, Some(new.clone()))]);
     assert_eq!(fs::read(new).unwrap(), before);
+}
+
+#[test]
+fn what_a_server_shares_cannot_be_changed() {
+    let folder = Folder::new("share");
+    let (note, to) = (folder.file("note.txt", "a note"), folder.folder("to"));
+    // Only the paths are checked, so no server has to answer.
+    let refused = changes(r"\\no such server.invalid\photos", &note, &to);
+    // What is restored comes out of a Recycle Bin, which a server's list of shares doesn't have.
+    for (name, op) in refused.into_iter().filter(|(name, _)| *name != "restore out") {
+        let error = run(op).unwrap_err();
+        assert!(
+            matches!(&error, Error::Fsx(fsx::Error::OnlyOnServer(server)) if server == "no such server.invalid"),
+            "{name}: {error:?}"
+        );
+    }
+    let made = fsx::create_numbered(r"\\no such server.invalid", "New folder", fsx::NewItem::Folder).unwrap_err();
+    assert!(matches!(made, fsx::Error::OnlyOnServer(_)), "{made:?}");
+    assert_eq!(read(&note), "a note");
+    assert_eq!(names(&to), Vec::<String>::new());
 }
 
 #[test]

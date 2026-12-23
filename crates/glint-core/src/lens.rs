@@ -26,7 +26,7 @@ static SHADOWS: Shadows = Mutex::new(BTreeMap::new());
 /// asked: it is the slowest source.) A network drive's copies are kept by the server and aren't listed, so it has
 /// none here.
 pub fn has_history(folder: &str) -> bool {
-    let Ok(norm) = crate::fsx::normalize(folder) else {
+    let Ok(norm) = crate::fsx::normalize_exact(folder) else {
         return false;
     };
     let Some((drive, rest)) = norm.split_at_checked(2).filter(|(drive, _)| drive.ends_with(':')) else {

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+<defs>
+<linearGradient id="f" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22"><stop offset="0" stop-color="@COLOR" stop-opacity=".14"/><stop offset=".5" stop-color="@COLOR" stop-opacity=".18"/><stop offset="1" stop-color="@COLOR" stop-opacity=".34"/></linearGradient>
+<linearGradient id="r" gradientUnits="userSpaceOnUse" x1="2.35" y1="2.35" x2="17.65" y2="16.25"><stop offset="0" stop-color="@PALE" stop-opacity=".8"/><stop offset=".35" stop-color="@PALE" stop-opacity=".64"/><stop offset="1" stop-color="@PALE" stop-opacity=".15"/></linearGradient>
+<linearGradient id="l" gradientUnits="userSpaceOnUse" x1="21.65" y1="21.65" x2="9.35" y2="8.14"><stop offset="0" stop-color="@PALE" stop-opacity=".6"/><stop offset=".4" stop-color="@PALE" stop-opacity=".36"/><stop offset="1" stop-color="@PALE" stop-opacity="0"/></linearGradient>
+</defs>
+<path d="M2 10.2C2 4.95 4.95 2 10.2 2H13.8C19.05 2 22 4.95 22 10.2V13.8C22 19.05 19.05 22 13.8 22H10.2C4.95 22 2 19.05 2 13.8Z" fill="url(#f)"/>
+<path d="M2.2 10.28C2.2 5.11 5.11 2.2 10.28 2.2H13.72C18.89 2.2 21.8 5.11 21.8 10.28V13.72C21.8 18.89 18.89 21.8 13.72 21.8H10.28C5.11 21.8 2.2 18.89 2.2 13.72Z" fill="none" stroke="@COLOR" stroke-width=".4" stroke-opacity=".7"/>
+<path d="M2.35 10.34C2.35 5.23 5.23 2.35 10.34 2.35H13.66C18.77 2.35 21.65 5.23 21.65 10.34V13.66C21.65 18.77 18.77 21.65 13.66 21.65H10.34C5.23 21.65 2.35 18.77 2.35 13.66ZM2.75 13.15C2.75 6.49 6.49 2.75 13.15 2.75H12.95C18.52 2.75 21.65 5.88 21.65 11.45V13.66C21.65 18.77 18.77 21.65 13.66 21.65H11.85C6.03 21.65 2.75 18.37 2.75 12.55Z" fill="url(#r)" fill-rule="evenodd"/>
+<path d="M2.35 10.34C2.35 5.23 5.23 2.35 10.34 2.35H13.66C18.77 2.35 21.65 5.23 21.65 10.34V13.66C21.65 18.77 18.77 21.65 13.66 21.65H10.34C5.23 21.65 2.35 18.77 2.35 13.66ZM2.35 10.34C2.35 5.23 5.23 2.35 10.34 2.35H12.65C18.22 2.35 21.35 5.48 21.35 11.05V11.55C21.35 17.82 17.82 21.35 11.55 21.35H11.45C5.63 21.35 2.35 18.07 2.35 12.25Z" fill="url(#l)" fill-rule="evenodd"/>
+<g transform="translate(5.4 5.4) scale(.55)" fill="none" stroke="@COLOR" color="@COLOR" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">@MARK</g>
+<g transform="translate(5.4 5.4) scale(.55)" fill="none" stroke="@INK" color="@INK" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity=".3">@MARK</g>
+</svg>

@@ -24,7 +24,7 @@ Other copies update differently:
 
 - A copy that Scoop installed for this user updates through Scoop. After Glint quits, a PowerShell helper runs `scoop update glint` and starts Glint again, so Scoop and the tools that read it, such as UniGetUI, know the new version. A Scoop copy installed beside the setup program's copy is updated the same way after the setup program's copy updated itself.
 - The Microsoft Store updates its own copy, and a debug build never updates.
-- A portable copy, or one that Scoop installed for all users, says that a new version exists and links to its release page.
+- Any other copy, such as a [portable Glint](../portable.md) or one that Scoop installed for all users, says that a new version exists and links to its release page.
 
 ## The files the updater keeps
 
@@ -43,6 +43,8 @@ Every installed copy, back to the Tauri builds of 0.9, finds and installs its up
 - **The update signature**, in minisign's format as Tauri wrote it: the `.sig` file and the feed's `signature` are the base64 of the whole minisign box. The trusted comment ends in `file:Glint_<version>_x64-setup.exe` and `version:<version>`, separated by tabs, and Glint refuses an installer whose signed version isn't the one announced.
 - **The installer's switches**, above all `/P /UPDATE /R /ARGS` and `/S /UPDATE`. The [installer's page](../../crates/glint/installer/README.md#what-it-installs) lists them.
 - **The service's signatures.** The installer carries `glint-index.exe.sig`, and `shadui-index.exe.sig` for services from 0.21 or before, which only take a build signed under that name ([instant-search.md](../instant-search.md#security-model)). `scripts/sign-service.mjs` makes both.
+
+A release also has `Glint-portable.zip`, for a [portable Glint](../portable.md). The release workflow makes it from the installer with `scripts/portable.mjs`, and no copy updates itself from it.
 
 ## The update key
 

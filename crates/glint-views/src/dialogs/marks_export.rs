@@ -298,7 +298,7 @@ impl ExportDialog {
     /// The buttons: Stop while it runs, Close when it is done, else Cancel and Export.
     fn footer(running: bool, finished: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         row_start()
-            .justify_end()
+            .pack_end()
             .gap(space(2.))
             .pt(space(3.))
             .border_t_1()
@@ -321,13 +321,7 @@ impl ExportDialog {
                 )
             })
             .when(!running && !finished, |this| {
-                this.child(
-                    Button::new("marks-export-cancel")
-                        .outline()
-                        .label(t!("Cancel"))
-                        .on_click(|_, window, cx| window.close_dialog(cx)),
-                )
-                .child(
+                this.child(super::cancel_button("marks-export-cancel")).child(
                     Button::new("marks-export-start")
                         .primary()
                         .label(t!("Export"))

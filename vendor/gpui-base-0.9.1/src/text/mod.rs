@@ -21,7 +21,7 @@ mod state;
 mod stream_fade;
 mod style;
 mod text_view;
-mod utils;
+pub(crate) mod utils;
 
 use gpui::{App, ElementId, IntoElement, RenderOnce, SharedString, Window};
 pub use image_content::MissingImage;

@@ -11,6 +11,7 @@ use facts::SEARCHES;
 use glint_model::location::Location;
 use glint_model::num::saturating_i32;
 use glint_model::paths::into_text;
+use glint_model::style::BarFill;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::path::PathBuf;
@@ -200,10 +201,13 @@ impl Rig {
             assert!(self.fold() > fold, "{fold:?} in less than its {need} px");
         }
         widths.push((Fold::Edits, 200.));
-        let more = self.bar.read_with(&self.cx, |bar, _| {
-            !menus::edits_menu(&bar.facts, Fold::More, bar.copied.path.is_some()).is_empty()
+        let (more, sizes) = self.bar.read_with(&self.cx, |bar, _| {
+            let more = menus::edits_menu(&bar.facts, Fold::More, bar.copied.path.is_some());
+            (!more.is_empty(), bar.facts.view == ViewMode::Grid)
         });
-        let every = Fold::ALL.into_iter().filter(|fold| more || *fold != Fold::More);
+        let every = Fold::ALL
+            .into_iter()
+            .filter(|fold| (more || *fold != Fold::More) && (sizes || *fold != Fold::Sizes));
         assert!(widths.iter().map(|(fold, _)| *fold).eq(every), "{widths:?}");
         widths
     }
@@ -475,6 +479,32 @@ fn an_archive_is_read_only_copies_out_and_can_be_extracted_whole_at_its_top(cx: 
     rig.go("C:\\Work\\pack.zip\\docs");
     assert!(rig.facts().whole_archive.is_none());
     assert!(rig.present("Read-only archive") && !rig.present("Extract all"));
+    testing::set_rtl(false);
+}
+
+#[gpui_kit::test]
+fn a_servers_list_of_shares_is_its_servers_to_change(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, false, WIDE);
+    rig.disk.folder("\\\\nas", vec![folder("\\\\nas", "photos")]);
+    rig.disk
+        .folder("\\\\nas\\photos", vec![folder("\\\\nas\\photos", "2024")]);
+    rig.go("\\\\nas");
+    let f = rig.facts();
+    assert!(f.access.read_only && !f.access.closed && !f.access.bin);
+    assert_eq!(f.server.as_deref(), Some("nas"));
+    assert!(rig.present("Shared by nas") && !rig.present("Tools"));
+    assert!(!rig.enabled("New folder") && !rig.enabled("Paste (Ctrl+V)"));
+    rig.select(&["\\\\nas\\photos"]);
+    // A share is copied like any folder: nothing is extracted.
+    assert!(rig.enabled("Copy (Ctrl+C)"));
+    assert!(!rig.enabled("Cut (Ctrl+X)"));
+    assert!(!rig.enabled("Rename (F2) · Ctrl+Shift+R renames many"));
+    assert!(!rig.enabled("Delete (Del) · Shift+Del deletes permanently"));
+
+    rig.go("\\\\nas\\photos");
+    assert!(!rig.facts().access.read_only && rig.facts().server.is_none());
+    assert!(!rig.present("Shared by nas") && rig.enabled("New folder"));
     testing::set_rtl(false);
 }
 
@@ -2238,11 +2268,35 @@ fn the_view_menu_holds_the_tile_sizes_once_the_arrow_has_folded_away() {
         "a list has none"
     );
     f.view = ViewMode::Grid;
-    assert!(labels(&menus::view_menu(&f, Fold::Views)).contains(&"Tile size>".to_string()));
+    for fold in [Fold::Sizes, Fold::Views] {
+        assert!(labels(&menus::view_menu(&f, fold)).contains(&"Tile size>".to_string()));
+    }
     assert!(
-        !labels(&menus::view_menu(&f, Fold::Toggles)).contains(&"Tile size>".to_string()),
+        !labels(&menus::view_menu(&f, Fold::Disk)).contains(&"Tile size>".to_string()),
         "the arrow is still in the bar"
     );
+}
+
+/// The buttons must not go from under the pointer that pressed one of them.
+#[gpui_kit::test]
+fn the_views_stay_where_there_is_room_for_them_whichever_is_chosen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, false, WIDE);
+    rig.go("C:\\Work");
+    let views = ["view-list", "view-grid", "view-columns"];
+    let widths = rig.widths_of_the_folds();
+    let (_, least) = *widths.iter().find(|(fold, _)| *fold == Fold::Disk).expect("it folds");
+    rig.width(least);
+    for id in ["view-grid", "view-columns", "view-list", "view-grid"] {
+        rig.click(id);
+        assert_eq!(shown(&mut rig, &views), views, "after {id}");
+    }
+    assert_eq!(shown(&mut rig, &["tile-sizes"]), [""; 0]);
+    assert_eq!(rig.rows_of("view-menu")[0], "Tile size>");
+    rig.width(WIDE);
+    assert_eq!(shown(&mut rig, &["tile-sizes"]), ["tile-sizes"]);
+    assert!(rig.widths_of_the_folds().iter().any(|(fold, _)| *fold == Fold::Sizes));
+    testing::set_rtl(false);
 }
 
 #[test]
@@ -2293,4 +2347,145 @@ fn the_dock_draws_with_motion_on_while_buttons_come_and_go(cx: &mut TestAppConte
     assert!(!rig.present("Cut (Ctrl+X)"));
     rig.cx.update(|_, cx| cx.set_reduce_motion(true));
     testing::set_rtl(false);
+}
+
+/// Settings the bar with `change`.
+fn restyle(rig: &mut Rig, change: impl FnOnce(&mut Bar)) {
+    rig.cx.update(|_, cx| state::update(cx, |s| change(&mut s.style.bar)));
+    rig.settle();
+}
+
+fn style(rig: &mut Rig) -> Bar {
+    rig.cx.update(|_, cx| state::settings(cx).style.bar)
+}
+
+#[gpui_kit::test]
+fn a_part_left_out_of_the_bar_is_in_its_menus(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, false, WIDE);
+    rig.go("C:\\Work");
+    let whole = rig.buttons();
+    assert!(
+        !whole.contains(&"View".to_string()),
+        "nothing is folded into it: {whole:?}"
+    );
+    restyle(&mut rig, |bar| {
+        for part in [
+            BarPart::Paste,
+            BarPart::Views,
+            BarPart::Disk,
+            BarPart::Palette,
+            BarPart::Switches,
+        ] {
+            bar.hides = bar.hides.with(part, true);
+        }
+    });
+    let left = rig.buttons();
+    assert!(left.len() < whole.len(), "{left:?}");
+    for gone in [
+        "command-bar-paste",
+        "command-bar-list",
+        "command-bar-palette",
+        "command-bar-hidden",
+    ] {
+        let there = rig.cx.update(|window, _| window.try_find(gone).is_some());
+        assert!(!there, "{gone}");
+    }
+    // The views and the switches, and what the tools have.
+    let (view, tools) = rig.bar.read_with(&rig.cx, |bar, _| {
+        (
+            labels(&menus::view_menu(&bar.facts, bar.view_fold(bar.fold()))),
+            labels(&menus::tools_menu(&bar.facts, &[], bar.tools_fold(bar.fold()), false)),
+        )
+    });
+    assert!(view.contains(&"List".to_string()), "{view:?}");
+    assert!(view.contains(&"Show hidden items".to_string()), "{view:?}");
+    assert!(tools.contains(&"Command palette".to_string()), "{tools:?}");
+    assert!(tools.contains(&"Disk usage".to_string()), "{tools:?}");
+    // All of them out: the island is still there, with the View menu.
+    restyle(&mut rig, |bar| {
+        for part in BarPart::ALL {
+            bar.hides = bar.hides.with(*part, true);
+        }
+    });
+    let left = rig.buttons();
+    assert_eq!(left.len(), 1, "{left:?}");
+    // It is as wide as that one, and the words of the status bar keep out of its way.
+    settle_bar(&mut rig.cx, &rig.bar);
+    let ((_, taken), drawn) = (
+        rig.bar.read_with(&rig.cx, |bar, _| bar.widths(16.)),
+        rig.cx
+            .update(|window, _| window.find("command-bar").bounds().size.width),
+    );
+    assert!(drawn < px(140.) && taken >= f32::from(drawn), "{drawn:?} of {taken}");
+}
+
+#[gpui_kit::test]
+fn a_right_click_on_the_bar_moves_it_and_takes_buttons_off_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, false, WIDE);
+    rig.go("C:\\Work");
+    let nodes = menus::place_menu(style(&mut rig));
+    assert_eq!(
+        labels(&nodes),
+        ["Position>", "Look>", "Buttons>", "-", "Icons only", "-", "Customize…"]
+    );
+    let at = rig.cx.update(|window, _| window.find("command-bar").bounds());
+    let at = point(at.left() + px(3.), at.center().y);
+    rig.cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
+    rig.cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::default());
+    rig.settle();
+    assert!(rig.bar.read_with(&rig.cx, |bar, _| bar.menu_open()));
+    rig.press("escape");
+    for (pick, says) in [
+        (Pick::BarEdge(BarEdge::Top), "edge"),
+        (Pick::BarAlign(BarAlign::End), "align"),
+        (Pick::BarPart(BarPart::Tools), "part"),
+        (Pick::BarShape(BarShape::Strip), "shape"),
+        (Pick::BarFill(BarFill::Accent), "fill"),
+        (Pick::BarIcons, "words"),
+    ] {
+        let before = style(&mut rig);
+        rig.cx.update(|window, cx| CommandBar::pick_place(&pick, window, cx));
+        assert_ne!(style(&mut rig), before, "{says}");
+    }
+    let now = style(&mut rig);
+    assert_eq!((now.edge, now.align), (BarEdge::Top, BarAlign::End));
+    assert_eq!(
+        (now.shape, now.fill, now.words),
+        (BarShape::Strip, BarFill::Accent, BarWords::Icons)
+    );
+    assert!(now.hides.has(BarPart::Tools));
+}
+
+#[gpui_kit::test]
+fn the_grip_carries_the_bar_to_another_place_and_lets_go(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, false, WIDE);
+    rig.go("C:\\Work");
+    let grip = rig.cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.find("command-bar-grip").bounds().center()
+    });
+    rig.cx
+        .simulate_mouse_down(grip, MouseButton::Left, Modifiers::default());
+    rig.settle();
+    // Held where it is, the bar stays.
+    rig.cx.simulate_mouse_move(
+        grip + point(px(4.), px(1.)),
+        Some(MouseButton::Left),
+        Modifiers::default(),
+    );
+    assert_eq!(style(&mut rig), Bar::default());
+    rig.cx
+        .simulate_mouse_move(point(px(40.), px(90.)), Some(MouseButton::Left), Modifiers::default());
+    let carried = style(&mut rig);
+    assert_eq!((carried.edge, carried.align), (BarEdge::Top, BarAlign::Start));
+    rig.settle();
+    rig.cx
+        .simulate_mouse_up(point(px(40.), px(90.)), MouseButton::Left, Modifiers::default());
+    rig.settle();
+    rig.cx
+        .simulate_mouse_move(point(px(WIDE), px(690.)), None, Modifiers::default());
+    assert_eq!(style(&mut rig), carried, "let go");
 }

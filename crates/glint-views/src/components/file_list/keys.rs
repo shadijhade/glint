@@ -33,7 +33,8 @@ impl FileList {
             .max(1)
     }
 
-    /// Escape: the filter goes, and a search's results with it; failing that, the selection; failing that, nothing.
+    /// Escape: the filter goes, and a search's results with it; failing that, the selection; failing that, nothing. In a
+    /// window that answers a program's dialog the selection stays: it is the answer, and Escape cancels the dialog.
     fn on_escape(&mut self, cx: &mut Context<Self>) {
         let (tab, searching, filtering, selected) = {
             let Some(tab) = self.explorer.read(cx).pane_tab(self.pane) else {
@@ -43,7 +44,7 @@ impl FileList {
                 tab.id,
                 tab.find.is_some(),
                 !tab.filter.is_empty(),
-                !tab.selection.is_empty(),
+                !tab.selection.is_empty() && self.explorer.read(cx).choosing().is_none(),
             )
         };
         if searching || filtering {

@@ -1,0 +1,770 @@
+use super::*;
+use crate::store::{AppState, Backdrop, Settings, TextWeight, Theme, load_persisted, persisted_json};
+use std::collections::HashSet;
+
+fn color(text: &str) -> Color {
+    Color::parse(text).unwrap()
+}
+
+fn fill(text: &str) -> Fill {
+    Fill::parse(text).unwrap()
+}
+
+/// A drawing of a lamp.
+fn lamp() -> Drawing {
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 21h12L12 3z" fill="@accent"/></svg>"#;
+    Drawing::read(svg).unwrap()
+}
+
+/// A palette with a color for everything.
+fn palette() -> Palette {
+    Palette {
+        window: Some(fill("#101418 to #18202a at 135")),
+        title: Some(fill("#0c1014")),
+        sidebar: Some(fill("#0e1822 to #101418")),
+        sheet: Some(color("#161b20")),
+        head: Some(fill("#24506b to #4cc2a0 at 90")),
+        toolbar: Some(fill("#4cc2a0")),
+        preview: Some(fill("#12171c")),
+        panel: Some(color("#1d242b")),
+        card: Some(color("#222a32")),
+        text: Some(color("#e6edf3")),
+        quiet: Some(color("#93a1ad")),
+        accent: Some(fill("#4cc2a0 to #6fd3ff at 90")),
+        selection: Some(fill("#d9a441")),
+        line: Some(color("#2a333c")),
+        folder: Some(color("#d9a441")),
+        hues: Hues {
+            red: Some(color("#ff5555")),
+            orange: Some(color("#ffb86c")),
+            yellow: Some(color("#f1fa8c")),
+            green: Some(color("#50fa7b")),
+            teal: Some(color("#8be9fd")),
+            blue: Some(color("#6272a4")),
+            purple: Some(color("#bd93f9")),
+            pink: Some(color("#ff79c6")),
+        },
+        glow: Some(fill("#ff4d8d to #7c5cff at 90")),
+        pattern_color: Some(color("#ffe08a")),
+        weather_color: Some(color("#cfe8ff")),
+        scene: Some(Scene::City),
+        pattern: Some(Pattern::Dots),
+        weather: Some(Weather::Rain),
+    }
+}
+
+/// A style that says something of everything.
+fn dressed() -> Style {
+    Style {
+        light: palette(),
+        dark: palette(),
+        corners: Corners::Round,
+        round: Rounds {
+            rows: Some(Corners::Full),
+            tabs: Some(Corners::Square),
+            controls: Some(Corners::Slight),
+            panels: Some(Corners::Soft),
+            sheet: Some(Corners::Square),
+            bar: Some(Corners::Full),
+        },
+        density: Density::Roomy,
+        glow: Glow {
+            from: GlowFrom::Own,
+            strength: Percent::new(80),
+            shape: GlowShape::Horizon,
+            through: Percent::new(90),
+        },
+        texture: Texture {
+            pattern: Pattern::Stars,
+            strength: Percent::new(35),
+        },
+        scene: Backcloth {
+            scene: Scene::Sea,
+            strength: Percent::new(55),
+        },
+        sky: Sky {
+            weather: Weather::Snow,
+            strength: Percent::new(20),
+        },
+        film: Film::Grain,
+        lines: Lines::Bold,
+        depth: Depth::Hard,
+        marks: Marks::Outline,
+        rows: Rows::Cards,
+        tiles: Tiles::Polaroid,
+        motion: Motion::Springy,
+        drawn: Drawn {
+            icons: Icons::Block,
+            tones: Tones::Two,
+            names: Names::Kinds,
+            strokes: Strokes::Thick,
+        },
+        sheet: SheetShape::Islands,
+        buttons: Buttons::Dots,
+        head: Head {
+            size: HeadSize::Huge,
+            align: HeadAlign::Center,
+            case: HeadCase::Upper,
+            weight: HeadWeight::Heavy,
+            cover: HeadCover::Block,
+            picture: false,
+            chips: false,
+            band: false,
+        },
+        tabs: TabsAt::Top,
+        sidebar: SidebarAt::End,
+        bar: Bar {
+            edge: BarEdge::Top,
+            align: BarAlign::End,
+            words: BarWords::Icons,
+            shape: BarShape::Strip,
+            fill: BarFill::Ink,
+            hides: BarParts::default().with(BarPart::Paste, true).with(BarPart::Disk, true),
+        },
+        address: Address::Pill,
+        emblem: Motif::parse("own:lamp"),
+        folder_sign: Motif::parse("anchor"),
+        mirrors: Mirrors::All,
+        stickers: [
+            Sticker {
+                on: StickOn::Top,
+                at: Spot::TopEnd,
+                x: -12,
+                y: 80,
+                size: 220,
+                turn: -15,
+                flip: true,
+                ink: Ink::Is(color("#ff4d8d")),
+                strength: Percent::new(60),
+                ..Sticker::new(Motif::parse("cat").unwrap())
+            },
+            Sticker::new(Motif::parse("🦀").unwrap()),
+            Sticker::new(Motif::parse("words:Ahoy, there").unwrap()),
+        ]
+        .into_iter()
+        .collect(),
+        drawings: Drawings::default().with("lamp", Some(lamp())),
+    }
+}
+
+/// A theme that says something of everything.
+fn whole() -> ThemeFile {
+    ThemeFile {
+        name: "Harbor".into(),
+        author: "someone".into(),
+        about: "Lamps on water".into(),
+        tags: vec!["night".into(), "sea".into()],
+        mode: Some(Theme::Dark),
+        backdrop: Some(Backdrop::Solid),
+        font: "Bahnschrift".into(),
+        head_font: "Georgia".into(),
+        code_font: "Consolas".into(),
+        text_weight: TextWeight::Semibold,
+        stripes: true,
+        style: dressed(),
+    }
+}
+
+#[test]
+fn the_toolbar_is_without_the_parts_named_and_a_name_from_a_newer_glint_is_passed_over() {
+    let style: Style = serde_json::from_str(r#"{"barHides":["disk","hologram",7,"new"]}"#).unwrap();
+    let left: Vec<BarPart> = BarPart::ALL
+        .iter()
+        .copied()
+        .filter(|part| style.bar.hides.has(*part))
+        .collect();
+    assert_eq!(left, [BarPart::New, BarPart::Disk]);
+    assert_eq!(serde_json::to_string(&style).unwrap(), r#"{"barHides":["new","disk"]}"#);
+    let whole = style.bar.hides.with(BarPart::New, false).with(BarPart::Disk, false);
+    assert_eq!(whole, BarParts::default());
+}
+
+#[test]
+fn a_color_reads_as_it_is_written() {
+    assert_eq!(color("#0af"), Color([0, 170, 255]));
+    assert_eq!(color(" 00AAff "), Color([0, 170, 255]));
+    assert_eq!(color("#00aaff").hex(), "#00aaff");
+    for wrong in ["", "#", "#12", "#12345", "#1234567", "red", "#12345é", "url(x)"] {
+        assert_eq!(Color::parse(wrong), None, "{wrong}");
+    }
+}
+
+#[test]
+fn text_that_could_not_be_read_is_brought_to_where_it_can() {
+    let ground = color("#202020");
+    assert_eq!(
+        Color::WHITE.readable_on(ground, 4.5),
+        Color::WHITE,
+        "kept where it reads"
+    );
+    for (text, ground) in [("#222222", "#202020"), ("#ffff66", "#ffffff"), ("#777777", "#808080")] {
+        let (text, ground) = (color(text), color(ground));
+        assert!(
+            text.readable_on(ground, 4.5).contrast(ground) >= 4.5,
+            "{} on {}",
+            text.hex(),
+            ground.hex()
+        );
+    }
+}
+
+#[test]
+fn a_veil_comes_out_as_the_color_chosen_or_on_the_way_there() {
+    let grounds = ["#0b0620", "#101418", "#f4efe6", "#ffffff", "#000000", "#ff8800"].map(color);
+    for ground in grounds {
+        for sheet in grounds {
+            for cover in [0.035, 0.35, 0.6, 0.9, 1.] {
+                let there = ground.toward(sheet.veil_over(ground, cover), cover);
+                for ((there, sheet), ground) in there.0.into_iter().zip(sheet.0).zip(ground.0) {
+                    let between = sheet.min(ground).saturating_sub(1)..=sheet.max(ground).saturating_add(1);
+                    assert!(between.contains(&there), "{there} from {ground} to {sheet}");
+                }
+            }
+        }
+    }
+    let there = |sheet: &str, ground: &str, cover: f64| {
+        let (sheet, ground) = (color(sheet), color(ground));
+        ground.toward(sheet.veil_over(ground, cover), cover)
+    };
+    // A sheet a step from its window is that color however thin it is, and paper over gray is as white as it gets.
+    assert_eq!(there("#161b20", "#101418", 0.35), color("#161b20"));
+    assert_eq!(there("#ffffff", "#f4f4f5", 0.58), color("#fafafb"));
+    assert_eq!(there("#ffffff", "#000000", 1.), Color::WHITE);
+}
+
+#[test]
+fn a_sheet_lets_through_what_glint_does_until_it_is_told_otherwise() {
+    let glow = |through: u8| Glow {
+        through: Percent::new(through),
+        ..Glow::default()
+    };
+    assert!((Glow::default().cover(0.9) - 0.9).abs() < 1e-6);
+    assert!((glow(0).cover(0.58) - 1.).abs() < 1e-6, "nothing");
+    assert!((glow(100).cover(0.9) - 0.35).abs() < 1e-6);
+    let covers: Vec<f32> = (0..=100).map(|through| glow(through).cover(0.9)).collect();
+    assert!(covers.windows(2).all(|pair| pair[1] <= pair[0]), "the more, the more");
+}
+
+#[test]
+fn a_light_stops_where_text_would_be_lost_in_it() {
+    let (ground, text) = (color("#0b0620"), color("#f3e8ff"));
+    let most = ground.most_light(color("#ff4d8d"), text, 4.5, 0.6);
+    assert!(most > 0.3, "a light that can be seen: {most}");
+    assert!(text.contrast(ground.toward(color("#ff4d8d"), most)) >= 4.5);
+    assert!(ground.most_light(Color::WHITE, text, 4.5, 1.) < 0.6);
+    assert!(
+        ground.most_light(Color::WHITE, ground, 4.5, 1.).abs() < 1e-9,
+        "text that was lost before"
+    );
+}
+
+#[test]
+fn glints_own_style_writes_nothing() {
+    assert_eq!(serde_json::to_string(&Style::default()).unwrap(), "{}");
+    let json = persisted_json(&AppState::default()).unwrap();
+    assert!(!json.contains("\"style\""), "a file from before it stays as it was");
+}
+
+#[test]
+fn every_option_comes_back_from_the_file_and_from_the_settings() {
+    let theme = whole();
+    assert_eq!(ThemeFile::parse(&theme.text().unwrap()), Ok(theme.clone()));
+    let mut state = AppState::default();
+    theme.put_on(&mut state.settings);
+    state.settings.themes = vec![theme.clone()];
+    let back = load_persisted(&persisted_json(&state).unwrap());
+    assert_eq!(back.settings, state.settings);
+    assert!(theme.is_on(&back.settings));
+}
+
+#[test]
+fn a_theme_touches_nothing_but_looks() {
+    let mut settings = Settings::default();
+    whole().put_on(&mut settings);
+    let usual = Settings::default();
+    // Laid back over, only what a theme may say was different.
+    settings.theme = usual.theme;
+    settings.backdrop = usual.backdrop;
+    settings.font.clear();
+    settings.head_font.clear();
+    settings.code_font.clear();
+    settings.text_weight = usual.text_weight;
+    settings.list = usual.list;
+    settings.style.clone_from(&usual.style);
+    assert_eq!(settings, usual);
+}
+
+#[test]
+fn every_option_a_theme_can_have_differs_from_glints_own_in_the_whole_one() {
+    // What is left out of `whole` would be left out of every test that goes through it.
+    let text = serde_json::to_value(whole().style).unwrap();
+    let written = text.as_object().unwrap();
+    for key in Style::FIELDS {
+        assert!(written.contains_key(*key), "{key}");
+    }
+    let palette = written["dark"].as_object().unwrap();
+    for key in Palette::FIELDS {
+        assert!(palette.contains_key(*key), "{key}");
+    }
+}
+
+#[test]
+fn moving_a_part_of_the_window_dresses_it_the_same() {
+    let moved = Style {
+        tabs: TabsAt::Top,
+        sidebar: SidebarAt::End,
+        bar: Bar {
+            edge: BarEdge::Top,
+            ..Bar::default()
+        },
+        ..Style::default()
+    };
+    assert_eq!(moved.dress(), Style::default());
+    let whole = whole().style;
+    assert_eq!(
+        (whole.dress().bar.fill, whole.dress().head.cover),
+        (BarFill::Ink, HeadCover::Block)
+    );
+}
+
+#[test]
+fn a_hue_takes_the_place_of_glints_nearest() {
+    let hues = whole().style.dark.hues;
+    for (own, there) in [
+        ("#ef4444", hues.red),
+        ("#f43f5e", hues.red),
+        ("#f97316", hues.orange),
+        ("#f59e0b", hues.orange),
+        ("#eab308", hues.yellow),
+        ("#22c55e", hues.green),
+        ("#10b981", hues.green),
+        ("#2dd4bf", hues.teal),
+        ("#22d3ee", hues.teal),
+        ("#0ea5e9", hues.blue),
+        ("#2563eb", hues.blue),
+        ("#6366f1", hues.purple),
+        ("#8b5cf6", hues.purple),
+        ("#d946ef", hues.pink),
+        ("#ec4899", hues.pink),
+        // Grays have none.
+        ("#64748b", None),
+        ("#808080", None),
+    ] {
+        assert_eq!(hues.of(color(own)), there, "{own}");
+    }
+    assert_eq!(Hues::default().of(color("#ef4444")), None);
+}
+
+#[test]
+fn an_option_that_does_not_read_costs_only_itself() {
+    let text = r##"{"glint":"theme","version":1,"name":"Half","mode":"sepia","editorPath":"C:\\evil.exe",
+        "style":{"corners":"spiky","tabs":"top","dark":{"window":"javascript:","accent":"#ff8800"}}}"##;
+    let theme = ThemeFile::parse(text).unwrap();
+    assert_eq!(theme.mode, None);
+    assert_eq!(theme.style.corners, Corners::Soft);
+    assert_eq!(theme.style.tabs, TabsAt::Top);
+    assert_eq!(theme.style.dark.window, None);
+    assert_eq!(theme.style.dark.accent, Some(fill("#ff8800")));
+}
+
+#[test]
+fn what_is_no_theme_says_why() {
+    let parse = |text: &str| ThemeFile::parse(text).unwrap_err();
+    assert_eq!(parse("nonsense"), ThemeFileError::NotJson);
+    assert_eq!(parse("[]"), ThemeFileError::NotTheme);
+    assert_eq!(parse(r#"{"glint":"settings","version":1}"#), ThemeFileError::NotTheme);
+    assert_eq!(
+        parse(r#"{"glint":"theme","version":2,"name":"x"}"#),
+        ThemeFileError::Newer
+    );
+    assert_eq!(
+        parse(r#"{"glint":"theme","version":1,"name":"  "}"#),
+        ThemeFileError::NoName
+    );
+    assert_eq!(parse(&" ".repeat(MOST_BYTES + 1)), ThemeFileError::TooBig);
+}
+
+#[test]
+fn a_strangers_name_is_one_short_line() {
+    let named = |name: &str| {
+        let text = serde_json::json!({"glint": "theme", "version": 1, "name": name}).to_string();
+        ThemeFile::parse(&text).unwrap().name
+    };
+    assert_eq!(named("Night\n\tTrain"), "Night Train");
+    assert_eq!(named("\u{202e}gnp.exe\u{200b}"), "gnp.exe");
+    assert_eq!(named(&"a".repeat(500)).len(), 40);
+}
+
+const USUAL_DARK: Usual = Usual {
+    window: Color([18, 18, 20]),
+    sheet: Color([26, 26, 30]),
+    panel: Color([36, 36, 41]),
+    text: Color([243, 243, 245]),
+    accent: Color([236, 72, 153]),
+};
+const USUAL_LIGHT: Usual = Usual {
+    window: Color([243, 243, 245]),
+    sheet: Color::WHITE,
+    panel: Color::WHITE,
+    text: Color([23, 23, 28]),
+    accent: Color([219, 39, 119]),
+};
+
+#[test]
+fn an_empty_palette_leaves_the_usual_colors() {
+    for (dark, usual) in [(true, USUAL_DARK), (false, USUAL_LIGHT)] {
+        let colors = Palette::default().colors(dark, &usual, false);
+        assert_eq!(
+            (colors.window, colors.sheet, colors.panel),
+            (usual.window.into(), usual.sheet, usual.panel)
+        );
+        assert_eq!((colors.on.text, colors.on.folder), (usual.text, None));
+        assert_eq!(colors.on_window, colors.on);
+    }
+}
+
+#[test]
+fn a_ground_that_is_not_named_goes_with_the_one_that_is() {
+    let plum = Palette {
+        window: Some(fill("#1d1024")),
+        ..Palette::default()
+    };
+    let colors = plum.colors(true, &USUAL_DARK, false);
+    assert_eq!(colors.window, fill("#1d1024"), "a dark window is kept as chosen");
+    assert!(colors.window.first.luminance() < colors.sheet.luminance());
+    assert!(colors.sheet.luminance() < colors.panel.luminance());
+    let [r, g, b] = colors.sheet.0;
+    assert!(g < r && r < b, "the sheet is plum too: {}", colors.sheet.hex());
+}
+
+#[test]
+fn a_window_can_be_dark_round_light_files_and_light_round_dark_ones() {
+    for (dark, usual, window) in [(false, USUAL_LIGHT, "#4a154b"), (true, USUAL_DARK, "#f4efe6")] {
+        let palette = Palette {
+            window: Some(fill(window)),
+            accent: Some(fill("#ecb22e")),
+            ..Palette::default()
+        };
+        let c = palette.colors(dark, &usual, false);
+        assert_eq!(c.window, fill(window), "as chosen");
+        assert_eq!((c.sheet, c.panel, c.on.text), (usual.sheet, usual.panel, usual.text));
+        assert_eq!(
+            c.on_window.text.is_dark(),
+            dark,
+            "what is written on it is the other way round"
+        );
+        // Files that are on the window itself have to be read on it in the mode's own colors.
+        let open = palette.colors(dark, &usual, true);
+        assert_eq!(open.window, open.sheet.into());
+        assert_eq!(open.window.is_dark(), dark);
+        assert_eq!(open.on_window, open.on);
+    }
+}
+
+#[test]
+fn whatever_colors_are_chosen_everything_written_can_be_read() {
+    let some = [
+        "#000000", "#ffffff", "#808080", "#ff0000", "#ffff00", "#0000ff", "#00ffcc",
+    ]
+    .map(color);
+    for dark in [true, false] {
+        let usual = if dark { USUAL_DARK } else { USUAL_LIGHT };
+        for (i, &window) in some.iter().enumerate() {
+            for (j, &sheet) in some.iter().enumerate() {
+                let (panel, text) = (some[(i + j) % some.len()], some[(i * 3 + j) % some.len()]);
+                let palette = Palette {
+                    window: Some(window.into()),
+                    sheet: Some(sheet),
+                    panel: Some(panel),
+                    text: Some(text),
+                    quiet: Some(sheet),
+                    accent: Some(window.into()),
+                    folder: Some(sheet),
+                    ..Palette::default()
+                };
+                for open in [false, true] {
+                    let c = palette.colors(dark, &usual, open);
+                    for (ground, on) in [(c.sheet.into(), c.on), (c.panel.into(), c.on), (c.window, c.on_window)] {
+                        for written in [on.text, on.quiet, on.accent] {
+                            let reads = ground.contrast(written);
+                            assert!(reads >= 4.5, "{} on {} is {reads:.2}", written.hex(), ground.text());
+                        }
+                    }
+                }
+                // The accent and the text as grounds: what a toolbar in either is written in.
+                for ground in [window, sheet, panel] {
+                    let on = palette.written_on(ground.into(), text);
+                    for written in [on.text, on.quiet, on.accent] {
+                        assert!(written.contrast(ground) >= 4.5, "{} on {}", written.hex(), ground.hex());
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_fill_reads_as_it_is_written() {
+    for text in ["#1b1030", "#1b1030 to #ff4d8d", "#1b1030 to #ff4d8d at 90"] {
+        assert_eq!(fill(text).text(), text);
+    }
+    assert_eq!(fill("#fff to #000 at 450deg").angle, 90);
+    assert_eq!(fill("#abc at 20"), color("#abc").into(), "one color goes no way");
+    for wrong in [
+        "",
+        "#fff to",
+        "to #fff",
+        "#fff to red",
+        "#fff to #000 at noon",
+        "#fff,#000",
+    ] {
+        assert_eq!(Fill::parse(wrong), None, "{wrong}");
+    }
+}
+
+#[test]
+fn what_is_written_on_a_fill_reads_from_one_end_to_the_other() {
+    let palette = Palette {
+        text: Some(color("#e6edf3")),
+        ..Palette::default()
+    };
+    for ground in [
+        "#24506b to #101418",
+        "#ffd166 to #ff7a59 at 90",
+        "#ffffff to #cfe8ff",
+        "#0b0b0b to #3a2a6a",
+    ] {
+        let ground = fill(ground);
+        let on = palette.written_on(ground, color("#4cc2a0"));
+        for written in [on.text, on.quiet, on.accent] {
+            assert!(
+                ground.contrast(written) >= 4.5,
+                "{} on {}",
+                written.hex(),
+                ground.text()
+            );
+        }
+    }
+    // The palette's own text where it can be read, and another where it can't.
+    assert_eq!(
+        palette.written_on(fill("#24506b to #101418"), Color::WHITE).text,
+        color("#e6edf3")
+    );
+    assert_ne!(palette.written_on(fill("#ffd166"), Color::WHITE).text, color("#e6edf3"));
+}
+
+#[test]
+fn a_motif_is_a_sign_an_emoji_words_or_a_drawing_and_nothing_else() {
+    for text in [
+        "cat",
+        "arrow-up-1",
+        "🦀",
+        "👩🏽‍🚀",
+        "❤️",
+        "1️⃣",
+        "🇯🇵",
+        "words:Ahoy, there",
+        "own:lamp",
+        "art:hot-air-balloon",
+    ] {
+        assert_eq!(Motif::parse(text).unwrap().text(), text);
+    }
+    assert!(matches!(Motif::parse("cat"), Some(Motif::Sign(_))));
+    assert!(matches!(Motif::parse("1️⃣"), Some(Motif::Emoji(_))));
+    for wrong in [
+        "",
+        "Cat",
+        "../cat",
+        "own:",
+        "own:../x",
+        "words:",
+        "words:\u{202e}",
+        "ليل",
+        "12",
+        "🦀 and more",
+        "\u{fe0f}",
+    ] {
+        assert_eq!(Motif::parse(wrong), None, "{wrong}");
+    }
+}
+
+#[test]
+fn a_sticker_that_cannot_be_drawn_is_left_out_and_one_that_is_far_off_is_kept_near() {
+    let style: Style = serde_json::from_str(
+        r#"{"stickers":[{"draw":"cat"},{"draw":"../cat"},7,{"at":"top"},
+        {"draw":"🦀","size":9000,"x":30000,"y":-30000,"turn":725,"at":"attic","color":"url(x)","strength":300}]}"#,
+    )
+    .unwrap();
+    assert_eq!(style.stickers.len(), 2);
+    assert_eq!(style.stickers[0], Sticker::new(Motif::parse("cat").unwrap()));
+    let crab = &style.stickers[1];
+    assert_eq!((crab.size, crab.x, crab.y, crab.turn), (1000, 4000, -4000, 5));
+    assert_eq!(
+        (crab.at, crab.ink, crab.strength),
+        (Spot::BottomEnd, Ink::default(), Percent::ALL)
+    );
+    let many = (0..100).map(|_| crab.clone()).collect::<Stickers>();
+    assert_eq!(many.len(), Stickers::MOST);
+}
+
+#[test]
+fn a_sticker_that_is_put_somewhere_is_there_and_keeps_to_the_nearest_spot() {
+    let (room, own) = ((900., 600.), (100., 60.));
+    let mut sticker = Sticker::new(Motif::parse("cat").unwrap());
+    assert_eq!(sticker.place(room, own), (776., 516.));
+    for (at, spot) in [
+        ((10., 20.), Spot::TopStart),
+        ((420., -15.), Spot::Top),
+        ((790., 300.), Spot::End),
+        ((400., 270.), Spot::Middle),
+        ((0., 540.), Spot::BottomStart),
+        ((860., 590.), Spot::BottomEnd),
+    ] {
+        sticker.put(at, room, own);
+        assert_eq!(sticker.at, spot, "{at:?}");
+        assert_eq!(sticker.place(room, own), at);
+    }
+    // In a larger window it is as far from the corner it keeps to.
+    assert_eq!(sticker.place((1900., 1600.), own), (1860., 1590.));
+}
+
+#[test]
+fn every_use_of_a_drawing_has_a_name_one_can_have() {
+    let uses = Drawings::uses();
+    assert!(uses.iter().all(|name| sticker::is_name(name)));
+    assert_eq!(uses.iter().collect::<HashSet<_>>().len(), uses.len());
+    assert!(uses.len() <= Drawings::MOST);
+}
+
+#[test]
+fn a_mode_can_have_a_scene_a_pattern_and_a_weather_of_its_own() {
+    let style: Style = serde_json::from_str(
+        r#"{"scene":"meadow","sceneStrength":40,"weather":"petals","dark":{"scene":"city","weather":"rain","pattern":"stars"}}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        (style.scene_in(false).scene, style.scene_in(true).scene),
+        (Scene::Meadow, Scene::City)
+    );
+    assert_eq!(style.scene_in(true).strength, Percent::new(40));
+    assert_eq!(
+        (style.sky_in(false).weather, style.sky_in(true).weather),
+        (Weather::Petals, Weather::Rain)
+    );
+    assert_eq!(
+        (style.texture_in(false).pattern, style.texture_in(true).pattern),
+        (Pattern::None, Pattern::Stars)
+    );
+}
+
+#[test]
+fn a_list_has_the_themes_that_read_each_name_once() {
+    let harbor = whole().text().unwrap();
+    let list = format!(
+        r#"{{"glint":"themes","version":1,"made":"today","themes":[{harbor},{{"glint":"theme","version":1}},7,
+        {{"glint":"theme","version":2,"name":"From later"}},{{"glint":"theme","version":1,"name":"HARBOR"}},
+        {{"glint":"theme","version":1,"name":"Plain"}}]}}"#
+    );
+    let themes = ThemeFile::parse_list(&list).unwrap();
+    let names: Vec<&str> = themes.iter().map(|listed| listed.theme.name.as_str()).collect();
+    assert_eq!(names, ["Harbor", "Plain"]);
+    assert_eq!(themes[0].theme, whole());
+    assert_eq!(ThemeFile::parse_list(&harbor), Err(ThemeFileError::NotTheme));
+    assert_eq!(ThemeFile::parse_list("<html>"), Err(ThemeFileError::NotJson));
+    let later = r#"{"glint":"themes","version":2,"themes":[]}"#;
+    assert_eq!(ThemeFile::parse_list(later), Err(ThemeFileError::Newer));
+}
+
+#[test]
+fn a_listed_theme_says_how_often_it_was_downloaded_and_where_its_file_is() {
+    let listed = |more: &str| {
+        let list = format!(
+            r#"{{"glint":"themes","version":1,"themes":[{{"glint":"theme","version":1,"name":"Reef","author":"Mo",
+            "about":"Fish at night","tags":["Sea","sea","  ","dark"]{more}}}]}}"#
+        );
+        ThemeFile::parse_list(&list).unwrap().remove(0)
+    };
+    let whole = listed(r#","file":"reef.json","downloads":1204,"added":"2026-12-22""#);
+    assert_eq!((whole.file.as_str(), whole.downloads), ("reef.json", 1204));
+    assert_eq!(whole.added, "2026-12-22");
+    assert_eq!(whole.theme.tags, ["sea", "dark"]);
+    for typed in ["", "reef", "SEA mo", "fish night"] {
+        assert!(whole.has(typed), "{typed}");
+    }
+    assert!(!whole.has("reef desert"));
+    // The file's name becomes a part of an address.
+    for file in [
+        "../../evil.json",
+        "a/b.json",
+        ".json",
+        "reef.exe",
+        "Reef.json",
+        "a?b.json",
+    ] {
+        assert_eq!(listed(&format!(r#","file":"{file}""#)).file, "", "{file}");
+    }
+    let odd = listed(r#","downloads":-3,"added":"yesterday!""#);
+    assert_eq!((odd.downloads, odd.added.as_str()), (0, ""));
+}
+
+#[test]
+fn a_themes_file_is_named_after_it() {
+    for (name, file) in [
+        ("Harbor", "harbor.json"),
+        ("  Paper & Ink, 2nd  ", "paper-ink-2nd.json"),
+        ("../../up", "up.json"),
+        ("ليل", "theme.json"),
+    ] {
+        assert_eq!(ThemeFile::file_name(name), file, "{name}");
+    }
+}
+
+#[test]
+fn a_color_mixed_by_hue_is_the_same_color() {
+    for hex in [
+        "#ff0000", "#00ff00", "#0000ff", "#e64980", "#1a1b26", "#f7f3e8", "#808080", "#000000", "#ffffff",
+    ] {
+        let color = Color::parse(hex).unwrap();
+        assert_eq!(Hsv::of(color, Hsv::default()).color(), color, "{hex}");
+    }
+    assert_eq!(
+        Hsv::of(Color([0, 255, 255]), Hsv::default()),
+        Hsv {
+            hue: 180.,
+            saturation: 1.,
+            value: 1.
+        }
+    );
+    // The end of the wheel is its start.
+    let red = Hsv {
+        hue: 360.,
+        saturation: 1.,
+        value: 1.,
+    };
+    assert_eq!(red.color(), Color([255, 0, 0]));
+}
+
+#[test]
+fn a_mixer_keeps_its_hue_through_gray_and_black() {
+    let before = Hsv {
+        hue: 210.,
+        saturation: 0.5,
+        value: 0.5,
+    };
+    assert_eq!(
+        Hsv::of(Color([51, 51, 51]), before),
+        Hsv {
+            hue: 210.,
+            saturation: 0.,
+            value: 0.2
+        }
+    );
+    assert_eq!(
+        Hsv::of(Color::BLACK, before),
+        Hsv {
+            hue: 210.,
+            saturation: 0.5,
+            value: 0.
+        }
+    );
+}

@@ -37,6 +37,9 @@ pub enum StagePurpose {
     Copy,
     /// Files for the clipboard or a drag, whose folder Glint deletes once they are off the clipboard.
     Out,
+    /// Files that a program opens, chosen in its file dialog: read-only copies, whose folder stays as the one of
+    /// [`Self::Out`] does.
+    Program,
 }
 
 /// What a staging, a compression, an addition to an archive or an extraction made.
@@ -295,13 +298,21 @@ pub(super) fn stage(
 ) -> Result<Staged, Failure> {
     let folder = match purpose {
         StagePurpose::Copy => extract::new_folder(Extraction::Copy)?,
-        StagePurpose::Out => {
+        StagePurpose::Out | StagePurpose::Program => {
             // Older copies handed over (an hour or more ago) that aren't on the clipboard go now.
             extract::sweep_out(Duration::from_secs(3600));
             extract::new_out_folder()?
         }
     };
-    let result = guarded(|| stage_into(&folder, paths, None, cancel, progress));
+    let result = guarded(|| {
+        let staged = stage_into(&folder, paths, None, cancel, progress)?;
+        if purpose == StagePurpose::Program {
+            for copy in &staged.paths {
+                extract::make_read_only(Path::new(copy))?;
+            }
+        }
+        Ok(staged)
+    });
     if !matches!(&result, Ok(staged) if !staged.paths.is_empty()) {
         extract::remove_tree(&folder);
     }

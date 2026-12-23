@@ -106,10 +106,9 @@ impl HistoryDialog {
 }
 
 impl Render for HistoryDialog {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        // Enter is the footer's one button.
-        super::main_action(cx, true, |_, window, cx| window.close_dialog(cx));
+        let rem = theme::rem_size(cx);
         let now = now_ms();
         let history = self.history.read(cx);
         let span = history.span();
@@ -157,48 +156,30 @@ impl Render for HistoryDialog {
             .text_size(theme::size::SM)
             // The dialog layer sits outside the workspace's tree, so the start-aligned text is set here too.
             .text_start()
-            .pt(space(1.))
             .gap(space(3.))
-            .child(
-                div()
-                    .text_size(theme::size::XS)
-                    .text_color(t.muted_foreground)
-                    .child(t!(
-                        "What was renamed, moved and deleted on the drives instant search covers"
-                    )),
-            )
-            .child(self.toolbar(span, loading, &t, cx))
-            .child(self.filters(&t, cx))
+            .child(div().text_color(t.muted_foreground).child(t!(
+                "What was renamed, moved and deleted on the drives instant search covers"
+            )))
+            .child(self.search(&t))
+            .child(self.toolbar(span, loading, cx))
             .child(
                 // A fixed height, so the day list has a height to fill and scroll within (the dialog itself has no
                 // height of its own here).
                 col()
                     .id("history-body")
                     .relative()
-                    .h(space(96.))
+                    .h((window.viewport_size().height * 0.85 - rem * 14.).clamp(rem * 12., rem * 32.))
                     .justify_center()
-                    .p(space(1.))
                     .child(keeps_wheel(&self.list))
                     .child(body),
             )
             .child(
-                row_start()
-                    .justify_between()
-                    .items_center()
-                    .gap(space(3.))
-                    .pt(space(2.5))
-                    .border_t_1()
-                    .border_color(t.border)
+                div()
+                    .min_h(space(4.))
+                    .truncate()
                     .text_size(theme::size::XS)
                     .text_color(t.muted_foreground)
-                    .child(div().flex_1().min_w_0().truncate().child(summary.unwrap_or_default()))
-                    .child(
-                        Button::new("history-close")
-                            .primary()
-                            .small()
-                            .label(t!("Close"))
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    ),
+                    .child(summary.unwrap_or_default()),
             )
     }
 }

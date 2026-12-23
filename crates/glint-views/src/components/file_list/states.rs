@@ -8,11 +8,11 @@ use crate::{i18n, state, t, theme};
 use glint_core::remote::smb::Trouble;
 use glint_model::format::plural;
 use glint_model::location::{Location, Place};
-use glint_model::paths::base_name;
+use glint_model::paths::{base_name, server_alone};
 use std::time::{Duration, Instant};
 
 use super::asks::{add_gallery_folder, recent_is_off};
-use super::calm::{after_a_beat, centered, faded, title};
+use super::calm::{LeftOut, after_a_beat, centered, faded, title};
 
 impl FileList {
     /// The message over the list when there is nothing to list, or None when the rows speak for themselves.
@@ -23,6 +23,9 @@ impl FileList {
             }
             if find.running && view.rows.is_empty() {
                 return Some(Self::busy(t, t!("Searching…"), "file-list-searching", cx));
+            }
+            if let Some(left_out) = view.left_out {
+                return Some(Self::left_out_view(left_out, t));
             }
             if view.rows.is_empty() {
                 return Some(Self::nothing_found(view, find, t, cx));
@@ -36,9 +39,17 @@ impl FileList {
             if !view.rows.is_empty() {
                 return None;
             }
-            return Some(Self::empty_view(view, t, cx));
+            return Some(match view.left_out {
+                Some(left_out) => Self::left_out_view(left_out, t),
+                None => Self::empty_view(view, t, cx),
+            });
         }
         Self::load_view(view, t, cx)
+    }
+
+    /// Only what a program's dialog doesn't ask for.
+    fn left_out_view(left_out: LeftOut, t: &Tokens) -> AnyElement {
+        left_out.message(centered(t, "file-list-left-out"), t)
     }
 
     /// The search failed: why, in the interface's language, and a button to try again.
@@ -526,14 +537,10 @@ impl FileList {
         cx: &mut Context<Self>,
     ) -> ShareStory {
         let (icon_name, heading, text, actions) = match trouble {
-            Trouble::SignIn => (
+            Trouble::SignIn | Trouble::NoPassword => (
                 IconName::KeyRound,
                 t!("Sign in to {server}", server = server),
-                t!(
-                    "{server} wants a user name and password for “{share}”. Glint keeps them in Windows Credential Manager and signs in by itself from then on.",
-                    server = server,
-                    share = share
-                ),
+                sign_in_words(trouble, server, share, server_alone(&buttons.path).is_some()),
                 vec![buttons.sign_in(t!("Sign in…"), true, cx), buttons.open_in_explorer(cx)],
             ),
             Trouble::WrongPassword => (
@@ -664,11 +671,15 @@ impl FileList {
         (
             IconName::Moon,
             t!("{server} isn't answering", server = server),
-            t!(
-                "It may be asleep, switched off, or on another network. “{share}” opens as soon as {server} answers.",
-                server = server,
-                share = share
-            ),
+            if server_alone(&buttons.path).is_some() {
+                t!("It may be asleep, switched off, or on another network. What it shares shows as soon as it answers.")
+            } else {
+                t!(
+                    "It may be asleep, switched off, or on another network. “{share}” opens as soon as {server} answers.",
+                    server = server,
+                    share = share
+                )
+            },
             actions,
         )
     }
@@ -732,6 +743,41 @@ impl ShareButtons {
                 this.explorer.update(cx, |e, cx| e.reload(Some(tab), cx).detach());
             }))
             .into_any_element()
+    }
+}
+
+/// What signing in to `share`, or to `server` on its own for everything it shares, takes, and how long the password is
+/// kept. A password that was typed once is asked for again (`NoPassword`) when the settings came from another PC, without
+/// it, or a portable copy kept it until the person signed out of Windows.
+fn sign_in_words(trouble: Trouble, server: &str, share: &str, alone: bool) -> SharedString {
+    let portable = glint_core::portable::is_portable();
+    if trouble == Trouble::NoPassword && !portable {
+        t!(
+            "Glint knows your user name for “{share}”, but no password is kept on this PC. Type it to sign in.",
+            share = share
+        )
+    } else if portable && alone {
+        t!(
+            "{server} wants a user name and password. A portable Glint keeps the password until you sign out of Windows, and never in its folder.",
+            server = server
+        )
+    } else if portable {
+        t!(
+            "{server} wants a user name and password for “{share}”. A portable Glint keeps the password until you sign out of Windows, and never in its folder.",
+            server = server,
+            share = share
+        )
+    } else if alone {
+        t!(
+            "{server} wants a user name and password. Glint keeps them in Windows Credential Manager and signs in by itself from then on.",
+            server = server
+        )
+    } else {
+        t!(
+            "{server} wants a user name and password for “{share}”. Glint keeps them in Windows Credential Manager and signs in by itself from then on.",
+            server = server,
+            share = share
+        )
     }
 }
 

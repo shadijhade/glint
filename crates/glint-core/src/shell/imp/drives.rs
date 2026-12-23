@@ -14,14 +14,13 @@ use std::time::Duration;
 ///
 /// # Errors
 ///
-/// When the drive can't be ejected: Windows says why (a file on it is open, say).
+/// When the drive can't be ejected: Windows says why (a file on it is open, say). [`Error::RunsFromHere`] for the one
+/// this Glint runs from, which Windows isn't asked for.
 pub(crate) fn eject_drive(owner: isize, path: &Path) -> Result<(), Error> {
-    let path = path.as_os_str().as_encoded_bytes();
-    let letter = path
-        .first()
-        .copied()
-        .filter(|l| l.is_ascii_alphabetic() && path.get(1) == Some(&b':'));
-    let letter = letter.ok_or(Error::NotADrive)?.to_ascii_uppercase();
+    let letter = letter_of(path).ok_or(Error::NotADrive)?;
+    if std::env::current_exe().is_ok_and(|exe| letter_of(&exe) == Some(letter)) {
+        return Err(Error::RunsFromHere);
+    }
     let root = format!("{}:\\", letter as char);
     let item = PathBuf::from(root.clone());
     in_sta(move || context_verb(owner, &[item], c"eject", true))??;
@@ -33,6 +32,14 @@ pub(crate) fn eject_drive(owner: isize, path: &Path) -> Result<(), Error> {
         std::thread::sleep(Duration::from_millis(100));
     }
     Err(Error::NotEjected)
+}
+
+/// The letter of the drive `path` is on, as a capital. None for a path that doesn't start with one.
+fn letter_of(path: &Path) -> Option<u8> {
+    let path = path.as_os_str().as_encoded_bytes();
+    path.first()
+        .filter(|letter| letter.is_ascii_alphabetic() && path.get(1) == Some(&b':'))
+        .map(u8::to_ascii_uppercase)
 }
 
 /// Whether Windows' own Mount is what opening `path` (a disc or disk image) does, rather than
@@ -75,4 +82,18 @@ pub(crate) fn mount_disk_image(owner: isize, path: &Path) -> Result<Option<Strin
         std::thread::sleep(Duration::from_millis(100));
     }
     Ok(None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_drive_goes_by_its_letter_in_any_case() {
+        assert_eq!(letter_of(Path::new(r"e:\Glint\Glint.exe")), Some(b'E'));
+        assert_eq!(letter_of(Path::new("E:")), Some(b'E'));
+        for other in [r"\\nas\photos", r"\\?\E:\a", "Glint.exe", ""] {
+            assert_eq!(letter_of(Path::new(other)), None, "{other}");
+        }
+    }
 }

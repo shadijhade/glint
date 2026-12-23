@@ -13,6 +13,11 @@ workspace = true
 [lib]
 name = "glint_core"
 
+[features]
+# For the tests of the crates above: a portable copy that they pretend to be (`portable::testing`). The app is built
+# without it.
+test-support = []
+
 [dependencies]
 serde.workspace = true
 thiserror.workspace = true

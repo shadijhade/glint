@@ -141,7 +141,7 @@ fn folder() -> Option<String> {
 }
 
 /// This program's file name (`Glint.exe`), which tells another Glint's windows from other GPUI apps'.
-fn program() -> &'static OsStr {
+pub(crate) fn program() -> &'static OsStr {
     // Read once, as the program's name doesn't change while it runs.
     static NAME: OnceLock<OsString> = OnceLock::new();
     NAME.get_or_init(|| {
@@ -198,7 +198,7 @@ fn kind(window: Hwnd, me: u32, program: &OsStr) -> Option<Above> {
 }
 
 /// The file name of process `pid`'s program, when Windows lets it be read.
-fn program_name(pid: u32) -> Option<OsString> {
+pub(crate) fn program_name(pid: u32) -> Option<OsString> {
     Some(image_path(pid)?.file_name()?.to_owned())
 }
 
@@ -252,10 +252,13 @@ pub fn quick_jump(folder: &str) -> Result<bool, Error> {
 /// file dialog is, when it's this Glint's turn (`Keys`); a press puts the dialog in the folder this Glint shows.
 /// When Windows won't say which window comes to the front, it holds Ctrl+Alt+G all along, and a press without a
 /// dialog in front does nothing. Another app may hold a key: then this Glint doesn't have it, and quick search still
-/// jumps dialogs.
+/// jumps dialogs. What it hears goes to [`crate::file_dialog`] too, for Glint's own dialog in place of Windows'.
 pub fn listen() {
     crate::named_thread("dialog-hotkey", || {
-        let hook = FrontHook::new(|front| follow(Some(front)));
+        let hook = FrontHook::new(|front| {
+            crate::file_dialog::noticed(front);
+            follow(Some(front));
+        });
         match hook {
             Some(_) => follow(window::foreground()),
             None => HELD.with(|held| {

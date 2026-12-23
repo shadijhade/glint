@@ -8,6 +8,7 @@ use crate::testing::{self, Board};
 use glint_kit::testing::passes_on;
 use glint_model::aware::Clip;
 use glint_model::entries::{RawEntry, with_details};
+use glint_model::mosaic::{Arrangement, Side, Spot};
 use glint_model::store::AppState;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -26,6 +27,7 @@ impl Render for Host {
 
 struct Rig {
     visual: VisualTestContext,
+    host: Entity<Host>,
     bar: Entity<AddressBar>,
     explorer: Entity<Explorer>,
     disk: FakeDisk,
@@ -123,6 +125,7 @@ fn rig_full(cx: &mut TestAppContext, rtl: bool, width: f32, start: &str, history
     });
     let mut rig = Rig {
         visual,
+        host,
         bar,
         explorer,
         disk,
@@ -154,6 +157,48 @@ impl Rig {
         }
         self.visual.run_until_parked();
         self.visual.update(TestWindowExt::render_frame);
+    }
+
+    /// Gives the bar another width. One frame is drawn for it before this returns, and no more.
+    fn resize(&mut self, width: f32) {
+        self.visual.update(|_, cx| {
+            self.host.update(cx, |host, cx| {
+                host.width = px(width);
+                cx.notify();
+            });
+        });
+    }
+
+    /// The first crumb the frame on screen shows (it draws no other): those before it are in the "…". Every one
+    /// from there on must be shown whole in the crumbs' row, the first of them where the row begins.
+    fn first_crumb(&mut self, rtl: bool) -> usize {
+        let n = self.bar.read_with(&self.visual, |bar, _| bar.seen.crumbs.len());
+        let (row, shown) = self.visual.update(|window, _| {
+            let row = window.find("address-crumbs").bounds();
+            let shown: Vec<(usize, Bounds<Pixels>)> = (0..n)
+                .filter_map(|i| window.try_find(("address-crumb", i)).map(|crumb| (i, crumb.bounds())))
+                .collect();
+            (row, shown)
+        });
+        let (first, at) = *shown.first().expect("a crumb on show");
+        assert_eq!(
+            shown.len(),
+            n - first,
+            "rtl {rtl}: every crumb from {first} on: {shown:?}"
+        );
+        for (i, crumb) in &shown {
+            assert!(
+                crumb.left() >= row.left() - px(0.5) && crumb.right() <= row.right() + px(0.5),
+                "rtl {rtl}: crumb {i} is cut, {crumb:?} in {row:?}"
+            );
+        }
+        let gap = if rtl {
+            row.right() - at.right()
+        } else {
+            at.left() - row.left()
+        };
+        assert!(gap.abs() < px(0.5), "rtl {rtl}: {gap:?} before crumb {first}");
+        first
     }
 
     fn path(&mut self) -> String {
@@ -973,6 +1018,66 @@ fn a_narrow_bar_folds_the_first_folders_into_a_menu(cx: &mut TestAppContext) {
     assert_eq!(rig.path(), "C:\\");
 }
 
+/// The crumbs are folded for the room the bar has in the frame that draws them: going on down a path, and when the
+/// bar is given another width at once (a pane opens beside it, the search box takes its room). Folded for the room
+/// of the frame before, that frame showed a name cut at its start, or a gap where one was to come back.
+#[gpui_kit::test]
+fn the_crumbs_are_folded_for_the_room_of_the_frame_that_draws_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for rtl in [false, true] {
+        let mut rig = rig(cx, rtl, 1100., "C:\\Users");
+        let mut path = String::from("C:\\Users");
+        for part in [
+            "me",
+            "Documents",
+            "a long folder name to fill the bar",
+            "another long name here",
+            "in",
+        ] {
+            let parent = path.clone();
+            rig.disk.folder(&parent, vec![folder(&parent, part)]);
+            path = format!("{parent}\\{part}");
+            rig.disk.folder(&path, vec![]);
+        }
+        let above = path.rsplit_once('\\').expect("a folder above").0.to_string();
+        rig.go(&above);
+        let folded = rig.first_crumb(rtl);
+        assert!(folded > 0, "rtl {rtl}: the path folds");
+        // One more folder at the end, and one more gives way to it.
+        rig.go(&path);
+        let deeper = rig.first_crumb(rtl);
+        assert!(deeper > folded, "rtl {rtl}: {deeper} after {folded}");
+        // A narrower bar: the one frame drawn since has more of them in the "…", and none cut.
+        rig.resize(600.);
+        let narrower = rig.first_crumb(rtl);
+        assert!(narrower > deeper, "rtl {rtl}: {narrower} after {deeper}");
+        // As wide as it was: those with room are back in that frame, with no gap before them.
+        rig.resize(1100.);
+        assert_eq!(rig.first_crumb(rtl), deeper, "rtl {rtl}");
+        // The search box takes its room from the bar as it gets the keyboard, and gives it back.
+        rig.visual
+            .update(|window, cx| rig.bar.update(cx, |bar, cx| bar.focus_search(window, cx)));
+        let beside_search = rig.first_crumb(rtl);
+        assert!(beside_search >= deeper, "rtl {rtl}: {beside_search} after {deeper}");
+        rig.settle();
+        assert_eq!(
+            rig.first_crumb(rtl),
+            beside_search,
+            "rtl {rtl}: the frames after show the same"
+        );
+        // To a path with nothing to fold, where the "…" goes, and back to one that folds.
+        rig.go("C:\\Users");
+        assert_eq!(rig.first_crumb(rtl), 0, "rtl {rtl}");
+        assert!(
+            rig.visual
+                .update(|window, _| window.try_find("address-folded").is_none())
+        );
+        rig.go(&above);
+        assert!(rig.first_crumb(rtl) > 0, "rtl {rtl}");
+        testing::set_rtl(false);
+    }
+}
+
 /// The name of the folder you are in is cut at its end, where it has no room: its start is what says which one it is.
 #[gpui_kit::test]
 fn the_folder_shown_begins_where_the_crumbs_do_when_it_is_wider_than_they_are(cx: &mut TestAppContext) {
@@ -995,17 +1100,40 @@ fn the_folder_shown_begins_where_the_crumbs_do_when_it_is_wider_than_they_are(cx
 }
 
 #[gpui_kit::test]
-fn dual_pane_view_shows_which_pane_the_bar_follows(cx: &mut TestAppContext) {
+fn the_panes_button_shows_for_several_panes_and_its_menu_lays_them_out(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, false, 900., "C:\\Users");
-    assert!(!rig.has("The left pane: F6 for the right one"));
-    rig.visual
-        .update(|_, cx| rig.explorer.update(cx, Explorer::toggle_dual));
+    assert!(!rig.has("Arrange the panes"));
+    rig.visual.update(|_, cx| {
+        rig.explorer.update(cx, |e, cx| {
+            for _ in 0..2 {
+                e.tile_folder(Location::parse("C:\\"), &Spot::Edge(Side::End), cx);
+            }
+        });
+    });
     rig.settle();
-    // The new pane has the keyboard.
-    assert!(rig.has("The right pane: F6 for the left one"));
-    rig.click("address-pane");
-    assert!(rig.has("The left pane: F6 for the right one"));
+    rig.click("address-panes");
+    for row in [
+        "Side by side",
+        "One above the other",
+        "Grid",
+        "Zoom this pane",
+        "Pin group",
+        "Ungroup",
+    ] {
+        assert!(rig.has(row), "{row}");
+    }
+    assert!(!rig.has("Even out the panes"), "they are even");
+    testing::click_label(&mut rig.visual, "One above the other");
+    let now = |rig: &Rig| rig.explorer.read_with(&rig.visual, |e, _| e.mosaic().arrangement());
+    assert_eq!(now(&rig), Some(Arrangement::Rows));
+    assert!(!rig.has("Ungroup"), "the menu is gone");
+    rig.click("address-panes");
+    testing::click_label(&mut rig.visual, "Zoom this pane");
+    rig.click("address-panes");
+    assert!(rig.has("Show all the panes"));
+    testing::click_label(&mut rig.visual, "Ungroup");
+    assert!(!rig.has("Arrange the panes"), "one pane");
 }
 
 #[gpui_kit::test]
@@ -1355,17 +1483,9 @@ fn files_dropped_on_a_crumb_go_into_its_folder_with_the_drag_words(cx: &mut Test
             paths: files.clone(),
             x,
             y,
-            effect: DropEffect::Copy,
         },
     );
-    rig.drop_event(
-        &answers,
-        DropEvent::Over {
-            x,
-            y,
-            effect: DropEffect::Copy,
-        },
-    );
+    rig.drop_event(&answers, DropEvent::Over { x, y });
     match answers.get() {
         Answer::Accept(under) => {
             assert_eq!(under.name, "me");
@@ -1382,7 +1502,7 @@ fn files_dropped_on_a_crumb_go_into_its_folder_with_the_drag_words(cx: &mut Test
             paths: files.clone(),
             x,
             y,
-            effect: DropEffect::Move,
+            drag: testing::drag_for(DropEffect::Move),
         },
     );
     assert!(
@@ -1397,7 +1517,7 @@ fn files_dropped_on_a_crumb_go_into_its_folder_with_the_drag_words(cx: &mut Test
 
 #[gpui_kit::test]
 fn the_recycle_bin_crumb_takes_no_drop_in_arabic(cx: &mut TestAppContext) {
-    use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
+    use crate::platform::dragdrop::{Answer, DropAnswers, DropEvent};
     let _guard = testing::lock();
     let mut rig = rig(cx, true, 1400., "shell:RecycleBinFolder");
     let answers = DropAnswers::default();
@@ -1408,17 +1528,9 @@ fn the_recycle_bin_crumb_takes_no_drop_in_arabic(cx: &mut TestAppContext) {
             paths: vec!["C:\\Users\\readme.txt".into()],
             x,
             y,
-            effect: DropEffect::Copy,
         },
     );
-    rig.drop_event(
-        &answers,
-        DropEvent::Over {
-            x,
-            y,
-            effect: DropEffect::Copy,
-        },
-    );
+    rig.drop_event(&answers, DropEvent::Over { x, y });
     assert_eq!(answers.get(), Answer::Refuse);
 }
 

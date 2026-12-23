@@ -8,6 +8,7 @@ use crate::{AppState, doctext, fsx, proc, said, spawn_named};
 use glint_model::cut::Cut;
 use glint_model::english;
 use glint_model::num::nearest_f64;
+use glint_model::paths::{into_text, server_alone};
 use glint_model::store::MatchOptions;
 use std::io::{self, BufRead, BufReader, Read};
 use std::process::Stdio;
@@ -117,11 +118,31 @@ pub enum SearchError {
 ///
 /// When `path` can't be resolved or no folder is there ([`SearchError::NotFound`]).
 pub fn text_folder(path: &str) -> Result<String, SearchError> {
-    let folder = fsx::normalize(path)?;
-    if std::fs::metadata(&folder).is_err() {
+    let folder = fsx::normalize_exact(path)?;
+    // A server on its own is no folder on a disk: whether it's there shows once it says what it shares (`text_roots`).
+    if server_alone(&folder).is_none() && std::fs::metadata(glint_win::text::exact_path(folder.as_ref())).is_err() {
         return Err(SearchError::NotFound(folder));
     }
     Ok(folder)
+}
+
+/// The folders that a text search of `folder` (from [`text_folder`]) reads: itself, or what a server on its own shares, less
+/// the hidden shares and the `exclusions` unless `everything` is searched.
+///
+/// # Errors
+///
+/// When Windows doesn't sign in to the server or can't list what it shares.
+fn text_roots(folder: &str, exclusions: &[String], everything: bool) -> Result<Vec<String>, SearchError> {
+    let exclusions = if everything { &[] } else { exclusions };
+    let mut roots = Vec::new();
+    if let Some(shared) = fsx::shares_at(folder, everything, exclusions) {
+        roots.extend(shared?.iter().filter_map(|share| share.path.as_ref()).map(into_text));
+    }
+    // With no folder, ripgrep would read the one the app runs in. In a server that shares nothing it finds nothing.
+    if roots.is_empty() {
+        roots.push(folder.to_string());
+    }
+    Ok(roots)
 }
 
 /// Stops the text search and any Documents search. A search that is still starting finds [`text_current`] false and
@@ -148,9 +169,9 @@ pub struct TextSearch {
     pub everything: bool,
 }
 
-/// The arguments to ripgrep for `search` in `folder` (already resolved by [`text_folder`]), without the program name.
-/// The query follows `--`, so it is never read as a flag.
-pub fn rg_args(search: &TextSearch, folder: &str) -> Vec<String> {
+/// The arguments to ripgrep for `search` in `folders` (the search's, already resolved by [`text_folder`]), without the
+/// program name. The query follows `--`, so it is never read as a flag.
+pub fn rg_args(search: &TextSearch, folders: &[String]) -> Vec<String> {
     // --no-messages hides per-file errors (e.g. Access Denied); pattern errors still reach stderr.
     // The total result limit is enforced while reading (--max-count is per file).
     // --crlf: $ also ends a line before CRLF, as most files on Windows have them.
@@ -190,7 +211,8 @@ pub fn rg_args(search: &TextSearch, folder: &str) -> Vec<String> {
         }
     }
     // "--" so queries starting with "-" aren't parsed as flags.
-    args.extend(["--".into(), query, folder.into()]);
+    args.extend(["--".into(), query]);
+    args.extend(folders.iter().cloned());
     args
 }
 
@@ -212,9 +234,10 @@ pub async fn run_ripgrep_batched(
     let search = state.search.clone();
     spawn_blocking(move || {
         let folder = text_folder(&request.path)?;
+        let roots = text_roots(&folder, &request.exclusions, request.everything)?;
         let mut command = proc::tool("rg")?;
         command
-            .args(rg_args(&request, &folder))
+            .args(rg_args(&request, &roots))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -370,6 +393,7 @@ pub fn doc_search(
     ticket: u64,
 ) -> Result<String, SearchError> {
     let folder = text_folder(&request.path)?;
+    let roots = text_roots(&folder, &request.exclusions, request.everything)?;
     let pattern = doctext::pattern(&request)?;
     if !text_current(ticket) {
         return Err(SearchError::Cancelled);
@@ -380,7 +404,6 @@ pub fn doc_search(
         Some(0) | None => usize::MAX,
         Some(n) => n,
     };
-    let base = std::path::PathBuf::from(&folder);
     spawn_named("glint-documents", move || {
         let emit = |said: TextSaid| {
             window.emit(host::Event::Search(SearchEvent {
@@ -388,7 +411,7 @@ pub fn doc_search(
                 said,
             }));
         };
-        doctext::search(run, &base, &request, &pattern, max, emit);
+        doctext::search(run, &roots, &request, &pattern, max, emit);
         emit(TextSaid::Finished);
     })
     .map_err(SearchError::Thread)?;
@@ -536,6 +559,10 @@ mod tests {
         }
     }
 
+    fn args(search: &TextSearch) -> Vec<String> {
+        rg_args(search, &[FOLDER.into()])
+    }
+
     /// The arguments `rg_args` makes: the fixed head, `middle`, then `--`, the pattern and the folder.
     fn expected(middle: &[&str], pattern: &str, folder: &str) -> Vec<String> {
         ["--json", "--no-messages", "--stats", "--crlf"]
@@ -552,30 +579,30 @@ mod tests {
     fn ripgreps_arguments_follow_the_switches_and_the_query_goes_after_a_dash_dash() {
         // A query that starts with a dash would be a flag without the `--`.
         assert_eq!(
-            rg_args(&asked("--pre=cmd"), FOLDER),
+            args(&asked("--pre=cmd")),
             expected(&["--smart-case", "--fixed-strings"], "--pre=cmd", FOLDER)
         );
         // Case is smart unless asked for, and a literal is fixed.
         let mut literal = asked("Q3 report");
         literal.matching.case_sensitive = true;
         assert_eq!(
-            rg_args(&literal, FOLDER),
+            args(&literal),
             expected(&["--case-sensitive", "--fixed-strings"], "Q3 report", FOLDER)
         );
         // A regex is passed as written, and a whole word asks ripgrep for it.
         let mut regex = asked(r"^fn \w+");
         regex.matching.regex = true;
-        assert_eq!(rg_args(&regex, FOLDER), expected(&["--smart-case"], r"^fn \w+", FOLDER));
+        assert_eq!(args(&regex), expected(&["--smart-case"], r"^fn \w+", FOLDER));
         let mut whole = asked("cat");
         whole.matching.whole_word = true;
         assert_eq!(
-            rg_args(&whole, FOLDER),
+            args(&whole),
             expected(&["--smart-case", "--word-regexp", "--fixed-strings"], "cat", FOLDER)
         );
         // A query over lines is multiline, and a literal one has its regex characters escaped,
         // its newline matching either line end.
         assert_eq!(
-            rg_args(&asked("a.b*\nc"), FOLDER),
+            args(&asked("a.b*\nc")),
             expected(
                 &["--smart-case", "--multiline", "--multiline-dotall"],
                 r"a\.b\*\r?\nc",
@@ -585,14 +612,14 @@ mod tests {
         let mut over_lines = asked("a.*\nb");
         over_lines.matching.regex = true;
         assert_eq!(
-            rg_args(&over_lines, FOLDER),
+            args(&over_lines),
             expected(&["--smart-case", "--multiline", "--multiline-dotall"], "a.*\nb", FOLDER)
         );
         // Exclusions are globs to leave out, unless everything is searched.
         let mut excluded = asked("needle");
         excluded.exclusions = vec!["*.log".into(), "build".into()];
         assert_eq!(
-            rg_args(&excluded, FOLDER),
+            args(&excluded),
             expected(
                 &[
                     "--smart-case",
@@ -610,12 +637,41 @@ mod tests {
         all.exclusions = vec!["*.log".into()];
         all.everything = true;
         assert_eq!(
-            rg_args(&all, FOLDER),
+            args(&all),
             expected(
                 &["--smart-case", "--fixed-strings", "--hidden", "--no-ignore"],
                 "needle",
                 FOLDER
             )
+        );
+    }
+
+    #[test]
+    fn a_server_on_its_own_is_searched_through_what_it_shares() {
+        assert_eq!(text_roots(FOLDER, &[], false).unwrap(), [FOLDER]);
+        let several = [r"\\nas\films", r"\\nas\music"].map(String::from);
+        assert!(rg_args(&asked("needle"), &several).ends_with(&[
+            "needle".into(),
+            several[0].clone(),
+            several[1].clone()
+        ]));
+        // One that isn't there says so when it's asked what it shares.
+        let missing = r"\\no such server.invalid";
+        assert_eq!(text_folder(missing).unwrap(), missing);
+        assert!(matches!(text_roots(missing, &[], false), Err(SearchError::Fsx(_))));
+        // This PC's own shares (where its Server service runs): the administrative ones, which are hidden.
+        let local = r"\\localhost";
+        let Ok(roots) = text_roots(local, &["C$".into()], true) else {
+            return;
+        };
+        assert!(
+            roots.iter().any(|root| root == r"\\localhost\C$"),
+            "nothing is left out: {roots:?}"
+        );
+        let roots = text_roots(local, &[], false).unwrap();
+        assert!(
+            !roots.iter().any(|root| root.ends_with('$')) && !roots.is_empty(),
+            "{roots:?}"
         );
     }
 

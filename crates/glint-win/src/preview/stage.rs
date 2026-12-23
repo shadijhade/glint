@@ -113,7 +113,12 @@ impl Stage {
 
     /// Has `happens` run on the previewer's thread the next time it is asked for `call`, before it answers.
     pub fn during(&self, call: Call, happens: impl FnOnce() + Send + 'static) {
-        lock(&self.script.events).push((call, Box::new(happens)));
+        self.during_nth((call, 1), happens);
+    }
+
+    /// As [`Self::during`], but not before the previewer was asked for the call as many times as that from now on.
+    pub fn during_nth(&self, (call, nth): (Call, usize), happens: impl FnOnce() + Send + 'static) {
+        lock(&self.script.events).push((call, nth, Box::new(happens)));
     }
 
     /// What the previewer was asked since the last time this was, in order.
@@ -126,6 +131,12 @@ impl Stage {
     #[must_use]
     pub fn alive(&self) -> usize {
         self.script.alive.load(Ordering::SeqCst)
+    }
+
+    /// How often the last one was let go of, with which a program such as Excel ends.
+    #[must_use]
+    pub fn ended(&self) -> usize {
+        self.script.ended.load(Ordering::SeqCst)
     }
 }
 
@@ -143,8 +154,8 @@ impl Drop for Stage {
     }
 }
 
-/// Something that happens while the previewer is asked for a call.
-type Event = (Call, Box<dyn FnOnce() + Send>);
+/// Something that happens while the previewer is asked for a call, and in how many of them.
+type Event = (Call, usize, Box<dyn FnOnce() + Send>);
 
 /// What a test told the previewer, and what came of it.
 #[derive(Default)]
@@ -153,6 +164,7 @@ struct Script {
     answers: Mutex<Vec<(Call, Answer)>>,
     events: Mutex<Vec<Event>>,
     alive: AtomicUsize,
+    ended: AtomicUsize,
     hung: AtomicBool,
     over: AtomicBool,
 }
@@ -175,8 +187,13 @@ impl Script {
     /// Notes `call`, and how it is to be answered when not simply done. Comes back from a hang only when it is over.
     fn asks(&self, call: Call) -> Option<Answer> {
         lock(&self.asked).push(call);
-        let events: Vec<_> = lock(&self.events).extract_if(.., |(on, _)| *on == call).collect();
-        for (_, happens) in events {
+        let events: Vec<_> = lock(&self.events)
+            .extract_if(.., |(on, left, _)| {
+                *left -= usize::from(*on == call);
+                *left == 0
+            })
+            .collect();
+        for (_, _, happens) in events {
             happens();
         }
         let answer = lock(&self.answers)
@@ -256,7 +273,9 @@ impl Played {
 impl Drop for Played {
     fn drop(&mut self) {
         self.clear();
-        self.script.alive.fetch_sub(1, Ordering::SeqCst);
+        if self.script.alive.fetch_sub(1, Ordering::SeqCst) == 1 {
+            self.script.ended.fetch_add(1, Ordering::SeqCst);
+        }
     }
 }
 

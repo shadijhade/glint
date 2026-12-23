@@ -7,7 +7,7 @@ use super::summary::{
     thumbs_title,
 };
 use super::{
-    CHIPS, ChipRoom, Rolls, Room, StatusBar, StatusBarEvent, Wide, chips, indexing_text, sentence, summary,
+    CHIPS, ChipRoom, Line, Rolls, Room, StatusBar, StatusBarEvent, Told, Wide, chips, indexing_text, sentence, summary,
     timing_block, tint, two_lines,
 };
 use crate::components::viz;
@@ -62,19 +62,30 @@ impl StatusBar {
             )
     }
 
+    /// Beside the island, with little room, the words start at the selection: it has a line of its own.
+    fn brief(s: &Summary, wide: Wide) -> bool {
+        wide.docked && !wide.reaches(Room::Large) && s.selected > 0
+    }
+
+    /// Whether the words are those ([`Self::brief`]), and then whether a line of what is known of the selection
+    /// stands under the one that says what is selected.
+    pub(super) fn lines_of(s: &Summary, deep: &sentence::Deep, wide: Wide) -> Option<bool> {
+        Self::brief(s, wide).then(|| sentence::pieces_in(s, deep, true).len() > 1)
+    }
+
     /// The counts on the left (`shown`, hidden, selected and the selection's size, with what is known of what
     /// is inside it), and Copy paths when several are selected and the window is wide. `rolls` are where the
-    /// size and the files inside roll from, once they are known.
+    /// size and the files inside roll from, once they are known; `line` is the line under what is selected.
     pub(super) fn left(
         s: &Summary,
         deep: &sentence::Deep,
         rolls: Rolls,
         wide: Wide,
+        line: Line,
         t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        // Beside the island, with little room, the words start at the selection.
-        let brief = wide.docked && !wide.reaches(Room::Large) && s.selected > 0;
+        let brief = Self::brief(s, wide);
         let text: SharedString = if s.this_pc {
             drives(s.drives)
         } else if brief {
@@ -93,14 +104,12 @@ impl StatusBar {
             let head = sentence::words(pieces.get(..1).unwrap_or(&[]));
             let rest = sentence::words(pieces.get(1..).unwrap_or(&[]));
             two_lines(
-                div().truncate().child(crate::kit::rtl_line(head)).into_any_element(),
-                (!rest.is_empty()).then(|| div().truncate().child(crate::kit::rtl_line(rest)).into_any_element()),
+                div().truncate().child(head).into_any_element(),
+                (!rest.is_empty()).then(|| div().truncate().child(rest).into_any_element()),
+                line.kept,
             )
         } else {
-            div()
-                .truncate()
-                .child(crate::kit::rtl_line(text.clone()))
-                .into_any_element()
+            div().truncate().child(text.clone()).into_any_element()
         };
         // An archive's items, a remote's, a closed folder's and the Recycle Bin's aren't files to look into or
         // rename here.
@@ -156,6 +165,7 @@ impl StatusBar {
                     .test_support()
                     // Words longer than the room beside the island end in an ellipsis.
                     .when(wide.side > 0., |counts| counts.max_w(px(wide.side)).overflow_hidden())
+                    .when(line.lift != px(0.), |counts| counts.relative().top(line.lift))
                     // No room for a word: none is drawn (a screen reader is still told).
                     .children(wide.words.then_some(words)),
             )
@@ -211,19 +221,15 @@ impl StatusBar {
                 )
                 .children(find.running.then(|| spinner(t)))
                 .children(crate::kit::set_apart(
-                    std::iter::once(
-                        div()
-                            .child(crate::kit::rtl_line(summary::search_text(find)))
-                            .into_any_element(),
-                    )
-                    .chain(thumbs.and_then(|th| thumbs_piece(th, wide, t))),
+                    std::iter::once(div().child(summary::search_text(find)).into_any_element())
+                        .chain(thumbs.and_then(|th| thumbs_piece(th, wide, t))),
                     i18n::Separator::Dot,
                 ))
                 .children((fd_offer && wide.reaches(Room::Large)).then(|| self.turn_on_button(t, cx)))
                 .into_any_element()
         } else if let Some(line) = self.usage_line(cx) {
             // The tab shows its disk usage map: how it was mapped, instead of how the folder was read.
-            line.element(cx)
+            line.element(wide.docked && !wide.reaches(Room::ExtraLarge), cx)
         } else if s.has_listing {
             // The folder's work, with its details one click away (the popover).
             let work = Work::of(s);
@@ -290,7 +296,7 @@ impl StatusBar {
                 i18n::Separator::Dot,
             ));
         match head {
-            Some(head) => two_lines(head, Some(row.into_any_element())),
+            Some(head) => two_lines(head, Some(row.into_any_element()), false),
             None => row.into_any_element(),
         }
     }
@@ -550,10 +556,9 @@ impl StatusBar {
                 sized,
                 title,
             } => {
-                // From the xl width on: how the folder sizes were measured.
                 let sized = sized
                     .as_ref()
-                    .filter(|_| wide.reaches(Room::ExtraLarge))
+                    .filter(|_| wide.told >= Told::Sized)
                     .map(Self::sized_piece);
                 let glyph = icon(IconName::Zap).size_3().flex_none();
                 (
@@ -571,14 +576,11 @@ impl StatusBar {
         if cx.reduce_motion() {
             return pieces;
         }
-        div()
-            .child(pieces)
-            .with_animation(
-                ("status-work", glint_model::num::usize_from_u64(self.arrived)),
-                Animation::new(theme::motion::BASE).with_easing(theme::motion::glide),
-                Styled::opacity,
-            )
-            .into_any_element()
+        arrives(
+            ("status-work", glint_model::num::usize_from_u64(self.arrived)),
+            div().child(pieces),
+            Arrival::fade().over(theme::motion::BASE),
+        )
     }
 
     /// "index sized 1.2 GB in 3 ms", after the time to screen, once "Folder sizes" has measured the folder.
@@ -852,7 +854,7 @@ fn spinner(t: &theme::Tokens) -> AnyElement {
 /// The thumbnails' line in the folder's work button: "12 thumbnails in 3.2 ms", with its title on hover, or
 /// "5 thumbnails…" with a spinner while more are on their way. Only in a wide bar (`hidden @lg:inline`).
 fn thumbs_piece(th: &Thumbs, wide: Wide, t: &theme::Tokens) -> Option<AnyElement> {
-    if !wide.reaches(Room::Large) {
+    if wide.told < Told::Thumbs {
         return None;
     }
     let line = thumbs_line(th);
@@ -874,8 +876,8 @@ fn thumbs_piece(th: &Thumbs, wide: Wide, t: &theme::Tokens) -> Option<AnyElement
     Some(row.into_any_element())
 }
 
-/// The work line's row: a picture, how the folder was read (from the large width on), what was shown, and `then`
-/// set apart after it. The time is its own right-to-left line in Arabic, or it would land first.
+/// The work line's row: a picture, how the folder was read, how long it was until it was shown (each where there is room
+/// for it), and `then` set apart after it. The time is its own right-to-left line in Arabic, or it would land first.
 fn work_row(
     glyph: impl IntoElement,
     lead: &SharedString,
@@ -883,17 +885,12 @@ fn work_row(
     then: Option<AnyElement>,
     wide: Wide,
 ) -> Div {
-    let shown = wide
-        .work
-        .then(|| div().child(crate::kit::rtl_line(shown.clone())).into_any_element());
+    let shown = (wide.told >= Told::Shown).then(|| div().child(crate::kit::rtl_line(shown.clone())).into_any_element());
     row_start()
         .items_center()
         .gap(space(1.))
         .child(glyph)
-        .children(
-            wide.reaches(Room::Large)
-                .then(|| div().child(crate::kit::rtl_line(lead.clone()))),
-        )
+        .children((wide.told >= Told::Read).then(|| div().child(crate::kit::rtl_line(lead.clone()))))
         .children(crate::kit::set_apart(
             shown.into_iter().chain(then),
             i18n::Separator::Dot,

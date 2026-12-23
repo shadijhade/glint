@@ -1,6 +1,7 @@
-//! Windows: a handle to any window, its class, parent, children, text, place, corners and how it shows, the window in
-//! front, a hook that hears which one comes there, and which processes may bring windows there, the top-level windows
-//! in order, the monitors' work areas, and the classes of windows of our own and the files dropped on them.
+//! Windows: a handle to any window, its class, parent, owner, children, text, place, corners, marks and how it shows,
+//! the window in front, a hook that hears which one comes there, and which processes may bring windows there, the
+//! top-level windows in order, the monitors' work areas, and the classes of windows of our own and the files dropped on
+//! them.
 
 use crate::error::{CallError, Named};
 use crate::text::wide;
@@ -14,28 +15,32 @@ use std::ops::ControlFlow;
 use std::os::windows::ffi::OsStringExt;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
-use windows::Win32::Foundation::{HMODULE, HWND, LPARAM, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{COLORREF, HANDLE, HMODULE, HWND, LPARAM, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{
-    DWM_WINDOW_CORNER_PREFERENCE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
+    DWM_WINDOW_CORNER_PREFERENCE, DWMWA_BORDER_COLOR, DWMWA_COLOR_DEFAULT, DWMWA_COLOR_NONE,
+    DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND, DWMWCP_ROUNDSMALL, DwmSetWindowAttribute,
 };
 use windows::Win32::Graphics::Gdi::{
     ClientToScreen, EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
-    MonitorFromWindow, ScreenToClient,
+    MonitorFromWindow, RDW_ALLCHILDREN, RDW_ERASE, RDW_FRAME, RDW_INVALIDATE, RedrawWindow, ScreenToClient,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
+use windows::Win32::UI::Input::KeyboardAndMouse::{IsWindowEnabled, SetFocus};
 use windows::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, DestroyWindow, EVENT_SYSTEM_FOREGROUND, EnumChildWindows, EnumWindows, FindWindowExW,
-    GA_PARENT, GWLP_HWNDPARENT, GetAncestor, GetClassNameW, GetClientRect, GetDlgItem, GetForegroundWindow,
-    GetWindowPlacement, GetWindowRect, GetWindowThreadProcessId, IDC_ARROW, IsIconic, IsWindow, IsWindowVisible,
-    LoadCursorW, MONITORINFOF_PRIMARY, OBJID_WINDOW, RegisterClassW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD,
-    SMTO_ABORTIFHUNG, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE,
-    SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SendMessageTimeoutW, SendMessageW, SetForegroundWindow,
-    SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT,
-    WM_GETTEXT, WM_GETTEXTLENGTH, WM_NULL, WM_SETTEXT, WNDCLASSW, WNDPROC, WPF_RESTORETOMAXIMIZED,
+    GA_PARENT, GW_HWNDPREV, GW_OWNER, GWL_EXSTYLE, GWLP_HWNDPARENT, GetAncestor, GetClassNameW, GetClientRect,
+    GetDlgCtrlID, GetDlgItem, GetForegroundWindow, GetPropW, GetWindow, GetWindowLongPtrW, GetWindowPlacement,
+    GetWindowRect, GetWindowThreadProcessId, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, IDC_ARROW, IsIconic, IsWindow,
+    IsWindowVisible, LWA_ALPHA, LoadCursorW, MONITORINFOF_PRIMARY, OBJID_WINDOW, RegisterClassW, RemovePropW,
+    SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SMTO_ABORTIFHUNG, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED,
+    SW_SHOWMINIMIZED, SW_SHOWNA, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
+    SWP_NOZORDER, SWP_SHOWWINDOW, SendMessageTimeoutW, SendMessageW, SetForegroundWindow, SetLayeredWindowAttributes,
+    SetPropW, SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT,
+    WM_GETTEXT, WM_GETTEXTLENGTH, WM_NULL, WM_SETTEXT, WNDCLASSW, WNDPROC, WPF_RESTORETOMAXIMIZED, WS_EX_APPWINDOW,
+    WS_EX_LAYERED, WS_EX_TOPMOST,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR};
 
@@ -84,6 +89,24 @@ impl Hwnd {
     pub fn is_visible(self) -> bool {
         // SAFETY: Windows checks the handle, the only argument.
         unsafe { IsWindowVisible(self.get()) }.as_bool()
+    }
+
+    /// Whether the window takes the mouse and the keyboard, which one waiting for its dialog doesn't. False for a handle
+    /// with no window.
+    #[must_use]
+    pub fn is_enabled(self) -> bool {
+        // SAFETY: Windows checks the handle, the only argument.
+        unsafe { IsWindowEnabled(self.get()) }.as_bool()
+    }
+
+    /// Whether the window stays above every window that isn't topmost too, as a screenshot tool's layer over the screen
+    /// does. False for a handle with no window.
+    #[must_use]
+    pub fn is_topmost(self) -> bool {
+        let topmost = isize::try_from(WS_EX_TOPMOST.0).unwrap_or_default();
+        // SAFETY: Windows checks the handle, and the index is a number. Zero is also what a handle with no window gives.
+        let style = unsafe { GetWindowLongPtrW(self.get(), GWL_EXSTYLE) };
+        style & topmost != 0
     }
 
     /// Whether the window is minimized. False for a handle with no window.
@@ -336,14 +359,17 @@ impl Hwnd {
         let _ = unsafe { SetForegroundWindow(self.get()) };
     }
 
-    /// Asks for the rounded corners Windows 11 gives its own pop-ups, which a window without a title bar doesn't get by
-    /// default.
+    /// Asks for `corners`. A window without a title bar has square ones until it does.
     ///
     /// # Errors
     ///
     /// When the handle has no window, or Windows doesn't round windows' corners, as Windows 10 doesn't.
-    pub fn round_corners(self) -> Result<(), CallError> {
-        let preference = DWMWCP_ROUND;
+    pub fn set_corners(self, corners: Corners) -> Result<(), CallError> {
+        let preference = match corners {
+            Corners::Square => DWMWCP_DONOTROUND,
+            Corners::Slight => DWMWCP_ROUNDSMALL,
+            Corners::Round => DWMWCP_ROUND,
+        };
         // SAFETY: Windows checks the handle, and the value is a DWM_WINDOW_CORNER_PREFERENCE, passed with its
         // size, that lives until the call returns.
         unsafe {
@@ -352,6 +378,30 @@ impl Hwnd {
                 DWMWA_WINDOW_CORNER_PREFERENCE,
                 (&raw const preference).cast(),
                 size_u32::<DWM_WINDOW_CORNER_PREFERENCE>(),
+            )
+        }
+        .named("DwmSetWindowAttribute")
+    }
+
+    /// Draws the line round the window as `edge` says.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window, or Windows doesn't let a window say it, as Windows 10 doesn't.
+    pub fn set_edge(self, edge: Edge) -> Result<(), CallError> {
+        let color = match edge {
+            Edge::Usual => DWMWA_COLOR_DEFAULT,
+            Edge::None => DWMWA_COLOR_NONE,
+            Edge::Color([red, green, blue]) => u32::from_le_bytes([red, green, blue, 0]),
+        };
+        // SAFETY: Windows checks the handle, and the value is a COLORREF, passed with its size, that lives until the call
+        // returns.
+        unsafe {
+            DwmSetWindowAttribute(
+                self.get(),
+                DWMWA_BORDER_COLOR,
+                (&raw const color).cast(),
+                size_u32::<u32>(),
             )
         }
         .named("DwmSetWindowAttribute")
@@ -390,6 +440,21 @@ impl Hwnd {
         (!parent.0.is_null()).then(|| parent.into())
     }
 
+    /// The window that owns this one, as a program's window owns its dialog boxes. `None` for a window with no owner, and
+    /// for a handle with no window.
+    #[must_use]
+    pub fn owner(self) -> Option<Hwnd> {
+        // SAFETY: Windows checks the handle, and the relation is a number.
+        unsafe { GetWindow(self.get(), GW_OWNER) }.ok().map(Hwnd::from)
+    }
+
+    /// The number the control has in the dialog box it is in. Zero for one without, and for a handle with no window.
+    #[must_use]
+    pub fn control_id(self) -> i32 {
+        // SAFETY: Windows checks the handle, the only argument.
+        unsafe { GetDlgCtrlID(self.get()) }
+    }
+
     /// Calls `each` with every child of the window, and the children of those, until it breaks.
     pub fn each_child<F: FnMut(Hwnd) -> ControlFlow<()>>(self, mut each: F) {
         // The call's result means nothing.
@@ -422,10 +487,117 @@ impl Hwnd {
 
     /// Has `owner` own the window, which is a top-level one, or nothing own it. Windows keeps a window above its owner,
     /// hides it with a minimized one, and destroys it with one that goes.
+    ///
+    /// The window then stands right above its owner, and is topmost when that one is, and only then. Windows sees to
+    /// both for a window that is made with an owner, and when an owner comes to the front, becomes topmost or stops
+    /// being it. A window that is given its owner later it leaves where it was: under the owner until that one next comes
+    /// to the front (#75), and under a topmost one however often it is brought to the front itself (#85).
     pub fn set_owner(self, owner: Option<Hwnd>) {
         // SAFETY: Windows checks both handles. The result is the owner before, which may be none, so it doesn't say
         // whether the call worked.
         unsafe { SetWindowLongPtrW(self.get(), GWLP_HWNDPARENT, owner.map_or(0, Hwnd::raw)) };
+        let topmost = owner.is_some_and(Hwnd::is_topmost);
+        if topmost != self.is_topmost() {
+            self.set_topmost(topmost);
+        }
+        if let Some(owner) = self.owner() {
+            self.put_above(owner);
+        }
+    }
+
+    /// Makes the window topmost, or no longer, without activating it. One that stops being topmost takes the windows
+    /// that own it along, so it must have no topmost owner by then.
+    fn set_topmost(self, topmost: bool) {
+        let after = if topmost { HWND_TOPMOST } else { HWND_NOTOPMOST };
+        let keep = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+        // It fails only for a window that has gone.
+        // SAFETY: Windows checks the handle; the rest are numbers, and with these flags the place and the size aren't
+        // read.
+        let _ = unsafe { SetWindowPos(self.get(), Some(after), 0, 0, 0, 0, keep) };
+    }
+
+    /// Puts the window right above `other`, without activating it. What was above `other` stays above both.
+    pub fn put_above(self, other: Hwnd) {
+        // SAFETY: Windows checks the handle, and the relation is a number.
+        let after = unsafe { GetWindow(other.get(), GW_HWNDPREV) }.unwrap_or(HWND_TOP);
+        if after == self.get() {
+            return;
+        }
+        let keep = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+        // It fails only for a window that has gone.
+        // SAFETY: Windows checks both handles; the rest are numbers, and with these flags the place and the size aren't
+        // read.
+        let _ = unsafe { SetWindowPos(self.get(), Some(after), 0, 0, 0, 0, keep) };
+    }
+
+    /// Takes away the button of its own that the window has in the taskbar when its style asks for one, also while
+    /// another window owns it. For a window that isn't shown yet, as the taskbar looks at one when it comes.
+    pub fn leave_taskbar(self) {
+        // SAFETY: Windows checks the handle, and the index is a number. Zero is also what a window with no such style
+        // has, and for a handle with no window neither call does anything.
+        let style = unsafe { GetWindowLongPtrW(self.get(), GWL_EXSTYLE) };
+        let asks = isize::try_from(WS_EX_APPWINDOW.0).unwrap_or_default();
+        // SAFETY: as above.
+        unsafe { SetWindowLongPtrW(self.get(), GWL_EXSTYLE, style & !asks) };
+    }
+
+    /// Shows nothing of the window, or all of it again. One that shows nothing keeps its place and works on, and what is
+    /// under it gets the mouse. The window's thread hears of it, and this waits for that however long it takes.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window, or Windows refuses, as for a program that runs with more rights than this one.
+    pub fn set_faded(self, faded: bool) -> Result<(), CallError> {
+        // SAFETY: Windows checks the handle, and the index is a number. Zero is also what a window with no such style
+        // has, and a handle with no window fails below.
+        let style = unsafe { GetWindowLongPtrW(self.get(), GWL_EXSTYLE) };
+        let layered = isize::try_from(WS_EX_LAYERED.0).unwrap_or_default();
+        if faded {
+            // SAFETY: Windows checks the handle; the rest are numbers. What it returns is the style before, which may be
+            // zero, so it is the next call that says whether the window is layered.
+            unsafe { SetWindowLongPtrW(self.get(), GWL_EXSTYLE, style | layered) };
+            // SAFETY: as above.
+            return unsafe { SetLayeredWindowAttributes(self.get(), COLORREF(0), 0, LWA_ALPHA) }
+                .named("SetLayeredWindowAttributes");
+        }
+        // SAFETY: as above.
+        unsafe { SetLayeredWindowAttributes(self.get(), COLORREF(0), u8::MAX, LWA_ALPHA) }
+            .named("SetLayeredWindowAttributes")?;
+        // SAFETY: as above.
+        unsafe { SetWindowLongPtrW(self.get(), GWL_EXSTYLE, style & !layered) };
+        // A window that stops being layered is drawn anew.
+        let all = RDW_ERASE | RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN;
+        // SAFETY: Windows checks the handle, and no rectangle or region is given.
+        unsafe { RedrawWindow(Some(self.get()), None, None, all) }
+            .ok()
+            .named("RedrawWindow")
+    }
+
+    /// The number kept with the window under `name`, by this program or another. `None` without one.
+    #[must_use]
+    pub fn mark(self, name: &str) -> Option<usize> {
+        // SAFETY: Windows checks the handle, and the name is an `HSTRING` that lives until the call returns.
+        let mark = unsafe { GetPropW(self.get(), &HSTRING::from(name)) };
+        (!mark.0.is_null()).then(|| mark.0.addr())
+    }
+
+    /// Keeps `mark` with the window under `name`, for any program to read until the window goes. `None`, and zero, take
+    /// it away.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window, or Windows refuses, as for a program that runs with more rights than this one.
+    pub fn set_mark(self, name: &str, mark: Option<usize>) -> Result<(), CallError> {
+        let name = HSTRING::from(name);
+        let Some(mark) = mark.filter(|&mark| mark != 0) else {
+            // SAFETY: as below. It fails for a window without the mark, which is as it should be then.
+            let _ = unsafe { RemovePropW(self.get(), &name) };
+            return Ok(());
+        };
+        let mark = HANDLE(std::ptr::without_provenance_mut(mark));
+        // SAFETY: Windows checks the handle, the name lives until the call returns, and the mark is only a number to
+        // Windows.
+        unsafe { SetPropW(self.get(), &name, Some(mark)) }.named("SetPropW")
     }
 
     /// The window's text, such as its title or what an edit field holds, up to [`LONGEST_TEXT`] units of it. Empty for
@@ -498,10 +670,32 @@ impl Hwnd {
     ///
     /// When the handle has no window, or the window's thread is hung or doesn't answer in time.
     pub fn set_text_within(self, text: &OsStr, timeout: Duration) -> Result<(), CallError> {
+        // SAFETY: the message takes a text that ends in a zero, and no other pointer.
+        unsafe { self.send_text_within(WM_SETTEXT, WPARAM(0), text, timeout) }
+    }
+
+    /// Sends the window `message` with `text`, waiting up to `timeout` for the window to take it, and not at all once
+    /// its thread is hung.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window, or the window's thread is hung or doesn't answer in time.
+    ///
+    /// # Safety
+    ///
+    /// The message's `LPARAM` must be a text that ends in a zero, which the window only reads, and `wparam` no pointer.
+    pub(crate) unsafe fn send_text_within(
+        self,
+        message: u32,
+        wparam: WPARAM,
+        text: &OsStr,
+        timeout: Duration,
+    ) -> Result<(), CallError> {
         let text = wide(text);
         let pointer = LPARAM(text.as_ptr() as isize);
-        // SAFETY: `text` ends in a zero, and is kept below while the window may still read it.
-        if let Err(error) = unsafe { self.send_within(WM_SETTEXT, WPARAM(0), pointer, timeout) } {
+        // SAFETY: `text` ends in a zero, and is kept below while the window may still read it. The caller vouches for
+        // the message.
+        if let Err(error) = unsafe { self.send_within(message, wparam, pointer, timeout) } {
             // A window of this process that answers late still reads the text, so then it is never freed.
             if self.process_id() == std::process::id() {
                 std::mem::forget(text);
@@ -522,7 +716,7 @@ impl Hwnd {
     /// What `lparam` points to must be what the message takes, and must stay alive while the window may use it. A
     /// window of this process still handles the message after a timeout, so for one of those that is for good. Windows
     /// copies the data across for a window of another process, which can't use it once the call has returned.
-    unsafe fn send_within(
+    pub(crate) unsafe fn send_within(
         self,
         message: u32,
         wparam: WPARAM,
@@ -650,6 +844,28 @@ pub struct Placement {
     pub maximized: bool,
 }
 
+/// How round a window's corners are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Corners {
+    /// Not at all.
+    Square,
+    /// As a tooltip's.
+    Slight,
+    /// As Windows 11 has its windows and its menus.
+    Round,
+}
+
+/// The line that Windows 11 draws round a window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Edge {
+    /// The one every window has.
+    Usual,
+    /// None.
+    None,
+    /// One of this color: how much red, green and blue it has.
+    Color([u8; 3]),
+}
+
 /// How a window is shown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Show {
@@ -663,6 +879,8 @@ pub enum Show {
     Maximized,
     /// Shown as it was before it was minimized, maximized or not (`SW_RESTORE`).
     Restored,
+    /// Shown as it was, behind the window in front, which keeps the keyboard (`SW_SHOWNA`).
+    Behind,
 }
 
 impl Show {
@@ -673,6 +891,7 @@ impl Show {
             Self::Normal => SW_SHOWNORMAL,
             Self::Maximized => SW_SHOWMAXIMIZED,
             Self::Restored => SW_RESTORE,
+            Self::Behind => SW_SHOWNA,
         }
     }
 }
@@ -943,7 +1162,7 @@ mod tests {
     use windows::Win32::Foundation::POINT;
     use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTOPRIMARY, MonitorFromPoint};
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DestroyWindow, GetDesktopWindow, WINDOW_EX_STYLE, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
+        CreateWindowExW, DestroyWindow, GWL_ID, GetDesktopWindow, WINDOW_EX_STYLE, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
     };
     use windows::core::w;
 
@@ -952,10 +1171,24 @@ mod tests {
 
     impl Hidden {
         fn new() -> Self {
-            // SAFETY: a window of a system class, with static strings and no creation data.
+            Self::made(WINDOW_EX_STYLE::default(), None)
+        }
+
+        /// One that stays above every window that isn't topmost too.
+        fn topmost() -> Self {
+            Self::made(WS_EX_TOPMOST, None)
+        }
+
+        /// A window that `owner` owns, as a program's window owns its dialog boxes.
+        fn owned_by(owner: Hwnd) -> Self {
+            Self::made(WINDOW_EX_STYLE::default(), Some(owner))
+        }
+
+        fn made(style: WINDOW_EX_STYLE, owner: Option<Hwnd>) -> Self {
+            // SAFETY: a window of a system class, with static strings and no creation data. Windows checks the owner.
             let hwnd = unsafe {
                 CreateWindowExW(
-                    WS_EX_TOOLWINDOW,
+                    WS_EX_TOOLWINDOW | style,
                     w!("STATIC"),
                     w!(""),
                     WS_POPUP,
@@ -963,7 +1196,7 @@ mod tests {
                     0,
                     100,
                     100,
-                    None,
+                    owner.map(Hwnd::get),
                     None,
                     None,
                     None,
@@ -1155,11 +1388,16 @@ mod tests {
     }
 
     #[test]
-    fn a_window_gets_round_corners_from_windows_11_on() {
+    fn a_windows_corners_and_edge_can_be_chosen_from_windows_11_on() {
         let window = Hidden::new();
         // 22000 is the first build of Windows 11.
         let windows_11 = crate::system_information::windows_build().is_ok_and(|build| build >= 22000);
-        assert_eq!(window.0.round_corners().is_ok(), windows_11);
+        for corners in [Corners::Square, Corners::Slight, Corners::Round] {
+            assert_eq!(window.0.set_corners(corners).is_ok(), windows_11, "{corners:?}");
+        }
+        for edge in [Edge::None, Edge::Color([255, 128, 0]), Edge::Usual] {
+            assert_eq!(window.0.set_edge(edge).is_ok(), windows_11, "{edge:?}");
+        }
     }
 
     #[test]
@@ -1210,7 +1448,8 @@ mod tests {
         assert!(nothing.show_in(Rect::default()).is_err());
         assert!(nothing.show_at(Point::default()).is_err());
         assert!(nothing.move_corner_to(Point::default()).is_err());
-        assert!(nothing.round_corners().is_err());
+        assert!(nothing.set_corners(Corners::Round).is_err());
+        assert!(nothing.set_edge(Edge::Usual).is_err());
         nothing.show(Show::Hidden);
         nothing.focus();
         nothing.bring_to_front();
@@ -1245,6 +1484,128 @@ mod tests {
             ControlFlow::Break(())
         });
         assert_eq!(seen, 1, "the walk stops where it breaks");
+    }
+
+    #[test]
+    fn a_window_keeps_marks_by_their_names_until_they_are_taken_away() {
+        let window = Hidden::new();
+        assert_eq!(window.0.mark("GlintTest"), None);
+        window
+            .0
+            .set_mark("GlintTest", Some(7))
+            .expect("a window of this test's");
+        assert_eq!(window.0.mark("GlintTest"), Some(7));
+        assert_eq!(window.0.mark("GlintOther"), None);
+        for none in [Some(0), None] {
+            window.0.set_mark("GlintTest", none).expect("taking it away");
+            assert_eq!(window.0.mark("GlintTest"), None);
+        }
+    }
+
+    #[test]
+    fn a_window_is_topmost_with_the_owner_it_is_given() {
+        let layer = Hidden::topmost();
+        let dialog = Hidden::owned_by(layer.0);
+        assert!(layer.0.is_topmost());
+        assert!(dialog.0.is_topmost(), "it was made with its owner");
+        let window = Hidden::new();
+        assert!(!window.0.is_topmost());
+        window.0.set_owner(Some(dialog.0));
+        assert_eq!(window.0.owner(), Some(dialog.0));
+        assert!(window.0.is_topmost(), "it was given its owner");
+        let chain = [window.0, dialog.0, layer.0];
+        assert_eq!(from_the_top(&chain), chain);
+        // On its own again. What owned it stays as it was.
+        window.0.set_owner(None);
+        assert_eq!(window.0.owner(), None);
+        assert!(!window.0.is_topmost());
+        assert!(dialog.0.is_topmost());
+        assert!(layer.0.is_topmost());
+    }
+
+    /// `windows`, from the highest to the lowest.
+    fn from_the_top(windows: &[Hwnd]) -> Vec<Hwnd> {
+        let mut order = Vec::new();
+        each_top_level(|window| {
+            if windows.contains(&window) {
+                order.push(window);
+            }
+            ControlFlow::Continue(())
+        });
+        order
+    }
+
+    #[test]
+    fn a_window_stands_right_above_the_owner_it_is_given() {
+        // Windows puts a new window above the ones there are.
+        let windows = [(); 4].map(|()| Hidden::new());
+        let [under, owner, other, above] = windows.each_ref().map(|window| window.0);
+        let order = || from_the_top(&[under, owner, other, above]);
+        assert_eq!(order(), [above, other, owner, under]);
+        under.set_owner(Some(owner));
+        assert_eq!(order(), [above, other, under, owner]);
+        // One that was above its owner already isn't kept above the windows of others.
+        above.set_owner(Some(owner));
+        assert_eq!(order(), [other, under, above, owner]);
+        above.set_owner(Some(owner));
+        assert_eq!(order(), [other, under, above, owner]);
+    }
+
+    #[test]
+    fn a_window_isnt_topmost_with_an_owner_that_isnt() {
+        let program = Hidden::new();
+        for window in [Hidden::new(), Hidden::topmost()] {
+            window.0.set_owner(Some(program.0));
+            assert_eq!(window.0.owner(), Some(program.0));
+            assert!(!window.0.is_topmost());
+            assert!(!program.0.is_topmost());
+        }
+        let nothing = Hwnd::from_raw(0);
+        nothing.set_owner(Some(program.0));
+        assert!(!nothing.is_topmost());
+    }
+
+    #[test]
+    fn a_faded_window_shows_nothing_and_comes_back_as_it_was() {
+        let window = Hidden::new();
+        // SAFETY: a window of this test's, and a number.
+        let style = || unsafe { GetWindowLongPtrW(window.0.get(), GWL_EXSTYLE) };
+        let before = style();
+        window.0.set_faded(true).expect("a window of this test's");
+        assert_ne!(style(), before);
+        window.0.set_faded(false).expect("a faded window");
+        assert_eq!(style(), before);
+        assert!(Hwnd::from_raw(0).set_faded(true).is_err());
+    }
+
+    #[test]
+    fn a_window_that_leaves_the_taskbar_keeps_the_rest_of_its_style() {
+        let window = Hidden::new();
+        // SAFETY: a window of this test's, and a number.
+        let style = || unsafe { GetWindowLongPtrW(window.0.get(), GWL_EXSTYLE) };
+        let before = style();
+        let asks = isize::try_from(WS_EX_APPWINDOW.0).expect("a style");
+        // SAFETY: as above.
+        unsafe { SetWindowLongPtrW(window.0.get(), GWL_EXSTYLE, before | asks) };
+        assert_ne!(style(), before);
+        window.0.leave_taskbar();
+        assert_eq!(style(), before);
+        window.0.leave_taskbar();
+        assert_eq!(style(), before, "there was nothing left to take away");
+    }
+
+    #[test]
+    fn an_owned_window_names_its_owner_and_a_control_its_number() {
+        let (owner, window) = (Hidden::new(), Hidden::new());
+        assert_eq!(window.0.owner(), None);
+        window.0.set_owner(Some(owner.0));
+        assert_eq!(window.0.owner(), Some(owner.0));
+        let control = Hidden::child_of(owner.0);
+        assert_eq!((control.0.owner(), control.0.control_id()), (None, 0));
+        // SAFETY: a control of this test's, and a number.
+        unsafe { SetWindowLongPtrW(control.0.get(), GWL_ID, 42) };
+        assert_eq!(control.0.control_id(), 42);
+        assert_eq!(owner.0.dialog_item(42), Some(control.0));
     }
 
     #[test]

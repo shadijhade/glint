@@ -4,7 +4,7 @@
 use super::Marks;
 use serde::{Deserialize, Serialize};
 
-/// A label as Settings → Files → Labels has it. Files carry its name; renaming it keeps the old names in `was`,
+/// A label as Settings → Labels has it. Files carry its name; renaming it keeps the old names in `was`,
 /// so a file that still says one of them is drawn as this label and found by its new name.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Label {
