@@ -267,6 +267,7 @@ impl Explorer {
             return Task::ready(Landed::Superseded);
         };
         let seq = tab.nav.overtake();
+        tab.nav.selecting = options.quiet && options.select.is_some();
         let started = Instant::now();
         if !options.quiet {
             tab.loading = true;
@@ -428,6 +429,7 @@ impl Explorer {
         self.update_tab(id, |t| {
             t.loading = false;
             t.nav.step = None;
+            t.nav.selecting = false;
             if !t.ready {
                 // A stopped read is no failure, so a tab with no folder yet goes back to having none.
                 t.load = match failure.kind {
@@ -573,6 +575,7 @@ impl Explorer {
             tab.load = load;
             tab.loading = false;
             tab.nav.step = None;
+            tab.nav.selecting = false;
             tab.selection = selection;
             if !same {
                 tab.filter.clear();

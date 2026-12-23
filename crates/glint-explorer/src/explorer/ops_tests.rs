@@ -2021,8 +2021,70 @@ fn a_new_folder_is_made_selected_and_named_in_place(cx: &mut TestAppContext) {
     assert_eq!(h.disk.bin_names(), ["New Text Document.txt"]);
 }
 
-/// Something that makes an item in the open folder and names it in place.
-type Make = fn(&mut Explorer, &mut gpui_kit::Context<Explorer>) -> gpui_kit::Task<()>;
+/// Something a person does in the open folder, which is read again after it.
+type Operation = fn(&mut Explorer, &mut gpui_kit::Context<Explorer>) -> gpui_kit::Task<()>;
+
+/// A change in `folder` on disk, as core's watcher tells of it.
+fn changed_on_disk(cx: &mut TestAppContext, folder: &str) {
+    cx.update(|cx| crate::core_bridge::emit(cx, crate::core_bridge::CoreEvent::DirChanged(folder.into())));
+    cx.run_until_parked();
+}
+
+/// An operation changes the folder itself, and the watcher tells of it while the folder is read again to select what
+/// the operation did. The read for that change comes after: at once, it would take the place of the one that selects,
+/// and a new folder would get no rename box.
+#[gpui_kit::test]
+fn a_change_on_disk_waits_for_the_read_that_selects_what_an_operation_did(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    let changed_meanwhile = |cx: &mut TestAppContext, operation: Operation| {
+        let gate = h.disk.hold("C:\\a");
+        let operating = h.explorer.update(cx, operation);
+        cx.run_until_parked();
+        changed_on_disk(cx, "C:\\a");
+        let reads = h.disk.listed().len();
+        drop(gate);
+        cx.foreground_executor().block_test(operating);
+        cx.run_until_parked();
+        assert_eq!(h.disk.listed().len(), reads + 2, "the change is read after it");
+    };
+    changed_meanwhile(cx, |e, cx| e.new_item(NewItem::Folder, cx));
+    assert_eq!(h.selected(cx), ["New folder"]);
+    assert_eq!(h.renaming(cx).as_deref(), Some(Path::new("C:\\a\\New folder")));
+    h.run(cx, Explorer::cancel_rename);
+
+    h.disk.set_clipboard(&["C:\\b\\b1.txt"], ClipboardMode::Copy);
+    changed_meanwhile(cx, |e, cx| e.paste(None, cx));
+    assert_eq!(h.selected(cx), ["b1.txt"]);
+
+    changed_meanwhile(cx, |e, cx| {
+        let paths = vec!["C:\\a\\one.txt".into()];
+        e.delete_paths(paths, Deleting::ToRecycleBin, Some("C:\\a\\two.txt".into()), cx)
+    });
+    assert_eq!(h.selected(cx), ["two.txt"], "the next item");
+}
+
+#[gpui_kit::test]
+fn a_change_on_disk_that_waited_is_read_when_the_read_after_an_operation_fails(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\c"));
+    let gate = h.disk.hold("C:\\c");
+    let making = h.explorer.update(cx, |e, cx| e.new_item(NewItem::Folder, cx));
+    cx.run_until_parked();
+    changed_on_disk(cx, "C:\\c");
+    h.disk.fail_listing("C:\\c", ListKind::Other, "The device is not ready");
+    // One read goes on, and fails. The next one waits here.
+    gate.try_send(()).unwrap();
+    cx.foreground_executor().block_test(making);
+    cx.run_until_parked();
+    assert_eq!((h.names(cx).len(), h.renaming(cx)), (0, None));
+    h.disk.folder("C:\\c", vec![file("C:\\c", "new.txt", 1, 1)]);
+    drop(gate);
+    cx.run_until_parked();
+    assert_eq!(h.names(cx), ["new.txt"]);
+}
 
 /// The folder is read again before a new item is named in place. A person who moved on meanwhile gets no rename box on
 /// what they turned to: not for a new folder, a file pasted from the clipboard, or an archive made.
@@ -2031,7 +2093,7 @@ fn a_person_who_moved_on_while_the_folder_was_read_gets_no_rename_box(cx: &mut T
     let _guard = testing::lock();
     let h = harness(cx);
     h.disk.set_paste_file(Some("Pasted text 2026-11-10.txt"));
-    let makes: [Make; 3] = [
+    let makes: [Operation; 3] = [
         |e, cx| e.new_item(NewItem::Folder, cx),
         |e, cx| e.paste(None, cx),
         |e, cx| e.compress(vec!["C:\\c\\New folder".into()], CompressFormat::Zip, None, cx),
@@ -2041,7 +2103,8 @@ fn a_person_who_moved_on_while_the_folder_was_read_gets_no_rename_box(cx: &mut T
         let gate = h.disk.hold("C:\\c");
         let making = h.explorer.update(cx, make);
         cx.run_until_parked();
-        // While C:\c is read again, the person opens C:\b and picks its file.
+        // While C:\c is read again and changes once more, the person opens C:\b and picks its file.
+        changed_on_disk(cx, "C:\\c");
         assert!(h.go(cx, "C:\\b"));
         h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\b\\b1.txt")), cx));
         drop(gate);

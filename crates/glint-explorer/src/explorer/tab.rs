@@ -392,6 +392,9 @@ pub(super) struct NavState {
     pub reload_waiting: bool,
     /// The step the newest navigation takes, if it takes one, until it lands or fails.
     pub step: Option<Step>,
+    /// The newest navigation is the quiet read after an operation, which selects what that did, until it lands or
+    /// fails. `loading` isn't set for it, and what it selects is lost if another read takes its place.
+    pub selecting: bool,
 }
 
 impl NavState {
@@ -399,6 +402,7 @@ impl NavState {
     /// number of the navigation that begins.
     pub(super) fn overtake(&mut self) -> u64 {
         self.step = None;
+        self.selecting = false;
         self.seq += 1;
         self.seq
     }
