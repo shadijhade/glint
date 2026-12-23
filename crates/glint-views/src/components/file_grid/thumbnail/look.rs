@@ -7,6 +7,8 @@ use super::{
 };
 use glint_model::file_types::{Icon as KindIcon, folder_kind};
 use glint_model::style::Tiles;
+use std::f32::consts::FRAC_1_SQRT_2;
+use std::ops::Range;
 
 /// A picture, sized for the square it goes in, in logical pixels.
 #[derive(Clone)]
@@ -67,10 +69,30 @@ pub fn fit(w: f32, h: f32, picture_box: f32, box_: f32, stand_in: bool) -> (f32,
     (w * scale, h * scale)
 }
 
-/// How much of a tile's square Glint's own picture of a folder fills: nearly all of it. A file's page fills a little
-/// less.
-pub const FOLDER_FILLS: f32 = 0.92;
-pub const PAGE_FILLS: f32 = 0.84;
+/// How much of a tile's square Glint's own picture of a folder fills: nearly all of it, and more in a large tile
+/// ([`icon_across`]). A file's page fills a little less.
+const FOLDER_FILLS: f32 = 0.92;
+const PAGE_FILLS: f32 = 0.84;
+
+/// Between which sizes of a tile's square, in rem, a folder grows from its share of it until it is as wide as a photo.
+const FOLDER_GROWS: Range<f32> = 8.0..16.0;
+
+/// How wide the square of Glint's own picture is in a tile's `box_px` square: that of a `folder`, or of a file's page.
+///
+/// A folder is heavier to the eye than a page, so in a small tile it leaves some room beside it. That room would grow with
+/// the tile, and in a large one a folder is as wide as a photo instead: two folders are then as near each other as two
+/// photos are. What is empty in the square of its picture reaches past the tile's.
+pub fn icon_across(folder: bool, box_px: f32, cx: &App) -> f32 {
+    if !folder {
+        return (box_px * PAGE_FILLS).round();
+    }
+    let rems = box_px / f32::from(theme::rem_size(cx));
+    let grown = (rems - FOLDER_GROWS.start) / (FOLDER_GROWS.end - FOLDER_GROWS.start);
+    // As wide as a photo, but never so large that what is over its foot could reach over the tile's square.
+    let as_wide = 1. / (1. - 2. * crate::art::beside(true, cx));
+    let most = as_wide.min(1. / (1. - crate::art::under(true, cx)));
+    (box_px * (FOLDER_FILLS + (most - FOLDER_FILLS) * grown.clamp(0., 1.))).round()
+}
 
 /// How far below the middle of its `box_px` square a tile draws Glint's own picture of a folder, or of a file,
 /// `icon_px` across: so far that it stands no more than a rem over the name, however big the tile is. On a shelf it stands
@@ -92,8 +114,12 @@ pub struct Corners {
     pub foot: f32,
 }
 
+/// How round the lower corners of Glint's folder and of its page are, as a share of the picture's square.
+pub(super) const ROUND: f32 = 5. / 48.;
+
 /// The corners of what a tile draws for `look` in its `box_px` square, where Glint's own picture is `icon_px` across and of
-/// a `folder` or a file. A narrow picture's are taken to be a little apart, as there can be marks on both.
+/// a `folder` or a file. A narrow picture's are taken to be a little apart, as there can be marks on both, and those of a
+/// large folder or page a little further in: they are so round that a mark at the very corner would stand beside them.
 pub fn corners(look: &Look, folder: bool, box_px: f32, icon_px: f32, cx: &App) -> Corners {
     let (folder, across) = match look {
         Look::Picture(drawn) | Look::StandIn(drawn) if !drawn.icon => {
@@ -103,14 +129,17 @@ pub fn corners(look: &Look, folder: bool, box_px: f32, icon_px: f32, cx: &App) -
                 foot: 0.,
             };
         }
-        Look::Folder(_) => (true, (box_px * FOLDER_FILLS).round()),
+        Look::Folder(_) => (true, icon_across(true, box_px, cx)),
         Look::Picture(_) | Look::StandIn(_) | Look::Icon => (folder, icon_px),
     };
     let around = (box_px - across) / 2.;
     let lowered = f32::from(lowered(folder, box_px, across, cx));
+    // How far in the round part begins on the way to the middle, but for the room that a mark leaves by itself.
+    let round = across * ROUND * (1. - FRAC_1_SQRT_2) - f32::from(theme::rem_size(cx)) / 4.;
+    let further = round.max(0.);
     Corners {
-        side: around + across * crate::art::beside(folder, cx),
-        foot: around + across * crate::art::under(folder, cx) - lowered,
+        side: around + across * crate::art::beside(folder, cx) + further,
+        foot: around + across * crate::art::under(folder, cx) - lowered + further,
     }
 }
 
@@ -185,11 +214,7 @@ pub fn thumbnail_square(look: &Look, kind: &Kind, box_px: f32, icon_px: f32, bot
     let (shown, layer) = match look {
         Look::Icon => return square.child(icon()),
         Look::Folder(shown) => {
-            let across = if bottom {
-                (box_px * FOLDER_FILLS).round()
-            } else {
-                icon_px
-            };
+            let across = if bottom { icon_across(true, box_px, cx) } else { icon_px };
             let color = theme::kind_tone(folder_kind(), cx).color;
             let folder = crate::art::folder(px(across), color, Some(IconName::Link), cx);
             (*shown, layer.child(stood(folder, true, across)))

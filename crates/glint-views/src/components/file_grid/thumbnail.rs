@@ -28,9 +28,7 @@ mod lru;
 mod source;
 
 use look::ARRIVE;
-pub use look::{
-    Corners, Drawn, FOLDER_FILLS, Look, PAGE_FILLS, corners, fit, kind_icon_filled, lowered, thumbnail_square,
-};
+pub use look::{Corners, Drawn, Look, corners, fit, icon_across, kind_icon_filled, lowered, thumbnail_square};
 pub(crate) use lru::Lru;
 #[cfg(test)]
 pub(crate) use source::Fut;

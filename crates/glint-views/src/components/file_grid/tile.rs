@@ -2,7 +2,7 @@
 //! gathered once in a [`Frame`] when the grid renders, so the list callback that draws the visible rows only reads it.
 
 use super::covers::{FolderCovers, PrintSize};
-use super::thumbnail::{Corners, FOLDER_FILLS, Look, PAGE_FILLS, Thumbnails, Want, corners, lowered, thumbnail_square};
+use super::thumbnail::{Corners, Look, Thumbnails, Want, corners, icon_across, lowered, thumbnail_square};
 use crate::art::Print;
 use crate::components::file_list::diff;
 use crate::components::file_list::gone::Painted;
@@ -608,7 +608,7 @@ fn picture_square(
         frame.arriving.set(true);
     }
     let kind = kind_of(entry);
-    let icon_px = (thumb * if entry.dir { FOLDER_FILLS } else { PAGE_FILLS }).round();
+    let icon_px = icon_across(entry.dir, thumb, cx);
     let corners = corners(&look, entry.dir, thumb, icon_px, cx);
     let known = entry
         .dir

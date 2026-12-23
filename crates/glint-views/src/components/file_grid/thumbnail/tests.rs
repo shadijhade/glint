@@ -2,6 +2,7 @@ use super::*;
 use crate::explorer::fake::file;
 use crate::testing::pictures::gzip;
 use crate::testing::{self, Host, Scratch};
+use glint_model::style::{Color, Drawing, Drawings, Style};
 use std::cell::RefCell;
 
 /// The answer core sends: a picture of `width` x `height` pixels of one colour.
@@ -190,6 +191,90 @@ fn a_picture_fits_its_square_without_being_blown_up() {
     // A stand-in that didn't fill its square (a small picture) is kept at its size.
     assert_eq!(fit(30.0, 20.0, 96.0, 128.0, true), (30.0, 20.0));
     assert_eq!(fit(0.0, 0.0, 96.0, 96.0, false), (0.0, 0.0));
+}
+
+/// How much room Glint's own picture of a `folder` or a file leaves beside it and under it in a tile's square, and how wide
+/// the picture's own square is.
+fn room(folder: bool, square: f32, cx: &App) -> (f32, f32, f32) {
+    let across = icon_across(folder, square, cx);
+    let around = (square - across) / 2.;
+    let under = around + across * crate::art::under(folder, cx) - f32::from(lowered(folder, square, across, cx));
+    (around + across * crate::art::beside(folder, cx), under, across)
+}
+
+#[gpui_kit::test]
+fn a_folder_in_a_large_tile_is_as_wide_as_a_photo(cx: &mut TestAppContext) {
+    cx.update(testing::init);
+    cx.update(|cx| {
+        let rem = f32::from(theme::rem_size(cx));
+        for rems in [4., 6., 8.] {
+            let share = room(true, rem * rems, cx).0 / (rem * rems);
+            assert!(
+                (0.1..0.13).contains(&share),
+                "{rems} rem: {share} of it is empty at either side"
+            );
+        }
+        for rems in [16., 24., 32.] {
+            let (beside, under, _) = room(true, rem * rems, cx);
+            assert!(
+                (0.0..=rem * rems * 0.01).contains(&beside),
+                "{rems} rem: {beside} at either side"
+            );
+            assert!((0.0..=rem + 1.).contains(&under), "{rems} rem: {under} under it");
+        }
+        let widths: Vec<f32> = (16_u16..=140)
+            .map(|quarters| icon_across(true, rem * f32::from(quarters) / 4., cx))
+            .collect();
+        assert!(widths.is_sorted(), "it grows with its tile: {widths:?}");
+        assert_eq!(icon_across(false, 200., cx), 168.);
+    });
+}
+
+#[gpui_kit::test]
+fn marks_stand_on_the_picture_however_round_its_corners_are(cx: &mut TestAppContext) {
+    cx.update(testing::init);
+    cx.update(|cx| {
+        let rem = f32::from(theme::rem_size(cx));
+        for (folder, rems) in [true, false]
+            .into_iter()
+            .flat_map(|folder| [4., 8., 16., 24., 32.].map(|rems| (folder, rems)))
+        {
+            let square = rem * rems;
+            let (beside, under, across) = room(folder, square, cx);
+            let corners = corners(&Look::Icon, folder, square, across, cx);
+            let further = corners.side - beside;
+            assert!((corners.foot - under - further).abs() < 0.01, "as far up as it is in");
+            assert!(further >= 0. && (rems > 8. || further == 0.), "{rems} rem: {further}");
+            // The corner of a mark, which leaves a quarter of a rem beside it, is no further from the middle of the round
+            // corner than the corner's edge.
+            let round = across * look::ROUND;
+            let from_the_middle = (round - further - rem / 4.).max(0.);
+            assert!(from_the_middle * std::f32::consts::SQRT_2 <= round + 0.01, "{rems} rem");
+        }
+    });
+}
+
+#[gpui_kit::test]
+fn a_themes_own_folder_stays_in_its_tiles_square(cx: &mut TestAppContext) {
+    cx.update(testing::init);
+    cx.update(|cx| {
+        for (shape, what) in [
+            ("M0 0h24v24H0z", "a square"),
+            ("M9 0h6v24H9z", "a high one"),
+            ("M0 6h24v12H0z", "a wide one"),
+        ] {
+            let svg =
+                format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{shape}"/></svg>"#);
+            let drawing = Drawing::read(&svg).expect("it reads");
+            let style = Style {
+                drawings: Drawings::default().with(Drawings::FOLDER, Some(drawing)),
+                ..Style::default()
+            };
+            let tokens = theme::tokens(cx).clone();
+            let across = crate::art::dressed(&style, &tokens, Color::WHITE, || icon_across(true, 512., cx));
+            assert_eq!(across, 512., "{what}");
+        }
+    });
 }
 
 #[test]
