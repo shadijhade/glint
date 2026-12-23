@@ -101,7 +101,7 @@ pub(super) struct Frame {
     /// The scrub overlay of the video tile the pointer is on, and that tile's path.
     pub scrub: Option<(PathBuf, Entity<crate::components::preview::player::Scrub>)>,
     pub on_down: Handler<(usize, MouseDownEvent)>,
-    /// The second click on a name, which renames the item.
+    /// A pen's second tap on a name, which renames the item.
     pub name_click: Entity<NameClick>,
     pub on_right_up: Handler<(usize, MouseUpEvent)>,
     pub on_hover: Handler<(usize, bool)>,
@@ -517,7 +517,7 @@ fn plain_tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyEl
     let name = entry.name.clone();
     let aria = marked_name(&name, seen.as_ref(), comment);
     let wash = seen.as_ref().and_then(|seen| pill_wash(seen, cx));
-    // All that is selected, in the pane the keyboard is in: its name listens for a second click.
+    // All that is selected, in the pane the keyboard is in: its name listens for a pen's second tap.
     let only_one = selected && shown_focus && frame.selection.len() == 1;
     let clicks = only_one.then_some((&frame.name_click, entry.path.as_path()));
     let label = match plate {
@@ -776,7 +776,7 @@ impl Plate {
     }
 }
 
-/// What hears a second click on a name, and the item it renames.
+/// What hears a pen's second tap on a name, and the item it renames.
 type Clicks<'a> = Option<(&'a Entity<NameClick>, &'a Path)>;
 
 /// `name`, listening to the `clicks` on it.

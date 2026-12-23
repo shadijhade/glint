@@ -326,8 +326,8 @@ impl FileGrid {
         cx.emit(FileGridEvent::DragStart { paths, from_archive });
     }
 
-    /// A button went up anywhere: a press on a multi-selection that wasn't a drag narrows to its item, a second one on
-    /// a name renames, and a marquee ends.
+    /// A button went up anywhere: a press on a multi-selection that wasn't a drag narrows to its item, a pen's second one
+    /// on a name renames, and a marquee ends.
     pub(super) fn pointer_released(&mut self, event: &MouseUpEvent, window: &mut Window, cx: &mut Context<Self>) {
         if event.button != MouseButton::Left {
             return;

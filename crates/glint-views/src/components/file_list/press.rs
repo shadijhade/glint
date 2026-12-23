@@ -194,8 +194,8 @@ impl FileList {
         }
     }
 
-    /// The button is let go, and nothing was dragged: a press kept on one item of a selection narrows to it, and a second
-    /// one on a name renames.
+    /// The button is let go, and nothing was dragged: a press kept on one item of a selection narrows to it, and a pen's
+    /// second one on a name renames.
     pub(super) fn release(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(press) = self.press.take() else { return };
         if let Some(path) = press.narrow_to {

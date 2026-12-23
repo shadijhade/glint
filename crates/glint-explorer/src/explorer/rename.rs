@@ -111,8 +111,8 @@ impl Explorer {
         }
     }
 
-    /// A second click on the name of `path`, the only item selected in `pane`: its rename box opens, as in File
-    /// Explorer. Where nothing can be renamed it does nothing, and doesn't say why as F2 does: such a click is often made
+    /// A pen's second tap on the name of `path`, the only item selected in `pane`: its rename box opens, as in File
+    /// Explorer. Where nothing can be renamed it does nothing, and doesn't say why as F2 does: such a tap is often made
     /// for nothing at all.
     pub fn rename_clicked(&mut self, pane: usize, path: &Path, cx: &mut Context<Self>) {
         let id = self.pane_tab_id(pane);

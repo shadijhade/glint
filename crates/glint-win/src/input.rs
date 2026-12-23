@@ -1,11 +1,12 @@
-//! The state of the mouse's buttons and of the Shift, Ctrl, Alt and Windows keys, and the time a double click has.
+//! The state of the mouse's buttons and of the Shift, Ctrl, Alt and Windows keys, the time a double click has, and
+//! whether a press is a pen's.
 
 use std::time::Duration;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetDoubleClickTime, GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_LBUTTON, VK_LWIN, VK_MENU,
     VK_RBUTTON, VK_RWIN, VK_SHIFT,
 };
-use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SWAPBUTTON};
+use windows::Win32::UI::WindowsAndMessaging::{GetMessageExtraInfo, GetSystemMetrics, SM_SWAPBUTTON};
 
 /// Whether the primary mouse button is down now: the right one when the buttons are swapped, else the left one.
 #[must_use]
@@ -20,6 +21,16 @@ pub fn primary_button_down() -> bool {
 pub fn double_click_time() -> Duration {
     // SAFETY: a number only.
     Duration::from_millis(u64::from(unsafe { GetDoubleClickTime() }))
+}
+
+/// Whether the mouse message this thread is handling was made by a pen. A tablet's driver can also move the mouse itself,
+/// as Wacom's does with Windows Ink off: Windows doesn't know of a pen then.
+#[must_use]
+pub fn by_pen() -> bool {
+    // SAFETY: a number only.
+    let maker = unsafe { GetMessageExtraInfo() }.0;
+    // How Windows marks what it makes of a pen or a finger. The last 7 bits number it, and the one before is a finger's.
+    maker & 0xFFFF_FF80 == 0xFF51_5700
 }
 
 /// Whether Shift was down as of the latest keyboard message this thread read, rather than now.
@@ -70,4 +81,30 @@ fn key_down(key: VIRTUAL_KEY) -> bool {
     let state = unsafe { GetKeyState(i32::from(key.0)) };
     // The state's top bit is set while the key is down.
     state < 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::Foundation::LPARAM;
+    use windows::Win32::UI::WindowsAndMessaging::SetMessageExtraInfo;
+
+    #[test]
+    fn a_pens_press_is_told_from_a_mouses_and_a_fingers() {
+        for (maker, pen) in [
+            (0, false),
+            (0xFF51_5700, true),
+            (0xFF51_5701, true),
+            (0xFF51_577F, true),
+            (0xFF51_5780, false),
+            (0xFF51_57FF, false),
+            // What another program says of a click it makes.
+            (0x5700, false),
+            (-1, false),
+        ] {
+            // SAFETY: a number only.
+            unsafe { SetMessageExtraInfo(LPARAM(maker)) };
+            assert_eq!(by_pen(), pen, "{maker:#x}");
+        }
+    }
 }

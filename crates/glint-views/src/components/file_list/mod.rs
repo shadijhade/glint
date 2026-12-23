@@ -495,7 +495,7 @@ pub struct FileList {
     rename: Option<RenameBox>,
     typeahead: TypeAhead,
     press: Option<Press>,
-    /// The second click on a name, which renames the item.
+    /// A pen's second tap on a name, which renames the item.
     name_click: Entity<NameClick>,
     /// Pixels scrolled when last saved to the explorer.
     saved_top: f32,

@@ -92,7 +92,14 @@ impl WindowsWindowInner {
             // whichever window was active before the click. If that handler consumes the
             // press, `DefWindowProc` never sees it, so the window is never activated at all.
             // So, let's eagerly activate the window.
-            WM_MOUSEACTIVATE => Some(MA_ACTIVATE as isize),
+            WM_MOUSEACTIVATE => {
+                // Glint: the press that does it is still to come, a pen's only once the pen is lifted.
+                // WM_ACTIVATE says that a click does it for a mouse, and not for a pen. A press on a
+                // child of the window in front comes here too.
+                let in_front = unsafe { GetActiveWindow() } == handle;
+                self.state.activated_by_press.set(!in_front);
+                Some(MA_ACTIVATE as isize)
+            }
             WM_ACTIVATE => self.handle_activate_msg(wparam),
             WM_CREATE => self.handle_create_msg(handle),
             WM_MOVE => self.handle_move_msg(handle, lparam),
@@ -803,9 +810,10 @@ impl WindowsWindowInner {
 
     fn handle_activate_msg(self: &Rc<Self>, wparam: WPARAM) -> Option<isize> {
         let activated = wparam.loword() > 0;
-        // Glint: the press that does it is the next message, before the app hears that the window is in front.
-        let by_press = u32::from(wparam.loword()) == WA_CLICKACTIVE;
-        self.state.activated_by_press.set(by_press);
+        if !activated {
+            // Glint: no press is on its way to a window that another one covers.
+            self.state.activated_by_press.set(false);
+        }
 
         let events = self
             .state

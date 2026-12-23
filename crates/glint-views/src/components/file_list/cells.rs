@@ -611,7 +611,10 @@ impl FileList {
             .flex_1()
             .min_w_0()
             .child(mark)
-            .tooltip(move |window, cx| tooltip_under(name_tip.clone(), window, cx));
+            // Not over the box being typed in.
+            .when(!renaming, |cell| {
+                cell.tooltip(move |window, cx| tooltip_under(name_tip.clone(), window, cx))
+            });
         name_cell = match self.rename.as_ref().filter(|_| renaming) {
             Some(rename) => name_cell.child(Self::rename_input(rename, cx)),
             None => name_cell.child(

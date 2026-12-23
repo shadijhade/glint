@@ -672,6 +672,7 @@
             "GetMenuItemCount",
             "GetMenuState",
             "GetMenuStringW",
+            "GetMessageExtraInfo",
             "GetMessageW",
             "GetMonitorInfoW",
             "GetPointerType",

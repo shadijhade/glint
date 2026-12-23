@@ -47,6 +47,13 @@ impl Env {
         self.visual.update(|window, cx| grid.read(cx).focus.is_focused(window))
     }
 
+    /// Every press from now on is a pen's.
+    fn take_pen(&mut self) {
+        self.grid.update(&mut self.visual, |grid, cx| {
+            grid.name_click.update(cx, |click, _| click.take_pen());
+        });
+    }
+
     /// A single click at `at`, with nothing done after it until it can't be a double click.
     fn click_and_wait(&mut self, at: Point<Pixels>) {
         testing::press_at(&mut self.visual, at, 1);
@@ -416,15 +423,19 @@ fn a_tab_rename_that_fails_keeps_the_box_and_what_was_typed(cx: &mut TestAppCont
 }
 
 #[gpui_kit::test]
-fn a_second_click_on_a_tiles_name_renames_it_and_one_on_its_picture_doesnt(cx: &mut TestAppContext) {
+fn a_pens_second_tap_on_a_tiles_name_renames_it_and_one_on_its_picture_doesnt(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = env(cx, &disk(0), plain());
     env.activate();
     let picture = env.bounds_of(("file-grid-picture", 2usize));
     // The first line of the name, under the picture.
     let name = point(picture.center().x, picture.bottom() + px(14.));
-    env.click_and_wait(name);
-    assert_eq!((env.selected(), env.renaming()), (vec!["b.txt".to_string()], None));
+    // A mouse's second click does nothing.
+    for _ in 0..2 {
+        env.click_and_wait(name);
+        assert_eq!((env.selected(), env.renaming()), (vec!["b.txt".to_string()], None));
+    }
+    env.take_pen();
     env.click_and_wait(picture.center());
     assert_eq!(env.renaming(), None);
     env.click_and_wait(name);
@@ -433,10 +444,11 @@ fn a_second_click_on_a_tiles_name_renames_it_and_one_on_its_picture_doesnt(cx: &
 }
 
 #[gpui_kit::test]
-fn a_second_click_on_the_name_over_a_picture_renames_too(cx: &mut TestAppContext) {
+fn a_pens_second_tap_on_the_name_over_a_picture_renames_too(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = env(cx, &disk(0), plain());
     env.activate();
+    env.take_pen();
     env.visual
         .update(|_, cx| state::update(cx, |settings| settings.grid.names = false));
     let plate = env.bounds_of(("file-grid-plate", 0usize)).center();

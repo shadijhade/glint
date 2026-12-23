@@ -65,7 +65,7 @@ pub(super) struct Marquee {
 }
 
 /// The window-level mouse listeners a canvas under the list registers each frame: they do nothing unless a
-/// press or a marquee is being tracked, or a second click on a name waits to rename.
+/// press or a marquee is being tracked, or a pen's second tap on a name waits to rename.
 #[derive(Clone)]
 pub(super) struct Tracker {
     this: WeakEntity<FileList>,

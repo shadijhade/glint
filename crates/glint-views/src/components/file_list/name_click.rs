@@ -1,14 +1,17 @@
-//! A second click on a name renames the item, as in File Explorer. The first one selected it: the item was the only one
-//! selected before the button went down, in a view that had the keyboard. The click may be the first half of a double
-//! click, so the rename box waits until the time for that is over, and stays shut if anything else was done meanwhile.
-//! The list and the grid share this.
+//! A pen's second tap on a name renames the item, as in File Explorer. The first one selected it: the item was the only
+//! one selected before the pen came down, in a view that had the keyboard. The tap may be the first half of a double tap,
+//! so the rename box waits until the time for that is over, and stays shut if anything else was done meanwhile. The list
+//! and the grid share this.
+//!
+//! A mouse's second click renames nothing: beside a mouse there is a keyboard with F2 on it, and a double click that was
+//! too slow would open the box by mistake.
 
 use crate::explorer::Explorer;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use std::path::{Path, PathBuf};
 
-/// The clicks on the names in one view.
+/// The clicks on the names in one view, of which a pen's count.
 pub(crate) struct NameClick {
     explorer: Entity<Explorer>,
     pane: usize,
@@ -16,7 +19,9 @@ pub(crate) struct NameClick {
     focus: FocusHandle,
     /// The view's scroll.
     scroll: UniformListScrollHandle,
-    /// The item on whose name the button is down.
+    /// Whether the press being handled is a pen's.
+    by_pen: fn() -> bool,
+    /// The item on whose name the pen is down.
     pressed: Option<PathBuf>,
     /// The wait for the second half of a double click.
     waiting: Keep<Task<()>>,
@@ -37,10 +42,17 @@ impl NameClick {
             pane,
             focus,
             scroll,
+            by_pen: glint_win::input::by_pen,
             pressed: None,
             waiting: Keep::default(),
             keys: Keep::default(),
         }
+    }
+
+    /// Tests only: every press from now on is a pen's.
+    #[cfg(test)]
+    pub(crate) fn take_pen(&mut self) {
+        self.by_pen = || true;
     }
 
     /// `name`, which shows the name of `path`, listening for its press. Only for the one item selected.
@@ -62,16 +74,16 @@ impl NameClick {
         });
     }
 
-    /// The button went down on the name of `path`. The view hasn't acted on it yet: a press that gives it the keyboard,
-    /// or only brings the window to the front, isn't a second one.
+    /// Something was pressed on the name of `path`, by a pen or not. The view hasn't acted on it yet: a press that gives it
+    /// the keyboard, or only brings the window to the front, isn't a second one.
     fn press(&mut self, path: &Path, event: &MouseDownEvent, window: &Window) {
         let single = event.click_count == 1 && !event.first_mouse && !event.modifiers.modified();
-        if single && self.focus.is_focused(window) {
+        if single && (self.by_pen)() && self.focus.is_focused(window) {
             self.pressed = Some(path.to_path_buf());
         }
     }
 
-    /// The button went up, and nothing was dragged with it.
+    /// The pen was lifted, and nothing was dragged with it.
     pub(crate) fn release(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(path) = self.pressed.take() else { return };
         let (this, ours) = (cx.weak_entity(), window.window_handle().window_id());
