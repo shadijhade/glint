@@ -6,7 +6,7 @@ use crate::error::{CallError, Named};
 use std::path::PathBuf;
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{IShellItemArray, SHCreateShellItemArrayFromIDLists};
-use windows::core::HSTRING;
+use windows::core::{AgileReference, HSTRING};
 
 /// Why the shell's items couldn't be had for paths.
 #[derive(Debug, thiserror::Error)]
@@ -46,6 +46,18 @@ impl ShellItems {
         })
     }
 
+    /// The items for other threads too.
+    ///
+    /// # Errors
+    ///
+    /// When COM can't hand the array from one apartment to another.
+    pub fn shared(&self) -> Result<SharedItems, CallError> {
+        Ok(SharedItems {
+            array: AgileReference::new(&self.array).named("RoGetAgileReference")?,
+            folder: self.folder.clone(),
+        })
+    }
+
     /// The array as windows-rs takes it.
     pub(crate) fn get(&self) -> &IShellItemArray {
         &self.array
@@ -57,10 +69,31 @@ impl ShellItems {
     }
 }
 
+/// Items of the shell that any thread may ask for.
+#[derive(Clone, Debug)]
+pub struct SharedItems {
+    array: AgileReference<IShellItemArray>,
+    folder: Option<HSTRING>,
+}
+
+impl SharedItems {
+    /// The items for the calling thread, which must be in an apartment.
+    ///
+    /// # Errors
+    ///
+    /// When the array can't be had in that apartment.
+    pub fn get(&self) -> Result<ShellItems, CallError> {
+        Ok(ShellItems {
+            array: self.array.resolve().named("IAgileReference::Resolve")?,
+            folder: self.folder.clone(),
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::com::Sta;
+    use crate::com::{Sta, mta};
 
     #[test]
     fn the_items_are_had_only_when_the_shell_finds_each() {
@@ -73,5 +106,24 @@ mod tests {
         let missing = windows.join("no-such-item-here");
         let error = ShellItems::from_paths(&[windows, missing.clone()]).expect_err("one item is missing");
         assert!(matches!(error, ItemsError::NotFound(path) if path == missing));
+    }
+
+    #[test]
+    fn shared_items_are_the_same_on_another_thread() {
+        let _apartment = Sta::enter().expect("the test thread enters an apartment");
+        let windows = PathBuf::from(std::env::var_os("SystemRoot").expect("SystemRoot is set"));
+        let items = ShellItems::from_paths(&[windows.clone(), windows]).expect("two items");
+        let shared = items.shared().expect("the items for any thread");
+        let there = std::thread::spawn(move || {
+            mta();
+            let items = shared.get().expect("the items");
+            // SAFETY: a method of a live array.
+            let count = unsafe { items.get().GetCount() }.ok();
+            (count, items.folder().is_some())
+        });
+        assert_eq!(
+            there.join().expect("the thread ends"),
+            (Some(2), items.folder().is_some())
+        );
     }
 }

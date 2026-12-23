@@ -436,24 +436,32 @@ impl MenuHost {
         cx.spawn_in(window, async move |_, cx| {
             let chosen = core_bridge::call(glint_core::shellmenu::shell_menu(main, paths, x, y)).await;
             drop(cover);
-            cx.update(|window, cx| match chosen {
-                Ok(choice) => {
-                    let Some(command) = choice.and_then(|choice| own_command(choice, many)) else {
+            let ran = match chosen {
+                Ok(None) => return,
+                Ok(Some(chosen)) => match own_command(chosen.choice, many) {
+                    None => chosen.ran().await,
+                    Some(command) => {
+                        cx.update(|window, cx| {
+                            if let Some(focus) = &focus {
+                                focus.focus(window, cx);
+                            }
+                            window.dispatch_action(command.action(), cx);
+                        })
+                        .ok();
                         return;
-                    };
-                    if let Some(focus) = &focus {
-                        focus.focus(window, cx);
                     }
-                    window.dispatch_action(command.action(), cx);
-                }
-                Err(reason) => {
+                },
+                Err(reason) => Err(reason),
+            };
+            if let Err(reason) = ran {
+                cx.update(|window, cx| {
                     window.push_notification(
                         Notification::error(reason.to_string()).title(t!("Couldn't show Windows' menu")),
                         cx,
                     );
-                }
-            })
-            .ok();
+                })
+                .ok();
+            }
         })
         .detach();
     }

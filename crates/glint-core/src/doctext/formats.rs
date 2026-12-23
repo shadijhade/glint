@@ -256,7 +256,7 @@ pub(super) fn sheets(path: &Path) -> Result<Lines, Error> {
 }
 
 /// An attribute's value, by its local name.
-pub(super) fn attribute(e: &quick_xml::events::BytesStart<'_>, name: &str) -> Option<String> {
+pub(crate) fn attribute(e: &quick_xml::events::BytesStart<'_>, name: &str) -> Option<String> {
     e.attributes()
         .flatten()
         .find(|a| a.key.local_name().into_inner() == name)

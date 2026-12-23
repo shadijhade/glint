@@ -3,18 +3,23 @@
 
 use crate::error::{CallError, Named};
 use crate::gdi::{Bitmap, Coverage, Pixels, Surface};
+use crate::text::wide;
 use glint_num::size_u32;
 use std::ffi::{OsStr, c_void};
 use std::rc::Rc;
+use windows::Win32::Foundation::{MAX_PATH, S_OK};
 use windows::Win32::Graphics::Gdi::CreateBitmap;
 use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::Shell::{SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_USEFILEATTRIBUTES, SHGetFileInfoW};
+use windows::Win32::UI::Shell::{
+    PathParseIconLocationW, SHDefExtractIconW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_USEFILEATTRIBUTES,
+    SHGetFileInfoW,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateIconIndirect, GetIconInfo, GetSystemMetrics, HICON, ICONINFO, IDI_APPLICATION, IMAGE_ICON, LR_DEFAULTCOLOR,
     LR_SHARED, LoadIconW, LoadImageW, SM_CXSMICON, SM_CYSMICON,
 };
-use windows::core::{HSTRING, Owned, PCWSTR};
+use windows::core::{HSTRING, Owned, PCWSTR, PWSTR};
 
 /// The longest side of an icon, in pixels.
 const LARGEST_ICON: u32 = 256;
@@ -131,6 +136,35 @@ impl Icon {
         Some(Self(Rc::new(unsafe { Owned::new(info.hIcon) })))
     }
 
+    /// The icon at `location`, `size` pixels on a side: a program, a library or a file of icons, with the icon's place in
+    /// it or its resource's number below zero after a comma, such as `C:\Windows\notepad.exe,-2`. `None` when there is
+    /// none.
+    #[must_use]
+    pub fn at(location: &OsStr, size: u16) -> Option<Self> {
+        let mut file = wide(location);
+        // The call below is told of no length, and expects room for a path.
+        file.resize(file.len().max(MAX_PATH as usize), 0);
+        // SAFETY: a text ending in a zero, with the room that the call expects. It cuts the text short in place.
+        let place = unsafe { PathParseIconLocationW(PWSTR(file.as_mut_ptr())) };
+        let mut icon = HICON::default();
+        // SAFETY: the text ends in a zero and outlives the call, and `icon` is a local it writes.
+        let found = unsafe {
+            SHDefExtractIconW(
+                PCWSTR(file.as_ptr()),
+                place,
+                0,
+                Some(&raw mut icon),
+                None,
+                u32::from(size),
+            )
+        };
+        if found != S_OK || icon.is_invalid() {
+            return None;
+        }
+        // SAFETY: the icon is the caller's to destroy, and nothing else destroys it.
+        Some(Self(Rc::new(unsafe { Owned::new(icon) })))
+    }
+
     /// The icon's pixels: its colors with their alpha, or for an old icon without alpha, with its mask's. `None` when
     /// GDI can't read them, or for an icon larger than 256 pixels.
     #[must_use]
@@ -211,6 +245,27 @@ mod tests {
         };
         assert_eq!(with_mask(colors.clone(), Some(&mask)).bgra, [1, 2, 3, 255, 4, 5, 6, 0]);
         assert_eq!(with_mask(colors.clone(), None), colors);
+    }
+
+    #[test]
+    fn an_icon_is_found_by_its_place_and_by_its_number_in_the_size_asked_for() {
+        // Every Windows has shell32's icons. An app may name its file with slashes.
+        for location in [
+            "shell32.dll",
+            "shell32.dll,3",
+            "shell32.dll,-4",
+            "%SystemRoot%/System32/shell32.dll,3",
+        ] {
+            let location = location.replace("%SystemRoot%", &std::env::var("SystemRoot").expect("SystemRoot is set"));
+            for size in [16, 20, 32] {
+                let icon = Icon::at(OsStr::new(&location), size).expect("the icon");
+                let pixels = icon.pixels().expect("its pixels");
+                assert_eq!((pixels.width, pixels.height), (size.into(), size.into()), "{location}");
+            }
+        }
+        for missing in ["", "shell32.dll,-64000", r"C:\glint-no-such-program.exe,-2"] {
+            assert!(Icon::at(OsStr::new(missing), 16).is_none(), "{missing}");
+        }
     }
 
     #[test]

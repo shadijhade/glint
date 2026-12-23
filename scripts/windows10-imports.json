@@ -140,7 +140,8 @@
         "combase.dll": [
             "CoCreateFreeThreadedMarshaler",
             "CoIncrementMTAUsage",
-            "CoTaskMemFree"
+            "CoTaskMemFree",
+            "RoGetAgileReference"
         ],
         "comctl32.dll": [
             "DefSubclassProc",
@@ -341,6 +342,7 @@
             "GetNumberFormatEx",
             "GetOEMCP",
             "GetOverlappedResult",
+            "GetPackagePathByFullName",
             "GetProcAddress",
             "GetProcessAffinityMask",
             "GetProcessHeap",
@@ -529,6 +531,7 @@
             "RtlVirtualUnwind"
         ],
         "ole32.dll": [
+            "CoAllowSetForegroundWindow",
             "CoCancelCall",
             "CoCreateInstance",
             "CoEnableCallCancellation",
@@ -581,6 +584,7 @@
             "SHCreateItemFromIDList",
             "SHCreateItemFromParsingName",
             "SHCreateShellItemArrayFromIDLists",
+            "SHDefExtractIconW",
             "SHDoDragDrop",
             "SHEmptyRecycleBinW",
             "SHGetDesktopFolder",
@@ -601,6 +605,7 @@
         ],
         "shlwapi.dll": [
             "AssocQueryStringW",
+            "PathParseIconLocationW",
             "SHCreateStreamOnFileEx",
             "SHLoadIndirectString"
         ],
@@ -666,6 +671,7 @@
             "GetKeyboardState",
             "GetMenuItemCount",
             "GetMenuState",
+            "GetMenuStringW",
             "GetMessageW",
             "GetMonitorInfoW",
             "GetPointerType",
@@ -679,6 +685,7 @@
             "GetWindowPlacement",
             "GetWindowRect",
             "GetWindowThreadProcessId",
+            "InsertMenuItemW",
             "IsClipboardFormatAvailable",
             "IsIconic",
             "IsWindow",

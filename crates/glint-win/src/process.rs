@@ -14,7 +14,7 @@ use std::time::Duration;
 use windows::Win32::Foundation::{
     ERROR_INSUFFICIENT_BUFFER, ERROR_INVALID_PARAMETER, ERROR_NO_MORE_FILES, ERROR_SUCCESS, FILETIME, HANDLE,
 };
-use windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFamilyName;
+use windows::Win32::Storage::Packaging::Appx::{GetCurrentPackageFamilyName, GetPackagePathByFullName};
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
@@ -51,6 +51,26 @@ pub fn package_family_name() -> Option<OsString> {
         return None;
     }
     name.get(..(len as usize).saturating_sub(1)).map(OsString::from_wide)
+}
+
+/// The folder of the installed MSIX package whose full name (`Name_Version_Architecture_Resource_PublisherId`) is
+/// `name`. `None` when there is none.
+#[must_use]
+pub fn package_path(name: &str) -> Option<PathBuf> {
+    let name = HSTRING::from(name);
+    let mut path = vec![0u16; 260];
+    for _ in 0..2 {
+        let mut len = u32::try_from(path.len()).unwrap_or(u32::MAX);
+        // SAFETY: the name ends in a zero, and `path` has the `len` units the call is told of. All outlive the call.
+        let status = unsafe { GetPackagePathByFullName(&name, &raw mut len, Some(PWSTR(path.as_mut_ptr()))) };
+        match status {
+            ERROR_SUCCESS => return Some(PathBuf::from(OsString::from_wide(until_zero(&path)))),
+            // `len` is how many units it takes.
+            ERROR_INSUFFICIENT_BUFFER => path.resize(len as usize, 0),
+            _ => return None,
+        }
+    }
+    None
 }
 
 /// The path of the program process `pid` runs. `None` when the process has ended or Windows won't say.

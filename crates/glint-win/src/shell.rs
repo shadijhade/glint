@@ -1,11 +1,13 @@
-//! The shell: items in its namespace, their properties and right-click menu, opening them, shortcuts, the copy
-//! engine, the Recycle Bin, File Explorer's Home, dragging items out, news of changes it doesn't watch for, what each
-//! file type has registered, the thumbnail cache, known folders, and indirect strings.
+//! The shell: items in its namespace, their properties and right-click menu, the commands that packaged apps have for
+//! them, opening them, shortcuts, the copy engine, the Recycle Bin, File Explorer's Home, dragging items out, news of
+//! changes it doesn't watch for, what each file type has registered, the thumbnail cache, known folders, and indirect
+//! strings.
 
 pub mod associations;
 mod context_menu;
 pub mod copy_engine;
 pub mod drag;
+mod explorer_command;
 pub mod home;
 mod id_list;
 mod indirect_string;
@@ -22,11 +24,14 @@ mod thumbnail_cache;
 #[cfg(any(test, feature = "test-support"))]
 pub use context_menu::stage as menu_stage;
 pub use context_menu::{Chosen, ContextMenu, FilledMenu, MenuItems};
+#[cfg(any(test, feature = "test-support"))]
+pub use explorer_command::stage as command_stage;
+pub use explorer_command::{CommandClass, CommandFace, CommandItem, ExplorerCommand};
 pub(crate) use id_list::IdList;
 pub use indirect_string::indirect_string;
 pub use item::{PictureKind, ShellItem};
 pub(crate) use item::{display_name, paths_in};
-pub use items::{ItemsError, ShellItems};
+pub use items::{ItemsError, SharedItems, ShellItems};
 pub use known_folder::{KnownFolder, known_folder};
 pub use notify::associations_changed;
 pub use properties::{Properties, PropertyKey};

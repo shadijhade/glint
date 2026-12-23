@@ -3,7 +3,7 @@
 use super::ShellItems;
 use super::open::pointer_to;
 use crate::error::{CallError, Named};
-use crate::menu::{Beside, Filler, Place, PopupMenu};
+use crate::menu::{Beside, Entry, Filler, Place, PopupMenu};
 use crate::message::Window;
 use crate::window::{Hwnd, Point, Rect};
 use glint_num::size_u32;
@@ -12,20 +12,24 @@ use std::ops::BitOr;
 use std::rc::Rc;
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Com::IBindCtx;
+use windows::Win32::System::Ole::{IObjectWithSite, IOleWindow};
 use windows::Win32::UI::Shell::{
     BHID_SFUIObject, CMF_CANRENAME, CMF_EXTENDEDVERBS, CMF_NORMAL, CMIC_MASK_CONTROL_DOWN, CMIC_MASK_PTINVOKE,
     CMIC_MASK_SHIFT_DOWN, CMINVOKECOMMANDINFO, CMINVOKECOMMANDINFOEX, GCS_VERBW, IContextMenu, IContextMenu2,
     IContextMenu3, SEE_MASK_NOASYNC,
 };
-use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+use windows::Win32::UI::WindowsAndMessaging::{SW_SHOWNORMAL, WM_INITMENUPOPUP, WM_MENUCHAR};
 use windows::core::{HSTRING, Interface, PCSTR, PCWSTR, PSTR};
 
+mod site;
 #[cfg(any(test, feature = "test-support"))]
 pub mod stage;
 
 /// The command ids the shell may give its items.
 const FIRST: u32 = 1;
 const LAST: u32 = 0x7FFF;
+/// The first id of the items that aren't the shell's ([`FilledMenu::add`]).
+const ADDED: u32 = LAST + 1;
 /// Strings in the command info are UTF-16 too (`SEE_MASK_UNICODE`; the crate doesn't name it for menus).
 const CMIC_MASK_UNICODE: u32 = 0x0000_4000;
 
@@ -78,6 +82,12 @@ impl Chosen {
         let offset = command?.checked_sub(FIRST)? as usize;
         Some(Self { offset, at })
     }
+
+    /// The command that [`FilledMenu::add`] gave the item. `None` when the item is the shell's.
+    #[must_use]
+    pub fn added(self) -> Option<u32> {
+        u32::try_from(self.offset).ok()?.checked_sub(ADDED - FIRST)
+    }
 }
 
 impl ContextMenu {
@@ -94,6 +104,19 @@ impl ContextMenu {
             handler,
             folder: items.folder().cloned(),
         })
+    }
+
+    /// The menu as one that opens in `owner`. Some programs add their items only to a menu that is in a window, as
+    /// Microsoft Defender does its scan.
+    #[must_use]
+    pub fn shown_in(self, owner: Hwnd) -> Self {
+        if let Ok(menu) = self.handler.cast::<IObjectWithSite>() {
+            let site: IOleWindow = site::Site::new(owner).into();
+            // SAFETY: a method of a live menu, given a live object, which the menu keeps for itself. A menu that takes
+            // none is filled without those items.
+            let _ = unsafe { menu.SetSite(&site) };
+        }
+        self
     }
 
     /// Runs `verb` as choosing it in the menu does, for `owner`. With `wait` it returns once the verb has done its
@@ -141,6 +164,27 @@ impl ContextMenu {
 }
 
 impl FilledMenu {
+    /// Adds `entries` to the end of the menu's first group, where programs have their items. [`Chosen::added`] gives
+    /// back the command of the one that is chosen.
+    ///
+    /// # Errors
+    ///
+    /// When Windows won't add one. Those before it stay.
+    pub fn add(&mut self, entries: Vec<Entry>) -> Result<(), CallError> {
+        let end = self.popup.first_line();
+        for (place, entry) in (end..).zip(entries) {
+            self.popup.insert(place, &with_id(entry))?;
+        }
+        Ok(())
+    }
+
+    /// Whether one of the menu's own items says `title`, whichever letter chooses either. The items of its submenus don't
+    /// count.
+    #[must_use]
+    pub fn says(&self, title: &str) -> bool {
+        self.popup.says(title)
+    }
+
     /// Shows the menu at `at` in `owner`'s client area, and waits for a choice: `None` when the menu closed without
     /// one. While the menu is up, the shell gets `owner`'s messages for the submenus that fill themselves in as they open
     /// (Send to, Open with, apps' own), which works only for a window of this thread.
@@ -180,7 +224,17 @@ impl FilledMenu {
     fn filler(&self) -> Filler {
         let third: Option<IContextMenu3> = self.menu.handler.cast().ok();
         let second: Option<IContextMenu2> = self.menu.handler.cast().ok();
+        let added: Vec<isize> = self.popup.inner().iter().map(|menu| menu.0 as isize).collect();
         Rc::new(move |message| {
+            // The shell knows nothing of the menus that were added to its own.
+            let of = match message.id() {
+                WM_INITMENUPOPUP => message.wparam().cast_signed(),
+                WM_MENUCHAR => message.lparam(),
+                _ => 0,
+            };
+            if added.contains(&of) {
+                return None;
+            }
             let (id, wparam, lparam) = (message.id(), WPARAM(message.wparam()), LPARAM(message.lparam()));
             if let Some(menu) = &third {
                 let mut result = LRESULT(0);
@@ -198,13 +252,16 @@ impl FilledMenu {
     }
 
     /// The chosen item's verb in lower case, the same in every language ("rename", "delete", "properties"…), when it
-    /// has one.
+    /// has one. An item that was added has none.
     #[must_use]
     #[expect(
         clippy::disallowed_methods,
         reason = "a verb is a name such as `open`, which is text"
     )]
     pub fn verb(&self, chosen: Chosen) -> Option<String> {
+        if chosen.added().is_some() {
+            return None;
+        }
         let mut name = [0u16; 128];
         // SAFETY: `name` is 128 UTF-16 units long and the call is told so (`GCS_VERBW` counts in those); the `PSTR`
         // cast is the parameter's type.
@@ -222,7 +279,8 @@ impl FilledMenu {
         (len > 0).then(|| String::from_utf16_lossy(&name[..len]).to_ascii_lowercase())
     }
 
-    /// Runs the chosen item for `owner` as clicking it does, with Shift and Ctrl down as `shift` and `control` say.
+    /// Runs the chosen item, one of the shell's, for `owner` as clicking it does, with Shift and Ctrl down as `shift` and
+    /// `control` say.
     ///
     /// # Errors
     ///
@@ -265,11 +323,23 @@ impl FilledMenu {
     }
 }
 
+/// `entry` with its commands as ids that the shell's items don't have.
+fn with_id(entry: Entry) -> Entry {
+    match entry {
+        Entry::Line => Entry::Line,
+        Entry::Command(look, command) => Entry::Command(look, ADDED.saturating_add(command)),
+        Entry::Menu(look, entries) => Entry::Menu(look, entries.into_iter().map(with_id).collect()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::com::Sta;
+    use crate::menu::Look;
+    use crate::message::{AppMessage, Procedure};
     use std::path::PathBuf;
+    use std::sync::mpsc::channel;
 
     #[test]
     fn a_command_starts_in_the_folder_its_items_are_in() {
@@ -299,6 +369,53 @@ mod tests {
             // SAFETY: the NUL-terminated text that `filled` keeps, or none, for which nothing is read.
             let given = (!given.is_null()).then(|| unsafe { given.to_hstring() });
             assert_eq!(given, folder);
+        }
+    }
+
+    #[test]
+    fn what_is_added_goes_with_the_first_group_and_is_told_from_the_shells_items() {
+        let items = [("Open", "open"), ("Rename", "rename")].map(|(name, verb)| stage::Item { name, verb });
+        let mut filled = stage::menu(&items, channel().0)
+            .fill(MenuItems::NORMAL)
+            .expect("a menu");
+        assert!(filled.says("&Open") && !filled.says("Scan"));
+        let entry = |title: &str, command| Entry::Command(Look::plain(title.into()), command);
+        let more = Entry::Menu(Look::plain("More".into()), vec![entry("Two", 2)]);
+        filled.add(vec![entry("Scan", 0), more]).expect("they are added");
+        assert!(filled.says("Scan") && filled.says("more") && !filled.says("Two"));
+
+        let at = Point { x: 0, y: 0 };
+        let chosen = |command| Chosen::of(Some(command), at).expect("an item");
+        assert_eq!(filled.verb(chosen(FIRST + 1)).as_deref(), Some("rename"));
+        assert_eq!(chosen(LAST).added(), None);
+        for command in [0, 2] {
+            let chosen = chosen(ADDED + command);
+            assert_eq!(chosen.added(), Some(command));
+            assert_eq!(filled.verb(chosen), None);
+        }
+        assert!(Chosen::of(None, at).is_none());
+    }
+
+    #[test]
+    fn a_menu_that_opens_in_a_window_says_so_to_the_programs_that_ask() {
+        let _apartment = Sta::enter().expect("the test thread enters an apartment");
+        let windows = PathBuf::from(std::env::var_os("SystemRoot").expect("SystemRoot is set"));
+        let items = ShellItems::from_paths(&[windows]).expect("the shell finds Windows' folder");
+        let window = Window::hidden::<Nothing>("GlintWinTestSite", "site").expect("a hidden window");
+        let menu = ContextMenu::of(&items).expect("its menu").shown_in(window.handle());
+        let menu: IObjectWithSite = menu.handler.cast().expect("the shell's menu takes a site");
+        // SAFETY: a method of a live menu.
+        let site: IOleWindow = unsafe { menu.GetSite() }.expect("the site it was given");
+        // SAFETY: a method of a live object.
+        assert_eq!(unsafe { site.GetWindow() }.ok(), Some(window.handle().get()));
+    }
+
+    /// A window that does nothing.
+    struct Nothing;
+
+    impl Procedure for Nothing {
+        fn handle(_: Hwnd, _: AppMessage, _: usize, _: isize) -> Option<isize> {
+            None
         }
     }
 

@@ -265,6 +265,30 @@ impl Bitmap {
         Self(unsafe { Owned::new(bitmap) })
     }
 
+    /// A bitmap of `pixels`, a square, that Windows can draw over something: each color weighed by its alpha. `None`
+    /// for other shapes, or when GDI is out of resources.
+    pub(crate) fn weighed(pixels: &Pixels) -> Option<Self> {
+        let size = u16::try_from(pixels.width)
+            .ok()
+            .filter(|_| pixels.width == pixels.height)?;
+        let mut surface = Surface::new(size).ok()?;
+        let from = pixels.bgra.as_chunks::<4>().0;
+        for (into, &[blue, green, red, alpha]) in surface.pixels_mut().as_chunks_mut::<4>().0.iter_mut().zip(from) {
+            let weigh = |color: u8| {
+                let weighed = (u16::from(color) * u16::from(alpha) + 127) / 255;
+                u8::try_from(weighed).unwrap_or(u8::MAX)
+            };
+            *into = [weigh(blue), weigh(green), weigh(red), alpha];
+        }
+        // SAFETY: the surface gives its bitmap away, so it is this value's alone to delete.
+        Some(unsafe { Self::from_raw(surface.into_bitmap()) })
+    }
+
+    /// The bitmap as windows-rs takes it.
+    pub(crate) fn get(&self) -> HBITMAP {
+        *self.0
+    }
+
     /// Its pixels as 32 bits each. `None` when GDI can't read them all, or a side is zero or longer than `max_side`.
     #[must_use]
     pub fn pixels(&self, max_side: u32) -> Option<Pixels> {
@@ -358,6 +382,23 @@ pub(crate) mod tests {
             size,
             alpha: vec![128; usize::from(size) * usize::from(size)],
         }
+    }
+
+    #[test]
+    fn a_bitmap_to_draw_over_something_has_its_colors_weighed_by_their_alpha() {
+        let mut pixels = Pixels {
+            width: 2,
+            height: 2,
+            bgra: vec![255, 128, 0, 255, 255, 128, 0, 128, 255, 255, 255, 0, 10, 20, 30, 255],
+        };
+        let bitmap = Bitmap::weighed(&pixels).expect("a square");
+        let weighed = bitmap.pixels(2).expect("its pixels");
+        assert_eq!(
+            weighed.bgra,
+            [255, 128, 0, 255, 128, 64, 0, 128, 0, 0, 0, 0, 10, 20, 30, 255]
+        );
+        pixels.height = 1;
+        assert!(Bitmap::weighed(&pixels).is_none(), "not a square");
     }
 
     #[test]

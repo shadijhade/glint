@@ -13,7 +13,7 @@
 pub(crate) static SEARCH_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 mod cache;
-mod formats;
+pub(crate) mod formats;
 mod pdf;
 mod reading;
 mod search;
