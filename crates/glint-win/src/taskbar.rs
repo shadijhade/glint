@@ -4,12 +4,14 @@ use crate::error::{CallError, Named};
 use crate::icon::Icon;
 use crate::text::fill;
 use crate::window::Hwnd;
+use glint_num::size_u32;
 use std::cell::RefCell;
 use std::rc::Rc;
 use windows::Win32::UI::Shell::{
     ITaskbarList3, TBPF_INDETERMINATE, TBPF_NOPROGRESS, TBPF_NORMAL, TBPF_PAUSED, TBPFLAG, THB_FLAGS, THB_ICON,
     THB_TOOLTIP, THBF_DISABLED, THBF_ENABLED, THUMBBUTTON, TaskbarList,
 };
+use windows::Win32::UI::WindowsAndMessaging::{FLASHW_TIMERNOFG, FLASHW_TRAY, FLASHWINFO, FlashWindowEx};
 use windows::core::create_instance;
 
 /// The state of a taskbar button's progress bar.
@@ -34,6 +36,20 @@ impl ProgressState {
             Self::Paused => TBPF_PAUSED,
         }
     }
+}
+
+/// Flashes `window`'s taskbar button until the window comes to the front, which is how Windows shows that a program has
+/// something to say. Nothing happens to a window without a button.
+pub fn flash(window: Hwnd) {
+    let info = FLASHWINFO {
+        cbSize: size_u32::<FLASHWINFO>(),
+        hwnd: window.get(),
+        dwFlags: FLASHW_TRAY | FLASHW_TIMERNOFG,
+        uCount: 0,
+        dwTimeout: 0,
+    };
+    // SAFETY: the struct is a local that gives its own size, and Windows checks the handle in it.
+    let _was_active = unsafe { FlashWindowEx(&raw const info) };
 }
 
 /// A button under a taskbar button's preview. Its click comes to the window as `WM_COMMAND`, with `THBN_CLICKED` in

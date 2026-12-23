@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
+use std::time::{Duration, Instant};
 
 /// The window's place when it isn't maximized or minimized (Windows' own "normal position", in workspace coordinates,
 /// which only Get/SetWindowPlacement read), and whether it was maximized. This is the shape of `window.json`; versions
@@ -521,7 +522,28 @@ pub fn sync_jump_list_in_background(pinned: Vec<String>, frequent: Vec<String>) 
     });
 }
 
-/// Sets the taskbar button's progress bar for `window`. Best effort. Call on the UI thread.
+/// How long work goes on before its end is worth a flash of the taskbar button: by then people have gone to another
+/// window.
+const WORTH_A_FLASH: Duration = Duration::from_secs(10);
+
+/// Since when a window's taskbar button shows that something is under way.
+#[derive(Clone, Copy)]
+struct UnderWay(Option<(Hwnd, Instant)>);
+
+impl UnderWay {
+    /// The bar of `window` goes to `state` at the moment `now`. `true` when it goes away after long work.
+    fn ends_long_work(&mut self, window: Hwnd, state: ProgressState, now: Instant) -> bool {
+        let began = self.0.filter(|(shown, _)| *shown == window).map(|(_, began)| began);
+        let ends = state == ProgressState::None;
+        if began.is_some() == ends {
+            self.0 = (!ends).then_some((window, now));
+        }
+        ends && began.is_some_and(|began| now.duration_since(began) >= WORTH_A_FLASH)
+    }
+}
+
+/// Sets the taskbar button's progress bar for `window`. When the bar goes away after long work and another program is in
+/// front, the button flashes. Best effort. Call on the UI thread.
 pub fn taskbar_progress(window: &gpui_kit::Window, state: ProgressState, completed: Option<u64>, total: Option<u64>) {
     if let Some(hwnd) = crate::core_bridge::hwnd_of(window) {
         imp::taskbar_progress(hwnd, state, completed, total);
@@ -538,8 +560,8 @@ pub fn set_thumb_buttons_hwnd(hwnd: Hwnd, back: bool, forward: bool, up: bool) {
 
 mod imp {
     use super::{
-        BUTTONS, FIRST_ID, JumpListError, LinkSpec, ProgressState, clicked_button, folder_links, progress_value,
-        system32, task_links, thumb_channel,
+        BUTTONS, FIRST_ID, JumpListError, LinkSpec, ProgressState, UnderWay, clicked_button, folder_links,
+        progress_value, system32, task_links, thumb_channel,
     };
     use crate::platform::reg_dword;
     use crate::unheard::{Unheard, unheard};
@@ -548,10 +570,12 @@ mod imp {
     use glint_win::jump_list::{JumpList, Link, Links};
     use glint_win::message::AppMessage;
     use glint_win::subclass::{self, Message, Next, Subclass};
-    use glint_win::taskbar::{Taskbar, ThumbBarButton};
-    use glint_win::window::Hwnd;
+    use glint_win::taskbar::{Taskbar, ThumbBarButton, flash};
+    use glint_win::window::{Hwnd, foreground};
+    use std::cell::Cell;
     use std::path::Path;
     use std::rc::Rc;
+    use std::time::Instant;
     use windows::Win32::UI::WindowsAndMessaging::{WM_COMMAND, WM_SETTINGCHANGE};
 
     /// Windows' "Show recently opened items in Start, Jump Lists and File Explorer": on unless the DWORD is 0.
@@ -564,7 +588,7 @@ mod imp {
 
     thread_local! {
         /// Cached Windows taskbar theme (invalidated on `WM_SETTINGCHANGE` `ImmersiveColorSet`).
-        static TASKBAR_LIGHT: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+        static TASKBAR_LIGHT: Cell<Option<bool>> = const { Cell::new(None) };
         /// The taskbar, connected once for the UI thread, whose apartment GPUI set up.
         static TASKBAR: std::cell::OnceCell<Option<Taskbar>> = const { std::cell::OnceCell::new() };
     }
@@ -657,7 +681,18 @@ mod imp {
         Ok(())
     }
 
+    thread_local! {
+        /// What the taskbar button of the window of this (UI) thread shows.
+        static UNDER_WAY: Cell<UnderWay> = const { Cell::new(UnderWay(None)) };
+    }
+
     pub(super) fn taskbar_progress(window: Hwnd, state: ProgressState, completed: Option<u64>, total: Option<u64>) {
+        let mut under_way = UNDER_WAY.get();
+        let ended = under_way.ends_long_work(window, state, Instant::now());
+        UNDER_WAY.set(under_way);
+        if ended && foreground().is_none_or(|front| front.process_id() != std::process::id()) {
+            flash(window);
+        }
         let Some(bar) = taskbar() else {
             return;
         };
@@ -1066,6 +1101,27 @@ mod tests {
         assert_eq!(links[0].title, "F2");
         assert!(links.iter().all(|l| l.title != "F0" && l.title != "F1"));
         assert_eq!(links.len(), 10);
+    }
+
+    #[test]
+    fn the_end_of_long_work_is_told_once_and_the_end_of_short_work_isnt() {
+        let (window, other) = (Hwnd::from_raw(1), Hwnd::from_raw(2));
+        let start = Instant::now();
+        let after = |seconds| start + Duration::from_secs(seconds);
+        let mut under_way = UnderWay(None);
+        let mut told = |window, state, seconds| under_way.ends_long_work(window, state, after(seconds));
+        assert!(!told(window, ProgressState::None, 0), "nothing was under way");
+        assert!(!told(window, ProgressState::Normal, 1));
+        assert!(!told(window, ProgressState::None, 10), "nine seconds");
+        // A bar that changes is still the same work.
+        assert!(!told(window, ProgressState::Indeterminate, 20));
+        assert!(!told(window, ProgressState::Normal, 25));
+        assert!(!told(window, ProgressState::Paused, 29));
+        assert!(told(window, ProgressState::None, 30), "ten seconds");
+        assert!(!told(window, ProgressState::None, 60), "once");
+        // Another window's work is its own.
+        assert!(!told(window, ProgressState::Normal, 100));
+        assert!(!told(other, ProgressState::None, 200));
     }
 
     #[test]
