@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<defs>
+<linearGradient id="b" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="18"><stop offset="0" stop-color="@COLOR"/><stop offset="1" stop-color="@DARK"/></linearGradient>
+<linearGradient id="f" gradientUnits="userSpaceOnUse" x1="0" y1="16.4" x2="0" y2="40.5"><stop offset="0" stop-color="@COLOR"/><stop offset=".42" stop-color="@DEEP"/><stop offset=".72" stop-color="@COLOR"/><stop offset="1" stop-color="@LIGHT"/></linearGradient>
+<linearGradient id="t" gradientUnits="userSpaceOnUse" x1="5" y1="0" x2="43" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".8"/><stop offset=".55" stop-color="#fff" stop-opacity=".48"/><stop offset="1" stop-color="#fff" stop-opacity=".24"/></linearGradient>
+<clipPath id="c"><path d="M5 21C5 18.06 6.66 16.4 9.6 16.4H38.4C41.34 16.4 43 18.06 43 21V35.9C43 38.84 41.34 40.5 38.4 40.5H9.6C6.66 40.5 5 38.84 5 35.9Z"/></clipPath>
+</defs>
+<path d="M5 12C5 9.4 6.4 8 9 8H15.6C17.4 8 18.5 8.5 19.6 9.9L21 11.6C21.9 12.8 22.9 13.3 24.5 13.3H39C41.6 13.3 43 14.7 43 17.3V24H5Z" fill="url(#b)"/>
+<path d="M5 21C5 18.06 6.66 16.4 9.6 16.4H38.4C41.34 16.4 43 18.06 43 21V35.9C43 38.84 41.34 40.5 38.4 40.5H9.6C6.66 40.5 5 38.84 5 35.9Z" fill="url(#f)"/>
+<g clip-path="url(#c)">
+<path d="M5 16.4H43V18.9H5Z" fill="url(#t)"/>
+</g>
+</svg>

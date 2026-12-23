@@ -56,6 +56,7 @@ use glint_model::location::Location;
 use glint_model::num::{nearest_f32, saturating_usize};
 use glint_model::paths::RelativeTo;
 use glint_model::store::Column;
+use glint_model::style;
 use incoming::DropAt;
 use pointer::{Marquee, layout_rows};
 use rename::RenameBox;
@@ -333,6 +334,8 @@ pub(crate) struct Frame {
     pub thumbnails: bool,
     /// The light ground of every other row, while Settings has stripes in the list.
     pub stripe: Option<Hsla>,
+    /// How the rows are set apart.
+    pub apart: style::Rows,
     pub lane: String,
     pub box_px: f32,
     pub scale: f32,
@@ -1157,6 +1160,7 @@ impl Frame {
             inside: InsideInfo::default(),
             thumbnails: false,
             stripe: None,
+            apart: style::Rows::Plain,
             lane: String::new(),
             box_px: 16.,
             scale: 1.,
@@ -1309,6 +1313,7 @@ impl FileList {
             inside: view.find.as_ref().map(|find| find.inside.clone()).unwrap_or_default(),
             thumbnails,
             stripe,
+            apart: theme::rows(cx),
             lane: view.id.to_string(),
             // A row's picture: a quarter larger than its text.
             box_px: (f32::from(window.rem_size()) * 1.25).round(),

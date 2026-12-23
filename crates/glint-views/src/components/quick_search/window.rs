@@ -8,6 +8,7 @@
 //! [`core_bridge::post_to_ui`].
 
 use super::{QuickSearch, QuickSearchEvent};
+use crate::frame::Frame;
 use crate::kit::prelude::*;
 use crate::{core_bridge, interface_size, state};
 use glint_core::fsx::{Unreported, unreported};
@@ -148,12 +149,6 @@ fn make(cx: &mut App) -> Result<QuickWindow, MakeError> {
         })
         .map_err(|e| MakeError::Open(format!("{e:#}")))?
         .ok_or(MakeError::NoHandle)?;
-    // Windows 11's rounded corners, which a window without a title bar doesn't get by default. Older Windows refuses,
-    // and the corners stay square.
-    core_bridge::post_to_ui(move || {
-        unreported(hwnd.round_corners(), Unreported::Cosmetic);
-    });
-
     let subscription = cx.subscribe(&view, |_, event: &QuickSearchEvent, cx| {
         hide(cx);
         if let (QuickSearchEvent::Reveal { .. }, Some(hub)) = (event, cx.try_global::<Hub>().map(|h| h.0.clone())) {
@@ -189,6 +184,8 @@ pub(super) fn summon(cx: &mut App) {
     // window, so it comes before this window takes it.
     glint_core::dialogs::note_dialog();
     SHOWN.store(true, Ordering::SeqCst);
+    // A window without a title bar has square corners until it asks for others.
+    Frame::of(cx).give(hwnd);
     core_bridge::post_to_ui(move || show_now(hwnd));
     handle
         .update(cx, |_, window, cx| view.update(cx, |quick, cx| quick.shown(window, cx)))

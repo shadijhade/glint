@@ -4,10 +4,12 @@ use super::{
     AnyElement, App, ClickEvent, ColumnsView, Context, Div, DragMoveEvent, DropOver, ExternalPaths, FileEntry,
     FluentBuilder as _, FontWeight, IconName, InteractiveElement as _, IntoElement as _, KeyDownEvent, MouseButton,
     MouseDownEvent, NEXT_WIDTH, PARENT_WIDTH, ParentElement as _, Path, Range, Role, ScrollableElement as _,
-    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Which, Window, calm,
-    col, div, format_count, i18n, icon, into_text, isolate, rems, row_start, same_item, space, t, theme, uniform_list,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled, TestSupportExt as _, Which, Window, calm, col,
+    div, format_count, i18n, icon, into_text, isolate, rems, row_start, same_item, space, t, theme, uniform_list,
 };
 use crate::components::menus::tooltip_under;
+use crate::kit::{LineAt, edge_line};
+use crate::theme::{Region, region};
 
 impl ColumnsView {
     /// The rows `range` of a side column.
@@ -25,28 +27,38 @@ impl ColumnsView {
             .filter_map(|index| {
                 let entry = side.entry(index)?;
                 let under_cursor = has_keyboard && side.cursor == index;
-                Some(self.row(which, index, entry, under_cursor, &t, cx))
+                let current = which == Which::Parent && self.holds_the_tab(entry);
+                // What is marked with a whole color is made in the colors that go with that.
+                if current && theme::marks_are_solid(cx) {
+                    let row = region::on(Region::Mark, || {
+                        let t = theme::tokens(cx).clone();
+                        self.row(which, (index, entry), (under_cursor, current), &t, cx)
+                    });
+                    return Some(row.into_any_element());
+                }
+                Some(self.row(which, (index, entry), (under_cursor, current), &t, cx))
             })
             .collect()
+    }
+
+    /// Whether `entry` is the folder the tab shows.
+    fn holds_the_tab(&self, entry: &FileEntry) -> bool {
+        self.tab_location
+            .as_ref()
+            .is_some_and(|open| same_item(&entry.path, Path::new(&open.os_text())))
     }
 
     /// One row of a side column: the item's picture and name, and what clicking, pressing and hovering it do.
     fn row(
         &self,
         which: Which,
-        index: usize,
-        entry: &FileEntry,
-        under_cursor: bool,
+        (index, entry): (usize, &FileEntry),
+        (under_cursor, current): (bool, bool),
         t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let art_px = (theme::rem_size(cx) * 1.125).round();
         let rtl = i18n::is_rtl();
-        let current = which == Which::Parent
-            && self
-                .tab_location
-                .as_ref()
-                .is_some_and(|open| same_item(&entry.path, Path::new(&open.os_text())));
         let lit = self.drop_over == Some(DropOver::Row(which, index));
         let name = entry.name.clone();
         let label = match which {
@@ -58,7 +70,9 @@ impl ColumnsView {
             Which::Parent => ("columns-parent-row", index),
             Which::Next => ("columns-next-row", index),
         };
-        let glyph = crate::art::kind(glint_model::file_types::kind_of(entry), art_px, cx);
+        let kind = glint_model::file_types::kind_of(entry);
+        let glyph = crate::art::kind(kind, art_px, cx);
+        let here = theme::selected_mark(false, cx);
         let (accent, ring, primary, muted) = (t.accent, t.ring, t.primary, t.muted_foreground);
         row_start()
             .id(id)
@@ -84,10 +98,14 @@ impl ColumnsView {
             .cursor_pointer()
             .hover(move |style| style.bg(accent))
             .when(current, |row| {
-                row.bg(primary.opacity(0.15)).font_weight(FontWeight::MEDIUM)
+                row.bg(here.fill)
+                    .font_weight(FontWeight::MEDIUM)
+                    .children(here.line.map(|line| edge_line(line, LineAt::Start)))
             })
+            .when(current && !under_cursor, |row| row.border_color(here.edge))
             .when(lit, |row| row.bg(primary.opacity(0.3)).border_color(primary))
             .when(!entry.dir, |row| row.text_color(muted))
+            .when_some(theme::name_tone(kind, cx), Styled::text_color)
             .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                 let side = this.side_mut(which);
                 side.cursor = index;

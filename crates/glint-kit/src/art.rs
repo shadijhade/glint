@@ -1,26 +1,55 @@
-//! Glint's own pictures: a folder, a file's page, a place's emblem, and the light behind the window.
+//! Glint's own pictures: a folder, a file's page, a place's emblem, and what is behind the window and on it.
 //!
 //! Each is an SVG rasterized once at the exact pixel size it covers and cached, so a frame costs a lookup. Sizes are
 //! logical pixels; [`set_scale`] gives the device pixels per logical one.
 //!
-//! [`folder`], [`page`], [`page_with`] (a page with a picture on it), [`emblem()`] (the rail, tabs, This PC, the
-//! address bar and the preview pane), [`kind`] (a folder or a page by file kind) and [`aurora`] (the light under
-//! the window).
+//! [`folder`], [`page()`], [`page_with`] (a page with a picture on it), [`emblem()`] (the rail, tabs, This PC, the
+//! address bar and the preview pane) and [`kind`] (a folder or a page by file kind) are Glint's own drawings, or those of
+//! another look the person chose ([`Icons`](glint_model::style::Icons)), or drawings of their own ([`Drawings`]). [`Light`],
+//! [`scene()`], [`pattern()`], [`weather()`], [`stickers()`] and [`film()`] are what is behind the window, on it and over it.
 
 mod emblem;
+mod film;
+mod light;
+mod looks;
+mod motif;
+mod own;
+mod page;
+mod pattern;
+mod scene;
+mod stickers;
+mod strokes;
+mod tiled;
+mod weather;
 
 pub use emblem::{Emblem, drive_letter, is_system_drive};
+pub use film::film;
+pub use light::Light;
+pub use looks::dressed;
+pub use motif::{motif, sign_named, signs, sticker_names, turns, wide};
+pub use own::{Pose, fitted};
+pub use pattern::pattern;
+pub use scene::{banner, has_banner, scene, scene_swatch};
+pub use stickers::{put_sticker, sticker_box, stickers};
+pub use strokes::{Assets, path_for};
+pub use weather::{tints, weather};
 
 use crate::kit::IconName;
 use crate::theme;
 use glint_model::cut::Cut;
 use glint_model::file_types::{Icon as KindIcon, Kind};
 use glint_model::num::{nearest_f32, saturating_u8, saturating_u16};
+use glint_model::style::{Drawings, Motif};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, DevicePixels, Div, Hsla, ObjectFit, Pixels, RenderImage, Rgba, Size, SvgSize, div, img, px, size};
+use gpui_kit::{
+    App, DevicePixels, Div, Hsla, ObjectFit, Pixels, RenderImage, Rgba, Size, SvgRenderer, SvgSize, div, img, px, size,
+};
+use looks::Look;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::hash::Hash;
 use std::sync::Arc;
+use std::thread::LocalKey;
 
 /// Which drawing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -39,13 +68,14 @@ enum Shape {
     },
 }
 
-/// One picture: the drawing, how many device pixels square, its color, its glyph.
+/// One picture: the drawing, how many device pixels square, its color, its glyph, and the look it is drawn in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct Key {
     shape: Shape,
     device: u16,
     rgb: [u8; 3],
     mark: Option<IconName>,
+    look: Look,
 }
 
 /// What the cache holds for a key.
@@ -68,8 +98,23 @@ struct Kept {
     image: Option<Arc<RenderImage>>,
 }
 
-struct MadeCache {
-    entries: HashMap<Key, Kept>,
+/// What a picture is kept by.
+trait Named: Copy + Eq + Hash {
+    /// The BGRA bytes the picture takes.
+    fn bytes(self) -> usize;
+}
+
+impl Named for Key {
+    fn bytes(self) -> usize {
+        let side = usize::from(self.device);
+        side.saturating_mul(side).saturating_mul(4)
+    }
+}
+
+/// The pictures of one sort that were made, as many as fit in `budget` bytes.
+struct MadeCache<K = Key> {
+    entries: HashMap<K, Kept>,
+    budget: usize,
     /// The sum of the entries' bytes.
     bytes: usize,
     tick: u64,
@@ -78,15 +123,27 @@ struct MadeCache {
 
 impl MadeCache {
     fn new() -> Self {
+        Self::within(BYTES_KEPT)
+    }
+}
+
+impl<K: Named> MadeCache<K> {
+    fn within(budget: usize) -> Self {
         Self {
             entries: HashMap::new(),
+            budget,
             bytes: 0,
             tick: 0,
             frame: 0,
         }
     }
 
-    fn get(&mut self, key: Key) -> Held {
+    /// Whether it holds no more than it may.
+    fn fits(&self) -> bool {
+        self.bytes <= self.budget && self.entries.len() <= MOST_KEPT
+    }
+
+    fn get(&mut self, key: K) -> Held {
         let Some(entry) = self.entries.get_mut(&key) else {
             return Held::Nothing;
         };
@@ -96,9 +153,22 @@ impl MadeCache {
         entry.image.clone().map_or(Held::Undrawable, Held::Picture)
     }
 
-    fn insert(&mut self, key: Key, image: Option<Arc<RenderImage>>, evicted: &mut Vec<Arc<RenderImage>>) {
+    /// The picture that was used last of those whose names `are` what is looked for.
+    fn last(&mut self, are: impl Fn(K) -> bool) -> Option<(K, Arc<RenderImage>)> {
+        let among = self
+            .entries
+            .iter()
+            .filter(|(key, kept)| kept.image.is_some() && are(**key));
+        let key = among.max_by_key(|(_, kept)| kept.tick).map(|(&key, _)| key)?;
+        match self.get(key) {
+            Held::Picture(picture) => Some((key, picture)),
+            Held::Nothing | Held::Undrawable => None,
+        }
+    }
+
+    fn insert(&mut self, key: K, image: Option<Arc<RenderImage>>, evicted: &mut Vec<Arc<RenderImage>>) {
         self.tick += 1;
-        let bytes = if image.is_some() { picture_bytes(key.device) } else { 0 };
+        let bytes = if image.is_some() { key.bytes() } else { 0 };
         let kept = Kept {
             tick: self.tick,
             frame: self.frame,
@@ -118,12 +188,12 @@ impl MadeCache {
     /// first, until the store is within its byte and entry budgets.
     fn begin_frame(&mut self, evicted: &mut Vec<Arc<RenderImage>>) {
         self.frame += 1;
-        if self.bytes <= BYTES_KEPT && self.entries.len() <= MOST_KEPT {
+        if self.fits() {
             return;
         }
         // A picture used in the frame that just ended, or the one before, may still be on screen.
         let pinned = self.frame - 1;
-        let mut order: Vec<(u64, Key)> = self
+        let mut order: Vec<(u64, K)> = self
             .entries
             .iter()
             .filter(|(_, kept)| kept.frame < pinned)
@@ -131,7 +201,7 @@ impl MadeCache {
             .collect();
         order.sort_unstable_by_key(|&(tick, _)| tick);
         for (_, key) in order {
-            if self.bytes <= BYTES_KEPT && self.entries.len() <= MOST_KEPT {
+            if self.fits() {
                 break;
             }
             if let Some(kept) = self.entries.remove(&key) {
@@ -144,12 +214,6 @@ impl MadeCache {
     }
 }
 
-/// The BGRA bytes a square picture at `device` pixels takes.
-fn picture_bytes(device: u16) -> usize {
-    let side = usize::from(device);
-    side.saturating_mul(side).saturating_mul(4)
-}
-
 thread_local! {
     /// Device pixels in a logical one, as the window last said.
     static SCALE: Cell<f32> = const { Cell::new(1.) };
@@ -159,8 +223,6 @@ thread_local! {
     static EVICTED: RefCell<Vec<Arc<RenderImage>>> = const { RefCell::new(Vec::new()) };
     /// The icon set's glyphs as the inside of their SVGs.
     static GLYPHS: RefCell<HashMap<IconName, Option<Arc<str>>>> = RefCell::new(HashMap::new());
-    /// The window's light, by color, theme and direction.
-    static LIGHTS: RefCell<HashMap<(u16, bool, bool), Arc<RenderImage>>> = RefCell::new(HashMap::new());
 }
 
 /// Returns evicted `RenderImage`s so the window can release their GPU atlas tiles with
@@ -171,6 +233,11 @@ pub fn take_evicted() -> Vec<Arc<RenderImage>> {
     EVICTED.with(|evicted| {
         let mut evicted = evicted.borrow_mut();
         MADE.with(|made| made.borrow_mut().begin_frame(&mut evicted));
+        light::begin_frame(&mut evicted);
+        pattern::begin_frame(&mut evicted);
+        film::begin_frame(&mut evicted);
+        scene::begin_frame(&mut evicted);
+        own::begin_frame(&mut evicted);
         std::mem::take(&mut *evicted)
     })
 }
@@ -347,25 +414,42 @@ fn picture(key: Key, color: Hsla, cx: &App) -> Option<Arc<RenderImage>> {
         Held::Undrawable => return None,
         Held::Nothing => {}
     }
-    let inside = key.mark.and_then(|mark| glyph(mark, cx));
-    let svg = match key.shape {
-        Shape::Folder => folder_svg(key.device, color, inside.as_deref()),
-        Shape::FolderBack => folder_back_svg(key.device, color),
-        Shape::FolderFront => folder_front_svg(key.device, color),
-        Shape::Page => page_svg(key.device, color, inside.as_deref()),
-        Shape::Emblem { emblem, dark, active } => emblem::svg(key.device, emblem, color, dark, active),
-    };
-    let renderer = cx.svg_renderer();
-    let side = DevicePixels(i32::from(key.device));
-    let drawn = renderer
-        .parse_svg(svg.as_bytes())
-        .and_then(|parsed| renderer.render_parsed(&parsed, SvgSize::ExactSize(size(side, side))))
-        .ok();
+    let svg = looks::svg(&key, cx).unwrap_or_else(|| {
+        let inside = key.mark.and_then(|mark| glyph(mark, cx));
+        match key.shape {
+            Shape::Folder => folder_svg(key.device, color, inside.as_deref()),
+            Shape::FolderBack => folder_back_svg(key.device, color),
+            Shape::FolderFront => folder_front_svg(key.device, color),
+            Shape::Page => page_svg(key.device, color, inside.as_deref()),
+            Shape::Emblem { emblem, dark, active } => emblem::svg(key.device, emblem, color, dark, active),
+        }
+    });
+    let drawn = rasterized(&svg, (key.device, key.device), &cx.svg_renderer());
+    keep(&MADE, key, drawn.clone());
+    drawn
+}
+
+/// The picture of `svg` at exactly `sides` device pixels, across and down. None if it can't be drawn.
+fn rasterized(svg: &str, sides: (u16, u16), renderer: &SvgRenderer) -> Option<Arc<RenderImage>> {
+    let sides = size(DevicePixels(i32::from(sides.0)), DevicePixels(i32::from(sides.1)));
+    let parsed = renderer.parse_svg(svg.as_bytes()).ok()?;
+    renderer.render_parsed(&parsed, SvgSize::ExactSize(sides)).ok()
+}
+
+/// A picture `wide` across and `high` down of the pixels `at` gives for each column and row: blue, green, red, and how
+/// opaque.
+fn dotted(wide: u32, high: u32, mut at: impl FnMut(u32, u32) -> [u8; 4]) -> Arc<RenderImage> {
+    let buffer = image::RgbaImage::from_fn(wide, high, |col, row| image::Rgba(at(col, row)));
+    Arc::new(RenderImage::new(vec![image::Frame::new(buffer)]))
+}
+
+/// Keeps `made` in the store of its sort, or that it can't be made. What it takes the place of leaves the GPU with the next
+/// frame.
+fn keep<K: Named>(store: &'static LocalKey<RefCell<MadeCache<K>>>, key: K, made: Option<Arc<RenderImage>>) {
     EVICTED.with(|evicted| {
         let mut evicted = evicted.borrow_mut();
-        MADE.with(|made| made.borrow_mut().insert(key, drawn.clone(), &mut evicted));
+        store.with(|store| store.borrow_mut().insert(key, made, &mut evicted));
     });
-    drawn
 }
 
 /// The picture of `shape` for a square `across` wide on this screen; none if it couldn't be drawn.
@@ -378,6 +462,7 @@ fn drawn(shape: Shape, across: Pixels, color: Hsla, mark: Option<IconName>, cx: 
         device,
         rgb: rgb_of(color),
         mark,
+        look: Look::now(cx),
     };
     picture(key, color, cx)
 }
@@ -392,10 +477,37 @@ fn shown(shape: Shape, across: Pixels, color: Hsla, mark: Option<IconName>, spar
 }
 
 /// A folder, `across` wide, in `color` (the theme's folder color, or a known folder's own), with `mark` pressed
-/// into its front when it is big enough to read.
+/// into its front when it is big enough to read. One with none has the sign that was chosen for folders.
 pub fn folder(across: Pixels, color: Hsla, mark: Option<IconName>, cx: &App) -> Div {
+    folder_named(&[Drawings::FOLDER], across, color, mark, cx)
+}
+
+/// [`folder`], in the theme's own drawing for the first of `names` it has one for.
+fn folder_named(names: &[&str], across: Pixels, color: Hsla, mark: Option<IconName>, cx: &App) -> Div {
     let mark = mark.filter(|_| across >= px(28.));
-    shown(Shape::Folder, across, color, mark, IconName::Folder, cx)
+    let own = looks::own(names, cx).and_then(|drawing| fitted(&drawing, across, color, mark, cx));
+    if let Some(own) = own {
+        return own;
+    }
+    let plain = |mark| shown(Shape::Folder, across, color, mark, IconName::Folder, cx);
+    if mark.is_some() || across < px(28.) {
+        return plain(mark);
+    }
+    match looks::sign(cx) {
+        None => plain(None),
+        Some(Motif::Sign(name)) => plain(sign_named(&name)),
+        Some(sign) => {
+            let (folder, unit) = (plain(None), across / 48.);
+            let Some((sign, room)) = motif(&sign, unit * 16., Pose::UPRIGHT, gpui_kit::white(), cx) else {
+                return folder;
+            };
+            let on_its_front = div()
+                .absolute()
+                .left(unit * 24. - room.width / 2.)
+                .top(unit * 28.6 - room.height / 2.);
+            folder.relative().child(on_its_front.child(sign))
+        }
+    }
 }
 
 /// Where an open folder's pocket begins and ends, and where a closed one's begins, from the top. These and the numbers
@@ -411,16 +523,28 @@ const PAGE_FOOT: f32 = 45.;
 const SIGN: (f32, f32) = (24., 29.);
 const SIGN_ACROSS: f32 = 19.;
 
+/// The room round the theme's own drawing of a folder, or of a file, where it has one.
+fn own_margins(folder: bool, cx: &App) -> Option<own::Margins> {
+    let name = if folder { Drawings::FOLDER } else { Drawings::FILE };
+    looks::own(&[name], cx).map(|drawing| own::margins(&drawing, cx))
+}
+
 /// How much of a picture's square is empty under a folder, or under a file's page: 0 for nothing, 1 for all of it.
 #[must_use]
-pub fn under(folder: bool) -> f32 {
+pub fn under(folder: bool, cx: &App) -> f32 {
+    own_margins(folder, cx).map_or_else(|| under_glints(folder), |own| own.foot)
+}
+
+/// [`under`] for Glint's own folder and page.
+const fn under_glints(folder: bool) -> f32 {
     1. - if folder { POCKET_FOOT } else { PAGE_FOOT } / 48.
 }
 
 /// How much of a picture's square is empty at either side of a folder, or of a file's page, as [`under`] says it.
 #[must_use]
-pub fn beside(folder: bool) -> f32 {
-    if folder { 4. / 48. } else { 8. / 48. }
+pub fn beside(folder: bool, cx: &App) -> f32 {
+    let side = if folder { 4. / 48. } else { 8. / 48. };
+    own_margins(folder, cx).map_or(side, |own| own.side)
 }
 
 /// How far what is behind something reaches under it. No further, since one picture shows through another on a tile that
@@ -468,11 +592,11 @@ impl Print {
     }
 
     /// The print on its white paper, standing at `stand` once it is all the way out and drawn down to `foot`, where
-    /// what is in front of it begins.
-    fn card(&self, stand: Stand, foot: f32, unit: Pixels, cx: &App) -> Div {
+    /// what is in front of it begins. It is seen down to `seen_to`.
+    fn card(&self, stand: Stand, foot: f32, seen_to: f32, unit: Pixels, cx: &App) -> Div {
         let Stand { x, y, w } = stand;
         // What is seen of the picture inside the paper's edge, once it is out.
-        let (room, seen) = (w - 2. * PRINT_EDGE, POCKET - y - PRINT_EDGE);
+        let (room, seen) = (w - 2. * PRINT_EDGE, seen_to - y - PRINT_EDGE);
         let pixels = self.image.size(0);
         let (wide, high) = (nearest_f32(pixels.width.0.max(1)), nearest_f32(pixels.height.0.max(1)));
         let scale = (room / wide).max(seen / high);
@@ -490,7 +614,7 @@ impl Print {
             .top(unit * top)
             .w(unit * w)
             .h(unit * (foot - top).max(0.))
-            .rounded_t(unit * PRINT_CORNER)
+            .rounded_t(unit * print_corner(cx))
             .bg(gpui_kit::white())
             .shadow(theme::elevation::raised(cx))
             .child(
@@ -506,9 +630,23 @@ impl Print {
     }
 }
 
+/// How round the corners of a print are, beside the drawings that are on.
+fn print_corner(cx: &App) -> f32 {
+    if Look::now(cx).is_sharp() { 0. } else { PRINT_CORNER }
+}
+
+/// Whether the theme has a drawing of its own for folders.
+pub fn has_own_folder(cx: &App) -> bool {
+    looks::own(&[Drawings::FOLDER], cx).is_some()
+}
+
 /// A folder `across` wide, in `color`, open, with one print standing in its pocket or two. The pocket opens as the
-/// print in `front` comes out.
+/// print in `front` comes out. Where the pocket of a theme's own drawing is isn't known: that is shown as it is.
 pub fn folder_holding(across: Pixels, color: Hsla, front: &Print, behind: Option<&Print>, cx: &App) -> Div {
+    if has_own_folder(cx) {
+        return folder(across, color, None, cx);
+    }
+    let unit = across / 48.;
     let layers = (
         drawn(Shape::FolderBack, across, color, None, cx),
         drawn(Shape::FolderFront, across, color, None, cx),
@@ -516,7 +654,6 @@ pub fn folder_holding(across: Pixels, color: Hsla, front: &Print, behind: Option
     let (Some(back), Some(pocket)) = layers else {
         return folder(across, color, None, cx);
     };
-    let unit = across / 48.;
     let layer = |image: Arc<RenderImage>| img(image).absolute().left_0().w(across).object_fit(ObjectFit::Fill);
     // The pocket sinks from where a closed folder has it: until then its picture is stretched, up from its foot.
     let opens_at = CLOSED_POCKET + (POCKET - CLOSED_POCKET) * theme::motion::enter(front.out);
@@ -536,10 +673,10 @@ pub fn folder_holding(across: Pixels, color: Hsla, front: &Print, behind: Option
             let shade = div().absolute().inset_0().bg(gpui_kit::black().opacity(0.14));
             let foot = stand.y + front.sunk() + PRINT_CORNER + LAP;
             print
-                .card(BEHIND, foot.min(opens_at + LAP), unit, cx)
-                .child(shade.rounded_t(unit * PRINT_CORNER))
+                .card(BEHIND, foot.min(opens_at + LAP), POCKET, unit, cx)
+                .child(shade.rounded_t(unit * print_corner(cx)))
         }))
-        .child(front.card(stand, opens_at + LAP, unit, cx))
+        .child(front.card(stand, opens_at + LAP, POCKET, unit, cx))
         .child(
             layer(pocket)
                 .top(unit * (POCKET_FOOT * (1. - stretch)))
@@ -549,26 +686,39 @@ pub fn folder_holding(across: Pixels, color: Hsla, front: &Print, behind: Option
 
 /// A file: a page in `color` with the corner turned down and `mark` on it.
 pub fn page(across: Pixels, color: Hsla, mark: Option<IconName>, cx: &App) -> Div {
-    shown(Shape::Page, across, color, mark, IconName::File, cx)
+    page_named(&[Drawings::FILE], across, color, mark, cx)
+}
+
+/// [`page()`], in the theme's own drawing for the first of `names` it has one for.
+fn page_named(names: &[&str], across: Pixels, color: Hsla, mark: Option<IconName>, cx: &App) -> Div {
+    let own = looks::own(names, cx).and_then(|drawing| fitted(&drawing, across, color, mark, cx));
+    own.unwrap_or_else(|| shown(Shape::Page, across, color, mark, IconName::File, cx))
 }
 
 /// A file's page with `image` on it, drawn at `size`, in the place of a sign.
 pub fn page_with(across: Pixels, color: Hsla, image: Arc<RenderImage>, size: Size<Pixels>, cx: &App) -> Div {
     let unit = across / 48.;
-    let (x, y) = SIGN;
-    page(across, color, None, cx).relative().child(
-        img(image)
-            .absolute()
-            .left(unit * x - size.width / 2.)
-            .top(unit * y - size.height / 2.)
-            .w(size.width)
-            .h(size.height),
-    )
+    let (x, y) = Look::now(cx).sign();
+    page_named(&["file-app", Drawings::FILE], across, color, None, cx)
+        .relative()
+        .child(
+            img(image)
+                .absolute()
+                .left(unit * x - size.width / 2.)
+                .top(unit * y - size.height / 2.)
+                .w(size.width)
+                .h(size.height),
+        )
 }
 
 /// A place or hardware emblem, `across` wide, in `color` (a jewel highlight at rest; waking into a tinted metallic
 /// body when `active`).
 pub fn emblem(emblem: Emblem, across: Pixels, color: Hsla, active: bool, cx: &App) -> Div {
+    let own = looks::own(&[emblem.drawing(), Drawings::PLACE], cx);
+    let sign = Some(emblem.fallback_icon());
+    if let Some(own) = own.and_then(|drawing| fitted(&drawing, across, color, sign, cx)) {
+        return own;
+    }
     let dark = theme::tokens(cx).dark;
     shown(
         Shape::Emblem { emblem, dark, active },
@@ -609,81 +759,18 @@ pub fn kind_mark(icon: KindIcon) -> Option<IconName> {
 /// A known folder's picture (Documents, Pictures…): the folder in the place's own color, its sign on it.
 pub fn known_folder(id: glint_model::paths::KnownId, across: Pixels, cx: &App) -> Div {
     let tone = theme::place_tone(theme::Place::Known(id), cx);
-    folder(across, tone, Some(crate::kit::known_icon(id)), cx)
+    let names = [Drawings::of_place(id), Drawings::FOLDER];
+    folder_named(&names, across, tone, Some(crate::kit::known_icon(id)), cx)
 }
 
 /// A kind of file's picture: the folder, or the kind's page.
 pub fn kind(kind: &Kind, across: Pixels, cx: &App) -> Div {
     let tone = theme::kind_tone(kind, cx);
     if kind.icon == KindIcon::Folder {
-        folder(across, tone.color, None, cx)
-    } else {
-        page(across, tone.color, kind_mark(kind.icon), cx)
+        return folder(across, tone.color, None, cx);
     }
-}
-
-/// The light's picture is this many pixels; the window stretches it over itself (it is all soft slopes).
-const LIGHT_W_PX: u32 = 144;
-const LIGHT_H_PX: u32 = 90;
-const LIGHT_W: usize = LIGHT_W_PX as usize;
-const LIGHT_H: usize = LIGHT_H_PX as usize;
-
-/// How strong the light is where it is strongest: at the top of the window, at its start edge.
-const LIGHT_IN_THE_DARK: f32 = 0.16;
-const LIGHT_IN_THE_LIGHT: f32 = 0.16;
-/// How much of that the far end of the top edge still has.
-const LIGHT_AT_THE_END: f32 = 0.28;
-/// How far down the window the light has fallen to about a third (of the window's height), and how far along the
-/// top it has (of its width).
-const LIGHT_FALLS_IN: f32 = 0.33;
-const LIGHT_REACHES: f32 = 0.44;
-
-/// How much of the light is left at (`x`, `y`), each 0..1: from the start edge to the end, and from the top down.
-/// It is a wash, not a lamp: fullest along the top, more of it over the rail, and gone well before the foot of the
-/// window, so it ends inside the window on every side but the one it comes from.
-fn lit(x: f32, y: f32) -> f32 {
-    let down = (-(y / LIGHT_FALLS_IN).powi(2)).exp();
-    let along = LIGHT_AT_THE_END + (1. - LIGHT_AT_THE_END) * (-(x / LIGHT_REACHES).powi(2)).exp();
-    down * along
-}
-
-/// The light behind the window for a place whose color has `hue` (0..1): a wash of that one color from the top of
-/// the window, fullest over the rail, see-through everywhere else. `rtl` mirrors it, so it stays over the rail.
-#[must_use]
-pub fn aurora(hue: f32, dark: bool, rtl: bool) -> Arc<RenderImage> {
-    // Hues a few degrees apart share a picture.
-    let step = saturating_u16((hue.rem_euclid(1.) * 120.).round()) % 120;
-    if let Some(kept) = LIGHTS.with(|lights| lights.borrow().get(&(step, dark, rtl)).cloned()) {
-        return kept;
-    }
-    let color = Rgba::from(Hsla {
-        h: f32::from(step) / 120.,
-        s: 0.78,
-        l: if dark { 0.60 } else { 0.62 },
-        a: 1.,
-    });
-    let strong = if dark { LIGHT_IN_THE_DARK } else { LIGHT_IN_THE_LIGHT };
-    // One color all over (straight alpha: where the light is gone the color is still its own, so the stretch
-    // never mixes in a darker one); only how much of it there is changes.
-    let (blue, green, red) = (byte(color.b), byte(color.g), byte(color.r));
-    let mut bgra = Vec::with_capacity(LIGHT_W * LIGHT_H * 4);
-    for row in 0..LIGHT_H {
-        let y = (nearest_f32(row) + 0.5) / nearest_f32(LIGHT_H);
-        for col in 0..LIGHT_W {
-            let across = (nearest_f32(col) + 0.5) / nearest_f32(LIGHT_W);
-            let x = if rtl { 1. - across } else { across };
-            bgra.extend_from_slice(&[blue, green, red, byte(strong * lit(x, y))]);
-        }
-    }
-    let image = image::RgbaImage::from_raw(LIGHT_W_PX, LIGHT_H_PX, bgra).map_or_else(
-        || {
-            // The buffer is exactly width x height x 4 bytes, so this isn't reached; an empty picture if it were.
-            Arc::new(RenderImage::new(vec![image::Frame::new(image::RgbaImage::new(1, 1))]))
-        },
-        |buffer| Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])),
-    );
-    LIGHTS.with(|lights| lights.borrow_mut().insert((step, dark, rtl), image.clone()));
-    image
+    let names = [Drawings::of_kind(kind.icon).unwrap_or(Drawings::FILE), Drawings::FILE];
+    page_named(&names, across, tone.color, kind_mark(kind.icon), cx)
 }
 
 #[cfg(test)]
@@ -698,6 +785,7 @@ mod tests {
             device,
             rgb: [r, g, b],
             mark: None,
+            look: Look::default(),
         }
     }
 
@@ -843,37 +931,6 @@ mod tests {
         assert!(lit.starts_with("<svg") && lit.ends_with("</svg>") && lit != rest);
     }
 
-    #[test]
-    fn the_light_is_a_wash_from_the_top_that_ends_inside_the_window() {
-        for (dark, rtl) in [(true, false), (false, false), (true, true)] {
-            let image = aurora(0.9, dark, rtl);
-            let bytes = image.as_bytes(0).expect("one frame");
-            let alpha = |col: usize, row: usize| bytes[(row * LIGHT_W + col) * 4 + 3];
-            let (start, end) = if rtl { (LIGHT_W - 1, 0) } else { (0, LIGHT_W - 1) };
-            // Fullest at the top of the start edge (over the rail), and quiet even there.
-            let most = alpha(start, 0);
-            assert!((30..=64).contains(&most), "{dark} {rtl}: {most}");
-            assert!(
-                (0..LIGHT_H).all(|row| (0..LIGHT_W).all(|col| alpha(col, row) <= most)),
-                "{dark} {rtl}"
-            );
-            // Less of it along the top, but the whole bar has some.
-            assert!(alpha(end, 0) > 0 && alpha(end, 0) < most / 2, "{dark} {rtl}");
-            // It falls away going down, and the foot of the window has none: nothing of it ends at the frame
-            // there, or at the sides below the middle.
-            assert!(alpha(start, LIGHT_H / 4) < most && alpha(start, LIGHT_H / 2) < most / 4);
-            assert!((0..LIGHT_W).all(|col| alpha(col, LIGHT_H - 1) == 0), "{dark} {rtl}");
-            // One color all over, the place's own: what changes is how much of it there is.
-            let color = |col: usize, row: usize| {
-                let at = (row * LIGHT_W + col) * 4;
-                [bytes[at], bytes[at + 1], bytes[at + 2]]
-            };
-            assert_eq!(color(start, 0), color(LIGHT_W / 2, LIGHT_H - 1));
-        }
-        // The same place asks for the same picture.
-        assert!(Arc::ptr_eq(&aurora(0.9, true, false), &aurora(0.9, true, false)));
-    }
-
     #[gpui_kit::test]
     fn a_picture_is_drawn_once_at_the_pixels_it_covers(cx: &mut gpui_kit::TestAppContext) {
         let _guard = crate::testing::lock();
@@ -893,6 +950,7 @@ mod tests {
                     device: 30,
                     rgb: rgb_of(amber),
                     mark: None,
+                    look: Look::default(),
                 };
                 let first = picture(key, amber, cx).expect("it draws");
                 let size = first.size(0);
@@ -904,46 +962,13 @@ mod tests {
                 assert_eq!(alpha(15, 15), 255, "{shape:?}: the middle is solid");
                 if let Shape::Folder | Shape::Page = shape {
                     let empty = nearest_f32((0..30).rev().take_while(|row| alpha(15, *row) == 0).count());
-                    let under = under(shape == Shape::Folder) * 30.;
+                    let under = under_glints(shape == Shape::Folder) * 30.;
                     assert!((empty - under).abs() < 1., "{shape:?}: {empty} rows, not {under}");
                 }
                 let again = picture(key, amber, cx).expect("kept");
                 assert!(Arc::ptr_eq(&first, &again), "{shape:?}: made once");
             }
         });
-    }
-
-    /// Writes the lights for a few places as pictures to look at: `GLINT_ART_DUMP=<folder> cargo test -p glint-kit
-    /// --lib dump_the_lights -- --ignored`. Each is a binary PPM, the light over the chrome it is drawn on.
-    #[test]
-    #[ignore = "writes pictures for a person to look at"]
-    fn dump_the_lights() {
-        let Ok(folder) = std::env::var("GLINT_ART_DUMP") else {
-            return;
-        };
-        for (name, hue) in [
-            ("pink", 330.),
-            ("blue", 217.),
-            ("emerald", 160.),
-            ("amber", 38.),
-            ("violet", 258.),
-        ] {
-            for dark in [true, false] {
-                let image = aurora(hue / 360., dark, false);
-                let bytes = image.as_bytes(0).expect("one frame");
-                let under: [f32; 3] = if dark { [18., 18., 20.] } else { [243., 243., 245.] };
-                let mut out = format!("P6\n{LIGHT_W} {LIGHT_H}\n255\n").into_bytes();
-                for pixel in bytes.as_chunks::<4>().0 {
-                    let alpha = f32::from(pixel[3]) / 255.;
-                    for channel in [2, 1, 0] {
-                        let mixed = f32::from(pixel[channel]) * alpha + under[2 - channel] * (1. - alpha);
-                        out.push(saturating_u8(mixed.round()));
-                    }
-                }
-                let file = format!("{folder}/light-{name}-{}.ppm", if dark { "dark" } else { "light" });
-                std::fs::write(file, out).expect("the folder exists");
-            }
-        }
     }
 
     #[test]
@@ -1008,6 +1033,7 @@ mod tests {
                             device: 24,
                             rgb: rgb_of(tone),
                             mark: None,
+                            look: Look::default(),
                         };
                         let image = picture(key, tone, cx).expect("emblem parses and renders");
                         let size = image.size(0);
@@ -1035,6 +1061,7 @@ mod tests {
                     device: 22,
                     rgb: rgb_of(tone),
                     mark: None,
+                    look: Look::default(),
                 };
                 assert!(picture(key, tone, cx).is_some(), "drive letter {ch}");
             }
@@ -1149,6 +1176,7 @@ mod tests {
                             device: dev,
                             rgb: rgb_of(tone),
                             mark: None,
+                            look: Look::default(),
                         };
                         let rendered = picture(key, tone, cx).expect("emblem renders");
                         let bytes = rendered.as_bytes(0).expect("frame");

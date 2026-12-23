@@ -16,16 +16,21 @@
 use crate::components::menus::{Entry, Node};
 use crate::components::mosaic::Carried;
 use crate::components::mosaic::miniature::as_icon;
+use crate::components::pane_head::SheetTop;
 use crate::components::peek_card::PeekHost;
+use crate::components::places::KnownPlace;
 use crate::components::sidebar;
 use crate::components::this_pc::drive_title;
 use crate::explorer::{self, DriveKind, Explorer, Tab, TabId, TabSet};
+use crate::kit::joined::JoinedTabs;
 use crate::kit::prelude::*;
 use crate::platform::secondary;
-use crate::{i18n, persistence, t, theme};
+use crate::theme::Tokens;
+use crate::{i18n, persistence, state, t, theme};
 use glint_model::location::{Location, Place};
 use glint_model::mosaic::{Mosaic, Side};
 use glint_model::paths::is_shadow_path;
+use glint_model::style::TabsAt;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -35,11 +40,14 @@ use std::time::Duration;
 /// How long files held over a tab that isn't showing wait before it opens (450 ms).
 const SPRING_DELAY: Duration = Duration::from_millis(450);
 /// A tab's height: 30 px at the usual size, as a place's row under it.
-const TAB_HEIGHT: Rems = rems(1.875);
+const TAB_HEIGHT: theme::size::Row = theme::size::Row::of(1.875);
 /// How many tabs a pane's list shows before it scrolls.
 const MOST_SHOWN: f32 = 8.;
 /// The height of the line over a list, that says whose it is (28 px).
 const HEADER_HEIGHT: Rems = rems(1.75);
+/// How wide a tab in a row is while there is room, and the least it is made before the row scrolls.
+const TAB_WIDTH: Rems = rems(12.5);
+const TAB_WIDTH_LEAST: Rems = rems(6.5);
 /// The room between one pane's part and the next one's.
 const BETWEEN: Rems = rems(0.25);
 
@@ -510,6 +518,16 @@ fn slot_at(y: Pixels, tabs: &[Bounds<Pixels>]) -> usize {
         .unwrap_or(tabs.len())
 }
 
+/// [`slot_at`] for tabs in a row, dropped at `x`. The row runs from the right when it is `mirrored`; `tabs` are in
+/// their own order either way.
+fn slot_along(x: Pixels, tabs: &[Bounds<Pixels>], mirrored: bool) -> usize {
+    let before = |b: &Bounds<Pixels>| {
+        let middle = b.origin.x + b.size.width / 2.;
+        if mirrored { x > middle } else { x < middle }
+    };
+    tabs.iter().position(before).unwrap_or(tabs.len())
+}
+
 /// The open tabs: a list, and dual-pane view's second one, each with its `+` button and, in dual-pane view, its pane menu
 /// button.
 pub struct TabStrip {
@@ -545,6 +563,14 @@ pub struct TabStrip {
     /// How tall the second pane's part was when last drawn, the room over it included: given up on the way
     /// once that pane has closed.
     beside: Rems,
+    /// The tabs are in a row over the files, and not in a list in the rail.
+    across: bool,
+    /// Where the tabs are that are a part of the sheet under them.
+    joined: JoinedTabs,
+    /// What each list's shown tab goes on with where it is one of those.
+    under: Vec<SheetTop>,
+    /// The places the shown folders are in.
+    places: [KnownPlace; 2],
     _subscriptions: Vec<Subscription>,
 }
 
@@ -574,6 +600,10 @@ impl TabStrip {
             close_focus: HashMap::new(),
             peek,
             beside: rems(0.),
+            across: is_across(cx),
+            joined: JoinedTabs::default(),
+            under: Vec::new(),
+            places: Default::default(),
             _subscriptions: subscriptions,
         }
     }
@@ -826,9 +856,7 @@ impl TabStrip {
     /// Pane `pane` is carried over the rail at `at`, or somewhere else: the gap it would have is marked.
     fn pane_over(&mut self, pane: usize, at: Option<Point<Pixels>>, cx: &mut Context<Self>) {
         let slot = at.zip(self.list_taking(pane, cx)).and_then(|(at, (list, count))| {
-            let scroll = self.scrolls.get(list)?;
-            let tabs: Vec<Bounds<Pixels>> = (0..count).filter_map(|i| scroll.bounds_for_item(i)).collect();
-            let index = slot_at(at.y - scroll.offset().y, &tabs);
+            let index = gap_at(self.across, at, count, self.scrolls.get(list)?);
             Some(Slot { list, index })
         });
         if self.slot != slot {
@@ -870,8 +898,12 @@ impl TabStrip {
             return;
         };
         let viewport = Bounds::new(point(px(0.), px(0.)), window.viewport_size());
-        // The list runs down the rail: pulled sideways is pulled out of it.
-        let away = (position.x - from.x).abs();
+        // The list runs down the rail: pulled sideways is pulled out of it. Out of a row it is up or down.
+        let away = if self.across {
+            (position.y - from.y).abs()
+        } else {
+            (position.x - from.x).abs()
+        };
         match tear_off_for(viewport.contains(&position), away) {
             TearOff::No => {}
             TearOff::Now => self.tear_off(id, position, window, cx),
@@ -958,11 +990,82 @@ impl TabStrip {
     }
 }
 
+/// Whether Settings has the tabs in a row over the files.
+fn is_across(cx: &App) -> bool {
+    state::settings(cx).style.tabs.are_over_files()
+}
+
+/// Whether the tab shown is a part of the sheet under the row, as the tab of a paper folder is.
+fn is_joined(cx: &App) -> bool {
+    state::settings(cx).style.tabs == TabsAt::Folder
+}
+
+/// Which of a list's children tab `i` of `count` is. A row that is read from the right has its tabs the other way round,
+/// so that it scrolls as a row from the left does.
+fn child_of(across: bool, i: usize, count: usize) -> usize {
+    if across && i18n::is_rtl() {
+        count.saturating_sub(i + 1)
+    } else {
+        i
+    }
+}
+
+/// The gap of a list of `count` tabs, scrolled as `scroll` is, that `at` is over.
+fn gap_at(across: bool, at: Point<Pixels>, count: usize, scroll: &ScrollHandle) -> usize {
+    let tabs: Vec<Bounds<Pixels>> = (0..count)
+        .filter_map(|i| scroll.bounds_for_item(child_of(across, i, count)))
+        .collect();
+    // These are the tabs' bounds with the list at its start: the pointer's place is found there too.
+    let at = at - scroll.offset();
+    if across {
+        slot_along(at.x, &tabs, i18n::is_rtl())
+    } else {
+        slot_at(at.y, &tabs)
+    }
+}
+
+impl TabStrip {
+    /// Where the tabs are that are a part of the sheet under them, as they are drawn. None where no tab is.
+    #[must_use]
+    pub fn joined(&self, cx: &App) -> Option<JoinedTabs> {
+        is_joined(cx).then(|| self.joined.clone())
+    }
+
+    /// The tabs in a row over the files: each list with its buttons after its last tab, and two lists beside each
+    /// other as their panes are.
+    fn row_of_lists(&mut self, lists: &[ListData], slot: Option<Slot>, t: &Tokens, cx: &mut Context<Self>) -> Div {
+        let mut row = row_start().w_full().gap(space(2.));
+        for data in lists {
+            let index = data.index;
+            if self.scrolled_to[index] != Some(data.active) {
+                self.scrolled_to[index] = Some(data.active);
+                if let Some(at) = data.tabs.iter().position(|d| d.id == data.active) {
+                    self.scrolls[index].scroll_to_item(child_of(true, at, data.tabs.len()));
+                }
+            }
+            row = row.child(self.tab_row(data, lists.len() > 1, slot, t, cx));
+        }
+        row
+    }
+}
+
 impl Render for TabStrip {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _span = crate::perf::span("tab strip");
         let t = theme::tokens(cx).clone();
         let lists = self.collect(cx);
+        self.joined.forget();
+        self.under.clear();
+        if is_joined(cx) {
+            let under = lists.iter().zip(&mut self.places);
+            self.under
+                .extend(under.map(|(list, place)| SheetTop::of(list.pane, place, cx)));
+        }
+        if self.across != is_across(cx) {
+            self.across = !self.across;
+            // What was scrolled to is somewhere else now.
+            self.scrolled_to.fill(None);
+        }
         let dual = lists.len() > 1;
         let dragging = cx.has_active_drag();
         let slot = self.slot.filter(|_| dragging);
@@ -973,9 +1076,13 @@ impl Render for TabStrip {
         // A second pane's list comes under the first one's, and what is under the strip would jump: the list
         // unfolds, and its room is given up as it goes. `more` is how many lists more than there are the strip
         // is drawn with, on the way.
-        let more = settling("tab-strips", lists.len(), true, window, cx);
+        let across = self.across;
+        let more = settling("tab-strips", lists.len(), !across, window, cx);
         let mut strips = Vec::with_capacity(lists.len());
-        for data in &lists {
+        if across {
+            strips.push(self.row_of_lists(&lists, slot, &t, cx).into_any_element());
+        }
+        for data in lists.iter().filter(|_| !across) {
             let index = data.index;
             // Another tab became active: keep it in view.
             if self.scrolled_to[index] != Some(data.active) {

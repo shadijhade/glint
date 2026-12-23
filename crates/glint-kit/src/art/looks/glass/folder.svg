@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<defs>
+<linearGradient id="b" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="46"><stop offset="0" stop-color="@COLOR"/><stop offset=".24" stop-color="@DEEP"/><stop offset="1" stop-color="@DARK"/></linearGradient>
+<linearGradient id="t" gradientUnits="userSpaceOnUse" x1="7" y1="8" x2="17" y2="17"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".42" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity=".1"/></linearGradient>
+<linearGradient id="f" gradientUnits="userSpaceOnUse" x1="0" y1="17" x2="0" y2="40.5"><stop offset="0" stop-color="@COLOR" stop-opacity=".5"/><stop offset=".45" stop-color="@COLOR" stop-opacity=".42"/><stop offset="1" stop-color="@COLOR" stop-opacity=".6"/></linearGradient>
+<radialGradient id="g" gradientUnits="userSpaceOnUse" cx="24" cy="47" r="29"><stop offset="0" stop-color="@PALE"/><stop offset=".25" stop-color="@LIGHT" stop-opacity=".95"/><stop offset=".6" stop-color="@COLOR" stop-opacity=".6"/><stop offset="1" stop-color="@COLOR" stop-opacity="0"/></radialGradient>
+<linearGradient id="r" gradientUnits="userSpaceOnUse" x1="4.5" y1="17.5" x2="39.5" y2="33.7"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity=".15"/></linearGradient>
+<linearGradient id="l" gradientUnits="userSpaceOnUse" x1="43.5" y1="40" x2="11.5" y2="24.25"><stop offset="0" stop-color="@PALE" stop-opacity=".85"/><stop offset=".4" stop-color="@PALE" stop-opacity=".51"/><stop offset="1" stop-color="@PALE" stop-opacity="0"/></linearGradient>
+<clipPath id="o"><path d="M0 0H48V48H0ZM4 24C4 19.52 6.52 17 11 17H37C41.48 17 44 19.52 44 24V33.5C44 37.98 41.48 40.5 37 40.5H11C6.52 40.5 4 37.98 4 33.5Z" clip-rule="evenodd"/></clipPath>
+<clipPath id="c"><path d="M4 24C4 19.52 6.52 17 11 17H37C41.48 17 44 19.52 44 24V33.5C44 37.98 41.48 40.5 37 40.5H11C6.52 40.5 4 37.98 4 33.5Z"/></clipPath>
+</defs>
+<g clip-path="url(#o)">
+<path d="M6 14C6 10.16 8.16 8 12 8H17.2C19.6 8 20.9 8.6 22.3 10.1L23.4 11.3C24.5 12.5 25.6 13 27.4 13H36C39.84 13 42 15.16 42 19V30.6C42 34.44 39.84 36.6 36 36.6H12C8.16 36.6 6 34.44 6 30.6Z" fill="url(#b)"/>
+<path d="M6.35 14C6.35 10.38 8.38 8.35 12 8.35H17.2C19.6 8.35 20.69 8.95 22.09 10.45L23.19 11.65C24.39 12.85 25.6 13.35 27.4 13.35H36C39.62 13.35 41.65 15.38 41.65 19V30.6C41.65 34.22 39.62 36.25 36 36.25H12C8.38 36.25 6.35 34.22 6.35 30.6Z" fill="none" stroke="url(#t)" stroke-width=".7"/>
+</g>
+<g clip-path="url(#c)">
+<path d="M7.4 16C7.4 12.16 9.56 10 13.4 10H34.6C38.44 10 40.6 12.16 40.6 16V29.76C40.6 33.6 38.44 35.76 34.6 35.76H13.4C9.56 35.76 7.4 33.6 7.4 29.76Z" fill="url(#b)"/>
+</g>
+<path d="M4 24C4 19.52 6.52 17 11 17H37C41.48 17 44 19.52 44 24V33.5C44 37.98 41.48 40.5 37 40.5H11C6.52 40.5 4 37.98 4 33.5Z" fill="url(#f)"/>
+<path d="M4 24C4 19.52 6.52 17 11 17H37C41.48 17 44 19.52 44 24V33.5C44 37.98 41.48 40.5 37 40.5H11C6.52 40.5 4 37.98 4 33.5Z" fill="url(#g)"/>
+<path d="M4.25 24.1C4.25 19.72 6.72 17.25 11.1 17.25H36.9C41.28 17.25 43.75 19.72 43.75 24.1V33.4C43.75 37.78 41.28 40.25 36.9 40.25H11.1C6.72 40.25 4.25 37.78 4.25 33.4Z" fill="none" stroke="@DEEP" stroke-width=".5" stroke-opacity=".6"/>
+<path d="M4.5 24.2C4.5 19.91 6.91 17.5 11.2 17.5H36.8C41.09 17.5 43.5 19.91 43.5 24.2V33.3C43.5 37.59 41.09 40 36.8 40H11.2C6.91 40 4.5 37.59 4.5 33.3ZM5.1 27.9C5.1 21.63 8.63 18.1 14.9 18.1H36C40.8 18.1 43.5 20.8 43.5 25.6V33.3C43.5 37.59 41.09 40 36.8 40H13C7.94 40 5.1 37.16 5.1 32.1Z" fill="url(#r)" fill-rule="evenodd"/>
+<path d="M4.5 24.2C4.5 19.91 6.91 17.5 11.2 17.5H36.8C41.09 17.5 43.5 19.91 43.5 24.2V33.3C43.5 37.59 41.09 40 36.8 40H11.2C6.91 40 4.5 37.59 4.5 33.3ZM4.5 24.2C4.5 19.91 6.91 17.5 11.2 17.5H35.58C40.38 17.5 43.08 20.2 43.08 25V30.58C43.08 36.34 39.84 39.58 34.08 39.58H12.4C7.34 39.58 4.5 36.74 4.5 31.68Z" fill="url(#l)" fill-rule="evenodd"/>
+<g transform="translate(16.5 21.25) scale(.625)" fill="none" stroke="@DARK" color="@DARK" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" opacity=".13">@MARK</g>
+<g transform="translate(16.5 21.81) scale(.625)" fill="none" stroke="@DARK" color="@DARK" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" opacity=".42">@MARK</g>
+<g transform="translate(16.5 21.25) scale(.625)" fill="none" stroke="#fff" color="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">@MARK</g>
+</svg>

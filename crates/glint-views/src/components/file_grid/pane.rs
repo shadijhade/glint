@@ -4,7 +4,7 @@
 use super::{
     App, Cell, Context, DropOver, FileGrid, GridLayout, GridRoom, LAST_SIZE, Measured, Metrics, MouseDownEvent,
     MouseUpEvent, PaneView, Path, Pixels, Rc, Size, SortPlace, SortScope, Window, ahead, empty, handler, keep_place,
-    lego, nearest_f32, place_of, px, settle, size, state, theme, tile, top_of,
+    lego, nearest_f32, place_of, px, settle, size, state, tile, top_of,
 };
 use crate::components::file_list::calm::LeftOut;
 use glint_model::paths::RelativeTo;
@@ -314,7 +314,6 @@ impl FileGrid {
         pane: PaneView,
         m: &Measured,
         drop_over: Option<&DropOver>,
-        tokens: &theme::Tokens,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Rc<tile::Frame> {
@@ -375,6 +374,7 @@ impl FileGrid {
             lines: m.line_count,
             beyond: (!m.guessed).then_some(if tall { 1 } else { 2 }),
             pad: m.room.pad(),
+            gutter: m.gutter,
             place: pane.scope,
             sizes: pane.sizes,
             measuring: pane.measuring,
@@ -382,9 +382,10 @@ impl FileGrid {
             scope: RelativeTo::new(&pane.searched),
             lane: pane.lane,
             scale: m.room.scale,
-            tokens: tokens.clone(),
             thumbs: self.thumbs.clone(),
-            covers: state::settings(cx).grid.folder_pictures.then(|| self.covers.clone()),
+            // A theme's own drawing of a folder has no pocket for them.
+            covers: (state::settings(cx).grid.folder_pictures && !crate::art::has_own_folder(cx))
+                .then(|| self.covers.clone()),
             facts: self.facts.clone(),
             facts_key: pane.view_key,
             asked: self.asked.clone(),

@@ -13,7 +13,8 @@ use crate::components::pane_head::{holds, shares};
 use crate::components::status_bar::summary::spectrum_sized;
 use crate::explorer::{Explorer, KnownId, Listed};
 use crate::kit::prelude::*;
-use crate::{i18n, state, theme};
+use crate::theme::{self, Region};
+use crate::{i18n, state};
 use glint_model::entries::{FileEntry, is_hidden};
 use glint_model::location::Location;
 use std::time::Duration;
@@ -457,7 +458,7 @@ fn placement(rtl: bool, is_tab: bool) -> (Anchor, f32, f32) {
 }
 
 /// The card: the picture and name, the path, what is known of the folder, and the hint.
-fn card(shown: &Shown, rtl: bool, reduce: bool, t: &theme::Tokens, cx: &App) -> impl IntoElement + Styled + 'static {
+fn card(shown: &Shown, rtl: bool, reduce: bool, t: &theme::Tokens, cx: &App) -> impl IntoElement + Styled + use<> {
     let folder_art = folder_art(shown.known, cx);
     let facts_block = shown
         .facts
@@ -529,15 +530,15 @@ impl Render for PeekHost {
         let Some(shown) = self.shown.as_ref() else {
             return div().hidden().into_any_element();
         };
-        let t = theme::tokens(cx).clone();
         let rtl = i18n::is_rtl();
         let (anchor, dx, dy) = placement(rtl, shown.target.element.starts_with("tab-"));
         let reduce = cx.reduce_motion();
+        let card = Region::Sheet.within(|| {
+            let t = theme::tokens(cx).clone();
+            card(shown, rtl, reduce, &t, cx)
+        });
         // It fades out where it was when the pointer has gone; going to the next thing, it is the next card.
-        let card = leaves(
-            "peek-card",
-            arriving(card(shown, rtl, reduce, &t, cx), shown.arrival, reduce),
-        );
+        let card = leaves("peek-card", arriving(card, shown.arrival, reduce));
         deferred(
             anchored()
                 .position(shown.at)

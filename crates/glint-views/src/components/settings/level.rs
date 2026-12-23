@@ -19,14 +19,19 @@ use std::rc::Rc;
 /// How far Page Up and Page Down move a level, in percent.
 const PAGE: i16 = 10;
 
+/// Puts a level in the settings.
+type Put = Rc<dyn Fn(&mut Settings, Percent)>;
+
 /// A level and the setting it is.
 pub(crate) struct Level {
     /// Its element's name, after `settings-level-`.
     slot: &'static str,
     /// What it is called for a screen reader: its row's label.
     name: SharedString,
-    get: fn(&Settings) -> Percent,
-    set: fn(&mut Settings, Percent),
+    get: Rc<dyn Fn(&Settings) -> Percent>,
+    set: Put,
+    /// What is said of a percent of it.
+    says: fn(Percent) -> SharedString,
     focus: FocusHandle,
     /// Where the track was drawn last.
     track: Rc<Cell<Bounds<Pixels>>>,
@@ -38,19 +43,26 @@ impl Level {
     pub(crate) fn new(
         slot: &'static str,
         name: SharedString,
-        get: fn(&Settings) -> Percent,
-        set: fn(&mut Settings, Percent),
+        get: impl Fn(&Settings) -> Percent + 'static,
+        set: impl Fn(&mut Settings, Percent) + 'static,
         cx: &mut Context<Self>,
     ) -> Self {
         Self {
             slot,
             name,
-            get,
-            set,
+            get: Rc::new(get),
+            set: Rc::new(set),
+            says: |percent| t!("{n}%", n = percent.get()),
             focus: cx.focus_handle().tab_stop(true),
             track: Rc::new(Cell::new(Bounds::default())),
             held: false,
         }
+    }
+
+    /// This, with what `says` makes of a percent beside it.
+    pub(crate) fn saying(mut self, says: fn(Percent) -> SharedString) -> Self {
+        self.says = says;
+        self
     }
 
     /// What it is called: its row's label too.
@@ -64,7 +76,7 @@ impl Level {
 
     fn put(&self, percent: Percent, cx: &mut App) {
         if self.at(cx) != percent {
-            let set = self.set;
+            let set = self.set.clone();
             state::update(cx, |settings| set(settings, percent));
         }
     }
@@ -163,7 +175,7 @@ impl Render for Level {
         let t = theme::tokens(cx).clone();
         let at = self.at(cx);
         let share = at.share();
-        let said = t!("{n}%", n = at.get());
+        let said = (self.says)(at);
         // A screen reader's "more" and "less".
         let stepper = |by: i16| {
             let this = cx.weak_entity();

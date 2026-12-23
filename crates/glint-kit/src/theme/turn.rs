@@ -3,17 +3,19 @@
 //! between two frames. On the way everything is drawn as at any other time, in the colors of that moment: no view
 //! knows of it.
 
+use super::ground::Ground;
+use super::palette::Dress;
+use super::region::Region;
 use super::{Tokens, motion};
-use gpui_kit::component::Theme;
 use gpui_kit::{App, Global, Hsla, Rgba, Task, Window, ease_in_out, hsla};
 use std::time::Instant;
 
 /// All the colors the windows are drawn in.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Colors {
-    pub(super) tokens: Tokens,
-    /// What the window itself is filled with, under everything ([`super::window_fill`]).
-    pub(super) fill: Hsla,
+    pub(super) dress: Dress,
+    /// What the window itself is filled with, under everything ([`super::window_ground`]).
+    pub(super) fill: Ground,
     /// What the kit's own bars are filled with: the chrome color, or nothing while something shows through the chrome.
     pub(super) bars: Hsla,
     /// What a dialog dims the window with: enough to set the dialog off, not so much the files vanish.
@@ -125,64 +127,99 @@ fn step(cx: &mut App) -> bool {
     if t >= 1. {
         shown.turn = None;
     }
-    let turned = colors.tokens.dark != shown.colors.tokens.dark;
+    let turned = colors.dress.sheet.dark != shown.colors.dress.sheet.dark;
     shown.colors = colors.clone();
     if turned {
         super::dress(cx);
     } else {
-        // This draws every window again.
-        Theme::update(cx, |theme| super::map_colors(theme, &colors));
+        super::wear(cx, &colors, |_| ());
     }
     t >= 1.
 }
 
 impl Colors {
-    /// `tokens` and what goes with them, over a `material` of Windows' or a `picture` behind the window.
-    pub(super) fn new(tokens: Tokens, material: bool, picture: bool) -> Self {
+    /// `dress` and what goes with it, over a `material` of Windows' or a `picture` behind the window. A window whose color
+    /// was `chosen` has nearly all of it over the material, which else would gray it.
+    pub(super) fn new(dress: Dress, material: bool, picture: bool, chosen: bool) -> Self {
         let clear = hsla(0., 0., 0., 0.);
+        let (dark, window) = (dress.sheet.dark, dress.window);
         Self {
-            fill: match (material, tokens.dark) {
-                (false, _) => tokens.chrome,
-                (true, true) => hsla(240. / 360., 0.2, 0.03, 0.42),
-                (true, false) => clear,
+            fill: match (material, dark) {
+                (false, _) => window,
+                (true, _) if chosen => window.opacity(0.82),
+                (true, true) => Ground::plain(hsla(240. / 360., 0.2, 0.03, 0.42)),
+                (true, false) => Ground::plain(clear),
             },
-            bars: if material || picture { clear } else { tokens.chrome },
-            dim: hsla(240. / 360., 0.2, 0.03, if tokens.dark { 0.55 } else { 0.28 }),
-            tokens,
+            bars: if material || picture { clear } else { dress.sheet.chrome },
+            dim: hsla(240. / 360., 0.2, 0.03, if dark { 0.55 } else { 0.28 }),
+            dress,
         }
     }
 
     /// Whether `to` are other colors, and not the same ones covering more or less of a picture, which follows the hand
     /// that sets it.
     fn differs(&self, to: &Self) -> bool {
-        let of = |colors: &Self| (colors.tokens.dark, colors.tokens.primary, colors.fill, colors.bars);
-        of(self) != of(to)
+        let of = |colors: &Self| {
+            let t = &colors.dress.sheet;
+            let grounds = (t.background, t.popover, t.foreground, t.folder);
+            (t.dark, t.primary, colors.fill, colors.bars, grounds)
+        };
+        of(self) != of(to) || self.dress.parts != to.dress.parts
     }
 
-    /// The ones at `t` (0 to 1) of the way to `to`. What there is only one of for the dark and one for the light, a
-    /// picture say, changes half way.
+    /// The ones at `t` (0 to 1) of the way to `to`.
     fn between(&self, to: &Self, t: f32) -> Self {
-        let (from, there) = (&self.tokens, &to.tokens);
-        macro_rules! tokens {
-            ($($name:ident)+) => {
-                Tokens {
-                    dark: if t < 0.5 { from.dark } else { there.dark },
-                    darkness: from.darkness + (there.darkness - from.darkness) * t,
-                    $($name: between(from.$name, there.$name, t),)+
-                }
-            };
-        }
+        let parts = Region::OWN.map(|region| {
+            // A part that has its own colors at one end only comes out of those under it, or goes to them.
+            let has_own = self.dress.has(region) || to.dress.has(region);
+            has_own.then(|| tokens_between(self.dress.of(region), to.dress.of(region), t))
+        });
         Self {
-            tokens: tokens! {
-                background foreground chrome sheet glass current card raised popover popover_foreground primary
-                primary_foreground muted muted_foreground accent pressed selected selected_hover selected_inactive
-                stroke glint_from glint_to destructive destructive_foreground border input ring field field_focus
-                success warning tk_keyword tk_string tk_number tk_function tk_tag tk_attr
+            dress: Dress {
+                sheet: tokens_between(&self.dress.sheet, &to.dress.sheet, t),
+                parts,
+                window: grounds_between(self.dress.window, to.dress.window, t),
             },
-            fill: between(self.fill, to.fill, t),
+            fill: grounds_between(self.fill, to.fill, t),
             bars: between(self.bars, to.bars, t),
             dim: between(self.dim, to.dim, t),
         }
+    }
+}
+
+/// The tokens at `t` (0 to 1) of the way from `from` to `to`. What there is only one of for the dark and one for the light, a
+/// picture say, changes half way.
+fn tokens_between(from: &Tokens, to: &Tokens, t: f32) -> Tokens {
+    macro_rules! tokens {
+        ($($name:ident)+) => {
+            Tokens {
+                dark: if t < 0.5 { from.dark } else { to.dark },
+                darkness: from.darkness + (to.darkness - from.darkness) * t,
+                ground: grounds_between(from.ground, to.ground, t),
+                $($name: between(from.$name, to.$name, t),)+
+            }
+        };
+    }
+    tokens! {
+        background foreground chrome sheet glass current card raised popover popover_foreground primary
+        primary_foreground muted muted_foreground accent pressed selected selected_hover selected_inactive
+        stroke glint_from glint_to destructive destructive_foreground border input ring field field_focus
+        success warning folder folder_fill tk_keyword tk_string tk_number tk_function tk_tag tk_attr
+    }
+}
+
+/// The fill at `t` (0 to 1) of the way from `a` to `b`. One color has no way it goes, and takes the other's.
+fn grounds_between(a: Ground, b: Ground, t: f32) -> Ground {
+    let angle = match (a.is_plain(), b.is_plain()) {
+        (true, _) => b.angle,
+        (_, true) => a.angle,
+        _ if t < 0.5 => a.angle,
+        _ => b.angle,
+    };
+    Ground {
+        from: between(a.from, b.from, t),
+        to: between(a.to, b.to, t),
+        angle,
     }
 }
 
@@ -214,6 +251,7 @@ mod tests {
     use crate::testing;
     use glint_model::store::{Backdrop, Settings};
     use glint_model::wallpaper::Percent;
+    use gpui_kit::component::Theme;
     use gpui_kit::{Context, IntoElement, Render, TestAppContext, VisualTestContext, div};
     use std::time::Duration;
 

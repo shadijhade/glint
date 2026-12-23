@@ -921,7 +921,7 @@ fn wait_for_chips(head: &Entity<PaneHead>, visual: &mut VisualTestContext, want:
 }
 
 fn set_labels(visual: &mut VisualTestContext, labels: Vec<Label>) {
-    visual.update(|_, cx| crate::state::update(cx, |s| s.labels = labels));
+    visual.update(|_, cx| state::update(cx, |s| s.labels = labels));
 }
 
 fn quiet_for(visual: &mut VisualTestContext) {

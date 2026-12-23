@@ -20,12 +20,15 @@ mod general;
 pub mod instant;
 pub mod integration;
 mod labels;
-mod level;
+pub(crate) mod level;
+pub(crate) mod mixer;
 mod overview;
 pub mod pages;
 pub mod pattern;
+pub(crate) mod picture;
 mod shortcut;
-mod text;
+pub(crate) mod text;
+mod themes;
 /// The shortcuts Settings offers for Quick search, for the test that keeps the window's own keys off them.
 #[cfg(test)]
 pub(crate) use shortcut::PRESETS as QUICK_SHORTCUT_PRESETS;
@@ -45,15 +48,21 @@ mod tests_general;
 #[cfg(test)]
 mod tests_labels;
 #[cfg(test)]
+mod tests_look;
+#[cfg(test)]
 mod tests_services;
 
 pub use backend::{Backend, CoreBackend, Fetch, Fut, IndexInfo};
 pub use pages::Page;
+pub(crate) use widgets::side_names;
 
+use crate::components::studio::rows::Knobs;
 use crate::kit::prelude::*;
+use crate::theme::{Region, region};
 use crate::{core_bridge, dialogs, persistence, state, t, theme};
 use glint_core::openers::Opener;
 use glint_model::store::{AppState, Settings};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -141,6 +150,9 @@ pub struct SettingsView {
     pub(crate) quick_folders: Entity<pattern::PatternEditor>,
     pub(crate) custom_menu: Entity<custom_menu::CommandRows>,
     pub(crate) text: Entity<text::TextPanel>,
+    /// The sections about Glint's look that were on screen, by their names.
+    knobs: HashMap<&'static str, Entity<Knobs>>,
+    pub(crate) themes: Entity<themes::ThemesPanel>,
     pub(crate) wallpaper: Entity<wallpaper::WallpaperPanel>,
     pub(crate) instant: Entity<instant::InstantSearch>,
     pub(crate) tools: Entity<tools::Tools>,
@@ -251,6 +263,8 @@ impl SettingsView {
         let (quick_renames, quick_folders) = Self::quick_editors(window, cx);
         let (instant, tools, integration, about) = Self::panels(&backend, store, window, cx);
         let text = cx.new(|cx| text::TextPanel::new(&backend, window, cx));
+        let scroll = ScrollHandle::new();
+        let themes = cx.new(|cx| themes::ThemesPanel::new(&backend, &scroll, window, cx));
 
         let mut subscriptions = vec![
             // What is typed goes to the settings as it is typed; a change from elsewhere (Reset, an import)
@@ -296,7 +310,6 @@ impl SettingsView {
         widgets::mark(None);
 
         let page = section.and_then(Page::of_section).unwrap_or(Page::Overview);
-        let scroll = ScrollHandle::new();
         let mut this = Self {
             backend,
             scroll: scroll.clone(),
@@ -320,6 +333,8 @@ impl SettingsView {
             quick_folders,
             custom_menu: cx.new(|cx| custom_menu::CommandRows::new(scroll, window, cx)),
             text,
+            knobs: HashMap::new(),
+            themes,
             wallpaper: cx.new(wallpaper::WallpaperPanel::new),
             instant,
             tools,
@@ -583,14 +598,14 @@ impl SettingsView {
 
 impl SettingsView {
     /// The sections of the page on screen, each arriving with it, and the order they are in.
-    fn page_body(&mut self, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn page_body(&mut self, window: &mut Window, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut body: Vec<AnyElement> = Vec::new();
         self.order.clear();
         for slot in self.page.sections() {
             let section = if *slot == Page::Overview.slot() {
                 Some(self.overview(t, cx))
             } else {
-                self.section_of(slot, t, cx)
+                self.section_of(slot, window, t, cx)
             };
             if let Some(section) = section {
                 self.order.push(slot);
@@ -663,7 +678,7 @@ impl Render for SettingsView {
         self.dim_mark(window, cx);
         widgets::on_page(found.is_none().then(|| self.page.name()));
         let body = match &found {
-            None => self.page_body(&t, cx),
+            None => self.page_body(window, &t, cx),
             Some(found) => {
                 self.order.clear();
                 vec![Self::results(found, &query, &t, cx)]
@@ -700,7 +715,11 @@ impl Render for SettingsView {
                     cx.stop_propagation();
                 }
             }))
-            .child(self.side(narrow, &t, cx))
+            // It is the window, on which the page is a sheet.
+            .child(region::on(Region::Window, || {
+                let t = theme::tokens(cx).clone();
+                self.side(narrow, &t, cx)
+            }))
             .child(
                 col()
                     .flex_1()
@@ -713,7 +732,7 @@ impl Render for SettingsView {
 }
 
 /// The backend the app uses: glint-core through the app's handle.
-fn app_backend(cx: &App) -> Arc<dyn Backend> {
+pub(crate) fn app_backend(cx: &App) -> Arc<dyn Backend> {
     Arc::new(CoreBackend::new(cx.global::<core_bridge::Core>().app.clone()))
 }
 

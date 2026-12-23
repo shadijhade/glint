@@ -1,0 +1,260 @@
+//! What the files are on, in each shape it can have: a part of the window, a card that lies on it, a card each for the files,
+//! the sidebar and the preview, or nothing of its own. And the strip the toolbar can be, which ends where the sheet does.
+
+use crate::components::wallpaper;
+use crate::kit::joined::{JoinedTabs, bar_fill, part_fill, round_card, sheet_fill};
+use crate::kit::prelude::*;
+use crate::state;
+use crate::theme::{self, Region};
+use crate::workspace::Workspace;
+use glint_model::style::{SheetShape, StickOn};
+
+/// The room between a card and the window's edges, and between two cards.
+pub(super) const CARD_GAP: Pixels = px(8.);
+/// How much of its strength the window's pattern has under the files, where it is drawn again.
+const PATTERN_UNDER_FILES: f32 = 0.55;
+/// And the weather, which is to be read through.
+const WEATHER_UNDER_FILES: f32 = 0.6;
+
+/// Where the sheet is in the window, as far as its corners go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Sheet {
+    pub(super) shape: SheetShape,
+    /// The rail is at its right.
+    pub(super) rail_right: bool,
+}
+
+impl Sheet {
+    /// How round what lies in a corner of the sheet is there, inside the line round it.
+    fn corner() -> Pixels {
+        theme::size::RADIUS_SHEET - LINE
+    }
+
+    /// How round what lies at the sheet's head is at its top corners, if it is in the `left` one and in the `right` one.
+    pub(super) fn top_corners(self, left: bool, right: bool) -> Corners<Pixels> {
+        let (has_left, has_right) = match self.shape {
+            SheetShape::Joined => (!self.rail_right, self.rail_right),
+            SheetShape::Card | SheetShape::Islands => (true, true),
+            SheetShape::Open => (false, false),
+        };
+        let round = |there: bool| if there { Self::corner() } else { px(0.) };
+        Corners {
+            top_left: round(left && has_left),
+            top_right: round(right && has_right),
+            ..Corners::default()
+        }
+    }
+
+    /// `strip`, which goes from one side of the sheet to the other at its head or at its foot, with the corners it has there.
+    fn round<E: Styled>(self, strip: E, at_head: bool) -> E {
+        let round = Self::corner();
+        match (self.shape, at_head) {
+            (SheetShape::Joined, true) if self.rail_right => strip.rounded_tr(round),
+            (SheetShape::Joined, true) => strip.rounded_tl(round),
+            (SheetShape::Card, true) => strip.rounded_t(round),
+            (SheetShape::Card, false) => strip.rounded_b(round),
+            (SheetShape::Joined, false) | (SheetShape::Islands | SheetShape::Open, _) => strip,
+        }
+    }
+
+    /// `bar` as a strip at the sheet's head or foot, filled as what floats is in the part of the window it is made in.
+    pub(super) fn strip<E: Styled>(self, bar: E, at_head: bool, cx: &App) -> E {
+        let t = theme::tokens(cx);
+        let bar = bar.bg(bar_fill(cx)).border_color(t.stroke);
+        if self.shape == SheetShape::Islands {
+            // One more island.
+            let bar = if at_head { bar.mb(CARD_GAP) } else { bar.my(CARD_GAP) };
+            return bar
+                .border_1()
+                .rounded(theme::size::RADIUS_SHEET)
+                .shadow(theme::elevation::raised(cx));
+        }
+        self.round(if at_head { bar.border_b_1() } else { bar.border_t_1() }, at_head)
+    }
+
+    /// The sheet with `content` on it. Joined, it is a step forward of the chrome and part of the window: it runs to the
+    /// window's end and bottom edges, and where it meets the bar and the rail it has a hairline and one rounded corner. No
+    /// shadow and no gap round it: it is the window's own floor, not a card lying on it. The line is open where one of
+    /// `tabs` is, that are a part of the sheet.
+    pub(super) fn holding(self, content: impl IntoElement, tabs: Option<JoinedTabs>, cx: &App) -> Div {
+        let sheet = div()
+            .id("content")
+            .role(Role::Main)
+            .test_support()
+            .relative()
+            .size_full()
+            .overflow_hidden();
+        let round = theme::size::RADIUS_SHEET.now();
+        let (left, right) = match self.shape {
+            SheetShape::Joined => (!self.rail_right, self.rail_right),
+            SheetShape::Card | SheetShape::Islands => return laid(sheet, content, tabs, true, cx),
+            SheetShape::Open => {
+                // The window itself, which tabs stand on.
+                let edge = tabs.map(|tabs| Outline {
+                    widths: Edges {
+                        top: LINE,
+                        ..Edges::default()
+                    },
+                    round: Corners::default(),
+                    tabs: Some(tabs),
+                });
+                let sheet = match edge {
+                    Some(edge) => edge.round(sheet, [], cx),
+                    None => sheet,
+                };
+                let stuck = stuck(Corners::default(), cx);
+                return div().size_full().child(sheet.children(stuck).child(content));
+            }
+        };
+        // A veil, so the window's light runs on under it unbroken.
+        let sheet = sheet.bg(sheet_fill(cx));
+        let (sheet, round) = if left {
+            (
+                sheet.rounded_tl(round),
+                Corners {
+                    top_left: round,
+                    ..Corners::default()
+                },
+            )
+        } else {
+            (
+                sheet.rounded_tr(round),
+                Corners {
+                    top_right: round,
+                    ..Corners::default()
+                },
+            )
+        };
+        let line = |there: bool| if there { LINE } else { px(0.) };
+        let edge = Outline {
+            widths: Edges {
+                top: LINE,
+                left: line(left),
+                right: line(right),
+                bottom: px(0.),
+            },
+            round,
+            tabs,
+        };
+        let grounds = grounds(round, cx).chain(stuck(round, cx));
+        div().size_full().child(edge.round(sheet, grounds, cx).child(content))
+    }
+}
+
+/// How thick the line round a sheet is.
+const LINE: Pixels = px(1.);
+
+/// The line round a sheet.
+struct Outline {
+    widths: Edges<Pixels>,
+    round: Corners<Pixels>,
+    /// The tabs that are a part of the sheet: the line is open where they are.
+    tabs: Option<JoinedTabs>,
+}
+
+impl Outline {
+    /// `sheet` with this line round it and `grounds` under what is put in it next.
+    fn round<E: Styled + ParentElement>(self, sheet: E, grounds: impl IntoIterator<Item = AnyElement>, cx: &App) -> E {
+        let color = theme::tokens(cx).stroke;
+        let Edges {
+            top,
+            right,
+            bottom,
+            left,
+        } = self.widths;
+        match self.tabs {
+            None => sheet
+                .border_t(top)
+                .border_r(right)
+                .border_b(bottom)
+                .border_l(left)
+                .border_color(color)
+                .children(grounds),
+            // The same room, and a line drawn there.
+            Some(tabs) => sheet
+                .pt(top)
+                .pr(right)
+                .pb(bottom)
+                .pl(left)
+                .children(grounds)
+                .child(tabs.line(self.widths, self.round, color)),
+        }
+    }
+}
+
+/// `sheet` with `content` on it, as a card that lies on the window. In a part of the window that has a color of its own it has
+/// that, and nothing else is on it. The one the files are on has what is stuck there.
+fn laid<E>(sheet: E, content: impl IntoElement, tabs: Option<JoinedTabs>, files: bool, cx: &App) -> Div
+where
+    E: IntoElement + Styled + ParentElement,
+{
+    let round = theme::size::RADIUS_SHEET.now();
+    let edge = Outline {
+        widths: Edges::all(LINE),
+        round: Corners::all(round),
+        tabs: tabs.clone(),
+    };
+    let sheet = sheet.bg(part_fill(cx)).rounded(round);
+    let part = Region::now();
+    let plain = part != Region::Sheet && theme::stands_apart(part, cx);
+    let grounds = (!plain).then(|| grounds(Corners::all(round), cx)).into_iter().flatten();
+    let grounds = grounds.chain(files.then(|| stuck(Corners::all(round), cx)).flatten());
+    div()
+        .relative()
+        .size_full()
+        .child(round_card(round, tabs, cx))
+        .child(edge.round(sheet, grounds, cx).child(content))
+}
+
+/// `content` on a card of its own, which `tabs` may be a part of: that of the `files`, or another.
+pub(super) fn card(content: impl IntoElement, tabs: Option<JoinedTabs>, files: bool, cx: &App) -> Div {
+    laid(div().relative().size_full().overflow_hidden(), content, tabs, files, cx)
+}
+
+/// How much of what is on the window is on the sheet too, where `usual` is how much of it that is for a sheet as Glint's: as
+/// much more or less as is seen through it.
+fn through(usual: f32, cx: &App) -> f32 {
+    (usual * theme::glow(cx).through.share() * 2.).min(1.)
+}
+
+/// What is on a sheet with corners as `round` as this under everything else: what blurs the wallpaper there, the pattern and
+/// the weather.
+fn grounds(round: Corners<Pixels>, cx: &App) -> impl Iterator<Item = AnyElement> + use<> {
+    let ink = theme::texture_color(cx);
+    let settled = theme::settled(cx);
+    let share = through(PATTERN_UNDER_FILES, cx);
+    let pattern = crate::art::pattern(theme::texture(cx), ink, settled, share, round, cx);
+    let weather = crate::art::weather(theme::sky(cx), through(WEATHER_UNDER_FILES, cx), cx).map(|weather| {
+        div()
+            .absolute()
+            .inset_0()
+            .overflow_hidden()
+            .rounded_tl(round.top_left)
+            .rounded_tr(round.top_right)
+            .rounded_bl(round.bottom_left)
+            .rounded_br(round.bottom_right)
+            .child(weather)
+            .into_any_element()
+    });
+    let pattern = pattern.map(IntoElement::into_any_element);
+    wallpaper::pane(cx).into_iter().chain(pattern).chain(weather)
+}
+
+/// What is stuck on the sheet under the files, whose corners are `round`.
+fn stuck(round: Corners<Pixels>, cx: &App) -> Option<AnyElement> {
+    crate::art::stickers(theme::stickers(cx), StickOn::Files, round, cx)
+}
+
+impl Workspace {
+    /// The sheet of this window. One that answers a dialog has its strip with the files, on one card.
+    pub(super) fn sheet(&self, cx: &App) -> Sheet {
+        let shape = match state::settings(cx).style.sheet {
+            SheetShape::Islands if self.dialog.is_some() => SheetShape::Card,
+            shape => shape,
+        };
+        Sheet {
+            shape,
+            rail_right: Self::rail_is_right(cx),
+        }
+    }
+}

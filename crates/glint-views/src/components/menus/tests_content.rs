@@ -387,7 +387,16 @@ fn pictures_go_behind_glints_own_window_from_more_one_or_several_that_take_turns
         }))
     );
     assert!(find(&one, "Set as Glint's wallpapers").is_none());
+    // One picture has the colors of a theme in it; several don't make one.
+    let make = "Make a theme of its colors";
+    assert_eq!(
+        run(submenu(&one, "More"), make),
+        Some(Run::Ask(MenuEvent::ThemeFromPicture {
+            path: text("a.gif").path
+        }))
+    );
     let two = item_menu(&[text("a.jpg"), text("b.webp")], &ctx());
+    assert!(find(&two, make).is_none());
     assert_eq!(
         run(submenu(&two, "More"), "Set as Glint's wallpapers"),
         Some(Run::Ask(MenuEvent::SetOwnWallpaper {
@@ -404,7 +413,7 @@ fn pictures_go_behind_glints_own_window_from_more_one_or_several_that_take_turns
         vec![away],
     ] {
         let menu = item_menu(&others, &ctx());
-        for label in ["Set as Glint's wallpaper", "Set as Glint's wallpapers"] {
+        for label in ["Set as Glint's wallpaper", "Set as Glint's wallpapers", make] {
             assert!(find(&menu, label).is_none(), "{}: {label}", others[0].name);
         }
     }

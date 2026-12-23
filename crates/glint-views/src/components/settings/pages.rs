@@ -15,7 +15,10 @@ use crate::t;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Page {
     Overview,
+    Themes,
     Appearance,
+    Layout,
+    Scenery,
     Wallpaper,
     Files,
     Preview,
@@ -58,9 +61,12 @@ impl Group {
 
 impl Page {
     /// Every page, in the list's order.
-    pub const ALL: [Page; 16] = [
+    pub const ALL: [Page; 19] = [
         Page::Overview,
+        Page::Themes,
         Page::Appearance,
+        Page::Layout,
+        Page::Scenery,
         Page::Wallpaper,
         Page::Files,
         Page::Preview,
@@ -82,7 +88,10 @@ impl Page {
     pub fn slot(self) -> &'static str {
         match self {
             Page::Overview => "overview",
+            Page::Themes => "themes",
             Page::Appearance => "appearance",
+            Page::Layout => "layout",
+            Page::Scenery => "scene",
             Page::Wallpaper => "wallpaper",
             Page::Files => "files",
             Page::Preview => "preview",
@@ -105,7 +114,10 @@ impl Page {
     pub fn name(self) -> SharedString {
         match self {
             Page::Overview => t!("Overview"),
+            Page::Themes => t!("Themes"),
             Page::Appearance => t!("Appearance"),
+            Page::Layout => t!("Layout"),
+            Page::Scenery => t!("Scenery"),
             Page::Wallpaper => t!("Wallpapers"),
             Page::Files => t!("Files"),
             Page::Preview => t!("Preview"),
@@ -128,7 +140,10 @@ impl Page {
     pub fn icon(self) -> IconName {
         match self {
             Page::Overview => IconName::LayoutDashboard,
+            Page::Themes => IconName::SwatchBook,
             Page::Appearance => IconName::Palette,
+            Page::Layout => IconName::PanelsTopLeft,
+            Page::Scenery => IconName::MountainSnow,
             Page::Wallpaper => IconName::Wallpaper,
             Page::Files => IconName::Files,
             Page::Preview => IconName::PanelRight,
@@ -151,7 +166,10 @@ impl Page {
     pub fn about(self) -> SharedString {
         match self {
             Page::Overview => t!("How Glint is set up, and what could make it better"),
-            Page::Appearance => t!("Theme, colors, and the font, size and weight of text"),
+            Page::Themes => t!("Whole looks to put on in one press, the community's and your own"),
+            Page::Appearance => t!("Light or dark, every color, and the font, size and weight of text"),
+            Page::Layout => t!("Where the window's parts are, how large and how round, and how files are drawn"),
+            Page::Scenery => t!("What is behind the window: a scene, a pattern, weather and light"),
             Page::Wallpaper => t!("Pictures behind Glint's window, when they change and the effects over them"),
             Page::Files => t!("What folders show, how they open, and the sidebar beside them"),
             Page::Preview => t!("The preview pane, and Quick Look on Space"),
@@ -173,7 +191,7 @@ impl Page {
     pub fn group(self) -> Group {
         match self {
             Page::Overview => Group::Start,
-            Page::Appearance | Page::Wallpaper => Group::Look,
+            Page::Themes | Page::Appearance | Page::Layout | Page::Scenery | Page::Wallpaper => Group::Look,
             Page::Files | Page::Preview | Page::Copying | Page::Labels | Page::Menu | Page::History | Page::Cleanup => {
                 Group::Browse
             }
@@ -187,7 +205,18 @@ impl Page {
     pub fn sections(self) -> &'static [&'static str] {
         match self {
             Page::Overview => &["overview"],
-            Page::Appearance => &["appearance", "text", "touchpad"],
+            Page::Themes => &["themes"],
+            Page::Appearance => &["appearance", "colors", "text-colors", "sign-colors", "text", "touchpad"],
+            Page::Layout => &[
+                "layout",
+                "folder-header",
+                "toolbar",
+                "corners",
+                "surfaces",
+                "file-look",
+                "icons",
+            ],
+            Page::Scenery => &["scene", "pattern", "weather", "glow"],
             Page::Wallpaper => &["wallpaper"],
             Page::Files => &["files", "listing", "grid", "sidebar", "panes", "gallery"],
             Page::Preview => &["preview", "quick-look"],
@@ -234,6 +263,27 @@ const SETTINGS_FOLDER: &str = glint_model::english!("Settings folder");
 /// `search_brings_what_it_found_into_view_in_another_language` and
 /// `search_finds_every_switch_that_settings_draws` say so.
 pub const SEARCH: &[Entry] = &[
+    // Themes
+    entry(
+        Page::Themes,
+        glint_model::english!("Theme Studio"),
+        "make edit customize theme colors stickers drawing create skin",
+    ),
+    entry(
+        Page::Themes,
+        glint_model::english!("Community themes"),
+        "download get gallery presets skins",
+    ),
+    entry(
+        Page::Themes,
+        glint_model::english!("Save this look"),
+        "theme preset save own custom share export",
+    ),
+    entry(
+        Page::Themes,
+        glint_model::english!("Share a theme of yours"),
+        "community preset submit publish github download skins",
+    ),
     // Appearance
     entry(
         Page::Appearance,
@@ -267,6 +317,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Appearance,
+        glint_model::english!("Font of titles"),
+        "heading header font family typeface letters",
+    ),
+    entry(
+        Page::Appearance,
         glint_model::english!("Text size"),
         "font size bigger smaller zoom scale",
     ),
@@ -284,6 +339,353 @@ pub const SEARCH: &[Entry] = &[
         Page::Appearance,
         glint_model::english!("Line numbers in preview"),
         "code lines numbers",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Window color"),
+        "background title bar sidebar custom palette hex",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Title bar color"),
+        "background top custom palette hex gradient",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Sidebar color"),
+        "background rail custom palette hex gradient",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("File list color"),
+        "background sheet custom palette hex",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Header color"),
+        "folder title background custom palette hex gradient",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Toolbar color"),
+        "command bar background custom palette hex gradient",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Preview color"),
+        "pane background custom palette hex gradient",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Menu color"),
+        "background dialogs toolbar popup custom palette hex",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Text color"),
+        "foreground font custom palette hex",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Second text color"),
+        "foreground gray muted details custom palette hex",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Highlight color"),
+        "accent selection custom palette hex",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Selection color"),
+        "selected files mark custom palette hex gradient",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Line color"),
+        "borders dividers custom palette hex",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Folder color"),
+        "folders icons yellow custom palette hex",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Red"),
+        "icons kinds drives tags custom palette hex",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Orange"),
+        "icons kinds drives tags custom palette hex",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Yellow"),
+        "icons kinds drives tags custom palette hex",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Green"),
+        "icons kinds drives tags custom palette hex",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Teal"),
+        "icons kinds drives tags custom palette hex",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Blue"),
+        "icons kinds drives tags custom palette hex",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Purple"),
+        "icons kinds drives tags custom palette hex",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Pink"),
+        "icons kinds drives tags custom palette hex",
+    ),
+    entry(
+        Page::Scenery,
+        glint_model::english!("Color of the light"),
+        "glow gradient ambient tint",
+    ),
+    entry(
+        Page::Scenery,
+        glint_model::english!("Strength of the light"),
+        "glow gradient ambient tint",
+    ),
+    entry(
+        Page::Scenery,
+        glint_model::english!("Shape of the light"),
+        "lamp horizon corners glow gradient",
+    ),
+    entry(
+        Page::Scenery,
+        glint_model::english!("See through the files"),
+        "transparent opacity glass sheet",
+    ),
+    entry(
+        Page::Scenery,
+        glint_model::english!("Scene"),
+        "landscape mountains city forest sea sunset background illustration",
+    ),
+    entry(
+        Page::Scenery,
+        glint_model::english!("Day and night"),
+        "scene pattern weather each mode different two",
+    ),
+    entry(
+        Page::Scenery,
+        glint_model::english!("Pattern"),
+        "dots grid lines honeycomb leaves stars background",
+    ),
+    entry(
+        Page::Scenery,
+        glint_model::english!("Weather"),
+        "snow rain petals leaves fireflies bubbles embers animated moving",
+    ),
+    entry(
+        Page::Scenery,
+        glint_model::english!("Over everything"),
+        "scanlines film grain vignette crt",
+    ),
+    // Layout
+    entry(
+        Page::Layout,
+        glint_model::english!("Tabs"),
+        "vertical horizontal top strip row sidebar",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Side of the sidebar"),
+        "left right move",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Address bar"),
+        "breadcrumbs path box pill line shape",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Emblem"),
+        "logo mark icon corner window",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Row height"),
+        "density compact roomy spacing smaller bigger",
+    ),
+    entry(Page::Layout, glint_model::english!("Corners"), "rounded square radius"),
+    entry(
+        Page::Layout,
+        glint_model::english!("Corners of the window's parts"),
+        "rounded square radius sheet cards",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Corners of files and rows"),
+        "rounded square radius selection tiles",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Corners of tabs"),
+        "rounded square radius",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Corners of buttons and boxes"),
+        "rounded square radius controls fields",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Corners of menus and dialogs"),
+        "rounded square radius popups",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Corners of the toolbar"),
+        "rounded square radius pill command bar",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("What the files lie on"),
+        "sheet card islands open panels floating",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Lines"),
+        "borders outlines dividers thin bold none",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Shadows"),
+        "depth elevation flat hard",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Motion"),
+        "animations speed quick slow springy bounce",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("The window's buttons"),
+        "close minimize maximize dots traffic lights",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Rows of the list"),
+        "cards ruled lines",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Stripes"),
+        "zebra alternate alternating rows shade",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Tiles of the grid"),
+        "cards polaroid shelf prints",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Mark on what is selected"),
+        "selection outline fill line",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Names of files"),
+        "colors by kind folders",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("How icons are drawn"),
+        "pixel sketch neon glass flat outline icon pack style",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Colors of the icons"),
+        "pastel muted monochrome two tone icon pack",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Sign on folders"),
+        "emblem badge symbol icon",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Lines of the signs"),
+        "thin thick stroke icons buttons",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Header size"),
+        "folder title heading big small hide",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Behind the header"),
+        "cover banner scene block card wash",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Place of the header"),
+        "center middle align title",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Letters of the name"),
+        "uppercase capitals lowercase title case",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Folder picture"),
+        "header icon title",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Folder facts"),
+        "header chips items count kinds",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Band of color"),
+        "header banner gradient",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Toolbar position"),
+        "move top bottom floating command bar",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Toolbar alignment"),
+        "move left right middle center floating command bar",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Toolbar shape"),
+        "flat floating island command bar",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Toolbar fill"),
+        "color accent ink command bar",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Toolbar words"),
+        "labels icons only text command bar",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Toolbar buttons"),
+        "customize hide show command bar",
     ),
     // Wallpapers
     entry(
@@ -665,15 +1067,13 @@ pub const SEARCH: &[Entry] = &[
 /// ones named by the words first. In another language than English an entry is found by the name it has on screen as
 /// well. Nothing for nothing typed.
 pub fn find(query: &str) -> Vec<&'static Entry> {
-    let wanted: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+    let between = |c: char| !c.is_alphanumeric() && c != '.' && c != '+' && c != '-';
+    let words = query.split(between).filter(|word| !word.is_empty());
+    let wanted: Vec<String> = words.map(str::to_lowercase).collect();
     if wanted.is_empty() {
         return Vec::new();
     }
-    let starts = |haystack: &str, word: &str| {
-        haystack
-            .split(|c: char| !c.is_alphanumeric() && c != '.' && c != '+' && c != '-')
-            .any(|w| w.to_lowercase().starts_with(word))
-    };
+    let starts = |haystack: &str, word: &str| haystack.split(between).any(|w| w.to_lowercase().starts_with(word));
     let mut found: Vec<(bool, &'static Entry)> = SEARCH
         .iter()
         // The Microsoft Store's copy can't show its folder, so it has no such row.

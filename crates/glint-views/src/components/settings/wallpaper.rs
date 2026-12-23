@@ -15,7 +15,7 @@ use crate::platform::pickers::{self, Filter, Options};
 use crate::{core_bridge, i18n, state, t, theme};
 use glint_model::paths::{base_name, into_text};
 use glint_model::store::Settings;
-use glint_model::wallpaper::{Every, KINDS, Look, MOST_CHOSEN, Placing, Preset, Texture, is_picture};
+use glint_model::wallpaper::{Every, KINDS, Look, MOST_CHOSEN, Percent, Placing, Preset, Texture, is_picture};
 use std::path::{Path, PathBuf};
 
 /// How high the sample is, in rems.
@@ -91,7 +91,9 @@ fn add(picked: Vec<String>, window: &mut Window, cx: &mut App) {
 
 impl WallpaperPanel {
     pub(super) fn new(cx: &mut Context<Self>) -> Self {
-        let mut level = |slot, name, get, set| cx.new(|cx| Level::new(slot, name, get, set, cx));
+        let mut level = |slot, name, get: fn(&Settings) -> Percent, set: fn(&mut Settings, Percent)| {
+            cx.new(|cx| Level::new(slot, name, get, set, cx))
+        };
         Self {
             levels: Levels {
                 opacity: level(

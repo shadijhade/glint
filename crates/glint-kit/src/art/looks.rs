@@ -1,0 +1,390 @@
+//! The looks that folders, files and places can have besides Glint's own ([`Icons`]): SVGs with a name where each color
+//! goes, filled in for the color, the sign and the ground asked for.
+//!
+//! | In a file | What goes there |
+//! |---|---|
+//! | `@COLOR` | the color of the folder, of the kind of file or of the place |
+//! | `@PALE`, `@LIGHT` | it, toward white |
+//! | `@DEEP`, `@DARK` | it, toward black |
+//! | `@INK`, `@PAPER` | the color of text, and that of the ground |
+//! | `@MARK` | the sign: the strokes of an icon on a grid of 24, or in pixels on one of 12 |
+
+use super::{Key, Shape, glyph};
+use crate::kit::IconName;
+use crate::theme::{self, Inks, Tokens};
+use glint_model::style::{Color, Drawing, Icons, Mirrors, Motif, Style};
+use gpui_kit::App;
+use std::borrow::Cow;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::fmt::Write as _;
+use std::rc::Rc;
+use std::sync::LazyLock;
+
+/// Under this many pixels a picture is drawn from its small file.
+const SMALL: u16 = 28;
+
+/// How pictures are drawn: which look, and the colors of text and of the ground, which some of its drawings have.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(super) struct Look {
+    icons: Icons,
+    ink: [u8; 3],
+    paper: [u8; 3],
+}
+
+/// What pictures are drawn with for a theme that isn't on ([`dressed`]).
+struct Worn {
+    look: Look,
+    inks: Inks,
+    style: Style,
+}
+
+thread_local! {
+    /// What pictures are drawn with now, when it isn't what was chosen.
+    static DRESSED: RefCell<Option<Rc<Worn>>> = const { RefCell::new(None) };
+}
+
+/// What pictures are drawn with now, when it isn't what was chosen.
+fn worn() -> Option<Rc<Worn>> {
+    DRESSED.with_borrow(Clone::clone)
+}
+
+/// The colors a drawing has.
+pub(super) fn inks(cx: &App) -> Inks {
+    worn().map_or_else(|| theme::inks(cx), |worn| worn.inks)
+}
+
+/// The theme's own drawing for the first of `names` that it has one for.
+pub(super) fn own(names: &[&str], cx: &App) -> Option<Drawing> {
+    let first = |drawings: &glint_model::style::Drawings| drawings.first(names.iter().copied()).cloned();
+    match worn() {
+        Some(worn) => first(&worn.style.drawings),
+        None => first(theme::drawings(cx)),
+    }
+}
+
+/// What looks the other way where the window is mirrored.
+pub(super) fn mirrors(cx: &App) -> Mirrors {
+    worn().map_or_else(|| theme::mirrors(cx), |worn| worn.style.mirrors)
+}
+
+/// The sign on folders that have none of their own.
+pub(super) fn sign(cx: &App) -> Option<Motif> {
+    match worn() {
+        Some(worn) => worn.style.folder_sign.clone(),
+        None => theme::folder_sign(cx).cloned(),
+    }
+}
+
+impl Look {
+    /// The one chosen, on the part of the window that is being drawn.
+    pub(super) fn now(cx: &App) -> Self {
+        worn().map_or_else(
+            || Self::on(theme::drawn(cx).icons, theme::settled(cx)),
+            |worn| worn.look,
+        )
+    }
+
+    /// Whether what stands beside its drawings has sharp corners as they do.
+    pub(super) const fn is_sharp(self) -> bool {
+        matches!(self.icons, Icons::Block | Icons::Pixel)
+    }
+
+    /// Where the middle of the sign on its page of a file is, of 48.
+    pub(super) const fn sign(self) -> (f32, f32) {
+        match self.icons {
+            // Its page leaves room for the shadow beside it.
+            Icons::Block => (22.2, 26.),
+            _ => super::SIGN,
+        }
+    }
+
+    /// The look `icons` on what has the colors `t`.
+    fn on(icons: Icons, t: &Tokens) -> Self {
+        if icons == Icons::Glint {
+            return Self::default();
+        }
+        let rgb = |color| theme::as_color(color).0;
+        Self {
+            icons,
+            ink: rgb(t.foreground),
+            paper: rgb(theme::ground(t)),
+        }
+    }
+}
+
+/// What `f` makes, its pictures drawn as `style` has them on what has the colors `t`, whose second color is `second`: a
+/// theme that isn't on is shown with its own.
+pub fn dressed<R>(style: &Style, t: &Tokens, second: Color, f: impl FnOnce() -> R) -> R {
+    let worn = Worn {
+        look: Look::on(style.drawn.icons, t),
+        inks: Inks::new(t, style, second),
+        style: style.clone(),
+    };
+    let chosen = DRESSED.replace(Some(Rc::new(worn)));
+    let drawn = f();
+    DRESSED.set(chosen);
+    drawn
+}
+
+/// The files of a look.
+struct Files {
+    folder: [&'static str; 2],
+    folder_back: &'static str,
+    folder_front: &'static str,
+    page: [&'static str; 2],
+    emblem: [&'static str; 2],
+    emblem_on: [&'static str; 2],
+}
+
+/// The files of the look named: each picture, and the small one of it.
+macro_rules! files {
+    ($look:literal) => {
+        Some(&Files {
+            folder: [
+                include_str!(concat!("looks/", $look, "/folder.svg")),
+                include_str!(concat!("looks/", $look, "/folder-small.svg")),
+            ],
+            folder_back: include_str!(concat!("looks/", $look, "/folder-back.svg")),
+            folder_front: include_str!(concat!("looks/", $look, "/folder-front.svg")),
+            page: [
+                include_str!(concat!("looks/", $look, "/page.svg")),
+                include_str!(concat!("looks/", $look, "/page-small.svg")),
+            ],
+            emblem: [
+                include_str!(concat!("looks/", $look, "/emblem.svg")),
+                include_str!(concat!("looks/", $look, "/emblem-small.svg")),
+            ],
+            emblem_on: [
+                include_str!(concat!("looks/", $look, "/emblem-on.svg")),
+                include_str!(concat!("looks/", $look, "/emblem-on-small.svg")),
+            ],
+        })
+    };
+}
+
+/// The files of `icons`. None for Glint's own drawings, which are made in code.
+const fn files(icons: Icons) -> Option<&'static Files> {
+    match icons {
+        Icons::Glint => None,
+        Icons::Flat => files!("flat"),
+        Icons::Line => files!("line"),
+        Icons::Glass => files!("glass"),
+        Icons::Block => files!("block"),
+        Icons::Pixel => files!("pixel"),
+        Icons::Sketch => files!("sketch"),
+        Icons::Neon => files!("neon"),
+    }
+}
+
+impl Files {
+    /// The file `shape` is drawn from at `device` pixels.
+    fn of(&self, shape: Shape, device: u16) -> &'static str {
+        let sized = |files: [&'static str; 2]| files[usize::from(device < SMALL)];
+        match shape {
+            Shape::Folder => sized(self.folder),
+            Shape::FolderBack => self.folder_back,
+            Shape::FolderFront => self.folder_front,
+            Shape::Page => sized(self.page),
+            Shape::Emblem { active: false, .. } => sized(self.emblem),
+            Shape::Emblem { active: true, .. } => sized(self.emblem_on),
+        }
+    }
+}
+
+/// `color` as the body of a picture in the look `icons`: what white signs are on is not white itself.
+fn body(icons: Icons, color: Color) -> Color {
+    match icons {
+        Icons::Line | Icons::Sketch | Icons::Neon => color,
+        Icons::Glint | Icons::Flat | Icons::Glass | Icons::Block | Icons::Pixel => color.readable_on(Color::WHITE, 1.7),
+    }
+}
+
+/// The SVG of `key` in its look. None for Glint's own.
+pub(super) fn svg(key: &Key, cx: &App) -> Option<String> {
+    let Look { icons, ink, paper } = key.look;
+    let file = files(icons)?.of(key.shape, key.device);
+    let mark = match key.shape {
+        Shape::Emblem { emblem, .. } => Some(emblem.fallback_icon()),
+        Shape::Folder | Shape::FolderBack | Shape::FolderFront | Shape::Page => key.mark,
+    };
+    let sign: Cow<'_, str> = match mark {
+        None => Cow::default(),
+        Some(mark) if icons == Icons::Pixel => {
+            let drawn = PIXELS.get(name_of(mark).as_str());
+            drawn.map_or_else(Cow::default, |sign| Cow::Borrowed(sign.as_str()))
+        }
+        Some(mark) => glyph(mark, cx).map_or_else(Cow::default, |sign| Cow::Owned(sign.to_string())),
+    };
+    let color = body(icons, Color(key.rgb));
+    let colors = [
+        ("@PALE", color.toward(Color::WHITE, 0.72)),
+        ("@LIGHT", color.toward(Color::WHITE, 0.35)),
+        ("@COLOR", color),
+        ("@DEEP", color.toward(Color::BLACK, 0.22)),
+        ("@DARK", color.toward(Color::BLACK, 0.5)),
+        ("@INK", Color(ink)),
+        ("@PAPER", Color(paper)),
+    ];
+    let filled = colors
+        .into_iter()
+        .fold(file.to_owned(), |svg, (name, color)| svg.replace(name, &color.hex()));
+    Some(filled.replace("@MARK", &sign))
+}
+
+/// The name an icon has in the set: `house` of `icons/house.svg`.
+fn name_of(icon: IconName) -> String {
+    let path = icon.path();
+    let name = path.rsplit('/').next().unwrap_or(&path);
+    name.trim_end_matches(".svg").to_owned()
+}
+
+/// The signs in pixels, by the names their icons have in the set: each a path of squares, twelve to a side.
+static PIXELS: LazyLock<HashMap<&'static str, String>> = LazyLock::new(|| signs(include_str!("looks/pixel/signs.txt")));
+
+/// The signs `text` draws: a line with the name in brackets, and twelve lines under it with a `#` for each pixel.
+fn signs(text: &'static str) -> HashMap<&'static str, String> {
+    let mut signs = HashMap::new();
+    for drawing in text.split('[').skip(1) {
+        let Some((name, rows)) = drawing.split_once(']') else {
+            continue;
+        };
+        let mut path = String::new();
+        for (y, row) in rows.trim().lines().enumerate() {
+            // One rectangle for each run of pixels.
+            let mut x = 0;
+            for run in row.trim().as_bytes().chunk_by(|a, b| a == b) {
+                let wide = run.len();
+                if run.first() == Some(&b'#') {
+                    // Writing to a string doesn't fail.
+                    let _ = write!(path, "M{x} {y}h{wide}v1h-{wide}z");
+                }
+                x += wide;
+            }
+        }
+        signs.insert(name.trim(), format!("<path d=\"{path}\"/>"));
+    }
+    signs
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Emblem, kind_mark, rasterized};
+    use super::*;
+    use glint_model::file_types::Icon;
+
+    #[test]
+    fn a_sign_in_pixels_is_a_path_of_its_runs() {
+        let signs = signs("[one]\n.##.\n#...\n\n[two]\n####\n");
+        assert_eq!(signs["one"], "<path d=\"M1 0h2v1h-2zM0 1h1v1h-1z\"/>");
+        assert_eq!(signs["two"], "<path d=\"M0 0h4v1h-4z\"/>");
+    }
+
+    #[test]
+    fn every_sign_a_picture_can_have_is_there_in_pixels() {
+        let kinds = [
+            Icon::AppWindow,
+            Icon::BookOpen,
+            Icon::Database,
+            Icon::Disc,
+            Icon::FileArchive,
+            Icon::FileAudio,
+            Icon::FileCode,
+            Icon::FileCog,
+            Icon::FileImage,
+            Icon::FileJson,
+            Icon::FileLock,
+            Icon::FileSpreadsheet,
+            Icon::FileText,
+            Icon::FileType,
+            Icon::FileVideo,
+            Icon::Link,
+            Icon::Presentation,
+            Icon::SquareTerminal,
+        ];
+        let places = [
+            Emblem::ThisPc,
+            Emblem::Workspaces,
+            Emblem::Search,
+            Emblem::Recent,
+            Emblem::Gallery,
+            Emblem::Home,
+            Emblem::Desktop,
+            Emblem::Documents,
+            Emblem::Downloads,
+            Emblem::Pictures,
+            Emblem::Music,
+            Emblem::Videos,
+            Emblem::Drive {
+                letter: None,
+                system: false,
+                nearly_full: false,
+            },
+            Emblem::Removable { nearly_full: false },
+            Emblem::Network,
+            Emblem::Disc,
+            Emblem::Wsl,
+            Emblem::Cloud,
+            Emblem::RecycleBin,
+        ];
+        let of_kinds = kinds.into_iter().filter_map(kind_mark);
+        for sign in of_kinds.chain(places.into_iter().map(Emblem::fallback_icon)) {
+            let name = name_of(sign);
+            assert!(PIXELS.contains_key(name.as_str()), "{name} is not drawn");
+        }
+    }
+
+    #[gpui_kit::test]
+    fn every_look_draws_every_picture_in_its_box(cx: &mut gpui_kit::TestAppContext) {
+        let _guard = crate::testing::lock();
+        let place = |active| Shape::Emblem {
+            emblem: Emblem::Home,
+            dark: true,
+            active,
+        };
+        // Each picture, and where it ends, of 48.
+        let shapes = [
+            (Shape::Folder, 40.5),
+            (Shape::FolderBack, 25.),
+            (Shape::FolderFront, 40.5),
+            (Shape::Page, 45.),
+            (place(false), 48.),
+            (place(true), 48.),
+        ];
+        cx.update(|cx| {
+            for (icons, (shape, foot)) in Icons::ALL.iter().flat_map(|icons| shapes.map(|shape| (*icons, shape))) {
+                for device in [18_u16, 96] {
+                    let key = Key {
+                        shape,
+                        device,
+                        rgb: [0xf5, 0xb5, 0x3d],
+                        mark: (shape == Shape::Page).then_some(IconName::Music),
+                        look: Look {
+                            icons,
+                            ink: [243; 3],
+                            paper: [26; 3],
+                        },
+                    };
+                    let Some(svg) = svg(&key, cx) else {
+                        assert_eq!(icons, Icons::Glint);
+                        continue;
+                    };
+                    let what = format!("{icons:?} {shape:?} at {device}");
+                    assert!(!svg.contains('@'), "{what} has a name left");
+                    let picture = rasterized(&svg, (device, device), &cx.svg_renderer()).expect("it draws");
+                    let pixels = picture.as_bytes(0).expect("one frame").as_chunks::<4>().0;
+                    // An emblem can be its sign alone, which comes from the icon set: a test has none.
+                    let there = pixels.iter().any(|pixel| pixel[3] > 150);
+                    assert!(there || matches!(shape, Shape::Emblem { .. }), "{what} draws something");
+                    // What stands under a picture, its name, is laid out for where the picture ends.
+                    let ends = pixels
+                        .chunks(usize::from(device))
+                        .rposition(|row| row.iter().any(|pixel| pixel[3] > 90));
+                    let ends = glint_model::num::nearest_f32(ends.unwrap_or_default());
+                    let foot = f32::from(device) * foot / 48.;
+                    assert!(ends <= foot + 0.6, "{what} ends at {ends}, under {foot}");
+                }
+            }
+        });
+    }
+}

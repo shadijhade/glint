@@ -8,6 +8,7 @@
 use super::facts::{Facts, Fold, Pair};
 use crate::actions::BINDINGS;
 use crate::components::menus::{Command, Entry, MenuEvent, NoCleanup, Node, Run, Task, key_text, why_not_clean_up};
+use crate::components::settings::side_names;
 use crate::explorer::NewKind;
 use crate::kit::prelude::*;
 use crate::{i18n, t};
@@ -16,6 +17,7 @@ use glint_model::format::plural;
 use glint_model::grid::{TILE_SIZES, TileSize};
 use glint_model::paths::{base_name, into_text};
 use glint_model::store::ViewMode;
+use glint_model::style::{Bar, BarAlign, BarEdge, BarFill, BarPart, BarShape, BarWords};
 
 /// The first key bound to `action`, as menus word it ("Ctrl+Shift+N"; Delete is "Del"), from `actions::BINDINGS`.
 pub fn keys_of(action: &dyn Action) -> Option<String> {
@@ -89,6 +91,69 @@ pub enum Pick {
     MoveToOther,
     /// Go to the copied path.
     GoToCopied,
+    /// The toolbar at this edge of the files.
+    BarEdge(BarEdge),
+    /// The toolbar at this side.
+    BarAlign(BarAlign),
+    /// A part of the toolbar, there or not.
+    BarPart(BarPart),
+    /// What the toolbar is: an island, a part of the window, a strip.
+    BarShape(BarShape),
+    /// What it is filled with.
+    BarFill(BarFill),
+    /// The toolbar's pictures alone, or with their words.
+    BarIcons,
+    /// The toolbar's section of Settings.
+    BarSettings,
+}
+
+/// The toolbar's own menu (a right click on it): its place, its buttons and how it looks.
+pub(super) fn place_menu(bar: Bar) -> Vec<Node> {
+    let row = |label: SharedString, pick: Pick, on: bool| {
+        let mut entry = Entry::pick(label, IconName::Check, pick).checked(on);
+        entry.icon = None;
+        Node::Item(entry)
+    };
+    let mut places: Vec<Node> = BarEdge::ALL
+        .iter()
+        .map(|&edge| row(i18n::translate(edge.name()), Pick::BarEdge(edge), bar.edge == edge))
+        .collect();
+    places.push(Node::Separator);
+    let sides = side_names(BarAlign::ALL, BarAlign::name);
+    places.extend(
+        sides
+            .into_iter()
+            .map(|(align, name)| row(name, Pick::BarAlign(align), bar.align == align)),
+    );
+    let buttons = BarPart::ALL
+        .iter()
+        .map(|&part| row(i18n::translate(part.name()), Pick::BarPart(part), !bar.hides.has(part)))
+        .collect();
+    let mut looks: Vec<Node> = BarShape::ALL
+        .iter()
+        .map(|&shape| row(i18n::translate(shape.name()), Pick::BarShape(shape), bar.shape == shape))
+        .collect();
+    looks.push(Node::Separator);
+    looks.extend(
+        BarFill::ALL
+            .iter()
+            .map(|&fill| row(i18n::translate(fill.name()), Pick::BarFill(fill), bar.fill == fill)),
+    );
+    let menu = |label: SharedString, icon: IconName, items: Vec<Node>| Node::Menu {
+        label,
+        icon: Some(icon),
+        disabled: false,
+        items,
+    };
+    vec![
+        menu(t!("Position"), IconName::Move, places),
+        menu(t!("Look"), IconName::Palette, looks),
+        menu(t!("Buttons"), IconName::LayoutGrid, buttons),
+        Node::Separator,
+        row(t!("Icons only"), Pick::BarIcons, bar.words == BarWords::Icons),
+        Node::Separator,
+        Node::Item(Entry::pick(t!("Customize…"), IconName::Settings2, Pick::BarSettings)),
+    ]
 }
 
 /// What New makes in the open folder: a folder, the quick folders (`quick`, the rows of `menus::quick::folder_rows`), a

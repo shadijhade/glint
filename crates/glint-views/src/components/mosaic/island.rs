@@ -218,7 +218,7 @@ impl RenderOnce for TileIsland {
             .occlude()
             .items_center()
             .px(px(MARGIN + 4. * (1. - unfolded)))
-            .rounded(theme::size::RADIUS_SHEET)
+            .rounded(theme::size::RADIUS_FLOAT)
             .border_1()
             .border_color(if open { t.primary } else { t.stroke })
             .bg(t.popover)

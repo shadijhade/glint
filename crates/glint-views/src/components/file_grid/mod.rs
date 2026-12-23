@@ -777,7 +777,7 @@ impl FileGrid {
                         tab.find.is_some(),
                     )
                 });
-        let frame = self.frame(pane, &measured, drop_over.as_ref(), &tokens, window, cx);
+        let frame = self.frame(pane, &measured, drop_over.as_ref(), window, cx);
         let body = self.body(&frame, scope, empty, &measured, &tokens, cx);
         let body = col()
             .relative()

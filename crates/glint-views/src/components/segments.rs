@@ -141,7 +141,7 @@ fn between(from: Bounds<Pixels>, to: Bounds<Pixels>, part: f32) -> Bounds<Pixels
 /// The raised part, the first thing in the trough and drawn over all of it: `place` is where in the trough the
 /// chosen option is in the frame being drawn. See [`Marker`].
 fn raised(chosen: Option<usize>, place: Rc<Cell<Option<Bounds<Pixels>>>>, cx: &App) -> impl IntoElement + use<> {
-    let color = theme::tokens(cx).raised;
+    let color = theme::elevation::raised_fill(cx);
     let (shadows, still) = (theme::elevation::raised(cx), cx.reduce_motion());
     canvas(
         |_, _, _| {},
@@ -155,8 +155,8 @@ fn raised(chosen: Option<usize>, place: Rc<Cell<Option<Bounds<Pixels>>>>, cx: &A
             });
             if let Some(at) = at {
                 let at = Bounds::new(trough.origin + at.origin, at.size);
-                window.paint_drop_shadows(at, Corners::all(theme::size::RADIUS), &shadows);
-                window.paint_quad(fill(at, color).corner_radii(theme::size::RADIUS));
+                window.paint_drop_shadows(at, Corners::all(theme::size::RADIUS.now()), &shadows);
+                window.paint_quad(fill(at, color).corner_radii(theme::size::RADIUS.now()));
             }
             if moving {
                 window.request_animation_frame();

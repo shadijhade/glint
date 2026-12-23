@@ -99,6 +99,32 @@ impl Emblem {
         }
     }
 
+    /// The name of the drawing a theme has for it alone, of its own
+    /// ([`Drawings::uses`](glint_model::style::Drawings::uses)).
+    pub(super) const fn drawing(self) -> &'static str {
+        match self {
+            Self::ThisPc => "place-pc",
+            Self::Workspaces => "place-workspaces",
+            Self::Search => "place-search",
+            Self::Recent => "place-recent",
+            Self::Gallery => "place-gallery",
+            Self::Home => "place-home",
+            Self::Desktop => "place-desktop",
+            Self::Documents => "place-documents",
+            Self::Downloads => "place-downloads",
+            Self::Pictures => "place-pictures",
+            Self::Music => "place-music",
+            Self::Videos => "place-videos",
+            Self::Drive { .. } => "place-drive",
+            Self::Removable { .. } => "place-usb",
+            Self::Network => "place-network",
+            Self::Disc => "place-disc",
+            Self::Wsl => "place-linux",
+            Self::Cloud => "place-cloud",
+            Self::RecycleBin => "place-bin",
+        }
+    }
+
     /// The fallback icon from the icon set if SVG rasterization ever fails.
     #[must_use]
     pub(super) const fn fallback_icon(self) -> IconName {

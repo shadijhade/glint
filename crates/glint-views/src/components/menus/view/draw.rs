@@ -1024,7 +1024,7 @@ impl MenuView {
             .w(self.width(lv))
             .max_h(cap)
             .p(space(fit::FRAME_PAD))
-            .rounded(theme::size::RADIUS_SHEET)
+            .rounded(theme::size::RADIUS_FLOAT)
             .border_1()
             .border_color(t.stroke)
             .bg(t.popover)

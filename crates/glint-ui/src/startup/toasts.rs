@@ -9,6 +9,7 @@ use super::{
 use crate::components::settings::Backend as _;
 use crate::explorer::ReadingNote;
 use crate::i18n::Separator;
+use crate::kit::NotificationType;
 use crate::notices;
 use glint_model::location::Location;
 
@@ -209,7 +210,9 @@ fn install_seven_zip(
                 match result {
                     Ok(()) => {
                         window.push_notification(
-                            Notification::success("").title(t!("{name} is installed", name = t!("7-Zip"))),
+                            Notification::new()
+                                .with_type(NotificationType::Success)
+                                .title(t!("{name} is installed", name = t!("7-Zip"))),
                             cx,
                         );
                         if let Some(explorer) = explorer::try_explorer(cx) {

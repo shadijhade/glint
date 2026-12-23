@@ -931,6 +931,12 @@ pub(super) fn app_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)
     );
     push(
         true,
+        Command::action("theme-studio", t!("Theme Studio"), I::Paintbrush, || {
+            Box::new(actions::OpenStudio)
+        }),
+    );
+    push(
+        true,
         Command::action("edit-sidebar", t!("Edit sidebar"), I::SlidersHorizontal, || {
             Box::new(actions::EditSidebar)
         }),

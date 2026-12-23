@@ -13,7 +13,7 @@ use serde_json::{Map, Value};
 use std::path::Path;
 
 /// The biggest settings file Import takes.
-const MAX_SETTINGS_FILE: u64 = 4 << 20;
+const MAX_SETTINGS_FILE: u64 = 32 << 20;
 
 /// The parts of a settings file, in the order the dialog lists them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -459,8 +459,8 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
 
 /// The Settings part: the file's options laid over the current ones (or the defaults when replacing), each on its
 /// own. An option whose value doesn't read keeps what it had, as one the file doesn't have does, and is left out. The
-/// right-click menu's commands are a list, so the file's are added to those here. Returns the labels an old file
-/// carried inside it.
+/// right-click menu's commands are a list, and so are the themes saved here, so the file's are added to those here. Returns
+/// the labels an old file carried inside it.
 fn import_settings_part(
     state: &mut AppState,
     file: &SettingsFile,
@@ -481,9 +481,16 @@ fn import_settings_part(
         state.settings.clone()
     };
     let commands_here = settings.custom_commands.clone();
+    let themes_here = settings.themes.clone();
     let offered = known.len();
     let left_out = settings.read_fields(known).len();
     settings.custom_commands = custom::merged(&commands_here, &settings.custom_commands);
+    let themes = std::mem::replace(&mut settings.themes, themes_here);
+    for theme in themes {
+        if !settings.themes.iter().any(|here| here.is_named(&theme.name)) {
+            settings.themes.push(theme);
+        }
+    }
     // The Settings part leaves the labels to the Labels part (or to an old file's own).
     settings.labels = labels_here.to_vec();
     if portable {

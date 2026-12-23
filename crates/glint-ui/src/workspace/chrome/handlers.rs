@@ -2,8 +2,7 @@
 
 use super::{
     AddressBar, App, Context, Div, Explorer, InteractiveElement, MouseButton, NavigationDirection, Notification,
-    Stateful, Tab, ViewMode, Window, WindowExt, Workspace, actions, dialogs, explorer, hop, into_text, palette,
-    preview, state, t,
+    Stateful, Tab, ViewMode, Window, WindowExt, Workspace, actions, dialogs, explorer, hop, palette, preview, state, t,
 };
 use crate::components::answer_bar::FocusName;
 use crate::components::menus;
@@ -11,6 +10,7 @@ use crate::explorer::{ClipboardMode, NewItem};
 use crate::i18n;
 use crate::workspace::commands::Deleting;
 use glint_model::mosaic::Side;
+use glint_model::paths::into_text;
 
 /// The side that is meant by one as it is seen, where [`Side::Start`] is the left one: the end of a line that is read from
 /// the right is there.
@@ -29,6 +29,7 @@ impl Workspace {
                 dialogs::history::open(window, cx, &action.query);
             }))
             .on_action(cx.listener(|_, _: &actions::OpenSettings, window, cx| Self::open_settings(window, cx)))
+            .on_action(cx.listener(|this, _: &actions::OpenStudio, window, cx| this.toggle_studio(window, cx)))
             // Ctrl+N: another window on the folder shown.
             .on_action(cx.listener(|_, _: &actions::NewWindow, _, cx| {
                 Self::explorer(cx, |e, cx| e.open_in_new_window(None, cx));

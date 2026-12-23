@@ -13,6 +13,8 @@ mod chrome;
 mod commands;
 mod dialog;
 #[cfg(test)]
+mod look_tests;
+#[cfg(test)]
 mod pane_tests;
 #[cfg(test)]
 mod tests;
@@ -35,6 +37,7 @@ use crate::components::mosaic::MosaicHand;
 use crate::components::pane_bars::PaneBars;
 use crate::components::pane_head::PaneHead;
 use crate::components::pane_path::PanePath;
+use crate::components::places::KnownPlace;
 use crate::components::preview::{self, PreviewPane};
 use crate::components::readme::{self, ReadmeCard};
 use crate::components::shown::{Shown, shown_in};
@@ -44,6 +47,7 @@ use crate::components::tab_strip::{TabStrip, menu as tab_menu};
 use crate::components::this_pc::ThisPc;
 use crate::components::time_machine::{self, TimeMachineView};
 use crate::explorer::{self, ExplorerEvent};
+use crate::frame::Frame;
 use crate::kit::prelude::*;
 use crate::platform::dragdrop;
 use crate::{core_bridge, dialogs, interface_size, notices, stage, state, theme};
@@ -89,18 +93,6 @@ const SIDEBAR_GRIP: Pixels = px(8.);
 const SIDEBAR_GRIP_PILL: Size<Pixels> = size(px(2.), px(40.));
 /// How long the window's light takes to turn to another place's color.
 const LIGHT_TURNS_IN: std::time::Duration = std::time::Duration::from_millis(700);
-
-/// The light behind the window (see [`crate::art::aurora`]): the hue of the place shown, and while it turns, the
-/// hue it is leaving.
-#[derive(Clone, Copy, Debug, Default)]
-struct Light {
-    /// None until the first frame.
-    hue: Option<f32>,
-    from: Option<f32>,
-    /// Counts the turns, so each one's fade is its own animation.
-    turn: usize,
-    turned_at: Option<Instant>,
-}
 
 /// What a pane showed at the last frame: when it changes, the pane's stage flies from the one to the other.
 #[derive(Clone, Debug, PartialEq)]
@@ -243,12 +235,14 @@ pub(crate) struct Workspace {
     sidebar_width: Pixels,
     /// While the sidebar's edge is held: where the pointer was pressed and the width then.
     sidebar_drag: Option<(Pixels, Pixels)>,
-    /// The light behind the window: the hue it has, and the one it is leaving.
-    light: Light,
+    /// The light behind the window: the one it has, and the one it is leaving.
+    light: chrome::Light,
     /// The known folder the active pane's folder is in, which colors the light.
-    known_place: chrome::KnownPlace,
+    known_place: KnownPlace,
     /// Whether the bar was last told folder sizes are being measured.
     sizing: bool,
+    /// The Theme Studio at the window's end, while it is open.
+    studio: Option<chrome::Studio>,
     /// The app's own menu opened from Glint's logo mark.
     mark_menu: Option<tab_menu::Popup>,
     /// When the mark menu last dismissed, so clicking its trigger closes it cleanly instead of reopening.
@@ -263,6 +257,8 @@ pub(crate) struct Workspace {
     /// Which of the panes beside the files arrive.
     beside: Beside,
     active_line: ActiveLine,
+    /// The frame Windows draws round the window.
+    frame: Frame,
     /// The strip and the rest of what the window has of its own while it answers another program's file dialog.
     dialog: Option<dialog::ForDialog>,
     /// Files dragged over the window from File Explorer and other apps arrive here, as long as it lives
@@ -284,9 +280,10 @@ impl Workspace {
         let mut subscriptions = Vec::new();
         // Windows switched between light and dark: the "System" theme follows it.
         subscriptions.push(window.observe_window_appearance(|_, cx| theme::on_appearance_changed(cx)));
-        // The theme changed (the setting, Windows' accent, Mica): the window's material follows, and it redraws.
-        subscriptions.push(cx.observe_global_in::<theme::GlintTheme>(window, |_, window, cx| {
+        // The theme changed (the setting, Windows' accent, Mica): the window's material and frame follow, and it redraws.
+        subscriptions.push(cx.observe_global_in::<theme::GlintTheme>(window, |this, window, cx| {
             window.set_background_appearance(theme::window_background(cx));
+            this.follow_frame(window, cx);
             cx.notify();
         }));
 
@@ -341,9 +338,11 @@ impl Workspace {
             command_bar,
             sidebar_width: SIDEBAR_START,
             sidebar_drag: None,
-            light: Light::default(),
-            known_place: chrome::KnownPlace::default(),
+            light: chrome::Light::default(),
+            frame: Frame::USUAL,
+            known_place: KnownPlace::default(),
             sizing: false,
+            studio: None,
             mark_menu: None,
             mark_dismissed: None,
             mark_bounds: Rc::default(),
@@ -364,7 +363,19 @@ impl Workspace {
         explorer::explorer(cx).update(cx, |explorer, cx| explorer.set_first_share(split, cx));
         // A session restored with several panes shows them from the first frame.
         this.keep_panes(window, cx);
+        this.follow_frame(window, cx);
         this
+    }
+
+    /// Gives the window the frame that goes with the theme, when it has another.
+    fn follow_frame(&mut self, window: &Window, cx: &App) {
+        let frame = Frame::of(cx);
+        if frame != self.frame {
+            self.frame = frame;
+            if let Some(hwnd) = core_bridge::hwnd_of(window) {
+                frame.give(hwnd);
+            }
+        }
     }
 
     /// Redraws or re-lays out the window when state that other parts of the app own changes: the updater, the

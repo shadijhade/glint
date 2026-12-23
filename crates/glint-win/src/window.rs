@@ -17,7 +17,8 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 use windows::Win32::Foundation::{COLORREF, HANDLE, HMODULE, HWND, LPARAM, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{
-    DWM_WINDOW_CORNER_PREFERENCE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
+    DWM_WINDOW_CORNER_PREFERENCE, DWMWA_BORDER_COLOR, DWMWA_COLOR_DEFAULT, DWMWA_COLOR_NONE,
+    DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND, DWMWCP_ROUNDSMALL, DwmSetWindowAttribute,
 };
 use windows::Win32::Graphics::Gdi::{
     ClientToScreen, EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
@@ -358,14 +359,17 @@ impl Hwnd {
         let _ = unsafe { SetForegroundWindow(self.get()) };
     }
 
-    /// Asks for the rounded corners Windows 11 gives its own pop-ups, which a window without a title bar doesn't get by
-    /// default.
+    /// Asks for `corners`. A window without a title bar has square ones until it does.
     ///
     /// # Errors
     ///
     /// When the handle has no window, or Windows doesn't round windows' corners, as Windows 10 doesn't.
-    pub fn round_corners(self) -> Result<(), CallError> {
-        let preference = DWMWCP_ROUND;
+    pub fn set_corners(self, corners: Corners) -> Result<(), CallError> {
+        let preference = match corners {
+            Corners::Square => DWMWCP_DONOTROUND,
+            Corners::Slight => DWMWCP_ROUNDSMALL,
+            Corners::Round => DWMWCP_ROUND,
+        };
         // SAFETY: Windows checks the handle, and the value is a DWM_WINDOW_CORNER_PREFERENCE, passed with its
         // size, that lives until the call returns.
         unsafe {
@@ -374,6 +378,30 @@ impl Hwnd {
                 DWMWA_WINDOW_CORNER_PREFERENCE,
                 (&raw const preference).cast(),
                 size_u32::<DWM_WINDOW_CORNER_PREFERENCE>(),
+            )
+        }
+        .named("DwmSetWindowAttribute")
+    }
+
+    /// Draws the line round the window as `edge` says.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window, or Windows doesn't let a window say it, as Windows 10 doesn't.
+    pub fn set_edge(self, edge: Edge) -> Result<(), CallError> {
+        let color = match edge {
+            Edge::Usual => DWMWA_COLOR_DEFAULT,
+            Edge::None => DWMWA_COLOR_NONE,
+            Edge::Color([red, green, blue]) => u32::from_le_bytes([red, green, blue, 0]),
+        };
+        // SAFETY: Windows checks the handle, and the value is a COLORREF, passed with its size, that lives until the call
+        // returns.
+        unsafe {
+            DwmSetWindowAttribute(
+                self.get(),
+                DWMWA_BORDER_COLOR,
+                (&raw const color).cast(),
+                size_u32::<u32>(),
             )
         }
         .named("DwmSetWindowAttribute")
@@ -814,6 +842,28 @@ pub struct Placement {
     pub normal: Rect,
     /// The window is maximized, or minimized and comes back maximized.
     pub maximized: bool,
+}
+
+/// How round a window's corners are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Corners {
+    /// Not at all.
+    Square,
+    /// As a tooltip's.
+    Slight,
+    /// As Windows 11 has its windows and its menus.
+    Round,
+}
+
+/// The line that Windows 11 draws round a window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Edge {
+    /// The one every window has.
+    Usual,
+    /// None.
+    None,
+    /// One of this color: how much red, green and blue it has.
+    Color([u8; 3]),
 }
 
 /// How a window is shown.
@@ -1338,11 +1388,16 @@ mod tests {
     }
 
     #[test]
-    fn a_window_gets_round_corners_from_windows_11_on() {
+    fn a_windows_corners_and_edge_can_be_chosen_from_windows_11_on() {
         let window = Hidden::new();
         // 22000 is the first build of Windows 11.
         let windows_11 = crate::system_information::windows_build().is_ok_and(|build| build >= 22000);
-        assert_eq!(window.0.round_corners().is_ok(), windows_11);
+        for corners in [Corners::Square, Corners::Slight, Corners::Round] {
+            assert_eq!(window.0.set_corners(corners).is_ok(), windows_11, "{corners:?}");
+        }
+        for edge in [Edge::None, Edge::Color([255, 128, 0]), Edge::Usual] {
+            assert_eq!(window.0.set_edge(edge).is_ok(), windows_11, "{edge:?}");
+        }
     }
 
     #[test]
@@ -1393,7 +1448,8 @@ mod tests {
         assert!(nothing.show_in(Rect::default()).is_err());
         assert!(nothing.show_at(Point::default()).is_err());
         assert!(nothing.move_corner_to(Point::default()).is_err());
-        assert!(nothing.round_corners().is_err());
+        assert!(nothing.set_corners(Corners::Round).is_err());
+        assert!(nothing.set_edge(Edge::Usual).is_err());
         nothing.show(Show::Hidden);
         nothing.focus();
         nothing.bring_to_front();

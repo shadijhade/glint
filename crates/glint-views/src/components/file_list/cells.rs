@@ -9,7 +9,7 @@ use crate::components::row_facts::{Media, MediaCells, media_cells};
 use crate::dialogs::tags::{tag_color, tag_dots};
 use crate::explorer::{HitLine, Line};
 use crate::kit::prelude::*;
-use crate::theme::{self, Tailwind, Tokens};
+use crate::theme::{self, Region, Tailwind, Tokens, region};
 use crate::{i18n, t};
 use glint_model::columns::ColumnId;
 use glint_model::entries::{CloudState, FileEntry, attr, cloud_state, is_hidden, is_locked};
@@ -19,6 +19,7 @@ use glint_model::groups::GroupHeader;
 use glint_model::marks::{Label, Marks, comment_brief, shown};
 use glint_model::num::{nearest_f32, nearest_f64, saturating_u32};
 use glint_model::paths::{into_text, parent_path};
+use glint_model::style;
 use gpui_kit::{HighlightStyle, StyledText};
 use std::collections::HashMap;
 use std::path::Path;
@@ -34,14 +35,19 @@ pub(super) use marks::{chips_fit, first_line};
 pub(super) use marks::{describe_marked, row_marks};
 use values::{date_cell, group_header, header_count, hit_parts, said_cell, size_cell, taken_cell, text_cell};
 
-/// The height of a line, 1.875 rem (30 px at the usual size): a 28 px highlight with a pixel of air above and
-/// below, so rows selected together read as rows, not as one slab.
-pub const ROW_HEIGHT: Rems = rems(2.);
+/// The height of a line, 2 rem (32 px at the usual size): a 30 px highlight with a pixel of air above and below, so rows
+/// selected together read as rows, not as one slab. A line that is a card is higher, by the gap to the next.
+pub const ROW_HEIGHT: theme::size::Row = theme::size::Row::of_file(2.);
 /// The air between a line's edge and its highlight, at the sides.
 const INSET: Pixels = px(6.);
 /// [`INSET`] for the list's tests, which measure the label's wash against it.
 #[cfg(test)]
 pub(super) const ROW_INSET: Pixels = INSET;
+/// The air above a line's highlight, and under it: what sets rows apart that are selected together, or each on a card.
+fn air(apart: style::Rows) -> Pixels {
+    if apart == style::Rows::Cards { px(2.) } else { px(1.) }
+}
+
 /// How far into its line a row's picture starts: past the inset, the highlight's border and its padding.
 pub(super) const PICTURE_AT: Pixels = px(12.);
 /// An item modified within the last hour gets a dot in its date.
@@ -325,11 +331,40 @@ impl FileList {
             .into_any_element()
     }
 
-    /// An item's row: its icon and name, then a cell for every column the list is wide enough for.
+    /// An item's row. One that is marked with a whole color is made in the colors that go with that.
     fn row_element(&self, frame: &Frame, t: &Tokens, i: usize, cx: &mut Context<Self>) -> AnyElement {
         let Some(entry) = frame.rows.get(i) else {
             return div().h(ROW_HEIGHT).into_any_element();
         };
+        let on_mark = theme::marks_are_solid(cx)
+            && !frame.inactive
+            && frame.selected.contains(&entry.path)
+            && frame.drop_row.as_deref() != Some(entry.path.as_path());
+        if on_mark {
+            return region::on(Region::Mark, || {
+                let t = theme::tokens(cx).clone();
+                self.item_row(frame, &t, (i, entry), cx)
+            })
+            .into_any_element();
+        }
+        if frame.apart == style::Rows::Cards && theme::on_card(cx) == Region::Card {
+            return region::on(Region::Card, || {
+                let t = theme::tokens(cx).clone();
+                self.item_row(frame, &t, (i, entry), cx)
+            })
+            .into_any_element();
+        }
+        self.item_row(frame, t, (i, entry), cx)
+    }
+
+    /// An item's row: its icon and name, then a cell for every column the list is wide enough for.
+    fn item_row(
+        &self,
+        frame: &Frame,
+        t: &Tokens,
+        (i, entry): (usize, &FileEntry),
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let selected = frame.selected.contains(&entry.path);
         let focused = frame.focus_path.as_deref() == Some(entry.path.as_path());
         let flashed = frame.flashed.contains(&entry.path);
@@ -396,8 +431,8 @@ impl FileList {
             .when(row.fill == Fill::Easing, |fill| {
                 fill.child(super::calm::easing_fill(
                     ("file-row-select", (frame.fresh_turn << 24) | i),
-                    theme::selected_fill(cx, false),
-                    theme::size::RADIUS_ROW,
+                    theme::selected_mark(false, cx).fill,
+                    theme::size::RADIUS_ROW.now(),
                 ))
             })
             .child(name_cell);
@@ -440,6 +475,7 @@ impl FileList {
         // over (see `drop_path`) is tinted and outlined.
         let dim = is_dim(entry, frame.cut.contains(&entry.path));
         let dragged = frame.dragging.contains(&entry.path);
+        let air = air(frame.apart);
         let mut line = div()
             .id(("file-row", i))
             .role(Role::ListBoxOption)
@@ -460,7 +496,19 @@ impl FileList {
             .h(ROW_HEIGHT)
             .flex_none()
             .px(INSET)
-            .py(px(1.))
+            .py(air)
+            // Ruled, as a ledger is: a hairline under each.
+            .when(frame.apart == style::Rows::Ruled, |line| {
+                line.child(
+                    div()
+                        .absolute()
+                        .bottom_0()
+                        .left(INSET)
+                        .right(INSET)
+                        .h(px(1.))
+                        .bg(row.t.stroke),
+                )
+            })
             // The label's wash: a rounded fill inside the line, as the highlight is, and drawn before it, so the
             // pointer's fill lies over it. A selected row and the folder dropped on show their one fill alone:
             // their tints are fainter than a wash, which would read as the state (a label is not a state).
@@ -473,8 +521,8 @@ impl FileList {
                         div()
                             .id(("file-row-wash", i))
                             .absolute()
-                            .top(px(1.))
-                            .bottom(px(1.))
+                            .top(air)
+                            .bottom(air)
                             .left(INSET)
                             .right(INSET)
                             .rounded(theme::size::RADIUS_ROW)
@@ -566,7 +614,13 @@ impl FileList {
             .tooltip(move |window, cx| tooltip_under(name_tip.clone(), window, cx));
         name_cell = match self.rename.as_ref().filter(|_| renaming) {
             Some(rename) => name_cell.child(Self::rename_input(rename, cx)),
-            None => name_cell.child(div().min_w_0().truncate().child(name_text)),
+            None => name_cell.child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .when_some(theme::name_tone(kind, cx), Styled::text_color)
+                    .child(name_text),
+            ),
         };
         // A comment: a small note mark after the name, which gives way before the name does.
         if let Some(comment) = read.marked.as_ref().and_then(|marked| marked.comment.clone()) {
@@ -810,9 +864,9 @@ fn track_cells(mut fill: Stateful<Div>, row: &RowCtx, read: &RowRead, text: &Row
     fill
 }
 
-/// The row's state: the folder files will go into is tinted and outlined, a selected row takes the selection's fill
+/// The row's state: the folder files will go into is tinted and outlined, a selected row takes the selection's mark
 /// (a quiet gray in the pane the keyboard isn't in), and the keyboard's place is ringed when the selection doesn't
-/// say it.
+/// say it. A row that is a card has the card's ground under all that.
 fn row_state(fill: Stateful<Div>, row: &RowCtx, cx: &App) -> Stateful<Div> {
     let RowCtx {
         frame,
@@ -827,22 +881,26 @@ fn row_state(fill: Stateful<Div>, row: &RowCtx, cx: &App) -> Stateful<Div> {
         // The folder the files will go into: tinted and outlined.
         fill.bg(t.primary.opacity(0.20)).border_color(t.primary)
     } else if selected {
-        if frame.inactive {
-            // The pane the keyboard isn't in: a quiet gray, as an unfocused window shows it.
-            fill.bg(t.selected_inactive)
-        } else {
-            let over = theme::selected_fill(cx, true);
-            if row.fill == Fill::Easing {
-                // Just selected: its fill (drawn first, under the text) fades in rather than switching on.
-                fill.hover(move |style| style.bg(over))
-            } else {
-                fill.bg(theme::selected_fill(cx, false))
-                    .hover(move |style| style.bg(over))
-            }
-        }
+        let mark = theme::selected_mark(frame.inactive, cx);
+        // What marks a card lies on the card.
+        let card = (frame.apart == style::Rows::Cards).then_some(t.card);
+        let on_card = |ground: theme::Ground| card.map_or(ground, |card| ground.map(|color| card.blend(color)));
+        let (marked, over) = (on_card(mark.fill), on_card(mark.over));
+        // Just selected: its fill (drawn first, under the text) fades in rather than switching on.
+        let eases = row.fill == Fill::Easing;
+        fill.border_color(mark.edge)
+            .when(!eases, |fill| fill.bg(marked))
+            .when_some(card.filter(|_| eases), Styled::bg)
+            .hover(move |style| style.bg(over))
+            .children(mark.line.map(|line| edge_line(line, LineAt::Start)))
     } else {
         let over = t.accent;
-        fill.when_some(frame.stripe.filter(|_| row.i % 2 == 1), Styled::bg)
+        let ground = match frame.apart {
+            style::Rows::Cards => Some(t.card),
+            style::Rows::Plain | style::Rows::Ruled => frame.stripe.filter(|_| row.i % 2 == 1),
+        };
+        fill.when_some(ground, Styled::bg)
+            .when(frame.apart == style::Rows::Cards, |fill| fill.border_color(t.stroke))
             .hover(move |style| style.bg(over))
     };
     // The keyboard's place when it isn't plain from the selection: on an item that isn't selected, or on

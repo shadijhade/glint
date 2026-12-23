@@ -2,7 +2,7 @@
 //! were left, or brings their tab in front when they are open.
 
 use super::rows::{self, Group};
-use super::{ROW_PAD, Sidebar, hidden, ring};
+use super::{Sidebar, hidden, ring, row_pad, shown_here};
 use crate::components::menus::{Entry, Node};
 use crate::components::mosaic::miniature::as_icon;
 use crate::components::tab_strip::{menu as tab_menu, names_drawn};
@@ -95,7 +95,7 @@ impl Sidebar {
         focused: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let (accent, pressed, here, foreground) = (t.accent, t.pressed, t.current, t.foreground);
+        let (accent, pressed, foreground) = (t.accent, t.pressed, t.foreground);
         let name = SharedString::from(group.name.clone());
         let button = row_start()
             .id(("group", ix))
@@ -107,18 +107,18 @@ impl Sidebar {
             .w_full()
             .gap(space(2.5))
             .px(space(2.))
-            .py(space(ROW_PAD))
+            .py(row_pad())
             .when(group.gutter, |row| row.ps(6.))
             .rounded(theme::size::RADIUS_ROW)
             .border_1()
-            .border_color(ring(t, focused))
             .cursor_pointer()
             .text_color(t.foreground.opacity(0.9))
             .hover(move |s| s.bg(accent))
             .active(move |s| s.bg(pressed))
-            .when(group.active, move |d| {
-                d.bg(here).text_color(foreground).font_weight(FontWeight::MEDIUM)
+            .when(group.active, |d| {
+                shown_here(d, cx).text_color(foreground).font_weight(FontWeight::MEDIUM)
             })
+            .when(focused || !group.active, |d| d.border_color(ring(t, focused)))
             .on_click(cx.listener(move |this, _, window, cx| this.click(ix, window, cx)))
             .on_mouse_up(MouseButton::Right, Self::menu_at(ix, cx))
             .tooltip(tab_menu::tip(SharedString::from(group.detail.clone())))

@@ -299,6 +299,30 @@ fn a_folder_in_the_recycle_bin_has_its_own_size_and_no_button(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
+fn a_folders_picture_is_small_where_the_card_would_be_cut(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let env = setup(cx);
+    let (mut visual, _card) = testing::open_window(cx, |_, cx| {
+        cx.new(|cx| cards::FolderCard::new(folder(r"C:\elsewhere", "far"), cx))
+    });
+    let mut last_line = |high: f32| {
+        visual.simulate_resize(size(px(360.), px(high)));
+        for _ in 0..3 {
+            visual.update(TestWindowExt::render_frame);
+            visual.run_until_parked();
+        }
+        visual.update(|window, _| f32::from(window.find("preview-folder-bytes").bounds().bottom()))
+    };
+    let whole = last_line(500.) - 250.;
+    assert!(last_line(205.) <= 205., "all of it is there");
+    assert!(
+        (last_line(500.) - 250. - whole).abs() < 1.,
+        "with more room it is as it was"
+    );
+    drop(env);
+}
+
+#[gpui_kit::test]
 fn a_folder_that_is_not_where_the_tab_is_has_no_calculate_button(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let env = setup(cx);

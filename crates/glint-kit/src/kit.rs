@@ -17,6 +17,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 mod edit_menu;
+pub mod joined;
+pub mod parts;
 mod presence;
 
 #[cfg(any(test, feature = "test-support"))]
@@ -25,9 +27,10 @@ pub use presence::{
     Arrival, FoldArrow, Leaves, Uncovered, afterimages, arrives, fold_arrow, leaves, settling, uncovered,
 };
 
-/// Gives the kit's controls what they take from Glint, in the interface's language: the menu of a text box, and what the
-/// button is called that closes a dialog or a notice. It comes after `gpui_kit::init`.
+/// Gives the kit's controls what they take from Glint, in the interface's language: the menu of a text box, what the
+/// button is called that closes a dialog or a notice, and the lines signs are drawn with. It comes after `gpui_kit::init`.
 pub fn init(cx: &mut App) {
+    gpui_kit::component::set_icon_resolver(cx, crate::art::path_for);
     gpui_kit::component::input::set_context_menu(edit_menu::of, cx);
     gpui_kit::component::set_close_name(|| crate::t!("Close"), cx);
 }
@@ -59,10 +62,10 @@ pub mod prelude {
         Switch, TableDelegate, TableState, TitleBar, WindowExt,
     };
     pub use super::{
-        CapacityTone, Logical, Page, Picture, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, bring_into_view,
-        capacity_bar, clears_on_escape, col, drive_icon, escape_clears, focus_ring, forward_icon, free_of, icon,
-        is_nearly_full, isolate, keeps_wheel, kind_icon, known_icon, loading_sweep, menu_max_height, release_images,
-        release_returned, row, row_start, space, tooltip,
+        CapacityTone, LineAt, Logical, Page, Picture, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, bring_into_view,
+        capacity_bar, clears_on_escape, col, drive_icon, edge_line, escape_clears, focus_ring, forward_icon, free_of,
+        icon, is_nearly_full, isolate, keeps_wheel, kind_icon, known_icon, loading_sweep, menu_max_height,
+        release_images, release_returned, row, row_start, space, tooltip,
     };
     pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{h_resizable, resizable_panel, v_resizable};
@@ -365,7 +368,7 @@ pub use gpui_kit::component::input::{RangeDecoration, RangeDecorationCollection,
 pub use gpui_kit::component::kbd::Kbd;
 #[cfg(any(test, feature = "test-support"))]
 pub use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
-pub use gpui_kit::component::notification::Notification;
+pub use gpui_kit::component::notification::{Notification, NotificationType};
 /// A scrolling element's scrollbar: `.overflow_y_scrollbar()` makes an element scroll with one, and
 /// `.vertical_scrollbar(&handle)` lays one over an element whose list scrolls by `handle`. Never over the element that
 /// scrolls, as its bar would go away with what it scrolls (#77). And never the base `Scrollbar` as a plain child: a
@@ -802,6 +805,33 @@ pub fn take_focus_back(view: &FocusHandle, input: &impl gpui_kit::Focusable, win
             view.focus(window, cx);
         }
     });
+}
+
+/// Which edge the line is at that marks something ([`edge_line`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LineAt {
+    /// Where reading starts: of a row.
+    Start,
+    /// Under it: of a tile, and of a tab in a row.
+    Foot,
+    /// Over it: of a tab that is a part of what is under it.
+    Head,
+}
+
+/// The line that marks what is selected or shown, where the person has lines mark it ([`theme::Mark::line`]): the last
+/// child of what it marks, at its edge. It takes no room.
+#[must_use]
+pub fn edge_line(color: gpui_kit::Hsla, at: LineAt) -> Div {
+    let line = div().absolute().rounded(theme::size::RADIUS_PILL).bg(color);
+    match at {
+        LineAt::Start => {
+            let short = || gpui_kit::relative(0.2);
+            let line = line.top(short()).bottom(short()).w(px(3.));
+            if i18n::is_rtl() { line.right_0() } else { line.left_0() }
+        }
+        LineAt::Foot => line.bottom_0().left(space(2.5)).right(space(2.5)).h(px(3.)),
+        LineAt::Head => line.top_0().left(space(2.5)).right(space(2.5)).h(px(2.)),
+    }
 }
 
 /// The ring of a large element that takes the keyboard (pages, a picture), while `focus` has it: its last child, over the

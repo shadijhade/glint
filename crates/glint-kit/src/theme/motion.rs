@@ -5,8 +5,33 @@
 //! second on a curve that starts fast (`enter`); something that leaves goes quicker than it came. Nothing waits
 //! for an animation: every one starts from what is already on screen and can be interrupted.
 
+use glint_model::style::Motion;
 use gpui_kit::App;
+use std::cell::Cell;
 use std::time::Duration;
+
+thread_local! {
+    /// How the person has things move: the UI thread's, which alone moves them.
+    static MOTION: Cell<Motion> = const { Cell::new(Motion::Usual) };
+}
+
+/// Moves things as `motion` says from here on.
+pub(super) fn set(motion: Motion) {
+    if MOTION.replace(motion) != motion {
+        fade_hovers();
+    }
+}
+
+/// How many times as long as Glint has it things take.
+const fn times(motion: Motion) -> f32 {
+    match motion {
+        Motion::Quick => 0.5,
+        Motion::Usual => 1.,
+        Motion::Slow => 1.9,
+        // There and a little further, and back.
+        Motion::Springy => 1.7,
+    }
+}
 
 /// Hover fills fading in: almost at once, so the fill never lags the pointer.
 pub const HOVER_IN: Duration = Duration::from_millis(70);
@@ -47,22 +72,34 @@ pub const DIM: f32 = 0.35;
 /// The spring the window's content stands back and comes forward on: quick, and it doesn't swing.
 pub const DEPTH_SPRING: gpui_kit::SpringConfig = gpui_kit::SpringConfig::new(420., 38., 1.);
 
-/// The curve things arrive on: fast out of the gate, a long soft landing (`cubic-bezier(0.16, 1, 0.3, 1)`).
+/// The curve things arrive on: fast out of the gate, a long soft landing (`cubic-bezier(0.16, 1, 0.3, 1)`). Where the
+/// person has things spring, they go past where they land, and so past 1, and back.
 #[must_use]
 pub fn enter(t: f32) -> f32 {
-    bezier(0.16, 1.0, 0.3, 1.0, t)
+    match MOTION.get() {
+        Motion::Springy => bezier(0.3, 1.7, 0.45, 1.0, t),
+        Motion::Quick | Motion::Usual | Motion::Slow => bezier(0.16, 1.0, 0.3, 1.0, t),
+    }
 }
 
-/// The curve things move between two places on (`cubic-bezier(0.2, 0, 0, 1)`).
+/// The curve things move between two places on (`cubic-bezier(0.2, 0, 0, 1)`), and past the second one where they spring.
 #[must_use]
 pub fn glide(t: f32) -> f32 {
-    bezier(0.2, 0.0, 0.0, 1.0, t)
+    match MOTION.get() {
+        Motion::Springy => bezier(0.3, 1.45, 0.4, 1.0, t),
+        Motion::Quick | Motion::Usual | Motion::Slow => bezier(0.2, 0.0, 0.0, 1.0, t),
+    }
 }
 
-/// How many times as long the stage's flights, what arrives and what leaves take: one, unless a debug build is
-/// asked to slow them for a look (`GLINT_SLOW_MOTION=8`).
+/// How many times as long as Glint has it the stage's flights, what arrives and what leaves take: as the person chose, and
+/// longer where a debug build is asked to slow them for a look.
 #[must_use]
 pub fn slowed() -> f32 {
+    times(MOTION.get()) * for_a_look()
+}
+
+/// How many times as long everything takes in a debug build that is asked for it (`GLINT_SLOW_MOTION=8`).
+fn for_a_look() -> f32 {
     // Read once: the environment is set when the process starts.
     static BY: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
     *BY.get_or_init(|| {
@@ -126,14 +163,33 @@ pub fn sync_with_windows(cx: &mut App) {
 /// Turns on what the vendored GPUI adds for Glint: hover styles that fade in and out. (The wheel's glide
 /// needs no switch: it follows reduced motion by itself.)
 pub fn init(cx: &mut App) {
-    gpui_kit::set_hover_fade(Some((HOVER_IN, HOVER_OUT)));
+    fade_hovers();
     sync_with_windows(cx);
+}
+
+/// Has what is under the pointer light up and go out in the time that is chosen.
+fn fade_hovers() {
+    let over = |usual: Duration| usual.mul_f32(times(MOTION.get()));
+    gpui_kit::set_hover_fade(Some((over(HOVER_IN), over(HOVER_OUT))));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use glint_model::num::nearest_f32;
+
+    #[test]
+    fn what_springs_goes_past_where_it_lands_and_ends_there() {
+        set(Motion::Springy);
+        for curve in [enter, glide] {
+            assert!(curve(0.).abs() < 1e-3 && (curve(1.) - 1.).abs() < 1e-3);
+            let furthest = (0..=40).map(|step| curve(nearest_f32(step) / 40.)).fold(0., f32::max);
+            assert!((1.02..1.25).contains(&furthest), "{furthest}");
+        }
+        assert!(slowed() > 1.);
+        set(Motion::Usual);
+        assert!((slowed() - 1.).abs() < 1e-6);
+    }
 
     #[test]
     fn the_curves_start_at_nothing_end_at_everything_and_front_load() {

@@ -8,23 +8,41 @@
 //! was chosen ([`Tokens::over_picture`]).
 //! [`motion`] holds the durations and curves, and [`size`] the type scale and radii.
 //!
+//! How a person dressed Glint ([`Style`]) is made into tokens in `palette.rs`. A part of the window can come out with
+//! colors of its own ([`Region`]), and [`tokens`] answers with those of the part that is being drawn.
+//!
 //! [`apply`] recomputes everything. It runs at start, when the settings change, when Windows switches between light
 //! and dark ([`on_appearance_changed`]), and when its accent color changes ([`read_windows_accent`]). The colors on
 //! screen go to the new ones over a moment (`turn.rs`).
 
 use crate::unheard::{Unheard, unheard};
 use glint_model::store::{Accent, Backdrop, FontSize, Settings, TextWeight, Theme as ThemeSetting};
+use glint_model::style::{
+    Address, Backcloth, Buttons, Color, Drawings, Drawn, Film, Glow, GlowShape, Head, HeadCover, Mirrors, Motif, Names,
+    Rows, SheetShape, Sky, StickOn, Stickers, Strokes, Style, Texture, Tiles, Tones,
+};
 use glint_model::wallpaper::Percent;
-use gpui_kit::component::{Theme, ThemeMode};
+use gpui_kit::component::{Theme, ThemeMode, WindowDots};
 use gpui_kit::{
     Anchor, App, Global, Hsla, Pixels, SharedString, WindowAppearance, WindowBackgroundAppearance, hsla, px, rgb,
 };
+use std::sync::LazyLock;
 
 pub mod elevation;
+mod ground;
+mod inks;
+mod marks;
 pub mod motion;
+mod palette;
+pub mod region;
 pub mod size;
 mod turn;
 
+pub use ground::Ground;
+pub use inks::{Inks, ink, inks};
+pub use marks::{Mark, here_mark, marks_are_solid, selected_mark};
+pub use palette::{Dress, as_color, of_color};
+pub use region::Region;
 use turn::Colors;
 
 /// Windows 11's UI font; Segoe UI before it.
@@ -63,6 +81,8 @@ pub struct Tokens {
     /// How dark they are: 0 for the light set, 1 for the dark one, and between the two while one turns to the other. For
     /// what differs between them and is no color, such as how strong a shadow is ([`elevation`]).
     pub darkness: f32,
+    /// What the part of the window they are for is filled with, which can go from one color to another.
+    pub ground: Ground,
     /// The opaque fill of the content, for what must hide what is under it.
     pub background: Hsla,
     /// Text and icons on `background`, `chrome` and `sheet`.
@@ -133,6 +153,10 @@ pub struct Tokens {
     pub success: Hsla,
     /// Attention (amber-600 / amber-400 in dark): "Needs a look".
     pub warning: Hsla,
+    /// Folders (amber-500), as rows, tiles and the tree draw them.
+    pub folder: Hsla,
+    /// What a folder is filled with (amber-400, some of it).
+    pub folder_fill: Hsla,
     /// Keywords, in a preview's syntax colors (GitHub's light and dark).
     pub tk_keyword: Hsla,
     /// String literals.
@@ -162,6 +186,7 @@ impl Tokens {
         Self {
             dark: false,
             darkness: 0.,
+            ground: Ground::plain(hsl(0., 0., 100.)),
             background: hsl(0., 0., 100.),
             foreground: hsl(240., 10., 10.),
             chrome: hsl(240., 6., 95.6),
@@ -194,6 +219,8 @@ impl Tokens {
             field_focus: hsl(0., 0., 100.),
             success: hex(0x0005_9669),
             warning: hex(0x00d9_7706),
+            folder: Tailwind::Amber500.hsla(),
+            folder_fill: Tailwind::Amber400.hsla().opacity(0.8),
             tk_keyword: hex(0x00d7_3a49),
             tk_string: hex(0x0003_2f62),
             tk_number: hex(0x0000_5cc5),
@@ -210,6 +237,7 @@ impl Tokens {
         Self {
             dark: true,
             darkness: 1.,
+            ground: Ground::plain(hsl(240., 6., 11.)),
             // Dark text on the accent, as Windows 11 has in the dark.
             primary,
             primary_foreground: hsl(240., 10., 6.),
@@ -243,6 +271,8 @@ impl Tokens {
             field_focus: hsl(240., 7., 8.5),
             success: hex(0x0034_d399),
             warning: hex(0x00fb_bf24),
+            folder: Tailwind::Amber500.hsla(),
+            folder_fill: Tailwind::Amber400.hsla().opacity(0.7),
             tk_keyword: hex(0x00ff_7b72),
             tk_string: hex(0x00a5_d6ff),
             tk_number: hex(0x0079_c0ff),
@@ -413,10 +443,14 @@ pub struct Looks {
     pub text_weight: TextWeight,
     /// The family it is written in. Empty for Glint's own.
     pub font: SharedString,
+    /// The family the folder's name is written in over its files. Empty for `font`.
+    pub head_font: SharedString,
     /// The family code is written in. Empty for Glint's own.
     pub code_font: SharedString,
     /// How much of the picture behind the window the panes cover. `None` while no picture is to show there.
     pub picture: Option<Percent>,
+    /// The colors, the corners and the rest that a style says, but not where the window's parts stand ([`Style::dress`]).
+    pub style: Style,
 }
 
 impl From<&Settings> for Looks {
@@ -428,8 +462,10 @@ impl From<&Settings> for Looks {
             font_size: settings.font_size,
             text_weight: settings.text_weight,
             font: settings.font.clone().into(),
+            head_font: settings.head_font.clone().into(),
             code_font: settings.code_font.clone().into(),
             picture: settings.wallpaper.cover(),
+            style: settings.style.dress(),
         }
     }
 }
@@ -441,6 +477,8 @@ pub struct GlintTheme {
     windows_accent: Option<WindowsAccent>,
     /// Pixels in a rem: the text-size setting (14, 16 or 18).
     rem: Pixels,
+    /// The family of the folder's name over its files, while it is another than everything else has.
+    head_font: Option<SharedString>,
 }
 
 impl GlintTheme {
@@ -451,6 +489,7 @@ impl GlintTheme {
             looks,
             backdrop: None,
             windows_accent: None,
+            head_font: None,
         }
     }
 }
@@ -497,7 +536,11 @@ fn place_notices(theme: &mut Theme, at: NoticesAt) {
 pub fn set_looks(cx: &mut App, looks: Looks) -> bool {
     let Some(theme) = cx.try_global::<GlintTheme>() else {
         cx.set_global(GlintTheme::unapplied(looks));
-        turn::show(Colors::new(Tokens::light(), false, false), false, cx);
+        turn::show(
+            Colors::new(Dress::plain(Tokens::light()), false, false, false),
+            false,
+            cx,
+        );
         return true;
     };
     if theme.looks == looks {
@@ -507,22 +550,34 @@ pub fn set_looks(cx: &mut App, looks: Looks) -> bool {
     true
 }
 
-/// Glint's tokens now. Cheap: a global lookup.
+/// Glint's tokens now, for the part of the window that is being drawn. Cheap: a global lookup.
 pub fn tokens(cx: &App) -> &Tokens {
-    &turn::shown(cx).tokens
+    turn::shown(cx).dress.of(Region::now())
 }
 
 /// The tokens the ones on screen end as: others than [`tokens`] only for the moment in which the theme turns. For what
 /// is worked out from them once, at a cost, and not drawn from them in every frame.
 pub fn settled(cx: &App) -> &Tokens {
-    &turn::coming(cx).tokens
+    turn::coming(cx).dress.of(Region::now())
+}
+
+/// Whether `region` has a color of its own now, others than those of the part under it: the window's for the title bar and
+/// the sidebar, the sheet's for the others.
+pub fn stands_apart(region: Region, cx: &App) -> bool {
+    turn::shown(cx).dress.has(region)
+}
+
+/// Whether the window is drawn in the dark.
+pub fn is_dark(cx: &App) -> bool {
+    turn::shown(cx).dress.sheet.dark
 }
 
 /// While the theme turns: the tokens it comes from, the ones it goes to, and how far it is, 0 to 1. For a picture made in
 /// a color of theirs: the one in the color before goes as the one in the color after comes, and none is made for each
 /// color between the two.
 pub fn turning(cx: &App) -> Option<(&Tokens, &Tokens, f32)> {
-    turn::turning(cx).map(|(from, to, come)| (&from.tokens, &to.tokens, come))
+    let region = Region::now();
+    turn::turning(cx).map(|(from, to, come)| (from.dress.of(region), to.dress.of(region), come))
 }
 
 /// Pixels in a rem now (the text-size setting). Windows set it with `window.set_rem_size` so rem-based sizes
@@ -571,17 +626,25 @@ pub fn picture_behind(cx: &App) -> bool {
         .is_some_and(|theme| theme.looks.picture.is_some())
 }
 
-/// Whether something shows through the window's chrome, which then has no fill of its own: the window's material,
-/// or a picture behind it.
+/// Whether the window's chrome has no one color at its foot that anything could fade into: it goes from one to another, or
+/// something shows through it, which is the window's material, a picture behind it, what is drawn on it, or a light from below.
 pub fn chrome_clear(cx: &App) -> bool {
-    backdrop_on(cx) || picture_behind(cx)
+    let glow = glow(cx);
+    let lit = glow.times() > 0. && matches!(glow.shape, GlowShape::Horizon | GlowShape::Whole);
+    let turns = !window_ground(cx).is_plain() || !tokens(cx).ground.is_plain();
+    lit || turns || backdrop_on(cx) || picture_behind(cx) || !texture(cx).is_none() || !scene(cx).is_none()
 }
 
 /// What the window itself is filled with, under everything: the chrome color, or over Mica a veil that takes the
 /// material a step back in the dark (Mica's dark gray is as light as the sheet; veiled, the sheet stands off it)
 /// and nothing in the light (Mica's light gray already sits under the white sheet).
-pub fn window_fill(cx: &App) -> Hsla {
+pub fn window_ground(cx: &App) -> Ground {
     turn::shown(cx).fill
+}
+
+/// [`window_ground`] as one color.
+pub fn window_fill(cx: &App) -> Hsla {
+    window_ground(cx).middle()
 }
 
 /// The glint as a fill: [`Tokens::glint_from`] to [`Tokens::glint_to`], sweeping along the reading direction.
@@ -597,13 +660,6 @@ pub fn glint_fill(cx: &App) -> gpui_kit::Background {
         gpui_kit::linear_color_stop(from, 0.),
         gpui_kit::linear_color_stop(to, 1.),
     )
-}
-
-/// The fill of what is selected where the keyboard is: the accent's tint, one even color from edge to edge,
-/// a step stronger under the pointer.
-pub fn selected_fill(cx: &App, hovered: bool) -> gpui_kit::Background {
-    let t = tokens(cx);
-    if hovered { t.selected_hover } else { t.selected }.into()
 }
 
 /// A label's own color (`0xRRGGBB`, the same in both themes), for its dot and its name's pill.
@@ -797,10 +853,182 @@ pub fn init(cx: &mut App) {
 }
 
 /// Glint's colors in the `dark` or in the light, with the accent that is chosen: for a picture of the mode it isn't in.
-pub fn tokens_in(dark: bool, cx: &App) -> Tokens {
+pub fn dress_in(dark: bool, cx: &App) -> Dress {
     let theme = cx.global::<GlintTheme>();
     let accent = theme.windows_accent.as_ref();
-    Tokens::new(dark, accent.filter(|_| theme.looks.accent == Accent::Windows))
+    let tokens = Tokens::new(dark, accent.filter(|_| theme.looks.accent == Accent::Windows));
+    Dress::new(tokens, &theme.looks.style)
+}
+
+/// Glint's colors in the `dark` or in the light, dressed as `style` says: for a picture of a theme that isn't on.
+#[must_use]
+pub fn dress_with(dark: bool, style: &Style) -> Dress {
+    Dress::new(Tokens::new(dark, None), style)
+}
+
+/// What a style says that the theme is made from, as it was chosen. Where the window's parts stand is not in it.
+fn style(cx: &App) -> &Style {
+    /// What Glint has until the theme is first applied.
+    static USUAL: LazyLock<Style> = LazyLock::new(Style::default);
+    cx.try_global::<GlintTheme>()
+        .map_or(&*USUAL, |theme| &theme.looks.style)
+}
+
+/// The light behind the window, as it was chosen.
+pub fn glow(cx: &App) -> Glow {
+    style(cx).glow
+}
+
+/// The palette that is on: that of the mode the window is in, or is turning to.
+fn palette_on(cx: &App) -> &glint_model::style::Palette {
+    let dark = turn::coming(cx).dress.sheet.dark;
+    style(cx).palette(dark)
+}
+
+/// The two colors the light behind the window goes between, where it has its own.
+pub fn glow_colors(cx: &App) -> (Color, Color) {
+    palette_on(cx).glow_or(as_color(settled(cx).primary))
+}
+
+/// What is drawn on the window, as it was chosen for the mode it is in.
+pub fn texture(cx: &App) -> Texture {
+    style(cx).texture_in(turn::coming(cx).dress.sheet.dark)
+}
+
+/// The color chosen for what is drawn on the window.
+pub fn texture_color(cx: &App) -> Option<Color> {
+    palette_on(cx).pattern_color
+}
+
+/// The color chosen for what moves behind the window's parts.
+pub(crate) fn sky_color(cx: &App) -> Option<Color> {
+    palette_on(cx).weather_color
+}
+
+/// The color chosen for cards and shelves.
+pub fn card_color(cx: &App) -> Option<Color> {
+    palette_on(cx).card
+}
+
+/// The part of the window whose colors a row or a tile has that is a card.
+pub fn on_card(cx: &App) -> Region {
+    if stands_apart(Region::Card, cx) {
+        Region::Card
+    } else {
+        Region::now()
+    }
+}
+
+/// The scene behind the window, as it was chosen for the mode it is in.
+pub fn scene(cx: &App) -> Backcloth {
+    style(cx).scene_in(turn::coming(cx).dress.sheet.dark)
+}
+
+/// What moves behind the window's parts, as it was chosen for the mode it is in.
+pub fn sky(cx: &App) -> Sky {
+    style(cx).sky_in(turn::coming(cx).dress.sheet.dark)
+}
+
+/// The color a window has besides its accent, for a drawing in two: the one its accent or its light goes to, or else the
+/// folders'.
+pub fn second(cx: &App) -> Color {
+    let own = palette_on(cx).second();
+    own.unwrap_or_else(|| as_color(settled(cx).folder))
+}
+
+/// The person's own drawings.
+pub fn drawings(cx: &App) -> &Drawings {
+    &style(cx).drawings
+}
+
+/// The sign on folders that have none of their own.
+pub fn folder_sign(cx: &App) -> Option<&Motif> {
+    style(cx).folder_sign.as_ref()
+}
+
+/// What looks the other way where the window is mirrored, as it was chosen.
+pub fn mirrors(cx: &App) -> Mirrors {
+    style(cx).mirrors
+}
+
+/// What stands in the title bar in place of Glint's own mark, where the theme has something.
+pub fn emblem(cx: &App) -> Option<&Motif> {
+    style(cx).emblem.as_ref()
+}
+
+/// What is stuck on the window.
+pub fn stickers(cx: &App) -> &Stickers {
+    &style(cx).stickers
+}
+
+/// Whether the theme has anything under what is written on the sheet or on the part of the window that is being made: a scene,
+/// a pattern, weather, a sticker, or a color that goes into another.
+pub fn has_something_under(cx: &App) -> bool {
+    let stuck = stickers(cx).iter().any(|sticker| sticker.on == StickOn::Files);
+    let drawn = !scene(cx).is_none() || !texture(cx).is_none() || !sky(cx).is_none();
+    stuck || drawn || !tokens(cx).ground.is_plain()
+}
+
+/// What the tiles of the grid are, as it was chosen.
+pub fn tiles(cx: &App) -> Tiles {
+    style(cx).tiles
+}
+
+/// What the address field is, as it was chosen.
+pub fn address(cx: &App) -> Address {
+    style(cx).address
+}
+
+/// The ground that is under what is drawn in `t`, on the part of the window that is being drawn.
+#[must_use]
+pub fn ground(t: &Tokens) -> Hsla {
+    match Region::now() {
+        Region::Sheet => t.background,
+        _ => t.chrome,
+    }
+}
+
+/// What the files are on, as it was chosen.
+pub fn sheet(cx: &App) -> SheetShape {
+    style(cx).sheet
+}
+
+/// What the head over the files is, as it was chosen.
+pub fn head(cx: &App) -> Head {
+    style(cx).head
+}
+
+/// What is behind the head over the files. One that has a color of its own is a block of it, where nothing else is chosen.
+pub fn head_cover(cx: &App) -> HeadCover {
+    match head(cx).cover {
+        HeadCover::None if palette_on(cx).head.is_some() => HeadCover::Block,
+        cover => cover,
+    }
+}
+
+/// What lies over the whole window, as it was chosen.
+pub fn film(cx: &App) -> Film {
+    style(cx).film
+}
+
+/// What the rows of the files are, as it was chosen.
+pub fn rows(cx: &App) -> Rows {
+    style(cx).rows
+}
+
+/// How pictures and signs are drawn, as it was chosen.
+pub fn drawn(cx: &App) -> Drawn {
+    style(cx).drawn
+}
+
+/// How the signs on buttons are drawn, as it was chosen.
+pub fn strokes(cx: &App) -> Strokes {
+    style(cx).drawn.strokes
+}
+
+/// What the window's own buttons are, as it was chosen.
+pub fn buttons(cx: &App) -> Buttons {
+    style(cx).buttons
 }
 
 /// The accent Glint has with [`Accent::Glint`], in the mode it is in.
@@ -886,20 +1114,28 @@ fn apply_to(cx: &mut App, gently: bool) {
     let accent = (looks.accent == Accent::Windows)
         .then_some(windows_accent.as_ref())
         .flatten();
-    let tokens = Tokens::new(dark, accent);
-    let tokens = match looks.picture {
-        Some(cover) => tokens.over_picture(cover),
-        None => tokens,
-    };
+    let mut dressed = Dress::new(Tokens::new(dark, accent), &looks.style);
+    if let Some(cover) = looks.picture {
+        dressed.sheet = dressed.sheet.over_picture(cover);
+    }
     let backdrop = if looks.backdrop == Backdrop::Mica {
         supported_material()
     } else {
         None
     };
     cx.text_system().set_heavier(looks.text_weight.raise());
-    let colors = Colors::new(tokens, backdrop.is_some(), looks.picture.is_some());
+    size::set_corners(looks.style.corners, looks.style.round);
+    size::set_rows(looks.style.density, looks.style.rows);
+    motion::set(looks.style.motion);
+    let colors = Colors::new(
+        dressed,
+        backdrop.is_some(),
+        looks.picture.is_some(),
+        looks.style.palette(dark).window.is_some(),
+    );
     cx.set_global(GlintTheme {
         rem: pixels_of(looks.font_size),
+        head_font: None,
         looks,
         backdrop,
         windows_accent,
@@ -915,37 +1151,54 @@ fn dress(cx: &mut App) {
         (theme.looks.clone(), theme.rem)
     };
     let families = families(&looks, cx);
+    let head = Some(looks.head_font).filter(|family| !family.is_empty() && is_installed(family.clone(), cx));
+    cx.global_mut::<GlintTheme>().head_font = head;
     let colors = turn::shown(cx).clone();
     // gpui-component loads its registered theme for the mode, and only then are colors edited (its docs:
     // "edit colors in a second update after switching mode").
-    let mode = if colors.tokens.dark {
-        ThemeMode::Dark
-    } else {
-        ThemeMode::Light
-    };
-    Theme::change(mode, None, cx);
+    Theme::change(mode_of(&colors.dress.sheet), None, cx);
     let notices_at = cx.try_global::<NoticesAt>().copied().unwrap_or_default();
-    Theme::update(cx, |theme| {
+    wear(cx, &colors, |theme| {
         place_notices(theme, notices_at);
         theme.font_family = families.text;
         theme.mono_font_family = families.code;
         theme.font_size = font_size;
         theme.mono_font_size = font_size * 0.875;
-        theme.radius = size::RADIUS;
-        theme.radius_lg = size::RADIUS_XL;
+        theme.radius = size::RADIUS.now();
+        theme.radius_lg = size::RADIUS_XL.now();
         theme.shadow = true;
         // The kit's own controls move on Glint's clock (dialogs, switches, tabs, progress).
-        theme.motion.duration_fast = motion::FAST;
-        theme.motion.duration_normal = motion::BASE;
-        theme.motion.duration_slow = motion::SLOW;
-        map_colors(theme, &colors);
+        theme.motion.duration_fast = motion::FAST.mul_f32(motion::slowed());
+        theme.motion.duration_normal = motion::BASE.mul_f32(motion::slowed());
+        theme.motion.duration_slow = motion::SLOW.mul_f32(motion::slowed());
     });
 }
 
-/// Glint's colors onto the ones gpui-component's controls read. Hover and pressed states are the
-/// translucent `accent` fill laid over the surface.
-fn map_colors(theme: &mut Theme, colors: &Colors) {
-    let (t, chrome) = (&colors.tokens, colors.bars);
+fn mode_of(tokens: &Tokens) -> ThemeMode {
+    if tokens.dark { ThemeMode::Dark } else { ThemeMode::Light }
+}
+
+/// Puts `colors` on gpui-component's controls, everywhere and on the parts of the window that have their own, with `edit`
+/// made to the theme before. It draws every window again.
+fn wear(cx: &mut App, colors: &Colors, edit: impl FnOnce(&mut Theme)) {
+    let (sheet, bars, dim) = (&colors.dress.sheet, colors.bars, colors.dim);
+    Theme::update(cx, |theme| {
+        edit(theme);
+        map_colors(theme, sheet, bars, dim);
+    });
+    let parts = Region::OWN.map(|region| {
+        let t = colors.dress.own(region)?;
+        Some(Theme::global(cx).edited(|theme| {
+            theme.mode = mode_of(t);
+            map_colors(theme, t, bars, dim);
+        }))
+    });
+    Theme::set_regions(cx, parts.into());
+}
+
+/// Glint's colors onto the ones gpui-component's controls read, with `chrome` for its bars and `dim` for what a dialog dims
+/// the window with. Hover and pressed states are the translucent `accent` fill laid over the surface.
+fn map_colors(theme: &mut Theme, t: &Tokens, chrome: Hsla, dim: Hsla) {
     let hover = t.accent;
     let pressed = t.pressed;
     let c = &mut theme.colors;
@@ -979,7 +1232,7 @@ fn map_colors(theme: &mut Theme, colors: &Colors) {
     c.link = t.primary;
     c.link_hover = t.primary.opacity(0.85);
     c.link_active = t.primary.opacity(0.7);
-    c.overlay = colors.dim;
+    c.overlay = dim;
     c.list = t.background;
     c.list_even = t.background;
     c.list_head = t.background;
@@ -1125,24 +1378,63 @@ fn tone_color(spec: &str, t: &Tokens) -> Option<Hsla> {
     Some(color.opacity(opacity))
 }
 
+/// A color of Glint's own that things are told apart by, as the person chose to have those: in the hue chosen for it, and
+/// as soft as was chosen.
+fn told_apart_by(own: Hsla, t: &Tokens, style: &Style) -> Hsla {
+    if own.s < 0.18 {
+        return own;
+    }
+    match style.palette(t.dark).hues.of(as_color(own)) {
+        Some(hue) => Hsla {
+            a: own.a,
+            ..of_color(hue)
+        },
+        None => own,
+    }
+}
+
+/// The one color all pictures but folders have, where they are to have one.
+fn one_tone(t: &Tokens, tones: Tones) -> Option<Hsla> {
+    match tones {
+        Tones::Kinds | Tones::Pastel | Tones::Muted => None,
+        Tones::Two => Some(t.primary),
+        Tones::One => Some(t.folder),
+        Tones::Ink => Some(t.foreground),
+    }
+}
+
 /// A kind of file's icon colors in the theme in use, from the Tailwind classes glint-model gives it: `text-…` is the
-/// stroke, `fill-…` the fill, and a `dark:` class wins in the dark theme. Cached per `(tone ptr/len, dark,
-/// muted_foreground)` so rows never re-parse Tailwind class strings per frame.
+/// stroke, `fill-…` the fill, and a `dark:` class wins in the dark theme. They are then as the person chose to have such
+/// colors ([`Tones`], [`glint_model::style::Hues`]). Cached per tone, mode, choice and `muted_foreground`, so rows never
+/// parse Tailwind class strings per frame.
 pub fn kind_tone(kind: &glint_model::file_types::Kind, cx: &App) -> KindTone {
     use std::cell::RefCell;
     use std::collections::HashMap;
-    type CacheKey = (usize, usize, bool, [u32; 4]);
+    type CacheKey = (usize, usize, bool, Tones, glint_model::style::Hues, [u32; 4]);
     thread_local! {
         // One cache per thread, kept until the thread ends and never cleared. Only the UI thread draws rows,
         // so no lock is needed, and the same kinds come back every frame, so each Tailwind parse is paid once.
         static CACHE: RefCell<HashMap<CacheKey, KindTone>> = RefCell::new(HashMap::with_capacity(64));
     }
     let t = tokens(cx);
+    // Folders have a token: a palette can name their color.
+    if std::ptr::eq(kind, glint_model::file_types::folder_kind()) {
+        return KindTone {
+            color: t.folder,
+            fill: Some(t.folder_fill),
+        };
+    }
+    let style = style(cx);
+    if let Some(color) = one_tone(t, style.drawn.tones) {
+        return KindTone { color, fill: None };
+    }
     let mf = t.muted_foreground;
     let key: CacheKey = (
         kind.tone.as_ptr() as usize,
         kind.tone.len(),
         t.dark,
+        style.drawn.tones,
+        style.palette(t.dark).hues,
         [mf.h.to_bits(), mf.s.to_bits(), mf.l.to_bits(), mf.a.to_bits()],
     );
     if let Some(hit) = CACHE.with(|c| c.borrow().get(&key).copied()) {
@@ -1174,6 +1466,11 @@ pub fn kind_tone(kind: &glint_model::file_types::Kind, cx: &App) -> KindTone {
             }
         }
     }
+    let as_chosen = |own: Hsla| palette::soften(told_apart_by(own, t, style), style.drawn.tones, t.dark);
+    tone = KindTone {
+        color: as_chosen(tone.color),
+        fill: tone.fill.map(as_chosen),
+    };
     CACHE.with(|c| {
         let mut map = c.borrow_mut();
         if map.len() >= 256 {
@@ -1203,8 +1500,36 @@ pub enum Place {
     RecycleBin,
 }
 
-/// A place's color: each known folder and special place has a distinct hue (This PC owns the window's accent).
-pub fn place_tone(place: Place, _cx: &App) -> Hsla {
+/// The color of a place's picture: its own ([`place_light`]), as the person chose to have such colors.
+pub fn place_tone(place: Place, cx: &App) -> Hsla {
+    let (t, tones) = (tokens(cx), drawn(cx).tones);
+    one_tone(t, tones).unwrap_or_else(|| palette::soften(place_light(place, cx), tones, t.dark))
+}
+
+/// A place's color, in the hue the person chose for it. It is the light behind the window while you are there.
+pub fn place_light(place: Place, cx: &App) -> Hsla {
+    told_apart_by(place_hue(place), tokens(cx), style(cx))
+}
+
+/// The colors of the window's own buttons where they are dots. None where they are those of Windows.
+pub fn button_dots(cx: &App) -> Option<WindowDots> {
+    if buttons(cx) != Buttons::Dots {
+        return None;
+    }
+    let (t, tones) = (tokens(cx), drawn(cx).tones);
+    let dot = |hex: u32| {
+        let own = told_apart_by(rgb(hex).into(), t, style(cx));
+        one_tone(t, tones).unwrap_or_else(|| palette::soften(own, tones, t.dark))
+    };
+    Some(WindowDots {
+        minimize: dot(0x00fe_bc2e),
+        maximize: dot(0x0028_c840),
+        close: dot(0x00ff_5f57),
+    })
+}
+
+/// Each known folder and special place has a distinct hue (This PC owns the window's accent).
+fn place_hue(place: Place) -> Hsla {
     use glint_model::paths::KnownId as K;
     let hex: u32 = match place {
         Place::Known(K::Home) => 0x00e5_a02c,
@@ -1222,14 +1547,53 @@ pub fn place_tone(place: Place, _cx: &App) -> Hsla {
     rgb(hex).into()
 }
 
-/// The folder's color (amber), as rows, tiles and the tree draw it.
+/// The folder's color (amber, until another is chosen), as rows, tiles and the tree draw it.
 pub fn folder_tone(cx: &App) -> Hsla {
-    kind_tone(glint_model::file_types::folder_kind(), cx).color
+    tokens(cx).folder
+}
+
+/// The color the name of an item of `kind` is written in on the sheet, where that isn't the color of text ([`Names`]).
+pub fn name_tone(kind: &glint_model::file_types::Kind, cx: &App) -> Option<Hsla> {
+    let is_folder = std::ptr::eq(kind, glint_model::file_types::folder_kind());
+    let colored = match drawn(cx).names {
+        Names::Plain => false,
+        Names::Folders => is_folder,
+        Names::Kinds => true,
+    };
+    colored.then(|| to_be_read(kind_tone(kind, cx).color, tokens(cx).background))
+}
+
+/// `color` where text of it can be read on `ground`, and else the nearest to it that can. Kept, as rows ask for the same few
+/// in every frame and working it out takes the powers of a number.
+fn to_be_read(color: Hsla, ground: Hsla) -> Hsla {
+    use glint_model::style::Color;
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+    const MOST: usize = 256;
+    thread_local! {
+        static READ: RefCell<HashMap<(Color, Color), Hsla>> = RefCell::new(HashMap::new());
+    }
+    let key = (as_color(color), as_color(ground));
+    READ.with(|read| {
+        let mut read = read.borrow_mut();
+        if read.len() >= MOST {
+            read.clear();
+        }
+        *read
+            .entry(key)
+            .or_insert_with(|| of_color(key.0.readable_on(key.1, 4.5)))
+    })
 }
 
 /// The family that everything but code is written in, as the kit's theme holds it.
 pub fn ui_font(cx: &App) -> SharedString {
     Theme::global(cx).font_family.clone()
+}
+
+/// The family the folder's name is written in over its files: the one chosen for it, else the one everything has.
+pub fn head_font(cx: &App) -> SharedString {
+    let own = cx.try_global::<GlintTheme>().and_then(|theme| theme.head_font.clone());
+    own.unwrap_or_else(|| ui_font(cx))
 }
 
 /// The monospace family for paths, code and hex (Cascadia Mono), as the kit's theme holds it.
@@ -1239,3 +1603,5 @@ pub fn mono_font(cx: &App) -> SharedString {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_dress;

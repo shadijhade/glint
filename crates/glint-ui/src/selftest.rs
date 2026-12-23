@@ -116,9 +116,10 @@ fn search_text(rest: &str, cx: &mut App) {
 /// `quit`; the marks: `menu` (the item menu, as the menu key opens it), `tags` and `comment`
 /// (Alt+T, Alt+N), `hold:<path>;<x>;<y>` and `letgo:<path>;<x>;<y>` (a drag of files from another app), `filter:<text>`, `sort:<key>`, `group:<by>` (as settings name them: `label`, `tags`…); and
 /// the pointer, made up (the real one is left
-/// alone): `point:<x>;<y>` moves it there, `wheel:<lines>` turns the wheel with Ctrl held (3 is a notch toward
-/// bigger), `pinch:<by>` spreads the fingers (0.5 is half as far again). `GLINT_SELFTEST_PAUSE` is the moment,
-/// in milliseconds (1200 unless given).
+/// alone): `point:<x>;<y>` moves it there, `right:<x>;<y>` presses its right button there, `grab:<x>;<y>` takes hold of
+/// what is there, which `carry:<x>;<y>` moves and `drop:<x>;<y>` lets go of, `wheel:<lines>` turns the wheel with Ctrl held
+/// (3 is a notch toward bigger), `pinch:<by>` spreads the fingers (0.5 is half as far again). `GLINT_SELFTEST_PAUSE` is the
+/// moment, in milliseconds (1200 unless given).
 fn fly(rest: &str, cx: &mut App) {
     let (folder, steps) = rest.split_once('|').unwrap_or((rest, ""));
     let steps: Vec<String> = steps.split(',').map(|step| step.trim().to_string()).collect();
@@ -171,6 +172,10 @@ fn run_ops_script(script: &str, cx: &mut App) {
 fn fly_step(step: &str, cx: &mut App) {
     if let Some((what @ ("point" | "press" | "wheel" | "pinch" | "scroll"), by)) = step.split_once(':') {
         fly_pointer_step(what, by, cx);
+        return;
+    }
+    if let Some((what @ ("right" | "grab" | "carry" | "drop"), by)) = step.split_once(':') {
+        fly_drag_step(what, by, cx);
         return;
     }
     // The marks' dialogs and keys: `import:<file>`, `export` (of the folder shown), `settings:<section>`,
@@ -265,6 +270,53 @@ fn fly_pointer_step(what: &str, by: &str, cx: &mut App) {
             }),
         };
         window.dispatch_event(event, cx);
+    })
+    .ok();
+}
+
+/// A made-up press of the right button, or a part of a drag with the left one: `right:x;y`, `grab:x;y`, `carry:x;y`,
+/// `drop:x;y`.
+fn fly_drag_step(what: &str, by: &str, cx: &mut App) {
+    let Some(main) = startup::main_window(cx) else {
+        return;
+    };
+    let (x, y) = by.split_once(';').unwrap_or((by, "0"));
+    let at = point(px(x.parse().unwrap_or(0.)), px(y.parse().unwrap_or(0.)));
+    let button = if what == "right" {
+        MouseButton::Right
+    } else {
+        MouseButton::Left
+    };
+    let down = PlatformInput::MouseDown(MouseDownEvent {
+        button,
+        position: at,
+        modifiers: Modifiers::default(),
+        click_count: 1,
+        first_mouse: false,
+    });
+    let up = PlatformInput::MouseUp(MouseUpEvent {
+        button,
+        position: at,
+        modifiers: Modifiers::default(),
+        click_count: 1,
+    });
+    let moved = |held: bool| {
+        PlatformInput::MouseMove(MouseMoveEvent {
+            position: at,
+            pressed_button: held.then_some(button),
+            modifiers: Modifiers::default(),
+        })
+    };
+    let events = match what {
+        "right" => vec![moved(false), down, up],
+        "grab" => vec![moved(false), down],
+        "carry" => vec![moved(true)],
+        _ => vec![moved(true), up],
+    };
+    main.update(cx, |_, window, cx| {
+        for event in events {
+            window.dispatch_event(event, cx);
+        }
     })
     .ok();
 }

@@ -687,7 +687,7 @@ impl Render for BasketDrawer {
             .max_h(menu_max_height(window))
             .gap(space(1.5))
             .py(space(2.))
-            .rounded(theme::size::RADIUS_SHEET)
+            .rounded(theme::size::RADIUS_FLOAT)
             .border_1()
             .border_color(t.stroke)
             .bg(t.popover)

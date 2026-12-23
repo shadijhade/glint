@@ -94,6 +94,7 @@ mod commands {
             EditSidebar,
             // Windows and dialogs
             OpenSettings,
+            OpenStudio,
             ShowShortcuts,
             // The search box: how the words are matched inside files
             TextMatchCase,

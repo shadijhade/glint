@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<mask id="c" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48"><path d="M0 0H48V48H0Z" fill="@COLOR"/></mask>
+<mask id="i" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48"><path d="M0 0H48V48H0Z" fill="#fff" fill-opacity=".28"/><path id="k" d="M0 0H48V48H0Z" mask="url(#c)"/><use href="#k"/><use href="#k"/><use href="#k"/><use href="#k"/></mask>
+<path d="M4 23.5H44V40.5H4Z" fill="@COLOR"/>
+<path d="M4 23.5H44V40.5H4Z" fill="@INK" mask="url(#i)"/>
+</svg>

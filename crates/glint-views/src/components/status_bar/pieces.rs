@@ -7,7 +7,7 @@ use super::summary::{
     thumbs_title,
 };
 use super::{
-    CHIPS, ChipRoom, Line, Rolls, Room, StatusBar, StatusBarEvent, Wide, chips, indexing_text, sentence, summary,
+    CHIPS, ChipRoom, Line, Rolls, Room, StatusBar, StatusBarEvent, Told, Wide, chips, indexing_text, sentence, summary,
     timing_block, tint, two_lines,
 };
 use crate::components::viz;
@@ -556,10 +556,9 @@ impl StatusBar {
                 sized,
                 title,
             } => {
-                // From the xl width on: how the folder sizes were measured.
                 let sized = sized
                     .as_ref()
-                    .filter(|_| wide.reaches(Room::ExtraLarge))
+                    .filter(|_| wide.told >= Told::Sized)
                     .map(Self::sized_piece);
                 let glyph = icon(IconName::Zap).size_3().flex_none();
                 (
@@ -855,7 +854,7 @@ fn spinner(t: &theme::Tokens) -> AnyElement {
 /// The thumbnails' line in the folder's work button: "12 thumbnails in 3.2 ms", with its title on hover, or
 /// "5 thumbnails…" with a spinner while more are on their way. Only in a wide bar (`hidden @lg:inline`).
 fn thumbs_piece(th: &Thumbs, wide: Wide, t: &theme::Tokens) -> Option<AnyElement> {
-    if !wide.reaches(Room::Large) {
+    if wide.told < Told::Thumbs {
         return None;
     }
     let line = thumbs_line(th);
@@ -877,8 +876,8 @@ fn thumbs_piece(th: &Thumbs, wide: Wide, t: &theme::Tokens) -> Option<AnyElement
     Some(row.into_any_element())
 }
 
-/// The work line's row: a picture, how the folder was read (from the large width on), what was shown, and `then`
-/// set apart after it. The time is its own right-to-left line in Arabic, or it would land first.
+/// The work line's row: a picture, how the folder was read, how long it was until it was shown (each where there is room
+/// for it), and `then` set apart after it. The time is its own right-to-left line in Arabic, or it would land first.
 fn work_row(
     glyph: impl IntoElement,
     lead: &SharedString,
@@ -886,17 +885,12 @@ fn work_row(
     then: Option<AnyElement>,
     wide: Wide,
 ) -> Div {
-    let shown = wide
-        .work
-        .then(|| div().child(crate::kit::rtl_line(shown.clone())).into_any_element());
+    let shown = (wide.told >= Told::Shown).then(|| div().child(crate::kit::rtl_line(shown.clone())).into_any_element());
     row_start()
         .items_center()
         .gap(space(1.))
         .child(glyph)
-        .children(
-            wide.reaches(Room::Large)
-                .then(|| div().child(crate::kit::rtl_line(lead.clone()))),
-        )
+        .children((wide.told >= Told::Read).then(|| div().child(crate::kit::rtl_line(lead.clone()))))
         .children(crate::kit::set_apart(
             shown.into_iter().chain(then),
             i18n::Separator::Dot,

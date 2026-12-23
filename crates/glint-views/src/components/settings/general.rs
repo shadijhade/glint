@@ -5,8 +5,9 @@
 use super::SettingsView;
 use super::integration::needs_installing;
 use super::labels;
-use super::shortcut;
 use super::widgets::{self, Named, named, setting_row};
+use super::{picture, shortcut};
+use crate::components::studio::{knobs::Section, rows::Knobs};
 use crate::kit::prelude::*;
 use crate::notices::OFFER_FOR;
 use crate::persistence;
@@ -220,12 +221,34 @@ impl SettingsView {
 
     /// The section `slot` draws (`settings-<slot>`), or None for one that draws nothing. The Overview is drawn by
     /// the view itself.
-    pub(super) fn section_of(&mut self, slot: &str, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn section_of(
+        &mut self,
+        slot: &str,
+        window: &mut Window,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if let Some(section) = Section::called(slot) {
+            let knobs = self.knobs.entry(section.slot);
+            let knobs = knobs.or_insert_with(|| cx.new(|cx| Knobs::new(section, false, window, cx)));
+            let knobs = knobs.clone();
+            return Some(if section.slot == "layout" {
+                // The whole window in small, over what says where its parts are.
+                col()
+                    .gap(space(5.))
+                    .child(Self::in_small(cx))
+                    .child(knobs)
+                    .into_any_element()
+            } else {
+                knobs.into_any_element()
+            });
+        }
         let s = state::settings(cx).clone();
         Some(match slot {
             "appearance" => Self::appearance(&s, t, cx),
             "touchpad" => Self::touchpad(&s, t),
             "text" => self.text.clone().into_any_element(),
+            "themes" => self.themes.clone().into_any_element(),
             "wallpaper" => self.wallpaper.clone().into_any_element(),
             "files" => Self::starting(&s, t, cx),
             "listing" => Self::listing(&s, t),
@@ -262,6 +285,18 @@ impl SettingsView {
             "about" => self.about.clone()?.into_any_element(),
             _ => return None,
         })
+    }
+
+    /// The window as it looks now, in small.
+    fn in_small(cx: &mut App) -> Div {
+        let (style, dress) = (
+            state::settings(cx).style.clone(),
+            theme::dress_in(theme::is_dark(cx), cx),
+        );
+        row_start()
+            .w_full()
+            .justify_center()
+            .child(picture::window(&dress, &style, 2., cx))
     }
 
     /// The patterns of the item menu's "Rename as" and the names of New's quick folders, each used in one press.

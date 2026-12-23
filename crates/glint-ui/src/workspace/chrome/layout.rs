@@ -1,22 +1,32 @@
 //! The window's parts below the bar: a pane, the sheet, the rail, the dock and the sidebar's handle.
 
 use super::dragged_preview_width;
+use super::sheet::{CARD_GAP, Sheet, card};
+use crate::components::command_bar::ISLAND_EDGE;
 use crate::components::menus::tooltip_under;
 use crate::components::mosaic::{MosaicEvent, TileIsland, TileZone, mosaic, shuts};
 use crate::components::preview::PreviewPane;
 use crate::components::shown::{Shown, shown_in};
+use crate::components::studio::Studio;
 use crate::components::tab_strip::TabStrip;
 use crate::components::{frequent_folders, preview, wallpaper};
+use crate::kit::joined::{JoinedTabs, part_fill};
+use crate::kit::parts::{Part, probe};
 use crate::kit::prelude::*;
 use crate::workspace::{
     ACTIVE_PANE_LINE, DOCK_HEIGHT, PaneViews, RAIL_FOOT, SIDEBAR, SIDEBAR_GRIP, SIDEBAR_GRIP_PILL, SIDEBAR_START,
     TITLE_BAR_HEIGHT, Workspace,
 };
-use glint_model::mosaic::{Mosaic, Side};
+use glint_model::mosaic::{Mosaic, Rect, Room, Side};
+use glint_model::style::{BarAlign, BarEdge, BarShape, SheetShape, SidebarAt, TabsAt};
 
 /// The copy queue's panel stands 40 px above the foot of what holds it: the window, over the dock. In a window that
 /// answers a dialog the files hold it, in room that reaches this far below them, so that it ends 8 px above the strip.
 const QUEUE_OVER_DOCK: Rems = Rems(2.);
+/// The dock's height while the commands are over the files, and only the status bar's words are in it.
+const WORDS_HEIGHT: Pixels = px(36.);
+/// The height of the commands over the files where they are a part of the window and no island.
+const FLAT_BAR_HEIGHT: Pixels = px(44.);
 /// How far off its place a pane that comes beside the files starts ([`Arrival::from`]).
 const PANE_COMES_FROM: f32 = 10.;
 /// What a pane, by its number, and the preview pane leave as (`leaves`): what has their room is `uncovered` by them.
@@ -24,7 +34,8 @@ const PANE_OUT: &str = "pane-out";
 const PREVIEW_OUT: &str = "preview-out";
 /// The files and the preview pane beside them, each in a panel of its own.
 const FILES_AND_PREVIEW: &str = "files-preview";
-use crate::{explorer, stage, state, t, theme};
+use crate::theme::{self, Region, region};
+use crate::{explorer, stage, state, t};
 use gpui_kit::base::ResizeHandleState;
 use std::rc::Rc;
 
@@ -92,10 +103,15 @@ impl Workspace {
         let head = headed.then(|| self.head(pane, several, views, cx).into_any_element());
         let (path, bars, compare) = (views.path.clone(), views.bars.clone(), views.compare.clone());
         let told = views.head.read(cx).told();
+        let round = if views.path.read(cx).shows(cx) {
+            Corners::default()
+        } else {
+            self.top_corners(pane, laid_out, cx)
+        };
         // Made once the pane has its box, so that the head is told how wide it is in this frame before it is
         // drawn: it is as wide as its pane.
         let view = fitted(move |bounds, _, _| {
-            told.set(f32::from(bounds.size.width));
+            told.say(bounds.size.width, round);
             col()
                 .size_full()
                 .child(div().flex_none().child(path))
@@ -122,9 +138,37 @@ impl Workspace {
                 cx.stop_propagation();
                 Self::side_button(Some(pane), NavigationDirection::Forward, cx);
             })
+            .child(probe(Part::Files))
             .child(view)
             .children(self.active_line(pane, laid_out, cx));
         Self::comes_and_goes(pane, slot.came, framed, laid_out)
+    }
+
+    /// How round pane `pane` of `laid_out` is at its top corners: as the sheet is, where nothing of the sheet is between.
+    fn top_corners(&self, pane: usize, laid_out: &Mosaic<usize>, cx: &App) -> Corners<Pixels> {
+        /// A room to ask in where in it a pane is.
+        const WHOLE: f32 = 1000.;
+        let sheet = self.sheet(cx);
+        let islands = sheet.shape == SheetShape::Islands;
+        let barred = state::settings(cx).style.bar.edge == BarEdge::Top && self.dialog.is_none();
+        if barred && !islands {
+            return Corners::default();
+        }
+        let rtl = crate::i18n::is_rtl();
+        let room = Room {
+            rect: Rect::new(0., 0., WHOLE, WHOLE),
+            gap: 0.,
+            least: 0.,
+            rtl,
+        };
+        let alone = laid_out.zoomed() == Some(pane);
+        let (left, right) = match laid_out.laid(&room).rect_of(pane) {
+            Some(at) if !alone => (at.y < 1. && at.x < 1., at.y < 1. && at.x + at.w > WHOLE - 1.),
+            _ => (true, true),
+        };
+        // The preview beside the files has the corner at its side, unless each is on a card of its own.
+        let beside = !islands && self.preview_beside(cx).is_some();
+        sheet.top_corners(left && !(beside && rtl), right && (rtl || !beside))
     }
 
     /// Pane `pane` as it comes and goes. One that a person opens (`came`: which arrival it is) comes from the side it is
@@ -152,7 +196,12 @@ impl Workspace {
 
     /// Pane `pane`'s head. While there are `several` the pane is carried to another place by it.
     fn head(&self, pane: usize, several: bool, views: &PaneViews, cx: &App) -> impl IntoElement + use<> {
-        let head = div().id(("pane-grip", pane)).flex_none().child(views.head.clone());
+        let head = div()
+            .id(("pane-grip", pane))
+            .relative()
+            .flex_none()
+            .child(probe(Part::Header))
+            .child(views.head.clone());
         if !several {
             return head.test_support();
         }
@@ -256,27 +305,122 @@ impl Workspace {
         Arrival::from(away, 0.).over(theme::motion::BASE)
     }
 
-    pub(super) fn body(&self, t: &theme::Tokens, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let rtl = crate::i18n::is_rtl();
-        let rail = self.rail(window, cx);
+    pub(super) fn body(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let sheet = self.sheet(cx);
+        let rail_right = sheet.rail_right;
+        let rail = self.rail(sheet, window, cx);
+        let joined = self.tabs.read(cx).joined(cx).filter(|_| self.dialog.is_none());
         let files = self.panes(cx);
-        let files = self.with_preview(files, window, rtl, cx);
+        let files = self.with_preview(files, sheet.shape, joined.as_ref(), window, cx);
         // A window that answers a dialog has the strip in the dock's place.
         let (files, foot) = match &self.dialog {
             Some(dialog) => (self.with_queue(files), dialog.strip.clone().into_any_element()),
-            None => (files, self.dock(cx).into_any_element()),
+            None => (files, self.dock(sheet, cx)),
         };
-        let sheet = Self::sheet(t, rtl, wallpaper::pane(cx), files, foot);
+        let bar = self.bar_over_files(sheet, cx);
+        let tabs = self.tabs_over_files(joined.is_some(), cx);
+        let files = div().flex_1().min_h_0().child(files);
+        let beside = col().flex_1().min_w_0().h_full();
+        let beside = if sheet.shape == SheetShape::Islands {
+            // The cards are on the window, and so is what is over them and under them.
+            let (near, far) = if rail_right {
+                (CARD_GAP, CARD_GAP / 2.)
+            } else {
+                (CARD_GAP / 2., CARD_GAP)
+            };
+            let beside = beside.pl(near).pr(far);
+            // A tab that is a part of the files' card is right over it.
+            let beside = if joined.is_some() {
+                beside.children(bar).children(tabs)
+            } else {
+                beside.children(tabs).children(bar)
+            };
+            beside.child(files).child(foot)
+        } else {
+            let on_sheet = col().size_full().children(bar).child(files).child(foot);
+            let room = div().flex_1().min_h_0().child(sheet.holding(on_sheet, joined, cx));
+            let room = match sheet.shape {
+                SheetShape::Card if rail_right => room.pb(CARD_GAP).pl(CARD_GAP),
+                SheetShape::Card => room.pb(CARD_GAP).pr(CARD_GAP),
+                SheetShape::Joined | SheetShape::Islands | SheetShape::Open => room,
+            };
+            // The tabs, when they are over the files, are on the chrome the sheet starts under.
+            beside.children(tabs).child(room)
+        };
+        let (first, last) = if state::settings(cx).style.sidebar == SidebarAt::End {
+            (beside.into_any_element(), rail)
+        } else {
+            (rail, beside.into_any_element())
+        };
         row_start()
             .relative()
             .size_full()
-            .child(rail)
-            .child(sheet)
-            .child(self.sidebar_handle(t, rtl, cx))
+            .child(first)
+            .child(last)
+            .child(Region::Window.within(|| self.sidebar_handle(rail_right, cx)))
             // While the edge is held, a layer over the window takes the pointer.
             .when(self.sidebar_drag.is_some(), |body| {
-                body.child(Self::sidebar_drag_layer(rtl, cx))
+                body.child(Self::sidebar_drag_layer(rail_right, cx))
             })
+    }
+
+    /// Whether the rail is at the window's right: where reading starts, or the other side when it was put there.
+    pub(super) fn rail_is_right(cx: &App) -> bool {
+        crate::i18n::is_rtl() != (state::settings(cx).style.sidebar == SidebarAt::End)
+    }
+
+    /// The tabs in a row over the files, when Settings puts them there. A pane that is carried by its head to the row
+    /// has a tab of its own there. The row's empty room is the window's caption, as the bar's is. The one shown can be
+    /// `joined` to the sheet.
+    fn tabs_over_files(&self, joined: bool, cx: &App) -> Option<impl IntoElement + use<>> {
+        let over = state::settings(cx).style.tabs.are_over_files() && self.dialog.is_none();
+        // No tab stands over a corner of the sheet that is round.
+        let (aside, foot) = if joined {
+            (theme::size::RADIUS_SHEET + px(4.), px(0.))
+        } else {
+            (
+                space(1.5).to_pixels(theme::rem_size(cx)),
+                space(1.).to_pixels(theme::rem_size(cx)),
+            )
+        };
+        over.then(|| {
+            region::on(Region::Window, || {
+                TabStrip::takes_panes(&self.tabs, div().id("tabs-over-files"))
+                    .test_support()
+                    .window_control_area(WindowControlArea::Drag)
+                    .flex_none()
+                    .w_full()
+                    .px(aside)
+                    .pb(foot)
+                    .text_color(theme::tokens(cx).foreground)
+                    .relative()
+                    .child(probe(Part::Tabs))
+                    .child(self.tabs.clone())
+            })
+        })
+    }
+
+    /// The commands over the files, when Settings puts them there.
+    fn bar_over_files(&self, sheet: Sheet, cx: &App) -> Option<AnyElement> {
+        let style = &state::settings(cx).style;
+        (style.bar.edge == BarEdge::Top && self.dialog.is_none()).then(|| {
+            region::on(Region::of_bar(style, cx), || {
+                let over = div()
+                    .id("bar-over-files")
+                    .test_support()
+                    .window_control_area(WindowControlArea::Drag)
+                    .flex_none()
+                    .w_full()
+                    .text_color(theme::tokens(cx).foreground)
+                    .child(self.command_bar.clone());
+                match style.bar.shape {
+                    BarShape::Floating => over.h(DOCK_HEIGHT),
+                    BarShape::Flat => over.h(FLAT_BAR_HEIGHT),
+                    BarShape::Strip => sheet.strip(over.h(FLAT_BAR_HEIGHT), true, cx),
+                }
+            })
+            .into_any_element()
+        })
     }
 
     /// `files` with the copy queue's panel over their foot, which in a window that answers a dialog is the top of the
@@ -349,8 +493,31 @@ impl Workspace {
         self.preview.as_ref().filter(|_| !preview::is_in_sidebar(cx))
     }
 
-    /// `files` with the preview pane at the end edge, its width kept in the settings.
-    fn with_preview(&self, files: AnyElement, window: &Window, rtl: bool, cx: &mut Context<Self>) -> AnyElement {
+    /// `files` with the preview pane at the end edge, its width kept in the settings. Each is on a card of its own where the
+    /// sheet is `shape`d so.
+    fn with_preview(
+        &self,
+        files: AnyElement,
+        shape: SheetShape,
+        tabs: Option<&JoinedTabs>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let rtl = crate::i18n::is_rtl();
+        let islands = shape == SheetShape::Islands;
+        // At the seam each card keeps half of the room between them.
+        let on_card = |content: AnyElement, files: bool, at_left: Option<bool>, cx: &App| {
+            if !islands {
+                return content;
+            }
+            let room = div().size_full();
+            let room = match at_left {
+                None => room,
+                Some(true) => room.pr(CARD_GAP / 2.),
+                Some(false) => room.pl(CARD_GAP / 2.),
+            };
+            room.child(card(content, tabs.cloned(), files, cx)).into_any_element()
+        };
         match self.preview_beside(cx) {
             None => {
                 // In the place the files have in the window's tree beside the preview pane: the two's group,
@@ -364,6 +531,7 @@ impl Workspace {
                     FILES_AND_PREVIEW.into(),
                     std::any::type_name::<ResizablePanelGroup>().into(),
                 ];
+                let files = on_card(files, true, None, cx);
                 let files = place.into_iter().fold(files, |files, name| {
                     div().id(name).size_full().child(files).into_any_element()
                 });
@@ -373,10 +541,21 @@ impl Workspace {
                 // At the end edge, its width kept in the settings: a drag of its handle saves the new width back to
                 // `preview_width`.
                 let rem = f32::from(theme::rem_size(cx));
-                let container = (f32::from(window.viewport_size().width) - f32::from(self.sidebar_width)).max(0.);
+                let taken = self.sidebar_width + self.studio_width(window);
+                let container = f32::from((window.viewport_size().width - taken).max(px(0.)));
                 let width = preview::pane_width(state::settings(cx).preview_width, container, rem, false);
-                let shown = resizable_panel().child(files);
-                let pane = div().size_full().child(pane.clone());
+                let shown = resizable_panel().child(on_card(files, true, Some(!rtl), cx));
+                let pane = region::on(Region::Preview, || {
+                    let own = theme::stands_apart(Region::Preview, cx) && !islands;
+                    div()
+                        .relative()
+                        .size_full()
+                        .child(probe(Part::Preview))
+                        .when(own, |pane| pane.bg(theme::tokens(cx).ground))
+                        .text_color(theme::tokens(cx).foreground)
+                        .child(on_card(pane.clone().into_any_element(), false, Some(rtl), cx))
+                });
+                let pane = div().size_full().child(pane);
                 let pane = if self.beside.preview_came {
                     arrives("preview-in", pane, Self::from_the_end(rtl))
                 } else {
@@ -392,6 +571,14 @@ impl Workspace {
                         state::update(cx, |settings| settings.preview_width = Some(saved));
                     }
                 });
+                // Between two cards there is no line to drag.
+                let group = if islands {
+                    group.with_handle_appearance(Rc::new(|handle, _, cx| {
+                        Some(Self::seam_grip(handle.state(), true, cx))
+                    }))
+                } else {
+                    group
+                };
                 let group = if rtl {
                     group.child(side).child(shown)
                 } else {
@@ -402,24 +589,70 @@ impl Workspace {
         }
     }
 
-    /// The rail on the chrome, at the start edge (left in English, right in Arabic): the open tabs, then the
-    /// places under them, and the preview at its foot when Settings puts it there.
-    fn rail(&self, window: &Window, cx: &App) -> impl IntoElement + use<> {
+    /// The rail at the start edge (left in English, right in Arabic): on the chrome, or on a card of its own.
+    fn rail(&self, sheet: Sheet, window: &Window, cx: &App) -> AnyElement {
+        if sheet.shape == SheetShape::Islands {
+            let (outer, inner) = (CARD_GAP, CARD_GAP / 2.);
+            let (left, right) = if sheet.rail_right {
+                (inner, outer)
+            } else {
+                (outer, inner)
+            };
+            let rail = region::on(Region::Rail, || {
+                let rail = self.rail_itself(window, cx).w_full().pt(space(1.5));
+                card(rail.text_color(theme::tokens(cx).foreground), None, false, cx)
+            });
+            return div()
+                .flex_none()
+                .h_full()
+                .w(self.sidebar_width)
+                .pl(left)
+                .pr(right)
+                .pb(CARD_GAP)
+                .child(rail)
+                .into_any_element();
+        }
+        // Its color is painted at the window's edge, where the Studio is while it stands at that side.
+        let aside = sheet.rail_right != crate::i18n::is_rtl()
+            && self.studio.is_some()
+            && !Studio::lies_over(window)
+            && Self::rail_stands_apart(cx);
+        region::on(Region::Rail, || {
+            let t = theme::tokens(cx);
+            self.rail_itself(window, cx)
+                .w(self.sidebar_width)
+                .when(aside, |rail| rail.bg(t.ground))
+                .text_color(t.foreground)
+        })
+        .into_any_element()
+    }
+
+    /// What is in the rail: the open tabs, then the places under them, and the preview at its foot when Settings puts it
+    /// there.
+    fn rail_itself(&self, window: &Window, cx: &App) -> impl IntoElement + Styled + use<> {
         let places = div().size_full().min_h_0().child(self.sidebar.clone());
         let preview = self.preview.as_ref().filter(|_| preview::is_in_sidebar(cx));
         let places = match preview {
             Some(preview) => Self::over_preview(places, preview.clone(), self.beside.preview_came, window, cx),
             None => places.into_any_element(),
         };
-        TabStrip::takes_panes(&self.tabs, col().id("sidebar"))
-            .test_support()
+        let tabbed = self.dialog.is_none() && state::settings(cx).style.tabs == TabsAt::Sidebar;
+        let rail = col().id("sidebar");
+        let rail = if tabbed {
+            TabStrip::takes_panes(&self.tabs, rail)
+        } else {
+            rail
+        };
+        rail.test_support()
+            .relative()
             .flex_none()
             .h_full()
-            .w(self.sidebar_width)
+            .child(probe(Part::Sidebar))
             .pb(RAIL_FOOT)
             // A window that answers a dialog has one tab, which its address names.
-            .when(self.dialog.is_none(), |rail| {
-                rail.child(div().flex_none().px(space(2.)).child(self.tabs.clone()))
+            .when(tabbed, |rail| {
+                let tabs = div().relative().flex_none().px(space(2.));
+                rail.child(tabs.child(probe(Part::Tabs)).child(self.tabs.clone()))
             })
             .child(div().flex_1().min_h_0().child(places))
     }
@@ -427,26 +660,31 @@ impl Workspace {
     /// The sidebar's `places` over the preview pane, a card on the chrome. The line between them drags its height, which
     /// the settings keep. `came`: the person has just asked for the card, and it comes up from the rail's foot.
     fn over_preview(places: Div, preview: Entity<PreviewPane>, came: bool, window: &Window, cx: &App) -> AnyElement {
-        let t = theme::tokens(cx);
         let tall = f32::from(window.viewport_size().height - TITLE_BAR_HEIGHT);
         let height = preview::pane_height(state::settings(cx).preview_height, tall, f32::from(theme::rem_size(cx)));
-        let card = div()
-            .id("sidebar-preview")
-            .test_support()
-            .size_full()
-            .rounded(theme::size::RADIUS_LG)
-            .border_1()
-            .border_color(t.stroke)
-            .bg(t.sheet)
-            .overflow_hidden()
-            .children(wallpaper::pane(cx))
-            .child(preview);
-        let card = if came {
-            let rising = Arrival::from(0., PANE_COMES_FROM).over(theme::motion::BASE);
-            arrives("sidebar-preview-in", card, rising)
-        } else {
-            card.into_any_element()
-        };
+        let card = region::on(Region::Preview, || {
+            let t = theme::tokens(cx);
+            let card = div()
+                .id("sidebar-preview")
+                .test_support()
+                .size_full()
+                .rounded(theme::size::RADIUS_LG)
+                .border_1()
+                .border_color(t.stroke)
+                .bg(part_fill(cx))
+                .text_color(t.foreground)
+                .overflow_hidden()
+                .relative()
+                .child(probe(Part::Preview))
+                .children(wallpaper::pane(cx))
+                .child(preview);
+            if came {
+                let rising = Arrival::from(0., PANE_COMES_FROM).over(theme::motion::BASE);
+                arrives("sidebar-preview-in", card, rising)
+            } else {
+                card.into_any_element()
+            }
+        });
         // Hidden, or moved beside the files, it goes where it was, back toward the foot it came from.
         let card = leaves("sidebar-preview-out", card).toward((0.5, 1.));
         let foot = resizable_panel()
@@ -454,7 +692,9 @@ impl Workspace {
             .size_range(px(preview::MIN_HEIGHT)..px(0.7 * tall))
             .child(div().size_full().px(space(2.)).pt(space(1.5)).child(card));
         v_resizable("sidebar-preview-split")
-            .with_handle_appearance(Rc::new(|handle, _, cx| Some(Self::preview_grip(handle.state(), cx))))
+            .with_handle_appearance(Rc::new(|handle, _, cx| {
+                Some(Self::seam_grip(handle.state(), false, cx))
+            }))
             .on_resize(|sizes, _, cx| {
                 if let Some(height) = sizes.read(cx).sizes().get(1) {
                     let saved = f64::from(f32::from(*height));
@@ -466,31 +706,27 @@ impl Workspace {
             .into_any_element()
     }
 
-    /// What shows where the preview's height is dragged: nothing until the pointer is there, then the pill that the
-    /// sidebar's edge has too. The card's own edge is line enough.
-    fn preview_grip(state: ResizeHandleState, cx: &App) -> AnyElement {
+    /// What shows where the room of a card is dragged, between two that are beside each other (`upright`) or one over the
+    /// other: nothing until the pointer is there, then the pill that the sidebar's edge has too. The card's own edge is line
+    /// enough.
+    fn seam_grip(state: ResizeHandleState, upright: bool, cx: &App) -> AnyElement {
         let t = theme::tokens(cx);
         let tone = match state {
             ResizeHandleState::Idle => None,
             ResizeHandleState::Hovered => Some(t.muted_foreground.opacity(0.35)),
             ResizeHandleState::Pressed | ResizeHandleState::Dragging => Some(t.primary),
         };
-        div()
-            .flex_none()
-            .w_full()
-            .h(px(1.))
-            .flex()
-            .items_start()
-            .justify_center()
-            .children(tone.map(|tone| {
-                div()
-                    .flex_none()
-                    .w(SIDEBAR_GRIP_PILL.height)
-                    .h(SIDEBAR_GRIP_PILL.width)
-                    .rounded_full()
-                    .bg(tone)
-            }))
-            .into_any_element()
+        let (across, along) = (SIDEBAR_GRIP_PILL.width, SIDEBAR_GRIP_PILL.height);
+        let pill = tone.map(|tone| div().flex_none().rounded_full().bg(tone));
+        let seam = div().flex_none().flex();
+        if upright {
+            let pill = pill.map(|pill| pill.w(across).h(along));
+            seam.h_full().w(px(1.)).items_center().justify_center().children(pill)
+        } else {
+            let pill = pill.map(|pill| pill.w(along).h(across));
+            seam.w_full().h(px(1.)).items_start().justify_center().children(pill)
+        }
+        .into_any_element()
     }
 
     /// The dock at the foot of the sheet: the status bar's words at its two ends, and the commands' island
@@ -500,68 +736,71 @@ impl Workspace {
     /// The dock's empty room is the window's caption, as the bar's is (#15): it moves the window, snaps it and a
     /// double-click maximizes it. What the status bar says and the island take the pointer themselves (they occlude
     /// the dock), so pressing them never moves the window.
-    fn dock(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    ///
+    /// With the island at one end of the dock the words are beside it, and with it over the files they have the dock
+    /// to themselves, which is then as low as they are. Where the toolbar is a strip, the dock is that strip.
+    fn dock(&self, sheet: Sheet, cx: &mut Context<Self>) -> AnyElement {
         let rem = f32::from(theme::rem_size(cx));
         let (dock_width, island) = self.command_bar.read(cx).widths(rem);
+        let style = &state::settings(cx).style;
+        let bar = style.bar;
+        let docked = bar.edge == BarEdge::Bottom;
+        // What of the dock the words don't have.
+        let taken = if !docked {
+            0.
+        } else if bar.align == BarAlign::Center {
+            island
+        } else {
+            island + f32::from(ISLAND_EDGE)
+        };
         let beside = if dock_width > 0. && island > 0. {
-            ((dock_width - island) / 2. - rem * 1.5).max(1.)
+            ((dock_width - taken) / 2. - rem * 1.5).max(1.)
         } else {
             0.
         };
         self.status.read(cx).beside().set(beside);
-        div()
-            .id("dock")
-            .test_support()
-            .window_control_area(WindowControlArea::Drag)
-            .relative()
-            .flex_none()
-            .w_full()
-            .h(DOCK_HEIGHT)
-            .child(self.status.clone())
-            .child(div().absolute().inset_0().child(self.command_bar.clone()))
-    }
-
-    /// The sheet: the files and the dock, a step forward of the chrome and part of the window: it runs to
-    /// the window's end and bottom edges, and where it meets the bar and the rail it has a hairline and one
-    /// rounded corner. No shadow and no gap round it: it is the window's own floor, not a card lying on it.
-    /// `frost` is what blurs a wallpaper under it, when one shows.
-    fn sheet(
-        t: &theme::Tokens,
-        rtl: bool,
-        frost: Option<AnyElement>,
-        files: AnyElement,
-        dock: impl IntoElement,
-    ) -> impl IntoElement {
-        let sheet = div()
-            .id("content")
-            .role(Role::Main)
-            .test_support()
-            .relative()
-            .size_full()
-            // A veil, so the window's light runs on under it unbroken.
-            .bg(t.sheet)
-            .border_color(t.stroke)
-            .border_t_1()
-            .map(|sheet| {
-                if rtl {
-                    sheet.border_r_1().rounded_tr(theme::size::RADIUS_SHEET)
-                } else {
-                    sheet.border_l_1().rounded_tl(theme::size::RADIUS_SHEET)
-                }
-            })
-            .overflow_hidden()
-            .children(frost)
-            .child(
-                col()
-                    .size_full()
-                    .child(div().flex_1().min_h_0().child(files))
-                    .child(dock),
-            );
-        div().flex_1().min_w_0().h_full().child(sheet)
+        let at_left = (bar.align == BarAlign::Start) != crate::i18n::is_rtl();
+        let words = div().absolute().inset_0().child(self.status.clone());
+        let words = match bar.align {
+            _ if !docked => words,
+            BarAlign::Center => words,
+            BarAlign::Start | BarAlign::End if at_left => words.left(px(taken)),
+            BarAlign::Start | BarAlign::End => words.right(px(taken)),
+        };
+        let strip = docked && bar.shape == BarShape::Strip;
+        let bars = Region::of_bar(style, cx);
+        // On the sheet, on the window between its cards, or on the strip.
+        let on = match sheet.shape {
+            _ if strip => bars,
+            SheetShape::Islands => Region::Window,
+            SheetShape::Joined | SheetShape::Card | SheetShape::Open => Region::Sheet,
+        };
+        region::on(on, || {
+            let dock = div()
+                .id("dock")
+                .test_support()
+                .window_control_area(WindowControlArea::Drag)
+                .relative()
+                .flex_none()
+                .w_full()
+                .text_color(theme::tokens(cx).foreground)
+                .child(words)
+                .when(docked, |dock| {
+                    let bar = region::on(bars, || self.command_bar.clone());
+                    dock.child(div().absolute().inset_0().child(bar))
+                });
+            match docked {
+                _ if strip => sheet.strip(dock.h(FLAT_BAR_HEIGHT), false, cx),
+                true => dock.h(DOCK_HEIGHT),
+                false => dock.h(WORDS_HEIGHT),
+            }
+        })
+        .into_any_element()
     }
 
     /// The sidebar's edge: a strip over the seam that drags its width (a double-click puts it back).
-    fn sidebar_handle(&self, t: &theme::Tokens, rtl: bool, cx: &mut Context<Self>) -> impl IntoElement {
+    fn sidebar_handle(&self, rail_right: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let t = theme::tokens(cx).clone();
         let at = self.sidebar_width - SIDEBAR_GRIP / 2.;
         let dragging_sidebar = self.sidebar_drag.is_some();
         let pill = div()
@@ -569,7 +808,7 @@ impl Workspace {
             .h(SIDEBAR_GRIP_PILL.height)
             .rounded_full()
             .when(dragging_sidebar, |p| p.bg(t.primary))
-            .when(!dragging_sidebar, |p| {
+            .when(!dragging_sidebar, move |p| {
                 p.bg(t.muted_foreground.opacity(0.))
                     .group_hover("sidebar-grip", |p| p.bg(t.muted_foreground.opacity(0.35)))
             });
@@ -580,13 +819,13 @@ impl Workspace {
             .aria_label(t!("Resize sidebar"))
             .tooltip(|w, cx| tooltip_under(t!("Drag to resize · Double-click to reset"), w, cx))
             .absolute()
-            .top(theme::size::RADIUS_SHEET)
+            .top(theme::size::RADIUS_SHEET.now())
             .bottom_0()
             .w(SIDEBAR_GRIP)
             .flex()
             .items_center()
             .justify_center()
-            .map(|handle| if rtl { handle.right(at) } else { handle.left(at) })
+            .map(|handle| if rail_right { handle.right(at) } else { handle.left(at) })
             .cursor_col_resize()
             .on_mouse_down(
                 MouseButton::Left,
@@ -606,7 +845,7 @@ impl Workspace {
 
     /// While the edge is held, a layer over the window takes the pointer: the drag follows it wherever it
     /// goes and ends when the button is let go.
-    fn sidebar_drag_layer(rtl: bool, cx: &mut Context<Self>) -> impl IntoElement {
+    fn sidebar_drag_layer(rail_right: bool, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .id("sidebar-resizing")
             .absolute()
@@ -615,7 +854,7 @@ impl Workspace {
             .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| {
                 if let Some((from, width)) = this.sidebar_drag {
                     let moved = event.position.x - from;
-                    let wanted = if rtl { width - moved } else { width + moved };
+                    let wanted = if rail_right { width - moved } else { width + moved };
                     let next = wanted.clamp(SIDEBAR.start, SIDEBAR.end);
                     if next != this.sidebar_width {
                         this.sidebar_width = next;

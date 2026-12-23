@@ -16,6 +16,7 @@ use glint_core::host::{self, Manager as _};
 use glint_core::index::{VolumeSource, VolumeState};
 pub(super) use glint_core::proc::Origin;
 use glint_core::{openers, verbs};
+use glint_model::style::{Listed, ThemeFile};
 use glint_win::fonts::{self, Family};
 use glint_win::window::Hwnd;
 use std::future::Future;
@@ -197,6 +198,14 @@ pub trait Backend: Send + Sync + 'static {
         drop(language);
         Box::pin(async { Ok(Vec::new()) })
     }
+    /// The themes the community shares, from the internet. None for a backend without any.
+    fn community_themes(&self) -> Fut<Vec<Listed>, glint_core::themes::Error> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+    /// The theme that `listed` lists, downloaded as the file it is. The one in the list for a backend without any.
+    fn community_theme(&self, listed: Listed) -> Fut<ThemeFile, glint_core::themes::Error> {
+        Box::pin(async move { Ok(listed.theme) })
+    }
     // The PC.
     /// A folder the person picks (`None`: cancelled). `owner` is the window it belongs to.
     fn pick_folder(
@@ -351,6 +360,14 @@ impl Backend for CoreBackend {
 
     fn fonts(&self, language: String) -> Fut<Vec<Family>, FontsError> {
         core_bridge::call(async move { Ok(spawn_blocking(move || fonts::families(&language)).await??) })
+    }
+
+    fn community_themes(&self) -> Fut<Vec<Listed>, glint_core::themes::Error> {
+        core_bridge::call(glint_core::themes::community())
+    }
+
+    fn community_theme(&self, listed: Listed) -> Fut<ThemeFile, glint_core::themes::Error> {
+        core_bridge::call(async move { glint_core::themes::theme(&listed).await })
     }
 
     fn pick_folder(

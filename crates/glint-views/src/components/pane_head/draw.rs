@@ -3,19 +3,165 @@
 use super::band::{Pointed, tone};
 use super::head::{Head, LabelChip, label_query};
 use super::lenses::Lens;
-use super::{CHIPS, PaneHead};
+use super::{CHIPS, PaneHead, cover};
 use crate::components::menus::{MenuViewEvent, Opens};
 use crate::components::places;
 use crate::components::status_bar::summary::{Category, chip_active, chip_title};
 use crate::kit::prelude::*;
-use crate::{t, theme};
+use crate::{state, t, theme};
 use glint_model::format::{format_count, plural, plural_sentence};
 use glint_model::num::nearest_f32;
+use glint_model::style::{HeadAlign, HeadCase, HeadCover, HeadSize, HeadWeight};
+use gpui_kit::{TextRun, font};
 
 /// What is round a smart button's word, in rem: the button's padding and border, its icon and the gap after it.
 const PILL_ROUND: f32 = 2.625;
 /// How wide a smart button is with its icon alone, in rem.
 const ICON_PILL: f32 = 2.;
+/// How wide a pane is, in rem, whose smart buttons have their words in the corner of a head with its name in the middle.
+const WORDS_FROM: f32 = 44.;
+
+/// How large the head's parts are. All but the padding and the gap, which are in [`space`]'s units, in rem.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Looks {
+    /// How wide the folder's picture is.
+    pub(super) picture: f32,
+    /// The size of the name, and of the line it is on.
+    title: f32,
+    line: f32,
+    /// The size of the facts.
+    facts: Rems,
+    /// The facts are beside the name, and not under it.
+    pub(super) one_line: bool,
+    /// The air over the head and under it, and between its rows.
+    pub(super) over: f32,
+    pub(super) under: f32,
+    pub(super) gap: f32,
+}
+
+impl Looks {
+    /// The looks of a head of `size`. In a `short` window or a narrow pane it has one line, whatever was chosen, so that
+    /// the files keep their room.
+    pub(super) fn of(size: HeadSize, short: bool) -> Self {
+        let regular = Self {
+            picture: 2.5,
+            title: 1.375,
+            line: 1.75,
+            facts: theme::size::XS,
+            one_line: false,
+            over: 3.5,
+            under: 2.,
+            gap: 2.5,
+        };
+        match size {
+            _ if short => Self {
+                picture: 1.5,
+                title: 1.0625,
+                line: 1.5,
+                one_line: true,
+                over: 2.,
+                under: 1.5,
+                gap: 1.5,
+                ..regular
+            },
+            HeadSize::Hidden | HeadSize::Small | HeadSize::Regular => regular,
+            HeadSize::Large => Self {
+                picture: 3.25,
+                title: 1.875,
+                line: 2.25,
+                over: 4.5,
+                under: 2.5,
+                gap: 3.,
+                ..regular
+            },
+            HeadSize::Huge => Self {
+                picture: 4.5,
+                title: 2.75,
+                line: 3.25,
+                facts: theme::size::SM,
+                over: 6.5,
+                under: 3.,
+                gap: 4.,
+                ..regular
+            },
+            HeadSize::Poster => Self {
+                picture: 6.,
+                title: 4.5,
+                line: 5.,
+                facts: theme::size::SM,
+                over: 6.5,
+                under: 3.5,
+                gap: 4.,
+                ..regular
+            },
+        }
+    }
+
+    /// How heavy the name is written: as it was chosen, but not thin where it is as small as on one line.
+    fn heft(self, cx: &App) -> FontWeight {
+        let chosen = heft(theme::head(cx).weight);
+        if self.one_line && chosen < FontWeight::NORMAL {
+            FontWeight::NORMAL
+        } else {
+            chosen
+        }
+    }
+
+    /// These with the `title` as large as it can be whole in a head `across` pixels wide: a long one is smaller, down to the
+    /// size it has in Glint's own head, before any of it is left out. The head is as high for all of them, and higher for a
+    /// font whose letters are.
+    pub(super) fn with_room_for(self, title: &SharedString, across: f32, window: &Window, cx: &App) -> Self {
+        const LEAST: f32 = 1.375;
+        /// How much of what a font keeps for the highest and the lowest of its letters a name needs.
+        const OF_LETTERS: f32 = 0.82;
+        if self.title <= LEAST || across <= 0. {
+            return self;
+        }
+        let style = theme::head(cx);
+        let font = Font {
+            weight: heft(style.weight),
+            ..font(theme::head_font(cx))
+        };
+        let text = cased(title, style.case);
+        let size = rems(self.title).to_pixels(window.rem_size());
+        let run = TextRun {
+            len: text.len(),
+            font,
+            color: theme::tokens(cx).foreground,
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        let shaped = window.text_system().shape_line(text, size, &[run], None);
+        let wide = f32::from(shaped.width);
+        let beside = if style.picture { self.picture + 2.5 } else { 1.5 } * f32::from(window.rem_size());
+        let room = (across - beside).max(1.) * name_share(cx);
+        let title = (self.title * (room / wide.max(1.)).min(1.)).max(LEAST);
+        let letters = (shaped.ascent + shaped.descent) / window.rem_size();
+        let line = self.line.max(letters * OF_LETTERS);
+        Self { title, line, ..self }
+    }
+}
+
+/// How much of a head's width its name has at most. Where a picture is behind the head, words can be read on a part of it.
+fn name_share(cx: &App) -> f32 {
+    let middle = theme::head(cx).align == HeadAlign::Center;
+    match theme::head_cover(cx) {
+        HeadCover::Scene if middle => 0.58,
+        _ if middle => 0.8,
+        _ => 0.62,
+    }
+}
+
+/// How heavy the letters of a name are.
+const fn heft(weight: HeadWeight) -> FontWeight {
+    match weight {
+        HeadWeight::Thin => FontWeight::LIGHT,
+        HeadWeight::Regular => FontWeight::NORMAL,
+        HeadWeight::Semibold => FontWeight::SEMIBOLD,
+        HeadWeight::Heavy => FontWeight::BLACK,
+    }
+}
 
 impl PaneHead {
     /// A label's chip: its color is its dot's alone; lit (the box holds its filter) is the kit's own state.
@@ -37,7 +183,7 @@ impl PaneHead {
                     .active(if lit { t.selected_hover } else { t.pressed }),
             )
             .compact()
-            .rounded(px(999.))
+            .rounded(theme::size::RADIUS_PILL)
             .border_1()
             .border_color(t.stroke)
             .tooltip(said.clone())
@@ -81,7 +227,7 @@ impl PaneHead {
                     .active(over),
             )
             .compact()
-            .rounded(px(999.))
+            .rounded(theme::size::RADIUS_PILL)
             .border_1()
             .border_color(if lit { color.opacity(0.55) } else { t.stroke })
             .disabled(kind.query.is_empty())
@@ -105,6 +251,15 @@ impl PaneHead {
             .on_hover(cx.listener(move |this, over: &bool, _, cx| this.point(Pointed::Chip(name), *over, cx)))
             .child(button)
             .into_any_element()
+    }
+}
+
+/// `title` as names are written in the head.
+fn cased(title: &SharedString, case: HeadCase) -> SharedString {
+    match case {
+        HeadCase::Plain => title.clone(),
+        HeadCase::Upper => title.to_uppercase().into(),
+        HeadCase::Lower => title.to_lowercase().into(),
     }
 }
 
@@ -245,7 +400,14 @@ impl PaneHead {
                             .text_color(t.muted_foreground.opacity(0.7)),
                     ),
             );
-        div().relative().flex_none().child(button).child(self.places.place())
+        // Out by the button's own padding, so that the picture and not the button starts where the rows do.
+        let place = div().relative().flex_none();
+        let place = if crate::i18n::is_rtl() {
+            place.mr(-px(2.))
+        } else {
+            place.ml(-px(2.))
+        };
+        place.child(button).child(self.places.place())
     }
 
     fn open_places(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -261,8 +423,100 @@ impl PaneHead {
         cx.notify();
     }
 
-    /// The name over the facts; in a short window, beside them (the name whole, the facts giving way).
-    pub(super) fn name_block(head: &Head, short: bool, t: &theme::Tokens) -> Div {
+    /// The picture and the name on one line, the chips and the buttons at its end. In a `narrow` pane the name has all of
+    /// it, and in the `middle` it stands between as much room as they have.
+    pub(super) fn in_a_row(
+        &self,
+        head: &Head,
+        looks: Looks,
+        narrow: bool,
+        middle: bool,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let across = (theme::rem_size(cx) * looks.picture).round();
+        let picture = theme::head(cx)
+            .picture
+            .then(|| self.picture_button(head, across, t, cx));
+        let name = Self::name_block(head, looks, false, t, cx);
+        // In a narrow pane it has all the room. In the middle of one it is only as wide as it is.
+        let name = match (narrow, middle) {
+            (true, false) => name.flex_1().max_w(relative(1.)),
+            (true, true) => name.flex_shrink(1.).max_w(relative(1.)),
+            (false, _) => name,
+        };
+        let end = (!narrow).then(|| Self::end_block(false, cx));
+        row_start()
+            .relative()
+            .w_full()
+            .items_center()
+            .gap(space(if narrow { 2. } else { 3. }))
+            .when(middle, |row| row.child(div().flex_1().min_w_0()))
+            .children(picture)
+            .child(self.zooms(name, cx))
+            .when(middle && narrow, |row| row.child(div().flex_1().min_w_0()))
+            .children(end)
+            .children(
+                self.tile_buttons(narrow, cx)
+                    .map(|buttons| cover::grounded(buttons, cx)),
+            )
+    }
+
+    /// The picture over the name, its facts and the chips, all in the middle of the pane, which is `rems` wide. The buttons
+    /// are in the corner at the end.
+    pub(super) fn in_the_middle(
+        &self,
+        head: &Head,
+        looks: Looks,
+        rems_wide: f32,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let style = theme::head(cx);
+        let across = (theme::rem_size(cx) * looks.picture).round();
+        // The arrow beside the picture has as much room on the other side, for the picture to be in the middle.
+        let picture = style.picture.then(|| {
+            row_start()
+                .child(div().flex_none().w(space(3.)))
+                .child(self.picture_button(head, across, t, cx))
+        });
+        let name = Self::name_block(head, looks, true, t, cx);
+        let pills = self
+            .lenses_now(head, cx)
+            .into_iter()
+            .map(|(lens, open)| {
+                let pill = self.lens_pill(lens, open, rems_wide >= WORDS_FROM, head, cx);
+                cover::grounded(pill, cx)
+            })
+            .collect::<Vec<_>>();
+        let corner = row_start()
+            .absolute()
+            .top_0()
+            .items_center()
+            .gap(space(1.5))
+            .children(pills)
+            .children(self.tile_buttons(false, cx).map(|buttons| cover::grounded(buttons, cx)));
+        let corner = if crate::i18n::is_rtl() {
+            corner.left_0()
+        } else {
+            corner.right_0()
+        };
+        col()
+            .relative()
+            .w_full()
+            .items_center()
+            .gap(space(1.))
+            .children(picture)
+            .child(self.zooms(name, cx))
+            .when(style.chips, |all| {
+                all.child(div().w_full().pt(space(1.)).flex().child(Self::end_block(true, cx)))
+            })
+            .child(corner)
+    }
+
+    /// The name over the facts; in a short window, beside them (the name whole, the facts giving way). In the `middle` both
+    /// are written to the middle of the pane.
+    fn name_block(head: &Head, looks: Looks, middle: bool, t: &theme::Tokens, cx: &App) -> Div {
         let title = div()
             .id("pane-head-title")
             .role(Role::Heading)
@@ -270,23 +524,26 @@ impl PaneHead {
             .aria_label(head.title.clone())
             .test_support()
             .min_w_0()
+            .max_w_full()
             .truncate()
-            .text_size(rems(if short { 1.0625 } else { 1.375 }))
-            .line_height(rems(if short { 1.5 } else { 1.75 }))
-            .font_weight(FontWeight::SEMIBOLD)
-            .child(isolate(head.title.clone()));
+            .font_family(theme::head_font(cx))
+            .text_size(rems(looks.title))
+            .line_height(rems(looks.line))
+            .font_weight(looks.heft(cx))
+            .child(isolate(cased(&head.title, theme::head(cx).case)));
         let facts = div()
             .id("pane-head-facts")
             .test_support()
+            .max_w_full()
             .truncate()
-            .text_size(theme::size::XS)
+            .text_size(looks.facts)
             // A line high even when empty (before the listing is in), so the head doesn't grow when words arrive.
-            .h(rems(1.))
-            .line_height(rems(1.))
+            .h(looks.facts + rems(0.25))
+            .line_height(looks.facts + rems(0.25))
             .text_color(t.muted_foreground)
             // Counts, words and a size: in Arabic the line reads from the right, numbers and "MB" in their places.
             .child(crate::kit::rtl_line(head.facts.clone()));
-        if short {
+        if looks.one_line {
             row_start()
                 .items_center()
                 .gap(space(2.5))
@@ -294,10 +551,13 @@ impl PaneHead {
                 .child(title.flex_shrink(1.))
                 .child(facts.flex_shrink(1000.).min_w_0())
         } else {
-            col().child(title).child(facts)
+            col()
+                .when(middle, |block| block.items_center().text_center())
+                .child(title)
+                .child(facts)
         }
         .flex_none()
-        .max_w(relative(0.62))
+        .max_w(relative(name_share(cx)))
         .min_w_0()
     }
 
@@ -357,11 +617,14 @@ impl PaneHead {
     /// The smart buttons at the very end, then the chips before them: one box whose width doesn't depend on
     /// what is in it, filled once it is laid out (`fitted`). What stands in it is worked out for the width it has
     /// in the frame that draws it, so a pane made narrower (another opens beside it) never shows a frame of the
-    /// chips it had room for before, and a button coming or going changes how many chips fit in the same frame.
-    pub(super) fn end_block(cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    /// chips it had room for before, and a button coming or going changes how many chips fit in the same frame. In a
+    /// head whose name is in the `middle` it has the chips alone, in the middle too.
+    fn end_block(middle: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let head = cx.entity();
         fitted(move |bounds, window, cx| {
-            head.update(cx, |head, cx| head.end_in(f32::from(bounds.size.width), window, cx))
+            head.update(cx, |head, cx| {
+                head.end_in(f32::from(bounds.size.width), middle, window, cx)
+            })
         })
         .flex_1()
         .min_w_0()
@@ -371,14 +634,18 @@ impl PaneHead {
     /// The end block for a box `room` wide. The chips that don't fit go to a second line, which isn't shown: a
     /// pane too narrow for all of them shows the commonest whole, never half of one, and counts the others in one
     /// more.
-    fn end_in(&mut self, room: f32, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+    fn end_in(&mut self, room: f32, middle: bool, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(head) = self.head.clone() else {
             return div().into_any_element();
         };
         let (head, t) = (&head, &theme::tokens(cx).clone());
-        let lenses = self.lenses_now(head, cx);
+        let lenses = if middle { Vec::new() } else { self.lenses_now(head, cx) };
         let pills = Self::pills(&lenses, room, window);
-        let fit = Self::fit(head, &lenses, pills, room, window);
+        let fit = if state::settings(cx).style.head.chips {
+            Self::fit(head, &lenses, pills, room, window)
+        } else {
+            Fit::default()
+        };
         self.fit = fit;
         let chips = row_start()
             .id("pane-head-kinds")
@@ -386,29 +653,32 @@ impl PaneHead {
             .min_w_0()
             .h(rems(2.))
             .flex_wrap()
-            .pack_end()
+            .map(|chips| {
+                if middle {
+                    chips.justify_center()
+                } else {
+                    chips.pack_end()
+                }
+            })
             .gap_x(space(1.5))
             .gap_y(space(4.))
             .overflow_hidden()
-            .children(
-                head.kinds
-                    .iter()
-                    .take(fit.kinds)
-                    .enumerate()
-                    .map(|(i, kind)| self.chip(i, head, kind, t, cx)),
-            )
-            .children(self.rest_chip(head, fit, t, cx))
-            .children(
-                head.labels
-                    .iter()
-                    .take(fit.labels)
-                    .enumerate()
-                    .map(|(i, label)| Self::label_chip(i, head, label, t, cx)),
-            );
+            .children(head.kinds.iter().take(fit.kinds).enumerate().map(|(i, kind)| {
+                let chip = self.chip(i, head, kind, t, cx);
+                cover::grounded(chip, cx)
+            }))
+            .children(self.rest_chip(head, fit, t, cx).map(|chip| cover::grounded(chip, cx)))
+            .children(head.labels.iter().take(fit.labels).enumerate().map(|(i, label)| {
+                let chip = Self::label_chip(i, head, label, t, cx);
+                cover::grounded(chip, cx)
+            }));
         let pills = lenses
             .iter()
             .filter(|_| pills != Pills::Gone)
-            .map(|&(lens, open)| self.lens_pill(lens, open, pills == Pills::Whole, head, cx))
+            .map(|&(lens, open)| {
+                let pill = self.lens_pill(lens, open, pills == Pills::Whole, head, cx);
+                cover::grounded(pill, cx)
+            })
             .collect::<Vec<_>>();
         row_start()
             .id("pane-head-end")
@@ -451,7 +721,12 @@ impl PaneHead {
     }
 
     /// Under the chips, when marks are kept beside the files on a drive that could keep them in them.
-    pub(super) fn beside_note(&self, head: &Head, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn beside_note(
+        &self,
+        head: &Head,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement + Styled + use<>> {
         let n = self
             .beside
             .get(&head.location)
@@ -488,8 +763,7 @@ impl PaneHead {
                         })
                         .disabled(self.moving)
                         .on_click(cx.listener(|this, _, window, cx| this.move_in(window, cx))),
-                )
-                .into_any_element(),
+                ),
         )
     }
 }

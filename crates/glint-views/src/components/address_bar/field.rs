@@ -9,10 +9,13 @@ use crate::actions::GoToCopied;
 use crate::components::file_list::pointer::start_drag;
 use crate::components::peek_card::{self, PeekHost};
 use crate::explorer::{Explorer, NavOptions, TabId};
+use crate::kit::parts::{Part, probe};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{self, DragEnd, DragError, Offer};
-use crate::{i18n, t, theme};
+use crate::theme::{self, Region};
+use crate::{i18n, t};
 use glint_model::location::Location;
+use glint_model::style::Address;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -32,17 +35,28 @@ impl AddressBar {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let seen = self.seen.clone();
-        let field = self.address_field(t, cx);
+        let field = self.address_field(cx);
         let search = self.search_box(t, window, cx);
         // One field for where you are and what you look for: the crumbs at its start, the search at its end,
         // a hairline between them. It lights (and shows the glint under it) while either half is typed in.
         let lit = (seen.editing && self.editing) || self.find_focused;
+        let shape = theme::address(cx);
+        let round = match shape {
+            // A pill is one whatever corners the other fields have.
+            Address::Pill => px(theme::size::PILL),
+            Address::Line => px(0.),
+            Address::Box | Address::Plain => theme::size::RADIUS_FIELD.now(),
+        };
+        // Only a box and a pill have an edge and a ground of their own while nobody writes there.
+        let boxed = matches!(shape, Address::Box | Address::Pill);
+        let (edge, over) = (t.input, t.glass);
         row_start()
             .id("address-omni")
             .test_support()
             // In the title bar: pressing the field never drags the window.
             .occlude()
             .relative()
+            .child(probe(Part::Address))
             .h(space(8.5))
             .min_w_0()
             .flex_1()
@@ -50,14 +64,19 @@ impl AddressBar {
             .flex_basis(px(0.))
             .max_w(rems(60.))
             .items_center()
-            .rounded(theme::size::RADIUS_LG)
+            .rounded(round)
             .border_1()
-            .border_color(t.stroke)
-            .when(!lit, |omni| omni.hover(|s| s.border_color(t.input)))
-            .bg(t.glass)
+            .border_color(if boxed { t.stroke } else { t.stroke.opacity(0.) })
+            .when(boxed && !lit, |omni| omni.hover(move |s| s.border_color(edge)))
+            .when(boxed, |omni| omni.bg(t.glass))
+            .when(shape == Address::Plain && !lit, |omni| omni.hover(move |s| s.bg(over)))
+            .when(shape == Address::Line, |omni| {
+                let line = if lit { t.primary } else { t.input };
+                omni.child(div().absolute().bottom_0().left_0().right_0().h(px(1.)).bg(line))
+            })
             // Lit while either half is typed in: its look is a layer over the plain one that fades in, so the
             // change is eased and moves nothing.
-            .when(lit, |omni| {
+            .when(lit && shape != Address::Line, |omni| {
                 let layer = div()
                     .id("address-omni-lit")
                     .absolute()
@@ -65,7 +84,7 @@ impl AddressBar {
                     .bottom_0()
                     .left_0()
                     .right_0()
-                    .rounded(theme::size::RADIUS_LG)
+                    .rounded(round)
                     .border_1()
                     .border_color(t.primary.opacity(0.7))
                     .bg(t.field_focus);
@@ -88,11 +107,11 @@ impl AddressBar {
     }
 
     /// The start of the bar's field: the crumbs, or the path being typed.
-    fn address_field(&mut self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn address_field(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let seen = self.seen.clone();
         let editing = seen.editing && self.editing;
         let inner = if editing {
-            self.edit_area(t, cx).into_any_element()
+            self.edit_area(cx).into_any_element()
         } else {
             Self::crumb_bar(cx).into_any_element()
         };
@@ -110,8 +129,8 @@ impl AddressBar {
     }
 
     /// The path being typed, with the suggestions under it.
-    fn edit_area(&mut self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let list = (!self.suggestions.is_empty()).then(|| self.suggestion_list(t, cx));
+    fn edit_area(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let list = (!self.suggestions.is_empty()).then(|| Region::Sheet.within(|| self.suggestion_list(cx)));
         div()
             .id("address-edit")
             .key_context(keys::EDIT)
@@ -192,8 +211,9 @@ impl AddressBar {
     }
 
     /// "Path suggestions", with the keys that work in it, and one row for each.
-    fn suggestion_list(&mut self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let rows = self.suggestion_rows(t, cx);
+    fn suggestion_list(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let t = theme::tokens(cx).clone();
+        let rows = self.suggestion_rows(&t, cx);
         let panel = col()
             .id("address-suggestions")
             .role(Role::ListBox)
@@ -201,7 +221,7 @@ impl AddressBar {
             .test_support()
             .occlude()
             .p(space(1.))
-            .rounded(theme::size::RADIUS_SHEET)
+            .rounded(theme::size::RADIUS_FLOAT)
             .border_1()
             .border_color(t.stroke)
             .bg(t.popover)

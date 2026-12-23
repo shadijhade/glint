@@ -31,12 +31,14 @@ use crate::components::segments::{Segment, segmented_small};
 use crate::dialogs::compare_files;
 use crate::dialogs::password::{Unlocks, unlocks};
 use crate::explorer::{self, ExplorerEvent};
+use crate::kit::joined::body_fill;
 use crate::kit::prelude::*;
 use crate::{actions, state, t, theme};
 use find::FindBar;
 use glint_model::entries::{FileEntry, is_recycled};
 use glint_model::format::format_count;
 use glint_model::paths::into_text;
+use glint_model::style::SheetShape;
 use gpui_kit::accesskit::Live;
 use gpui_kit::{Subscription, Task, canvas};
 use std::cell::Cell;
@@ -669,7 +671,7 @@ impl Render for EntryView {
                     .flex_1()
                     .min_h_0()
                     .w_full()
-                    .bg(t.card)
+                    .bg(body_fill(cx))
                     .overflow_hidden()
                     .child(
                         canvas(move |bounds, _, _| body.set(bounds), |_, (), _, _| {})
@@ -702,6 +704,8 @@ impl EntryView {
             }),
         );
         let little = self.place.has_little_room(cx);
+        let shape = theme::sheet(cx);
+        let grounded = matches!(shape, SheetShape::Joined | SheetShape::Islands) && !theme::has_something_under(cx);
         let across = self.body.get().size.width;
         let line = line
             .alone(little)
@@ -739,7 +743,12 @@ impl EntryView {
             .overflow_y_scroll()
             .border_t_1()
             .border_color(t.stroke)
-            .bg(t.glass)
+            // On the window itself, on a card and over what a theme draws there it has no ground of its own, and on an
+            // island the island's corners.
+            .when(grounded, |strip| strip.bg(t.glass))
+            .when(shape == SheetShape::Islands && self.place == Place::Pane, |strip| {
+                strip.rounded_b(theme::size::RADIUS_SHEET - px(1.))
+            })
             .children(rows)
             .child(
                 row_start()

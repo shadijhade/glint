@@ -23,6 +23,7 @@ use glint_core::{openers, verbs};
 #[cfg(test)]
 use glint_model::store::Theme;
 use glint_model::store::{AppState, Backdrop};
+use glint_model::style::{Listed, ThemeFile, ThemeFileError};
 use glint_win::fonts::Family;
 use glint_win::window::Hwnd;
 #[cfg(test)]
@@ -53,6 +54,8 @@ pub struct Fake {
     pub fail_pick: Mutex<Option<PickerError>>,
     pub integration_available: bool,
     pub fail_next: Mutex<Option<IndexError>>,
+    /// The community's themes; none of them is a list that couldn't be read.
+    pub community: Mutex<Option<Vec<Listed>>>,
     /// How turning instant search off fails next.
     pub fail_disable: Mutex<Option<CallError>>,
 }
@@ -79,6 +82,7 @@ impl Fake {
             fail_pick: Mutex::new(None),
             integration_available: true,
             fail_next: Mutex::new(None),
+            community: Mutex::new(None),
             fail_disable: Mutex::new(None),
         }
     }
@@ -254,6 +258,24 @@ impl Backend for Fake {
         _owner: Option<Hwnd>,
     ) -> Fut<Option<String>, PickerError> {
         self.pick(&format!("pick_folder {title}"))
+    }
+
+    fn community_themes(&self) -> Fut<Vec<Listed>, glint_core::themes::Error> {
+        self.said("community_themes");
+        ready(
+            lock(&self.community)
+                .clone()
+                .ok_or_else(|| ThemeFileError::NotTheme.into()),
+        )
+    }
+
+    fn community_theme(&self, listed: Listed) -> Fut<ThemeFile, glint_core::themes::Error> {
+        self.said(format!("community_theme {}", listed.file));
+        ready(if listed.file.is_empty() {
+            Err(ThemeFileError::NotTheme.into())
+        } else {
+            Ok(listed.theme)
+        })
     }
 
     fn pick_settings_file(&self, _owner: Option<Hwnd>) -> Fut<Option<String>, PickerError> {

@@ -130,7 +130,17 @@ const TREE_TEXT: Rems = rems(0.8125);
 
 /// Spacing units above and below a row's words: with them a row is 30 px at the usual text size (it was 36), and
 /// the whole rail of a new PC is in sight without a scroll.
-pub(super) const ROW_PAD: f32 = 1.;
+pub(super) fn row_pad() -> Rems {
+    theme::size::row_pad(space(1.))
+}
+
+/// `row` marked as the place that is shown: a quiet fill, or what else the person has things marked by.
+pub(super) fn shown_here<E: Styled + ParentElement>(row: E, cx: &App) -> E {
+    let mark = theme::here_mark(cx);
+    row.bg(mark.fill)
+        .border_color(mark.edge)
+        .children(mark.line.map(|line| edge_line(line, LineAt::Start)))
+}
 
 /// The rail's width, in rems, from which a drive's line has room for how much is free on it after its whole name
 /// (at the width the rail starts with, the number would cut "New Volume (D:)" before its letter; the bar says how
@@ -965,7 +975,7 @@ impl Sidebar {
     }
 
     /// The edge over the last visible row while more rows are below: a delicate hairline over translucent
-    /// Mica/aurora or a picture, or a soft gradient fade on opaque chrome.
+    /// Mica/aurora, a picture or a color that goes to another, or a soft gradient fade on chrome of one color.
     fn fade_below(t: &Tokens, cx: &App) -> AnyElement {
         if theme::chrome_clear(cx) {
             div()

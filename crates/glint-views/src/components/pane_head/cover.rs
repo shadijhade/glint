@@ -1,0 +1,232 @@
+//! What is behind a head ([`HeadCover`]): the color of the place, a block or a card of the accent, or the scene. And what
+//! whoever lays the pane out tells its head for it.
+
+use super::PaneHead;
+use super::head::Head;
+use crate::components::places::KnownPlace;
+use crate::kit::joined::{bar_fill, sheet_fill};
+use crate::kit::prelude::*;
+use crate::theme::{self, Region, Tokens};
+use crate::{explorer, state};
+use glint_model::mosaic::Side;
+use glint_model::num::nearest_f32;
+use glint_model::style::{BarEdge, BarShape, HeadCover, HeadSize, SheetShape, StickOn};
+use gpui_kit::{linear_color_stop, linear_gradient};
+use std::cell::Cell;
+
+/// How much of the place's color there is at the top of a wash, at most.
+const WASH: f64 = 0.34;
+/// How well the name has to read on it, and the facts (WCAG's contrast).
+const READS: f64 = 4.5;
+const READS_QUIETLY: f64 = 3.;
+
+/// What a head is told before it is drawn.
+#[derive(Debug)]
+pub struct Told {
+    /// How wide it is in the frame that is being drawn, in pixels: below 0 until it was said.
+    width: Cell<f32>,
+    /// How round the pane is at its top corners, where those are corners of the sheet with nothing over them.
+    round: Cell<Corners<Pixels>>,
+}
+
+impl Default for Told {
+    fn default() -> Self {
+        Self {
+            width: Cell::new(-1.),
+            round: Cell::default(),
+        }
+    }
+}
+
+impl Told {
+    /// Tells the head that it is `width` pixels wide, in a pane whose top corners are `round`.
+    pub fn say(&self, width: Pixels, round: Corners<Pixels>) {
+        self.width.set(f32::from(width));
+        self.round.set(round);
+    }
+
+    /// How wide the head is, once that was said.
+    pub(super) fn width(&self) -> Option<f32> {
+        Some(self.width.get()).filter(|width| *width >= 0.)
+    }
+}
+
+/// What is at the head of the sheet over a pane, which a tab that is a part of the sheet goes on with.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct SheetTop {
+    /// The part of the window whose colors that has.
+    pub(crate) region: Region,
+    pub(crate) fill: Hsla,
+    /// What is over the fill: the top of a wash.
+    pub(crate) wash: Option<Hsla>,
+}
+
+impl SheetTop {
+    /// What pane `pane` has at the head of the sheet. `place` finds the place its folder is in.
+    pub(crate) fn of(pane: usize, place: &mut KnownPlace, cx: &App) -> Self {
+        let style = &state::settings(cx).style;
+        let sheet = Self {
+            region: Region::Sheet,
+            fill: Region::Sheet.within(|| sheet_fill(cx)),
+            wash: None,
+        };
+        let filled = |region: Region, fill: fn(&Tokens) -> Hsla| Self {
+            region,
+            fill: region.within(|| fill(theme::tokens(cx))),
+            wash: None,
+        };
+        // The toolbar can be there, over everything else on the sheet.
+        if style.bar.edge == BarEdge::Top && style.sheet != SheetShape::Islands {
+            return match style.bar.shape {
+                BarShape::Strip => Self {
+                    region: Region::of_bar(style, cx),
+                    fill: Region::of_bar(style, cx).within(|| bar_fill(cx).top()),
+                    wash: None,
+                },
+                BarShape::Floating | BarShape::Flat => sheet,
+            };
+        }
+        let explorer = explorer::explorer(cx).read(cx);
+        let lies_over = explorer.is_split()
+            && (state::settings(cx).panes.paths || explorer.mosaic().along(pane) == Some(Side::Bottom));
+        if lies_over || style.head.size == HeadSize::Hidden || !super::is_headed(pane, cx) {
+            return sheet;
+        }
+        match theme::head_cover(cx) {
+            HeadCover::Block => filled(Region::Cover, |t| t.ground.top()),
+            // What color a picture has at its top isn't known: a theme can say one for the head.
+            HeadCover::Scene if crate::art::has_banner(cx) && theme::stands_apart(Region::Cover, cx) => {
+                filled(Region::Cover, |t| t.ground.top())
+            }
+            HeadCover::Scene if crate::art::has_banner(cx) => sheet,
+            HeadCover::Wash | HeadCover::Scene => Region::Sheet.within(|| {
+                let tab = explorer.pane_tab(pane);
+                let own = tab.and_then(|tab| place.light(&tab.location, explorer.known_folders(), cx));
+                let t = theme::tokens(cx);
+                Self {
+                    wash: Some(washed(own.unwrap_or(t.primary), t)),
+                    ..sheet
+                }
+            }),
+            HeadCover::None | HeadCover::Card => sheet,
+        }
+    }
+}
+
+/// The part of the window whose colors a head with this `cover` has.
+pub(super) const fn region(cover: HeadCover) -> Region {
+    match cover {
+        HeadCover::Block | HeadCover::Card => Region::Cover,
+        HeadCover::None | HeadCover::Wash | HeadCover::Scene => Region::Sheet,
+    }
+}
+
+/// `color` as it is at the top of a wash on the sheet: as much of it as leaves what is written there readable.
+fn washed(color: Hsla, t: &Tokens) -> Hsla {
+    let ground = theme::as_color(t.background);
+    let share = [(t.foreground, READS), (t.muted_foreground, READS_QUIETLY)]
+        .map(|(text, reads)| ground.most_light(theme::as_color(color), theme::as_color(text), reads, WASH));
+    color.opacity(nearest_f32(share[0].min(share[1])))
+}
+
+/// `chip`, or anything else at the end of a head, on the sheet's own color where a picture is behind the head: there it is as
+/// plain as it was drawn.
+pub(super) fn grounded(chip: impl IntoElement, cx: &App) -> AnyElement {
+    if theme::head_cover(cx) != HeadCover::Scene || !crate::art::has_banner(cx) {
+        return chip.into_any_element();
+    }
+    div()
+        .flex_none()
+        .rounded(theme::size::RADIUS_PILL)
+        .bg(theme::tokens(cx).background)
+        .child(chip)
+        .into_any_element()
+}
+
+impl PaneHead {
+    /// What is stuck on the head, under what is written there.
+    pub(super) fn stuck(&self, cx: &App) -> Option<AnyElement> {
+        crate::art::stickers(theme::stickers(cx), StickOn::Head, self.told.round.get(), cx)
+    }
+
+    /// The color of the place the head is of: its own, or else the accent.
+    fn tone(&mut self, head: &Head, cx: &App) -> Hsla {
+        let known = self.explorer.read(cx).known_folders().clone();
+        let own = self.place.light(&head.location, &known, cx);
+        own.unwrap_or_else(|| theme::tokens(cx).primary)
+    }
+
+    /// `front`, the box of the head, on its `cover`. What is behind it is its first child, so this comes before the others. A
+    /// head on `one_line` has words from its one end to the other.
+    pub(super) fn on_cover<E: Styled + ParentElement>(
+        &mut self,
+        front: E,
+        head: &Head,
+        (cover, one_line): (HeadCover, bool),
+        cx: &mut Context<Self>,
+    ) -> E {
+        let round = self.told.round.get();
+        let layer = || {
+            div()
+                .absolute()
+                .inset_0()
+                .rounded_tl(round.top_left)
+                .rounded_tr(round.top_right)
+        };
+        let ground = theme::tokens(cx).ground.paint();
+        match cover {
+            HeadCover::None => front,
+            HeadCover::Block => front.child(layer().bg(ground)),
+            HeadCover::Card => front
+                .rounded(theme::size::RADIUS_SHEET)
+                .bg(ground)
+                .shadow(theme::elevation::raised(cx)),
+            HeadCover::Scene if crate::art::has_banner(cx) => {
+                let (chosen, second) = (theme::scene(cx), theme::second(cx));
+                let words = (!one_line).then_some(theme::head(cx).align);
+                front.children(crate::art::banner(chosen, words, theme::settled(cx), second, round, cx))
+            }
+            HeadCover::Wash | HeadCover::Scene => {
+                let top = washed(self.tone(head, cx), theme::tokens(cx));
+                let down = linear_gradient(180., linear_color_stop(top, 0.), linear_color_stop(top.opacity(0.), 1.));
+                front.child(layer().bg(down))
+            }
+        }
+    }
+}
+
+/// The room `head` stands in with its `cover`: a card has some of the sheet round it.
+pub(super) fn placed(head: impl IntoElement, cover: HeadCover) -> AnyElement {
+    match cover {
+        HeadCover::Card => div()
+            .w_full()
+            .px(space(2.))
+            .pt(space(2.))
+            .pb(space(1.))
+            .child(head)
+            .into_any_element(),
+        HeadCover::None | HeadCover::Wash | HeadCover::Block | HeadCover::Scene => head.into_any_element(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui_kit::TestAppContext;
+
+    #[gpui_kit::test]
+    fn a_wash_of_any_color_leaves_the_name_and_the_facts_readable(cx: &mut TestAppContext) {
+        let _guard = crate::testing::lock();
+        cx.update(|_| {
+            for t in [Tokens::dark(), Tokens::light()] {
+                for hue in [0., 0.15, 0.33, 0.6, 0.85] {
+                    let top = washed(hsla(hue, 0.9, 0.55, 1.), &t);
+                    assert!(top.a > 0.05, "there is some of it: {top:?}");
+                    let ground = theme::as_color(t.background).toward(theme::as_color(top), f64::from(top.a));
+                    assert!(theme::as_color(t.foreground).contrast(ground) >= READS - 0.05);
+                    assert!(theme::as_color(t.muted_foreground).contrast(ground) >= READS_QUIETLY - 0.05);
+                }
+            }
+        });
+    }
+}

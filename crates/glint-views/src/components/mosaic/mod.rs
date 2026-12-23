@@ -672,7 +672,7 @@ impl MosaicEl {
             .id("mosaic-landing")
             .test_support()
             .size_full()
-            .rounded(theme::size::RADIUS_SHEET)
+            .rounded(theme::size::RADIUS_FLOAT)
             .border_1()
             .border_color(t.stroke)
             .bg(t.primary.opacity(0.08))

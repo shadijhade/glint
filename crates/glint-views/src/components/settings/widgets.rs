@@ -5,6 +5,7 @@
 //! screen reader says "Show hidden items, on. Files and folders Windows marks as hidden".
 
 use crate::components::segments::{self, Segment};
+use crate::kit::NotificationType;
 use crate::kit::prelude::*;
 use crate::theme;
 use std::cell::Cell;
@@ -237,6 +238,22 @@ pub fn stacked_row(
         .into_any_element()
 }
 
+/// The two sides, or the two and the middle, in the order they are on the screen: where text runs from the right, the
+/// start is the right one.
+pub(crate) fn side_names<T: Copy>(all: &[T], name: fn(T) -> &'static str) -> Vec<(T, SharedString)> {
+    let mut sides: Vec<_> = all
+        .iter()
+        .map(|one| (*one, crate::i18n::translate(name(*one))))
+        .collect();
+    if crate::i18n::is_rtl() {
+        let names: Vec<SharedString> = sides.iter().rev().map(|(_, name)| name.clone()).collect();
+        for (side, name) in sides.iter_mut().zip(names) {
+            side.1 = name;
+        }
+    }
+    sides
+}
+
 /// The sign at the end of a line that opens something.
 #[must_use]
 pub fn leads_on(t: &theme::Tokens) -> impl IntoElement + use<> {
@@ -412,7 +429,12 @@ pub fn chip(
 
 /// Says something went well: a title, and a line under it when there's more to say.
 pub fn good(window: &mut Window, cx: &mut App, title: SharedString, description: Option<SharedString>) {
-    let note = Notification::success(description.unwrap_or_default()).title(title);
+    let note = Notification::new().with_type(NotificationType::Success).title(title);
+    let note = match description {
+        Some(description) => note.message(description),
+        // Not one of nothing, which would be an empty line.
+        None => note,
+    };
     window.push_notification(note, cx);
 }
 

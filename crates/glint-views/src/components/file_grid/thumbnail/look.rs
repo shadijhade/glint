@@ -6,6 +6,7 @@ use super::{
     px, size, theme,
 };
 use glint_model::file_types::{Icon as KindIcon, folder_kind};
+use glint_model::style::Tiles;
 
 /// A picture, sized for the square it goes in, in logical pixels.
 #[derive(Clone)]
@@ -72,9 +73,13 @@ pub const FOLDER_FILLS: f32 = 0.92;
 pub const PAGE_FILLS: f32 = 0.84;
 
 /// How far below the middle of its `box_px` square a tile draws Glint's own picture of a folder, or of a file,
-/// `icon_px` across: so far that it stands no more than a rem over the name, however big the tile is.
+/// `icon_px` across: so far that it stands no more than a rem over the name, however big the tile is. On a shelf it stands
+/// on the board.
 pub fn lowered(folder: bool, box_px: f32, icon_px: f32, cx: &App) -> Pixels {
-    let under = (box_px - icon_px) / 2. + icon_px * crate::art::under(folder);
+    let under = (box_px - icon_px) / 2. + icon_px * crate::art::under(folder, cx);
+    if theme::tiles(cx) == Tiles::Shelf {
+        return px(under);
+    }
     (px(under) - theme::rem_size(cx)).max(px(0.))
 }
 
@@ -104,8 +109,8 @@ pub fn corners(look: &Look, folder: bool, box_px: f32, icon_px: f32, cx: &App) -
     let around = (box_px - across) / 2.;
     let lowered = f32::from(lowered(folder, box_px, across, cx));
     Corners {
-        side: around + across * crate::art::beside(folder),
-        foot: around + across * crate::art::under(folder) - lowered,
+        side: around + across * crate::art::beside(folder, cx),
+        foot: around + across * crate::art::under(folder, cx) - lowered,
     }
 }
 
@@ -123,7 +128,7 @@ fn own_icon(drawn: &Drawn, kind: &Kind, across: Pixels, bottom: bool, cx: &App) 
         return crate::art::page_with(across, theme::kind_tone(kind, cx).color, drawn.image.clone(), size, cx);
     }
     let under = if bottom {
-        across * crate::art::under(false)
+        across * crate::art::under(false, cx)
     } else {
         (across - size.height) / 2.
     };

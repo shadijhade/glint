@@ -17,6 +17,52 @@ fn no_menu_is_as_tall_as_the_window() {
     }
 }
 
+/// Arabic letters reached below the low lines under names, and lost their foot there.
+#[test]
+fn text_that_is_cut_short_is_cut_at_its_sides() {
+    let bounds = Bounds::new(gpui_kit::point(px(10.), px(20.)), gpui_kit::size(px(100.), px(16.)));
+    let mask = |mut element: Div| {
+        let mut style = gpui_kit::Style::default();
+        style.refine(element.style());
+        style.overflow_mask(bounds, px(16.)).map(|mask| mask.bounds)
+    };
+    let cut = mask(div().truncate()).expect("it is cut");
+    assert_eq!((cut.left(), cut.right()), (bounds.left(), bounds.right()));
+    assert_eq!((cut.top(), cut.bottom()), (px(16.), px(40.)));
+    assert_eq!(mask(div().overflow_hidden()), Some(bounds));
+    assert_eq!(mask(div()), None);
+}
+
+/// A line of a picture was seen under a dialog it had been scrolled out of.
+#[gpui_kit::test]
+fn nothing_is_drawn_of_what_is_cut_away_whole(cx: &mut gpui_kit::TestAppContext) {
+    /// Two boxes in one that is as high as the first is, and ends between two pixels.
+    struct Cut;
+
+    impl Render for Cut {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let filled = |color| {
+                let fill = div().flex_none().size(px(20.3)).bg(color);
+                div().flex_none().size(px(20.3)).overflow_hidden().child(fill)
+            };
+            div()
+                .flex()
+                .flex_col()
+                .size(px(20.3))
+                .overflow_hidden()
+                .child(filled(gpui_kit::green()))
+                .child(filled(gpui_kit::red()))
+        }
+    }
+
+    let _guard = crate::testing::lock();
+    cx.update(crate::testing::init);
+    let (mut visual, _) = crate::testing::open_window(cx, |_, cx| cx.new(|_| Cut));
+    let quads = visual.update(|window, _| window.painted_quads());
+    let drawn = |color: gpui_kit::Hsla| quads.iter().filter(|quad| quad.background == color.into()).count();
+    assert_eq!((drawn(gpui_kit::green()), drawn(gpui_kit::red())), (1, 0));
+}
+
 #[test]
 fn page_up_and_page_down_turn_pages_only_by_themselves() {
     for (key, page) in [

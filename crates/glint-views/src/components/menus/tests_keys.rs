@@ -140,6 +140,7 @@ fn event_key(event: &MenuEvent) -> Option<String> {
         MenuEvent::CompressWithPassword { .. } => "do:compress-with-password",
         MenuEvent::SetWallpaper { .. } => "do:set-wallpaper",
         MenuEvent::SetOwnWallpaper { .. } => "do:set-own-wallpaper",
+        MenuEvent::ThemeFromPicture { .. } => "do:theme-from-picture",
         MenuEvent::Rotate { turn, .. } => match turn {
             QuarterTurn::Clockwise => "do:rotate:right",
             QuarterTurn::Counterclockwise => "do:rotate:left",

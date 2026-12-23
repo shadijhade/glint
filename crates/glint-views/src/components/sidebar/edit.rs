@@ -13,7 +13,7 @@
 use super::draw::{Command, title_gap};
 use super::order::Movable;
 use super::rows::{Edit, Place, Row};
-use super::{ROW_PAD, Sidebar, hidden, ring, row_name};
+use super::{Sidebar, hidden, ring, row_name, row_pad};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use gpui_kit::Toggled;
@@ -145,7 +145,7 @@ impl Sidebar {
                 let row = row
                     .gap(space(gap))
                     .px(space(sides))
-                    .py(space(ROW_PAD))
+                    .py(row_pad())
                     .when(place.gutter && !tile, |row| row.ps(6.))
                     .child(faded(self.picture(place, t, cx)))
                     .child(faded(words))

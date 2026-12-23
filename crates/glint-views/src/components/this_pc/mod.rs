@@ -21,6 +21,7 @@ use crate::{drops, i18n, t, theme};
 use glint_model::format::format_size;
 use glint_model::location::Location;
 use model::Step;
+pub(crate) use model::card_width;
 use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::rc::Rc;
@@ -517,7 +518,7 @@ impl Render for ThisPc {
         // shared out between them, the last row's cards the same width (left-aligned).
         let rem = f32::from(window.rem_size());
         let row = f32::from(self.width.get());
-        let card_of = |min: f32, gap: f32| px(model::card_width(row, min * rem, gap * rem).unwrap_or(min * rem));
+        let card_of = |min: f32, gap: f32| px(card_width(row, min * rem, gap * rem).unwrap_or(min * rem));
         let folder_card = card_of(model::FOLDER_TILE_REM, model::FOLDER_GAP_REM);
         let drive_card = card_of(model::DRIVE_TILE_REM, model::DRIVE_GAP_REM);
 

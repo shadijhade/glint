@@ -10,17 +10,20 @@
 //! any head. It emits nothing: it reads the explorer and sets the tab's filter itself.
 
 use crate::components::menus::Dropdown;
+use crate::components::places::KnownPlace;
 use crate::components::row_facts::{self, RowFacts};
 use crate::components::shown::{Shown, shown_in};
 use crate::explorer::tags::{self, TagsChanged};
 use crate::explorer::{self, Explorer, Tab, TabId};
 use crate::kit::prelude::*;
-use crate::{t, theme};
+use crate::theme::region;
+use crate::{state, t, theme};
 use glint_core::marks::MarkedIn;
 use glint_model::format::plural;
 use glint_model::location::Location;
 use glint_model::marks::{Label, Marks};
 use glint_model::paths::{into_text, parent_path, path_key};
+use glint_model::style::{HeadAlign, HeadSize};
 use lenses::Lens;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -29,6 +32,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 mod band;
+mod cover;
 mod draw;
 mod head;
 pub mod lenses;
@@ -40,6 +44,8 @@ mod tests;
 mod tiled;
 
 pub use band::shares;
+pub(crate) use cover::SheetTop;
+pub use cover::Told;
 pub use head::{Head, LabelChip, holds, label_chips};
 pub use probes::Probes;
 
@@ -90,8 +96,10 @@ pub struct PaneHead {
     fit: draw::Fit,
     /// How wide the head was when last drawn, in pixels (below 0 until it has been).
     across: Rc<Cell<f32>>,
-    /// How wide the head is in the frame being drawn, where whoever lays its pane out says so ([`Self::told`]).
-    told: Rc<Cell<f32>>,
+    /// What whoever lays its pane out says of the frame that is being drawn ([`Self::told`]).
+    told: Rc<Told>,
+    /// The place the folder is in, for the head to have its color.
+    place: KnownPlace,
     /// The chip or the part of the band that the pointer is on.
     pointed: Option<band::Pointed>,
     /// The menu of the kinds with no chip of their own.
@@ -176,7 +184,8 @@ impl PaneHead {
             },
             fit: draw::Fit::default(),
             across: Rc::new(Cell::new(-1.)),
-            told: Rc::new(Cell::new(-1.)),
+            told: Rc::default(),
+            place: KnownPlace::default(),
             pointed: None,
             rest: rest::Rest::default(),
             places: Dropdown::default(),
@@ -196,11 +205,11 @@ impl PaneHead {
         }
     }
 
-    /// Where to write how wide the head is, in pixels, before it is drawn. The head is lower in a narrow pane, and
-    /// what it reads back of itself is the width of the frame before: a pane made narrow at once would have a
+    /// Where to say how wide the head is, and how round its pane, before it is drawn. The head is lower in a narrow pane,
+    /// and what it reads back of itself is the width of the frame before: a pane made narrow at once would have a
     /// tall head for a frame, and the files under it would move a frame later.
     #[must_use]
-    pub fn told(&self) -> Rc<Cell<f32>> {
+    pub fn told(&self) -> Rc<Told> {
         self.told.clone()
     }
 
@@ -259,7 +268,7 @@ impl PaneHead {
             self.stale.head = false;
         }
         // Compared where they are: the head is worked out at every key press, the labels change once in a while.
-        let labels = crate::state::try_settings(cx).map_or(&[][..], |s| &s.labels[..]);
+        let labels = state::try_settings(cx).map_or(&[][..], |s| &s.labels[..]);
         if labels != &self.labels_seen[..] {
             self.labels_seen = labels.to_vec();
             self.stale.labels = true;
@@ -578,33 +587,38 @@ impl Render for PaneHead {
             self.ask(cx);
         }
         self.follow_panels(cx);
-        // One of several panes has a line where it shows no folder's items.
-        let line = if is_headed(self.pane, cx) { None } else { self.line(cx) };
-        let Some(head) = self.head.clone().filter(|_| line.is_none()) else {
+        let style = state::settings(cx).style.head;
+        // One of several panes has a line where it shows no folder's items, and where a head isn't wanted.
+        let headed = is_headed(self.pane, cx) && style.size != HeadSize::Hidden;
+        let line = if headed { None } else { self.line(cx) };
+        let shown = headed || style.size != HeadSize::Hidden;
+        let Some(head) = self.head.clone().filter(|_| line.is_none() && shown) else {
             return line.unwrap_or_else(|| div().into_any_element());
         };
+        region::on(cover::region(theme::head_cover(cx)), || self.headed(&head, window, cx)).into_any_element()
+    }
+}
+
+impl PaneHead {
+    /// The head of a pane that shows a folder's items, as the person chose to have it.
+    fn headed(&mut self, head: &Head, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let (style, cover) = (state::settings(cx).style.head, theme::head_cover(cx));
         let t = theme::tokens(cx).clone();
-        let rem = theme::rem_size(cx);
-        let across = Some(self.told.get())
-            .filter(|told| *told >= 0.)
-            .unwrap_or_else(|| self.across.get());
-        let narrow = across >= 0. && across < f32::from(NARROW.to_pixels(window.rem_size()));
-        let short = narrow || self.is_low(window, cx);
-        let name = Self::name_block(&head, short, &t).when(narrow, |name| name.flex_1().max_w(relative(1.)));
-        let end = (!narrow).then(|| Self::end_block(cx));
-        let name_row = row_start()
-            .relative()
-            .w_full()
-            .items_center()
-            .gap(space(if narrow { 2. } else { 3. }))
-            .child(self.picture_button(&head, (rem * if short { 1.5 } else { 2.5 }).round(), &t, cx))
-            .child(self.zooms(name, cx))
-            .children(end)
-            .children(self.tile_buttons(narrow, cx));
-        let band = self.band(&head, self.fit, cx);
+        let across = self.told.width().unwrap_or_else(|| self.across.get());
+        let rems = across / f32::from(window.rem_size());
+        let narrow = across >= 0. && rems < NARROW.0;
+        let short = narrow || style.size == HeadSize::Small || self.is_low(window, cx);
+        let looks = draw::Looks::of(style.size, short).with_room_for(&head.title, across, window, cx);
+        let middle = style.align == HeadAlign::Center;
+        let name_row = if middle && !short {
+            self.in_the_middle(head, looks, rems, &t, cx)
+        } else {
+            self.in_a_row(head, looks, narrow, middle, &t, cx)
+        };
+        let band = self.band(head, self.fit, cx);
         let (name_row, band) = self.arrive(name_row, band, cx);
-        let beside = self.beside_note(&head, &t, cx);
-        col()
+        let beside = self.beside_note(head, &t, cx);
+        let front = col()
             .id(("pane-head", self.pane))
             .group(self.group())
             .role(Role::Group)
@@ -612,16 +626,21 @@ impl Render for PaneHead {
             .test_support()
             .relative()
             .w_full()
-            .px(space(if narrow { 3. } else { 5. }))
-            .pt(space(if short { 2. } else { 3.5 }))
-            .pb(space(if short { 1.5 } else { 2. }))
-            .gap(space(if short { 1.5 } else { 2.5 }))
+            .text_color(t.foreground);
+        let front = self
+            .on_cover(front, head, (cover, looks.one_line), cx)
+            // In line with the columns under it, whose rows are inset as much.
+            .px(space(3.))
+            .pt(space(looks.over))
+            .pb(space(looks.under))
+            .gap(space(looks.gap))
+            .children(self.stuck(cx).filter(|_| !short))
             .child(name_row)
-            .children(beside)
-            .child(band)
+            .children(beside.map(|note| if middle { note.justify_center() } else { note }))
+            .children(style.band.then_some(band))
             .child(measured(&self.across, cx.entity_id()))
             .children(self.rest.layer())
-            .children(self.places.layer())
-            .into_any_element()
+            .children(self.places.layer());
+        cover::placed(front, cover)
     }
 }

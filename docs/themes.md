@@ -1,0 +1,97 @@
+# Themes: how Glint's look is kept, drawn and shared
+
+A **theme** is everything about how Glint's window looks: its colors, light, scene, pattern and weather, its corners and icons, where its tabs, sidebar and toolbar are, what is stuck on it, and its fonts. This page is for people who work on Glint's code. How to make one and offer it to everyone is in the [guide](https://github.com/shadijhade/glint-themes/blob/master/GUIDE.md) of [glint-themes](https://github.com/shadijhade/glint-themes), and all that a theme's file can say is in its [list of options](https://github.com/shadijhade/glint-themes/blob/master/OPTIONS.md).
+
+Three rules hold for all of it:
+
+1. **A theme holds looks only.** No path, no command, no shortcut, no link and no picture file. That is why a stranger's theme can be tried with one press. An option that breaks this doesn't belong in a theme.
+2. **Every default is Glint as it comes.** Somebody who chooses nothing sees no difference. A new option gets a default that draws what was drawn before.
+3. **What is written stays readable.** A theme names a few colors and Glint works out the rest. Text that can't be read on the colors chosen (below 4.5:1, or 3:1 for signs) is brought to where it can.
+
+## Where a look is kept
+
+| What | Where |
+| :--- | :--- |
+| `Style` | `crates/glint-model/src/style.rs` and `style/`: every choice there is, as plain data |
+| `ThemeFile` | `style/file.rs`: a name, an author, a line about it, tags, the mode, the fonts and a `Style`. The file people share |
+| The look Glint has now | `Settings::style`, with the theme mode, the backdrop, the fonts, the weight of text and the stripes beside it. `ThemeFile::of` takes them out of the settings and `ThemeFile::put_on` puts them in |
+| The themes a person saved | `Settings::themes` |
+
+Only what isn't the default is written, so a file says what somebody chose and nothing else. Reading is lenient, as with all settings: a value Glint doesn't know (from a later version, or a slip in a file edited by hand) is left out and the rest is taken. `ThemeFile::is_on` says whether a theme is the look there is.
+
+### The parts of a `Style`
+
+- **`light` and `dark`** are two `Palette`s, one for each mode. A palette's grounds (`window`, `title`, `sidebar`, `head`, `toolbar`, `preview`, `accent`, `selection`, `glow`) are `Fill`s: `#1b2430`, or `#1b2430 to #402040 at 90`. The others are plain colors: `sheet` is the paper the files are on, `card` is what stands out from it, and `panel` is what floats over the window.
+- **Choices** are enums made with `choice!` (corners, density, tabs, sheet, icons, rows, tiles, scene, weather…). The macro gives each its word in the file, its name on screen and its default.
+- **`stickers`** (`style/sticker.rs`): up to 24. Each has a `Motif` (a Lucide sign, an emoji, a few words, one of Glint's drawings, `art:cat-sleeping`, or one of the theme's own, `own:moon`), which layer it is on (behind everything, under the files, on the folder's head, on top), which of nine places it keeps to, an offset, a size, a turn and a color.
+- **`drawings`** (`style/drawings.rs`): up to 64 SVG drawings by name. Some names take the place of something Glint draws: `scene`, `pattern`, `head` (behind the folder's name; it is as high as the head and kept at its end, so it is drawn about 20 times as wide as it is high), `folder`, `folder-music`, `file-code`, `place-home`… Any other is for stickers and the emblem. The first three can be drawn for one mode alone (`scene-dark`, `head-light`).
+
+A color can be named by what it is for (`Role`: accent, text, folder…), so that a sticker or a drawing goes with whatever colors the theme has.
+
+### A stranger's SVG
+
+`Drawing::read` (`style/drawing.rs`) never keeps the file it is given. It understands shapes, groups, gradients, clips, masks and simple style sheets, and writes a new SVG out of the numbers, colors and words it understood. Text, pictures, links, scripts and anything that reaches out of the file can't get through, because nothing copies them. There are limits on size (64 KB), elements, depth and time. Colors can be written `@accent`, `@folder-60` (60 % of it on the window's color) or `@color` (the color of the thing drawn, such as the folder's own), and `<rect id="mark">` says where a folder's sign goes.
+
+### Themes made for something else
+
+`ThemeFile::import` is what every file goes through that somebody opens, drops or pastes. Where it isn't a theme of Glint, `style/borrowed.rs` reads it as a color theme of VS Code, a scheme of Windows Terminal or a base16 palette, and makes one: the background, the text, the accent and the colors of the syntax become those of the window, the files and the folders. Only colors are taken from them.
+
+## From a `Style` to pixels
+
+`glint_kit::theme` turns the settings into **tokens** (`theme::tokens(cx)`). Views read tokens and never ask what theme is on.
+
+**Regions.** A part of the window can have colors of its own, such as a dark sidebar beside light files. `theme::region::on(Region::Rail, || …)` wraps what is drawn in that part, and `tokens(cx)` answers with the part's colors inside it, while its elements are made, laid out and painted. The vendored GPUI and gpui-component know of the region too, so the kit's buttons and boxes follow. What floats over the window (menus, tooltips, dialogs) always has the colors of the sheet. A new part that should be able to have its own colors is a new `Region` and a new field of `Palette`.
+
+**What lies behind the window**, from the back to the front (`workspace/chrome/behind.rs`): the ground or a wallpaper, the light, the scene, the pattern, the weather, the stickers that are behind everything. The files' sheet lies on that (`workspace/chrome/sheet.rs`), the stickers under the files on the sheet, the files, then the stickers on top and the film over everything. The pointer goes through all of it.
+
+**Pictures** (scenes, drawings, looks of icons) are SVGs whose colors are filled in for the theme and drawn to `RenderImage`s of the size they are shown at, off the UI thread where they are large, and kept in an LRU (`art/`). Scenes and patterns are faded, color by color, as far as the text on them needs.
+
+**What moves** (`art/weather.rs`) follows from the time alone and keeps nothing. It stands still while the window isn't in front, and when Windows' animations are off.
+
+**A view that draws its own marks** takes them from the theme, so that all lists agree:
+
+| For | Use |
+| :--- | :--- |
+| What is selected | `theme::selected_mark(away, cx)` |
+| The tab, folder or place shown | `theme::here_mark(cx)` |
+| The fill of a card or a part of the window | `kit::joined::{sheet_fill, part_fill, body_fill}` |
+| Corners | the radii of `theme::size`, which are as round as was chosen |
+| Heights of rows | `Style::density` through `Density::row` |
+| Shadows | `theme::elevation::{raised, floating}` |
+| Durations | `theme::motion` |
+
+## The Theme Studio
+
+`crates/glint-views/src/components/studio/` is a panel beside the window it changes. `Workspace::toggle_studio` opens it (`actions::OpenStudio`; Glint's menu, `Ctrl+K`, and **Settings → Themes**).
+
+- **`knobs.rs` says once what there is to choose.** A `Knob` has a name, what can be chosen and how it is read and written. Its row, its reset button, its place in Settings and in the Studio, and what "Point at a part" shows of it all follow from that.
+- `point.rs` finds the part under the pointer through `kit::parts`, where each part of the window notes its place as it is drawn (`parts::probe`).
+- `start.rs` begins a theme by chance, from a word, from a color, from a picture or from a file, one made for VS Code or Windows Terminal among them. The themes come from `glint_model::style::make`: a seed picks a family of looks, one cut of each facet and a story of colors that were chosen to go together. The same seed gives the same theme.
+- `dropped.rs` takes files that are dropped on the panel: a picture for its colors, SVG drawings as stickers, a theme file as a beginning.
+- `history.rs` is undo and redo. A drag, or a slider that is held, is one step.
+- `live.rs` writes the look to a file, opens it in the editor and puts on what is saved there.
+
+## The community's themes
+
+`glint_core::themes` asks `https://shadijhade.github.io/glint-themes/index.json` for the list, and only when somebody presses **Show them**. The list has every theme in it, so trying one on needs no other request. A theme whose drawings are large is listed without them (`partial`), and its file is fetched when it is put on. **Get** downloads the theme's file from the repository's release, because GitHub counts those downloads; the repository's own workflow reads the counts and writes them into the list. Glint sends nothing about the person or the PC.
+
+**Share** copies the theme and opens GitHub's page for a new file, `themes/<name>.json`, in the repository. The rest is a pull request in the person's own name, checked by the repository's workflow.
+
+To work on this without the internet, build the repository's site and point a debug build at it:
+
+```powershell
+node scripts/build.mjs --local; python -m http.server 8137 --directory dist
+$env:GLINT_THEMES = "http://127.0.0.1:8137"; .\Glint.exe
+```
+
+## Adding an option
+
+1. Add the choice to `style.rs` with `choice!` (or a field to an existing struct), its key to the lenient reader, and its words with `english!`. The first rule above decides whether it belongs there, and the second what its default is.
+2. Read it in one place in `glint-kit` (a getter in `theme.rs`, or the module that draws it). Views ask the kit.
+3. Add one `Knob` to `studio/knobs.rs`. A choice that is better seen than named gets a sample in `studio/samples.rs`.
+4. If it changes the shape of the window, draw it in the small picture (`settings/picture.rs`), so that the gallery shows it.
+5. Let the theme maker use it where it suits a family (`style/make/cuts.rs`).
+6. In `glint-themes`, describe it in `scripts/format.mjs` and run `node scripts/describe.mjs`, which writes the schema and the tables of `OPTIONS.md` again. With `GLINT_SOURCE` set to this folder, a test there fails while the two differ.
+7. Look at it in the dark and the light theme, in Arabic, in a narrow window, with a compact and a roomy density, and with a theme that has gradients and a scene.
+
+An option can be added at any time. A word of a theme's file is never renamed or removed, because themes that people made use it.

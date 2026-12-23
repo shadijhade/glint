@@ -42,12 +42,23 @@ impl FolderPicture {
     }
 }
 
+impl FolderPicture {
+    /// Makes the picture `across` wide and high, for the frame that is being drawn and those after it.
+    pub const fn resize(&mut self, across: Rems) {
+        self.across = across;
+    }
+}
+
 impl Render for FolderPicture {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let across = self.across.to_pixels(window.rem_size()).round();
         let known = explorer::explorer(cx).read(cx).known_id_of(&self.folder.path);
         if let Some(known) = known {
             return art::known_folder(known, across, cx);
+        }
+        // This large, a theme's own drawing is to be seen, and not what is stuck on it.
+        if art::has_own_folder(cx) {
+            return art::folder(across, theme::folder_tone(cx), None, cx);
         }
         let size = PrintSize {
             square: f32::from(across),

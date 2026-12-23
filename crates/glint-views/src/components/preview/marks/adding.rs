@@ -10,7 +10,8 @@ use crate::explorer::tags::{self, has_tag};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::kit::{Z_POPUP, one_line};
-use crate::{core_bridge, i18n, state, t, theme};
+use crate::theme::{self, Region};
+use crate::{core_bridge, i18n, state, t};
 use glint_model::marks::label_of;
 use glint_model::num::nearest_f32;
 use gpui_kit::accesskit::Live;
@@ -359,10 +360,11 @@ impl AddTag {
             .into_any_element()
     }
 
-    fn list(&self, t: &theme::Tokens, window: &Window, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+    fn list(&self, window: &Window, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let List {
             tags, picked, place, ..
         } = self.list.as_ref()?;
+        let t = &theme::tokens(cx).clone();
         let rows: Vec<AnyElement> = tags
             .iter()
             .enumerate()
@@ -387,7 +389,7 @@ impl AddTag {
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
             .p(space(PADDING))
-            .rounded(theme::size::RADIUS_SHEET)
+            .rounded(theme::size::RADIUS_FLOAT)
             .border_1()
             .border_color(t.stroke)
             .bg(t.popover)
@@ -421,7 +423,6 @@ impl AddTag {
 
 impl Render for AddTag {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = theme::tokens(cx).clone();
         div()
             .key_context(CONTEXT)
             .relative()
@@ -436,7 +437,7 @@ impl Render for AddTag {
                     .aria_expanded(self.list.is_some()),
             )
             .child(self.follows(&self.field, cx))
-            .children(self.list(&t, window, cx))
+            .children(Region::Sheet.within(|| self.list(window, cx)))
     }
 }
 

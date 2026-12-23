@@ -9,7 +9,8 @@ use super::search::{FILTERS, Offer, PROP_FILTERS, ready_query, starts_with_drive
 use super::{AddressBar, AddressBarEvent};
 use crate::kit::prelude::*;
 use crate::notices::kept::{self, Change};
-use crate::{i18n, t, theme};
+use crate::theme::{self, Region};
+use crate::{i18n, t};
 use glint_model::location::Location;
 use glint_model::plain::plain_query_with;
 use glint_model::store::{SavedSearch, SearchOptionKey, SearchOptions};
@@ -446,12 +447,15 @@ impl AddressBar {
 
         let input = self.search_input(t, &seen.folder_name, has_text, open, options, cx);
 
-        let plain = self.plain_hint(t, cx);
-
         let current_hint = self.current_hint();
-        let hints = self
-            .hints_open()
-            .then(|| Self::hints_panel(t, current_hint, options, window, cx));
+        let (plain, hints) = Region::Sheet.within(|| {
+            let t = theme::tokens(cx).clone();
+            let plain = self.plain_hint(&t, cx);
+            let hints = self
+                .hints_open()
+                .then(|| Self::hints_panel(&t, current_hint, options, window, cx));
+            (plain, hints)
+        });
 
         let reduce_motion = cx.reduce_motion();
         let search_div = div()
@@ -709,7 +713,7 @@ impl AddressBar {
             .overflow_y_scroll()
             .track_scroll(&scroll)
             .p(space(HINTS_ROOM))
-            .rounded(theme::size::RADIUS_SHEET)
+            .rounded(theme::size::RADIUS_FLOAT)
             .border_1()
             .border_color(t.stroke)
             .bg(t.popover)

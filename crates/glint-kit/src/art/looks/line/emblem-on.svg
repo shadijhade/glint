@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+<mask id="c" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path d="M0 0H24V24H0Z" fill="@COLOR"/></mask>
+<mask id="i" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path d="M0 0H24V24H0Z" fill="#fff" fill-opacity=".5"/><path id="k" d="M0 0H24V24H0Z" mask="url(#c)"/><use href="#k"/><use href="#k"/><use href="#k"/><use href="#k"/><path d="M0 0H24V24H0Z" fill="#fff" fill-opacity=".2"/></mask>
+<linearGradient id="w" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22"><stop offset="0" stop-color="@COLOR" stop-opacity=".08"/><stop offset="1" stop-color="@COLOR" stop-opacity=".26"/></linearGradient>
+<path d="M2.2 12a9.8 9.8 0 1 1 19.6 0a9.8 9.8 0 1 1-19.6 0Z" fill="url(#w)"/>
+<path d="M1.8 12a10.2 10.2 0 1 0 20.4 0a10.2 10.2 0 1 0 -20.4 0ZM2.97 11.81a9.22 9.22 0 1 0 18.45 0a9.22 9.22 0 1 0 -18.45 0Z" fill="@COLOR" fill-rule="evenodd"/>
+<g mask="url(#i)">
+<path d="M1.8 12a10.2 10.2 0 1 0 20.4 0a10.2 10.2 0 1 0 -20.4 0ZM2.97 11.81a9.22 9.22 0 1 0 18.45 0a9.22 9.22 0 1 0 -18.45 0Z" fill="@INK" fill-rule="evenodd"/>
+</g>
+<g transform="translate(5.76 5.76) scale(.52)" fill="none" stroke="@COLOR" color="@COLOR" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">@MARK</g>
+<g mask="url(#i)"><g transform="translate(5.76 5.76) scale(.52)" fill="none" stroke="@INK" color="@INK" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">@MARK</g></g>
+</svg>

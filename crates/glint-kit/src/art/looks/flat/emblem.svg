@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+<path d="M2 2H16.5A5.5 5.5 0 0 1 22 7.5V22H2Z" fill="@COLOR" fill-opacity=".2"/>
+<g transform="translate(5 5) scale(.5833)" fill="none" stroke="@COLOR" color="@COLOR" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">@MARK</g>
+<g transform="translate(5 5) scale(.5833)" fill="none" stroke="@INK" color="@INK" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" opacity=".3">@MARK</g>
+</svg>

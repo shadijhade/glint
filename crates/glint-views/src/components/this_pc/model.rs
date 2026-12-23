@@ -120,7 +120,7 @@ pub(super) fn grid_columns(width: f32, min: f32, gap: f32) -> usize {
 
 /// The width of one card in a grid of cards at least `min` wide with `gap` between them, in a row `width` wide:
 /// the row shared out between as many columns as fit. None until the row has been measured.
-pub(super) fn card_width(width: f32, min: f32, gap: f32) -> Option<f32> {
+pub(crate) fn card_width(width: f32, min: f32, gap: f32) -> Option<f32> {
     if width.is_nan() || width <= 0. {
         return None;
     }

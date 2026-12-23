@@ -184,6 +184,7 @@ fn the_commands_of_a_normal_folder_keep_their_order() {
         "theme",
         "wallpaper",
         "settings",
+        "theme-studio",
         "edit-sidebar",
         "shortcuts",
         "add-remote",

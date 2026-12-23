@@ -13,6 +13,7 @@ use glint_model::store::{
     CleanupSettings, FolderViewPatch, HistoryItem, RemoteConnection, SavedSearch, Settings, Theme, ViewMode,
     parse_persisted,
 };
+use glint_model::style::ThemeFile;
 use serde_json::{Map, Value};
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
@@ -814,6 +815,39 @@ fn the_right_click_commands_of_a_file_join_the_pcs_or_replace_them() {
         import_settings(&mut pc, &file, &[Part::Settings], false);
         assert_eq!(pc.settings.custom_commands, mine, "{text}");
     }
+}
+
+/// The themes saved on a PC are a list too: adding a file's keeps those of the PC, which could be nowhere else.
+#[test]
+fn the_themes_of_a_file_join_the_pcs_or_replace_them() {
+    let theme = |name: &str, author: &str| ThemeFile {
+        name: name.into(),
+        author: author.into(),
+        ..ThemeFile::default()
+    };
+    let with = |themes: &[ThemeFile]| {
+        let mut state = sample();
+        state.settings.themes = themes.to_vec();
+        state
+    };
+    let (mine, theirs) = (
+        [theme("Harbor", "me"), theme("Dusk", "me")],
+        [theme("harbor", "them"), theme("Pebble", "them")],
+    );
+    let file = file_of(&export_settings(&with(&theirs), &[Part::Settings], 0).expect("exports"));
+    let mut pc = with(&mine);
+    for _ in 0..2 {
+        import_settings(&mut pc, &file, &[Part::Settings], false);
+        let joined = [mine[0].clone(), mine[1].clone(), theirs[1].clone()];
+        assert_eq!(pc.settings.themes, joined);
+    }
+    import_settings(&mut pc, &file, &[Part::Settings], true);
+    assert_eq!(pc.settings.themes, theirs);
+    // One without any leaves those here.
+    let file = file_of(r#"{"glint":"settings","version":1,"settings":{"theme":"light"}}"#);
+    let mut pc = with(&mine);
+    import_settings(&mut pc, &file, &[Part::Settings], false);
+    assert_eq!(pc.settings.themes, mine);
 }
 
 /// Clean up's settings are settings like the rest: they go out with the Settings part and come in field by field.

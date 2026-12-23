@@ -1,7 +1,7 @@
 //! Drawing the sidebar's lines: rows, headings, places, the tree's folders, saved searches, labels and tags.
 
 use super::rows::{self, Glyph, Label, LabelRow, Line, Place, Row, Why};
-use super::{ROW_PAD, Shift, Sidebar, TREE_INDENT, TREE_STEP, TREE_TEXT, drop, ring};
+use super::{Shift, Sidebar, TREE_INDENT, TREE_STEP, TREE_TEXT, drop, ring, row_pad, shown_here};
 use crate::dialogs::tags;
 use crate::kit::prelude::*;
 use crate::kit::{isolate_name, spoken};
@@ -9,7 +9,7 @@ use crate::{t, theme};
 use glint_model::format::{format_size, plural};
 use glint_model::location::Location;
 use glint_model::sidebar::SidebarSection;
-use theme::Tokens;
+use theme::{Region, Tokens, region};
 
 /// How wide and high the place of a label's dot is (`space`).
 const DOT: f32 = 5.;
@@ -76,12 +76,16 @@ impl Sidebar {
             Line::One(ix) => self.draw_row(ix, window, cx),
             Line::Pair(first, second) => {
                 let first = self.draw_row(first, window, cx);
-                let second = second.map(|ix| self.draw_row(ix, window, cx));
+                let Some(second) = second.map(|ix| self.draw_row(ix, window, cx)) else {
+                    // One that is alone has room for a long name on one line.
+                    let alone = div().flex_none().min_w(relative(0.5)).max_w_full().child(first);
+                    return row_start().w_full().child(alone).into_any_element();
+                };
                 row_start()
                     .w_full()
                     .gap(space(0.5))
                     .child(div().flex_1().min_w_0().child(first))
-                    .child(div().flex_1().min_w_0().children(second))
+                    .child(div().flex_1().min_w_0().child(second))
                     .into_any_element()
             }
             // The title starts the line and what it titles follows it, wrapping where there is more than a line of it.
@@ -146,6 +150,21 @@ impl Sidebar {
     }
 
     fn draw_row(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let here = match self.rows.get(ix) {
+            Some(Row::Place(place)) => place.active,
+            Some(Row::Group(group)) => group.active,
+            Some(Row::Folder(folder)) => folder.active,
+            _ => false,
+        };
+        // What is marked with a whole color is made in the colors that go with that.
+        if here && theme::marks_are_solid(cx) {
+            return region::on(Region::Mark, || self.draw_plain(ix, window, cx)).into_any_element();
+        }
+        self.draw_plain(ix, window, cx)
+    }
+
+    /// Row `ix`, in the colors of the part of the window it is made in.
+    fn draw_plain(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(row) = self.rows.get(ix) else {
             return div().into_any_element();
         };
@@ -618,7 +637,7 @@ impl Sidebar {
         if let Some(opens) = p.tree {
             button = button.aria_expanded(opens.open);
         }
-        let (here, pressed, foreground) = (t.current, t.pressed, t.foreground);
+        let (pressed, foreground) = (t.pressed, t.foreground);
         let button = button
             .test_support()
             .relative()
@@ -626,19 +645,19 @@ impl Sidebar {
             // A tile is half the rail wide: its picture and its name sit closer, and it keeps no room for an arrow.
             .gap(space(if p.tile { 1.5 } else { 2.5 }))
             .px(space(if p.tile { 1. } else { 2. }))
-            .py(space(ROW_PAD))
+            .py(row_pad())
             .when(p.gutter && !p.tile, |d| d.ps(6.))
             .rounded(theme::size::RADIUS_ROW)
             .border_1()
-            .border_color(ring(t, focused))
             .cursor_pointer()
             .text_color(t.foreground.opacity(0.9))
             .hover(move |s| s.bg(accent))
             .active(move |s| s.bg(pressed))
-            // The folder shown: a quiet fill and its name in full strength. Nothing else marks it.
-            .when(active, move |d| {
-                d.bg(here).text_color(foreground).font_weight(FontWeight::MEDIUM)
+            // The folder shown: marked, and its name in full strength.
+            .when(active, |d| {
+                shown_here(d, cx).text_color(foreground).font_weight(FontWeight::MEDIUM)
             })
+            .when(focused || !active, |d| d.border_color(ring(t, focused)))
             .when(dropping, move |d| {
                 d.drag_over::<ExternalPaths>(move |s, _, _, _| s.bg(lit).border_color(lit_ring))
             })
@@ -682,7 +701,6 @@ impl Sidebar {
         let path = f.location.text();
         let tip = tooltip_of(f.name.clone(), &path);
         let (active, accent, pressed, foreground) = (f.active, t.accent, t.pressed, t.foreground);
-        let here = t.current;
         let button = row_start()
             .id(("folder", ix))
             .role(Role::TreeItem)
@@ -700,16 +718,16 @@ impl Sidebar {
             .ps(indent)
             .rounded(theme::size::RADIUS_ROW)
             .border_1()
-            .border_color(ring(t, focused))
             .cursor_pointer()
             .text_size(TREE_TEXT)
             .text_color(t.foreground.opacity(0.85))
             .hover(move |s| s.bg(accent))
             .active(move |s| s.bg(pressed))
-            // The folder shown: a quiet fill and its name in full strength. Nothing else marks it.
-            .when(active, move |d| {
-                d.bg(here).text_color(foreground).font_weight(FontWeight::MEDIUM)
+            // The folder shown: marked, and its name in full strength.
+            .when(active, |d| {
+                shown_here(d, cx).text_color(foreground).font_weight(FontWeight::MEDIUM)
             })
+            .when(focused || !active, |d| d.border_color(ring(t, focused)))
             .when(dropping, move |d| {
                 d.drag_over::<ExternalPaths>(move |s, _, _, _| s.bg(lit).border_color(lit_ring))
             })
@@ -806,7 +824,7 @@ impl Sidebar {
             .gap(space(2.5))
             .ps(2.)
             .pe(7.)
-            .py(space(ROW_PAD))
+            .py(row_pad())
             .rounded(theme::size::RADIUS_ROW)
             .border_1()
             .border_color(ring(t, focused))
@@ -996,7 +1014,7 @@ impl Sidebar {
             .mb(space(0.25))
             .gap(space(2.5))
             .px(space(2.))
-            .py(space(ROW_PAD))
+            .py(row_pad())
             .rounded(theme::size::RADIUS_ROW)
             .border_1()
             .border_color(ring(t, focused))

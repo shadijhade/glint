@@ -1,8 +1,8 @@
 //! Glint's views: every pane, bar, list, preview, dialog and notice, which the window's top places and wires.
 //!
 //! `components` has the views the workspace places, `dialogs` the dialogs, `notices` what the file operations tell
-//! the person, `marking` the label, tag and comment commands, `drops` the files dragged in from other apps, and
-//! `clipboard` the text copied to the clipboard.
+//! the person, `marking` the label, tag and comment commands, `drops` the files dragged in from other apps,
+//! `clipboard` the text copied to the clipboard, and `frame` the frame that Windows draws round a window.
 //! glint-ui re-exports each module at its root under the same name. docs/architecture/ui.md says how views are built.
 
 // A test panics when it fails. clippy.toml's check-private-items, there so that private unsafe functions document
@@ -17,6 +17,7 @@ pub mod clipboard;
 pub mod components;
 pub mod dialogs;
 pub mod drops;
+pub mod frame;
 pub mod marking;
 pub mod notices;
 

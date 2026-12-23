@@ -16,6 +16,7 @@ use crate::notices::kept::{self, Change};
 use crate::persistence::{self, NotChanged};
 use crate::{state, t, theme};
 use glint_model::store::{Workspace, WorkspaceNotSaved};
+use glint_model::style::TabsAt;
 use std::rc::Rc;
 
 /// One workspace as the menus and the palette list it.
@@ -494,12 +495,13 @@ impl Sidebar {
                 },
             )
         });
+        // The line is between these places and the tabs over them. With the tabs over the files there is nothing to part.
+        let under_tabs = state::settings(cx).style.tabs == TabsAt::Sidebar;
         div()
             .w_full()
-            .pt(space(1.5))
-            .mt(space(0.5))
-            .border_t_1()
-            .border_color(t.stroke)
+            .when(under_tabs, |place| {
+                place.pt(space(1.5)).mt(space(0.5)).border_t_1().border_color(t.stroke)
+            })
             .pb(space(1.))
             .child(button)
     }

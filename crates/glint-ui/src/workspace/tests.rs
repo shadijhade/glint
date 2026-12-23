@@ -1,7 +1,7 @@
 //! Tests of the main window.
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 
-use super::chrome::{KnownPlace, MarkItem, bar_start_width, dragged_preview_width};
+use super::chrome::{MarkItem, bar_start_width, dragged_preview_width};
 use super::commands::unblock_failure;
 use super::{SIDEBAR, SIDEBAR_START, Workspace};
 use crate::components::disk_usage;
@@ -183,28 +183,6 @@ fn the_about_cards_shortcuts_row_opens_the_sheet(cx: &mut TestAppContext) {
 }
 
 #[test]
-fn the_known_folder_of_a_folder_is_found_again_when_the_folder_or_the_known_folders_change() {
-    let documents = |path: &str| -> Arc<[explorer::KnownFolder]> {
-        Arc::from([explorer::KnownFolder {
-            id: explorer::KnownId::Documents,
-            name: "Documents",
-            path: path.into(),
-        }])
-    };
-    let mut place = KnownPlace::default();
-    let known = documents("C:\\Users\\Ann\\Documents");
-    let taxes = Location::parse("C:\\Users\\Ann\\documents\\Taxes");
-    assert_eq!(place.of(&taxes, &known), Some(explorer::KnownId::Documents));
-    assert_eq!(place.of(&taxes, &known), Some(explorer::KnownId::Documents));
-    // Documents moved: the same folder is looked up in the new list.
-    let moved = documents("D:\\Documents");
-    assert_eq!(place.of(&taxes, &moved), None);
-    // Another folder is looked up in the same list.
-    let moved_taxes = Location::parse("D:\\Documents\\Taxes");
-    assert_eq!(place.of(&moved_taxes, &moved), Some(explorer::KnownId::Documents));
-}
-
-#[test]
 fn each_row_of_the_marks_menu_hands_back_its_own_item() {
     let picked: Vec<Option<MarkItem>> = Workspace::mark_nodes()
         .iter()
@@ -217,6 +195,7 @@ fn each_row_of_the_marks_menu_hands_back_its_own_item() {
         picked,
         [
             Some(MarkItem::Settings),
+            Some(MarkItem::Studio),
             Some(MarkItem::Palette),
             Some(MarkItem::Shortcuts),
             Some(MarkItem::NewWindow)
@@ -330,15 +309,21 @@ fn the_windows_light_is_the_color_of_the_place_shown_and_turns_when_the_place_ch
     };
     let (documents, accent) = visual.update(|_, cx| {
         (
-            theme::place_tone(theme::Place::Known(explorer::KnownId::Documents), cx),
+            theme::place_light(theme::Place::Known(explorer::KnownId::Documents), cx),
             theme::tokens(cx).primary,
         )
     });
     let tone = |visual: &mut VisualTestContext| visual.update(|_, cx| workspace.update(cx, |w, cx| w.place_tone(cx)));
+    let light_of = |visual: &mut VisualTestContext, tone: Hsla| {
+        visual.update(|_, cx| {
+            crate::art::Light::of(theme::glow(cx), theme::glow_colors(cx), tone, theme::tokens(cx), false)
+        })
+    };
     go(&mut visual, "C:\\Work");
     assert_eq!(tone(&mut visual), documents);
     let light = workspace.read_with(&visual, |workspace, _| workspace.light);
-    assert_eq!(light.hue, Some(documents.h));
+    assert!(light.now.is_some());
+    assert_eq!(light.now, light_of(&mut visual, documents));
     let turns = light.turn;
     // A folder in Documents is lit as Documents is.
     go(&mut visual, "C:\\Work\\src");
@@ -349,8 +334,12 @@ fn the_windows_light_is_the_color_of_the_place_shown_and_turns_when_the_place_ch
     assert_eq!(tone(&mut visual), accent);
     let light = workspace.read_with(&visual, |workspace, _| workspace.light);
     assert_eq!(
-        (light.hue, light.from, light.turn),
-        (Some(accent.h), Some(documents.h), turns + 1)
+        (light.now, light.from, light.turn),
+        (
+            light_of(&mut visual, accent),
+            light_of(&mut visual, documents),
+            turns + 1
+        )
     );
     // While the theme turns the accent is another in every frame: the light goes straight for the last of them.
     let (now, last) = visual.update(|_, cx| {

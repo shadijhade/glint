@@ -1,14 +1,12 @@
 //! Settings → Appearance: the theme, chosen by its picture, the window's colors and material, and the size of it all.
 
-use super::SettingsView;
 use super::widgets::{self, named, setting_row, stacked_row};
+use super::{SettingsView, picture};
 use crate::components::segments::{self, Segment};
 use crate::kit::prelude::*;
-use crate::{state, t, theme};
+use crate::theme;
+use crate::{state, t};
 use glint_model::store::{Accent, Backdrop, InterfaceSize, Settings, Theme};
-
-/// How big the picture of a theme is.
-const PICTURE: (Rems, Rems) = (rems(9.), rems(5.5));
 
 impl SettingsView {
     /// The theme and its colors.
@@ -86,9 +84,11 @@ impl SettingsView {
 }
 
 /// The three themes, each a picture of Glint's window in it with its name under it.
-pub(super) fn themes(slot: &str, chosen: Theme, cx: &App) -> AnyElement {
-    let t = theme::tokens(cx);
-    let (light, dark) = (theme::tokens_in(false, cx), theme::tokens_in(true, cx));
+pub(crate) fn themes(slot: &str, chosen: Theme, cx: &mut App) -> AnyElement {
+    let t = theme::tokens(cx).clone();
+    let (light, dark) = (theme::dress_in(false, cx), theme::dress_in(true, cx));
+    let style = state::settings(cx).style.clone();
+    let mut small = |dress: &theme::Dress| picture::window(dress, &style, 1., cx);
     let options = [
         (Theme::Light, t!("Light")),
         (Theme::Dark, t!("Dark")),
@@ -102,13 +102,13 @@ pub(super) fn themes(slot: &str, chosen: Theme, cx: &App) -> AnyElement {
         .test_support()
         .flex_wrap()
         .gap(space(4.))
-        .children(options.into_iter().enumerate().map(|(i, (option, label))| {
+        .children(options.into_iter().enumerate().map(move |(i, (option, label))| {
             let is_chosen = option == chosen;
             let picture = match option {
-                Theme::Light => little_window(&light),
-                Theme::Dark => little_window(&dark),
+                Theme::Light => small(&light),
+                Theme::Dark => small(&dark),
                 // One half of it in each.
-                Theme::System => little_window(&light).child(
+                Theme::System => small(&light).child(
                     div()
                         .absolute()
                         .top_0()
@@ -116,7 +116,7 @@ pub(super) fn themes(slot: &str, chosen: Theme, cx: &App) -> AnyElement {
                         .h_full()
                         .w(relative(0.5))
                         .overflow_hidden()
-                        .child(little_window(&dark).absolute().top_0().right_0()),
+                        .child(small(&dark).absolute().top_0().right_0()),
                 ),
             };
             let (outline, hover) = if is_chosen {
@@ -162,71 +162,4 @@ pub(super) fn themes(slot: &str, chosen: Theme, cx: &App) -> AnyElement {
                 .on_click(move |_, _, cx| state::update(cx, |settings| settings.theme = option))
         }))
         .into_any_element()
-}
-
-/// Glint's window in small, in the colors `look`: the rail with a tab in front, and a folder's files.
-fn little_window(look: &theme::Tokens) -> Div {
-    let line = |wide: f32, color: Hsla| div().flex_none().h(px(3.)).w(rems(wide)).rounded_full().bg(color);
-    let quiet = look.foreground.opacity(0.22);
-    let folder = theme::Tailwind::Amber500.hsla();
-    let rail = col()
-        .flex_none()
-        .w(rems(2.5))
-        .h_full()
-        .p(rems(0.375))
-        .gap(rems(0.3125))
-        .child(div().size(px(7.)).rounded(px(2.)).bg(folder))
-        .child(
-            row_start()
-                .h(px(9.))
-                .px(px(3.))
-                .rounded(px(2.))
-                .bg(look.current)
-                .child(line(1., look.foreground.opacity(0.5))),
-        )
-        .children([1.25, 0.875, 1.125].map(|wide| line(wide, quiet)));
-    let files = [(1.75, true), (2.75, false), (2.125, false), (3., false)];
-    let sheet = col()
-        .flex_1()
-        .min_w_0()
-        .mt(rems(0.6875))
-        .p(rems(0.375))
-        .gap(rems(0.1875))
-        .bg(look.background)
-        .border_color(look.stroke)
-        .border_t_1()
-        .children(files.map(|(wide, chosen)| {
-            row_start()
-                .h(px(11.))
-                .px(px(3.))
-                .gap(px(4.))
-                .rounded(px(3.))
-                .when(chosen, |file| file.bg(look.selected))
-                .child(div().flex_none().size(px(5.)).rounded(px(1.5)).bg(folder))
-                .child(line(wide, if chosen { look.primary } else { quiet }))
-        }));
-    let corner = theme::size::RADIUS_LG;
-    let sheet = if crate::i18n::is_rtl() {
-        sheet.border_r_1().rounded_tr(px(5.)).rounded_bl(corner)
-    } else {
-        sheet.border_l_1().rounded_tl(px(5.)).rounded_br(corner)
-    };
-    row_start()
-        .relative()
-        .items_start()
-        .flex_none()
-        .w(PICTURE.0)
-        .h(PICTURE.1)
-        .rounded(corner)
-        .bg(look.chrome)
-        .child(rail)
-        .child(sheet.h(PICTURE.1 - rems(0.6875)))
-        .child(
-            div()
-                .absolute()
-                .inset_0()
-                .rounded(corner)
-                .border_1()
-                .border_color(look.stroke),
-        )
 }

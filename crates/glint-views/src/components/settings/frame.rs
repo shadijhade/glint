@@ -88,6 +88,7 @@ impl SettingsView {
             .h_full()
             .w(space(if narrow { STRIP } else { LIST }))
             .bg(t.chrome)
+            .text_color(t.foreground)
             .border_color(t.border);
         let side = if i18n::is_rtl() {
             side.border_l_1().rounded_tr(corner).rounded_br(corner)

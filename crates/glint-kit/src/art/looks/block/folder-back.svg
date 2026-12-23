@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48"><path d="M0 0H48V48H0Z" fill="#fff"/><path d="M4 8L19 8L28 17L40.4 17L40.4 30L4 30Z" stroke="#000" stroke-width="2.4" stroke-miterlimit="8"/></mask>
+<path d="M7.6 11.6L22.6 11.6L31.6 20.6L44 20.6L44 24.1L7.6 24.1Z" fill="@INK" mask="url(#m)"/>
+<path d="M4 8L19 8L28 17L40.4 17L40.4 24.1L4 24.1Z" fill="@INK"/>
+<path d="M6.4 10.4L18.4 10.4L18.4 17L6.4 17Z" fill="@LIGHT"/>
+<path d="M6.4 19.4L38 19.4L38 24.1L6.4 24.1Z" fill="@DEEP"/>
+</svg>

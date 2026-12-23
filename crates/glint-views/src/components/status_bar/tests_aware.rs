@@ -891,6 +891,29 @@ fn beside_the_island_the_words_fold_to_two_lines_then_to_none_and_the_chip_to_it
     assert!(bounds(&mut win, "status-insight").is_none(), "no chip without room");
 }
 
+/// What the end says of how the folder was read is whole in any room: where a part of it has none, it isn't there.
+#[gpui_kit::test]
+fn beside_the_island_no_part_of_how_the_folder_was_read_is_cut(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut win = window(cx);
+    go(&mut win, "C:\\a");
+    let mut widest = px(0.);
+    for side in (4_u8..30).map(|step| f32::from(step) * 16.) {
+        beside(&mut win, side);
+        let Some(button) = bounds(&mut win, "status-bar-details") else {
+            continue;
+        };
+        let bar = bounds(&mut win, "status-bar").expect("the bar");
+        assert!(
+            button.left() >= bar.right() - px(16. + side + 1.),
+            "side {side}: {button:?} in {bar:?}"
+        );
+        assert!(button.size.width >= widest, "with more room it says no less");
+        widest = button.size.width;
+    }
+    assert!(widest > px(100.), "it says something at last: {widest:?}");
+}
+
 /// Beside the island what is selected has a line of its own, and a folder's size comes under it a moment after
 /// the folder is selected. The line's room is kept for that moment, so what is selected does not move when the
 /// size comes. Kept for nothing, the room is given up: what is selected glides to the bar's middle, stays there

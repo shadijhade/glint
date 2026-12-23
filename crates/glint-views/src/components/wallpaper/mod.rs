@@ -10,6 +10,7 @@
 //! draws while nothing changes: a picture that doesn't move costs a frame when it comes, an animation one for each
 //! of its own frames and none while the window is in the background or Windows asks for no motion.
 
+pub(crate) mod colors;
 mod effects;
 mod frames;
 mod layer;

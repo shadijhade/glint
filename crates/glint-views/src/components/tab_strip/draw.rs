@@ -1,19 +1,40 @@
 //! Drawing the strip: a tab with its icon and close button, the list of tabs, and the buttons at its end.
 
 use super::{
-    DragChip, DraggedTab, Edge, HEADER_HEIGHT, ListData, MOST_SHOWN, SPRING_DELAY, Seat, Slot, TAB_HEIGHT, TabData,
-    TabDrag, TabStrip, menu, pane_at, picture_of, slot_at,
+    DragChip, DraggedTab, Edge, HEADER_HEIGHT, ListData, MOST_SHOWN, SPRING_DELAY, Seat, Slot, TAB_HEIGHT, TAB_WIDTH,
+    TAB_WIDTH_LEAST, TabData, TabDrag, TabStrip, gap_at, is_joined, menu, pane_at, picture_of,
 };
 use crate::components::command_bar::keyed;
 use crate::components::mosaic::Carried;
+use crate::components::pane_head::SheetTop;
 use crate::components::peek_card::{self, PeekHost};
 use crate::explorer::TabId;
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, Under};
-use crate::theme::{self, Tokens};
+use crate::theme::{self, Region, Tokens, region};
 use crate::{drops, i18n, t};
 use glint_model::mosaic::Side;
 use gpui_kit::base::Scrollbar;
+
+/// The room under a tab that is not a part of the sheet, where the one shown is.
+const OFF_THE_SHEET: Pixels = px(4.);
+
+/// A tab's `fill` as a part of the sheet: it goes on with what is `under` it there, and has the line that is round the sheet.
+fn on_the_sheet(fill: Stateful<Div>, current: bool, under: SheetTop, cx: &App) -> Stateful<Div> {
+    let mark = theme::here_mark(cx).line.filter(|_| current);
+    let round = theme::size::RADIUS_TAB_JOINED;
+    let wash = under
+        .wash
+        .map(|wash| div().absolute().inset_0().rounded_t(round).bg(wash));
+    fill.rounded_none()
+        .rounded_t(round)
+        .border_b_0()
+        .border_color(Region::Sheet.within(|| theme::tokens(cx).stroke))
+        .bg(under.fill)
+        .when(current, |fill| fill.font_weight(FontWeight::MEDIUM))
+        .children(wash)
+        .children(mark.map(|line| edge_line(line, LineAt::Head)))
+}
 
 impl TabStrip {
     /// The tab's icon, pulsing while it loads or searches.
@@ -103,22 +124,25 @@ impl TabStrip {
             )
     }
 
-    /// Where a dragged tab would land: a line above this one, or below the last.
-    fn drop_line(edge: Edge, primary: Hsla) -> Div {
-        div()
-            .absolute()
-            .left(space(1.))
-            .right(space(1.))
-            .h(space(0.5))
-            .rounded_full()
-            .bg(primary)
-            .map(|m| {
-                if edge == Edge::Start {
-                    m.top(px(-2.))
-                } else {
-                    m.bottom(px(-2.))
-                }
-            })
+    /// Where a dragged tab would land: a line above this one, or below the last. In a row it is before this one, or
+    /// after the last.
+    fn drop_line(edge: Edge, across: bool, primary: Hsla) -> Div {
+        let line = div().absolute().rounded_full().bg(primary);
+        if across {
+            let line = line.top(space(1.)).bottom(space(1.)).w(space(0.5));
+            return if (edge == Edge::Start) == i18n::is_rtl() {
+                line.right(px(-2.))
+            } else {
+                line.left(px(-2.))
+            };
+        }
+        line.left(space(1.)).right(space(1.)).h(space(0.5)).map(|m| {
+            if edge == Edge::Start {
+                m.top(px(-2.))
+            } else {
+                m.bottom(px(-2.))
+            }
+        })
     }
 
     /// The tab's face: its icon, name and ×, filled by whether it is shown and whether files are held over it.
@@ -133,11 +157,15 @@ impl TabStrip {
         } = *seat;
         let glyph = Self::tab_glyph(d, current, cx);
         let close = seat.can_close.then(|| self.close_button(d, selected, &group, cx));
-        let (here, accent, pressed, primary) = (t.current, t.accent, t.pressed, t.primary);
+        let (accent, pressed, primary) = (t.accent, t.pressed, t.primary);
+        let here = theme::here_mark(cx);
+        let edge = if self.across { LineAt::Foot } else { LineAt::Start };
+        let joined = self.under.get(seat.list).copied().filter(|_| selected);
         let passive_selected = selected && !current;
         let sprung = self.spring.filter(|_| cx.has_active_drag()) == Some(id);
         let lit = sprung && (!selected || d.drop_into.is_some());
         let loading_bar = sprung && !selected;
+        let across = self.across;
         let fill = row_start()
             .id(SharedString::from(format!("tab-fill-{}", id.0)))
             .relative()
@@ -145,15 +173,21 @@ impl TabStrip {
             .gap(space(1.5))
             .ps(2.5)
             .pe(1.)
-            .rounded(theme::size::RADIUS_ROW)
+            .rounded(theme::size::RADIUS_TAB)
             .border_1()
             .border_color(transparent_black())
             .text_size(theme::size::SM)
             .text_color(if selected { t.foreground } else { t.muted_foreground })
-            // The tab shown where the keyboard is: a quiet fill, its name in full strength. The other
-            // pane's tab sits a step quieter.
-            .when(current, move |d| d.bg(here).font_weight(FontWeight::MEDIUM))
-            .when(passive_selected, move |d| d.bg(accent))
+            // The tab shown where the keyboard is: marked, its name in full strength. The other pane's tab sits a
+            // step quieter.
+            .when_some(joined, |d, under| on_the_sheet(d, current, under, cx))
+            .when(current && joined.is_none(), |d| {
+                d.bg(here.fill)
+                    .border_color(here.edge)
+                    .font_weight(FontWeight::MEDIUM)
+                    .children(here.line.map(|line| edge_line(line, edge)))
+            })
+            .when(passive_selected && joined.is_none(), move |d| d.bg(accent))
             .when(!selected, {
                 let foreground = t.foreground;
                 move |d| {
@@ -167,7 +201,7 @@ impl TabStrip {
             })
             .when(loading_bar, move |d| d.child(Self::spring_bar(id, primary)))
             // Where a dragged tab would land: a line above this one, or below the last.
-            .when_some(mark, move |d, edge| d.child(Self::drop_line(edge, primary)))
+            .when_some(mark, move |d, edge| d.child(Self::drop_line(edge, across, primary)))
             .child(glyph)
             .child(div().flex_1().min_w_0().truncate().child(d.shown.clone()))
             .children(close);
@@ -203,6 +237,25 @@ impl TabStrip {
         let tip = d.tooltip.clone();
         let ring = t.ring;
         let peek_target = Self::peek_target(d, selected);
+        let (folders, across) = (is_joined(cx), self.across);
+        // A row is drawn from the left to the right in every language: the keyboard goes by where each tab is in the list.
+        let order = if across {
+            isize::try_from(index).unwrap_or(isize::MAX)
+        } else {
+            0
+        };
+        // A tab that is a part of the sheet has the colors of what it goes on with there, and one that is marked with a
+        // whole color those that go with that.
+        let joined = self.under.get(list).filter(|_| selected).map(|under| under.region);
+        let on_mark = (seat.current && theme::marks_are_solid(cx)).then_some(Region::Mark);
+        let fill = match joined.or(on_mark) {
+            Some(part) => region::on(part, || {
+                let t = theme::tokens(cx).clone();
+                self.tab_fill(seat, d, &t, cx)
+            })
+            .into_any_element(),
+            None => self.tab_fill(seat, d, t, cx),
+        };
         let tab = div()
             .id(SharedString::from(format!("tab-{}", id.0)))
             .test_support()
@@ -216,19 +269,29 @@ impl TabStrip {
             // A tab takes the mouse from the strip behind it, but not the wheel: the list that scrolls is behind it
             // too, and with `occlude` the wheel never reached it (#17).
             .block_mouse_except_scroll()
-            // A row of the rail: as wide as it, a pixel of air above and below its fill.
-            .w_full()
-            .flex_none()
             .h(TAB_HEIGHT)
-            .py(px(1.))
+            .map(|tab| {
+                if across {
+                    // In a row they give up room together, down to where a name still says something.
+                    let tab = tab.w(TAB_WIDTH).flex_shrink(1.).min_w(TAB_WIDTH_LEAST);
+                    match (folders, selected) {
+                        (true, true) => tab.child(self.joined.noted()),
+                        (true, false) => tab.px(px(1.)).pb(OFF_THE_SHEET),
+                        (false, _) => tab.px(px(1.)),
+                    }
+                } else {
+                    // A row of the rail: as wide as it, a pixel of air above and below its fill.
+                    tab.w_full().flex_none().py(px(1.))
+                }
+            })
             // The tab above it closed, or one opened there: it glides the row to its place.
             .when(seat.off != px(0.), |tab| tab.paint_offset(px(0.), seat.off))
-            .child(Self::uncovered(seat.under, self.tab_fill(seat, d, t, cx)))
+            .child(Self::uncovered(seat.under, fill))
             // Hop mode (Alt+J): a tab is a target, and a hint on it shows it, as a press does.
             .map(|tab| crate::components::hop::mark(tab, || self.hop_mark(list, d)))
-            .track_focus(&self.focus[&id])
+            .track_focus(&self.focus[&id].clone().tab_index(order))
             .tab_stop(true)
-            .focus_visible(move |s| s.rounded(theme::size::RADIUS_ROW).border_1().border_color(ring))
+            .focus_visible(move |s| s.rounded(theme::size::RADIUS_TAB).border_1().border_color(ring))
             .when(peek_target.is_none(), |tab| tab.tooltip(menu::tip(tip.clone())))
             .when_some(peek_target, |tab, target| peek_card::hover(tab, &self.peek, target, cx));
         Self::drag_and_drop(Self::presses(tab, seat, id, cx), seat, d, cx)
@@ -435,6 +498,79 @@ impl TabStrip {
             .when(scrolls, |wrap| wrap.vertical_scrollbar(&scroll))
     }
 
+    /// A list of tabs in a row, and its buttons after the last of them. What is left of its room is the window's
+    /// caption, where a dragged tab goes to the end of the list.
+    pub(super) fn tab_row(
+        &self,
+        data: &ListData,
+        dual: bool,
+        slot: Option<Slot>,
+        t: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let index = data.index;
+        let count = data.tabs.len();
+        let scroll = self.scrolls[index].clone();
+        let mut tabs = self.tabs_of(data, dual, slot, t, &[], cx);
+        if i18n::is_rtl() {
+            tabs.reverse();
+        }
+        let list = Self::drag_gap(
+            div()
+                .id(SharedString::from(format!("tablist-{index}")))
+                .test_support()
+                .role(Role::TabList)
+                .aria_label(Self::list_label(data.side))
+                // The keyboard goes from the first to the last, whichever side that is at.
+                .tab_group()
+                .flex()
+                .flex_row()
+                .min_w_0()
+                .flex_shrink(1.)
+                .overflow_x_scroll()
+                .track_scroll(&scroll),
+            index,
+            count,
+            &scroll,
+            cx,
+        )
+        .children(tabs);
+        let pane_button = data.side.map(|_| self.pane_menu_button(data, cx));
+        let rest = div()
+            .id(SharedString::from(format!("tab-row-rest-{index}")))
+            .flex_1()
+            .h(TAB_HEIGHT)
+            .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedTab>, _, cx| {
+                if event.bounds.contains(&event.event.position) {
+                    let end = Slot {
+                        list: index,
+                        index: count,
+                    };
+                    this.slot_over(index, Some(end), cx);
+                }
+            }))
+            .on_drop(cx.listener(move |this, dragged: &DraggedTab, _, cx| {
+                this.drop_tab(index, count, dragged.id, cx);
+            }));
+        row_start()
+            .id(SharedString::from(format!("tab-strip-{index}")))
+            .test_support()
+            .flex_1()
+            .min_w_0()
+            .gap(space(1.))
+            .child(list)
+            // Pressing these never drags the window.
+            .child(
+                row_start()
+                    .flex_none()
+                    .occlude()
+                    .track_focus(&self.plus_focus[index])
+                    .child(Self::new_tab_button(data, cx))
+                    .children(pane_button),
+            )
+            .child(rest)
+    }
+
     /// For each of the list's tabs, how far from its place it is drawn while the tabs glide to their places, and
     /// how much of it at rest is still under a neighbor on its way from there, at its top and at its bottom.
     /// `more` is how many rows more than it has the list is drawn with; None where its tabs don't glide.
@@ -521,19 +657,13 @@ impl TabStrip {
         cx: &mut Context<Self>,
     ) -> E {
         let scroll = scroll.clone();
-        let gap_at = move |position: Point<Pixels>, bounds: Bounds<Pixels>| {
-            bounds.contains(&position).then(|| {
-                let tabs: Vec<Bounds<Pixels>> = (0..count).filter_map(|i| scroll.bounds_for_item(i)).collect();
-                // These are the tabs' bounds with the list at its top: the pointer's place is found there too.
-                let y = position.y - scroll.offset().y;
-                Slot {
-                    list: index,
-                    index: slot_at(y, &tabs),
-                }
-            })
-        };
         list.on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedTab>, _, cx| {
-            this.slot_over(index, gap_at(event.event.position, event.bounds), cx);
+            let at = Some(event.event.position).filter(|at| event.bounds.contains(at));
+            let slot = at.map(|at| Slot {
+                list: index,
+                index: gap_at(this.across, at, count, &scroll),
+            });
+            this.slot_over(index, slot, cx);
         }))
         .on_drop(cx.listener(move |this, dragged: &DraggedTab, _, cx| {
             this.drop_tab(index, count, dragged.id, cx);

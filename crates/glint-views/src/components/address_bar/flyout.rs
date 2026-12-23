@@ -9,7 +9,8 @@ use super::{AddressBar, CrumbView};
 use crate::components::peek_card::{self, PeekHost};
 use crate::explorer::{self, Visit};
 use crate::kit::prelude::*;
-use crate::{i18n, state, t, theme};
+use crate::theme::{self, Region};
+use crate::{i18n, state, t};
 use glint_model::entries::{FileEntry, is_archive_file, is_hidden};
 use glint_model::location::{Location, Place};
 use glint_model::num::saturating_usize;
@@ -529,6 +530,10 @@ impl AddressBar {
         if self.flyout.as_ref()?.at != at {
             return None;
         }
+        Region::Sheet.within(|| self.flyout_layer(at, cx))
+    }
+
+    fn flyout_layer(&mut self, at: At, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let t = theme::tokens(cx).clone();
         let name = self.flyout_name(at);
         let flyout = self.flyout.as_ref()?;
