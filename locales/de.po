@@ -8855,6 +8855,11 @@ msgid "Set as desktop background"
 msgstr "Als Desktophintergrund festlegen"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy picture"
+msgstr "Bild kopieren"
+
+#: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Copy the text in it"
 msgstr "Den Text darin kopieren"
 
@@ -10761,6 +10766,11 @@ msgstr ""
 "(#RRGGBB)"
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy the picture itself, to paste it in a chat or a document"
+msgstr ""
+"Das Bild selbst kopieren, um es in einen Chat oder ein Dokument einzufügen"
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Copy the text in this picture, read by Windows' OCR"
 msgstr ""
 "Den Text in diesem Bild kopieren, gelesen mit der Texterkennung von Windows"
@@ -10841,6 +10851,14 @@ msgstr "„{name}“ ist jetzt Ihr Desktophintergrund"
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't set the desktop background"
 msgstr "Der Desktophintergrund konnte nicht festgelegt werden"
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "Copied the picture"
+msgstr "Das Bild wurde kopiert"
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "Couldn't copy the picture"
+msgstr "Das Bild konnte nicht kopiert werden"
 
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Recording: {name}"

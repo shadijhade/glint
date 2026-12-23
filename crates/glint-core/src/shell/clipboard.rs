@@ -4,6 +4,7 @@ use super::{Error, Window, imp, on_main};
 use crate::fsx;
 use crate::host::async_runtime::spawn_blocking;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 /// How files are on the clipboard, which decides what a paste does with them.
 pub use glint_model::aware::ClipboardMode;
@@ -79,13 +80,12 @@ where
     T: Send + 'static,
     F: Fn() -> Result<T, Error> + Clone + Send + 'static,
 {
-    patiently(
-        || async { on_main(window, f.clone()).await? },
-        |wait| async move {
-            let _ = spawn_blocking(move || std::thread::sleep(wait)).await;
-        },
-    )
-    .await
+    patiently(|| async { on_main(window, f.clone()).await? }, off_the_ui_thread).await
+}
+
+/// Lets `wait` go by on a thread that may.
+async fn off_the_ui_thread(wait: std::time::Duration) {
+    let _ = spawn_blocking(move || std::thread::sleep(wait)).await;
 }
 
 /// The files on the clipboard (copied or cut), none when it holds none: what extracted copies may not be deleted for.
@@ -116,6 +116,21 @@ pub fn clipboard_paths() -> Result<Vec<String>, Error> {
 /// When the clipboard stays busy or can't be written.
 pub async fn clipboard_set_files(window: Window, paths: Vec<PathBuf>, mode: ClipboardMode) -> Result<(), Error> {
     on_main_clipboard(&window, move || imp::set_clipboard_files(&paths, mode)).await
+}
+
+/// Puts the picture in the file at `path` on the clipboard, to be pasted into a document or a chat as a picture. All of it
+/// is done off the UI thread: a photo takes a hundred megabytes there.
+///
+/// # Errors
+///
+/// When the picture can't be read, or the clipboard stays busy or can't be written.
+pub async fn clipboard_set_picture(path: PathBuf) -> Result<(), Error> {
+    let picture = Arc::new(spawn_blocking(move || imp::Copied::read(&path)).await??);
+    let attempt = || {
+        let picture = picture.clone();
+        async move { spawn_blocking(move || picture.to_clipboard()).await? }
+    };
+    patiently(attempt, off_the_ui_thread).await
 }
 
 /// Files copied or cut here or in Explorer, if the clipboard holds any.
@@ -261,12 +276,45 @@ pub(super) fn dib_to_png(dib: &[u8]) -> Option<Vec<u8>> {
     if step == 4 && (alpha_mask != 0xff00_0000 || rgba.iter().skip(3).step_by(4).all(|&a| a == 0)) {
         rgba.iter_mut().skip(3).step_by(4).for_each(|a| *a = 255);
     }
+    let sides = (u32::try_from(w).ok()?, u32::try_from(h).ok()?);
+    png_of(sides.0, sides.1, &rgba, png::Compression::default())
+}
+
+/// The PNG of a picture whose pixels are `rgba`, four bytes each, from the top.
+pub(super) fn png_of(width: u32, height: u32, rgba: &[u8], compression: png::Compression) -> Option<Vec<u8>> {
     let mut png = Vec::new();
-    let mut encoder = png::Encoder::new(&mut png, u32::try_from(w).ok()?, u32::try_from(h).ok()?);
+    let mut encoder = png::Encoder::new(&mut png, width, height);
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
-    encoder.write_header().ok()?.write_image_data(&rgba).ok()?;
+    encoder.set_compression(compression);
+    encoder.write_header().ok()?.write_image_data(rgba).ok()?;
     Some(png)
+}
+
+/// A picture whose pixels are `bgra` as the clipboard has one (`CF_DIBV5`): a V5 header, then the rows from the bottom up.
+/// Word pastes nothing of one whose rows are from the top.
+pub(super) fn bitmap_of(width: u32, height: u32, bgra: &[u8]) -> Vec<u8> {
+    /// The bytes of a V5 header, and where its rendering intent is in it.
+    const HEADER: u32 = 124;
+    const INTENT: usize = 108;
+    let mut bitmap = Vec::with_capacity(HEADER as usize + bgra.len());
+    let mut fields = |fields: &[u32]| bitmap.extend(fields.iter().flat_map(|field| field.to_le_bytes()));
+    fields(&[HEADER, width, height]);
+    // One plane, and 32 bits to a pixel.
+    fields(&[1 | (32 << 16)]);
+    // Where red, green, blue and alpha are in those bits (BI_BITFIELDS).
+    let size = u32::try_from(bgra.len()).unwrap_or(u32::MAX);
+    fields(&[3, size, 0, 0, 0, 0]);
+    fields(&[0x00ff_0000, 0x0000_ff00, 0x0000_00ff, 0xff00_0000]);
+    // The colors are sRGB's (LCS_sRGB).
+    fields(&[0x7352_4742]);
+    bitmap.resize(INTENT, 0);
+    // A photo's (LCS_GM_IMAGES).
+    bitmap.extend(4_u32.to_le_bytes());
+    bitmap.resize(HEADER as usize, 0);
+    let row = width as usize * 4;
+    bgra.chunks_exact(row.max(1)).rev().for_each(|row| bitmap.extend(row));
+    bitmap
 }
 
 /// What [`clipboard_paste_file`] would make a file of, to say so before it does. A picture isn't read to know that it is

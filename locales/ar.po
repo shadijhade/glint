@@ -9109,6 +9109,11 @@ msgid "Set as desktop background"
 msgstr "تعيين كخلفية لسطح المكتب"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy picture"
+msgstr "نسخ الصورة"
+
+#: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Copy the text in it"
 msgstr "نسخ النص الذي فيها"
 
@@ -11136,6 +11141,10 @@ msgid ""
 msgstr "عدسة مكبرة تُظهر لون كل بكسل: انقر على الصورة لنسخه (#RRGGBB)"
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy the picture itself, to paste it in a chat or a document"
+msgstr "نسخ الصورة نفسها للصقها في محادثة أو مستند"
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Copy the text in this picture, read by Windows' OCR"
 msgstr "نسخ النص في هذه الصورة، بالتعرف الضوئي على الحروف في Windows"
 
@@ -11213,6 +11222,14 @@ msgstr "أصبح «{name}» خلفية سطح المكتب"
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't set the desktop background"
 msgstr "تعذّر تعيين خلفية سطح المكتب"
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "Copied the picture"
+msgstr "تم نسخ الصورة"
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "Couldn't copy the picture"
+msgstr "تعذر نسخ الصورة"
 
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Recording: {name}"

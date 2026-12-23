@@ -8725,6 +8725,11 @@ msgid "Set as desktop background"
 msgstr "הגדר כרקע שולחן העבודה"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy picture"
+msgstr "העתק תמונה"
+
+#: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Copy the text in it"
 msgstr "העתק את הטקסט שבתמונה"
 
@@ -10642,6 +10647,10 @@ msgstr ""
 "זכוכית מגדלת המציגה את צבע כל פיקסל: לחץ על התמונה כדי להעתיק אותו (#RRGGBB)"
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy the picture itself, to paste it in a chat or a document"
+msgstr "העתק את התמונה עצמה, כדי להדביק אותה בצ'אט או במסמך"
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Copy the text in this picture, read by Windows' OCR"
 msgstr "העתק את הטקסט בתמונה זו, שנקרא על ידי ה-OCR של Windows"
 
@@ -10719,6 +10728,14 @@ msgstr "\"{name}\" הוא כעת רקע שולחן העבודה שלך"
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't set the desktop background"
 msgstr "לא ניתן היה להגדיר את רקע שולחן העבודה"
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "Copied the picture"
+msgstr "התמונה הועתקה"
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "Couldn't copy the picture"
+msgstr "לא ניתן להעתיק את התמונה"
 
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Recording: {name}"

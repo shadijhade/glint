@@ -209,6 +209,69 @@ fn files_put_on_the_clipboard_are_there_for_every_thread_until_it_is_cleared() {
     );
 }
 
+/// A program that knows PNG takes that, and another the bitmap: both are the picture in the file, the right way up.
+#[test]
+fn a_picture_is_put_on_the_clipboard_as_it_is_in_its_file() {
+    glint_win::clipboard::testing::with_own_clipboard(
+        "shell::tests::a_picture_is_put_on_the_clipboard_as_it_is_in_its_file",
+        || {
+            // Red and green on top, blue and nothing at all below.
+            let rgba = [255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 0, 0, 0, 0];
+            let folder = crate::testing::Scratch::new("copied-picture");
+            let file = folder.path().join("four.png");
+            std::fs::write(&file, png_of(2, 2, &rgba, png::Compression::Fast).unwrap()).unwrap();
+            imp::Copied::read(&file).unwrap().to_clipboard().unwrap();
+            let Some(Clip::Png(png)) = imp::clipboard_content().unwrap() else {
+                panic!("there is no PNG");
+            };
+            assert_eq!(pixels(&png), rgba);
+            let format = glint_win::clipboard::Format::DIBV5;
+            let bitmap = glint_win::clipboard::Clipboard::open().unwrap().bytes(format).unwrap();
+            assert_eq!(pixels(&dib_to_png(&bitmap).unwrap()), rgba);
+            // What isn't a picture leaves the clipboard alone.
+            std::fs::write(&file, "no picture").unwrap();
+            assert!(imp::Copied::read(&file).is_err());
+            assert!(matches!(imp::clipboard_content(), Ok(Some(Clip::Png(_)))));
+        },
+    );
+}
+
+/// A photo taken with the camera on its side is saved as the sensor saw it, with a word on how to turn it.
+#[test]
+fn a_photo_is_copied_the_way_up_it_is_shown() {
+    // The fields of a TIFF: which, of what type (3 is a short, 4 a long), how many, and the value or where it is.
+    let fields: [(u16, u16, u32, u32); 10] = [
+        (256, 3, 1, 2),
+        (257, 3, 1, 1),
+        (258, 3, 3, 134),
+        (259, 3, 1, 1),
+        (262, 3, 1, 2),
+        (273, 4, 1, 140),
+        // To be turned a quarter clockwise.
+        (274, 3, 1, 6),
+        (277, 3, 1, 3),
+        (278, 3, 1, 1),
+        (279, 4, 1, 6),
+    ];
+    let mut photo = b"II\x2a\0\x08\0\0\0\x0a\0".to_vec();
+    for (tag, kind, many, value) in fields {
+        photo.extend(tag.to_le_bytes());
+        photo.extend(kind.to_le_bytes());
+        photo.extend(many.to_le_bytes());
+        photo.extend(value.to_le_bytes());
+    }
+    photo.extend([0; 4]);
+    photo.extend([8, 0, 8, 0, 8, 0]);
+    // Red, and blue to the right of it.
+    photo.extend([255, 0, 0, 0, 0, 255]);
+    let folder = crate::testing::Scratch::new("copied-photo");
+    let file = folder.path().join("photo.tif");
+    std::fs::write(&file, photo).unwrap();
+    let shown = imp::pictures::decoded(&file).unwrap();
+    assert_eq!((shown.width, shown.height), (1, 2));
+    assert_eq!(shown.bgra, [0, 0, 255, 255, 255, 0, 0, 255], "red is above blue");
+}
+
 /// The sweep of extracted copies deletes by the answer, so a clipboard it can't read may not pass for an empty one.
 #[test]
 fn a_busy_clipboard_is_not_taken_for_an_empty_one() {

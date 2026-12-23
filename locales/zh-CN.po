@@ -8420,6 +8420,11 @@ msgid "Set as desktop background"
 msgstr "设为桌面背景"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy picture"
+msgstr "复制图片"
+
+#: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Copy the text in it"
 msgstr "复制其中的文本"
 
@@ -10275,6 +10280,10 @@ msgid ""
 msgstr "显示每个像素颜色的放大镜：点击图片复制颜色（#RRGGBB）"
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy the picture itself, to paste it in a chat or a document"
+msgstr "复制图片本身，以便粘贴到聊天或文档中"
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Copy the text in this picture, read by Windows' OCR"
 msgstr "复制此图片中的文本，由 Windows OCR 读取"
 
@@ -10349,6 +10358,14 @@ msgstr "“{name}”现在是你的桌面背景"
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't set the desktop background"
 msgstr "无法设置桌面背景"
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "Copied the picture"
+msgstr "已复制图片"
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "Couldn't copy the picture"
+msgstr "无法复制图片"
 
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Recording: {name}"

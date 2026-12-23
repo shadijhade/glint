@@ -152,7 +152,7 @@ pub enum ThumbnailError {
     Thumbs(#[from] glint_core::thumbs::Error),
 }
 
-/// Why a picture wasn't turned, or made the desktop background.
+/// Why a picture wasn't turned, made the desktop background or copied.
 #[derive(Debug, thiserror::Error)]
 pub enum PictureError {
     #[error(transparent)]
@@ -255,6 +255,8 @@ pub struct Sources {
     pub rotate: Ask<Result<(), PictureError>>,
     /// Sets a picture as the desktop background.
     pub wallpaper: Ask<Result<(), PictureError>>,
+    /// Puts a picture on the clipboard, as a picture.
+    pub copy: Ask<Result<(), PictureError>>,
     /// The text in a picture, read by Windows' OCR, a line each.
     pub ocr: Ask<Result<Vec<String>, OcrError>>,
     /// Unblocks a file Windows' previewers refused as downloaded from the internet.
@@ -336,6 +338,11 @@ impl Sources {
             }),
             wallpaper: Rc::new(|path| {
                 Box::pin(on_core::try_run(glint_core::shell::set_desktop_wallpaper(
+                    path.to_path_buf(),
+                )))
+            }),
+            copy: Rc::new(|path| {
+                Box::pin(on_core::try_run(glint_core::shell::clipboard_set_picture(
                     path.to_path_buf(),
                 )))
             }),

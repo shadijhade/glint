@@ -1,13 +1,13 @@
 //! The rows of an item's menu above More: the quick strip, Open, the kind's own rows, Organize and Compress.
 
-use super::{Cloud, Facts, TEXT_PICTURES, entry_node, is_program, path_text};
-use crate::components::menus::kinds::{can_rotate, can_wallpaper, is_picture_file, on_disk};
+use super::{Cloud, Facts, entry_node, is_program, path_text};
+use crate::components::menus::kinds::{can_rotate, can_wallpaper, is_picture_file, on_disk, windows_reads};
 use crate::components::menus::spec::{Command, Entry, Node, Task, separator, when};
 use crate::components::menus::{CloudPin, CompressFormat, MenuData, MenuEvent, custom, plugins, quick, send_to};
 use crate::explorer::{JobKind, QuarterTurn, is_disk_image};
 use crate::kit::prelude::*;
 use crate::{drops, t};
-use glint_model::entries::{FileEntry, is_archive_file, is_online_only, is_recycled};
+use glint_model::entries::{FileEntry, is_archive_file, is_recycled};
 use glint_model::format::plural_sentence;
 use glint_model::location::Location;
 use glint_model::paths::{is_gallery, is_recent, is_recycle_bin};
@@ -357,11 +357,9 @@ impl Facts<'_> {
             ref rotatable,
             ..
         } = *self;
-        let readable_picture =
-            |e: &&FileEntry| !e.dir && on_disk(e) && !is_online_only(e) && TEXT_PICTURES.contains(&e.ext());
         let pic_count = targets
             .iter()
-            .filter(|e| is_picture_file(e) || can_rotate(e) || can_wallpaper(e) || readable_picture(e))
+            .filter(|e| is_picture_file(e) || can_rotate(e) || can_wallpaper(e) || windows_reads(e))
             .count();
         let any_picture = pic_count > 0;
         let mut sections: Vec<Option<Node>> = Vec::new();
@@ -403,7 +401,7 @@ impl Facts<'_> {
                     .node(),
                 ));
             }
-            sections.push(one.filter(readable_picture).map(|e| {
+            sections.push(one.filter(|e| windows_reads(e)).map(|e| {
                 Entry::ask(
                     t!("Copy the text in it"),
                     IconName::ScanText,

@@ -1,9 +1,20 @@
-//! Pictures set as the desktop wallpaper or turned a quarter in place.
+//! Pictures set as the desktop wallpaper, turned a quarter in place, or put on the clipboard.
 
+use super::super::clipboard::{bitmap_of, png_of};
 use super::super::{Error, QuarterTurn};
+use crate::thumbs::Pixels;
+use glint_model::num::saturating_u32;
+use glint_win::clipboard::{Clipboard, Format};
 use glint_win::shell::{Properties, PropertyKey};
 use std::path::Path;
 use windows::core::HSTRING;
+
+/// The most pixels a picture is copied with, which take 256 MB. A larger one is made smaller.
+const MOST_COPIED: u32 = 64 << 20;
+
+/// The most bytes that a picture's pixels go to the clipboard with as a bitmap: those of a photo of 32 megapixels. Of a
+/// larger one there is only the PNG.
+const MOST_AS_BITMAP: usize = 128 << 20;
 
 /// Sets `path` as the desktop wallpaper.
 ///
@@ -69,6 +80,95 @@ pub(crate) fn rotate_image(path: &Path, turn: QuarterTurn) -> Result<(), Error> 
             .map_err(|_| Error::RotationPanicked)?
     })?;
     Ok(crate::replace_contents(path, &bytes)?)
+}
+
+/// A picture as it goes to the clipboard.
+pub(crate) struct Copied {
+    /// It keeps what is see-through.
+    png: Vec<u8>,
+    /// For programs that know no PNG.
+    bitmap: Option<Vec<u8>>,
+}
+
+impl Copied {
+    /// Reads the picture at `path`: all its pixels, in the colors of a screen (sRGB) and turned as its file says it
+    /// stands. Of an animation it is the first picture.
+    ///
+    /// # Errors
+    ///
+    /// When Windows can't read it.
+    pub(crate) fn read(path: &Path) -> Result<Self, Error> {
+        let Pixels {
+            width,
+            height,
+            mut bgra,
+        } = decoded(path)?;
+        let bitmap = (bgra.len() <= MOST_AS_BITMAP).then(|| bitmap_of(width, height, &bgra));
+        bgra.as_chunks_mut::<4>().0.iter_mut().for_each(|[blue, _, red, _]| {
+            std::mem::swap(blue, red);
+        });
+        let png = png_of(width, height, &bgra, png::Compression::Fast).ok_or(Error::OutOfMemory)?;
+        Ok(Self { png, bitmap })
+    }
+
+    /// Puts it on the clipboard in place of what is there. Of a program that takes either, the first is what it takes.
+    ///
+    /// # Errors
+    ///
+    /// When the clipboard is busy or can't be written, or memory runs out.
+    pub(crate) fn to_clipboard(&self) -> Result<(), Error> {
+        let format = Format::registered("PNG");
+        let mut clipboard = Clipboard::open()?;
+        clipboard.empty()?;
+        clipboard.put(format?, &self.png)?;
+        if let Some(bitmap) = &self.bitmap {
+            clipboard.put(Format::DIBV5, bitmap)?;
+        }
+        Ok(())
+    }
+}
+
+/// The pixels of the picture at `path`, read by Windows on a thread of the multithreaded apartment, where its async calls
+/// are waited for.
+///
+/// # Errors
+///
+/// When Windows can't read it.
+pub(crate) fn decoded(path: &Path) -> Result<Pixels, Error> {
+    use windows::Graphics::Imaging::{
+        BitmapAlphaMode, BitmapDecoder, BitmapInterpolationMode, BitmapPixelFormat, BitmapTransform,
+        ColorManagementMode, ExifOrientationMode,
+    };
+    use windows::Storage::{FileAccessMode, StorageFile};
+
+    let decode = || -> windows::core::Result<Pixels> {
+        glint_win::com::mta();
+        let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(path.as_os_str()))?.join()?;
+        let stream = file.OpenAsync(FileAccessMode::Read)?.join()?;
+        let decoder = BitmapDecoder::CreateAsync(&stream)?.join()?;
+        // The transform is of the picture as it is in the file, before it is turned.
+        let sides = [decoder.PixelWidth()?, decoder.PixelHeight()?].map(f64::from);
+        let scale = (f64::from(MOST_COPIED) / (sides[0] * sides[1])).sqrt().min(1.);
+        let [across, down] = sides.map(|side| saturating_u32((side * scale).floor()).max(1));
+        let transform = BitmapTransform::new()?;
+        transform.SetScaledWidth(across)?;
+        transform.SetScaledHeight(down)?;
+        transform.SetInterpolationMode(BitmapInterpolationMode::Fant)?;
+        let pixels = decoder
+            .GetPixelDataTransformedAsync(
+                BitmapPixelFormat::Bgra8,
+                BitmapAlphaMode::Straight,
+                &transform,
+                ExifOrientationMode::RespectExifOrientation,
+                ColorManagementMode::ColorManageToSRgb,
+            )?
+            .join()?;
+        let is_on_its_side = decoder.OrientedPixelWidth()? != decoder.PixelWidth()?;
+        let (width, height) = if is_on_its_side { (down, across) } else { (across, down) };
+        let bgra = pixels.DetachPixelData()?.to_vec();
+        Ok(Pixels { width, height, bgra })
+    };
+    std::thread::scope(|scope| Ok(scope.spawn(decode).join().map_err(|_| Error::Panicked)??))
 }
 
 /// A photo's EXIF orientation, as Windows' property system reads it: 0 when the photo has none; None when it can't be

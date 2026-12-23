@@ -189,6 +189,7 @@ impl Workspace {
             MenuEvent::FolderSizes => Self::explorer(cx, toggle_sizes),
             MenuEvent::Share { paths } => Self::windows_share(paths.clone(), window, cx),
             MenuEvent::Unblock { paths } => Self::unblock(paths.clone(), window, cx),
+            MenuEvent::CopyPicture { path } => preview::picture::copy_picture(path, window, cx).detach(),
             MenuEvent::CopyTextIn { path } => Self::copy_text_in(path, window, cx),
             MenuEvent::SetWallpaper { path } => Self::explorer(cx, |e, cx| e.set_wallpaper(path, cx).detach()),
             MenuEvent::SetOwnWallpaper { paths } => crate::components::wallpaper::set(paths.clone(), window, cx),

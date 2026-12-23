@@ -738,6 +738,13 @@ fn a_picture_on_disk_can_have_its_text_copied_and_other_things_cannot() {
     let _guard = english();
     let picture = item_menu(&[text("shot.png")], &ctx());
     assert_eq!(
+        find(&picture, "Copy picture").map(|e| e.run.clone()),
+        Some(Run::Ask(MenuEvent::CopyPicture {
+            path: "C:\\x\\shot.png".into()
+        }))
+    );
+    assert!(find(&item_menu(&[text("notes.txt")], &ctx()), "Copy picture").is_none());
+    assert_eq!(
         find(&picture, "Copy the text in it").map(|e| e.run.clone()),
         Some(Run::Ask(MenuEvent::CopyTextIn {
             path: "C:\\x\\shot.png".into()

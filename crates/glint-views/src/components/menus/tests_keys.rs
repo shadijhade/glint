@@ -160,6 +160,7 @@ fn event_key(event: &MenuEvent) -> Option<String> {
         MenuEvent::EditConnection { .. } => "do:edit-connection",
         MenuEvent::RemoveConnection { .. } => "do:remove-connection",
         MenuEvent::Unblock { .. } => "do:unblock",
+        MenuEvent::CopyPicture { .. } => "do:copy-picture",
         MenuEvent::CopyTextIn { .. } => "do:copy-text-in",
         MenuEvent::ChooseSendTo { kind, .. } => match kind {
             JobKind::Move => "do:move-to-choose",

@@ -8759,6 +8759,11 @@ msgid "Set as desktop background"
 msgstr "Definir como fundo da área de trabalho"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy picture"
+msgstr "Copiar imagem"
+
+#: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Copy the text in it"
 msgstr "Copiar texto da imagem"
 
@@ -10654,6 +10659,10 @@ msgstr ""
 "(#RRGGBB)"
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy the picture itself, to paste it in a chat or a document"
+msgstr "Copiar a própria imagem, para colá-la em um chat ou documento"
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Copy the text in this picture, read by Windows' OCR"
 msgstr "Copiar o texto da imagem reconhecido pelo OCR do Windows"
 
@@ -10732,6 +10741,14 @@ msgstr "“{name}” agora é o plano de fundo da área de trabalho"
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't set the desktop background"
 msgstr "Não foi possível definir o plano de fundo da área de trabalho"
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "Copied the picture"
+msgstr "Imagem copiada"
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "Couldn't copy the picture"
+msgstr "Não foi possível copiar a imagem"
 
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Recording: {name}"

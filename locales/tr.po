@@ -8730,6 +8730,11 @@ msgid "Set as desktop background"
 msgstr "Masaüstü arka planı olarak ayarla"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy picture"
+msgstr "Resmi kopyala"
+
+#: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Copy the text in it"
 msgstr "İçindeki metni kopyala"
 
@@ -10630,6 +10635,10 @@ msgstr ""
 "(#RRGGBB)"
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy the picture itself, to paste it in a chat or a document"
+msgstr "Resmin kendisini kopyala, bir sohbete veya belgeye yapıştırmak için"
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Copy the text in this picture, read by Windows' OCR"
 msgstr "Bu resimdeki metni Windows'un OCR'siyle okuyup kopyala"
 
@@ -10708,6 +10717,14 @@ msgstr "“{name}” artık masaüstü arka planınız"
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't set the desktop background"
 msgstr "Masaüstü arka planı ayarlanamadı"
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "Copied the picture"
+msgstr "Resim kopyalandı"
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "Couldn't copy the picture"
+msgstr "Resim kopyalanamadı"
 
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Recording: {name}"

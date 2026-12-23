@@ -24,7 +24,7 @@ use super::quick_look::{QuickLook, current as open_quick_look, toggle as toggle_
 use super::sheet::SheetPreview;
 use super::shell::{self, ShellHost, State};
 use super::sources::{
-    self, ArchiveError, ArchiveFacts, Ask, CountError, Counts, Media, Native, OcrError, Sources, TextFn,
+    self, ArchiveError, ArchiveFacts, Ask, CountError, Counts, Media, Native, OcrError, PictureError, Sources, TextFn,
     ThumbnailError, UnblockFn, Unread,
 };
 use crate::components::file_grid::thumbnail::{self, NoThumbs};
@@ -37,6 +37,7 @@ use crate::testing::{self, Scratch, read_of};
 use glint_core::archive::{Failure, Unreadable};
 use glint_core::doctext::Reading;
 use glint_core::fsx::TextPreview as TextRead;
+use glint_core::shell::Error as ShellError;
 use glint_model::entries::{FileEntry, attr};
 use glint_model::location::{Location, Place};
 use gpui_kit::test::{ElementSnapshot, TestQueryExt as _, TestWindowExt};
@@ -114,6 +115,8 @@ pub(crate) struct Fake {
     /// The next read of a picture's text waits for a message on this (None: answers at once).
     pub ocr_gate: RefCell<Option<async_channel::Receiver<()>>>,
     pub extracted: RefCell<HashMap<String, String>>,
+    /// Another program holds the clipboard, so no picture gets there.
+    pub clipboard_busy: Cell<bool>,
     /// Everything the pane asked of the sources, in order: "text <path>", "media <path>", "show 1 <path>"…
     pub log: RefCell<Vec<String>>,
     /// The previews the host was asked for. The log has their numbers, from 1.
@@ -231,6 +234,7 @@ impl Fake {
                     Box::pin(async { Ok(()) })
                 })
             },
+            copy: self.copy(),
             ocr: self.ocr(),
             unblock: self.unblock(),
             native: self.native(),
@@ -262,6 +266,22 @@ impl Fake {
             };
             let answer = set.unwrap_or_else(plain).map_err(|failure| failure());
             Box::pin(async move { answer })
+        })
+    }
+
+    /// Logs the copy, which fails while another program holds the clipboard.
+    fn copy(self: &Rc<Self>) -> Ask<Result<(), PictureError>> {
+        let fake = self.clone();
+        Rc::new(move |path| {
+            fake.note(format!("copy {}", path.display()));
+            let busy = fake.clipboard_busy.get();
+            Box::pin(async move {
+                if busy {
+                    Err(ShellError::ClipboardBusy.into())
+                } else {
+                    Ok(())
+                }
+            })
         })
     }
 

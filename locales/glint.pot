@@ -8405,6 +8405,11 @@ msgid "Set as desktop background"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy picture"
+msgstr ""
+
+#: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Copy the text in it"
 msgstr ""
 
@@ -10260,6 +10265,10 @@ msgid ""
 msgstr ""
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy the picture itself, to paste it in a chat or a document"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Copy the text in this picture, read by Windows' OCR"
 msgstr ""
 
@@ -10332,6 +10341,14 @@ msgstr ""
 #: crates/glint-views/src/components/preview/picture.rs
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't set the desktop background"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "Copied the picture"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "Couldn't copy the picture"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/player/draw.rs

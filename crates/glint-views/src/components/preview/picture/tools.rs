@@ -9,6 +9,7 @@ use crate::components::preview::previewer::Previewer as _;
 use crate::components::preview::toolbar::{ZoomCommand, tool_button, zoom_level};
 use crate::kit::prelude::*;
 use crate::{t, theme};
+use glint_core::ocr;
 use glint_model::entries::is_archived;
 use glint_model::file_types::{is_photoshop, is_postscript};
 use gpui_kit::{AvailableSpace, size};
@@ -18,9 +19,10 @@ const GAP: f32 = 1.5;
 
 /// What can be done with the picture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Tool {
+pub(super) enum Tool {
     Rotate,
     Colors,
+    Copy,
     CopyText,
     Wallpaper,
     Backdrop,
@@ -123,8 +125,11 @@ impl PictureView {
             tools.push(Tool::Rotate);
         }
         tools.push(Tool::Colors);
-        // Windows reads the file for it, and reads none of Photoshop's and no EPS drawing.
+        // Windows reads the file for these, and reads none of Photoshop's and no EPS drawing.
         if !is_archived(&self.entry) && !is_photoshop(&self.entry) && !is_postscript(&self.entry) {
+            if ocr::PICTURES.contains(&self.entry.ext()) {
+                tools.push(Tool::Copy);
+            }
             tools.push(Tool::CopyText);
         }
         if self.can_be_wallpaper() {
@@ -192,7 +197,7 @@ impl PictureView {
     fn busy(&self, tool: Tool) -> bool {
         match tool {
             Tool::Rotate => self.rotating,
-            Tool::CopyText => self.copying,
+            Tool::Copy | Tool::CopyText => self.copying == Some(tool),
             Tool::Colors | Tool::Wallpaper | Tool::Backdrop => false,
         }
     }
@@ -205,6 +210,7 @@ impl PictureView {
                 (IconName::LoaderCircle, t!("Colors"))
             }
             Tool::Colors => (IconName::Pipette, t!("Colors")),
+            Tool::Copy => (IconName::Copy, t!("Copy picture")),
             Tool::CopyText => (IconName::ScanText, t!("Copy text")),
             Tool::Wallpaper => (IconName::Wallpaper, t!("Wallpaper")),
             Tool::Backdrop => (IconName::Layers, t!("Backdrop: {name}", name = self.backdrop.label())),
@@ -222,6 +228,10 @@ impl PictureView {
             Tool::Colors => (
                 "preview-colors",
                 t!("A magnifier that shows each pixel's color: click the picture to copy it (#RRGGBB)"),
+            ),
+            Tool::Copy => (
+                "preview-copy-picture",
+                t!("Copy the picture itself, to paste it in a chat or a document"),
             ),
             Tool::CopyText => (
                 "preview-copy-text",
@@ -259,6 +269,7 @@ impl PictureView {
                 self.pointer = None;
                 cx.notify();
             }
+            Tool::Copy => self.copy(window, cx),
             Tool::CopyText => self.copy_text(window, cx),
             Tool::Wallpaper => self.set_wallpaper(window, cx),
             Tool::Backdrop => {

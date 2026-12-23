@@ -214,6 +214,7 @@ fn a_picture_is_drawn_here_and_says_its_size(cx: &mut TestAppContext) {
     for id in [
         "preview-rotate",
         "preview-colors",
+        "preview-copy-picture",
         "preview-copy-text",
         "preview-wallpaper",
     ] {
@@ -554,6 +555,7 @@ fn the_row_has_the_zoom_the_size_and_then_as_many_tools_as_fit(cx: &mut TestAppC
         [
             "Rotate",
             "Colors",
+            "Copy picture",
             "Copy text",
             "Wallpaper",
             "Fit to pane",
@@ -667,6 +669,20 @@ fn rotate_and_wallpaper_ask_windows_and_a_turned_photo_is_read_again(cx: &mut Te
     assert!(placed.size.height <= space.size.height, "all of it shows");
     picture.click("preview-wallpaper");
     assert_eq!(picture.env.fake.count("wallpaper"), 1);
+}
+
+#[gpui_kit::test]
+fn copy_picture_asks_windows_for_it_and_says_how_it_went(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut picture = Picture::small(cx);
+    for (notices, busy) in [(1, false), (2, true)] {
+        picture.env.fake.clipboard_busy.set(busy);
+        picture.click("preview-copy-picture");
+        picture
+            .env
+            .until("a notice", |env| testing::notices(&mut env.visual) == notices);
+    }
+    assert_eq!(picture.env.fake.count("copy"), 2);
 }
 
 #[gpui_kit::test]

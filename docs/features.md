@@ -66,6 +66,7 @@ What Glint finds out about what you point at, and what it does with it. All of i
 -   **Plugins.** They add commands to the right-click menus and to `Ctrl+K`, previews of more kinds of files, columns and marks in the list, answers in the palette, and pages of their own in the sidebar. **Plugin marketplace** in `Ctrl+K` has them all, with what each may do, and **Make a plugin** begins one of your own. [plugins.md](plugins.md) says how they work and what holds them back.
 -   **A greyed row says why.** *Rename* in an archive, *Paste* with nothing to paste, a tool that needs a folder on disk: the reason is the row's tooltip, and what a screen reader adds.
 -   **Move or copy to.** A submenu with **Choose a folder…** for moving and for copying.
+-   **Copy picture**, in **More** and among the tools of a picture's preview, puts the picture itself on the clipboard, to paste it into a chat or a document.
 -   **Copy the text in it**, on a picture, reads the text with Windows' own OCR and puts it on the clipboard.
 -   **Unblock** takes off the mark Windows gives files downloaded from the internet: from every such file in the selection at once (up to 200 selected), with how many in the row. A file that keeps its mark is named in a notice, with the reason.
 -   **Paste says what it holds.** *Paste 3 files*, or *Move 3 files here* after a cut, with their names and where they come from in its tooltip. With no files on the clipboard it is a plain button.
