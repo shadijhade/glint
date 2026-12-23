@@ -687,6 +687,75 @@ fn a_character_no_name_can_hold_is_refused(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_name_that_cant_be_stays_in_the_box_with_the_keyboard(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = small_disk();
+    let mut ui = open(cx, &disk, "C:\\x");
+    ui.begin_rename("C:\\x\\alpha.txt");
+    ui.press("ctrl-a");
+    ui.visual.update(|window, cx| window.input("beta.md", cx));
+    ui.press("enter");
+    ui.frame();
+    assert_eq!(ui.box_text().as_deref(), Some("beta.md"), "that name is taken");
+    // Another one, right there.
+    ui.visual.update(|window, cx| window.input("2", cx));
+    ui.press("enter");
+    ui.wait_for_row("beta.md2");
+    ui.settle_rename(None);
+    ui.press("ctrl-a");
+    assert_eq!(ui.selected().len(), 4, "the list has the keyboard again");
+    // Whoever has gone elsewhere before a slow drive says no doesn't come back to an open box.
+    for key in ["enter", "tab"] {
+        ui.begin_rename("C:\\x\\beta.md");
+        ui.press("ctrl-a");
+        ui.visual.update(|window, cx| window.input("beta.md2", cx));
+        let focus = ui.list.read_with(&ui.visual, |list, _| list.focus.clone());
+        ui.visual
+            .update(|window, cx| window.dispatch_keystroke(Keystroke::parse(key).unwrap(), cx));
+        ui.visual.update(|window, cx| focus.focus(window, cx));
+        ui.settle_rename(None);
+        assert_eq!(ui.box_text(), None, "after {key}");
+    }
+    // Nor does whoever leaves the box with that name in it.
+    ui.begin_rename("C:\\x\\beta.md");
+    ui.press("ctrl-a");
+    ui.visual.update(|window, cx| window.input("beta.md2", cx));
+    ui.click(0);
+    ui.settle_rename(None);
+    assert_eq!(ui.box_text(), None);
+}
+
+#[gpui_kit::test]
+fn a_pasted_title_is_made_to_fit_and_f2_selects_the_next_part_of_the_name(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    ui.begin_rename("C:\\x\\alpha.txt");
+    let paste = |ui: &mut Ui, text: &str| {
+        ui.visual.write_to_clipboard(ClipboardItem::new_string(text.into()));
+        ui.press("ctrl-v");
+        ui.box_text().expect("the box is open")
+    };
+    assert_eq!(
+        paste(&mut ui, "Report: Q3/Q4 results?\r\nDraft\r\n"),
+        "Report - Q3-Q4 results Draft.txt"
+    );
+    // What a name can have goes in as it is, over what is selected.
+    ui.press("f2");
+    assert_eq!(paste(&mut ui, "two  blanks "), "two  blanks .txt");
+    // Each F2 selects the next part, which is what is typed over.
+    for (times, typed, now) in [
+        (1, "a", "a.txt"),
+        (2, "b.md", "b.md"),
+        (3, "rs", "b.rs"),
+        (4, "c", "c.rs"),
+    ] {
+        (0..times).for_each(|_| ui.press("f2"));
+        ui.visual.update(|window, cx| window.input(typed, cx));
+        assert_eq!(ui.box_text().as_deref(), Some(now));
+    }
+}
+
+#[gpui_kit::test]
 fn an_empty_folder_says_so(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let disk = FakeDisk::new();
@@ -3353,8 +3422,11 @@ fn a_tab_rename_that_fails_leaves_the_box_where_it_is(cx: &mut TestAppContext) {
             .read_with(&ui.visual, |e, _| e.rename_busy(e.active_tab_id()))
     );
     assert_eq!(ui.role_of("New name"), Some(Role::TextInput));
-    // The box is not stuck: Enter renames to what is typed (taken still, so it is told again), and closes it.
+    // The box is not stuck: Enter renames to what is typed (taken still, so it is told again), and Escape closes it.
     ui.press("enter");
+    ui.frame();
+    assert_eq!(ui.box_text().as_deref(), Some("beta.md"));
+    ui.press("escape");
     ui.settle_rename(None);
     assert_eq!(
         renames(&disk),

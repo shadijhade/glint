@@ -82,11 +82,7 @@ impl Explorer {
             } else {
                 let made = job.made.iter().map(|m| PathBuf::from(&m.to)).collect();
                 let undo = self.remember_undo(UndoWhat::Copy(count), UndoAction::Recycle(made), cx);
-                cx.emit(ExplorerEvent::Operation(OpNotice::Copied {
-                    count,
-                    dest,
-                    undo,
-                }));
+                cx.emit(ExplorerEvent::Operation(OpNotice::Copied { count, dest, undo }));
             }
         }
         if !job.errors.is_empty() {

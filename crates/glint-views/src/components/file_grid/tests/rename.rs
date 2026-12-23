@@ -228,6 +228,32 @@ fn escape_cancels_and_a_click_elsewhere_commits(cx: &mut TestAppContext) {
     env.click(1);
     env.settle(|env| env.names().contains(&"delta.txt".to_string()));
     assert_eq!(env.renaming(), None);
+    // A name that is taken closes the box too, as there is nobody in it any more.
+    env.f2();
+    env.press("ctrl-a");
+    env.visual.update(|window, cx| window.input("delta.txt", cx));
+    env.click(0);
+    env.settle(|env| env.renaming().is_none() && !env.has_box());
+    assert!(env.names().contains(&"a.jpg".to_string()));
+}
+
+#[gpui_kit::test]
+fn f2_in_the_box_selects_its_next_part_and_a_pasted_title_is_made_to_fit(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(0), plain());
+    env.click(2);
+    env.f2();
+    for part in ["b.txt", "txt", "b"] {
+        env.press("f2");
+        assert_eq!(env.box_text(), Some((part.to_owned(), "b.txt".to_owned())));
+    }
+    let title = ClipboardItem::new_string("Plan: Q3/Q4?".into());
+    env.visual.write_to_clipboard(title);
+    env.press("ctrl-v");
+    assert_eq!(
+        env.box_text().map(|(_, text)| text).as_deref(),
+        Some("Plan - Q3-Q4.txt")
+    );
 }
 
 #[gpui_kit::test]

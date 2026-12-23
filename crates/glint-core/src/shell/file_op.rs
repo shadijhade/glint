@@ -13,6 +13,7 @@ use glint_model::paths::into_text;
 use glint_win::files::move_no_replace;
 use glint_win::text::is_misread;
 use std::ffi::{OsStr, OsString};
+use std::io;
 use std::path::{Path, PathBuf};
 
 /// Where Delete sends items.
@@ -271,9 +272,12 @@ pub async fn file_op(window: Window, op: FileOp, mover: Mover) -> Result<Perform
 /// When Windows can't rename the item.
 fn rename_exact(path: PathBuf, name: &OsStr) -> Result<Performed, Error> {
     let to = path.with_file_name(name);
-    move_no_replace(&path, &to).map_err(|error| Error::Item {
-        path: text(&path),
-        error: windows::core::Error::from(error).into(),
+    move_no_replace(&path, &to).map_err(|error| match error.kind() {
+        io::ErrorKind::AlreadyExists => Error::NameTaken(into_text(name)),
+        _ => Error::Item {
+            path: text(&path),
+            error: windows::core::Error::from(error).into(),
+        },
     })?;
     Ok(Performed {
         completed: true,
@@ -285,8 +289,18 @@ fn rename_exact(path: PathBuf, name: &OsStr) -> Result<Performed, Error> {
     })
 }
 
+/// Whether another item in the folder of the one at `path` is called `name`. One that differs in its case only is the
+/// item itself.
+fn is_taken(path: &Path, name: &OsStr) -> bool {
+    let is_its_own = path
+        .file_name()
+        .is_some_and(|own| into_text(own).to_lowercase() == into_text(name).to_lowercase());
+    !is_its_own && path.with_file_name(name).symlink_metadata().is_ok()
+}
+
 /// Does `op` with Windows' copy engine, after Glint did what it can of a copy or a move itself if `mover` is Glint. A
-/// rename the engine would do to another item is Glint's too.
+/// rename the engine would do to another item is Glint's too, and one to a name that is taken is an error: the engine
+/// would open a window about "an unexpected error" (0x80070057).
 ///
 /// # Errors
 ///
@@ -299,6 +313,7 @@ pub(crate) fn transfer(owner: isize, op: FileOp, mover: Mover) -> Result<Perform
         (_, FileOp::Rename { path, name }) if is_misread(&path) || is_misread(&path.with_file_name(&name)) => {
             return rename_exact(path, &name);
         }
+        (_, FileOp::Rename { path, name }) if is_taken(&path, &name) => return Err(Error::NameTaken(into_text(&name))),
         (_, op) => return imp::file_op(owner, op),
     };
     let mut performed = do_rest(owner, done, rest)?;

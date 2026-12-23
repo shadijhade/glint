@@ -31,9 +31,12 @@ mod typeahead;
 pub use cells::{ROW_HEIGHT, drop_path};
 pub use rename::{
     BOX_CONTEXT as RENAME_CONTEXT, INVALID_NAME_CHARS, RenameNext, RenamePrevious,
-    ensure_bound as ensure_rename_keys_bound, selection_end,
+    ensure_bound as ensure_rename_keys_bound, next_part as next_name_part, selection_end,
 };
-pub(crate) use rename::{Finish, Step, finish_in as finish_rename_in, step_in as step_rename_in, without_line_breaks};
+pub(crate) use rename::{
+    Finish, Step, finish_in as finish_rename_in, pasted as pasted_name, refuse_sign, step_in as step_rename_in,
+    without_line_breaks,
+};
 pub(crate) use rename_ideas::{NameIdeas, NextIdea, PreviousIdea, Taken};
 pub(crate) use states::{no_differences_note, nothing_found_hint};
 

@@ -1,11 +1,11 @@
 //! The box a tile shows, in place of its name, while it is being renamed.
 //!
-//! It holds the name with everything but the extension selected, as File Explorer does. Enter (or leaving the
-//! box: a click elsewhere) renames, Tab and Shift+Tab rename and go on to the next or previous tile, Escape cancels,
-//! and a character no Windows name can hold is refused with the hint. Committing is the explorer's rename part
-//! (`Explorer::commit_rename_in`): this only says what was typed. The box is a small multi-line editor, so a long name
-//! wraps over the tile's two lines as its label does; Enter still commits, and Shift+Enter adds nothing (a name has no
-//! line breaks).
+//! It holds the name with everything but the extension selected, as File Explorer does, and F2 selects another part of
+//! it. Enter (or leaving the box: a click elsewhere) renames, Tab and Shift+Tab rename and go on to the next or previous
+//! tile, Escape cancels, and a character no Windows name can hold is refused with the hint. Committing is the explorer's
+//! rename part (`Explorer::commit_rename_in`): this only says what was typed. The box is a small multi-line editor, so a
+//! long name wraps over the tile's two lines as its label does; Enter still commits, and Shift+Enter adds nothing (a
+//! name has no line breaks).
 //!
 //! The box lives in the grid, not in the tile: tiles are drawn again every frame (and move to other places as
 //! the grid reflows), but the box and its text stay, and each frame's tile for the item draws the same box.
@@ -15,11 +15,11 @@ use super::{FileGrid, keys};
 use crate::actions::{BackOrUp, OpenInNewTab, OpenItem, Properties, Rename};
 use crate::components::file_list::{
     Finish, NameIdeas, NextIdea, PreviousIdea, RENAME_CONTEXT, RenameNext, RenamePrevious, Step, Taken,
-    ensure_rename_keys_bound, finish_rename_in, selection_end, step_rename_in, without_line_breaks,
+    ensure_rename_keys_bound, finish_rename_in, next_name_part, pasted_name, refuse_sign, selection_end,
+    step_rename_in, without_line_breaks,
 };
 use crate::kit::prelude::*;
-use crate::kit::take_focus_back;
-use crate::kit::{Textarea, TextareaState};
+use crate::kit::{Paste, Textarea, TextareaState, take_focus_back};
 use crate::{t, theme};
 use std::path::{Path, PathBuf};
 
@@ -31,7 +31,8 @@ pub(super) struct RenameBox {
     pub state: Entity<TextareaState>,
     /// Better names for the item.
     ideas: Entity<NameIdeas>,
-    /// Set once the box has said what it has to say, so leaving it after Enter doesn't say it twice.
+    dir: bool,
+    /// Set once the box is over, so that closing it, which takes the keyboard from it, renames nothing.
     done: bool,
     _subscriptions: [Subscription; 2],
 }
@@ -42,12 +43,16 @@ pub(super) struct RenameView {
     pub path: PathBuf,
     pub state: Entity<TextareaState>,
     ideas: Entity<NameIdeas>,
-    /// Enter (or a click elsewhere) commits, Escape cancels.
+    /// Escape cancels.
     pub on_finish: Handler<Finish>,
     /// Tab goes on to the next tile, Shift+Tab to the one before.
     pub on_step: Handler<Step>,
     /// Down and Up put a better name in the box.
     on_idea: Handler<Step>,
+    /// F2 selects the next part of the name.
+    on_part: Handler<()>,
+    /// Ctrl+V pastes what was copied, made to fit in a name.
+    on_paste: Handler<()>,
 }
 
 impl FileGrid {
@@ -70,7 +75,8 @@ impl FileGrid {
             |this, input, event: &InputEvent, window, cx| match event {
                 // Shift+Enter has added a line break, which no name has: it comes out again, and the box stays.
                 InputEvent::PressEnter { shift: true, .. } => drop_line_breaks(input, window, cx),
-                InputEvent::PressEnter { .. } | InputEvent::Blur => this.finish_rename(Finish::Commit, cx),
+                InputEvent::PressEnter { .. } => this.finish_rename(Finish::Commit, window, cx),
+                InputEvent::Blur => this.finish_rename(Finish::Leave, window, cx),
                 InputEvent::Change => {
                     let typed = input.read(cx).value();
                     if let Some(rename) = &this.rename {
@@ -82,12 +88,13 @@ impl FileGrid {
         );
         let taking = cx.subscribe_in(&ideas, window, |this, _, Taken(name, end), window, cx| {
             this.put_name(name.clone(), *end, window, cx);
-            this.finish_rename(Finish::Commit, cx);
+            this.finish_rename(Finish::Commit, window, cx);
         });
         self.rename = Some(RenameBox {
             path: path.to_path_buf(),
             state: state.clone(),
             ideas,
+            dir,
             done: false,
             _subscriptions: [typing, taking],
         });
@@ -112,16 +119,39 @@ impl FileGrid {
 
     /// Enter or leaving the box renames to what is typed; Escape cancels. Says it once, to the explorer's
     /// rename part ([`finish_rename_in`]), as the list's box does.
-    pub(super) fn finish_rename(&mut self, finish: Finish, cx: &mut Context<Self>) {
+    pub(super) fn finish_rename(&mut self, finish: Finish, window: &Window, cx: &mut Context<Self>) {
         let tab = self.explorer.read(cx).pane_tab_id(self.pane);
-        let busy = self.explorer.read(cx).rename_busy(tab);
+        // Escape closes a box whose rename is still running too: a slow drive isn't waited for.
+        let busy = finish != Finish::Cancel && self.explorer.read(cx).rename_busy(tab);
         let Some(rename) = self.rename.as_mut() else { return };
         if rename.done || busy {
             return;
         }
-        rename.done = true;
+        rename.done = finish != Finish::Commit;
         let typed = rename.state.read(cx).value();
-        finish_rename_in(&self.explorer, tab, finish, &typed, cx);
+        finish_rename_in(&self.explorer, tab, finish, &typed, window, cx);
+    }
+
+    /// Ctrl+V: what was copied is often a title, which has things in it that no name can have.
+    fn paste_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(rename), Some(name)) = (&self.rename, pasted_name(cx)) else {
+            return;
+        };
+        cx.stop_propagation();
+        if name.is_empty() {
+            refuse_sign(window, cx);
+        } else {
+            rename.state.update(cx, |input, cx| input.replace(name, window, cx));
+        }
+    }
+
+    /// F2: selects the next part of the name.
+    fn select_next_part(&mut self, cx: &mut Context<Self>) {
+        let Some(rename) = &self.rename else { return };
+        rename.state.update(cx, |input, cx| {
+            let part = next_name_part(&input.value(), rename.dir, &input.selected_range());
+            input.set_selected_range(part, cx);
+        });
     }
 
     /// Down or Up: puts a better name in the box. Without one the caret goes a line down or up.
@@ -145,13 +175,13 @@ impl FileGrid {
 
     /// Tab or Shift+Tab: renames to what is typed and opens the box on the next or previous tile, in the order the
     /// grid shows. When the rename fails the box stays, with its error (the explorer's rename part).
-    pub(super) fn step_rename(&mut self, step: Step, cx: &mut Context<Self>) {
+    pub(super) fn step_rename(&mut self, step: Step, window: &Window, cx: &mut Context<Self>) {
         let Some(rename) = self.rename.as_ref().filter(|rename| !rename.done) else {
             return;
         };
         let typed = rename.state.read(cx).value().to_string();
         let tab = self.explorer.read(cx).pane_tab_id(self.pane);
-        step_rename_in(&self.explorer, tab, step, &typed, cx);
+        step_rename_in(&self.explorer, tab, step, &typed, window, cx);
     }
 
     /// The box follows `Tab::renaming`: opened on the item it names (once the grid has its tile), closed when the
@@ -183,9 +213,13 @@ impl FileGrid {
             path: rename.path.clone(),
             state: rename.state.clone(),
             ideas: rename.ideas.clone(),
-            on_finish: super::handler(cx, |this, finish: &Finish, _, cx| this.finish_rename(*finish, cx)),
-            on_step: super::handler(cx, |this, step: &Step, _, cx| this.step_rename(*step, cx)),
+            on_finish: super::handler(cx, |this, finish: &Finish, window, cx| {
+                this.finish_rename(*finish, window, cx);
+            }),
+            on_step: super::handler(cx, |this, step: &Step, window, cx| this.step_rename(*step, window, cx)),
             on_idea: super::handler(cx, |this, step: &Step, window, cx| this.step_idea(*step, window, cx)),
+            on_part: super::handler(cx, |this, &(), _, cx| this.select_next_part(cx)),
+            on_paste: super::handler(cx, |this, &(), window, cx| this.paste_name(window, cx)),
         })
     }
 
@@ -215,7 +249,7 @@ fn drop_line_breaks(input: &Entity<TextareaState>, window: &mut Window, cx: &mut
 /// The rename box as it sits in the tile, in place of the name: the input, named, with Escape and the invalid
 /// characters handled.
 pub(super) fn box_element(view: &RenameView, t: &theme::Tokens) -> AnyElement {
-    let (commit, cancel) = (view.on_finish.clone(), view.on_finish.clone());
+    let (cancel, part, paste) = (view.on_finish.clone(), view.on_part.clone(), view.on_paste.clone());
     let (next, previous) = (view.on_step.clone(), view.on_step.clone());
     let (down, up) = (view.on_idea.clone(), view.on_idea.clone());
     div()
@@ -242,15 +276,16 @@ pub(super) fn box_element(view: &RenameView, t: &theme::Tokens) -> AnyElement {
         // Enter is also passed on, and would run the grid's own Enter (open the item under the old name); so is
         // Backspace with nothing to delete, which would go back a folder. The box takes these keys and nothing
         // above it does.
-        .on_action(move |_: &OpenItem, window, cx| commit(&Finish::Commit, window, cx))
+        .on_action(|_: &OpenItem, _, _| {})
         .on_action(|_: &OpenInNewTab, _, _| {})
-        .on_action(|_: &Rename, _, _| {})
+        .on_action(move |_: &Rename, window, cx| part(&(), window, cx))
         .on_action(|_: &Properties, _, _| {})
         .on_action(|_: &BackOrUp, _, _| {})
         .on_action(move |_: &RenameNext, window, cx| next(&Step::Next, window, cx))
         .on_action(move |_: &RenamePrevious, window, cx| previous(&Step::Previous, window, cx))
         .on_action(move |_: &NextIdea, window, cx| down(&Step::Next, window, cx))
         .on_action(move |_: &PreviousIdea, window, cx| up(&Step::Previous, window, cx))
+        .capture_action(move |_: &Paste, window, cx| paste(&(), window, cx))
         .capture_key_down(move |event: &KeyDownEvent, window, cx| {
             let keystroke = &event.keystroke;
             if keystroke.key == "escape" {
@@ -258,11 +293,7 @@ pub(super) fn box_element(view: &RenameView, t: &theme::Tokens) -> AnyElement {
                 cx.stop_propagation();
             } else if keys::refuses_in_name(keystroke) {
                 cx.stop_propagation();
-                window.push_notification(
-                    Notification::error(t!("A name can't contain any of these characters: \\ / : * ? \" < > |"))
-                        .id::<InvalidName>(),
-                    cx,
-                );
+                refuse_sign(window, cx);
             }
         })
         .child(
@@ -275,6 +306,3 @@ pub(super) fn box_element(view: &RenameView, t: &theme::Tokens) -> AnyElement {
         .child(view.ideas.clone())
         .into_any_element()
 }
-
-/// Marks the "invalid name" notification, so a second refusal replaces the first (`id: "invalid-name"`).
-struct InvalidName;

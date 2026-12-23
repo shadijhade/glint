@@ -417,9 +417,31 @@ fn a_folder_whose_name_ends_in_a_space_or_a_dot_is_renamed_itself() {
         assert_eq!(top.names(), ["bar", "foo"]);
         rename("bar", old).unwrap();
         assert_eq!(top.names(), ["foo", old]);
-        assert!(rename(old, "foo").is_err(), "a name that is taken");
+        assert!(
+            matches!(rename(old, "foo"), Err(Error::NameTaken(name)) if name == "foo"),
+            "a name that is taken"
+        );
         assert_eq!(top.names(), ["foo", old]);
     }
+}
+
+/// Windows' copy engine would ask about it in a window of its own. The case of an item's own name can change.
+#[test]
+fn a_rename_to_a_name_that_is_taken_fails_and_asks_nothing() {
+    let top = Named::new("taken", &["Foo", "bar"]);
+    let rename = |from: &str, to: &str| {
+        let op = FileOp::Rename {
+            path: top.0.join(from),
+            name: to.into(),
+        };
+        transfer(0, op, Mover::Glint)
+    };
+    for taken in ["foo", "FOO"] {
+        assert!(matches!(rename("bar", taken), Err(Error::NameTaken(name)) if name == taken));
+    }
+    assert_eq!(top.names(), ["Foo", "bar"]);
+    assert!(rename("Foo", "foo").unwrap().completed);
+    assert_eq!(top.names(), ["bar", "foo"]);
 }
 
 /// The copy engine would delete the folder whose name has no space at its end.

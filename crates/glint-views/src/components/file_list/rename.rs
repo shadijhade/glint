@@ -1,15 +1,18 @@
 //! The box a row shows while it is being renamed, and how a rename box (the list's or the grid's) ends.
 //!
-//! It holds the name with everything but the extension selected, as File Explorer does. Enter (or leaving
-//! the box) asks to rename, Escape cancels, and a character no Windows name can hold is refused with the
-//! hint. Committing is the explorer's rename part: the box only says what was typed ([`finish_in`], [`step_in`]).
+//! It holds the name with everything but the extension selected, as File Explorer does, and F2 selects another part of
+//! it ([`next_part`]). Enter (or leaving the box) asks to rename, Escape cancels, and a character no Windows name can
+//! hold is refused with the hint when it is typed, and changed or left out when it is pasted ([`pasted`]). Committing is
+//! the explorer's rename part: the box only says what was typed ([`finish_in`], [`step_in`]).
 
 use super::FileList;
 use super::rename_ideas::{NameIdeas, NextIdea, PreviousIdea, Taken};
 use crate::explorer::{Explorer, TabId};
 use crate::kit::prelude::*;
-use crate::kit::take_focus_back;
+use crate::kit::{Paste, take_focus_back};
 use crate::{actions, t};
+use glint_model::better_names::fitting;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 actions!(
@@ -64,6 +67,35 @@ pub fn selection_end(name: &str, dir: bool) -> usize {
     glint_model::paths::extension_start(name, dir).unwrap_or(name.len())
 }
 
+/// What F2 in the box selects after `selected`, as in File Explorer: the name without its extension, all of it, and then
+/// the extension alone.
+#[must_use]
+pub fn next_part(name: &str, dir: bool, selected: &Range<usize>) -> Range<usize> {
+    let (end, all) = (selection_end(name, dir), 0..name.len());
+    if *selected == (0..end) {
+        all
+    } else if *selected == all && end + 1 < all.end {
+        end + 1..all.end
+    } else {
+        0..end
+    }
+}
+
+/// The clipboard's text made to fit in a name, or `None` when it does already and the box can paste it as it is. It is
+/// empty when it holds only signs that no name can have.
+pub(crate) fn pasted(cx: &App) -> Option<String> {
+    let text = cx.read_from_clipboard()?.text()?;
+    let refused = |c: char| c.is_control() || INVALID_NAME_CHARS.contains(&c);
+    text.contains(refused).then(|| fitting(text.trim_end()))
+}
+
+/// Says which signs no name can have. A second refusal replaces the first.
+pub(crate) fn refuse_sign(window: &mut Window, cx: &mut App) {
+    struct InvalidName;
+    let words = t!("A name can't contain any of these characters: \\ / : * ? \" < > |");
+    window.push_notification(Notification::error(words).id::<InvalidName>(), cx);
+}
+
 /// The rename box of the row being renamed.
 pub(super) struct RenameBox {
     /// The item being renamed.
@@ -72,7 +104,8 @@ pub(super) struct RenameBox {
     pub state: Entity<InputState>,
     /// Better names for the item.
     ideas: Entity<NameIdeas>,
-    /// Set once the box has said what it has to say, so leaving it after Enter doesn't say it twice.
+    dir: bool,
+    /// Set once the box is over, so that closing it, which takes the keyboard from it, renames nothing.
     pub done: bool,
     _subscriptions: [Subscription; 2],
 }
@@ -80,8 +113,10 @@ pub(super) struct RenameBox {
 /// How a rename box ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Finish {
-    /// Enter, or leaving the box: the item takes the name typed.
+    /// Enter: the item takes the name typed. When it can't, the box stays.
     Commit,
+    /// The person went elsewhere: the item takes the name typed, if it can.
+    Leave,
     /// Escape: the name stays as it was.
     Cancel,
 }
@@ -90,24 +125,54 @@ pub(crate) enum Finish {
 pub(crate) use crate::explorer::RenameStep as Step;
 
 /// Ends `tab`'s rename box as `finish` says, with `typed` as the new name: the explorer's rename part renames (or
-/// tells why it can't) and closes the box (`Tab::renaming`) whatever comes of it. The list's and the grid's boxes
-/// both end here.
-pub(crate) fn finish_in(explorer: &Entity<Explorer>, tab: TabId, finish: Finish, typed: &str, cx: &mut App) {
+/// tells why it can't) and closes the box (`Tab::renaming`). The list's and the grid's boxes both end here.
+pub(crate) fn finish_in(
+    explorer: &Entity<Explorer>,
+    tab: TabId,
+    finish: Finish,
+    typed: &str,
+    window: &Window,
+    cx: &mut App,
+) {
     let name = without_line_breaks(typed);
-    explorer.update(cx, |explorer, cx| match finish {
-        Finish::Commit => explorer.commit_rename_in(tab, &name, cx).detach(),
-        Finish::Cancel => explorer.cancel_rename_in(tab, cx),
-    });
+    match finish {
+        Finish::Commit => {
+            let closed = explorer.update(cx, |explorer, cx| explorer.commit_rename_in(tab, &name, cx));
+            close_if_left(explorer, tab, closed, window, cx);
+        }
+        Finish::Leave => explorer.update(cx, |explorer, cx| explorer.leave_rename_in(tab, &name, cx).detach()),
+        Finish::Cancel => explorer.update(cx, |explorer, cx| explorer.cancel_rename_in(tab, cx)),
+    }
 }
 
 /// Tab or Shift+Tab in `tab`'s rename box: renames to `typed` and opens the box on the next or previous item, as
 /// `step` says. When the rename fails the box stays, with its error (the explorer's rename part). The list's and the
 /// grid's boxes both step here.
-pub(crate) fn step_in(explorer: &Entity<Explorer>, tab: TabId, step: Step, typed: &str, cx: &mut App) {
+pub(crate) fn step_in(explorer: &Entity<Explorer>, tab: TabId, step: Step, typed: &str, window: &Window, cx: &mut App) {
     let name = without_line_breaks(typed);
-    explorer.update(cx, |explorer, cx| {
-        explorer.step_rename_in(tab, &name, step, cx).detach();
-    });
+    let moved = explorer.update(cx, |explorer, cx| explorer.step_rename_in(tab, &name, step, cx));
+    close_if_left(explorer, tab, moved, window, cx);
+}
+
+/// Closes `tab`'s rename box, which has the keyboard now, when its rename fails (`done` answers false) and the person has
+/// gone elsewhere in the window meanwhile, as they can while a slow drive is asked.
+fn close_if_left(explorer: &Entity<Explorer>, tab: TabId, done: Task<bool>, window: &Window, cx: &mut App) {
+    let renaming = move |explorer: &Explorer| explorer.tab(tab).and_then(|tab| tab.renaming.clone());
+    let (explorer, focus) = (explorer.clone(), window.focused(cx));
+    let item = renaming(explorer.read(cx));
+    window
+        .spawn(cx, async move |cx| {
+            if done.await {
+                return;
+            }
+            cx.update(|window, cx| {
+                if window.focused(cx) != focus && renaming(explorer.read(cx)) == item {
+                    explorer.update(cx, |explorer, cx| explorer.cancel_rename_in(tab, cx));
+                }
+            })
+            .ok();
+        })
+        .detach();
 }
 
 /// `text` less its line breaks: pasted text can hold them, and no name does.
@@ -131,25 +196,31 @@ impl FileList {
         let tab = self.explorer.read(cx).pane_tab_id(self.pane);
         let ideas = cx.new(|cx| NameIdeas::new(&self.explorer, tab, path, (name, dir), cx));
         let subscriptions = [
-            cx.subscribe_in(&state, window, |this, state, event: &InputEvent, _, cx| match event {
-                InputEvent::PressEnter { .. } | InputEvent::Blur => this.finish_rename(Finish::Commit, cx),
-                InputEvent::Change => {
-                    let typed = state.read(cx).value();
-                    if let Some(rename) = &this.rename {
-                        rename.ideas.update(cx, |ideas, cx| ideas.heard(&typed, cx));
+            cx.subscribe_in(
+                &state,
+                window,
+                |this, state, event: &InputEvent, window, cx| match event {
+                    InputEvent::PressEnter { .. } => this.finish_rename(Finish::Commit, window, cx),
+                    InputEvent::Blur => this.finish_rename(Finish::Leave, window, cx),
+                    InputEvent::Change => {
+                        let typed = state.read(cx).value();
+                        if let Some(rename) = &this.rename {
+                            rename.ideas.update(cx, |ideas, cx| ideas.heard(&typed, cx));
+                        }
                     }
-                }
-                InputEvent::Focus => {}
-            }),
+                    InputEvent::Focus => {}
+                },
+            ),
             cx.subscribe_in(&ideas, window, |this, _, Taken(name, end), window, cx| {
                 this.put_name(name.clone(), *end, window, cx);
-                this.finish_rename(Finish::Commit, cx);
+                this.finish_rename(Finish::Commit, window, cx);
             }),
         ];
         self.rename = Some(RenameBox {
             path: path.to_path_buf(),
             state: state.clone(),
             ideas,
+            dir,
             done: false,
             _subscriptions: subscriptions,
         });
@@ -172,18 +243,40 @@ impl FileList {
         take_focus_back(&self.focus, &rename.state, window, cx);
     }
 
-    /// Enter or leaving the box renames to what is typed; Escape cancels. Says it once, to the explorer's rename
-    /// part ([`finish_in`]).
-    pub(super) fn finish_rename(&mut self, finish: Finish, cx: &mut Context<Self>) {
+    /// Enter or leaving the box renames to what is typed; Escape cancels ([`finish_in`]).
+    pub(super) fn finish_rename(&mut self, finish: Finish, window: &Window, cx: &mut Context<Self>) {
         let tab = self.explorer.read(cx).pane_tab_id(self.pane);
-        let busy = self.explorer.read(cx).rename_busy(tab);
+        // Escape closes a box whose rename is still running too: a slow drive isn't waited for.
+        let busy = finish != Finish::Cancel && self.explorer.read(cx).rename_busy(tab);
         let Some(rename) = self.rename.as_mut() else { return };
         if rename.done || busy {
             return;
         }
-        rename.done = true;
+        rename.done = finish != Finish::Commit;
         let typed = rename.state.read(cx).value();
-        finish_in(&self.explorer, tab, finish, &typed, cx);
+        finish_in(&self.explorer, tab, finish, &typed, window, cx);
+    }
+
+    /// Ctrl+V: what was copied is often a title, which has things in it that no name can have ([`pasted`]).
+    fn paste_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(rename), Some(name)) = (&self.rename, pasted(cx)) else {
+            return;
+        };
+        cx.stop_propagation();
+        if name.is_empty() {
+            refuse_sign(window, cx);
+        } else {
+            rename.state.update(cx, |input, cx| input.replace(name, window, cx));
+        }
+    }
+
+    /// F2: selects the next part of the name ([`next_part`]).
+    fn select_next_part(&mut self, cx: &mut Context<Self>) {
+        let Some(rename) = &self.rename else { return };
+        rename.state.update(cx, |input, cx| {
+            let part = next_part(&input.value(), rename.dir, &input.selected_range());
+            input.set_selected_range(part, cx);
+        });
     }
 
     /// Down or Up: puts a better name in the box.
@@ -207,13 +300,13 @@ impl FileList {
 
     /// Tab or Shift+Tab: renames to what is typed and opens the box on the next or previous row, in the order the
     /// list shows. When the rename fails the box stays, with its error (the explorer's rename part).
-    pub(super) fn step_rename(&mut self, step: Step, cx: &mut Context<Self>) {
+    pub(super) fn step_rename(&mut self, step: Step, window: &Window, cx: &mut Context<Self>) {
         let Some(rename) = self.rename.as_ref().filter(|rename| !rename.done) else {
             return;
         };
         let typed = rename.state.read(cx).value().to_string();
         let tab = self.explorer.read(cx).pane_tab_id(self.pane);
-        step_in(&self.explorer, tab, step, &typed, cx);
+        step_in(&self.explorer, tab, step, &typed, window, cx);
     }
 
     /// The rename box as it sits in the row: the input, named, with Escape and the invalid characters handled.
@@ -230,19 +323,20 @@ impl FileList {
             // Enter in a single-line input is also passed on, and would run the list's own Enter (open the
             // item under the old name); so is Backspace with nothing to delete, which would go back a folder.
             // The box takes these keys and nothing above it does.
-            .on_action(cx.listener(|this, _: &actions::OpenItem, _, cx| this.finish_rename(Finish::Commit, cx)))
+            .on_action(cx.listener(|_, _: &actions::OpenItem, _, _| {}))
             .on_action(cx.listener(|_, _: &actions::OpenInNewTab, _, _| {}))
-            .on_action(cx.listener(|_, _: &actions::Rename, _, _| {}))
+            .on_action(cx.listener(|this, _: &actions::Rename, _, cx| this.select_next_part(cx)))
             .on_action(cx.listener(|_, _: &actions::Properties, _, _| {}))
             .on_action(cx.listener(|_, _: &actions::BackOrUp, _, _| {}))
-            .on_action(cx.listener(|this, _: &RenameNext, _, cx| this.step_rename(Step::Next, cx)))
-            .on_action(cx.listener(|this, _: &RenamePrevious, _, cx| this.step_rename(Step::Previous, cx)))
+            .on_action(cx.listener(|this, _: &RenameNext, window, cx| this.step_rename(Step::Next, window, cx)))
+            .on_action(cx.listener(|this, _: &RenamePrevious, window, cx| this.step_rename(Step::Previous, window, cx)))
             .on_action(cx.listener(|this, _: &NextIdea, window, cx| this.step_idea(Step::Next, window, cx)))
             .on_action(cx.listener(|this, _: &PreviousIdea, window, cx| this.step_idea(Step::Previous, window, cx)))
+            .capture_action(cx.listener(|this, _: &Paste, window, cx| this.paste_name(window, cx)))
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 let key = event.keystroke.key.as_str();
                 if key == "escape" {
-                    this.finish_rename(Finish::Cancel, cx);
+                    this.finish_rename(Finish::Cancel, window, cx);
                     cx.stop_propagation();
                     return;
                 }
@@ -253,11 +347,7 @@ impl FileList {
                     && !event.keystroke.modifiers.control
                 {
                     cx.stop_propagation();
-                    window.push_notification(
-                        Notification::error(t!("A name can't contain any of these characters: \\ / : * ? \" < > |"))
-                            .id::<InvalidName>(),
-                        cx,
-                    );
+                    refuse_sign(window, cx);
                 }
             }))
             .child(
@@ -270,9 +360,6 @@ impl FileList {
             .into_any_element()
     }
 }
-
-/// Marks the "invalid name" notification, so a second refusal replaces the first (`id: "invalid-name"`).
-struct InvalidName;
 
 #[cfg(test)]
 mod tests {
@@ -288,6 +375,24 @@ mod tests {
         assert_eq!(selection_end("v1.2 folder", true), "v1.2 folder".len());
         assert_eq!(selection_end("Makefile", false), 8);
         assert_eq!(selection_end(".gitignore", false), 10);
+    }
+
+    #[test]
+    fn f2_goes_from_the_name_to_all_of_it_to_its_extension() {
+        let steps = |name: &str, dir: bool| {
+            let mut part = 0..selection_end(name, dir);
+            [(); 4].map(|()| {
+                let selected = name.cut(part.clone()).to_owned();
+                part = next_part(name, dir, &part);
+                selected
+            })
+        };
+        assert_eq!(steps("report.pdf", false), ["report", "report.pdf", "pdf", "report"]);
+        assert_eq!(steps("Makefile", false), ["Makefile"; 4]);
+        assert_eq!(steps("v1.2 folder", true), ["v1.2 folder"; 4]);
+        assert_eq!(steps(".gitignore", false), [".gitignore"; 4]);
+        // From a selection of the person's own.
+        assert_eq!(next_part("report.pdf", false, &(2..4)), 0..6);
     }
 
     #[test]

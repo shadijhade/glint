@@ -1691,20 +1691,31 @@ fn renaming_to_nothing_the_same_name_or_a_bad_one_renames_nothing(cx: &mut TestA
     for typed in ["", "  ", "one.txt", "one.txt . ", "a/b", "what?"] {
         h.run(cx, |e, cx| e.begin_rename(Some(Path::new("C:\\a\\one.txt")), cx));
         assert_eq!(h.renaming(cx).as_deref(), Some(Path::new("C:\\a\\one.txt")));
-        let renamed = h.task(cx, |e, cx| e.commit_rename(typed, cx));
-        assert!(!renamed, "{typed:?}");
-        assert_eq!(h.renaming(cx), None, "the box closes whatever comes of it");
+        let closed = h.task(cx, |e, cx| e.commit_rename(typed, cx));
+        assert_eq!(closed, h.renaming(cx).is_none(), "{typed:?}");
+        assert_eq!(
+            closed,
+            !typed.contains(['/', '?']),
+            "a bad name stays in the box: {typed:?}"
+        );
     }
     assert_eq!(h.said(), [OpNotice::InvalidName, OpNotice::InvalidName]);
     assert_eq!(h.disk.ops(), []);
-    // A name that's taken is Windows' to refuse, and is told.
+    // A name that's taken is the engine's to refuse, and is told. The box stays for another one.
     h.run(cx, |e, cx| e.begin_rename(Some(Path::new("C:\\a\\one.txt")), cx));
     assert!(!h.task(cx, |e, cx| e.commit_rename("two.txt", cx)));
+    assert_eq!(h.renaming(cx).as_deref(), Some(Path::new("C:\\a\\one.txt")));
     assert!(h.said().iter().any(|n| matches!(
         n,
         OpNotice::Failed { what: Failing::Rename { name }, .. } if name == "one.txt"
     )));
     assert!(h.disk.exists("C:\\a\\one.txt"));
+    // Leaving the box closes it, with a bad name in it as well.
+    for typed in ["two.txt", "a/b"] {
+        h.run(cx, |e, cx| e.begin_rename(Some(Path::new("C:\\a\\one.txt")), cx));
+        assert!(!h.task(cx, |e, cx| e.leave_rename_in(e.active_tab_id(), typed, cx)));
+        assert_eq!(h.renaming(cx), None);
+    }
     // With no box open there is nothing to commit.
     assert!(!h.task(cx, |e, cx| e.commit_rename("x.txt", cx)));
 }
@@ -1720,7 +1731,7 @@ fn a_folder_whose_name_ends_in_a_space_or_a_dot_is_renamed_only_to_another_name(
     for (name, new) in [("foo ", "space"), ("foo.", "dot")] {
         let path = Path::new("C:\\b").join(name);
         h.run(cx, |e, cx| e.begin_rename(Some(&path), cx));
-        assert!(!h.task(cx, |e, cx| e.commit_rename(name, cx)));
+        assert!(h.task(cx, |e, cx| e.commit_rename(name, cx)));
         assert_eq!(h.renaming(cx), None);
         assert_eq!(h.disk.ops().len(), usize::from(name == "foo."), "nothing to rename");
         h.run(cx, |e, cx| e.begin_rename(Some(&path), cx));
@@ -1909,6 +1920,27 @@ fn escape_while_a_tab_rename_runs_leaves_the_box_closed(cx: &mut TestAppContext)
     cx.run_until_parked();
     assert!(h.disk.exists("C:\\a\\uno.txt"));
     assert_eq!(h.renaming(cx), None);
+}
+
+#[gpui_kit::test]
+fn a_rename_that_ends_leaves_a_box_opened_since_as_it_is(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    let two = Path::new("C:\\a\\two.txt");
+    // One that works, and one whose name is taken.
+    for (from, to) in [("one.txt", "uno.txt"), ("uno.txt", "sub")] {
+        let from = Path::new("C:\\a").join(from);
+        h.run(cx, |e, cx| e.begin_rename(Some(&from), cx));
+        let running = h.explorer.update(cx, |e, cx| e.commit_rename(to, cx));
+        h.explorer.update(cx, |e, cx| e.begin_rename(Some(two), cx));
+        assert!(!h.read(cx, |e| e.rename_busy(e.active_tab_id())));
+        cx.foreground_executor().block_test(running);
+        cx.run_until_parked();
+        assert_eq!(h.renaming(cx).as_deref(), Some(two), "after {to}");
+        h.run(cx, Explorer::cancel_rename);
+    }
+    assert!(h.disk.exists("C:\\a\\uno.txt"));
 }
 
 #[gpui_kit::test]

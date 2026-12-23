@@ -7198,13 +7198,6 @@ msgstr "Cargando…"
 
 #: crates/glint-views/src/components/file_grid/rename.rs
 #: crates/glint-views/src/components/file_list/rename.rs
-#: crates/glint-views/src/notices.rs
-msgid "A name can't contain any of these characters: \\ / : * ? \" < > |"
-msgstr ""
-"Un nombre no puede contener ninguno de estos caracteres: \\ / : * ? \" < > |"
-
-#: crates/glint-views/src/components/file_grid/rename.rs
-#: crates/glint-views/src/components/file_list/rename.rs
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-views/src/dialogs/batch_rename/dialog/rows.rs
 msgid "New name"
@@ -7429,6 +7422,12 @@ msgstr "{verb} → {name}"
 #: crates/glint-views/src/components/file_list/lego.rs
 msgid "Getting ready to combine"
 msgstr "Preparando para combinar"
+
+#: crates/glint-views/src/components/file_list/rename.rs
+#: crates/glint-views/src/notices.rs
+msgid "A name can't contain any of these characters: \\ / : * ? \" < > |"
+msgstr ""
+"Un nombre no puede contener ninguno de estos caracteres: \\ / : * ? \" < > |"
 
 #. the name of the list, which a screen reader says when it comes up beside the box in which a file is renamed. In it are names that may suit the file better than the one it has
 #: crates/glint-views/src/components/file_list/rename_ideas.rs

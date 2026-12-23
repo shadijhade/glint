@@ -178,6 +178,9 @@ pub enum Error {
     /// The names of these items are taken where they go back to, and they are still in the Recycle Bin.
     #[error("{}", said(english!("“{name}” is there already."), &[("name", &first_name(.0))]))]
     Taken(Vec<Back>),
+    /// Another item in the folder has the name that one was to be renamed to.
+    #[error("{}", said(english!("“{name}” is there already."), &[("name", .0.as_str())]))]
+    NameTaken(String),
     /// An operation on several items stopped after some were done. What was done is kept.
     #[error("{error}")]
     Incomplete {

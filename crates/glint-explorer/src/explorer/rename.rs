@@ -1,14 +1,16 @@
 //! Rename.
 //!
 //! The file list shows the rename box while [`Tab::renaming`](super::Tab::renaming) is `Some`. F2 sets it
-//! ([`Explorer::begin_rename`]); the box asks to commit what was typed (`Explorer::commit_rename`) or to
-//! cancel (`Explorer::cancel_rename`), and both clear it. New items start renaming the same way.
+//! ([`Explorer::begin_rename`]), and new items start renaming the same way. Enter and Tab in the box ask to rename the
+//! item to what was typed ([`Explorer::commit_rename_in`], [`Explorer::step_rename_in`]), which clears it when the item
+//! has its new name: a name that can't be stays in the box. Leaving the box ([`Explorer::leave_rename_in`]) and Escape
+//! ([`Explorer::cancel_rename_in`]) clear it whatever comes of the rename.
 
 use super::model::{Explorer, Seen};
 use super::nav::same_item;
 use super::ops::{notify_failed, run_op, sharing};
 use super::ops_types::{Failing, FileOp, OpNotice, RenameStep};
-use super::tab::Selection;
+use super::tab::{Selection, Tab};
 use super::types::{ExplorerEvent, TabId};
 use glint_model::better_names::{Idea, Told, ideas, today};
 use glint_model::entries::{FileEntry, RawEntry, is_archived, is_closed, is_online_only, is_recycled, with_details};
@@ -37,9 +39,9 @@ pub(super) fn clean_name(name: &str) -> Option<Result<&str, ()>> {
 
 /// What follows a rename.
 enum AfterRename {
-    /// Nothing: Enter closed the box.
+    /// Nothing: the box is closed already.
     Nothing,
-    /// A Tab rename: the box opens on the next item (`Some`), or closes (`None`).
+    /// The box opens on the next item (`Some`), or closes (`None`). When the rename fails it stays as it is.
     Step(Option<PathBuf>),
 }
 
@@ -48,6 +50,7 @@ impl Explorer {
     fn start_renaming(&mut self, tab: TabId, path: &Path, cx: &mut Context<Self>) {
         self.update_tab(tab, |t| {
             t.renaming = Some(path.to_path_buf());
+            t.rename_busy = false;
             t.selection = Selection::of([path]);
             t.selection.anchor = Some(path.to_path_buf());
             t.selection.focus = Some(path.to_path_buf());
@@ -61,7 +64,10 @@ impl Explorer {
     pub(super) fn rename_made(&mut self, tab: TabId, made: &Path, cx: &mut Context<Self>) {
         let focus = self.tabs.get(&tab).and_then(|t| t.selection.focus.clone());
         if focus.as_deref().is_some_and(|focus| same_item(focus, made)) {
-            self.update_tab(tab, |t| t.renaming = focus);
+            self.update_tab(tab, |t| {
+                t.renaming = focus;
+                t.rename_busy = false;
+            });
             self.tab_changed(tab, cx);
         }
     }
@@ -196,7 +202,7 @@ impl Explorer {
         if self.tabs.get(&tab).is_none_or(|t| t.renaming.is_none()) {
             return;
         }
-        // A Tab rename still running is called off too: it won't open the box on the next item.
+        // A rename still running is called off too: when it was Tab's, the box doesn't open on the next item.
         self.update_tab(tab, |t| {
             t.renaming = None;
             t.rename_busy = false;
@@ -204,8 +210,7 @@ impl Explorer {
         self.tab_changed(tab, cx);
     }
 
-    /// Enter in the rename box: renames the item being renamed to `name` and selects it under its new name. The active
-    /// tab's. Resolves whether the item was renamed.
+    /// [`Explorer::commit_rename_in`] in the active tab.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     #[cfg(test)]
     pub fn commit_rename(&mut self, name: &str, cx: &mut Context<Self>) -> Task<bool> {
@@ -213,10 +218,18 @@ impl Explorer {
         self.commit_rename_in(id, name, cx)
     }
 
-    /// `Explorer::commit_rename` for a tab. The box closes whatever comes of it; nothing is renamed when the
-    /// name is empty or unchanged, a name Windows can't have is told, a failure is told.
+    /// Enter in the tab's rename box: renames the item to `name`, selects it under its new name and closes the box. A
+    /// rename that fails (a name Windows refuses, one that is taken) is told and leaves the box where it is, with
+    /// what was typed in it. An empty or unchanged name only closes it. Resolves whether the box closed.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn commit_rename_in(&mut self, tab: TabId, name: &str, cx: &mut Context<Self>) -> Task<bool> {
+        self.rename_and_open(tab, name, |_, _| None, cx)
+    }
+
+    /// The person left the tab's rename box, which closes: renames the item to `name` as Enter does, but the box is gone
+    /// whatever comes of it. Resolves whether the item was renamed.
+    #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
+    pub fn leave_rename_in(&mut self, tab: TabId, name: &str, cx: &mut Context<Self>) -> Task<bool> {
         if self.rename_busy(tab) {
             return Task::ready(false);
         }
@@ -227,48 +240,65 @@ impl Explorer {
         self.rename_to(tab, &renaming, name, AfterRename::Nothing, cx)
     }
 
-    /// Whether a rename started with Tab is still being done in the tab (the box has nothing more to say).
+    /// Whether a rename started with Enter or Tab is still being done in the tab (the box has nothing more to say).
     #[must_use]
     pub fn rename_busy(&self, tab: TabId) -> bool {
         self.tabs.get(&tab).is_some_and(|t| t.rename_busy)
     }
 
     /// Tab or Shift+Tab in the rename box: renames the item to `name` as Enter does, then opens the box on the next or
-    /// previous item, as `step` says, in the order the list shows, sorted, grouped and filtered. A rename that
-    /// fails (a name Windows refuses, one that is taken) is told and leaves the box where it is, with what was
-    /// typed in it: it doesn't move on. Nothing to rename (an empty or unchanged name) moves on. At the last (or
-    /// first) item the box closes. Resolves whether it renamed or moved on.
+    /// previous item, as `step` says, in the order the list shows, sorted, grouped and filtered. An empty or unchanged
+    /// name moves on as well. At the last (or first) item the box closes. Resolves whether it renamed or moved on.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn step_rename_in(&mut self, tab: TabId, name: &str, step: RenameStep, cx: &mut Context<Self>) -> Task<bool> {
+        let next = |t: &Tab, renaming: &Path| {
+            let at = t.rows.position_of(renaming)?;
+            let next = match step {
+                RenameStep::Next => at.checked_add(1),
+                RenameStep::Previous => at.checked_sub(1),
+            };
+            Some(t.rows.get(next?)?.path.clone())
+        };
+        self.rename_and_open(tab, name, next, cx)
+    }
+
+    /// Renames the item in the tab's box to `name`, then opens the box on the item that `next` finds, or closes it.
+    fn rename_and_open(
+        &mut self,
+        tab: TabId,
+        name: &str,
+        next: impl FnOnce(&Tab, &Path) -> Option<PathBuf>,
+        cx: &mut Context<Self>,
+    ) -> Task<bool> {
         let Some(t) = self.tabs.get(&tab).filter(|t| !t.rename_busy) else {
             return Task::ready(false);
         };
         let Some(renaming) = t.renaming.clone() else {
             return Task::ready(false);
         };
-        let next = t
-            .rows
-            .position_of(&renaming)
-            .and_then(|at| match step {
-                RenameStep::Next => at.checked_add(1),
-                RenameStep::Previous => at.checked_sub(1),
-            })
-            .and_then(|at| t.rows.get(at))
-            .map(|e| e.path.clone());
+        let next = next(t, &renaming);
         self.update_tab(tab, |t| t.rename_busy = true);
         self.rename_to(tab, &renaming, name, AfterRename::Step(next), cx)
     }
 
-    /// Opens the box on `next` (when it is still shown), or closes it, once a Tab rename is over. Escape pressed
-    /// meanwhile ([`Explorer::cancel_rename_in`]) has called it off: the box stays closed then.
-    fn finish_step(&mut self, tab: TabId, next: Option<PathBuf>, cx: &mut Context<Self>) {
-        let Some(t) = self.tabs.get(&tab) else { return };
-        if !t.rename_busy {
+    /// The rename of the item at `renamed` is over, and its box can be used again. Answers whether that is still open: a
+    /// slow drive leaves the time to close it with Escape or to open it on another item.
+    fn rename_ended(&mut self, tab: TabId, renamed: &Path) -> bool {
+        let open = |t: &Tab| t.rename_busy && t.renaming.as_deref() == Some(renamed);
+        let is_open = self.tabs.get(&tab).is_some_and(open);
+        if is_open {
+            self.update_tab(tab, |t| t.rename_busy = false);
+        }
+        is_open
+    }
+
+    /// Opens the box on `next` (when it is still shown), or closes it, once the rename of the item at `renamed` is over.
+    fn finish_step(&mut self, tab: TabId, renamed: &Path, next: Option<PathBuf>, cx: &mut Context<Self>) {
+        if !self.rename_ended(tab, renamed) {
             return;
         }
-        let next = next.filter(|n| t.rows.position_of(n).is_some());
-        self.update_tab(tab, |t| t.rename_busy = false);
-        if let Some(next) = next {
+        let is_shown = |path: &PathBuf| self.tabs.get(&tab).is_some_and(|t| t.rows.position_of(path).is_some());
+        if let Some(next) = next.filter(is_shown) {
             self.start_renaming(tab, &next, cx);
         } else {
             self.update_tab(tab, |t| t.renaming = None);
@@ -276,8 +306,7 @@ impl Explorer {
         }
     }
 
-    /// Renames the item at `renaming` to what was typed. With `then` (a Tab rename) the box stays open when it
-    /// fails, and moves to the `Some` item (or closes) when it worked or had nothing to do.
+    /// Renames the item at `renaming` to what was typed, and does what `then` says.
     fn rename_to(
         &mut self,
         tab: TabId,
@@ -296,7 +325,7 @@ impl Explorer {
             }
             return Task::ready(false);
         };
-        // A Tab rename that can't happen leaves the box as it is, to be fixed or escaped.
+        // A rename that can't happen leaves the box as it is, to be fixed or escaped.
         let refused = |this: &mut Self| {
             if matches!(then, AfterRename::Step(_)) {
                 this.update_tab(tab, |t| t.rename_busy = false);
@@ -323,11 +352,11 @@ impl Explorer {
                 cx.emit(ExplorerEvent::Operation(OpNotice::InvalidName));
                 return refused(self);
             }
-            // Nothing to rename to (empty, or the name it has): a Tab goes on to the next item.
+            // Nothing to rename to (empty, or the name it has): the box is done with this item.
             _ => {
                 return match then {
                     AfterRename::Step(next) => {
-                        self.finish_step(tab, next, cx);
+                        self.finish_step(tab, renaming, next, cx);
                         Task::ready(true)
                     }
                     AfterRename::Nothing => Task::ready(false),
@@ -344,8 +373,8 @@ impl Explorer {
         entries.iter().find(|e| e.path.as_os_str() == path.as_os_str()).cloned()
     }
 
-    /// Renames `entry` to `trimmed` on disk, then shows the new name and, for a Tab rename, moves on. Answers
-    /// whether it was renamed.
+    /// Renames `entry` to `trimmed` on disk, then shows the new name and does what `then` says. Answers whether it was
+    /// renamed.
     fn rename_entry(
         tab: TabId,
         entry: FileEntry,
@@ -361,8 +390,7 @@ impl Explorer {
             };
             let failed = |this: &gpui_kit::WeakEntity<Self>, cx: &mut gpui_kit::AsyncApp| {
                 if matches!(then, AfterRename::Step(_)) {
-                    this.update(cx, |this, _| this.update_tab(tab, |t| t.rename_busy = false))
-                        .ok();
+                    this.update(cx, |this, _| this.rename_ended(tab, &entry.path)).ok();
                 }
                 false
             };
@@ -391,7 +419,8 @@ impl Explorer {
                         navigation.await;
                     }
                     if let AfterRename::Step(next) = then {
-                        this.update(cx, |this, cx| this.finish_step(tab, next, cx)).ok();
+                        this.update(cx, |this, cx| this.finish_step(tab, &entry.path, next, cx))
+                            .ok();
                     }
                     true
                 }

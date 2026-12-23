@@ -432,7 +432,7 @@ pub struct Tab {
     pub selection: Selection,
     /// The item being renamed (`rename.rs` sets it; navigating to another folder clears it).
     pub renaming: Option<PathBuf>,
-    /// A rename started with Tab is being done (the box stays open until it is known whether it worked).
+    /// A rename started with Enter or Tab is being done (the box stays open until it is known whether it worked).
     pub rename_busy: bool,
     /// How its items are shown now: a list, a grid of thumbnails, or columns of folders.
     pub view: ViewMode,
