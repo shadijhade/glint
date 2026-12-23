@@ -30,6 +30,16 @@ impl Env {
         testing::bounds_of(&mut self.visual, id)
     }
 
+    /// Another program leaves these files in the folder.
+    fn leave(&mut self, names: &[&'static str]) {
+        let folder = self.folder.clone();
+        let files = names.iter().map(|name| file(&folder, name, 10, 1)).collect();
+        self.disk.folder(&folder, files);
+        self.explorer
+            .update(&mut self.visual, |e, cx| e.reload_folder(&folder, cx));
+        self.settle();
+    }
+
     /// Presses a key in Quick Look, and says which item is in it then; none once it is closed.
     fn after(&mut self, key: &str) -> Option<String> {
         self.press(key);
@@ -671,7 +681,7 @@ fn delete_sends_the_item_to_the_recycle_bin_and_goes_on_to_the_next(cx: &mut Tes
     let _guard = testing::lock();
     let mut env = setup(cx);
     env.look_in(&["a.txt", "b.txt", "c.txt"], "b.txt");
-    let all = ["b.txt", "a.txt", "c.txt"].map(|name| env.path(name));
+    let all = ["b.txt", "c.txt", "a.txt"].map(|name| env.path(name));
     env.explorer.update(&mut env.visual, |e, cx| {
         e.set_selection(&all, None, Some(Path::new(&all[0])), cx);
     });
@@ -711,10 +721,11 @@ fn a_press_of_delete_is_for_the_item_on_screen_alone(cx: &mut TestAppContext) {
     env.visual.update(|window, cx| window.key_down("delete", true, cx));
     env.settle();
     assert_eq!(env.looked_at().as_deref(), Some("b.bmp"), "the key is still held");
-    // While Windows is at work a second press has nothing to add.
+    // While Windows is at work a second press has nothing to add, and there is nothing to take back yet.
     let working = env.disk.hold_ops();
-    env.press("delete");
-    env.press("delete");
+    for key in ["delete", "delete", "ctrl-z"] {
+        env.press(key);
+    }
     drop(working);
     env.settle();
     assert_eq!(env.looked_at().as_deref(), Some("c.bmp"));
@@ -757,6 +768,11 @@ fn quick_look_goes_on_when_the_folder_is_read_again_during_a_deletion(cx: &mut T
     let _guard = testing::lock();
     let mut env = setup(cx);
     env.look_in(&["a.txt", "b.txt", "c.txt"], "a.txt");
+    // Not the one after it is selected too, but the last.
+    let both = ["a.txt", "c.txt"].map(|name| env.path(name));
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.set_selection(&both, None, Some(Path::new(&both[0])), cx);
+    });
     let reading = env.disk.hold(&env.folder);
     env.press("delete");
     assert_eq!(env.disk.bin_names(), ["a.txt"]);
@@ -782,6 +798,64 @@ fn delete_goes_on_among_the_results_of_a_search(cx: &mut TestAppContext) {
     assert_eq!(env.after("delete").as_deref(), Some("c.txt"));
 }
 
+/// Windows can take its time. Whoever goes on meanwhile stays where they went.
+#[gpui_kit::test]
+fn quick_look_isnt_taken_back_from_the_item_gone_on_to(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let while_at_work = |env: &mut Env, keys: &[&str]| {
+        let working = env.disk.hold_ops();
+        for key in keys {
+            env.after(key);
+        }
+        drop(working);
+        env.stands_at()
+    };
+    let place = |name: &str, position: &str| (name.to_owned(), position.to_owned());
+    env.look_in(&["a.txt", "b.txt", "c.txt", "d.txt"], "a.txt");
+    assert_eq!(
+        while_at_work(&mut env, &["delete", "right", "right"]),
+        place("c.txt", "2 of 3")
+    );
+    assert_eq!(while_at_work(&mut env, &["ctrl-z", "left"]), place("b.txt", "2 of 4"));
+    // Among the results of a search too.
+    env.press("escape");
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.run_find("txt", &Wider::default(), cx).detach();
+    });
+    env.select("a.txt");
+    env.look();
+    assert_eq!(
+        while_at_work(&mut env, &["delete", "right", "right"]),
+        place("c.txt", "2 of 3")
+    );
+}
+
+/// It goes on by itself after its own Delete alone. When another program takes the item away, the box closes.
+#[gpui_kit::test]
+fn quick_look_closes_when_its_item_goes_by_itself(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.look_in(&["a.txt", "b.txt", "c.txt"], "a.txt");
+    assert_eq!(env.after("delete").as_deref(), Some("b.txt"));
+    assert_eq!(env.after("right").as_deref(), Some("c.txt"));
+    env.leave(&["b.txt"]);
+    assert_eq!(env.looked_at(), None);
+}
+
+/// Shift+Delete deletes for good in the list, and never here. On a button of the header the keys aren't the box's.
+#[gpui_kit::test]
+fn the_item_is_changed_by_the_boxs_own_keys_alone(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.look_in(&["a.txt", "b.txt", "c.txt"], "a.txt");
+    env.press("delete");
+    for key in ["shift-delete", "ctrl-delete", "ctrl-shift-z", "tab", "delete", "ctrl-z"] {
+        assert_eq!(env.after(key).as_deref(), Some("b.txt"), "{key}");
+    }
+    assert_eq!(env.disk.bin_names(), ["a.txt"]);
+}
+
 /// Ctrl+Z goes back through what was done in the box and no further: what was deleted before it opened may be long
 /// forgotten.
 #[gpui_kit::test]
@@ -802,6 +876,18 @@ fn ctrl_z_brings_back_what_was_deleted_in_quick_look_and_shows_it(cx: &mut TestA
     env.press("ctrl-z");
     assert_eq!(env.stands_at(), place("b.txt", "1 of 3"));
     assert_eq!(env.disk.bin_names(), ["a.txt"]);
+}
+
+#[gpui_kit::test]
+fn an_item_that_couldnt_be_brought_back_isnt_waited_for(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.look_in(&["a.txt", "b.txt"], "a.txt");
+    env.after("delete");
+    env.disk.fail_next("The file is in use");
+    assert_eq!(env.after("ctrl-z").as_deref(), Some("b.txt"));
+    env.leave(&["a.txt", "b.txt"]);
+    assert_eq!(env.looked_at().as_deref(), Some("b.txt"), "that is another file");
 }
 
 /// There Delete in the list deletes for good, after a question. In Quick Look the key only ever moves things to where these

@@ -2,8 +2,9 @@
 //! go through the list underneath; Enter opens the item, and Space or Escape closes it. Held, Space shows the item only
 //! until it is let go of.
 //!
-//! A folder is sorted from here too. Delete sends the item to the Recycle Bin and goes on to the next one, Alt and a digit
-//! label it, and Ctrl+Z takes back the last thing done here and shows its item again.
+//! A folder can be cleared out from here too. Delete sends the item to the Recycle Bin and goes on to the next one, Alt
+//! and a digit label it, and Ctrl+Z takes back the last thing done here and shows its item again. One deleted from a
+//! search's results is back in its folder then, but not in the results, so it isn't shown.
 //!
 //! The box it is in, and its keys, are [`Look`]'s, holding the same previewer the pane would show for the item.
 //!
@@ -12,7 +13,8 @@
 
 use super::frame::{EntryView, Position};
 use super::look::{Look, LookEvent, Step};
-use crate::explorer::{self, Deleting, Explorer, Tab, UndoId};
+use crate::explorer::tags::{self, TagsChanged};
+use crate::explorer::{self, Deleting, Explorer, ExplorerEvent, OpNotice, Tab, UndoId};
 use crate::kit::DialogView;
 use crate::kit::prelude::*;
 use crate::state;
@@ -33,13 +35,15 @@ pub struct QuickLook {
     settling: Option<Task<()>>,
     /// An item is on its way to the Recycle Bin.
     deleting: bool,
-    /// The item after the one deleted last.
+    /// An item's label is being written.
+    labeling: bool,
+    /// The item to go on to once the one that Delete was pressed for is gone.
     next: Option<PathBuf>,
     /// The item Ctrl+Z took something back for, until it is shown.
     back: Option<PathBuf>,
     /// The last step there was to undo as it opened. Only what was done since is taken back here.
     before: Option<UndoId>,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 4],
 }
 
 /// The item the keyboard is on in the active tab, else the first selected: Quick Look's item (`looked`).
@@ -81,11 +85,20 @@ impl QuickLook {
             look.set_position(position, window, cx);
             look
         });
+        let hub = tags::hub(cx);
         let subscriptions = [
             // Quick Look follows the cursor, so arrowing through the list flips through previews.
             cx.observe_in(&explorer, window, |this, explorer, window, cx| {
                 this.follow(&explorer, window, cx);
             }),
+            cx.subscribe(&explorer, |this, _, event: &ExplorerEvent, _| {
+                // The item isn't back, and another may get its name.
+                if matches!(event, ExplorerEvent::Operation(OpNotice::UndoFailed { .. })) {
+                    this.back = None;
+                }
+            }),
+            // The label is written, or couldn't be.
+            cx.subscribe(&hub, |this, _, _: &TagsChanged, _| this.labeling = false),
             cx.subscribe_in(&look, window, |this, _, event: &LookEvent, window, cx| match event {
                 LookEvent::Step(step) => this.step(*step, cx),
                 LookEvent::Delete => this.delete(cx),
@@ -110,6 +123,7 @@ impl QuickLook {
             shown_at: None,
             settling: None,
             deleting: false,
+            labeling: false,
             next: None,
             back: None,
             _subscriptions: subscriptions,
@@ -238,6 +252,8 @@ impl QuickLook {
         (self.next, self.back) = (next.clone(), None);
         self.deleting = true;
         let deletion = self.explorer.update(cx, |explorer, cx| {
+            // Quick Look would go on to another selected item instead of the next one.
+            explorer.select_only(Some(&path), cx);
             explorer.delete_paths(vec![path], Deleting::ToRecycleBin, next, cx)
         });
         // Detached: it goes on when the box is closed.
@@ -249,7 +265,7 @@ impl QuickLook {
     }
 
     /// Presses the item's label at this place, as its dot in the strip under the preview does.
-    fn label(&self, nth: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
+    fn label(&mut self, nth: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
         let label = match nth.map(|nth| state::settings(cx).labels.get(nth)) {
             // There are fewer labels.
             Some(None) => return,
@@ -258,15 +274,16 @@ impl QuickLook {
         };
         let marks = self.seen(cx).and_then(|view| view.read(cx).marks().cloned());
         if let Some(marks) = marks {
+            self.labeling = true;
             marks.update(cx, |marks, cx| marks.press_label(label.as_deref(), window, cx));
         }
     }
 
-    /// Takes back the last thing done to an item here, and shows that item again.
+    /// Takes back the last thing done to an item here, and shows that item once the list has it again.
     fn undo(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let last = self.explorer.read(cx).last_change_of_one(self.before);
-        // A deletion can be taken back once it is done, and what was done before it isn't meant.
-        let Some((step, path)) = last.filter(|_| !self.deleting) else {
+        // A deletion or a label can be taken back once it is done, and what was done before it isn't meant.
+        let Some((step, path)) = last.filter(|_| !self.deleting && !self.labeling) else {
             return;
         };
         self.back = Some(path);
