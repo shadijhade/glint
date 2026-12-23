@@ -15,6 +15,7 @@ use super::ops_types::{
     ArchiveJob, Ask, BusyEvent, Confirmation, Deleting, DropAction, Failing, FileOp, ItemResult, JobKind, MoveItem,
     OpNotice, OtherPane, Performed, PurgeAsk, Working,
 };
+use super::tab::Selection;
 use super::types::{ExplorerEvent, NavOptions, Notice, TabId};
 use super::undo_types::{UndoAction, UndoWhat};
 use glint_core::marks::carry::Uncarried;
@@ -24,7 +25,6 @@ use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text, is_recycle_bin, name_there, server_alone, share_root};
 use gpui_kit::{App, AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashSet;
-use std::ffi::OsStr;
 use std::fmt::Display;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -272,6 +272,7 @@ impl Explorer {
                 FileOp::MoveBack { .. } | FileOp::Purge { .. } => {}
             }
         }
+        self.drop_gone(op, performed, cx);
         // What's in the Recycle Bin changed.
         if matches!(
             op,
@@ -575,19 +576,20 @@ impl Explorer {
         if Self::shared_notice(sharing(&paths), cx) {
             return Task::ready(());
         }
+        let count = paths.len();
         let op = FileOp::Delete {
-            paths: paths.clone(),
+            paths,
             how,
             confirm: recycle_confirmation(cx),
         };
-        self.delete_shown(tab, paths, op, next, cx)
+        self.delete_shown(tab, count, op, next, cx)
     }
 
-    /// Deletes `paths`, which `tab` shows, with `op`, then selects `next` like Explorer does.
+    /// Deletes `count` items, which `tab` shows, with `op`, then selects `next` like Explorer does.
     pub(super) fn delete_shown(
         &mut self,
         tab: TabId,
-        paths: Vec<PathBuf>,
+        count: usize,
         op: FileOp,
         next: Option<PathBuf>,
         cx: &mut Context<Self>,
@@ -595,17 +597,18 @@ impl Explorer {
         // What the tab shows now: a completion that lands after the person moved on isn't shown there.
         let seen = self.seen(tab);
         cx.spawn(async move |this, cx| {
-            let stayed = match run_op_busy(&this, cx, op, Working::Deleting(paths.len())).await {
-                Ok(true) => Some(Vec::new()),
-                Ok(false) => None,
-                Err(error) => match ask_too_big(&this, cx, error, Some(tab), next.clone()) {
-                    Ok(too_big) => Some(too_big),
-                    Err(error) => return notify_failed(&this, cx, Failing::Delete, error),
-                },
+            let all_went = match run_op_busy(&this, cx, op, Working::Deleting(count)).await {
+                Ok(completed) => completed,
+                Err(error) => {
+                    if let Err(error) = ask_too_big(&this, cx, error, Some(tab), next.clone()) {
+                        notify_failed(&this, cx, Failing::Delete, error);
+                    }
+                    false
+                }
             };
             let navigation = this
                 .update(cx, |this, cx| {
-                    this.after_delete(tab, seen.clone(), &paths, stayed.as_deref(), next.as_deref(), cx)
+                    this.after_delete(tab, seen, all_went, next.as_deref(), cx)
                 })
                 .ok()
                 .flatten();
@@ -615,50 +618,33 @@ impl Explorer {
         })
     }
 
-    /// The folder is read again with the next item selected; a search's results lose what went instead. `stayed` are
-    /// the items that were too big for the Recycle Bin, and `None` when the person cancelled in Windows' dialog: they
-    /// stay selected.
+    /// What went is out of the list by now ([`Explorer::drop_gone`]). Once all of it went, `next` is selected, unless
+    /// the person picked another item meanwhile. The folder is read again. A search's results aren't, so when
+    /// something stayed they are looked for on disk.
     fn after_delete(
         &mut self,
         tab: TabId,
         seen: Option<Seen>,
-        paths: &[PathBuf],
-        stayed: Option<&[PathBuf]>,
+        all_went: bool,
         next: Option<&Path>,
         cx: &mut Context<Self>,
     ) -> Option<Task<bool>> {
-        let t = self.tabs.get(&tab)?;
-        let Some(find) = &t.find else {
-            // Without a next item the tab keeps what it has selected, as far as it is still there.
-            let all_went = stayed.is_some_and(<[PathBuf]>::is_empty);
-            let select = next.filter(|_| all_went).map(|next| vec![next.to_path_buf()]);
-            // The person went to another folder (or is on the way to one) while Windows deleted: re-opening the
-            // one left would pull the tab back.
-            if !self.still_shows(tab, seen) {
-                return None;
-            }
-            let location = t.location.clone();
-            return Some(self.show_in(tab, location, select, cx));
-        };
-        let stayed = stayed?;
-        // What is in a folder that stayed is still there too.
-        let went = |path: &&PathBuf| !stayed.iter().any(|stays| path.starts_with(stays));
-        let gone: HashSet<&OsStr> = paths.iter().filter(went).map(|path| path.as_os_str()).collect();
-        let entries: Vec<_> = find
-            .entries
-            .iter()
-            .filter(|e| !gone.contains(e.path.as_os_str()))
-            .cloned()
-            .collect();
-        if entries.len() == find.entries.len() {
-            // Nothing in the results went, so they keep what is selected.
+        // The person went to another folder (or is on the way to one) while Windows deleted: re-opening the
+        // one left would pull the tab back.
+        if !self.still_shows(tab, seen) {
             return None;
         }
-        let select: Vec<&Path> = match stayed {
-            [] => next.into_iter().collect(),
-            _ => stayed.iter().map(PathBuf::as_path).collect(),
-        };
-        self.set_find_entries(tab, entries, &select, cx);
+        let t = self.tabs.get(&tab)?;
+        let (location, searched) = (t.location.clone(), t.find.is_some());
+        if let Some(next) = next.filter(|_| all_went && t.selection.is_empty()) {
+            self.apply_selection(tab, Selection::only(next), cx);
+        }
+        if !searched {
+            return Some(self.show_in(tab, location, None, cx));
+        }
+        if !all_went {
+            self.drop_vanished_results(tab, cx);
+        }
         None
     }
 
@@ -675,7 +661,7 @@ impl Explorer {
                 find.entries = entries.into();
             }
             let first = select.first().map(|path| path.to_path_buf());
-            t.selection = super::tab::Selection {
+            t.selection = Selection {
                 paths: std::sync::Arc::new(select.iter().copied().collect()),
                 anchor: first.clone(),
                 focus: first,

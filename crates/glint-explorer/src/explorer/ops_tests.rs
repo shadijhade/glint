@@ -1176,6 +1176,10 @@ fn a_searchs_results_lose_what_went_and_keep_what_was_too_big_for_the_recycle_bi
     assert!(h.go(cx, "C:\\a"));
     h.task(cx, |e, cx| e.run_find("t", &Wider::default(), cx));
     assert_eq!(h.names(cx), ["deep.txt", "one.txt", "two.txt"]);
+    h.run(cx, |e, cx| {
+        e.select_only(Some(Path::new("C:\\a\\one.txt")), cx);
+        e.toggle_selected(Path::new("C:\\a\\two.txt"), cx);
+    });
     h.task(cx, |e, cx| {
         e.delete_paths(
             vec!["C:\\a\\one.txt".into(), "C:\\a\\two.txt".into()],
@@ -2058,6 +2062,7 @@ fn a_change_on_disk_waits_for_the_read_that_selects_what_an_operation_did(cx: &m
     changed_meanwhile(cx, |e, cx| e.paste(None, cx));
     assert_eq!(h.selected(cx), ["b1.txt"]);
 
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\one.txt")), cx));
     changed_meanwhile(cx, |e, cx| {
         let paths = vec!["C:\\a\\one.txt".into()];
         e.delete_paths(paths, Deleting::ToRecycleBin, Some("C:\\a\\two.txt".into()), cx)

@@ -30,8 +30,6 @@ use glint_model::entries::FileEntry;
 use glint_model::groups::GroupBy;
 use glint_model::location::Location;
 use gpui_kit::{Context, Task};
-use std::collections::HashSet;
-use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -546,7 +544,7 @@ impl Explorer {
 
     /// Results brought back from the history lose what is no longer on disk: deleted, moved or renamed since they
     /// were found. Looked at in the background; nothing else changes (no new results, no new order).
-    fn drop_vanished_results(&mut self, id: TabId, cx: &mut Context<Self>) {
+    pub(super) fn drop_vanished_results(&mut self, id: TabId, cx: &mut Context<Self>) {
         let Some(find) = self.tabs.get(&id).and_then(|t| t.find.as_ref()) else {
             return;
         };
@@ -567,43 +565,15 @@ impl Explorer {
                 return;
             }
             this.update(cx, |this, cx| {
-                let gone: HashSet<&OsStr> = gone.iter().map(|path| path.as_os_str()).collect();
                 let still = this
                     .tabs
                     .get(&id)
                     .and_then(|t| t.find.as_ref())
                     .is_some_and(|find| find.id == run);
-                if !still {
-                    return;
+                if still {
+                    let gone = gone.iter().map(PathBuf::as_path).collect();
+                    this.drop_gone_from(id, &Arc::new(gone), cx);
                 }
-                this.update_tab(id, |t| {
-                    if let Some(find) = &mut t.find {
-                        let kept: Vec<FileEntry> = find
-                            .entries
-                            .iter()
-                            .filter(|entry| !gone.contains(entry.path.as_os_str()))
-                            .cloned()
-                            .collect();
-                        find.entries = kept.into();
-                    }
-                    if t.selection.iter().any(|path| gone.contains(path.as_os_str())) {
-                        let was = &t.selection;
-                        let left: Vec<&Path> = was.iter().filter(|p| !gone.contains(p.as_os_str())).collect();
-                        let keep =
-                            |path: Option<&Path>| path.filter(|p| !gone.contains(p.as_os_str())).map(Path::to_path_buf);
-                        let focus = keep(was.focus()).or_else(|| left.last().map(|p| p.to_path_buf()));
-                        let anchor = keep(was.anchor()).or_else(|| focus.clone());
-                        let now = Selection {
-                            paths: Arc::new(left.into_iter().collect()),
-                            anchor,
-                            focus,
-                        };
-                        t.selection = now;
-                    }
-                });
-                this.rebuild_rows(id, cx);
-                cx.emit(ExplorerEvent::SelectionChanged(id));
-                this.tab_changed(id, cx);
             })
             .ok();
         })

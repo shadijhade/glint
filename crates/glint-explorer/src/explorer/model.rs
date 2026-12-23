@@ -38,7 +38,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 /// Listings with more entries than this are sorted on a background thread rather than on the UI thread.
-const ROWS_IN_BACKGROUND: usize = 5_000;
+pub(super) const ROWS_IN_BACKGROUND: usize = 5_000;
 /// How long a flashed path stays highlighted.
 const FLASH_FOR: Duration = Duration::from_millis(1200);
 

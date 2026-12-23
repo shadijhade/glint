@@ -75,6 +75,7 @@
 //! | `archive.rs` | compress, extract here, copy out, drag out, open from an archive, mount, previous versions |
 //! | `ops_types.rs` | file operations' types: [`FileOp`], [`OpNotice`], [`Ask`], [`Failing`]… |
 //! | `ops.rs` | copy, move, delete, drops, the busy toast |
+//! | `gone.rs` | what a move or a delete took, out of the lists at once |
 //! | `ops_state.rs` | the file operations' state in the [`Explorer`] |
 //! | `undo.rs` | Ctrl+Z |
 //! | `undo_types.rs` | Undo's types: [`UndoId`], [`UndoWhat`], [`UndoAction`], [`UndoRunner`]… |
@@ -108,6 +109,7 @@ mod errors;
 mod find;
 mod find_types;
 mod freeze;
+mod gone;
 mod history;
 mod in_comments;
 mod inside;
@@ -161,6 +163,8 @@ mod find_tests;
 mod flat_tests;
 #[cfg(test)]
 mod freeze_tests;
+#[cfg(test)]
+mod gone_tests;
 #[cfg(test)]
 mod group_tests;
 #[cfg(test)]

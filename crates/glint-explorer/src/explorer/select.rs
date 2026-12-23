@@ -38,12 +38,7 @@ impl Explorer {
     /// Selects just this item (or nothing), and puts the focus and the anchor on it.
     pub fn select_only(&mut self, path: Option<&Path>, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
-        let selection = Selection {
-            paths: Arc::new(path.into_iter().collect()),
-            anchor: path.map(Path::to_path_buf),
-            focus: path.map(Path::to_path_buf),
-        };
-        self.apply_selection(id, selection, cx);
+        self.apply_selection(id, path.map(Selection::only).unwrap_or_default(), cx);
     }
 
     /// Ctrl-click: adds the item to the selection, or takes it out; the focus and the anchor go to

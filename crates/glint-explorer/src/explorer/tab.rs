@@ -305,6 +305,15 @@ impl Selection {
         }
     }
 
+    /// A selection of just `path`, with the anchor and the focus on it.
+    pub(super) fn only(path: &Path) -> Self {
+        Selection {
+            paths: Arc::new(std::iter::once(path).collect()),
+            anchor: Some(path.to_path_buf()),
+            focus: Some(path.to_path_buf()),
+        }
+    }
+
     /// How many paths are selected.
     #[must_use]
     pub fn len(&self) -> usize {

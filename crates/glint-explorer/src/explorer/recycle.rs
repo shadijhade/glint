@@ -84,10 +84,8 @@ impl Explorer {
         if ask.paths.is_empty() {
             return Task::ready(());
         }
-        let op = FileOp::Purge {
-            paths: ask.paths.clone(),
-        };
-        self.delete_shown(ask.tab, ask.paths, op, ask.next, cx)
+        let count = ask.paths.len();
+        self.delete_shown(ask.tab, count, FileOp::Purge { paths: ask.paths }, ask.next, cx)
     }
 
     /// Empties the Recycle Bin, every drive's, which the window asked about already.
