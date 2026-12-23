@@ -149,7 +149,7 @@ pub(super) const LANGUAGES: &[Language] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kit::grammar_name;
+    use crate::kit::{HighlightTheme, grammar_name, highlight_code};
     use crate::testing::entry_of;
     use std::collections::HashSet;
 
@@ -201,5 +201,32 @@ mod tests {
             assert_eq!(grammar_name(name), Some(name), "{}", language.name);
         }
         assert_eq!(grammar_name(super::super::grammar(None)), None);
+    }
+
+    /// The colors are those of the vendored kit, whose own tests never run here.
+    #[test]
+    fn what_a_diff_adds_and_takes_away_is_told_by_its_color() {
+        let code = "@@ -1,2 +1,2 @@\n same\n-old\n+new\n";
+        for theme in [HighlightTheme::default_light(), HighlightTheme::default_dark()] {
+            let styles = highlight_code("diff", code, theme.as_ref());
+            let color_of = |text: &str| {
+                let at = code.find(text).expect("it is in there");
+                let (_, style) = styles
+                    .iter()
+                    .find(|(range, _)| range.contains(&at))
+                    .expect("all of it has a style");
+                style.color
+            };
+            let [same, old, new] = ["same", "old", "new"].map(color_of);
+            assert!(
+                same.is_none() && old.is_some() && new.is_some() && old != new,
+                "{styles:?}"
+            );
+            assert_eq!(
+                [color_of("-old"), color_of("+new")],
+                [old, new],
+                "the signs are as their lines"
+            );
+        }
     }
 }

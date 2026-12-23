@@ -77,7 +77,7 @@ pub(crate) fn input_highlighter_factory() -> InputHighlighterFactory {
 
 /// Styles for one code block of a text view, or nothing for a language
 /// syntect does not know.
-pub(crate) fn highlight_code(
+pub fn highlight_code(
     language: &str,
     code: &str,
     resolver: &dyn HighlightStyleResolver,
@@ -201,7 +201,14 @@ fn semantic_name(scope: Scope) -> Option<&'static str> {
                 .is_some_and(|rest| rest.starts_with('.'))
     };
 
-    let name = if is("punctuation.definition.string")
+    // Glint: the lines of a diff, first of all: their signs are punctuation, and the places of a change `meta`.
+    let name = if is("markup.inserted") || is("punctuation.definition.inserted") {
+        "string"
+    } else if is("markup.deleted") || is("punctuation.definition.deleted") {
+        "deleted"
+    } else if is("meta.diff.range") {
+        "comment"
+    } else if is("punctuation.definition.string")
         || is("punctuation.definition.comment")
         || is("invalid")
         || is("meta")

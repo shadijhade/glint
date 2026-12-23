@@ -357,6 +357,8 @@ impl SyntaxColors {
 #[derive(Debug, Default, Clone, PartialEq, Eq, Hash, JsonSchema, Serialize, Deserialize)]
 pub struct StatusColors {
     // Minimal stub
+    /// Glint: for the lines of a diff that are gone.
+    deleted: Option<gpui::Hsla>,
 }
 
 impl StatusColors {
@@ -481,6 +483,11 @@ impl HighlightTheme {
 
 impl gpui_base::input::HighlightStyleResolver for HighlightTheme {
     fn style(&self, name: &str) -> Option<HighlightStyle> {
+        // Glint: the colors of code have none for what is gone. (What is new is a `string`: `created` is too light a green
+        // for text.)
+        if name == "deleted" {
+            return self.style.status.deleted.map(HighlightStyle::color);
+        }
         self.style.syntax.style(name)
     }
 }
