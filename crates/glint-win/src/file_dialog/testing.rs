@@ -8,6 +8,7 @@ use crate::window::each_top_level;
 use std::ops::ControlFlow;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use windows::Win32::UI::WindowsAndMessaging::{IDCANCEL, IDOK};
 
@@ -65,10 +66,15 @@ impl Drop for Folder {
 /// Has `program` show a dialog on a desktop that nobody sees, and `user` use it from another thread. Gives what
 /// `program` does.
 ///
+/// The tests take turns at it: dialogs that are open side by side slow each other down, until one takes longer to answer
+/// than Glint waits for it.
+///
 /// # Panics
 ///
 /// When no dialog comes, or either of the two panics.
 pub fn used<T: Send>(program: impl FnOnce() -> T + Send, user: impl FnOnce(FileDialog) + Send) -> T {
+    static TURNS: Mutex<()> = Mutex::new(());
+    let _turn = TURNS.lock().unwrap_or_else(PoisonError::into_inner);
     std::thread::scope(|threads| {
         let program = threads.spawn(|| {
             let unseen = leave_the_screen();
