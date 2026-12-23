@@ -11,6 +11,7 @@
 pub mod kept;
 pub mod undo;
 
+use crate::components::preview::quick_look;
 use crate::components::settings::{Backend as _, CoreBackend, Fut as SettingsFut, IndexInfo};
 use crate::components::status_bar::index::IndexError;
 use crate::explorer::{
@@ -110,7 +111,14 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
         }
         OpNotice::Recycled { count, undo } => {
             let message = t!("Moved {what} to the Recycle Bin", what = items(*count));
-            undo_offer(message, *undo)
+            let offer = undo_offer(message, *undo);
+            // File after file is deleted in Quick Look, where Ctrl+Z takes back the ones before: a newer offer takes the
+            // older one's place.
+            if quick_look::is_open(window, cx) {
+                offer.id::<UndoToast>()
+            } else {
+                offer
+            }
         }
         OpNotice::Restored { count, undo } => {
             let message = t!("Restored {what}", what = items(*count));

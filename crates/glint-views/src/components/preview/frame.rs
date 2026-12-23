@@ -325,8 +325,7 @@ impl EntryView {
         self.ready(cx) || self.built.previewer.is_native(cx)
     }
 
-    /// The Marks block above the details, when the item has one (tests).
-    #[cfg(test)]
+    /// The Marks block above the details, when the item has one.
     #[must_use]
     pub fn marks(&self) -> Option<&Entity<MarksBlock>> {
         self.marks.as_ref()

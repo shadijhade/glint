@@ -5,14 +5,16 @@ use crate::components::preview::handover::HOLD;
 use crate::components::preview::picture::PictureView;
 use crate::components::preview::quick_look;
 use crate::components::preview::tests::{Env as PaneEnv, setup as pane_setup};
+use crate::explorer::FakeUndoRunner;
 use crate::explorer::tags::{Backend, Fut};
 use crate::t;
 use crate::testing::{self, marks as marked};
 use glint_model::i18n::{Language, speaking};
-use glint_model::marks::{COMMENT_CAP, NotMarked, Outcome};
+use glint_model::marks::{COMMENT_CAP, NotMarked, Outcome, default_labels};
 use gpui_kit::accesskit::Live;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -1644,5 +1646,51 @@ fn the_pane_shows_the_block_for_a_file_and_not_for_an_item_in_an_archive(cx: &mu
     assert!(
         view.read_with(&env.visual, |v, _| v.marks().is_some()),
         "a folder has one"
+    );
+}
+
+/// The keys that label the selection in the list label the item in Quick Look, whatever else is selected, and Ctrl+Z takes
+/// that back.
+#[gpui_kit::test]
+fn alt_and_a_digit_label_the_item_in_quick_look_alone(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = pane_setup(cx);
+    let rec = Recorder::with(&[]);
+    let backend: Arc<dyn Backend> = rec.clone();
+    let undone = env.visual.update(|_, cx| {
+        state::update(cx, |settings| settings.labels = default_labels());
+        tags::init_with(cx, backend);
+        FakeUndoRunner::install(cx)
+    });
+    let (notes, readme) = (env.path("notes.txt"), env.path("readme.md"));
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.set_selection([&notes, &readme], None, Some(Path::new(&notes)), cx);
+    });
+    env.look();
+    let label = |name: Option<&str>| (vec![notes.clone()], Change::Label(name.map(str::to_owned)));
+    env.press("alt-2");
+    env.until("the label in the strip", |env| env.has("Label: Orange"));
+    // The same key takes it off, and there is no eighth label.
+    env.press("alt-2");
+    env.until("no label in the strip", |env| !env.has("Label: Orange"));
+    env.press("alt-8");
+    env.press("alt-3");
+    env.until("another label in the strip", |env| env.has("Label: Yellow"));
+    env.press("alt-0");
+    env.until("no label in the strip", |env| !env.has("Label: Yellow"));
+    assert_eq!(
+        rec.sets(),
+        [label(Some("Orange")), label(None), label(Some("Yellow")), label(None)]
+    );
+    // From another item it goes back to this one, whose label was the last thing changed.
+    env.press("down");
+    env.settle();
+    assert_ne!(env.looked_at().as_deref(), Some("notes.txt"));
+    env.press("ctrl-z");
+    env.settle();
+    assert_eq!(env.looked_at().as_deref(), Some("notes.txt"));
+    assert_eq!(
+        undone.marks_put(),
+        [[(notes.clone(), marked(Some("Yellow"), &[], None))]]
     );
 }

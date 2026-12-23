@@ -2207,6 +2207,7 @@ msgstr "彻底删除"
 #: crates/glint-views/src/dialogs/action_run.rs
 #: crates/glint-views/src/dialogs/batch_rename/model.rs
 #: crates/glint-views/src/dialogs/marks_import/run.rs
+#: crates/glint-views/src/dialogs/shortcuts.rs
 #: crates/glint-views/src/dialogs/tags.rs crates/glint-views/src/notices.rs
 msgid "Undo"
 msgstr "撤销"
@@ -2593,6 +2594,7 @@ msgstr "时长"
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/view/draw.rs
 #: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Label"
 msgstr "颜色标签"
 
@@ -8172,6 +8174,7 @@ msgstr "在…中打开"
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/palette/commands/files.rs
 #: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "No label"
 msgstr "无颜色标签"
 
@@ -17050,6 +17053,11 @@ msgstr "关闭它"
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Hold it: a look only while the key is down"
 msgstr "按住：仅在按住期间预览"
+
+#. beside the key Delete, in the list of keyboard shortcuts: in Quick Look it moves the item shown to the Recycle Bin and shows the next one.
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "To the Recycle Bin, then on to the next item"
+msgstr "移到回收站，然后转到下一项"
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Quick search, from any app"

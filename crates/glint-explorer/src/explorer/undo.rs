@@ -123,6 +123,16 @@ impl Explorer {
         self.ops.undo.last().map(|s| (s.id, &s.what))
     }
 
+    /// The newest step after `since` that takes back a change of one item (its deletion, its marks), and where that item
+    /// is then.
+    #[must_use]
+    pub fn last_change_of_one(&self, since: Option<UndoId>) -> Option<(UndoId, PathBuf)> {
+        let steps = self.ops.undo.iter().rev();
+        steps
+            .take_while(|step| Some(step.id) > since)
+            .find_map(|step| Some((step.id, step.action.brings_back()?)))
+    }
+
     /// Whether `step` is still there to take back (a dialog that offers "Undo last batch" asks, as Ctrl+Z
     /// may have used the step up).
     #[must_use]
@@ -353,6 +363,36 @@ mod tests {
         assert!(!disk.exists("C:\\a\\new.txt"));
         assert!(disk.exists("C:\\a\\old.txt"));
         assert!(explorer.read_with(cx, |e, _| e.next_undo().is_none()));
+    }
+
+    #[gpui_kit::test]
+    fn the_last_change_of_one_item_is_found_among_the_steps_since(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (_disk, explorer, _runner) = explorer_in_a(cx);
+        explorer.update(cx, |e, cx| {
+            assert_eq!(e.last_change_of_one(None), None);
+            let deleted = e.remember_undo(UndoWhat::Delete(1), UndoAction::Restore(vec![item("old.txt")]), cx);
+            // None of these is about one item that was there before.
+            let made = |names: &[&str]| UndoAction::Recycle(names.iter().map(PathBuf::from).collect());
+            let two_back = UndoAction::Restore(vec![item("1.txt"), item("2.txt")]);
+            let one_replaced_of_two = UndoAction::Sequence(vec![
+                UndoAction::Restore(vec![item("1.txt")]),
+                made(&["C:\\a\\1.txt", "C:\\a\\2.txt"]),
+            ]);
+            e.remember_undo(UndoWhat::Delete(2), two_back, cx);
+            e.remember_undo(UndoWhat::Copy(1), made(&["C:\\a\\copy.txt"]), cx);
+            e.remember_undo(UndoWhat::Restore(2), one_replaced_of_two, cx);
+            assert_eq!(e.last_change_of_one(None), Some((deleted, "C:\\a\\old.txt".into())));
+            assert_eq!(e.last_change_of_one(Some(deleted)), None);
+            let converted = e.remember_undo(UndoWhat::ConvertToUtf8(1), sequence(), cx);
+            assert_eq!(
+                e.last_change_of_one(Some(deleted)),
+                Some((converted, "C:\\a\\old.txt".into()))
+            );
+            let marks = UndoAction::Marks(vec![("C:\\a\\1.txt".into(), Marks::default())]);
+            let labeled = e.remember_undo(UndoWhat::Label(1), marks, cx);
+            assert_eq!(e.last_change_of_one(None), Some((labeled, "C:\\a\\1.txt".into())));
+        });
     }
 
     #[gpui_kit::test]

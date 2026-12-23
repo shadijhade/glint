@@ -1,8 +1,11 @@
-//! Quick Look: opening it, its keys and its buttons, and the previewer it takes from the pane.
+//! Quick Look: opening it, its keys and its buttons, the previewer it takes from the pane, and what is done to the item
+//! in it.
 
 use super::frame::at;
 use super::*;
 use crate::components::preview::quick_look::{self, QuickLook};
+use crate::explorer::{Deleting, FileOp, Wider};
+use glint_model::paths::RECYCLE_BIN;
 use gpui_kit::accesskit::Live;
 use gpui_kit::test::TestEventExt as _;
 use gpui_kit::{Bounds, size};
@@ -25,6 +28,13 @@ impl Env {
 
     fn bounds(&mut self, id: &'static str) -> Bounds<Pixels> {
         testing::bounds_of(&mut self.visual, id)
+    }
+
+    /// Presses a key in Quick Look, and says which item is in it then; none once it is closed.
+    fn after(&mut self, key: &str) -> Option<String> {
+        self.press(key);
+        self.settle();
+        self.looked_at()
     }
 }
 
@@ -632,4 +642,171 @@ fn the_name_is_described_by_the_whole_path(cx: &mut TestAppContext) {
         let heading = testing::by_id(&mut env.visual, "preview-name");
         assert_eq!(heading.description(), Some(path.as_str()));
     }
+}
+
+/// Delete is the list's own, for the item shown alone. It goes on to the next item, from the last to the one before, and
+/// there is nothing to look at after the only one.
+#[gpui_kit::test]
+fn delete_sends_the_item_to_the_recycle_bin_and_goes_on_to_the_next(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.look_in(&["a.txt", "b.txt", "c.txt"], "b.txt");
+    let all = ["b.txt", "a.txt", "c.txt"].map(|name| env.path(name));
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.set_selection(&all, None, Some(Path::new(&all[0])), cx);
+    });
+    env.press("delete");
+    assert_eq!(env.stands_at(), ("c.txt".to_owned(), "2 of 2".to_owned()));
+    assert_eq!(env.disk.bin_names(), ["b.txt"]);
+    assert_eq!(env.after("delete").as_deref(), Some("a.txt"));
+    assert_eq!(env.after("delete"), None);
+    assert_eq!(env.disk.bin_names(), ["a.txt", "b.txt", "c.txt"]);
+    let recycles =
+        |op: &FileOp| matches!(op, FileOp::Delete { paths, how: Deleting::ToRecycleBin, .. } if paths.len() == 1);
+    assert!(env.disk.ops().iter().all(recycles));
+}
+
+/// A key held goes on repeating when the next item is there, and one pressed twice may come before it: neither deletes an
+/// item that nobody chose.
+#[gpui_kit::test]
+fn a_press_of_delete_is_for_the_item_on_screen_alone(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let picture = bmp(4, 2, [1, 2, 3]);
+    env.open_files(
+        "pictures",
+        &["a.bmp", "b.bmp", "c.bmp"].map(|name| (name, picture.as_slice())),
+    );
+    env.select("a.bmp");
+    env.look();
+    let (release, gate) = async_channel::bounded(1);
+    *env.fake.media_gate.borrow_mut() = Some(gate);
+    env.press("delete");
+    assert_eq!(env.looked_at().as_deref(), Some("a.bmp"), "the next one isn't ready");
+    env.press("delete");
+    assert_eq!(env.disk.bin_names(), ["a.bmp"]);
+    release.try_send(()).expect("the gate opens");
+    env.settle();
+    assert_eq!(env.looked_at().as_deref(), Some("b.bmp"));
+    env.visual.update(|window, cx| window.key_down("delete", true, cx));
+    env.settle();
+    assert_eq!(env.looked_at().as_deref(), Some("b.bmp"), "the key is still held");
+    // While Windows is at work a second press has nothing to add.
+    let working = env.disk.hold_ops();
+    env.press("delete");
+    env.press("delete");
+    drop(working);
+    env.settle();
+    assert_eq!(env.looked_at().as_deref(), Some("c.bmp"));
+    assert_eq!(env.disk.ops().len(), 2);
+}
+
+#[gpui_kit::test]
+fn an_item_that_isnt_deleted_stays_in_quick_look(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.look_in(&["a.txt", "b.txt"], "a.txt");
+    // The answer to Windows' question was no.
+    env.disk.cancel_next();
+    assert_eq!(env.after("delete").as_deref(), Some("a.txt"));
+    env.disk.fail_next("The file is in use");
+    assert_eq!(env.after("delete").as_deref(), Some("a.txt"));
+    assert_eq!(env.disk.bin_names(), Vec::<String>::new());
+    assert_eq!(env.after("delete").as_deref(), Some("b.txt"), "it can be tried again");
+}
+
+/// Whoever closes it right after Delete finds the next item selected in the list, as after Delete there.
+#[gpui_kit::test]
+fn a_deletion_goes_on_when_quick_look_is_closed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.look_in(&["a.txt", "b.txt"], "a.txt");
+    let working = env.disk.hold_ops();
+    assert_eq!(env.after("delete").as_deref(), Some("a.txt"));
+    assert_eq!(env.after("escape"), None);
+    drop(working);
+    env.settle();
+    assert_eq!(env.disk.bin_names(), ["a.txt"]);
+    let selected = env.explorer.read_with(&env.visual, |e, _| quick_look::looked(e));
+    assert_eq!(selected.expect("there is one").name, "b.txt");
+}
+
+/// The folder changes on disk with each deletion, so it is read again, maybe before the deletion is over.
+#[gpui_kit::test]
+fn quick_look_goes_on_when_the_folder_is_read_again_during_a_deletion(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.look_in(&["a.txt", "b.txt", "c.txt"], "a.txt");
+    let reading = env.disk.hold(&env.folder);
+    env.press("delete");
+    assert_eq!(env.disk.bin_names(), ["a.txt"]);
+    let folder = env.folder.clone();
+    env.explorer
+        .update(&mut env.visual, |e, cx| e.reload_folder(&folder, cx));
+    drop(reading);
+    assert_eq!(env.stands_at(), ("b.txt".to_owned(), "1 of 2".to_owned()));
+}
+
+#[gpui_kit::test]
+fn delete_goes_on_among_the_results_of_a_search(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.open_folder("texts", |dir| {
+        ["a.txt", "b.md", "c.txt"].map(|name| file(dir, name, 10, 1)).to_vec()
+    });
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.run_find("txt", &Wider::default(), cx).detach();
+    });
+    env.select("a.txt");
+    env.look();
+    assert_eq!(env.after("delete").as_deref(), Some("c.txt"));
+}
+
+/// Ctrl+Z goes back through what was done in the box and no further: what was deleted before it opened may be long
+/// forgotten.
+#[gpui_kit::test]
+fn ctrl_z_brings_back_what_was_deleted_in_quick_look_and_shows_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.look_in(&["a.txt", "b.txt", "c.txt", "d.txt"], "a.txt");
+    assert_eq!(env.after("delete").as_deref(), Some("b.txt"));
+    env.press("escape");
+    env.look();
+    assert_eq!(env.after("delete").as_deref(), Some("c.txt"));
+    assert_eq!(env.after("delete").as_deref(), Some("d.txt"));
+    let place = |name: &str, position: &str| (name.to_owned(), position.to_owned());
+    env.press("ctrl-z");
+    assert_eq!(env.stands_at(), place("c.txt", "1 of 2"));
+    env.press("ctrl-z");
+    assert_eq!(env.stands_at(), place("b.txt", "1 of 3"));
+    env.press("ctrl-z");
+    assert_eq!(env.stands_at(), place("b.txt", "1 of 3"));
+    assert_eq!(env.disk.bin_names(), ["a.txt"]);
+}
+
+/// There Delete in the list deletes for good, after a question. In Quick Look the key only ever moves things to where these
+/// are already.
+#[gpui_kit::test]
+fn delete_in_quick_look_does_nothing_in_the_recycle_bin(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.look_in(&["a.txt", "b.txt"], "a.txt");
+    env.press("delete");
+    env.settle();
+    env.press("escape");
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.navigate(Location::parse(RECYCLE_BIN), NavOptions::default(), cx);
+    });
+    env.settle();
+    let deleted = env.explorer.read_with(&env.visual, |e, _| {
+        e.active_tab()
+            .and_then(|tab| tab.rows.get(0))
+            .map(|row| row.path.clone())
+    });
+    env.explorer
+        .update(&mut env.visual, |e, cx| e.select_only(deleted.as_deref(), cx));
+    env.look();
+    assert_eq!(env.after("delete").as_deref(), Some("a.txt"));
+    assert_eq!(env.disk.ops().len(), 1);
+    assert_eq!(env.disk.bin_names(), ["a.txt"]);
 }

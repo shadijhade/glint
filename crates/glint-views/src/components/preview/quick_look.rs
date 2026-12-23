@@ -2,18 +2,22 @@
 //! go through the list underneath; Enter opens the item, and Space or Escape closes it. Held, Space shows the item only
 //! until it is let go of.
 //!
+//! A folder is sorted from here too. Delete sends the item to the Recycle Bin and goes on to the next one, Alt and a digit
+//! label it, and Ctrl+Z takes back the last thing done here and shows its item again.
+//!
 //! The box it is in, and its keys, are [`Look`]'s, holding the same previewer the pane would show for the item.
 //!
 //! [`Explorer::quick_look`] says whether it is asked for: opening here sets it, the view clears it when it goes, and the
 //! model clears it when another tab comes forward. The workspace calls [`sync`] whenever it changes.
 
-use super::frame::Position;
+use super::frame::{EntryView, Position};
 use super::look::{Look, LookEvent, Step};
-use crate::explorer::{self, Explorer};
+use crate::explorer::{self, Deleting, Explorer, Tab, UndoId};
 use crate::kit::DialogView;
 use crate::kit::prelude::*;
+use crate::state;
 use glint_model::entries::FileEntry;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// The shortest time between two items shown: a held arrow key (30 steps a second) shows an item each 70 ms,
@@ -27,6 +31,14 @@ pub struct QuickLook {
     /// When the item shown last changed (the executor's clock), and the change waiting for `SETTLE` to pass.
     shown_at: Option<Instant>,
     settling: Option<Task<()>>,
+    /// An item is on its way to the Recycle Bin.
+    deleting: bool,
+    /// The item after the one deleted last.
+    next: Option<PathBuf>,
+    /// The item Ctrl+Z took something back for, until it is shown.
+    back: Option<PathBuf>,
+    /// The last step there was to undo as it opened. Only what was done since is taken back here.
+    before: Option<UndoId>,
     _subscriptions: [Subscription; 2],
 }
 
@@ -74,8 +86,11 @@ impl QuickLook {
             cx.observe_in(&explorer, window, |this, explorer, window, cx| {
                 this.follow(&explorer, window, cx);
             }),
-            cx.subscribe(&look, |this, _, event: &LookEvent, cx| match event {
+            cx.subscribe_in(&look, window, |this, _, event: &LookEvent, window, cx| match event {
                 LookEvent::Step(step) => this.step(*step, cx),
+                LookEvent::Delete => this.delete(cx),
+                LookEvent::Label(nth) => this.label(*nth, window, cx),
+                LookEvent::Undo => this.undo(window, cx),
                 LookEvent::Closed => this
                     .explorer
                     .update(cx, |explorer, cx| explorer.set_quick_look(false, cx)),
@@ -89,10 +104,14 @@ impl QuickLook {
         })
         .detach();
         QuickLook {
+            before: explorer.read(cx).next_undo().map(|(step, _)| step),
             explorer,
             look,
             shown_at: None,
             settling: None,
+            deleting: false,
+            next: None,
+            back: None,
             _subscriptions: subscriptions,
         }
     }
@@ -105,7 +124,7 @@ impl QuickLook {
 
     /// The preview in the dialog.
     #[cfg(test)]
-    pub fn view(&self, cx: &App) -> Entity<super::frame::EntryView> {
+    pub fn view(&self, cx: &App) -> Entity<EntryView> {
         self.look.read(cx).view(cx).clone()
     }
 
@@ -134,6 +153,9 @@ impl QuickLook {
         if !explorer.read(cx).quick_look() {
             close(window, cx);
             return;
+        }
+        if let Some(path) = self.bound_for(explorer.read(cx)) {
+            explorer.update(cx, |explorer, cx| explorer.select_only(Some(&path), cx));
         }
         let Some(entry) = looked(explorer.read(cx)) else {
             close(window, cx);
@@ -184,8 +206,80 @@ impl QuickLook {
         let Some(next) = toward(self.explorer.read(cx), step) else {
             return;
         };
+        (self.next, self.back) = (None, None);
         self.explorer
             .update(cx, |explorer, cx| explorer.select_only(Some(&next.path), cx));
+    }
+
+    /// The item to go to by itself: the one something was taken back for, once the list has it, or the one after the item
+    /// deleted. The explorer goes on to that one too, but the list may be read again before it does, with nothing selected.
+    fn bound_for(&mut self, explorer: &Explorer) -> Option<PathBuf> {
+        let rows = &explorer.active_tab()?.rows;
+        let listed = |path: &mut PathBuf| rows.position_of(path).is_some();
+        self.back.take_if(listed).or_else(|| {
+            let gone = looked(explorer).is_none();
+            self.next.take_if(|next| gone && listed(next))
+        })
+    }
+
+    /// The preview on screen, if it is of the item the keyboard is on. One stepped to a moment ago isn't on screen yet, and
+    /// nothing is done to an item before it is seen.
+    fn seen(&self, cx: &App) -> Option<Entity<EntryView>> {
+        let view = self.look.read(cx).view(cx);
+        let entry = looked(self.explorer.read(cx))?;
+        (view.read(cx).entry().path == entry.path).then(|| view.clone())
+    }
+
+    /// Sends the item to the Recycle Bin, as Delete does in the list, and goes on to the one after it, or from the last to
+    /// the one before. An item that stays is still shown: it was in use, or the answer to a question was no.
+    fn delete(&mut self, cx: &mut Context<Self>) {
+        let explorer = self.explorer.read(cx);
+        let in_the_bin = explorer.active_tab().is_some_and(Tab::is_recycle_bin);
+        let Some(view) = self.seen(cx).filter(|_| !self.deleting && !in_the_bin) else {
+            return;
+        };
+        let path = view.read(cx).entry().path.clone();
+        let next = toward(explorer, Step::Next)
+            .or_else(|| toward(explorer, Step::Previous))
+            .map(|next| next.path);
+        (self.next, self.back) = (next.clone(), None);
+        self.deleting = true;
+        let deletion = self.explorer.update(cx, |explorer, cx| {
+            explorer.delete_paths(vec![path], Deleting::ToRecycleBin, next, cx)
+        });
+        // Detached: it goes on when the box is closed.
+        cx.spawn(async move |this, cx| {
+            deletion.await;
+            this.update(cx, |this, _| this.deleting = false).ok();
+        })
+        .detach();
+    }
+
+    /// Presses the item's label at this place, as its dot in the strip under the preview does.
+    fn label(&self, nth: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
+        let label = match nth.map(|nth| state::settings(cx).labels.get(nth)) {
+            // There are fewer labels.
+            Some(None) => return,
+            Some(Some(label)) => Some(label.name.clone()),
+            None => None,
+        };
+        let marks = self.seen(cx).and_then(|view| view.read(cx).marks().cloned());
+        if let Some(marks) = marks {
+            marks.update(cx, |marks, cx| marks.press_label(label.as_deref(), window, cx));
+        }
+    }
+
+    /// Takes back the last thing done to an item here, and shows that item again.
+    fn undo(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let last = self.explorer.read(cx).last_change_of_one(self.before);
+        // A deletion can be taken back once it is done, and what was done before it isn't meant.
+        let Some((step, path)) = last.filter(|_| !self.deleting) else {
+            return;
+        };
+        self.back = Some(path);
+        let explorer = self.explorer.clone();
+        explorer.update(cx, |explorer, cx| explorer.undo(Some(step), cx).detach());
+        self.follow(&explorer, window, cx);
     }
 }
 

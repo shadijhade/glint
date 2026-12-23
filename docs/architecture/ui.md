@@ -80,7 +80,7 @@ Glint's window is drawn in-process by Rust on [GPUI](https://www.gpui.rs/). Ther
 **Keys:**
 - Add a row to `actions::BINDINGS` (keys, context, action, English description) and the action to the `actions!` list.
 - Contexts: Workspace, FileList, AddressFind (the search box), QuickLook, Compare.
-- Never bind Ctrl+A/C/X/V/Z, Backspace, Ctrl+Backspace or Delete outside FileList (a test enforces it).
+- Never bind Ctrl+A/C/X/V/Z, Backspace, Ctrl+Backspace or Delete outside FileList (a test enforces it): text boxes need them. Quick Look listens for Delete and Ctrl+Z itself, and only while the box has the keyboard, not something in it (`preview/look.rs`).
 - An action isn't told that its key is held or let go of. A key that needs to know is a listener (Space in `preview/look.rs`), and its row of the sheet is in `DOCUMENTED` (`dialogs/shortcuts.rs`).
 - Use `KeyBinding::load` for strings built at runtime; `KeyBinding::new` panics on bad text.
 - An Escape that no view uses clears the search, else minimizes the window (`workspace/chrome/escape.rs`). So a view that closes or cancels something on Escape must stop the key, and its test says so with `testing::passes_on`.

@@ -607,6 +607,13 @@ fn space_stages_the_row_and_opens_quick_look_over_time_machine_and_escape_comes_
         visual.update(|_, cx| shows(cx, tab)),
         "Time Machine is still there under it"
     );
+    // What Quick Look does to a file has no meaning for a file as it was.
+    for key in ["delete", "alt-1", "ctrl-z"] {
+        visual.update(|window, cx| window.press(key, cx));
+        visual.run_until_parked();
+    }
+    assert!(visual.update(|window, _| window.try_find_by_label("Quick Look: lost.txt").is_some()));
+    assert!(file_path.exists());
 
     visual.update(|window, cx| window.press("escape", cx));
     visual.run_until_parked();

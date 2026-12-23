@@ -221,7 +221,7 @@ impl MarksBlock {
                     .toggled(on)
                     .accessibility_label(name.clone())
                     .tooltip(SharedString::from(name))
-                    .on_click(cx.listener(move |this, _, window, cx| this.press_label(&press, window, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| this.press_label(Some(&press), window, cx)))
                     .child(
                         div()
                             .size(space(3.5))

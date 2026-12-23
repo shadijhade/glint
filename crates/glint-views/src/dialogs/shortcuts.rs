@@ -170,6 +170,32 @@ const DOCUMENTED: &[(Group, &[&str], &str, &str)] = &[
         glint_model::english!("Hold it: a look only while the key is down"),
         "Open it",
     ),
+    (
+        Group::QuickLook,
+        &["Delete"],
+        // For translators: beside the key Delete, in the list of keyboard shortcuts: in Quick Look it moves the item shown
+        // to the Recycle Bin and shows the next one.
+        glint_model::english!("To the Recycle Bin, then on to the next item"),
+        "Scroll it up",
+    ),
+    (
+        Group::QuickLook,
+        &["Alt+1…9"],
+        glint_model::english!("Label"),
+        "Scroll it up",
+    ),
+    (
+        Group::QuickLook,
+        &["Alt+0"],
+        glint_model::english!("No label"),
+        "Scroll it up",
+    ),
+    (
+        Group::QuickLook,
+        &["Ctrl+Z"],
+        glint_model::english!("Undo"),
+        "Scroll it up",
+    ),
 ];
 
 /// One row of the sheet: its keys and what they do, as the English text the catalog is keyed by.
@@ -719,6 +745,8 @@ mod tests {
         // Space has two in Quick Look: what a tap does there, and what holding it does.
         let look: Vec<_> = rows_of(None, Group::QuickLook).iter().map(Row::keys_in_words).collect();
         assert_eq!(&look[..4], ["Esc", "Space", "Space", "Enter"]);
+        // The keys that change the item come after those that go to another.
+        assert_eq!(&look[6..11], ["Delete", "Alt+1…9", "Alt+0", "Ctrl+Z", "PageUp"]);
     }
 
     #[test]

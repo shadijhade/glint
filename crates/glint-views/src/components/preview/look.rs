@@ -10,7 +10,8 @@
 //! tell: held, it shows the item for only as long, and a tap leaves the box open.
 //!
 //! Quick Look's goes through a list. Its owner says where in it the item is ([`Look::set_position`]), and hears which
-//! item is asked for next ([`LookEvent::Step`]).
+//! item is asked for next and what is to be done to the one shown ([`LookEvent`]). Time Machine listens to neither: its
+//! item is a copy of a file as it was.
 
 use super::frame::{EntryEvent, EntryView, HEADER, Place, Position, header_action};
 use super::handover::Handover;
@@ -49,11 +50,35 @@ pub enum Step {
 pub enum LookEvent {
     /// Another item of the list is asked for, if there is a list.
     Step(Step),
+    /// Delete: the item is to go to the Recycle Bin.
+    Delete,
+    /// Alt and a digit: the item is to get the label at this place, or to lose it. None, for Alt+0, takes off whichever
+    /// it has.
+    Label(Option<usize>),
+    /// Ctrl+Z: the last of these changes is to be taken back.
+    Undo,
     /// It was closed, with a key or its button.
     Closed,
 }
 
 impl EventEmitter<LookEvent> for Look {}
+
+impl LookEvent {
+    /// The change that `keystroke` asks for. These keys are in no table ([`crate::actions`]): bound outside the file list,
+    /// Delete and Ctrl+Z would be taken from the text boxes.
+    fn of(keystroke: &Keystroke) -> Option<Self> {
+        let modifiers = keystroke.modifiers;
+        match keystroke.key.as_str() {
+            "delete" if !modifiers.modified() => Some(Self::Delete),
+            "z" if modifiers == Modifiers::control() => Some(Self::Undo),
+            digit if modifiers == Modifiers::alt() => {
+                let nth: usize = digit.parse().ok()?;
+                Some(Self::Label(nth.checked_sub(1)))
+            }
+            _ => None,
+        }
+    }
+}
 
 /// One item's preview, large.
 pub struct Look {
@@ -284,14 +309,22 @@ impl Look {
         });
     }
 
-    /// Keys that nothing inside took. Space and the zoom's are typed in a text box, so they are the box's own; Page Down
-    /// and Page Up scroll the preview from its buttons too.
+    /// Keys that nothing inside took. Those that a text box has a use for, such as Space and Delete, are the box's own;
+    /// Page Down and Page Up scroll the preview from its buttons too.
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.focus.is_focused(window) {
             let is_space = event.keystroke.key == "space" && !event.keystroke.modifiers.modified();
             // As in `own`, for the keys that are no actions.
             self.space_held |= is_space || (self.space_down)();
             if is_space {
+                cx.stop_propagation();
+                return;
+            }
+            if let Some(change) = LookEvent::of(&event.keystroke) {
+                // One press is one change, however long the key is held.
+                if !event.is_held {
+                    cx.emit(change);
+                }
                 cx.stop_propagation();
                 return;
             }

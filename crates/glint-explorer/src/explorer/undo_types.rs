@@ -218,6 +218,22 @@ impl UndoAction {
         folders
     }
 
+    /// The one item that is as it was once this has run: brought back from the Recycle Bin, or with the marks it had.
+    /// None for several items, and for an action that takes something away.
+    #[must_use]
+    pub(super) fn brings_back(&self) -> Option<PathBuf> {
+        match self {
+            UndoAction::Restore(items) if items.len() == 1 => items.first().map(|item| item.folder.join(&item.name)),
+            UndoAction::Marks(items) if items.len() == 1 => items.first().map(|(path, _)| path.into()),
+            // One file in place of another, its conversion for example: the one made goes, and the one before comes back.
+            UndoAction::Sequence(actions) => match actions.as_slice() {
+                [before, UndoAction::Recycle(made)] if made.len() == 1 => before.brings_back(),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
     /// Whether taking it back takes back the import whose journal is at `journal`.
     #[must_use]
     pub fn takes_back_import(&self, journal: &Path) -> bool {

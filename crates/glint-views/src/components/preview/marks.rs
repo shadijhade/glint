@@ -506,9 +506,11 @@ impl MarksBlock {
         }))
     }
 
-    /// Puts the label on the items, or takes it off when it is theirs.
-    fn press_label(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if !matches!(&self.known, Known::Shared(facts) if facts.has_label(name)) {
+    /// Puts the label on the items, or takes it off when it is theirs. None takes off whichever they have.
+    pub(super) fn press_label(&mut self, name: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(name) = name
+            && !matches!(&self.known, Known::Shared(facts) if facts.has_label(name))
+        {
             self.change(Change::Label(Some(name.to_string())), window, cx);
             return;
         }

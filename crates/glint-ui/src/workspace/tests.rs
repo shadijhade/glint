@@ -1567,6 +1567,35 @@ fn quick_look_is_there_while_space_is_held_and_stays_after_a_tap(cx: &mut TestAp
     assert!(!open_once_let_go(&mut visual), "the next Space closes it, held or not");
 }
 
+/// A question about the item is asked over Quick Look, which has the keyboard again after the answer. One notice at a time
+/// says what was deleted there.
+#[gpui_kit::test]
+fn files_are_deleted_one_after_another_in_quick_look(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace, disk) = window_on_notes(cx, ViewMode::List, Shown::List);
+    let shows = |visual: &mut VisualTestContext, name: &str| {
+        let label = format!("Quick Look: {name}");
+        testing::settle(visual, &label, |visual| testing::has(visual, &label));
+    };
+    let notices = |visual: &mut VisualTestContext| visual.update(|window, cx| window.notifications(cx).len());
+    testing::press(&mut visual, "space");
+    // notes.txt is of 120 bytes, and todo.txt of 80.
+    disk.set_bin_limit(100);
+    for (answer, then) in [("confirm-cancel", "notes.txt"), ("confirm-ok", "todo.txt")] {
+        testing::press(&mut visual, "delete");
+        testing::click(&mut visual, answer);
+        shows(&mut visual, then);
+    }
+    assert_eq!((disk.bin_names(), notices(&mut visual)), (Vec::new(), 0));
+    testing::press(&mut visual, "delete");
+    shows(&mut visual, "src");
+    assert_eq!(notices(&mut visual), 1);
+    testing::press(&mut visual, "delete");
+    assert!(!visual.update(WindowExt::has_active_dialog));
+    assert_eq!(disk.bin_names(), ["src", "todo.txt"]);
+    assert_eq!(notices(&mut visual), 1, "the newer one took the older one's place");
+}
+
 #[gpui_kit::test]
 fn ctrl_shift_l_goes_to_the_copied_path_from_the_files_and_from_the_address(cx: &mut TestAppContext) {
     let _guard = testing::lock();
