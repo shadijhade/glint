@@ -17,6 +17,7 @@ mod keys;
 mod layout;
 pub(crate) mod lego;
 pub(crate) mod name_click;
+pub(crate) mod name_line;
 pub(crate) mod pointer;
 mod press;
 mod rename;

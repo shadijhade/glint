@@ -7,6 +7,7 @@ use super::{
     SharedString, Stateful, StatefulInteractiveElement as _, Styled, TestSupportExt as _, Which, Window, calm, col,
     div, format_count, i18n, icon, into_text, isolate, rems, row_start, same_item, space, t, theme, uniform_list,
 };
+use crate::components::file_list::name_line::name_line;
 use crate::components::menus::tooltip_under;
 use crate::kit::{LineAt, edge_line};
 use crate::theme::{Region, region};
@@ -134,7 +135,12 @@ impl ColumnsView {
                 this.rest_on_row(which, index, *hovered, cx);
             }))
             .child(glyph)
-            .child(div().min_w_0().flex_1().truncate().child(isolate(name)))
+            .child(
+                name_line(name.into(), |away| {
+                    Some(self.side(which).entry(index.checked_add_signed(away)?)?.name.as_str())
+                })
+                .flex_1(),
+            )
             .when(entry.dir, |row| {
                 row.child(
                     icon(if rtl {

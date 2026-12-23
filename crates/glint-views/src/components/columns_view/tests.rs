@@ -3,6 +3,7 @@
 //! and the Arabic layout. They run on a fake disk behind the explorer's `Source`, with Arabic folder and file names.
 
 use super::*;
+use crate::components::file_list::name_line::made_name;
 use crate::explorer::Explorer;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, path_with_unit};
 use crate::platform::dragdrop::Offer;
@@ -268,6 +269,20 @@ fn a_focused_folder_lists_its_items_with_a_count_and_arabic_names(cx: &mut TestA
     assert_eq!(rig.role("Items in the focused folder"), Some(Role::ListBox));
     // The title carries the count.
     assert_eq!(rig.role("التقارير (3)"), Some(Role::Heading));
+}
+
+#[gpui_kit::test]
+fn long_names_that_are_alike_keep_what_tells_them_apart(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    let names = [
+        "Quarterly report Acme 2026-03 final.pdf",
+        "Quarterly report Acme 2026-04 final.pdf",
+    ];
+    rig.disk.folder(SRC, names.map(|name| file(SRC, name, 1, 1)).into());
+    rig.focus_item(SRC);
+    let made = made_name(&mut rig.visual, row_id(Which::Next, 1)).expect("it is alike");
+    assert!(made.starts_with("Quar") && made.ends_with("…04 final.pdf"), "{made}");
 }
 
 #[gpui_kit::test]

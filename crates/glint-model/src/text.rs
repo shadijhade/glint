@@ -4,7 +4,7 @@
 //! rg reports hits as UTF-8 byte offsets, so `segments` works on bytes. The text it returns is split on char
 //! boundaries, so the UI can use it directly.
 
-use crate::chardiff::clusters;
+use crate::chardiff::{clusters, sticks};
 use crate::cut::Cut;
 use regex::{NoExpand, Regex, RegexBuilder};
 
@@ -63,6 +63,52 @@ pub fn shortened(name: &str, most: usize) -> Cow<'_, str> {
         characters[characters.len() - end..].concat(),
     );
     format!("{}…{}", begins.trim_end(), ends.trim_start()).into()
+}
+
+/// The fewest characters at the beginning of a name that are worth an "…" in their place.
+const WORTH_LEAVING_OUT: usize = 12;
+
+/// Where in `name` the part begins that tells it apart from the names `beside` it: in "Report 2026-03 final.pdf" beside
+/// "Report 2026-02 final.pdf" that is "03 final.pdf", and a line with no room for all of it can leave out some of what
+/// is before. The part begins with a word or a number, whole in both names, and tells `name` apart from every name that
+/// is alike. `None` when none is: they share fewer than twelve characters, in any case, or are the same.
+#[must_use]
+pub fn shared_beginning<'a>(name: &str, beside: impl IntoIterator<Item = &'a str>) -> Option<usize> {
+    beside.into_iter().filter_map(|other| shared_with(name, other)).min()
+}
+
+/// [`shared_beginning`] with one name beside it.
+fn shared_with(name: &str, other: &str) -> Option<usize> {
+    let mut others = other.chars();
+    let (mut before, mut shared, mut own) = (' ', 0, None);
+    for (at, c) in name.char_indices() {
+        let beside = others.next();
+        let same = beside.is_some_and(|beside| c == beside || c.to_lowercase().eq(beside.to_lowercase()));
+        // The number that ends here may go on in the other name, as in "1.pdf" beside "10.pdf": it is told apart whole.
+        let ends_there = same || beside.is_none_or(|beside| begins(before, beside));
+        if shared >= WORTH_LEAVING_OUT && ends_there && begins(before, c) {
+            own = Some(at);
+        }
+        if !same {
+            return own;
+        }
+        (before, shared) = (c, shared + 1);
+    }
+    // All of it is the beginning of the other one, unless they are the same.
+    others.next().and(own)
+}
+
+/// Whether a word, a number or a sign begins with `c`, which comes after `before`.
+fn begins(before: char, c: char) -> bool {
+    let between = |c: char| c.is_whitespace() || c.is_ascii_punctuation();
+    // Chinese and Japanese are written without blanks: each of their characters counts as a word.
+    let a_word = |c: char| matches!(c, '\u{2E80}'..='\u{9FFF}' | '\u{F900}'..='\u{FAFF}' | '\u{20000}'..='\u{3FFFF}');
+    !sticks(c)
+        && (between(before)
+            || between(c)
+            || before.is_numeric() != c.is_numeric()
+            || (before.is_lowercase() && c.is_uppercase())
+            || a_word(c))
 }
 
 /// Whether `c` ends a line.
@@ -507,6 +553,91 @@ mod tests {
         for most in 0..4 {
             assert!(shortened(long, most).chars().count() <= most.max(1));
         }
+    }
+
+    /// The part of `name` that tells it apart from the names `beside` it.
+    fn own<'a>(name: &'a str, beside: &[&str]) -> Option<&'a str> {
+        shared_beginning(name, beside.iter().copied()).map(|at| name.cut(at..))
+    }
+
+    #[test]
+    fn a_name_is_told_apart_from_one_that_begins_alike_by_its_end() {
+        for (name, beside, tells) in [
+            // The date, the time or the number that differs is whole.
+            (
+                "Report Acme 2026-03 final.pdf",
+                "Report Acme 2026-04 final.pdf",
+                "03 final.pdf",
+            ),
+            ("IMG_20260311_142233.jpg", "IMG_20260311_142241.jpg", "142233.jpg"),
+            ("Holiday in Rome 9.jpg", "Holiday in Rome 10.jpg", "9.jpg"),
+            ("Holiday in Rome 10.jpg", "Holiday in Rome 11.jpg", "10.jpg"),
+            // The number in one of them is the beginning of the other's.
+            ("Holiday in Rome 1.jpg", "Holiday in Rome 10.jpg", "1.jpg"),
+            ("Holiday in Rome 10.jpg", "Holiday in Rome 1.jpg", "10.jpg"),
+            // The word is whole, and one that begins with a capital in a longer one is a word.
+            ("Letter to the bank.docx", "Letter to the baker.docx", "bank.docx"),
+            ("CustomerInvoicesTest.cs", "CustomerInvoices.cs", "Test.cs"),
+            // In any case, as the list sorts them.
+            ("Quarterly Report 2.pdf", "QUARTERLY REPORT 3.PDF", "2.pdf"),
+            // One is the beginning of the other.
+            ("Quarterly report.pdf", "Quarterly report.pdf.bak", "pdf"),
+            ("Quarterly report.pdf.bak", "Quarterly report.pdf", ".bak"),
+            // Read from the right.
+            ("تقرير الربع الأول 2026-03.pdf", "تقرير الربع الأول 2026-04.pdf", "03.pdf"),
+            ("דוח רבעוני לשנת 2026.pdf", "דוח רבעוני לשנת 2027.pdf", "2026.pdf"),
+            // Without blanks between the words.
+            (
+                "公司二零二六年度财务报告第一季度.pdf",
+                "公司二零二六年度财务报告第二季度.pdf",
+                "一季度.pdf",
+            ),
+            // A letter and its accent, and the signs that make one picture, stay together.
+            (
+                "Une autre longue soire\u{301}e.txt",
+                "Une autre longue soiree.txt",
+                "soire\u{301}e.txt",
+            ),
+            (
+                "とても長い名前のファイルか\u{3099}.txt",
+                "とても長い名前のファイルか.txt",
+                "か\u{3099}.txt",
+            ),
+            (
+                "Photos of the \u{1F469}\u{1F3FD}\u{200D}\u{1F680}.jpg",
+                "Photos of the \u{1F469}\u{1F3FB}\u{200D}\u{1F680}.jpg",
+                "\u{1F469}\u{1F3FD}\u{200D}\u{1F680}.jpg",
+            ),
+        ] {
+            assert_eq!(own(name, &[beside]), Some(tells), "{name:?} beside {beside:?}");
+        }
+    }
+
+    #[test]
+    fn a_name_is_told_apart_from_every_one_beside_it_that_is_alike() {
+        // The photo's raw file shares all but the ending with it, and the next photo doesn't share its time.
+        let (raw, next) = ("IMG_20260311_142233.dng", "IMG_20260311_142241.jpg");
+        let photo = "IMG_20260311_142233.jpg";
+        assert_eq!(own(photo, &[raw]), Some("jpg"));
+        assert_eq!(own(photo, &[raw, next]), Some("142233.jpg"));
+        assert_eq!(own(photo, &[next, raw]), Some("142233.jpg"));
+        assert_eq!(own(photo, &["Holiday in Rome 9.jpg", next]), Some("142233.jpg"));
+    }
+
+    #[test]
+    fn a_name_like_none_beside_it_has_no_part_of_its_own() {
+        for beside in [
+            &[][..],
+            &["Letters.pdf", "Zoo.png"],
+            // Too little is shared to leave out.
+            &["Report 2025.pdf"],
+            // The very same, as a search finds it in several folders.
+            &["Report 2026.pdf"],
+            &["REPORT 2026.PDF"],
+        ] {
+            assert_eq!(own("Report 2026.pdf", beside), None, "{beside:?}");
+        }
+        assert_eq!(own("", &["", "a"]), None);
     }
 
     #[test]

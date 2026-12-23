@@ -62,7 +62,7 @@ impl CharDiff {
 const MAX_CELLS: usize = 1 << 20;
 
 /// Whether `c` sticks to the character before it: combining marks, joiners and variation selectors.
-fn sticks(c: char) -> bool {
+pub(crate) fn sticks(c: char) -> bool {
     matches!(c as u32,
         0x0300..=0x036F      // combining diacritics
         | 0x0483..=0x0489    // Cyrillic
@@ -74,6 +74,7 @@ fn sticks(c: char) -> bool {
         | 0x06D6..=0x06DC | 0x06DF..=0x06E4 | 0x06E7..=0x06E8 | 0x06EA..=0x06ED
         | 0x1AB0..=0x1AFF | 0x1DC0..=0x1DFF | 0x20D0..=0x20FF
         | 0x200C | 0x200D    // joiners
+        | 0x3099..=0x309A    // Japanese voicing marks
         | 0xFE00..=0xFE0F    // variation selectors
         | 0xFE20..=0xFE2F)
 }

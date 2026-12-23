@@ -2,6 +2,7 @@
 //! screen.
 
 use super::layout::Dates;
+use super::name_line::name_line;
 use super::{FileList, Frame, InsideInfo, NameClick, Track};
 use crate::components::file_grid::thumbnail::thumbnail_square;
 use crate::components::menus::{on_disk, tooltip_under};
@@ -606,9 +607,9 @@ impl FileList {
             Some((from, along)) => crate::stage::flown(mark, from, None, along).into_any_element(),
             None => mark,
         };
-        // The name as drawn, which is also its tooltip's text (so one string serves both).
-        let name_text = isolate(entry.name.clone());
-        let name_tip = name_text.clone();
+        // One string serves the name and its tooltip.
+        let name = SharedString::from(entry.name.clone());
+        let name_tip = isolate(name.clone());
         let mut name_cell = row_start()
             .id(("file-list-name", i))
             .gap(space(2.))
@@ -622,12 +623,11 @@ impl FileList {
         name_cell = match self.rename.as_ref().filter(|_| renaming) {
             Some(rename) => name_cell.child(Self::rename_input(rename, cx)),
             None => name_cell.child(
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .when_some(theme::name_tone(kind, cx), Styled::text_color)
-                    .when(row.alone(), |name| NameClick::on(&self.name_click, &entry.path, name))
-                    .child(name_text),
+                name_line(name, |away| {
+                    Some(frame.rows.get(i.checked_add_signed(away)?)?.name.as_str())
+                })
+                .when_some(theme::name_tone(kind, cx), Styled::text_color)
+                .when(row.alone(), |name| NameClick::on(&self.name_click, &entry.path, name)),
             ),
         };
         // A comment: a small note mark after the name, which gives way before the name does.

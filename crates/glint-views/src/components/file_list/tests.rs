@@ -2695,6 +2695,7 @@ mod facts;
 mod find_states;
 mod marks;
 mod name_click;
+mod name_line;
 mod rename_ideas;
 
 #[gpui_kit::test]
