@@ -135,7 +135,10 @@ impl TimeMachineView {
             }
             "space" => {
                 cx.stop_propagation();
-                self.quick_look_row(window, cx);
+                // Held, it repeats while the version is copied out, and each repeat would open a box of its own.
+                if !event.is_held {
+                    self.quick_look_row(window, cx);
+                }
             }
             _ => {}
         }

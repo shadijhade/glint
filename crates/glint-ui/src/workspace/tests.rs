@@ -1537,6 +1537,36 @@ fn the_keys_do_what_they_are_bound_to(cx: &mut TestAppContext) {
     assert!(editing(&mut visual, &workspace), "F4 types a path");
 }
 
+/// Windows repeats a key that is held. The repeats neither close Quick Look nor open it again, whether the Space opened it
+/// or is there to close it.
+#[gpui_kit::test]
+fn quick_look_is_there_while_space_is_held_and_stays_after_a_tap(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace, _disk) = window_on_notes(cx, ViewMode::List, Shown::List);
+    // Presses Space, holds it, and says whether Quick Look was open at the press and at each repeat.
+    let hold = |visual: &mut VisualTestContext| {
+        [false, true, true, true, true].map(|repeats| {
+            visual.update(|window, cx| window.key_down("space", repeats, cx));
+            visual.run_until_parked();
+            visual.update(WindowExt::has_active_dialog)
+        })
+    };
+    let open_once_let_go = |visual: &mut VisualTestContext| {
+        visual.update(|window, cx| window.key_up("space", cx));
+        visual.run_until_parked();
+        visual.update(WindowExt::has_active_dialog)
+    };
+    assert_eq!(hold(&mut visual), [true; 5]);
+    assert!(
+        !open_once_let_go(&mut visual),
+        "held, it is there only while Space is down"
+    );
+    testing::press(&mut visual, "space");
+    assert!(visual.update(WindowExt::has_active_dialog), "a tap leaves it open");
+    hold(&mut visual);
+    assert!(!open_once_let_go(&mut visual), "the next Space closes it, held or not");
+}
+
 #[gpui_kit::test]
 fn ctrl_shift_l_goes_to_the_copied_path_from_the_files_and_from_the_address(cx: &mut TestAppContext) {
     let _guard = testing::lock();

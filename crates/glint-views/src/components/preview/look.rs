@@ -6,6 +6,9 @@
 //! text, and a space is typed. Escape hands the keyboard back to the box, clearing the text box it leaves; from the box
 //! itself it closes it.
 //!
+//! Space closes the box as it is let go of. The Space that opened the box does so too if it was held, which its repeats
+//! tell: held, it shows the item for only as long, and a tap leaves the box open.
+//!
 //! Quick Look's goes through a list. Its owner says where in it the item is ([`Look::set_position`]), and hears which
 //! item is asked for next ([`LookEvent::Step`]).
 
@@ -64,6 +67,10 @@ pub struct Look {
     next: FocusHandle,
     /// Read by the dialog's builder, which runs again whenever the window draws.
     maximized: Rc<Cell<bool>>,
+    /// Space was pressed in the box, or opened it and is held: letting go of it closes the box.
+    space_held: bool,
+    /// Whether Space is down as the key being handled is pressed.
+    space_down: fn() -> bool,
     _subscriptions: [Subscription; 2],
 }
 
@@ -95,6 +102,8 @@ impl Look {
             previous: cx.focus_handle().tab_stop(true),
             next: cx.focus_handle().tab_stop(true),
             maximized: Rc::default(),
+            space_held: false,
+            space_down: glint_win::input::space_down,
             _subscriptions: [focus_lost, header],
         }
     }
@@ -122,6 +131,12 @@ impl Look {
     #[must_use]
     pub fn is_maximized(&self) -> bool {
         self.maximized.get()
+    }
+
+    /// Tests only: Space is down from now on.
+    #[cfg(test)]
+    pub fn hold_space(&mut self) {
+        self.space_down = || true;
     }
 
     /// Shows `entry` in place of the item before it, once its preview is ready.
@@ -220,6 +235,8 @@ impl Look {
     ) -> impl Fn(&A, &mut Window, &mut App) + 'static {
         cx.listener(move |this, _: &A, window, cx| {
             if this.focus.is_focused(window) {
+                // Space repeats no more once another key is pressed with it, but it is held all the same.
+                this.space_held |= (this.space_down)();
                 act(this, window, cx);
             } else {
                 cx.propagate();
@@ -267,21 +284,36 @@ impl Look {
         });
     }
 
-    /// Keys that nothing inside took. The zoom's are typed in a text box, so they are the box's own; Page Down and Page
-    /// Up scroll the preview from its buttons too.
+    /// Keys that nothing inside took. Space and the zoom's are typed in a text box, so they are the box's own; Page Down
+    /// and Page Up scroll the preview from its buttons too.
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if self.focus.is_focused(window)
-            && let Some(command) = ZoomCommand::of(&event.keystroke)
-        {
-            let view = self.view(cx).clone();
-            if view.update(cx, |view, cx| view.zoom_with(command, cx)) {
+        if self.focus.is_focused(window) {
+            let is_space = event.keystroke.key == "space" && !event.keystroke.modifiers.modified();
+            // As in `own`, for the keys that are no actions.
+            self.space_held |= is_space || (self.space_down)();
+            if is_space {
                 cx.stop_propagation();
+                return;
             }
-            return;
+            if let Some(command) = ZoomCommand::of(&event.keystroke) {
+                let view = self.view(cx).clone();
+                if view.update(cx, |view, cx| view.zoom_with(command, cx)) {
+                    cx.stop_propagation();
+                }
+                return;
+            }
         }
         if let Some(page) = Page::of(&event.keystroke) {
             self.page(page, cx);
             cx.stop_propagation();
+        }
+    }
+
+    /// Space was let go of. The box closes now and not at the press, or the key's repeats would come to the list, which
+    /// opens it again with each. No action is bound to Space here: an action isn't told that its key is held or let go of.
+    fn on_key_up(&mut self, event: &KeyUpEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if event.keystroke.key == "space" && std::mem::take(&mut self.space_held) && self.focus.is_focused(window) {
+            Self::close(window, cx);
         }
     }
 }
@@ -352,10 +384,6 @@ impl Render for Look {
             .bg(t.popover)
             .text_start()
             .on_action(cx.listener(|this, _: &actions::QuickLookBack, window, cx| this.back(window, cx)))
-            .on_action(Self::own::<actions::CloseQuickLook>(
-                |_, window, cx| Self::close(window, cx),
-                cx,
-            ))
             .on_action(Self::own::<actions::OpenItem>(|this, _, cx| this.open_item(cx), cx))
             .on_action(Self::steps::<actions::QuickLookLeft>(left, cx))
             .on_action(Self::steps::<actions::QuickLookRight>(right, cx))
@@ -386,6 +414,7 @@ impl Render for Look {
             .on_action(cx.listener(|this, _: &actions::QuickLookSeekLeft, _, cx| this.seek(false, cx)))
             .on_action(cx.listener(|this, _: &actions::QuickLookSeekRight, _, cx| this.seek(true, cx)))
             .on_key_down(cx.listener(Self::on_key_down))
+            .on_key_up(cx.listener(Self::on_key_up))
             // Tab goes as the header reads: from the box to its own buttons, which are drawn over the preview, and then
             // into the preview.
             .child(div().size_full().tab_group().tab_index(1).child(self.preview.clone()))

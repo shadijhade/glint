@@ -586,9 +586,14 @@ fn space_stages_the_row_and_opens_quick_look_over_time_machine_and_escape_comes_
     visual.update(|window, cx| window.press("up", cx));
     assert_eq!(tab_state(&mut visual, tab).row, Some(0));
 
-    visual.update(|window, cx| window.press("space", cx));
+    // Held, the key repeats while the version is copied out.
+    visual.update(|window, cx| (0..3).for_each(|nth| window.key_down("space", nth > 0, cx)));
     visual.run_until_parked();
-    assert_eq!(staged.lock().unwrap().len(), 1, "the historical version was staged");
+    assert_eq!(
+        staged.lock().unwrap().len(),
+        1,
+        "the historical version was staged, once"
+    );
     assert!(
         visual.update(WindowExt::has_active_dialog),
         "Quick Look is over Time Machine"

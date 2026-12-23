@@ -102,7 +102,6 @@ mod commands {
             TextWholeWord,
             TextRegex,
             // Quick Look
-            CloseQuickLook,
             // Escape: out of a box or a view in it first, then closes it.
             QuickLookBack,
             // Left and Right: the item on that side, which is the next one or the one before as the language runs.
@@ -509,7 +508,6 @@ pub static BINDINGS: &[Binding] = &[
         QuickLookBack,
         "Leave a box or a view in it, then close it"
     ),
-    bind!("space", "QuickLook", CloseQuickLook, "Close it"),
     bind!("enter", "QuickLook", OpenItem, "Open it"),
     bind!("left", "QuickLook", QuickLookLeft, "The item before or after it"),
     bind!("right", "QuickLook", QuickLookRight, "The item before or after it"),

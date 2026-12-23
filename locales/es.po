@@ -2668,10 +2668,6 @@ msgid "Leave a box or a view in it, then close it"
 msgstr "Salir de un cuadro o vista en él y luego cerrarlo"
 
 #: crates/glint-kit/src/actions.rs
-msgid "Close it"
-msgstr "Cerrarlo"
-
-#: crates/glint-kit/src/actions.rs
 msgid "Open it"
 msgstr "Abrirlo"
 
@@ -17789,6 +17785,15 @@ msgstr "Aplicar los filtros leídos de palabras simples"
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Clear the search, then minimize the window"
 msgstr "Borrar la búsqueda y luego minimizar la ventana"
+
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Close it"
+msgstr "Cerrarlo"
+
+#. beside the key Space, in the list of keyboard shortcuts. "It" is the key: held down, it shows Quick Look only until it is let go of.
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Hold it: a look only while the key is down"
+msgstr "Mantenerla pulsada: un vistazo solo mientras está pulsada"
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Quick search, from any app"

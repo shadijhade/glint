@@ -4,6 +4,7 @@ use super::frame::at;
 use super::*;
 use crate::components::preview::quick_look::{self, QuickLook};
 use gpui_kit::accesskit::Live;
+use gpui_kit::test::TestEventExt as _;
 use gpui_kit::{Bounds, size};
 
 impl Env {
@@ -57,6 +58,23 @@ fn space_opens_quick_look_on_the_focused_item_and_space_or_escape_closes_it(cx: 
     env.press("escape");
     assert!(!env.dialog_open(), "Escape closes it");
     assert!(!env.explorer.read_with(&env.visual, |e, _| e.quick_look()));
+}
+
+/// An arrow ends the repeats of a Space that is held, which may not have begun: letting go of it closes the box all the
+/// same.
+#[gpui_kit::test]
+fn the_arrows_go_through_the_list_while_space_is_held(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.look_in(&["a.txt", "b.txt", "c.txt"], "a.txt");
+    let ql = env.visual.update(|_, cx| quick_look::current(cx)).expect("it is open");
+    let look = ql.read_with(&env.visual, |ql, _| ql.look().clone());
+    look.update(&mut env.visual, |look, _| look.hold_space());
+    env.press("right");
+    assert_eq!(env.stands_at().0, "b.txt");
+    env.visual.update(|window, cx| window.key_up("space", cx));
+    env.visual.run_until_parked();
+    assert!(!env.dialog_open());
 }
 
 #[gpui_kit::test]

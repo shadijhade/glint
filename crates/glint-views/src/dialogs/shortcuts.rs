@@ -3,9 +3,9 @@
 //! [`sheet`] is built from [`crate::actions::BINDINGS`], the table the keys are bound from, and from `DOCUMENTED`,
 //! the rows no binding carries yet. [`open`] shows it for the `ShowShortcuts` action.
 //!
-//! Each binding is one row. Bindings that do the same thing share a row, such as Space and Esc in Quick Look and the
-//! nine tab keys. There is no core call, so there is no model and no `Source`. The sheet redraws when the settings
-//! change, because the Quick search shortcut comes from them. What is typed in its box leaves the rows it is about.
+//! Each binding is one row. Bindings that do the same thing share a row, such as F5 and Ctrl+R, and the nine tab keys.
+//! There is no core call, so there is no model and no `Source`. The sheet redraws when the settings change, because the
+//! Quick search shortcut comes from them. What is typed in its box leaves the rows it is about.
 
 use crate::actions::{BINDINGS, Binding};
 use crate::kit::label_and_value;
@@ -155,6 +155,20 @@ const DOCUMENTED: &[(Group, &[&str], &str, &str)] = &[
         &["Esc"],
         glint_model::english!("Clear the search, then minimize the window"),
         "",
+    ),
+    (
+        Group::QuickLook,
+        &["Space"],
+        glint_model::english!("Close it"),
+        "Open it",
+    ),
+    (
+        Group::QuickLook,
+        &["Space"],
+        // For translators: beside the key Space, in the list of keyboard shortcuts. "It" is the key: held down, it shows
+        // Quick Look only until it is let go of.
+        glint_model::english!("Hold it: a look only while the key is down"),
+        "Open it",
     ),
 ];
 
@@ -702,6 +716,9 @@ mod tests {
         let text: Vec<_> = rows_of(None, Group::Text).iter().map(Row::keys_in_words).collect();
         assert_eq!(&text[..4], ["Enter", "↓", "Tab", "Alt+C"]);
         assert_eq!(text.last().map(String::as_str), Some("Esc"));
+        // Space has two in Quick Look: what a tap does there, and what holding it does.
+        let look: Vec<_> = rows_of(None, Group::QuickLook).iter().map(Row::keys_in_words).collect();
+        assert_eq!(&look[..4], ["Esc", "Space", "Space", "Enter"]);
     }
 
     #[test]

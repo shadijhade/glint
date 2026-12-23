@@ -1,5 +1,6 @@
 //! Quick Look: Space on the focused item shows it large over the window; the arrows, Home and End and the box's buttons
-//! go through the list underneath; Enter opens the item, and Space or Escape closes it.
+//! go through the list underneath; Enter opens the item, and Space or Escape closes it. Held, Space shows the item only
+//! until it is let go of.
 //!
 //! The box it is in, and its keys, are [`Look`]'s, holding the same previewer the pane would show for the item.
 //!
@@ -106,6 +107,13 @@ impl QuickLook {
     #[cfg(test)]
     pub fn view(&self, cx: &App) -> Entity<super::frame::EntryView> {
         self.look.read(cx).view(cx).clone()
+    }
+
+    /// The box, for tests.
+    #[cfg(test)]
+    #[must_use]
+    pub fn look(&self) -> &Entity<Look> {
+        &self.look
     }
 
     /// Whether its preview is all there.
