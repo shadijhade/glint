@@ -1894,6 +1894,38 @@ fn the_recycle_bin_cant_be_renamed_in(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_second_click_renames_the_only_item_selected_and_is_silent_where_nothing_can_be(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let one = Path::new("C:\\a\\one.txt");
+    let clicked = |cx: &mut TestAppContext, path: &Path| {
+        h.run(cx, |e, cx| e.rename_clicked(0, path, cx));
+        h.renaming(cx)
+    };
+    assert!(h.go(cx, "C:\\a"));
+    assert_eq!(clicked(cx, one), None, "it isn't selected");
+    h.run(cx, |e, cx| e.select_only(Some(one), cx));
+    assert_eq!(clicked(cx, one).as_deref(), Some(one));
+    h.run(cx, Explorer::cancel_rename);
+    h.run(cx, |e, cx| e.toggle_selected(Path::new("C:\\a\\two.txt"), cx));
+    assert_eq!(clicked(cx, one), None, "another one is selected too");
+
+    let (nas, pack) = ("\\\\nas", "C:\\a\\pack.zip");
+    h.disk.folder(nas, vec![folder(nas, "photos")]);
+    h.disk.archive_folder(pack, pack, vec![file(pack, "readme.txt", 1, 1)]);
+    h.task(cx, |e, cx| {
+        e.delete_paths(vec!["C:\\a\\one.txt".into()], Deleting::ToRecycleBin, None, cx)
+    });
+    for place in [nas, pack, glint_model::paths::RECYCLE_BIN] {
+        assert!(h.go(cx, place));
+        let item = h.read(cx, |e| e.active_tab().expect("tab").entries()[0].path.clone());
+        h.run(cx, |e, cx| e.select_only(Some(&item), cx));
+        assert_eq!(clicked(cx, &item), None, "{place}");
+    }
+    assert_eq!(h.notices(), []);
+}
+
+#[gpui_kit::test]
 fn a_new_folder_is_made_selected_and_named_in_place(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);

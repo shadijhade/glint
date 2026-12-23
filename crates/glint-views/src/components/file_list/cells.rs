@@ -2,7 +2,7 @@
 //! screen.
 
 use super::layout::Dates;
-use super::{FileList, Frame, InsideInfo, Track};
+use super::{FileList, Frame, InsideInfo, NameClick, Track};
 use crate::components::file_grid::thumbnail::thumbnail_square;
 use crate::components::menus::{on_disk, tooltip_under};
 use crate::components::row_facts::{Media, MediaCells, media_cells};
@@ -619,6 +619,7 @@ impl FileList {
                     .min_w_0()
                     .truncate()
                     .when_some(theme::name_tone(kind, cx), Styled::text_color)
+                    .when(row.alone(), |name| NameClick::on(&self.name_click, &entry.path, name))
                     .child(name_text),
             ),
         };
@@ -740,6 +741,13 @@ struct RowCtx<'a> {
     /// The item the keyboard is on.
     focused: bool,
     fill: Fill,
+}
+
+impl RowCtx<'_> {
+    /// Whether its item is all that is selected, in the pane the keyboard is in.
+    fn alone(&self) -> bool {
+        self.selected && self.focused && self.frame.selected.len() == 1 && !self.frame.inactive
+    }
 }
 
 /// How the row's fill starts: a row selected just now eases its in, and the folder files are dropped on is tinted.

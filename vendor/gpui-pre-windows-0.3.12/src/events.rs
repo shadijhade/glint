@@ -497,7 +497,7 @@ impl WindowsWindowInner {
             position: logical_point(x as f32, y as f32, scale_factor),
             modifiers: current_modifiers(),
             click_count,
-            first_mouse: false,
+            first_mouse: self.state.activated_by_press.take(),
         });
         let handled = !func(input).propagate;
         self.state.callbacks.input.set(Some(func));
@@ -803,6 +803,9 @@ impl WindowsWindowInner {
 
     fn handle_activate_msg(self: &Rc<Self>, wparam: WPARAM) -> Option<isize> {
         let activated = wparam.loword() > 0;
+        // Glint: the press that does it is the next message, before the app hears that the window is in front.
+        let by_press = u32::from(wparam.loword()) == WA_CLICKACTIVE;
+        self.state.activated_by_press.set(by_press);
 
         let events = self
             .state
@@ -1083,7 +1086,7 @@ impl WindowsWindowInner {
                 position: logical_point(cursor_point.x as f32, cursor_point.y as f32, scale_factor),
                 modifiers: current_modifiers(),
                 click_count,
-                first_mouse: false,
+                first_mouse: self.state.activated_by_press.take(),
             });
             let handled = !func(input).propagate;
             self.state.callbacks.input.set(Some(func));

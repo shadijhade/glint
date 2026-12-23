@@ -6,7 +6,7 @@
 //! ([`FileList::tracking`] says so), so the drag follows the pointer wherever it goes in the window, and the button
 //! going up anywhere ends it.
 
-use super::{DragFromArchive, FileList, FileListEvent, Press, ROW_HEIGHT};
+use super::{DragFromArchive, FileList, FileListEvent, NameClick, Press, ROW_HEIGHT};
 use crate::components::autoscroll::{self, Autoscroll, Autoscrolls};
 use crate::explorer::Rows;
 use crate::keep::Keep;
@@ -65,17 +65,19 @@ pub(super) struct Marquee {
 }
 
 /// The window-level mouse listeners a canvas under the list registers each frame: they do nothing unless a
-/// press or a marquee is being tracked.
+/// press or a marquee is being tracked, or a second click on a name waits to rename.
 #[derive(Clone)]
 pub(super) struct Tracker {
     this: WeakEntity<FileList>,
     tracking: Rc<Cell<bool>>,
+    name_click: Entity<NameClick>,
 }
 
 impl Tracker {
     /// Registers the listeners for this frame (call it while painting). `area` is the list's hitbox.
     pub(super) fn track(&self, area: HitboxId, window: &mut Window) {
         let (this, tracking) = (self.this.clone(), self.tracking.clone());
+        NameClick::hear_presses(&self.name_click, window);
         // Ctrl+wheel and a pinch zoom: taken before the list scrolls with the wheel (the capture phase comes first),
         // unless the pointer is over something drawn in front of the list, such as Quick Look, which takes them. A
         // pinch is tested as the wheel is: hover would say no while the keyboard was used last.
@@ -186,6 +188,7 @@ impl FileList {
         Tracker {
             this: self.this.clone(),
             tracking: self.tracking.clone(),
+            name_click: self.name_click.clone(),
         }
     }
 
@@ -239,7 +242,7 @@ impl FileList {
             self.marquee = None;
             cx.notify();
         }
-        self.release(cx);
+        self.release(window, cx);
         self.stop_tracking_if_idle();
     }
 

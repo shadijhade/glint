@@ -326,16 +326,16 @@ impl FileGrid {
         cx.emit(FileGridEvent::DragStart { paths, from_archive });
     }
 
-    /// A button went up anywhere: a press on a multi-selection that wasn't a drag narrows to its item, and a
-    /// marquee ends.
-    pub(super) fn pointer_released(&mut self, event: &MouseUpEvent, cx: &mut Context<Self>) {
+    /// A button went up anywhere: a press on a multi-selection that wasn't a drag narrows to its item, a second one on
+    /// a name renames, and a marquee ends.
+    pub(super) fn pointer_released(&mut self, event: &MouseUpEvent, window: &mut Window, cx: &mut Context<Self>) {
         if event.button != MouseButton::Left {
             return;
         }
         if self.marquee.as_ref().is_some_and(|marquee| marquee.shown) {
             self.marquee_apply(cx);
         }
-        let narrow = self.press.take().and_then(|press| press.narrow_to);
+        let press = self.press.take();
         let had_marquee = self.marquee.is_some();
         self.marquee = None;
         self.marquee_scroll = None;
@@ -343,10 +343,12 @@ impl FileGrid {
         if had_marquee {
             cx.notify();
         }
-        if let Some(path) = narrow {
+        let Some(press) = press else { return };
+        if let Some(path) = press.narrow_to {
             self.explorer
                 .update(cx, |explorer, cx| explorer.select_only(Some(path.as_path()), cx));
         }
+        self.name_click.update(cx, |click, cx| click.release(window, cx));
     }
 
     /// Ctrl+wheel over the grid: bigger tiles (wheel up, away from you, as in Explorer) or smaller ones, and out

@@ -396,6 +396,7 @@ impl FileGrid {
             on_down: handler(cx, |this, (i, event): &(usize, MouseDownEvent), window, cx| {
                 this.tile_down(*i, event, window, cx);
             }),
+            name_click: self.name_click.clone(),
             on_right_up: handler(cx, |this, (i, event): &(usize, MouseUpEvent), _, cx| {
                 this.tile_context_menu(*i, event, cx);
             }),

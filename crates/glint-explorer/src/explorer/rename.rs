@@ -111,6 +111,21 @@ impl Explorer {
         }
     }
 
+    /// A second click on the name of `path`, the only item selected in `pane`: its rename box opens, as in File
+    /// Explorer. Where nothing can be renamed it does nothing, and doesn't say why as F2 does: such a click is often made
+    /// for nothing at all.
+    pub fn rename_clicked(&mut self, pane: usize, path: &Path, cx: &mut Context<Self>) {
+        let id = self.pane_tab_id(pane);
+        let Some(tab) = self.tabs.get(&id) else {
+            return;
+        };
+        let fixed = tab.archive().is_some() || tab.is_closed() || tab.is_recycle_bin() || sharing(&[path]).is_some();
+        let alone = tab.selection.len() == 1 && tab.selection.contains(path) && tab.rows.position_of(path).is_some();
+        if alone && !fixed && tab.renaming.is_none() {
+            self.start_renaming(id, path, cx);
+        }
+    }
+
     /// Ctrl+Shift+R, and the palette's batch rename: the batch rename opens with the items selected when several are,
     /// and with every item of the folder otherwise ([`Self::batch_rename_folder`]), as the item menu's "Rename items
     /// in this folder…" does. A search's results aren't a folder: there F2's rule holds ([`Self::begin_rename`]).

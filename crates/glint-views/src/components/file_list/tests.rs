@@ -2624,6 +2624,7 @@ fn a_folder_row_shows_its_measured_size_and_an_ellipsis_while_it_is_measured(cx:
 mod facts;
 mod find_states;
 mod marks;
+mod name_click;
 
 #[gpui_kit::test]
 fn a_folder_read_ahead_says_what_it_holds_in_its_row(cx: &mut TestAppContext) {

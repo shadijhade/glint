@@ -16,12 +16,9 @@ impl FileList {
         self.explorer.update(cx, |explorer, cx| explorer.focus_pane(pane, cx));
     }
 
-    /// A button pressed on row `i`: Ctrl toggles, Shift selects from the anchor, a plain press selects only it (but
-    /// keeps a selection of several until release, so it can be dragged), a double-click opens, the right button
-    /// selects it if it isn't and asks for its menu, the middle button opens a folder in a new tab. The pointer came to
-    /// the folder `path`, or left it. Its row says what the folder holds (read ahead) only while the pointer is on it,
-    /// so the row is drawn again when there is something to say, and not otherwise: moving over the plain rows draws
-    /// nothing.
+    /// The pointer came to the folder `path`, or left it. Its row says what the folder holds (read ahead) only while the
+    /// pointer is on it, so the row is drawn again when there is something to say, and not otherwise: moving over the
+    /// plain rows draws nothing.
     pub(super) fn hover_folder_row(&mut self, path: &Path, hovered: bool, cx: &mut Context<Self>) {
         let on = self.hovered_folder.as_deref() == Some(path);
         if hovered == on {
@@ -107,6 +104,9 @@ impl FileList {
         });
     }
 
+    /// A button pressed on row `i`: Ctrl toggles, Shift selects from the anchor, a plain press selects only it (but
+    /// keeps a selection of several until release, so it can be dragged), a double-click opens, the right button
+    /// selects it if it isn't and asks for its menu, the middle button opens a folder in a new tab.
     pub(super) fn row_down(&mut self, i: usize, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         cx.stop_propagation();
         self.take_focus(window, cx);
@@ -194,11 +194,14 @@ impl FileList {
         }
     }
 
-    /// The button is let go: a press kept on one item of a selection narrows to it.
-    pub(super) fn release(&mut self, cx: &mut Context<Self>) {
-        if let Some(path) = self.press.take().and_then(|press| press.narrow_to) {
+    /// The button is let go, and nothing was dragged: a press kept on one item of a selection narrows to it, and a second
+    /// one on a name renames.
+    pub(super) fn release(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(press) = self.press.take() else { return };
+        if let Some(path) = press.narrow_to {
             self.explorer
                 .update(cx, |explorer, cx| explorer.select_only(Some(path.as_path()), cx));
         }
+        self.name_click.update(cx, |click, cx| click.release(window, cx));
     }
 }

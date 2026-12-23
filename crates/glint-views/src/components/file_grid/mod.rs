@@ -35,6 +35,7 @@ use crate::actions::{GridLarger, GridReset, GridSmaller, OpenInNewTab, OpenItem,
 use crate::components::autoscroll::{self, Autoscroll, Autoscrolls};
 use crate::components::file_list::calm::{self, Eased};
 use crate::components::file_list::lego;
+use crate::components::file_list::name_click::NameClick;
 use crate::components::read_ahead::ReadAhead;
 use crate::components::row_facts::{self, RowFacts};
 use crate::components::shown::{Shown, shown_in};
@@ -285,6 +286,8 @@ pub struct FileGrid {
     /// It had no row then: a new file in a big folder is selected a moment before the rows are in order with it.
     awaits_row: bool,
     press: Option<Press>,
+    /// The second click on a name, which renames the item.
+    name_click: Entity<NameClick>,
     /// The pointer rests on a tile: the wait before its item is looked at ahead (`aware::rest_on`).
     resting: Option<Task<()>>,
     /// The folder the keyboard is on, read ahead after a moment.
@@ -358,48 +361,24 @@ impl FileGrid {
             }),
             // The tile size, the text size.
             cx.observe_global::<state::UiState>(|_, cx| cx.notify()),
-            cx.subscribe_in(&explorer, window, |this, _, event: &ExplorerEvent, window, cx| {
-                if matches!(event, ExplorerEvent::TabsChanged | ExplorerEvent::PaneFocused) {
-                    this.stop_pointer();
-                    cx.notify();
-                }
-                // A folder read ahead: its tile can say what is in it.
-                if matches!(event, ExplorerEvent::PrefetchReady) {
-                    cx.notify();
-                }
-                // Other rows (or other tiles in them) need their tags asked for.
-                if matches!(
-                    event,
-                    ExplorerEvent::RowsChanged(_)
-                        | ExplorerEvent::ListingChanged { .. }
-                        | ExplorerEvent::TabsChanged
-                        | ExplorerEvent::ViewChanged(_)
-                ) {
-                    this.asked.take();
-                    // The focused item may have its row now.
-                    if std::mem::take(&mut this.awaits_row) {
-                        this.scrolled_to = None;
-                    }
-                }
-                if matches!(event, ExplorerEvent::ListingChanged { tab, .. } if this.shows_tab(*tab, cx)) {
-                    this.covers.update(cx, |covers, _| covers.listed());
-                }
-                // What follows from the tab changing is done as it changes, not while drawing.
-                this.follow(window, cx);
+            cx.subscribe_in(&explorer, window, |this, _, event, window, cx| {
+                this.explorer_changed(event, window, cx);
             }),
         ];
         let service = thumbs.clone();
         subscriptions.push(cx.on_release(move |_, cx| {
             service.update(cx, |thumbs, cx| thumbs.release(id, cx));
         }));
+        let (focus, scroll) = (cx.focus_handle(), UniformListScrollHandle::new());
+        let name_click = cx.new(|_| NameClick::new(explorer.clone(), pane, focus.clone(), scroll.clone()));
         let mut grid = Self {
             pane,
             explorer,
             eased: Eased::default(),
             thumbs,
             covers,
-            focus: cx.focus_handle(),
-            scroll: UniformListScrollHandle::new(),
+            focus,
+            scroll,
             body: Rc::new(Cell::new(Bounds::default())),
             busy: Rc::new(Cell::new(false)),
             shown: Rc::new(Cell::new(0)),
@@ -419,6 +398,7 @@ impl FileGrid {
             awaits_row: false,
             scroll_ahead: ahead::ScrollAhead::default(),
             press: None,
+            name_click,
             resting: None,
             read_ahead: ReadAhead::default(),
             facts,
@@ -443,6 +423,37 @@ impl FileGrid {
         };
         grid.follow(window, cx);
         grid
+    }
+
+    /// The explorer says what changed in it.
+    fn explorer_changed(&mut self, event: &ExplorerEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if matches!(event, ExplorerEvent::TabsChanged | ExplorerEvent::PaneFocused) {
+            self.stop_pointer();
+            cx.notify();
+        }
+        // A folder read ahead: its tile can say what is in it.
+        if matches!(event, ExplorerEvent::PrefetchReady) {
+            cx.notify();
+        }
+        // Other rows (or other tiles in them) need their tags asked for.
+        if matches!(
+            event,
+            ExplorerEvent::RowsChanged(_)
+                | ExplorerEvent::ListingChanged { .. }
+                | ExplorerEvent::TabsChanged
+                | ExplorerEvent::ViewChanged(_)
+        ) {
+            self.asked.take();
+            // The focused item may have its row now.
+            if std::mem::take(&mut self.awaits_row) {
+                self.scrolled_to = None;
+            }
+        }
+        if matches!(event, ExplorerEvent::ListingChanged { tab, .. } if self.shows_tab(*tab, cx)) {
+            self.covers.update(cx, |covers, _| covers.listed());
+        }
+        // What follows from the tab changing is done as it changes, not while drawing.
+        self.follow(window, cx);
     }
 
     /// The explorer changed: what follows from the pane's tab is done here, not while drawing. The rename box

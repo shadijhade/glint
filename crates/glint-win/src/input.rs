@@ -1,7 +1,9 @@
-//! The state of the mouse's buttons and of the Shift, Ctrl, Alt and Windows keys.
+//! The state of the mouse's buttons and of the Shift, Ctrl, Alt and Windows keys, and the time a double click has.
 
+use std::time::Duration;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_LBUTTON, VK_LWIN, VK_MENU, VK_RBUTTON, VK_RWIN, VK_SHIFT,
+    GetAsyncKeyState, GetDoubleClickTime, GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_LBUTTON, VK_LWIN, VK_MENU,
+    VK_RBUTTON, VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SWAPBUTTON};
 
@@ -11,6 +13,13 @@ pub fn primary_button_down() -> bool {
     // SAFETY: a number only.
     let swapped = unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0;
     key_held(if swapped { VK_RBUTTON } else { VK_LBUTTON })
+}
+
+/// How long after one press of a button another one still makes a double click with it, as Windows is set.
+#[must_use]
+pub fn double_click_time() -> Duration {
+    // SAFETY: a number only.
+    Duration::from_millis(u64::from(unsafe { GetDoubleClickTime() }))
 }
 
 /// Whether Shift was down as of the latest keyboard message this thread read, rather than now.

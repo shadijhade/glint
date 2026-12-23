@@ -2,7 +2,7 @@
 
 use super::{
     Context, DispatchPhase, FileGrid, FileGridEvent, HitboxBehavior, InteractiveElement, IntoElement, Measured,
-    MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement, PathBuf, PinchEvent, Pixels, Point, Rc, Role,
+    MouseButton, MouseMoveEvent, MouseUpEvent, NameClick, ParentElement, PathBuf, PinchEvent, Pixels, Point, Rc, Role,
     ScrollEvent, ScrollableElement, SortScope, StatefulInteractiveElement, Styled, TestSupportExt, Window, autoscroll,
     canvas, div, empty, px, settle, t, theme, tile, uniform_list,
 };
@@ -140,6 +140,7 @@ impl FileGrid {
         let view = cx.entity().downgrade();
         let body = self.body.clone();
         let busy = self.busy.clone();
+        let name_click = self.name_click.clone();
         canvas(
             // Where the zoom is the grid's: not under what is drawn in front of it (Quick Look, a menu).
             |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
@@ -154,6 +155,7 @@ impl FileGrid {
                         view.update(cx, |_, cx| cx.notify()).ok();
                     });
                 }
+                NameClick::hear_presses(&name_click, window);
                 let moved = view.clone();
                 let moving = busy.clone();
                 window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
@@ -163,9 +165,11 @@ impl FileGrid {
                 });
                 let released = view.clone();
                 let pressing = busy.clone();
-                window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+                window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
                     if phase == DispatchPhase::Capture && pressing.get() {
-                        released.update(cx, |this, cx| this.pointer_released(event, cx)).ok();
+                        released
+                            .update(cx, |this, cx| this.pointer_released(event, window, cx))
+                            .ok();
                     }
                 });
                 let (wheeled, grid) = (view.clone(), hitbox.id);
