@@ -1424,6 +1424,27 @@ fn toggle_time_machine_shows_scrubber_and_list_view_returns_to_files(cx: &mut Te
 }
 
 #[gpui_kit::test]
+fn a_selection_lost_to_escape_comes_back_with_a_key(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for (view, shown) in [(ViewMode::List, Shown::List), (ViewMode::Grid, Shown::Grid)] {
+        let (mut visual, _workspace, _disk) = window_on_notes(cx, view, shown);
+        let selected = |visual: &mut VisualTestContext| {
+            visual.update(|_, cx| {
+                let explorer = explorer::explorer(cx).read(cx);
+                explorer.active_tab().map(|tab| tab.selection.len())
+            })
+        };
+        testing::press(&mut visual, "ctrl-a");
+        let all = selected(&mut visual);
+        assert!(all > Some(1), "{view:?}");
+        for (key, left) in [("escape", Some(0)), ("ctrl-shift-a", all), ("ctrl-shift-a", Some(0))] {
+            testing::press(&mut visual, key);
+            assert_eq!(selected(&mut visual), left, "{view:?}: {key}");
+        }
+    }
+}
+
+#[gpui_kit::test]
 fn ctrl_m_pairs_the_two_files_selected(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = open(cx, false);

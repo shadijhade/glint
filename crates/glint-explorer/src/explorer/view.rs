@@ -41,7 +41,7 @@ impl Explorer {
 
     /// Selects exactly `paths`, with the anchor and the focus given (the marquee: dragging a rectangle over empty
     /// space selects what it covers). The active tab's. Nothing is raised when nothing changes, so a marquee
-    /// can call it on every pointer move.
+    /// can call it on every pointer move. What a move drops isn't kept for [`Explorer::reselect`].
     pub fn set_selection<S: AsRef<Path>>(
         &mut self,
         paths: impl IntoIterator<Item = S>,
@@ -71,7 +71,7 @@ impl Explorer {
             anchor,
             focus,
         };
-        self.apply_selection(id, selection, cx);
+        self.put_selection(id, selection, cx);
     }
 
     /// Chooses the columns the active tab's list shows (the header menu's Columns): a folder keeps its own

@@ -807,6 +807,7 @@ fn with_tab(inputs: Inputs, e: &Explorer, tab: &crate::explorer::Tab, cx: &App) 
         selection: Selection {
             chosen: !tab.selection.is_empty(),
             focused: tab.selection.focus().is_some(),
+            can_reselect: tab.can_reselect(),
         },
         chosen_entries: if tab.selection.is_empty() {
             Vec::new()

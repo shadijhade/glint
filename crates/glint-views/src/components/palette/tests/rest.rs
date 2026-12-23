@@ -64,6 +64,7 @@ fn choosing(entries: Vec<FileEntry>) -> Inputs {
         selection: Selection {
             chosen: true,
             focused: true,
+            ..Selection::default()
         },
         selected: entries.iter().map(|e| e.path.clone()).collect(),
         chosen_entries: entries,
@@ -164,6 +165,7 @@ fn beside_a_programs_dialog_there_is_only_what_helps_to_choose() {
             inputs.history.can_forward = true;
             inputs.copied_path = Some("D:\\Scans".into());
             inputs.undo = Some(UndoWhat::Delete(1));
+            inputs.selection.can_reselect = Some(2);
             inputs.tabs = 2;
             inputs.panes.dual = true;
             let elsewhere = actions(&inputs).len();

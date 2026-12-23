@@ -576,6 +576,10 @@ impl Explorer {
             tab.loading = false;
             tab.nav.step = None;
             tab.nav.selecting = false;
+            if same && options.select.is_some() {
+                // A folder just made, or what was pasted, takes the place of what was selected here.
+                tab.keep_if_lost(&selection);
+            }
             tab.selection = selection;
             if !same {
                 tab.filter.clear();

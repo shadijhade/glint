@@ -2454,6 +2454,10 @@ msgstr "Cofnij"
 msgid "Select all"
 msgstr "Zaznacz wszystko"
 
+#: crates/glint-kit/src/actions.rs
+msgid "Select what was selected before"
+msgstr "Zaznacz to, co było zaznaczone wcześniej"
+
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -8188,6 +8192,22 @@ msgstr "Ukryj na pasku bocznym"
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Copy path"
 msgstr "Kopiuj ścieżkę"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Select {n} item again"
+msgstr "Zaznacz ponownie {n} element"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 21, 25 to 31…, and the next form if left empty
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Select {n} items again"
+msgstr "Zaznacz ponownie {n} elementów"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "Select {n} items again"
+msgstr "Zaznacz ponownie {n} elementy"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/notices.rs

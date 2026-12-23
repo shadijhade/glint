@@ -58,6 +58,7 @@ mod windows;
 pub use data::{MenuData, Sources};
 pub(crate) use dropdown::Dropdown;
 pub use event::{CloudPin, CompressFormat, MenuEvent};
+pub(crate) use folder::reselect_label;
 pub use folder::{Connection, FolderCtx, FolderView, SidebarSeat, folder_menu};
 pub use item::{ItemCtx, item_menu, shell_menu_fits};
 pub use kinds::on_disk;

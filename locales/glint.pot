@@ -2215,6 +2215,10 @@ msgstr ""
 msgid "Select all"
 msgstr ""
 
+#: crates/glint-kit/src/actions.rs
+msgid "Select what was selected before"
+msgstr ""
+
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -7680,6 +7684,16 @@ msgstr ""
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Copy path"
+msgstr ""
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Select {n} item again"
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Select {n} items again"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/folder.rs

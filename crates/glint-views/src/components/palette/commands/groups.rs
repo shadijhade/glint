@@ -4,8 +4,8 @@
 use super::files::{custom_commands, inspect_and_clean, marks, marks_files, share_and_files, to_the_other_pane, tools};
 use super::{Change, Closed, Command, Inputs, Kind, Listing, Preview, Run, WorkspaceDo, shortcut_of};
 use crate::actions;
-use crate::components::menus::MenuEvent;
 use crate::components::menus::kinds::{can_rotate, on_a_drive, shared_by};
+use crate::components::menus::{MenuEvent, reselect_label};
 use crate::explorer::{QuarterTurn, is_disk_image};
 use crate::kit::prelude::*;
 use crate::{i18n, notices, t};
@@ -684,6 +684,14 @@ pub(super) fn edit_commands(inputs: &Inputs, in_folder: bool, writable: bool, pu
             Box::new(actions::SelectAll)
         }),
     );
+    if let Some(count) = inputs.selection.can_reselect {
+        push(
+            true,
+            Command::action("reselect", reselect_label(count), I::ListChecks, || {
+                Box::new(actions::Reselect)
+            }),
+        );
+    }
     push(
         writable && !inputs.listing.finding && !inputs.closed.shut,
         Command::action(

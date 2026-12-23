@@ -1247,6 +1247,7 @@ fn this_pc_has_only_refresh_and_the_recycle_bin_has_its_own_menu() {
     let mut c = shown_folder();
     if let Some(view) = &mut c.view {
         view.restore_shown = Some(("Restore all items".into(), vec!["a".into()]));
+        view.can_reselect = Some(2);
     }
     let menu = folder_menu(&bin, true, &c);
     assert_eq!(
@@ -1254,6 +1255,7 @@ fn this_pc_has_only_refresh_and_the_recycle_bin_has_its_own_menu() {
         [
             "Restore all items",
             "Select all",
+            "Select 2 items again",
             "Undo",
             "Refresh",
             "-",
@@ -1403,6 +1405,7 @@ impl Render for Shell {
                 Properties,
                 Undo,
                 SelectAll,
+                Reselect,
                 Refresh,
                 NewFolder,
                 OpenInNewTab,
@@ -1862,6 +1865,24 @@ fn a_folders_menu_from_a_tile_opens_it_here(cx: &mut TestAppContext) {
         e.active_tab().map(|t| t.location.text().into_owned())
     });
     assert_eq!(path.as_deref(), Some(DOCS));
+}
+
+#[gpui_kit::test]
+fn the_folder_shown_offers_a_lost_selection_under_select_all(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &disk(), "C:\\x");
+    let again = "Select 3 items again";
+    ui.select(&["C:\\x\\alpha.txt", "C:\\x\\beta.md", "C:\\x\\pack.zip"]);
+    ui.open_background(at(100., 10.));
+    assert!(find(&ui.nodes(), again).is_none(), "nothing was lost");
+    ui.press("escape");
+    ui.select(&[]);
+    ui.open_background(at(100., 10.));
+    let rows = labels(&ui.nodes());
+    let all = rows.iter().position(|row| row == "Select all");
+    assert_eq!(all.and_then(|all| rows.get(all + 1)).map(String::as_str), Some(again));
+    ui.click(again);
+    assert_eq!(ui.logged(), ["Reselect"]);
 }
 
 #[gpui_kit::test]

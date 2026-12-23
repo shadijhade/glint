@@ -267,6 +267,8 @@ pub struct Selection {
     pub chosen: bool,
     /// Something has the keyboard's focus in the list.
     pub focused: bool,
+    /// How many items that were selected before can be again.
+    pub can_reselect: Option<usize>,
 }
 
 /// How the window's panes are laid out.
@@ -575,7 +577,7 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
 
 /// The commands that help to find files and to choose among them. A window that answers a program's dialog has no others:
 /// they take a tab, a pane or a window of their own, or change what Glint's own window keeps.
-pub(super) const FOR_CHOOSING: [&str; 25] = [
+pub(super) const FOR_CHOOSING: [&str; 26] = [
     "get-access",
     "find",
     "view-list",
@@ -600,6 +602,7 @@ pub(super) const FOR_CHOOSING: [&str; 25] = [
     "undo",
     "properties",
     "select-all",
+    "reselect",
     "invert-selection",
 ];
 /// What the ids of more of them begin with.

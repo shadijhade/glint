@@ -523,6 +523,32 @@ fn a_grouping_chosen_in_the_palette_is_the_folders(cx: &mut TestAppContext) {
     assert_eq!(shared, GroupBy::None);
 }
 
+#[gpui_kit::test]
+fn a_lost_selection_is_offered_again_and_only_then(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let offered = |w: &mut World| {
+        w.open();
+        let palette = w.palette();
+        let row = palette.read_with(&w.cx, |p, _| {
+            let row = p.results.iter().find(|c| c.id == "reselect");
+            row.map(|c| (c.label.to_string(), c.shortcut.clone()))
+        });
+        w.press("escape");
+        row
+    };
+    let explorer = w.explorer.clone();
+    explorer.update(&mut w.cx, |e, cx| {
+        let rows = e.active_tab().map(|tab| tab.rows.clone()).unwrap_or_default();
+        e.select_all(&rows, cx);
+    });
+    assert_eq!(offered(&mut w), None);
+    explorer.update(&mut w.cx, |e, cx| e.select_only(None, cx));
+    let (label, shortcut) = offered(&mut w).expect("the row is listed");
+    assert_eq!(label, "Select 3 items again");
+    assert_eq!(shortcut.as_deref(), Some("Ctrl+Shift+A"));
+}
+
 /// Each view leads to the other two. From the columns there was no way to the list.
 #[gpui_kit::test]
 fn the_palette_leads_from_each_view_to_the_other_two(cx: &mut TestAppContext) {

@@ -17,6 +17,7 @@ use crate::kit::prelude::*;
 use crate::{i18n, notices, t};
 use glint_model::custom::Menu;
 use glint_model::entries::{InArchive, Sort, SortKey};
+use glint_model::format::plural_sentence;
 use glint_model::grid::{TILE_SIZES, TileSize};
 use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::location::Location;
@@ -40,6 +41,8 @@ pub struct FolderView {
     pub tab: Option<TabId>,
     /// In the Recycle Bin: "Restore all items" or "Restore the N items shown", and the paths it restores.
     pub restore_shown: Option<(SharedString, Vec<PathBuf>)>,
+    /// How many items that were selected before can be again.
+    pub can_reselect: Option<usize>,
     /// How the folder is shown now: what View, Sort by and Group by tick.
     pub look: Look,
 }
@@ -340,6 +343,17 @@ fn select_all_entry(disabled: bool) -> Entry {
         .disabled_because(disabled, Some(&why_shut()))
 }
 
+/// The row that selects again what a click or a key dropped, while there is something to select again.
+fn reselect_row(view: Option<&FolderView>) -> Option<Node> {
+    let label = reselect_label(view?.can_reselect?);
+    Some(Entry::command(label, IconName::ListChecks, Command::Reselect).node())
+}
+
+/// The name of the command that selects `count` items again, here and in the palette.
+pub(crate) fn reselect_label(count: usize) -> SharedString {
+    plural_sentence(count, "Select {n} item again", "Select {n} items again", &[]).into()
+}
+
 fn undo_entry(c: &FolderCtx) -> Entry {
     Entry::command(undo_label(&c.data), IconName::Undo2, Command::Undo)
         .disabled_because(c.data.undo.is_none(), Some(&t!("Nothing to undo")))
@@ -367,6 +381,7 @@ fn recycle_bin_menu(place: &Location, current: bool, c: &FolderCtx, view: Option
             .node()
         }),
         when(current && view.is_some(), || Node::Item(select_all_entry(false))),
+        reselect_row(view),
         when(current, || Node::Item(undo_entry(c))),
         when(current, || Node::Item(refresh_entry())),
         Some(separator()),
@@ -481,6 +496,7 @@ impl Facts<'_> {
                 )
             }),
             when(current && view.is_some(), || Node::Item(select_all_entry(unlisted))),
+            reselect_row(view),
             Some(separator()),
         ]
     }

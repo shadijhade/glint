@@ -180,6 +180,25 @@ fn a_search_looks_below_the_folder_and_shows_what_it_finds(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
+fn a_selection_dropped_in_a_searchs_results_comes_back_there(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    reports(&r.disk);
+    r.go(cx, "C:\\");
+    r.find(cx, "report");
+    let rows = r.read(cx, |e| e.active_tab().map(|tab| tab.rows.clone()).unwrap_or_default());
+    r.run(cx, |e, cx| e.select_all(&rows, cx));
+    r.run(cx, |e, cx| e.select_only(None, cx));
+    r.run(cx, Explorer::reselect);
+    assert_eq!(r.selected(cx), ["report.pdf", "report2.pdf"]);
+    // It is of those results alone, though another search finds one of the two.
+    r.run(cx, |e, cx| e.select_only(None, cx));
+    r.find(cx, "report2");
+    r.run(cx, Explorer::reselect);
+    assert_eq!(r.selected(cx), Vec::<String>::new());
+}
+
+#[gpui_kit::test]
 fn results_come_in_as_the_search_streams_them(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let r = rig(cx);

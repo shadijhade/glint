@@ -985,6 +985,9 @@ impl Explorer {
             None => tab.shared_entries().unwrap_or_else(|| Arc::from(Vec::new())),
         };
         let of_this_place = tab.take_rows_to_place();
+        if !of_this_place {
+            tab.lost = None;
+        }
         if tab.rows_spec.as_ref() == Some(&spec) && tab.rows_source_is(&source) {
             return;
         }

@@ -3,6 +3,7 @@
 //! The `rows` arguments are the rows the list shows (`Tab::rows`, after sorting, filtering and grouping), so
 //! a Shift-click selects what is between two clicks on screen. A view passes `tab.rows.clone()` (cheap).
 
+use super::history::restored_selection;
 use super::model::Explorer;
 use super::rows::Rows;
 use super::tab::{PathSet, Selection};
@@ -12,8 +13,17 @@ use std::path::Path;
 use std::sync::Arc;
 
 impl Explorer {
-    /// Replaces a tab's selection with `selection` and tells everyone.
+    /// Replaces a tab's selection with `selection` and tells everyone. What was selected can come back when two or more
+    /// items of it are dropped ([`Explorer::reselect`]).
     pub(super) fn apply_selection(&mut self, id: TabId, selection: Selection, cx: &mut Context<Self>) {
+        if let Some(tab) = self.tabs.get_mut(&id) {
+            tab.keep_if_lost(&selection);
+        }
+        self.put_selection(id, selection, cx);
+    }
+
+    /// [`Explorer::apply_selection`] for a change that is one step of many (the marquee's), or drops one item at most.
+    pub(super) fn put_selection(&mut self, id: TabId, selection: Selection, cx: &mut Context<Self>) {
         // The selection already there (the second press of a double-click, a key at the end of the list): nothing
         // changed, so nothing is told and nothing is drawn again. Only small selections are compared.
         let same = self.tabs.get(&id).is_some_and(|tab| {
@@ -41,6 +51,25 @@ impl Explorer {
         self.apply_selection(id, path.map(Selection::only).unwrap_or_default(), cx);
     }
 
+    /// Selects again what was selected before a click or a key dropped two or more items of it, as far as they are still
+    /// there. Done once more, it goes back to what was selected just before.
+    pub fn reselect(&mut self, cx: &mut Context<Self>) {
+        let id = self.active_tab_id();
+        let Some(tab) = self.tabs.get_mut(&id) else {
+            return;
+        };
+        let Some(lost) = &tab.lost else {
+            return;
+        };
+        if !lost.is_empty() && tab.rows.chosen(lost).is_empty() {
+            // None of it is among the rows any more: what is selected stays.
+            return;
+        }
+        let again = restored_selection(lost, tab.listed());
+        tab.lost = Some(tab.selection.clone());
+        self.put_selection(id, again, cx);
+    }
+
     /// Ctrl-click: adds the item to the selection, or takes it out; the focus and the anchor go to
     /// it.
     pub fn toggle_selected(&mut self, path: &Path, cx: &mut Context<Self>) {
@@ -57,7 +86,7 @@ impl Explorer {
             anchor: Some(path.to_path_buf()),
             focus: Some(path.to_path_buf()),
         };
-        self.apply_selection(id, selection, cx);
+        self.put_selection(id, selection, cx);
     }
 
     /// Shift-selection from the anchor to row `to`; with `add` (Ctrl+Shift) it extends the selection instead

@@ -165,6 +165,21 @@ impl PathSet {
         }
     }
 
+    /// Whether two or more of these paths aren't in `now`.
+    pub(super) fn loses_to(&self, now: &PathSet) -> bool {
+        if std::ptr::eq(self, now) {
+            return false;
+        }
+        // Runs of the same rows are told apart by their ends: a held Shift+Down makes another at every press.
+        if let (Some(was), Some(is)) = (self.run, now.run)
+            && was.rows == is.rows
+        {
+            let kept = (was.last.min(is.last) + 1).saturating_sub(was.first.max(is.first));
+            return self.len() >= kept + 2;
+        }
+        self.iter().filter(|path| !now.contains(path)).take(2).count() == 2
+    }
+
     /// Removes a path. Returns whether it was there.
     pub(super) fn remove(&mut self, path: &Path) -> bool {
         let Some(gone) = self.set.take(path.as_os_str()) else {
@@ -443,6 +458,9 @@ pub struct Tab {
     pub find: Option<FindRun>,
     /// The selected items.
     pub selection: Selection,
+    /// What was selected before two or more items of it were dropped at once, until the tab shows another folder or
+    /// search ([`Explorer::reselect`](super::Explorer::reselect)).
+    pub(super) lost: Option<Selection>,
     /// The item being renamed (`rename.rs` sets it; navigating to another folder clears it).
     pub renaming: Option<PathBuf>,
     /// A rename started with Enter or Tab is being done (the box stays open until it is known whether it worked).
@@ -517,6 +535,7 @@ impl Tab {
                 anchor: None,
                 focus: None,
             },
+            lost: None,
             renaming: None,
             rename_busy: false,
             view,
@@ -594,6 +613,23 @@ impl Tab {
     /// The entries that the rows are chosen from: a search's results, or else the folder's.
     pub(super) fn listed(&self) -> &[FileEntry] {
         self.find.as_ref().map_or_else(|| self.entries(), |find| &find.entries)
+    }
+
+    /// Keeps what is selected for [`Explorer::reselect`](super::Explorer::reselect) if `now`, which takes its place,
+    /// drops two or more items of it.
+    pub(super) fn keep_if_lost(&mut self, now: &Selection) {
+        if self.selection.paths.loses_to(&now.paths) {
+            self.lost = Some(self.selection.clone());
+        }
+    }
+
+    /// How many items [`Explorer::reselect`](super::Explorer::reselect) selects again, when it is worth offering: two or
+    /// more, and not all of them selected now.
+    #[must_use]
+    pub fn can_reselect(&self) -> Option<usize> {
+        let again = self.rows.chosen(self.lost.as_ref()?);
+        let gone = again.iter().any(|entry| !self.selection.contains(&entry.path));
+        (gone && again.len() > 1).then_some(again.len())
     }
 
     /// The selected rows' paths, in row order: what Copy paths copies, Batch rename renames, Zip packs.
@@ -741,6 +777,30 @@ mod tests {
             .map(|i| crate::explorer::fake::file("C:\\x", &format!("f{i}"), 0, 0))
             .collect();
         Rows::identity(Arc::from(entries))
+    }
+
+    #[test]
+    fn a_selection_is_lost_when_two_of_its_paths_go() {
+        let rows = numbered(6);
+        let runs: Vec<(usize, usize)> = (0..6)
+            .flat_map(|first| (first..6).map(move |last| (first, last)))
+            .collect();
+        for &(from, to) in &runs {
+            let was = PathSet::of_rows(&rows, from, to);
+            assert!(!was.loses_to(&was));
+            for &(first, last) in &runs {
+                let now = PathSet::of_rows(&rows, first, last);
+                let gone = was.iter().filter(|path| !now.contains(path)).count();
+                assert_eq!(was.loses_to(&now), gone >= 2, "{from}..={to} to {first}..={last}");
+                // The same paths, picked one by one.
+                let picked: PathSet = was.iter().collect();
+                assert_eq!(
+                    picked.loses_to(&now),
+                    gone >= 2,
+                    "{from}..={to} to {first}..={last}, picked"
+                );
+            }
+        }
     }
 
     fn in_order(set: &PathSet) -> Vec<PathBuf> {

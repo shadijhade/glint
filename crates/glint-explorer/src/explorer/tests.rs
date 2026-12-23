@@ -977,6 +977,135 @@ fn selection_select_only_toggle_range_all_and_invert(cx: &mut TestAppContext) {
     assert_eq!(h.selected(cx), Vec::<String>::new());
 }
 
+/// The files [`picked`] selects one by one.
+const PICKED: [&str; 3] = ["notes.md", "file2.txt", "file10.txt"];
+
+/// `C:\a` (sub, file2.txt, file10.txt, notes.md) with three files picked with Ctrl.
+fn picked(cx: &mut TestAppContext) -> Harness {
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    assert!(h.go(cx, "C:\\a"));
+    for name in PICKED {
+        h.run(cx, |e, cx| e.toggle_selected(&in_a(name), cx));
+    }
+    h
+}
+
+fn in_a(name: &str) -> PathBuf {
+    Path::new("C:\\a").join(name)
+}
+
+/// How many items the menu and the palette offer to select again.
+fn offered(h: &Harness, cx: &TestAppContext) -> Option<usize> {
+    h.read(cx, |e| e.active_tab().and_then(Tab::can_reselect))
+}
+
+#[gpui_kit::test]
+fn a_selection_that_a_click_or_a_key_dropped_comes_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = picked(cx);
+    assert_eq!(offered(&h, cx), None, "nothing was dropped");
+    // A click on another item, and the arrows after it.
+    for name in ["sub", "file2.txt", "file10.txt"] {
+        h.run(cx, |e, cx| e.select_only(Some(&in_a(name)), cx));
+    }
+    assert_eq!(offered(&h, cx), Some(3));
+    h.run(cx, Explorer::reselect);
+    assert_eq!(h.selected(cx), PICKED);
+    // Once more goes back to the one selected just before.
+    assert_eq!(offered(&h, cx), None);
+    h.run(cx, Explorer::reselect);
+    assert_eq!(h.selected(cx), ["file10.txt"]);
+    assert_eq!(offered(&h, cx), Some(3));
+    h.run(cx, Explorer::reselect);
+
+    // Escape, or a click beside the files.
+    h.run(cx, |e, cx| e.select_only(None, cx));
+    h.run(cx, Explorer::reselect);
+    assert_eq!(h.selected(cx), PICKED);
+    h.run(cx, Explorer::reselect);
+    assert_eq!(h.selected(cx), Vec::<String>::new());
+    h.run(cx, Explorer::reselect);
+
+    // Shift+click: from file10.txt, the last one picked, to the row clicked.
+    let rows = h.read(cx, |e| e.active_tab().map(|t| t.rows.clone()).unwrap_or_default());
+    h.run(cx, |e, cx| e.select_range(&rows, 2, false, cx));
+    assert_eq!(h.selected(cx), ["file10.txt"]);
+    // With everything selected nothing is missing, but the three alone can still be had.
+    h.run(cx, |e, cx| e.select_all(&rows, cx));
+    assert_eq!(offered(&h, cx), None);
+    h.run(cx, Explorer::reselect);
+    assert_eq!(h.selected(cx), PICKED);
+
+    // A folder made here is selected in their place.
+    assert!(h.go_with(cx, "C:\\a", NavOptions::default().selecting("C:\\a\\sub")));
+    assert_eq!(h.selected(cx), ["sub"]);
+    h.run(cx, Explorer::reselect);
+    assert_eq!(h.selected(cx), PICKED);
+}
+
+#[gpui_kit::test]
+fn one_item_dropped_or_a_step_of_the_marquee_is_no_lost_selection(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = picked(cx);
+    // Ctrl+click takes them off one by one.
+    for name in PICKED {
+        h.run(cx, |e, cx| e.toggle_selected(&in_a(name), cx));
+    }
+    h.run(cx, |e, cx| e.select_only(Some(&in_a("sub")), cx));
+    h.run(cx, |e, cx| e.select_only(None, cx));
+    h.run(cx, Explorer::reselect);
+    assert_eq!(h.selected(cx), Vec::<String>::new(), "nothing to bring back");
+    // A marquee over all four, and back until it covers one.
+    for covered in [&["sub", "file2.txt", "file10.txt", "notes.md"][..], &["sub"]] {
+        let paths: Vec<PathBuf> = covered.iter().map(|name| in_a(name)).collect();
+        h.run(cx, |e, cx| e.set_selection(paths, None, None, cx));
+    }
+    assert_eq!(offered(&h, cx), None);
+}
+
+#[gpui_kit::test]
+fn a_lost_selection_comes_back_without_what_is_gone(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = picked(cx);
+    h.run(cx, |e, cx| e.select_only(Some(&in_a("sub")), cx));
+    let now_holds = |cx: &mut TestAppContext, names: &[&str]| {
+        let files = names.iter().map(|name| file("C:\\a", name, 1, 1));
+        h.disk
+            .folder("C:\\a", [folder("C:\\a", "sub")].into_iter().chain(files).collect());
+        h.task(cx, |e, cx| e.reload(None, cx));
+    };
+    now_holds(cx, &["file10.txt", "notes.md"]);
+    assert_eq!(offered(&h, cx), Some(2));
+    h.run(cx, Explorer::reselect);
+    assert_eq!(h.selected(cx), ["notes.md", "file10.txt"]);
+    h.run(cx, Explorer::reselect);
+    // With all of them gone, what is selected stays.
+    now_holds(cx, &[]);
+    assert_eq!(offered(&h, cx), None);
+    h.run(cx, Explorer::reselect);
+    assert_eq!(h.selected(cx), ["sub"]);
+}
+
+#[gpui_kit::test]
+fn a_lost_selection_waits_out_a_filter_that_hides_it_and_is_forgotten_in_another_folder(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = picked(cx);
+    h.run(cx, |e, cx| e.set_filter("sub", None, cx));
+    h.run(cx, |e, cx| e.select_only(Some(&in_a("sub")), cx));
+    assert_eq!(offered(&h, cx), None);
+    h.run(cx, Explorer::reselect);
+    assert_eq!(h.selected(cx), ["sub"], "what is on screen stays selected");
+    h.run(cx, |e, cx| e.set_filter("", None, cx));
+    assert_eq!(offered(&h, cx), Some(3));
+
+    assert!(h.go(cx, "C:\\b"));
+    assert!(h.go(cx, "C:\\a"));
+    assert_eq!(offered(&h, cx), None);
+    h.run(cx, Explorer::reselect);
+    assert_eq!(h.selected(cx), Vec::<String>::new());
+}
+
 #[gpui_kit::test]
 fn a_held_shift_selects_what_one_press_from_the_anchor_would(cx: &mut TestAppContext) {
     let _guard = testing::lock();

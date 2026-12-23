@@ -34,6 +34,7 @@ fn command_key(command: Command) -> &'static str {
         Command::Delete => "cmd:delete",
         Command::Undo => "cmd:undo",
         Command::SelectAll => "cmd:select-all",
+        Command::Reselect => "cmd:reselect",
         Command::Refresh => "cmd:refresh",
         Command::NewFolder => "cmd:new-folder",
         Command::Properties => "cmd:properties",

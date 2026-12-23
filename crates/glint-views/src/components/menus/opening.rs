@@ -328,6 +328,7 @@ impl MenuHost {
                     from_index: tab.listing.as_ref().is_some_and(|l| l.from_index),
                     tab: Some(tab.id),
                     restore_shown,
+                    can_reselect: tab.can_reselect(),
                     look,
                 },
                 title,

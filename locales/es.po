@@ -2404,6 +2404,10 @@ msgstr "Deshacer"
 msgid "Select all"
 msgstr "Seleccionar todo"
 
+#: crates/glint-kit/src/actions.rs
+msgid "Select what was selected before"
+msgstr "Seleccionar lo que estaba seleccionado antes"
+
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -8078,6 +8082,16 @@ msgstr "Ocultar de la barra lateral"
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Copy path"
 msgstr "Copiar ruta de acceso"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Select {n} item again"
+msgstr "Volver a seleccionar {n} elemento"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Select {n} items again"
+msgstr "Volver a seleccionar {n} elementos"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/notices.rs

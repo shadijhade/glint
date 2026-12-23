@@ -244,7 +244,7 @@ impl GalleryMonths {
         let pane = self.pane;
         explorer(cx).update(cx, |explorer, cx| {
             explorer.focus_pane(pane, cx);
-            explorer.set_selection([&first], Some(&first), Some(&first), cx);
+            explorer.select_only(Some(&first), cx);
         });
     }
 
