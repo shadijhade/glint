@@ -23,6 +23,7 @@ use crate::marks::carry::Uncarried;
 use crate::remote::smb::Refusal;
 use glint_model::english;
 use glint_model::format::now_ms;
+use glint_win::power::Awake;
 use run::run;
 use std::collections::VecDeque;
 use std::io;
@@ -258,7 +259,7 @@ enum Answer {
 
 /// What a running job is told, kept under the lock that `Job::wake` waits with, so that a change can't fall between
 /// a wait's look and the wait.
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 struct Control {
     paused: bool,
     cancelled: bool,
@@ -282,6 +283,8 @@ struct Job {
     always: Mutex<Option<Answer>>,
     /// Woken by every change to `control`.
     wake: Condvar,
+    /// Held while it works, so that the PC doesn't go to sleep in the middle of a copy.
+    awake: Mutex<Option<Awake>>,
 }
 
 impl Job {
@@ -295,6 +298,7 @@ impl Job {
             interrupted: AtomicBool::new(false),
             always: Mutex::new(None),
             wake: Condvar::new(),
+            awake: Mutex::new(None),
         }
     }
 
@@ -328,20 +332,39 @@ impl Job {
         if !self.interrupted.load(Ordering::SeqCst) {
             return true;
         }
-        let control = self
-            .wake
-            .wait_while(self.control(), |control| control.paused && !control.cancelled)
-            .unwrap_or_else(PoisonError::into_inner);
-        !control.cancelled
+        !self
+            .wait_while(|control| control.paused && !control.cancelled)
+            .cancelled
     }
 
     /// Waits for the answer about the name taken that it asks about (None once it's cancelled).
     fn answer(&self) -> Option<Answer> {
-        let control = self
-            .wake
-            .wait_while(self.control(), |control| control.answer.is_none() && !control.cancelled)
-            .unwrap_or_else(PoisonError::into_inner);
+        let control = self.wait_while(|control| control.answer.is_none() && !control.cancelled);
         if control.cancelled { None } else { control.answer }
+    }
+
+    /// Waits for the user while `waits` says so. The PC may go to sleep until then.
+    fn wait_while(&self, mut waits: impl FnMut(&Control) -> bool) -> Control {
+        self.keep_awake(false);
+        let control = *self
+            .wake
+            .wait_while(self.control(), |control| waits(control))
+            .unwrap_or_else(PoisonError::into_inner);
+        self.keep_awake(true);
+        control
+    }
+
+    /// Keeps the PC awake for this job, or lets it sleep again. Where Windows refuses, the copy goes on after the
+    /// sleep.
+    fn keep_awake(&self, on: bool) {
+        let mut awake = self.awake.lock().unwrap_or_else(PoisonError::into_inner);
+        if on != awake.is_some() {
+            *awake = if on {
+                Awake::new("Glint is copying files").ok()
+            } else {
+                None
+            };
+        }
     }
 
     fn paused(&self) -> bool {
@@ -581,12 +604,14 @@ fn work() {
     }
 }
 
-/// Runs a job. One that panics is finished as failed: the panic must not take the worker down, or `worker` would stay
-/// set and every job after it would wait for good.
+/// Runs a job, with the PC kept awake. One that panics is finished as failed: the panic must not take the worker down,
+/// or `worker` would stay set and every job after it would wait for good.
 fn run_one(job: &Job, run: impl FnOnce(&Job)) {
+    job.keep_awake(true);
     if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(job))).is_err() {
         finish(job, JobState::Failed);
     }
+    job.keep_awake(false);
 }
 
 /// A file to copy: where from, where to, its size, and the item it belongs to (by index).

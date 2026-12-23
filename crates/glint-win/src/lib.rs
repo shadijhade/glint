@@ -33,6 +33,7 @@ pub mod message;
 pub mod network;
 pub mod pdf;
 pub mod popup;
+pub mod power;
 pub mod preview;
 pub mod process;
 pub mod registry;

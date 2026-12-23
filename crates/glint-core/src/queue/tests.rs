@@ -99,6 +99,41 @@ fn an_answer_or_a_cancel_reaches_a_job_that_asks_at_once() {
 }
 
 #[test]
+fn the_pc_is_kept_awake_while_a_job_works_and_not_while_it_waits_for_the_user() {
+    let awake = |job: &Job| job.awake.lock().unwrap().is_some();
+    let waits: [fn(&Job) -> bool; 2] = [Job::hold, |job| job.answer().is_some()];
+    let job = quiet();
+    run_one(&job, |job| {
+        assert!(awake(job));
+        for wait in waits {
+            job.steer(|control| {
+                *control = Control {
+                    paused: true,
+                    ..Control::default()
+                };
+            });
+            std::thread::scope(|scope| {
+                let waiting = scope.spawn(|| wait(job));
+                while awake(job) {
+                    std::thread::yield_now();
+                }
+                job.steer(|control| {
+                    *control = Control {
+                        answer: Some(Answer::Skip),
+                        ..Control::default()
+                    };
+                });
+                assert!(waiting.join().unwrap());
+            });
+            assert!(awake(job));
+        }
+    });
+    assert!(!awake(&job));
+    run_one(&job, |_| panic!("on purpose"));
+    assert!(!awake(&job), "a job that fails lets go of it too");
+}
+
+#[test]
 fn a_job_that_panics_is_finished_as_failed_and_the_worker_goes_on() {
     let job = quiet();
     job.set(|view| view.state = JobState::Copying);
