@@ -1770,6 +1770,40 @@ fn ejecting_goes_through_the_explorer_and_the_button_is_a_tab_stop(cx: &mut Test
     assert_eq!(w.disk.ejected().len(), 2);
 }
 
+/// What a row has over it is pressed for itself: the row's place isn't opened, nor its search run.
+#[gpui_kit::test]
+fn a_press_on_a_rows_button_is_not_one_on_the_row(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    w.disk.folder("E:\\", Vec::new());
+    let search = SavedSearch {
+        query: "invoice".into(),
+        folder: Location::default(),
+    };
+    w.cx.update(|_, cx| persistence::update_app(cx, |app| app.toggle_saved_search(search)));
+    w.click("Documents");
+    w.settle(|w| w.path() == DOCS && !w.tab_loading());
+    // It is seen while the pointer is on the row.
+    let press = |w: &mut World, button: &str, row: (&'static str, usize)| {
+        let at = w.bounds_of(row).center();
+        w.cx.simulate_mouse_move(at, None, Modifiers::default());
+        w.click(button);
+        w.cx.run_until_parked();
+    };
+    let drive = w.row_of("p:E:\\");
+    press(&mut w, "Eject Photos (E:)", ("place", drive));
+    assert_eq!((w.disk.ejected().len(), w.path()), (1, DOCS.to_string()));
+    let search = w.row_of("s:\ninvoice");
+    press(&mut w, "Remove the saved search “invoice”", ("search", search));
+    assert!(!w.names().contains(&"? invoice".to_string()));
+    assert_eq!(*w.events.borrow(), []);
+    // A place's arrow opens the tree, as File Explorer's does.
+    let home = w.row_of(&format!("p:{HOME}"));
+    w.cx.update(|window, cx| window.click(("arrow", home), cx));
+    w.settle(|w| w.names().contains(&"> Pictures".to_string()));
+    assert_eq!(w.path(), DOCS);
+}
+
 #[gpui_kit::test]
 fn files_dropped_on_a_place_or_a_tree_folder_are_copied_or_moved_into_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();

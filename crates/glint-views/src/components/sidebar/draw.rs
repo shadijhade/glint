@@ -480,6 +480,8 @@ impl Sidebar {
                 .hover(move |s| s.bg(hover))
                 .active(move |s| s.bg(pressed))
                 .on_click(cx.listener(move |this, _, _, cx| {
+                    // The row under it is a button too.
+                    cx.stop_propagation();
                     if let Some(folder) = this.rows.get(ix).and_then(Row::tree_path).cloned() {
                         this.toggle_folder(&folder, None, cx);
                     }
@@ -598,6 +600,8 @@ impl Sidebar {
                     .active(move |s| s.bg(eject_pressed))
                     .tooltip(tooltip_of(t!("Safely eject {name}", name = name), ""))
                     .on_click(cx.listener(move |this, _, window, cx| {
+                        // The row under it opens the drive.
+                        cx.stop_propagation();
                         this.eject(&path, label.clone(), window, cx);
                     }))
                     // Enter and Space press it (a click); the arrows hand the keyboard back to the list.
@@ -891,7 +895,11 @@ impl Sidebar {
                     .hover(move |s| s.bg(hover))
                     .active(move |s| s.bg(pressed))
                     .tooltip(tooltip_of(t!("Remove from the sidebar"), ""))
-                    .on_click(cx.listener(move |this, _, window, cx| this.remove_search(ix, window, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        // The row under it runs the search.
+                        cx.stop_propagation();
+                        this.remove_search(ix, window, cx);
+                    }))
                     .child(icon(IconName::X).size_3p5()),
             )
     }
