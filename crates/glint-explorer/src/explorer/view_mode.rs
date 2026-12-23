@@ -110,6 +110,8 @@ impl Explorer {
         if shown != view {
             // Only the list has group headers: the rows change with the view.
             self.rebuild_rows(id, cx);
+            // Only the columns show the folder above.
+            self.sync_watches();
             cx.emit(ExplorerEvent::ViewChanged(id));
         }
         self.tab_changed(id, cx);
@@ -130,6 +132,7 @@ impl Explorer {
         };
         if view != tab.view {
             self.update_tab(id, |t| t.view = view);
+            self.sync_watches();
             cx.emit(ExplorerEvent::ViewChanged(id));
         }
     }

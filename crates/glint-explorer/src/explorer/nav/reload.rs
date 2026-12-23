@@ -273,6 +273,7 @@ impl Explorer {
         if self.tabs.get(&id).is_some_and(|tab| tab.plugin_place().is_some()) {
             cx.emit(ExplorerEvent::PageRefreshed(id));
         }
+        cx.emit(ExplorerEvent::ListAgain);
         Refresh::Folder(self.reload(Some(id), cx))
     }
 

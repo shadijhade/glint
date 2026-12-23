@@ -283,6 +283,7 @@ impl Explorer {
             }
         }
         self.drop_gone(op, performed, cx);
+        cx.emit(ExplorerEvent::ListAgain);
         // What's in the Recycle Bin changed.
         if matches!(
             op,

@@ -4,8 +4,8 @@
 
 use super::*;
 use crate::components::file_list::name_line::made_name;
-use crate::explorer::Explorer;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, path_with_unit};
+use crate::explorer::{Explorer, FileOp};
 use crate::platform::dragdrop::Offer;
 use crate::testing;
 use glint_model::paths::{THIS_PC, into_text};
@@ -395,6 +395,103 @@ fn a_listing_that_arrives_late_for_another_folder_is_dropped(cx: &mut TestAppCon
         rig.names(Which::Next).is_empty(),
         "the late listing of the report folder is not shown"
     );
+}
+
+/// Core says that `folder` changed on disk, and what follows of that is done.
+fn changed(rig: &mut Rig, folder: &str) {
+    rig.visual
+        .update(|_, cx| core_bridge::emit(cx, CoreEvent::DirChanged(folder.to_lowercase())));
+    settle(&mut rig.visual);
+}
+
+/// Bug: a side column showed its folder as it was when it was first listed, whatever happened in it since.
+#[gpui_kit::test]
+fn the_side_columns_follow_their_folders_on_disk(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    assert_eq!(rig.disk.watched(), [PathBuf::from(PROJECTS), PathBuf::from(ME)]);
+    // Something goes and something comes in the folder above: its cursor stays on the open folder.
+    rig.disk.folder(
+        ME,
+        vec![folder(ME, "Archive"), folder(ME, "Pictures"), folder(ME, "Projects")],
+    );
+    let gate = rig.disk.hold(ME);
+    changed(&mut rig, ME);
+    assert_eq!(rig.names(Which::Parent).len(), 4, "the rows stay while it is read");
+    drop(gate);
+    settle(&mut rig.visual);
+    assert_eq!(rig.names(Which::Parent), ["Archive", "Pictures", "Projects"]);
+    assert_eq!(rig.cursor(Which::Parent), 2);
+    // More that comes right after is shown a moment later, with one reading for all of it.
+    let before = rig.disk.listed().len();
+    rig.disk.folder(ME, vec![folder(ME, "Projects")]);
+    changed(&mut rig, ME);
+    changed(&mut rig, ME);
+    assert_eq!(rig.disk.listed().len(), before);
+    rig.visual.executor().advance_clock(REREAD_PAUSE);
+    settle(&mut rig.visual);
+    assert_eq!(rig.names(Which::Parent), ["Projects"]);
+    assert_eq!(rig.disk.listed().len(), before + 1, "{:?}", rig.disk.listed());
+
+    // A file is made in the focused folder: that folder has another date in the list it is in.
+    rig.focus_item(SRC);
+    assert_eq!(rig.names(Which::Next), Vec::<String>::new());
+    rig.disk.folder(SRC, vec![file(SRC, "main.rs", 1, 1)]);
+    let src = FileEntry {
+        modified: 7,
+        ..folder(PROJECTS, "src")
+    };
+    rig.disk.folder(PROJECTS, vec![src]);
+    changed(&mut rig, PROJECTS);
+    assert_eq!(rig.names(Which::Next), ["main.rs"]);
+
+    // The list has no column for the folder above.
+    let explorer = rig.explorer.clone();
+    rig.visual
+        .update(|_, cx| explorer.update(cx, |e, cx| e.set_view(ViewMode::List, None, cx)));
+    assert_eq!(rig.disk.watched(), [PathBuf::from(PROJECTS)]);
+}
+
+/// Windows tells nothing of a USB stick.
+#[gpui_kit::test]
+fn what_glint_does_to_an_item_shows_in_a_side_column_at_once(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    assert!(rig.names(Which::Parent).contains(&"Downloads".to_string()));
+    let purge = FileOp::Purge {
+        paths: vec![Path::new(ME).join("Downloads")],
+    };
+    let explorer = rig.explorer.clone();
+    rig.visual
+        .update(|_, cx| explorer.update(cx, |_, cx| Explorer::file_op(purge, cx).detach()));
+    settle(&mut rig.visual);
+    assert!(!rig.names(Which::Parent).contains(&"Downloads".to_string()));
+}
+
+#[gpui_kit::test]
+fn a_click_on_a_row_that_became_another_item_opens_nothing(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    let at = rig.index_of(Which::Parent, "الصور");
+    rig.frame();
+    let row = rig
+        .visual
+        .update(|window, _| window.find(row_id(Which::Parent, at)).bounds().center());
+    rig.visual
+        .update(|window, cx| window.pointer_down(row, MouseButton::Left, cx));
+    // The folder goes while the button is down, and the file after it takes its row.
+    let file = file(ME, "ملاحظات.txt", 2_048, 1);
+    rig.disk
+        .folder(ME, vec![folder(ME, "Downloads"), folder(ME, "Projects"), file]);
+    changed(&mut rig, ME);
+    assert_eq!(rig.index_of(Which::Parent, "ملاحظات.txt"), at);
+    rig.frame();
+    rig.visual
+        .update(|window, cx| window.pointer_up(row, MouseButton::Left, cx));
+    settle(&mut rig.visual);
+    assert_eq!(rig.path(), PROJECTS);
+    rig.click_row(Which::Parent, "ملاحظات.txt");
+    assert_eq!(rig.path(), ME);
 }
 
 #[gpui_kit::test]

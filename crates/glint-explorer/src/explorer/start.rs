@@ -236,7 +236,8 @@ impl Explorer {
     }
 
     /// Watches the folders on screen, and only those: a tab out of sight is re-read when it's
-    /// shown. A folder changing raises core's "dir-changed", which `reload_folder` answers.
+    /// shown. A folder changing raises core's "dir-changed", which `reload_folder` answers, and the Columns view for
+    /// the folder above a tab's.
     pub(super) fn sync_watches(&mut self) {
         self.watch_shown(false);
     }
@@ -252,12 +253,10 @@ impl Explorer {
         let _span = crate::perf::span("sync watches");
         let mut folders: Vec<(String, PathBuf)> = Vec::new();
         for id in self.visible_tabs() {
-            let Some(tab) = self.tabs.get(&id) else {
+            let Some(tab) = self.tabs.get(&id).filter(|tab| tab.listing.is_some()) else {
                 continue;
             };
-            if tab.listing.is_some()
-                && let Some(folder) = tab.watched_folder()
-            {
+            for folder in [tab.watched_folder(), tab.watched_above()].into_iter().flatten() {
                 // Two panes on one folder, in any case, share a watcher.
                 let key = into_text(folder).to_lowercase();
                 let folder = folder.to_path_buf();

@@ -31,8 +31,8 @@ impl ColumnsView {
 
     /// The left button went down on a row: it may be the start of a drag out of the window.
     pub(super) fn row_pressed(&mut self, which: Which, index: usize, at: Point<Pixels>) {
-        self.press = Some(Press { which, index, at });
-        self.tracking.set(true);
+        self.press = self.side(which).entry(index).cloned().map(|entry| Press { entry, at });
+        self.tracking.set(self.press.is_some());
     }
 
     /// The pointer moved while a press is tracked: far enough, and the pressed item is dragged out of the window
@@ -54,23 +54,20 @@ impl ColumnsView {
         if dx.hypot(dy) < DRAG_AFTER {
             return;
         }
-        let (which, index) = (press.which, press.index);
+        let can_leave = !is_archived(&press.entry) && !is_recycled(&press.entry);
+        let path = press.entry.path.clone();
         self.pointer_released();
-        let Some(entry) = self.side(which).entry(index) else {
-            return;
-        };
-        if is_archived(entry) || is_recycled(entry) {
+        self.press = None;
+        if !can_leave {
             return;
         }
-        let ended = start_drag(cx, vec![entry.path.clone()], Offer::Any);
+        let ended = start_drag(cx, vec![path], Offer::Any);
         cx.spawn_in(window, async move |this, cx| {
             let ended = ended.await;
             this.update_in(cx, |this, window, cx| {
                 dragdrop::finish_drag(ended, window, cx, |cx| {
-                    for which in [Which::Parent, Which::Next] {
-                        let location = this.side(which).location.clone();
-                        this.load(which, location, cx);
-                    }
+                    this.read_again(Which::Parent, cx);
+                    this.read_again(Which::Next, cx);
                 });
             })
             .ok();
@@ -78,9 +75,9 @@ impl ColumnsView {
         .detach();
     }
 
-    /// No press is under way any more (the button went up, anywhere).
-    pub(super) fn pointer_released(&mut self) {
-        self.press = None;
+    /// No press is under way any more (the button went up, anywhere). The click that comes of it still asks which item
+    /// was pressed.
+    pub(super) fn pointer_released(&self) {
         self.tracking.set(false);
     }
 

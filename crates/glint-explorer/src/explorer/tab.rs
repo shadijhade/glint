@@ -754,6 +754,15 @@ impl Tab {
         }
     }
 
+    /// The folder above, to watch as well while the Columns view shows it.
+    pub(super) fn watched_above(&self) -> Option<&Path> {
+        let above = match &self.location {
+            Location::Disk(path) if self.view == ViewMode::Columns => path.parent(),
+            _ => None,
+        };
+        above.filter(|_| self.watched_folder().is_some())
+    }
+
     /// Where the list was scrolled the last time this folder or search was shown here; 0 for any other. `key` is
     /// [`Tab::view_key`].
     pub fn saved_scroll(&self, key: &str) -> f32 {

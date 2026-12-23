@@ -119,6 +119,7 @@ impl Explorer {
         for id in touched {
             self.reload(Some(id), cx).detach();
         }
+        cx.emit(ExplorerEvent::ListAgain);
     }
 }
 

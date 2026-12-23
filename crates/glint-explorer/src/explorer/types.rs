@@ -533,6 +533,9 @@ pub enum ExplorerEvent {
         /// True when the same folder was read again in place.
         same: bool,
     },
+    /// Views that list folders by themselves are to list them again: Glint did something to files, or F5 was pressed.
+    /// Windows tells of what changed too, but later, and on a USB stick not at all.
+    ListAgain,
     /// A tab's rows (sorted, filtered, grouped) were rebuilt: a new listing, a new sort, a setting.
     RowsChanged(TabId),
     /// A tab's selection, focus or anchor changed.

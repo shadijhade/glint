@@ -107,11 +107,8 @@ impl ColumnsView {
             .when(lit, |row| row.bg(primary.opacity(0.3)).border_color(primary))
             .when(!entry.dir, |row| row.text_color(muted))
             .when_some(theme::name_tone(kind, cx), Styled::text_color)
-            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                let side = this.side_mut(which);
-                side.cursor = index;
-                side.focus.focus(window, cx);
-                this.open_row(which, index, cx);
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                this.row_clicked(which, index, event, window, cx);
             }))
             .on_mouse_down(
                 MouseButton::Left,
