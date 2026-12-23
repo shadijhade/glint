@@ -107,6 +107,16 @@ pub fn divided(rows: Vec<AnyElement>, t: &theme::Tokens) -> impl Iterator<Item =
     })
 }
 
+/// The box of the `at`th of a card's `count` rows, for one that is pressed as a whole: at the card's ends it is as round as
+/// the card is, whose corners its fill and the keyboard's ring would cover otherwise.
+#[must_use]
+pub fn pressed_row(at: usize, count: usize) -> Div {
+    let corner = theme::size::RADIUS_LG - px(1.);
+    row_start()
+        .when(at == 0, |row| row.rounded_t(corner))
+        .when(at + 1 == count, |row| row.rounded_b(corner))
+}
+
 /// The title over a card, with a `sign` before it if it has one and what can be done about all of it at the other end. It
 /// starts where the card's edge is, so a page's sections line up under one another.
 #[must_use]

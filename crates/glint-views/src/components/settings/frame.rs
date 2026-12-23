@@ -279,15 +279,21 @@ impl SettingsView {
                 .child(nothing)
                 .into_any_element();
         }
-        let rows = found.iter().enumerate().map(|(i, entry)| Self::result(i, entry, t, cx));
+        let rows = found.iter().enumerate();
+        let rows = rows.map(|(i, entry)| Self::result((i, found.len()), entry, t, cx));
         widgets::card(rows.collect(), t).into_any_element()
     }
 
-    /// The `i`th setting that was found: its page's sign, its name and its page.
-    fn result(i: usize, entry: &'static pages::Entry, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+    /// The `i`th of the `count` settings that were found: its page's sign, its name and its page.
+    fn result(
+        (i, count): (usize, usize),
+        entry: &'static pages::Entry,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let (over, ring) = (t.accent, t.ring);
         let (page, label) = (entry.page.name(), i18n::translate(entry.label));
-        row_start()
+        widgets::pressed_row(i, count)
             .id(widgets::id(&["settings-found", &i.to_string()]))
             .role(Role::Button)
             .aria_label(SharedString::from(format!("{page} › {label}")))

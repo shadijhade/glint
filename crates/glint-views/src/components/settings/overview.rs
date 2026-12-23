@@ -34,7 +34,10 @@ impl SettingsView {
     pub(super) fn overview(&mut self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let mut lines = vec![self.instant_line(cx), Self::quick_line(cx), self.tools_line(cx)];
         lines.extend(self.windows_line(cx));
-        let lines = lines.into_iter().map(|line| Self::line(line, t, cx)).collect();
+        let count = lines.len();
+        let lines = lines.into_iter().enumerate();
+        let lines = lines.map(|(at, line)| Self::line(line, widgets::pressed_row(at, count), t, cx));
+        let lines = lines.collect();
         let theme = themes("overview-theme", state::settings(cx).theme, cx);
         col()
             .id("settings-overview")
@@ -163,8 +166,9 @@ impl SettingsView {
         })
     }
 
-    /// One line: its page's sign and name, how that stands, and its button. A press anywhere else on it opens the page.
-    fn line(line: Line, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+    /// One line, in its row of the card: its page's sign and name, how that stands, and its button. A press anywhere
+    /// else on it opens the page.
+    fn line(line: Line, row_of_card: Div, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let page = line.page;
         let dot = match line.tone {
             Tone::Good => Some(t.success),
@@ -199,7 +203,7 @@ impl SettingsView {
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .child(action)
         });
-        row_start()
+        row_of_card
             .id(widgets::id(&["settings-tile", page.slot()]))
             .role(Role::Link)
             .aria_label(page.name())
