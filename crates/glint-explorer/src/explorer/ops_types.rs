@@ -48,7 +48,7 @@ pub enum RenameStep {
 /// Where Delete sends items ([`Explorer::delete_paths`](super::Explorer::delete_paths)).
 pub use glint_core::shell::Deleting;
 
-/// Whether Windows asks before it moves items to the Recycle Bin ([`FileOp::Delete`]).
+/// Whether Windows asks before it deletes items ([`FileOp::Delete`]).
 pub use glint_core::shell::Confirmation;
 
 /// What to do with an item to restore whose name is taken ([`FileOp::Restore`]).
@@ -97,7 +97,7 @@ pub enum FileOp {
         paths: Vec<PathBuf>,
         /// To the Recycle Bin or for good.
         how: Deleting,
-        /// Whether Windows asks before it moves them to the Recycle Bin.
+        /// Whether Windows asks first.
         confirm: Confirmation,
     },
     /// Gives one item a new name in its own folder.

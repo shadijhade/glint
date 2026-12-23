@@ -229,6 +229,17 @@ fn fast_moves_stay_out_of_the_file_until_they_are_switched_off() {
 }
 
 #[test]
+fn deleting_for_good_asks_and_is_saved_once_it_doesnt() {
+    let mut state = AppState::default();
+    assert!(state.settings.for_good.confirm);
+    assert!(!persisted_json(&state).unwrap().contains("confirmDeleteForGood"));
+    state.settings.for_good.confirm = false;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""confirmDeleteForGood":false"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn what_the_list_the_tiles_quick_look_and_the_panes_show_is_kept_once_it_was_chosen() {
     let mut state = AppState::default();
     let json = persisted_json(&state).unwrap();

@@ -11940,8 +11940,18 @@ msgid "Copying and moving"
 msgstr "Copiar e mover"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid "Deleting permanently (Shift+Del) always asks"
-msgstr "A exclusão permanente (Shift+Del) sempre pede confirmação"
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Ask before deleting for good"
+msgstr "Confirmar antes de excluir permanentemente"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Without it, Shift+Del deletes at once, and nothing brings it back. Glint "
+"still asks in the Recycle Bin, and about what is too big for it"
+msgstr ""
+"Sem a pergunta, Shift+Del exclui na hora, e nada traz de volta o que foi "
+"excluído. O Glint continua perguntando na Lixeira e sobre o que é grande "
+"demais para ela"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Deleting"
@@ -20794,6 +20804,9 @@ msgstr "Permitir…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "O plugin “{name}” precisa do {engine} para executar o código."
+
+#~ msgid "Deleting permanently (Shift+Del) always asks"
+#~ msgstr "A exclusão permanente (Shift+Del) sempre pede confirmação"
 
 #~ msgid "Its {file} has no commands"
 #~ msgstr "O {file} não tem comandos"

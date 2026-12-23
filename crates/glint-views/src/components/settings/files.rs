@@ -436,14 +436,26 @@ impl SettingsView {
 
     /// What deleting asks first.
     pub(super) fn deleting(s: &Settings, t: &theme::Tokens) -> AnyElement {
-        let rows = vec![Self::flag(
-            "confirm-delete",
-            t!("Ask before moving to the Recycle Bin"),
-            Some(t!("Deleting permanently (Shift+Del) always asks")),
-            s.file_ops.confirm_delete,
-            |s, v| s.file_ops.confirm_delete = v,
-            t,
-        )];
+        let rows = vec![
+            Self::flag(
+                "confirm-delete",
+                t!("Ask before moving to the Recycle Bin"),
+                None,
+                s.file_ops.confirm_delete,
+                |s, v| s.file_ops.confirm_delete = v,
+                t,
+            ),
+            Self::flag(
+                "confirm-delete-for-good",
+                t!("Ask before deleting for good"),
+                Some(t!(
+                    "Without it, Shift+Del deletes at once, and nothing brings it back. Glint still asks in the Recycle Bin, and about what is too big for it"
+                )),
+                s.for_good.confirm,
+                |s, v| s.for_good.confirm = v,
+                t,
+            ),
+        ];
         widgets::section("deleting", t!("Deleting"), None, rows, t)
     }
 

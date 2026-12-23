@@ -11919,8 +11919,18 @@ msgid "Copying and moving"
 msgstr "Kopyalama ve taşıma"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid "Deleting permanently (Shift+Del) always asks"
-msgstr "Kalıcı silme işlemi (Shift+Del) için her zaman onay istenir"
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Ask before deleting for good"
+msgstr "Kalıcı olarak silmeden önce sor"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Without it, Shift+Del deletes at once, and nothing brings it back. Glint "
+"still asks in the Recycle Bin, and about what is too big for it"
+msgstr ""
+"Soru kapalıyken Shift+Del hemen siler ve silinen geri getirilemez. Glint, "
+"Geri Dönüşüm Kutusu'nda ve kutuya sığmayacak kadar büyük olanlar için yine "
+"de sorar"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Deleting"
@@ -20775,6 +20785,9 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid "Deleting permanently (Shift+Del) always asks"
+#~ msgstr "Kalıcı silme işlemi (Shift+Del) için her zaman onay istenir"
 
 #~ msgid "Its {file} has no commands"
 #~ msgstr "{file} dosyasında komut yok"

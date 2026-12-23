@@ -25,14 +25,14 @@ pub enum Deleting {
     ForGood,
 }
 
-/// Whether Windows asks before it moves items to the Recycle Bin. Deleting for good always asks.
+/// Whether Windows asks before it deletes items.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Confirmation {
     /// Windows asks first.
     Ask,
-    /// Windows doesn't ask, as in File Explorer, but still warns about an item it can't recycle, which would be
-    /// deleted for good. One too big for the Recycle Bin stays where it is: [`file_op`] fails with [`Error::TooBig`]
-    /// once the others are done, and the app asks.
+    /// Windows doesn't ask. Moving items to the Recycle Bin, it still warns about one it can't recycle, which would be
+    /// deleted for good, as File Explorer does. One too big for the Recycle Bin stays where it is: [`file_op`] fails
+    /// with [`Error::TooBig`] once the others are done, and the app asks.
     Skip,
 }
 
@@ -70,7 +70,7 @@ pub enum FileOp {
         paths: Vec<PathBuf>,
         /// To the Recycle Bin or for good.
         how: Deleting,
-        /// Whether Windows asks before it moves them to the Recycle Bin.
+        /// Whether Windows asks first.
         confirm: Confirmation,
     },
     /// The new name may come from the disk too: undoing a rename gives the old one back.

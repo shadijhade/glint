@@ -12223,8 +12223,17 @@ msgid "Copying and moving"
 msgstr "Kopiowanie i przenoszenie"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid "Deleting permanently (Shift+Del) always asks"
-msgstr "Trwałe usuwanie (Shift+Del) zawsze pyta o potwierdzenie"
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Ask before deleting for good"
+msgstr "Pytaj przed trwałym usunięciem"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Without it, Shift+Del deletes at once, and nothing brings it back. Glint "
+"still asks in the Recycle Bin, and about what is too big for it"
+msgstr ""
+"Bez pytania Shift+Del usuwa od razu i niczego nie da się przywrócić. Glint "
+"nadal pyta w Koszu oraz o to, co jest dla niego za duże"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Deleting"
@@ -21734,6 +21743,9 @@ msgstr "Zezwól…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "Wtyczka „{name}” potrzebuje programu {engine}, który uruchamia jej kod."
+
+#~ msgid "Deleting permanently (Shift+Del) always asks"
+#~ msgstr "Trwałe usuwanie (Shift+Del) zawsze pyta o potwierdzenie"
 
 #~ msgid "Its {file} has no commands"
 #~ msgstr "Plik {file} nie zawiera poleceń"

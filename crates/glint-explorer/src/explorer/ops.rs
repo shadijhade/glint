@@ -483,7 +483,7 @@ impl Explorer {
         let dest = dest.to_path_buf();
         if is_bin(&dest) {
             let count = paths.len();
-            let confirm = recycle_confirmation(cx);
+            let confirm = confirmation(Deleting::ToRecycleBin, cx);
             return cx.spawn(async move |this, cx| {
                 let op = FileOp::Delete {
                     paths,
@@ -590,7 +590,7 @@ impl Explorer {
         let op = FileOp::Delete {
             paths,
             how,
-            confirm: recycle_confirmation(cx),
+            confirm: confirmation(how, cx),
         };
         self.delete_shown(tab, count, op, next, cx)
     }
@@ -738,13 +738,13 @@ async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto
     }
 }
 
-/// Whether Windows asks before it moves items to the Recycle Bin, as Settings say.
-fn recycle_confirmation(cx: &App) -> Confirmation {
-    if Prefs::one(cx, |s| s.file_ops.confirm_delete) {
-        Confirmation::Ask
-    } else {
-        Confirmation::Skip
-    }
+/// Whether Windows asks before it deletes items as `how` says, as Settings say.
+fn confirmation(how: Deleting, cx: &App) -> Confirmation {
+    let asks = Prefs::one(cx, |s| match how {
+        Deleting::ToRecycleBin => s.file_ops.confirm_delete,
+        Deleting::ForGood => s.for_good.confirm,
+    });
+    if asks { Confirmation::Ask } else { Confirmation::Skip }
 }
 
 /// The operation that copies or moves `sources` into `dest`, and the busy notice that says so.

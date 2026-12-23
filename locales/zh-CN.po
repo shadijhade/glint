@@ -11488,8 +11488,15 @@ msgid "Copying and moving"
 msgstr "复制和移动"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid "Deleting permanently (Shift+Del) always asks"
-msgstr "彻底删除（Shift+Del）始终询问"
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Ask before deleting for good"
+msgstr "彻底删除前询问"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Without it, Shift+Del deletes at once, and nothing brings it back. Glint "
+"still asks in the Recycle Bin, and about what is too big for it"
+msgstr "关闭后，按 Shift+Del 会立即删除，且无法恢复。在回收站中，以及遇到回收站放不下的项目时，Glint 仍会询问"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Deleting"
@@ -20043,6 +20050,9 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid "Deleting permanently (Shift+Del) always asks"
+#~ msgstr "彻底删除（Shift+Del）始终询问"
 
 #~ msgid "Its {file} has no commands"
 #~ msgstr "它的 {file} 中没有命令"

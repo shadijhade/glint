@@ -905,6 +905,11 @@ pub const SEARCH: &[Entry] = &[
         "delete confirm recycle bin trash",
     ),
     entry(
+        Page::Copying,
+        glint_model::english!("Ask before deleting for good"),
+        "delete confirm permanently shift+del question without asking",
+    ),
+    entry(
         Page::Windows,
         glint_model::english!("Use Glint as the main file explorer"),
         "default replace instead of windows explorer everywhere always take over folders win+e dialogs",

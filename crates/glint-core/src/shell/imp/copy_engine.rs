@@ -266,11 +266,12 @@ fn records_to_forget<'a>(items: &'a [Done], exists: &dyn Fn(&Path) -> bool) -> V
     items.filter(|item| !exists(item)).collect()
 }
 
-/// The engine's flags for a delete. Windows always asks before it deletes for good. A recycle that doesn't ask, as in
-/// Explorer, still warns about an item that can't be recycled.
+/// The engine's flags for a delete. A recycle that doesn't ask, as in Explorer, still warns about an item that can't be
+/// recycled.
 fn delete_flags(how: Deleting, confirm: Confirmation) -> Flags {
     match (how, confirm) {
-        (Deleting::ForGood, _) => Flags::NONE,
+        (Deleting::ForGood, Confirmation::Ask) => Flags::NONE,
+        (Deleting::ForGood, Confirmation::Skip) => Flags::NO_CONFIRMATION,
         (Deleting::ToRecycleBin, Confirmation::Ask) => Flags::ALLOW_UNDO | Flags::RECYCLE_ON_DELETE,
         (Deleting::ToRecycleBin, Confirmation::Skip) => {
             Flags::ALLOW_UNDO | Flags::RECYCLE_ON_DELETE | Flags::NO_CONFIRMATION | Flags::WANT_NUKE_WARNING
@@ -549,10 +550,12 @@ mod tests {
     }
 
     #[test]
-    fn windows_asks_before_a_delete_for_good_and_before_a_recycle_only_when_told_to() {
-        for confirm in [Confirmation::Ask, Confirmation::Skip] {
-            assert_eq!(delete_flags(Deleting::ForGood, confirm), Flags::NONE);
-        }
+    fn windows_asks_before_a_delete_only_when_told_to_and_warns_of_what_it_cant_recycle() {
+        assert_eq!(delete_flags(Deleting::ForGood, Confirmation::Ask), Flags::NONE);
+        assert_eq!(
+            delete_flags(Deleting::ForGood, Confirmation::Skip),
+            Flags::NO_CONFIRMATION
+        );
         let recycle = Flags::ALLOW_UNDO | Flags::RECYCLE_ON_DELETE;
         assert_eq!(delete_flags(Deleting::ToRecycleBin, Confirmation::Ask), recycle);
         assert_eq!(

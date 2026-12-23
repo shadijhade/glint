@@ -340,6 +340,8 @@ pub struct Settings {
     pub rail: RailSettings,
     /// Copying and deleting.
     pub file_ops: FileOpSettings,
+    /// Deleting for good.
+    pub for_good: ForGoodSettings,
     /// Copying and moving without the queue.
     pub transfers: TransferSettings,
     /// Cleaning up a folder.
@@ -492,8 +494,15 @@ pub struct FileOpSettings {
     pub copy_queue: bool,
     /// The queue reads each copy back to check it against its original.
     pub verify_copies: bool,
-    /// Ask before moving to the Recycle Bin (permanent deletes always ask).
+    /// Ask before moving to the Recycle Bin.
     pub confirm_delete: bool,
+}
+
+/// Deleting for good.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ForGoodSettings {
+    /// Ask before Shift+Delete does it, on by default.
+    pub confirm: bool,
 }
 
 /// Cleaning up a folder: what the Clean up dialog keeps between runs. Saved as one object, `cleanup`, and only once
@@ -705,6 +714,7 @@ impl Default for Settings {
                 verify_copies: true,
                 confirm_delete: false,
             },
+            for_good: ForGoodSettings { confirm: true },
             cleanup: CleanupSettings::default(),
             compare: CompareSettings::default(),
             app: AppSettings {
@@ -776,6 +786,7 @@ impl Settings {
             self.list.stripes,
             !self.quick_look.plays,
             self.panes.paths,
+            !self.for_good.confirm,
             self.tray.hide_icon,
             is_chosen(&self.file_dialogs),
         ];
@@ -828,6 +839,7 @@ impl Serialize for Settings {
         write_switched_off(&mut out, "quickLookPlays", self.quick_look.plays)?;
         write_chosen(&mut out, "panePaths", &self.panes.paths)?;
         out.serialize_field("confirmDelete", &self.file_ops.confirm_delete)?;
+        write_switched_off(&mut out, "confirmDeleteForGood", self.for_good.confirm)?;
         write_chosen(&mut out, "cleanup", &self.cleanup)?;
         out.serialize_field("sort", &self.sort)?;
         out.serialize_field("findRespectIgnore", &self.find_respect_ignore)?;
@@ -930,6 +942,7 @@ lenient_deserialize!(Settings {
     "quickLookPlays" => quick_look.plays,
     "panePaths" => panes.paths,
     "confirmDelete" => file_ops.confirm_delete,
+    "confirmDeleteForGood" => for_good.confirm,
     "cleanup" => cleanup,
     "sort" => sort,
     "findRespectIgnore" => find_respect_ignore,

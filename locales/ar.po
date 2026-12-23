@@ -12552,8 +12552,17 @@ msgid "Copying and moving"
 msgstr "النسخ والنقل"
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid "Deleting permanently (Shift+Del) always asks"
-msgstr "الحذف النهائي (Shift+Del) يسأل دائمًا"
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Ask before deleting for good"
+msgstr "السؤال قبل الحذف النهائي"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Without it, Shift+Del deletes at once, and nothing brings it back. Glint "
+"still asks in the Recycle Bin, and about what is too big for it"
+msgstr ""
+"بدون السؤال يحذف Shift+Del فورًا، ولا سبيل إلى استعادة ما حُذف. ويظل Glint "
+"يسأل في سلة المحذوفات، وعمّا لا تتسع له لكبر حجمه"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Deleting"
@@ -23616,6 +23625,9 @@ msgstr "السماح…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "يحتاج المكون الإضافي «{name}» إلى {engine}، الذي يشغّل شيفرته."
+
+#~ msgid "Deleting permanently (Shift+Del) always asks"
+#~ msgstr "الحذف النهائي (Shift+Del) يسأل دائمًا"
 
 #~ msgid "Its {file} has no commands"
 #~ msgstr "لا توجد أوامر في {file}"

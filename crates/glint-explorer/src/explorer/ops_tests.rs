@@ -1076,10 +1076,9 @@ fn a_delete_that_ends_while_another_folder_opens_leaves_the_tab_there(cx: &mut T
 }
 
 #[gpui_kit::test]
-fn deleting_for_good_asks_windows_when_settings_say_and_offers_no_undo(cx: &mut TestAppContext) {
+fn deleting_for_good_asks_and_offers_no_undo(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
-    cx.update(|cx| crate::state::update(cx, |s| s.file_ops.confirm_delete = true));
     assert!(h.go(cx, "C:\\a"));
     h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\two.txt")), cx));
     h.task(cx, |e, cx| {
@@ -1102,6 +1101,28 @@ fn deleting_for_good_asks_windows_when_settings_say_and_offers_no_undo(cx: &mut 
     );
     assert_eq!(h.next_undo(cx), None);
     assert!(!h.said().iter().any(|n| matches!(n, OpNotice::Recycled { .. })));
+}
+
+#[gpui_kit::test]
+fn each_way_to_delete_asks_as_its_own_setting_says(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    let asked = |cx: &mut TestAppContext, path: &str, how| {
+        h.task(cx, |e, cx| e.delete_paths(vec![path.into()], how, None, cx));
+        match h.disk.ops().last() {
+            Some(FileOp::Delete { confirm, .. }) => *confirm,
+            other => panic!("{other:?}"),
+        }
+    };
+    cx.update(|cx| {
+        crate::state::update(cx, |s| {
+            s.file_ops.confirm_delete = true;
+            s.for_good.confirm = false;
+        });
+    });
+    assert_eq!(asked(cx, "C:\\a\\one.txt", Deleting::ForGood), Confirmation::Skip);
+    assert_eq!(asked(cx, "C:\\a\\two.txt", Deleting::ToRecycleBin), Confirmation::Ask);
 }
 
 #[gpui_kit::test]
