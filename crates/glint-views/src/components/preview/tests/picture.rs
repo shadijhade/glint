@@ -489,6 +489,25 @@ fn a_photo_stays_fitted_as_its_pane_grows_and_a_zoomed_one_fills_it(cx: &mut Tes
     assert_eq!(picture.placed(), narrow);
 }
 
+/// A pane whose edge is dragged has another room in each frame, and a picture that is a frame late wobbles beside it.
+#[gpui_kit::test]
+fn a_photo_fits_its_pane_in_the_very_frame_that_the_pane_is_resized_in(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut picture = Picture::photo(cx);
+    picture.give_room(size(px(200.), px(300.)));
+    let window = picture.env.visual.update(|window, _| window.viewport_size());
+    for wider in [40., 90., 10.] {
+        picture.env.visual.simulate_resize(window + size(px(wider), px(0.)));
+        picture.env.visual.update(TestWindowExt::render_frame);
+        let (placed, space) = (picture.placed(), picture.space());
+        assert_eq!(
+            (placed.left(), placed.right()),
+            (space.left(), space.right()),
+            "{wider}"
+        );
+    }
+}
+
 #[gpui_kit::test]
 fn the_zoom_keys_work_in_quick_look(cx: &mut TestAppContext) {
     let _guard = testing::lock();

@@ -937,6 +937,34 @@ fn a_pages_picture_is_as_large_as_its_place(cx: &mut TestAppContext) {
     }
 }
 
+/// A pane whose edge is dragged has another room in each frame, and pages that are a frame late wobble beside it.
+#[gpui_kit::test]
+fn the_pages_fit_their_pane_in_the_very_frame_that_the_pane_is_resized_in(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let (view, mut visual) = open(cx, Fake::letter(3));
+    ready(&view, &mut visual);
+    for width in [700., 640., 760.] {
+        visual.simulate_resize(size(px(width), px(700.)));
+        let (page, pages) = visual.update(|window, cx| {
+            window.render_frame(cx);
+            (
+                window.find_by_label("Page 1").bounds(),
+                window.find("pdf-pages").bounds(),
+            )
+        });
+        let (before, after) = (page.left() - pages.left(), pages.right() - page.right());
+        assert!(
+            (f32::from(before) - PAD).abs() < 1.,
+            "{before:?} before it in a window {width} wide"
+        );
+        assert!(
+            (f32::from(after) - PAD).abs() < 1.,
+            "{after:?} after it in a window {width} wide"
+        );
+    }
+}
+
 /// Going on while a page is drawn leaves the pages in between undrawn: only the last list of wanted pages counts.
 #[gpui_kit::test]
 fn pages_scrolled_past_while_one_is_drawn_are_not_drawn(cx: &mut TestAppContext) {

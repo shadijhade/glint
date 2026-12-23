@@ -1,7 +1,6 @@
 //! Drawing the PDF preview: the pages in view with what is marked on them, the toolbar, and what shows instead of a
 //! document.
 
-use super::layout::Layout;
 use super::select::Drag;
 use super::{PdfView, State, Zoom};
 use crate::actions::FindInPreview;
@@ -115,9 +114,9 @@ impl Render for PdfView {
             State::Ready => {}
         }
         self.sync(window, cx);
-        let Some(layout) = self.layout.as_ref() else {
+        if self.layout.is_none() {
             return root;
-        };
+        }
 
         let (vw, _) = self.scroll.viewport();
         let overflows = self.scroll.get().content.0 > vw + 0.5;
@@ -131,8 +130,6 @@ impl Render for PdfView {
             (None, false) => overflows.then_some(CursorStyle::OpenHand),
             (held, _) => held,
         };
-        let pages = self.page_views(layout, &t, window, cx);
-        let measuring = self.measuring(cx);
         let following = following(held, cx);
         let area = div()
             .id("pdf-pages")
@@ -156,9 +153,8 @@ impl Render for PdfView {
                 cx.listener(|this, event: &MouseDownEvent, window, cx| this.pointer_down(event, window, cx)),
             )
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| this.pointer_over(event, cx)))
-            .child(measuring)
+            .child(Self::pages(cx))
             .child(following)
-            .children(pages)
             .children(focus_ring(&self.focus, window, cx))
             .scrollbar(&self.scroll, base::ScrollbarAxis::Both);
 
@@ -172,14 +168,37 @@ impl Render for PdfView {
 }
 
 impl PdfView {
+    /// The pages in their box, laid out for the room that this very frame has for them: while the pane is resized, they
+    /// go with its edge.
+    fn pages(cx: &Context<Self>) -> impl IntoElement + use<> {
+        let view = cx.entity();
+        fitted(move |bounds, window, cx| {
+            let id = view.entity_id();
+            view.update(cx, |view, cx| {
+                let resized = view.scroll.get().viewport.size != bounds.size;
+                view.scroll.edit(|state| state.viewport = bounds);
+                if resized {
+                    view.sync(window, cx);
+                    // What is around them, such as how far they are zoomed, is told by the frame after this one. (GPUI
+                    // drops a redraw asked for during a draw.)
+                    window.on_next_frame(move |_, cx| cx.notify(id));
+                }
+                div()
+                    .size_full()
+                    .children(view.page_views(window, cx))
+                    .into_any_element()
+            })
+        })
+        .absolute()
+        .size_full()
+    }
+
     /// The pages in view, each at its place in the column, with its picture and what is marked on it.
-    fn page_views(
-        &self,
-        layout: &Layout,
-        t: &theme::Tokens,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) -> Vec<AnyElement> {
+    fn page_views(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let Some(layout) = &self.layout else {
+            return Vec::new();
+        };
+        let t = &theme::tokens(cx).clone();
         let scroll = self.scroll.get();
         let content_width = layout.width(self.scroll.viewport().0);
         // As many of the screen's pixels as the picture has, which is drawn one for one then.
@@ -252,28 +271,6 @@ impl PdfView {
             }
         }
         marks
-    }
-
-    /// The canvas over the pages that measures their box, and asks for a frame when its size changes.
-    fn measuring(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let area = self.scroll.clone();
-        let id = cx.entity_id();
-        canvas(
-            move |bounds, window, _| {
-                if area.get().viewport != bounds {
-                    let resized = area.get().viewport.size != bounds.size;
-                    area.edit(|state| state.viewport = bounds);
-                    if resized {
-                        // Not `cx.notify` here: GPUI drops a redraw asked for during a draw. After this frame it
-                        // counts.
-                        window.on_next_frame(move |_, cx| cx.notify(id));
-                    }
-                }
-            },
-            |_, (), _, _| {},
-        )
-        .absolute()
-        .size_full()
     }
 }
 

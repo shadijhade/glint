@@ -1,7 +1,7 @@
 //! Drawing a picture: fitted, zoomed and moved about in its space, over what shows through it.
 
 use super::loupe::Loupe;
-use super::{Backdrop, Load, PictureView, Ready, measuring, release_retired, retire};
+use super::{Backdrop, Load, PictureView, Ready, release_retired, retire};
 use crate::components::menus::OpenMenu;
 use crate::components::preview::room::Room;
 use crate::components::preview::toolbar::percent_of;
@@ -42,6 +42,29 @@ impl PictureView {
             self.shown_frame(ready)
         };
         Loupe::over(picture.get()?, placed, at)
+    }
+
+    /// What is in the picture's space, made for the room that this very frame has for it: while the pane is resized, the
+    /// picture goes with its edge.
+    fn in_space(cx: &Context<Self>) -> impl IntoElement + use<> {
+        let view = cx.entity();
+        fitted(move |bounds, window, cx| {
+            let id = view.entity_id();
+            view.update(cx, |view, cx| {
+                if view.space.replace(bounds) != bounds {
+                    view.follow_space(window);
+                    // What is around it, such as how far it is zoomed, is told by the frame after this one. (GPUI drops
+                    // a redraw asked for during a draw.)
+                    window.on_next_frame(move |_, cx| cx.notify(id));
+                }
+                match &view.load {
+                    Load::Ready(ready) => view.stage(ready, window, cx).into_any_element(),
+                    _ => view.waiting.clone().into_any_element(),
+                }
+            })
+        })
+        .absolute()
+        .size_full()
     }
 
     /// The picture's space with the picture in it. All of it takes the mouse, and the keyboard.
@@ -157,18 +180,17 @@ impl Render for PictureView {
         self.follow_space(window);
         self.keep_sharp(window, cx);
         self.sync_playback(window, cx);
-        let (picture, tools) = match &self.load {
+        let tools = match &self.load {
             Load::Failed(trouble) => {
                 let told = Told::new(trouble).or_again(cx.listener(|this, _, window, cx| this.again(window, cx)));
                 let offer = trouble.lacks().and_then(|_| self.stet_offer(cx));
                 return cant_show(&self.entry, told, cx).children(offer).into_any_element();
             }
-            Load::Loading => (self.waiting.clone().into_any_element(), None),
+            Load::Loading => None,
             Load::Ready(ready) => {
-                let stage = self.stage(ready, window, cx).into_any_element();
                 let (tools, in_row) = self.tools(ready, window, cx);
                 self.in_row = in_row;
-                (stage, Some(tools))
+                Some(tools)
             }
         };
         let loupe = self.pointer.and_then(|at| self.loupe(at));
@@ -187,15 +209,7 @@ impl Render for PictureView {
             .gap(space(2.))
             .p(space(if little { 1.5 } else { 4. }))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| this.on_key_down(event, cx)))
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .w_full()
-                    .child(measuring(self.space.clone(), cx.entity_id()))
-                    .child(picture),
-            )
+            .child(div().relative().flex_1().min_h_0().w_full().child(Self::in_space(cx)))
             .children(tools)
             .children(loupe.map(|loupe| loupe.draw(cx)))
             .children(self.menu.as_ref().map(OpenMenu::layer))
