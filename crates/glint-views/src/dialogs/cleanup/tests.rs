@@ -1538,6 +1538,29 @@ fn changing_the_folder_rescans_it(cx: &mut TestAppContext) {
     assert_eq!(asked[0].options.start.as_deref(), Some("C:\\Repos"));
 }
 
+/// The dialog is shown again for another folder, and a question that came up meanwhile stays.
+#[gpui_kit::test]
+fn changing_the_folder_leaves_the_question_over_the_dialog_open(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    visual.run_until_parked();
+    pickers::fake::answer_with(vec![Ok(vec!["D:\\Data".to_string()])]);
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.click("cleanup-change-folder", cx);
+        crate::dialogs::interrupt(window, cx);
+    });
+    settle(&mut visual, |cx| {
+        label_of(cx, "cleanup-root").as_deref() == Some("D:\\Data")
+    });
+    // The dialog closes, and the question is what is left.
+    testing::press(&mut visual, "escape");
+    assert!(!has_id(&mut visual, "cleanup-root"));
+    assert!(has_id(&mut visual, "confirm-cancel"));
+}
+
 /// A picked name that reads as something else than a folder on a disk (a folder inside an archive, say) is
 /// refused, and the dialog says why and stays where it was.
 #[gpui_kit::test]

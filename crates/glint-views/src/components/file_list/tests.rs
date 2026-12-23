@@ -388,6 +388,69 @@ fn enter_and_a_double_click_open_a_folder(cx: &mut TestAppContext) {
     assert_eq!(ui.path(), "C:\\x\\docs");
 }
 
+/// `C:\x` with folders enough to fill the list, each with a folder `inner` in it.
+fn many_folders() -> FakeDisk {
+    let disk = FakeDisk::new();
+    let names: Vec<String> = (0..60).map(|n| format!("folder {n:02}")).collect();
+    disk.folder("C:\\x", names.iter().map(|name| folder("C:\\x", name)).collect());
+    for name in &names {
+        let path = format!("C:\\x\\{name}");
+        disk.folder(&path, vec![folder(&path, "inner")]);
+        disk.folder(&format!("{path}\\inner"), Vec::new());
+    }
+    disk
+}
+
+impl Ui {
+    /// Asks a question over the list and closes it with one click on its Cancel. Gives where that button was.
+    fn click_a_question_away(&mut self) -> Point<Pixels> {
+        self.visual.update(crate::dialogs::interrupt);
+        self.frame();
+        let at = testing::bounds_of(&mut self.visual, "confirm-cancel").center();
+        testing::press_at(&mut self.visual, at, 1);
+        self.frame();
+        assert!(!self.visual.update(WindowExt::has_active_dialog));
+        at
+    }
+}
+
+#[gpui_kit::test]
+fn a_double_click_that_begins_on_a_dialogs_button_opens_nothing_under_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &many_folders(), "C:\\x");
+    let at = ui.click_a_question_away();
+    assert_eq!(ui.selected(), Vec::<String>::new());
+    // The second click lands on the row that was under the button.
+    testing::press_at(&mut ui.visual, at, 2);
+    ui.frame();
+    assert_eq!(ui.path(), "C:\\x", "the row had one click");
+    assert_eq!(ui.selected().len(), 1, "which selects it");
+    // Both clicks on the row open it.
+    testing::press_at(&mut ui.visual, at, 1);
+    testing::press_at(&mut ui.visual, at, 2);
+    ui.frame();
+    assert_ne!(ui.path(), "C:\\x");
+}
+
+#[gpui_kit::test]
+fn quick_clicks_go_one_folder_deeper_with_every_second_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &many_folders(), "C:\\x");
+    let at = ui.row_at(0).center();
+    let paths = [
+        "C:\\x",
+        "C:\\x\\folder 00",
+        "C:\\x\\folder 00",
+        "C:\\x\\folder 00\\inner",
+    ];
+    // Windows counts on while the clicks come soon enough after each other, whatever they open.
+    for (count, path) in (1..).zip(paths) {
+        testing::press_at(&mut ui.visual, at, count);
+        ui.frame();
+        assert_eq!(ui.path(), path, "after click {count}");
+    }
+}
+
 #[gpui_kit::test]
 fn the_context_menu_is_asked_for_with_the_item_selected(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -2826,6 +2889,19 @@ fn a_matching_line_shows_in_the_preview_when_pressed_and_opens_the_editor_at_it_
             }
         )]
     );
+}
+
+#[gpui_kit::test]
+fn a_matching_line_opens_the_editor_only_when_both_clicks_were_on_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut ui, disk) = searched_inside(cx);
+    ui.visual
+        .update(|_, cx| state::update(cx, |s| s.editor_path = "C:\\Code\\code.exe".into()));
+    ui.click_a_question_away();
+    let line = testing::by_id(&mut ui.visual, ("file-hit", 4usize)).bounds().center();
+    testing::press_at(&mut ui.visual, line, 2);
+    ui.frame();
+    assert_eq!(disk.opened(), Vec::<(PathBuf, OpenHow)>::new());
 }
 
 #[gpui_kit::test]

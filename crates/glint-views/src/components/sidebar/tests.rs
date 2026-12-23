@@ -1528,6 +1528,29 @@ fn a_source_that_finds_nothing_says_so_and_opens_no_dialog(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
+fn a_question_that_comes_up_while_a_tags_files_are_found_stays_when_the_dialog_closes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world_with_work(cx);
+    *w.fakes.tagged.lock().unwrap() = Ok(Vec::new());
+    for row in ["Rename everywhere…", "Take off every file…"] {
+        let (hold, gate) = async_channel::bounded::<()>(1);
+        *w.fakes.tagged_hold.lock().unwrap() = Some(gate);
+        w.open_tag_menu_by_key("Work");
+        w.click(row);
+        w.settle(|w| w.has("Finding what has “Work”…"));
+        w.cx.update(crate::dialogs::interrupt);
+        let before = w.notices();
+        // Nothing has the tag: the dialog gives way to a notice.
+        drop(hold);
+        w.settle(|w| w.notices() == before + 1);
+        assert!(w.has("Sure?"), "{row}");
+        assert!(!w.has("Finding what has “Work”…"), "{row}");
+        w.click("Cancel");
+        w.settle(|w| !w.dialog_open());
+    }
+}
+
+#[gpui_kit::test]
 fn a_search_that_fails_says_it_failed_and_not_that_nothing_has_the_tag(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world_with_work(cx);

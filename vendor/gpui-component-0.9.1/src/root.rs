@@ -460,6 +460,35 @@ impl WindowState {
         cx.notify();
     }
 
+    /// Glint: the id of the newest dialog that isn't closing.
+    pub(crate) fn newest_dialog(&self) -> Option<usize> {
+        let mut open = self.active_dialogs.iter().filter(|dialog| !dialog.closing);
+        open.next_back().map(|dialog| dialog.id)
+    }
+
+    /// Glint: closes the dialog `id`, if it is still open. One that another lies over goes at once, and the keyboard
+    /// stays where it is: what had it before that dialog gets it back when the one above closes.
+    pub(crate) fn close_dialog_by_id(
+        &mut self,
+        id: usize,
+        window: &mut Window,
+        cx: &mut Context<'_, WindowState>,
+    ) {
+        if self.newest_dialog() == Some(id) {
+            return self.close_dialog(window, cx);
+        }
+        let is_it = |dialog: &ActiveDialog| dialog.id == id && !dialog.closing;
+        let Some(ix) = self.active_dialogs.iter().position(is_it) else {
+            return;
+        };
+        let covered = self.active_dialogs.remove(ix);
+        let above = self.active_dialogs[ix..].iter_mut().find(|dialog| !dialog.closing);
+        if let Some(above) = above {
+            above.previous_focused_handle = covered.previous_focused_handle;
+        }
+        cx.notify();
+    }
+
     pub(crate) fn defer_close_dialog(
         &mut self,
         window: &mut Window,

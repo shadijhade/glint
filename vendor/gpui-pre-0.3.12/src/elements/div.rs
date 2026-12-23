@@ -2478,11 +2478,24 @@ impl Interactivity {
                     window.with_content_mask(
                         style.overflow_mask(bounds, window.rem_size()),
                         |window| {
-                            let hitbox = if self.should_insert_hitbox(&style, window, cx) {
+                            // Glint: an element with a node has a hitbox too, for what a screen reader asks of it.
+                            let node_id = global_id
+                                .filter(|_| window.a11y.is_active())
+                                .map(|global_id| global_id.accesskit_node_id())
+                                .filter(|node_id| window.a11y.nodes.has_node(*node_id));
+                            let hitbox = if node_id.is_some()
+                                || self.should_insert_hitbox(&style, window, cx)
+                            {
                                 Some(window.insert_hitbox(bounds, self.hitbox_behavior))
                             } else {
                                 None
                             };
+                            if let (Some(node_id), Some(hitbox)) = (node_id, &hitbox) {
+                                window
+                                    .a11y
+                                    .node_hitboxes
+                                    .insert(node_id, hitbox.clone());
+                            }
 
                             let scroll_offset =
                                 self.clamp_scroll_position(bounds, &style, window, cx);

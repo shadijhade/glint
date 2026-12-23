@@ -1275,6 +1275,8 @@ pub struct Window {
     focus_lost_path: SmallVec<[FocusId; 8]>,
     default_prevented: bool,
     mouse_position: Point<Pixels>,
+    /// Glint: counts the presses that began a series of clicks ([`Window::click_series`]).
+    click_series: usize,
     mouse_hit_test: HitTest,
     modifiers: Modifiers,
     capslock: Capslock,
@@ -2516,6 +2518,7 @@ impl Window {
             focus_lost_path: SmallVec::new(),
             default_prevented: true,
             mouse_position,
+            click_series: 0,
             mouse_hit_test: HitTest::default(),
             modifiers,
             capslock,
@@ -3745,6 +3748,13 @@ impl Window {
     /// The position of the mouse relative to the window.
     pub fn mouse_position(&self) -> Point<Pixels> {
         self.mouse_position
+    }
+
+    /// Glint: the series of clicks the last press belongs to. A press begins one unless it is the second or a later
+    /// one of a double click. The platform counts those by the time and the place alone, so the first of them may
+    /// have gone to something that is no longer there: a dialog's button, a menu.
+    pub fn click_series(&self) -> usize {
+        self.click_series
     }
 
     /// Captures the pointer for the given hitbox. While captured, all mouse move and mouse up
@@ -6551,6 +6561,12 @@ impl Window {
 
     fn dispatch_mouse_event(&mut self, event: &dyn Any, cx: &mut App) {
         self.mouse_hit_test = self.rendered_frame.hit_test(self.mouse_position());
+        // Glint: here, where a finger's taps come too.
+        if let Some(press) = event.downcast_ref::<crate::MouseDownEvent>()
+            && press.click_count <= 1
+        {
+            self.click_series += 1;
+        }
 
         #[cfg(any(feature = "inspector", debug_assertions))]
         if self.is_inspector_picking(cx) {
@@ -7685,8 +7701,16 @@ impl Window {
         // Fall back to built-in action handling.
         match request.action {
             accesskit::Action::Click => {
-                if let Some(bounds) = self.a11y.node_bounds.get(&request.target_node).copied() {
-                    let center = bounds.center();
+                // Glint: the press goes to whatever lies on top where it lands, so it lands in the middle of what is
+                // seen of the element, and nothing is pressed where something else (a dialog) lies over that.
+                let hitbox = self.a11y.node_hitboxes.get(&request.target_node);
+                let center = hitbox.and_then(|hitbox| {
+                    let seen = hitbox.bounds.intersect(&hitbox.content_mask.bounds);
+                    hitbox
+                        .is_hovered_at(seen.center(), self)
+                        .then(|| seen.center())
+                });
+                if let Some(center) = center {
                     let mouse_down = PlatformInput::MouseDown(crate::MouseDownEvent {
                         button: MouseButton::Left,
                         position: center,

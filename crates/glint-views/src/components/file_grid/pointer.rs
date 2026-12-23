@@ -65,7 +65,8 @@ impl FileGrid {
                     narrow_to: keep.then(|| entry.path.clone()),
                 });
                 self.sync_busy();
-                if event.click_count == 2 {
+                let doubled = self.first_press.doubled(&entry.path, event, window);
+                if doubled && event.click_count == 2 {
                     self.explorer
                         .update(cx, |explorer, cx| explorer.open_entry(&entry, cx).detach());
                 }

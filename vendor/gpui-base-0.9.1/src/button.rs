@@ -217,6 +217,7 @@ impl RenderOnce for Button {
         let disabled = self.disabled;
         let style = self.resolved_style();
         let on_click = self.on_click;
+        let role = self.role.resolve(|| Role::Button);
 
         self.base
             // Centering is part of Button's control geometry. Without a flex
@@ -233,8 +234,13 @@ impl RenderOnce for Button {
             // box exactly the font size; anything the caller sets refines over
             // it, so a product that wants looser text still can.
             .line_height(relative(1.))
-            .when_some(self.role.resolve(|| Role::Button), |this, role| {
+            .when_some(role, |this, role| {
                 this.role(role)
+            })
+            // Glint: the keys can tell that the keyboard is on a button (or a link), as they can by "Input" that it is
+            // in a text box: Enter in a dialog presses that button and not the dialog's main one.
+            .when(matches!(role, Some(Role::Button | Role::Link)), |this| {
+                this.key_context("Button")
             })
             .when_some(self.accessibility_label, |this, label| {
                 this.aria_label(label)

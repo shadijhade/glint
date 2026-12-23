@@ -490,6 +490,47 @@ fn a_double_click_and_enter_open_a_folder_and_middle_click_opens_it_in_a_tab(cx:
 }
 
 #[gpui_kit::test]
+fn a_double_click_that_begins_on_a_dialogs_button_opens_no_tile_under_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    // Folders enough to fill the grid.
+    let disk = FakeDisk::new();
+    let names: Vec<String> = (0..200).map(|n| format!("folder {n:03}")).collect();
+    disk.folder("C:\\x", names.iter().map(|name| folder("C:\\x", name)).collect());
+    for name in &names {
+        disk.folder(&format!("C:\\x\\{name}"), Vec::new());
+    }
+    let mut env = env(cx, &disk, plain());
+    env.visual.update(crate::dialogs::interrupt);
+    testing::frames(&mut env.visual);
+    // A point of the button with a tile under it.
+    let at = env.visual.update(|window, cx| {
+        window.render_frame(cx);
+        let button = window.find("confirm-cancel").bounds();
+        window
+            .find_all_by_role(Role::ListBoxOption)
+            .iter()
+            .map(|tile| tile.bounds().intersect(&button))
+            .find(|both| both.size.width > px(4.) && both.size.height > px(4.))
+            .expect("a tile under the button")
+            .center()
+    });
+    // The first click closes the question, and the second lands on the tile.
+    testing::press_at(&mut env.visual, at, 1);
+    testing::frames(&mut env.visual);
+    assert!(!env.visual.update(WindowExt::has_active_dialog));
+    assert_eq!(env.selected(), Vec::<String>::new());
+    testing::press_at(&mut env.visual, at, 2);
+    testing::frames(&mut env.visual);
+    assert_eq!(env.path(), "C:\\x", "the tile had one click");
+    assert_eq!(env.selected().len(), 1, "which selects it");
+    // Both clicks on the tile open it.
+    testing::press_at(&mut env.visual, at, 1);
+    testing::press_at(&mut env.visual, at, 2);
+    testing::frames(&mut env.visual);
+    assert_ne!(env.path(), "C:\\x");
+}
+
+#[gpui_kit::test]
 fn arrows_move_by_tile_and_by_row_and_home_end_go_to_the_ends(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     // 4 + 20 = 24 items in a few rows of however many columns the 1000 px window holds.

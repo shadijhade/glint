@@ -14,6 +14,7 @@ pub(crate) mod cursor;
 pub mod disk_usage;
 pub mod file_grid;
 pub mod file_list;
+pub(crate) mod first_press;
 pub mod frequent_folders;
 pub mod gallery_months;
 pub mod hop;

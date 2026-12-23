@@ -70,9 +70,9 @@ impl FileList {
         let after_expanding = self
             .expanded_at
             .is_some_and(|at| at.elapsed() < Duration::from_millis(600));
-        if let (MouseButton::Left, true, false, Some((path, line))) =
-            (event.button, event.click_count >= 2, after_expanding, spot)
+        if let (MouseButton::Left, false, Some((path, line))) = (event.button, after_expanding, spot)
             && !in_archive_path(path)
+            && self.first_press.doubled(path, event, window)
         {
             cx.stop_propagation();
             self.take_focus(window, cx);
@@ -158,7 +158,7 @@ impl FileList {
                     }
                 });
                 self.begin_press(keep.then(|| entry.path.clone()), event.position);
-                if event.click_count >= 2 {
+                if self.first_press.doubled(&entry.path, event, window) {
                     self.press = None;
                     self.explorer
                         .update(cx, |explorer, cx| explorer.open_entry(&entry, cx).detach());

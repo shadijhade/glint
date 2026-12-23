@@ -7,6 +7,7 @@ use crate::{
     SystemNotification, SystemNotificationResponse, Task, TestDispatcher, TestPlatform,
     TestScreenCaptureSource, TestWindow, TextSystem, VisualContext, Window, WindowBounds,
     WindowHandle, WindowOptions, WindowVisibility, app::GpuiMode, window::ElementArenaScope,
+    ElementId, GlobalElementId,
 };
 use anyhow::{anyhow, bail};
 use futures::{Stream, StreamExt, channel::oneshot};
@@ -1068,6 +1069,26 @@ impl VisualTestContext {
     pub fn simulate_event<E: InputEvent>(&mut self, event: E) {
         self.test_window(self.window)
             .simulate_input(event.to_platform_input());
+        self.background_executor.run_until_parked();
+    }
+
+    /// Glint: asks for `action` on the element that the ids of `path` lead to from the window down, the way a screen
+    /// reader does. Accessibility is on from the first call on, and the frame it needs is drawn here.
+    pub fn simulate_a11y_action(&mut self, path: &[ElementId], action: accesskit::Action) {
+        let request = accesskit::ActionRequest {
+            action,
+            target_tree: accesskit::TreeId::ROOT,
+            target_node: GlobalElementId::new(path).accesskit_node_id(),
+            data: None,
+        };
+        let window = self.test_window(self.window);
+        if let Some(callbacks) = &window.0.lock().a11y_callbacks {
+            (callbacks.activation)();
+        }
+        self.update(|window, cx| window.draw(cx).clear(cx));
+        if let Some(callbacks) = &window.0.lock().a11y_callbacks {
+            (callbacks.action)(request);
+        }
         self.background_executor.run_until_parked();
     }
 

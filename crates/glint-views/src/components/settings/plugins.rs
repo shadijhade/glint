@@ -63,11 +63,15 @@ impl PluginRows {
     /// Opens the folder that plugins go in, in a tab, and closes Settings. It is made when it isn't there.
     fn open_folder(&mut self, _: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
         let making = self.backend.plugins_folder();
+        // Settings, which another dialog may lie over by the time the folder is made.
+        let settings = window.newest_dialog(cx);
         cx.spawn_in(window, async move |this, cx| {
             let made = making.await;
             this.update_in(cx, |this, window, cx| match made {
                 Ok(folder) => {
-                    window.close_dialog(cx);
+                    if let Some(settings) = settings {
+                        window.close_dialog_by_id(settings, cx);
+                    }
                     if let Some(explorer) = try_explorer(cx) {
                         let folder = Location::from_path(folder);
                         explorer.update(cx, |explorer, cx| explorer.new_tab(Some(folder), cx));

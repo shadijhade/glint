@@ -307,9 +307,15 @@ impl Sidebar {
         let finding = (self.sources.tagged)(tag.clone());
         // The dialog opens at once and says it is finding what has the tag (long where the index doesn't cover a
         // drive); what is found fills it in, or closes it with a notice when nothing is or the search failed.
-        let (rename_view, take_off_view) = match action {
-            TagAction::Rename(tag) => (Some(open_rename_tag(tag, window, cx).downgrade()), None),
-            TagAction::TakeOff(tag) => (None, Some(open_take_off_tag(tag, window, cx).downgrade())),
+        let (dialog, rename_view, take_off_view) = match action {
+            TagAction::Rename(tag) => {
+                let view = open_rename_tag(tag, window, cx);
+                (view.entity_id(), Some(view.downgrade()), None)
+            }
+            TagAction::TakeOff(tag) => {
+                let view = open_take_off_tag(tag, window, cx);
+                (view.entity_id(), None, Some(view.downgrade()))
+            }
         };
         cx.spawn_in(window, async move |this, cx| {
             let found = core_bridge::call(finding).await;
@@ -334,7 +340,7 @@ impl Sidebar {
                         .title(t!("Couldn't find what has the tag “{tag}”", tag = isolate(tag.clone())))
                         .id1::<TagSearchFailed>(tag),
                 };
-                window.close_dialog(cx);
+                crate::dialogs::close(dialog, window, cx);
                 window.push_notification(notice, cx);
             })
             .ok();

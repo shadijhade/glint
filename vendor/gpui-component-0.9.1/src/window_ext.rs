@@ -114,6 +114,12 @@ pub trait WindowExt: Sized {
     /// Closes all active Dialogs.
     fn close_all_dialogs(&mut self, cx: &mut App);
 
+    /// Glint: what [`Self::close_dialog_by_id`] knows the newest dialog by that isn't closing.
+    fn newest_dialog(&mut self, cx: &mut App) -> Option<usize>;
+
+    /// Glint: closes the dialog that [`Self::newest_dialog`] gave `id` for, also when another lies over it by now.
+    fn close_dialog_by_id(&mut self, id: usize, cx: &mut App);
+
     /// Pushes a notification to the notification list.
     fn push_notification(&mut self, note: impl Into<Notification>, cx: &mut App);
 
@@ -211,6 +217,18 @@ impl WindowExt for Window {
     fn close_all_dialogs(&mut self, cx: &mut App) {
         WindowState::update(self, cx, |root, window, cx| {
             root.close_all_dialogs(window, cx);
+        })
+    }
+
+    #[inline]
+    fn newest_dialog(&mut self, cx: &mut App) -> Option<usize> {
+        WindowState::read(self, cx).newest_dialog()
+    }
+
+    #[inline]
+    fn close_dialog_by_id(&mut self, id: usize, cx: &mut App) {
+        WindowState::update(self, cx, |root, window, cx| {
+            root.close_dialog_by_id(id, window, cx);
         })
     }
 

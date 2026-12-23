@@ -599,7 +599,7 @@ impl CleanupDialog {
         let name = if name.is_empty() { folder.to_string() } else { name };
         let width = dialog_width(window.viewport_size().width);
         let view = cx.entity();
-        window.close_dialog(cx);
+        crate::dialogs::close(view.entity_id(), window, cx);
         crate::dialogs::show(
             window,
             cx,

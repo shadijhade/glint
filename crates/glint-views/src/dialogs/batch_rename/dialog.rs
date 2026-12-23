@@ -373,10 +373,7 @@ impl BatchRenameDialog {
                     model.update(cx, BatchRename::end);
                     match result {
                         Ok(done) => {
-                            // Only close what is still this dialog.
-                            if view.upgrade().is_some() {
-                                window.close_dialog(cx);
-                            }
+                            crate::dialogs::close(view.entity_id(), window, cx);
                             renamed(Applied::of(done, &asked), window, cx);
                         }
                         Err(error) => window.push_notification(

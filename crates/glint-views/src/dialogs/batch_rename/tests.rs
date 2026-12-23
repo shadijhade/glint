@@ -1010,6 +1010,26 @@ fn renaming_asks_core_for_the_changed_pairs_closes_and_offers_undo(cx: &mut Test
 }
 
 #[gpui_kit::test]
+fn a_question_that_comes_up_while_it_renames_stays_when_the_dialog_closes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    visual.update(|_, cx| cx.set_global(LastBatch(None)));
+    with_explorer(&mut visual);
+    let fake = Fake::default();
+    let view = open_items(&mut visual, &fake, photos(), &[]);
+    let find = view.read_with(&visual, |v, _| v.find.clone());
+    type_into(&mut visual, &find, "IMG_");
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.click("batch-rename-apply", cx);
+        crate::dialogs::interrupt(window, cx);
+    });
+    settle(&mut visual, "the notification", |cx| has(cx, "Undo"));
+    assert!(has(&mut visual, "Sure?"));
+    assert!(!has_id(&mut visual, "batch-rename-apply"));
+}
+
+#[gpui_kit::test]
 fn ctrl_z_takes_the_batch_back_and_withdraws_the_dialogs_undo_last_batch(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = window(cx);

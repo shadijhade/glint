@@ -109,11 +109,34 @@ fn typing(window: &Window) -> bool {
     window.context_stack().iter().any(|context| context.contains("Input"))
 }
 
+/// Whether the keyboard is on a button: Enter there presses that button, a dialog's Cancel among them. gpui-base's
+/// buttons and links have the key context "Button", and nothing lies deeper.
+fn on_a_button(window: &Window) -> bool {
+    window
+        .context_stack()
+        .last()
+        .is_some_and(|context| context.contains("Button"))
+}
+
+/// What the dialog layer knows the dialogs on screen by, by their view's id.
+#[derive(Default)]
+struct Layers(std::collections::HashMap<EntityId, usize>);
+
+impl Global for Layers {}
+
+/// Closes the dialog of `view`, also while another lies over it: what took a while has ended, and by then the newest
+/// dialog can be another one. A dialog's own buttons, which nothing lies over, close the newest.
+pub fn close(view: EntityId, window: &mut Window, cx: &mut App) {
+    if let Some(layer) = cx.default_global::<Layers>().0.get(&view).copied() {
+        window.close_dialog_by_id(layer, cx);
+    }
+}
+
 /// Shows `view` in the window's dialog layer, titled `title`, `width` wide.
 ///
 /// Every dialog shows the same way: it opens with the dialog layer's quiet pop and leaves with a fade, Escape
 /// closes it, it is never taller than the window (its body scrolls), and Enter, when the keyboard isn't in a text
-/// box, does what its main button does ([`main_action`]).
+/// box or on another button, does what its main button does ([`main_action`]).
 ///
 /// gpui-component keeps the dialog's builder and calls it again when the dialog layer rebuilds, so the
 /// view is created once, before this call, and the builder only clones its handle.
@@ -165,9 +188,10 @@ fn show_with<V: Render>(
 ) {
     let busy = std::rc::Rc::new(busy);
     let id = view.entity_id();
-    // The entry goes with the view, so a closed dialog leaves nothing behind.
+    // The entries go with the view, so a closed dialog leaves nothing behind.
     cx.observe_release(&view, move |_, cx| {
         cx.default_global::<MainActions>().0.remove(&id);
+        cx.default_global::<Layers>().0.remove(&id);
     })
     .detach();
     window.open_dialog(cx, move |dialog, window, cx| {
@@ -181,8 +205,9 @@ fn show_with<V: Render>(
             Some(spot) => dialog.opens_from(spot),
             None => dialog,
         };
-        // Enter in a text box belongs to the box (the dialog listens to its PressEnter); anywhere else in the
-        // dialog it is the main button. Returning false keeps the dialog open: the main action closes it itself.
+        // Enter in a text box belongs to the box (the dialog listens to its PressEnter), and on a button to the
+        // button; anywhere else in the dialog it is the main button. Returning false keeps the dialog open: the main
+        // action closes it itself.
         let dialog = match title.clone() {
             Some(title) => dialog.title(title),
             None => dialog.p_0(),
@@ -195,14 +220,17 @@ fn show_with<V: Render>(
                 move |_, _, cx| !busy(cx)
             })
             .on_ok(move |_, window, cx| {
-                // With no main action the key goes on, to the button the keyboard is on.
-                if !typing(window) && !run_main(id, window, cx) {
+                // The key goes on to the button the keyboard is on, and also where there is no main action.
+                if !typing(window) && (on_a_button(window) || !run_main(id, window, cx)) {
                     cx.propagate();
                 }
                 false
             })
             .child(view.clone())
     });
+    if let Some(layer) = window.newest_dialog(cx) {
+        cx.default_global::<Layers>().0.insert(id, layer);
+    }
 }
 
 /// A dialog's Cancel: the quiet button before its main one, which closes it as Escape does.
@@ -223,7 +251,8 @@ pub fn last_line(buttons: impl IntoIterator<Item = Button>) -> Div {
 /// presses it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Question {
-    /// A plain question: the main button is the primary one, and Enter presses it as a click does.
+    /// A plain question: the main button is the primary one, and Enter presses it as a click does, unless the keyboard
+    /// is on another button.
     Plain,
     /// A question before something that can't be taken back: the main button is a danger button, and only a
     /// deliberate click presses it (Enter does nothing; Escape still cancels).
@@ -301,11 +330,13 @@ pub fn choose(
             .title(title.clone())
             .right_to_left(i18n::is_rtl())
             .w(px(440.))
-            // Enter is the main button, unless that button destroys something that can't be taken back: then
-            // only a deliberate click does it, and Enter does nothing (Escape still cancels).
+            // Enter is the button the keyboard is on, else the main one, unless that one destroys something that can't
+            // be taken back: then only a deliberate click does it, and Enter does nothing (Escape still cancels).
             .on_ok(move |_, window, cx| {
-                if question == Question::Plain {
-                    on_enter.take(window, cx);
+                match question {
+                    Question::Plain if on_a_button(window) => cx.propagate(),
+                    Question::Plain => on_enter.take(window, cx),
+                    Question::Danger => {}
                 }
                 false
             })
@@ -329,16 +360,23 @@ pub fn choose(
     });
 }
 
+/// Asks "Sure?" over what is on screen, for the tests of a dialog that closes while another lies over it.
+#[cfg(test)]
+pub(crate) fn interrupt(window: &mut Window, cx: &mut App) {
+    let (title, message, ok) = ("Sure?".into(), "It goes.".into(), "Do it".into());
+    confirm(window, cx, title, message, ok, Question::Plain, |_, _| {});
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::testing::{self, Host};
     use gpui_kit::test::TestWindowExt;
-    use gpui_kit::{TestAppContext, VisualTestContext};
+    use gpui_kit::{AccessibleAction, TestAppContext, VisualTestContext};
     use std::cell::Cell;
     use std::rc::Rc;
 
-    /// A dialog with a main button (counted), and a body as tall as `rows` lines.
+    /// A dialog with a main action (counted), a body as tall as `rows` lines, and Cancel.
     struct Probe {
         main: Rc<Cell<usize>>,
         enabled: Rc<Cell<bool>>,
@@ -355,6 +393,7 @@ mod tests {
                 .aria_label("Probe")
                 .test_support()
                 .children((0..self.rows).map(|row| div().h(px(24.)).child(format!("row {row}"))))
+                .child(last_line([cancel_button("probe-cancel")]))
         }
     }
 
@@ -459,9 +498,55 @@ mod tests {
         visual.update(|_, cx| assert!(!cx.default_global::<MainActions>().0.contains_key(&id)));
     }
 
-    fn ask(cx: &mut TestAppContext, question: Question) -> (VisualTestContext, Rc<Cell<usize>>) {
+    /// Presses Tab until the element `id` has the keyboard.
+    fn tab_to(visual: &mut VisualTestContext, id: &'static str) {
+        let reached = (0..9).any(|_| {
+            testing::press(visual, "tab");
+            testing::by_id(visual, id).focused() == Some(true)
+        });
+        assert!(reached, "Tab reaches {id}");
+    }
+
+    #[gpui_kit::test]
+    fn enter_on_a_dialogs_cancel_cancels_and_leaves_the_main_action_alone(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (mut visual, main, _, _) = open(cx, 3, true);
+        tab_to(&mut visual, "probe-cancel");
+        testing::press(&mut visual, "enter");
+        assert_eq!(main.get(), 0, "the main action didn't run");
+        visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
+    }
+
+    #[gpui_kit::test]
+    fn a_dialog_that_closes_late_closes_itself_and_not_the_one_over_it(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (mut visual, main, _, view) = open(cx, 3, true);
+        // While its work ran, a question came up over it.
+        let ran = question(&mut visual, Question::Plain);
+        visual.update(|window, cx| close(view.entity_id(), window, cx));
+        testing::frames(&mut visual);
+        assert!(!testing::has(&mut visual, "Probe"));
+        assert!(testing::has(&mut visual, "Sure?"));
+        // The keyboard is still the question's.
+        testing::press(&mut visual, "enter");
+        assert_eq!((ran.get(), main.get()), (1, 0));
+        visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
+        // Told again to close, the dialog that is gone takes no other with it.
+        question(&mut visual, Question::Plain);
+        visual.update(|window, cx| close(view.entity_id(), window, cx));
+        testing::frames(&mut visual);
+        assert!(testing::has(&mut visual, "Sure?"));
+    }
+
+    fn ask(cx: &mut TestAppContext, asked: Question) -> (VisualTestContext, Rc<Cell<usize>>) {
         cx.update(testing::init);
         let mut visual = testing::open_window(cx, |_, cx| cx.new(|_| Host)).0;
+        let ran = question(&mut visual, asked);
+        (visual, ran)
+    }
+
+    /// Asks a question in the window, and gives how often its main button was pressed.
+    fn question(visual: &mut VisualTestContext, question: Question) -> Rc<Cell<usize>> {
         let ran = Rc::new(Cell::new(0));
         let counted = ran.clone();
         visual.update(|window, cx| {
@@ -477,7 +562,118 @@ mod tests {
         });
         visual.run_until_parked();
         visual.update(TestWindowExt::render_frame);
-        (visual, ran)
+        ran
+    }
+
+    #[gpui_kit::test]
+    fn enter_on_a_plain_questions_cancel_cancels(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (mut visual, ran) = ask(cx, Question::Plain);
+        tab_to(&mut visual, "confirm-cancel");
+        testing::press(&mut visual, "enter");
+        assert_eq!(ran.get(), 0, "the main button wasn't pressed");
+        visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
+    }
+
+    /// A window with a button (its presses counted) as big as the question's Cancel, at the same place.
+    struct Under {
+        at: Bounds<Pixels>,
+        pressed: Rc<Cell<usize>>,
+    }
+
+    impl Render for Under {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let pressed = self.pressed.clone();
+            div().relative().size_full().child(
+                div()
+                    .id("under")
+                    .role(Role::Button)
+                    .aria_label("Under")
+                    .test_support()
+                    .absolute()
+                    .left(self.at.left())
+                    .top(self.at.top())
+                    .w(self.at.size.width)
+                    .h(self.at.size.height)
+                    .on_click(move |_, _, _| pressed.set(pressed.get() + 1)),
+            )
+        }
+    }
+
+    #[gpui_kit::test]
+    fn a_screen_readers_press_on_what_lies_under_a_dialog_presses_nothing(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let pressed = Rc::new(Cell::new(0));
+        let counted = pressed.clone();
+        let (mut visual, under) = testing::open_window(cx, |_, cx| {
+            cx.new(|_| Under {
+                at: Bounds::default(),
+                pressed: counted,
+            })
+        });
+        let ran = question(&mut visual, Question::Plain);
+        let cancel = testing::bounds_of(&mut visual, "confirm-cancel");
+        visual.update(|_, cx| {
+            under.update(cx, |under, cx| {
+                under.at = cancel;
+                cx.notify();
+            });
+        });
+        let button = testing::by_id(&mut visual, "under");
+        assert_eq!(button.bounds(), cancel);
+        visual.simulate_a11y_action(button.path(), AccessibleAction::Click);
+        testing::frames(&mut visual);
+        assert!(testing::has(&mut visual, "Sure?"), "Cancel wasn't pressed in its place");
+        assert_eq!((pressed.get(), ran.get()), (0, 0));
+        // With nothing over it, the button is pressed.
+        testing::press(&mut visual, "escape");
+        testing::frames(&mut visual);
+        visual.simulate_a11y_action(button.path(), AccessibleAction::Click);
+        assert_eq!((pressed.get(), ran.get()), (1, 0));
+    }
+
+    /// A row of which only the top is in sight, and what stands under its list, each with its presses counted.
+    #[derive(Default)]
+    struct HalfInSight {
+        row: Rc<Cell<usize>>,
+        below: Rc<Cell<usize>>,
+    }
+
+    impl Render for HalfInSight {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let part = |id, name, height, pressed: &Rc<Cell<usize>>| {
+                let pressed = pressed.clone();
+                div()
+                    .id(id)
+                    .role(Role::Button)
+                    .aria_label(name)
+                    .test_support()
+                    .h(px(height))
+                    .flex_none()
+                    .on_click(move |_, _, _| pressed.set(pressed.get() + 1))
+            };
+            let list = div().h(px(40.)).flex_none().overflow_hidden();
+            let list = list.child(part("row", "Row", 100., &self.row));
+            div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .child(list)
+                .child(part("below", "Below", 100., &self.below))
+        }
+    }
+
+    #[gpui_kit::test]
+    fn a_screen_readers_press_goes_to_the_part_of_a_row_that_is_in_sight(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let view = HalfInSight::default();
+        let (row, below) = (view.row.clone(), view.below.clone());
+        let mut visual = testing::open_window(cx, |_, cx| cx.new(|_| view)).0;
+        let half = testing::by_id(&mut visual, "row");
+        visual.simulate_a11y_action(half.path(), AccessibleAction::Click);
+        assert_eq!((row.get(), below.get()), (1, 0));
     }
 
     #[gpui_kit::test]

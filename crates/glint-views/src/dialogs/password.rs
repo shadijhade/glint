@@ -275,11 +275,14 @@ pub fn ask_archive_password(
 ) {
     // The name is only shown.
     let name = base_name(&into_text(&path)).to_string();
+    // The dialog is made of the form, which closes it.
+    let view = cx.reserve_entity::<PasswordDialog>();
+    let dialog = view.entity_id();
     let form = cx.new(|cx| {
         PasswordForm::with_callback(
             path,
             move |window, cx| {
-                window.close_dialog(cx);
+                super::close(dialog, window, cx);
                 retry(window, cx);
             },
             window,
@@ -288,7 +291,7 @@ pub fn ask_archive_password(
     });
     let input = form.read(cx).input().clone();
     let title = t!("“{name}” is password-protected", name = isolate(name));
-    let view = cx.new(|_| PasswordDialog {
+    let view = cx.insert_entity(view, |_| PasswordDialog {
         title: title.clone(),
         form,
     });
@@ -640,6 +643,29 @@ mod tests {
         // The count of passwords that opened something went up once, for whoever reads again.
         let unlocks = visual.update(|_, cx| unlocks(cx));
         assert_eq!(unlocks.read_with(&visual, |u, _| u.count()), 1);
+    }
+
+    #[gpui_kit::test]
+    fn a_question_that_comes_up_while_the_password_is_tried_stays_when_the_dialog_closes(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (mut visual, _) = window(cx, "s3cret");
+        let retried = Rc::new(RefCell::new(0));
+        let counted = retried.clone();
+        visual.update(|window, cx| {
+            ask_archive_password(window, cx, "C:\\a\\locked.7z".into(), move |_, _| {
+                *counted.borrow_mut() += 1;
+            });
+        });
+        visual.run_until_parked();
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.input("s3cret", cx);
+            window.press("enter", cx);
+            crate::dialogs::interrupt(window, cx);
+        });
+        settle(&mut visual, |_| *retried.borrow() == 1);
+        assert!(has(&mut visual, "Sure?"));
+        assert!(!has(&mut visual, "“locked.7z” is password-protected"));
     }
 
     #[gpui_kit::test]
