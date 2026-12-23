@@ -78,6 +78,7 @@ mod commands {
             Delete,
             DeletePermanently,
             Undo,
+            Redo,
             SelectAll,
             Reselect,
             SelectNewest,
@@ -268,6 +269,8 @@ pub static BINDINGS: &[Binding] = &[
     bind!("delete", "FileList", Delete, "To the Recycle Bin (Shift: for good)"),
     bind!("shift-delete", "FileList", DeletePermanently, "Delete for good"),
     bind!("ctrl-z", "FileList", Undo, "Undo"),
+    bind!("ctrl-y", "FileList", Redo, "Redo"),
+    bind!("ctrl-shift-z", "FileList", Redo, "Redo"),
     bind!("ctrl-a", "FileList", SelectAll, "Select all"),
     bind!("ctrl-shift-a", "FileList", Reselect, "Select what was selected before"),
     bind!(
@@ -683,6 +686,7 @@ mod tests {
             ("ctrl-f", "Preview", "glint::FindInPreview"),
             ("ctrl-g", "Preview", "glint::GoToLine"),
             ("ctrl-backspace", "FileList", "glint::Up"),
+            ("ctrl-shift-z", "FileList", "glint::Redo"),
             // What was bound before stays.
             ("backspace", "FileList", "glint::BackOrUp"),
             ("ctrl-p", "Workspace", "glint::CommandPalette"),
@@ -712,6 +716,7 @@ mod tests {
             ("glint::ShowItemMenu", "shift-f10"),
             ("glint::CommandPalette", "ctrl-k"),
             ("glint::Up", "alt-up"),
+            ("glint::Redo", "ctrl-y"),
         ] {
             let found = BINDINGS.iter().find(|b| (b.action)().name() == action).map(|b| b.keys);
             assert_eq!(found, Some(first), "{action}");
@@ -720,13 +725,16 @@ mod tests {
 
     #[test]
     fn keys_with_text_editing_meaning_are_never_bound_outside_the_file_list() {
-        // Typing in an address bar or a rename box must keep its Ctrl+A/C/X/V/Z, Backspace, Ctrl+Backspace and Delete.
+        // Typing in an address bar or a rename box must keep its Ctrl+A/C/X/V/Z/Y, Ctrl+Shift+Z, Backspace,
+        // Ctrl+Backspace and Delete.
         let editing = [
             "ctrl-a",
             "ctrl-c",
             "ctrl-x",
             "ctrl-v",
             "ctrl-z",
+            "ctrl-y",
+            "ctrl-shift-z",
             "backspace",
             "ctrl-backspace",
             "delete",

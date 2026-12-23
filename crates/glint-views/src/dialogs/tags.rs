@@ -14,9 +14,9 @@
 use crate::explorer::tags::{Backend, Tags, TagsChanged, has_tag, hub};
 use crate::explorer::{self, UndoAction, UndoId, UndoWhat};
 use crate::kit::prelude::*;
-use crate::{core_bridge, t, theme};
+use crate::{core_bridge, notices, t, theme};
 use glint_core::host::async_runtime::JoinError;
-use glint_model::format::{plural, plural_sentence};
+use glint_model::format::plural;
 use glint_model::marks::{Change, Label, Marks, NotMarked, Outcome, shown_label};
 use glint_model::paths::base_name;
 use std::rc::Rc;
@@ -199,42 +199,14 @@ const MARKS_OFFER_FOR: std::time::Duration = std::time::Duration::from_secs(4);
 
 /// A change of marks to `n` items as an Undo step, and the notice that offers to undo it.
 fn change_words(change: &Change, n: usize) -> (UndoWhat, SharedString) {
-    match change {
-        Change::Label(_) => (
-            UndoWhat::Label(n),
-            plural_sentence(
-                n,
-                "Changed the label of {n} item",
-                "Changed the label of {n} items",
-                &[],
-            )
-            .into(),
-        ),
-        Change::Tags { .. } => (
-            UndoWhat::Tags(n),
-            plural_sentence(n, "Changed the tags of {n} item", "Changed the tags of {n} items", &[]).into(),
-        ),
-        Change::Comment(_) => (
-            UndoWhat::Comment(n),
-            plural_sentence(
-                n,
-                "Changed the comment of {n} item",
-                "Changed the comment of {n} items",
-                &[],
-            )
-            .into(),
-        ),
-        Change::Put(_) | Change::Paste(_) | Change::Clear => (
-            UndoWhat::Marks(n),
-            plural_sentence(
-                n,
-                "Changed the marks of {n} item",
-                "Changed the marks of {n} items",
-                &[],
-            )
-            .into(),
-        ),
-    }
+    let what = match change {
+        Change::Label(_) => UndoWhat::Label(n),
+        Change::Tags { .. } => UndoWhat::Tags(n),
+        Change::Comment(_) => UndoWhat::Comment(n),
+        Change::Put(_) | Change::Paste(_) | Change::Clear => UndoWhat::Marks(n),
+    };
+    let said = notices::undo::done(&what);
+    (what, said)
 }
 
 /// Says what changed, with an Undo button that takes the step back as Ctrl+Z would.

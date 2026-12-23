@@ -702,6 +702,21 @@ fn space_in_the_rename_box_types_a_space_not_quick_look(cx: &mut TestAppContext)
     assert_eq!(renames(&disk), [renamed("C:\\x\\alpha.txt", "my file.txt")]);
 }
 
+/// The list binds these keys to the last change of files, and the box is inside the list.
+#[gpui_kit::test]
+fn undo_and_redo_in_the_rename_box_are_about_what_is_typed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    ui.begin_rename("C:\\x\\alpha.txt");
+    ui.visual.update(|window, cx| window.input("g", cx));
+    for redo in ["ctrl-y", "ctrl-shift-z"] {
+        ui.press("ctrl-z");
+        assert_eq!(ui.box_text().as_deref(), Some("alpha.txt"));
+        ui.press(redo);
+        assert_eq!(ui.box_text().as_deref(), Some("g.txt"), "{redo}");
+    }
+}
+
 #[gpui_kit::test]
 fn the_list_takes_the_keyboard_back_when_the_rename_box_closes(cx: &mut TestAppContext) {
     let _guard = testing::lock();

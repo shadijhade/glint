@@ -186,3 +186,36 @@ pub fn stat_sized(path: &Path) -> Option<(Entry, u64)> {
         found.size,
     ))
 }
+
+/// What tells an item from another one that has its name by now, and a file from itself before it was written to. A
+/// rename, a move and a stay in the Recycle Bin leave it as it is, and so does a change of its marks; only a folder that
+/// goes to another drive is made anew there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fingerprint {
+    /// Of a file.
+    File {
+        /// Its size in bytes.
+        size: u64,
+        /// When it was last written, in 100 ns ticks since 1601.
+        written: u64,
+    },
+    /// Of a folder.
+    Folder {
+        /// When it was made, in the same ticks. Its last write changes with every item that comes or goes in it.
+        made: u64,
+    },
+}
+
+/// The [`Fingerprint`] of what is at `path`, without opening it. `None` when nothing is, or Windows won't say.
+#[must_use]
+pub fn fingerprint(path: &Path) -> Option<Fingerprint> {
+    let found = files::metadata(path).ok()?;
+    Some(if found.attributes & DIRECTORY == 0 {
+        Fingerprint::File {
+            size: found.size,
+            written: found.modified,
+        }
+    } else {
+        Fingerprint::Folder { made: found.created }
+    })
+}

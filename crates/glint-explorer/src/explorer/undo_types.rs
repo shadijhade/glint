@@ -1,14 +1,14 @@
-//! Undo's types: the steps Ctrl+Z can take back, what takes each back, and what runs the steps that aren't Windows'
-//! file engine.
+//! Undo's types: the steps Ctrl+Z can take back and Ctrl+Y do again, what does either, and what runs the steps that
+//! aren't Windows' file engine.
 
 use super::errors::UndoError;
 use super::ops_types::{Confirmation, Deleting, FileOp, MoveItem, Taken};
 use glint_core::marks::apply::TakenBack;
-use glint_model::marks::{Label, Marks};
+use glint_model::marks::{Label, Marks, Outcome};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-/// One step Ctrl+Z can take back (`UndoStep`); ids are never reused.
+/// One step Ctrl+Z can take back (`UndoStep`); ids are never reused. A step that Ctrl+Y does again keeps its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct UndoId(pub u64);
 
@@ -65,6 +65,30 @@ pub enum UndoWhat {
     },
 }
 
+impl UndoWhat {
+    /// The same for `left` items fewer, which stayed as they were.
+    pub(super) fn without(mut self, left: usize) -> Self {
+        match &mut self {
+            UndoWhat::Copy(count)
+            | UndoWhat::Move(count)
+            | UndoWhat::Sync(count)
+            | UndoWhat::Restore(count)
+            | UndoWhat::Delete(count)
+            | UndoWhat::ConvertToUtf8(count)
+            | UndoWhat::BatchRename(count)
+            | UndoWhat::Label(count)
+            | UndoWhat::Tags(count)
+            | UndoWhat::Comment(count)
+            | UndoWhat::Marks(count)
+            | UndoWhat::Import(count)
+            | UndoWhat::Plugin { count, .. } => *count = count.saturating_sub(left),
+            // The others are of one item.
+            _ => {}
+        }
+        self
+    }
+}
+
 /// One name change of a batch rename: the item at `from` is to be called `to` (a path in the same folder).
 /// The same pairs glint-core's `batch_rename` takes.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -75,7 +99,7 @@ pub struct BatchPair {
     pub to: String,
 }
 
-/// What takes a step back, as data.
+/// What takes a step back, as data. What takes back an undo, and so does the step again, is one too.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UndoAction {
     /// To the Recycle Bin without asking: taking back a copy, a new item, a paste (a copy is recycled rather
@@ -271,8 +295,9 @@ pub trait UndoRunner: Send + Sync {
     fn remove_links(&self, paths: Vec<PathBuf>) -> UndoFut<Result<(), UndoError>>;
     /// Removes folders made for a plan, as far as they are empty (glint-core's `plugins::remove_made`).
     fn remove_folders(&self, folders: Vec<PathBuf>) -> UndoFut<Result<(), UndoError>>;
-    /// Puts these marks back on these items (glint-core's `marks_put`).
-    fn put_marks(&self, items: Vec<(String, Marks)>) -> UndoFut<Result<(), UndoError>>;
+    /// Puts these marks back on these items (glint-core's `marks_put`), saying what became of each and which marks it
+    /// had before.
+    fn put_marks(&self, items: Vec<(String, Marks)>) -> UndoFut<Result<Vec<Outcome>, UndoError>>;
     /// Takes back the import with this journal (glint-core's `import_take_back`), saying what became of its items.
     fn take_back_import(&self, journal: PathBuf) -> UndoFut<Result<TakenBack, UndoError>>;
 }
@@ -295,6 +320,8 @@ pub struct FakeUndoRunner {
     pub taken_back: std::sync::Mutex<TakenBack>,
     /// What the next call says, once: it fails with this.
     pub fail: std::sync::Mutex<Option<UndoError>>,
+    /// The path of an item that takes no marks.
+    pub refused: std::sync::Mutex<Option<String>>,
 }
 
 #[cfg(any(test, feature = "test-support"))]
@@ -362,11 +389,23 @@ impl UndoRunner for FakeUndoRunner {
         Box::pin(async move { answer })
     }
 
-    fn put_marks(&self, items: Vec<(String, Marks)>) -> UndoFut<Result<(), UndoError>> {
-        if let Ok(mut asked) = self.marks.lock() {
+    fn put_marks(&self, items: Vec<(String, Marks)>) -> UndoFut<Result<Vec<Outcome>, UndoError>> {
+        let mut outcomes = Vec::new();
+        if let (Ok(mut asked), Ok(refused)) = (self.marks.lock(), self.refused.lock()) {
+            // An item has the marks that it was given last.
+            let given = |path: &str| asked.iter().rev().flatten().find(|(of, _)| of == path);
+            outcomes.extend(items.iter().map(|(path, marks)| Outcome {
+                path: path.clone(),
+                before: given(path).map(|(_, marks)| marks.clone()).unwrap_or_default(),
+                after: if refused.as_ref() == Some(path) {
+                    Err(glint_model::marks::NotMarked::Drive)
+                } else {
+                    Ok((marks.clone(), glint_model::marks::Home::Stream))
+                },
+            }));
             asked.push(items);
         }
-        let answer = self.failure().map_or(Ok(()), Err);
+        let answer = self.failure().map_or(Ok(outcomes), Err);
         Box::pin(async move { answer })
     }
 

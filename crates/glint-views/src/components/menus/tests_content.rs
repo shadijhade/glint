@@ -547,11 +547,13 @@ fn the_folder_menu_keeps_the_rows_the_old_one_had_somewhere() {
         ..FolderCtx::default()
     };
     c.data.undo = Some(crate::explorer::UndoWhat::Copy(1));
+    c.data.redo = Some(crate::explorer::UndoWhat::Move(1));
     let menu = folder_menu(&Location::from_path("C:\\x"), true, &c);
     let have = keys(&menu);
     for key in [
         "cmd:paste",
         "cmd:undo",
+        "cmd:redo",
         "task:toggle-pin",
         "cmd:refresh",
         "cmd:new-folder",

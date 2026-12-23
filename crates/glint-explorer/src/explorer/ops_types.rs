@@ -132,6 +132,22 @@ pub enum FileOp {
     },
 }
 
+impl FileOp {
+    /// The items it is asked to do something with.
+    pub(super) fn asked(&self) -> Vec<&Path> {
+        match self {
+            FileOp::Copy { sources: paths, .. }
+            | FileOp::Move { sources: paths, .. }
+            | FileOp::Delete { paths, .. }
+            | FileOp::Purge { paths } => paths.iter().map(PathBuf::as_path).collect(),
+            FileOp::Rename { path, .. } => vec![path],
+            FileOp::MoveBack { items } | FileOp::Restore { items, .. } | FileOp::CopyInto { items } => {
+                items.iter().map(|item| item.path.as_path()).collect()
+            }
+        }
+    }
+}
+
 /// What became of one item asked for (`Performed.items`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ItemResult {
@@ -143,15 +159,29 @@ pub struct ItemResult {
 }
 
 /// What a file operation came to (`Performed`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Performed {
-    /// False when the person cancelled in one of Windows' dialogs; what was done before stays done.
+    /// False when the person cancelled in one of Windows' dialogs or skipped an item there, as one that is in use;
+    /// what was done stays done.
     pub completed: bool,
     /// What became of each item asked for, and of what went to the Recycle Bin with one (the files of a web page) or
-    /// for one (what had the name of an item restored).
+    /// for one (what had the name of an item restored). Windows says nothing of an item that was in use.
     pub items: Vec<ItemResult>,
     /// The items copied or moved whose marks didn't come along. They stay where they were.
     pub uncarried: Vec<glint_core::marks::carry::Uncarried>,
+}
+
+/// An item that an operation left somewhere: where it was, and where it is now.
+pub(super) type Went<'a> = (&'a Path, &'a Path);
+
+impl Performed {
+    /// The items that are neither gone for good nor skipped.
+    pub(super) fn went(&self) -> Vec<Went<'_>> {
+        self.items
+            .iter()
+            .filter_map(|item| Some((item.from.as_path(), item.to.as_deref()?)))
+            .collect()
+    }
 }
 
 /// Files copied or cut, here or in File Explorer, as the clipboard holds them.
@@ -174,8 +204,11 @@ pub enum Working {
     Deleting(usize),
     /// `Restoring {what}…`
     Restoring(usize),
-    /// `Undoing the move of 3 items…`, worded from what the step was.
-    Undoing(UndoWhat),
+    /// `Undoing the move of 3 items…`, worded from what the step was; `Undoing…` while it waits for its turn, as those
+    /// before it decide which step that is.
+    Undoing(Option<UndoWhat>),
+    /// `Redoing…`
+    Redoing,
 }
 
 /// The slow-work toast comes and goes. The workspace shows a loading notice with the words of
@@ -315,6 +348,14 @@ pub enum OpNotice {
         /// The step that recycles them again.
         undo: UndoId,
     },
+    /// The same, titled `Done again`: `Moved 3 items`, worded from what the step was. Takes the place of the notice
+    /// that said the step was undone.
+    Redid {
+        /// What the step was.
+        what: UndoWhat,
+        /// The step, which can be taken back again.
+        undo: UndoId,
+    },
     /// Takes away the toast that offered Undo, which has done its job.
     DismissUndo,
     /// Success, id "undone": `Undid the move of 3 items`, worded from what the step was.
@@ -331,6 +372,14 @@ pub enum OpNotice {
     },
     /// Info, id "undone": `Nothing to undo`.
     NothingToUndo,
+    /// Error, id "undone", with `message` as the description: `Couldn't redo`. It comes after [`Redid`](Self::Redid)
+    /// when a part of the step was done.
+    RedoFailed {
+        /// Why it failed, as the description.
+        message: String,
+    },
+    /// Info, id "undone": `Nothing to redo`.
+    NothingToRedo,
     /// Success, 1.5 s: `{Cut|Copied} {what}` (to the clipboard).
     OnClipboard {
         /// How many items were put on the clipboard.

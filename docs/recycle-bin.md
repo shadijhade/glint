@@ -10,7 +10,7 @@ Nothing watches the Recycle Bin. Glint reads it again after it deletes, restores
 
 ## Restoring
 
-**Restore** moves each item from its `$R` path back into the folder it was deleted from, under its name, through Windows' own file engine, as Undo after a delete always has. A name that's taken there gets Windows' *Replace or Skip* dialog. If the folder it was deleted from is gone, it's made again first, as File Explorer does. The item's `$I` record goes once it's back. **Undo** (`Ctrl+Z`) recycles what was restored.
+**Restore** moves each item from its `$R` path back into the folder it was deleted from, under its name, through Windows' own file engine, as Undo after a delete always has. A name that's taken there gets Windows' *Replace or Skip* dialog. If the folder it was deleted from is gone, it's made again first, as File Explorer does. The item's `$I` record goes once it's back. **Undo** (`Ctrl+Z`) recycles what was restored, and **Redo** (`Ctrl+Y`) restores it again, unless the Recycle Bin was emptied since.
 
 ## Deleting for good
 

@@ -33,6 +33,7 @@ fn command_key(command: Command) -> &'static str {
         Command::CopyPath => "cmd:copy-path",
         Command::Delete => "cmd:delete",
         Command::Undo => "cmd:undo",
+        Command::Redo => "cmd:redo",
         Command::SelectAll => "cmd:select-all",
         Command::Reselect => "cmd:reselect",
         Command::Refresh => "cmd:refresh",

@@ -729,7 +729,8 @@ msgstr "تعذرت إعادة أسماء العناصر ({items}) كما كان�
 #: crates/glint-views/src/dialogs/marks_import.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/remote.rs
-#: crates/glint-views/src/dialogs/tags.rs crates/glint-views/src/notices.rs
+#: crates/glint-views/src/dialogs/tags.rs
+#: crates/glint-views/src/notices/undo.rs crates/glint-views/src/notices.rs
 msgid "{n} item"
 msgstr "عنصر واحد"
 
@@ -765,7 +766,8 @@ msgstr "عنصر واحد"
 #: crates/glint-views/src/dialogs/marks_import.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/remote.rs
-#: crates/glint-views/src/dialogs/tags.rs crates/glint-views/src/notices.rs
+#: crates/glint-views/src/dialogs/tags.rs
+#: crates/glint-views/src/notices/undo.rs crates/glint-views/src/notices.rs
 msgid "{n} items"
 msgstr "{n} عنصر"
 
@@ -1926,6 +1928,7 @@ msgid "Too big for the Recycle Bin"
 msgstr "أكبر من أن تتسع له سلة المحذوفات"
 
 #: crates/glint-core/src/shell/error.rs
+#: crates/glint-explorer/src/explorer/errors.rs
 #: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "“{name}” is there already."
 msgstr "«{name}» موجود بالفعل."
@@ -2255,13 +2258,23 @@ msgstr "مستند نصي جديد"
 msgid "Glint has no window to ask from"
 msgstr "ليس لدى Glint نافذة يطرح منها السؤال"
 
-#. an item whose marks Undo couldn't put back, then why, as in "a.jpg: Access is denied."
+#. an item that Undo or Redo couldn't change, then why, as in "a.jpg: Access is denied."
 #. an item a copy or move left out, then why, in Windows' words or Glint's: "a.jpg: Access is denied".
 #: crates/glint-explorer/src/explorer/errors.rs
 #: crates/glint-explorer/src/explorer/queue.rs
 #: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "{name}: {reason}"
 msgstr "{name}: {reason}"
+
+#. why Redo (Ctrl+Y) did nothing. The name is a file's or a folder's, or the word "Labels".
+#: crates/glint-explorer/src/explorer/errors.rs
+msgid "“{name}” was changed or replaced since the undo"
+msgstr "تم تغيير «{name}» أو استبداله منذ التراجع"
+
+#. why Redo (Ctrl+Y) did nothing. The name is a file's or a folder's.
+#: crates/glint-explorer/src/explorer/errors.rs
+msgid "“{name}” isn't in the Recycle Bin any more"
+msgstr "«{name}» لم يعد في سلة المحذوفات"
 
 #: crates/glint-explorer/src/explorer/errors.rs
 msgid "Glint's window has closed"
@@ -2440,6 +2453,14 @@ msgstr "الأخيرة"
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Gallery"
 msgstr "المعرض"
+
+#: crates/glint-explorer/src/explorer/undo.rs crates/glint-model/src/sidebar.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/transfer.rs
+#: crates/glint-views/src/dialogs/marks_import/sections.rs
+msgid "Labels"
+msgstr "التصنيفات"
 
 #: crates/glint-explorer/src/platform/dragdrop.rs
 #: crates/glint-views/src/notices.rs
@@ -2656,6 +2677,13 @@ msgstr "حذف نهائي"
 #: crates/glint-views/src/dialogs/tags.rs crates/glint-views/src/notices.rs
 msgid "Undo"
 msgstr "تراجع"
+
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/studio/panel.rs
+msgid "Redo"
+msgstr "إعادة"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-views/src/components/menus/folder.rs
@@ -2985,11 +3013,6 @@ msgstr "التغيير التالي"
 #: crates/glint-kit/src/actions.rs
 msgid "Find text in both"
 msgstr "البحث عن نص في كليهما"
-
-#: crates/glint-kit/src/kit/edit_menu.rs
-#: crates/glint-views/src/components/studio/panel.rs
-msgid "Redo"
-msgstr "إعادة"
 
 #: crates/glint-kit/src/kit.rs
 #: crates/glint-views/src/components/pane_bars/mod.rs
@@ -3714,14 +3737,6 @@ msgstr "الشبكة"
 #: crates/glint-views/src/components/this_pc/tiles.rs
 msgid "Linux"
 msgstr "Linux"
-
-#: crates/glint-model/src/sidebar.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/settings/transfer.rs
-#: crates/glint-views/src/dialogs/marks_import/sections.rs
-msgid "Labels"
-msgstr "التصنيفات"
 
 #: crates/glint-model/src/sidebar.rs
 msgid "Searches"
@@ -5411,7 +5426,7 @@ msgstr "لا يطابق {name} مجموعه الاختباري {algo}"
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
 #: crates/glint-views/src/dialogs/timeline/cards.rs
 #: crates/glint-views/src/dialogs/timeline/chrome.rs
-#: crates/glint-views/src/notices.rs
+#: crates/glint-views/src/notices/undo.rs crates/glint-views/src/notices.rs
 msgid "{n} file"
 msgstr "ملف واحد"
 
@@ -5436,7 +5451,7 @@ msgstr "ملف واحد"
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
 #: crates/glint-views/src/dialogs/timeline/cards.rs
 #: crates/glint-views/src/dialogs/timeline/chrome.rs
-#: crates/glint-views/src/notices.rs
+#: crates/glint-views/src/notices/undo.rs crates/glint-views/src/notices.rs
 msgid "{n} files"
 msgstr "{n} ملف"
 
@@ -5578,7 +5593,8 @@ msgstr "تعذر نسخ المسارات"
 msgid "Copied the path"
 msgstr "تم نسخ المسار"
 
-#: crates/glint-views/src/clipboard.rs crates/glint-views/src/notices.rs
+#: crates/glint-views/src/clipboard.rs crates/glint-views/src/notices/undo.rs
+#: crates/glint-views/src/notices.rs
 msgid "Copied {what}"
 msgstr "تم نسخ {what}"
 
@@ -11605,6 +11621,7 @@ msgid "Couldn't convert it to UTF-8"
 msgstr "تعذّر تحويله إلى UTF-8"
 
 #: crates/glint-views/src/components/preview/text/convert.rs
+#: crates/glint-views/src/notices/undo.rs
 msgid "Converted {files} to UTF-8"
 msgstr "حُوِّل {files} إلى UTF-8"
 
@@ -13228,6 +13245,7 @@ msgid "New label"
 msgstr "تصنيف جديد"
 
 #: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/notices/undo.rs
 msgid "Labels changed"
 msgstr "تم تغيير التصنيفات"
 
@@ -20525,130 +20543,6 @@ msgctxt "many"
 msgid "Tags of {n} items"
 msgstr "وسوم {n} عنصرًا"
 
-#. a count of one: {n} is 1
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Changed the label of {n} item"
-msgstr "تم تغيير تصنيف عنصر واحد"
-
-#. a count other than one: {n} is the number
-#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Changed the label of {n} items"
-msgstr "تم تغيير تصنيف {n} عنصر"
-
-#. the count is 0: {n} may be left out
-msgctxt "zero"
-msgid "Changed the label of {n} items"
-msgstr "تم تغيير تصنيف {n} من العناصر"
-
-#. the count is 2: {n} may be left out
-msgctxt "two"
-msgid "Changed the label of {n} items"
-msgstr "تم تغيير تصنيف عنصرين"
-
-#. the count is 3 to 10, or 103 to 110…
-msgctxt "few"
-msgid "Changed the label of {n} items"
-msgstr "تم تغيير تصنيف {n} عناصر"
-
-#. the count is 11 to 99, or 111 to 199…
-msgctxt "many"
-msgid "Changed the label of {n} items"
-msgstr "تم تغيير تصنيف {n} عنصرًا"
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Changed the tags of {n} item"
-msgstr "تم تغيير وسوم عنصر واحد"
-
-#. a count other than one: {n} is the number
-#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Changed the tags of {n} items"
-msgstr "تم تغيير وسوم {n} عنصر"
-
-#. the count is 0: {n} may be left out
-msgctxt "zero"
-msgid "Changed the tags of {n} items"
-msgstr "تم تغيير وسوم {n} من العناصر"
-
-#. the count is 2: {n} may be left out
-msgctxt "two"
-msgid "Changed the tags of {n} items"
-msgstr "تم تغيير وسوم عنصرين"
-
-#. the count is 3 to 10, or 103 to 110…
-msgctxt "few"
-msgid "Changed the tags of {n} items"
-msgstr "تم تغيير وسوم {n} عناصر"
-
-#. the count is 11 to 99, or 111 to 199…
-msgctxt "many"
-msgid "Changed the tags of {n} items"
-msgstr "تم تغيير وسوم {n} عنصرًا"
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Changed the comment of {n} item"
-msgstr "تم تغيير تعليق عنصر واحد"
-
-#. a count other than one: {n} is the number
-#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Changed the comment of {n} items"
-msgstr "تم تغيير تعليق {n} عنصر"
-
-#. the count is 0: {n} may be left out
-msgctxt "zero"
-msgid "Changed the comment of {n} items"
-msgstr "تم تغيير تعليق {n} من العناصر"
-
-#. the count is 2: {n} may be left out
-msgctxt "two"
-msgid "Changed the comment of {n} items"
-msgstr "تم تغيير تعليق عنصرين"
-
-#. the count is 3 to 10, or 103 to 110…
-msgctxt "few"
-msgid "Changed the comment of {n} items"
-msgstr "تم تغيير تعليق {n} عناصر"
-
-#. the count is 11 to 99, or 111 to 199…
-msgctxt "many"
-msgid "Changed the comment of {n} items"
-msgstr "تم تغيير تعليق {n} عنصرًا"
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Changed the marks of {n} item"
-msgstr "تم تغيير علامات عنصر واحد"
-
-#. a count other than one: {n} is the number
-#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Changed the marks of {n} items"
-msgstr "تم تغيير علامات {n} عنصر"
-
-#. the count is 0: {n} may be left out
-msgctxt "zero"
-msgid "Changed the marks of {n} items"
-msgstr "تم تغيير علامات {n} من العناصر"
-
-#. the count is 2: {n} may be left out
-msgctxt "two"
-msgid "Changed the marks of {n} items"
-msgstr "تم تغيير علامات عنصرين"
-
-#. the count is 3 to 10, or 103 to 110…
-msgctxt "few"
-msgid "Changed the marks of {n} items"
-msgstr "تم تغيير علامات {n} عناصر"
-
-#. the count is 11 to 99, or 111 to 199…
-msgctxt "many"
-msgid "Changed the marks of {n} items"
-msgstr "تم تغيير علامات {n} عنصرًا"
-
 #: crates/glint-views/src/dialogs/tags.rs
 msgid "Couldn't change the tags"
 msgstr "تعذر تغيير الوسوم"
@@ -22853,6 +22747,197 @@ msgctxt "many"
 msgid "Undo what “{name}” did with {n} items"
 msgstr "التراجع عن تغييرات «{name}» في {n} عنصرًا"
 
+#. {what} is a count of files and folders, as in "3 items".
+#: crates/glint-views/src/notices/undo.rs
+msgid "Moved {what}"
+msgstr "تم نقل {what}"
+
+#: crates/glint-views/src/notices/undo.rs crates/glint-views/src/notices.rs
+msgid "Synced {what}"
+msgstr "تمت مزامنة {what}"
+
+#: crates/glint-views/src/notices/undo.rs crates/glint-views/src/notices.rs
+msgid "Restored {what}"
+msgstr "تمت استعادة {what}"
+
+#: crates/glint-views/src/notices/undo.rs crates/glint-views/src/notices.rs
+msgid "Moved {what} to the Recycle Bin"
+msgstr "تم نقل {what} إلى سلة المحذوفات"
+
+#: crates/glint-views/src/notices/undo.rs crates/glint-views/src/notices.rs
+msgid "Renamed to “{name}”"
+msgstr "تمت إعادة التسمية إلى «{name}»"
+
+#. {name} is the name of a new file or folder.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Created “{name}”"
+msgstr "تم إنشاء «{name}»"
+
+#. {name} is the name of an archive, as in "photos.zip".
+#: crates/glint-views/src/notices/undo.rs
+msgid "Extracted “{name}”"
+msgstr "تم استخراج «{name}»"
+
+#. {what} is a count of files and folders, as in "3 items".
+#: crates/glint-views/src/notices/undo.rs
+msgid "Renamed {what}"
+msgstr "تمت إعادة تسمية {what}"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Changed the label of {n} item"
+msgstr "تم تغيير تصنيف عنصر واحد"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "Changed the label of {n} items"
+msgstr "تم تغيير تصنيف {n} عنصر"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "Changed the label of {n} items"
+msgstr "تم تغيير تصنيف {n} من العناصر"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "Changed the label of {n} items"
+msgstr "تم تغيير تصنيف عنصرين"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "Changed the label of {n} items"
+msgstr "تم تغيير تصنيف {n} عناصر"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "Changed the label of {n} items"
+msgstr "تم تغيير تصنيف {n} عنصرًا"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Changed the tags of {n} item"
+msgstr "تم تغيير وسوم عنصر واحد"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "Changed the tags of {n} items"
+msgstr "تم تغيير وسوم {n} عنصر"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "Changed the tags of {n} items"
+msgstr "تم تغيير وسوم {n} من العناصر"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "Changed the tags of {n} items"
+msgstr "تم تغيير وسوم عنصرين"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "Changed the tags of {n} items"
+msgstr "تم تغيير وسوم {n} عناصر"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "Changed the tags of {n} items"
+msgstr "تم تغيير وسوم {n} عنصرًا"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Changed the comment of {n} item"
+msgstr "تم تغيير تعليق عنصر واحد"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "Changed the comment of {n} items"
+msgstr "تم تغيير تعليق {n} عنصر"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "Changed the comment of {n} items"
+msgstr "تم تغيير تعليق {n} من العناصر"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "Changed the comment of {n} items"
+msgstr "تم تغيير تعليق عنصرين"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "Changed the comment of {n} items"
+msgstr "تم تغيير تعليق {n} عناصر"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "Changed the comment of {n} items"
+msgstr "تم تغيير تعليق {n} عنصرًا"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Changed the marks of {n} item"
+msgstr "تم تغيير علامات عنصر واحد"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "Changed the marks of {n} items"
+msgstr "تم تغيير علامات {n} عنصر"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "Changed the marks of {n} items"
+msgstr "تم تغيير علامات {n} من العناصر"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "Changed the marks of {n} items"
+msgstr "تم تغيير علامات عنصرين"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "Changed the marks of {n} items"
+msgstr "تم تغيير علامات {n} عناصر"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "Changed the marks of {n} items"
+msgstr "تم تغيير علامات {n} عنصرًا"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "What “{name}” did with {n} item"
+msgstr "تغييرات «{name}» في عنصر واحد"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "What “{name}” did with {n} items"
+msgstr "تغييرات «{name}» في {n} عنصر"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "What “{name}” did with {n} items"
+msgstr "تغييرات «{name}» في {n} من العناصر"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "What “{name}” did with {n} items"
+msgstr "تغييرات «{name}» في عنصرين"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "What “{name}” did with {n} items"
+msgstr "تغييرات «{name}» في {n} عناصر"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "What “{name}” did with {n} items"
+msgstr "تغييرات «{name}» في {n} عنصرًا"
+
 #: crates/glint-views/src/notices.rs
 msgid "Archives are read-only: open a folder in the other pane to copy into"
 msgstr "الأرشيفات للقراءة فقط: افتح مجلدًا في الجزء الآخر للنسخ إليه"
@@ -22867,21 +22952,20 @@ msgstr "يُبقي Windows مجلد الجزء الآخر مغلقًا: افتح
 msgid "Open a folder in the other pane first"
 msgstr "افتح مجلدًا في الجزء الآخر أولًا"
 
+#. the title of a notice, once Redo (Ctrl+Y) has done again what Undo had taken back. The line under it says what that was, as in "Moved 3 items".
 #: crates/glint-views/src/notices.rs
-msgid "Synced {what}"
-msgstr "تمت مزامنة {what}"
+msgid "Done again"
+msgstr "تمت الإعادة"
 
+#. the title of an error, when Redo (Ctrl+Y) can't do again what Undo had taken back.
 #: crates/glint-views/src/notices.rs
-msgid "Renamed to “{name}”"
-msgstr "تمت إعادة التسمية إلى «{name}»"
+msgid "Couldn't redo"
+msgstr "تعذرت الإعادة"
 
+#. Redo (Ctrl+Y) was pressed, and Undo has taken nothing back that it could do again.
 #: crates/glint-views/src/notices.rs
-msgid "Moved {what} to the Recycle Bin"
-msgstr "تم نقل {what} إلى سلة المحذوفات"
-
-#: crates/glint-views/src/notices.rs
-msgid "Restored {what}"
-msgstr "تمت استعادة {what}"
+msgid "Nothing to redo"
+msgstr "لا شيء لإعادته"
 
 #: crates/glint-views/src/notices.rs
 msgid "Cut {what}"
@@ -23103,6 +23187,16 @@ msgstr "جارٍ حذف {what}…"
 #: crates/glint-views/src/notices.rs
 msgid "Restoring {what}…"
 msgstr "جارٍ استعادة {what}…"
+
+#. shown when Undo (Ctrl+Z) was pressed again and waits for the one before it to end.
+#: crates/glint-views/src/notices.rs
+msgid "Undoing…"
+msgstr "جارٍ التراجع…"
+
+#. shown while Redo (Ctrl+Y) does again what Undo had taken back, when that takes a while.
+#: crates/glint-views/src/notices.rs
+msgid "Redoing…"
+msgstr "جارٍ الإعادة…"
 
 #: crates/glint-views/src/notices.rs
 msgid "Delete “{name}” for good? It can't be restored afterwards."

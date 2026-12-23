@@ -276,6 +276,21 @@ fn the_names_keys_stay_in_the_box_and_a_character_no_name_can_hold_is_refused(cx
 }
 
 #[gpui_kit::test]
+fn undo_and_redo_in_the_box_are_about_what_is_typed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(0), plain());
+    env.click(2);
+    env.f2();
+    env.visual.update(|window, cx| window.input("c", cx));
+    for redo in ["ctrl-y", "ctrl-shift-z"] {
+        env.press("ctrl-z");
+        assert_eq!(env.box_text().map(|(_, text)| text).as_deref(), Some("b.txt"));
+        env.press(redo);
+        assert_eq!(env.box_text().map(|(_, text)| text).as_deref(), Some("c.txt"), "{redo}");
+    }
+}
+
+#[gpui_kit::test]
 fn the_grid_has_the_keyboard_again_when_the_box_closes(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     for key in ["escape", "enter"] {

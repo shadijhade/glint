@@ -1,26 +1,36 @@
-//! What the file operations keep in the [`Explorer`](super::Explorer): the items cut to the clipboard, Undo's steps,
-//! the slow work that is running, the copy queue's jobs as last seen and the New menu's kinds.
+//! What the file operations keep in the [`Explorer`](super::Explorer): the items cut to the clipboard, Undo's and
+//! Redo's steps, the slow work that is running, the copy queue's jobs as last seen and the New menu's kinds.
 
-use super::ops_types::NewKind;
+use super::ops_types::{NewKind, Working};
 use super::undo_types::{UndoAction, UndoId, UndoWhat};
+use glint_core::fsx::Fingerprint;
 use gpui_kit::Task;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
-/// How many steps Undo keeps.
+/// How many steps Undo keeps. Redo has no more: each of its steps was one of Undo's.
 pub(super) const UNDO_MOST: usize = 50;
 
-/// One step Ctrl+Z can take back.
+/// One step Ctrl+Z can take back, or one it took back that Ctrl+Y can do again.
 pub(super) struct UndoStep {
     pub id: UndoId,
     pub what: UndoWhat,
+    /// What takes it back, or does it again.
     pub action: UndoAction,
+    /// The items that doing the step again moves, renames, recycles or marks, each as the undo left it. Empty for a
+    /// step to take back.
+    pub left: Vec<Left>,
 }
+
+/// An item's path, and what was there then.
+pub(super) type Left = (PathBuf, Option<Fingerprint>);
 
 /// Slow work in progress, whose toast shows once it has run for half a second.
 pub(super) struct BusyWork {
+    /// What its toast says. None for work that has no toast.
+    pub what: Option<Working>,
     pub shown: bool,
     /// Waits out the half second; dropped (cancelled) when the work ends. None for work that has no toast.
     pub _timer: Option<Task<()>>,
@@ -31,7 +41,12 @@ pub(super) struct OpsState {
     /// Paths cut to the clipboard here, shown dimmed until pasted (`cut`).
     pub cut: Arc<HashSet<PathBuf>>,
     pub undo: Vec<UndoStep>,
+    /// How many changes the person has made. The step of one has that number as its id.
     pub undo_seq: u64,
+    /// The steps taken back, the last one last. A new change of the person's clears them.
+    pub redo: Vec<UndoStep>,
+    /// Closes when the undo or redo pressed last is over. The next one waits for it.
+    pub undo_turn: Option<async_channel::Receiver<()>>,
     pub busy: HashMap<u64, BusyWork>,
     pub busy_seq: u64,
     /// The copy queue's jobs by id as last told, and whether each had finished: a job that goes from running to
@@ -53,6 +68,8 @@ impl OpsState {
             cut: Arc::new(HashSet::new()),
             undo: Vec::new(),
             undo_seq: 0,
+            redo: Vec::new(),
+            undo_turn: None,
             busy: HashMap::new(),
             busy_seq: 0,
             queue_seen: HashMap::new(),

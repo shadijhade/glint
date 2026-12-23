@@ -18,6 +18,7 @@ use crate::core_bridge;
 use crate::unheard::{Unheard, unheard};
 use glint_core::access::Access;
 use glint_core::archive::ExtractPurpose;
+use glint_core::fsx::{Fingerprint, fingerprint};
 use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::host::ipc::Channel;
 use glint_core::host::{AppHandle, Manager as _, Window};
@@ -447,6 +448,11 @@ impl Source for CoreSource {
             };
             paths.into_iter().filter(|path| gone(path)).collect::<Vec<_>>()
         });
+        Box::pin(async move { running.await.unwrap_or_default() })
+    }
+
+    fn fingerprints(&self, paths: Vec<PathBuf>) -> Fut<Vec<Option<Fingerprint>>> {
+        let running = async_runtime::spawn_blocking(move || paths.iter().map(|path| fingerprint(path)).collect());
         Box::pin(async move { running.await.unwrap_or_default() })
     }
 

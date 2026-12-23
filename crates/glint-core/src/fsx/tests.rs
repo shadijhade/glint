@@ -608,6 +608,35 @@ fn lists_and_stats_a_folder() {
 }
 
 #[test]
+fn a_fingerprint_stays_through_moves_and_tells_a_changed_file_and_another_folder() {
+    let dir = std::env::temp_dir().join(format!("glint-fingerprint-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (folder, file) = (dir.join("folder"), dir.join("file.txt"));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(&file, "as it was").unwrap();
+    let before = (fingerprint(&folder), fingerprint(&file));
+    assert!(before.0.is_some() && before.1.is_some());
+
+    // The file goes into the folder and out again, and the folder has another name for a while.
+    std::fs::rename(&file, folder.join("file.txt")).unwrap();
+    assert_eq!(fingerprint(&folder.join("file.txt")), before.1);
+    std::fs::rename(&folder, dir.join("other")).unwrap();
+    std::fs::rename(dir.join("other"), &folder).unwrap();
+    std::fs::rename(folder.join("file.txt"), &file).unwrap();
+    assert_eq!((fingerprint(&folder), fingerprint(&file)), before);
+
+    std::fs::write(&file, "as it is now").unwrap();
+    std::fs::remove_dir(&folder).unwrap();
+    // Windows' clock goes on in steps of up to 16 ms.
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    std::fs::create_dir(&folder).unwrap();
+    assert_ne!(fingerprint(&file), before.1);
+    assert_ne!(fingerprint(&folder), before.0);
+    assert_eq!(fingerprint(&dir.join("gone")), None);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn the_start_of_a_folder_is_read_without_the_rest() {
     let dir = std::env::temp_dir().join(format!("glint-some-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

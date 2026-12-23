@@ -902,6 +902,17 @@ fn the_folder_shown_has_paste_undo_new_and_the_folders_tools() {
     let menu = folder_menu(&Location::from_path("C:\\x"), true, &with_undo);
     assert_eq!(find(&menu, "Undo the copy of 2 items").map(|e| e.disabled), Some(false));
     assert_eq!(labels(submenu(&menu, "Inspect & check")), ["Recent changes"]);
+    // Redo is there only while there is something to do again, and says what.
+    with_undo.data.redo = Some(explorer::UndoWhat::Move(3));
+    let menu = folder_menu(&Location::from_path("C:\\x"), true, &with_undo);
+    assert_eq!(
+        labels(&menu)[0],
+        "[Paste|Undo the copy of 2 items|Redo · Moved 3 items|Copy path|Pin to sidebar|Refresh]"
+    );
+    let redo = find(&menu, "Redo · Moved 3 items").map(|e| (e.disabled, e.hint.as_deref()));
+    assert_eq!(redo, Some((false, Some("Ctrl+Y"))));
+    let of_another = folder_menu(&Location::from_path("C:\\y"), false, &with_undo);
+    assert!(find(&of_another, "Redo · Moved 3 items").is_none());
 }
 
 #[test]
@@ -1263,7 +1274,14 @@ fn this_pc_has_only_refresh_and_the_recycle_bin_has_its_own_menu() {
         ]
     );
     assert_eq!(find(&menu, "Empty the Recycle Bin").map(|e| e.danger), Some(true));
-    let menu = folder_menu(&bin, false, &FolderCtx::default());
+    c.data.redo = Some(explorer::UndoWhat::Restore(1));
+    assert_eq!(
+        labels(&folder_menu(&bin, true, &c))[3..5],
+        ["Undo", "Redo · Restored 1 item"]
+    );
+    let mut elsewhere = FolderCtx::default();
+    elsewhere.data.redo = c.data.redo;
+    let menu = folder_menu(&bin, false, &elsewhere);
     assert_eq!(labels(&menu), ["Open", "Open in new tab", "-", "Empty the Recycle Bin"]);
 }
 
@@ -1431,6 +1449,7 @@ impl Render for Shell {
                 CopyPath,
                 Properties,
                 Undo,
+                Redo,
                 SelectAll,
                 Reselect,
                 Refresh,
@@ -2085,6 +2104,27 @@ fn the_folder_menus_undo_says_what_the_explorer_would_take_back(cx: &mut TestApp
     );
     ui.click("Undo the copy of 2 items");
     assert_eq!(ui.logged(), ["Undo"], "Ctrl+Z's own command does it, with its notice");
+}
+
+#[gpui_kit::test]
+fn the_folder_menus_redo_says_what_the_explorer_would_do_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &disk(), "C:\\x");
+    let explorer = ui.explorer.clone();
+    ui.visual.update(|_, cx| {
+        explorer.update(cx, |e, cx| {
+            let action = explorer::UndoAction::Rename {
+                path: ALPHA.into(),
+                name: "before.txt".into(),
+            };
+            e.remember_undo(explorer::UndoWhat::Rename("alpha.txt".into()), action, cx);
+            e.undo(None, cx).detach();
+        });
+    });
+    ui.visual.run_until_parked();
+    ui.open_background(at(100., 10.));
+    ui.click("Redo · Renamed to “alpha.txt”");
+    assert_eq!(ui.logged(), ["Redo"], "Ctrl+Y's own command does it, with its notice");
 }
 
 #[gpui_kit::test]

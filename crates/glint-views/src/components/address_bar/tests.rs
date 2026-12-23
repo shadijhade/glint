@@ -975,6 +975,26 @@ fn hints_that_escape_shut_open_again_only_when_the_box_is_asked_for(cx: &mut Tes
 }
 
 #[gpui_kit::test]
+fn undo_and_redo_in_the_search_box_are_about_what_is_typed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users");
+    rig.focus_search();
+    rig.type_text("zip");
+    rig.press("ctrl-z");
+    assert_eq!(rig.filter(), "");
+    rig.press("ctrl-y");
+    assert_eq!(rig.filter(), "zip");
+    // Not a key of the box, and not one of the files' while the keyboard is here.
+    let bound = rig.visual.update(|window, cx| {
+        let keys = [Keystroke::parse("ctrl-shift-z").unwrap()];
+        let bindings = cx.key_bindings();
+        let (bound, _) = bindings.borrow().bindings_for_input(&keys, &window.context_stack());
+        bound.len()
+    });
+    assert_eq!(bound, 0);
+}
+
+#[gpui_kit::test]
 fn down_in_the_search_box_hands_the_keyboard_to_the_list(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, false, 900., "C:\\Users");

@@ -411,6 +411,8 @@ pub struct Inputs {
     pub other_pane: Option<Location>,
     /// What Undo would take back.
     pub undo: Option<UndoWhat>,
+    /// What Redo would do again.
+    pub redo: Option<UndoWhat>,
     /// Files or folders are on the clipboard: Paste as link is offered.
     pub files_on_clipboard: bool,
     /// How many items the basket holds.
@@ -621,7 +623,7 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
 
 /// The commands that help to find files and to choose among them. A window that answers a program's dialog has no others:
 /// they take a tab, a pane or a window of their own, or change what Glint's own window keeps.
-pub(super) const FOR_CHOOSING: [&str; 27] = [
+pub(super) const FOR_CHOOSING: [&str; 28] = [
     "get-access",
     "find",
     "view-list",
@@ -644,6 +646,7 @@ pub(super) const FOR_CHOOSING: [&str; 27] = [
     "copy-path",
     "new-folder",
     "undo",
+    "redo",
     "properties",
     "select-all",
     "reselect",

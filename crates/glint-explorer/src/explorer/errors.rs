@@ -39,7 +39,7 @@ pub enum FileOpError {
     Task(#[from] JoinError),
 }
 
-/// Why a step of an undo couldn't be taken back.
+/// Why a step couldn't be taken back, or done again.
 #[derive(Debug, thiserror::Error)]
 pub enum UndoError {
     #[error(transparent)]
@@ -51,10 +51,10 @@ pub enum UndoError {
     /// A folder that was made for others couldn't be removed.
     #[error(transparent)]
     Folders(#[from] fsx::Error),
-    /// The marks of one item couldn't be put back; `reason` is core's words.
-    // For translators: an item whose marks Undo couldn't put back, then why, as in "a.jpg: Access is denied."
+    /// One item couldn't be taken back or done again; `reason` is core's words.
+    // For translators: an item that Undo or Redo couldn't change, then why, as in "a.jpg: Access is denied."
     #[error("{}", crate::t!("{name}: {reason}", name = .name, reason = .reason))]
-    Marks { name: String, reason: String },
+    Item { name: String, reason: String },
     /// An import couldn't be taken back at all.
     #[error(transparent)]
     TakeBack(#[from] TakeBackError),
@@ -62,6 +62,17 @@ pub enum UndoError {
     /// first one's.
     #[error("{}", left_as_they_are(.name, *.items))]
     SetSince { name: String, items: usize },
+    /// The item was written to since the undo, or another one has its name now. Settings' labels are one too.
+    // For translators: why Redo (Ctrl+Y) did nothing. The name is a file's or a folder's, or the word "Labels".
+    #[error("{}", crate::t!("“{name}” was changed or replaced since the undo", name = .name))]
+    Changed { name: String },
+    /// The item that the undo recycled was deleted for good or restored since.
+    // For translators: why Redo (Ctrl+Y) did nothing. The name is a file's or a folder's.
+    #[error("{}", crate::t!("“{name}” isn't in the Recycle Bin any more", name = .name))]
+    NotInBin { name: String },
+    /// Something has the place that the item goes to.
+    #[error("{}", crate::t!("“{name}” is there already.", name = .name))]
+    PlaceTaken { name: String },
     /// The call on core's runtime gave no answer.
     #[error(transparent)]
     Task(#[from] JoinError),
@@ -334,7 +345,7 @@ mod tests {
     /// English whatever the language.
     #[test]
     fn glints_words_in_these_errors_are_said_in_the_interfaces_language() {
-        let marks = || UndoError::Marks {
+        let marks = || UndoError::Item {
             name: "a.jpg".into(),
             reason: "read-only".into(),
         };
@@ -343,6 +354,9 @@ mod tests {
             [
                 FileOpError::NoWindow.to_string(),
                 marks().to_string(),
+                UndoError::Changed { name: "a.jpg".into() }.to_string(),
+                UndoError::NotInBin { name: "a.jpg".into() }.to_string(),
+                UndoError::PlaceTaken { name: "a.jpg".into() }.to_string(),
                 ClipboardError::NoWindow.to_string(),
                 OpenError::NoWindow.to_string(),
                 OpenWithError::NoWindow.to_string(),
@@ -357,7 +371,7 @@ mod tests {
             assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
         }
         assert_eq!(said[1], "[a.jpg: read-only ·]");
-        assert!(said[5].contains(r"“C:\Gone”"), "{}", said[5]);
+        assert!(said[8].contains(r"“C:\Gone”"), "{}", said[8]);
         let english = speaking(Language::En, || [marks().to_string(), gone().to_string()]);
         assert_eq!(
             english,

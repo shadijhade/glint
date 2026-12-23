@@ -44,6 +44,8 @@ pub struct MenuData {
     /// What Undo would take back, or None when there is nothing to undo.
     /// The host fills it from the explorer each time a folder menu opens.
     pub undo: Option<UndoWhat>,
+    /// What Redo would do again, filled as `undo` is.
+    pub redo: Option<UndoWhat>,
     /// The patterns of "Rename as" and the names of New's quick folders, from Settings (`quick_renames`,
     /// `quick_folders`): the host fills them each time a menu opens.
     pub quick_renames: Vec<String>,

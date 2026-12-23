@@ -17,6 +17,7 @@ use super::inside::{InsideEngine, InsideRequest};
 use super::ops_types::{ClipboardFiles, ClipboardMode, FileOp, JobKind, NewItem, NewKind, Performed};
 use super::types::{Drive, KnownFolder, ListError, Listed};
 use glint_core::access::Access;
+use glint_core::fsx::Fingerprint;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::host::ipc::Channel;
 use glint_core::links;
@@ -174,6 +175,8 @@ pub trait Source {
     /// there" counts: a path Windows won't say anything about (closed to this account, a share that's offline) is
     /// not gone.
     fn missing(&self, paths: Vec<PathBuf>) -> Fut<Vec<PathBuf>>;
+    /// The [`Fingerprint`] of what is at each of these paths now; `None` where nothing is, or Windows won't say.
+    fn fingerprints(&self, paths: Vec<PathBuf>) -> Fut<Vec<Option<Fingerprint>>>;
 
     /// Starts a name search of `roots` for `query` in `lane`: the stream of what it says, ending with the search. Each
     /// tab searches in its own lane (its id), so a newer search in a tab ends that tab's older one and no other. An

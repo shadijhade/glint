@@ -24,6 +24,7 @@ use crate::explorer::ops_types::{ClipboardFiles, ClipboardMode, FileOp, JobKind,
 use crate::explorer::source::{CompressRequest, Effect, Fut, Resolved, Source};
 use crate::explorer::types::{Drive, DriveKind, KnownFolder, ListError, ListKind, Listed};
 use glint_core::access::Access;
+use glint_core::fsx::Fingerprint;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::host::ipc::Channel;
 use glint_core::plugins::{Carried, Step};
@@ -662,7 +663,29 @@ impl Source for FakeDisk {
         let state = self.state.clone();
         Box::pin(async move {
             let state = state.borrow();
-            paths.into_iter().filter(|p| entry_of(&state, p).is_none()).collect()
+            // No folder lists a drive, which is there.
+            let gone = |path: &PathBuf| path.parent().is_some() && entry_of(&state, path).is_none();
+            paths.into_iter().filter(gone).collect()
+        })
+    }
+
+    fn fingerprints(&self, paths: Vec<PathBuf>) -> Fut<Vec<Option<Fingerprint>>> {
+        let state = self.state.clone();
+        Box::pin(async move {
+            let state = state.borrow();
+            let of = |entry: FileEntry| {
+                let date = entry.modified.unsigned_abs();
+                if entry.dir {
+                    // What comes and goes in a folder doesn't change its date here, so that is when it was made.
+                    Fingerprint::Folder { made: date }
+                } else {
+                    Fingerprint::File {
+                        size: entry.size,
+                        written: date,
+                    }
+                }
+            };
+            paths.iter().map(|path| entry_of(&state, path).map(of)).collect()
         })
     }
 

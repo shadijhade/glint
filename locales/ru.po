@@ -738,7 +738,8 @@ msgstr "{items} не удалось вернуть: {names}."
 #: crates/glint-views/src/dialogs/marks_import.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/remote.rs
-#: crates/glint-views/src/dialogs/tags.rs crates/glint-views/src/notices.rs
+#: crates/glint-views/src/dialogs/tags.rs
+#: crates/glint-views/src/notices/undo.rs crates/glint-views/src/notices.rs
 msgid "{n} item"
 msgstr "{n} элемент"
 
@@ -774,7 +775,8 @@ msgstr "{n} элемент"
 #: crates/glint-views/src/dialogs/marks_import.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/remote.rs
-#: crates/glint-views/src/dialogs/tags.rs crates/glint-views/src/notices.rs
+#: crates/glint-views/src/dialogs/tags.rs
+#: crates/glint-views/src/notices/undo.rs crates/glint-views/src/notices.rs
 msgid "{n} items"
 msgstr "{n} элементов"
 
@@ -1900,6 +1902,7 @@ msgid "Too big for the Recycle Bin"
 msgstr "Слишком большой размер для корзины"
 
 #: crates/glint-core/src/shell/error.rs
+#: crates/glint-explorer/src/explorer/errors.rs
 #: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "“{name}” is there already."
 msgstr "«{name}» там уже есть."
@@ -2223,13 +2226,23 @@ msgstr "Новый текстовый документ"
 msgid "Glint has no window to ask from"
 msgstr "У Glint нет окна, чтобы спросить"
 
-#. an item whose marks Undo couldn't put back, then why, as in "a.jpg: Access is denied."
+#. an item that Undo or Redo couldn't change, then why, as in "a.jpg: Access is denied."
 #. an item a copy or move left out, then why, in Windows' words or Glint's: "a.jpg: Access is denied".
 #: crates/glint-explorer/src/explorer/errors.rs
 #: crates/glint-explorer/src/explorer/queue.rs
 #: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "{name}: {reason}"
 msgstr "{name}: {reason}"
+
+#. why Redo (Ctrl+Y) did nothing. The name is a file's or a folder's, or the word "Labels".
+#: crates/glint-explorer/src/explorer/errors.rs
+msgid "“{name}” was changed or replaced since the undo"
+msgstr "«{name}» после отмены изменили или заменили"
+
+#. why Redo (Ctrl+Y) did nothing. The name is a file's or a folder's.
+#: crates/glint-explorer/src/explorer/errors.rs
+msgid "“{name}” isn't in the Recycle Bin any more"
+msgstr "«{name}» больше нет в Корзине"
 
 #: crates/glint-explorer/src/explorer/errors.rs
 msgid "Glint's window has closed"
@@ -2391,6 +2404,14 @@ msgstr "Недавние"
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Gallery"
 msgstr "Галерея"
+
+#: crates/glint-explorer/src/explorer/undo.rs crates/glint-model/src/sidebar.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/transfer.rs
+#: crates/glint-views/src/dialogs/marks_import/sections.rs
+msgid "Labels"
+msgstr "Метки"
 
 #: crates/glint-explorer/src/platform/dragdrop.rs
 #: crates/glint-views/src/notices.rs
@@ -2610,6 +2631,13 @@ msgstr "Удалить навсегда"
 #: crates/glint-views/src/dialogs/tags.rs crates/glint-views/src/notices.rs
 msgid "Undo"
 msgstr "Отменить"
+
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/studio/panel.rs
+msgid "Redo"
+msgstr "Повторить"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-views/src/components/menus/folder.rs
@@ -2941,11 +2969,6 @@ msgstr "Следующее изменение"
 #: crates/glint-kit/src/actions.rs
 msgid "Find text in both"
 msgstr "Найти текст в обоих"
-
-#: crates/glint-kit/src/kit/edit_menu.rs
-#: crates/glint-views/src/components/studio/panel.rs
-msgid "Redo"
-msgstr "Повторить"
 
 #: crates/glint-kit/src/kit.rs
 #: crates/glint-views/src/components/pane_bars/mod.rs
@@ -3672,14 +3695,6 @@ msgstr "Сеть"
 #: crates/glint-views/src/components/this_pc/tiles.rs
 msgid "Linux"
 msgstr "Linux"
-
-#: crates/glint-model/src/sidebar.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/settings/transfer.rs
-#: crates/glint-views/src/dialogs/marks_import/sections.rs
-msgid "Labels"
-msgstr "Метки"
 
 #: crates/glint-model/src/sidebar.rs
 msgid "Searches"
@@ -5392,7 +5407,7 @@ msgstr "{name} не соответствует своей контрольной
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
 #: crates/glint-views/src/dialogs/timeline/cards.rs
 #: crates/glint-views/src/dialogs/timeline/chrome.rs
-#: crates/glint-views/src/notices.rs
+#: crates/glint-views/src/notices/undo.rs crates/glint-views/src/notices.rs
 msgid "{n} file"
 msgstr "{n} файл"
 
@@ -5417,7 +5432,7 @@ msgstr "{n} файл"
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
 #: crates/glint-views/src/dialogs/timeline/cards.rs
 #: crates/glint-views/src/dialogs/timeline/chrome.rs
-#: crates/glint-views/src/notices.rs
+#: crates/glint-views/src/notices/undo.rs crates/glint-views/src/notices.rs
 msgid "{n} files"
 msgstr "{n} файлов"
 
@@ -5551,7 +5566,8 @@ msgstr "Не удалось скопировать пути"
 msgid "Copied the path"
 msgstr "Путь скопирован"
 
-#: crates/glint-views/src/clipboard.rs crates/glint-views/src/notices.rs
+#: crates/glint-views/src/clipboard.rs crates/glint-views/src/notices/undo.rs
+#: crates/glint-views/src/notices.rs
 msgid "Copied {what}"
 msgstr "Скопировано: {what}"
 
@@ -11373,6 +11389,7 @@ msgid "Couldn't convert it to UTF-8"
 msgstr "Не удалось преобразовать в UTF-8"
 
 #: crates/glint-views/src/components/preview/text/convert.rs
+#: crates/glint-views/src/notices/undo.rs
 msgid "Converted {files} to UTF-8"
 msgstr "Преобразовано в UTF-8: {files}"
 
@@ -12988,6 +13005,7 @@ msgid "New label"
 msgstr "Новая метка"
 
 #: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/notices/undo.rs
 msgid "Labels changed"
 msgstr "Метки изменены"
 
@@ -19913,90 +19931,6 @@ msgctxt "few"
 msgid "Tags of {n} items"
 msgstr "Теги {n} элементов"
 
-#. a count of one: {n} is 1
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Changed the label of {n} item"
-msgstr "Изменена метка {n} элемента"
-
-#. a count other than one: {n} is the number
-#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Changed the label of {n} items"
-msgstr "Изменена метка {n} элементов"
-
-#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
-msgctxt "one"
-msgid "Changed the label of {n} items"
-msgstr "Изменена метка {n} элемента"
-
-#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
-msgctxt "few"
-msgid "Changed the label of {n} items"
-msgstr "Изменена метка {n} элементов"
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Changed the tags of {n} item"
-msgstr "Изменены теги {n} элемента"
-
-#. a count other than one: {n} is the number
-#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Changed the tags of {n} items"
-msgstr "Изменены теги {n} элементов"
-
-#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
-msgctxt "one"
-msgid "Changed the tags of {n} items"
-msgstr "Изменены теги {n} элемента"
-
-#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
-msgctxt "few"
-msgid "Changed the tags of {n} items"
-msgstr "Изменены теги {n} элементов"
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Changed the comment of {n} item"
-msgstr "Изменён комментарий {n} элемента"
-
-#. a count other than one: {n} is the number
-#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Changed the comment of {n} items"
-msgstr "Изменён комментарий {n} элементов"
-
-#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
-msgctxt "one"
-msgid "Changed the comment of {n} items"
-msgstr "Изменён комментарий {n} элемента"
-
-#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
-msgctxt "few"
-msgid "Changed the comment of {n} items"
-msgstr "Изменён комментарий {n} элементов"
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Changed the marks of {n} item"
-msgstr "Изменены отметки {n} элемента"
-
-#. a count other than one: {n} is the number
-#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Changed the marks of {n} items"
-msgstr "Изменены отметки {n} элементов"
-
-#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
-msgctxt "one"
-msgid "Changed the marks of {n} items"
-msgstr "Изменены отметки {n} элемента"
-
-#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
-msgctxt "few"
-msgid "Changed the marks of {n} items"
-msgstr "Изменены отметки {n} элементов"
-
 #: crates/glint-views/src/dialogs/tags.rs
 msgid "Couldn't change the tags"
 msgstr "Не удалось изменить теги"
@@ -21684,6 +21618,147 @@ msgctxt "few"
 msgid "Undo what “{name}” did with {n} items"
 msgstr "Отменить изменения «{name}» в {n} элементах"
 
+#. {what} is a count of files and folders, as in "3 items".
+#: crates/glint-views/src/notices/undo.rs
+msgid "Moved {what}"
+msgstr "Перемещено: {what}"
+
+#: crates/glint-views/src/notices/undo.rs crates/glint-views/src/notices.rs
+msgid "Synced {what}"
+msgstr "Синхронизировано: {what}"
+
+#: crates/glint-views/src/notices/undo.rs crates/glint-views/src/notices.rs
+msgid "Restored {what}"
+msgstr "Восстановлено: {what}"
+
+#: crates/glint-views/src/notices/undo.rs crates/glint-views/src/notices.rs
+msgid "Moved {what} to the Recycle Bin"
+msgstr "Перемещено в Корзину: {what}"
+
+#: crates/glint-views/src/notices/undo.rs crates/glint-views/src/notices.rs
+msgid "Renamed to “{name}”"
+msgstr "Переименовано в «{name}»"
+
+#. {name} is the name of a new file or folder.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Created “{name}”"
+msgstr "Создано: «{name}»"
+
+#. {name} is the name of an archive, as in "photos.zip".
+#: crates/glint-views/src/notices/undo.rs
+msgid "Extracted “{name}”"
+msgstr "Распаковано: «{name}»"
+
+#. {what} is a count of files and folders, as in "3 items".
+#: crates/glint-views/src/notices/undo.rs
+msgid "Renamed {what}"
+msgstr "Переименовано: {what}"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Changed the label of {n} item"
+msgstr "Изменена метка {n} элемента"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "Changed the label of {n} items"
+msgstr "Изменена метка {n} элементов"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "Changed the label of {n} items"
+msgstr "Изменена метка {n} элемента"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "Changed the label of {n} items"
+msgstr "Изменена метка {n} элементов"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Changed the tags of {n} item"
+msgstr "Изменены теги {n} элемента"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "Changed the tags of {n} items"
+msgstr "Изменены теги {n} элементов"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "Changed the tags of {n} items"
+msgstr "Изменены теги {n} элемента"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "Changed the tags of {n} items"
+msgstr "Изменены теги {n} элементов"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Changed the comment of {n} item"
+msgstr "Изменён комментарий {n} элемента"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "Changed the comment of {n} items"
+msgstr "Изменён комментарий {n} элементов"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "Changed the comment of {n} items"
+msgstr "Изменён комментарий {n} элемента"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "Changed the comment of {n} items"
+msgstr "Изменён комментарий {n} элементов"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Changed the marks of {n} item"
+msgstr "Изменены отметки {n} элемента"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "Changed the marks of {n} items"
+msgstr "Изменены отметки {n} элементов"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "Changed the marks of {n} items"
+msgstr "Изменены отметки {n} элемента"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "Changed the marks of {n} items"
+msgstr "Изменены отметки {n} элементов"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "What “{name}” did with {n} item"
+msgstr "Изменения «{name}» в {n} элементе"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "What “{name}” did with {n} items"
+msgstr "Изменения «{name}» в {n} элементах"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "What “{name}” did with {n} items"
+msgstr "Изменения «{name}» в {n} элементе"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "What “{name}” did with {n} items"
+msgstr "Изменения «{name}» в {n} элементах"
+
 #: crates/glint-views/src/notices.rs
 msgid "Archives are read-only: open a folder in the other pane to copy into"
 msgstr ""
@@ -21702,21 +21777,20 @@ msgstr ""
 msgid "Open a folder in the other pane first"
 msgstr "Сначала откройте папку в другой панели"
 
+#. the title of a notice, once Redo (Ctrl+Y) has done again what Undo had taken back. The line under it says what that was, as in "Moved 3 items".
 #: crates/glint-views/src/notices.rs
-msgid "Synced {what}"
-msgstr "Синхронизировано: {what}"
+msgid "Done again"
+msgstr "Повторено"
 
+#. the title of an error, when Redo (Ctrl+Y) can't do again what Undo had taken back.
 #: crates/glint-views/src/notices.rs
-msgid "Renamed to “{name}”"
-msgstr "Переименовано в «{name}»"
+msgid "Couldn't redo"
+msgstr "Не удалось повторить"
 
+#. Redo (Ctrl+Y) was pressed, and Undo has taken nothing back that it could do again.
 #: crates/glint-views/src/notices.rs
-msgid "Moved {what} to the Recycle Bin"
-msgstr "Перемещено в Корзину: {what}"
-
-#: crates/glint-views/src/notices.rs
-msgid "Restored {what}"
-msgstr "Восстановлено: {what}"
+msgid "Nothing to redo"
+msgstr "Нечего повторять"
 
 #: crates/glint-views/src/notices.rs
 msgid "Cut {what}"
@@ -21909,6 +21983,16 @@ msgstr "Удаление: {what}…"
 #: crates/glint-views/src/notices.rs
 msgid "Restoring {what}…"
 msgstr "Восстановление: {what}…"
+
+#. shown when Undo (Ctrl+Z) was pressed again and waits for the one before it to end.
+#: crates/glint-views/src/notices.rs
+msgid "Undoing…"
+msgstr "Отмена действия…"
+
+#. shown while Redo (Ctrl+Y) does again what Undo had taken back, when that takes a while.
+#: crates/glint-views/src/notices.rs
+msgid "Redoing…"
+msgstr "Повторение…"
 
 #: crates/glint-views/src/notices.rs
 msgid "Delete “{name}” for good? It can't be restored afterwards."

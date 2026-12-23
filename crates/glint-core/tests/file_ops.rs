@@ -302,6 +302,25 @@ fn moves_items_and_moves_them_back() {
     assert_eq!((read(&note), read(&song)), ("a note".into(), "a song".into()));
 }
 
+/// As Undo and Redo do it: each moves back what the one before it moved, and it is the same items each time.
+#[test]
+fn moved_items_go_back_and_forth() {
+    let folder = Folder::new("back-and-forth");
+    let here = [folder.file("note.txt", "a note"), folder.path("album")];
+    folder.file(r"album\song.txt", "a song");
+    let to = folder.folder("to");
+    let there = [folder.path(r"to\note.txt"), folder.path(r"to\album")];
+    let at = |paths: &[String; 2]| paths.each_ref().map(|path| fsx::fingerprint(Path::new(path)));
+    let items_are = at(&here);
+    assert!(items_are.iter().all(Option::is_some));
+    let mut moved = done(move_to(&here.each_ref().map(String::as_str), &to));
+    for (old, new) in [(&there, &here), (&here, &there), (&there, &here)] {
+        moved = done(FileOp::MoveBack { items: undo(&moved) });
+        assert_eq!((at(old), at(new)), ([None, None], items_are));
+        assert_eq!(read(&format!(r"{}\song.txt", new[1])), "a song");
+    }
+}
+
 #[test]
 fn a_move_into_the_same_folder_does_nothing() {
     let folder = Folder::new("move-nowhere");
@@ -351,6 +370,24 @@ fn recycles_items_and_restores_them() {
     assert_eq!((read(&note), read(&song)), ("a note".into(), "a song".into()));
     assert!(!Path::new(in_bin_album).exists() && !Path::new(in_bin_note).exists());
     assert_eq!(folder.records(), Vec::<PathBuf>::new());
+}
+
+/// As Undo and Redo do it: what came back is recycled again, and it is the same items each time.
+#[test]
+fn restored_items_are_recycled_again_and_come_back_again() {
+    let folder = Folder::new("recycle-again");
+    let items = [folder.file("note.txt", "a note"), folder.path("album")];
+    let song = folder.file(r"album\song.txt", "a song");
+    let now = || items.each_ref().map(|path| fsx::fingerprint(Path::new(path)));
+    let items_are = now();
+    assert!(items_are.iter().all(Option::is_some));
+    for _ in 0..3 {
+        let recycled = done(delete(&items.each_ref().map(String::as_str)));
+        assert_eq!((now(), folder.records().len()), ([None, None], 2));
+        done(restore(undo(&recycled)));
+        assert_eq!((now(), folder.records().len()), (items_are, 0));
+        assert_eq!((read(&items[0]), read(&song)), ("a note".into(), "a song".into()));
+    }
 }
 
 /// As when a search found both and all of it is deleted.

@@ -204,6 +204,41 @@ mod tests {
         );
     }
 
+    /// Nothing makes the folders of a plan again.
+    #[gpui_kit::test]
+    fn a_plan_that_was_taken_back_is_done_again_unless_it_made_folders(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (disk, explorer) = setup(cx);
+        cx.update(FakeUndoRunner::install);
+        let what = || UndoWhat::Plugin {
+            name: "Sorts".into(),
+            count: 1,
+        };
+        let steps = vec![step("a.txt", Deed::Recycle)];
+        let done = explorer.update(cx, |explorer, cx| explorer.carry_out(plan(steps), cx));
+        cx.foreground_executor().block_test(done).expect("the window is open");
+        let there = || disk.names("C:\\in").contains(&"a.txt".to_string());
+        assert!(!there());
+        let undo = explorer.update(cx, |explorer, cx| explorer.undo(None, cx));
+        cx.foreground_executor().block_test(undo);
+        assert!(there());
+        assert_eq!(
+            explorer.read_with(cx, |explorer, _| explorer.next_redo().cloned()),
+            Some(what())
+        );
+        let redo = explorer.update(cx, Explorer::redo);
+        cx.foreground_executor().block_test(redo);
+        assert!(!there());
+        let made = UndoAction::Sequence(vec![UndoAction::RemoveFolders(vec!["C:\\new".into()])]);
+        explorer.update(cx, |explorer, cx| explorer.remember_undo(what(), made, cx));
+        let undo = explorer.update(cx, |explorer, cx| explorer.undo(None, cx));
+        cx.foreground_executor().block_test(undo);
+        assert_eq!(
+            explorer.read_with(cx, |explorer, _| explorer.next_redo().cloned()),
+            None
+        );
+    }
+
     /// Somebody closed the page of the plugin while its plan was carried out.
     #[gpui_kit::test]
     fn what_nobody_waits_for_can_be_taken_back_too(cx: &mut TestAppContext) {

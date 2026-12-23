@@ -362,6 +362,8 @@ pub use gpui_kit::component::dialog::DialogFooter;
 /// in a theme.
 #[cfg(any(test, feature = "test-support"))]
 pub use gpui_kit::component::highlighter::{HighlightTheme, grammar_name, highlight_code};
+/// A text box's own Redo, for a box inside something that has keys of its own for Redo.
+pub use gpui_kit::component::input::Redo as RedoTyping;
 /// A read-only (or editable) code view with syntax highlighting (syntect's grammars), virtualized: the text
 /// and code previews. And a multi-line text box.
 pub use gpui_kit::component::input::{Editor, EditorState, Textarea, TextareaState};

@@ -129,6 +129,19 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
             .title(undo::failed(what))
             .id::<UndoneToast>(),
         OpNotice::NothingToUndo => Notification::info(t!("Nothing to undo")).id::<UndoneToast>(),
+        OpNotice::Redid { what, undo } => {
+            // It may still say that the step was undone.
+            window.remove_notification::<UndoneToast>(cx);
+            // For translators: the title of a notice, once Redo (Ctrl+Y) has done again what Undo had taken back. The
+            // line under it says what that was, as in "Moved 3 items".
+            undo_offer(undo::done(what), *undo).title(t!("Done again"))
+        }
+        OpNotice::RedoFailed { message } => Notification::error(message.clone())
+            // For translators: the title of an error, when Redo (Ctrl+Y) can't do again what Undo had taken back.
+            .title(t!("Couldn't redo"))
+            .id::<UndoneToast>(),
+        // For translators: Redo (Ctrl+Y) was pressed, and Undo has taken nothing back that it could do again.
+        OpNotice::NothingToRedo => Notification::info(t!("Nothing to redo")).id::<UndoneToast>(),
         OpNotice::OnClipboard { count, mode } => {
             let message = match mode {
                 ClipboardMode::Cut => t!("Cut {what}", what = items(*count)),
@@ -244,7 +257,12 @@ pub fn busy(event: &BusyEvent, window: &mut Window, cx: &mut App) {
                 Working::Moving(count) => t!("Moving {what}…", what = items(*count)),
                 Working::Deleting(count) => t!("Deleting {what}…", what = items(*count)),
                 Working::Restoring(count) => t!("Restoring {what}…", what = items(*count)),
-                Working::Undoing(what) => undo::undoing(what),
+                Working::Undoing(Some(what)) => undo::undoing(what),
+                // For translators: shown when Undo (Ctrl+Z) was pressed again and waits for the one before it to end.
+                Working::Undoing(None) => t!("Undoing…"),
+                // For translators: shown while Redo (Ctrl+Y) does again what Undo had taken back, when that takes a
+                // while.
+                Working::Redoing => t!("Redoing…"),
             };
             window.push_notification(
                 Notification::info(message)
@@ -1390,9 +1408,43 @@ mod service_tests {
 
 #[cfg(test)]
 mod tests {
+    use super::show;
+    use crate::explorer::fake::FakeDisk;
+    use crate::explorer::{self, OpNotice, UndoAction, UndoWhat};
     use crate::kit::prelude::*;
     use crate::{testing, theme};
     use gpui_kit::TestAppContext;
+
+    /// There is one notice after each press, and the one of what Redo did takes it back.
+    #[gpui_kit::test]
+    fn what_redo_did_takes_the_place_of_what_undo_did_and_offers_undo(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut visual = testing::window(cx);
+        let what = UndoWhat::Move(3);
+        let undo = visual.update(|_, cx| {
+            explorer::init_with(cx, FakeDisk::new().source());
+            let back = UndoAction::MoveBack(Vec::new());
+            explorer::explorer(cx).update(cx, |e, cx| e.remember_undo(what.clone(), back, cx))
+        });
+        let failed = OpNotice::RedoFailed {
+            message: "In use".into(),
+        };
+        for (notice, offers) in [
+            (OpNotice::NothingToRedo, false),
+            (failed, false),
+            (OpNotice::Undid { what: what.clone() }, false),
+            (OpNotice::Redid { what, undo }, true),
+        ] {
+            visual.update(|window, cx| show(&notice, window, cx));
+            testing::settle_notifications(&mut visual);
+            let there = (testing::notices(&mut visual), testing::has(&mut visual, "Undo"));
+            assert_eq!(there, (1, offers), "{notice:?}");
+        }
+        testing::click_label(&mut visual, "Undo");
+        testing::settle_notifications(&mut visual);
+        assert_eq!(testing::notices(&mut visual), 0);
+        assert!(!visual.update(|_, cx| explorer::explorer(cx).read(cx).has_undo(undo)));
+    }
 
     /// A notice stands at the end that the interface reads to, and what is pressed on it is at that end of it.
     #[gpui_kit::test]

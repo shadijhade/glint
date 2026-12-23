@@ -6,7 +6,7 @@ use super::commands::{self, Command, Inputs, Kind, Run};
 use super::*;
 use crate::actions;
 use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
-use crate::explorer::{Drive, DriveKind, Explorer, KnownFolder, KnownId, init_with};
+use crate::explorer::{Drive, DriveKind, Explorer, KnownFolder, KnownId, UndoAction, UndoWhat, init_with};
 use crate::plugins::fake::fake;
 use crate::plugins::look_again;
 use crate::testing::{self, Board};
@@ -752,6 +752,14 @@ impl World {
         palette.read_with(&self.cx, |p, _| p.results.iter().map(|c| c.label.to_string()).collect())
     }
 
+    /// What the open palette says beside the command `id`, while it has that command.
+    fn detail_of(&mut self, id: &str) -> Option<String> {
+        self.palette().read_with(&self.cx, |palette, _| {
+            let row = palette.all.iter().find(|command| command.id == id)?;
+            row.detail.as_ref().map(ToString::to_string)
+        })
+    }
+
     fn is_open(&mut self) -> bool {
         self.cx.update(WindowExt::has_active_dialog)
     }
@@ -915,12 +923,7 @@ fn the_copied_path_is_a_command_while_there_is_one(cx: &mut TestAppContext) {
     let mut w = world(cx);
     let board = Board::default();
     w.cx.update(|_, cx| aware::init_with(cx, board.sources()));
-    let offered = |w: &mut World| {
-        w.palette().read_with(&w.cx, |palette, _| {
-            let row = palette.all.iter().find(|command| command.id == "go-to-copied")?;
-            row.detail.as_ref().map(ToString::to_string)
-        })
-    };
+    let offered = |w: &mut World| w.detail_of("go-to-copied");
     w.open();
     assert_eq!(offered(&mut w), None);
     w.press("escape");
@@ -935,6 +938,23 @@ fn the_copied_path_is_a_command_while_there_is_one(cx: &mut TestAppContext) {
     // The folder shown is nowhere to go.
     w.open();
     assert_eq!(offered(&mut w), None);
+}
+
+#[gpui_kit::test]
+fn redo_is_a_command_while_there_is_something_to_do_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let copy = UndoAction::Recycle(vec![std::path::Path::new(HOME).join("readme.txt")]);
+    w.explorer.update(&mut w.cx, |e, cx| {
+        e.remember_undo(UndoWhat::Copy(1), copy, cx);
+    });
+    w.open();
+    assert_eq!(w.detail_of("redo"), None);
+    w.press("escape");
+    w.explorer.update(&mut w.cx, |e, cx| e.undo(None, cx).detach());
+    w.cx.run_until_parked();
+    w.open();
+    assert_eq!(w.detail_of("redo").as_deref(), Some("Copied 1 item"));
 }
 
 #[gpui_kit::test]

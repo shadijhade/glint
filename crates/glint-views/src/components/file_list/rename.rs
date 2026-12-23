@@ -9,7 +9,7 @@ use super::FileList;
 use super::rename_ideas::{NameIdeas, NextIdea, PreviousIdea, Taken};
 use crate::explorer::{Explorer, TabId};
 use crate::kit::prelude::*;
-use crate::kit::{Paste, take_focus_back};
+use crate::kit::{Paste, RedoTyping, take_focus_back};
 use crate::{actions, t};
 use glint_model::better_names::fitting;
 use std::ops::Range;
@@ -40,7 +40,8 @@ impl Global for Bound {}
 ///
 /// The list's own keys that are typing in the box are switched off there the same way (`NoAction` outranks the
 /// list's binding): Space is a space in a name, not Quick Look (it opened Quick Look instead, as the list binds it
-/// and the box is inside the list), and Shift+Delete deletes no file while a name is being typed.
+/// and the box is inside the list), and Shift+Delete deletes no file while a name is being typed. Ctrl+Shift+Z is the
+/// box's own Redo there, as its Ctrl+Y is.
 pub fn ensure_bound(cx: &mut App) {
     if cx.has_global::<Bound>() {
         return;
@@ -53,6 +54,7 @@ pub fn ensure_bound(cx: &mut App) {
         KeyBinding::new("up", PreviousIdea, Some("RenameBox > Input")),
         KeyBinding::new("space", NoAction, Some("RenameBox > Input")),
         KeyBinding::new("shift-delete", NoAction, Some("RenameBox > Input")),
+        KeyBinding::new("ctrl-shift-z", RedoTyping, Some("RenameBox > Input")),
     ]);
 }
 

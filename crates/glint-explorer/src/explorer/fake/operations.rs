@@ -7,6 +7,7 @@ use crate::explorer::ops_types::{
     Performed, Taken,
 };
 use glint_core::batch_rename::RenamePair;
+use glint_core::marks::carry::Uncarried;
 use glint_core::plugins::{Change, Deed, Step};
 use glint_core::shell::{Done, Mover};
 use glint_model::cut::Cut;
@@ -69,6 +70,16 @@ impl FakeDisk {
     /// An item of more than `bytes` is too big for the Recycle Bin.
     pub fn set_bin_limit(&self, bytes: u64) {
         self.state.borrow_mut().answers.bin_limit = Some(bytes);
+    }
+
+    /// Another program has the item at `path` open from now on: no operation moves, renames or deletes it.
+    pub fn set_in_use(&self, path: &str) {
+        self.state.borrow_mut().answers.in_use = Some(path.into());
+    }
+
+    /// The next file operation leaves these marks behind.
+    pub fn leave_marks(&self, uncarried: Vec<Uncarried>) {
+        self.state.borrow_mut().answers.uncarried = uncarried;
     }
 
     /// The next file operation is cancelled by the person in one of Windows' dialogs: nothing is done and it
@@ -159,14 +170,16 @@ pub(super) fn taken(state: &State, folder: &Path, name: &OsStr) -> bool {
         .is_some_and(|f| f.entries.iter().any(|e| own_name(e).eq_ignore_ascii_case(name)))
 }
 
-/// Puts a copy of `source` (and everything below it, for a folder) into `folder` under `name`.
+/// Puts a copy of `source` (and everything below it, for a folder) into `folder` under `name`. A folder becomes one with
+/// a folder that has the name there, and is a new one with another date on another drive.
 pub(super) fn copy_tree(state: &mut State, source: &FileEntry, folder: &Path, name: &OsStr) -> PathBuf {
+    let anew = source.dir && source.path.components().next() != folder.components().next();
     let made = with_details(
         RawEntry {
             name: name.to_os_string(),
             dir: source.dir,
             size: source.size,
-            modified: source.modified,
+            modified: source.modified + i64::from(anew),
             attrs: source.attrs & !(attr::RECYCLED | attr::IN_ARCHIVE),
             ..Default::default()
         },
@@ -174,6 +187,7 @@ pub(super) fn copy_tree(state: &mut State, source: &FileEntry, folder: &Path, na
     );
     let path = made.path.clone();
     let target = state.folders.entry(key(folder)).or_insert_with(empty_folder);
+    target.entries.retain(|e| !same_item(&e.path, &path));
     target.entries.push(made);
     target.entries = sorted(std::mem::take(&mut target.entries));
     target.stamp += 1.0;
@@ -183,12 +197,18 @@ pub(super) fn copy_tree(state: &mut State, source: &FileEntry, folder: &Path, na
             .get(&key(&source.path))
             .map(|f| f.entries.clone())
             .unwrap_or_default();
-        state.folders.insert(key(&path), empty_folder());
+        state.folders.entry(key(&path)).or_insert_with(empty_folder);
         for child in children {
             copy_tree(state, &child, &path, own_name(&child));
         }
     }
     path
+}
+
+/// Whether another program has the item at `path` open. The person skips it in Windows' dialog, and Windows then
+/// doesn't tell of it.
+fn in_use(state: &State, path: &Path) -> bool {
+    state.answers.in_use.as_ref().is_some_and(|open| same_item(open, path))
 }
 
 /// Takes the item at `path` off the disk, and everything below it.
@@ -266,11 +286,7 @@ pub(super) fn apply(state: &mut State, op: &FileOp) -> Result<Performed, DiskErr
         return Err(DiskError::Told(message));
     }
     if std::mem::take(&mut state.answers.cancel) {
-        return Ok(Performed {
-            completed: false,
-            items: Vec::new(),
-            uncarried: Vec::new(),
-        });
+        return Ok(Performed::default());
     }
     let items = match op {
         FileOp::Copy { sources, dest } => transfer(state, sources, dest, JobKind::Copy)?,
@@ -282,10 +298,19 @@ pub(super) fn apply(state: &mut State, op: &FileOp) -> Result<Performed, DiskErr
         FileOp::CopyInto { items } => place_back(state, items, Placing::Copy)?,
         FileOp::Purge { paths } => purge(state, paths),
     };
+    let for_good = matches!(
+        op,
+        FileOp::Purge { .. }
+            | FileOp::Delete {
+                how: Deleting::ForGood,
+                ..
+            }
+    );
+    let went = |path: &&Path| items.iter().any(|item| item.from == **path && item.to.is_some());
     Ok(Performed {
-        completed: true,
+        completed: for_good || op.asked().iter().all(went),
         items,
-        uncarried: Vec::new(),
+        uncarried: std::mem::take(&mut state.answers.uncarried),
     })
 }
 
@@ -397,6 +422,9 @@ pub(super) fn transfer(
         let Some(entry) = entry_of(state, from) else {
             return Err(stopped(items, DiskError::Missing(from.clone())));
         };
+        if kind == JobKind::Move && in_use(state, from) {
+            continue;
+        }
         if taken(state, dest, own_name(&entry)) {
             items.push(ItemResult {
                 from: from.clone(),
@@ -427,6 +455,9 @@ pub(super) fn delete(state: &mut State, paths: &[PathBuf], how: Deleting) -> Res
         let Some(entry) = entry_of(state, from) else {
             return Err(stopped(items, DiskError::Missing(from.clone())));
         };
+        if in_use(state, from) {
+            continue;
+        }
         if how == Deleting::ForGood {
             remove_tree(state, from);
             items.push(ItemResult {
@@ -484,6 +515,9 @@ pub(super) fn rename(state: &mut State, path: &Path, name: &OsStr) -> Result<Vec
     if taken(state, folder, name) {
         return Err(DiskError::NameTaken);
     }
+    if in_use(state, path) {
+        return Ok(Vec::new());
+    }
     let to = copy_tree(state, &entry, folder, name);
     remove_tree(state, path);
     Ok(vec![ItemResult {
@@ -539,7 +573,7 @@ pub(super) enum Placing {
     Copy,
 }
 
-/// Puts `back` into the folders the items name; one whose name is taken there is skipped.
+/// Puts `back` into the folders the items name; one whose name is taken there is skipped, unless both are folders.
 ///
 /// # Errors
 ///
@@ -550,7 +584,11 @@ pub(super) fn place_back(state: &mut State, back: &[MoveItem], placing: Placing)
         let Some(entry) = entry_of(state, &item.path) else {
             return Err(stopped(items, DiskError::Missing(item.path.clone())));
         };
-        if taken(state, &item.folder, &item.name) {
+        if placing != Placing::Copy && in_use(state, &item.path) {
+            continue;
+        }
+        let there = entry_of(state, item.folder.join(&item.name));
+        if there.is_some_and(|there| !(there.dir && entry.dir)) {
             items.push(ItemResult {
                 from: item.path.clone(),
                 to: None,

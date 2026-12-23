@@ -363,6 +363,13 @@ fn undo_entry(c: &FolderCtx) -> Entry {
         .disabled_because(c.data.undo.is_none(), Some(&t!("Nothing to undo")))
 }
 
+/// "Redo · Moved 3 items", while there is something that Undo took back.
+fn redo_entry(c: &FolderCtx) -> Option<Entry> {
+    let done = notices::undo::done(c.data.redo.as_ref()?);
+    let label = i18n::join(&[t!("Redo"), done], i18n::Separator::Dot);
+    Some(Entry::command(label.into(), IconName::Redo2, Command::Redo))
+}
+
 /// A Windows share's connection (at its own path, read and write): edited and removed from its top's menu.
 fn connection_row(c: &FolderCtx, label: SharedString, icon: IconName, event: fn(String) -> MenuEvent) -> Option<Node> {
     c.remote
@@ -387,6 +394,7 @@ fn recycle_bin_menu(place: &Location, current: bool, c: &FolderCtx, view: Option
         when(current && view.is_some(), || Node::Item(select_all_entry(false))),
         reselect_row(view),
         when(current, || Node::Item(undo_entry(c))),
+        redo_entry(c).filter(|_| current).map(Entry::node),
         when(current, || Node::Item(refresh_entry())),
         Some(separator()),
         Some(
@@ -426,7 +434,7 @@ impl Facts<'_> {
         self.place.to_path_buf()
     }
 
-    /// The strip: Paste, Undo, Copy path, Pin and Refresh.
+    /// The strip: Paste, Undo, Redo, Copy path, Pin and Refresh.
     fn strip_entries(&self) -> Vec<Entry> {
         let Facts { folder, current, c, .. } = *self;
         let (pinned, why_not) = (self.pinned(), self.why_not());
@@ -447,6 +455,7 @@ impl Facts<'_> {
         );
         if current {
             strip.push(undo_entry(c));
+            strip.extend(redo_entry(c));
         }
         strip.push(copy_path_entry(folder));
         // A Windows share's connection is in the sidebar already: its top has no pin.

@@ -562,15 +562,18 @@ fn one_selected_item_is_what_x_ray_names() {
 }
 
 #[test]
-fn history_comparing_and_undo_use_actions_when_they_have_them() {
+fn history_comparing_undo_and_redo_use_actions_when_they_have_them() {
     let none = actions(&with_selected(&[]));
-    assert!(find(&none, "compare-files").is_none() && find(&none, "undo").is_none());
+    for id in ["compare-files", "undo", "redo"] {
+        assert!(find(&none, id).is_none(), "{id}");
+    }
     let history = find(&none, "history").unwrap();
     let shows_history = keys::ShowHistory { query: String::new() };
     assert!(matches!(&history.run, Run::Action(make) if make().name() == gpui_kit::Action::name(&shows_history)));
     let mut inputs = with_selected(&["a.txt", "b.txt"]);
     inputs.pair = Some(((path("a.txt"), "a.txt".into()), (path("b.txt"), "b.txt".into())));
     inputs.undo = Some(crate::explorer::UndoWhat::Copy(2));
+    inputs.redo = Some(crate::explorer::UndoWhat::Move(3));
     let commands = actions(&inputs);
     let compare = find(&commands, "compare-files").unwrap();
     assert_eq!(compare.label.as_ref(), "Compare “a.txt” and “b.txt”");
@@ -578,6 +581,12 @@ fn history_comparing_and_undo_use_actions_when_they_have_them() {
     let undo = find(&commands, "undo").unwrap();
     assert_eq!(undo.label.as_ref(), "Undo the copy of 2 items");
     assert!(matches!(&undo.run, Run::Action(make) if make().name() == gpui_kit::Action::name(&keys::Undo)));
+    let redo = find(&commands, "redo").unwrap();
+    assert_eq!(
+        (redo.label.as_ref(), redo.detail.as_deref()),
+        ("Redo", Some("Moved 3 items"))
+    );
+    assert!(matches!(&redo.run, Run::Action(make) if make().name() == gpui_kit::Action::name(&keys::Redo)));
 }
 
 /// The batch rename's row says what `Explorer::batch_rename` opens with: one selected item is renamed with F2, so

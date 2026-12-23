@@ -821,6 +821,14 @@ mod tests {
     }
 
     #[test]
+    fn both_keys_of_redo_share_the_row_after_undo() {
+        let files = rows_of(None, Group::Files);
+        let undo = files.iter().position(|row| row.what == "Undo").unwrap();
+        assert_eq!(files[undo + 1].what, "Redo");
+        assert_eq!(files[undo + 1].keys, ["Ctrl+Y", "Ctrl+Shift+Z"]);
+    }
+
+    #[test]
     fn both_keys_of_up_share_a_row() {
         let ups: Vec<_> = all_rows(None)
             .into_iter()

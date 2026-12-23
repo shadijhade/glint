@@ -2505,16 +2505,18 @@ fn window_on_notes(
     (visual, workspace, disk)
 }
 
+/// Whether what has the keyboard is in the key context `context`.
+fn keys_reach(visual: &mut VisualTestContext, context: &str) -> bool {
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.context_stack().iter().any(|inside| inside.contains(context))
+    })
+}
+
 /// Waits for the keyboard to be in a rename box on screen: a box out of sight isn't on the keys' way.
 fn wait_for_the_rename_box(visual: &mut VisualTestContext) {
     testing::settle(visual, "the keyboard in the rename box on screen", |visual| {
-        visual.update(|window, cx| {
-            window.render_frame(cx);
-            window
-                .context_stack()
-                .iter()
-                .any(|context| context.contains("RenameBox"))
-        })
+        keys_reach(visual, "RenameBox")
     });
 }
 
@@ -2552,6 +2554,29 @@ fn f2_in_the_grid_renames_the_file_to_what_is_typed(cx: &mut TestAppContext) {
     visual.update(|window, cx| window.press("f2", cx));
     wait_for_the_rename_box(&mut visual);
     type_gamma_and_wait_for_the_rename(&mut visual, &disk);
+}
+
+#[gpui_kit::test]
+fn a_rename_is_taken_back_and_done_again_with_either_key_of_redo(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace, disk) = window_on_notes(cx, ViewMode::List, Shown::List);
+    visual.update(|window, cx| window.press("f2", cx));
+    wait_for_the_rename_box(&mut visual);
+    type_gamma_and_wait_for_the_rename(&mut visual, &disk);
+    testing::settle(&mut visual, "the keyboard back in the list", |visual| {
+        keys_reach(visual, "FileList") && !keys_reach(visual, "RenameBox")
+    });
+    for (key, name) in [
+        ("ctrl-z", "notes.txt"),
+        ("ctrl-y", "gamma.txt"),
+        ("ctrl-z", "notes.txt"),
+        ("ctrl-shift-z", "gamma.txt"),
+    ] {
+        visual.update(|window, cx| window.press(key, cx));
+        testing::settle(&mut visual, key, |visual| {
+            disk.names(r"C:\Work").iter().any(|there| there == name) && testing::has(visual, name)
+        });
+    }
 }
 
 /// Ctrl+Shift+N in the list: the new folder's name is typed in the list's box, not the hidden grid's.

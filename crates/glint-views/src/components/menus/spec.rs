@@ -412,6 +412,7 @@ pub enum Command {
     CopyPath,
     Delete,
     Undo,
+    Redo,
     SelectAll,
     Reselect,
     Refresh,
@@ -443,6 +444,7 @@ impl Command {
             Command::CopyPath => Box::new(actions::CopyPath),
             Command::Delete => Box::new(actions::Delete),
             Command::Undo => Box::new(actions::Undo),
+            Command::Redo => Box::new(actions::Redo),
             Command::SelectAll => Box::new(actions::SelectAll),
             Command::Reselect => Box::new(actions::Reselect),
             Command::Refresh => Box::new(actions::Refresh),
@@ -701,6 +703,7 @@ mod tests {
         assert_eq!(Command::NewFolder.hint().as_deref(), Some("Ctrl+Shift+N"));
         assert_eq!(Command::Refresh.hint().as_deref(), Some("F5"));
         assert_eq!(Command::Undo.hint().as_deref(), Some("Ctrl+Z"));
+        assert_eq!(Command::Redo.hint().as_deref(), Some("Ctrl+Y"));
         assert_eq!(Command::SelectAll.hint().as_deref(), Some("Ctrl+A"));
         assert_eq!(Command::CompareFiles.hint().as_deref(), Some("Ctrl+M"));
     }

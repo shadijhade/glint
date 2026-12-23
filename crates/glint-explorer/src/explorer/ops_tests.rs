@@ -5,6 +5,7 @@
 
 use super::errors::FileOpError;
 use super::fake::*;
+use super::ops::takes_back;
 use super::*;
 use crate::testing;
 use glint_core::shell::Mover;
@@ -2804,6 +2805,72 @@ fn a_copy_that_fails_partway_says_what_it_copied_and_offers_undo(cx: &mut TestAp
         h.said()
     );
     assert_eq!(h.next_undo(cx).map(|(_, what)| what), Some(UndoWhat::Copy(1)));
+}
+
+/// What takes back an operation is told from what it did: an item that was skipped has nothing to go back.
+#[test]
+fn every_operation_that_left_its_items_somewhere_can_be_taken_back() {
+    let ended = |items: &[(&str, Option<&str>)]| Performed {
+        completed: true,
+        items: items
+            .iter()
+            .map(|(from, to)| ItemResult {
+                from: from.into(),
+                to: to.map(PathBuf::from),
+            })
+            .collect(),
+        uncarried: vec![],
+    };
+    let item = |path: &str, folder: &str, name: &str| MoveItem {
+        path: path.into(),
+        folder: folder.into(),
+        name: name.into(),
+    };
+    let paths = |paths: &[&str]| paths.iter().map(PathBuf::from).collect::<Vec<_>>();
+
+    let (here, there) = ("C:\\a\\صورة.png", "D:\\b\\صورة.png");
+    let went = ended(&[(here, Some(there)), ("C:\\a\\skipped", None)]);
+    let back = vec![item(there, "C:\\a", "صورة.png")];
+    let (sources, dest) = (paths(&[here, "C:\\a\\skipped"]), PathBuf::from("D:\\b"));
+    let copied = FileOp::Copy {
+        sources: sources.clone(),
+        dest: dest.clone(),
+    };
+    assert_eq!(takes_back(&copied, &went), Some(UndoAction::Recycle(paths(&[there]))));
+    let moved = FileOp::Move { sources, dest };
+    assert_eq!(takes_back(&moved, &went), Some(UndoAction::MoveBack(back)));
+    // What an undo moved back goes there again.
+    let moved_back = FileOp::MoveBack {
+        items: vec![item(there, "C:\\a", "صورة.png")],
+    };
+    assert_eq!(
+        takes_back(&moved_back, &ended(&[(there, Some(here))])),
+        Some(UndoAction::MoveBack(vec![item(here, "D:\\b", "صورة.png")]))
+    );
+
+    // What was restored is recycled again, and what it took the place of comes back after that.
+    let restored = FileOp::Restore {
+        items: vec![item("C:\\bin\\$R1.txt", "C:\\a", "one.txt")],
+        taken: Taken::Replace,
+    };
+    let (came, made_room) = (
+        ("C:\\bin\\$R1.txt", Some("C:\\a\\one.txt")),
+        ("C:\\a\\one.txt", Some("C:\\bin\\$R2.txt")),
+    );
+    let recycled = UndoAction::Recycle(paths(&["C:\\a\\one.txt"]));
+    let replaced = UndoAction::Restore(vec![item("C:\\bin\\$R2.txt", "C:\\a", "one.txt")]);
+    assert_eq!(takes_back(&restored, &ended(&[came])), Some(recycled.clone()));
+    assert_eq!(takes_back(&restored, &ended(&[made_room])), Some(replaced.clone()));
+    assert_eq!(
+        takes_back(&restored, &ended(&[came, made_room])),
+        Some(UndoAction::Sequence(vec![replaced, recycled]))
+    );
+
+    // Nothing was done, or nothing can bring it back.
+    let purged = FileOp::Purge { paths: paths(&[here]) };
+    assert_eq!(takes_back(&purged, &ended(&[(here, None)])), None);
+    assert_eq!(takes_back(&moved, &ended(&[(here, None)])), None);
+    assert_eq!(takes_back(&moved, &ended(&[])), None);
 }
 
 /// Marks that didn't come along with what Windows' engine moved are told with why, naming the one item, counting

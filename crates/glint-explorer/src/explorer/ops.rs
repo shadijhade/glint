@@ -14,7 +14,7 @@ use super::nav::same_item;
 use super::ops_state::BusyWork;
 use super::ops_types::{
     ArchiveJob, Ask, BusyEvent, Confirmation, Deleting, DropAction, Failing, FileOp, ItemResult, JobKind, MoveItem,
-    OpNotice, OtherPane, Performed, PurgeAsk, Working,
+    OpNotice, OtherPane, Performed, PurgeAsk, Went, Working,
 };
 use super::tab::Selection;
 use super::types::{ExplorerEvent, NavOptions, Notice, TabId};
@@ -40,9 +40,10 @@ impl Explorer {
         let id = self.next_busy();
         let timer = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(BUSY_AFTER).await;
-            this.update(cx, |this, cx| this.show_busy(id, what, cx)).ok();
+            this.update(cx, |this, cx| this.show_busy(id, cx)).ok();
         });
         let work = BusyWork {
+            what: Some(what),
             shown: false,
             _timer: Some(timer),
         };
@@ -54,6 +55,7 @@ impl Explorer {
     pub(super) fn begin_quietly(&mut self) -> u64 {
         let id = self.next_busy();
         let work = BusyWork {
+            what: None,
             shown: false,
             _timer: None,
         };
@@ -66,8 +68,10 @@ impl Explorer {
         self.ops.busy_seq
     }
 
-    fn show_busy(&mut self, id: u64, what: Working, cx: &mut Context<Self>) {
-        if let Some(work) = self.ops.busy.get_mut(&id) {
+    fn show_busy(&mut self, id: u64, cx: &mut Context<Self>) {
+        if let Some(work) = self.ops.busy.get_mut(&id)
+            && let Some(what) = work.what.clone()
+        {
             work.shown = true;
             cx.emit(ExplorerEvent::Busy(BusyEvent::Shown { id, what }));
         }
@@ -194,7 +198,7 @@ pub(super) async fn run_op(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, op: F
 
 /// What a file operation did before it stopped partway, as its error carries it: shown and undone as what a
 /// cancelled one did.
-fn done_before(error: &FileOpError) -> Option<Performed> {
+pub(super) fn done_before(error: &FileOpError) -> Option<Performed> {
     let FileOpError::Shell(glint_core::shell::Error::Incomplete { done, .. }) = error else {
         return None;
     };
@@ -211,6 +215,48 @@ fn done_before(error: &FileOpError) -> Option<Performed> {
     })
 }
 
+/// What takes back what `op` did, as `performed` tells. For an operation of an undo, that does the step again. `None`
+/// when nothing was done, or nothing can bring it back.
+pub(super) fn takes_back(op: &FileOp, performed: &Performed) -> Option<UndoAction> {
+    let went = performed.went();
+    let &(first_from, first_to) = went.first()?;
+    // Taking back a copy recycles it rather than deleting it for good.
+    let recycle = |went: &[Went<'_>]| UndoAction::Recycle(went.iter().map(|(_, to)| to.to_path_buf()).collect());
+    let back = |went: &[Went<'_>]| -> Vec<MoveItem> {
+        went.iter()
+            .filter_map(|(from, to)| MoveItem::back(from, to.to_path_buf()))
+            .collect()
+    };
+    Some(match op {
+        FileOp::Copy { .. } | FileOp::CopyInto { .. } => recycle(&went),
+        FileOp::Move { .. } | FileOp::MoveBack { .. } => UndoAction::MoveBack(back(&went)),
+        FileOp::Rename { .. } => UndoAction::Rename {
+            path: first_to.to_path_buf(),
+            name: first_from.file_name().unwrap_or_default().to_os_string(),
+        },
+        FileOp::Delete { .. } => UndoAction::Restore(back(&went)),
+        FileOp::Restore { items, .. } => {
+            let (restored, replaced) = restored_and_replaced(items, &went);
+            if replaced.is_empty() {
+                recycle(&restored)
+            } else if restored.is_empty() {
+                // It ended before anything came back.
+                UndoAction::Restore(back(&replaced))
+            } else {
+                UndoAction::Sequence(vec![UndoAction::Restore(back(&replaced)), recycle(&restored)])
+            }
+        }
+        FileOp::Purge { .. } => return None,
+    })
+}
+
+/// What a restore of the items `asked` did, in two: those of them that came back, and what had the name of one, which
+/// went to the Recycle Bin for it.
+fn restored_and_replaced<'a>(asked: &[MoveItem], went: &[Went<'a>]) -> (Vec<Went<'a>>, Vec<Went<'a>>) {
+    let asked: HashSet<&Path> = asked.iter().map(|item| item.path.as_path()).collect();
+    went.iter().partition(|(from, _)| asked.contains(from))
+}
+
 impl Explorer {
     /// Runs a copy, move, rename, delete, restore, purge or Sync through Windows' file engine (Settings can send copies
     /// and moves through the copy queue; Undo is offered for what was done). Resolves `Ok(false)` if the person
@@ -223,23 +269,12 @@ impl Explorer {
     /// What was done is remembered for Undo and said with an Undo button, and what is in the Recycle Bin may have
     /// changed.
     pub(super) fn after_file_op(&mut self, op: &FileOp, performed: &Performed, cx: &mut Context<Self>) {
-        let done: Vec<(&Path, &Path)> = performed
-            .items
-            .iter()
-            .filter_map(|item| item.to.as_deref().map(|to| (item.from.as_path(), to)))
-            .collect();
-        let count = done.len();
-        if let Some(&(first_from, first_to)) = done.first() {
-            // Taking back a copy recycles it rather than deleting it for good.
-            let recycle = || UndoAction::Recycle(done.iter().map(|(_, to)| to.to_path_buf()).collect());
-            let back = || -> Vec<MoveItem> {
-                done.iter()
-                    .filter_map(|(from, to)| MoveItem::back(from, to.to_path_buf()))
-                    .collect()
-            };
+        let went = performed.went();
+        let count = went.len();
+        if let (Some(&(_, first_to)), Some(back)) = (went.first(), takes_back(op, performed)) {
             match op {
                 FileOp::Copy { dest, .. } => {
-                    let undo = self.remember_undo(UndoWhat::Copy(count), recycle(), cx);
+                    let undo = self.remember_undo(UndoWhat::Copy(count), back, cx);
                     cx.emit(ExplorerEvent::Operation(OpNotice::Copied {
                         count,
                         dest: dest.clone(),
@@ -248,11 +283,11 @@ impl Explorer {
                 }
                 // Sync's copies land in subfolders, out of sight: it says so.
                 FileOp::CopyInto { .. } => {
-                    let undo = self.remember_undo(UndoWhat::Sync(count), recycle(), cx);
+                    let undo = self.remember_undo(UndoWhat::Sync(count), back, cx);
                     cx.emit(ExplorerEvent::Operation(OpNotice::Synced { count, undo }));
                 }
                 FileOp::Move { dest, .. } => {
-                    let undo = self.remember_undo(UndoWhat::Move(count), UndoAction::MoveBack(back()), cx);
+                    let undo = self.remember_undo(UndoWhat::Move(count), back, cx);
                     cx.emit(ExplorerEvent::Operation(OpNotice::Moved {
                         count,
                         dest: dest.clone(),
@@ -260,25 +295,29 @@ impl Explorer {
                     }));
                 }
                 FileOp::Rename { .. } => {
-                    let undo = self.remember_undo(
-                        UndoWhat::Rename(base_name(&into_text(first_to)).to_owned()),
-                        UndoAction::Rename {
-                            path: first_to.to_path_buf(),
-                            name: first_from.file_name().unwrap_or_default().to_os_string(),
-                        },
-                        cx,
-                    );
+                    let name = base_name(&into_text(first_to)).to_owned();
+                    let undo = self.remember_undo(UndoWhat::Rename(name), back, cx);
                     cx.emit(ExplorerEvent::Operation(OpNotice::Renamed {
                         to: first_to.to_path_buf(),
                         undo,
                     }));
                 }
                 FileOp::Delete { .. } => {
-                    let undo = self.remember_undo(UndoWhat::Delete(count), UndoAction::Restore(back()), cx);
+                    let undo = self.remember_undo(UndoWhat::Delete(count), back, cx);
                     cx.emit(ExplorerEvent::Operation(OpNotice::Recycled { count, undo }));
                 }
-                FileOp::Restore { items, .. } => self.remember_restored(items, &done, cx),
-                // Undo's own steps and delete-for-good have nothing to take back.
+                // What had the name of an item went to the Recycle Bin for it: the same Ctrl+Z brings it back.
+                FileOp::Restore { items, .. } => match restored_and_replaced(items, &went).0.len() {
+                    0 => {
+                        let undo = self.remember_undo(UndoWhat::Delete(count), back, cx);
+                        cx.emit(ExplorerEvent::Operation(OpNotice::Recycled { count, undo }));
+                    }
+                    count => {
+                        let undo = self.remember_undo(UndoWhat::Restore(count), back, cx);
+                        cx.emit(ExplorerEvent::Operation(OpNotice::Restored { count, undo }));
+                    }
+                },
+                // Undo's own step is told where it runs, and deleting for good has nothing to take back.
                 FileOp::MoveBack { .. } | FileOp::Purge { .. } => {}
             }
         }
@@ -291,36 +330,14 @@ impl Explorer {
         ) {
             self.reload_recycle_bins(cx);
         }
+        Self::tell_marks_left(performed, cx);
+    }
+
+    /// Says whose marks didn't come along, and why, when any didn't.
+    pub(super) fn tell_marks_left(performed: &Performed, cx: &mut Context<Self>) {
         if let Some(said) = marks_left(&performed.uncarried) {
             cx.emit(ExplorerEvent::Notice(Notice::Message(said)));
         }
-    }
-
-    /// [`Explorer::after_file_op`] for a restore of the items `asked`. The others of `done` had the name of one, and
-    /// went to the Recycle Bin for it: the same Ctrl+Z brings them back.
-    fn remember_restored(&mut self, asked: &[MoveItem], done: &[(&Path, &Path)], cx: &mut Context<Self>) {
-        let asked: HashSet<&Path> = asked.iter().map(|item| item.path.as_path()).collect();
-        let (mut restored, mut replaced) = (Vec::new(), Vec::new());
-        for &(from, to) in done {
-            if asked.contains(from) {
-                restored.push(to.to_path_buf());
-            } else {
-                replaced.extend(MoveItem::back(from, to.to_path_buf()));
-            }
-        }
-        let (count, gone) = (restored.len(), replaced.len());
-        // It ended before anything came back.
-        if count == 0 {
-            let undo = self.remember_undo(UndoWhat::Delete(gone), UndoAction::Restore(replaced), cx);
-            cx.emit(ExplorerEvent::Operation(OpNotice::Recycled { count: gone, undo }));
-            return;
-        }
-        let mut action = UndoAction::Recycle(restored);
-        if gone > 0 {
-            action = UndoAction::Sequence(vec![UndoAction::Restore(replaced), action]);
-        }
-        let undo = self.remember_undo(UndoWhat::Restore(count), action, cx);
-        cx.emit(ExplorerEvent::Operation(OpNotice::Restored { count, undo }));
     }
 
     /// Opens `folder` again in `tab` without a trip through history or a loading state, selecting `select` (after an
@@ -740,7 +757,7 @@ async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto
 }
 
 /// Whether Windows asks before it deletes items as `how` says, as Settings say.
-fn confirmation(how: Deleting, cx: &App) -> Confirmation {
+pub(super) fn confirmation(how: Deleting, cx: &App) -> Confirmation {
     let asks = Prefs::one(cx, |s| match how {
         Deleting::ToRecycleBin => s.file_ops.confirm_delete,
         Deleting::ForGood => s.for_good.confirm,

@@ -937,7 +937,7 @@ fn wallpaper_rows(inputs: &Inputs, push: &mut impl FnMut(bool, Command)) {
     );
 }
 
-/// Undo, Settings, shortcuts, remote connections and workspaces.
+/// Undo, Redo, Settings, shortcuts, remote connections and workspaces.
 pub(super) fn app_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
     if let Some(what) = &inputs.undo {
@@ -947,6 +947,11 @@ pub(super) fn app_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)
                 Box::new(actions::Undo)
             }),
         );
+    }
+    if let Some(what) = &inputs.redo {
+        let mut redo = Command::action("redo", t!("Redo"), I::Redo2, || Box::new(actions::Redo));
+        redo.detail = Some(notices::undo::done(what));
+        push(true, redo);
     }
     push(
         true,
