@@ -1,0 +1,5 @@
+# What Glint puts here for whoever makes the plugin. It is no part of it.
+.glint/
+.gitignore
+AGENTS.md
+tsconfig.json

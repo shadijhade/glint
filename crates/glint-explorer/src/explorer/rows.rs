@@ -12,11 +12,13 @@
 use super::choose::Choosing;
 use super::types::{Hit, Hits};
 use glint_model::entries::{
-    DiffStatus, EntryTest, FactsOf, FileEntry, MarkReads, MarksOf, MediaFacts, Reads, SizeOf, Sort, SortKey, TakenOf,
-    by_name, entry_order_by, is_hidden, matcher, matcher_marks,
+    CellOf, DiffStatus, EntryTest, FactsOf, FileEntry, MarkReads, MarksOf, MediaFacts, Reads, SizeOf, Sort, SortKey,
+    TakenOf, by_name, entry_order_by, is_hidden, matcher, matcher_marks,
 };
 use glint_model::groups::{GroupBy, GroupHeader, GroupedOrder, SizeOf as GroupSizeOf, group_order_marked};
 use glint_model::natural::NameKeys;
+use glint_model::plugins::OfPlugin;
+use glint_model::plugins::value::Value;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -77,6 +79,31 @@ impl PartialEq for RowFileMedia {
 impl std::fmt::Debug for RowFileMedia {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("RowFileMedia").field("files", &self.0.len()).finish()
+    }
+}
+
+/// What a plugin's column has for the tab's items (by the path the listing gave; one it has nothing for isn't in it),
+/// which a sort by that column reads. Equal when it is the very same map, so a spec compare walks nothing.
+#[derive(Clone)]
+pub struct RowCells {
+    /// The column.
+    pub column: OfPlugin,
+    /// What it has.
+    pub values: Arc<HashMap<PathBuf, Value>>,
+}
+
+impl PartialEq for RowCells {
+    fn eq(&self, other: &Self) -> bool {
+        self.column == other.column && Arc::ptr_eq(&self.values, &other.values)
+    }
+}
+
+impl std::fmt::Debug for RowCells {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RowCells")
+            .field("column", &self.column)
+            .field("items", &self.values.len())
+            .finish()
     }
 }
 
@@ -159,6 +186,9 @@ pub struct RowSpec {
     /// [`glint_model::columns::MEDIA_SORTS`]), and once every row's is read. Until then those sorts go by the date
     /// modified, or keep the names' order.
     pub media: Option<RowFileMedia>,
+    /// What the plugin's column has that the sort is by, once it is read for every row. Until then such a sort keeps the
+    /// names' order.
+    pub cells: Option<RowCells>,
 }
 
 impl Default for RowSpec {
@@ -179,6 +209,7 @@ impl Default for RowSpec {
             inside: None,
             marked: None,
             media: None,
+            cells: None,
         }
     }
 }
@@ -494,6 +525,14 @@ pub(super) fn reads_media(sort: Sort) -> bool {
     glint_model::columns::MEDIA_SORTS.contains(&sort.key)
 }
 
+/// The plugin's column that a sort goes by, if it does by one: only then is it read for every row and handed to the rows.
+pub(super) fn reads_cells(sort: Sort) -> Option<OfPlugin> {
+    match sort.key {
+        SortKey::Plugin(column) => Some(column),
+        _ => None,
+    }
+}
+
 /// An entry's marks out of the map handed in (by its path); one not in it has none known.
 fn marks_reader(map: &HashMap<PathBuf, glint_model::marks::Marks>) -> Box<MarksOf<'_>> {
     Box::new(move |entry| map.get(&entry.path))
@@ -732,11 +771,14 @@ fn sort_order<'s>(
     let said = spec.media.as_ref().map(|media| &*media.0);
     let facts_of = said.map(|said| move |e: &FileEntry| said.get(&e.path));
     let taken_of = said.map(|said| move |e: &FileEntry| said.get(&e.path).and_then(|f| f.taken).filter(|&ms| ms != 0));
+    let cells = spec.cells.as_ref().map(|cells| &*cells.values);
+    let cell_of = cells.map(|cells| move |e: &FileEntry| cells.get(&e.path));
     let reads = Reads {
         size_of,
         taken_of: taken_of.as_ref().map(|f| -> &TakenOf { f }),
         facts_of: facts_of.as_ref().map(|f| -> &FactsOf { f }),
         marks,
+        cell_of: cell_of.as_ref().map(|f| -> &CellOf { f }),
     };
     let compare = entry_order_by(
         spec.sort,

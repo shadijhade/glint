@@ -1,4 +1,5 @@
-//! How to start the editor Settings names so it opens a file at a line: a search's matching line, double-clicked.
+//! How to start the editor Settings names so it opens a file at a line: a search's matching line, double-clicked, or
+//! what is wrong in the code of a plugin.
 //!
 //! Editors take a line in their own ways (`code --goto file:12`, `notepad++ -n12 file`, `vim +12 file`), so the
 //! ones that are known are told by the program's name. An editor not known is given the file alone, which opens
@@ -21,18 +22,7 @@ pub fn editor_args(editor: &str, path: &Path, line: u64) -> Vec<OsString> {
     let name = program_name(editor);
     let name = name.as_str();
     let is = |names: &[&str]| names.contains(&name);
-    // The Visual Studio Code family and what is built on it.
-    if is(&[
-        "code",
-        "code-insiders",
-        "codium",
-        "vscodium",
-        "cursor",
-        "windsurf",
-        "antigravity",
-        "trae",
-        "kiro",
-    ]) {
+    if is(&CODE) {
         vec![OsString::from("--goto"), at]
     } else if name == "notepad++" {
         vec![OsString::from(format!("-n{line}")), file]
@@ -40,14 +30,41 @@ pub fn editor_args(editor: &str, path: &Path, line: u64) -> Vec<OsString> {
         vec![at]
     } else if is(&["vim", "gvim", "nvim", "nvim-qt", "vi"]) {
         vec![OsString::from(format!("+{line}")), file]
-    } else if JETBRAINS
-        .iter()
-        .any(|ide| name.strip_suffix("64").unwrap_or(name) == *ide)
-    {
+    } else if is_jetbrains(name) {
         vec![OsString::from("--line"), line.to_string().into(), file]
     } else {
         vec![file]
     }
+}
+
+/// The arguments that open `folder` in the editor at `editor`, as somebody has it open who works there, and in it the file
+/// at `path`, at `line` (from 1). The file alone for a program that isn't known to take a folder.
+#[must_use]
+pub fn work_args(editor: &str, folder: &Path, path: &Path, line: u64) -> Vec<OsString> {
+    let name = program_name(editor);
+    let name = name.as_str();
+    let takes_folders = CODE.contains(&name) || ["sublime_text", "subl", "zed"].contains(&name) || is_jetbrains(name);
+    let folder = takes_folders.then(|| folder.as_os_str().to_owned());
+    folder.into_iter().chain(editor_args(editor, path, line)).collect()
+}
+
+/// Visual Studio Code and what is built on it.
+const CODE: [&str; 10] = [
+    "code",
+    "code-insiders",
+    "codium",
+    "vscodium",
+    "cursor",
+    "windsurf",
+    "antigravity",
+    "antigravity ide",
+    "trae",
+    "kiro",
+];
+
+/// Whether the program called `name` is one of JetBrains' IDEs.
+fn is_jetbrains(name: &str) -> bool {
+    JETBRAINS.contains(&name.strip_suffix("64").unwrap_or(name))
 }
 
 /// The JetBrains IDEs' program names (their Windows launchers end in 64).
@@ -99,6 +116,7 @@ mod tests {
             at
         );
         assert_eq!(args("cursor", 42), at);
+        assert_eq!(args("C:\\Programs\\Antigravity IDE\\Antigravity IDE.exe", 42), at);
         assert_eq!(args("code.cmd", 42), at);
         assert_eq!(args("\"C:\\Program Files\\VSCodium\\VSCodium.exe\"", 42), at);
     }
@@ -126,6 +144,20 @@ mod tests {
         assert_eq!(args("", 7), ["C:\\src\\main.rs"]);
         // No line (a document's passage has none): the file alone, whoever the editor is.
         assert_eq!(args("code", 0), ["C:\\src\\main.rs"]);
+    }
+
+    #[test]
+    fn who_works_in_a_folder_has_it_open_where_the_editor_takes_one() {
+        let args = |editor: &str| {
+            let (folder, file) = (Path::new("C:\\work"), Path::new("C:\\work\\main.ts"));
+            let args = work_args(editor, folder, file, 7);
+            args.into_iter().map(crate::paths::into_text).collect::<Vec<_>>()
+        };
+        assert_eq!(args("Code.exe"), ["C:\\work", "--goto", "C:\\work\\main.ts:7"]);
+        assert_eq!(args("Zed.exe"), ["C:\\work", "C:\\work\\main.ts:7"]);
+        assert_eq!(args("webstorm64.exe"), ["C:\\work", "--line", "7", "C:\\work\\main.ts"]);
+        assert_eq!(args("notepad++"), ["-n7", "C:\\work\\main.ts"]);
+        assert_eq!(args("notepad.exe"), ["C:\\work\\main.ts"]);
     }
 
     #[cfg(windows)]

@@ -24,6 +24,7 @@ pub mod pane;
 pub mod pdf;
 pub mod picture;
 pub mod player;
+pub mod plugin;
 pub mod previewer;
 pub mod probe;
 pub mod quick_look;
@@ -44,6 +45,7 @@ pub(crate) use cover::is_covered;
 pub use frame::{EntryEvent, EntryView, Place};
 pub use pane::{PreviewPane, can_move, is_in_sidebar, move_pane, should_show, toggle as toggle_pane};
 pub use shell::unblocked;
+pub(crate) use toolbar::ZoomCommand;
 
 /// A line of a file to show in its preview: a search's matching line that was pressed in the list. The text
 /// previewer showing that file scrolls to the line and selects it, once.

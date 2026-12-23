@@ -11,6 +11,7 @@ use crate::components::quick_search;
 use crate::components::settings::tools::describe_progress;
 use crate::components::settings::{CoreBackend, Fetch, Fut as SettingsFut};
 use crate::core_bridge::CallError;
+use crate::dialogs::plugin::market;
 use crate::explorer::Explorer;
 use crate::kit::prelude::*;
 use crate::notices::name_of;
@@ -134,6 +135,10 @@ fn start_shared_services(cx: &mut App, main: bool, started_in_tray: bool) {
     // Early, before the saved state is first written: the updater tells a first start after an update by it. (A
     // secondary window's stays idle; see `Updater::start`.)
     start_updater(cx, started_in_tray);
+    if main {
+        market::watch(notify, cx);
+        glint_views::plugins::making::follow(main_window, cx);
+    }
     // The rows' marks, read whole only while a filter, a sort or a group is by a mark.
     crate::components::marked::init(cx);
     // XYplorer's tag.dat, followed once it was brought in and the setting says so.
@@ -410,7 +415,8 @@ fn services(secondary: bool) -> &'static [Service] {
 }
 
 /// What runs once per process, on a thread of its own, a moment after the first folder is shown: what removed
-/// features and old tools left behind is deleted (`retired::sweep`, `tools::sweep`).
+/// features, old tools and earlier versions' plugins left behind is deleted (`retired::sweep`, `tools::sweep`,
+/// `plugins::sweep`).
 fn start_background(cx: &mut App) {
     if !cx.has_global::<core_bridge::Core>() {
         return;
@@ -420,6 +426,7 @@ fn start_background(cx: &mut App) {
         glint_core::named_thread("glint-background", move || {
             glint_core::retired::sweep();
             glint_core::tools::sweep();
+            glint_core::plugins::sweep();
         });
     })
     .detach();

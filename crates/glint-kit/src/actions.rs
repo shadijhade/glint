@@ -98,6 +98,8 @@ mod commands {
             OpenThemes,
             OpenStudio,
             ShowShortcuts,
+            OpenPlugins,
+            MakePlugin,
             // The search box: how the words are matched inside files
             TextMatchCase,
             TextWholeWord,

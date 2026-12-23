@@ -7,6 +7,7 @@ use crate::components::menus::OpenMenu;
 use crate::components::status_bar::summary::{Category, FOLDERS};
 use crate::explorer::NavOptions;
 use crate::explorer::fake::{FakeDisk, file, folder};
+use crate::plugins::fake::fake_with_marks;
 use crate::testing;
 use glint_kit::testing::passes_on;
 use gpui_kit::test::TestWindowExt as _;
@@ -1359,4 +1360,36 @@ fn the_folders_picture_opens_the_drives_and_places_and_the_menu_goes_with_the_fo
     assert_eq!(rows(&mut visual), None);
     let here = visual.update(|_, cx| explorer::explorer(cx).read(cx).current_location().clone());
     assert!(here.is_recycle_bin(), "{here:?}");
+}
+
+/// What a plugin says of the folder itself, such as the branch that a repository is on, stands behind the folder's name.
+#[gpui_kit::test]
+fn a_plugins_mark_on_the_folder_stands_behind_its_name(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (head, mut visual) = open(cx);
+    let plugins = visual.update(|_, cx| fake_with_marks(cx));
+    visual.run_until_parked();
+    plugins.marks_items(&[(".", "main ↑2", Some("2 commits to push"))]);
+    visual.run_until_parked();
+    let places = |visual: &mut VisualTestContext| {
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            let sign = window.find(("pane-head-sign", 0_usize));
+            assert_eq!(sign.label(), Some("main ↑2"));
+            assert_eq!(sign.description(), Some("2 commits to push"));
+            (window.find("pane-head-title").bounds(), sign.bounds())
+        })
+    };
+    let (title, sign) = places(&mut visual);
+    assert!(sign.left() >= title.right(), "{sign:?} after {title:?}");
+    assert!((sign.center().y - title.center().y).abs() < px(1.));
+    testing::set_rtl(true);
+    head.update(&mut visual, |_, cx| cx.notify());
+    let (title, sign) = places(&mut visual);
+    assert!(sign.right() <= title.left(), "{sign:?} after {title:?}");
+    testing::set_rtl(false);
+    // Another folder has none until the plugin says something of it.
+    go(&mut visual, "C:\\Work\\src");
+    let said = visual.update(|_, cx| head.update(cx, |head, cx| head.head(cx).cloned()));
+    assert_eq!(said.expect("a head").signs, []);
 }

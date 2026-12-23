@@ -1,0 +1,4 @@
+{
+  "stays": [".gitignore", ".git/HEAD", ".glint/glint.d.ts", ".vscode/settings.json", "AGENTS.md", "tsconfig.json", "node_modules/a/index.js"],
+  "goes": ["plugin.json", "main.ts", "README.md", "CHANGELOG.md", "src/AGENTS.md", "src/tsconfig.json", "test/main.test.ts", "pictures/1.png", "agents.md", "tsconfig.json.md"]
+}

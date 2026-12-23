@@ -1232,14 +1232,22 @@ fn the_exported_file_never_holds_a_secret_field() {
     }
 }
 
+/// What was agreed to with a plugin that starts programs, when these were its files.
+fn agreed(files: &str) -> Agreed {
+    Agreed {
+        files: Some(files.to_owned()),
+        ..Agreed::default()
+    }
+}
+
 /// A file from somebody else would allow a plugin that this person was never asked about.
 #[test]
 fn a_settings_file_neither_holds_nor_brings_the_allowed_plugins() {
     let mut state = sample();
-    state.allowed_plugins.insert("picture-tools".into(), "a1".into());
+    state.allowed_plugins.insert("picture-tools".into(), agreed("a1"));
     let text = export_settings(&state, &ALL_PARTS, 0).expect("exports");
     assert!(!text.contains("picture-tools"), "{text}");
-    let brings = r#"{"glint":"settings","version":1,"pinned":["D:\\a"],"allowedPlugins":{"other":"b2"}}"#;
+    let brings = r#"{"glint":"settings","version":1,"pinned":["D:\\a"],"allowedPlugins":{"other":{"files":"b2"}}}"#;
     let file = SettingsFile::parse(brings).expect("parses");
     for merge in [true, false] {
         import_settings(&mut state, &file, &ALL_PARTS, merge);
@@ -1507,7 +1515,7 @@ fn a_secondary_window_refuses_changes_to_what_the_main_window_keeps(cx: &mut gpu
         assert_eq!(try_update_app(cx, |a| a.options.ocr = true), Ok(()));
         assert!(app(cx).is_some_and(|a| a.options.ocr && a.pinned == started.pinned));
         // What was allowed here isn't asked about again as long as the window is open.
-        let allowed = BTreeMap::from([("picture-tools".to_string(), "a1".to_string())]);
+        let allowed = BTreeMap::from([("picture-tools".to_string(), agreed("a1"))]);
         assert_eq!(try_update_app(cx, |a| a.allowed_plugins.clone_from(&allowed)), Ok(()));
         assert!(app(cx).is_some_and(|a| a.allowed_plugins == allowed));
     });
@@ -1546,14 +1554,14 @@ fn a_secondary_windows_own_changes_stay_until_the_main_window_makes_the_same_one
         });
         update_app(cx, |a| {
             a.options.matching.case_sensitive = true;
-            a.allowed_plugins.insert("mine".into(), "a1".into());
+            a.allowed_plugins.insert("mine".into(), agreed("a1"));
         });
     });
     // The main window saves a light theme, another pin and another plugin.
     let mut newer = sample();
     newer.settings.theme = Theme::Light;
     newer.pinned.push(Location::from_path("C:\\Newly"));
-    newer.allowed_plugins.insert("theirs".into(), "b1".into());
+    newer.allowed_plugins.insert("theirs".into(), agreed("b1"));
     cx.update(|cx| {
         apply_reloaded(cx, newer.clone());
         let live = crate::state::settings(cx);
@@ -1581,9 +1589,9 @@ fn a_secondary_windows_own_changes_stay_until_the_main_window_makes_the_same_one
 
 #[test]
 fn a_plugin_is_allowed_as_the_window_that_was_asked_last_has_it() {
-    let plugins = |of: &[(&str, &str)]| -> BTreeMap<String, String> {
+    let plugins = |of: &[(&str, &str)]| -> BTreeMap<String, Agreed> {
         of.iter()
-            .map(|(plugin, files)| ((*plugin).to_owned(), (*files).to_owned()))
+            .map(|(plugin, files)| ((*plugin).to_owned(), agreed(files)))
             .collect()
     };
     let base = plugins(&[("both", "1"), ("mine", "1"), ("neither", "1"), ("theirs", "1")]);

@@ -13,7 +13,7 @@ use super::freeze::Freezes;
 use super::memory::Memory;
 use super::mosaic::side_by_side;
 use super::ops_state::OpsState;
-use super::rows::{RowFileMarks, RowFileMedia, RowSpec, Rows, build_rows, build_rows_while};
+use super::rows::{RowCells, RowFileMarks, RowFileMedia, RowSpec, Rows, build_rows, build_rows_while};
 use super::sets::TabSet;
 use super::source::Source;
 use super::tab::Tab;
@@ -29,6 +29,7 @@ use glint_model::groups::GroupBy;
 use glint_model::location::{Location, Place};
 use glint_model::mosaic::Mosaic;
 use glint_model::paths::{into_text, same_path};
+use glint_model::plugins::{OfPlugin, Plugin};
 use glint_model::store::{FolderViewPatch, Settings, StartFolder};
 use gpui_kit::{App, AppContext as _, AsyncApp, Context, EventEmitter, Subscription, Task, WeakEntity};
 use std::collections::{HashMap, HashSet};
@@ -266,6 +267,8 @@ pub struct Explorer {
     /// When the list in `drives` was asked for.
     pub(super) drives_asked: Option<std::time::Instant>,
     pub(super) known: Arc<[KnownFolder]>,
+    /// The plugins, for the pages that they add (`pages.rs`).
+    pub(super) plugins: Arc<[Plugin]>,
     /// The known folders being read since [`Explorer::read_ahead_for_start`], for [`Explorer::init_explorer`]
     /// to take.
     pub(super) known_reading: Option<super::source::Fut<Vec<KnownFolder>>>,
@@ -349,6 +352,7 @@ impl Explorer {
             drives: Arc::from(Vec::new()),
             drives_asked: None,
             known: Arc::from(Vec::new()),
+            plugins: Arc::from(Vec::new()),
             known_reading: None,
             gallery_sent: None,
             tile_setting: Prefs::one(cx, |settings| settings.tile_size),
@@ -571,6 +575,9 @@ impl Explorer {
         {
             return crate::t!(id.name()).to_string();
         }
+        if let Some(place) = location.plugin_place() {
+            return self.page_name(place);
+        }
         tab_name(location, &self.drives)
     }
 
@@ -790,7 +797,7 @@ impl Explorer {
         };
         let find = tab.find.is_some();
         let per_folder = prefs.list.per_folder_views;
-        let kept = (per_folder && !tab.location.is_this_pc())
+        let kept = (per_folder && !tab.location.is_page())
             .then(|| self.memory.folder_view(&tab.location))
             .flatten();
         // The folder's own columns and sort (and list or grid), or, until it has its own, its kind's.
@@ -799,12 +806,11 @@ impl Explorer {
         let columns = if find || bin {
             vec![ColumnId::Modified, ColumnId::Size]
         } else {
-            let chosen: Vec<&str> = match own.and_then(|v| v.columns.as_ref()) {
-                Some(own) => own.iter().map(|c| c.as_str()).collect(),
-                None if per_folder => tab.kind.def().columns.iter().map(|c| c.as_str()).collect(),
-                None => prefs.list_columns.iter().map(|c| c.as_str()).collect(),
-            };
-            in_order(&chosen)
+            in_order(match own.and_then(|v| v.columns.as_ref()) {
+                Some(own) => own,
+                None if per_folder => tab.kind.def().columns,
+                None => &prefs.list_columns,
+            })
         };
         let sort = (!find && per_folder)
             .then(|| own.and_then(|v| v.sort).or_else(|| tab.kind.def().sort))
@@ -913,6 +919,10 @@ impl Explorer {
                 .clone()
                 .filter(|_| super::rows::reads_marks(&tab.filter, sort, group)),
             media: tab.media.clone().filter(|_| super::rows::reads_media(sort)),
+            cells: tab
+                .cells
+                .clone()
+                .filter(|cells| super::rows::reads_cells(sort) == Some(cells.column)),
         })
     }
 
@@ -947,6 +957,27 @@ impl Explorer {
             return;
         }
         tab.media = media;
+        self.rebuild_rows(id, cx);
+        cx.notify();
+    }
+
+    /// The plugin's column that the tab's rows are sorted by now, if they are by one.
+    #[must_use]
+    pub fn wants_row_cells(&self, id: TabId) -> Option<OfPlugin> {
+        let (sort, _) = self.rows_order(self.tabs.get(&id)?);
+        super::rows::reads_cells(sort)
+    }
+
+    /// Hands a tab what the plugin's column has for its entries that its sort is by (once it is read for every row). The
+    /// same map again changes nothing; another rebuilds the tab's rows (only if the sort reads it). `None` lets the map go.
+    pub fn set_row_cells(&mut self, id: TabId, cells: Option<RowCells>, cx: &mut Context<Self>) {
+        let Some(tab) = self.tabs.get_mut(&id) else {
+            return;
+        };
+        if tab.cells == cells {
+            return;
+        }
+        tab.cells = cells;
         self.rebuild_rows(id, cx);
         cx.notify();
     }

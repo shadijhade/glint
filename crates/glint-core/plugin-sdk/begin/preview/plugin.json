@@ -1,0 +1,13 @@
+{
+  "$schema": "./.glint/plugin.schema.json",
+  "name": "My Plugin",
+  "version": "1.0.0",
+  "description": "Shows the errors and warnings in a log file",
+  "author": "",
+  "license": "MIT",
+  "glint": "1.0",
+  "categories": ["developer"],
+  "main": "main.ts",
+  "previews": [{ "label": "Problems", "call": "problems", "types": ["log", "txt"] }],
+  "may": [{ "read": "chosen", "why": "To find the problems in the file" }]
+}

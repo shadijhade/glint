@@ -247,6 +247,10 @@ pub fn folder_menu(place: &Location, current: bool, c: &FolderCtx) -> Vec<Node> 
         return recycle_bin_menu(place, current, c, view);
     }
 
+    if place.plugin_place().is_some() {
+        return page_menu(place, current, c);
+    }
+
     let f = Facts::new(place, &folder, current, c, view);
 
     let strip = f.strip_entries();
@@ -394,6 +398,28 @@ fn recycle_bin_menu(place: &Location, current: bool, c: &FolderCtx, view: Option
     visible_items(m.into_iter().flatten().collect())
 }
 
+/// The menu of a plugin's page: of the one that a tab shows, or of its place in the sidebar.
+fn page_menu(place: &Location, current: bool, c: &FolderCtx) -> Vec<Node> {
+    if current {
+        return vec![refresh_entry().node()];
+    }
+    let rows = [
+        Some(open_entry(place).node()),
+        Some(open_in_new_tab_entry(place).node()),
+        beside_row(place, c),
+        hide_row(c.seat.part.as_ref()),
+    ];
+    rows.into_iter().flatten().collect()
+}
+
+/// Opens the place in the same tab, beside the pane that has the keyboard.
+fn beside_row(place: &Location, c: &FolderCtx) -> Option<Node> {
+    let from = c.beside?;
+    let paths = vec![place.clone()];
+    let task = Task::OpenSideBySide { paths, from };
+    Some(Entry::task(t!("Open side by side"), IconName::Columns2, task).node())
+}
+
 impl Facts<'_> {
     /// The folder's path, every unit of it, for what acts on the folder itself.
     fn folder_path(&self) -> PathBuf {
@@ -463,17 +489,7 @@ impl Facts<'_> {
             when(can_get, || Node::Separator),
             when(!current, || Node::Item(open_entry(place))),
             when(!current, || Node::Item(open_in_new_tab_entry(place))),
-            c.beside.filter(|_| !current).map(|from| {
-                Entry::task(
-                    t!("Open side by side"),
-                    IconName::Columns2,
-                    Task::OpenSideBySide {
-                        paths: vec![place.clone()],
-                        from,
-                    },
-                )
-                .node()
-            }),
+            (!current).then(|| beside_row(place, c)).flatten(),
             name_pin_row(pinned, current, place),
             hide_row(c.seat.part.as_ref()),
             connection_row(c, t!("Edit the connection…"), IconName::PlugZap, |id| {
@@ -525,7 +541,11 @@ impl Facts<'_> {
         if reads && place.is_folder_path() {
             let targets = || custom::folder(self.folder_path());
             let mut rows = custom::rows(&c.data.custom, Menu::Folder, targets);
-            rows.extend(plugins::rows(&c.data.plugins, plugins::in_folder_menu(), targets));
+            rows.extend(plugins::rows(
+                &c.data.plugins,
+                plugins::in_folder_menu(&c.data.around),
+                targets,
+            ));
             if !rows.is_empty() {
                 m.extend(rows);
                 m.push(Some(separator()));

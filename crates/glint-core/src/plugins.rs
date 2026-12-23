@@ -1,29 +1,71 @@
 //! The plugins on this PC: the folders in Glint's own `plugins` folder with a `plugin.json` in them
 //! (`glint_model::plugins`, docs/plugins.md), and running their commands.
 //!
-//! What a command starts is a program like any other, which can do all that the person can, so Glint asks before a
-//! plugin runs. What is allowed is the plugin as it is then: every file in its folder is hashed before each run, and once
-//! any of them has changed, by an update or by another program, Glint asks again. That keeps changes from going unseen.
-//! It is no sandbox.
+//! A command either starts a program or is a function of the plugin's own code. A program can do all that the person can,
+//! so a plugin that starts any is agreed to as it is: every file in its folder is hashed before each run, and once one
+//! of them has changed, by an update or by another program, Glint asks again. That keeps changes from going unseen. It is
+//! no sandbox. The code of a plugin has a process of its own (`running`), which gets no more than the person agreed to.
+//! Glint asks again when it wants more.
 
+use crate::fsx::file_error;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::{self, PathResolver};
+use crate::tools::ENGINE;
 use crate::xray::{INTERNET, zone_of};
 use crate::{said, shell};
 use glint_model::collate::compare_base_numeric;
-use glint_model::custom::{CustomCommand, Target};
 use glint_model::english;
 use glint_model::format::{format_count, format_size};
 use glint_model::paths::into_text;
-use glint_model::plugins::{Fault, MANIFEST, Plugin};
+use glint_model::plugins::market::Origin;
+use glint_model::plugins::{Agreed, Fault, MANIFEST, Plugin};
 use glint_win::files::is_on_disk;
 use glint_win::text::exact_path;
 use std::fs::{self, File};
 use std::io::{self, Read as _};
-use std::os::windows::fs::FileTypeExt as _;
+use std::os::windows::fs::{FileTypeExt as _, MetadataExt as _};
 use std::path::{Component, Path, PathBuf, Prefix};
-use std::sync::Arc;
 use windows::Win32::Foundation::{ERROR_CANT_ACCESS_FILE, ERROR_CANT_RESOLVE_FILENAME};
+
+mod around;
+mod begun;
+mod calls;
+mod check;
+mod edit;
+mod engine;
+mod files;
+mod finds;
+mod given;
+mod input;
+mod make;
+pub mod market;
+mod net;
+mod pack;
+mod passwords;
+mod pictures;
+mod plans;
+mod programs;
+mod running;
+mod stored;
+mod talk;
+mod walk;
+mod watch;
+mod wish;
+
+pub use around::around;
+pub use calls::{Answer, Leads, columns, given, marks, open, question, search, take_back};
+pub use check::check;
+pub use edit::edit;
+pub use engine::sweep;
+pub use given::{Given, Kind};
+pub use make::{New, make, renew};
+pub use pack::pack;
+pub use pictures::{Drawing, Drawn, Frame, draw, read_svgs_by};
+pub use plans::{Carried, Change, carry_out, remove_made};
+pub(crate) use running::end_idle;
+pub use running::{Event, Function, News, Session, Shows, Stopped, log};
+pub use watch::{Watch, watch};
+pub use wish::{Deed, Picks, Reply, Step, Wish};
 
 /// The most plugins read: menus read them all.
 const MOST_PLUGINS: usize = 100;
@@ -34,6 +76,13 @@ pub const LONGEST_MANIFEST: u64 = 256 << 10;
 /// The most files and folders a plugin has in its folder, and the most bytes: all of them are read before each run.
 const MOST_FILES: usize = 2_000;
 const MOST_BYTES: u64 = 512 << 20;
+
+/// The files that a plugin's icon can be, the one that is taken first in front, and the one that says more about it.
+const ICONS: [&str; 2] = ["icon.svg", "icon.png"];
+const PAGE: &str = "README.md";
+
+/// The most bytes of one of these.
+const MOST_SHOWN: u64 = 1 << 20;
 
 /// Git's own folder in a plugin's, which changes with every fetch. No other folder is left out of what is allowed, and no
 /// command leads into this one (`glint_model::custom::Problem::Unread`).
@@ -48,9 +97,18 @@ pub enum Error {
     /// The plugin's manifest is gone, or something is wrong in it. [`list`] says what.
     #[error("{}", said(english!("Glint can't use its {file} as it is now. Settings → Right-click menu says why."), &[("file", MANIFEST)]))]
     NotRead,
-    /// The plugin has no command of this name since the menu was made.
+    /// The plugin doesn't have this part any more, since the menu was made that it was in.
     #[error("{}", said(english!("The plugin doesn't have this command anymore."), &[]))]
     NoCommand,
+    /// There is no such plugin any more, as in a tab that was at a page of its.
+    #[error("{}", said(english!("The plugin isn't here anymore."), &[]))]
+    Gone,
+    /// The person switched it off.
+    #[error("{}", said(english!("The plugin is switched off."), &[]))]
+    Off,
+    /// The marketplace took the plugin back, for this reason.
+    #[error("{}", said(english!("This plugin was taken out of the marketplace, so it doesn't run anymore: {why}"), &[("why", .0)]))]
+    TakenBack(String),
     /// There is too much in its folder to read all of it before each run.
     #[error(
         "{}",
@@ -73,9 +131,38 @@ pub enum Error {
     /// Glint has no data folder.
     #[error(transparent)]
     Host(#[from] host::Error),
-    /// The command couldn't be started.
+    /// The command's program couldn't be started.
     #[error(transparent)]
     Run(#[from] shell::Error),
+    /// What runs the code of plugins is gone, though it was here a moment ago.
+    #[error("{}", said(english!("{name} is missing, which runs the code of plugins."), &[("name", ENGINE.name)]))]
+    NoEngine,
+    /// What looks at plugins ended before it had seen all of one. The last that it said.
+    #[error("{}", said(english!("Glint couldn't check the plugin: {error}"), &[("error", .0)]))]
+    NotLooked(String),
+    /// There is something in the plugins' folder already that is called so.
+    #[error("{}", said(english!("There is a folder called “{name}” among your plugins already."), &[("name", .0)]))]
+    Taken(String),
+    /// There is a link in it, called so, which could lead to anything on this PC. It isn't sent anywhere.
+    #[error("{}", said(english!("“{name}” in the plugin's folder leads elsewhere, so the plugin can't be sent."), &[("name", .0)]))]
+    Leads(String),
+    /// The program that its maker writes it in couldn't be started.
+    #[error("{}", said(english!("Couldn't start {name}: {error}"), &[("name", .name), ("error", &.error.to_string())]))]
+    Editor {
+        /// What it is called.
+        name: String,
+        /// What Windows says of it.
+        error: io::Error,
+    },
+    /// The process for the plugin's code couldn't be started.
+    #[error("{}", said(english!("Couldn't start the plugin: {error}"), &[("error", &file_error(.0))]))]
+    Start(io::Error),
+    /// One of the items has a name that no text can have, so the plugin's code couldn't ask for it.
+    #[error("{}", said(english!("Plugins can't use an item with a name like this: {name}"), &[("name", .0)]))]
+    OddName(String),
+    /// Its code couldn't say what it was asked for.
+    #[error(transparent)]
+    Stopped(#[from] Stopped),
     /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
@@ -107,6 +194,12 @@ pub struct Found {
     pub id: String,
     /// The plugin in it, or why there is none.
     pub plugin: Result<Plugin, NotRead>,
+    /// Who put it there.
+    pub origin: Origin,
+    /// Why the marketplace took it back, if it did. It doesn't run then.
+    pub taken_back: Option<String>,
+    /// Whether its commands are in the menus: the person can switch that off.
+    pub is_on: bool,
 }
 
 impl Found {
@@ -132,28 +225,66 @@ pub enum NotRead {
     Fault(Fault),
 }
 
-/// What came of choosing a command of a plugin.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// What came of [`open`].
+#[derive(Debug)]
 pub enum Outcome {
-    /// It was started.
+    /// Its program was started.
     Started,
-    /// Nothing was started: the person has to be asked first.
+    /// The plugin's code runs it.
+    Runs {
+        /// The plugin, as it was agreed to.
+        plugin: Box<Plugin>,
+        /// What is under way.
+        session: Session,
+    },
+    /// Nothing runs: the person has to be asked first.
     Ask(Box<Question>),
 }
 
-/// What the person is asked before a plugin runs for the first time, or as other files than they allowed.
+/// What the person is asked before a plugin runs for the first time, or with more than they agreed to, or while what runs
+/// its code isn't here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Question {
-    /// The plugin as it is now. All of its commands are allowed together.
+    /// The plugin as it is now. All of its commands are agreed to together.
     pub plugin: Plugin,
     /// Where its files are.
     pub folder: PathBuf,
     /// Whether some of them came from the internet, by the mark that Windows puts on what is downloaded.
     pub is_downloaded: bool,
-    /// Whether it was allowed before, with other files.
-    pub is_changed: bool,
-    /// What its files are now: to allow it is to run it with this.
-    pub fingerprint: String,
+    /// What it is about: to agree is to run it with this.
+    pub now: Agreed,
+    /// What the person agreed to before, if they did.
+    pub before: Option<Agreed>,
+    /// Whether it needs [`ENGINE`], which isn't here yet.
+    pub needs_engine: bool,
+}
+
+impl Question {
+    /// Whether it wants no more than the person has agreed to: all it needs then is what runs it.
+    #[must_use]
+    pub fn is_agreed(&self) -> bool {
+        self.before.as_ref().is_some_and(|before| before.covers(&self.now))
+    }
+}
+
+/// A plugin that the person agreed to, and `what` it is to do.
+#[derive(Debug)]
+struct Ready<T> {
+    plugin: Plugin,
+    what: T,
+    /// Where the plugin's files are.
+    folder: PathBuf,
+    parts: Vec<Part>,
+}
+
+/// A file that a plugin is made of.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Part {
+    /// Its path from the plugin's folder on.
+    path: PathBuf,
+    size: u64,
+    /// When it was written last, as Windows has it.
+    written: u64,
 }
 
 /// The folder that plugins are put in. It isn't there until somebody makes it.
@@ -190,35 +321,64 @@ pub async fn list() -> Result<Vec<Found>, Error> {
     spawn_blocking(|| list_in(&folder()?)).await?
 }
 
-/// The plugins that can be used, by name: those of [`list`] with a manifest that nothing is wrong in.
+/// What there is to use of plugins.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Usable {
+    /// The plugins, by name: those of [`list`] with a manifest that nothing is wrong in, but for those that are switched
+    /// off and those that the marketplace took back.
+    pub plugins: Vec<Plugin>,
+    /// Whether [`ENGINE`] is here, which runs their code.
+    pub has_engine: bool,
+}
+
+/// The plugins that can be used, and whether their code can run.
 ///
 /// # Errors
 ///
 /// As [`list`].
-pub async fn usable() -> Result<Vec<Plugin>, Error> {
-    Ok(list()
-        .await?
-        .into_iter()
-        .filter_map(|found| found.plugin.ok())
-        .collect())
+pub async fn usable() -> Result<Usable, Error> {
+    let found = list().await?.into_iter();
+    let on = found.filter(|found| found.is_on && found.taken_back.is_none());
+    Ok(Usable {
+        plugins: on.filter_map(|found| found.plugin.ok()).collect(),
+        has_engine: spawn_blocking(engine::is_here).await?,
+    })
 }
 
-/// Runs the command called `label` of the plugin in the folder called `id` on `targets`, when its files are those that
-/// it was `allowed` with (a [`Question::fingerprint`]). Otherwise nothing runs, and the answer is what to ask.
+/// Switches the plugin in the folder called `id` on or off.
 ///
 /// # Errors
 ///
-/// When Glint runs as administrator, the plugin or the command is gone, its files can't be read or are too many, or the
-/// command can't be started.
-pub async fn run(id: String, label: String, targets: Arc<[Target]>, allowed: Option<String>) -> Result<Outcome, Error> {
+/// When that can't be written down, or Glint has no data folder.
+pub async fn switch(id: String, on: bool) -> Result<(), Error> {
     spawn_blocking(move || {
-        if glint_win::process::is_admin() {
-            return Err(Error::Administrator);
-        }
-        let start = |command: &CustomCommand, plugin: &Path| shell::run_plugin_command(command, &targets, plugin);
-        run_in(&folder()?, &id, &label, allowed.as_deref(), start)
+        let plugins = folder()?;
+        market::switch(&plugins, &id, on).map_err(Error::file(plugins))
     })
     .await?
+}
+
+/// The icon in the folder of the plugin called `id`: an SVG or a PNG. `None` when it has none that can be read.
+pub async fn icon(id: String) -> Option<Vec<u8>> {
+    spawn_blocking(move || shown_in(&folder().ok()?.join(id), &ICONS))
+        .await
+        .ok()?
+}
+
+/// What the plugin called `id` says of itself in its folder, in Markdown. `None` when it says nothing that can be read.
+pub async fn page(id: String) -> Option<String> {
+    let read = spawn_blocking(move || shown_in(&folder().ok()?.join(id), &[PAGE]));
+    String::from_utf8(read.await.ok()??).ok()
+}
+
+/// The first of the files called `names` in the folder at `folder` that can be shown.
+fn shown_in(folder: &Path, names: &[&str]) -> Option<Vec<u8>> {
+    names.iter().find_map(|name| {
+        let mut bytes = Vec::new();
+        let file = open_file(&folder.join(name)).ok()?;
+        let length = file.take(MOST_SHOWN + 1).read_to_end(&mut bytes).ok()?;
+        (length as u64 <= MOST_SHOWN).then_some(bytes)
+    })
 }
 
 /// What is in the folder at `plugins`, by name: nothing when it isn't there.
@@ -248,9 +408,16 @@ fn list_in(plugins: &Path) -> Result<Vec<Found>, Error> {
     // So that it is the same ones that are left out each time.
     ids.sort_unstable();
     ids.truncate(MOST_PLUGINS);
-    let read = |id: String| Found {
-        plugin: read(&plugins.join(&id), &id).map(|(plugin, _)| plugin),
-        id,
+    let read = |id: String| {
+        let record = market::Record::of(plugins, &id);
+        let version = record.as_ref().and_then(market::Record::version);
+        Found {
+            plugin: read(&plugins.join(&id), &id).map(|(plugin, _)| plugin),
+            origin: version.map_or(Origin::Folder, Origin::Market),
+            taken_back: record.and_then(|record| record.taken_back),
+            is_on: !market::is_off(plugins, &id),
+            id,
+        }
     };
     let mut found: Vec<Found> = ids.into_iter().map(read).collect();
     found.sort_by(|a, b| compare_base_numeric(a.name(), b.name()));
@@ -263,7 +430,7 @@ fn list_in(plugins: &Path) -> Result<Vec<Found>, Error> {
 ///
 /// Why there is none.
 fn read(folder: &Path, id: &str) -> Result<(Plugin, String), NotRead> {
-    let file = match open(&folder.join(MANIFEST)) {
+    let file = match open_file(&folder.join(MANIFEST)) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Err(NotRead::NoManifest),
         Err(error) => return Err(NotRead::Unreadable(error.to_string())),
@@ -286,7 +453,7 @@ fn read(folder: &Path, id: &str) -> Result<(Plugin, String), NotRead> {
 /// # Errors
 ///
 /// When Windows can't, or a link leads to a pipe or a device there: whoever reads one may wait for ever.
-fn open(path: &Path) -> io::Result<File> {
+fn open_file(path: &Path) -> io::Result<File> {
     let file = File::open(path)?;
     if is_on_disk(&file) {
         Ok(file)
@@ -295,39 +462,60 @@ fn open(path: &Path) -> io::Result<File> {
     }
 }
 
-/// [`run`] for the plugins in the folder at `plugins`. `start` starts a command of the plugin in the folder it is given.
+/// What `find` finds in the plugin in the folder called `id` in `plugins`, when that takes no more than was `agreed` to and
+/// doesn't need what runs code first ([`Question::needs_engine`]). Otherwise what to ask.
 ///
 /// # Errors
 ///
-/// As [`run`].
-fn run_in(
+/// As [`open`], but for starting it.
+fn ready<T>(
     plugins: &Path,
     id: &str,
-    label: &str,
-    allowed: Option<&str>,
-    start: impl FnOnce(&CustomCommand, &Path) -> Result<(), shell::Error>,
-) -> Result<Outcome, Error> {
+    agreed: Option<Agreed>,
+    find: impl FnOnce(&Plugin) -> Option<T>,
+    needs_engine: impl FnOnce(&T) -> bool,
+) -> Result<Result<Ready<T>, Box<Question>>, Error> {
+    if let Some(why) = market::Record::of(plugins, id).and_then(|record| record.taken_back) {
+        return Err(Error::TakenBack(why));
+    }
     let folder = plugins.join(id);
-    let folder = real(&folder).map_err(Error::file(folder))?;
+    let folder = real(&folder).map_err(|error| match error.kind() {
+        io::ErrorKind::NotFound => Error::Gone,
+        _ => Error::file(folder)(error),
+    })?;
+    if market::is_off(plugins, id) {
+        return Err(Error::Off);
+    }
     let (plugin, manifest) = read(&folder, id).map_err(|_| Error::NotRead)?;
-    let Some(command) = plugin.command(label) else {
-        return Err(Error::NoCommand);
+    let what = find(&plugin).ok_or(Error::NoCommand)?;
+    let parts = parts_in(&folder, MOST_FILES, MOST_BYTES)?;
+    // What its code can do is the same whatever is in it. A program can do anything.
+    let files = plugin
+        .starts_programs()
+        .then(|| fingerprint(&folder, &parts, &manifest));
+    let now = Agreed {
+        in_making: agreed.as_ref().is_some_and(|agreed| agreed.in_making),
+        ..Agreed::to(&plugin.may, files.transpose()?)
     };
-    let files = files_in(&folder, MOST_FILES, MOST_BYTES)?;
-    let fingerprint = fingerprint(&folder, &files, &manifest)?;
-    if allowed == Some(&*fingerprint) {
-        start(&command.command, &folder)?;
-        return Ok(Outcome::Started);
+    let needs_engine = needs_engine(&what);
+    if !needs_engine && agreed.as_ref().is_some_and(|agreed| agreed.covers(&now)) {
+        return Ok(Ok(Ready {
+            plugin,
+            what,
+            folder,
+            parts,
+        }));
     }
     let exact = exact(&folder);
     // A mark that can't be read may be one of the internet.
-    let is_downloaded = |file: &PathBuf| !matches!(zone_of(&exact.join(file)), Ok(None | Some(..INTERNET)));
-    Ok(Outcome::Ask(Box::new(Question {
-        is_downloaded: files.iter().any(is_downloaded),
-        is_changed: allowed.is_some(),
+    let is_downloaded = |part: &Part| !matches!(zone_of(&exact.join(&part.path)), Ok(None | Some(..INTERNET)));
+    Ok(Err(Box::new(Question {
+        is_downloaded: parts.iter().any(is_downloaded),
         plugin,
         folder,
-        fingerprint,
+        now,
+        before: agreed,
+        needs_engine,
     })))
 }
 
@@ -341,8 +529,13 @@ fn real(folder: &Path) -> io::Result<PathBuf> {
     // Windows has no such answer for a drive that its Mount Manager doesn't know of, as some RAM disks are, nor on a
     // share where a folder above this one can't be read. Its path is the one there is then.
     let real = fs::canonicalize(folder).or_else(|_| fs::metadata(folder).map(|_| folder.to_path_buf()))?;
-    // `\\?\C:\…` and `\\?\UNC\server\share\…`, which Windows PowerShell and Command Prompt don't take.
-    let mut parts = real.components();
+    Ok(common(&real))
+}
+
+/// `path` as every program takes one: Windows PowerShell and Command Prompt don't know `\\?\C:\…` and
+/// `\\?\UNC\server\share\…`.
+fn common(path: &Path) -> PathBuf {
+    let mut parts = path.components();
     let root = match parts.next() {
         Some(Component::Prefix(prefix)) => match prefix.kind() {
             Prefix::VerbatimDisk(letter) => PathBuf::from(format!("{}:", char::from(letter))),
@@ -353,11 +546,11 @@ fn real(folder: &Path) -> io::Result<PathBuf> {
                 root.push(share);
                 root.into()
             }
-            _ => return Ok(real),
+            _ => return path.to_path_buf(),
         },
-        _ => return Ok(real),
+        _ => return path.to_path_buf(),
     };
-    Ok(root.join(parts.as_path()))
+    root.join(parts.as_path())
 }
 
 /// The folder at `folder` with the `\\?\` prefix. Without it Windows takes a file called `nul` for a device.
@@ -371,8 +564,8 @@ fn exact(folder: &Path) -> PathBuf {
 /// # Errors
 ///
 /// When a folder can't be read, or there are more than `most_files` files and folders or `most_bytes` in it.
-fn files_in(folder: &Path, most_files: usize, most_bytes: u64) -> Result<Vec<PathBuf>, Error> {
-    let mut files = Vec::new();
+fn parts_in(folder: &Path, most_files: usize, most_bytes: u64) -> Result<Vec<Part>, Error> {
+    let mut parts = Vec::new();
     let mut folders = vec![PathBuf::new()];
     // Folders count too: there could be any number of empty ones.
     let (mut count, mut bytes) = (0, 0);
@@ -392,31 +585,35 @@ fn files_in(folder: &Path, most_files: usize, most_bytes: u64) -> Result<Vec<Pat
                 folders.push(path);
             } else {
                 bytes += found.len();
-                files.push(path);
+                parts.push(Part {
+                    path,
+                    size: found.len(),
+                    written: found.last_write_time(),
+                });
             }
             if count > most_files || bytes > most_bytes {
                 return Err(Error::TooMuch);
             }
         }
     }
-    files.sort_unstable();
-    Ok(files)
+    parts.sort_unstable_by(|a, b| a.path.cmp(&b.path));
+    Ok(parts)
 }
 
-/// What the plugin in the folder at `folder` is: a hash of the names and contents of all its `files`, and of
+/// What the plugin in the folder at `folder` is: a hash of the names and contents of all its `parts`, and of
 /// `manifest`, the text its commands were read from. That one is among the files as well. If it changes between the two
-/// readings, the hash is that of neither plugin, so nobody allows a line they weren't shown.
+/// readings, the hash is that of neither plugin, so nobody agrees to a line they weren't shown.
 ///
 /// # Errors
 ///
 /// When a file can't be read.
-fn fingerprint(folder: &Path, files: &[PathBuf], manifest: &str) -> Result<String, Error> {
+fn fingerprint(folder: &Path, parts: &[Part], manifest: &str) -> Result<String, Error> {
     let mut all = blake3::Hasher::new();
     all.update(blake3::hash(manifest.as_bytes()).as_bytes());
     let exact = exact(folder);
-    for file in files {
+    for Part { path: file, .. } in parts {
         let mut contents = blake3::Hasher::new();
-        open(&exact_path(&exact.join(file)))
+        open_file(&exact_path(&exact.join(file)))
             .and_then(|file| contents.update_reader(file).map(drop))
             .map_err(Error::file(folder.join(file)))?;
         let name = file.as_os_str().as_encoded_bytes();
@@ -432,8 +629,22 @@ fn fingerprint(folder: &Path, files: &[PathBuf], manifest: &str) -> Result<Strin
 mod tests {
     use super::*;
     use crate::testing::name_with;
-    use glint_model::custom::Problem;
+    use glint_model::custom;
+    use glint_model::plugins::{Part, PluginCommand, Problem};
     use glint_win::files::make_junction;
+
+    /// The command "Copy" of the plugin `id`, as [`ready`] has it.
+    ///
+    /// # Errors
+    ///
+    /// As [`ready`].
+    fn copy_of(
+        plugins: &Path,
+        id: &str,
+        agreed: Option<Agreed>,
+    ) -> Result<Result<Ready<PluginCommand>, Box<Question>>, Error> {
+        ready(plugins, id, agreed, |plugin| plugin.command("Copy").cloned(), |_| false)
+    }
 
     /// A folder for plugins, of one test's own, removed when dropped.
     struct Plugins(PathBuf);
@@ -467,16 +678,16 @@ mod tests {
         }
 
         /// The question that choosing "Copy" of the plugin `id` asks.
-        fn question(&self, id: &str, allowed: Option<&str>) -> Question {
-            match run_in(&self.0, id, "Copy", allowed, |_, _| panic!("it isn't allowed")) {
-                Ok(Outcome::Ask(question)) => *question,
+        fn question(&self, id: &str, agreed: Option<&Agreed>) -> Question {
+            match copy_of(&self.0, id, agreed.cloned()) {
+                Ok(Err(question)) => *question,
                 other => panic!("{other:?}"),
             }
         }
 
-        /// What the files of the plugin `id` are now.
-        fn fingerprint(&self, id: &str) -> String {
-            self.question(id, None).fingerprint
+        /// What somebody agrees to with the plugin `id` as it is now.
+        fn agree(&self, id: &str) -> Agreed {
+            self.question(id, None).now
         }
     }
 
@@ -526,9 +737,10 @@ mod tests {
         };
         assert_eq!(
             wrong("broken"),
-            NotRead::Fault(Fault::Command {
+            NotRead::Fault(Fault::In {
+                part: Part::Command,
                 number: 1,
-                problem: Problem::UnknownToken("nam".into())
+                problem: Problem::Command(custom::Problem::UnknownToken("nam".into()))
             })
         );
         assert_eq!(wrong("no manifest"), NotRead::NoManifest);
@@ -550,37 +762,86 @@ mod tests {
         plugins.copier("copier");
         let question = plugins.question("copier", None);
         assert_eq!(question.plugin.name, "copier");
-        assert!(!question.is_changed && !question.is_downloaded);
+        assert!(question.before.is_none() && !question.is_downloaded);
         // As every program takes it: a folder that is there, without the prefix that some don't know.
         assert!(question.folder.is_dir() && !into_text(&question.folder).starts_with(r"\\?\"));
         assert_eq!(
             fs::canonicalize(&question.folder).unwrap(),
             fs::canonicalize(plugins.0.join("copier")).unwrap()
         );
-        let mut started = Vec::new();
-        let outcome = run_in(
-            &plugins.0,
-            "copier",
-            "Copy",
-            Some(&question.fingerprint),
-            |command, plugin| {
-                started.push((command.label.clone(), plugin.to_path_buf()));
-                Ok(())
-            },
-        );
-        assert_eq!(outcome.unwrap(), Outcome::Started);
-        assert_eq!(started, [("Copy".to_owned(), question.folder)]);
+        let ready = copy_of(&plugins.0, "copier", Some(question.now)).unwrap().unwrap();
+        assert_eq!(ready.what.command.label, "Copy");
+        assert_eq!(ready.folder, question.folder);
     }
 
+    /// Its code can do what was agreed to and no more, whatever is in it.
     #[test]
-    fn why_a_command_was_not_started_is_passed_on() {
-        let plugins = Plugins::new("refused");
+    fn a_plugin_that_starts_no_programs_is_asked_about_again_only_when_it_wants_more() {
+        let plugins = Plugins::new("code");
+        let manifest = |may: &str| {
+            let command = r#"{"label": "Copy", "call": "copy"}"#;
+            let text = format!(r#"{{"main": "main.js", "may": [{may}], "commands": [{command}]}}"#);
+            plugins.file("copier/plugin.json", &text);
+        };
+        plugins.file("copier/main.js", "one");
+        manifest(r#"{"read": "chosen", "why": "To copy"}"#);
+        let first = plugins.question("copier", None);
+        assert_eq!(first.now.files, None);
+        let agreed = |now: &Agreed| copy_of(&plugins.0, "copier", Some(now.clone())).unwrap();
+        plugins.file("copier/main.js", "two, and longer");
+        let ready = agreed(&first.now).expect("it wants no more");
+        assert_eq!(ready.what.call.as_deref(), Some("copy"));
+        assert_eq!(ready.parts.len(), 2);
+        let more = r#"{"read": "chosen", "why": "To copy"}, {"write": "beside", "why": "To write the copy"}"#;
+        manifest(more);
+        let second = agreed(&first.now).expect_err("it wants more");
+        assert_eq!(second.before.as_ref(), Some(&first.now));
+        let is_new: Vec<bool> = second.plugin.may.iter().map(|one| !first.now.has(one)).collect();
+        assert_eq!(is_new, [false, true]);
+        assert!(agreed(&second.now).is_ok());
+        manifest("");
+        assert!(agreed(&second.now).is_ok(), "it wants less");
+        // From here on a file that changes may be a program that it starts.
+        let program = r#"{"commands": [{"label": "Copy", "run": "copy.exe"}]}"#;
+        plugins.file("copier/plugin.json", program);
+        assert!(agreed(&second.now).is_err());
+    }
+
+    /// Whoever agreed to it before is asked too: Glint downloads nothing by itself.
+    #[test]
+    fn a_plugin_without_what_runs_its_code_asks_for_that() {
+        let plugins = Plugins::new("engine");
         plugins.copier("copier");
-        let allowed = plugins.fingerprint("copier");
-        let refused = run_in(&plugins.0, "copier", "Copy", Some(&allowed), |_, _| {
-            Err(shell::Error::TooManyRuns)
-        });
-        assert!(matches!(refused, Err(Error::Run(shell::Error::TooManyRuns))));
+        let ask = |agreed: Option<&Agreed>, is_missing: bool| {
+            let find = |plugin: &Plugin| plugin.command("Copy").map(|_| ());
+            ready(&plugins.0, "copier", agreed.cloned(), find, |()| is_missing).unwrap()
+        };
+        let first = ask(None, true).unwrap_err();
+        assert!(first.needs_engine && !first.is_agreed());
+        let second = ask(Some(&first.now), true).unwrap_err();
+        assert!(second.needs_engine && second.is_agreed());
+        assert!(ask(Some(&first.now), false).is_ok());
+        assert!(!ask(None, false).unwrap_err().needs_engine);
+    }
+
+    /// Whoever makes it changes its files all the time, and reads the question about more all the same.
+    #[test]
+    fn a_plugin_in_the_making_stays_so_when_it_wants_more() {
+        let plugins = Plugins::new("making");
+        plugins.copier("copier");
+        let agreed = Agreed {
+            in_making: true,
+            ..plugins.agree("copier")
+        };
+        plugins.file("copier/copy.cmd", "@echo another");
+        assert!(copy_of(&plugins.0, "copier", Some(agreed.clone())).unwrap().is_ok());
+        plugins.file(
+            "copier/plugin.json",
+            r#"{"main": "a.js", "may": [{"read": "chosen", "why": "To copy"}], "commands": [{"label": "Copy", "call": "a"}]}"#,
+        );
+        let question = plugins.question("copier", Some(&agreed));
+        assert!(question.now.in_making);
+        assert!(copy_of(&plugins.0, "copier", Some(question.now)).unwrap().is_ok());
     }
 
     #[test]
@@ -588,12 +849,12 @@ mod tests {
         let plugins = Plugins::new("changes");
         plugins.copier("copier");
         plugins.file("copier/lib/part.txt", "one");
-        let allowed = plugins.fingerprint("copier");
-        assert_eq!(plugins.fingerprint("copier"), allowed, "nothing changed");
+        let allowed = plugins.agree("copier");
+        assert_eq!(plugins.agree("copier"), allowed, "nothing changed");
         let asks = |what: &str| {
             let question = plugins.question("copier", Some(&allowed));
-            assert!(question.is_changed, "{what}");
-            assert_ne!(question.fingerprint, allowed, "{what}");
+            assert_eq!(question.before.as_ref(), Some(&allowed), "{what}");
+            assert_ne!(question.now, allowed, "{what}");
         };
         plugins.file("copier/lib/part.txt", "two");
         asks("a file under it, as long as it was");
@@ -612,10 +873,10 @@ mod tests {
             plugins.0.join("copier/lib/part.txt"),
         )
         .unwrap();
-        assert_eq!(plugins.fingerprint("copier"), allowed, "all is as it was");
+        assert_eq!(plugins.agree("copier"), allowed, "all is as it was");
         // A fetch changes this, and none of the plugin.
         plugins.file("copier/.git/FETCH_HEAD", "x");
-        assert_eq!(plugins.fingerprint("copier"), allowed);
+        assert_eq!(plugins.agree("copier"), allowed);
         // Python reads these before the files they were made of.
         plugins.file("copier/__pycache__/part.pyc", "x");
         asks("what another program made");
@@ -629,7 +890,7 @@ mod tests {
                 plugins.file(&format!("{id}/{file}"), "");
             }
             let folder = plugins.0.join(id);
-            fingerprint(&folder, &files_in(&folder, 9, 9).unwrap(), manifest).unwrap()
+            fingerprint(&folder, &parts_in(&folder, 9, 9).unwrap(), manifest).unwrap()
         };
         let one = hash("one", &["b/c", "a"], "{}");
         assert_eq!(hash("two", &["a", "b/c"], "{}"), one);
@@ -649,13 +910,13 @@ mod tests {
         for file in [r"copier\notes", r"copier\notes.", r"copier\lib.\part ", r"copier\nul"] {
             write(file, "one");
         }
-        let allowed = plugins.fingerprint("copier");
+        let allowed = plugins.agree("copier");
         for file in [r"copier\notes.", r"copier\lib.\part ", r"copier\nul"] {
             write(file, "two");
-            assert_ne!(plugins.fingerprint("copier"), allowed, "{file}");
+            assert_ne!(plugins.agree("copier"), allowed, "{file}");
             write(file, "one");
         }
-        assert_eq!(plugins.fingerprint("copier"), allowed);
+        assert_eq!(plugins.agree("copier"), allowed);
     }
 
     /// Whoever writes a plugin can leave it where they write it.
@@ -671,12 +932,14 @@ mod tests {
         assert_eq!(place(&allowed.folder), place(&written));
         assert_ne!(allowed.folder, plugins.0.join("copier"), "it runs where its files are");
         elsewhere.file("written/copy.cmd", "@del %1");
-        let changed = plugins.question("copier", Some(&allowed.fingerprint));
-        assert!(changed.is_changed);
+        assert_ne!(plugins.agree("copier"), allowed.now);
         fs::remove_dir_all(&written).unwrap();
         let gone = Found {
             id: "copier".into(),
             plugin: Err(NotRead::NoManifest),
+            origin: Origin::Folder,
+            taken_back: None,
+            is_on: true,
         };
         assert_eq!(plugins.list(), [gone], "it is still listed");
     }
@@ -697,10 +960,7 @@ mod tests {
         mark(r"copier\copy.cmd", 3);
         let downloaded = plugins.question("copier", None);
         assert!(downloaded.is_downloaded);
-        assert_eq!(
-            downloaded.fingerprint, local.fingerprint,
-            "a mark is no part of the file"
-        );
+        assert_eq!(downloaded.now, local.now, "a mark is no part of the file");
         mark(r"copier\copy.cmd", 1);
         // Windows drops the dot of the path as it stands, and finds no such file.
         fs::create_dir(exact.join(r"copier\lib.")).unwrap();
@@ -712,14 +972,18 @@ mod tests {
     fn a_plugin_that_changed_since_the_menu_was_made_says_so() {
         let plugins = Plugins::new("gone");
         plugins.copier("copier");
-        let allowed = plugins.fingerprint("copier");
-        let run = |id: &str, label: &str| {
-            run_in(&plugins.0, id, label, Some(&allowed), |_, _| panic!("it can't run")).unwrap_err()
-        };
-        assert!(matches!(run("copier", "Move"), Error::NoCommand));
-        assert!(matches!(run("gone", "Copy"), Error::File { error, .. } if error.kind() == io::ErrorKind::NotFound));
+        let allowed = plugins.agree("copier");
+        let find = |plugin: &Plugin| plugin.command("Move").cloned();
+        let none = ready(&plugins.0, "copier", Some(allowed.clone()), find, |_| false);
+        assert!(matches!(none, Err(Error::NoCommand)));
+        let run = |id: &str| copy_of(&plugins.0, id, Some(allowed.clone())).unwrap_err();
+        assert!(matches!(run("gone"), Error::Gone));
+        market::switch(&plugins.0, "copier", false).unwrap();
+        assert!(matches!(run("copier"), Error::Off));
+        market::switch(&plugins.0, "copier", true).unwrap();
+        assert!(copy_of(&plugins.0, "copier", Some(allowed.clone())).unwrap().is_ok());
         plugins.file("copier/plugin.json", "{");
-        assert!(matches!(run("copier", "Copy"), Error::NotRead));
+        assert!(matches!(run("copier"), Error::NotRead));
     }
 
     #[test]
@@ -728,7 +992,7 @@ mod tests {
         for file in ["a", "lib/b", "lib/c"] {
             plugins.file(&format!("copier/{file}"), "1234");
         }
-        let files = |most_files, most_bytes| files_in(&plugins.0.join("copier"), most_files, most_bytes);
+        let files = |most_files, most_bytes| parts_in(&plugins.0.join("copier"), most_files, most_bytes);
         // The folder counts, and has no bytes of its own.
         assert_eq!(files(4, 12).unwrap().len(), 3);
         assert!(matches!(files(3, 12), Err(Error::TooMuch)));
@@ -742,7 +1006,7 @@ mod tests {
     /// A link can lead to one, and to a pipe where nobody ever says anything.
     #[test]
     fn a_device_is_not_read() {
-        let refused = open(Path::new("NUL")).unwrap_err();
+        let refused = open_file(Path::new("NUL")).unwrap_err();
         assert_eq!(refused.raw_os_error(), Some(ERROR_CANT_ACCESS_FILE.0.cast_signed()));
     }
 }

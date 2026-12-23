@@ -9,7 +9,8 @@ name: CI
 #   imports   a release build, then the check that it imports only what Windows 10 1809 has
 #   docs      cargo doc with warnings denied, for every crate
 #   deny      cargo-deny (advisories, licenses, sources) and the third-party notices
-#   scripts   the tests of the scripts in scripts/ (signing, the Microsoft Store, translations, benchmarks)
+#   scripts   the tests of the scripts in scripts/ (signing, the Microsoft Store, translations, benchmarks), and of the
+#             module that plugins are written with
 #   msrv      cargo check with the Rust version in Cargo.toml's rust-version
 #
 # release.yml makes no release of a commit until this has passed on it.
@@ -93,6 +94,18 @@ jobs:
 
       - name: Tests (glint-model, glint-query, glint-num, glint-win, glint-core, glint-index)
         run: cargo test -p glint-model -p glint-query -p glint-num -p glint-win -p glint-core -p glint-index --locked --no-fail-fast
+
+      # Glint gets the same version for its plugins: ENGINE in crates/glint-core/src/tools.rs.
+      - name: Setup Deno
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: "2.9.10"
+
+      - name: Plugins in the program that runs them
+        shell: pwsh
+        run: |
+          $env:GLINT_PLUGIN_ENGINE = (Get-Command deno).Source
+          cargo test -p glint-core --lib --locked -- --ignored plugins::check plugins::make plugins::running::tests::deno
 
   ui-tests:
     name: window tests
@@ -253,6 +266,14 @@ jobs:
 
       - name: The benchmark report
         run: npm run test:bench
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: "2.9.10"
+
+      - name: The module of plugins
+        run: npm run test:plugins
 
   msrv-version:
     name: read rust-version

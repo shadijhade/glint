@@ -1,0 +1,312 @@
+import {
+    app,
+    Exited,
+    fetch,
+    find,
+    folders,
+    format,
+    itemAt,
+    itemsAt,
+    pictureOf,
+    plan,
+    plugin,
+    Refused,
+    run,
+    secrets,
+    servers,
+    store,
+    ui,
+    words,
+} from "glint";
+import type { Item, Marks, Pixels, Value } from "glint";
+import { startGlint } from "glint/test";
+
+const say = words({
+    en: { "{n} files": { one: "{n} file", other: "{n} files" } },
+    ar: { "{n} files": { zero: "0", one: "1", two: "2", few: "{n}", many: "{n}", other: "{n}" }, Write: "x" },
+    // @ts-expect-error: there has to be a form for the rest
+    de: { "{n} files": { one: "{n} Datei" } },
+});
+
+interface Found {
+    name: string;
+    size: number;
+    item: Item;
+}
+
+export default plugin({
+    commands: {
+        async first({ items, signal, show, progress, notify, open, copy, close }) {
+            const [first] = items;
+            if (!first) return;
+            const bytes: Uint8Array = await first.bytes(0, 100);
+            const head = new DataView((await first.bytes()).buffer);
+            for await (const part of first.stream()) bytes.set(part);
+            for await (const line of first.lines()) await progress(line.length);
+            for await (const part of first.texts("windows-1252")) await progress(part.length);
+            for await (const item of first.walk({
+                missed: (folder, error) => notify(`${folder.name}: ${error.message}`),
+            })) {
+                signal.throwIfAborted();
+                await progress(1, 2, item.name);
+            }
+            await progress("Reading");
+            const found: Found[] = items.map((item) => ({ name: item.name, size: item.size, item }));
+            let quality = 80;
+            let kind = "png";
+            show(() =>
+                ui.page(
+                    say("{n} files", { n: items.length }),
+                    "A text",
+                    found.length > 1 && ui.note("Several", "warn"),
+                    ui.text`**${first.name}** of ${items.length}`,
+                    ui.facts({ Pages: head.getUint32(28), Changed: first.modified, Size: { size: first.size } }),
+                    ui.facts([
+                        ["Name", first],
+                        ["Long", { duration: 90 }],
+                    ]),
+                    ui.table(
+                        ["Name", { title: "Size", kind: "size" }],
+                        [
+                            ["a", 1],
+                            ["b", 2],
+                        ],
+                    ),
+                    ui.table(
+                        [
+                            { title: "Name", value: "name" },
+                            { title: "Size", value: (row) => ({ size: row.size }) },
+                        ],
+                        found,
+                        {
+                            pick: "many",
+                            open: (row, { picked }) => open(row.item, { with: "code", args: ["--line", 5] }),
+                        },
+                    ),
+                    ui.table([{ title: "Name", value: "name" }], new Set(items)),
+                    ui.picture(bytes, "A picture", {
+                        drag: (across, down, { signal }) => void (quality += signal.aborted ? 0 : across + down),
+                        zoom: (times) => void (quality *= times),
+                    }),
+                    ui.picture({ data: new Uint8ClampedArray(4), width: 1, height: 1 }),
+                    ui.picture(({ isMoving }) => (isMoving ? bytes : pictureOf(bytes).fit(8)), "Either"),
+                    ui.progress(1, 2),
+                    ui.progress("Reading"),
+                    ui.columns("a", [ui.note("b"), "c"]),
+                    ui.slider("Quality", quality, { min: 1, max: 100, unit: "%", change: (to) => void (quality = to) }),
+                    ui.choice("Kind", kind, ["png", { value: "jpeg", label: "JPEG" }], {
+                        change: (to) => void (kind = to),
+                    }),
+                    ui.choice("Width", 640, [320, 640]),
+                    ui.number("Width", null, { unit: "px", change: (to) => void (quality = to ?? 0) }),
+                    ui.input("Name", "a", { lines: 3, hint: "Of the file" }),
+                    ui.switch("Smaller only", true),
+                    [
+                        ui.button("Write", async ({ fields }) => copy(fields.Name), { main: true, closes: true }),
+                        ui.button("Close"),
+                    ],
+                ),
+            );
+            await first.beside("a.txt").write("text", { over: true });
+            await first.inside("b").makeFolder();
+            const { readable, writable } = new CompressionStream("gzip");
+            first.stream().pipeTo(writable);
+            await first.beside("a.gz").write(readable);
+            await first.replace([new Uint8Array(2), "text"]);
+            await first.replace(new Blob(["a"]));
+            close();
+        },
+        second: () => "Only a text",
+        third: async ({ items }) => items.length > 0 && ui.note("Something"),
+        fourth: () => () => ui.page("Title", "x"),
+        // @ts-expect-error: a number is no text
+        fifth: () => 5,
+        // @ts-expect-error: a page stands alone
+        sixth: () => [ui.page("a"), "b"],
+        seventh: () => {
+            // @ts-expect-error: there is no such key in a row
+            ui.table([{ title: "Name", value: "nome" }], [{ name: "a" }]);
+            // @ts-expect-error: there is no such tone
+            ui.note("a", "loud");
+            // @ts-expect-error: blocks are made by `ui`
+            const block: import("glint").Block = { note: "a" };
+            return block;
+        },
+        async eighth({ items: [folder], show }) {
+            const { stdout } = await tried(folder!);
+            const picked = await folders.pick("Where to?");
+            const copies: Item[] = [];
+            for await (const item of find(folder!, { names: ["*.png"], types: ["jpg"], skip: ["node_modules"] }))
+                copies.push(item);
+            const done = await plan(
+                "Tidy up",
+                copies.map((item) => ({ recycle: item, why: "It is there twice" })),
+            );
+            await plan(
+                "Sort them",
+                copies.map((item) => ({ move: item, to: folder!.inside("2026\\05") })),
+            );
+            const first: string | undefined = done[0]?.why;
+            // @ts-expect-error: nothing is deleted for good
+            await plan("Tidy up", [{ delete: folder! }]);
+            const { size, files } = await folder!.total();
+            show([
+                ui.table(
+                    ["Name", "State"],
+                    copies.map((item): Value[] => [item, { chip: "new", tone: "good" }]),
+                    {
+                        picked: [],
+                        group: ([, state]) => String(state),
+                        total: files,
+                    },
+                ),
+                ui.table([{ title: "Name", value: (item) => item }], copies, {
+                    picked: copies.slice(1),
+                    pick: "many",
+                    change: (items, { picked }) => void (copies.length = items.length + picked.length),
+                }),
+                ui.code("-a", "diff"),
+                ui.tiles(copies, {
+                    picture: (item) => item.picture().fit(200),
+                    title: (item) => item.stem,
+                    detail: (item) => format.size(item.size),
+                    pick: "many",
+                    order: (items) => void copies.splice(0, copies.length, ...items),
+                    open: (item) => ui.picture(item),
+                }),
+                ui.bars(
+                    [
+                        ["Pictures", { size }],
+                        ["Files", files],
+                    ],
+                    { most: 10 },
+                ),
+                ui.compare(
+                    copies[0]!,
+                    copies[0]!.picture({ page: 2 }).turn(90).put(new Uint8Array(4), 0, 0, 50),
+                    "A cat",
+                ),
+                ui.secret("Password", "", { change: (to) => secrets.set("password", to) }),
+                stdout + (first ?? "") + (picked?.parent ?? ""),
+            ]);
+        },
+    },
+    previews: {
+        // @ts-expect-error: a preview is of one file, and can't close itself
+        wrong: ({ items }) => items.length > 0 && "x",
+        show: async ({ item, signal }) => (signal.aborted ? "" : ui.picture(item, item.name)),
+    },
+    places: { mine: ({ show, close }) => show(() => ui.button("Close", close)) },
+    columns: {
+        lines: async (item, { signal }) => (signal.aborted ? null : (await item.text()).split("\n").length),
+        hash: (item) => item.hash(0, 4096),
+        // @ts-expect-error: a list is no value
+        wrong: () => ["a"],
+    },
+    marks: {
+        state: async (folder): Promise<Marks> => ({
+            ".": { text: "main", tone: "info", tip: folder.path },
+            "a.txt": "new",
+        }),
+    },
+    search: {
+        projects: async (text) => [
+            { title: text, open: "C:\\a" },
+            { title: "b", detail: "C:\\b", open: (await itemAt("C:\\b"))! },
+        ],
+    },
+});
+
+async function tried(folder: Item) {
+    const lines: string[] = [];
+    for await (const line of run("git", ["log", "-n", 5], { in: folder }).lines()) lines.push(line);
+    try {
+        const { code, text, bytes } = await run("ffmpeg", [], {
+            input: folder.stream(),
+            env: { A: "b" },
+            codes: [0, 1],
+        });
+        const read: Uint8Array = bytes;
+        lines.push(text, String(code), String(read.length));
+    } catch (error) {
+        if (!(error instanceof Exited) || error.code !== 1) throw error;
+        lines.push(error.errors);
+    }
+    const answer: Response = await fetch("https://api.example.com/a", { method: "PUT", body: folder.stream() });
+    if (await servers.add("https://files.example.com")) lines.push(...(await servers.all()), await answer.text());
+    const token: string | null = await secrets.get("token");
+    const pixels: Pixels = await folder
+        .picture({ at: 2.5 })
+        .crop(0, 0, 10, 10)
+        .adjust({ contrast: 5 })
+        .sharpen()
+        .pixels();
+    const { width, pages } = await pictureOf(pixels).on(200, 200, "#ffffff").flip("sideways").size();
+    lines.push(`${pages} pages`);
+    await folder.inside("a.jpg").write(await pictureOf(folder).resize(width, 5).encode("jpeg", { quality: 80 }));
+    await folder.beside("a.mp3").write((path) => run("ffmpeg", ["-i", folder.path, path]), { over: true });
+    // @ts-expect-error: Glint doesn't write it
+    await pictureOf(folder).encode("webp");
+    return { stdout: lines.join() + (token ?? "") };
+}
+
+const value: Value = 5n;
+await store.set("a", { value: String(value) });
+const kept = await store.get("a");
+const there = await itemAt("C:\\a");
+const beside: Item | null = await itemAt(there!.beside("b"));
+if (there === null) throw new Refused(kept.value);
+for (const item of await itemsAt("%APPDATA%/a.json")) console.log(`${item}`, (await item.json()).name);
+console.log(format.number(1.5, 1), format.size(1), format.date(there.modified), format.duration(5), app.language);
+console.log(format.date(new Date(), { time: false }), format.date(new Date(), { seconds: true }));
+// @ts-expect-error: Glint says it
+app.language = "de";
+
+const glint = await startGlint({
+    plugin: plugin({}),
+    manifest: { commands: [{ label: "Show" }], may: [{ read: "chosen", why: "To show it" }] },
+    files: { "C:\\a.txt": "text", "C:\\b\\": null, "C:\\c.bin": { data: new Uint8Array(3), modified: new Date() } },
+});
+const page = await glint.run("Show", "C:\\a.txt");
+await page.press("Write");
+await page.fill("Name", "b");
+await page.tick(0, 1);
+await page.untick(1);
+console.log(page.rows[0]?.[0], page.facts.Pages, glint.text("C:\\a.txt"), glint.stored.get("a"));
+
+const more = await startGlint({
+    plugin: plugin({}),
+    manifest: {
+        columns: [{ label: "Lines", call: "lines", types: ["txt"] }],
+        marks: [{ call: "state" }],
+        search: [{ call: "projects" }],
+    },
+    files: { "C:\\a.jpg": { width: 400, height: 300 } },
+    secrets: { token: "t" },
+    picked: ["C:\\Work"],
+    picks: ["C:\\Other", null],
+    encodes: ({ as, width, height }) => `${as}: ${width} × ${height}`,
+    partSize: 3,
+    servers: ["https://a.example"],
+    agrees: ({ steps, address }) => (steps ? steps.length < 5 : address !== "http://bad.example/"),
+    programs: {
+        git: (args, { folder }) => `${folder} ${args.join(" ")}`,
+        ffmpeg: async (args, { read, write }) => {
+            write(args.at(-1)!, read(args[1]!));
+            return { errors: "no", code: 1 };
+        },
+    },
+    network: async (request) => Response.json(await request.json(), { status: 201 }),
+});
+const same: boolean = (await more.item("C:\\a.jpg").text()).length === more.reads["C:\\a.jpg"];
+const [found] = await more.search("a");
+const looked = await more.preview("Show", "C:\\a.jpg");
+await looked.order(1, 0);
+await (await more.place("Mine")).open(0);
+console.log(
+    found?.open,
+    (await more.columns("C:\\a.jpg")).Lines,
+    (await more.marks("C:\\"))["."]?.tone,
+    more.plans[0]?.title,
+);
+console.log(looked.ticked, looked.tiles[0]?.title, more.servers, more.secrets.get("token"), same);

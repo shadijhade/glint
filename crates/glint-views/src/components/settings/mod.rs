@@ -12,7 +12,7 @@
 mod appearance;
 mod backend;
 mod cleanup;
-mod custom_menu;
+pub(crate) mod custom_menu;
 mod file_dialogs;
 mod files;
 mod frame;
@@ -152,7 +152,6 @@ pub struct SettingsView {
     pub(crate) quick_renames: Entity<pattern::PatternEditor>,
     pub(crate) quick_folders: Entity<pattern::PatternEditor>,
     pub(crate) custom_menu: Entity<custom_menu::CommandRows>,
-    pub(crate) plugins: Entity<plugins::PluginRows>,
     pub(crate) text: Entity<text::TextPanel>,
     /// The sections about Glint's look that were on screen, by their names.
     knobs: HashMap<&'static str, Entity<Knobs>>,
@@ -314,7 +313,6 @@ impl SettingsView {
         widgets::mark(None);
 
         let page = section.and_then(Page::of_section).unwrap_or(Page::Overview);
-        let plugins = cx.new(|cx| plugins::PluginRows::new(backend.clone(), window, cx));
         let mut this = Self {
             backend,
             scroll: scroll.clone(),
@@ -337,7 +335,6 @@ impl SettingsView {
             quick_renames,
             quick_folders,
             custom_menu: cx.new(|cx| custom_menu::CommandRows::new(scroll, window, cx)),
-            plugins,
             text,
             knobs: HashMap::new(),
             themes,

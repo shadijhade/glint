@@ -132,6 +132,12 @@ pub fn close(view: EntityId, window: &mut Window, cx: &mut App) {
     }
 }
 
+/// Whether the dialog of `view` is open and no other lies over it.
+fn is_newest(view: EntityId, window: &mut Window, cx: &mut App) -> bool {
+    let layer = cx.default_global::<Layers>().0.get(&view).copied();
+    layer.is_some() && window.newest_dialog(cx) == layer
+}
+
 /// Marks that what the window is told to do just now came from a dialog that was over it.
 struct HandedOver;
 
@@ -197,7 +203,7 @@ pub fn show<V: Render>(window: &mut Window, cx: &mut App, title: SharedString, w
 /// [`show`] for a view that is the whole dialog, from edge to edge, and says itself what it is: Settings, whose list of
 /// pages goes up to the dialog's corners. The dialog's close button lies over its top end corner.
 pub fn show_whole<V: Render>(window: &mut Window, cx: &mut App, width: Pixels, view: Entity<V>) {
-    show_with(window, cx, None, width, view, |_| false, None);
+    show_with(window, cx, view, Around::view_alone(width));
 }
 
 /// [`show`] for a dialog about one item of the pane the keyboard is in: it opens out of that item's row or tile
@@ -210,7 +216,9 @@ pub fn show_out_of<V: Render>(
     view: Entity<V>,
     path: String,
 ) {
-    show_with(window, cx, Some(title), width, view, |_| false, Some(path));
+    let mut around = Around::titled(title, width, |_| false);
+    around.opens_from = Some(path);
+    show_with(window, cx, view, around);
 }
 
 /// [`show`] for a dialog that can't be left while `busy` says so (a run under way): Escape, the close button and
@@ -223,20 +231,71 @@ pub fn show_unless<V: Render>(
     view: Entity<V>,
     busy: impl Fn(&App) -> bool + 'static,
 ) {
-    show_with(window, cx, Some(title), width, view, busy, None);
+    show_with(window, cx, view, Around::titled(title, width, busy));
 }
 
-/// What the others share: `from` is the item the dialog opens out of, if any. With no `title` the view is the whole dialog.
-fn show_with<V: Render>(
-    window: &mut Window,
-    cx: &mut App,
-    title: Option<SharedString>,
-    width: Pixels,
-    view: Entity<V>,
-    busy: impl Fn(&App) -> bool + 'static,
-    from: Option<String>,
-) {
-    let busy = std::rc::Rc::new(busy);
+/// A view whose dialog changes with it.
+pub trait Live: Render {
+    /// What stands at the dialog's top.
+    fn head(&self, cx: &App) -> AnyElement;
+
+    /// How wide the dialog is.
+    fn width(&self, cx: &App) -> Pixels;
+
+    /// Escape, the close button or a press beside the dialog. Whether it closes.
+    fn leave(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool;
+}
+
+/// [`show`] for a view whose title and width aren't the same for as long as it is open, or that has something to do
+/// before it closes.
+pub fn show_live<V: Live>(window: &mut Window, cx: &mut App, view: Entity<V>) {
+    let (head, width, left) = (view.clone(), view.clone(), view.clone());
+    let around = Around {
+        title: Some(Box::new(move |cx| head.read(cx).head(cx))),
+        width: Box::new(move |cx| width.read(cx).width(cx)),
+        leave: std::rc::Rc::new(move |window, cx| left.update(cx, |view, cx| view.leave(window, cx))),
+        opens_from: None,
+    };
+    show_with(window, cx, view, around);
+}
+
+/// Something about a dialog that can be another at each frame.
+type Now<T> = Box<dyn Fn(&App) -> T>;
+
+/// What a person's wish to leave a dialog comes to. Whether it closes.
+type Leaving = std::rc::Rc<dyn Fn(&mut Window, &mut App) -> bool>;
+
+/// What a dialog is beside its view. It is asked for at each frame, as the dialog is made anew then.
+struct Around {
+    /// What stands at its top. Without it the view is the whole dialog, from edge to edge.
+    title: Option<Now<AnyElement>>,
+    width: Now<Pixels>,
+    leave: Leaving,
+    /// The path of the item it opens out of.
+    opens_from: Option<String>,
+}
+
+impl Around {
+    fn titled(title: SharedString, width: Pixels, busy: impl Fn(&App) -> bool + 'static) -> Self {
+        Self {
+            title: Some(Box::new(move |_| title.clone().into_any_element())),
+            leave: std::rc::Rc::new(move |_, cx| !busy(cx)),
+            ..Self::view_alone(width)
+        }
+    }
+
+    fn view_alone(width: Pixels) -> Self {
+        Self {
+            title: None,
+            width: Box::new(move |_| width),
+            leave: std::rc::Rc::new(|_, _| true),
+            opens_from: None,
+        }
+    }
+}
+
+/// What the others share.
+fn show_with<V: Render>(window: &mut Window, cx: &mut App, view: Entity<V>, around: Around) {
     let id = view.entity_id();
     // The entries go with the view, so a closed dialog leaves nothing behind.
     cx.observe_release(&view, move |_, cx| {
@@ -246,7 +305,7 @@ fn show_with<V: Render>(
     .detach();
     window.open_dialog(cx, move |dialog, window, cx| {
         // Out of the row or tile of the item it is about, when that is on screen.
-        let spot = from.as_deref().and_then(|path| {
+        let spot = around.opens_from.as_deref().and_then(|path| {
             let explorer = crate::explorer::try_explorer(cx)?;
             let pane = explorer.read(cx).active_pane();
             crate::stage::spot_of(pane, Path::new(path), window, cx)
@@ -258,17 +317,15 @@ fn show_with<V: Render>(
         // Enter in a text box belongs to the box (the dialog listens to its PressEnter), and on a button to the
         // button; anywhere else in the dialog it is the main button. Returning false keeps the dialog open: the main
         // action closes it itself.
-        let dialog = match title.clone() {
-            Some(title) => dialog.title(title),
+        let dialog = match &around.title {
+            Some(title) => dialog.title(title(cx)),
             None => dialog.p_0(),
         };
+        let leave = around.leave.clone();
         dialog
             .right_to_left(i18n::is_rtl())
-            .w(width)
-            .on_cancel({
-                let busy = busy.clone();
-                move |_, _, cx| !busy(cx)
-            })
+            .w((around.width)(cx))
+            .on_cancel(move |_, window, cx| leave(window, cx))
             .on_ok(move |_, window, cx| {
                 // The key goes on to the button the keyboard is on, and also where there is no main action.
                 if !typing(window) && (on_a_button(window) || !run_main(id, window, cx)) {

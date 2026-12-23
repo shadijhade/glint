@@ -58,6 +58,7 @@ use crate::entries::Sort;
 use crate::file_dialog::DialogMemory;
 use crate::groups::GroupBy;
 use crate::location::Location;
+use crate::plugins::Agreed;
 use crate::rank::{Visit, frecency};
 use crate::sidebar::SidebarSection;
 
@@ -158,11 +159,11 @@ pub struct AppState {
     /// Where the dialogs that Glint answered for other programs were used. Not written before one was.
     #[serde(skip_serializing_if = "is_untouched")]
     pub file_dialogs: DialogMemory,
-    /// The plugins that the person allowed to run, by the names of their folders, each with the fingerprint that its
-    /// files had (`glint_core::plugins`). A settings file never holds them: one from somebody else would allow what this
-    /// person was never asked about. Not written while empty.
+    /// The plugins that the person allowed to run, by the names of their folders, each with what they agreed to
+    /// (`glint_core::plugins`). A settings file never holds them: one from somebody else would allow what this person was
+    /// never asked about. Not written while empty.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub allowed_plugins: BTreeMap<String, String>,
+    pub allowed_plugins: BTreeMap<String, Agreed>,
     /// The themes that are favorites, and those worn lately. Not written before there is one.
     #[serde(skip_serializing_if = "is_untouched")]
     pub theme_memory: ThemeMemory,

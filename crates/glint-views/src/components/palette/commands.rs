@@ -10,6 +10,7 @@ use crate::actions::{self, Binding};
 use crate::components::menus::{MenuEvent, key_text};
 use crate::explorer::{Drive, KnownId, TabId, UndoWhat};
 use crate::kit::prelude::*;
+use crate::plugins::Opens;
 use crate::{i18n, t};
 use glint_core::openers::Opener;
 use glint_model::custom::CustomCommand;
@@ -29,6 +30,7 @@ use groups::{
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 /// How many folders the list shows before anything is typed.
 pub const FOLDERS_WHEN_EMPTY: usize = 6;
@@ -138,6 +140,27 @@ pub enum Run {
     Properties(PathBuf),
     /// These text files rewritten as UTF-8, each read as detected, the originals recycled.
     ToUtf8(Vec<String>),
+    /// This file, as a double click opens it.
+    Open(PathBuf),
+    /// Something that a plugin found, which its code shows a page about.
+    Function {
+        /// The plugin.
+        plugin: Box<Plugin>,
+        /// What it is called.
+        title: SharedString,
+        /// What the code does.
+        function: Arc<dyn Opens>,
+    },
+    /// The keyword of a plugin's search goes into the box, and the palette stays. Before the person agreed to the plugin,
+    /// they are asked.
+    Keyword {
+        /// The plugin's id.
+        plugin: String,
+        /// What it is called.
+        title: SharedString,
+        /// The keyword.
+        keyword: String,
+    },
 }
 
 /// One line of the list.
@@ -162,12 +185,20 @@ pub struct Command {
     pub weight: f64,
     /// Listed only once something's typed: one of a set (each tile size), which would crowd the full list.
     pub search_only: bool,
+    /// The words that a plugin found it for, where the text in the box has more.
+    pub found_for: Option<SharedString>,
     /// What choosing it does.
     pub run: Run,
 }
 
 impl Command {
-    fn new(id: impl Into<String>, label: impl Into<SharedString>, icon: IconName, kind: Kind, run: Run) -> Self {
+    pub(super) fn new(
+        id: impl Into<String>,
+        label: impl Into<SharedString>,
+        icon: IconName,
+        kind: Kind,
+        run: Run,
+    ) -> Self {
         Command {
             id: id.into(),
             label: label.into(),
@@ -178,6 +209,7 @@ impl Command {
             kind,
             weight: 0.,
             search_only: false,
+            found_for: None,
             run,
         }
     }
@@ -402,10 +434,22 @@ pub struct Inputs {
     pub new_kinds: Vec<(String, String)>,
     /// The commands the person added to the right-click menus.
     pub custom: Vec<CustomCommand>,
-    /// The plugins that can be used (read in the background).
-    pub plugins: Vec<Plugin>,
+    /// The plugins that can be used.
+    pub plugins: Arc<[Plugin]>,
+    /// What lies around what their commands would run on.
+    pub around: Around,
     /// The window answers a program's dialog.
     pub in_dialog: bool,
+}
+
+/// What lies around the selected items and around the folder shown, of the names that some commands of plugins are only for
+/// (`crate::plugins::look_around`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Around {
+    /// Around all of the selected items.
+    pub chosen: HashSet<String>,
+    /// Around the folder shown.
+    pub folder: HashSet<String>,
 }
 
 /// The archive file a tab is at the top of.

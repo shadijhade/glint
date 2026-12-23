@@ -35,8 +35,8 @@ msgid "Nothing was made"
 msgstr "Ничего не создано"
 
 #: crates/glint-core/src/actions.rs crates/glint-core/src/media_tools.rs
-#: crates/glint-core/src/openers.rs crates/glint-core/src/shell/error.rs
-#: crates/glint-core/src/text_search.rs
+#: crates/glint-core/src/openers.rs crates/glint-core/src/plugins.rs
+#: crates/glint-core/src/shell/error.rs crates/glint-core/src/text_search.rs
 msgid "Couldn't start {name}: {error}"
 msgstr "Не удалось запустить {name}: {error}"
 
@@ -1269,6 +1269,7 @@ msgstr "{mm} мм ({full} мм в полнокадровом эквивален�
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/theme_gallery/room.rs
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
+#: crates/glint-views/src/dialogs/plugin/market/large.rs
 msgid "{n} of {total}"
 msgstr "{n} из {total}"
 
@@ -1366,7 +1367,7 @@ msgstr ""
 "В Windows не установлен язык OCR: Параметры → Время и язык → Язык и регион "
 "добавляют его вместе с языком"
 
-#: crates/glint-core/src/ocr.rs
+#: crates/glint-core/src/ocr.rs crates/glint-core/src/plugins/pictures.rs
 msgid "Windows couldn't read this picture: {error}"
 msgstr "Windows не смогла прочесть этот снимок: {error}"
 
@@ -1377,6 +1378,136 @@ msgstr "Glint не знает эту программу."
 #: crates/glint-core/src/openers.rs
 msgid "{name} isn't installed anymore."
 msgstr "{name} больше не установлен."
+
+#: crates/glint-core/src/plugins/market.rs crates/glint-ui/src/updater/words.rs
+msgid "Couldn't reach the server. Are you online?"
+msgstr "Не удалось связаться с сервером. Вы в сети?"
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The plugin marketplace answered with an error: {error}"
+msgstr "Магазин плагинов ответил ошибкой: {error}"
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The plugin marketplace's list can't be read."
+msgstr "Не удалось прочесть список магазина плагинов."
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The plugin marketplace needs a newer version of Glint."
+msgstr "Магазину плагинов нужна более новая версия Glint."
+
+#: crates/glint-core/src/plugins/market.rs
+msgid ""
+"What was downloaded isn't what the plugin marketplace lists, so it was "
+"thrown away."
+msgstr ""
+"Загружено не то, что указано в магазине плагинов, поэтому загрузка отброшена."
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The plugin is larger than plugins can be."
+msgstr "Плагин больше допустимого размера."
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The plugin can't be unpacked because of “{name}” in it."
+msgstr "Не удалось распаковать плагин из-за «{name}» в нём."
+
+#: crates/glint-core/src/plugins/market.rs crates/glint-core/src/plugins.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "There is a folder called “{name}” among your plugins already."
+msgstr "Среди ваших плагинов уже есть папка «{name}»."
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The files of this plugin were changed since it was installed."
+msgstr "Файлы этого плагина изменены после установки."
+
+#: crates/glint-core/src/plugins/market.rs crates/glint-core/src/tools.rs
+msgid "The copy there now is in use, so it can't be replaced yet ({error})"
+msgstr ""
+"Копия там сейчас используется, поэтому её пока нельзя заменить ({error})"
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "{host} can't be reached: {error}"
+msgstr "Не удалось связаться с {host}: {error}"
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "The connection to {host} broke off: {error}"
+msgstr "Соединение с {host} прервалось: {error}"
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "There is no https at this address."
+msgstr "По этому адресу нет https."
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "A firewall doesn't let Glint through."
+msgstr "Брандмауэр не пропускает Glint."
+
+#: crates/glint-core/src/plugins/net.rs
+msgid ""
+"Windows doesn't know who issued its certificate. If the server is yours, "
+"install its certificate in Windows."
+msgstr ""
+"Windows не знает, кто выдал его сертификат. Если сервер ваш, установите его "
+"сертификат в Windows."
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "Its certificate has expired."
+msgstr "Срок действия его сертификата истёк."
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "Its certificate is for another address."
+msgstr "Его сертификат выдан для другого адреса."
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "Its certificate isn't valid."
+msgstr "Его сертификат недействителен."
+
+#: crates/glint-core/src/plugins/pictures/source.rs
+msgid "There is no picture of “{name}”."
+msgstr "Для «{name}» нет изображения."
+
+#: crates/glint-core/src/plugins/pictures/written.rs
+msgid "Windows couldn't save the picture as {type}: {error}"
+msgstr "Windows не смогла сохранить изображение как {type}: {error}"
+
+#: crates/glint-core/src/plugins/pictures.rs
+msgid "The picture is too large."
+msgstr "Изображение слишком большое."
+
+#: crates/glint-core/src/plugins/plans/doing.rs
+#: crates/glint-core/src/shell/error.rs
+msgid "It isn't there anymore."
+msgstr "Его там больше нет."
+
+#: crates/glint-core/src/plugins/plans/doing.rs crates/glint-core/src/queue.rs
+msgid "“{path}” can't go into itself"
+msgstr "«{path}» нельзя поместить в себя"
+
+#: crates/glint-core/src/plugins/programs.rs
+msgid "{name} isn't on this PC."
+msgstr "{name} нет на этом компьютере."
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "There is a fault in the plugin: {error}"
+msgstr "В плагине ошибка: {error}"
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "There is a fault in the plugin, in {file}, line {line}: {error}"
+msgstr "В плагине ошибка, файл {file}, строка {line}: {error}"
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "The plugin took too long to start."
+msgstr "Плагин слишком долго запускался."
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "The plugin took too long to answer."
+msgstr "Плагин слишком долго не отвечал."
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "The plugin stopped working."
+msgstr "Плагин перестал работать."
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "The plugin ran out of memory."
+msgstr "Плагину не хватило памяти."
 
 #: crates/glint-core/src/plugins.rs
 msgid "Plugins don't run while Glint runs as administrator."
@@ -1395,12 +1526,49 @@ msgid "The plugin doesn't have this command anymore."
 msgstr "У плагина больше нет этой команды."
 
 #: crates/glint-core/src/plugins.rs
+msgid "The plugin isn't here anymore."
+msgstr "Этого плагина здесь больше нет."
+
+#: crates/glint-core/src/plugins.rs
+msgid "The plugin is switched off."
+msgstr "Плагин отключён."
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"This plugin was taken out of the marketplace, so it doesn't run anymore: "
+"{why}"
+msgstr "Этот плагин убрали из магазина, поэтому он больше не работает: {why}"
+
+#: crates/glint-core/src/plugins.rs
 msgid ""
 "There are more than {count} files and folders or {size} in its folder, too "
 "much to check before each run."
 msgstr ""
 "В его папке больше {count} файлов и папок или {size}: слишком много, чтобы "
 "проверять перед каждым запуском."
+
+#: crates/glint-core/src/plugins.rs
+msgid "{name} is missing, which runs the code of plugins."
+msgstr "Нет {name}, который выполняет код плагинов."
+
+#: crates/glint-core/src/plugins.rs
+msgid "Glint couldn't check the plugin: {error}"
+msgstr "Glint не смог проверить плагин: {error}"
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"“{name}” in the plugin's folder leads elsewhere, so the plugin can't be sent."
+msgstr ""
+"«{name}» в папке плагина ведёт в другое место, поэтому плагин нельзя "
+"отправить."
+
+#: crates/glint-core/src/plugins.rs
+msgid "Couldn't start the plugin: {error}"
+msgstr "Не удалось запустить плагин: {error}"
+
+#: crates/glint-core/src/plugins.rs
+msgid "Plugins can't use an item with a name like this: {name}"
+msgstr "Плагины не могут использовать элемент с таким именем: {name}"
 
 #: crates/glint-core/src/proc.rs
 msgid "{exe} is missing next to the app; reinstall the app"
@@ -1447,10 +1615,6 @@ msgstr "Не удалось проверить: {error}"
 #: crates/glint-core/src/queue.rs
 msgid "“{path}” isn't a folder"
 msgstr "«{path}» — не папка"
-
-#: crates/glint-core/src/queue.rs
-msgid "“{path}” can't go into itself"
-msgstr "«{path}» нельзя поместить в себя"
 
 #: crates/glint-core/src/queue.rs
 msgid ""
@@ -1656,10 +1820,6 @@ msgstr "Windows не смогла показать свойства"
 #: crates/glint-core/src/shell/error.rs
 msgid "Windows doesn't let your account open it."
 msgstr "Windows не позволяет вашей учётной записи открыть это."
-
-#: crates/glint-core/src/shell/error.rs
-msgid "It isn't there anymore."
-msgstr "Его там больше нет."
 
 #: crates/glint-core/src/shell/error.rs
 msgid "Some of these items no longer exist"
@@ -1869,6 +2029,7 @@ msgid "Downloading"
 msgstr "Загрузка"
 
 #: crates/glint-core/src/tools/installs.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "Unpacking"
 msgstr "Распаковка"
 
@@ -1939,11 +2100,6 @@ msgid "{name} in the download is too big to unpack"
 msgstr "{name} в загрузке слишком велик для распаковки"
 
 #: crates/glint-core/src/tools.rs
-msgid "The copy there now is in use, so it can't be replaced yet ({error})"
-msgstr ""
-"Копия там сейчас используется, поэтому её пока нельзя заменить ({error})"
-
-#: crates/glint-core/src/tools.rs
 msgid "Glint didn't download {name}, so it leaves it alone"
 msgstr "Glint не загружал {name}, поэтому не трогает его"
 
@@ -2001,6 +2157,11 @@ msgstr ""
 #: crates/glint-core/src/tools.rs
 msgid "EPS drawings, such as Illustrator's, in previews and thumbnails"
 msgstr "Рисунки EPS, например из Illustrator, в предпросмотре и на эскизах"
+
+#. what Glint uses a program for, under its name in Settings → Tools.
+#: crates/glint-core/src/tools.rs
+msgid "Running the code of plugins"
+msgstr "Выполнение кода плагинов"
 
 #: crates/glint-core/src/verbs.rs
 msgid "Only a copy installed with the setup program or Scoop can do this."
@@ -2359,6 +2520,8 @@ msgstr "Выйти из Glint"
 #: crates/glint-views/src/components/sidebar/groups.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
+#: crates/glint-views/src/plugins/page/text.rs
+#: crates/glint-views/src/plugins/page/wishes/address.rs
 msgid "Open"
 msgstr "Открыть"
 
@@ -2396,6 +2559,7 @@ msgstr "Перейти по скопированному пути"
 #: crates/glint-kit/src/actions.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/theme_gallery/title.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Back"
 msgstr "Назад"
 
@@ -2465,6 +2629,7 @@ msgstr "Выделить то, что было выделено раньше"
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Copy"
 msgstr "Копировать"
 
@@ -2616,6 +2781,7 @@ msgstr "Сетка: обычный размер"
 #: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 #: crates/glint-views/src/dialogs/history/chrome.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 #: crates/glint-views/src/dialogs/timeline/chrome.rs
 #: crates/glint-views/src/dialogs/versions.rs
 #: crates/glint-views/src/dialogs/xray.rs
@@ -2865,6 +3031,7 @@ msgid "Any folder"
 msgstr "Любая папка"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
+#: crates/glint-model/src/plugins.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -3288,6 +3455,194 @@ msgstr "Домой"
 msgid "Desktop"
 msgstr "Рабочий стол"
 
+#: crates/glint-model/src/plugins/check.rs crates/glint-model/src/style/make.rs
+#: crates/glint-model/src/style/parts.rs
+#: crates/glint-views/src/components/file_grid/body.rs
+#: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/knobs.rs
+#: crates/glint-views/src/components/studio/panel.rs
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Files"
+msgstr "Файлы"
+
+#: crates/glint-model/src/plugins/check.rs crates/glint-ui/src/about.rs
+#: crates/glint-ui/src/updater/view.rs
+msgid "What's new"
+msgstr "Что нового"
+
+#: crates/glint-model/src/plugins/check.rs
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Code"
+msgstr "Код"
+
+#: crates/glint-model/src/plugins/check.rs
+msgid "Types"
+msgstr "Типы"
+
+#: crates/glint-model/src/plugins/check.rs
+#: crates/glint-views/src/components/settings/instant.rs
+msgid "Start"
+msgstr "Запустить"
+
+#: crates/glint-model/src/plugins/check.rs
+msgid "Tests"
+msgstr "Тесты"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "A command"
+msgstr "Команда"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "A preview"
+msgstr "Предпросмотр"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "A column"
+msgstr "Столбец"
+
+#: crates/glint-model/src/plugins/make.rs
+#: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Marks"
+msgstr "Отметки"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "A page"
+msgstr "Страница"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "Answers"
+msgstr "Ответы"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "In the right-click menu"
+msgstr "В контекстном меню"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "In the pane beside the files"
+msgstr "На панели рядом с файлами"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "In the list of files"
+msgstr "В списке файлов"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "On files and folders"
+msgstr "На файлах и папках"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/files.rs
+msgid "In the sidebar"
+msgstr "На боковой панели"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "In Ctrl+K"
+msgstr "В Ctrl+K"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Blue"
+msgstr "Синий"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Purple"
+msgstr "Фиолетовый"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Pink"
+msgstr "Розовый"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Red"
+msgstr "Красный"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Orange"
+msgstr "Оранжевый"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Yellow"
+msgstr "Жёлтый"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Green"
+msgstr "Зелёный"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Teal"
+msgstr "Бирюзовый"
+
+#: crates/glint-model/src/plugins/make.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Gray"
+msgstr "Серый"
+
+#. whether a theme has what is named before it: "Folder picture: Yes".
+#: crates/glint-model/src/plugins/value.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Yes"
+msgstr "Да"
+
+#: crates/glint-model/src/plugins/value.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "No"
+msgstr "Нет"
+
+#: crates/glint-model/src/plugins.rs
+msgid "Documents and data"
+msgstr "Документы и данные"
+
+#: crates/glint-model/src/plugins.rs
+msgid "Video and audio"
+msgstr "Видео и аудио"
+
+#: crates/glint-model/src/plugins.rs
+msgid "Development"
+msgstr "Разработка"
+
+#: crates/glint-model/src/plugins.rs
+msgid "Places and devices"
+msgstr "Места и устройства"
+
+#: crates/glint-model/src/plugins.rs
+msgid "Tidying up"
+msgstr "Наведение порядка"
+
 #: crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 msgid "Quick access"
@@ -3319,6 +3674,13 @@ msgstr "Метки"
 msgid "Searches"
 msgstr "Поиски"
 
+#: crates/glint-model/src/sidebar.rs
+#: crates/glint-views/src/components/settings/plugins.rs
+#: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Plugins"
+msgstr "Плагины"
+
 #: crates/glint-model/src/style/ink.rs crates/glint-model/src/style.rs
 msgid "The accent color"
 msgstr "Контрастный цвет"
@@ -3348,62 +3710,6 @@ msgstr "Файлы"
 msgid "Menus and dialogs"
 msgstr "Меню и диалоги"
 
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Red"
-msgstr "Красный"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Orange"
-msgstr "Оранжевый"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Yellow"
-msgstr "Жёлтый"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Green"
-msgstr "Зелёный"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Teal"
-msgstr "Бирюзовый"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Blue"
-msgstr "Синий"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Purple"
-msgstr "Фиолетовый"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Pink"
-msgstr "Розовый"
-
 #: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
 #: crates/glint-views/src/components/preview/picture/tools.rs
 #: crates/glint-views/src/components/settings/labels.rs
@@ -3421,18 +3727,6 @@ msgstr "Фон"
 #: crates/glint-views/src/components/studio/panel.rs
 msgid "Shapes"
 msgstr "Формы"
-
-#: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
-#: crates/glint-views/src/components/file_grid/body.rs
-#: crates/glint-views/src/components/file_list/mod.rs
-#: crates/glint-views/src/components/settings/custom_menu.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/knobs.rs
-#: crates/glint-views/src/components/studio/panel.rs
-#: crates/glint-views/src/components/theme_gallery/stage.rs
-#: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Files"
-msgstr "Файлы"
 
 #: crates/glint-model/src/style/make.rs
 msgid "Header"
@@ -3471,6 +3765,7 @@ msgid "Black and white"
 msgstr "Чёрно-белое"
 
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Popular"
 msgstr "Популярные"
 
@@ -3480,8 +3775,9 @@ msgstr "За неделю"
 
 #. in what order themes hang: those that came last are first.
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Newest"
-msgstr "Новинки"
+msgstr "Новые"
 
 #: crates/glint-model/src/style/shelf.rs
 #: crates/glint-views/src/components/file_grid/header.rs
@@ -3491,11 +3787,15 @@ msgstr "Новинки"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 #: crates/glint-views/src/dialogs/remote.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Name"
 msgstr "Имя"
 
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
 msgid "Color"
 msgstr "Цвет"
 
@@ -3612,11 +3912,6 @@ msgid "As on a poster"
 msgstr "Как на афише"
 
 #: crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/settings/files.rs
-msgid "In the sidebar"
-msgstr "На боковой панели"
-
-#: crates/glint-model/src/style.rs
 msgid "Folder tabs"
 msgstr "Как у папок"
 
@@ -3724,6 +4019,8 @@ msgid "Confetti"
 msgstr "Конфетти"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Your own"
 msgstr "Свой вариант"
 
@@ -4224,6 +4521,8 @@ msgstr "Обновление…"
 
 #: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 #: crates/glint-views/src/components/settings/instant.rs
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 #: crates/glint-views/src/notices.rs
 msgid "Update"
 msgstr "Обновить"
@@ -4268,6 +4567,9 @@ msgstr "Установка…"
 
 #: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Install"
 msgstr "Установить"
 
@@ -4279,6 +4581,9 @@ msgstr ""
 "папки Glint"
 
 #: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+#: crates/glint-views/src/dialogs/plugin/question.rs
 msgid "Download"
 msgstr "Скачать"
 
@@ -4299,6 +4604,7 @@ msgid "Couldn't check: {reason}"
 msgstr "Не удалось проверить: {reason}"
 
 #: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Updates"
 msgstr "Обновления"
 
@@ -4317,10 +4623,6 @@ msgstr "Обновления отключены в отладочной сбор
 #: crates/glint-ui/src/about.rs
 msgid "Couldn't install: {reason}"
 msgstr "Не удалось установить: {reason}"
-
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
-msgid "What's new"
-msgstr "Что нового"
 
 #: crates/glint-ui/src/about.rs
 msgid "Scoop updates Glint when you quit it, or when it starts with Windows"
@@ -4591,6 +4893,7 @@ msgid "Get access to open it."
 msgstr "Получите доступ, чтобы открыть."
 
 #: crates/glint-ui/src/startup/toasts.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Installing {name}"
 msgstr "Установка {name}"
 
@@ -4600,16 +4903,19 @@ msgstr "7-Zip"
 
 #: crates/glint-ui/src/startup/toasts.rs
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/plugins/engine.rs
 msgid "Starting"
 msgstr "Запуск"
 
 #: crates/glint-ui/src/startup/toasts.rs
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 msgid "{name} is installed"
 msgstr "{name} установлен"
 
 #: crates/glint-ui/src/startup/toasts.rs
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 msgid "Couldn't install {name}"
 msgstr "Не удалось установить {name}"
 
@@ -4635,7 +4941,11 @@ msgstr "Чтение {name}… {percent}%"
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/marks_export.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 #: crates/glint-views/src/notices.rs
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Stop"
 msgstr "Остановить"
 
@@ -4913,10 +5223,6 @@ msgstr "Защищённые соединения не настроены в э�
 #: crates/glint-ui/src/updater/words.rs
 msgid "The server took too long to answer."
 msgstr "Сервер слишком долго отвечал."
-
-#: crates/glint-ui/src/updater/words.rs
-msgid "Couldn't reach the server. Are you online?"
-msgstr "Не удалось связаться с сервером. Вы в сети?"
 
 #: crates/glint-ui/src/updater/words.rs
 msgid "The connection to the server failed."
@@ -5614,6 +5920,7 @@ msgstr "Ещё в диалоге Windows"
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+#: crates/glint-views/src/plugins/page/form.rs
 msgid "Find"
 msgstr "Найти"
 
@@ -5716,6 +6023,7 @@ msgid "Keep both"
 msgstr "Оставить оба"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 #: crates/glint-views/src/dialogs/versions.rs
 msgid "Replace"
 msgstr "Заменить"
@@ -6194,6 +6502,8 @@ msgstr "Настроить…"
 #: crates/glint-views/src/components/menus/custom.rs
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/time_machine/draw.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Folder"
 msgstr "Папка"
 
@@ -6252,6 +6562,7 @@ msgstr "Переименовать {items}"
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Rename"
 msgstr "Переименовать"
 
@@ -6596,6 +6907,7 @@ msgstr "Есть вопрос к вам"
 #: crates/glint-views/src/components/copy_queue/job.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/sidebar/edit.rs
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
 msgid "Done"
 msgstr "Готово"
 
@@ -6641,6 +6953,7 @@ msgid "{n} checked"
 msgstr "проверено: {n}"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "{done} of {total}"
 msgstr "{done} из {total}"
 
@@ -7054,6 +7367,8 @@ msgstr "Не удалось построить карту «{title}»"
 #: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/components/theme_gallery/wall.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Try again"
 msgstr "Повторить попытку"
 
@@ -7110,6 +7425,8 @@ msgstr "0%"
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/components/this_pc/tiles.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
+#: crates/glint-views/src/plugins/page/compare.rs
+#: crates/glint-views/src/plugins/page/form.rs
 msgid "{n}%"
 msgstr "{n}%"
 
@@ -7227,6 +7544,7 @@ msgstr "Результаты поиска"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/palette/mod.rs
 #: crates/glint-views/src/components/preview/find.rs
 #: crates/glint-views/src/components/quick_search/mod.rs
 msgid "Searching…"
@@ -7393,6 +7711,7 @@ msgstr "Сортировка"
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/plugins/page/table.rs
 msgid "Sort by {name}"
 msgstr "Сортировка: {name}"
 
@@ -7402,6 +7721,7 @@ msgstr "Сортировка: {name}"
 #: crates/glint-views/src/components/menus/view/draw.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Loading…"
 msgstr "Загрузка…"
 
@@ -7409,6 +7729,7 @@ msgstr "Загрузка…"
 #: crates/glint-views/src/components/file_list/rename.rs
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-views/src/dialogs/batch_rename/dialog/rows.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "New name"
 msgstr "Новое имя"
 
@@ -7493,6 +7814,7 @@ msgstr "Теги: {tags}"
 #: crates/glint-views/src/components/miniature/head.rs
 #: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/plugins/page/tiles/draw.rs
 msgid "+{n}"
 msgstr "+{n}"
 
@@ -7623,6 +7945,16 @@ msgstr "Удалено из"
 #: crates/glint-views/src/components/file_list/header.rs
 msgid "Right-click for the columns to show and what to sort by"
 msgstr "Правый клик — выбрать столбцы и сортировку"
+
+#: crates/glint-views/src/components/file_list/header.rs
+#: crates/glint-views/src/components/plugin_pages.rs
+#: crates/glint-views/src/components/preview/states.rs
+msgid "Loading {name}"
+msgstr "Загрузка «{name}»"
+
+#: crates/glint-views/src/components/file_list/header.rs
+msgid "The plugin “{name}” fills this column once you allow it."
+msgstr "Плагин «{name}» заполнит этот столбец, как только вы его разрешите."
 
 #: crates/glint-views/src/components/file_list/header.rs
 msgid "{name} column width"
@@ -8110,10 +8442,6 @@ msgid "Terminal"
 msgstr "Терминал"
 
 #: crates/glint-views/src/components/menus/custom.rs
-msgid "Code"
-msgstr "Код"
-
-#: crates/glint-views/src/components/menus/custom.rs
 #: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Play"
@@ -8232,16 +8560,16 @@ msgstr "Нечего отменять"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Paste into folder"
-msgstr "Вставить в папку"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/mosaic/island.rs
 #: crates/glint-views/src/components/mosaic/zone.rs
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Open side by side"
 msgstr "Открыть рядом"
+
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Paste into folder"
+msgstr "Вставить в папку"
 
 #: crates/glint-views/src/components/menus/folder.rs
 msgid "Edit the connection…"
@@ -8313,10 +8641,12 @@ msgid "Show hidden files"
 msgstr "Показать скрытые файлы"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/plugins/page/table.rs
 msgid "Ascending"
 msgstr "По возрастанию"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/plugins/page/table.rs
 msgid "Descending"
 msgstr "По убыванию"
 
@@ -8617,6 +8947,8 @@ msgstr "Открыть в {editor}"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/markdown/pictures.rs
+#: crates/glint-views/src/plugins/page/picture.rs
+#: crates/glint-views/src/plugins/page/text.rs
 msgid "Picture"
 msgstr "Изображение"
 
@@ -8800,12 +9132,6 @@ msgstr "Вставить отметки"
 #: crates/glint-views/src/components/palette/commands/files.rs
 msgid "Clear marks"
 msgstr "Снять отметки"
-
-#: crates/glint-views/src/components/menus/item/submenus.rs
-#: crates/glint-views/src/components/preview/marks/draw.rs
-#: crates/glint-views/src/components/settings/labels.rs
-msgid "Marks"
-msgstr "Отметки"
 
 #: crates/glint-views/src/components/menus/item.rs
 msgid "The other pane shows nothing that can take items"
@@ -9322,6 +9648,19 @@ msgid "Edit sidebar"
 msgstr "Настроить боковую панель"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/plugin_pages.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Plugin marketplace"
+msgstr "Магазин плагинов"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Make a plugin"
+msgstr "Создать плагин"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/draw.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Add a remote connection"
@@ -9607,6 +9946,14 @@ msgstr "Закрыть «{title}»"
 msgid "{size} free"
 msgstr "{size} свободно"
 
+#: crates/glint-views/src/components/plugin_pages.rs
+msgid "“{name}” opens here once you allow it."
+msgstr "«{name}» откроется здесь, как только вы это разрешите."
+
+#: crates/glint-views/src/components/plugin_pages.rs
+msgid "Can't show this page"
+msgstr "Не удаётся показать эту страницу"
+
 #: crates/glint-views/src/components/preview/cards.rs
 msgid "This file is online-only. Opening it downloads it."
 msgstr "Этот файл только в сети. При открытии он загрузится."
@@ -9662,6 +10009,10 @@ msgstr "Glint не может прочесть этот файл из архив
 #: crates/glint-views/src/components/preview/sheet.rs
 msgid "This file is password-protected."
 msgstr "Этот файл защищён паролем."
+
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "As the plugin “{name}” shows it"
+msgstr "Так, как его показывает плагин «{name}»"
 
 #: crates/glint-views/src/components/preview/choose.rs
 msgid "Rendered"
@@ -9915,11 +10266,13 @@ msgstr "Показать на OpenStreetMap"
 
 #: crates/glint-views/src/components/preview/details/card.rs
 #: crates/glint-views/src/dialogs/xray.rs
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Copy {name}"
 msgstr "Скопировать: {name}"
 
 #: crates/glint-views/src/components/preview/details/card.rs
 #: crates/glint-views/src/dialogs/xray.rs
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Couldn't copy {name}"
 msgstr "Не удалось скопировать: {name}"
 
@@ -10362,6 +10715,7 @@ msgstr "Недавно открыто: {items}"
 #: crates/glint-views/src/components/preview/previewer.rs
 #: crates/glint-views/src/components/preview/text.rs
 #: crates/glint-views/src/components/preview/trouble.rs
+#: crates/glint-views/src/plugins/page.rs
 msgid "Couldn't copy the text"
 msgstr "Не удалось скопировать текст"
 
@@ -10740,6 +11094,10 @@ msgstr "Эту запись нельзя воспроизвести здесь"
 msgid "At {time}"
 msgstr "На {time}"
 
+#: crates/glint-views/src/components/preview/plugin.rs
+msgid "The plugin “{name}” shows this file once you allow it."
+msgstr "Плагин «{name}» покажет этот файл, как только вы его разрешите."
+
 #: crates/glint-views/src/components/preview/previewer.rs
 msgid "Copied {hex}"
 msgstr "Скопировано: {hex}"
@@ -10815,10 +11173,6 @@ msgid "Preview shows the beginning of the file. Open it to see the rest."
 msgstr ""
 "Предпросмотр показывает начало файла. Откройте его, чтобы увидеть остальное."
 
-#: crates/glint-views/src/components/preview/states.rs
-msgid "Loading {name}"
-msgstr "Загрузка «{name}»"
-
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/preview/table/draw.rs
 msgid "{n} row"
@@ -10852,6 +11206,7 @@ msgstr "{shown} из {n} строки"
 #. a count other than one: {n} is the number
 #. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
 #: crates/glint-views/src/components/preview/table/draw.rs
+#: crates/glint-views/src/plugins/page/table.rs
 msgid "{shown} of {n} rows"
 msgstr "{shown} из {n} строк"
 
@@ -10960,6 +11315,7 @@ msgid "Open it to see the rest"
 msgstr "Откройте его, чтобы увидеть остальное"
 
 #: crates/glint-views/src/components/preview/table/grid.rs
+#: crates/glint-views/src/plugins/page/table.rs
 msgid "No rows"
 msgstr "Нет строк"
 
@@ -11475,6 +11831,7 @@ msgid "Files and folders"
 msgstr "Файлы и папки"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
 msgid "Icon"
 msgstr "Значок"
 
@@ -11555,7 +11912,6 @@ msgid "Run for each"
 msgstr "Запустить для каждого"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
-#: crates/glint-views/src/components/settings/plugins.rs
 msgid "{count} commands at most"
 msgstr "Не более {count} команд"
 
@@ -12407,10 +12763,6 @@ msgid "Index file names and folder sizes"
 msgstr "Индексировать имена файлов и размеры папок"
 
 #: crates/glint-views/src/components/settings/instant.rs
-msgid "Start"
-msgstr "Запустить"
-
-#: crates/glint-views/src/components/settings/instant.rs
 msgid "Allow me"
 msgstr "Разрешить мне"
 
@@ -12536,10 +12888,6 @@ msgstr ""
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Win+E opens Glint"
 msgstr "Win+E открывает Glint"
-
-#: crates/glint-views/src/components/settings/labels.rs
-msgid "Gray"
-msgstr "Серый"
 
 #: crates/glint-views/src/components/settings/labels.rs
 msgid "Sky"
@@ -12697,6 +13045,7 @@ msgid "Overview"
 msgstr "Обзор"
 
 #: crates/glint-views/src/components/settings/overview.rs
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
 msgid "Looking…"
 msgstr "Проверка…"
 
@@ -12778,6 +13127,7 @@ msgid "Folders open in File Explorer"
 msgstr "Папки открываются в Проводнике"
 
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Browse"
 msgstr "Просмотр"
 
@@ -13331,11 +13681,6 @@ msgstr "Матовые панели"
 msgid "Pane opacity"
 msgstr "Непрозрачность панелей"
 
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Plugins folder"
-msgstr "Папка плагинов"
-
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Add a folder or pattern"
 msgstr "Добавить папку или шаблон"
@@ -13386,48 +13731,36 @@ msgstr "Удалить {name}"
 msgid "Add"
 msgstr "Добавить"
 
+#. a count of one: {n} is 1
 #: crates/glint-views/src/components/settings/plugins.rs
-msgid "There is no {file} in this folder"
-msgstr "В этой папке нет {file}"
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} update"
+msgstr "{n} обновление"
 
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
 #: crates/glint-views/src/components/settings/plugins.rs
-msgid "Its {file} is over {size}"
-msgstr "Размер {file} больше {size}"
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} updates"
+msgstr "{n} обновлений"
 
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Its {file} isn't saved as UTF-8"
-msgstr "Файл {file} сохранён не в UTF-8"
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "{n} updates"
+msgstr "{n} обновление"
 
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Couldn't read its {file}: {reason}"
-msgstr "Не удалось прочесть {file}: {reason}"
-
-#. {reason} is in English, and says what isn't as JSON has it, and in which line.
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Its {file} is wrong: {reason}"
-msgstr "В {file} ошибка: {reason}"
-
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Its {file} has no commands"
-msgstr "В {file} нет команд"
-
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Command {number}: {problem}"
-msgstr "Команда {number}: {problem}"
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "{n} updates"
+msgstr "{n} обновления"
 
 #: crates/glint-views/src/components/settings/plugins.rs
 msgid ""
-"Each folder in it with a {file} adds commands to the right-click menus and "
-"the command palette. Glint asks before a plugin runs for the first time, and "
-"again once its files change."
+"Plugins add commands to the right-click menus and the command palette. Get "
+"them from the marketplace, or make your own."
 msgstr ""
-"Каждая папка в ней с файлом {file} добавляет команды в контекстные меню и "
-"палитру команд. Glint спрашивает перед первым запуском плагина и снова, "
-"когда его файлы изменятся."
-
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Plugins"
-msgstr "Плагины"
+"Плагины добавляют команды в контекстные меню и палитру команд. Берите их из "
+"магазина или создавайте свои."
 
 #: crates/glint-views/src/components/settings/shortcut.rs
 msgid ""
@@ -13617,14 +13950,18 @@ msgid "Comes with Glint"
 msgstr "Поставляется с Glint"
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Removing"
 msgstr "Удаление"
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 msgid "{name} is removed"
 msgstr "{name} удалён"
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 msgid "Couldn't remove {name}"
 msgstr "Не удалось удалить {name}"
 
@@ -13633,11 +13970,14 @@ msgid "Ready"
 msgstr "Готов"
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "Update to {version}"
 msgstr "Обновить до {version}"
 
 #: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/components/studio/own.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Remove"
 msgstr "Удалить"
@@ -13647,6 +13987,7 @@ msgid "Looking for them…"
 msgstr "Поиск инструментов…"
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Update all ({count})"
 msgstr "Обновить все ({count})"
 
@@ -13680,6 +14021,7 @@ msgstr ""
 "эта загрузка недоступна."
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Install {name}"
 msgstr "Установить {name}"
 
@@ -14049,6 +14391,7 @@ msgid "Choose a picture, or a folder of them"
 msgstr "Выберите изображение или папку с изображениями"
 
 #: crates/glint-views/src/components/settings/wallpaper.rs
+#: crates/glint-views/src/dialogs/plugin/market/large.rs
 msgid "Next picture"
 msgstr "Следующее изображение"
 
@@ -14543,6 +14886,10 @@ msgstr "Строка состояния"
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Copy selected paths (Ctrl+Shift+C)"
 msgstr "Скопировать выделенные пути (Ctrl+Shift+C)"
+
+#: crates/glint-views/src/components/status_bar/pieces.rs
+msgid "A page of the plugin “{name}”"
+msgstr "Страница плагина «{name}»"
 
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "X-Ray"
@@ -15619,15 +15966,6 @@ msgstr "Закрыть другие вкладки"
 msgid "{names} +{n}"
 msgstr "{names} +{n}"
 
-#. whether a theme has what is named before it: "Folder picture: Yes".
-#: crates/glint-views/src/components/theme_gallery/changes.rs
-msgid "Yes"
-msgstr "Да"
-
-#: crates/glint-views/src/components/theme_gallery/changes.rs
-msgid "No"
-msgstr "Нет"
-
 #. of the toolbar's parts: the theme leaves out some of its buttons.
 #: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Some left out"
@@ -15945,6 +16283,7 @@ msgstr ""
 "Нажмите, чтобы попробовать снова."
 
 #: crates/glint-views/src/components/theme_gallery/title.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Community"
 msgstr "Сообщество"
 
@@ -16070,12 +16409,16 @@ msgstr "Посмотреть идеи"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/theme_gallery/works.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "{n} download"
 msgstr "{n} загрузка"
 
 #. a count other than one: {n} is the number
 #. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
 #: crates/glint-views/src/components/theme_gallery/works.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "{n} downloads"
 msgstr "{n} загрузок"
 
@@ -16976,10 +17319,12 @@ msgid "Move {what} to the Recycle Bin?"
 msgstr "Переместить в Корзину: {what}?"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move to the Recycle Bin"
 msgstr "Переместить в Корзину"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move"
 msgstr "Переместить"
 
@@ -17983,6 +18328,7 @@ msgid "What happened"
 msgstr "Что произошло"
 
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
+#: crates/glint-views/src/plugins/page/tiles/draw.rs
 msgid "Items"
 msgstr "Элементы"
 
@@ -18319,15 +18665,901 @@ msgstr "Сжать «{name}» с паролем"
 msgid "Compress {what} with a password"
 msgstr "Сжать {what} с паролем"
 
-#: crates/glint-views/src/dialogs/plugin.rs
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "There is no {file} in this folder"
+msgstr "В этой папке нет {file}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its {file} is over {size}"
+msgstr "Размер {file} больше {size}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its {file} isn't saved as UTF-8"
+msgstr "Файл {file} сохранён не в UTF-8"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Couldn't read its {file}: {reason}"
+msgstr "Не удалось прочесть {file}: {reason}"
+
+#. {reason} is in English, and says what isn't as JSON has it, and in which line.
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its {file} is wrong: {reason}"
+msgstr "В {file} ошибка: {reason}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "It needs Glint {version} or later"
+msgstr "Ему нужен Glint {version} или новее"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"“{key}”: “{written}” isn't a version. Write three numbers, such as 1.0.0."
+msgstr "«{key}»: «{written}» — не версия. Напишите три числа, например 1.0.0."
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"“main”: “{written}” isn't a file with code in the plugin's folder. Its name "
+"ends in .js, .mjs or .ts."
+msgstr ""
+"«main»: «{written}» — не файл с кодом в папке плагина. Имя такого файла "
+"заканчивается на .js, .mjs или .ts."
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“{key}” has {count} entries at most"
+msgstr "В «{key}» — не более {count} записей"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Entry {number} of “{key}”: {problem}"
+msgstr "Запись {number} в «{key}»: {problem}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Give it a name"
+msgstr "Укажите имя"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its name is {count} characters at most"
+msgstr "Имя — не более {count} символов"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Another one is called that"
+msgstr "Такое имя уже есть"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Give it either “run”, a line that starts a program, or “call”, a function"
+msgstr ""
+"Укажите либо «run» (строку, которая запускает программу), либо «call» "
+"(функцию)"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“call” needs the plugin to have code: name its file as “main”"
+msgstr "Для «call» плагину нужен код: укажите его файл в «main»"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“{written}” can't be the name of a function"
+msgstr "«{written}» не может быть именем функции"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Say in “types” which files it is for"
+msgstr "Укажите в «types», для каких это файлов"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“types” are for files, and “kinds” says that it is for folders"
+msgstr "«types» — для файлов, а в «kinds» указаны папки"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“within”: nothing can be called “{written}”"
+msgstr "«within»: ничто не может называться «{written}»"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“within” has {count} names at most"
+msgstr "В «within» — не более {count} имён"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“atLeast” is more than “atMost”"
+msgstr "«atLeast» больше, чем «atMost»"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"“{written}” can't be a keyword. Write up to {count} small letters and digits."
+msgstr ""
+"«{written}» не может быть ключевым словом. Напишите до {count} строчных "
+"латинских букв и цифр."
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Give it a “keyword”: a plugin that reaches servers doesn't get all that is "
+"typed in the palette"
+msgstr ""
+"Укажите «keyword»: плагин, который обращается к серверам, не получает всё, "
+"что вводят в палитре команд"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Ask for one thing in each entry: “read”, “write”, “plan”, “reach” or “run”"
+msgstr ""
+"Запрашивайте в каждой записи что-то одно: «read», «write», «plan», «reach» "
+"или «run»"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Glint has no “{written}” to give"
+msgstr "В Glint нет разрешения «{written}»"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Say in “why” what the plugin needs it for"
+msgstr "Укажите в «why», зачем это плагину"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“why” has {count} characters at most"
+msgstr "В «why» — не более {count} символов"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Read the files and folders you choose it for"
+msgstr "Читать файлы и папки, к которым вы его применяете"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Read the files beside those you choose it for, and in the folders there"
+msgstr ""
+"Читать файлы рядом с теми, к которым вы его применяете, и в папках там же"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Read the files in the folders you open"
+msgstr "Читать файлы в папках, которые вы открываете"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Read the files and folders you pick for it"
+msgstr "Читать файлы и папки, которые вы ему укажете"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Read {place}"
+msgstr "Читать {place}"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Put new files beside what you choose it for, or into it"
+msgstr ""
+"Создавать новые файлы рядом с тем, к чему вы его применяете, или внутри"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Change the files you choose it for"
+msgstr "Изменять файлы, к которым вы его применяете"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Change the files and folders you pick for it"
+msgstr "Изменять файлы и папки, которые вы ему укажете"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid ""
+"Suggest what to move, rename or recycle. Glint does it only once you agree"
+msgstr ""
+"Предлагать, что переместить, переименовать или отправить в Корзину. Glint "
+"сделает это только с вашего согласия"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Exchange data with {host}"
+msgstr "Обмениваться данными с {host}"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Exchange data with the servers you let it reach"
+msgstr "Обмениваться данными с серверами, доступ к которым вы ему разрешите"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Exchange data with devices in your network"
+msgstr "Обмениваться данными с устройствами в вашей сети"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Start {program}"
+msgstr "Запускать {program}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "{name}, picture {n} of {count}"
+msgstr "{name}, изображение {n} из {count}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Couldn't take it back"
+msgstr "Не удалось отозвать доступ"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Couldn't open the folder"
+msgstr "Не удалось открыть папку"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+msgid "By {author}"
+msgstr "Автор: {author}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Version {version}"
+msgstr "Версия {version}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Installed"
+msgstr "Установлено"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "What's new in {version}"
+msgstr "Что нового в {version}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Show the picture larger"
+msgstr "Показать изображение крупнее"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Its commands are in the right-click menus and the command palette"
+msgstr "Его команды — в контекстных меню и палитре команд"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Use it"
+msgstr "Использовать"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid ""
+"Glint takes each change as soon as a file is saved, and says what is wrong "
+"with it"
+msgstr ""
+"Glint подхватывает каждое изменение, как только файл сохранён, и говорит, "
+"что в нём не так"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "I'm working on it"
+msgstr "Я над ним работаю"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Open its folder"
+msgstr "Открыть его папку"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "On this PC"
+msgstr "На этом компьютере"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "A server that it may reach"
+msgstr "Сервер, к которому у него есть доступ"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "A password that it keeps"
+msgstr "Пароль, который он хранит"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Take back “{name}”"
+msgstr "Отозвать доступ к «{name}»"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "You gave it"
+msgstr "Вы дали ему доступ"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Its source code"
+msgstr "Исходный код"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Report it"
+msgstr "Пожаловаться"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "It adds nothing that this version of Glint knows."
+msgstr "Он не добавляет ничего, что известно этой версии Glint."
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "It adds"
+msgstr "Он добавляет"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "It may"
+msgstr "Ему разрешено"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Shows {types} files"
+msgstr "Показывает файлы {types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "A column of the file list"
+msgstr "Столбец в списке файлов"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "In the file list"
+msgstr "В списке файлов"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "In the command palette, after “{keyword}”"
+msgstr "В палитре команд, после «{keyword}»"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "In the command palette"
+msgstr "В палитре команд"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "A page of its own"
+msgstr "Собственная страница"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For {types} and folders"
+msgstr "Для {types} и папок"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For {types}"
+msgstr "Для {types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For the folder that is open"
+msgstr "Для открытой папки"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For files"
+msgstr "Для файлов"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For folders"
+msgstr "Для папок"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For files and folders"
+msgstr "Для файлов и папок"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid ""
+"There is a folder called “{name}” among your plugins already, so this one "
+"can't be installed."
+msgstr ""
+"Среди ваших плагинов уже есть папка «{name}», поэтому этот установить нельзя."
+
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+msgid "Update {name}?"
+msgstr "Обновить {name}?"
+
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+msgid "Install {name}?"
+msgstr "Установить {name}?"
+
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "It wants more than you allowed before."
+msgstr "Ему нужно больше, чем вы разрешили раньше."
+
+#: crates/glint-views/src/dialogs/plugin/market/large.rs
+msgid "Previous picture"
+msgstr "Предыдущее изображение"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Look for a sign"
+msgstr "Найти знак"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Your name, or one that people know you by"
+msgstr "Ваше имя или то, под которым вас знают"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Use 2 to 40 small letters and digits, with single dashes between them."
+msgstr ""
+"Используйте от 2 до 40 строчных латинских букв и цифр; между ними можно "
+"ставить одиночные дефисы."
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "This would be taken for something of Glint's own."
+msgstr "Это можно принять за что-то от самого Glint."
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "A plugin of the marketplace is called this already."
+msgstr "Так уже называется плагин в магазине."
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "In the marketplace it can't be changed any more."
+msgstr "В магазине его уже нельзя изменить."
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Made by"
+msgstr "Автор"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "It begins with"
+msgstr "С чего начать"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid ""
+"Glint writes a small one that works, for you to change. More can come to it "
+"later."
+msgstr ""
+"Glint напишет небольшой работающий плагин, а вы его измените. Остальное "
+"можно добавить потом."
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "No sign is called that. Their names are in English."
+msgstr "Знака с таким названием нет. Названия знаков — на английском."
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Sign"
+msgstr "Знак"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Download and make"
+msgstr "Скачать и создать"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Make"
+msgstr "Создать"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "{name} doesn't run anymore"
+msgstr "{name} больше не работает"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "It was taken out of the marketplace: {why}"
+msgstr "Его убрали из магазина: {why}"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "Couldn't switch the plugin on"
+msgstr "Не удалось включить плагин"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "Couldn't switch the plugin off"
+msgstr "Не удалось отключить плагин"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "{name} is updated"
+msgstr "{name} обновлён"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "It adds: {names}"
+msgstr "Он добавляет: {names}"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "In the right-click menus: {commands}"
+msgstr "В контекстных меню: {commands}"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "Replace the changed {name}?"
+msgstr "Заменить изменённый {name}?"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid ""
+"Its files were changed since it was installed. The folder with the changes "
+"goes to the Recycle Bin."
+msgstr ""
+"Его файлы изменены после установки. Папка с изменениями попадёт в Корзину."
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "Remove {name}?"
+msgstr "Удалить {name}?"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "Everything the plugin has kept on this PC is deleted with it."
+msgstr "Вместе с ним удаляется всё, что плагин сохранил на этом компьютере."
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Wants more"
+msgstr "Просит больше"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Version {version}: {news}"
+msgstr "Версия {version}: {news}"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Taken out of the marketplace: {why}"
+msgstr "Убран из магазина: {why}"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Marks on files"
+msgstr "Отметки на файлах"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Stop installing {name}"
+msgstr "Остановить установку {name}"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Update {name}"
+msgstr "Обновить {name}"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Use {name}"
+msgstr "Использовать {name}"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Send it to the marketplace"
+msgstr "Отправить в магазин"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid ""
+"The marketplace has version {version} of it. Give this one a higher number."
+msgstr "В магазине уже есть версия {version}. Номер этой должен быть больше."
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "What the marketplace checks"
+msgstr "Что проверяет магазин"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "{n} fault"
+msgstr "{n} ошибка"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "{n} faults"
+msgstr "{n} ошибок"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "{n} faults"
+msgstr "{n} ошибка"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "{n} faults"
+msgstr "{n} ошибки"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "{n} test passed"
+msgstr "{n} тест пройден"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "{n} tests passed"
+msgstr "{n} тестов пройдено"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "{n} tests passed"
+msgstr "{n} тест пройден"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "{n} tests passed"
+msgstr "{n} теста пройдено"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "And {n} more fault"
+msgstr "И ещё {n} ошибка"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "And {n} more faults"
+msgstr "И ещё {n} ошибок"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "And {n} more faults"
+msgstr "И ещё {n} ошибка"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "And {n} more faults"
+msgstr "И ещё {n} ошибки"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Nothing is wrong"
+msgstr "Всё в порядке"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid ""
+"Glint puts the plugin into one file and opens a form on GitHub that it goes "
+"into. You need an account there, which is free. What you send is for "
+"everyone to see: the code, the page about it and the name “{author}”. "
+"Somebody looks at it before it's in the marketplace."
+msgstr ""
+"Glint соберёт плагин в один файл и откроет на GitHub форму, к которой его "
+"нужно приложить. Там нужна учётная запись, она бесплатная. Всё, что вы "
+"отправите, увидят все: код, страницу о плагине и имя «{author}». Прежде чем "
+"плагин появится в магазине, его посмотрит человек."
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Open the form"
+msgstr "Открыть форму"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid ""
+"The form is open in your browser. Press the box under “The file” there, then "
+"Ctrl+V and Enter in the window that it opens: the path of the plugin's file "
+"is on the clipboard. Then send the form off."
+msgstr ""
+"Форма открыта в браузере. Нажмите там на поле под «The file», затем Ctrl+V и "
+"Enter в открывшемся окне: путь к файлу плагина уже в буфере обмена. После "
+"этого отправьте форму."
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid ""
+"The form is open in your browser. Drag the plugin's file into the box under "
+"“The file” there, and send the form off."
+msgstr ""
+"Форма открыта в браузере. Перетащите файл плагина в поле под «The file» и "
+"отправьте форму."
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Show the file"
+msgstr "Показать файл"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Open the form again"
+msgstr "Открыть форму снова"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Not yet"
+msgstr "Ещё нет"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Search plugins"
+msgstr "Поиск по плагинам"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Parts of the marketplace"
+msgstr "Разделы магазина"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Plugins folder"
+msgstr "Папка плагинов"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugin found"
+msgstr "Найден {n} плагин"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugins found"
+msgstr "Найдено {n} плагинов"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "{n} plugins found"
+msgstr "Найден {n} плагин"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "{n} plugins found"
+msgstr "Найдено {n} плагина"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugin on this PC"
+msgstr "{n} плагин на этом компьютере"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugins on this PC"
+msgstr "{n} плагинов на этом компьютере"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "{n} plugins on this PC"
+msgstr "{n} плагин на этом компьютере"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "{n} plugins on this PC"
+msgstr "{n} плагина на этом компьютере"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugin"
+msgstr "{n} плагин"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugins"
+msgstr "{n} плагинов"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "{n} plugins"
+msgstr "{n} плагин"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "{n} plugins"
+msgstr "{n} плагина"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Order"
+msgstr "Порядок"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} more plugin needs a newer version of Glint."
+msgstr "Ещё {n} плагину нужна более новая версия Glint."
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} more plugins need a newer version of Glint."
+msgstr "Ещё {n} плагинам нужна более новая версия Glint."
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "{n} more plugins need a newer version of Glint."
+msgstr "Ещё {n} плагину нужна более новая версия Glint."
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "{n} more plugins need a newer version of Glint."
+msgstr "Ещё {n} плагинам нужна более новая версия Glint."
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "The marketplace can't be reached"
+msgstr "Магазин недоступен"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Date of this list: {date}. {reason}"
+msgstr "Последнее обновление списка: {date}. {reason}"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "No plugin matches “{words}”"
+msgstr "Нет плагинов по запросу «{words}»"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid ""
+"What you install from the marketplace is here, and what you put in the "
+"plugins folder yourself."
+msgstr ""
+"Здесь будут плагины, которые вы установите из магазина или сами положите в "
+"папку плагинов."
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "No plugins yet"
+msgstr "Плагинов пока нет"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "All plugins are up to date"
+msgstr "Все плагины последних версий"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "There is nothing here yet"
+msgstr "Здесь пока ничего нет"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Kinds"
+msgstr "Виды"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Glint checks its code as soon as {name} is here."
+msgstr "Glint проверит его код, как только здесь появится {name}."
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "When it ran last: {error}"
+msgstr "При последнем запуске: {error}"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Send it in…"
+msgstr "Отправить…"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Couldn't copy the log"
+msgstr "Не удалось скопировать журнал"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Copy the log"
+msgstr "Скопировать журнал"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Log"
+msgstr "Журнал"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Nothing is wrong with its code"
+msgstr "В его коде нет ошибок"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Try it"
+msgstr "Попробуйте его"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Choose a file of these types and open the preview (Alt+P): {types}"
+msgstr ""
+"Откройте предпросмотр (Alt+P) и выберите файл одного из этих типов: {types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a column's head in the file list and tick it there"
+msgstr ""
+"Щёлкните правой кнопкой мыши заголовок столбца в списке файлов и отметьте "
+"там этот столбец"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Look at the names in the file list"
+msgstr "Посмотрите на имена в списке файлов"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Press Ctrl+K and type “{keyword}” first"
+msgstr "Нажмите Ctrl+K и сначала введите «{keyword}»"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Press Ctrl+K and type something"
+msgstr "Нажмите Ctrl+K и введите что-нибудь"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Open it in the sidebar, under Plugins"
+msgstr "Откройте её на боковой панели, в разделе «Плагины»"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a folder, or a file of these types: {types}"
+msgstr ""
+"Щёлкните правой кнопкой мыши папку или файл одного из этих типов: {types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a file of these types: {types}"
+msgstr "Щёлкните правой кнопкой мыши файл одного из этих типов: {types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click the empty space in a folder"
+msgstr "Щёлкните правой кнопкой мыши пустое место в папке"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a file"
+msgstr "Щёлкните правой кнопкой мыши файл"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a folder"
+msgstr "Щёлкните правой кнопкой мыши папку"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a file or a folder"
+msgstr "Щёлкните правой кнопкой мыши файл или папку"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Checking its code…"
+msgstr "Проверка его кода…"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "You make it"
+msgstr "Вы его создаёте"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Download {name}?"
+msgstr "Скачать {name}?"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
 msgid "Run the plugin “{name}”?"
 msgstr "Запустить плагин «{name}»?"
 
-#: crates/glint-views/src/dialogs/plugin.rs
-msgid "What it runs"
-msgstr "Что он запускает"
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Download and run"
+msgstr "Скачать и запустить"
 
-#: crates/glint-views/src/dialogs/plugin.rs
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Download and allow"
+msgstr "Скачать и разрешить"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Allow and run"
+msgstr "Разрешить и запустить"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid "Allow"
+msgstr "Разрешить"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Its files have changed since you allowed it."
+msgstr "Его файлы изменились с тех пор, как вы его разрешили."
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Some of its files came from the internet."
+msgstr "Некоторые его файлы загружены из интернета."
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Look at its files"
+msgstr "Посмотреть его файлы"
+
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid ""
+"It can do whatever you can: change and delete your files, and use the "
+"internet. Install it only if you trust who made it."
+msgstr ""
+"Он может всё, что можете вы: изменять и удалять ваши файлы и пользоваться "
+"интернетом. Устанавливайте его, только если доверяете автору."
+
+#: crates/glint-views/src/dialogs/plugin/rights.rs
 msgid ""
 "It can do whatever you can: change and delete your files, and use the "
 "internet. Allow it only if you trust where it comes from. Glint asks again "
@@ -18337,21 +19569,37 @@ msgstr ""
 "интернетом. Разрешайте его, только если доверяете источнику. Glint спросит "
 "снова, когда его файлы изменятся."
 
-#: crates/glint-views/src/dialogs/plugin.rs
-msgid "Its files have changed since you allowed it."
-msgstr "Его файлы изменились с тех пор, как вы его разрешили."
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid ""
+"It can only show you something. It reaches none of your files and no other "
+"computer."
+msgstr ""
+"Он может только что-то показывать. Доступа к вашим файлам и другим "
+"компьютерам у него нет."
 
-#: crates/glint-views/src/dialogs/plugin.rs
-msgid "Some of its files came from the internet."
-msgstr "Некоторые его файлы загружены из интернета."
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid ""
+"It can do what is listed here and nothing else. Glint asks again when it "
+"wants more."
+msgstr ""
+"Он может только то, что перечислено здесь. Если ему понадобится больше, "
+"Glint спросит снова."
 
-#: crates/glint-views/src/dialogs/plugin.rs
-msgid "Look at its files"
-msgstr "Посмотреть его файлы"
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid "Its reason: {reason}"
+msgstr "Зачем: {reason}"
 
-#: crates/glint-views/src/dialogs/plugin.rs
-msgid "Allow and run"
-msgstr "Разрешить и запустить"
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid "Not allowed yet"
+msgstr "Ещё не разрешено"
+
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid "What it runs"
+msgstr "Что он запускает"
+
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid "What it may do"
+msgstr "Что ему разрешено"
 
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Connected: there's nothing there yet"
@@ -19392,6 +20640,27 @@ msgstr "Отменён импорт меток"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
+msgid "Undid what “{name}” did with {n} item"
+msgstr "Отменены изменения «{name}» в {n} элементе"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undid what “{name}” did with {n} items"
+msgstr "Отменены изменения «{name}» в {n} элементах"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "Undid what “{name}” did with {n} items"
+msgstr "Отменены изменения «{name}» в {n} элементе"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "Undid what “{name}” did with {n} items"
+msgstr "Отменены изменения «{name}» в {n} элементах"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
 msgid "Couldn't undo the copy of {n} item"
 msgstr "Не удалось отменить копирование {n} элемента"
 
@@ -19681,6 +20950,27 @@ msgstr "Не удалось отменить импорт {n} элементов
 #: crates/glint-views/src/notices/undo.rs
 msgid "Couldn't undo the import of labels"
 msgstr "Не удалось отменить импорт меток"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo what “{name}” did with {n} item"
+msgstr "Не удалось отменить изменения «{name}» в {n} элементе"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo what “{name}” did with {n} items"
+msgstr "Не удалось отменить изменения «{name}» в {n} элементах"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "Couldn't undo what “{name}” did with {n} items"
+msgstr "Не удалось отменить изменения «{name}» в {n} элементе"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "Couldn't undo what “{name}” did with {n} items"
+msgstr "Не удалось отменить изменения «{name}» в {n} элементах"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
@@ -19976,6 +21266,27 @@ msgstr "Отмена импорта меток…"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
+msgid "Undoing what “{name}” did with {n} item…"
+msgstr "Отмена изменений «{name}» в {n} элементе…"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undoing what “{name}” did with {n} items…"
+msgstr "Отмена изменений «{name}» в {n} элементах…"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "Undoing what “{name}” did with {n} items…"
+msgstr "Отмена изменений «{name}» в {n} элементе…"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "Undoing what “{name}” did with {n} items…"
+msgstr "Отмена изменений «{name}» в {n} элементах…"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
 msgid "Undo the copy of {n} item"
 msgstr "Отменить копирование {n} элемента"
 
@@ -20265,6 +21576,27 @@ msgstr "Отменить импорт {n} элементов"
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undo the import of labels"
 msgstr "Отменить импорт меток"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo what “{name}” did with {n} item"
+msgstr "Отменить изменения «{name}» в {n} элементе"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo what “{name}” did with {n} items"
+msgstr "Отменить изменения «{name}» в {n} элементах"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "Undo what “{name}” did with {n} items"
+msgstr "Отменить изменения «{name}» в {n} элементе"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "Undo what “{name}” did with {n} items"
+msgstr "Отменить изменения «{name}» в {n} элементах"
 
 #: crates/glint-views/src/notices.rs
 msgid "Archives are read-only: open a folder in the other pane to copy into"
@@ -20789,6 +22121,273 @@ msgstr "Убрано из недавних: «{name}»"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "Убрано из недавних: {what}"
+
+#: crates/glint-views/src/plugins/engine.rs
+msgid ""
+"Plugins run in {name}: a 44 MB program from its GitHub release, which Glint "
+"downloads once and checks before it's used."
+msgstr ""
+"Плагины работают в {name}: программа на 44 МБ из своего релиза на GitHub, "
+"которую Glint загружает один раз и проверяет перед использованием."
+
+#: crates/glint-views/src/plugins/making.rs
+msgid "Couldn't open the code"
+msgstr "Не удалось открыть код"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/plugins/making.rs
+msgid "{name}: {n} fault"
+msgstr "{name}: {n} ошибка"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/plugins/making.rs
+msgid "{name}: {n} faults"
+msgstr "{name}: {n} ошибок"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "{name}: {n} faults"
+msgstr "{name}: {n} ошибка"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "{name}: {n} faults"
+msgstr "{name}: {n} ошибки"
+
+#: crates/glint-views/src/plugins/making.rs
+msgid "Open the code"
+msgstr "Открыть код"
+
+#: crates/glint-views/src/plugins/page/compare.rs
+msgid "Before and after"
+msgstr "До и после"
+
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "Run again"
+msgstr "Запустить снова"
+
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "The plugin has changed since this began."
+msgstr "Плагин изменился после этого запуска."
+
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "Working…"
+msgstr "Выполняется…"
+
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "{what} · {n}%"
+msgstr "{what} · {n}%"
+
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "A newer version of Glint shows more here."
+msgstr "Более новая версия Glint покажет здесь больше."
+
+#: crates/glint-views/src/plugins/page/moves.rs
+msgid "The arrow keys move it, and + and − make it larger or smaller."
+msgstr "Клавиши со стрелками двигают его, а + и − увеличивают и уменьшают."
+
+#: crates/glint-views/src/plugins/page/moves.rs
+msgid "The arrow keys move it."
+msgstr "Клавиши со стрелками двигают его."
+
+#: crates/glint-views/src/plugins/page/moves.rs
+msgid "+ and − make it larger or smaller."
+msgstr "Клавиши + и − увеличивают и уменьшают его."
+
+#: crates/glint-views/src/plugins/page/picture.rs
+msgid "This picture can't be shown."
+msgstr "Это изображение нельзя показать."
+
+#: crates/glint-views/src/plugins/page/table.rs
+msgid "{n} of {total} ticked"
+msgstr "Отмечено: {n} из {total}"
+
+#: crates/glint-views/src/plugins/page/table.rs
+msgid "Rows"
+msgstr "Строки"
+
+#: crates/glint-views/src/plugins/page/table.rs
+msgid "All rows"
+msgstr "Все строки"
+
+#: crates/glint-views/src/plugins/page/table.rs
+msgid "Ticked"
+msgstr "Отмечено"
+
+#: crates/glint-views/src/plugins/page/text.rs
+msgid "Open this link?"
+msgstr "Открыть эту ссылку?"
+
+#: crates/glint-views/src/plugins/page/tiles/draw.rs
+msgid "{shown} of {n} items"
+msgstr "Элементы: {shown} из {n}"
+
+#: crates/glint-views/src/plugins/page/tiles/draw.rs
+msgid "An arrow with Alt+Shift moves an item"
+msgstr "Стрелка с Alt+Shift перемещает элемент"
+
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid "Let “{name}” reach this server?"
+msgstr "Разрешить «{name}» доступ к этому серверу?"
+
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid "Open this web page?"
+msgstr "Открыть эту веб-страницу?"
+
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid ""
+"“{name}” wants to exchange data with this server, now and later. You can "
+"take that back on its page in the marketplace."
+msgstr ""
+"«{name}» хочет обмениваться данными с этим сервером сейчас и в дальнейшем. "
+"Отозвать доступ можно на его странице в магазине."
+
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid "“{name}” wants to open this page in your browser:"
+msgstr "«{name}» хочет открыть эту страницу в браузере:"
+
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid "What they exchange isn't encrypted, so others on the way can read it."
+msgstr ""
+"Данные между ними не шифруются, поэтому по пути их могут прочесть другие."
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "“{name}” wants to change {n} item."
+msgstr "«{name}» хочет изменить {n} элемент."
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid ""
+"“{name}” wants to change {n} items. Untick those that should stay as they "
+"are."
+msgstr ""
+"«{name}» хочет изменить {n} элементов. Снимите отметки с тех, которые должны "
+"остаться как есть."
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid ""
+"“{name}” wants to change {n} items. Untick those that should stay as they "
+"are."
+msgstr ""
+"«{name}» хочет изменить {n} элемент. Снимите отметки с тех, которые должны "
+"остаться как есть."
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid ""
+"“{name}” wants to change {n} items. Untick those that should stay as they "
+"are."
+msgstr ""
+"«{name}» хочет изменить {n} элемента. Снимите отметки с тех, которые должны "
+"остаться как есть."
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Make these changes"
+msgstr "Внести эти изменения"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Goes to"
+msgstr "Куда"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "What happens"
+msgstr "Что произойдёт"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Goes to the Recycle Bin"
+msgstr "Отправится в Корзину"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Is then called “{name}”"
+msgstr "Будет называться «{name}»"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Goes to {folder}"
+msgstr "Переместится в {folder}"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "A copy goes to {folder}"
+msgstr "Копия появится в {folder}"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "Pick a folder for “{name}”"
+msgstr "Выберите папку для «{name}»"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "Pick a file for “{name}”"
+msgstr "Выберите файл для «{name}»"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "Files that “{name}” can use"
+msgstr "Файлы для «{name}»"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "{n} of {total} done"
+msgstr "Готово: {n} из {total}"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "“{name}” changed {n} item"
+msgstr "«{name}» изменил {n} элемент"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "“{name}” changed {n} items"
+msgstr "«{name}» изменил {n} элементов"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "“{name}” changed {n} items"
+msgstr "«{name}» изменил {n} элемент"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "“{name}” changed {n} items"
+msgstr "«{name}» изменил {n} элемента"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "Nothing was changed"
+msgstr "Ничего не изменено"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "Not everything was done"
+msgstr "Сделано не всё"
+
+#: crates/glint-views/src/plugins/showing.rs
+msgid "There was nothing to show."
+msgstr "Показывать было нечего."
+
+#: crates/glint-views/src/plugins/showing.rs
+msgid "Download…"
+msgstr "Скачать…"
+
+#: crates/glint-views/src/plugins/showing.rs
+msgid "Allow…"
+msgstr "Разрешить…"
+
+#: crates/glint-views/src/plugins/showing.rs
+msgid "The plugin “{name}” needs {engine}, which runs its code."
+msgstr "Плагину «{name}» нужен {engine}: он выполняет его код."
+
+#~ msgid "Its {file} has no commands"
+#~ msgstr "В {file} нет команд"
+
+#~ msgid "Command {number}: {problem}"
+#~ msgstr "Команда {number}: {problem}"
+
+#~ msgid ""
+#~ "Each folder in it with a {file} adds commands to the right-click menus "
+#~ "and the command palette. Glint asks before a plugin runs for the first "
+#~ "time, and again once its files change."
+#~ msgstr ""
+#~ "Каждая папка в ней с файлом {file} добавляет команды в контекстные меню и "
+#~ "палитру команд. Glint спрашивает перед первым запуском плагина и снова, "
+#~ "когда его файлы изменятся."
 
 #~ msgid ""
 #~ "Colors, layout, toolbar and fonts, as Glint has them now. No folders and "

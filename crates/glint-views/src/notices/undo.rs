@@ -73,6 +73,13 @@ pub fn undid(what: &UndoWhat) -> SharedString {
             plural_sentence(*n, "Undid the import of {n} item", "Undid the import of {n} items", &[]).into()
         }
         UndoWhat::ImportLabels => t!("Undid the import of labels"),
+        // For translators: {name} is a plugin's name here.
+        UndoWhat::Plugin { name, count } => SharedString::from(plural_sentence(
+            *count,
+            "Undid what “{name}” did with {n} item",
+            "Undid what “{name}” did with {n} items",
+            &[("name", name)],
+        )),
     }
 }
 
@@ -174,6 +181,13 @@ pub fn failed(what: &UndoWhat) -> SharedString {
         )
         .into(),
         UndoWhat::ImportLabels => t!("Couldn't undo the import of labels"),
+        // For translators: {name} is a plugin's name here.
+        UndoWhat::Plugin { name, count } => SharedString::from(plural_sentence(
+            *count,
+            "Couldn't undo what “{name}” did with {n} item",
+            "Couldn't undo what “{name}” did with {n} items",
+            &[("name", name)],
+        )),
     }
 }
 
@@ -275,6 +289,13 @@ pub fn undoing(what: &UndoWhat) -> SharedString {
         )
         .into(),
         UndoWhat::ImportLabels => t!("Undoing the import of labels…"),
+        // For translators: {name} is a plugin's name here.
+        UndoWhat::Plugin { name, count } => SharedString::from(plural_sentence(
+            *count,
+            "Undoing what “{name}” did with {n} item…",
+            "Undoing what “{name}” did with {n} items…",
+            &[("name", name)],
+        )),
     }
 }
 
@@ -329,6 +350,13 @@ pub fn command(what: &UndoWhat) -> SharedString {
             plural_sentence(*n, "Undo the import of {n} item", "Undo the import of {n} items", &[]).into()
         }
         UndoWhat::ImportLabels => t!("Undo the import of labels"),
+        // For translators: {name} is a plugin's name here.
+        UndoWhat::Plugin { name, count } => SharedString::from(plural_sentence(
+            *count,
+            "Undo what “{name}” did with {n} item",
+            "Undo what “{name}” did with {n} items",
+            &[("name", name)],
+        )),
     }
 }
 
@@ -364,6 +392,13 @@ mod tests {
             (UndoWhat::Marks(2), "marks of 2 items"),
             (UndoWhat::Import(7), "import of 7 items"),
             (UndoWhat::ImportLabels, "import of labels"),
+            (
+                UndoWhat::Plugin {
+                    name: "فرز".into(),
+                    count: 2,
+                },
+                "what “فرز” did with 2 items",
+            ),
         ]
     }
 
@@ -377,10 +412,11 @@ mod tests {
         let _guard = testing::lock();
         speaking(Language::En, || {
             for (what, called) in every_kind() {
-                assert_eq!(undid(&what).as_ref(), format!("Undid the {called}"));
-                assert_eq!(failed(&what).as_ref(), format!("Couldn't undo the {called}"));
-                assert_eq!(undoing(&what).as_ref(), format!("Undoing the {called}…"));
-                assert_eq!(command(&what).as_ref(), format!("Undo the {called}"));
+                let the = if called.starts_with("what ") { "" } else { "the " };
+                assert_eq!(undid(&what).as_ref(), format!("Undid {the}{called}"));
+                assert_eq!(failed(&what).as_ref(), format!("Couldn't undo {the}{called}"));
+                assert_eq!(undoing(&what).as_ref(), format!("Undoing {the}{called}…"));
+                assert_eq!(command(&what).as_ref(), format!("Undo {the}{called}"));
             }
         });
     }

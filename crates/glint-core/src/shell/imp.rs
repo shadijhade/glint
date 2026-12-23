@@ -14,6 +14,7 @@ pub(super) use clipboard::{
     clear_clipboard, clipboard_content, clipboard_files, clipboard_kind, clipboard_paths, set_clipboard_files,
 };
 pub(super) use cloud::set_cloud_pin;
+pub(crate) use command::find_program;
 pub(super) use command::run_custom_command;
 pub(super) use copy_engine::file_op;
 pub(super) use drag::start_drag;

@@ -580,6 +580,33 @@ pub mod async_runtime {
         }
     }
 
+    /// The answer of a task that is of no use without one: with this, it ends where it waits next.
+    #[derive(Debug)]
+    pub struct Wanted<T>(JoinHandle<T>);
+
+    impl<T> Future for Wanted<T> {
+        type Output = Result<T, JoinError>;
+
+        fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+            Pin::new(&mut self.get_mut().0).poll(cx)
+        }
+    }
+
+    impl<T> Drop for Wanted<T> {
+        fn drop(&mut self) {
+            self.0.task.abort();
+        }
+    }
+
+    /// As [`spawn`], for as long as somebody waits for the answer.
+    pub fn spawn_while_wanted<F>(future: F) -> Wanted<F::Output>
+    where
+        F: Future + Send + 'static,
+        F::Output: Send + 'static,
+    {
+        Wanted(spawn(future))
+    }
+
     /// Runs `run` on a thread of the engine's runtime that may block. The handle gives its output, or a [`JoinError`]
     /// when `run` panicked.
     pub fn spawn_blocking<F, R>(run: F) -> JoinHandle<R>
@@ -615,6 +642,18 @@ pub mod async_runtime {
             let reason = 7;
             let failed = block_on(spawn_blocking(move || -> u8 { panic!("boom {reason}") })).unwrap_err();
             assert_eq!(failed, JoinError::Panicked("boom 7".into()));
+        }
+
+        #[test]
+        fn a_task_that_nobody_waits_for_ends_where_it_waits() {
+            assert_eq!(block_on(spawn_while_wanted(async { 6 * 7 })).ok(), Some(42));
+            let (holds, held) = tokio::sync::oneshot::channel::<()>();
+            let waits = spawn_while_wanted(async move {
+                let _holds = holds;
+                std::future::pending::<()>().await;
+            });
+            drop(waits);
+            assert!(block_on(held).is_err(), "what the task held is dropped with it");
         }
 
         /// tokio's words for a panic ("task 12 panicked with message …") are not shown: the interface's are.

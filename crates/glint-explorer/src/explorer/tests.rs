@@ -233,7 +233,7 @@ fn going_up_selects_the_folder_we_came_from_and_stops_at_this_pc(cx: &mut TestAp
             tab.load,
             LoadState::Ready(Loaded {
                 read_ms: 0.0,
-                engine: Engine::ThisPc
+                engine: Engine::Page
             })
         );
     });

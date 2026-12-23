@@ -1,11 +1,14 @@
 //! The commands Ctrl+K lists for what the window shows, group by group: find and view, tabs, panes, files, edits,
 //! the basket and the app.
 
-use super::files::{custom_commands, inspect_and_clean, marks, marks_files, share_and_files, to_the_other_pane, tools};
+use super::files::{
+    custom_commands, inspect_and_clean, keywords, marks, marks_files, share_and_files, to_the_other_pane, tools,
+};
 use super::{Change, Closed, Command, Inputs, Kind, Listing, Preview, Run, WorkspaceDo, shortcut_of};
 use crate::actions;
 use crate::components::menus::kinds::{can_rotate, on_a_drive, shared_by};
 use crate::components::menus::{MenuEvent, reselect_label};
+use crate::components::plugin_pages::ways;
 use crate::explorer::{QuarterTurn, is_disk_image};
 use crate::kit::prelude::*;
 use crate::{i18n, notices, t};
@@ -214,7 +217,7 @@ pub(super) fn toggles_and_navigation(inputs: &Inputs, in_folder: bool, push: &mu
         ),
     );
     push(
-        inputs.tab.is_some() && !inputs.listing.finding && !inputs.listing.in_archive && !inputs.path.is_this_pc(),
+        inputs.tab.is_some() && !inputs.listing.finding && !inputs.listing.in_archive && !inputs.path.is_page(),
         Command::action(
             "freeze-order",
             t!("Freeze order: keep this folder's list where it is while files change, or sort it again"),
@@ -327,6 +330,11 @@ pub(super) fn places_and_windows(inputs: &Inputs, bin: bool, push: &mut impl FnM
             Location::Place(Spot::RecycleBin),
         ),
     );
+    for way in ways(&inputs.plugins) {
+        let mut command = Command::go(way.place.text(), way.name.clone(), way.icon, way.to());
+        command.detail = Some(way.about.clone());
+        push(inputs.path != way.to(), command);
+    }
     push(
         true,
         Command::new(
@@ -569,6 +577,9 @@ pub(super) fn file_commands(
         push(true, command);
     }
     for command in custom_commands(inputs, place) {
+        push(true, command);
+    }
+    for command in keywords(&inputs.plugins) {
         push(true, command);
     }
 }
@@ -961,6 +972,18 @@ pub(super) fn app_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)
     );
     push(
         true,
+        Command::action("plugins", t!("Plugin marketplace"), I::Blocks, || {
+            Box::new(actions::OpenPlugins)
+        }),
+    );
+    push(
+        true,
+        Command::action("make-plugin", t!("Make a plugin"), I::Hammer, || {
+            Box::new(actions::MakePlugin)
+        }),
+    );
+    push(
+        true,
         Command::new(
             "add-remote",
             t!("Add a remote connection"),
@@ -969,6 +992,12 @@ pub(super) fn app_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)
             Run::AddRemote,
         ),
     );
+    workspace_commands(inputs, push);
+}
+
+/// The window as it is now, kept under a name, and those kept before.
+fn workspace_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)) {
+    use IconName as I;
     push(
         true,
         Command::new(

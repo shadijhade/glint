@@ -65,6 +65,10 @@ The UI thread draws and takes input, and never waits. Everything that can wait (
 | `file-dialog-read`, `file-dialog-follow` | In a Glint that stands in for a file dialog: reads what the program asks, before the window opens; then hears the dialog come to the front and go. |
 | `gallery-dates`, `gallery-save` | Reads the dates of the gallery's pictures; saves its cache a moment after the last change. |
 | `install-watch` | Cancels a tool's install that stalls. |
+| `plugin-writer`, `plugin-reader`, `plugin-log` | For as long as the process of a plugin's code runs: write to it, read what it asks and answers, and read what it logs. |
+| `plugin-program`, `plugin-output`, `plugin-input` | A program that a plugin started: waits for its end, reads what it says and what it reports as errors, and hands it what it is to read. |
+| `plugin-walk`, `plugin-find` | A plugin's walk through a folder, a few folders ahead of what it has read; its search in one. |
+| `plugin-picture` | Draws the pictures of plugins, one after another for each plugin, on a stack of its own: a drawing (SVG) is read recursively. |
 | `marks-open`, `marks-wake`, `marks-roots` | The ledger's first read; waiting marks given back to a folder's items; which of an import's roots can be reached. |
 | `warm-folders`, `thumbs-warm-up` | At start: reads the last session's folders ahead, and starts the thumbnail workers. |
 | `glint-background`, `glint-verbs`, `glint-archive-sweep` | Soon after start: removes what retired features, tool installs and old extractions left, and repairs the shell's entries (release builds only). |

@@ -19,14 +19,15 @@ Download `Glint-portable.zip` from the [latest release](https://github.com/shadi
 | `state.json` | the settings, pinned folders, tabs, saved searches, the commands you added to the right-click menus, the plugins you allowed, and connections without their passwords |
 | `marks.jsonl` | labels, tags and comments that can be written neither in their files nor beside them ([marks.md](marks.md)) |
 | `tools\` | the tools Glint downloaded ([tools.md](tools.md)) |
-| `plugins\` | the plugins you put there ([plugins.md](plugins.md)) |
+| `plugins\` | the plugins you installed, made or put there ([plugins.md](plugins.md)) |
+| `plugin-data\` | what plugins keep, such as the folders you picked for them |
 | `imports\` | what taking back an import from XYplorer needs |
 | `window.json`, `startup.json`, `updater.json` | where the window was, and other small things Glint remembers |
-| `gallery-meta.bin`, `shares.json` | caches, made again when they are gone |
+| `gallery-meta.bin`, `shares.json`, `plugin-market\`, `plugin-engine\` | caches, made again when they are gone: the last two have the plugin marketplace as it was seen last, and what Glint writes for the program that runs plugins |
 | `panics.log` | the crash log |
 | `glint.lock` | nothing: the Glint that saves here holds it open |
 
-**Settings → About** shows where this folder is and opens it. You can copy it while Glint runs. The setup program's and Scoop's Glint show `%APPDATA%\com.shado.shadui-ripgrep` there, with `state.json`, `updater.json` and `plugins\`. The rest of what they keep is in `%LOCALAPPDATA%\com.shado.shadui-ripgrep`.
+**Settings → About** shows where this folder is and opens it. You can copy it while Glint runs. The setup program's and Scoop's Glint show `%APPDATA%\com.shado.shadui-ripgrep` there, with `state.json`, `updater.json`, `plugins\` and `plugin-data\`. The rest of what they keep is in `%LOCALAPPDATA%\com.shado.shadui-ripgrep`.
 
 ## Folders on another PC
 
@@ -43,7 +44,7 @@ A path inside a longer argument of a command is left as it is. **Export…** wri
 
 -   **Start with Windows, File Explorer's *Open in Glint*, opening folders in Glint and Win+E** are greyed out. What an installed Glint set there stays as it is.
 -   **Instant search** answers when an installed Glint has turned it on for your account ([instant-search.md](instant-search.md)). A portable Glint can't turn it on, update it or turn it off: the service runs from Program Files and starts with Windows, so it would stay on the PC when the folder is gone. Without it, fd finds the names and pdu measures the folders.
--   **Passwords of network shares** stay in Windows Credential Manager until you sign out of Windows, and are never in the folder. On another PC you type them again.
+-   **Passwords of network shares, and those that plugins keep,** stay in Windows Credential Manager until you sign out of Windows, and are never in the folder. On another PC you type them again.
 -   **Tools** are downloaded into `data\tools`. When a download fails, Glint doesn't turn to winget, which would install the tool on the PC.
 -   **The quick search shortcut** is off until you choose one.
 -   **Files opened from an archive**, and what Glint converts to show it, are in a folder of their own in `%TEMP%`, which Glint removes when it quits. A copy that you can still paste, that another program has open, or that Glint gave to a program's Open dialog after you quit it, stays until Glint quits there the next time.

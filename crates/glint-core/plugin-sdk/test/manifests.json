@@ -1,0 +1,338 @@
+{
+  "about": "Manifests with what Glint makes of them, and what the marketplace does. Glint's own reader is tried on them (glint-model) and the one of glint-plugins too, so that whatever comes into the marketplace runs in Glint. Each case is `base` with the keys in `set`, where null takes a key away.",
+  "base": {
+    "name": "Data Peek",
+    "version": "1.0.0",
+    "description": "Tables and JSON, with what is in their columns",
+    "author": "Ada",
+    "license": "MIT",
+    "categories": ["documents"],
+    "main": "main.ts",
+    "commands": [{ "label": "Look into it", "call": "look" }]
+  },
+  "cases": [
+    { "name": "nothing more than is needed", "glint": true, "market": true, "set": {} },
+    { "name": "a key of a schema", "glint": true, "market": true, "set": { "$schema": "../../schema/plugin.schema.json" } },
+    { "name": "a key nobody knows", "glint": true, "market": false, "set": { "homepage": "https://example.com" } },
+
+    { "name": "no name", "glint": true, "market": false, "set": { "name": null } },
+    { "name": "a name of another script", "glint": true, "market": true, "set": { "name": "بيانات" } },
+    { "name": "a name with a character that turns it", "glint": true, "market": false, "set": { "name": "Data \u202egnp" } },
+    { "name": "a name with a gap", "glint": true, "market": false, "set": { "name": "Data  Peek" } },
+    { "name": "a name that is a number", "glint": false, "market": false, "set": { "name": 7 } },
+    { "name": "no description", "glint": true, "market": false, "set": { "description": null } },
+    { "name": "no author", "glint": true, "market": false, "set": { "author": "" } },
+    { "name": "a license that isn't free", "glint": true, "market": false, "set": { "license": "UNLICENSED" } },
+    { "name": "a category nobody knows", "glint": true, "market": false, "set": { "categories": ["games"] } },
+    { "name": "no category", "glint": true, "market": false, "set": { "categories": [] } },
+
+    { "name": "a high version", "glint": true, "market": true, "set": { "version": "10.0.23" } },
+    { "name": "a version of two numbers", "glint": false, "market": false, "set": { "version": "1.0" } },
+    { "name": "a version with a zero before a number", "glint": false, "market": false, "set": { "version": "1.02.0" } },
+    { "name": "a version with more behind it", "glint": false, "market": false, "set": { "version": "1.0.0-beta" } },
+    { "name": "for a version of Glint of two numbers", "glint": true, "market": true, "set": { "glint": "0.1" } },
+    { "name": "for a version of Glint of three", "glint": true, "market": true, "set": { "glint": "0.1.2" } },
+    { "name": "for a version of Glint that is none", "glint": false, "market": false, "set": { "glint": "latest" } },
+
+    { "name": "code in a folder", "glint": true, "market": true, "set": { "main": "src/main.ts" } },
+    { "name": "code in a module of JavaScript", "glint": true, "market": true, "set": { "main": "main.mjs" } },
+    { "name": "code of another kind", "glint": false, "market": false, "set": { "main": "main.py" } },
+    { "name": "code outside", "glint": false, "market": false, "set": { "main": "../main.ts" } },
+    { "name": "code at the top of the drive", "glint": false, "market": false, "set": { "main": "/main.ts" } },
+    { "name": "code on a drive", "glint": false, "market": false, "set": { "main": "C:/main.ts" } },
+    { "name": "code behind Windows' separator", "glint": false, "market": false, "set": { "main": "src\\main.ts" } },
+    { "name": "code in a folder that ends in a dot", "glint": false, "market": false, "set": { "main": "src./main.ts" } },
+    { "name": "a command that calls code, and none", "glint": false, "market": false, "set": { "main": null } },
+
+    { "name": "no command", "glint": true, "market": false, "set": { "commands": [] } },
+    {
+      "name": "all that a command can say",
+      "glint": true,
+      "market": true,
+      "set": {
+        "commands": [
+          { "label": "One", "call": "one", "types": ["csv", "json"], "scope": "items", "kinds": "files", "icon": "table" },
+          { "label": "Two", "call": "_two2", "scope": "folders", "within": [".git", "My project.sln"] },
+          { "label": "Three", "call": "three", "scope": "both", "kinds": "folders", "atLeast": 2, "atMost": 2 },
+          { "label": "Four", "call": "four", "scope": "both", "kinds": "any", "types": ["csv"], "atMost": 1 }
+        ]
+      }
+    },
+    {
+      "name": "a command for folders of some type",
+      "glint": false,
+      "market": false,
+      "set": { "commands": [{ "label": "Look", "call": "look", "types": ["csv"], "kinds": "folders" }] }
+    },
+    {
+      "name": "a command within nothing",
+      "glint": true,
+      "market": false,
+      "set": { "commands": [{ "label": "Look", "call": "look", "within": [] }] }
+    },
+    {
+      "name": "a command within a path",
+      "glint": false,
+      "market": false,
+      "set": { "commands": [{ "label": "Look", "call": "look", "within": ["src/.git"] }] }
+    },
+    {
+      "name": "a command within a pattern",
+      "glint": false,
+      "market": false,
+      "set": { "commands": [{ "label": "Look", "call": "look", "within": ["*.sln"] }] }
+    },
+    {
+      "name": "a command within what can't be a name",
+      "glint": false,
+      "market": false,
+      "set": { "commands": [{ "label": "Look", "call": "look", "within": ["nul.txt"] }] }
+    },
+    {
+      "name": "a command within a name with a hidden character",
+      "glint": false,
+      "market": false,
+      "set": { "commands": [{ "label": "Look", "call": "look", "within": [".git\u200b"] }] }
+    },
+    {
+      "name": "a command within more names than Glint looks for",
+      "glint": false,
+      "market": false,
+      "set": { "commands": [{ "label": "Look", "call": "look", "within": ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"] }] }
+    },
+    {
+      "name": "a command for no items",
+      "glint": false,
+      "market": false,
+      "set": { "commands": [{ "label": "Look", "call": "look", "atMost": 0 }] }
+    },
+    {
+      "name": "a command for half an item",
+      "glint": false,
+      "market": false,
+      "set": { "commands": [{ "label": "Look", "call": "look", "atLeast": 1.5 }] }
+    },
+    {
+      "name": "a command for more items than it is for",
+      "glint": false,
+      "market": false,
+      "set": { "commands": [{ "label": "Look", "call": "look", "atLeast": 3, "atMost": 2 }] }
+    },
+    {
+      "name": "a command for more items than anybody chooses",
+      "glint": true,
+      "market": false,
+      "set": { "commands": [{ "label": "Look", "call": "look", "atLeast": 100000 }] }
+    },
+    {
+      "name": "two commands of one name",
+      "glint": false,
+      "market": false,
+      "set": { "commands": [{ "label": "Look", "call": "look" }, { "label": "look", "call": "again" }] }
+    },
+    { "name": "a command without a name", "glint": false, "market": false, "set": { "commands": [{ "call": "look" }] } },
+    { "name": "a command that does nothing", "glint": false, "market": false, "set": { "commands": [{ "label": "Look" }] } },
+    {
+      "name": "a command that runs a line",
+      "glint": true,
+      "market": false,
+      "set": { "commands": [{ "label": "Look", "run": "notepad.exe {path}" }] }
+    },
+    {
+      "name": "a command that does both",
+      "glint": false,
+      "market": false,
+      "set": { "commands": [{ "label": "Look", "run": "notepad.exe {path}", "call": "look" }] }
+    },
+    {
+      "name": "a function that can't be one",
+      "glint": false,
+      "market": false,
+      "set": { "commands": [{ "label": "Look", "call": "look it up" }] }
+    },
+    {
+      "name": "a type with its dot",
+      "glint": true,
+      "market": false,
+      "set": { "commands": [{ "label": "Look", "call": "look", "types": [".csv"] }] }
+    },
+    {
+      "name": "a type that is a pattern",
+      "glint": false,
+      "market": false,
+      "set": { "commands": [{ "label": "Look", "call": "look", "types": ["cs?"] }] }
+    },
+    {
+      "name": "a scope nobody knows",
+      "glint": false,
+      "market": false,
+      "set": { "commands": [{ "label": "Look", "call": "look", "scope": "everywhere" }] }
+    },
+
+    {
+      "name": "all else that a plugin can add",
+      "glint": true,
+      "market": true,
+      "set": {
+        "commands": null,
+        "previews": [{ "label": "Table", "types": ["csv", "tsv"], "call": "table" }],
+        "columns": [
+          { "label": "Rows", "call": "rows", "kind": "number", "types": ["csv"] },
+          { "label": "Header", "call": "header" },
+          { "label": "Zipped", "call": "zipped", "kind": "size" },
+          { "label": "Made", "call": "made", "kind": "date" },
+          { "label": "Length", "call": "length", "kind": "duration" },
+          { "label": "Valid", "call": "valid", "kind": "yesno" }
+        ],
+        "marks": [{ "call": "marks" }],
+        "search": [{ "label": "Tables", "call": "tables" }, { "label": "Columns", "call": "columns", "keyword": "col" }],
+        "places": [{ "label": "All tables", "call": "all", "icon": "table" }],
+        "words": { "de": { "Table": "Tabelle", "Rows": "Zeilen", "Tables": "Tabellen", "All tables": "Alle Tabellen" } }
+      }
+    },
+    { "name": "a preview for no type", "glint": false, "market": false, "set": { "previews": [{ "label": "Table", "call": "table" }] } },
+    {
+      "name": "a preview for an empty list of types",
+      "glint": false,
+      "market": false,
+      "set": { "previews": [{ "label": "Table", "call": "table", "types": [] }] }
+    },
+    {
+      "name": "a preview without a name",
+      "glint": false,
+      "market": false,
+      "set": { "previews": [{ "call": "table", "types": ["csv"] }] }
+    },
+    {
+      "name": "two previews of one name",
+      "glint": false,
+      "market": false,
+      "set": {
+        "previews": [
+          { "label": "Table", "call": "table", "types": ["csv"] },
+          { "label": "table", "call": "table", "types": ["tsv"] }
+        ]
+      }
+    },
+    {
+      "name": "a preview and a column of one name",
+      "glint": true,
+      "market": true,
+      "set": {
+        "previews": [{ "label": "Rows", "call": "table", "types": ["csv"] }],
+        "columns": [{ "label": "Rows", "call": "rows" }]
+      }
+    },
+    {
+      "name": "a column of a kind nobody knows",
+      "glint": false,
+      "market": false,
+      "set": { "columns": [{ "label": "Price", "call": "price", "kind": "money" }] }
+    },
+    { "name": "marks that call nothing", "glint": false, "market": false, "set": { "marks": [{}] } },
+    { "name": "marks with a name", "glint": true, "market": false, "set": { "marks": [{ "label": "State", "call": "marks" }] } },
+    {
+      "name": "a keyword of two words",
+      "glint": false,
+      "market": false,
+      "set": { "search": [{ "label": "Tables", "call": "tables", "keyword": "my tables" }] }
+    },
+    {
+      "name": "a search for every text in a plugin that reaches a server",
+      "glint": false,
+      "market": false,
+      "set": {
+        "search": [{ "label": "Packages", "call": "packages" }],
+        "may": [{ "reach": ["registry.npmjs.org"], "why": "To find packages" }]
+      }
+    },
+    {
+      "name": "a search with a keyword in a plugin that reaches a server",
+      "glint": true,
+      "market": true,
+      "set": {
+        "search": [{ "label": "Packages", "call": "packages", "keyword": "npm" }],
+        "may": [{ "reach": ["registry.npmjs.org"], "why": "To find packages" }]
+      }
+    },
+    {
+      "name": "a place with a sign that has no such name",
+      "glint": true,
+      "market": false,
+      "set": { "places": [{ "label": "All tables", "call": "all", "icon": "Table!" }] }
+    },
+
+    {
+      "name": "each right there is",
+      "glint": true,
+      "market": true,
+      "set": {
+        "may": [
+          { "read": "chosen", "why": "One" },
+          { "read": "beside", "why": "One more" },
+          { "read": "shown", "why": "Two" },
+          { "read": "picked", "why": "Three" },
+          { "read": ["%APPDATA%/Code/storage.json", "%PROGRAMFILES%/*/bin"], "why": "Four" },
+          { "write": "beside", "why": "Five" },
+          { "write": "chosen", "why": "Six" },
+          { "write": "picked", "why": "Seven" },
+          { "plan": true, "why": "Eight" },
+          { "reach": "added", "why": "Nine" },
+          { "reach": "nearby", "why": "Ten" },
+          { "reach": ["api.github.com", "xn--bcher-kva.example"], "why": "Eleven" },
+          { "run": ["git", "ffmpeg", "7z"], "why": "Twelve" }
+        ]
+      }
+    },
+    { "name": "a right without a reason", "glint": false, "market": false, "set": { "may": [{ "read": "chosen" }] } },
+    { "name": "a right with an empty reason", "glint": false, "market": false, "set": { "may": [{ "read": "chosen", "why": " " }] } },
+    {
+      "name": "a right with a reason of over 100 characters",
+      "glint": false,
+      "market": false,
+      "set": {
+        "may": [
+          {
+            "read": "chosen",
+            "why": "To read all of it, and then all of it again, because it could be that something in it was passed over at first"
+          }
+        ]
+      }
+    },
+    { "name": "a reason with a hidden character", "glint": false, "market": false, "set": { "may": [{ "read": "chosen", "why": "To\u200b read" }] } },
+    { "name": "two rights in one entry", "glint": false, "market": false, "set": { "may": [{ "read": "chosen", "write": "beside", "why": "Both" }] } },
+    { "name": "an entry without a right", "glint": false, "market": false, "set": { "may": [{ "why": "Nothing" }] } },
+    { "name": "a right nobody has", "glint": false, "market": false, "set": { "may": [{ "delete": "all", "why": "To tidy" }] } },
+    { "name": "reading everything", "glint": false, "market": false, "set": { "may": [{ "read": "all", "why": "To look" }] } },
+    { "name": "reading nothing", "glint": false, "market": false, "set": { "may": [{ "read": [], "why": "To look" }] } },
+    { "name": "reading a place on a drive", "glint": false, "market": false, "set": { "may": [{ "read": ["C:/Users"], "why": "To look" }] } },
+    { "name": "reading a place of its own making", "glint": false, "market": false, "set": { "may": [{ "read": ["%PATH%/x"], "why": "To look" }] } },
+    { "name": "reading a place by the way out", "glint": false, "market": false, "set": { "may": [{ "read": ["%APPDATA%/../x"], "why": "To look" }] } },
+    { "name": "reading all of a place", "glint": false, "market": false, "set": { "may": [{ "read": ["%APPDATA%"], "why": "To look" }] } },
+    { "name": "a plan that is a word", "glint": false, "market": false, "set": { "may": [{ "plan": "yes", "why": "To tidy" }] } },
+    { "name": "no plan", "glint": false, "market": false, "set": { "may": [{ "plan": false, "why": "To tidy" }] } },
+    { "name": "a host with its scheme", "glint": false, "market": false, "set": { "may": [{ "reach": ["https://a.example"], "why": "To ask" }] } },
+    { "name": "a host with a port", "glint": false, "market": false, "set": { "may": [{ "reach": ["a.example:80"], "why": "To ask" }] } },
+    { "name": "a host that is a number", "glint": false, "market": false, "set": { "may": [{ "reach": ["10.0.0.1"], "why": "To ask" }] } },
+    { "name": "a host on this PC", "glint": false, "market": false, "set": { "may": [{ "reach": ["localhost"], "why": "To ask" }] } },
+    { "name": "all hosts below one", "glint": false, "market": false, "set": { "may": [{ "reach": ["*.example.com"], "why": "To ask" }] } },
+    { "name": "a program by its path", "glint": false, "market": false, "set": { "may": [{ "run": ["C:/git.exe"], "why": "To ask" }] } },
+    { "name": "a program with what it is given", "glint": false, "market": false, "set": { "may": [{ "run": ["git status"], "why": "To ask" }] } },
+    { "name": "a program that is a word", "glint": false, "market": false, "set": { "may": [{ "run": "git", "why": "To ask" }] } },
+
+    {
+      "name": "words in other languages",
+      "glint": true,
+      "market": true,
+      "set": { "words": { "de": { "Look into it": "Hineinsehen" }, "zh-CN": { "Data Peek": "数据一览" } } }
+    },
+    {
+      "name": "words for what isn't said",
+      "glint": true,
+      "market": false,
+      "set": { "words": { "de": { "Look in": "Hineinsehen" } } }
+    },
+    { "name": "words in a language that Glint hasn't", "glint": true, "market": false, "set": { "words": { "xx": {} } } },
+    { "name": "words that are a list", "glint": false, "market": false, "set": { "words": ["de"] } }
+  ]
+}

@@ -3,7 +3,9 @@
 use super::STAGE_ROOT;
 use super::actions::{sizes_failure, tree_size};
 use super::archives::{archive_failure, archive_refusal, contents_of, send_progress, wait_stage};
-use super::operations::{DiskError, apply, copy_tree, entry_of, make_numbered, numbered, own_name, remove_tree, taken};
+use super::operations::{
+    DiskError, apply, as_operation, copy_tree, entry_of, make_numbered, numbered, own_name, remove_tree, taken,
+};
 use super::search::walk;
 use super::{
     BIN_STORE, FakeDisk, FindCall, Folder, OPEN_ROOT, SizeCall, StageCall, VERSION_ROOT, core_error, empty_folder,
@@ -23,7 +25,9 @@ use crate::explorer::source::{CompressRequest, Effect, Fut, Resolved, Source};
 use crate::explorer::types::{Drive, DriveKind, KnownFolder, ListError, ListKind, Listed};
 use glint_core::access::Access;
 use glint_core::host::async_runtime::JoinError;
-use glint_core::shell::{Mover, WindowsError};
+use glint_core::host::ipc::Channel;
+use glint_core::plugins::{Carried, Step};
+use glint_core::shell::{Done, Mover, WindowsError};
 use glint_model::better_names::Told;
 use glint_model::covers::{Covers, covers};
 use glint_model::entries::FileEntry;
@@ -31,6 +35,7 @@ use glint_model::location::Location;
 use glint_model::paths::{RECYCLE_BIN, into_text, parent_path};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use windows::Win32::Foundation::E_FAIL;
 
 impl Source for FakeDisk {
@@ -161,6 +166,42 @@ impl Source for FakeDisk {
             state.ops.push(op.clone());
             state.movers.push(mover);
             apply(&mut state, &op).map_err(shell_failure)
+        })
+    }
+
+    /// One after another, until one fails.
+    fn carry_out(
+        &self,
+        steps: Vec<(usize, Step)>,
+        mover: Mover,
+        stop: Arc<AtomicBool>,
+        at: Channel<usize>,
+    ) -> Fut<Carried> {
+        let disk = self.clone();
+        Box::pin(async move {
+            let mut carried = Carried::default();
+            for (number, step) in steps {
+                if stop.load(Ordering::Relaxed) {
+                    break;
+                }
+                let (op, change) = as_operation(step);
+                match disk.file_op(op, mover).await {
+                    Ok(performed) => {
+                        let done = performed.items.into_iter().map(|item| Done {
+                            from: item.from,
+                            to: item.to,
+                        });
+                        carried.changes.push(change(done.collect()));
+                        carried.done.push(number);
+                    }
+                    Err(error) => {
+                        carried.trouble = Some(error.to_string());
+                        break;
+                    }
+                }
+                let _ = at.send(carried.done.len());
+            }
+            carried
         })
     }
 
@@ -860,7 +901,7 @@ fn shell_failure(why: DiskError) -> FileOpError {
             DiskError::Stopped { done, why } => glint_core::shell::Error::Incomplete {
                 done: done
                     .into_iter()
-                    .map(|item| glint_core::shell::Done {
+                    .map(|item| Done {
                         from: item.from,
                         to: item.to,
                     })

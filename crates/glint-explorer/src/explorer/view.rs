@@ -114,9 +114,9 @@ impl Explorer {
     }
 
     /// Keeps `change` in the own view of the folder that tab `id` shows. Returns false, having changed nothing, where
-    /// no folder keeps one: without Settings → "Each folder keeps its own view", on This PC and in a search's results.
+    /// no folder keeps one: without Settings → "Each folder keeps its own view", on a page and in a search's results.
     pub(super) fn keep_in_folder(&mut self, id: TabId, change: FolderViewPatch, cx: &mut Context<Self>) -> bool {
-        let keeps = |t: &&Tab| t.find.is_none() && !t.is_this_pc() && views_per_folder(cx);
+        let keeps = |t: &&Tab| t.find.is_none() && !t.location.is_page() && views_per_folder(cx);
         let Some(tab) = self.tabs.get(&id).filter(keeps) else {
             return false;
         };

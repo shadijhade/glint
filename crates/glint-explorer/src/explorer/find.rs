@@ -125,10 +125,11 @@ fn is_within(typed: &str, folder: &str) -> bool {
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('\\'))
 }
 
-/// Where a search from `location` looks: there, unless an absolute drive path typed outside it names another.
+/// Where a search from `location` looks: there, unless an absolute drive path typed outside it names another. From a page
+/// (This PC, a plugin's) it looks on every drive.
 pub(super) fn find_scope(query: &str, location: &Location) -> Location {
-    if location.is_this_pc() {
-        return location.clone();
+    if location.is_page() {
+        return Location::default();
     }
     let all = terms(query);
     let Some(term) = all.iter().map(|w| bare_term(w)).find(|w| starts_with_drive(w)) else {

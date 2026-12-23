@@ -74,7 +74,7 @@ fn change(cx: &mut App, id: &str, change: impl FnOnce(&mut CustomCommand)) {
 }
 
 /// Why a text can't be kept, as its box says it, or why a plugin's command can't be used.
-pub(super) fn words(problem: &Problem) -> SharedString {
+pub(crate) fn words(problem: &Problem) -> SharedString {
     let braced = |token: &str| format!("{{{token}}}");
     match problem {
         Problem::EmptyLabel => t!("Give the command a name"),

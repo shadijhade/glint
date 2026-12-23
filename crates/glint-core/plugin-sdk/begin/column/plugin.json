@@ -1,0 +1,13 @@
+{
+  "$schema": "./.glint/plugin.schema.json",
+  "name": "My Plugin",
+  "version": "1.0.0",
+  "description": "Shows how many lines a text file has, in a column",
+  "author": "",
+  "license": "MIT",
+  "glint": "1.0",
+  "categories": ["documents"],
+  "main": "main.ts",
+  "columns": [{ "label": "Lines", "call": "lines", "kind": "number", "types": ["txt", "md", "csv", "log", "json"] }],
+  "may": [{ "read": "shown", "why": "To count the lines of the files" }]
+}

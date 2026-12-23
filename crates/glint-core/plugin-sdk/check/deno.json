@@ -1,0 +1,11 @@
+{
+  "lint": { "plugins": ["./lint.js"], "rules": { "tags": [], "include": ["glint/finds"] } },
+  "imports": { "glint": "../glint.js", "glint/test": "../test.js" },
+  "compilerOptions": {
+    "strict": true,
+    "lib": ["esnext", "webworker", "webworker.iterable", "webworker.asynciterable"],
+    "types": ["./node.d.ts"],
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true
+  }
+}

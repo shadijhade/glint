@@ -39,6 +39,11 @@ impl Explorer {
         if t.location.is_this_pc() {
             return self.refresh_drives(cx);
         }
+        // Nothing was read for a plugin's page. It keeps itself up to date, and begins anew when the person asks for that
+        // ([`Explorer::refresh`]).
+        if t.location.is_page() {
+            return Task::ready(());
+        }
         // The tab is on its way to a folder. Reading the one it is leaving again would be the newer navigation
         // of the two, and the folder asked for would never open: a change on disk in the moment after Enter
         // took the tab back. The read waits for the navigation instead: `finish_navigation` does it if the tab
@@ -256,7 +261,7 @@ impl Explorer {
         .detach();
     }
 
-    /// F5: runs the search again when one is shown, otherwise re-reads the folder (`refresh`).
+    /// F5: runs the search again when one is shown, otherwise re-reads the folder, or begins a plugin's page anew.
     pub fn refresh(&mut self, cx: &mut Context<Self>) -> Refresh {
         let id = self.active_tab_id();
         if let Some(find) = self.tabs.get(&id).and_then(|t| t.find.as_ref()) {
@@ -264,6 +269,9 @@ impl Explorer {
                 query: find.query.clone(),
                 scope: find.scope.clone(),
             };
+        }
+        if self.tabs.get(&id).is_some_and(|tab| tab.plugin_place().is_some()) {
+            cx.emit(ExplorerEvent::PageRefreshed(id));
         }
         Refresh::Folder(self.reload(Some(id), cx))
     }

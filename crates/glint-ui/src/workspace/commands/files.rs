@@ -2,6 +2,7 @@
 
 use crate::components::copy_queue::{CopyQueue, CopyQueueEvent};
 use crate::components::settings;
+use crate::dialogs::plugin::market;
 use crate::explorer::Tab;
 use crate::kit::prelude::*;
 use crate::workspace::Workspace;
@@ -147,7 +148,14 @@ impl Workspace {
         if settings::handed_to_main(window, cx, section) {
             return;
         }
-        settings::open_at(window, cx, section);
+        match section {
+            // The marketplace is a dialog of its own. A secondary window asks for it as it asks for a section.
+            Some(market::SECTION) => market::open(market::Place::Browse, window, cx),
+            Some(market::MAKE_SECTION) => market::make_one(window, cx),
+            _ => {
+                settings::open_at(window, cx, section);
+            }
+        }
     }
 
     /// Asks whether to open `files`, which are many, and opens them on a yes.

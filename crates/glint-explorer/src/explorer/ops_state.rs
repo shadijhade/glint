@@ -1,7 +1,7 @@
 //! What the file operations keep in the [`Explorer`](super::Explorer): the items cut to the clipboard, Undo's steps,
 //! the slow work that is running, the copy queue's jobs as last seen and the New menu's kinds.
 
-use super::ops_types::{NewKind, Working};
+use super::ops_types::NewKind;
 use super::undo_types::{UndoAction, UndoId, UndoWhat};
 use gpui_kit::Task;
 use std::collections::{HashMap, HashSet};
@@ -21,9 +21,8 @@ pub(super) struct UndoStep {
 
 /// Slow work in progress, whose toast shows once it has run for half a second.
 pub(super) struct BusyWork {
-    pub what: Working,
     pub shown: bool,
-    /// Waits out the half second; dropped (cancelled) when the work ends.
+    /// Waits out the half second; dropped (cancelled) when the work ends. None for work that has no toast.
     pub _timer: Option<Task<()>>,
 }
 

@@ -170,6 +170,13 @@ pub async fn openers() -> Result<Vec<Opener>, JoinError> {
     .await
 }
 
+/// The first editor there is on this PC, for who has named none: the text editor of Windows when it has no other.
+pub(crate) async fn editor() -> PathBuf {
+    let found = openers().await.unwrap_or_default();
+    let editor = found.into_iter().find(|opener| !opener.terminal);
+    editor.map_or_else(|| "notepad.exe".into(), |editor| editor.path.into())
+}
+
 /// How `opener` (at `exe`) opens `path` (a folder when `dir`): the program and its arguments. A
 /// terminal opens a file's folder; yazi runs in Windows Terminal when there is one.
 fn command_for(id: &str, exe: &Path, path: &Path, dir: bool, terminal_at: Option<&Path>) -> (PathBuf, Vec<OsString>) {

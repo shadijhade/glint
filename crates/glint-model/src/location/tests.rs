@@ -42,6 +42,7 @@ fn the_empty_text_is_this_pc_and_places_go_by_name_in_any_case() {
         assert_eq!(location.text(), place.text(), "{text} comes back as Glint spells it");
     }
     for near in [
+        "plugin:git",
         "shell:",
         r"shell:Recent\",
         " shell:Recent",
@@ -50,6 +51,22 @@ fn the_empty_text_is_this_pc_and_places_go_by_name_in_any_case() {
     ] {
         assert!(matches!(Location::parse(near), Location::Disk(_)), "{near}");
     }
+}
+
+#[test]
+fn a_page_of_a_plugin_is_a_place_below_this_pc() {
+    let projects = OfPlugin::new("projects", "My \u{e4} Projects/All.zip").expect("neither is empty");
+    let there = Location::parse("PLUGIN:projects/My \u{e4} Projects/All.zip");
+    assert_eq!(there, Location::Place(Place::Plugin(projects)));
+    assert_eq!(there.plugin_place(), Some(projects));
+    assert_eq!(there.text(), "plugin:projects/My \u{e4} Projects/All.zip");
+    assert!(there.is_page() && there.is_root() && !there.is_folder_path() && !there.is_this_pc());
+    assert_eq!(there.parent(), Location::default());
+    assert_eq!(names(&there.crumbs()), ["My \u{e4} Projects/All.zip"]);
+    assert_eq!(locations(&there.crumbs()), [&there]);
+    // As it is saved with the tabs.
+    let saved = serde_json::to_value(&there).expect("a location is text");
+    assert_eq!(serde_json::from_value::<Location>(saved).expect("it was one"), there);
 }
 
 #[test]

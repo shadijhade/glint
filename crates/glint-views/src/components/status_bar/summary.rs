@@ -173,6 +173,9 @@ pub struct Summary {
     pub tab: Option<TabId>,
     /// This PC, with no search: the bar says how many drives there are.
     pub this_pc: bool,
+    /// The plugin whose page the tab shows, with no search: there is nothing to count. By its id, which the bar says as the
+    /// plugin is called.
+    pub page_of: Option<SharedString>,
     /// How many drives this PC has (`drives` in the explorer).
     pub drives: usize,
     /// The tab has a listing (a folder, an archive, the index's view of a closed folder, a place).
@@ -253,6 +256,7 @@ impl Summary {
         let mut summary = Summary {
             tab: Some(tab.id),
             this_pc: tab.is_this_pc() && find.is_none(),
+            page_of: tab.plugin_place().map(|place| place.plugin().into()),
             drives,
             has_listing: tab.listing.is_some(),
             shown: tab.rows.len(),
@@ -266,6 +270,7 @@ impl Summary {
                 writable: tab.archive().is_none()
                     && !tab.is_closed()
                     && !tab.is_recycle_bin()
+                    && tab.location.plugin_place().is_none()
                     && !tab.location.is_recent()
                     && !tab.location.is_gallery(),
             },

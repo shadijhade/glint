@@ -12,6 +12,8 @@ use crate::components::row_facts::{Media, RowFacts, Want as FactsWant};
 use crate::dialogs::tags::{label_color, tag_color, tag_dots};
 use crate::explorer::Comparison;
 use crate::kit::prelude::*;
+use crate::plugins::Signs;
+use crate::plugins::draw::{sign, sign_words};
 use crate::theme::{self, Ground, Region, region};
 use crate::{i18n, t};
 use glint_model::entries::{CloudState, DiffStatus, FileEntry, cloud_state, is_hidden, is_locked, is_recycled};
@@ -20,6 +22,7 @@ use glint_model::format::{format_full_date, format_size};
 use glint_model::grid::GridTile;
 use glint_model::marks::{Shown, shown};
 use glint_model::paths::{RelativeTo, into_text};
+use glint_model::plugins::Mark as PluginMark;
 use glint_model::style;
 use gpui_kit::{linear_color_stop, linear_gradient};
 use std::cell::{Cell, RefCell};
@@ -81,6 +84,8 @@ pub(super) struct Frame {
     pub measuring: bool,
     /// How the items differ from the other pane's (compare panes): a pill on the thumbnail, the same ones faded.
     pub diffs: Option<Arc<Comparison>>,
+    /// What plugins say of the items: a pill on the thumbnail.
+    pub signs: Signs,
     /// The folder that was searched: a result says where it is below it.
     pub scope: RelativeTo,
     pub lane: String,
@@ -515,7 +520,7 @@ fn plain_tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyEl
         faded
     };
     let name = entry.name.clone();
-    let aria = marked_name(&name, seen.as_ref(), comment);
+    let aria = marked_name(&name, &frame.signs.on(&name), seen.as_ref(), comment);
     let wash = seen.as_ref().and_then(|seen| pill_wash(seen, cx));
     // All that is selected, in the pane the keyboard is in: its name listens for a pen's second tap.
     let only_one = selected && shown_focus && frame.selection.len() == 1;
@@ -656,9 +661,18 @@ fn picture_square(
     }
     // How it differs from the other pane, over the thumbnail.
     let status = frame.diffs.as_ref().and_then(|diffs| diffs.status(entry));
-    if let Some(badge) = status.and_then(diff::diff_badge) {
-        let pill = diff::badge_element(("file-grid-diff", i), &entry.name, &badge, cx);
-        square = square.child(top_badge(pill, t));
+    let badge = status
+        .and_then(diff::diff_badge)
+        .map(|badge| diff::badge_element(("file-grid-diff", i), &entry.name, &badge, cx).into_any_element());
+    // What plugins say of it, under one another.
+    let signs = frame.signs.on(&entry.name).into_iter().enumerate();
+    let signs = signs.map(|(nth, mark)| {
+        let id = SharedString::from(format!("file-grid-sign-{i}-{nth}"));
+        sign(id.into(), mark, rems(0.625), t).into_any_element()
+    });
+    let pills: Vec<AnyElement> = badge.into_iter().chain(signs).collect();
+    if !pills.is_empty() {
+        square = square.child(top_badges(pills, t));
     }
     if let Some(state) = cloud_state(entry) {
         square = square.child(corner_mark(i, "cloud", cloud_mark(state, t), (plate, corners), cx));
@@ -1034,8 +1048,9 @@ fn peek_line(i: usize, shown_focus: bool, peek: Option<SharedString>, line: Stri
     }
 }
 
-/// What a screen reader says of a tile: its name, then its label, tags and the comment's first line, when it has them.
-fn marked_name(name: &str, seen: Option<&Shown>, comment: Option<&str>) -> String {
+/// What a screen reader says of a tile: its name, then what plugins say of it (`signs`), its label, tags and the comment's
+/// first line, when it has them.
+fn marked_name(name: &str, signs: &[&PluginMark], seen: Option<&Shown>, comment: Option<&str>) -> String {
     let label = seen
         .and_then(|seen| seen.label.as_deref())
         .map(|label| t!("label {name}", name = label));
@@ -1045,12 +1060,9 @@ fn marked_name(name: &str, seen: Option<&Shown>, comment: Option<&str>) -> Strin
     let comment = comment
         .and_then(|c| c.lines().map(str::trim).find(|l| !l.is_empty()))
         .map(|first| t!("comment: {first}", first = first));
-    let parts = [
-        name,
-        label.as_deref().unwrap_or_default(),
-        tags.as_deref().unwrap_or_default(),
-        comment.as_deref().unwrap_or_default(),
-    ];
+    let mut parts: Vec<SharedString> = vec![name.to_owned().into()];
+    parts.extend(signs.iter().map(|mark| sign_words(mark)));
+    parts.extend([label, tags, comment].into_iter().flatten());
     i18n::join(&parts, i18n::Separator::Comma)
 }
 
@@ -1153,20 +1165,27 @@ fn lock_mark(entry: &FileEntry, t: &theme::Tokens) -> Mark {
     }
 }
 
-/// The diff badge's pill over the thumbnail's top corner at the reading direction's end (`top-0.5 end-0.5`), on the
-/// background so it reads over any picture.
-fn top_badge(pill: impl IntoElement, t: &theme::Tokens) -> Div {
+/// These `pills` under one another in the thumbnail's top corner at the reading direction's end (`top-0.5 end-0.5`), each on
+/// the background so it reads over any picture.
+fn top_badges(pills: Vec<AnyElement>, t: &theme::Tokens) -> Div {
+    let grounded = |pill| {
+        div()
+            .rounded(theme::size::RADIUS_SM)
+            .bg(t.background.opacity(0.9))
+            .child(pill)
+    };
     let corner = div()
         .absolute()
         .top(space(0.5))
-        .rounded(theme::size::RADIUS_SM)
-        .bg(t.background.opacity(0.9))
-        .child(pill);
+        .flex()
+        .flex_col()
+        .gap(space(0.5))
+        .children(pills.into_iter().map(grounded));
     // End is the right in English and the left in Arabic.
     if i18n::is_rtl() {
-        corner.left(space(0.5))
+        corner.items_start().left(space(0.5))
     } else {
-        corner.right(space(0.5))
+        corner.items_end().right(space(0.5))
     }
 }
 

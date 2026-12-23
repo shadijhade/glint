@@ -11,8 +11,9 @@ use super::widgets::{self, bad, good};
 use crate::components::preview::picture::stet;
 use crate::core_bridge::CallError;
 use crate::kit::prelude::*;
-use crate::{i18n, t, theme};
+use crate::{i18n, plugins, t, theme};
 use glint_core::postscript;
+use glint_core::tools::ENGINE;
 use glint_model::format::format_size;
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -65,12 +66,19 @@ pub enum Group {
     Media,
     Files,
     Developers,
+    Plugins,
     BuiltIn,
 }
 
 impl Group {
     /// The groups in the order the page shows them.
-    pub const ALL: [Group; 4] = [Group::Media, Group::Files, Group::Developers, Group::BuiltIn];
+    pub const ALL: [Group; 5] = [
+        Group::Media,
+        Group::Files,
+        Group::Developers,
+        Group::Plugins,
+        Group::BuiltIn,
+    ];
 
     /// The group a tool is in, by its id.
     #[must_use]
@@ -79,6 +87,7 @@ impl Group {
             "ripgrep" | "fd" => Group::BuiltIn,
             "ffmpeg" | postscript::TOOL => Group::Media,
             "7zip" => Group::Files,
+            _ if id == ENGINE.id => Group::Plugins,
             _ => Group::Developers,
         }
     }
@@ -88,6 +97,7 @@ impl Group {
             Group::Media => "media",
             Group::Files => "files",
             Group::Developers => "developers",
+            Group::Plugins => "plugins",
             Group::BuiltIn => "built-in",
         }
     }
@@ -97,6 +107,7 @@ impl Group {
             Group::Media => t!("Pictures and videos"),
             Group::Files => t!("Archives"),
             Group::Developers => t!("For developers"),
+            Group::Plugins => t!("Plugins"),
             Group::BuiltIn => t!("Comes with Glint"),
         }
     }
@@ -106,6 +117,7 @@ impl Group {
             Group::Media => IconName::Film,
             Group::Files => IconName::Archive,
             Group::Developers => IconName::SquareTerminal,
+            Group::Plugins => IconName::Puzzle,
             Group::BuiltIn => IconName::Zap,
         }
     }
@@ -246,6 +258,9 @@ impl Tools {
             if answer.is_ok() && id == postscript::TOOL {
                 AsyncApp::update(cx, stet::came);
             }
+            if answer.is_ok() && id == ENGINE.id {
+                AsyncApp::update(cx, plugins::look_again);
+            }
             this.update_in(cx, |this, window, cx| {
                 this.busy.remove(&id);
                 match answer {
@@ -280,6 +295,9 @@ impl Tools {
         let asked = self.backend.tool_remove(id.clone());
         cx.spawn_in(window, async move |this, cx| {
             let answer = asked.await;
+            if answer.is_ok() && id == ENGINE.id {
+                AsyncApp::update(cx, plugins::look_again);
+            }
             this.update_in(cx, |this, window, cx| {
                 this.busy.remove(&id);
                 match answer {
@@ -486,7 +504,7 @@ fn status_pill(slot: &str, text: SharedString, color: Hsla, t: &theme::Tokens) -
 
 /// The bar under an install: how much of the download has come, or the glint sweeping while it unpacks or winget
 /// works (nothing to measure).
-fn progress_bar(slot: &str, fetch: &Fetch, cx: &App) -> AnyElement {
+pub(crate) fn progress_bar(slot: &str, fetch: &Fetch, cx: &App) -> AnyElement {
     let Some(done) = fraction(fetch) else {
         return loading_sweep(widgets::id(&["settings-sweep", slot]), cx);
     };

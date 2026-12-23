@@ -1,14 +1,14 @@
 //! How the host opens each kind of menu: for the items, a folder's background, a folder and the windows.
 
-use super::folder;
 use super::windows::own_command;
-use super::{Awaited, FolderHead, LOOK_FIRST, MenuHost, Shown, Waiting, editor_name, folder_entry, kinds};
-use super::{Connection, FolderCtx, FolderView, ItemCtx, SidebarSeat, folder_menu, shell_menu_fits};
+use super::{Awaited, FolderHead, LOOK_FIRST, MenuHost, Shown, Waiting, editor_name, folder_entry};
+use super::{Connection, FolderCtx, FolderView, ItemCtx, SidebarSeat, folder_menu, on_disk, shell_menu_fits};
+use super::{custom, folder};
 use crate::components::preview::Cover;
 use crate::core_bridge::{self, main_window};
 use crate::explorer::{same_item, try_explorer};
 use crate::kit::prelude::*;
-use crate::{aware, persistence, state, t};
+use crate::{aware, persistence, plugins, state, t};
 use glint_model::aware::Kind;
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
@@ -55,32 +55,79 @@ impl MenuHost {
         // and the menu waits up to [`LOOK_FIRST`] for it. It opens the moment every item's answers are in, or when
         // the run that looks for them has ended. What is suggested is decided once, when the menu opens. A
         // selection bigger than [`aware::MOST_TO_LOOK_AT`] isn't probed, so its menu opens at once.
-        self.opening = self.opening.wrapping_add(1);
-        self.waiting = None;
-        if let Some(aware) = aware::try_shared(cx).filter(|_| chosen.len() <= aware::MOST_TO_LOOK_AT) {
+        let aware = aware::try_shared(cx).filter(|_| chosen.len() <= aware::MOST_TO_LOOK_AT);
+        if let Some(aware) = &aware {
             aware.update(cx, |aware, cx| Self::look(aware, &chosen, cx));
-            if !Self::answered(&aware, &chosen, cx) {
-                let turn = self.opening;
-                let wake = cx.subscribe_in(&aware, window, move |this, aware, _: &aware::Answered, window, cx| {
-                    this.wake(turn, aware, window, cx);
-                });
-                self.waiting = Some(Waiting {
-                    turn,
-                    pane,
-                    what: Awaited::Items(chosen),
-                    at,
-                    _wake: wake,
-                });
-                cx.spawn_in(window, async move |this, cx| {
-                    cx.background_executor().timer(LOOK_FIRST).await;
-                    this.update_in(cx, |this, window, cx| this.open_waiting(turn, window, cx))
-                        .ok();
-                })
-                .detach();
-                return;
-            }
         }
-        self.open_items(pane, chosen, at, window, cx);
+        self.open_once_known(pane, Awaited::Items(chosen), at, aware.as_ref(), window, cx);
+    }
+
+    /// Opens the menu of `what` once all is known that it says, at once if it is already, and after [`LOOK_FIRST`]
+    /// without the rest. `aware` finds out about it, when it was asked.
+    fn open_once_known(
+        &mut self,
+        pane: usize,
+        what: Awaited,
+        at: Point<Pixels>,
+        aware: Option<&Entity<aware::Aware>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.opening = self.opening.wrapping_add(1);
+        let turn = self.opening;
+        let wake = aware.map(|aware| {
+            cx.subscribe_in(aware, window, move |this, _, _: &aware::Answered, window, cx| {
+                this.open_if_known(turn, window, cx);
+            })
+        });
+        self.waiting = Some(Waiting {
+            turn,
+            pane,
+            looks_around: self.look_around(pane, &what, window, cx),
+            what,
+            at,
+            wake,
+        });
+        self.open_if_known(turn, window, cx);
+        if self.waiting.is_none() {
+            return;
+        }
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(LOOK_FIRST).await;
+            this.update_in(cx, |this, window, cx| this.open_waiting(turn, window, cx))
+                .ok();
+        })
+        .detach();
+    }
+
+    /// Looks at what lies around what a menu is for, when a plugin's command asks for that. Says whether it does.
+    fn look_around(&mut self, pane: usize, what: &Awaited, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        self.data.around.clear();
+        let folder = |place: &Location| place.is_folder_path().then(|| custom::folder(place.to_path_buf()));
+        let items = match what {
+            Awaited::Items(chosen) => chosen.iter().all(on_disk).then(|| custom::items(chosen)),
+            Awaited::Folder(_) => try_explorer(cx).and_then(|e| folder(&e.read(cx).pane_tab(pane)?.location)),
+            Awaited::Place(place, _) => folder(place),
+        };
+        let looks = items.and_then(|items| plugins::look_around(&self.data.plugins, || items, cx));
+        let Some(looks) = looks else {
+            return false;
+        };
+        let turn = self.opening;
+        cx.spawn_in(window, async move |this, cx| {
+            let around = looks.await;
+            this.update_in(cx, |this, window, cx| {
+                // The rows of a menu that is open never move.
+                if let Some(waiting) = this.waiting.as_mut().filter(|waiting| waiting.turn == turn) {
+                    waiting.looks_around = false;
+                    this.data.around = around;
+                    this.open_if_known(turn, window, cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+        true
     }
 
     /// Asks at once about what a menu for `entries` says: everything about one item, and only whether Windows
@@ -102,16 +149,21 @@ impl MenuHost {
         }
     }
 
-    /// Aware has kept answers or finished a run: the waiting menu opens if what it waits for is all known.
-    fn wake(&mut self, turn: u64, aware: &Entity<aware::Aware>, window: &mut Window, cx: &mut Context<Self>) {
+    /// Something was found out: the menu that waits opens if there is nothing left that it waits for.
+    fn open_if_known(&mut self, turn: u64, window: &mut Window, cx: &mut Context<Self>) {
         let Some(waiting) = self.waiting.as_ref().filter(|waiting| waiting.turn == turn) else {
             return;
         };
-        if waiting
-            .what
-            .entries()
-            .is_some_and(|entries| Self::answered(aware, entries, cx))
-        {
+        let entries = match &waiting.what {
+            Awaited::Items(chosen) => Some(chosen.as_slice()),
+            Awaited::Folder(folder) => folder.as_ref().map(std::slice::from_ref),
+            Awaited::Place(..) => None,
+        };
+        let is_answered = waiting.wake.is_none()
+            || aware::try_shared(cx)
+                .zip(entries)
+                .is_some_and(|(aware, entries)| Self::answered(&aware, entries, cx));
+        if is_answered && !waiting.looks_around {
             self.open_waiting(turn, window, cx);
         }
     }
@@ -121,22 +173,13 @@ impl MenuHost {
         if self.opening != turn {
             return;
         }
-        match self.waiting.take() {
-            Some(Waiting {
-                pane,
-                what: Awaited::Items(chosen),
-                at,
-                ..
-            }) => {
-                self.open_items(pane, chosen, at, window, cx);
-            }
-            Some(Waiting {
-                pane,
-                what: Awaited::Folder(folder),
-                at,
-                ..
-            }) => self.show_background(pane, at, folder, window, cx),
-            None => {}
+        let Some(Waiting { pane, what, at, .. }) = self.waiting.take() else {
+            return;
+        };
+        match what {
+            Awaited::Items(chosen) => self.open_items(pane, chosen, at, window, cx),
+            Awaited::Folder(folder) => self.show_background(pane, at, folder, window, cx),
+            Awaited::Place(folder, seat) => self.show_place(pane, &folder, seat, at, window, cx),
         }
     }
 
@@ -181,23 +224,7 @@ impl MenuHost {
         if entries.is_empty() {
             return self.open_background_menu(pane, Some(at), window, cx);
         }
-        let mut ctx = self.item_ctx(pane, cx);
-        // Tags are read by the path as text, so an item whose path isn't Unicode has none.
-        ctx.data.read_tags(cx, entries.iter().filter_map(|e| e.path.to_str()));
-        let nodes = Self::item_nodes(&entries, &mut ctx, cx);
-        let label = t!("Item menu");
-        self.show(
-            Shown {
-                nodes,
-                at,
-                pane,
-                label,
-                targets: entries,
-                folder: None,
-            },
-            window,
-            cx,
-        );
+        self.open_once_known(pane, Awaited::Items(entries), at, None, window, cx);
     }
 
     /// The folder's own menu: right-click on the empty part of the list, the grid, or a folder with nothing
@@ -217,38 +244,22 @@ impl MenuHost {
         cx: &mut Context<Self>,
     ) {
         let at = Self::anchor(at, window);
-        self.opening = self.opening.wrapping_add(1);
-        self.waiting = None;
-        if let (Some(aware), Some(explorer), Some(path)) =
-            (aware::try_shared(cx), try_explorer(cx), Self::folder_shown(pane, cx))
-        {
-            let turn = self.opening;
-            let wake = cx.subscribe_in(&aware, window, move |this, aware, _: &aware::Answered, window, cx| {
-                this.wake(turn, aware, window, cx);
-            });
-            self.waiting = Some(Waiting {
-                turn,
-                pane,
-                what: Awaited::Folder(None),
-                at,
-                _wake: wake,
-            });
-            let date = explorer.read(cx).folder_date(&path);
-            cx.spawn_in(window, async move |this, cx| {
-                let folder = folder_entry(&path, date.await);
-                this.update_in(cx, |this, window, cx| this.dated(turn, folder, window, cx))
-                    .ok();
-            })
-            .detach();
-            cx.spawn_in(window, async move |this, cx| {
-                cx.background_executor().timer(LOOK_FIRST).await;
-                this.update_in(cx, |this, window, cx| this.open_waiting(turn, window, cx))
-                    .ok();
-            })
-            .detach();
+        let dates = aware::try_shared(cx)
+            .zip(try_explorer(cx))
+            .zip(Self::folder_shown(pane, cx));
+        let aware = dates.as_ref().map(|((aware, _), _)| aware);
+        self.open_once_known(pane, Awaited::Folder(None), at, aware, window, cx);
+        let Some(((_, explorer), path)) = dates else {
             return;
-        }
-        self.show_background(pane, at, None, window, cx);
+        };
+        let turn = self.opening;
+        let date = explorer.read(cx).folder_date(&path);
+        cx.spawn_in(window, async move |this, cx| {
+            let folder = folder_entry(&path, date.await);
+            this.update_in(cx, |this, window, cx| this.dated(turn, folder, window, cx))
+                .ok();
+        })
+        .detach();
     }
 
     /// The open folder's date was read ([`Self::open_background_menu`]): what isn't known about the folder is
@@ -258,11 +269,8 @@ impl MenuHost {
         let Some(aware) = aware::try_shared(cx) else { return };
         if let Some(waiting) = self.waiting.as_mut().filter(|waiting| waiting.turn == turn) {
             aware.update(cx, |aware, cx| aware.look_now(std::slice::from_ref(&folder), cx));
-            let answered = aware.read(cx).answered(&folder);
             waiting.what = Awaited::Folder(Some(folder));
-            if answered {
-                self.open_waiting(turn, window, cx);
-            }
+            self.open_if_known(turn, window, cx);
             return;
         }
         let Some(head) = self
@@ -386,6 +394,19 @@ impl MenuHost {
         cx: &mut Context<Self>,
     ) {
         let pane = try_explorer(cx).map_or(0, |e| e.read(cx).active_pane());
+        self.open_once_known(pane, Awaited::Place(folder.clone(), seat), at, None, window, cx);
+    }
+
+    /// Shows the menu of `folder`, which isn't the one that `pane` shows, at `at`.
+    fn show_place(
+        &mut self,
+        pane: usize,
+        folder: &Location,
+        seat: SidebarSeat,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let mut ctx = self.folder_ctx(folder, cx);
         ctx.seat = seat;
         let nodes = Self::fitted(folder_menu(folder, false, &ctx), false, cx);
@@ -534,7 +555,7 @@ impl MenuHost {
                         .rows
                         .chosen(&tab.selection)
                         .into_iter()
-                        .filter(|e| !e.dir && kinds::on_disk(e))
+                        .filter(|e| !e.dir && on_disk(e))
                         .take(2)
                         .cloned()
                         .collect();

@@ -185,9 +185,43 @@ pub fn markdown_title(source: &str) -> String {
     String::new()
 }
 
+/// A Markdown document without the top heading it begins with (`# Title`, or `Title` over `===`): for where its title
+/// stands over it already.
+#[must_use]
+pub fn without_title(source: &str) -> &str {
+    let text = source.trim_start_matches(['\u{FEFF}', '\r', '\n']);
+    let mut lines = text.split_inclusive('\n');
+    let (first, second) = (lines.next().unwrap_or_default(), lines.next().unwrap_or_default());
+    let rest = text.strip_prefix(first).unwrap_or_default();
+    if atx_h1(first.trim_end()).is_some() {
+        return rest;
+    }
+    if !first.trim().is_empty() && is_setext_underline(second.trim_end()) {
+        return rest.strip_prefix(second).unwrap_or_default();
+    }
+    source
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn without_title_leaves_out_the_top_heading_it_begins_with() {
+        for (source, left) in [
+            ("# Glint\n\nA file explorer", "\nA file explorer"),
+            ("\u{FEFF}\r\n# Glint\r\nA file explorer", "A file explorer"),
+            ("Glint\n=====\nA file explorer", "A file explorer"),
+            ("# Glint", ""),
+            // One further down is a part of the text, and so is a smaller one.
+            ("A file explorer\n\n# Glint", "A file explorer\n\n# Glint"),
+            ("## Glint\nA file explorer", "## Glint\nA file explorer"),
+            ("\n=====\nA", "\n=====\nA"),
+            ("", ""),
+        ] {
+            assert_eq!(without_title(source), left, "{source:?}");
+        }
+    }
 
     #[test]
     fn safe_href_refuses_script_data_and_file_urls() {

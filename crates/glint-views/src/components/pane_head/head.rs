@@ -10,6 +10,7 @@ use crate::{t, theme};
 use glint_model::format::{format_count, format_size, plural};
 use glint_model::location::Location;
 use glint_model::marks::{Label, Marks, shown};
+use glint_model::plugins::Mark;
 
 use std::collections::HashMap;
 
@@ -36,6 +37,8 @@ pub struct Head {
     pub real: bool,
     /// The labels the items are shown with, each with how many; empty until that is known.
     pub labels: Vec<LabelChip>,
+    /// What plugins say of the folder, at most one of each.
+    pub signs: Vec<Mark>,
 }
 
 /// A label's chip: the label the folder's items are shown with, and how many have it.
@@ -138,11 +141,11 @@ pub fn holds(entries: usize, kinds: &[Category]) -> SharedString {
 }
 
 impl Head {
-    /// The head of pane `pane`; None when the pane shows This PC or a search's results.
+    /// The head of pane `pane`; None when the pane shows This PC, a plugin's page or a search's results.
     #[must_use]
     pub fn of(explorer: &Explorer, pane: usize) -> Option<Head> {
         let tab = explorer.pane_tab(pane)?;
-        if tab.find.is_some() || tab.is_this_pc() {
+        if tab.find.is_some() || tab.location.is_page() {
             return None;
         }
         // The folder's make-up: the breakdown the status bar's popover shows, of the items the list shows (a
@@ -167,6 +170,7 @@ impl Head {
             is_gallery: tab.location.is_gallery(),
             real: tab.location.is_folder_path() && tab.archive().is_none() && !tab.location.in_archive_path(),
             labels: Vec::new(),
+            signs: Vec::new(),
         })
     }
 }

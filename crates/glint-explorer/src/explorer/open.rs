@@ -196,6 +196,9 @@ impl Explorer {
         if value.eq_ignore_ascii_case("gallery") || is_gallery(value) {
             return self.navigate_task(Location::Place(Place::Gallery), NavOptions::default(), cx);
         }
+        if let page @ Location::Place(Place::Plugin(_)) = Location::parse(value) {
+            return self.navigate_task(page, NavOptions::default(), cx);
+        }
         let id = self.active_tab_id();
         let resolving = self.source.resolve(text);
         cx.spawn(async move |this, cx| match resolving.await {

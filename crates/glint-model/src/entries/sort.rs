@@ -4,6 +4,8 @@ use super::{FileEntry, MediaFacts};
 use crate::collate::sort_key;
 use crate::marks::{Label, Marks, shown};
 use crate::natural::trim_zeros;
+use crate::plugins::OfPlugin;
+use crate::plugins::value::Value;
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::cmp::Ordering;
@@ -38,6 +40,9 @@ pub enum SortKey {
     Tags,
     /// By comment.
     Comment,
+    /// By what a plugin's column has.
+    #[serde(untagged)]
+    Plugin(OfPlugin),
 }
 
 /// A sort: by what, and which way.
@@ -100,6 +105,9 @@ pub type TakenOf<'a> = dyn Fn(&FileEntry) -> Option<i64> + 'a;
 /// What a file says of itself (`None` when unread or nothing).
 pub type FactsOf<'f> = dyn Fn(&FileEntry) -> Option<&'f MediaFacts> + 'f;
 
+/// What a plugin's column has for an entry (`None` while it is unread, and for one that has nothing in it).
+pub type CellOf<'f> = dyn Fn(&FileEntry) -> Option<&'f Value> + 'f;
+
 /// An entry's marks as read (`None` while they are unread: it then sorts, groups and filters as an entry with
 /// none).
 pub type MarksOf<'f> = dyn Fn(&FileEntry) -> Option<&'f Marks> + 'f;
@@ -155,7 +163,7 @@ pub fn entry_order<'a, 'f: 'a>(
         size_of,
         taken_of,
         facts_of,
-        marks: None,
+        ..Reads::default()
     };
     entry_order_by(sort, folders_first, presorted, reads, entry_itself, by_name)
 }
@@ -165,7 +173,7 @@ pub(super) fn entry_itself(entry: &FileEntry) -> &FileEntry {
 }
 
 /// What a sort reads about an entry besides the entry itself.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub struct Reads<'a, 'f> {
     /// Reads a folder's calculated size, for sorting folders by size.
     pub size_of: Option<&'a SizeOf<'a>>,
@@ -176,6 +184,8 @@ pub struct Reads<'a, 'f> {
     pub facts_of: Option<&'a FactsOf<'f>>,
     /// For a sort by label, tags or comment; without it those keep the name's order.
     pub marks: Option<MarkReads<'a, 'f>>,
+    /// For a sort by a plugin's column; without it that keeps the name's order.
+    pub cell_of: Option<&'a CellOf<'f>>,
 }
 
 impl std::fmt::Debug for Reads<'_, '_> {
@@ -313,6 +323,30 @@ impl<'a, 'f> FactOrder<'a, 'f> {
     }
 }
 
+/// What a sort reads from a plugin's column.
+struct CellOrder<'a, 'f> {
+    cell_of: Option<&'a CellOf<'f>>,
+    text_keys: PerRow<[u8]>,
+}
+
+impl CellOrder<'_, '_> {
+    /// How two rows compare, from the greatest on if `desc`. A row that has nothing in the column stands after those that
+    /// have something, whichever way it goes.
+    fn compare(&self, a: &FileEntry, b: &FileEntry, desc: bool) -> Ordering {
+        let value = |e: &FileEntry| self.cell_of.and_then(|of| of(e)).filter(|value| !value.is_nothing());
+        let (left, right) = match (value(a), value(b)) {
+            (Some(left), Some(right)) => (left, right),
+            (left, right) => return right.is_some().cmp(&left.is_some()),
+        };
+        let key = |e: &FileEntry, text: &str| self.text_keys.get(e, || Rc::from(sort_key(text)));
+        let by = match (left.text(), right.text()) {
+            (Some(p), Some(q)) => key(a, p).cmp(&key(b, q)),
+            _ => left.compare(right),
+        };
+        if desc { by.reverse() } else { by }
+    }
+}
+
 /// [`entry_order`] over any items that stand for entries: `entry` says which, and `name_order` compares two
 /// items by name (natural order, ties by the name as written, as `by_name` does), so that a caller that has made
 /// the names' keys ([`crate::natural::NameKeys`]) compares those instead of reading each name again.
@@ -333,8 +367,13 @@ where
         taken_of,
         facts_of,
         marks,
+        cell_of,
     } = reads;
     let marks = MarkOrder::new(marks, sort.key);
+    let cells = CellOrder {
+        cell_of,
+        text_keys: PerRow::new(),
+    };
     let facts = FactOrder::new(facts_of, sort.key);
     let group = move |e: &FileEntry| usize::from(!(folders_first && e.dir));
     // A row's size and taken time are asked of its closures once, like the facts and the marks: a sort
@@ -367,6 +406,7 @@ where
                     SortKey::Artist | SortKey::Album => facts.text_key(a).cmp(&facts.text_key(b)),
                     // Without `reads.marks` these keep the name's order.
                     SortKey::Label | SortKey::Tags | SortKey::Comment => marks.compare(a, b),
+                    SortKey::Plugin(_) => return cells.compare(a, b, sort.desc),
                 };
                 if sort.desc { by.reverse() } else { by }
             })

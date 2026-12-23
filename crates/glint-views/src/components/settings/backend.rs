@@ -15,12 +15,11 @@ use glint_core::host::async_runtime::{JoinError, spawn_blocking};
 use glint_core::host::{self, Manager as _};
 use glint_core::index::{VolumeSource, VolumeState};
 pub(super) use glint_core::proc::Origin;
-use glint_core::{openers, plugins, verbs};
+use glint_core::{openers, verbs};
 use glint_model::style::{Listed, ThemeFile};
 use glint_win::fonts::{self, Family};
 use glint_win::window::Hwnd;
 use std::future::Future;
-use std::path::PathBuf;
 use std::pin::Pin;
 
 /// A question to the PC, answered later.
@@ -216,15 +215,6 @@ pub trait Backend: Send + Sync + 'static {
     fn community_theme(&self, listed: Listed) -> Fut<ThemeFile, glint_core::themes::Error> {
         Box::pin(async move { Ok(listed.theme) })
     }
-    // Plugins.
-    /// What is in the plugins' folder. Nothing for a backend without any.
-    fn plugins(&self) -> Fut<Vec<plugins::Found>, plugins::Error> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-    /// The plugins' folder, made when it isn't there. A backend without one says that Glint's window is gone.
-    fn plugins_folder(&self) -> Fut<PathBuf, plugins::Error> {
-        Box::pin(async { Err(host::Error::Gone.into()) })
-    }
     // The PC.
     /// A folder the person picks (`None`: cancelled). `owner` is the window it belongs to.
     fn pick_folder(
@@ -395,14 +385,6 @@ impl Backend for CoreBackend {
 
     fn community_theme(&self, listed: Listed) -> Fut<ThemeFile, glint_core::themes::Error> {
         core_bridge::call(async move { glint_core::themes::theme(&listed).await })
-    }
-
-    fn plugins(&self) -> Fut<Vec<plugins::Found>, plugins::Error> {
-        core_bridge::call(plugins::list())
-    }
-
-    fn plugins_folder(&self) -> Fut<PathBuf, plugins::Error> {
-        core_bridge::call(plugins::made_folder())
     }
 
     fn pick_folder(

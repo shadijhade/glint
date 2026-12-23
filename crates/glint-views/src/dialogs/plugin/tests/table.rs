@@ -1,0 +1,323 @@
+//! The tables of a page: how they are sorted, ticked and opened, and what the plugin is told of its rows.
+
+use super::*;
+use crate::testing::{by_id, click, element, press, press_at};
+use gpui_kit::Role;
+use gpui_kit::test::TestQueryExt as _;
+
+const FILES: &str = r#"[
+    {"id": "files", "table": {
+        "columns": ["Name", {"title": "Size", "kind": "size"}],
+        "rows": [["b.txt", 2048], ["c.txt", null], ["a.txt", 512]],
+        "pick": "many", "open": "look"
+    }},
+    {"buttons": [{"label": "Take", "press": "take", "kind": "main"}]}
+]"#;
+
+const TAKE: &str = "plugin-button-1-0";
+
+/// Where the cell is that says `name`. The box to tick in its row is called that too.
+fn cell(cx: &mut VisualTestContext, name: &str) -> Bounds<Pixels> {
+    let called_so = cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.find_all_by_label(name)
+    });
+    let mut cells = called_so
+        .iter()
+        .filter(|element| element.role() != Some(Role::CheckBox));
+    cells.next().expect("the row is there").bounds()
+}
+
+/// The names in the first column from the top.
+fn names(cx: &mut VisualTestContext) -> Vec<&'static str> {
+    let mut names = ["a.txt", "b.txt", "c.txt"].map(|name| (cell(cx, name).top(), name));
+    names.sort_by_key(|&(top, _)| top);
+    names.map(|(_, name)| name).to_vec()
+}
+
+/// Presses the head of the column called `name`.
+fn sort_by(cx: &mut VisualTestContext, name: &str) {
+    let head = element(cx, name).expect("the column is there").bounds().center();
+    press_at(cx, head, 1);
+    testing::frames(cx);
+}
+
+/// The rows of the table that were ticked at the last press.
+fn picked(code: &Code) -> Vec<usize> {
+    code.last().picked.remove("files").expect("rows can be ticked")
+}
+
+#[gpui_kit::test]
+fn a_press_on_a_columns_name_sorts_by_it_with_nothing_last(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, code) = page(cx, FILES);
+    assert_eq!(
+        names(&mut visual),
+        ["b.txt", "c.txt", "a.txt"],
+        "as the plugin has them"
+    );
+    let sorts = by_id(&mut visual, ("plugin-sort", 1_usize));
+    assert_eq!((sorts.label(), sorts.description()), (Some("Sort by size"), None));
+    sort_by(&mut visual, "Size");
+    assert_eq!(names(&mut visual), ["b.txt", "a.txt", "c.txt"], "the largest first");
+    let sorts = by_id(&mut visual, ("plugin-sort", 1_usize));
+    assert_eq!(sorts.description(), Some("Descending"));
+    // The same columns, and another value.
+    code.shows(
+        &FILES.replace(r#", ["a.txt", 512]"#, r#", ["a.txt", 4096]"#),
+        &mut visual,
+    );
+    assert_eq!(names(&mut visual), ["a.txt", "b.txt", "c.txt"], "it stays sorted");
+    sort_by(&mut visual, "Size");
+    assert_eq!(names(&mut visual), ["b.txt", "a.txt", "c.txt"], "the smallest first");
+    sort_by(&mut visual, "Size");
+    assert_eq!(
+        names(&mut visual),
+        ["b.txt", "c.txt", "a.txt"],
+        "as the plugin has them"
+    );
+    sort_by(&mut visual, "Name");
+    assert_eq!(names(&mut visual), ["a.txt", "b.txt", "c.txt"], "a name from A on");
+}
+
+/// The plugin knows its rows by where it put them.
+#[gpui_kit::test]
+fn the_columns_fill_the_table_from_where_a_line_begins(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for is_rtl in [false, true] {
+        let (mut visual, code) = chosen(cx);
+        testing::set_rtl(is_rtl);
+        code.shows_first(FILES, &mut visual);
+        for rows in [
+            r#"[["b.txt", 2048]]"#,
+            r#"[["b.txt", 2048], ["a much longer name.txt", 1]]"#,
+        ] {
+            let table = by_id(&mut visual, "plugin-block-files").bounds();
+            let heads = ["Sort by name", "Sort by size"];
+            let [name, size] = heads.map(|head| element(&mut visual, head).expect("it is there").bounds());
+            let (left, right) = if is_rtl { (size, name) } else { (name, size) };
+            assert!(left.right() < right.left());
+            let beside = if is_rtl {
+                left.left() - table.left()
+            } else {
+                table.right() - right.right()
+            };
+            assert!(beside < px(32.), "{beside:?} are left beside the last column");
+            assert!(name.size.width > size.size.width * 4.);
+            code.shows(
+                &FILES.replace(r#"[["b.txt", 2048], ["c.txt", null], ["a.txt", 512]]"#, rows),
+                &mut visual,
+            );
+        }
+        press(&mut visual, "escape");
+    }
+    testing::set_rtl(false);
+}
+
+/// One column with long texts doesn't hide that there are others.
+#[gpui_kit::test]
+fn a_table_without_room_for_all_shows_more_than_its_first_column(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let long = "a text that needs all the room that a column can have";
+    let wide = format!(
+        r#"[{{"id": "files", "table": {{
+            "columns": ["One", "Two", "Three", "Four"],
+            "rows": [["{long}", "{long}", "{long}", "{long}"]]
+        }}}}]"#
+    );
+    let (mut visual, _) = page(cx, &wide);
+    visual.simulate_resize(size(px(420.), px(700.)));
+    testing::frames(&mut visual);
+    let table = by_id(&mut visual, "plugin-block-files").bounds();
+    let two = element(&mut visual, "Sort by two").expect("it is there").bounds();
+    assert!(two.left() < table.center().x + px(8.), "{two:?} in {table:?}");
+}
+
+#[gpui_kit::test]
+fn a_row_is_opened_by_a_double_click_or_enter(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, code) = page(cx, FILES);
+    sort_by(&mut visual, "Name");
+    let at = cell(&mut visual, "a.txt").center();
+    for count in 1..3 {
+        press_at(&mut visual, at, count);
+    }
+    assert_eq!((code.pressed(), code.last().row), (vec!["look".into()], Some(2)));
+    code.ends(Ok(()), &mut visual);
+    press(&mut visual, "down");
+    press(&mut visual, "enter");
+    assert_eq!((code.pressed().len(), code.last().row), (2, Some(0)));
+}
+
+#[gpui_kit::test]
+fn rows_are_ticked_by_mouse_and_by_keys(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, code) = page(cx, FILES);
+    let take = |cx: &mut VisualTestContext| {
+        click(cx, TAKE);
+        code.ends(Ok(()), cx);
+        picked(&code)
+    };
+    assert_eq!(take(&mut visual), [0; 0]);
+    click(&mut visual, ("plugin-tick", 2_usize));
+    assert_eq!(take(&mut visual), [2]);
+    assert_eq!(label_of(&mut visual, "plugin-rows").as_deref(), Some("1 of 3 ticked"));
+    click(&mut visual, "plugin-tick-all");
+    assert_eq!(take(&mut visual), [0, 1, 2]);
+    click(&mut visual, "plugin-tick-all");
+    assert_eq!(take(&mut visual), [0; 0]);
+    let row = cell(&mut visual, "c.txt").center();
+    press_at(&mut visual, row, 1);
+    press(&mut visual, "space");
+    press(&mut visual, "down");
+    press(&mut visual, "space");
+    assert_eq!(take(&mut visual), [1, 2]);
+}
+
+#[gpui_kit::test]
+fn a_tick_stays_with_a_row_that_is_the_same_as_before(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, code) = page(cx, FILES);
+    click(&mut visual, "plugin-tick-all");
+    code.shows(&FILES.replace(r#"["c.txt", null]"#, r#"["c.txt", 1]"#), &mut visual);
+    click(&mut visual, TAKE);
+    assert_eq!(picked(&code), [0, 2]);
+}
+
+/// The row called `name` is selected.
+fn is_selected(cx: &mut VisualTestContext, name: &str) -> bool {
+    let row = element(cx, name).expect("the row is there");
+    row.selected() == Some(true)
+}
+
+/// One row is picked as in a list of files: it is the one that is selected, with no box to tick.
+#[gpui_kit::test]
+fn where_one_row_can_be_picked_it_is_the_selected_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let one = FILES.replace(r#""many""#, r#""one", "picked": [0]"#);
+    let (mut visual, code) = page(cx, &one);
+    assert!(!has_id(&mut visual, "plugin-tick-all"));
+    assert!(!has_id(&mut visual, ("plugin-tick", 0_usize)));
+    assert!(is_selected(&mut visual, "b.txt, 2.0 KB"), "the plugin picks it");
+    let row = cell(&mut visual, "a.txt").center();
+    press_at(&mut visual, row, 1);
+    click(&mut visual, TAKE);
+    code.ends(Ok(()), &mut visual);
+    assert_eq!(picked(&code), [2]);
+    // It is the same one once it stands elsewhere.
+    sort_by(&mut visual, "Name");
+    assert!(is_selected(&mut visual, "a.txt, 512 B"));
+    let more = one.replace(r#"["b.txt""#, r#"["d.txt", 1], ["b.txt""#);
+    code.shows(&more.replace("[0]", "[1]"), &mut visual);
+    assert!(is_selected(&mut visual, "a.txt, 512 B"));
+    click(&mut visual, TAKE);
+    assert_eq!(picked(&code), [3]);
+}
+
+/// As one of a few buttons of a radio: the mouse and the arrows pick what they go to.
+#[gpui_kit::test]
+fn where_one_row_can_be_picked_to_go_to_it_is_to_pick_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let changes = FILES.replace(r#""many""#, r#""one", "change": "change""#);
+    let (mut visual, code) = page(cx, &changes);
+    let row = cell(&mut visual, "c.txt").center();
+    press_at(&mut visual, row, 1);
+    assert_eq!((code.pressed(), picked(&code)), (vec!["change".into()], vec![1]));
+    press_at(&mut visual, row, 1);
+    code.ends(Ok(()), &mut visual);
+    assert_eq!(code.pressed().len(), 1, "it is picked already");
+    press(&mut visual, "down");
+    assert_eq!((code.pressed().len(), picked(&code)), (2, vec![2]));
+}
+
+#[gpui_kit::test]
+fn the_plugin_ticks_rows_and_hears_when_others_are(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let ticked = FILES.replace(r#""many""#, r#""many", "picked": [0, 2], "change": "change""#);
+    let (mut visual, code) = page(cx, &ticked);
+    assert_eq!(label_of(&mut visual, "plugin-rows").as_deref(), Some("2 of 3 ticked"));
+    assert_eq!(code.pressed(), [""; 0], "that was no person");
+    click(&mut visual, ("plugin-tick", 1_usize));
+    assert_eq!((code.pressed(), picked(&code)), (vec!["change".into()], vec![0, 1, 2]));
+    code.ends(Ok(()), &mut visual);
+    click(&mut visual, "plugin-tick-all");
+    assert_eq!((code.pressed().len(), picked(&code).len()), (2, 0));
+}
+
+const GROUPS: &str = r#"[{"id": "files", "table": {
+    "columns": ["Name", {"title": "Size", "kind": "size"}],
+    "rows": [["b.txt", 1], ["a.txt", 2], ["c.txt", 3]],
+    "groups": [[0, "Pictures"], [2, "Music"]],
+    "pick": "many", "open": "look"
+}}]"#;
+
+#[gpui_kit::test]
+fn rows_that_belong_together_stay_under_their_head(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, code) = page(cx, GROUPS);
+    let tops =
+        |cx: &mut VisualTestContext| ["Pictures", "b.txt", "a.txt", "Music", "c.txt"].map(|name| cell(cx, name).top());
+    assert!(tops(&mut visual).is_sorted());
+    sort_by(&mut visual, "Size");
+    assert!(!tops(&mut visual).is_sorted(), "the larger one first");
+    let [pictures, first, second, music, last] = tops(&mut visual);
+    assert!([pictures, second, first, music, last].is_sorted());
+    // The keyboard goes over a head to the next row, either way.
+    let at = cell(&mut visual, "b.txt").center();
+    press_at(&mut visual, at, 1);
+    for (key, row) in [("down", 2), ("up", 0)] {
+        press(&mut visual, key);
+        press(&mut visual, "enter");
+        assert_eq!(code.last().row, Some(row), "{key}");
+        code.ends(Ok(()), &mut visual);
+    }
+}
+
+#[gpui_kit::test]
+fn a_cell_with_a_sign_or_a_color_has_words_too(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rows = r#"[{"table": {
+        "columns": ["Name", "State", "Kept"],
+        "rows": [[{"file": "a.png"}, {"chip": "New", "tone": "good"}, true]]
+    }}]"#;
+    let (mut visual, _) = page(cx, rows);
+    let row = element(&mut visual, "a.png, New, Yes");
+    assert_eq!(row.and_then(|row| row.role()), Some(Role::Row));
+}
+
+/// With a row selected or picked too, which isn't let go of first.
+#[gpui_kit::test]
+fn escape_closes_the_dialog_from_a_table(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for pick in ["many", "one"] {
+        let (mut visual, _) = page(cx, &FILES.replace("many", pick));
+        let row = cell(&mut visual, "c.txt").center();
+        press_at(&mut visual, row, 1);
+        press(&mut visual, "escape");
+        visual.executor().advance_clock(Duration::from_secs(1));
+        assert!(!is_open(&mut visual), "{pick}");
+    }
+}
+
+/// The first thing on the page that takes keys.
+#[gpui_kit::test]
+fn the_keyboard_begins_in_the_table(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = page(cx, FILES);
+    assert_eq!(by_id(&mut visual, "table").focused(), Some(true));
+}
+
+#[gpui_kit::test]
+fn a_part_of_a_long_table_says_of_how_many_it_is(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let part = r#"[{"table": {"columns": ["Name"], "rows": [["a"], ["b"]], "total": 1200}}]"#;
+    let (mut visual, _) = page(cx, part);
+    assert_eq!(label_of(&mut visual, "plugin-rows").as_deref(), Some("2 of 1,200 rows"));
+}
+
+#[gpui_kit::test]
+fn a_table_without_rows_says_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = page(cx, r#"[{"table": {"columns": ["Name"], "rows": []}}]"#);
+    assert_eq!(label_of(&mut visual, "plugin-no-rows").as_deref(), Some("No rows"));
+}

@@ -183,7 +183,7 @@ impl AddressBar {
         }
         let location = &self.seen.location;
         // Where there is no folder to search below, only a drive path typed in the box does.
-        if !location.is_this_pc() && !location.is_folder_path() && !starts_with_drive(trimmed) {
+        if !location.is_page() && !location.is_folder_path() && !starts_with_drive(trimmed) {
             cx.notify();
             return;
         }

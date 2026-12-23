@@ -7,6 +7,7 @@ use super::{
     lego, nearest_f32, place_of, px, settle, size, state, tile, top_of,
 };
 use crate::components::file_list::calm::LeftOut;
+use crate::plugins::Signs;
 use glint_model::paths::RelativeTo;
 
 impl FileGrid {
@@ -87,6 +88,11 @@ impl FileGrid {
             sizes: run.map(|run| run.sizes.clone()),
             measuring: run.is_some_and(|run| run.running),
             diffs,
+            signs: if search {
+                Signs::default()
+            } else {
+                self.marks.read(cx).signs(&tab.location)
+            },
             empty,
             view_key,
         })
@@ -379,6 +385,7 @@ impl FileGrid {
             sizes: pane.sizes,
             measuring: pane.measuring,
             diffs: pane.diffs,
+            signs: pane.signs,
             scope: RelativeTo::new(&pane.searched),
             lane: pane.lane,
             scale: m.room.scale,

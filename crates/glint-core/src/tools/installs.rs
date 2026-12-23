@@ -4,10 +4,11 @@
 use super::download::download;
 use super::status::{ToolStatus, status};
 use super::winget::{winget, winget_install};
-use super::{Error, Tool, folder_of, get};
+use super::{ENGINE, Error, Tool, folder_of, get};
 use crate::host::State;
 use crate::host::async_runtime::spawn_blocking;
 use crate::host::ipc::Channel;
+use crate::plugins;
 use crate::proc::{self, Lanes, Origin};
 use crate::said;
 use glint_model::english;
@@ -129,7 +130,7 @@ pub(crate) async fn install(
     // downloaded earlier stood in front of, so Update never ended. winget is tried only when the release can't be
     // had (a network that blocks GitHub), and never over a copy Glint downloaded, which would still stand in front.
     // Never by a portable copy: it would install the tool on the PC, where nobody looks for it once the copy has gone.
-    let downloaded = spawn_blocking(move || matches!(proc::locate(tool.exe), Some((_, Origin::Downloaded)))).await?;
+    let downloaded = spawn_blocking(move || matches!(tool.located(), Some((_, Origin::Downloaded)))).await?;
     let mut ways: Vec<Option<PathBuf>> = vec![None];
     if !tool.bundled && !downloaded && !tool.winget.is_empty() && !crate::portable::is_portable() {
         ways.extend(winget().map(Some));
@@ -217,8 +218,12 @@ pub fn tool_cancel_install(id: &str, installs: &State<Installs>) {
 pub async fn tool_remove(id: String) -> Result<ToolStatus, Error> {
     let tool = get(&id).ok_or(Error::Unknown(id))?;
     spawn_blocking(move || {
-        if !matches!(proc::locate(tool.exe), Some((_, Origin::Downloaded))) {
+        if !matches!(tool.located(), Some((_, Origin::Downloaded))) {
             return Err(Error::NotDownloaded(tool.name));
+        }
+        if tool.id == ENGINE.id {
+            // A plugin's process stays for a while after the last thing it did.
+            plugins::end_idle();
         }
         let folder = folder_of(tool.id).ok_or(Error::NoDataFolder)?;
         fs::remove_dir_all(&folder).map_err(|error| Error::NotRemoved { name: tool.name, error })?;

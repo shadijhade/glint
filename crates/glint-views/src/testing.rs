@@ -11,7 +11,7 @@ pub mod around;
 pub mod pictures;
 
 pub use glint_explorer::testing::{
-    Board, drag_for, entry_of, marks, name_of, plain_drag, read_of, send_answer, share, under,
+    Board, drag_for, entry_of, marks, name_of, page_of, plain_drag, read_of, send_answer, share, under,
 };
 pub use glint_kit::testing::{
     Host, bounds_of, by_id, click, click_label, element, frames, has, has_id, lock, open_window, passes_on, press,
@@ -49,6 +49,7 @@ pub fn set_top_init(top: fn(&mut App)) {
 /// set ([`set_top_init`]). After this a test can open windows.
 pub fn init(cx: &mut App) {
     glint_explorer::testing::init(cx);
+    crate::plugins::none::init(cx);
     // Hop mode's switch is the process's too: a test that ended with it on would hide the next one's cards.
     crate::components::hop::off_for_tests();
     if let Some(top) = TOP_INIT.get() {

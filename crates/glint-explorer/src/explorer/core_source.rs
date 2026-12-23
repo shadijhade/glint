@@ -21,8 +21,9 @@ use glint_core::archive::ExtractPurpose;
 use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::host::ipc::Channel;
 use glint_core::host::{AppHandle, Manager as _, Window};
-use glint_core::links;
+use glint_core::plugins::{Carried, Step};
 use glint_core::shell::Mover;
+use glint_core::{links, plugins};
 use glint_model::better_names::Told;
 use glint_model::covers::{self, Covers};
 use glint_model::location::Location;
@@ -30,6 +31,7 @@ use glint_model::paths::into_text;
 use glint_win::text::exact_path;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, PoisonError};
 
 /// [`Source`] backed by glint-core.
@@ -228,6 +230,24 @@ impl Source for CoreSource {
                 uncarried: done.uncarried,
             })
         })
+    }
+
+    fn carry_out(
+        &self,
+        steps: Vec<(usize, Step)>,
+        mover: Mover,
+        stop: Arc<AtomicBool>,
+        at: Channel<usize>,
+    ) -> Fut<Carried> {
+        let ended = |why: FileOpError| Carried {
+            trouble: Some(why.to_string()),
+            ..Carried::default()
+        };
+        let Some(window) = self.window() else {
+            return Box::pin(async move { ended(FileOpError::NoWindow) });
+        };
+        let running = async_runtime::spawn(async move { plugins::carry_out(window, steps, mover, &stop, &at).await });
+        Box::pin(async move { running.await.unwrap_or_else(|error| ended(error.into())) })
     }
 
     fn queue_add(

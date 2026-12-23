@@ -9,6 +9,7 @@ use glint_kit::testing::passes_on;
 use glint_model::aware::Clip;
 use glint_model::entries::{RawEntry, with_details};
 use glint_model::mosaic::{Arrangement, Side, Spot};
+use glint_model::plugins::Plugin;
 use glint_model::store::AppState;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -500,6 +501,35 @@ fn the_menu_after_this_pc_lists_drives_and_places_and_works_from_the_keyboard(cx
     assert_ne!(rig.roles(Role::MenuItem), Vec::<String>::new());
     rig.press("escape");
     assert_eq!(rig.roles(Role::MenuItem), Vec::<String>::new());
+}
+
+#[gpui_kit::test]
+fn a_plugins_page_is_one_crumb_by_its_name_and_stands_among_the_places(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users\\me");
+    let manifest = r#"{"name": "Package Tools", "description": "What is installed here", "main": "main.js",
+        "places": [{"label": "Programs", "call": "programs"}], "words": {"en": {"Programs": "All programs"}}}"#;
+    let plugins = Arc::from([Plugin::read("tools", manifest).expect("a manifest without a fault")]);
+    rig.explorer
+        .update(&mut rig.visual, |explorer, cx| explorer.set_plugins(&plugins, cx));
+    rig.settle();
+    rig.click("address-roots");
+    let items = rig.roles(Role::MenuItem);
+    let at = |name: &str| items.iter().position(|item| item == name);
+    assert_eq!(at("All programs"), at("Recycle Bin").map(|at| at + 1));
+    rig.press("escape");
+    rig.go("plugin:tools/Programs");
+    assert_eq!(rig.role("All programs"), Some(Role::Button));
+    assert!(!rig.has("Subfolders of All programs"));
+    // A search from there looks on every drive, and Up leads out of it.
+    let searched = rig.bar.read_with(&rig.visual, |bar, _| bar.placeholder.clone());
+    assert_eq!(searched, "Search This PC");
+    rig.click("address-up");
+    assert_eq!(rig.path(), "");
+    // Typed, it is the text that leads to it.
+    rig.go("plugin:tools/Programs");
+    rig.focus_address();
+    assert_eq!(rig.address_text(), "plugin:tools/Programs");
 }
 
 #[gpui_kit::test]

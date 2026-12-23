@@ -34,8 +34,8 @@ msgid "Nothing was made"
 msgstr "没有生成任何内容"
 
 #: crates/glint-core/src/actions.rs crates/glint-core/src/media_tools.rs
-#: crates/glint-core/src/openers.rs crates/glint-core/src/shell/error.rs
-#: crates/glint-core/src/text_search.rs
+#: crates/glint-core/src/openers.rs crates/glint-core/src/plugins.rs
+#: crates/glint-core/src/shell/error.rs crates/glint-core/src/text_search.rs
 msgid "Couldn't start {name}: {error}"
 msgstr "无法启动 {name}：{error}"
 
@@ -1141,6 +1141,7 @@ msgstr "{mm} mm（等效全画幅 {full} mm）"
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/theme_gallery/room.rs
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
+#: crates/glint-views/src/dialogs/plugin/market/large.rs
 msgid "{n} of {total}"
 msgstr "{total} 中的 {n}"
 
@@ -1225,7 +1226,7 @@ msgid ""
 "& region adds one with a language"
 msgstr "Windows 未安装 OCR 语言：在 设置 → 时间和语言 → 语言和区域 中添加一种语言即可附带安装"
 
-#: crates/glint-core/src/ocr.rs
+#: crates/glint-core/src/ocr.rs crates/glint-core/src/plugins/pictures.rs
 msgid "Windows couldn't read this picture: {error}"
 msgstr "Windows 无法读取此图片：{error}"
 
@@ -1236,6 +1237,132 @@ msgstr "Glint 不认识该程序。"
 #: crates/glint-core/src/openers.rs
 msgid "{name} isn't installed anymore."
 msgstr "{name} 已不再安装。"
+
+#: crates/glint-core/src/plugins/market.rs crates/glint-ui/src/updater/words.rs
+msgid "Couldn't reach the server. Are you online?"
+msgstr "无法连接到服务器。你是否已联网？"
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The plugin marketplace answered with an error: {error}"
+msgstr "插件市场返回错误：{error}"
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The plugin marketplace's list can't be read."
+msgstr "无法读取插件市场的列表。"
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The plugin marketplace needs a newer version of Glint."
+msgstr "插件市场需要较新版本的 Glint。"
+
+#: crates/glint-core/src/plugins/market.rs
+msgid ""
+"What was downloaded isn't what the plugin marketplace lists, so it was "
+"thrown away."
+msgstr "下载内容与插件市场中列出的不符，因此已丢弃。"
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The plugin is larger than plugins can be."
+msgstr "此插件超出了允许的大小。"
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The plugin can't be unpacked because of “{name}” in it."
+msgstr "此插件包含“{name}”，因此无法解压。"
+
+#: crates/glint-core/src/plugins/market.rs crates/glint-core/src/plugins.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "There is a folder called “{name}” among your plugins already."
+msgstr "你的插件中已有名为“{name}”的文件夹。"
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The files of this plugin were changed since it was installed."
+msgstr "自安装以来，此插件的文件已更改。"
+
+#: crates/glint-core/src/plugins/market.rs crates/glint-core/src/tools.rs
+msgid "The copy there now is in use, so it can't be replaced yet ({error})"
+msgstr "那里现有的副本正在使用中，因此暂时无法替换（{error}）"
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "{host} can't be reached: {error}"
+msgstr "无法连接到 {host}：{error}"
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "The connection to {host} broke off: {error}"
+msgstr "与 {host} 的连接中断：{error}"
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "There is no https at this address."
+msgstr "此地址不支持 https。"
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "A firewall doesn't let Glint through."
+msgstr "防火墙阻止了 Glint 的连接。"
+
+#: crates/glint-core/src/plugins/net.rs
+msgid ""
+"Windows doesn't know who issued its certificate. If the server is yours, "
+"install its certificate in Windows."
+msgstr "Windows 无法识别其证书的颁发者。如果这是你的服务器，请在 Windows 中安装它的证书。"
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "Its certificate has expired."
+msgstr "其证书已过期。"
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "Its certificate is for another address."
+msgstr "其证书属于另一个地址。"
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "Its certificate isn't valid."
+msgstr "其证书无效。"
+
+#: crates/glint-core/src/plugins/pictures/source.rs
+msgid "There is no picture of “{name}”."
+msgstr "没有“{name}”的图片。"
+
+#: crates/glint-core/src/plugins/pictures/written.rs
+msgid "Windows couldn't save the picture as {type}: {error}"
+msgstr "Windows 无法将图片保存为 {type}：{error}"
+
+#: crates/glint-core/src/plugins/pictures.rs
+msgid "The picture is too large."
+msgstr "图片太大。"
+
+#: crates/glint-core/src/plugins/plans/doing.rs
+#: crates/glint-core/src/shell/error.rs
+msgid "It isn't there anymore."
+msgstr "它已不存在。"
+
+#: crates/glint-core/src/plugins/plans/doing.rs crates/glint-core/src/queue.rs
+msgid "“{path}” can't go into itself"
+msgstr "“{path}”不能放入自身"
+
+#: crates/glint-core/src/plugins/programs.rs
+msgid "{name} isn't on this PC."
+msgstr "此电脑上没有 {name}。"
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "There is a fault in the plugin: {error}"
+msgstr "插件中有错误：{error}"
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "There is a fault in the plugin, in {file}, line {line}: {error}"
+msgstr "插件中有错误（{file}，第 {line} 行）：{error}"
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "The plugin took too long to start."
+msgstr "插件启动时间过长。"
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "The plugin took too long to answer."
+msgstr "插件响应时间过长。"
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "The plugin stopped working."
+msgstr "插件已停止工作。"
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "The plugin ran out of memory."
+msgstr "插件内存不足。"
 
 #: crates/glint-core/src/plugins.rs
 msgid "Plugins don't run while Glint runs as administrator."
@@ -1252,10 +1379,45 @@ msgid "The plugin doesn't have this command anymore."
 msgstr "该插件已没有此命令。"
 
 #: crates/glint-core/src/plugins.rs
+msgid "The plugin isn't here anymore."
+msgstr "该插件已不存在。"
+
+#: crates/glint-core/src/plugins.rs
+msgid "The plugin is switched off."
+msgstr "插件已关闭。"
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"This plugin was taken out of the marketplace, so it doesn't run anymore: "
+"{why}"
+msgstr "此插件已从市场下架，因此不再运行：{why}"
+
+#: crates/glint-core/src/plugins.rs
 msgid ""
 "There are more than {count} files and folders or {size} in its folder, too "
 "much to check before each run."
 msgstr "该插件的文件夹中有超过 {count} 个文件和文件夹，或大小超过 {size}，内容太多，无法在每次运行前检查。"
+
+#: crates/glint-core/src/plugins.rs
+msgid "{name} is missing, which runs the code of plugins."
+msgstr "缺少 {name}，它用于运行插件的代码。"
+
+#: crates/glint-core/src/plugins.rs
+msgid "Glint couldn't check the plugin: {error}"
+msgstr "Glint 无法检查插件：{error}"
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"“{name}” in the plugin's folder leads elsewhere, so the plugin can't be sent."
+msgstr "插件文件夹中的“{name}”指向别处，因此无法提交此插件。"
+
+#: crates/glint-core/src/plugins.rs
+msgid "Couldn't start the plugin: {error}"
+msgstr "无法启动插件：{error}"
+
+#: crates/glint-core/src/plugins.rs
+msgid "Plugins can't use an item with a name like this: {name}"
+msgstr "插件无法使用带有这种名称的项目：{name}"
 
 #: crates/glint-core/src/proc.rs
 msgid "{exe} is missing next to the app; reinstall the app"
@@ -1301,10 +1463,6 @@ msgstr "无法检查它：{error}"
 #: crates/glint-core/src/queue.rs
 msgid "“{path}” isn't a folder"
 msgstr "“{path}”不是文件夹"
-
-#: crates/glint-core/src/queue.rs
-msgid "“{path}” can't go into itself"
-msgstr "“{path}”不能放入自身"
 
 #: crates/glint-core/src/queue.rs
 msgid ""
@@ -1486,10 +1644,6 @@ msgstr "Windows 无法显示属性"
 #: crates/glint-core/src/shell/error.rs
 msgid "Windows doesn't let your account open it."
 msgstr "Windows 不允许你的账户打开它。"
-
-#: crates/glint-core/src/shell/error.rs
-msgid "It isn't there anymore."
-msgstr "它已不存在。"
 
 #: crates/glint-core/src/shell/error.rs
 msgid "Some of these items no longer exist"
@@ -1678,6 +1832,7 @@ msgid "Downloading"
 msgstr "正在下载"
 
 #: crates/glint-core/src/tools/installs.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "Unpacking"
 msgstr "正在解压"
 
@@ -1744,10 +1899,6 @@ msgid "{name} in the download is too big to unpack"
 msgstr "下载内容中的 {name} 太大，无法解压"
 
 #: crates/glint-core/src/tools.rs
-msgid "The copy there now is in use, so it can't be replaced yet ({error})"
-msgstr "那里现有的副本正在使用中，因此暂时无法替换（{error}）"
-
-#: crates/glint-core/src/tools.rs
 msgid "Glint didn't download {name}, so it leaves it alone"
 msgstr "{name} 不是 Glint 下载的，因此 Glint 不会动它"
 
@@ -1802,6 +1953,11 @@ msgstr ""
 #: crates/glint-core/src/tools.rs
 msgid "EPS drawings, such as Illustrator's, in previews and thumbnails"
 msgstr "预览和缩略图中的 EPS 图稿，例如 Illustrator 的图稿"
+
+#. what Glint uses a program for, under its name in Settings → Tools.
+#: crates/glint-core/src/tools.rs
+msgid "Running the code of plugins"
+msgstr "运行插件的代码"
 
 #: crates/glint-core/src/verbs.rs
 msgid "Only a copy installed with the setup program or Scoop can do this."
@@ -2125,6 +2281,8 @@ msgstr "退出 Glint"
 #: crates/glint-views/src/components/sidebar/groups.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
+#: crates/glint-views/src/plugins/page/text.rs
+#: crates/glint-views/src/plugins/page/wishes/address.rs
 msgid "Open"
 msgstr "打开"
 
@@ -2162,6 +2320,7 @@ msgstr "转到复制的路径"
 #: crates/glint-kit/src/actions.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/theme_gallery/title.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Back"
 msgstr "后退"
 
@@ -2231,6 +2390,7 @@ msgstr "选择之前选中的内容"
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Copy"
 msgstr "复制"
 
@@ -2374,6 +2534,7 @@ msgstr "网格：常规大小"
 #: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 #: crates/glint-views/src/dialogs/history/chrome.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 #: crates/glint-views/src/dialogs/timeline/chrome.rs
 #: crates/glint-views/src/dialogs/versions.rs
 #: crates/glint-views/src/dialogs/xray.rs
@@ -2623,6 +2784,7 @@ msgid "Any folder"
 msgstr "任意文件夹"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
+#: crates/glint-model/src/plugins.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -3044,6 +3206,194 @@ msgstr "主页"
 msgid "Desktop"
 msgstr "桌面"
 
+#: crates/glint-model/src/plugins/check.rs crates/glint-model/src/style/make.rs
+#: crates/glint-model/src/style/parts.rs
+#: crates/glint-views/src/components/file_grid/body.rs
+#: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/knobs.rs
+#: crates/glint-views/src/components/studio/panel.rs
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Files"
+msgstr "文件"
+
+#: crates/glint-model/src/plugins/check.rs crates/glint-ui/src/about.rs
+#: crates/glint-ui/src/updater/view.rs
+msgid "What's new"
+msgstr "新增功能"
+
+#: crates/glint-model/src/plugins/check.rs
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Code"
+msgstr "代码"
+
+#: crates/glint-model/src/plugins/check.rs
+msgid "Types"
+msgstr "类型"
+
+#: crates/glint-model/src/plugins/check.rs
+#: crates/glint-views/src/components/settings/instant.rs
+msgid "Start"
+msgstr "开始"
+
+#: crates/glint-model/src/plugins/check.rs
+msgid "Tests"
+msgstr "测试"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "A command"
+msgstr "命令"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "A preview"
+msgstr "预览"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "A column"
+msgstr "列"
+
+#: crates/glint-model/src/plugins/make.rs
+#: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Marks"
+msgstr "标记"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "A page"
+msgstr "页面"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "Answers"
+msgstr "答案"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "In the right-click menu"
+msgstr "在右键菜单中"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "In the pane beside the files"
+msgstr "在文件旁的窗格中"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "In the list of files"
+msgstr "在文件列表中"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "On files and folders"
+msgstr "在文件和文件夹上"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/files.rs
+msgid "In the sidebar"
+msgstr "在侧边栏中"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "In Ctrl+K"
+msgstr "在 Ctrl+K 中"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Blue"
+msgstr "蓝色"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Purple"
+msgstr "紫色"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Pink"
+msgstr "粉色"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Red"
+msgstr "红色"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Orange"
+msgstr "橙色"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Yellow"
+msgstr "黄色"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Green"
+msgstr "绿色"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Teal"
+msgstr "青色"
+
+#: crates/glint-model/src/plugins/make.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Gray"
+msgstr "灰色"
+
+#. whether a theme has what is named before it: "Folder picture: Yes".
+#: crates/glint-model/src/plugins/value.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Yes"
+msgstr "是"
+
+#: crates/glint-model/src/plugins/value.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "No"
+msgstr "否"
+
+#: crates/glint-model/src/plugins.rs
+msgid "Documents and data"
+msgstr "文档和数据"
+
+#: crates/glint-model/src/plugins.rs
+msgid "Video and audio"
+msgstr "视频和音频"
+
+#: crates/glint-model/src/plugins.rs
+msgid "Development"
+msgstr "开发"
+
+#: crates/glint-model/src/plugins.rs
+msgid "Places and devices"
+msgstr "位置和设备"
+
+#: crates/glint-model/src/plugins.rs
+msgid "Tidying up"
+msgstr "整理"
+
 #: crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 msgid "Quick access"
@@ -3075,6 +3425,13 @@ msgstr "颜色标签"
 msgid "Searches"
 msgstr "搜索"
 
+#: crates/glint-model/src/sidebar.rs
+#: crates/glint-views/src/components/settings/plugins.rs
+#: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Plugins"
+msgstr "插件"
+
 #: crates/glint-model/src/style/ink.rs crates/glint-model/src/style.rs
 msgid "The accent color"
 msgstr "强调色"
@@ -3104,62 +3461,6 @@ msgstr "文件"
 msgid "Menus and dialogs"
 msgstr "菜单和对话框"
 
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Red"
-msgstr "红色"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Orange"
-msgstr "橙色"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Yellow"
-msgstr "黄色"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Green"
-msgstr "绿色"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Teal"
-msgstr "青色"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Blue"
-msgstr "蓝色"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Purple"
-msgstr "紫色"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Pink"
-msgstr "粉色"
-
 #: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
 #: crates/glint-views/src/components/preview/picture/tools.rs
 #: crates/glint-views/src/components/settings/labels.rs
@@ -3177,18 +3478,6 @@ msgstr "背景"
 #: crates/glint-views/src/components/studio/panel.rs
 msgid "Shapes"
 msgstr "形状"
-
-#: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
-#: crates/glint-views/src/components/file_grid/body.rs
-#: crates/glint-views/src/components/file_list/mod.rs
-#: crates/glint-views/src/components/settings/custom_menu.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/knobs.rs
-#: crates/glint-views/src/components/studio/panel.rs
-#: crates/glint-views/src/components/theme_gallery/stage.rs
-#: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Files"
-msgstr "文件"
 
 #: crates/glint-model/src/style/make.rs
 msgid "Header"
@@ -3227,6 +3516,7 @@ msgid "Black and white"
 msgstr "黑白"
 
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Popular"
 msgstr "热门"
 
@@ -3236,6 +3526,7 @@ msgstr "本周"
 
 #. in what order themes hang: those that came last are first.
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Newest"
 msgstr "最新"
 
@@ -3247,11 +3538,15 @@ msgstr "最新"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 #: crates/glint-views/src/dialogs/remote.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Name"
 msgstr "名称"
 
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
 msgid "Color"
 msgstr "颜色"
 
@@ -3368,11 +3663,6 @@ msgid "As on a poster"
 msgstr "像海报一样"
 
 #: crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/settings/files.rs
-msgid "In the sidebar"
-msgstr "在侧边栏中"
-
-#: crates/glint-model/src/style.rs
 msgid "Folder tabs"
 msgstr "文件夹式标签页"
 
@@ -3480,6 +3770,8 @@ msgid "Confetti"
 msgstr "彩纸屑"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Your own"
 msgstr "自定义"
 
@@ -3972,6 +4264,8 @@ msgstr "正在更新…"
 
 #: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 #: crates/glint-views/src/components/settings/instant.rs
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 #: crates/glint-views/src/notices.rs
 msgid "Update"
 msgstr "更新"
@@ -4014,6 +4308,9 @@ msgstr "正在安装…"
 
 #: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Install"
 msgstr "安装"
 
@@ -4023,6 +4320,9 @@ msgid ""
 msgstr "下载 Glint-portable.zip，退出 Glint，然后将压缩包解压并覆盖到 Glint 所在的文件夹"
 
 #: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+#: crates/glint-views/src/dialogs/plugin/question.rs
 msgid "Download"
 msgstr "下载"
 
@@ -4043,6 +4343,7 @@ msgid "Couldn't check: {reason}"
 msgstr "无法检查：{reason}"
 
 #: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Updates"
 msgstr "更新"
 
@@ -4061,10 +4362,6 @@ msgstr "调试构建中关闭了更新"
 #: crates/glint-ui/src/about.rs
 msgid "Couldn't install: {reason}"
 msgstr "无法安装：{reason}"
-
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
-msgid "What's new"
-msgstr "新增功能"
 
 #: crates/glint-ui/src/about.rs
 msgid "Scoop updates Glint when you quit it, or when it starts with Windows"
@@ -4308,6 +4605,7 @@ msgid "Get access to open it."
 msgstr "获取访问权限以打开。"
 
 #: crates/glint-ui/src/startup/toasts.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Installing {name}"
 msgstr "正在安装 {name}"
 
@@ -4317,16 +4615,19 @@ msgstr "7-Zip"
 
 #: crates/glint-ui/src/startup/toasts.rs
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/plugins/engine.rs
 msgid "Starting"
 msgstr "正在启动"
 
 #: crates/glint-ui/src/startup/toasts.rs
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 msgid "{name} is installed"
 msgstr "{name} 已安装"
 
 #: crates/glint-ui/src/startup/toasts.rs
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 msgid "Couldn't install {name}"
 msgstr "无法安装 {name}"
 
@@ -4350,7 +4651,11 @@ msgstr "正在读取 {name}… {percent}%"
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/marks_export.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 #: crates/glint-views/src/notices.rs
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Stop"
 msgstr "停止"
 
@@ -4606,10 +4911,6 @@ msgstr "此版本未设置安全连接。"
 #: crates/glint-ui/src/updater/words.rs
 msgid "The server took too long to answer."
 msgstr "服务器响应时间过长。"
-
-#: crates/glint-ui/src/updater/words.rs
-msgid "Couldn't reach the server. Are you online?"
-msgstr "无法连接到服务器。你是否已联网？"
 
 #: crates/glint-ui/src/updater/words.rs
 msgid "The connection to the server failed."
@@ -5273,6 +5574,7 @@ msgstr "在 Windows 对话框中查看更多"
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+#: crates/glint-views/src/plugins/page/form.rs
 msgid "Find"
 msgstr "查找"
 
@@ -5375,6 +5677,7 @@ msgid "Keep both"
 msgstr "两者都保留"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 #: crates/glint-views/src/dialogs/versions.rs
 msgid "Replace"
 msgstr "替换"
@@ -5834,6 +6137,8 @@ msgstr "自定义…"
 #: crates/glint-views/src/components/menus/custom.rs
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/time_machine/draw.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Folder"
 msgstr "文件夹"
 
@@ -5892,6 +6197,7 @@ msgstr "重命名 {items}"
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Rename"
 msgstr "重命名"
 
@@ -6210,6 +6516,7 @@ msgstr "询问你"
 #: crates/glint-views/src/components/copy_queue/job.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/sidebar/edit.rs
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
 msgid "Done"
 msgstr "完成"
 
@@ -6255,6 +6562,7 @@ msgid "{n} checked"
 msgstr "已检查 {n} 个"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "{done} of {total}"
 msgstr "{done} / {total}"
 
@@ -6643,6 +6951,8 @@ msgstr "无法绘制“{title}”"
 #: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/components/theme_gallery/wall.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Try again"
 msgstr "重试"
 
@@ -6694,6 +7004,8 @@ msgstr "0%"
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/components/this_pc/tiles.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
+#: crates/glint-views/src/plugins/page/compare.rs
+#: crates/glint-views/src/plugins/page/form.rs
 msgid "{n}%"
 msgstr "{n}%"
 
@@ -6800,6 +7112,7 @@ msgstr "搜索结果"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/palette/mod.rs
 #: crates/glint-views/src/components/preview/find.rs
 #: crates/glint-views/src/components/quick_search/mod.rs
 msgid "Searching…"
@@ -6959,6 +7272,7 @@ msgstr "排序方式"
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/plugins/page/table.rs
 msgid "Sort by {name}"
 msgstr "按 {name} 排序"
 
@@ -6968,6 +7282,7 @@ msgstr "按 {name} 排序"
 #: crates/glint-views/src/components/menus/view/draw.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Loading…"
 msgstr "正在加载…"
 
@@ -6975,6 +7290,7 @@ msgstr "正在加载…"
 #: crates/glint-views/src/components/file_list/rename.rs
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-views/src/dialogs/batch_rename/dialog/rows.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "New name"
 msgstr "新名称"
 
@@ -7059,6 +7375,7 @@ msgstr "标签：{tags}"
 #: crates/glint-views/src/components/miniature/head.rs
 #: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/plugins/page/tiles/draw.rs
 msgid "+{n}"
 msgstr "+{n}"
 
@@ -7165,6 +7482,16 @@ msgstr "删除自"
 #: crates/glint-views/src/components/file_list/header.rs
 msgid "Right-click for the columns to show and what to sort by"
 msgstr "右键设置要显示的列和排序依据"
+
+#: crates/glint-views/src/components/file_list/header.rs
+#: crates/glint-views/src/components/plugin_pages.rs
+#: crates/glint-views/src/components/preview/states.rs
+msgid "Loading {name}"
+msgstr "正在加载 {name}"
+
+#: crates/glint-views/src/components/file_list/header.rs
+msgid "The plugin “{name}” fills this column once you allow it."
+msgstr "你允许后，插件“{name}”会填充此列。"
 
 #: crates/glint-views/src/components/file_list/header.rs
 msgid "{name} column width"
@@ -7607,10 +7934,6 @@ msgid "Terminal"
 msgstr "终端"
 
 #: crates/glint-views/src/components/menus/custom.rs
-msgid "Code"
-msgstr "代码"
-
-#: crates/glint-views/src/components/menus/custom.rs
 #: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Play"
@@ -7718,16 +8041,16 @@ msgstr "没有可撤销的"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Paste into folder"
-msgstr "粘贴到文件夹"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/mosaic/island.rs
 #: crates/glint-views/src/components/mosaic/zone.rs
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Open side by side"
 msgstr "并排打开"
+
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Paste into folder"
+msgstr "粘贴到文件夹"
 
 #: crates/glint-views/src/components/menus/folder.rs
 msgid "Edit the connection…"
@@ -7799,10 +8122,12 @@ msgid "Show hidden files"
 msgstr "显示隐藏文件"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/plugins/page/table.rs
 msgid "Ascending"
 msgstr "升序"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/plugins/page/table.rs
 msgid "Descending"
 msgstr "降序"
 
@@ -8057,6 +8382,8 @@ msgstr "用 {editor} 打开"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/markdown/pictures.rs
+#: crates/glint-views/src/plugins/page/picture.rs
+#: crates/glint-views/src/plugins/page/text.rs
 msgid "Picture"
 msgstr "图片"
 
@@ -8218,12 +8545,6 @@ msgstr "粘贴标记"
 #: crates/glint-views/src/components/palette/commands/files.rs
 msgid "Clear marks"
 msgstr "清除标记"
-
-#: crates/glint-views/src/components/menus/item/submenus.rs
-#: crates/glint-views/src/components/preview/marks/draw.rs
-#: crates/glint-views/src/components/settings/labels.rs
-msgid "Marks"
-msgstr "标记"
 
 #: crates/glint-views/src/components/menus/item.rs
 msgid "The other pane shows nothing that can take items"
@@ -8719,6 +9040,19 @@ msgid "Edit sidebar"
 msgstr "编辑侧边栏"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/plugin_pages.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Plugin marketplace"
+msgstr "插件市场"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Make a plugin"
+msgstr "制作插件"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/draw.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Add a remote connection"
@@ -8971,6 +9305,14 @@ msgstr "关闭 {title}"
 msgid "{size} free"
 msgstr "剩余 {size}"
 
+#: crates/glint-views/src/components/plugin_pages.rs
+msgid "“{name}” opens here once you allow it."
+msgstr "你允许后，“{name}”会在此打开。"
+
+#: crates/glint-views/src/components/plugin_pages.rs
+msgid "Can't show this page"
+msgstr "无法显示此页面"
+
 #: crates/glint-views/src/components/preview/cards.rs
 msgid "This file is online-only. Opening it downloads it."
 msgstr "此文件仅联机。打开它会下载它。"
@@ -9020,6 +9362,10 @@ msgstr "Glint 无法从压缩包读取此文件。"
 #: crates/glint-views/src/components/preview/sheet.rs
 msgid "This file is password-protected."
 msgstr "此文件受密码保护。"
+
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "As the plugin “{name}” shows it"
+msgstr "由插件“{name}”显示"
 
 #: crates/glint-views/src/components/preview/choose.rs
 msgid "Rendered"
@@ -9256,11 +9602,13 @@ msgstr "在 OpenStreetMap 上显示它"
 
 #: crates/glint-views/src/components/preview/details/card.rs
 #: crates/glint-views/src/dialogs/xray.rs
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Copy {name}"
 msgstr "复制 {name}"
 
 #: crates/glint-views/src/components/preview/details/card.rs
 #: crates/glint-views/src/dialogs/xray.rs
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Couldn't copy {name}"
 msgstr "无法复制 {name}"
 
@@ -9703,6 +10051,7 @@ msgstr "最近打开的 {items}"
 #: crates/glint-views/src/components/preview/previewer.rs
 #: crates/glint-views/src/components/preview/text.rs
 #: crates/glint-views/src/components/preview/trouble.rs
+#: crates/glint-views/src/plugins/page.rs
 msgid "Couldn't copy the text"
 msgstr "无法复制文本"
 
@@ -10056,6 +10405,10 @@ msgstr "此录音无法在此播放"
 msgid "At {time}"
 msgstr "在 {time}"
 
+#: crates/glint-views/src/components/preview/plugin.rs
+msgid "The plugin “{name}” shows this file once you allow it."
+msgstr "你允许后，插件“{name}”会显示此文件。"
+
 #: crates/glint-views/src/components/preview/previewer.rs
 msgid "Copied {hex}"
 msgstr "已复制 {hex}"
@@ -10126,10 +10479,6 @@ msgstr "此文件为空。"
 msgid "Preview shows the beginning of the file. Open it to see the rest."
 msgstr "预览显示文件的开头。打开它以查看其余部分。"
 
-#: crates/glint-views/src/components/preview/states.rs
-msgid "Loading {name}"
-msgstr "正在加载 {name}"
-
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/preview/table/draw.rs
 msgid "{n} row"
@@ -10151,6 +10500,7 @@ msgstr "{n} 行中的 {shown}"
 
 #. a count other than one: {n} is the number
 #: crates/glint-views/src/components/preview/table/draw.rs
+#: crates/glint-views/src/plugins/page/table.rs
 msgid "{shown} of {n} rows"
 msgstr "{n} 行中的 {shown}"
 
@@ -10205,6 +10555,7 @@ msgid "Open it to see the rest"
 msgstr "打开它以查看其余部分"
 
 #: crates/glint-views/src/components/preview/table/grid.rs
+#: crates/glint-views/src/plugins/page/table.rs
 msgid "No rows"
 msgstr "没有行"
 
@@ -10693,6 +11044,7 @@ msgid "Files and folders"
 msgstr "文件和文件夹"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
 msgid "Icon"
 msgstr "图标"
 
@@ -10771,7 +11123,6 @@ msgid "Run for each"
 msgstr "为每个运行一次"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
-#: crates/glint-views/src/components/settings/plugins.rs
 msgid "{count} commands at most"
 msgstr "最多 {count} 个命令"
 
@@ -11530,10 +11881,6 @@ msgid "Index file names and folder sizes"
 msgstr "索引文件名和文件夹大小"
 
 #: crates/glint-views/src/components/settings/instant.rs
-msgid "Start"
-msgstr "开始"
-
-#: crates/glint-views/src/components/settings/instant.rs
 msgid "Allow me"
 msgstr "允许我"
 
@@ -11640,10 +11987,6 @@ msgstr "在文件资源管理器或桌面双击文件夹会在此打开它。驱
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Win+E opens Glint"
 msgstr "Win+E 打开 Glint"
-
-#: crates/glint-views/src/components/settings/labels.rs
-msgid "Gray"
-msgstr "灰色"
 
 #: crates/glint-views/src/components/settings/labels.rs
 msgid "Sky"
@@ -11797,6 +12140,7 @@ msgid "Overview"
 msgstr "概览"
 
 #: crates/glint-views/src/components/settings/overview.rs
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
 msgid "Looking…"
 msgstr "正在查看…"
 
@@ -11867,6 +12211,7 @@ msgid "Folders open in File Explorer"
 msgstr "文件夹在文件资源管理器中打开"
 
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Browse"
 msgstr "浏览"
 
@@ -12414,11 +12759,6 @@ msgstr "磨砂窗格"
 msgid "Pane opacity"
 msgstr "窗格不透明度"
 
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Plugins folder"
-msgstr "插件文件夹"
-
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Add a folder or pattern"
 msgstr "添加文件夹或模式"
@@ -12469,45 +12809,23 @@ msgstr "移除 {name}"
 msgid "Add"
 msgstr "添加"
 
+#. a count of one: {n} is 1
 #: crates/glint-views/src/components/settings/plugins.rs
-msgid "There is no {file} in this folder"
-msgstr "此文件夹中没有 {file}"
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} update"
+msgstr "{n} 个更新"
 
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/components/settings/plugins.rs
-msgid "Its {file} is over {size}"
-msgstr "它的 {file} 超过 {size}"
-
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Its {file} isn't saved as UTF-8"
-msgstr "它的 {file} 未保存为 UTF-8"
-
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Couldn't read its {file}: {reason}"
-msgstr "无法读取它的 {file}：{reason}"
-
-#. {reason} is in English, and says what isn't as JSON has it, and in which line.
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Its {file} is wrong: {reason}"
-msgstr "它的 {file} 有误：{reason}"
-
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Its {file} has no commands"
-msgstr "它的 {file} 中没有命令"
-
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Command {number}: {problem}"
-msgstr "命令 {number}：{problem}"
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} updates"
+msgstr "{n} 个更新"
 
 #: crates/glint-views/src/components/settings/plugins.rs
 msgid ""
-"Each folder in it with a {file} adds commands to the right-click menus and "
-"the command palette. Glint asks before a plugin runs for the first time, and "
-"again once its files change."
-msgstr "其中每个带有 {file} 的文件夹都会向右键菜单和命令面板添加命令。插件首次运行前，Glint 会先询问；其文件更改后会再次询问。"
-
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Plugins"
-msgstr "插件"
+"Plugins add commands to the right-click menus and the command palette. Get "
+"them from the marketplace, or make your own."
+msgstr "插件可为右键菜单和命令面板添加命令。可从市场获取，也可自己制作。"
 
 #: crates/glint-views/src/components/settings/shortcut.rs
 msgid ""
@@ -12683,14 +13001,18 @@ msgid "Comes with Glint"
 msgstr "随 Glint 提供"
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Removing"
 msgstr "正在移除"
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 msgid "{name} is removed"
 msgstr "{name} 已移除"
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 msgid "Couldn't remove {name}"
 msgstr "无法移除 {name}"
 
@@ -12699,11 +13021,14 @@ msgid "Ready"
 msgstr "就绪"
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "Update to {version}"
 msgstr "更新到 {version}"
 
 #: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/components/studio/own.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Remove"
 msgstr "移除"
@@ -12713,6 +13038,7 @@ msgid "Looking for them…"
 msgstr "正在查找它们…"
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Update all ({count})"
 msgstr "全部更新（{count}）"
 
@@ -12741,6 +13067,7 @@ msgstr ""
 "在解压任何内容前会用它所知的校验和核对。只有在无法获取该下载时才会尝试 winget。"
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Install {name}"
 msgstr "安装 {name}"
 
@@ -13031,6 +13358,7 @@ msgid "Choose a picture, or a folder of them"
 msgstr "选择一张图片或一个图片文件夹"
 
 #: crates/glint-views/src/components/settings/wallpaper.rs
+#: crates/glint-views/src/dialogs/plugin/market/large.rs
 msgid "Next picture"
 msgstr "下一张图片"
 
@@ -13482,6 +13810,10 @@ msgstr "状态栏"
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Copy selected paths (Ctrl+Shift+C)"
 msgstr "复制选中的路径（Ctrl+Shift+C）"
+
+#: crates/glint-views/src/components/status_bar/pieces.rs
+msgid "A page of the plugin “{name}”"
+msgstr "插件“{name}”的页面"
 
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "X-Ray"
@@ -14509,15 +14841,6 @@ msgstr "关闭其他标签页"
 msgid "{names} +{n}"
 msgstr "{names} +{n}"
 
-#. whether a theme has what is named before it: "Folder picture: Yes".
-#: crates/glint-views/src/components/theme_gallery/changes.rs
-msgid "Yes"
-msgstr "有"
-
-#: crates/glint-views/src/components/theme_gallery/changes.rs
-msgid "No"
-msgstr "无"
-
 #. of the toolbar's parts: the theme leaves out some of its buttons.
 #: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Some left out"
@@ -14807,6 +15130,7 @@ msgid ""
 msgstr "无法获取社区主题，现在显示的是上次的内容。点击重试。"
 
 #: crates/glint-views/src/components/theme_gallery/title.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Community"
 msgstr "社区"
 
@@ -14930,11 +15254,15 @@ msgstr "先看看灵感"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/theme_gallery/works.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "{n} download"
 msgstr "{n} 次下载"
 
 #. a count other than one: {n} is the number
 #: crates/glint-views/src/components/theme_gallery/works.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "{n} downloads"
 msgstr "{n} 次下载"
 
@@ -15682,10 +16010,12 @@ msgid "Move {what} to the Recycle Bin?"
 msgstr "要将 {what} 移到回收站吗？"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move to the Recycle Bin"
 msgstr "移到回收站"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move"
 msgstr "移动"
 
@@ -16599,6 +16929,7 @@ msgid "What happened"
 msgstr "发生了什么"
 
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
+#: crates/glint-views/src/plugins/page/tiles/draw.rs
 msgid "Items"
 msgstr "项目"
 
@@ -16894,36 +17225,822 @@ msgstr "带密码压缩“{name}”"
 msgid "Compress {what} with a password"
 msgstr "带密码压缩 {what}"
 
-#: crates/glint-views/src/dialogs/plugin.rs
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "There is no {file} in this folder"
+msgstr "此文件夹中没有 {file}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its {file} is over {size}"
+msgstr "它的 {file} 超过 {size}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its {file} isn't saved as UTF-8"
+msgstr "它的 {file} 未保存为 UTF-8"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Couldn't read its {file}: {reason}"
+msgstr "无法读取它的 {file}：{reason}"
+
+#. {reason} is in English, and says what isn't as JSON has it, and in which line.
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its {file} is wrong: {reason}"
+msgstr "它的 {file} 有误：{reason}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "It needs Glint {version} or later"
+msgstr "需要 Glint {version} 或更高版本"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"“{key}”: “{written}” isn't a version. Write three numbers, such as 1.0.0."
+msgstr "“{key}”：“{written}”不是版本号。请填写三个数字，例如 1.0.0。"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"“main”: “{written}” isn't a file with code in the plugin's folder. Its name "
+"ends in .js, .mjs or .ts."
+msgstr "“main”：“{written}”不是插件文件夹中的代码文件。其名称应以 .js、.mjs 或 .ts 结尾。"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“{key}” has {count} entries at most"
+msgstr "“{key}”最多可有 {count} 个条目"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Entry {number} of “{key}”: {problem}"
+msgstr "“{key}”的第 {number} 个条目：{problem}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Give it a name"
+msgstr "给它起个名字"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its name is {count} characters at most"
+msgstr "名称最多 {count} 个字符"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Another one is called that"
+msgstr "已有另一个条目叫这个名字"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Give it either “run”, a line that starts a program, or “call”, a function"
+msgstr "请在“run”（启动程序的一行命令）和“call”（函数）中选择一个"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“call” needs the plugin to have code: name its file as “main”"
+msgstr "“call”要求插件有代码：请在“main”中写明其文件"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“{written}” can't be the name of a function"
+msgstr "“{written}”不能作为函数名"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Say in “types” which files it is for"
+msgstr "请在“types”中写明它用于哪些文件"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“types” are for files, and “kinds” says that it is for folders"
+msgstr "“types”用于文件，而“kinds”表明它用于文件夹"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“within”: nothing can be called “{written}”"
+msgstr "“within”：“{written}”不能作为名称"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“within” has {count} names at most"
+msgstr "“within”最多可有 {count} 个名称"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“atLeast” is more than “atMost”"
+msgstr "“atLeast”大于“atMost”"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"“{written}” can't be a keyword. Write up to {count} small letters and digits."
+msgstr "“{written}”不能作为关键字。请使用最多 {count} 个小写字母和数字。"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Give it a “keyword”: a plugin that reaches servers doesn't get all that is "
+"typed in the palette"
+msgstr "请给它一个“keyword”：会访问服务器的插件不会收到命令面板中输入的全部内容"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Ask for one thing in each entry: “read”, “write”, “plan”, “reach” or “run”"
+msgstr "每个条目只能请求一项：“read”“write”“plan”“reach”或“run”"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Glint has no “{written}” to give"
+msgstr "Glint 无法提供“{written}”"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Say in “why” what the plugin needs it for"
+msgstr "请在“why”中说明插件需要它的原因"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“why” has {count} characters at most"
+msgstr "“why”最多 {count} 个字符"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Read the files and folders you choose it for"
+msgstr "读取你让它处理的文件和文件夹"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Read the files beside those you choose it for, and in the folders there"
+msgstr "读取你让它处理的文件所在文件夹中的其他文件，包括子文件夹"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Read the files in the folders you open"
+msgstr "读取你打开的文件夹中的文件"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Read the files and folders you pick for it"
+msgstr "读取你为它选择的文件和文件夹"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Read {place}"
+msgstr "读取 {place}"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Put new files beside what you choose it for, or into it"
+msgstr "在你让它处理的项目旁边或其中创建新文件"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Change the files you choose it for"
+msgstr "更改你让它处理的文件"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Change the files and folders you pick for it"
+msgstr "更改你为它选择的文件和文件夹"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid ""
+"Suggest what to move, rename or recycle. Glint does it only once you agree"
+msgstr "建议要移动、重命名或放入回收站的项目。你同意后，Glint 才会执行"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Exchange data with {host}"
+msgstr "与 {host} 交换数据"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Exchange data with the servers you let it reach"
+msgstr "与你允许它访问的服务器交换数据"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Exchange data with devices in your network"
+msgstr "与你网络中的设备交换数据"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Start {program}"
+msgstr "启动 {program}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "{name}, picture {n} of {count}"
+msgstr "{name}，第 {n} 张图片，共 {count} 张"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Couldn't take it back"
+msgstr "无法收回访问权限"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Couldn't open the folder"
+msgstr "无法打开文件夹"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+msgid "By {author}"
+msgstr "作者：{author}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Version {version}"
+msgstr "版本 {version}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Installed"
+msgstr "已安装"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "What's new in {version}"
+msgstr "版本 {version} 的新增功能"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Show the picture larger"
+msgstr "放大图片"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Its commands are in the right-click menus and the command palette"
+msgstr "它的命令在右键菜单和命令面板中"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Use it"
+msgstr "使用此插件"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid ""
+"Glint takes each change as soon as a file is saved, and says what is wrong "
+"with it"
+msgstr "文件一保存，Glint 就会应用更改，并指出其中的错误"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "I'm working on it"
+msgstr "我正在制作它"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Open its folder"
+msgstr "打开它的文件夹"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "On this PC"
+msgstr "在此电脑上"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "A server that it may reach"
+msgstr "它可以访问的服务器"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "A password that it keeps"
+msgstr "它保存的密码"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Take back “{name}”"
+msgstr "收回对“{name}”的访问权限"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "You gave it"
+msgstr "你授予它的访问权限"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Its source code"
+msgstr "源代码"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Report it"
+msgstr "报告问题"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "It adds nothing that this version of Glint knows."
+msgstr "它没有添加此版本 Glint 认识的内容。"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "It adds"
+msgstr "它会添加"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "It may"
+msgstr "它可以"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Shows {types} files"
+msgstr "显示 {types} 文件"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "A column of the file list"
+msgstr "文件列表中的一列"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "In the file list"
+msgstr "在文件列表中"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "In the command palette, after “{keyword}”"
+msgstr "在命令面板中，输入“{keyword}”之后"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "In the command palette"
+msgstr "在命令面板中"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "A page of its own"
+msgstr "独立页面"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For {types} and folders"
+msgstr "用于 {types} 和文件夹"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For {types}"
+msgstr "用于 {types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For the folder that is open"
+msgstr "用于当前打开的文件夹"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For files"
+msgstr "用于文件"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For folders"
+msgstr "用于文件夹"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For files and folders"
+msgstr "用于文件和文件夹"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid ""
+"There is a folder called “{name}” among your plugins already, so this one "
+"can't be installed."
+msgstr "你的插件中已有名为“{name}”的文件夹，因此无法安装此插件。"
+
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+msgid "Update {name}?"
+msgstr "更新 {name}？"
+
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+msgid "Install {name}?"
+msgstr "安装 {name}？"
+
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "It wants more than you allowed before."
+msgstr "它要求的权限比你之前允许的更多。"
+
+#: crates/glint-views/src/dialogs/plugin/market/large.rs
+msgid "Previous picture"
+msgstr "上一张图片"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Look for a sign"
+msgstr "查找符号"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Your name, or one that people know you by"
+msgstr "你的名字，或大家熟悉的昵称"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Use 2 to 40 small letters and digits, with single dashes between them."
+msgstr "请使用 2 到 40 个小写字母和数字，中间可用单个连字符分隔。"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "This would be taken for something of Glint's own."
+msgstr "这会被误认为是 Glint 自己的内容。"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "A plugin of the marketplace is called this already."
+msgstr "市场中已有插件叫这个名字。"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "In the marketplace it can't be changed any more."
+msgstr "进入市场后，就不能再更改。"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Made by"
+msgstr "作者"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "It begins with"
+msgstr "初始内容"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid ""
+"Glint writes a small one that works, for you to change. More can come to it "
+"later."
+msgstr "Glint 会写好一个能用的小示例，供你修改。以后还可以添加更多。"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "No sign is called that. Their names are in English."
+msgstr "没有叫这个名字的符号。符号名称均为英文。"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Sign"
+msgstr "符号"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Download and make"
+msgstr "下载并制作"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Make"
+msgstr "制作"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "{name} doesn't run anymore"
+msgstr "{name} 不再运行"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "It was taken out of the marketplace: {why}"
+msgstr "它已从市场下架：{why}"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "Couldn't switch the plugin on"
+msgstr "无法开启插件"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "Couldn't switch the plugin off"
+msgstr "无法关闭插件"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "{name} is updated"
+msgstr "{name} 已更新"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "It adds: {names}"
+msgstr "它会添加：{names}"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "In the right-click menus: {commands}"
+msgstr "在右键菜单中：{commands}"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "Replace the changed {name}?"
+msgstr "替换已更改的 {name}？"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid ""
+"Its files were changed since it was installed. The folder with the changes "
+"goes to the Recycle Bin."
+msgstr "自安装以来，它的文件已更改。包含这些更改的文件夹会移到回收站。"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "Remove {name}?"
+msgstr "移除 {name}？"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "Everything the plugin has kept on this PC is deleted with it."
+msgstr "插件在此电脑上保存的所有内容也会一并删除。"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Wants more"
+msgstr "要求更多权限"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Version {version}: {news}"
+msgstr "版本 {version}：{news}"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Taken out of the marketplace: {why}"
+msgstr "已从市场下架：{why}"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Marks on files"
+msgstr "文件上的标记"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Stop installing {name}"
+msgstr "停止安装 {name}"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Update {name}"
+msgstr "更新 {name}"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Use {name}"
+msgstr "使用 {name}"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Send it to the marketplace"
+msgstr "提交到市场"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid ""
+"The marketplace has version {version} of it. Give this one a higher number."
+msgstr "市场中已有版本 {version}。请为此版本设置更高的版本号。"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "What the marketplace checks"
+msgstr "市场检查的内容"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "{n} fault"
+msgstr "{n} 个错误"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "{n} faults"
+msgstr "{n} 个错误"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "{n} test passed"
+msgstr "{n} 个测试已通过"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "{n} tests passed"
+msgstr "{n} 个测试已通过"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "And {n} more fault"
+msgstr "还有 {n} 个错误"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "And {n} more faults"
+msgstr "还有 {n} 个错误"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Nothing is wrong"
+msgstr "没有错误"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid ""
+"Glint puts the plugin into one file and opens a form on GitHub that it goes "
+"into. You need an account there, which is free. What you send is for "
+"everyone to see: the code, the page about it and the name “{author}”. "
+"Somebody looks at it before it's in the marketplace."
+msgstr ""
+"Glint 会将插件打包成一个文件，并打开 GitHub 上用于提交它的表单。你需要一个 GitHub "
+"账户，注册是免费的。你提交的内容所有人都能看到：代码、介绍页面和名字“{author}”。进入市场前，会有人审核。"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Open the form"
+msgstr "打开表单"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid ""
+"The form is open in your browser. Press the box under “The file” there, then "
+"Ctrl+V and Enter in the window that it opens: the path of the plugin's file "
+"is on the clipboard. Then send the form off."
+msgstr ""
+"表单已在浏览器中打开。点击其中“The file”下方的框，然后在打开的窗口中按 Ctrl+V 和 "
+"Enter：插件文件的路径已在剪贴板中。最后，提交表单。"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid ""
+"The form is open in your browser. Drag the plugin's file into the box under "
+"“The file” there, and send the form off."
+msgstr "表单已在浏览器中打开。将插件文件拖到其中“The file”下方的框中，然后提交表单。"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Show the file"
+msgstr "显示文件"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Open the form again"
+msgstr "再次打开表单"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Not yet"
+msgstr "尚未检查"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Search plugins"
+msgstr "搜索插件"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Parts of the marketplace"
+msgstr "市场分区"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Plugins folder"
+msgstr "插件文件夹"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugin found"
+msgstr "找到 {n} 个插件"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugins found"
+msgstr "找到 {n} 个插件"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugin on this PC"
+msgstr "此电脑上有 {n} 个插件"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugins on this PC"
+msgstr "此电脑上有 {n} 个插件"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugin"
+msgstr "{n} 个插件"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugins"
+msgstr "{n} 个插件"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Order"
+msgstr "排序"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} more plugin needs a newer version of Glint."
+msgstr "另有 {n} 个插件需要较新版本的 Glint。"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} more plugins need a newer version of Glint."
+msgstr "另有 {n} 个插件需要较新版本的 Glint。"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "The marketplace can't be reached"
+msgstr "无法连接到市场"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Date of this list: {date}. {reason}"
+msgstr "列表获取时间：{date}。{reason}"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "No plugin matches “{words}”"
+msgstr "没有匹配“{words}”的插件"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid ""
+"What you install from the marketplace is here, and what you put in the "
+"plugins folder yourself."
+msgstr "从市场安装的插件和你自己放入插件文件夹的插件都在这里。"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "No plugins yet"
+msgstr "还没有插件"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "All plugins are up to date"
+msgstr "所有插件均为最新版本"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "There is nothing here yet"
+msgstr "这里还没有内容"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Kinds"
+msgstr "分类"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Glint checks its code as soon as {name} is here."
+msgstr "{name} 就绪后，Glint 会检查插件的代码。"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "When it ran last: {error}"
+msgstr "上次运行时：{error}"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Send it in…"
+msgstr "提交到市场…"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Couldn't copy the log"
+msgstr "无法复制日志"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Copy the log"
+msgstr "复制日志"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Log"
+msgstr "日志"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Nothing is wrong with its code"
+msgstr "代码没有错误"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Try it"
+msgstr "试一试"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Choose a file of these types and open the preview (Alt+P): {types}"
+msgstr "选择以下类型的文件并打开预览（Alt+P）：{types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a column's head in the file list and tick it there"
+msgstr "右键单击文件列表的表头，并勾选此列"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Look at the names in the file list"
+msgstr "查看文件列表中的名称"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Press Ctrl+K and type “{keyword}” first"
+msgstr "按 Ctrl+K，先输入“{keyword}”"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Press Ctrl+K and type something"
+msgstr "按 Ctrl+K，然后输入任意内容"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Open it in the sidebar, under Plugins"
+msgstr "在侧边栏的“插件”下打开它"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a folder, or a file of these types: {types}"
+msgstr "右键单击文件夹，或以下类型的文件：{types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a file of these types: {types}"
+msgstr "右键单击以下类型的文件：{types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click the empty space in a folder"
+msgstr "右键单击文件夹中的空白处"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a file"
+msgstr "右键单击文件"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a folder"
+msgstr "右键单击文件夹"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a file or a folder"
+msgstr "右键单击文件或文件夹"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Checking its code…"
+msgstr "正在检查代码…"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "You make it"
+msgstr "由你制作"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Download {name}?"
+msgstr "下载 {name}？"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
 msgid "Run the plugin “{name}”?"
 msgstr "运行插件“{name}”？"
 
-#: crates/glint-views/src/dialogs/plugin.rs
-msgid "What it runs"
-msgstr "它运行的内容"
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Download and run"
+msgstr "下载并运行"
 
-#: crates/glint-views/src/dialogs/plugin.rs
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Download and allow"
+msgstr "下载并允许"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Allow and run"
+msgstr "允许并运行"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid "Allow"
+msgstr "允许"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Its files have changed since you allowed it."
+msgstr "自你允许以来，它的文件已更改。"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Some of its files came from the internet."
+msgstr "它的部分文件来自互联网。"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Look at its files"
+msgstr "查看它的文件"
+
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid ""
+"It can do whatever you can: change and delete your files, and use the "
+"internet. Install it only if you trust who made it."
+msgstr "它能做你能做的一切：更改和删除你的文件，以及使用互联网。仅在信任其制作者时才安装。"
+
+#: crates/glint-views/src/dialogs/plugin/rights.rs
 msgid ""
 "It can do whatever you can: change and delete your files, and use the "
 "internet. Allow it only if you trust where it comes from. Glint asks again "
 "once its files change."
 msgstr "它能做你能做的一切：更改和删除你的文件，以及使用互联网。仅在信任其来源时才允许。它的文件更改后，Glint 会再次询问。"
 
-#: crates/glint-views/src/dialogs/plugin.rs
-msgid "Its files have changed since you allowed it."
-msgstr "自你允许以来，它的文件已更改。"
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid ""
+"It can only show you something. It reaches none of your files and no other "
+"computer."
+msgstr "它只能向你显示内容，无法访问你的任何文件或其他电脑。"
 
-#: crates/glint-views/src/dialogs/plugin.rs
-msgid "Some of its files came from the internet."
-msgstr "它的部分文件来自互联网。"
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid ""
+"It can do what is listed here and nothing else. Glint asks again when it "
+"wants more."
+msgstr "它只能做此处列出的事情。如果它要求更多权限，Glint 会再次询问。"
 
-#: crates/glint-views/src/dialogs/plugin.rs
-msgid "Look at its files"
-msgstr "查看它的文件"
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid "Its reason: {reason}"
+msgstr "它的理由：{reason}"
 
-#: crates/glint-views/src/dialogs/plugin.rs
-msgid "Allow and run"
-msgstr "允许并运行"
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid "Not allowed yet"
+msgstr "尚未允许"
+
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid "What it runs"
+msgstr "它运行的内容"
+
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid "What it may do"
+msgstr "它可以做什么"
 
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Connected: there's nothing there yet"
@@ -17745,6 +18862,16 @@ msgstr "已撤销颜色标签的导入"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
+msgid "Undid what “{name}” did with {n} item"
+msgstr "已撤销“{name}”对 {n} 个项目的更改"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undid what “{name}” did with {n} items"
+msgstr "已撤销“{name}”对 {n} 个项目的更改"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
 msgid "Couldn't undo the copy of {n} item"
 msgstr "无法撤销复制 {n} 个项目"
 
@@ -17902,6 +19029,16 @@ msgstr "无法撤销 {n} 个项目的导入"
 #: crates/glint-views/src/notices/undo.rs
 msgid "Couldn't undo the import of labels"
 msgstr "无法撤销颜色标签的导入"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo what “{name}” did with {n} item"
+msgstr "无法撤销“{name}”对 {n} 个项目的更改"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo what “{name}” did with {n} items"
+msgstr "无法撤销“{name}”对 {n} 个项目的更改"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
@@ -18065,6 +19202,16 @@ msgstr "正在撤销颜色标签的导入…"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
+msgid "Undoing what “{name}” did with {n} item…"
+msgstr "正在撤销“{name}”对 {n} 个项目的更改…"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undoing what “{name}” did with {n} items…"
+msgstr "正在撤销“{name}”对 {n} 个项目的更改…"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
 msgid "Undo the copy of {n} item"
 msgstr "撤销复制 {n} 个项目"
 
@@ -18222,6 +19369,16 @@ msgstr "撤销 {n} 个项目的导入"
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undo the import of labels"
 msgstr "撤销颜色标签的导入"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo what “{name}” did with {n} item"
+msgstr "撤销“{name}”对 {n} 个项目的更改"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo what “{name}” did with {n} items"
+msgstr "撤销“{name}”对 {n} 个项目的更改"
 
 #: crates/glint-views/src/notices.rs
 msgid "Archives are read-only: open a folder in the other pane to copy into"
@@ -18682,6 +19839,222 @@ msgstr "已将“{name}”从“最近”移除"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "已将 {what} 从“最近”移除"
+
+#: crates/glint-views/src/plugins/engine.rs
+msgid ""
+"Plugins run in {name}: a 44 MB program from its GitHub release, which Glint "
+"downloads once and checks before it's used."
+msgstr "插件在 {name} 中运行。Glint 会从其 GitHub 发布页下载这个 44 MB 的程序，只下载一次，并在使用前校验。"
+
+#: crates/glint-views/src/plugins/making.rs
+msgid "Couldn't open the code"
+msgstr "无法打开代码"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/plugins/making.rs
+msgid "{name}: {n} fault"
+msgstr "{name}：{n} 个错误"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/plugins/making.rs
+msgid "{name}: {n} faults"
+msgstr "{name}：{n} 个错误"
+
+#: crates/glint-views/src/plugins/making.rs
+msgid "Open the code"
+msgstr "打开代码"
+
+#: crates/glint-views/src/plugins/page/compare.rs
+msgid "Before and after"
+msgstr "前后对比"
+
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "Run again"
+msgstr "重新运行"
+
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "The plugin has changed since this began."
+msgstr "插件在此操作开始后发生了更改。"
+
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "Working…"
+msgstr "正在处理…"
+
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "{what} · {n}%"
+msgstr "{what} · {n}%"
+
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "A newer version of Glint shows more here."
+msgstr "较新版本的 Glint 会在此显示更多内容。"
+
+#: crates/glint-views/src/plugins/page/moves.rs
+msgid "The arrow keys move it, and + and − make it larger or smaller."
+msgstr "方向键可移动图片，+ 和 − 可放大或缩小。"
+
+#: crates/glint-views/src/plugins/page/moves.rs
+msgid "The arrow keys move it."
+msgstr "方向键可移动图片。"
+
+#: crates/glint-views/src/plugins/page/moves.rs
+msgid "+ and − make it larger or smaller."
+msgstr "+ 和 − 可放大或缩小图片。"
+
+#: crates/glint-views/src/plugins/page/picture.rs
+msgid "This picture can't be shown."
+msgstr "无法显示此图片。"
+
+#: crates/glint-views/src/plugins/page/table.rs
+msgid "{n} of {total} ticked"
+msgstr "已勾选 {total} 项中的 {n} 项"
+
+#: crates/glint-views/src/plugins/page/table.rs
+msgid "Rows"
+msgstr "行"
+
+#: crates/glint-views/src/plugins/page/table.rs
+msgid "All rows"
+msgstr "所有行"
+
+#: crates/glint-views/src/plugins/page/table.rs
+msgid "Ticked"
+msgstr "已勾选"
+
+#: crates/glint-views/src/plugins/page/text.rs
+msgid "Open this link?"
+msgstr "打开此链接？"
+
+#: crates/glint-views/src/plugins/page/tiles/draw.rs
+msgid "{shown} of {n} items"
+msgstr "{n} 个项目中的 {shown} 个"
+
+#: crates/glint-views/src/plugins/page/tiles/draw.rs
+msgid "An arrow with Alt+Shift moves an item"
+msgstr "按 Alt+Shift+方向键可移动项目"
+
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid "Let “{name}” reach this server?"
+msgstr "允许“{name}”访问此服务器？"
+
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid "Open this web page?"
+msgstr "打开此网页？"
+
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid ""
+"“{name}” wants to exchange data with this server, now and later. You can "
+"take that back on its page in the marketplace."
+msgstr "“{name}”想从现在起与此服务器交换数据。你可以随时在市场中它的页面上收回此权限。"
+
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid "“{name}” wants to open this page in your browser:"
+msgstr "“{name}”想在你的浏览器中打开此页面："
+
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid "What they exchange isn't encrypted, so others on the way can read it."
+msgstr "交换的内容未加密，途中可能被他人读取。"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "“{name}” wants to change {n} item."
+msgstr "“{name}”想更改 {n} 个项目。"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid ""
+"“{name}” wants to change {n} items. Untick those that should stay as they "
+"are."
+msgstr "“{name}”想更改 {n} 个项目。请取消勾选应保持原样的项目。"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Make these changes"
+msgstr "进行这些更改"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Goes to"
+msgstr "目标位置"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "What happens"
+msgstr "操作"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Goes to the Recycle Bin"
+msgstr "移到回收站"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Is then called “{name}”"
+msgstr "重命名为“{name}”"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Goes to {folder}"
+msgstr "移到 {folder}"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "A copy goes to {folder}"
+msgstr "复制到 {folder}"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "Pick a folder for “{name}”"
+msgstr "为“{name}”选择文件夹"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "Pick a file for “{name}”"
+msgstr "为“{name}”选择文件"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "Files that “{name}” can use"
+msgstr "“{name}”可以使用的文件"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "{n} of {total} done"
+msgstr "已完成 {n} / {total}"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "“{name}” changed {n} item"
+msgstr "“{name}”更改了 {n} 个项目"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "“{name}” changed {n} items"
+msgstr "“{name}”更改了 {n} 个项目"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "Nothing was changed"
+msgstr "未更改任何内容"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "Not everything was done"
+msgstr "部分操作未完成"
+
+#: crates/glint-views/src/plugins/showing.rs
+msgid "There was nothing to show."
+msgstr "没有可显示的内容。"
+
+#: crates/glint-views/src/plugins/showing.rs
+msgid "Download…"
+msgstr "下载…"
+
+#: crates/glint-views/src/plugins/showing.rs
+msgid "Allow…"
+msgstr "允许…"
+
+#: crates/glint-views/src/plugins/showing.rs
+msgid "The plugin “{name}” needs {engine}, which runs its code."
+msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid "Its {file} has no commands"
+#~ msgstr "它的 {file} 中没有命令"
+
+#~ msgid "Command {number}: {problem}"
+#~ msgstr "命令 {number}：{problem}"
+
+#~ msgid ""
+#~ "Each folder in it with a {file} adds commands to the right-click menus "
+#~ "and the command palette. Glint asks before a plugin runs for the first "
+#~ "time, and again once its files change."
+#~ msgstr "其中每个带有 {file} 的文件夹都会向右键菜单和命令面板添加命令。插件首次运行前，Glint 会先询问；其文件更改后会再次询问。"
 
 #~ msgid ""
 #~ "Colors, layout, toolbar and fonts, as Glint has them now. No folders and "

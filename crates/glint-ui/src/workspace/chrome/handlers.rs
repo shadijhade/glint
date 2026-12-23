@@ -6,6 +6,7 @@ use super::{
 };
 use crate::components::answer_bar::FocusName;
 use crate::components::menus;
+use crate::dialogs::plugin::market::{self, Place};
 use crate::explorer::{ClipboardMode, NewItem};
 use crate::i18n;
 use crate::workspace::commands::Deleting;
@@ -199,6 +200,8 @@ impl Workspace {
         .on_action(cx.listener(|_, _: &actions::DiskUsage, _, cx| Self::toggle_disk_usage(cx)))
         .on_action(cx.listener(|_, _: &actions::ToggleTimeMachine, _, cx| Self::toggle_time_machine(cx)))
         .on_action(cx.listener(|_, _: &actions::CleanUp, window, cx| Self::clean_up(window, cx)))
+        .on_action(cx.listener(|_, _: &actions::OpenPlugins, window, cx| market::open(Place::Browse, window, cx)))
+        .on_action(cx.listener(|_, _: &actions::MakePlugin, window, cx| market::make_one(window, cx)))
         .on_action(cx.listener(|this, _: &actions::ToggleBasket, window, cx| {
             this.command_bar.update(cx, |bar, cx| bar.toggle_basket(window, cx));
         }))

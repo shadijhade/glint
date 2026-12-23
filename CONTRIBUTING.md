@@ -68,7 +68,7 @@ Eleven crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a 
 | `crates/glint-core/src/verbs.rs`, `crates/glint-core/src/access.rs`, `crates/glint-explorer/src/platform/launch.rs` | Folders from the command line and later launches (one copy runs at a time), File Explorer's *Open in Glint* entries and Win+E ([docs/explorer-integration.md](docs/explorer-integration.md)), and Get access for folders Windows keeps you out of |
 | `crates/glint-core/src/shellmenu.rs`, `crates/glint-core/src/shellmenu/side.rs`, `crates/glint-win/src/menu.rs` | Windows' own context menu (Show more options): the shell's `IContextMenu`, with the messages its submenus need while it's open, alone or on a thread of its own beside Glint's menu |
 | `crates/glint-model/src/custom.rs`, `crates/glint-core/src/shell/imp/command.rs`, `crates/glint-views/src/components/settings/custom_menu.rs` | The commands a person adds to the right-click menus: what one can be and how its line is read, starting it, and its boxes in Settings |
-| `crates/glint-model/src/plugins.rs`, `crates/glint-core/src/plugins.rs`, `crates/glint-views/src/dialogs/plugin.rs` | Plugins, folders that add commands to the same menus ([docs/plugins.md](docs/plugins.md)): reading a `plugin.json`, comparing a plugin's files with what was allowed before each run, and asking |
+| `crates/glint-model/src/plugins/`, `crates/glint-core/src/plugins/`, `crates/glint-core/plugin-sdk/`, `crates/glint-views/src/plugins/`, `crates/glint-views/src/dialogs/plugin/` | Plugins ([docs/plugins.md](docs/plugins.md)): what a `plugin.json` and a page can be, running a plugin's code and giving it what its rights allow, the module `glint` that it imports, drawing its pages, and the marketplace. The plugins themselves are in [glint-plugins](https://github.com/shadijhade/glint-plugins) |
 | `crates/glint-kit/src/theme.rs`, `crates/glint-model/src/color.rs` | Windows 11's Mica and the accent color; colors as the theme's tokens |
 | `crates/glint-core/src/openers.rs` | Open in… (the editors and terminals found) |
 | `crates/glint-core/src/portable.rs`, `scripts/portable.mjs` | The portable Glint, which keeps everything in its own folder ([docs/portable.md](docs/portable.md)); its zip, made from the setup |
@@ -133,6 +133,7 @@ npm run test:signing                       # if you touched scripts/lib/minisign
 npm run test:store                         # if you touched scripts/store.mjs or scripts/lib/store-submission.mjs
 npm run test:i18n                          # if you touched scripts/i18n.mjs or scripts/lib/i18n.mjs
 npm run test:bench                         # if you touched scripts/lib/bench-report.mjs
+npm run test:plugins                       # if you touched crates/glint-core/plugin-sdk/, the module of plugins
 node scripts/i18n.mjs status               # if you touched locales/: the translations Glint can't use
 powershell -STA -File tests\e2e\run.ps1    # the real app, driven by real clicks: leave the mouse and keyboard alone while it runs
 ```

@@ -34,8 +34,8 @@ msgid "Nothing was made"
 msgstr "לא נוצר דבר"
 
 #: crates/glint-core/src/actions.rs crates/glint-core/src/media_tools.rs
-#: crates/glint-core/src/openers.rs crates/glint-core/src/shell/error.rs
-#: crates/glint-core/src/text_search.rs
+#: crates/glint-core/src/openers.rs crates/glint-core/src/plugins.rs
+#: crates/glint-core/src/shell/error.rs crates/glint-core/src/text_search.rs
 msgid "Couldn't start {name}: {error}"
 msgstr "לא ניתן להפעיל את {name}: {error}"
 
@@ -1209,6 +1209,7 @@ msgstr "{mm} מ\"מ ({full} מ\"מ פריים מלא)"
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/theme_gallery/room.rs
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
+#: crates/glint-views/src/dialogs/plugin/market/large.rs
 msgid "{n} of {total}"
 msgstr "{n} מתוך {total}"
 
@@ -1300,7 +1301,7 @@ msgid ""
 msgstr ""
 "ב-Windows לא מותקנת שפת OCR: הוסף שפה דרך הגדרות ← שעה ושפה ← שפה ואזור"
 
-#: crates/glint-core/src/ocr.rs
+#: crates/glint-core/src/ocr.rs crates/glint-core/src/plugins/pictures.rs
 msgid "Windows couldn't read this picture: {error}"
 msgstr "Windows לא הצליח לקרוא תמונה זו: {error}"
 
@@ -1311,6 +1312,134 @@ msgstr "Glint אינו מכיר תוכנה זו."
 #: crates/glint-core/src/openers.rs
 msgid "{name} isn't installed anymore."
 msgstr "{name} אינו מותקן יותר."
+
+#: crates/glint-core/src/plugins/market.rs crates/glint-ui/src/updater/words.rs
+msgid "Couldn't reach the server. Are you online?"
+msgstr "לא ניתן להגיע אל השרת. האם יש חיבור לאינטרנט?"
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The plugin marketplace answered with an error: {error}"
+msgstr "חנות התוספים החזירה שגיאה: {error}"
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The plugin marketplace's list can't be read."
+msgstr "לא ניתן לקרוא את הרשימה של חנות התוספים."
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The plugin marketplace needs a newer version of Glint."
+msgstr "חנות התוספים דורשת גרסה חדשה יותר של Glint."
+
+#: crates/glint-core/src/plugins/market.rs
+msgid ""
+"What was downloaded isn't what the plugin marketplace lists, so it was "
+"thrown away."
+msgstr "מה שהורד אינו מה שרשום בחנות התוספים, לכן הוא הושלך."
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The plugin is larger than plugins can be."
+msgstr "התוסף גדול מהמותר."
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The plugin can't be unpacked because of “{name}” in it."
+msgstr "לא ניתן לפרוס את התוסף בגלל \"{name}\" שנמצא בו."
+
+#: crates/glint-core/src/plugins/market.rs crates/glint-core/src/plugins.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "There is a folder called “{name}” among your plugins already."
+msgstr "כבר יש תיקייה בשם \"{name}\" בין התוספים שלך."
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The files of this plugin were changed since it was installed."
+msgstr "הקבצים של תוסף זה השתנו מאז שהותקן."
+
+#: crates/glint-core/src/plugins/market.rs crates/glint-core/src/tools.rs
+msgid "The copy there now is in use, so it can't be replaced yet ({error})"
+msgstr "העותק שנמצא שם כעת נמצא בשימוש, לכן לא ניתן להחליפו עדיין ({error})"
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "{host} can't be reached: {error}"
+msgstr "לא ניתן להגיע אל {host}: {error}"
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "The connection to {host} broke off: {error}"
+msgstr "החיבור אל {host} נקטע: {error}"
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "There is no https at this address."
+msgstr "אין https בכתובת זו."
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "A firewall doesn't let Glint through."
+msgstr "חומת אש חוסמת את Glint."
+
+#: crates/glint-core/src/plugins/net.rs
+msgid ""
+"Windows doesn't know who issued its certificate. If the server is yours, "
+"install its certificate in Windows."
+msgstr ""
+"Windows אינו יודע מי הנפיק את האישור שלו. אם השרת הוא שלך, התקן את האישור "
+"שלו ב-Windows."
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "Its certificate has expired."
+msgstr "תוקף האישור שלו פג."
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "Its certificate is for another address."
+msgstr "האישור שלו הונפק לכתובת אחרת."
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "Its certificate isn't valid."
+msgstr "האישור שלו אינו תקף."
+
+#: crates/glint-core/src/plugins/pictures/source.rs
+msgid "There is no picture of “{name}”."
+msgstr "אין תמונה של \"{name}\"."
+
+#: crates/glint-core/src/plugins/pictures/written.rs
+msgid "Windows couldn't save the picture as {type}: {error}"
+msgstr "Windows לא הצליח לשמור את התמונה כ-{type}: {error}"
+
+#: crates/glint-core/src/plugins/pictures.rs
+msgid "The picture is too large."
+msgstr "התמונה גדולה מדי."
+
+#: crates/glint-core/src/plugins/plans/doing.rs
+#: crates/glint-core/src/shell/error.rs
+msgid "It isn't there anymore."
+msgstr "הוא אינו שם יותר."
+
+#: crates/glint-core/src/plugins/plans/doing.rs crates/glint-core/src/queue.rs
+msgid "“{path}” can't go into itself"
+msgstr "\"{path}\" לא יכול להיכנס לתוך עצמו"
+
+#: crates/glint-core/src/plugins/programs.rs
+msgid "{name} isn't on this PC."
+msgstr "{name} לא נמצא במחשב זה."
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "There is a fault in the plugin: {error}"
+msgstr "יש שגיאה בתוסף: {error}"
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "There is a fault in the plugin, in {file}, line {line}: {error}"
+msgstr "יש שגיאה בתוסף, בקובץ {file}, שורה {line}: {error}"
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "The plugin took too long to start."
+msgstr "לתוסף לקח יותר מדי זמן להתחיל."
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "The plugin took too long to answer."
+msgstr "לתוסף לקח יותר מדי זמן להשיב."
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "The plugin stopped working."
+msgstr "התוסף הפסיק לפעול."
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "The plugin ran out of memory."
+msgstr "לתוסף אזל הזיכרון."
 
 #: crates/glint-core/src/plugins.rs
 msgid "Plugins don't run while Glint runs as administrator."
@@ -1329,12 +1458,47 @@ msgid "The plugin doesn't have this command anymore."
 msgstr "פקודה זו כבר אינה קיימת בתוסף."
 
 #: crates/glint-core/src/plugins.rs
+msgid "The plugin isn't here anymore."
+msgstr "התוסף אינו כאן יותר."
+
+#: crates/glint-core/src/plugins.rs
+msgid "The plugin is switched off."
+msgstr "התוסף כבוי."
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"This plugin was taken out of the marketplace, so it doesn't run anymore: "
+"{why}"
+msgstr "תוסף זה הוסר מהחנות, לכן הוא אינו פועל יותר: {why}"
+
+#: crates/glint-core/src/plugins.rs
 msgid ""
 "There are more than {count} files and folders or {size} in its folder, too "
 "much to check before each run."
 msgstr ""
 "בתיקיית התוסף יש יותר מ-{count} קבצים ותיקיות או יותר מ-{size}, יותר מדי "
 "לבדיקה לפני כל הפעלה."
+
+#: crates/glint-core/src/plugins.rs
+msgid "{name} is missing, which runs the code of plugins."
+msgstr "חסר {name}, שמריץ את הקוד של התוספים."
+
+#: crates/glint-core/src/plugins.rs
+msgid "Glint couldn't check the plugin: {error}"
+msgstr "Glint לא הצליח לבדוק את התוסף: {error}"
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"“{name}” in the plugin's folder leads elsewhere, so the plugin can't be sent."
+msgstr "\"{name}\" שבתיקיית התוסף מוביל למקום אחר, לכן לא ניתן לשלוח את התוסף."
+
+#: crates/glint-core/src/plugins.rs
+msgid "Couldn't start the plugin: {error}"
+msgstr "לא ניתן להפעיל את התוסף: {error}"
+
+#: crates/glint-core/src/plugins.rs
+msgid "Plugins can't use an item with a name like this: {name}"
+msgstr "תוספים אינם יכולים להשתמש בפריט עם שם כזה: {name}"
 
 #: crates/glint-core/src/proc.rs
 msgid "{exe} is missing next to the app; reinstall the app"
@@ -1380,10 +1544,6 @@ msgstr "לא ניתן לבדוק זאת: {error}"
 #: crates/glint-core/src/queue.rs
 msgid "“{path}” isn't a folder"
 msgstr "\"{path}\" אינה תיקייה"
-
-#: crates/glint-core/src/queue.rs
-msgid "“{path}” can't go into itself"
-msgstr "\"{path}\" לא יכול להיכנס לתוך עצמו"
 
 #: crates/glint-core/src/queue.rs
 msgid ""
@@ -1580,10 +1740,6 @@ msgstr "Windows לא הצליח להציג את המאפיינים"
 #: crates/glint-core/src/shell/error.rs
 msgid "Windows doesn't let your account open it."
 msgstr "Windows אינו מאפשר לחשבון שלך לפתוח זאת."
-
-#: crates/glint-core/src/shell/error.rs
-msgid "It isn't there anymore."
-msgstr "הוא אינו שם יותר."
 
 #: crates/glint-core/src/shell/error.rs
 msgid "Some of these items no longer exist"
@@ -1783,6 +1939,7 @@ msgid "Downloading"
 msgstr "מוריד"
 
 #: crates/glint-core/src/tools/installs.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "Unpacking"
 msgstr "פורס"
 
@@ -1850,10 +2007,6 @@ msgid "{name} in the download is too big to unpack"
 msgstr "{name} שבהורדה גדול מדי לפריסה"
 
 #: crates/glint-core/src/tools.rs
-msgid "The copy there now is in use, so it can't be replaced yet ({error})"
-msgstr "העותק שנמצא שם כעת נמצא בשימוש, לכן לא ניתן להחליפו עדיין ({error})"
-
-#: crates/glint-core/src/tools.rs
 msgid "Glint didn't download {name}, so it leaves it alone"
 msgstr "Glint לא הוריד את {name}, לכן הוא משאיר אותו ללא שינוי"
 
@@ -1909,6 +2062,11 @@ msgstr ""
 #: crates/glint-core/src/tools.rs
 msgid "EPS drawings, such as Illustrator's, in previews and thumbnails"
 msgstr "שרטוטי EPS, כגון של Illustrator, בתצוגות מקדימות ובתמונות ממוזערות"
+
+#. what Glint uses a program for, under its name in Settings → Tools.
+#: crates/glint-core/src/tools.rs
+msgid "Running the code of plugins"
+msgstr "הרצת הקוד של תוספים"
 
 #: crates/glint-core/src/verbs.rs
 msgid "Only a copy installed with the setup program or Scoop can do this."
@@ -2247,6 +2405,8 @@ msgstr "יציאה מ-Glint"
 #: crates/glint-views/src/components/sidebar/groups.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
+#: crates/glint-views/src/plugins/page/text.rs
+#: crates/glint-views/src/plugins/page/wishes/address.rs
 msgid "Open"
 msgstr "פתיחה"
 
@@ -2284,6 +2444,7 @@ msgstr "מעבר לנתיב שהועתק"
 #: crates/glint-kit/src/actions.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/theme_gallery/title.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Back"
 msgstr "אחורה"
 
@@ -2353,6 +2514,7 @@ msgstr "בחירת מה שהיה נבחר קודם"
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Copy"
 msgstr "העתקה"
 
@@ -2500,6 +2662,7 @@ msgstr "רשת: גודל רגיל"
 #: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 #: crates/glint-views/src/dialogs/history/chrome.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 #: crates/glint-views/src/dialogs/timeline/chrome.rs
 #: crates/glint-views/src/dialogs/versions.rs
 #: crates/glint-views/src/dialogs/xray.rs
@@ -2749,6 +2912,7 @@ msgid "Any folder"
 msgstr "כל תיקייה"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
+#: crates/glint-model/src/plugins.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -3171,6 +3335,194 @@ msgstr "בית"
 msgid "Desktop"
 msgstr "שולחן העבודה"
 
+#: crates/glint-model/src/plugins/check.rs crates/glint-model/src/style/make.rs
+#: crates/glint-model/src/style/parts.rs
+#: crates/glint-views/src/components/file_grid/body.rs
+#: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/knobs.rs
+#: crates/glint-views/src/components/studio/panel.rs
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Files"
+msgstr "קבצים"
+
+#: crates/glint-model/src/plugins/check.rs crates/glint-ui/src/about.rs
+#: crates/glint-ui/src/updater/view.rs
+msgid "What's new"
+msgstr "מה חדש"
+
+#: crates/glint-model/src/plugins/check.rs
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Code"
+msgstr "קוד"
+
+#: crates/glint-model/src/plugins/check.rs
+msgid "Types"
+msgstr "טיפוסים"
+
+#: crates/glint-model/src/plugins/check.rs
+#: crates/glint-views/src/components/settings/instant.rs
+msgid "Start"
+msgstr "התחל"
+
+#: crates/glint-model/src/plugins/check.rs
+msgid "Tests"
+msgstr "בדיקות"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "A command"
+msgstr "פקודה"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "A preview"
+msgstr "תצוגה מקדימה"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "A column"
+msgstr "עמודה"
+
+#: crates/glint-model/src/plugins/make.rs
+#: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Marks"
+msgstr "סימונים"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "A page"
+msgstr "דף"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "Answers"
+msgstr "תשובות"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "In the right-click menu"
+msgstr "בתפריט הלחיצה הימנית"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "In the pane beside the files"
+msgstr "בחלונית שלצד הקבצים"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "In the list of files"
+msgstr "ברשימת הקבצים"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "On files and folders"
+msgstr "על קבצים ותיקיות"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/files.rs
+msgid "In the sidebar"
+msgstr "בסרגל הצד"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "In Ctrl+K"
+msgstr "ב-Ctrl+K"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Blue"
+msgstr "כחול"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Purple"
+msgstr "סגול"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Pink"
+msgstr "ורוד"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Red"
+msgstr "אדום"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Orange"
+msgstr "כתום"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Yellow"
+msgstr "צהוב"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Green"
+msgstr "ירוק"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Teal"
+msgstr "טורקיז"
+
+#: crates/glint-model/src/plugins/make.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Gray"
+msgstr "אפור"
+
+#. whether a theme has what is named before it: "Folder picture: Yes".
+#: crates/glint-model/src/plugins/value.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Yes"
+msgstr "כן"
+
+#: crates/glint-model/src/plugins/value.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "No"
+msgstr "לא"
+
+#: crates/glint-model/src/plugins.rs
+msgid "Documents and data"
+msgstr "מסמכים ונתונים"
+
+#: crates/glint-model/src/plugins.rs
+msgid "Video and audio"
+msgstr "וידאו ושמע"
+
+#: crates/glint-model/src/plugins.rs
+msgid "Development"
+msgstr "פיתוח"
+
+#: crates/glint-model/src/plugins.rs
+msgid "Places and devices"
+msgstr "מקומות והתקנים"
+
+#: crates/glint-model/src/plugins.rs
+msgid "Tidying up"
+msgstr "עשיית סדר"
+
 #: crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 msgid "Quick access"
@@ -3202,6 +3554,13 @@ msgstr "תוויות"
 msgid "Searches"
 msgstr "חיפושים"
 
+#: crates/glint-model/src/sidebar.rs
+#: crates/glint-views/src/components/settings/plugins.rs
+#: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Plugins"
+msgstr "תוספים"
+
 #: crates/glint-model/src/style/ink.rs crates/glint-model/src/style.rs
 msgid "The accent color"
 msgstr "צבע ההדגשה"
@@ -3231,62 +3590,6 @@ msgstr "הקבצים"
 msgid "Menus and dialogs"
 msgstr "תפריטים ותיבות דו-שיח"
 
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Red"
-msgstr "אדום"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Orange"
-msgstr "כתום"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Yellow"
-msgstr "צהוב"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Green"
-msgstr "ירוק"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Teal"
-msgstr "טורקיז"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Blue"
-msgstr "כחול"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Purple"
-msgstr "סגול"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Pink"
-msgstr "ורוד"
-
 #: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
 #: crates/glint-views/src/components/preview/picture/tools.rs
 #: crates/glint-views/src/components/settings/labels.rs
@@ -3304,18 +3607,6 @@ msgstr "רקע"
 #: crates/glint-views/src/components/studio/panel.rs
 msgid "Shapes"
 msgstr "צורות"
-
-#: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
-#: crates/glint-views/src/components/file_grid/body.rs
-#: crates/glint-views/src/components/file_list/mod.rs
-#: crates/glint-views/src/components/settings/custom_menu.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/knobs.rs
-#: crates/glint-views/src/components/studio/panel.rs
-#: crates/glint-views/src/components/theme_gallery/stage.rs
-#: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Files"
-msgstr "קבצים"
 
 #: crates/glint-model/src/style/make.rs
 msgid "Header"
@@ -3354,6 +3645,7 @@ msgid "Black and white"
 msgstr "שחור-לבן"
 
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Popular"
 msgstr "פופולריות"
 
@@ -3363,8 +3655,9 @@ msgstr "השבוע"
 
 #. in what order themes hang: those that came last are first.
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Newest"
-msgstr "החדשות ביותר"
+msgstr "החדשים ביותר"
 
 #: crates/glint-model/src/style/shelf.rs
 #: crates/glint-views/src/components/file_grid/header.rs
@@ -3374,11 +3667,15 @@ msgstr "החדשות ביותר"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 #: crates/glint-views/src/dialogs/remote.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Name"
 msgstr "שם"
 
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
 msgid "Color"
 msgstr "צבע"
 
@@ -3495,11 +3792,6 @@ msgid "As on a poster"
 msgstr "כמו בכרזה"
 
 #: crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/settings/files.rs
-msgid "In the sidebar"
-msgstr "בסרגל הצד"
-
-#: crates/glint-model/src/style.rs
 msgid "Folder tabs"
 msgstr "לשוניות תיקייה"
 
@@ -3607,6 +3899,8 @@ msgid "Confetti"
 msgstr "קונפטי"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Your own"
 msgstr "משלך"
 
@@ -4103,6 +4397,8 @@ msgstr "מעדכן…"
 
 #: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 #: crates/glint-views/src/components/settings/instant.rs
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 #: crates/glint-views/src/notices.rs
 msgid "Update"
 msgstr "עדכון"
@@ -4145,6 +4441,9 @@ msgstr "מתקין…"
 
 #: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Install"
 msgstr "התקנה"
 
@@ -4156,6 +4455,9 @@ msgstr ""
 "Glint, מעל הקבצים הקיימים"
 
 #: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+#: crates/glint-views/src/dialogs/plugin/question.rs
 msgid "Download"
 msgstr "הורדה"
 
@@ -4176,6 +4478,7 @@ msgid "Couldn't check: {reason}"
 msgstr "לא ניתן לבדוק: {reason}"
 
 #: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Updates"
 msgstr "עדכונים"
 
@@ -4194,10 +4497,6 @@ msgstr "עדכונים כבויים בגרסת ניפוי באגים"
 #: crates/glint-ui/src/about.rs
 msgid "Couldn't install: {reason}"
 msgstr "לא ניתן להתקין: {reason}"
-
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
-msgid "What's new"
-msgstr "מה חדש"
 
 #: crates/glint-ui/src/about.rs
 msgid "Scoop updates Glint when you quit it, or when it starts with Windows"
@@ -4457,6 +4756,7 @@ msgid "Get access to open it."
 msgstr "קבלו גישה כדי לפתוח אותו."
 
 #: crates/glint-ui/src/startup/toasts.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Installing {name}"
 msgstr "מתקין את {name}"
 
@@ -4466,16 +4766,19 @@ msgstr "7-Zip"
 
 #: crates/glint-ui/src/startup/toasts.rs
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/plugins/engine.rs
 msgid "Starting"
 msgstr "מתחיל"
 
 #: crates/glint-ui/src/startup/toasts.rs
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 msgid "{name} is installed"
 msgstr "{name} הותקן"
 
 #: crates/glint-ui/src/startup/toasts.rs
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 msgid "Couldn't install {name}"
 msgstr "לא ניתן להתקין את {name}"
 
@@ -4499,7 +4802,11 @@ msgstr "קורא את {name}… {percent}%"
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/marks_export.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 #: crates/glint-views/src/notices.rs
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Stop"
 msgstr "עצור"
 
@@ -4761,10 +5068,6 @@ msgstr "חיבורים מאובטחים אינם מוגדרים בגרסה זו.
 #: crates/glint-ui/src/updater/words.rs
 msgid "The server took too long to answer."
 msgstr "לשרת לקח יותר מדי זמן להשיב."
-
-#: crates/glint-ui/src/updater/words.rs
-msgid "Couldn't reach the server. Are you online?"
-msgstr "לא ניתן להגיע אל השרת. האם יש חיבור לאינטרנט?"
 
 #: crates/glint-ui/src/updater/words.rs
 msgid "The connection to the server failed."
@@ -5443,6 +5746,7 @@ msgstr "עוד בתיבת הדו-שיח של Windows"
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+#: crates/glint-views/src/plugins/page/form.rs
 msgid "Find"
 msgstr "מצא"
 
@@ -5545,6 +5849,7 @@ msgid "Keep both"
 msgstr "שמור את שניהם"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 #: crates/glint-views/src/dialogs/versions.rs
 msgid "Replace"
 msgstr "החלף"
@@ -6018,6 +6323,8 @@ msgstr "התאמה אישית…"
 #: crates/glint-views/src/components/menus/custom.rs
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/time_machine/draw.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Folder"
 msgstr "תיקייה"
 
@@ -6076,6 +6383,7 @@ msgstr "שנה שם עבור {items}"
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Rename"
 msgstr "שנה שם"
 
@@ -6408,6 +6716,7 @@ msgstr "ממתין לתשובתך"
 #: crates/glint-views/src/components/copy_queue/job.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/sidebar/edit.rs
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
 msgid "Done"
 msgstr "הושלם"
 
@@ -6453,6 +6762,7 @@ msgid "{n} checked"
 msgstr "{n} נבדקו"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "{done} of {total}"
 msgstr "{done} מתוך {total}"
 
@@ -6854,6 +7164,8 @@ msgstr "לא ניתן למפות את \"{title}\""
 #: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/components/theme_gallery/wall.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Try again"
 msgstr "נסה שוב"
 
@@ -6908,6 +7220,8 @@ msgstr "0%"
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/components/this_pc/tiles.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
+#: crates/glint-views/src/plugins/page/compare.rs
+#: crates/glint-views/src/plugins/page/form.rs
 msgid "{n}%"
 msgstr "{n}%"
 
@@ -7020,6 +7334,7 @@ msgstr "תוצאות חיפוש"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/palette/mod.rs
 #: crates/glint-views/src/components/preview/find.rs
 #: crates/glint-views/src/components/quick_search/mod.rs
 msgid "Searching…"
@@ -7182,6 +7497,7 @@ msgstr "מיין לפי"
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/plugins/page/table.rs
 msgid "Sort by {name}"
 msgstr "מיין לפי {name}"
 
@@ -7191,6 +7507,7 @@ msgstr "מיין לפי {name}"
 #: crates/glint-views/src/components/menus/view/draw.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Loading…"
 msgstr "טוען…"
 
@@ -7198,6 +7515,7 @@ msgstr "טוען…"
 #: crates/glint-views/src/components/file_list/rename.rs
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-views/src/dialogs/batch_rename/dialog/rows.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "New name"
 msgstr "שם חדש"
 
@@ -7282,6 +7600,7 @@ msgstr "תגיות: {tags}"
 #: crates/glint-views/src/components/miniature/head.rs
 #: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/plugins/page/tiles/draw.rs
 msgid "+{n}"
 msgstr "+{n}"
 
@@ -7402,6 +7721,16 @@ msgstr "נמחק מ-"
 #: crates/glint-views/src/components/file_list/header.rs
 msgid "Right-click for the columns to show and what to sort by"
 msgstr "לחץ לחיצה ימנית לבחירת העמודות להצגה ושדה המיון"
+
+#: crates/glint-views/src/components/file_list/header.rs
+#: crates/glint-views/src/components/plugin_pages.rs
+#: crates/glint-views/src/components/preview/states.rs
+msgid "Loading {name}"
+msgstr "טוען את {name}"
+
+#: crates/glint-views/src/components/file_list/header.rs
+msgid "The plugin “{name}” fills this column once you allow it."
+msgstr "התוסף \"{name}\" ימלא עמודה זו לאחר שתאפשר אותו."
 
 #: crates/glint-views/src/components/file_list/header.rs
 msgid "{name} column width"
@@ -7878,10 +8207,6 @@ msgid "Terminal"
 msgstr "מסוף"
 
 #: crates/glint-views/src/components/menus/custom.rs
-msgid "Code"
-msgstr "קוד"
-
-#: crates/glint-views/src/components/menus/custom.rs
 #: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Play"
@@ -7995,16 +8320,16 @@ msgstr "אין פעולה לביטול"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Paste into folder"
-msgstr "הדבק לתיקייה"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/mosaic/island.rs
 #: crates/glint-views/src/components/mosaic/zone.rs
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Open side by side"
 msgstr "פתח זה לצד זה"
+
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Paste into folder"
+msgstr "הדבק לתיקייה"
 
 #: crates/glint-views/src/components/menus/folder.rs
 msgid "Edit the connection…"
@@ -8076,10 +8401,12 @@ msgid "Show hidden files"
 msgstr "הצג קבצים מוסתרים"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/plugins/page/table.rs
 msgid "Ascending"
 msgstr "עולה"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/plugins/page/table.rs
 msgid "Descending"
 msgstr "יורד"
 
@@ -8360,6 +8687,8 @@ msgstr "פתח באמצעות {editor}"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/markdown/pictures.rs
+#: crates/glint-views/src/plugins/page/picture.rs
+#: crates/glint-views/src/plugins/page/text.rs
 msgid "Picture"
 msgstr "תמונה"
 
@@ -8533,12 +8862,6 @@ msgstr "הדבק סימונים"
 #: crates/glint-views/src/components/palette/commands/files.rs
 msgid "Clear marks"
 msgstr "נקה סימונים"
-
-#: crates/glint-views/src/components/menus/item/submenus.rs
-#: crates/glint-views/src/components/preview/marks/draw.rs
-#: crates/glint-views/src/components/settings/labels.rs
-msgid "Marks"
-msgstr "סימונים"
 
 #: crates/glint-views/src/components/menus/item.rs
 msgid "The other pane shows nothing that can take items"
@@ -9042,6 +9365,19 @@ msgid "Edit sidebar"
 msgstr "ערוך את סרגל הצד"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/plugin_pages.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Plugin marketplace"
+msgstr "חנות התוספים"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Make a plugin"
+msgstr "צור תוסף"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/draw.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Add a remote connection"
@@ -9310,6 +9646,14 @@ msgstr "סגור את {title}"
 msgid "{size} free"
 msgstr "{size} פנויים"
 
+#: crates/glint-views/src/components/plugin_pages.rs
+msgid "“{name}” opens here once you allow it."
+msgstr "\"{name}\" ייפתח כאן לאחר שתאפשר אותו."
+
+#: crates/glint-views/src/components/plugin_pages.rs
+msgid "Can't show this page"
+msgstr "לא ניתן להציג דף זה"
+
 #: crates/glint-views/src/components/preview/cards.rs
 msgid "This file is online-only. Opening it downloads it."
 msgstr "קובץ זה מקוון בלבד. פתיחתו תוריד אותו."
@@ -9363,6 +9707,10 @@ msgstr "Glint אינה יכולה לקרוא קובץ זה מהארכיון."
 #: crates/glint-views/src/components/preview/sheet.rs
 msgid "This file is password-protected."
 msgstr "קובץ זה מוגן בסיסמה."
+
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "As the plugin “{name}” shows it"
+msgstr "כפי שהתוסף \"{name}\" מציג אותו"
 
 #: crates/glint-views/src/components/preview/choose.rs
 msgid "Rendered"
@@ -9609,11 +9957,13 @@ msgstr "הצג ב-OpenStreetMap"
 
 #: crates/glint-views/src/components/preview/details/card.rs
 #: crates/glint-views/src/dialogs/xray.rs
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Copy {name}"
 msgstr "העתק {name}"
 
 #: crates/glint-views/src/components/preview/details/card.rs
 #: crates/glint-views/src/dialogs/xray.rs
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Couldn't copy {name}"
 msgstr "לא ניתן היה להעתיק את {name}"
 
@@ -10056,6 +10406,7 @@ msgstr "{items} שנפתחו לאחרונה"
 #: crates/glint-views/src/components/preview/previewer.rs
 #: crates/glint-views/src/components/preview/text.rs
 #: crates/glint-views/src/components/preview/trouble.rs
+#: crates/glint-views/src/plugins/page.rs
 msgid "Couldn't copy the text"
 msgstr "לא ניתן היה להעתיק את הטקסט"
 
@@ -10424,6 +10775,10 @@ msgstr "לא ניתן להפעיל הקלטה זו כאן"
 msgid "At {time}"
 msgstr "ב-{time}"
 
+#: crates/glint-views/src/components/preview/plugin.rs
+msgid "The plugin “{name}” shows this file once you allow it."
+msgstr "התוסף \"{name}\" יציג קובץ זה לאחר שתאפשר אותו."
+
 #: crates/glint-views/src/components/preview/previewer.rs
 msgid "Copied {hex}"
 msgstr "הועתק {hex}"
@@ -10496,10 +10851,6 @@ msgstr "קובץ זה ריק."
 msgid "Preview shows the beginning of the file. Open it to see the rest."
 msgstr "התצוגה המקדימה מציגה את תחילת הקובץ. פתח אותו כדי לראות את השאר."
 
-#: crates/glint-views/src/components/preview/states.rs
-msgid "Loading {name}"
-msgstr "טוען את {name}"
-
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/preview/table/draw.rs
 msgid "{n} row"
@@ -10528,6 +10879,7 @@ msgstr "{shown} מתוך שורה אחת"
 #. a count other than one: {n} is the number
 #. and in this language 0, 3 and up, and the next form if left empty
 #: crates/glint-views/src/components/preview/table/draw.rs
+#: crates/glint-views/src/plugins/page/table.rs
 msgid "{shown} of {n} rows"
 msgstr "{shown} מתוך {n} שורות"
 
@@ -10611,6 +10963,7 @@ msgid "Open it to see the rest"
 msgstr "פתח אותו כדי לראות את השאר"
 
 #: crates/glint-views/src/components/preview/table/grid.rs
+#: crates/glint-views/src/plugins/page/table.rs
 msgid "No rows"
 msgstr "אין שורות"
 
@@ -11111,6 +11464,7 @@ msgid "Files and folders"
 msgstr "קבצים ותיקיות"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
 msgid "Icon"
 msgstr "סמל"
 
@@ -11190,7 +11544,6 @@ msgid "Run for each"
 msgstr "הפעל עבור כל אחד"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
-#: crates/glint-views/src/components/settings/plugins.rs
 msgid "{count} commands at most"
 msgstr "עד {count} פקודות לכל היותר"
 
@@ -12012,10 +12365,6 @@ msgid "Index file names and folder sizes"
 msgstr "צור אינדקס של שמות קבצים וגדלי תיקיות"
 
 #: crates/glint-views/src/components/settings/instant.rs
-msgid "Start"
-msgstr "התחל"
-
-#: crates/glint-views/src/components/settings/instant.rs
 msgid "Allow me"
 msgstr "אפשר לי"
 
@@ -12136,10 +12485,6 @@ msgstr ""
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Win+E opens Glint"
 msgstr "Win+E פותח את Glint"
-
-#: crates/glint-views/src/components/settings/labels.rs
-msgid "Gray"
-msgstr "אפור"
 
 #: crates/glint-views/src/components/settings/labels.rs
 msgid "Sky"
@@ -12297,6 +12642,7 @@ msgid "Overview"
 msgstr "סקירה כללית"
 
 #: crates/glint-views/src/components/settings/overview.rs
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
 msgid "Looking…"
 msgstr "מחפש…"
 
@@ -12373,6 +12719,7 @@ msgid "Folders open in File Explorer"
 msgstr "תיקיות נפתחות בסייר הקבצים"
 
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Browse"
 msgstr "דפדוף"
 
@@ -12921,11 +13268,6 @@ msgstr "חלוניות חלביות"
 msgid "Pane opacity"
 msgstr "אטימות חלוניות"
 
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Plugins folder"
-msgstr "תיקיית התוספים"
-
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Add a folder or pattern"
 msgstr "הוסף תיקייה או תבנית"
@@ -12976,48 +13318,31 @@ msgstr "הסר את {name}"
 msgid "Add"
 msgstr "הוסף"
 
+#. a count of one: {n} is 1
 #: crates/glint-views/src/components/settings/plugins.rs
-msgid "There is no {file} in this folder"
-msgstr "אין {file} בתיקייה זו"
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} update"
+msgstr "עדכון אחד"
 
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
 #: crates/glint-views/src/components/settings/plugins.rs
-msgid "Its {file} is over {size}"
-msgstr "קובץ ה-{file} שלו גדול מ-{size}"
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} updates"
+msgstr "{n} עדכונים"
 
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Its {file} isn't saved as UTF-8"
-msgstr "קובץ ה-{file} שלו אינו שמור כ-UTF-8"
-
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Couldn't read its {file}: {reason}"
-msgstr "לא ניתן לקרוא את קובץ ה-{file} שלו: {reason}"
-
-#. {reason} is in English, and says what isn't as JSON has it, and in which line.
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Its {file} is wrong: {reason}"
-msgstr "יש שגיאה בקובץ ה-{file} שלו: {reason}"
-
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Its {file} has no commands"
-msgstr "אין פקודות בקובץ ה-{file} שלו"
-
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Command {number}: {problem}"
-msgstr "פקודה {number}: {problem}"
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} updates"
+msgstr "שני עדכונים"
 
 #: crates/glint-views/src/components/settings/plugins.rs
 msgid ""
-"Each folder in it with a {file} adds commands to the right-click menus and "
-"the command palette. Glint asks before a plugin runs for the first time, and "
-"again once its files change."
+"Plugins add commands to the right-click menus and the command palette. Get "
+"them from the marketplace, or make your own."
 msgstr ""
-"כל תיקייה בתוכה שיש בה {file} מוסיפה פקודות לתפריטי הלחיצה הימנית וללוח "
-"הפקודות. Glint שואל לפני שתוסף פועל בפעם הראשונה, ושוב לאחר שהקבצים שלו "
-"משתנים."
-
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Plugins"
-msgstr "תוספים"
+"תוספים מוסיפים פקודות לתפריטי הלחיצה הימנית וללוח הפקודות. קבל אותם מהחנות, "
+"או צור תוספים משלך."
 
 #: crates/glint-views/src/components/settings/shortcut.rs
 msgid ""
@@ -13202,14 +13527,18 @@ msgid "Comes with Glint"
 msgstr "מגיע עם Glint"
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Removing"
 msgstr "מסיר"
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 msgid "{name} is removed"
 msgstr "{name} הוסר"
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 msgid "Couldn't remove {name}"
 msgstr "לא ניתן היה להסיר את {name}"
 
@@ -13218,11 +13547,14 @@ msgid "Ready"
 msgstr "מוכן"
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "Update to {version}"
 msgstr "עדכן אל {version}"
 
 #: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/components/studio/own.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Remove"
 msgstr "הסר"
@@ -13232,6 +13564,7 @@ msgid "Looking for them…"
 msgstr "מחפש אותם…"
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Update all ({count})"
 msgstr "עדכן הכול ({count})"
 
@@ -13263,6 +13596,7 @@ msgstr ""
 "ההורדה הישירה אינה זמינה."
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Install {name}"
 msgstr "התקן את {name}"
 
@@ -13597,6 +13931,7 @@ msgid "Choose a picture, or a folder of them"
 msgstr "בחר תמונה או תיקיית תמונות"
 
 #: crates/glint-views/src/components/settings/wallpaper.rs
+#: crates/glint-views/src/dialogs/plugin/market/large.rs
 msgid "Next picture"
 msgstr "התמונה הבאה"
 
@@ -14064,6 +14399,10 @@ msgstr "שורת מצב"
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Copy selected paths (Ctrl+Shift+C)"
 msgstr "העתק נתיבים נבחרים (Ctrl+Shift+C)"
+
+#: crates/glint-views/src/components/status_bar/pieces.rs
+msgid "A page of the plugin “{name}”"
+msgstr "דף של התוסף \"{name}\""
 
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "X-Ray"
@@ -15119,15 +15458,6 @@ msgstr "סגור כרטיסיות אחרות"
 msgid "{names} +{n}"
 msgstr "{names} ועוד {n}"
 
-#. whether a theme has what is named before it: "Folder picture: Yes".
-#: crates/glint-views/src/components/theme_gallery/changes.rs
-msgid "Yes"
-msgstr "כן"
-
-#: crates/glint-views/src/components/theme_gallery/changes.rs
-msgid "No"
-msgstr "לא"
-
 #. of the toolbar's parts: the theme leaves out some of its buttons.
 #: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Some left out"
@@ -15433,6 +15763,7 @@ msgstr ""
 "לנסות שוב."
 
 #: crates/glint-views/src/components/theme_gallery/title.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Community"
 msgstr "קהילה"
 
@@ -15558,12 +15889,16 @@ msgstr "הצג רעיונות בינתיים"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/theme_gallery/works.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "{n} download"
 msgstr "הורדה אחת"
 
 #. a count other than one: {n} is the number
 #. and in this language 0, 3 and up, and the next form if left empty
 #: crates/glint-views/src/components/theme_gallery/works.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "{n} downloads"
 msgstr "{n} הורדות"
 
@@ -16396,10 +16731,12 @@ msgid "Move {what} to the Recycle Bin?"
 msgstr "להעביר את {what} לסל המיחזור?"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move to the Recycle Bin"
 msgstr "העבר לסל המיחזור"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move"
 msgstr "העבר"
 
@@ -17361,6 +17698,7 @@ msgid "What happened"
 msgstr "מה קרה"
 
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
+#: crates/glint-views/src/plugins/page/tiles/draw.rs
 msgid "Items"
 msgstr "פריטים"
 
@@ -17677,15 +18015,849 @@ msgstr "דחוס את \"{name}\" עם סיסמה"
 msgid "Compress {what} with a password"
 msgstr "דחוס את {what} עם סיסמה"
 
-#: crates/glint-views/src/dialogs/plugin.rs
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "There is no {file} in this folder"
+msgstr "אין {file} בתיקייה זו"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its {file} is over {size}"
+msgstr "קובץ ה-{file} שלו גדול מ-{size}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its {file} isn't saved as UTF-8"
+msgstr "קובץ ה-{file} שלו אינו שמור כ-UTF-8"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Couldn't read its {file}: {reason}"
+msgstr "לא ניתן לקרוא את קובץ ה-{file} שלו: {reason}"
+
+#. {reason} is in English, and says what isn't as JSON has it, and in which line.
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its {file} is wrong: {reason}"
+msgstr "יש שגיאה בקובץ ה-{file} שלו: {reason}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "It needs Glint {version} or later"
+msgstr "הוא דורש Glint {version} ואילך"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"“{key}”: “{written}” isn't a version. Write three numbers, such as 1.0.0."
+msgstr ""
+"הערך \"{written}\" של \"{key}\" אינו גרסה. כתוב שלושה מספרים, כגון 1.0.0."
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"“main”: “{written}” isn't a file with code in the plugin's folder. Its name "
+"ends in .js, .mjs or .ts."
+msgstr ""
+"הערך \"{written}\" של \"main\" אינו קובץ עם קוד בתיקיית התוסף. שם הקובץ "
+"מסתיים ב-.js, ב-.mjs או ב-.ts."
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“{key}” has {count} entries at most"
+msgstr "ב-\"{key}\" מותרים {count} ערכים לכל היותר"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Entry {number} of “{key}”: {problem}"
+msgstr "ערך {number} ב-\"{key}\": {problem}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Give it a name"
+msgstr "תן לו שם"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its name is {count} characters at most"
+msgstr "שמו מוגבל ל-{count} תווים לכל היותר"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Another one is called that"
+msgstr "כבר יש אחד בשם זה"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Give it either “run”, a line that starts a program, or “call”, a function"
+msgstr "תן לו \"run\" (שורה שמפעילה תוכנית) או \"call\" (פונקציה)"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“call” needs the plugin to have code: name its file as “main”"
+msgstr "עבור \"call\" התוסף צריך קוד: ציין את הקובץ שלו ב-\"main\""
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“{written}” can't be the name of a function"
+msgstr "לא ניתן לקרוא לפונקציה \"{written}\""
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Say in “types” which files it is for"
+msgstr "ציין ב-\"types\" לאילו קבצים הוא מיועד"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“types” are for files, and “kinds” says that it is for folders"
+msgstr "לפי \"kinds\" הוא מיועד לתיקיות, אבל \"types\" מיועד לקבצים"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“within”: nothing can be called “{written}”"
+msgstr "ב-\"within\": שום דבר לא יכול להיקרא \"{written}\""
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“within” has {count} names at most"
+msgstr "ב-\"within\" מותרים {count} שמות לכל היותר"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“atLeast” is more than “atMost”"
+msgstr "הערך של \"atLeast\" גדול מזה של \"atMost\""
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"“{written}” can't be a keyword. Write up to {count} small letters and digits."
+msgstr ""
+"לא ניתן להשתמש ב-\"{written}\" כמילת מפתח. כתוב עד {count} אותיות אנגליות "
+"קטנות וספרות."
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Give it a “keyword”: a plugin that reaches servers doesn't get all that is "
+"typed in the palette"
+msgstr ""
+"תן לו \"keyword\": תוסף שמתחבר לשרתים אינו מקבל את כל מה שמוקלד בלוח הפקודות"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Ask for one thing in each entry: “read”, “write”, “plan”, “reach” or “run”"
+msgstr ""
+"בקש דבר אחד בכל ערך: \"read\" או \"write\" או \"plan\" או \"reach\" או "
+"\"run\""
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Glint has no “{written}” to give"
+msgstr "אין ב-Glint הרשאה בשם \"{written}\""
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Say in “why” what the plugin needs it for"
+msgstr "ציין ב-\"why\" לשם מה התוסף צריך זאת"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“why” has {count} characters at most"
+msgstr "ב-\"why\" מותרים {count} תווים לכל היותר"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Read the files and folders you choose it for"
+msgstr "לקרוא את הקבצים והתיקיות שתפעיל אותו עליהם"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Read the files beside those you choose it for, and in the folders there"
+msgstr "לקרוא את הקבצים שלצד אלה שתפעיל אותו עליהם, ואת אלה שבתיקיות שם"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Read the files in the folders you open"
+msgstr "לקרוא את הקבצים בתיקיות שתפתח"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Read the files and folders you pick for it"
+msgstr "לקרוא את הקבצים והתיקיות שתבחר עבורו"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Read {place}"
+msgstr "לקרוא את {place}"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Put new files beside what you choose it for, or into it"
+msgstr "להוסיף קבצים חדשים לצד מה שתפעיל אותו עליו, או בתוכו"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Change the files you choose it for"
+msgstr "לשנות את הקבצים שתפעיל אותו עליהם"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Change the files and folders you pick for it"
+msgstr "לשנות את הקבצים והתיקיות שתבחר עבורו"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid ""
+"Suggest what to move, rename or recycle. Glint does it only once you agree"
+msgstr ""
+"להציע פריטים להעברה, לשינוי שם או למיחזור. Glint יעשה זאת רק לאחר שתסכים"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Exchange data with {host}"
+msgstr "להחליף נתונים עם {host}"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Exchange data with the servers you let it reach"
+msgstr "להחליף נתונים עם השרתים שתאפשר לו להתחבר אליהם"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Exchange data with devices in your network"
+msgstr "להחליף נתונים עם התקנים ברשת שלך"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Start {program}"
+msgstr "להפעיל את {program}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "{name}, picture {n} of {count}"
+msgstr "{name}, תמונה {n} מתוך {count}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Couldn't take it back"
+msgstr "לא ניתן היה לקחת אותו בחזרה"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Couldn't open the folder"
+msgstr "לא ניתן היה לפתוח את התיקייה"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+msgid "By {author}"
+msgstr "מאת {author}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Version {version}"
+msgstr "גרסה {version}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Installed"
+msgstr "מותקן"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "What's new in {version}"
+msgstr "מה חדש ב-{version}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Show the picture larger"
+msgstr "הצג את התמונה בגדול"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Its commands are in the right-click menus and the command palette"
+msgstr "הפקודות שלו בתפריטי הלחיצה הימנית ובלוח הפקודות"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Use it"
+msgstr "השתמש בו"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid ""
+"Glint takes each change as soon as a file is saved, and says what is wrong "
+"with it"
+msgstr "Glint קולט כל שינוי ברגע שקובץ נשמר, ואומר מה לא תקין בו"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "I'm working on it"
+msgstr "אני עובד עליו"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Open its folder"
+msgstr "פתח את התיקייה שלו"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "On this PC"
+msgstr "במחשב זה"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "A server that it may reach"
+msgstr "שרת שמותר לו להתחבר אליו"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "A password that it keeps"
+msgstr "סיסמה שהוא שומר"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Take back “{name}”"
+msgstr "קח ממנו בחזרה את \"{name}\""
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "You gave it"
+msgstr "נתת לו"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Its source code"
+msgstr "קוד המקור שלו"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Report it"
+msgstr "דווח עליו"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "It adds nothing that this version of Glint knows."
+msgstr "הוא לא מוסיף דבר שגרסה זו של Glint מכירה."
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "It adds"
+msgstr "הוא מוסיף"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "It may"
+msgstr "הוא רשאי"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Shows {types} files"
+msgstr "מציג קובצי {types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "A column of the file list"
+msgstr "עמודה ברשימת הקבצים"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "In the file list"
+msgstr "ברשימת הקבצים"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "In the command palette, after “{keyword}”"
+msgstr "בלוח הפקודות, אחרי \"{keyword}\""
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "In the command palette"
+msgstr "בלוח הפקודות"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "A page of its own"
+msgstr "דף משלו"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For {types} and folders"
+msgstr "עבור {types} ותיקיות"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For {types}"
+msgstr "עבור {types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For the folder that is open"
+msgstr "עבור התיקייה הפתוחה"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For files"
+msgstr "עבור קבצים"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For folders"
+msgstr "עבור תיקיות"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For files and folders"
+msgstr "עבור קבצים ותיקיות"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid ""
+"There is a folder called “{name}” among your plugins already, so this one "
+"can't be installed."
+msgstr ""
+"כבר יש תיקייה בשם \"{name}\" בין התוספים שלך, לכן לא ניתן להתקין את התוסף "
+"הזה."
+
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+msgid "Update {name}?"
+msgstr "לעדכן את {name}?"
+
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+msgid "Install {name}?"
+msgstr "להתקין את {name}?"
+
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "It wants more than you allowed before."
+msgstr "הוא מבקש יותר ממה שאפשרת קודם."
+
+#: crates/glint-views/src/dialogs/plugin/market/large.rs
+msgid "Previous picture"
+msgstr "התמונה הקודמת"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Look for a sign"
+msgstr "מצא סימן"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Your name, or one that people know you by"
+msgstr "שמך, או שם שאנשים מכירים אותך בו"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Use 2 to 40 small letters and digits, with single dashes between them."
+msgstr ""
+"השתמש ב-2 עד 40 אותיות אנגליות קטנות וספרות, ואפשר להפריד ביניהן במקפים "
+"בודדים."
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "This would be taken for something of Glint's own."
+msgstr "זה ייראה כמו משהו של Glint עצמו."
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "A plugin of the marketplace is called this already."
+msgstr "תוסף בחנות כבר נקרא כך."
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "In the marketplace it can't be changed any more."
+msgstr "בחנות כבר לא ניתן לשנות אותו."
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Made by"
+msgstr "יוצר"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "It begins with"
+msgstr "במה להתחיל"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid ""
+"Glint writes a small one that works, for you to change. More can come to it "
+"later."
+msgstr "Glint כותב תוסף קטן שעובד, ואתה משנה אותו. אפשר להוסיף לו עוד בהמשך."
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "No sign is called that. Their names are in English."
+msgstr "אין סימן בשם זה. שמות הסימנים באנגלית."
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Sign"
+msgstr "סימן"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Download and make"
+msgstr "הורד וצור"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Make"
+msgstr "צור"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "{name} doesn't run anymore"
+msgstr "{name} אינו פועל יותר"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "It was taken out of the marketplace: {why}"
+msgstr "הוא הוסר מהחנות: {why}"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "Couldn't switch the plugin on"
+msgstr "לא ניתן היה להפעיל את התוסף"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "Couldn't switch the plugin off"
+msgstr "לא ניתן היה לכבות את התוסף"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "{name} is updated"
+msgstr "{name} עודכן"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "It adds: {names}"
+msgstr "הוא מוסיף: {names}"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "In the right-click menus: {commands}"
+msgstr "בתפריטי הלחיצה הימנית: {commands}"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "Replace the changed {name}?"
+msgstr "להחליף את {name} ששונה?"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid ""
+"Its files were changed since it was installed. The folder with the changes "
+"goes to the Recycle Bin."
+msgstr "הקבצים שלו השתנו מאז שהותקן. התיקייה עם השינויים תעבור לסל המיחזור."
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "Remove {name}?"
+msgstr "להסיר את {name}?"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "Everything the plugin has kept on this PC is deleted with it."
+msgstr "כל מה שהתוסף שמר במחשב זה יימחק איתו."
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Wants more"
+msgstr "מבקש יותר"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Version {version}: {news}"
+msgstr "גרסה {version}: {news}"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Taken out of the marketplace: {why}"
+msgstr "הוסר מהחנות: {why}"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Marks on files"
+msgstr "סימונים על קבצים"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Stop installing {name}"
+msgstr "עצור את ההתקנה של {name}"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Update {name}"
+msgstr "עדכן את {name}"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Use {name}"
+msgstr "השתמש ב-{name}"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Send it to the marketplace"
+msgstr "שלח אותו לחנות"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid ""
+"The marketplace has version {version} of it. Give this one a higher number."
+msgstr "בחנות נמצאת גרסה {version} שלו. תן לגרסה זו מספר גבוה יותר."
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "What the marketplace checks"
+msgstr "מה שהחנות בודקת"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "{n} fault"
+msgstr "שגיאה אחת"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "{n} faults"
+msgstr "{n} שגיאות"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} faults"
+msgstr "שתי שגיאות"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "{n} test passed"
+msgstr "בדיקה אחת עברה"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "{n} tests passed"
+msgstr "{n} בדיקות עברו"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} tests passed"
+msgstr "שתי בדיקות עברו"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "And {n} more fault"
+msgstr "ועוד שגיאה אחת"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "And {n} more faults"
+msgstr "ועוד {n} שגיאות"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "And {n} more faults"
+msgstr "ועוד שתי שגיאות"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Nothing is wrong"
+msgstr "הכול תקין"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid ""
+"Glint puts the plugin into one file and opens a form on GitHub that it goes "
+"into. You need an account there, which is free. What you send is for "
+"everyone to see: the code, the page about it and the name “{author}”. "
+"Somebody looks at it before it's in the marketplace."
+msgstr ""
+"Glint אורז את התוסף בקובץ אחד ופותח טופס ב-GitHub שאליו מצרפים אותו. נדרש "
+"חשבון ב-GitHub, והוא בחינם. מה שתשלח גלוי לכולם: הקוד, הדף על התוסף והשם "
+"\"{author}\". מישהו בודק אותו לפני שהוא מופיע בחנות."
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Open the form"
+msgstr "פתח את הטופס"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid ""
+"The form is open in your browser. Press the box under “The file” there, then "
+"Ctrl+V and Enter in the window that it opens: the path of the plugin's file "
+"is on the clipboard. Then send the form off."
+msgstr ""
+"הטופס פתוח בדפדפן שלך. לחץ שם על התיבה שמתחת ל-\"The file\", ואז על Ctrl+V "
+"ועל Enter בחלון שנפתח: הנתיב של קובץ התוסף נמצא בלוח. לאחר מכן שלח את הטופס."
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid ""
+"The form is open in your browser. Drag the plugin's file into the box under "
+"“The file” there, and send the form off."
+msgstr ""
+"הטופס פתוח בדפדפן שלך. גרור את קובץ התוסף אל התיבה שמתחת ל-\"The file\" שם, "
+"ושלח את הטופס."
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Show the file"
+msgstr "הצג את הקובץ"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Open the form again"
+msgstr "פתח שוב את הטופס"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Not yet"
+msgstr "עדיין לא"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Search plugins"
+msgstr "חיפוש תוספים"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Parts of the marketplace"
+msgstr "חלקי החנות"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Plugins folder"
+msgstr "תיקיית התוספים"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugin found"
+msgstr "נמצא תוסף אחד"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugins found"
+msgstr "נמצאו {n} תוספים"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} plugins found"
+msgstr "נמצאו שני תוספים"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugin on this PC"
+msgstr "תוסף אחד במחשב זה"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugins on this PC"
+msgstr "{n} תוספים במחשב זה"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} plugins on this PC"
+msgstr "שני תוספים במחשב זה"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugin"
+msgstr "תוסף אחד"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugins"
+msgstr "{n} תוספים"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} plugins"
+msgstr "שני תוספים"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Order"
+msgstr "סדר"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} more plugin needs a newer version of Glint."
+msgstr "עוד תוסף אחד דורש גרסה חדשה יותר של Glint."
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} more plugins need a newer version of Glint."
+msgstr "עוד {n} תוספים דורשים גרסה חדשה יותר של Glint."
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} more plugins need a newer version of Glint."
+msgstr "עוד שני תוספים דורשים גרסה חדשה יותר של Glint."
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "The marketplace can't be reached"
+msgstr "לא ניתן להגיע אל החנות"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Date of this list: {date}. {reason}"
+msgstr "הרשימה עודכנה לאחרונה: {date}. {reason}"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "No plugin matches “{words}”"
+msgstr "אין תוסף שתואם ל-\"{words}\""
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid ""
+"What you install from the marketplace is here, and what you put in the "
+"plugins folder yourself."
+msgstr "כאן מופיע מה שתתקין מהחנות, ומה שתשים בעצמך בתיקיית התוספים."
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "No plugins yet"
+msgstr "אין עדיין תוספים"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "All plugins are up to date"
+msgstr "כל התוספים מעודכנים"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "There is nothing here yet"
+msgstr "אין כאן עדיין כלום"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Kinds"
+msgstr "סוגים"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Glint checks its code as soon as {name} is here."
+msgstr "Glint יבדוק את הקוד שלו ברגע ש-{name} יהיה כאן."
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "When it ran last: {error}"
+msgstr "בהפעלה האחרונה שלו: {error}"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Send it in…"
+msgstr "שלח אותו…"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Couldn't copy the log"
+msgstr "לא ניתן היה להעתיק את היומן"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Copy the log"
+msgstr "העתק את היומן"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Log"
+msgstr "יומן"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Nothing is wrong with its code"
+msgstr "הקוד שלו תקין"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Try it"
+msgstr "נסה אותו"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Choose a file of these types and open the preview (Alt+P): {types}"
+msgstr "פתח את התצוגה המקדימה (Alt+P) ובחר קובץ מהסוגים האלה: {types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a column's head in the file list and tick it there"
+msgstr "לחץ לחיצה ימנית על כותרת עמודה ברשימת הקבצים וסמן שם את העמודה הזו"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Look at the names in the file list"
+msgstr "הסתכל על השמות ברשימת הקבצים"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Press Ctrl+K and type “{keyword}” first"
+msgstr "לחץ על Ctrl+K והקלד תחילה \"{keyword}\""
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Press Ctrl+K and type something"
+msgstr "לחץ על Ctrl+K והקלד משהו"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Open it in the sidebar, under Plugins"
+msgstr "פתח אותו בסרגל הצד, תחת \"תוספים\""
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a folder, or a file of these types: {types}"
+msgstr "לחץ לחיצה ימנית על תיקייה, או על קובץ מהסוגים האלה: {types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a file of these types: {types}"
+msgstr "לחץ לחיצה ימנית על קובץ מהסוגים האלה: {types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click the empty space in a folder"
+msgstr "לחץ לחיצה ימנית על השטח הריק בתיקייה"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a file"
+msgstr "לחץ לחיצה ימנית על קובץ"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a folder"
+msgstr "לחץ לחיצה ימנית על תיקייה"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a file or a folder"
+msgstr "לחץ לחיצה ימנית על קובץ או על תיקייה"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Checking its code…"
+msgstr "בודק את הקוד שלו…"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "You make it"
+msgstr "אתה יוצר אותו"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Download {name}?"
+msgstr "להוריד את {name}?"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
 msgid "Run the plugin “{name}”?"
 msgstr "להפעיל את התוסף \"{name}\"?"
 
-#: crates/glint-views/src/dialogs/plugin.rs
-msgid "What it runs"
-msgstr "מה הוא מפעיל"
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Download and run"
+msgstr "הורד והפעל"
 
-#: crates/glint-views/src/dialogs/plugin.rs
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Download and allow"
+msgstr "הורד ואפשר"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Allow and run"
+msgstr "אפשר והפעל"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid "Allow"
+msgstr "אפשר"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Its files have changed since you allowed it."
+msgstr "הקבצים שלו השתנו מאז שאפשרת אותו."
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Some of its files came from the internet."
+msgstr "חלק מהקבצים שלו הגיעו מהאינטרנט."
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Look at its files"
+msgstr "הצג את הקבצים שלו"
+
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid ""
+"It can do whatever you can: change and delete your files, and use the "
+"internet. Install it only if you trust who made it."
+msgstr ""
+"הוא יכול לעשות כל מה שאתה יכול: לשנות ולמחוק את הקבצים שלך, ולהשתמש "
+"באינטרנט. התקן אותו רק אם אתה סומך על מי שיצר אותו."
+
+#: crates/glint-views/src/dialogs/plugin/rights.rs
 msgid ""
 "It can do whatever you can: change and delete your files, and use the "
 "internet. Allow it only if you trust where it comes from. Glint asks again "
@@ -17695,21 +18867,34 @@ msgstr ""
 "באינטרנט. אפשר אותו רק אם אתה סומך על המקור שלו. Glint ישאל שוב לאחר שהקבצים "
 "שלו ישתנו."
 
-#: crates/glint-views/src/dialogs/plugin.rs
-msgid "Its files have changed since you allowed it."
-msgstr "הקבצים שלו השתנו מאז שאפשרת אותו."
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid ""
+"It can only show you something. It reaches none of your files and no other "
+"computer."
+msgstr "הוא יכול רק להציג לך משהו. אין לו גישה לקבצים שלך או למחשב אחר."
 
-#: crates/glint-views/src/dialogs/plugin.rs
-msgid "Some of its files came from the internet."
-msgstr "חלק מהקבצים שלו הגיעו מהאינטרנט."
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid ""
+"It can do what is listed here and nothing else. Glint asks again when it "
+"wants more."
+msgstr ""
+"הוא יכול לעשות את מה שמופיע כאן ולא יותר. Glint ישאל שוב אם הוא יבקש יותר."
 
-#: crates/glint-views/src/dialogs/plugin.rs
-msgid "Look at its files"
-msgstr "הצג את הקבצים שלו"
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid "Its reason: {reason}"
+msgstr "הסיבה שלו: {reason}"
 
-#: crates/glint-views/src/dialogs/plugin.rs
-msgid "Allow and run"
-msgstr "אפשר והפעל"
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid "Not allowed yet"
+msgstr "עדיין לא אושר"
+
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid "What it runs"
+msgstr "מה הוא מפעיל"
+
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid "What it may do"
+msgstr "מה מותר לו לעשות"
 
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Connected: there's nothing there yet"
@@ -18649,6 +19834,22 @@ msgstr "בוטל ייבוא התוויות"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
+msgid "Undid what “{name}” did with {n} item"
+msgstr "בוטלו השינויים של \"{name}\" בפריט אחד"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undid what “{name}” did with {n} items"
+msgstr "בוטלו השינויים של \"{name}\" ב-{n} פריטים"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "Undid what “{name}” did with {n} items"
+msgstr "בוטלו השינויים של \"{name}\" בשני פריטים"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
 msgid "Couldn't undo the copy of {n} item"
 msgstr "לא ניתן לבטל את ההעתקה של פריט אחד"
 
@@ -18878,6 +20079,22 @@ msgstr "לא ניתן לבטל את הייבוא של {n} פריטים"
 #: crates/glint-views/src/notices/undo.rs
 msgid "Couldn't undo the import of labels"
 msgstr "לא ניתן לבטל את ייבוא התוויות"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo what “{name}” did with {n} item"
+msgstr "לא ניתן לבטל את השינויים של \"{name}\" בפריט אחד"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo what “{name}” did with {n} items"
+msgstr "לא ניתן לבטל את השינויים של \"{name}\" ב-{n} פריטים"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "Couldn't undo what “{name}” did with {n} items"
+msgstr "לא ניתן לבטל את השינויים של \"{name}\" בשני פריטים"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
@@ -19113,6 +20330,22 @@ msgstr "מבטל את ייבוא התוויות…"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
+msgid "Undoing what “{name}” did with {n} item…"
+msgstr "מבטל את השינויים של \"{name}\" בפריט אחד…"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undoing what “{name}” did with {n} items…"
+msgstr "מבטל את השינויים של \"{name}\" ב-{n} פריטים…"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "Undoing what “{name}” did with {n} items…"
+msgstr "מבטל את השינויים של \"{name}\" בשני פריטים…"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
 msgid "Undo the copy of {n} item"
 msgstr "בטל העתקה של פריט אחד"
 
@@ -19342,6 +20575,22 @@ msgstr "בטל ייבוא של {n} פריטים"
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undo the import of labels"
 msgstr "בטל ייבוא תוויות"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo what “{name}” did with {n} item"
+msgstr "בטל את השינויים של \"{name}\" בפריט אחד"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo what “{name}” did with {n} items"
+msgstr "בטל את השינויים של \"{name}\" ב-{n} פריטים"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "Undo what “{name}” did with {n} items"
+msgstr "בטל את השינויים של \"{name}\" בשני פריטים"
 
 #: crates/glint-views/src/notices.rs
 msgid "Archives are read-only: open a folder in the other pane to copy into"
@@ -19837,6 +21086,253 @@ msgstr "הוסר \"{name}\" מ\"אחרונים\""
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "הוסרו מ\"אחרונים\": {what}"
+
+#: crates/glint-views/src/plugins/engine.rs
+msgid ""
+"Plugins run in {name}: a 44 MB program from its GitHub release, which Glint "
+"downloads once and checks before it's used."
+msgstr ""
+"תוספים פועלים ב-{name}: תוכנה בגודל 44 MB מהגרסה ב-GitHub, ש-Glint מוריד פעם "
+"אחת ובודק לפני השימוש."
+
+#: crates/glint-views/src/plugins/making.rs
+msgid "Couldn't open the code"
+msgstr "לא ניתן היה לפתוח את הקוד"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/plugins/making.rs
+msgid "{name}: {n} fault"
+msgstr "שגיאה אחת ב-{name}"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-views/src/plugins/making.rs
+msgid "{name}: {n} faults"
+msgstr "{n} שגיאות ב-{name}"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{name}: {n} faults"
+msgstr "שתי שגיאות ב-{name}"
+
+#: crates/glint-views/src/plugins/making.rs
+msgid "Open the code"
+msgstr "פתח את הקוד"
+
+#: crates/glint-views/src/plugins/page/compare.rs
+msgid "Before and after"
+msgstr "לפני ואחרי"
+
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "Run again"
+msgstr "הפעל שוב"
+
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "The plugin has changed since this began."
+msgstr "התוסף השתנה מאז ההפעלה הזו."
+
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "Working…"
+msgstr "עובד…"
+
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "{what} · {n}%"
+msgstr "{what} · {n}%"
+
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "A newer version of Glint shows more here."
+msgstr "גרסה חדשה יותר של Glint מציגה כאן עוד."
+
+#: crates/glint-views/src/plugins/page/moves.rs
+msgid "The arrow keys move it, and + and − make it larger or smaller."
+msgstr "מקשי החצים מזיזים אותה, המקש + מגדיל אותה והמקש − מקטין אותה."
+
+#: crates/glint-views/src/plugins/page/moves.rs
+msgid "The arrow keys move it."
+msgstr "מקשי החצים מזיזים אותה."
+
+#: crates/glint-views/src/plugins/page/moves.rs
+msgid "+ and − make it larger or smaller."
+msgstr "המקש + מגדיל אותה והמקש − מקטין אותה."
+
+#: crates/glint-views/src/plugins/page/picture.rs
+msgid "This picture can't be shown."
+msgstr "לא ניתן להציג תמונה זו."
+
+#: crates/glint-views/src/plugins/page/table.rs
+msgid "{n} of {total} ticked"
+msgstr "מסומנים: {n} מתוך {total}"
+
+#: crates/glint-views/src/plugins/page/table.rs
+msgid "Rows"
+msgstr "שורות"
+
+#: crates/glint-views/src/plugins/page/table.rs
+msgid "All rows"
+msgstr "כל השורות"
+
+#: crates/glint-views/src/plugins/page/table.rs
+msgid "Ticked"
+msgstr "מסומן"
+
+#: crates/glint-views/src/plugins/page/text.rs
+msgid "Open this link?"
+msgstr "לפתוח קישור זה?"
+
+#: crates/glint-views/src/plugins/page/tiles/draw.rs
+msgid "{shown} of {n} items"
+msgstr "{shown} מתוך {n} פריטים"
+
+#: crates/glint-views/src/plugins/page/tiles/draw.rs
+msgid "An arrow with Alt+Shift moves an item"
+msgstr "מקש חץ עם Alt+Shift מזיז פריט"
+
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid "Let “{name}” reach this server?"
+msgstr "לאפשר ל-\"{name}\" להתחבר לשרת זה?"
+
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid "Open this web page?"
+msgstr "לפתוח דף אינטרנט זה?"
+
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid ""
+"“{name}” wants to exchange data with this server, now and later. You can "
+"take that back on its page in the marketplace."
+msgstr ""
+"\"{name}\" מבקש להחליף נתונים עם שרת זה, עכשיו ובהמשך. אפשר לבטל זאת בדף שלו "
+"בחנות."
+
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid "“{name}” wants to open this page in your browser:"
+msgstr "\"{name}\" מבקש לפתוח דף זה בדפדפן שלך:"
+
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid "What they exchange isn't encrypted, so others on the way can read it."
+msgstr "מה שהם מחליפים אינו מוצפן, לכן אחרים בדרך יכולים לקרוא אותו."
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "“{name}” wants to change {n} item."
+msgstr "\"{name}\" מבקש לשנות פריט אחד."
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid ""
+"“{name}” wants to change {n} items. Untick those that should stay as they "
+"are."
+msgstr ""
+"\"{name}\" מבקש לשנות {n} פריטים. בטל את הסימון של אלה שצריכים להישאר כפי "
+"שהם."
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid ""
+"“{name}” wants to change {n} items. Untick those that should stay as they "
+"are."
+msgstr ""
+"\"{name}\" מבקש לשנות שני פריטים. בטל את הסימון של אלה שצריכים להישאר כפי "
+"שהם."
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Make these changes"
+msgstr "בצע את השינויים האלה"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Goes to"
+msgstr "יעד"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "What happens"
+msgstr "מה יקרה"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Goes to the Recycle Bin"
+msgstr "יעבור לסל המיחזור"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Is then called “{name}”"
+msgstr "ייקרא \"{name}\""
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Goes to {folder}"
+msgstr "יעבור אל {folder}"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "A copy goes to {folder}"
+msgstr "עותק יישמר ב-{folder}"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "Pick a folder for “{name}”"
+msgstr "בחר תיקייה עבור \"{name}\""
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "Pick a file for “{name}”"
+msgstr "בחר קובץ עבור \"{name}\""
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "Files that “{name}” can use"
+msgstr "קבצים ש-\"{name}\" יכול להשתמש בהם"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "{n} of {total} done"
+msgstr "בוצעו {n} מתוך {total}"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "“{name}” changed {n} item"
+msgstr "\"{name}\" שינה פריט אחד"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "“{name}” changed {n} items"
+msgstr "\"{name}\" שינה {n} פריטים"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "“{name}” changed {n} items"
+msgstr "\"{name}\" שינה שני פריטים"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "Nothing was changed"
+msgstr "דבר לא השתנה"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "Not everything was done"
+msgstr "לא הכול בוצע"
+
+#: crates/glint-views/src/plugins/showing.rs
+msgid "There was nothing to show."
+msgstr "לא היה מה להציג."
+
+#: crates/glint-views/src/plugins/showing.rs
+msgid "Download…"
+msgstr "הורדה…"
+
+#: crates/glint-views/src/plugins/showing.rs
+msgid "Allow…"
+msgstr "אפשר…"
+
+#: crates/glint-views/src/plugins/showing.rs
+msgid "The plugin “{name}” needs {engine}, which runs its code."
+msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד שלו."
+
+#~ msgid "Its {file} has no commands"
+#~ msgstr "אין פקודות בקובץ ה-{file} שלו"
+
+#~ msgid "Command {number}: {problem}"
+#~ msgstr "פקודה {number}: {problem}"
+
+#~ msgid ""
+#~ "Each folder in it with a {file} adds commands to the right-click menus "
+#~ "and the command palette. Glint asks before a plugin runs for the first "
+#~ "time, and again once its files change."
+#~ msgstr ""
+#~ "כל תיקייה בתוכה שיש בה {file} מוסיפה פקודות לתפריטי הלחיצה הימנית וללוח "
+#~ "הפקודות. Glint שואל לפני שתוסף פועל בפעם הראשונה, ושוב לאחר שהקבצים שלו "
+#~ "משתנים."
 
 #~ msgid ""
 #~ "Colors, layout, toolbar and fonts, as Glint has them now. No folders and "

@@ -5,6 +5,7 @@
 //! folder in the background and draws the result.
 
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name};
+use crate::kit::prelude::IconName;
 use glint_model::entries::{FileEntry, is_archive_file, is_hidden};
 use glint_model::location::Location;
 use glint_model::paths::into_text;
@@ -116,6 +117,8 @@ pub(super) enum Look {
     RecycleBin,
     /// This PC (a place in Back's and Forward's menus).
     ThisPc,
+    /// A plugin's page, by the icon it has.
+    Plugin(IconName),
     /// A search's results (a place in Back's and Forward's menus).
     Search,
     /// The path on the clipboard.

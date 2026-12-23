@@ -425,7 +425,8 @@ fn in_quotes(text: &str) -> Option<Vec<&str>> {
 }
 
 /// Whether Windows lets a file have this name.
-fn can_name_a_file(name: &str) -> bool {
+#[must_use]
+pub fn can_name_a_file(name: &str) -> bool {
     /// The names that stand for a device, whatever extension follows.
     const DEVICES: [&str; 4] = ["con", "prn", "aux", "nul"];
     let stem = name.split('.').next().unwrap_or_default().trim_end().to_lowercase();
@@ -435,6 +436,7 @@ fn can_name_a_file(name: &str) -> bool {
     };
     !name.trim_end_matches(['.', ' ']).is_empty()
         && !name.contains(NOT_IN_NAMES)
+        && !name.contains(SEPARATORS)
         && !name.contains(char::is_control)
         && !DEVICES.contains(&stem.as_str())
         && !numbered("com")

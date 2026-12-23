@@ -187,7 +187,7 @@ fn arrival_load(no_access: Option<NoAccess>, listing: Option<&Listed>) -> LoadSt
         }),
         (None, None) => LoadState::Ready(Loaded {
             read_ms: 0.0,
-            engine: Engine::ThisPc,
+            engine: Engine::Page,
         }),
     }
 }
@@ -239,7 +239,7 @@ fn wanted_selection(state: &super::tab::Tab, select: Option<&Vec<PathBuf>>, same
 }
 
 impl Explorer {
-    /// Opens a folder (or This PC) in a tab; the task resolves `false` if it couldn't, or a newer navigation
+    /// Opens a folder (or a page, such as This PC) in a tab; the task resolves `false` if it couldn't, or a newer navigation
     /// won (`navigate`).
     ///
     /// The listing is read on core's runtime and decoded off the UI thread; the tab shows its old folder with
@@ -287,13 +287,13 @@ impl Explorer {
             })
             .detach();
         }
-        let claim = (!target.is_this_pc()).then(|| self.claim_prefetch(&target)).flatten();
+        let claim = (!target.is_page()).then(|| self.claim_prefetch(&target)).flatten();
         let source = self.source.clone();
         // Listing a big .tar.gz reads it whole: while it does, a notice says how far along that is, with Stop.
         // glint-core finds the read by the folder's text, and the notice names it so.
-        let watch = (!target.is_this_pc()).then(|| Self::watch_archive_reading(&target.text(), cx));
+        let watch = (!target.is_page()).then(|| Self::watch_archive_reading(&target.text(), cx));
         cx.spawn(async move |this, cx| {
-            let outcome = if target.is_this_pc() {
+            let outcome = if target.is_page() {
                 None
             } else {
                 Some(read_folder(&*source, &target, claim).await)
@@ -488,7 +488,8 @@ impl Explorer {
                     }
                 })
             })
-            .unwrap_or_default();
+            // A page, which nothing was read for.
+            .unwrap_or_else(|| target.clone());
         let same = state.ready && super::history::same_location(&location, &state.location);
         let closed = closed_off(denied, listing.as_ref());
         // A frozen tab keeps its order through a re-read of the folder; going to another folder ends the freeze.

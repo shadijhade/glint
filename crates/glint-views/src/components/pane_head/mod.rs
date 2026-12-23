@@ -17,6 +17,7 @@ use crate::dialogs::tags::label_color;
 use crate::explorer::tags::{self, TagsChanged};
 use crate::explorer::{self, Explorer, Tab, TabId};
 use crate::kit::prelude::*;
+use crate::plugins::{self, PluginMarks};
 use crate::theme::region;
 use crate::{state, t, theme};
 use glint_core::marks::MarkedIn;
@@ -117,6 +118,8 @@ pub struct PaneHead {
     followed: bool,
     /// The rows' marks, for a folder the index doesn't know (read in one go, up to [`MARKS_BY_ROWS` items).
     facts: Entity<RowFacts>,
+    /// What plugins say of the folder.
+    marks: Entity<PluginMarks>,
     /// The place whose marks and beside-count were asked for.
     asked: Option<(TabId, Location)>,
     /// What the index said of the head's folder: Some(None) is "it doesn't know", no answer is None.
@@ -137,7 +140,7 @@ pub struct PaneHead {
 impl PaneHead {
     pub fn new(pane: usize, _window: &mut Window, cx: &mut Context<Self>) -> Self {
         let explorer = explorer::explorer(cx);
-        let facts = row_facts::shared(cx);
+        let (facts, marks) = (row_facts::shared(cx), plugins::marks(cx));
         let hub = tags::hub(cx);
         let subscriptions = vec![
             cx.observe(&explorer, |this: &mut Self, explorer, cx| {
@@ -158,6 +161,10 @@ impl PaneHead {
                     this.ask_rows(cx);
                     cx.notify();
                 }
+            }),
+            cx.observe(&marks, |this: &mut Self, _, cx| {
+                this.stale.head = true;
+                cx.notify();
             }),
             cx.subscribe(&hub, |this: &mut Self, _, event: &TagsChanged, cx| {
                 this.tags_changed(&event.paths, cx);
@@ -195,6 +202,7 @@ impl PaneHead {
             places: Dropdown::default(),
             probes,
             facts,
+            marks,
             asked: None,
             index: None,
             own: None,
@@ -231,6 +239,8 @@ impl PaneHead {
             let mut head = Head::of(self.explorer.read(cx), self.pane);
             // An arrival is a different place, not a refresh, a sort or a selection of this one.
             if let Some(head) = head.as_mut() {
+                let signs = self.marks.read(cx).signs(&head.location);
+                head.signs = signs.on_the_folder().into_iter().cloned().collect();
                 let place = (head.tab, head.location.clone());
                 if self.last_place.as_ref() != Some(&place) {
                     // Nor another tab on the same folder: its head is this one, and what the index said of the
@@ -649,7 +659,8 @@ impl PaneHead {
         let rems = across / f32::from(window.rem_size());
         let narrow = across >= 0. && rems < NARROW.0;
         let short = narrow || style.size == HeadSize::Small || self.is_low(window, cx);
-        let looks = draw::Looks::of(style.size, short).with_room_for(&head.title, across, window, cx);
+        let across_name = across - draw::signs_width(&head.signs, window);
+        let looks = draw::Looks::of(style.size, short).with_room_for(&head.title, across_name, window, cx);
         let middle = style.align == HeadAlign::Center;
         let name_row = if middle && !short {
             self.in_the_middle(head, looks, rems, &t, cx)

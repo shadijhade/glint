@@ -3,12 +3,14 @@
 use super::sort::entry_itself;
 use crate::marks::{Label, Marks};
 use crate::natural::trim_zeros;
+use crate::plugins::OfPlugin;
 use chrono::{Local, TimeZone};
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
 use super::*;
 
+mod cells;
 mod filters;
 mod marks;
 mod query;
@@ -467,8 +469,9 @@ fn sorting_by_dimensions_and_missing_facts() {
 
 /// Every sort key. (The match makes a key added to `SortKey` fail to build here until it is listed, so that the test
 /// of which sorts go by what files say asks it too.)
-fn every_sort_key() -> [SortKey; 12] {
+fn every_sort_key() -> [SortKey; 13] {
     use SortKey as K;
+    let commit = OfPlugin::new("git", "Last commit").expect("neither is empty");
     let listed = |key: K| match key {
         K::Name
         | K::Modified
@@ -481,7 +484,8 @@ fn every_sort_key() -> [SortKey; 12] {
         | K::Album
         | K::Label
         | K::Tags
-        | K::Comment => key,
+        | K::Comment
+        | K::Plugin(_) => key,
     };
     [
         K::Name,
@@ -496,6 +500,7 @@ fn every_sort_key() -> [SortKey; 12] {
         K::Label,
         K::Tags,
         K::Comment,
+        K::Plugin(commit),
     ]
     .map(listed)
 }
@@ -533,10 +538,9 @@ fn order_reading(list: &[FileEntry], sort: Sort, said: Option<&HashMap<String, M
     let facts_of = said.map(|said| move |e: &FileEntry| said.get(&e.name));
     let taken_of = said.map(|said| move |e: &FileEntry| said.get(&e.name).and_then(|f| f.taken));
     let reads = Reads {
-        size_of: None,
         taken_of: taken_of.as_ref().map(|f| -> &TakenOf { f }),
         facts_of: facts_of.as_ref().map(|f| -> &FactsOf { f }),
-        marks: None,
+        ..Reads::default()
     };
     let mut sorted = list.to_vec();
     sorted.sort_by(entry_order_by(sort, true, false, reads, entry_itself, by_name));
@@ -611,10 +615,8 @@ fn a_sort_by_artist_or_album_reads_a_rows_facts_once_a_row_not_once_a_comparison
             said.get(&e.name)
         };
         let reads = Reads {
-            size_of: None,
-            taken_of: None,
             facts_of: Some(&of),
-            marks: None,
+            ..Reads::default()
         };
         let mut sorted = list.clone();
         sorted.sort_by(entry_order_by(
@@ -662,9 +664,7 @@ fn a_sort_by_size_or_date_taken_reads_a_rows_value_once_a_row_not_once_a_compari
     };
     let reads = Reads {
         size_of: Some(&size_of),
-        taken_of: None,
-        facts_of: None,
-        marks: None,
+        ..Reads::default()
     };
     let mut sorted = list.clone();
     sorted.sort_by(entry_order_by(
@@ -687,10 +687,8 @@ fn a_sort_by_size_or_date_taken_reads_a_rows_value_once_a_row_not_once_a_compari
         taken.get(&e.name).copied()
     };
     let reads = Reads {
-        size_of: None,
         taken_of: Some(&taken_of),
-        facts_of: None,
-        marks: None,
+        ..Reads::default()
     };
     let mut sorted = list.clone();
     sorted.sort_by(entry_order_by(
@@ -722,9 +720,7 @@ fn rows_that_share_an_empty_path_do_not_share_a_cached_value() {
     let size_of = |e: &FileEntry| e.size;
     let reads = Reads {
         size_of: Some(&size_of),
-        taken_of: None,
-        facts_of: None,
-        marks: None,
+        ..Reads::default()
     };
     let mut list = vec![big, small];
     list.sort_by(entry_order_by(
@@ -748,10 +744,8 @@ fn how_long_ten_thousand_songs_take_to_sort_by_artist() {
     let (mut list, said) = many_songs(10_000);
     let of = |e: &FileEntry| said.get(&e.name);
     let reads = Reads {
-        size_of: None,
-        taken_of: None,
         facts_of: Some(&of),
-        marks: None,
+        ..Reads::default()
     };
     let cmp = entry_order_by(
         Sort {

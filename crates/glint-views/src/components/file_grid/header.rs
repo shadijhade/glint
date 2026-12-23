@@ -6,6 +6,7 @@ use super::{
     SortKey, SortPlace, SortScope, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, div, icon,
     row_start, space, t, theme,
 };
+use crate::plugins;
 
 impl FileGrid {
     /// The keys the "Sort by" header offers, in order, with their words.
@@ -38,7 +39,14 @@ impl FileGrid {
     /// key it scrolls sideways (the wheel moves it), and the sort in force is brought into view when it changes.
     pub(super) fn header(&mut self, sort: Sort, scope: SortScope, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        let columns = Self::sort_keys(scope);
+        let mut columns = Self::sort_keys(scope);
+        // Sorted by a plugin's column, as the list can be: it says so.
+        if let SortKey::Plugin(of) = sort.key {
+            let known = plugins::known(cx).read(cx);
+            if known.may_have(of) {
+                columns.push((sort.key, known.about(of).0));
+            }
+        }
         let shows = (sort.key, self.sort_bar.bounds().size.width);
         if self.sort_bar_shows != Some(shows) {
             self.sort_bar_shows = Some(shows);

@@ -56,6 +56,13 @@ pub enum UndoWhat {
     Import(usize),
     /// An import that changed only Settings' labels.
     ImportLabels,
+    /// What a plugin did with files, once the person had agreed to it.
+    Plugin {
+        /// The plugin's name.
+        name: String,
+        /// How many items it was done with.
+        count: usize,
+    },
 }
 
 /// One name change of a batch rename: the item at `from` is to be called `to` (a path in the same folder).
@@ -94,6 +101,9 @@ pub enum UndoAction {
     /// removed as links, see `glint_core::links`). Not Windows' file engine: it would recycle, and a junction in
     /// the Recycle Bin is not a promise Glint can keep.
     RemoveLinks(Vec<PathBuf>),
+    /// Folders made for others to go to taken away again, as far as they are empty, each after those in it: they are
+    /// here the other way round. Not Windows' file engine, which would recycle what else is in them.
+    RemoveFolders(Vec<PathBuf>),
     /// Several actions taken back as one step with one Ctrl+Z: undone last-recorded first (a run that
     /// replaced files records `[Restore(replaced), Recycle(made)]`: what was made is recycled, then the
     /// originals come back).
@@ -124,6 +134,8 @@ pub enum UndoRun {
     RenameBatch(Vec<BatchPair>),
     /// Through glint-core's `undo_links`.
     RemoveLinks(Vec<PathBuf>),
+    /// Through glint-core's `plugins::remove_made`.
+    RemoveFolders(Vec<PathBuf>),
     /// Through glint-core's `marks_put`.
     Marks(Vec<(String, Marks)>),
     /// Through glint-core's `import_take_back`, with the import's journal.
@@ -144,6 +156,7 @@ impl UndoAction {
             UndoAction::Sequence(actions) => actions.iter().rev().flat_map(UndoAction::runs).collect(),
             UndoAction::RenameBatch(pairs) => vec![UndoRun::RenameBatch(pairs.clone())],
             UndoAction::RemoveLinks(paths) => vec![UndoRun::RemoveLinks(paths.clone())],
+            UndoAction::RemoveFolders(folders) => vec![UndoRun::RemoveFolders(folders.clone())],
             UndoAction::Marks(items) => vec![UndoRun::Marks(items.clone())],
             UndoAction::Import(journal) => vec![UndoRun::Import(journal.clone())],
             UndoAction::Labels { before, made } => vec![UndoRun::Labels {
@@ -176,6 +189,7 @@ impl UndoAction {
             UndoAction::Sequence(_)
             | UndoAction::RenameBatch(_)
             | UndoAction::RemoveLinks(_)
+            | UndoAction::RemoveFolders(_)
             | UndoAction::Marks(_)
             | UndoAction::Import(_)
             | UndoAction::Labels { .. } => None,
@@ -255,6 +269,8 @@ pub trait UndoRunner: Send + Sync {
     fn rename_batch(&self, pairs: Vec<BatchPair>) -> UndoFut<Result<(), UndoError>>;
     /// Removes links Paste as link made, and only the links (`glint_core::links::undo_links`).
     fn remove_links(&self, paths: Vec<PathBuf>) -> UndoFut<Result<(), UndoError>>;
+    /// Removes folders made for a plan, as far as they are empty (glint-core's `plugins::remove_made`).
+    fn remove_folders(&self, folders: Vec<PathBuf>) -> UndoFut<Result<(), UndoError>>;
     /// Puts these marks back on these items (glint-core's `marks_put`).
     fn put_marks(&self, items: Vec<(String, Marks)>) -> UndoFut<Result<(), UndoError>>;
     /// Takes back the import with this journal (glint-core's `import_take_back`), saying what became of its items.
@@ -269,6 +285,8 @@ pub struct FakeUndoRunner {
     pub batches: std::sync::Mutex<Vec<Vec<BatchPair>>>,
     /// Every set of links it was asked to remove, in order.
     pub links: std::sync::Mutex<Vec<Vec<PathBuf>>>,
+    /// Every set of folders it was asked to remove, in order.
+    pub folders: std::sync::Mutex<Vec<Vec<PathBuf>>>,
     /// Every set of marks it was asked to put back, in order.
     pub marks: std::sync::Mutex<Vec<Vec<(String, Marks)>>>,
     /// Every import journal it was asked to take back, in order.
@@ -296,6 +314,11 @@ impl FakeUndoRunner {
     /// The links asked to be removed, in order.
     pub fn links_removed(&self) -> Vec<Vec<PathBuf>> {
         self.links.lock().map(|l| l.clone()).unwrap_or_default()
+    }
+
+    /// The folders asked to be removed, in order.
+    pub fn folders_removed(&self) -> Vec<Vec<PathBuf>> {
+        self.folders.lock().map(|f| f.clone()).unwrap_or_default()
     }
 
     /// The marks asked to be put back, in order.
@@ -326,6 +349,14 @@ impl UndoRunner for FakeUndoRunner {
     fn remove_links(&self, paths: Vec<PathBuf>) -> UndoFut<Result<(), UndoError>> {
         if let Ok(mut asked) = self.links.lock() {
             asked.push(paths);
+        }
+        let answer = self.failure().map_or(Ok(()), Err);
+        Box::pin(async move { answer })
+    }
+
+    fn remove_folders(&self, folders: Vec<PathBuf>) -> UndoFut<Result<(), UndoError>> {
+        if let Ok(mut asked) = self.folders.lock() {
+            asked.push(folders);
         }
         let answer = self.failure().map_or(Ok(()), Err);
         Box::pin(async move { answer })

@@ -332,7 +332,18 @@ impl Explorer {
     /// `false` when there is no such place, it couldn't be opened, or a newer navigation took over.
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub fn go_through_history(&mut self, backwards: bool, steps: usize, cx: &mut Context<Self>) -> Task<bool> {
-        let id = self.active_tab_id();
+        self.go_through_history_of(self.active_tab_id(), backwards, steps, cx)
+    }
+
+    /// [`Explorer::go_through_history`] in tab `id`.
+    #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
+    pub(super) fn go_through_history_of(
+        &mut self,
+        id: TabId,
+        backwards: bool,
+        steps: usize,
+        cx: &mut Context<Self>,
+    ) -> Task<bool> {
         let Some((visit, location, landing)) = self.step_through_history(id, backwards, Aim::Steps(steps.max(1)), cx)
         else {
             return Task::ready(false);

@@ -15,6 +15,7 @@
 //! in [`Persistence`].
 
 use crate::unheard::{Unheard, unheard};
+use glint_model::plugins::Agreed;
 use glint_model::store::{AppState, PinnedSet, Session, Settings, ThemeMemory};
 use glint_model::style::ThemeFile;
 use gpui_kit::{App, Global};
@@ -432,14 +433,14 @@ fn followed(base: &AppState, mine: AppState, theirs: AppState) -> AppState {
 /// The plugins a secondary window may run once the main window saved `theirs`, when it last took `base` and holds
 /// `mine`: the main window's, with those that only the window was allowed since `base`.
 fn followed_plugins(
-    base: &BTreeMap<String, String>,
-    mine: BTreeMap<String, String>,
-    mut theirs: BTreeMap<String, String>,
-) -> BTreeMap<String, String> {
-    for (plugin, files) in mine {
+    base: &BTreeMap<String, Agreed>,
+    mine: BTreeMap<String, Agreed>,
+    mut theirs: BTreeMap<String, Agreed>,
+) -> BTreeMap<String, Agreed> {
+    for (plugin, agreed) in mine {
         let was = base.get(&plugin);
-        if was != Some(&files) && theirs.get(&plugin) == was {
-            theirs.insert(plugin, files);
+        if was != Some(&agreed) && theirs.get(&plugin) == was {
+            theirs.insert(plugin, agreed);
         }
     }
     theirs

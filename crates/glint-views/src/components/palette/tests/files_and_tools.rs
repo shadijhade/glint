@@ -15,6 +15,7 @@ use glint_model::paths::into_text;
 use glint_model::plugins::Plugin;
 use glint_model::store::SavedSearch;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 const HERE: &str = "C:\\work";
 
@@ -408,9 +409,14 @@ fn of_plugins(inputs: &Inputs) -> Vec<(String, Vec<PathBuf>)> {
     let commands = actions(inputs);
     let offered = commands.iter().filter(|command| command.id.starts_with("plugin:"));
     let asked = offered.map(|command| match menu_event(command) {
-        MenuEvent::PluginCommand { plugin, label, targets } => {
+        MenuEvent::PluginCommand {
+            plugin,
+            label,
+            title,
+            targets,
+        } => {
             assert_eq!(command.id, format!("plugin:{plugin}:{label}"));
-            assert_eq!(command.label.as_ref(), label);
+            assert_eq!(command.label, title);
             (label, targets.iter().map(|target| target.path.clone()).collect())
         }
         other => panic!("{} runs {other:?}", command.id),
@@ -426,7 +432,7 @@ fn a_plugins_commands_are_for_the_selection_or_the_folder_and_found_by_the_plugi
     ]}"#;
     let plugin = Plugin::read("picture-tools", manifest).expect("a manifest without a fault");
     let with = |names: &[&str]| Inputs {
-        plugins: vec![plugin.clone()],
+        plugins: Arc::new([plugin.clone()]),
         ..with_selected(names)
     };
     let row = |label: &str, paths: &[&str]| (label.to_string(), paths.iter().map(PathBuf::from).collect::<Vec<_>>());

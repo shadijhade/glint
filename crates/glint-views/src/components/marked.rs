@@ -1,18 +1,21 @@
 //! What the rows read beyond the listing reaches them: every entry's marks while a tab's filter holds a marks key, or
-//! its sort or its group is by a mark (`RowFacts::ask_all`), and what every photo, video and song says of itself while
-//! its sort is by that (`RowFacts::ask_all_media`). Once all of it is in, it is handed to the tab's rows, which are
-//! built once. At any other time nothing is read and the rows cost what they cost.
+//! its sort or its group is by a mark (`RowFacts::ask_all`), what every photo, video and song says of itself while
+//! its sort is by that (`RowFacts::ask_all_media`), and what a plugin's column has for every item while its sort is by
+//! that (`Columns::ask_all`). Once all of it is in, it is handed to the tab's rows, which are built once. At any other
+//! time nothing is read and the rows cost what they cost.
 //!
 //! Only a tab a pane shows is asked about. Nothing here waits or loops: it runs when the explorer says a tab, its
-//! listing or its view changed, when the rows' facts say something landed (a read, a mark changed, a folder listed
-//! again) and when the settings change (the labels), and every run only reads what is in memory.
+//! listing or its view changed, when the rows' facts or the plugins' columns say something landed (a read, a mark
+//! changed, a folder listed again) and when the settings change (the labels), and every run only reads what is in memory.
 
 use crate::components::row_facts::{self, RowFacts};
-use crate::explorer::{Explorer, ExplorerEvent, RowFileMarks, RowFileMedia, Tab, TabId, try_explorer};
+use crate::explorer::{Explorer, ExplorerEvent, RowCells, RowFileMarks, RowFileMedia, Tab, TabId, try_explorer};
+use crate::plugins::{self, Columns};
 use crate::state::{self, UiState};
 use glint_model::entries::FileEntry;
 use glint_model::marks::Label;
-use gpui_kit::{App, Context, Entity, Global, Subscription};
+use glint_model::plugins::OfPlugin;
+use gpui_kit::{App, Entity, Global, Subscription};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -24,16 +27,25 @@ enum Kind {
     /// What every photo, video and song says of itself: for a sort by date taken, dimensions, duration, artist or
     /// album.
     Media,
+    /// What the plugin's column that it is sorted by has for each.
+    Cells,
+}
+
+/// Who has it.
+struct Sources {
+    facts: Entity<RowFacts>,
+    columns: Entity<Columns>,
 }
 
 impl Kind {
-    const ALL: [Kind; 2] = [Kind::Marks, Kind::Media];
+    const ALL: [Kind; 3] = [Kind::Marks, Kind::Media, Kind::Cells];
 
     /// Whether `tab` holds some now.
     fn held(self, tab: &Tab) -> bool {
         match self {
             Kind::Marks => tab.row_marks().is_some(),
             Kind::Media => tab.row_media().is_some(),
+            Kind::Cells => tab.row_cells().is_some(),
         }
     }
 
@@ -42,34 +54,35 @@ impl Kind {
         match self {
             Kind::Marks => explorer.wants_row_marks(tab),
             Kind::Media => explorer.wants_row_media(tab),
+            Kind::Cells => explorer.wants_row_cells(tab).is_some(),
         }
     }
 
-    /// Reads it for every one of `entries`, but what is read already or on its way.
-    fn ask_all(self, facts: &mut RowFacts, key: &str, entries: &[FileEntry], cx: &mut Context<RowFacts>) {
+    /// Reads it for every one of the job's entries, but what is read already or on its way. Whether all of it is there,
+    /// and still counts.
+    fn ask_all(self, job: &Job, sources: &Sources, cx: &mut App) -> bool {
+        let Sources { facts, columns } = sources;
         match self {
-            Kind::Marks => facts.ask_all(key, entries, cx),
-            Kind::Media => facts.ask_all_media(key, entries, cx),
-        }
-    }
-
-    /// Whether it is read for every entry of the view `key`, and still counts.
-    fn has_all(self, facts: &RowFacts, key: &str) -> bool {
-        match self {
-            Kind::Marks => facts.has_all(key),
-            Kind::Media => facts.has_all_media(key),
+            Kind::Marks => facts.update(cx, |facts, cx| {
+                facts.ask_all(&job.key, &job.entries, cx);
+                facts.has_all(&job.key)
+            }),
+            Kind::Media => facts.update(cx, |facts, cx| {
+                facts.ask_all_media(&job.key, &job.entries, cx);
+                facts.has_all_media(&job.key)
+            }),
+            Kind::Cells => job.column.is_some_and(|column| {
+                columns.update(cx, |columns, cx| {
+                    columns.ask_all(&job.key, column, &job.entries, cx);
+                    columns.all(&job.key, column, &job.entries).is_some()
+                })
+            }),
         }
     }
 
     /// Hands the job's tab what is read for its entries.
-    fn hand(
-        self,
-        job: &Job,
-        labels: &Arc<[Label]>,
-        explorer: &Entity<Explorer>,
-        facts: &Entity<RowFacts>,
-        cx: &mut App,
-    ) {
+    fn hand(self, job: &Job, labels: &Arc<[Label]>, explorer: &Entity<Explorer>, sources: &Sources, cx: &mut App) {
+        let Sources { facts, columns } = sources;
         match self {
             Kind::Marks => {
                 let map: HashMap<_, _> = {
@@ -89,6 +102,14 @@ impl Kind {
                 let media = RowFileMedia(Arc::new(facts.read(cx).media_among(&job.key, &job.entries)));
                 explorer.update(cx, |e, cx| e.set_row_media(job.id, Some(media), cx));
             }
+            Kind::Cells => {
+                let all = |column| {
+                    let values = columns.update(cx, |columns, _| columns.all(&job.key, column, &job.entries))?;
+                    Some(RowCells { column, values })
+                };
+                let cells = job.column.and_then(all);
+                explorer.update(cx, |e, cx| e.set_row_cells(job.id, cells, cx));
+            }
         }
     }
 
@@ -97,6 +118,7 @@ impl Kind {
         explorer.update(cx, |e, cx| match self {
             Kind::Marks => e.set_row_marks(tab, None, cx),
             Kind::Media => e.set_row_media(tab, None, cx),
+            Kind::Cells => e.set_row_cells(tab, None, cx),
         });
     }
 }
@@ -104,6 +126,8 @@ impl Kind {
 /// What a tab's map was made from, to tell whether a new one is needed.
 struct Built {
     key: String,
+    /// The plugin's column that it is of.
+    column: Option<OfPlugin>,
     entries: Arc<[FileEntry]>,
     /// This PC's labels when it was made (marks go by them, media facts don't).
     labels: Arc<[Label]>,
@@ -120,7 +144,8 @@ struct Follow {
 
 impl Global for Follow {}
 
-/// Follows the explorer and the rows' facts from now on. Called once, at start-up, after both are there.
+/// Follows the explorer, the rows' facts and the plugins' columns from now on. Called once, at start-up, after the first two
+/// are there.
 pub fn init(cx: &mut App) {
     if cx.try_global::<Follow>().is_some() {
         return;
@@ -129,6 +154,7 @@ pub fn init(cx: &mut App) {
         return;
     };
     let facts = row_facts::shared(cx);
+    let columns = plugins::columns(cx);
     let mut subscriptions = vec![
         cx.subscribe(&explorer, |_, event: &ExplorerEvent, cx| match event {
             ExplorerEvent::TabClosed { tab, .. } => {
@@ -142,6 +168,7 @@ pub fn init(cx: &mut App) {
             _ => {}
         }),
         cx.observe(&facts, |_, cx| sync(cx)),
+        cx.observe(&columns, |_, cx| sync(cx)),
     ];
     if cx.try_global::<UiState>().is_some() {
         subscriptions.push(cx.observe_global::<UiState>(sync));
@@ -158,6 +185,8 @@ struct Job {
     id: TabId,
     kind: Kind,
     key: String,
+    /// The plugin's column that it is sorted by.
+    column: Option<OfPlugin>,
     entries: Arc<[FileEntry]>,
     wants: bool,
     shown: bool,
@@ -175,6 +204,8 @@ fn sync(cx: &mut App) {
     let (Some(explorer), Some(facts)) = (try_explorer(cx), row_facts::try_shared(cx)) else {
         return;
     };
+    let columns = plugins::columns(cx);
+    let sources = Sources { facts, columns };
     let from_settings = state::try_settings(cx).map(|s| s.labels.clone()).unwrap_or_default();
     let labels = {
         let follow = cx.global_mut::<Follow>();
@@ -194,6 +225,9 @@ fn sync(cx: &mut App) {
                 id: tab.id,
                 kind,
                 key: tab.view_key(),
+                column: (kind == Kind::Cells)
+                    .then(|| explorer.wants_row_cells(tab.id))
+                    .flatten(),
                 entries: entries_of(tab),
                 wants: kind.wanted(explorer, tab.id),
                 shown: shown.contains(&tab.id),
@@ -213,11 +247,11 @@ fn sync(cx: &mut App) {
         if !job.shown {
             continue;
         }
-        facts.update(cx, |facts, cx| job.kind.ask_all(facts, &job.key, &job.entries, cx));
-        if !job.kind.has_all(facts.read(cx), &job.key) {
-            // The tab keeps what it had, unless that is another folder's.
+        if !job.kind.ask_all(&job, &sources, cx) {
+            // The tab keeps what it had, unless that is another folder's or another column's.
             let follow = cx.global_mut::<Follow>();
-            let other = follow.built.get(&slot).is_some_and(|built| built.key != job.key);
+            let is_other = |built: &Built| built.key != job.key || built.column != job.column;
+            let other = follow.built.get(&slot).is_some_and(is_other);
             match follow.built.get_mut(&slot) {
                 Some(built) if !other => built.ready = false,
                 _ => {
@@ -232,8 +266,9 @@ fn sync(cx: &mut App) {
         let current = cx.global::<Follow>().built.get(&slot).is_some_and(|built| {
             built.ready
                 && built.key == job.key
+                && built.column == job.column
                 && Arc::ptr_eq(&built.entries, &job.entries)
-                && (job.kind == Kind::Media || Arc::ptr_eq(&built.labels, &labels))
+                && (job.kind != Kind::Marks || Arc::ptr_eq(&built.labels, &labels))
         });
         if current {
             continue;
@@ -242,12 +277,13 @@ fn sync(cx: &mut App) {
             slot,
             Built {
                 key: job.key.clone(),
+                column: job.column,
                 entries: job.entries.clone(),
                 labels: labels.clone(),
                 ready: true,
             },
         );
-        job.kind.hand(&job, &labels, &explorer, &facts, cx);
+        job.kind.hand(&job, &labels, &explorer, &sources, cx);
     }
 }
 

@@ -1,0 +1,700 @@
+//! A table on a plugin's page. Its rows are sorted by a press on a column's name, and are known to the plugin by their
+//! places in the table as it gave it. Those that belong together stay so, under a head of their own.
+
+use super::Did;
+use crate::components::letters::{letters, name_rems};
+use crate::kit::prelude::*;
+use crate::kit::{one_line, page_scroll};
+use crate::plugins::draw::on_a_line;
+use crate::{i18n, t, theme};
+use glint_model::format::format_count;
+use glint_model::num::{nearest_f32, usize_from_u64};
+use glint_model::plugins::page::{self, Line, Ticks};
+use glint_model::plugins::value::{Kind, Value};
+use gpui_kit::base::actions::Cancel;
+use gpui_kit::component::table::TableEvent;
+use std::sync::Arc;
+
+/// The most letters that a column begins with room for.
+const MOST_LETTERS: usize = 40;
+
+/// The rows that are looked at for how wide a column is.
+const LOOKED_AT: usize = 200;
+
+/// The fewest rows in sight, where there are so many.
+const FEWEST: f32 = 6.;
+
+/// How wide a column can be at least where not all have room, in rems.
+const LEAST_HALF: f32 = 8.;
+
+/// How tall a row is. The kit's tables have rows of the same height whatever size the text is.
+const ROW: Pixels = px(30.);
+
+/// How tall the line is that says how many rows or tiles there are, in rems.
+pub(super) const COUNTS: f32 = 1.25;
+
+/// The table of a block.
+pub(super) struct Rows {
+    grid: Entity<TableState<Grid>>,
+    /// The line that was selected last.
+    selected: usize,
+    _heard: Subscription,
+}
+
+impl EventEmitter<Did> for Rows {}
+
+impl Rows {
+    pub(super) fn new(table: Arc<page::Table>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let grid = Grid::new(table, theme::rem_size(cx));
+        let grid = cx.new(|cx| {
+            let mut grid = TableState::new(grid, window, cx)
+                .row_selectable(true)
+                .col_selectable(false)
+                .col_movable(false)
+                .loop_selection(false);
+            select_picked(&mut grid, cx);
+            grid
+        });
+        let heard = cx.subscribe(&grid, |rows, _, event: &TableEvent, cx| match event {
+            TableEvent::DoubleClickedRow(line) => rows.open(*line, cx),
+            TableEvent::SelectRow(line) => rows.selects(*line, cx),
+            _ => {}
+        });
+        // The boxes are in the table, and what is ticked is said by this view.
+        cx.observe(&grid, |rows, _, cx| rows.ticked(cx)).detach();
+        Self {
+            grid,
+            selected: 0,
+            _heard: heard,
+        }
+    }
+
+    /// Has `table` for the one before. With the same columns it stays sorted and as wide, and the ticks go with their rows.
+    pub(super) fn take(&mut self, table: Arc<page::Table>, is_late: bool, cx: &mut Context<Self>) {
+        let rem = theme::rem_size(cx);
+        self.grid.update(cx, |grid, cx| {
+            if *grid.delegate().table == *table {
+                return;
+            }
+            let widths = widths_now(grid);
+            let has_others = grid.delegate().table.rows != table.rows;
+            grid.delegate_mut().take(table, is_late, widths, rem);
+            grid.refresh(cx);
+            if has_others || grid.delegate().ticks.takes_one() {
+                select_picked(grid, cx);
+            }
+            cx.notify();
+        });
+        cx.notify();
+    }
+
+    /// The numbers of the rows that are ticked, if any can be.
+    pub(super) fn picked(&self, cx: &App) -> Option<Vec<usize>> {
+        let ticks = &self.grid.read(cx).delegate().ticks;
+        ticks.is_possible().then(|| ticks.numbers().iter().copied().collect())
+    }
+
+    /// Says that others are ticked than before, if that is so.
+    fn ticked(&mut self, cx: &mut Context<Self>) {
+        let is_other = self
+            .grid
+            .update(cx, |grid, _| std::mem::take(&mut grid.delegate_mut().is_ticked));
+        if is_other && let Some(function) = self.grid.read(cx).delegate().table.does.change.clone() {
+            cx.emit(Did::Ticked(function));
+        }
+        cx.notify();
+    }
+
+    /// The `line` was selected, which picks it where one can be. A head can't be selected: the next line is, the way the
+    /// person went.
+    fn selects(&mut self, line: usize, cx: &mut Context<Self>) {
+        let before = std::mem::replace(&mut self.selected, line);
+        let grid = self.grid.read(cx).delegate();
+        if let Some(row) = grid.row_at(line) {
+            if grid.ticks.takes_one() && !grid.ticks.has(row) {
+                self.grid.update(cx, |grid, cx| {
+                    grid.delegate_mut().tick(row);
+                    cx.notify();
+                });
+            }
+            return;
+        }
+        let next = if line < before { line.checked_sub(1) } else { None };
+        self.grid.update(cx, |grid, cx| {
+            let next = next.unwrap_or(line + 1);
+            if next < grid.delegate().lines.len() {
+                grid.set_selected_row(next, cx);
+            }
+        });
+    }
+
+    /// Enter with the keyboard on the table opens the row that is selected. Whether it did.
+    pub(super) fn enter(&mut self, window: &Window, cx: &mut Context<Self>) -> bool {
+        let grid = self.grid.read(cx);
+        let line = grid.selected_row().filter(|_| {
+            let opens = grid.delegate().table.does.open.is_some();
+            opens && self.grid.focus_handle(cx).is_focused(window)
+        });
+        if let Some(line) = line {
+            self.open(line, cx);
+        }
+        line.is_some()
+    }
+
+    /// Opens the row that is drawn at `line`.
+    fn open(&mut self, line: usize, cx: &mut Context<Self>) {
+        let grid = self.grid.read(cx).delegate();
+        let function = grid.table.does.open.clone();
+        if let Some((function, row)) = function.zip(grid.row_at(line)) {
+            cx.emit(Did::Opened(function, row));
+        }
+    }
+
+    /// The space bar ticks the row that is selected.
+    fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let is_space = event.keystroke.key == "space" && !event.keystroke.modifiers.modified();
+        if !is_space || !self.grid.focus_handle(cx).is_focused(window) {
+            return;
+        }
+        self.grid.update(cx, |grid, cx| {
+            let row = grid.selected_row().and_then(|line| grid.delegate().row_at(line));
+            if let Some(row) = row.filter(|_| grid.delegate().has_boxes()) {
+                grid.delegate_mut().tick(row);
+                cx.stop_propagation();
+                cx.notify();
+            }
+        });
+    }
+
+    /// Escape is for whoever closes or stops something. The kit's table would take it first, to select nothing any more.
+    fn passes_escape(&mut self, _: &Cancel, window: &mut Window, cx: &mut Context<Self>) {
+        self.grid.update(cx, TableState::clear_selection);
+        cx.defer_in(window, |rows, _, cx| rows.grid.update(cx, select_picked));
+    }
+
+    /// Scrolls its rows by what is in sight of them. Whether there were more.
+    pub(super) fn scroll(&self, page: Page, cx: &App) -> bool {
+        page_scroll(&self.grid.read(cx).vertical_scroll_handle, page)
+    }
+
+    /// How many rows there are, and how many of them are ticked, where that isn't seen.
+    fn counts(&self, cx: &App) -> Option<SharedString> {
+        let grid = self.grid.read(cx).delegate();
+        let here = grid.table.rows.len();
+        let all = all_of(here, grid.table.total);
+        if grid.ticks.takes_many() {
+            Some(ticked_of(grid.ticks.numbers().len(), all))
+        } else {
+            (all > here).then(|| t!("{shown} of {n} rows", shown = format_count(here), n = format_count(all)))
+        }
+    }
+
+    /// How tall it is where there is room for only a few rows, and with all of them.
+    pub(super) fn heights(&self, rem: Pixels, cx: &App) -> (Pixels, Pixels) {
+        let lines = nearest_f32(self.grid.read(cx).delegate().lines.len()).max(1.);
+        let counts = self.counts(cx).map(|_| below(rem)).unwrap_or_default();
+        // Its head, the rows, the bar it scrolls sideways by, and how many they are.
+        let of = |lines: f32| ROW * (lines + 1.) + space(3.).to_pixels(rem) + counts;
+        (of(lines.min(FEWEST)), of(lines))
+    }
+}
+
+/// The room that the line takes which says how many there are.
+pub(super) fn below(rem: Pixels) -> Pixels {
+    space(1.).to_pixels(rem) + rem * COUNTS
+}
+
+/// How many there are, where `total` is known and only some are `here`.
+pub(super) fn all_of(here: usize, total: Option<u64>) -> usize {
+    total.map_or(here, usize_from_u64).max(here)
+}
+
+/// How many of `all` are `ticked`, in words.
+pub(super) fn ticked_of(ticked: usize, all: usize) -> SharedString {
+    t!(
+        "{n} of {total} ticked",
+        n = format_count(ticked),
+        total = format_count(all)
+    )
+}
+
+impl Focusable for Rows {
+    fn focus_handle(&self, cx: &App) -> FocusHandle {
+        self.grid.focus_handle(cx)
+    }
+}
+
+/// How wide the columns of `grid` are now, in the order of [`Grid::widths`]: the person can have made one wider.
+fn widths_now(grid: &TableState<Grid>) -> Option<Vec<Pixels>> {
+    let columns = 0..grid.delegate().widths.len();
+    columns
+        .map(|column| grid.col_width(grid.delegate().turned(column)))
+        .collect()
+}
+
+/// Selects the row that is picked, wherever it stands now, where one can be. Else none is selected any more.
+fn select_picked(grid: &mut TableState<Grid>, cx: &mut Context<TableState<Grid>>) {
+    let line = grid.delegate().picked_line();
+    match line {
+        Some(line) if grid.selected_row() != Some(line) => grid.set_selected_row(line, cx),
+        None if grid.selected_row().is_some() => grid.clear_selection(cx),
+        _ => {}
+    }
+}
+
+/// Has the columns of `grid` fill the `room` that the table has, when that isn't what it had before.
+fn fill(grid: &mut TableState<Grid>, room: Pixels, cx: &mut Context<TableState<Grid>>) {
+    let before = grid.delegate().room;
+    if before == Some(room) {
+        return;
+    }
+    let Some(widths) = widths_now(grid) else {
+        return;
+    };
+    let rem = theme::rem_size(cx);
+    grid.delegate_mut().fill(&widths, room, rem);
+    grid.refresh(cx);
+    // Where they don't all fit, the first are in sight.
+    if before.is_none() && i18n::is_rtl() {
+        grid.scroll_to_col(grid.delegate().turned(0), cx);
+    }
+}
+
+impl Render for Rows {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::tokens(cx).clone();
+        let counts = self.counts(cx);
+        let grid = self.grid.clone();
+        let table = move |bounds: Bounds<Pixels>, _: &mut Window, cx: &mut App| {
+            grid.update(cx, |grid, cx| fill(grid, bounds.size.width, cx));
+            DataTable::new(&grid)
+                .small()
+                .bordered(false)
+                .accessibility_label(t!("Rows"))
+                .into_any_element()
+        };
+        col()
+            .size_full()
+            .gap(space(1.))
+            .capture_action(cx.listener(Self::passes_escape))
+            .on_key_down(cx.listener(Self::key))
+            .child(
+                div()
+                    .w_full()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_hidden()
+                    .rounded(theme::size::RADIUS_LG)
+                    .border_1()
+                    .border_color(t.border)
+                    .child(fitted(table).size_full()),
+            )
+            .children(counts.map(|counts| {
+                div()
+                    .id("plugin-rows")
+                    .role(Role::Status)
+                    .aria_label(counts.clone())
+                    .test_support()
+                    .flex_none()
+                    .h(rems(COUNTS))
+                    .text_start()
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    .child(counts)
+            }))
+    }
+}
+
+/// The table as the kit's `DataTable` asks for it. Before its columns is one of boxes to tick, where many rows can be
+/// picked. Where one can, that is the row which is selected.
+struct Grid {
+    table: Arc<page::Table>,
+    /// The column it is sorted by, and whether the greatest comes first.
+    sort: Option<(usize, bool)>,
+    /// What is drawn in each line under its head.
+    lines: Vec<Line>,
+    /// How wide the boxes and each column are.
+    widths: Vec<Pixels>,
+    /// How wide they have to be for what is in them.
+    needs: Vec<Pixels>,
+    /// How wide they were made last. One that isn't so any more is as wide as the person has it.
+    made: Vec<Pixels>,
+    /// How wide the table was when its columns filled it.
+    room: Option<Pixels>,
+    ticks: Ticks,
+    /// Whether the person has ticked others since this was looked at last.
+    is_ticked: bool,
+}
+
+impl Grid {
+    fn new(table: Arc<page::Table>, rem: Pixels) -> Self {
+        let needs = needs_of(&table, rem);
+        Self {
+            sort: None,
+            lines: table.lines(None),
+            widths: needs.clone(),
+            made: needs.clone(),
+            needs,
+            room: None,
+            ticks: Ticks::new(&table.does),
+            is_ticked: false,
+            table,
+        }
+    }
+
+    /// See [`Rows::take`].
+    fn take(&mut self, table: Arc<page::Table>, is_late: bool, widths: Option<Vec<Pixels>>, rem: Pixels) {
+        let has_same_columns = table.columns == self.table.columns && table.does.pick == self.table.does.pick;
+        self.needs = needs_of(&table, rem);
+        match widths {
+            // Without rows only their names were known.
+            Some(widths) if has_same_columns && !self.table.rows.is_empty() => self.widths = widths,
+            _ => (self.widths, self.made, self.room) = (self.needs.clone(), self.needs.clone(), None),
+        }
+        if has_same_columns {
+            self.ticks.take(&table.does, is_late, &self.table.stood(&table));
+        } else {
+            self.sort = None;
+            self.ticks = Ticks::new(&table.does);
+        }
+        self.table = table;
+        self.lines = self.table.lines(self.sort);
+    }
+
+    /// Sorts by the table's `column`: words from A on, and numbers and dates from the greatest. A second time sorts the
+    /// other way, and a third as the plugin has them.
+    fn sort_by(&mut self, column: usize) {
+        let first = self
+            .table
+            .columns
+            .get(column)
+            .is_some_and(|column| column.kind.begins_with_greatest());
+        self.sort = match self.sort {
+            Some((sorted, greatest_first)) if sorted == column => (greatest_first == first).then_some((column, !first)),
+            _ => Some((column, first)),
+        };
+        self.lines = self.table.lines(self.sort);
+    }
+
+    /// The number of the row that is drawn at `line`, if that is one.
+    fn row_at(&self, line: usize) -> Option<usize> {
+        match self.lines.get(line)? {
+            Line::Row(row) => Some(*row),
+            Line::Head(_) => None,
+        }
+    }
+
+    /// Whether each row has a box to tick.
+    fn has_boxes(&self) -> bool {
+        self.ticks.takes_many()
+    }
+
+    /// Where the row is drawn that is picked, where one can be.
+    fn picked_line(&self) -> Option<usize> {
+        let picked = *self.ticks.numbers().first().filter(|_| self.ticks.takes_one())?;
+        self.lines.iter().position(|line| *line == Line::Row(picked))
+    }
+
+    /// What stands in the head that is drawn at `line`, if that is one.
+    fn head_at(&self, line: usize) -> Option<&str> {
+        match self.lines.get(line)? {
+            Line::Row(_) => None,
+            Line::Head(head) => self.table.groups.get(*head).map(|(_, words)| words.as_str()),
+        }
+    }
+
+    /// Which of [`Grid::widths`] is drawn at `at`, and where a width is drawn: in Arabic the first is at the right.
+    fn turned(&self, at: usize) -> usize {
+        if i18n::is_rtl() {
+            self.widths.len().saturating_sub(at + 1)
+        } else {
+            at
+        }
+    }
+
+    /// Which of the table's columns is drawn at `at`. The boxes are none.
+    fn column_at(&self, at: usize) -> Option<usize> {
+        self.turned(at).checked_sub(usize::from(self.has_boxes()))
+    }
+
+    /// Whether the column at `ix` has numbers in it, which stand at its end.
+    fn has_numbers(&self, ix: usize) -> bool {
+        self.table.columns.get(ix).is_some_and(|column| column.kind.is_number())
+    }
+
+    /// Has the columns fill `room`, now that they are as wide as `now`: the first one with words takes what the others
+    /// leave. Where there is too little for all, none has more than half of it, so that others are in sight beside it. One
+    /// that the person made wider or narrower stays so.
+    fn fill(&mut self, now: &[Pixels], room: Pixels, rem: Pixels) {
+        // The kit has 12 pixels after the last column, where the bar is that a table scrolls by.
+        let inside = room - px(12.);
+        let is_theirs: Vec<bool> = now.iter().zip(&self.made).map(|(now, made)| now != made).collect();
+        let each = now.iter().zip(&self.needs).zip(&is_theirs);
+        let mut widths: Vec<Pixels> = each
+            .map(|((now, needed), is_theirs)| if *is_theirs { *now } else { *needed })
+            .collect();
+        if sum(&widths) > inside {
+            let most = (inside * 0.5).max(rem * LEAST_HALF);
+            for (width, _) in widths.iter_mut().zip(&is_theirs).filter(|(_, is_theirs)| !**is_theirs) {
+                *width = (*width).min(most);
+            }
+        }
+        let with_words = |column: &page::Column| column.kind == Kind::Text;
+        let first = self.table.columns.iter().position(with_words).unwrap_or_default();
+        let first = first + usize::from(self.has_boxes());
+        let left = (inside - sum(&widths)).max(Pixels::ZERO);
+        if is_theirs.get(first) == Some(&false) {
+            widths[first] += left;
+        }
+        for ((made, width), _) in self
+            .made
+            .iter_mut()
+            .zip(&widths)
+            .zip(&is_theirs)
+            .filter(|(_, theirs)| !**theirs)
+        {
+            *made = *width;
+        }
+        (self.widths, self.room) = (widths, Some(room));
+    }
+
+    /// The value that is drawn there.
+    fn value(&self, line: usize, at: usize) -> Option<&Value> {
+        self.table.rows.get(self.row_at(line)?)?.get(self.column_at(at)?)
+    }
+
+    /// Ticks the row of the number `row`, or takes that away.
+    fn tick(&mut self, row: usize) {
+        self.is_ticked |= self.ticks.turn(row);
+    }
+
+    /// Ticks all rows, or none.
+    fn tick_all(&mut self, is_ticked: bool) {
+        self.is_ticked |= self.ticks.turn_all(self.table.rows.len(), is_ticked);
+    }
+
+    /// The box of the row that is drawn at `line`.
+    fn tick_of(&self, line: usize, cx: &mut Context<TableState<Self>>) -> Option<Checkbox> {
+        let number = self.row_at(line)?;
+        let first = self
+            .table
+            .rows
+            .get(number)?
+            .first()
+            .map(Value::words)
+            .unwrap_or_default();
+        let checkbox = Checkbox::new(("plugin-tick", number))
+            .checked(self.ticks.has(number))
+            // The space bar does it, once the row is selected: a table is one stop for the keyboard.
+            .tab_stop(false)
+            .accessibility_label(first)
+            .on_click(cx.listener(move |grid, _: &bool, _, cx| {
+                grid.delegate_mut().tick(number);
+                cx.notify();
+            }));
+        Some(checkbox)
+    }
+}
+
+fn sum(widths: &[Pixels]) -> Pixels {
+    widths.iter().copied().sum()
+}
+
+/// How wide the boxes and each column have to be: a column as wide as the widest of the values that are looked at and as
+/// its name with the arrow after it, between 3 and 20 rems. Nothing is measured for it, since a table is laid out before
+/// it has a window.
+fn needs_of(table: &page::Table, rem: Pixels) -> Vec<Pixels> {
+    let ticks = Ticks::new(&table.does).takes_many().then_some(rem * 2.25);
+    let columns = table.columns.iter().enumerate().map(|(at, column)| {
+        let values = table.rows.iter().take(LOOKED_AT).filter_map(|row| row.get(at));
+        let widest = values.map(|value| {
+            // A pill has room at its ends, and a file its sign.
+            let more = if matches!(value, Value::Chip(..) | Value::File { .. }) {
+                3
+            } else {
+                0
+            };
+            letters(&value.words(), MOST_LETTERS) + more
+        });
+        let widest = widest.max();
+        // A letter of a cell is 0.42 rem wide.
+        let cell = nearest_f32(widest.unwrap_or_default()) * 0.42 + 1.25;
+        let name = name_rems(&column.title, MOST_LETTERS) + 2.5;
+        rem * cell.max(name).clamp(3., 20.)
+    });
+    ticks.into_iter().chain(columns).collect()
+}
+
+impl TableDelegate for Grid {
+    fn columns_count(&self, _: &App) -> usize {
+        self.widths.len()
+    }
+
+    fn rows_count(&self, _: &App) -> usize {
+        self.lines.len()
+    }
+
+    fn column(&self, at: usize, _: &App) -> Column {
+        let width = self.widths.get(self.turned(at)).copied().unwrap_or_default();
+        let Some((ix, column)) = self
+            .column_at(at)
+            .and_then(|ix| Some((ix, self.table.columns.get(ix)?)))
+        else {
+            return Column::new("ticks", "").width(width).movable(false).resizable(false);
+        };
+        Column::new(format!("column-{ix}"), column.title.clone())
+            .width(width)
+            .movable(false)
+    }
+
+    /// The whole of a column's head sorts by it, as in a list of files. The kit has a small button there for that.
+    fn render_th(&mut self, at: usize, _: &mut Window, cx: &mut Context<TableState<Self>>) -> impl IntoElement {
+        let Some((ix, column)) = self
+            .column_at(at)
+            .and_then(|ix| Some((ix, self.table.columns.get(ix)?)))
+        else {
+            let rows = self.table.rows.len();
+            let all = (rows > 0).then(|| {
+                Checkbox::new("plugin-tick-all")
+                    .checked(self.ticks.numbers().len() == rows)
+                    .accessibility_label(t!("All rows"))
+                    .on_click(cx.listener(|grid, is_ticked: &bool, _, cx| {
+                        grid.delegate_mut().tick_all(*is_ticked);
+                        cx.notify();
+                    }))
+            });
+            return row_start().size_full().children(all).into_any_element();
+        };
+        let sorted = self.sort.filter(|&(sorted, _)| sorted == ix);
+        let way = sorted.map(|(_, greatest_first)| {
+            if greatest_first {
+                (IconName::ChevronDown, t!("Descending"))
+            } else {
+                (IconName::ChevronUp, t!("Ascending"))
+            }
+        });
+        row_start()
+            .id(("plugin-sort", ix))
+            .role(Role::Button)
+            .aria_label(t!("Sort by {name}", name = column.title.to_lowercase()))
+            .when_some(way.clone(), |head, (_, way)| head.aria_description(way))
+            .test_support()
+            .size_full()
+            .min_w_0()
+            .gap(space(1.))
+            .when(self.has_numbers(ix), |head| head.justify_end().text_end())
+            .cursor_pointer()
+            .font_weight(FontWeight::SEMIBOLD)
+            .on_click(cx.listener(move |grid, _, _, cx| {
+                grid.delegate_mut().sort_by(ix);
+                // The row that was selected is elsewhere now.
+                select_picked(grid, cx);
+                cx.notify();
+            }))
+            .child(one_line("name", isolate(column.title.clone())))
+            .children(way.map(|(arrow, _)| icon(arrow).size_3p5().flex_none()))
+            .into_any_element()
+    }
+
+    /// The item's menu isn't for them.
+    fn has_context_menu(&self, _: &App) -> bool {
+        false
+    }
+
+    /// A head stands over the cells of its line, which are empty.
+    fn render_tr(&mut self, line: usize, _: &mut Window, cx: &mut Context<TableState<Self>>) -> Stateful<Div> {
+        let around = div().id(("row", line));
+        let Some(words) = self.head_at(line).map(|words| SharedString::from(words.to_owned())) else {
+            return around;
+        };
+        let t = theme::tokens(cx);
+        around.relative().bg(t.muted).child(
+            row_start()
+                .absolute()
+                .inset_0()
+                .px(space(2.))
+                .text_size(theme::size::XS)
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(div().min_w_0().child(one_line("head", isolate(words)))),
+        )
+    }
+
+    fn row_label(&self, line: usize, cx: &App) -> Option<SharedString> {
+        if let Some(words) = self.head_at(line) {
+            return Some(words.to_owned().into());
+        }
+        let cells = (0..self.widths.len()).filter_map(|at| self.cell_label(line, at, cx));
+        let cells: Vec<_> = cells.filter(|words| !words.is_empty()).collect();
+        (!cells.is_empty()).then(|| i18n::join(&cells, i18n::Separator::Comma).into())
+    }
+
+    fn render_td(
+        &mut self,
+        row: usize,
+        at: usize,
+        _: &mut Window,
+        cx: &mut Context<TableState<Self>>,
+    ) -> impl IntoElement {
+        let Some(column) = self.column_at(at) else {
+            // A second press on it isn't one on the row.
+            return row_start()
+                .size_full()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .children(self.tick_of(row, cx))
+                .into_any_element();
+        };
+        let muted = theme::tokens(cx).muted_foreground;
+        let sign = match self.value(row, at) {
+            Some(Value::YesNo(true)) => icon(IconName::Check).size_3p5(),
+            Some(Value::YesNo(false)) => icon(IconName::Minus).size_3p5().text_color(muted),
+            Some(value @ (Value::Chip(..) | Value::File { .. })) => {
+                let value = on_a_line(value, theme::tokens(cx), cx);
+                return row_start()
+                    .size_full()
+                    .min_w_0()
+                    .text_size(theme::size::XS)
+                    .child(value)
+                    .into_any_element();
+            }
+            value => {
+                let words = value.map(Value::words).unwrap_or_default();
+                let text = div().w_full().min_w_0().child(one_line("text", isolate(words)));
+                let text = if self.has_numbers(column) {
+                    text.text_end()
+                } else {
+                    text.text_start()
+                };
+                // As a file's name stands beside it.
+                return row_start()
+                    .size_full()
+                    .min_w_0()
+                    .text_size(theme::size::XS)
+                    .child(text)
+                    .into_any_element();
+            }
+        };
+        row_start().size_full().child(sign).into_any_element()
+    }
+
+    fn cell_label(&self, row: usize, at: usize, _: &App) -> Option<SharedString> {
+        if self.column_at(at).is_none() {
+            let number = self.row_at(row)?;
+            return self.ticks.has(number).then(|| t!("Ticked"));
+        }
+        self.value(row, at).map(|value| value.words().into())
+    }
+
+    fn render_empty(&mut self, _: &mut Window, cx: &mut Context<TableState<Self>>) -> impl IntoElement {
+        let why = t!("No rows");
+        row_start()
+            .id("plugin-no-rows")
+            .role(Role::Status)
+            .aria_label(why.clone())
+            .test_support()
+            .size_full()
+            .justify_center()
+            .text_size(theme::size::XS)
+            .text_color(theme::tokens(cx).muted_foreground)
+            .child(why)
+    }
+}

@@ -2,9 +2,9 @@
 //! `%TEMP%\Glint\archives` (a portable copy's is in its own, which goes as it quits: `clear`):
 //!
 //! - `s<pid>-<n>`: this run's copies, for previews, thumbnails, opening a file, archives inside archives, and copies to
-//!   the other pane on their way through Windows' file engine. A lock file in it, held open while the app runs, keeps
-//!   another running Glint from deleting it. It goes when the app closes; whatever was still open elsewhere then goes
-//!   the next time it starts.
+//!   the other pane on their way through Windows' file engine, and what plugins need for a while. A lock file in it, held
+//!   open while the app runs, keeps another running Glint from deleting it. It goes when the app closes; whatever was
+//!   still open elsewhere then goes the next time it starts.
 //! - `out\<time>-<n>`: copies put on the clipboard or dragged out, which another app reads after Glint has handed them
 //!   over. They go once they're no longer on the clipboard: the next time Glint starts, or an hour after they were
 //!   made, when the next one is. If the clipboard can't be read then, they stay until the next time.
@@ -106,6 +106,8 @@ pub(crate) enum Extraction {
     Open,
     /// An archive inside an archive.
     Nested,
+    /// Whatever a plugin needs a folder for while it does something: this is no extraction at all.
+    Plugin,
 }
 
 impl Extraction {
@@ -115,6 +117,7 @@ impl Extraction {
             Self::Copy => "copy",
             Self::Open => "open",
             Self::Nested => "nested",
+            Self::Plugin => "plugin",
         }
     }
 }

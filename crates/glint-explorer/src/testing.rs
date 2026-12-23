@@ -11,6 +11,7 @@ use glint_model::aware::{Clip, Part};
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::marks::Marks;
 use glint_model::paths::{base_name, into_text};
+use glint_model::plugins::page::Page;
 use glint_model::store::{Backdrop, RemoteConnection};
 use glint_win::shell::drag::DropEffect as Effects;
 use glint_win::window::Point;
@@ -40,6 +41,17 @@ pub fn read_of(text: &str) -> glint_core::fsx::TextPreview {
         encoding: None,
         guessed: false,
     }
+}
+
+/// The page of a plugin that `json` is, with `bytes` for its pictures.
+///
+/// # Panics
+///
+/// When it isn't one.
+#[must_use]
+pub fn page_of(json: &str, bytes: &[u8]) -> Page {
+    let json = serde_json::from_str(json).unwrap_or_else(|error| panic!("{error}: {json}"));
+    Page::read(json, bytes.into()).unwrap_or_else(|wrong| panic!("{wrong}"))
 }
 
 /// The listing's entry for the file at `path`, of which nothing more is known.

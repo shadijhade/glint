@@ -10,6 +10,7 @@ use crate::explorer::{JobKind, QuarterTurn};
 pub use glint_model::archives::CompressFormat;
 use glint_model::custom::Target;
 use glint_model::location::Location;
+use gpui_kit::SharedString;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -167,10 +168,11 @@ pub enum MenuEvent {
     ChooseSendTo { paths: Vec<PathBuf>, kind: JobKind },
     /// A command the person added to the menus, by its id in Settings. The rows of one menu share what they run on.
     CustomCommand { id: String, targets: Arc<[Target]> },
-    /// The command called `label` of the plugin in the folder called `plugin`.
+    /// The command called `label` of the plugin in the folder called `plugin`, whose row says `title`.
     PluginCommand {
         plugin: String,
         label: String,
+        title: SharedString,
         targets: Arc<[Target]>,
     },
 }

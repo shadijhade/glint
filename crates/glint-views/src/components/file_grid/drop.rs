@@ -60,7 +60,7 @@ impl FileGrid {
             Some(path) => (path.to_path_buf(), DropOver::Tile(path.to_path_buf())),
             // Nothing can be dropped into an archive (it is read-only), into a folder Windows keeps closed, or
             // into This PC, a search's results, the Gallery or Recent, which are no folder.
-            None if !tab.is_this_pc()
+            None if !tab.location.is_page()
                 && tab.find.is_none()
                 && tab.archive().is_none()
                 && !tab.is_closed()

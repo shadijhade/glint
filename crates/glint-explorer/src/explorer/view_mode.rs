@@ -86,7 +86,7 @@ impl Explorer {
         let mut usual = was;
         // Results keep to themselves what is chosen for them.
         if !per_folder || tab.find.is_none() {
-            let kept = per_folder && view != ViewMode::Columns && !tab.location.is_this_pc();
+            let kept = per_folder && view != ViewMode::Columns && !tab.location.is_page();
             if kept && self.memory.folder_view(&tab.location).and_then(|own| own.view) != Some(view) {
                 self.memory.set_folder_view(
                     &tab.location,

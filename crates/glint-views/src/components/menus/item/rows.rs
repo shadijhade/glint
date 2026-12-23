@@ -326,6 +326,7 @@ impl Facts<'_> {
         let MenuData {
             custom: added,
             plugins: found,
+            around,
             ..
         } = &self.c.data;
         if (added.is_empty() && found.is_empty()) || !self.targets.iter().all(on_disk) {
@@ -335,7 +336,11 @@ impl Facts<'_> {
         let items = LazyCell::new(|| custom::items(self.targets));
         let targets = || Arc::clone(&items);
         let mut rows = custom::rows(added, menu, targets);
-        rows.extend(plugins::rows(found, plugins::in_menu_of(menu, self.targets), targets));
+        rows.extend(plugins::rows(
+            found,
+            plugins::in_menu_of(menu, self.targets, around),
+            targets,
+        ));
         // A line with nothing to set apart would stay over a heading.
         if !rows.is_empty() {
             m.push(Some(separator()));

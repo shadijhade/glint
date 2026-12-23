@@ -48,6 +48,10 @@ impl Workspace {
         };
         let view: AnyElement = match shown_in(pane, cx) {
             Some(Shown::ThisPc) => views.this_pc.clone().into_any_element(),
+            Some(Shown::Plugin) => {
+                let plugin_tab = self.plugin_pages.read(cx).in_pane(pane, cx).cloned();
+                div().size_full().children(plugin_tab).into_any_element()
+            }
             Some(Shown::DiskUsage) => views.usage.clone().into_any_element(),
             Some(Shown::TimeMachine) => views.time_machine.clone().into_any_element(),
             Some(Shown::Columns) => views.columns.clone().into_any_element(),

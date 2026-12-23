@@ -588,7 +588,7 @@ impl DiskUsage {
     fn drop_target(&self, dragged: &[PathBuf], cx: &App) -> Option<PathBuf> {
         let explorer = self.explorer.read(cx);
         let tab = explorer.pane_tab(self.pane)?;
-        if tab.is_this_pc() || tab.find.is_some() || tab.archive().is_some() || tab.is_closed() {
+        if tab.location.is_page() || tab.find.is_some() || tab.archive().is_some() || tab.is_closed() {
             return None;
         }
         let dest = tab.location.to_path_buf();

@@ -3,13 +3,15 @@
 
 use super::layout::Dates;
 use super::name_line::name_line;
-use super::{FileList, Frame, InsideInfo, NameClick, Track};
+use super::{Added, FileList, Frame, InsideInfo, NameClick, Track};
 use crate::components::file_grid::thumbnail::thumbnail_square;
 use crate::components::menus::{on_disk, tooltip_under};
 use crate::components::row_facts::{Media, MediaCells, media_cells};
 use crate::dialogs::tags::{label_color, tag_color, tag_dots};
 use crate::explorer::{HitLine, Line};
+use crate::kit::label_and_value;
 use crate::kit::prelude::*;
+use crate::plugins::draw::{sign, sign_words};
 use crate::theme::{self, Region, Tailwind, Tokens, region};
 use crate::{i18n, t};
 use glint_model::columns::ColumnId;
@@ -20,6 +22,7 @@ use glint_model::groups::GroupHeader;
 use glint_model::marks::{Label, Marks, comment_brief, shown};
 use glint_model::num::{nearest_f32, nearest_f64, saturating_u32};
 use glint_model::paths::{into_text, parent_path};
+use glint_model::plugins::value::Value;
 use glint_model::style;
 use gpui_kit::{HighlightStyle, StyledText};
 use std::collections::HashMap;
@@ -34,7 +37,9 @@ use marks::{RowMarks, comment_cell, label_cell, note_mark, tags_cell};
 #[cfg(test)]
 pub(super) use marks::{chips_fit, first_line};
 pub(super) use marks::{describe_marked, row_marks};
-use values::{date_cell, group_header, header_count, hit_parts, said_cell, size_cell, taken_cell, text_cell};
+use values::{
+    added_cell, date_cell, group_header, header_count, hit_parts, said_cell, size_cell, taken_cell, text_cell,
+};
 
 /// The height of a line, 2 rem (32 px at the usual size): a 30 px highlight with a pixel of air above and below, so rows
 /// selected together read as rows, not as one slab. A line that is a card is higher, by the gap to the next.
@@ -437,7 +442,7 @@ impl FileList {
                 ))
             })
             .child(name_cell);
-        let fill = track_cells(fill, &row, &read, &text);
+        let fill = track_cells(fill, &row, &read, &text, cx);
         let fill = Self::lego_badge(fill, &row, cx);
         let fill = row_state(fill, &row, cx);
         let fill =
@@ -482,13 +487,7 @@ impl FileList {
             .role(Role::ListBoxOption)
             .aria_label(entry.name.clone())
             .when(frame.a11y_active, |line| {
-                line.aria_description(describe_marked(
-                    entry,
-                    &text.size_text,
-                    &format_date_shared(entry.modified, frame.now, i18n::language()),
-                    &read.media,
-                    read.marked.as_ref(),
-                ))
+                line.aria_description(described(row, read, text))
             })
             .aria_selected(selected)
             .aria_position_in_set(i + 1)
@@ -570,10 +569,16 @@ impl FileList {
         } else {
             media_cells(entry, facts.media_of(&frame.facts_key, entry))
         };
+        let columns = self.columns.read(cx);
+        let value = |added: &Added| {
+            let value = columns.value(&frame.facts_key, added.of, &entry.path);
+            value.cloned().unwrap_or(Value::Nothing)
+        };
         RowRead {
             marked,
             tag_dots,
             media,
+            added: frame.added.iter().map(value).collect(),
         }
     }
 
@@ -644,6 +649,11 @@ impl FileList {
                 cx,
             ));
         }
+        let signs = frame.signs.on(&entry.name).into_iter().enumerate();
+        name_cell = name_cell.children(signs.map(|(nth, mark)| {
+            let id = SharedString::from(format!("file-list-sign-{i}-{nth}"));
+            sign(id.into(), mark, rems(0.625), t)
+        }));
         if let Some(dots) = read.tag_dots.take() {
             name_cell = name_cell.child(dots);
         }
@@ -770,6 +780,8 @@ struct RowRead {
     marked: Option<RowMarks>,
     tag_dots: Option<AnyElement>,
     media: MediaCells,
+    /// What each of the frame's columns of plugins has for it.
+    added: Vec<Value>,
 }
 
 /// The words a row's cells say.
@@ -819,10 +831,29 @@ fn status_marks(mut name_cell: Stateful<Div>, row: &RowCtx) -> Stateful<Div> {
     name_cell
 }
 
+/// What a row says besides its name, for a screen reader.
+fn described(row: &RowCtx, read: &RowRead, text: &RowText) -> SharedString {
+    let RowCtx { frame, entry, .. } = *row;
+    let date = format_date_shared(entry.modified, frame.now, i18n::language());
+    let own = describe_marked(entry, &text.size_text, &date, &read.media, read.marked.as_ref());
+    let signs = frame.signs.on(&entry.name);
+    if frame.added.is_empty() && signs.is_empty() {
+        return own;
+    }
+    let added = frame.added.iter().zip(&read.added);
+    let added = added
+        .filter(|(_, value)| !value.is_nothing())
+        .map(|(added, value)| label_and_value(&added.name, &value.words()));
+    let signs = signs.into_iter().map(sign_words);
+    let parts: Vec<SharedString> = std::iter::once(own).chain(signs).chain(added).collect();
+    i18n::join(&parts, i18n::Separator::Comma).into()
+}
+
 /// A cell for every column the list is wide enough for, after the name's.
-fn track_cells(mut fill: Stateful<Div>, row: &RowCtx, read: &RowRead, text: &RowText) -> Stateful<Div> {
+fn track_cells(mut fill: Stateful<Div>, row: &RowCtx, read: &RowRead, text: &RowText, cx: &App) -> Stateful<Div> {
     let RowCtx { frame, entry, i, t, .. } = *row;
     let (media, marked) = (&read.media, read.marked.as_ref());
+    let mut added = frame.added.iter().zip(&read.added);
     for track in &frame.tracks {
         fill = match *track {
             Track::Name => fill,
@@ -873,6 +904,11 @@ fn track_cells(mut fill: Stateful<Div>, row: &RowCtx, read: &RowRead, text: &Row
                 // `box_px` is 1.25 rem: the text size's rem, for the chips' estimated widths.
                 ColumnId::Tags => tags_cell(i, width, marked, frame.box_px / 1.25, t),
                 ColumnId::Comment => comment_cell(i, width, marked, t),
+                // They come in the order of the tracks.
+                ColumnId::Plugin(_) => match added.next() {
+                    Some((added, value)) => added_cell(i, width, (added, value), frame.now, t, cx),
+                    None => text_cell(width, String::new(), false, t),
+                },
             }),
         };
     }

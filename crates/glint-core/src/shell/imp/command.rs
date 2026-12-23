@@ -53,7 +53,7 @@ pub(crate) fn run_custom_command(
 /// The program `name` is at a prompt: the one at that path, or for a name alone the first in `path`, the folders on the
 /// PATH. Either can leave its extension out, as `code` does for VS Code's `code.cmd`. A path that isn't whole names
 /// none: it would be looked for wherever Glint was started.
-fn find_program(name: &str, path: &[PathBuf]) -> Option<PathBuf> {
+pub(crate) fn find_program(name: &str, path: &[PathBuf]) -> Option<PathBuf> {
     // Command Prompt takes a `/` in its own path for the start of a switch.
     let name = name.replace('/', r"\");
     let written = Path::new(&name);

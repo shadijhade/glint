@@ -11,10 +11,13 @@ use crate::core_bridge::CallError;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{FileOp, NavOptions, ViewMode};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent, DropPlace};
+use crate::plugins::fake::{fake, fake_with_marks};
+use crate::plugins::look_again;
 use crate::testing::{Scratch, under};
 use crate::{drops, testing};
 use glint_model::location::Location;
 use glint_model::paths::into_text;
+use glint_model::plugins::OfPlugin;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{InputEvent as _, TestAppContext, VisualTestContext};
 use std::cell::{Cell, RefCell};
@@ -323,6 +326,73 @@ fn the_header_names_the_sorts_and_a_click_sorts_by_it(cx: &mut TestAppContext) {
     env.visual
         .update(|window, cx| window.click(("file-grid-sort", 7usize), cx));
     assert_eq!(sort(&env).map(|s| s.desc), Some(false));
+}
+
+/// A mark lies on the picture, under the word that says how the item differs from the other pane's.
+#[gpui_kit::test]
+fn a_plugins_mark_lies_on_its_items_picture(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(0), plain());
+    let plugins = env.visual.update(|_, cx| fake_with_marks(cx));
+    env.visual.run_until_parked();
+    plugins.marks_items(&[
+        ("a.jpg", "new", Some("No commit has it yet")),
+        ("docs", "3", Some("2 staged\n1 new")),
+    ]);
+    env.visual.run_until_parked();
+    env.frame();
+    assert_eq!(
+        env.tile_names()[..2],
+        ["docs, 2 staged, 1 new", "a.jpg, No commit has it yet"]
+    );
+    for is_rtl in [false, true] {
+        testing::set_rtl(is_rtl);
+        env.explorer.update(&mut env.visual, |_, cx| cx.notify());
+        env.frame();
+        let (picture, sign) = env.visual.update(|window, _| {
+            let sign = window.find("file-grid-sign-1-0").bounds();
+            (window.find(("file-grid-picture", 1_usize)).bounds(), sign)
+        });
+        assert!(sign.bottom() < picture.center().y, "at the top");
+        assert_eq!(sign.center().x < picture.center().x, is_rtl, "at the end of the line");
+    }
+    testing::set_rtl(false);
+}
+
+/// The list can be sorted by a column that a plugin adds, and its folder keeps that sort in the tiles.
+#[gpui_kit::test]
+fn the_header_has_the_plugins_column_that_the_tiles_are_sorted_by(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(0), plain());
+    let plugins = fake(&[(
+        "git",
+        r#"{"name": "Git", "main": "main.js", "columns": [{"label": "Commits", "call": "commits", "kind": "number"}]}"#,
+    )]);
+    env.visual.update(|_, cx| plugins.install(cx));
+    env.visual.run_until_parked();
+    env.frame();
+    assert_eq!(testing::role_of(&mut env.visual, "Commits"), None);
+    let commits = OfPlugin::new("git", "Commits").expect("neither is empty");
+    let sort = |env: &mut Env, desc| {
+        let key = SortKey::Plugin(commits);
+        env.explorer
+            .update(&mut env.visual, |e, cx| e.set_sort(Sort { key, desc }, cx));
+        env.frame();
+    };
+    sort(&mut env, true);
+    assert_eq!(testing::role_of(&mut env.visual, "Commits"), Some(Role::Button));
+    env.visual
+        .update(|window, cx| window.click(("file-grid-sort", 8usize), cx));
+    let order = env
+        .explorer
+        .read_with(&env.visual, |e, _| e.pane_tab(0).map(|t| (t.sort.key, t.sort.desc)));
+    assert_eq!(order, Some((SortKey::Plugin(commits), false)));
+    // It can't be sorted by what isn't there any more.
+    plugins.loses("git");
+    env.visual.update(|_, cx| look_again(cx));
+    env.visual.run_until_parked();
+    sort(&mut env, true);
+    assert_eq!(testing::role_of(&mut env.visual, "Commits"), None);
 }
 
 /// A folder's own sort (each folder keeps its view, as Settings has it by default) puts the tiles in its order as it

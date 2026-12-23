@@ -1,0 +1,238 @@
+//! A file as a plugin shows it, over plugins whose code is the test's own.
+
+use super::*;
+use crate::persistence;
+use crate::plugins::fake::{Code, Fake as Plugins, fake as plugins, lock};
+use crate::plugins::making::fake::fake as maker;
+use crate::plugins::reads_svgs;
+use crate::plugins::settles::SETTLES;
+use glint_core::plugins::{Event as Says, Stopped};
+use glint_kit::testing::passes_on;
+use glint_model::plugins::wire::Spot;
+use glint_model::plugins::{Agreed, Plugin};
+use glint_model::store::AppState;
+use std::collections::BTreeMap;
+use std::sync::atomic::Ordering;
+
+/// "data" shows the rows of three types, which it has to read, and "sums" the columns of a table.
+const DATA: &str = r#"{"name": "Data", "main": "main.js", "may": [{"read": "chosen", "why": "To show it"}],
+    "previews": [{"label": "Rows", "call": "rows", "types": ["parquet", "zzqq", "csv"]}]}"#;
+const SUMS: &str = r#"{"name": "Sums", "main": "main.js",
+    "previews": [{"label": "Columns", "call": "columns", "types": ["csv"]}]}"#;
+
+const WORDS: &str = r#"{"text": "Three rows"}"#;
+
+/// The preview over these plugins, of which the person agreed to "data" if `is_agreed`.
+fn env_with(cx: &mut TestAppContext, is_agreed: bool) -> (Env, Arc<Plugins>) {
+    let mut env = setup(cx);
+    let there = plugins(&[("data", DATA), ("sums", SUMS)]);
+    env.visual.update(|window, cx| {
+        window.activate_window();
+        let data = Plugin::read("data", DATA).expect("a manifest without a fault");
+        let agreed = is_agreed.then(|| (data.id.clone(), Agreed::to(&data.may, None)));
+        let app = AppState {
+            allowed_plugins: BTreeMap::from_iter(agreed),
+            ..AppState::default()
+        };
+        persistence::init_with(cx, app);
+        reads_svgs(cx);
+        there.install(cx);
+        // The item that is shown was looked at before there were any.
+        let explorer = explorer::explorer(cx);
+        explorer.update(cx, |explorer, cx| explorer.select_only(None, cx));
+    });
+    env.settle();
+    (env, there)
+}
+
+/// The views on offer, with a star at the one shown.
+fn views(env: &mut Env) -> String {
+    let view = |env: &mut Env, n: usize| {
+        let id = SharedString::from(format!("preview-views-{n}"));
+        testing::has_id(&mut env.visual, id.clone()).then(|| {
+            let view = testing::by_id(&mut env.visual, id);
+            let star = if view.checked() == Some(true) { "*" } else { "" };
+            format!("{}{star}", view.label().unwrap_or_default())
+        })
+    };
+    let views: Vec<String> = (0..).map_while(|n| view(env, n)).collect();
+    views.join(", ")
+}
+
+/// Selects the file called `name`, and has the code that shows it begin.
+fn begins(env: &mut Env, plugins: &Arc<Plugins>, name: &str) -> Arc<Code> {
+    let path = env.path(name);
+    let before = lock(&plugins.codes).len();
+    env.explorer.update(&mut env.visual, |explorer, cx| {
+        explorer.select_only(Some(Path::new(&path)), cx);
+    });
+    env.until("the plugin's code begins", |_| lock(&plugins.codes).len() > before);
+    let code = plugins.code();
+    assert_eq!(code.targets[0].path, Path::new(&path));
+    code
+}
+
+#[gpui_kit::test]
+fn a_plugin_shows_a_file_that_glint_has_no_preview_of(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, plugins) = env_with(cx, true);
+    let code = begins(&mut env, &plugins, "rows.parquet");
+    env.until("something says that it takes a while", |env| {
+        env.has_id("preview-waiting")
+    });
+    code.shows(WORDS, &mut env.visual);
+    env.settle();
+    assert!(env.has_id("plugin-page") && !env.has_id("preview-waiting"));
+    assert_eq!(views(&mut env), "Rows*, File, Hex");
+    // The way to what Windows has for it, which is kept for other files too, and back.
+    env.click("preview-views-1");
+    assert_eq!(env.body(), Some(Body::Shell));
+    assert!(code.is_over(), "nobody looks at it any more");
+    env.select("blob.zzqq");
+    assert_eq!(env.body(), Some(Body::Text));
+    env.click("preview-views-0");
+    env.until("its code runs again", |_| lock(&plugins.codes).len() == 2);
+}
+
+#[gpui_kit::test]
+fn a_view_of_a_plugin_stands_behind_those_of_glint(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, plugins) = env_with(cx, true);
+    env.select("table.csv");
+    assert_eq!(env.body(), Some(Body::Table));
+    assert_eq!(views(&mut env), "Table*, Text, Hex, Rows, Columns");
+    assert!(lock(&plugins.codes).is_empty());
+    env.click("preview-views-3");
+    env.until("its code runs", |_| !lock(&plugins.codes).is_empty());
+    plugins.code().shows(WORDS, &mut env.visual);
+    env.settle();
+    assert_eq!(views(&mut env), "Table, Text, Hex, Rows*, Columns");
+}
+
+/// Glint downloads nothing before somebody says yes to it.
+#[gpui_kit::test]
+fn without_what_runs_it_a_plugin_offers_to_download_that(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, plugins) = env_with(cx, true);
+    plugins.has_engine.store(false, Ordering::Relaxed);
+    env.visual.update(|_, cx| crate::plugins::look_again(cx));
+    env.select("rows.parquet");
+    assert_eq!(env.body(), Some(Body::Shell), "it doesn't come first");
+    env.click("preview-views-2");
+    env.settle();
+    assert!(env.has("The plugin “Data” needs Deno, which runs its code."));
+    env.click("preview-plugin-allow");
+    env.visual.executor().advance_clock(SETTLES);
+    env.click("plugin-allow");
+    assert!(plugins.engine_ends(Ok(())));
+    env.until("its code runs", |_| !lock(&plugins.codes).is_empty());
+}
+
+/// The file is shown by the new code, and what there was stays until then.
+#[gpui_kit::test]
+fn who_makes_a_plugin_sees_what_a_change_comes_to(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, plugins) = env_with(cx, true);
+    let maker = env.visual.update(|_, cx| maker("data", DATA, cx));
+    let before = begins(&mut env, &plugins, "rows.parquet");
+    before.shows(WORDS, &mut env.visual);
+    env.settle();
+    maker.saves("data", &mut env.visual);
+    assert!(before.is_over() && env.has_id("plugin-page"));
+    let spot = Spot {
+        file: "main.ts".into(),
+        line: 4,
+        column: 1,
+    };
+    let broken = Stopped::BrokenAt(spot.clone(), "rows is not defined".into());
+    plugins.code().says(Says::Over(Err(broken)), &mut env.visual);
+    env.settle();
+    assert!(env.has("Three rows"), "it is still there to look at");
+    env.click("plugin-edit");
+    assert_eq!(maker.edited(), [("data".to_owned(), Some(spot))]);
+    maker.saves("data", &mut env.visual);
+    plugins.code().shows(r#"{"text": "Four rows"}"#, &mut env.visual);
+    env.settle();
+    assert!(env.has("Four rows") && !env.has("Three rows") && !env.has_id("plugin-edit"));
+    assert_eq!(lock(&plugins.codes).len(), 3);
+}
+
+/// Nobody who goes through a folder is asked anything, and nothing runs that they didn't agree to.
+#[gpui_kit::test]
+fn a_plugin_nobody_agreed_to_asks_with_a_card(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, plugins) = env_with(cx, false);
+    env.select("rows.parquet");
+    assert_eq!(env.body(), Some(Body::Shell));
+    assert_eq!(plugins.asked(), []);
+    env.click("preview-views-2");
+    env.settle();
+    assert!(env.has("The plugin “Data” shows this file once you allow it."));
+    assert_eq!(env.element("Allow…").role(), Some(Role::Button));
+    assert!(!env.dialog_open());
+    env.click("preview-plugin-allow");
+    assert!(env.has_id("plugin-question"));
+    let allow = |env: &mut Env| {
+        testing::by_id(&mut env.visual, "plugin-allow")
+            .label()
+            .map(str::to_owned)
+    };
+    assert_eq!(allow(&mut env).as_deref(), Some("Allow"), "nothing waits to run");
+    let settles = |env: &mut Env| {
+        testing::frames(&mut env.visual);
+        env.executor.advance_clock(SETTLES);
+    };
+    settles(&mut env);
+    env.press("escape");
+    assert!(!env.dialog_open() && env.has_id("preview-plugin-asks"));
+    env.click("preview-plugin-allow");
+    settles(&mut env);
+    env.click("plugin-allow");
+    env.until("its code runs", |_| !lock(&plugins.codes).is_empty());
+    plugins.code().shows(WORDS, &mut env.visual);
+    env.settle();
+    assert!(env.has_id("plugin-page") && !env.dialog_open());
+}
+
+#[gpui_kit::test]
+fn what_went_wrong_is_said_and_can_be_tried_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, plugins) = env_with(cx, true);
+    let code = begins(&mut env, &plugins, "rows.parquet");
+    code.says(Says::Over(Err(Stopped::Said("It is damaged.".into()))), &mut env.visual);
+    env.settle();
+    assert!(env.has("Can't show this file · It is damaged."));
+    env.click("preview-try-again");
+    env.until("its code runs again", |_| lock(&plugins.codes).len() == 2);
+    plugins.code().says(Says::Over(Ok(())), &mut env.visual);
+    env.settle();
+    assert!(env.has("Can't show this file · There was nothing to show."));
+}
+
+/// The keys go to the page and to its rows, and Escape gives the keyboard back before the window hears of it.
+#[gpui_kit::test]
+fn the_keys_of_the_pane_reach_a_plugins_page(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, plugins) = env_with(cx, true);
+    let code = begins(&mut env, &plugins, "rows.parquet");
+    let rows: Vec<String> = (0..300).map(|n| format!(r#"["{n}"]"#)).collect();
+    let fields = r#"{"id": "f", "form": [{"id": "name", "label": "Called", "kind": "text"}]}"#;
+    let table = format!(
+        r#"{{"id": "t", "table": {{"columns": ["Name"], "rows": [{}]}}}}"#,
+        rows.join(",")
+    );
+    code.shows(&format!("[{fields}, {table}]"), &mut env.visual);
+    code.says(Says::Done, &mut env.visual);
+    env.settle();
+    let view = env.entry_view().expect("an item is shown");
+    let page = |env: &mut Env, page| view.update(&mut env.visual, |view, cx| view.page(page, cx));
+    assert!(!page(&mut env, Page::Up));
+    assert!(page(&mut env, Page::Down), "the rows go on");
+    assert!(page(&mut env, Page::Up));
+    let has_keyboard = |env: &mut Env| testing::element(&mut env.visual, "Called").and_then(|field| field.focused());
+    testing::click_label(&mut env.visual, "Called");
+    assert_eq!(has_keyboard(&mut env), Some(true));
+    assert!(!passes_on(&mut env.visual, "escape"));
+    assert_eq!(has_keyboard(&mut env), Some(false));
+    assert!(passes_on(&mut env.visual, "escape"), "nothing on the page needs it");
+}

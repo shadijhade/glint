@@ -108,6 +108,16 @@ pub fn small(file: impl Read + Seek) -> Result<Option<Vec<u8>>, Error> {
     Ok(Resources::read(&mut file)?.thumbnail)
 }
 
+/// How wide and high the document in `file` is, in pixels.
+///
+/// # Errors
+///
+/// When `file` can't be read or isn't such a document.
+pub fn size(mut file: impl Read) -> Result<(u32, u32), Error> {
+    let head = Head::read(&mut file)?;
+    Ok((head.width, head.height))
+}
+
 /// The next `N` bytes.
 ///
 /// # Errors

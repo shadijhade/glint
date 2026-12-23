@@ -123,7 +123,8 @@ pub fn drive_at<'a>(drives: &'a [Drive], location: &Location) -> Option<&'a Driv
 }
 
 /// "This PC", "Recycle Bin", a drive's name, or the folder's. The fixed names ("This PC", "Recycle Bin", "Recent",
-/// "Gallery") are in the interface's language; a folder's own name is as it is.
+/// "Gallery") are in the interface's language; a folder's own name is as it is, and a plugin's page is called what its
+/// `plugin.json` calls it.
 #[must_use]
 pub fn tab_name(location: &Location, drives: &[Drive]) -> String {
     match location {
@@ -131,6 +132,7 @@ pub fn tab_name(location: &Location, drives: &[Drive]) -> String {
         Location::Place(Place::RecycleBin) => return crate::t!("Recycle Bin").to_string(),
         Location::Place(Place::Recent) => return crate::t!("Recent").to_string(),
         Location::Place(Place::Gallery) => return crate::t!("Gallery").to_string(),
+        Location::Place(Place::Plugin(place)) => return place.label().to_string(),
         Location::Disk(_) | Location::Archive { .. } => {}
     }
     // The rules for shadow copies are text, and a root no drive has is named by its path.
@@ -196,8 +198,8 @@ pub enum Engine {
     Index,
     /// The Recycle Bin, Recent or the Gallery.
     Place,
-    /// This PC: no listing, the drives are shown.
-    ThisPc,
+    /// This PC or a plugin's page: no listing.
+    Page,
 }
 
 /// A folder Windows doesn't let this account open: its tab says why, and what can be done about it.
@@ -537,6 +539,8 @@ pub enum ExplorerEvent {
     SelectionChanged(TabId),
     /// A tab's sort, group, columns, view mode or tile size changed.
     ViewChanged(TabId),
+    /// The plugin's page in a tab is to begin anew (F5).
+    PageRefreshed(TabId),
     /// Quick Look is to open, or to close ([`Explorer::quick_look`](super::Explorer::quick_look)).
     QuickLookChanged,
     /// A folder read ahead has its listing ([`Explorer::peeks`](super::Explorer::peeks)): its row, tile or card

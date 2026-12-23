@@ -15,14 +15,18 @@ mod winget;
 pub use command_line::cli;
 pub(crate) use download::client;
 pub use download::install_tls_provider;
+pub(crate) use download::{client_builder, until_stopped};
 pub use installs::{Installs, Progress, Stage, tool_cancel_install, tool_install, tool_remove};
 pub use replace::sweep;
+pub(crate) use replace::sweep_in;
 pub use status::{ToolStatus, tools_status, version_of};
+pub(crate) use status::{older, recorded_version};
 
 use crate::archive;
 use crate::host::PathResolver;
 use crate::host::async_runtime::JoinError;
-use crate::{proc, said};
+use crate::proc::{self, Origin};
+use crate::said;
 use glint_model::english;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -33,7 +37,7 @@ use std::sync::OnceLock;
 /// the installer ([`cli`]). What winget, the HTTP client and Windows say goes in as they say it.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    /// No tool in [`TOOLS`] has this id.
+    /// No tool has this id.
     #[error("{}", said(english!("No tool is called {id}"), &[("id", .0.as_str())]))]
     Unknown(String),
     /// The tool isn't anywhere [`proc::locate`] looks.
@@ -204,6 +208,18 @@ pub struct Release {
     pub with: &'static [&'static str],
 }
 
+impl Tool {
+    /// Where the copy is that runs, and where it came from. Of [`ENGINE`] only the one counts that Glint downloaded, as
+    /// plugins are made with that version and tried in it.
+    pub(crate) fn located(&self) -> Option<(PathBuf, Origin)> {
+        if self.id != ENGINE.id {
+            return proc::locate(self.exe);
+        }
+        let program = folder_of(self.id)?.join(format!("{}.exe", self.exe));
+        program.is_file().then_some((program, Origin::Downloaded))
+    }
+}
+
 const fn release(version: &'static str, url: &'static str, sha256: &'static str, member: &'static str) -> Release {
     Release {
         version,
@@ -339,10 +355,29 @@ pub static TOOLS: &[Tool] = &[
     },
 ];
 
-/// The tool in [`TOOLS`] with this `id`. None when there is none.
+/// What runs the code of plugins (`plugins::engine`). It isn't one of [`TOOLS`], which are offered to everybody: it comes
+/// with the first plugin that has some, and is among them in Settings from then on.
+pub static ENGINE: Tool = Tool {
+    id: "deno",
+    name: "Deno",
+    exe: "deno",
+    package: "denoland.deno",
+    bundled: false,
+    winget: "",
+    release: release(
+        "2.9.10",
+        "https://github.com/denoland/deno/releases/download/v2.9.10/deno-x86_64-pc-windows-msvc.zip",
+        "a450f28de01bcad49005eb4a1963883e871c19a0a1f642292882e5d079f3482d",
+        "deno.exe",
+    ),
+    // For translators: what Glint uses a program for, under its name in Settings → Tools.
+    used_for: english!("Running the code of plugins"),
+};
+
+/// The tool with this `id`: one of [`TOOLS`], or [`ENGINE`]. None when there is none.
 #[must_use]
 pub fn get(id: &str) -> Option<&'static Tool> {
-    TOOLS.iter().find(|t| t.id == id)
+    TOOLS.iter().chain([&ENGINE]).find(|t| t.id == id)
 }
 
 /// The tool in [`TOOLS`] whose exe name is `exe` (without `.exe`), ignoring case. None when there is none.
@@ -382,7 +417,7 @@ pub fn folder_of(id: &str) -> Option<PathBuf> {
 /// When no tool has that id, or it isn't installed.
 pub fn command(id: &str) -> Result<Command, Error> {
     let tool = get(id).ok_or_else(|| Error::Unknown(id.into()))?;
-    let (exe, _) = proc::locate(tool.exe).ok_or(Error::NotInstalled(tool.name))?;
+    let (exe, _) = tool.located().ok_or(Error::NotInstalled(tool.name))?;
     let mut command = Command::new(exe);
     proc::no_window(&mut command);
     Ok(command)

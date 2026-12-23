@@ -19,6 +19,8 @@ mod look_tests;
 #[cfg(test)]
 mod pane_tests;
 #[cfg(test)]
+mod plugin_tests;
+#[cfg(test)]
 mod tests;
 
 use crate::components::address_bar::AddressBar;
@@ -40,6 +42,7 @@ use crate::components::pane_bars::PaneBars;
 use crate::components::pane_head::PaneHead;
 use crate::components::pane_path::PanePath;
 use crate::components::places::KnownPlace;
+use crate::components::plugin_pages::PluginPages;
 use crate::components::preview::{self, PreviewPane};
 use crate::components::readme::{self, ReadmeCard};
 use crate::components::shown::{Shown, shown_in};
@@ -232,6 +235,8 @@ pub(crate) struct Workspace {
     panes: Vec<PaneSlot>,
     /// What they were at the last frame.
     tiled: Tiled,
+    /// The pages of plugins that tabs are at, whichever pane those are in.
+    plugin_pages: Entity<PluginPages>,
     /// The commands' island over the middle of the dock.
     command_bar: Entity<CommandBar>,
     /// The sidebar's width, as dragged (within [`SIDEBAR`]); it starts at [`SIDEBAR_START`].
@@ -312,6 +317,8 @@ impl Workspace {
         let menus = cx.new(MenuHost::new);
         let hop = cx.new(|cx| HopOverlay::new(window, cx));
         let first = Self::build_pane(0, window, cx);
+        // Before the window follows the explorer itself, so that a tab that comes to a page has it by then.
+        let plugin_pages = cx.new(|cx| PluginPages::new(window, cx));
         let command_bar = cx.new(|cx| CommandBar::new(window, cx));
         // In the dock the status bar's words are at the island's two sides: it leaves them room.
         command_bar.update(cx, |bar, cx| bar.set_side_room(DOCK_SIDE_ROOM, cx));
@@ -348,6 +355,7 @@ impl Workspace {
                 ..PaneSlot::default()
             }],
             tiled: Tiled::default(),
+            plugin_pages,
             command_bar,
             sidebar_width: SIDEBAR_START,
             sidebar_drag: None,
@@ -410,11 +418,11 @@ impl Workspace {
         // Back in front: the folders on screen are looked at again, and Windows' "Animation effects" and "Always show
         // scrollbars" switches are read again (someone who turns animations off in Settings comes back to a Glint that
         // has stopped moving).
-        subscriptions.push(cx.observe_window_activation(window, |this, window, cx| {
+        subscriptions.push(cx.observe_window_activation(window, |_, window, cx| {
             if window.is_window_active() {
                 theme::motion::sync_with_windows(cx);
                 theme::sync_scrollbars_with_windows(cx);
-                this.menus.update(cx, |menus, cx| menus.read_plugins(cx));
+                glint_views::plugins::come_back(cx);
                 Self::explorer(cx, explorer::Explorer::look_again);
             }
             // Someone is looking: the updater hears it, and notices that waited while the window was hidden show.
@@ -718,6 +726,7 @@ impl Workspace {
             Some(Shown::Grid) => views.grid.read(cx).focus_handle().contains_focused(window, cx),
             Some(Shown::DiskUsage) => views.usage.read(cx).focus_handle().contains_focused(window, cx),
             Some(Shown::TimeMachine) => views.time_machine.read(cx).focus_handle().contains_focused(window, cx),
+            Some(Shown::Plugin) => self.plugin_pages.read(cx).has_focus(window, cx),
             Some(Shown::ThisPc) | None => self.focus.is_focused(window) || views.this_pc.read(cx).has_focus(window),
         }
     }
@@ -779,8 +788,8 @@ impl Workspace {
         }
     }
 
-    /// Gives the keyboard to the active pane's file view (the list, the grid, the map, or This PC's first tile). The
-    /// gallery of themes has it instead while it has all of the window.
+    /// Gives the keyboard to the active pane's file view (the list, the grid, the map, or This PC's first tile), or to the
+    /// plugin's page there. The gallery of themes has it instead while it has all of the window.
     pub(crate) fn focus_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.focus_gallery(window, cx) {
             return;
@@ -801,6 +810,13 @@ impl Workspace {
             }
             Some(Shown::Grid) => views.grid.update(cx, |grid, cx| grid.focus(window, cx)),
             Some(Shown::List | Shown::Columns) => views.list.update(cx, |list, cx| list.focus(window, cx)),
+            Some(Shown::Plugin) => {
+                if let Some(plugin_tab) = self.plugin_pages.read(cx).in_pane(pane, cx).cloned() {
+                    plugin_tab.update(cx, |plugin_tab, cx| plugin_tab.focus(window, cx));
+                } else {
+                    window.focus(&self.focus, cx);
+                }
+            }
             // This PC's tiles take the keyboard when clicked or tabbed to; the window keeps it meanwhile.
             Some(Shown::ThisPc) | None => window.focus(&self.focus, cx),
         }

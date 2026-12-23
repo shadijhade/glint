@@ -11,6 +11,7 @@ use crate::explorer::{drive_name, try_explorer};
 use crate::kit::prelude::*;
 use crate::notices::OFFER_FOR;
 use crate::{state, t};
+use glint_model::location::{Location, Place};
 use glint_model::paths::into_text;
 use glint_model::sidebar::{SidebarPart, SidebarSection};
 use std::path::Path;
@@ -57,6 +58,11 @@ fn name_of(part: &SidebarPart, cx: &App) -> SharedString {
         SidebarPart::Known(id) => t!(id.name()),
         SidebarPart::RecycleBin => t!("Recycle Bin"),
         SidebarPart::Section(section) => t!(section.title()),
+        SidebarPart::Plugin(place) => {
+            let location = Location::Place(Place::Plugin(*place));
+            let named = try_explorer(cx).map(|explorer| explorer.read(cx).tab_name(&location));
+            named.map_or_else(|| place.label().into(), Into::into)
+        }
         SidebarPart::Drive(root) => {
             let explorer = try_explorer(cx).map(|explorer| explorer.read(cx));
             let drive = explorer.and_then(|e| e.drives().iter().find(|drive| drive.path == *root));

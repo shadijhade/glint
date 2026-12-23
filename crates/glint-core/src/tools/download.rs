@@ -182,7 +182,7 @@ async fn fetch_into(
 /// Waits for `future`, giving up as soon as `stop` is set: a connection that stalls must not hold a
 /// cancelled download. A server that stalls without a cancel ends it through the client's read
 /// timeout.
-async fn until_stopped<T>(stop: &AtomicBool, future: impl Future<Output = T>) -> Option<T> {
+pub(crate) async fn until_stopped<T>(stop: &AtomicBool, future: impl Future<Output = T>) -> Option<T> {
     tokio::pin!(future);
     loop {
         if stop.load(Ordering::SeqCst) {
@@ -200,26 +200,30 @@ pub fn install_tls_provider() {
     let _ = rustls::crypto::ring::default_provider().install_default();
 }
 
-/// The HTTP client Glint downloads with: the TLS the updater uses, and the PC's proxy. With `ipv4`, it
-/// connects over IPv4 alone, as a network whose IPv6 is broken (connections reset, or never answered)
-/// still gets through that way.
+/// The HTTP client Glint downloads with, as [`client_builder`] makes it.
 ///
 /// # Errors
 ///
 /// When the HTTP client can't be built.
 pub(crate) fn client(ipv4: bool) -> reqwest::Result<reqwest::Client> {
+    client_builder(ipv4).build()
+}
+
+/// How an HTTP client of Glint's is made: with the TLS the updater uses, and the PC's proxy. With `ipv4`, it
+/// connects over IPv4 alone, as a network whose IPv6 is broken (connections reset, or never answered)
+/// still gets through that way.
+pub(crate) fn client_builder(ipv4: bool) -> reqwest::ClientBuilder {
     install_tls_provider();
     let builder = reqwest::Client::builder()
         .user_agent(concat!("Glint/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(15))
         // An answer or a part that never comes ends the download; it doesn't wait forever.
         .read_timeout(STALL);
-    let builder = if ipv4 {
+    if ipv4 {
         builder.dns_resolver(Arc::new(Ipv4Only))
     } else {
         builder
-    };
-    builder.build()
+    }
 }
 
 /// Why [`Ipv4Only`] found no address; reqwest takes it boxed.

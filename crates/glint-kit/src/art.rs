@@ -27,7 +27,7 @@ pub use emblem::{Emblem, drive_letter, is_system_drive};
 pub use film::film;
 pub use light::Light;
 pub use looks::dressed;
-pub use motif::{motif, sign_named, signs, sticker_names, turns, wide};
+pub use motif::{motif, name_of_sign, sign_named, signs, signs_like, sticker_names, turns, wide};
 pub use own::{Pose, fitted};
 pub use pattern::pattern;
 pub use scene::{banner, has_banner, has_head_drawing, poster, scene, scene_is_in_head, scene_swatch};
@@ -783,6 +783,28 @@ pub fn emblem(emblem: Emblem, across: Pixels, color: Hsla, active: bool, cx: &Ap
         emblem.fallback_icon(),
         cx,
     )
+}
+
+/// A place that there is no emblem for, such as a plugin's page, `across` wide: `sign` as the theme draws places, else the
+/// sign alone, in `color` while it is `active`.
+pub fn place(sign: IconName, across: Pixels, color: Hsla, active: bool, cx: &App) -> Div {
+    let own = looks::own(&[Drawings::PLACE], cx);
+    if let Some(own) = own.and_then(|drawing| fitted(&drawing, across, color, Some(sign), cx)) {
+        return own;
+    }
+    let color = if active {
+        color
+    } else {
+        theme::tokens(cx).muted_foreground
+    };
+    let sign = crate::kit::icon(sign).size(across * 0.85).text_color(color);
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(across)
+        .child(sign)
 }
 
 /// What a kind of file carries on its page: the kind's own sign, without the page the icon set draws round it.

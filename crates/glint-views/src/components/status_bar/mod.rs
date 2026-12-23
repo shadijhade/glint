@@ -233,7 +233,14 @@ impl StatusBar {
             let explorer = self.explorer.read(cx);
             let tab = explorer.active_tab();
             let sizes = tab.and_then(|tab| explorer.size_run(&tab.location));
-            Summary::of_counted(tab, explorer.drives().len(), sizes, &mut self.counted)
+            let mut summary = Summary::of_counted(tab, explorer.drives().len(), sizes, &mut self.counted);
+            let page = tab
+                .and_then(explorer::Tab::plugin_place)
+                .and_then(|place| explorer.page_at(place));
+            if let Some((plugin, _)) = page {
+                summary.page_of = Some(SharedString::new(plugin.title()));
+            }
+            summary
         };
         // A folder shown (a new tab, a new place, a new time to screen) is news; a selection is not.
         if summary.tab != self.summary.tab || summary.shown_in.to_bits() != self.summary.shown_in.to_bits() {

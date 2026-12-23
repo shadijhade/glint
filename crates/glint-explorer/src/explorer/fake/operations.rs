@@ -3,9 +3,12 @@
 use super::{BIN_STORE, FakeDisk, State, empty_folder, key, sorted};
 use crate::explorer::nav::same_item;
 use crate::explorer::ops_types::{
-    ClipboardFiles, ClipboardMode, Deleting, FileOp, ItemResult, JobKind, MoveItem, NewItem, NewKind, Performed, Taken,
+    ClipboardFiles, ClipboardMode, Confirmation, Deleting, FileOp, ItemResult, JobKind, MoveItem, NewItem, NewKind,
+    Performed, Taken,
 };
-use glint_core::shell::Mover;
+use glint_core::batch_rename::RenamePair;
+use glint_core::plugins::{Change, Deed, Step};
+use glint_core::shell::{Done, Mover};
 use glint_model::cut::Cut;
 use glint_model::entries::{FileEntry, RawEntry, attr, with_details};
 use glint_model::paths::{RECYCLE_BIN, into_text, name_there, parent_path};
@@ -284,6 +287,56 @@ pub(super) fn apply(state: &mut State, op: &FileOp) -> Result<Performed, DiskErr
         items,
         uncarried: Vec::new(),
     })
+}
+
+/// What does the `step` of a plan, and the change that is made of what it did.
+pub(super) fn as_operation(step: Step) -> (FileOp, fn(Vec<Done>) -> Change) {
+    let path = step.path;
+    let into = |folder| MoveItem {
+        name: path.file_name().unwrap_or_default().to_os_string(),
+        path: path.clone(),
+        folder,
+    };
+    match step.what {
+        Deed::Recycle => {
+            let op = FileOp::Delete {
+                paths: vec![path],
+                how: Deleting::ToRecycleBin,
+                confirm: Confirmation::Skip,
+            };
+            (op, Change::Recycled)
+        }
+        Deed::Rename(name) => (
+            FileOp::Rename {
+                path,
+                name: name.into(),
+            },
+            renamed,
+        ),
+        Deed::Move(folder) => (
+            FileOp::MoveBack {
+                items: vec![into(folder)],
+            },
+            Change::Moved,
+        ),
+        Deed::Copy(folder) => (
+            FileOp::CopyInto {
+                items: vec![into(folder)],
+            },
+            Change::Copied,
+        ),
+    }
+}
+
+/// The change that `items` have other names, with what gives them back those they had.
+fn renamed(items: Vec<Done>) -> Change {
+    let back = items.into_iter().filter_map(|item| {
+        Some(RenamePair {
+            from: into_text(item.to?),
+            to: into_text(item.from),
+        })
+    });
+    Change::Renamed(back.collect())
 }
 
 /// Why an operation on the fake disk failed.

@@ -264,7 +264,7 @@ impl SettingsView {
             "file-explorer" => self.file_explorer(t),
             "file-dialogs" => Self::file_dialogs(&s, t),
             "context-menu" => self.custom_menu.clone().into_any_element(),
-            "plugins" => self.plugins.clone().into_any_element(),
+            "plugins" => super::plugins::section(t, cx),
             "labels" => labels::panels(cx).0.into_any_element(),
             "marks" => labels::panels(cx).1.into_any_element(),
             "quick-names" => self.quick_names(t),

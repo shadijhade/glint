@@ -32,7 +32,7 @@ impl MenuHost {
             return;
         }
         self.read_lists(false, cx);
-        self.read_plugins(cx);
+        crate::plugins::look_again(cx);
         let focus = window.focused(cx);
         let view = cx.new(|cx| MenuView::new(nodes, label, cx));
         let windows = self.windows_menus(&view, window);

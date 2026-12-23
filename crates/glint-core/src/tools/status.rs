@@ -1,6 +1,6 @@
 //! Which tools are installed, where each copy came from, and which version it is.
 
-use super::{TOOLS, Tool};
+use super::{ENGINE, TOOLS, Tool};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::proc::{self, Origin};
 use std::collections::HashMap;
@@ -45,7 +45,7 @@ pub struct ToolStatus {
 pub(super) const VERSION_FILE: &str = "glint-version.txt";
 
 pub(super) fn status(tool: &'static Tool) -> ToolStatus {
-    let found = proc::locate(tool.exe);
+    let found = tool.located();
     let pinned = tool.release.version;
     let origin = found.as_ref().map(|(_, origin)| *origin);
     let downloaded = matches!(found, Some((_, Origin::Downloaded)));
@@ -71,7 +71,7 @@ pub(super) fn status(tool: &'static Tool) -> ToolStatus {
 }
 
 /// The version [`VERSION_FILE`] beside a downloaded program says, if Glint wrote one.
-pub(super) fn recorded_version(program: &Path) -> Option<String> {
+pub(crate) fn recorded_version(program: &Path) -> Option<String> {
     let text = fs::read_to_string(program.with_file_name(VERSION_FILE)).ok()?;
     let version = text.trim();
     (!version.is_empty() && version.len() < 40).then(|| version.to_string())
@@ -79,7 +79,7 @@ pub(super) fn recorded_version(program: &Path) -> Option<String> {
 
 /// Whether version `have` is older than `pinned`, comparing their numbers in order ("0.9.10" < "0.10.0", "b5000"
 /// < "b5454"). Versions without numbers are only told apart by being different.
-pub(super) fn older(have: &str, pinned: &str) -> bool {
+pub(crate) fn older(have: &str, pinned: &str) -> bool {
     let numbers = |v: &str| -> Vec<u64> {
         v.split(|c: char| !c.is_ascii_digit())
             .filter(|p| !p.is_empty())
@@ -93,7 +93,8 @@ pub(super) fn older(have: &str, pinned: &str) -> bool {
     a < b
 }
 
-/// Every tool, where it runs from and its version (each asked at once, so a slow one doesn't hold the rest).
+/// Every tool, where it runs from and its version (each asked at once, so a slow one doesn't hold the rest), and
+/// [`ENGINE`] once it is here.
 ///
 /// # Errors
 ///
@@ -103,6 +104,7 @@ pub async fn tools_status() -> Result<Vec<ToolStatus>, JoinError> {
         std::thread::scope(|scope| {
             TOOLS
                 .iter()
+                .chain(ENGINE.located().map(|_| &ENGINE))
                 .map(|tool| scope.spawn(move || status(tool)))
                 .collect::<Vec<_>>()
                 .into_iter()

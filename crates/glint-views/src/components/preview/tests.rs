@@ -11,6 +11,7 @@ mod host;
 mod menu;
 mod pane;
 mod picture;
+mod plugin;
 mod quick_look;
 mod renew;
 
@@ -518,7 +519,7 @@ impl Env {
     pub(super) fn show_as(&mut self, view: View) {
         self.visual.update(|_, cx| {
             chosen(cx).update(cx, |chosen, cx| {
-                chosen.view = view;
+                chosen.view = Some(view).filter(|view| *view != View::File);
                 cx.notify();
             });
         });

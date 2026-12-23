@@ -7,11 +7,14 @@ use super::*;
 use crate::actions;
 use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
 use crate::explorer::{Drive, DriveKind, Explorer, KnownFolder, KnownId, init_with};
+use crate::plugins::fake::fake;
+use crate::plugins::look_again;
 use crate::testing::{self, Board};
 use glint_core::openers::Opener;
 use glint_model::aware::Clip;
 use glint_model::grid::TileSize;
 use glint_model::location::Place;
+use glint_model::plugins::Plugin;
 use glint_model::rank::Visit;
 use glint_model::store::{AppState, PreviewPlace};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
@@ -189,10 +192,40 @@ fn the_commands_of_a_normal_folder_keep_their_order() {
         "theme-studio",
         "edit-sidebar",
         "shortcuts",
+        "plugins",
+        "make-plugin",
         "add-remote",
         "workspace-save",
     ];
     assert_eq!(ids(&all), wanted);
+}
+
+/// All but the one that is shown, and in a program's dialog none.
+#[test]
+fn the_pages_of_plugins_are_places_to_go_to() {
+    let _guard = testing::lock();
+    let manifest = r#"{"name": "Projects", "main": "main.js",
+        "places": [{"label": "All", "call": "all"}, {"label": "Old", "call": "old", "icon": "archive"}]}"#;
+    let mut inputs = Inputs {
+        plugins: Arc::from([Plugin::read("projects", manifest).expect("a manifest without a fault")]),
+        path: Location::parse("plugin:projects/All"),
+        ..inputs()
+    };
+    let pages = |inputs: &Inputs| {
+        let all = commands::actions(inputs);
+        let pages = all.into_iter().filter(|command| command.id.starts_with("plugin:"));
+        pages.collect::<Vec<_>>()
+    };
+    let [old] = &pages(&inputs)[..] else {
+        panic!("one page to go to")
+    };
+    assert_eq!(
+        (old.label.as_ref(), old.detail.as_deref(), old.icon),
+        ("Old", Some("Projects"), IconName::Archive)
+    );
+    assert!(matches!(&old.run, Run::Navigate(to) if to.text() == "plugin:projects/Old"));
+    inputs.in_dialog = true;
+    assert_eq!(pages(&inputs).len(), 0);
 }
 
 #[test]
@@ -807,10 +840,11 @@ fn typing_filters_and_arrows_and_enter_run_a_command(cx: &mut TestAppContext) {
 
 /// The plugins' folder can be on a slow drive.
 #[gpui_kit::test]
-fn the_editors_do_not_wait_for_the_plugins(cx: &mut TestAppContext) {
+fn the_commands_of_a_plugin_come_while_the_palette_is_open(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx);
-    let (answer, answered) = async_channel::bounded::<Vec<Plugin>>(1);
+    let plugins = fake(&[]);
+    w.cx.update(|_, cx| plugins.install(cx));
     w.open_with(Sources {
         tools: Arc::new(|_| {
             let editor = Opener {
@@ -821,20 +855,15 @@ fn the_editors_do_not_wait_for_the_plugins(cx: &mut TestAppContext) {
             };
             Box::pin(async { Tools { openers: vec![editor] } })
         }),
-        plugins: Arc::new(move || {
-            let answered = answered.clone();
-            Box::pin(async move { answered.recv().await.unwrap_or_default() })
-        }),
     });
     let has = |w: &mut World, label: &str| w.results().iter().any(|result| result == label);
     w.settle(|w| has(w, "Open this folder in VS Code"));
     assert!(!has(&mut w, "Sort"));
-    let plugin = Plugin::read(
+    plugins.has(
         "sorts",
         r#"{"commands": [{"label": "Sort", "run": "sort.exe {paths}"}]}"#,
     );
-    let plugins = vec![plugin.expect("a manifest without a fault")];
-    answer.try_send(plugins).expect("the palette waits for them");
+    w.cx.update(|_, cx| look_again(cx));
     w.settle(|w| has(w, "Sort"));
     assert!(has(&mut w, "Open this folder in VS Code"), "both are there");
 }
@@ -1091,3 +1120,4 @@ fn the_english_name_and_the_path_are_set_apart_by_the_languages_separator() {
 mod files_and_tools;
 mod marks;
 mod rest;
+mod searches;

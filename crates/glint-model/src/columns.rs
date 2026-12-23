@@ -6,6 +6,7 @@
 use crate::entries::{FileEntry, Sort, SortKey};
 use crate::file_types::{TYPE_GROUPS, type_group};
 use crate::num::nearest_f64;
+use crate::plugins::OfPlugin;
 use crate::store::{Column, ViewMode};
 
 /// The list's columns besides the name (and, in a list of items from many folders, where each is).
@@ -34,10 +35,13 @@ pub enum ColumnId {
     Tags,
     /// Its comment's first line.
     Comment,
+    /// What a plugin's code says of it.
+    #[serde(untagged)]
+    Plugin(OfPlugin),
 }
 
 impl ColumnId {
-    /// The id settings files hold: "modified", "taken"...
+    /// The id settings files hold: "modified", "taken"... and "plugin:git/Last commit".
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
@@ -52,13 +56,73 @@ impl ColumnId {
             ColumnId::Label => "label",
             ColumnId::Tags => "tags",
             ColumnId::Comment => "comment",
+            ColumnId::Plugin(of) => of.text(),
         }
     }
 
-    /// This column's definition (`COLUMNS[id]`).
+    /// This column's definition. What a plugin's column has in it (numbers at the end, dates) is for the plugin to say
+    /// ([`crate::plugins::Column::kind`]).
     #[must_use]
-    pub fn def(self) -> &'static ColumnDef {
-        &COLUMNS[self as usize].1
+    pub fn def(self) -> ColumnDef {
+        use DropAt::{Md, Room, Sm};
+        let (label, width, sort, drop, facts, end) = match self {
+            ColumnId::Modified => {
+                let label = crate::english!("Date modified");
+                (label, Column::Date, SortKey::Modified, Some(Sm), false, false)
+            }
+            ColumnId::Taken => {
+                let label = crate::english!("Date taken");
+                (label, Column::Taken, SortKey::Taken, Some(Md), true, false)
+            }
+            ColumnId::Type => {
+                let label = crate::english!("Type");
+                (label, Column::Type, SortKey::Type, Some(Md), false, false)
+            }
+            ColumnId::Size => {
+                let label = crate::english!("Size");
+                (label, Column::Size, SortKey::Size, None, false, true)
+            }
+            ColumnId::Dimensions => {
+                let label = crate::english!("Dimensions");
+                (label, Column::Dimensions, SortKey::Dimensions, Some(Md), true, false)
+            }
+            ColumnId::Duration => {
+                let label = crate::english!("Duration");
+                (label, Column::Duration, SortKey::Duration, Some(Md), true, true)
+            }
+            ColumnId::Artist => {
+                let label = crate::english!("Artist");
+                (label, Column::Artist, SortKey::Artist, Some(Md), true, false)
+            }
+            ColumnId::Album => {
+                let label = crate::english!("Album");
+                (label, Column::Album, SortKey::Album, Some(Md), true, false)
+            }
+            ColumnId::Label => {
+                let label = crate::english!("Label");
+                (label, Column::Label, SortKey::Label, Some(Md), false, false)
+            }
+            ColumnId::Tags => {
+                let label = crate::english!("Tags");
+                (label, Column::Tags, SortKey::Tags, Some(Md), false, false)
+            }
+            ColumnId::Comment => {
+                let label = crate::english!("Comment");
+                (label, Column::Comment, SortKey::Comment, Some(Md), false, false)
+            }
+            ColumnId::Plugin(of) => {
+                let (width, sort) = (Column::Plugin(of), SortKey::Plugin(of));
+                (of.label(), width, sort, Some(Room), false, false)
+            }
+        };
+        ColumnDef {
+            label,
+            width,
+            sort,
+            drop,
+            facts,
+            end,
+        }
     }
 }
 
@@ -67,6 +131,8 @@ impl ColumnId {
 pub enum DropAt {
     /// Left out first in a narrow list (under 42rem).
     Md,
+    /// Left out where the name has no room beside it, after those: somebody asked for it.
+    Room,
     /// Left out only in a narrow pane (under 19rem), and sooner where the name has no room beside it.
     Sm,
 }
@@ -87,144 +153,6 @@ pub struct ColumnDef {
     /// Right-aligned: numbers that compare by their ends.
     pub end: bool,
 }
-
-const fn def(
-    label: &'static str,
-    width: Column,
-    sort: SortKey,
-    drop: Option<DropAt>,
-    facts: bool,
-    end: bool,
-) -> ColumnDef {
-    ColumnDef {
-        label,
-        width,
-        sort,
-        drop,
-        facts,
-        end,
-    }
-}
-
-/// Every column's definition, in `ColumnId` order. Index with `ColumnId::def`.
-///
-/// The position of each row is its `ColumnId` discriminant.
-pub static COLUMNS: [(ColumnId, ColumnDef); 11] = [
-    (
-        ColumnId::Modified,
-        def(
-            crate::english!("Date modified"),
-            Column::Date,
-            SortKey::Modified,
-            Some(DropAt::Sm),
-            false,
-            false,
-        ),
-    ),
-    (
-        ColumnId::Taken,
-        def(
-            crate::english!("Date taken"),
-            Column::Taken,
-            SortKey::Taken,
-            Some(DropAt::Md),
-            true,
-            false,
-        ),
-    ),
-    (
-        ColumnId::Type,
-        def(
-            crate::english!("Type"),
-            Column::Type,
-            SortKey::Type,
-            Some(DropAt::Md),
-            false,
-            false,
-        ),
-    ),
-    (
-        ColumnId::Size,
-        def(crate::english!("Size"), Column::Size, SortKey::Size, None, false, true),
-    ),
-    (
-        ColumnId::Dimensions,
-        def(
-            crate::english!("Dimensions"),
-            Column::Dimensions,
-            SortKey::Dimensions,
-            Some(DropAt::Md),
-            true,
-            false,
-        ),
-    ),
-    (
-        ColumnId::Duration,
-        def(
-            crate::english!("Duration"),
-            Column::Duration,
-            SortKey::Duration,
-            Some(DropAt::Md),
-            true,
-            true,
-        ),
-    ),
-    (
-        ColumnId::Artist,
-        def(
-            crate::english!("Artist"),
-            Column::Artist,
-            SortKey::Artist,
-            Some(DropAt::Md),
-            true,
-            false,
-        ),
-    ),
-    (
-        ColumnId::Album,
-        def(
-            crate::english!("Album"),
-            Column::Album,
-            SortKey::Album,
-            Some(DropAt::Md),
-            true,
-            false,
-        ),
-    ),
-    (
-        ColumnId::Label,
-        def(
-            crate::english!("Label"),
-            Column::Label,
-            SortKey::Label,
-            Some(DropAt::Md),
-            false,
-            false,
-        ),
-    ),
-    (
-        ColumnId::Tags,
-        def(
-            crate::english!("Tags"),
-            Column::Tags,
-            SortKey::Tags,
-            Some(DropAt::Md),
-            false,
-            false,
-        ),
-    ),
-    (
-        ColumnId::Comment,
-        def(
-            crate::english!("Comment"),
-            Column::Comment,
-            SortKey::Comment,
-            Some(DropAt::Md),
-            false,
-            false,
-        ),
-    ),
-];
 
 /// Sorts by what an item is marked with: every row's marks are read before they sort.
 pub const MARK_SORTS: [SortKey; 3] = [SortKey::Label, SortKey::Tags, SortKey::Comment];
@@ -248,7 +176,8 @@ pub const DESCENDING: [SortKey; 5] = [
     SortKey::Duration,
 ];
 
-/// The order columns show in, whichever are chosen. The marks' three stand before the size.
+/// The order Glint's own columns show in, whichever are chosen. The marks' three stand before the size, and so do those
+/// of plugins ([`in_order`]).
 pub const COLUMN_ORDER: [ColumnId; 11] = [
     ColumnId::Modified,
     ColumnId::Taken,
@@ -263,13 +192,21 @@ pub const COLUMN_ORDER: [ColumnId; 11] = [
     ColumnId::Size,
 ];
 
-/// Chosen columns in their order (unknown ones left out). Takes the ids as text, as settings hold them.
-pub fn in_order<S: AsRef<str>>(columns: &[S]) -> Vec<ColumnId> {
-    COLUMN_ORDER
-        .iter()
-        .copied()
-        .filter(|id| columns.iter().any(|c| c.as_ref() == id.as_str()))
-        .collect()
+/// The chosen `columns` in the order they show in: Glint's own in theirs, and before the size those of plugins as they were
+/// chosen.
+#[must_use]
+pub fn in_order(columns: &[ColumnId]) -> Vec<ColumnId> {
+    let mut plugins: Vec<ColumnId> = Vec::new();
+    for id in columns.iter().filter(|id| matches!(id, ColumnId::Plugin(_))) {
+        if !plugins.contains(id) {
+            plugins.push(*id);
+        }
+    }
+    let own = COLUMN_ORDER.iter().copied().filter(|id| columns.contains(id));
+    let (last, mut all): (Vec<ColumnId>, Vec<ColumnId>) = own.partition(|id| *id == ColumnId::Size);
+    all.extend(plugins);
+    all.extend(last);
+    all
 }
 
 /// Kinds of folder, each with the columns (and sort) it opens with until it's given its own.
@@ -607,10 +544,35 @@ mod tests {
 
     #[test]
     fn in_order_keeps_chosen_columns_in_their_order() {
+        use ColumnId::{Modified, Size, Type};
+        assert_eq!(in_order(&[Size, Type, Modified, Type]), [Modified, Type, Size]);
+        let [commit, by] = [("git", "Last commit"), ("git", "Changed by")]
+            .map(|(id, label)| ColumnId::Plugin(OfPlugin::new(id, label).expect("neither is empty")));
         assert_eq!(
-            in_order(&["size", "type", "bogus", "modified"]),
-            vec![ColumnId::Modified, ColumnId::Type, ColumnId::Size]
+            in_order(&[commit, Size, by, commit, Modified]),
+            [Modified, commit, by, Size]
         );
+        assert_eq!(in_order(&[commit]), [commit]);
+    }
+
+    /// An older Glint, and one without the plugin, reads what it knows.
+    #[test]
+    fn a_column_of_a_plugin_is_saved_by_its_name() {
+        let commit = OfPlugin::new("git", "Last commit").expect("neither is empty");
+        let columns = vec![ColumnId::Modified, ColumnId::Plugin(commit)];
+        let saved = serde_json::to_string(&columns).expect("they are texts");
+        assert_eq!(saved, r#"["modified","plugin:git/Last commit"]"#);
+        assert_eq!(serde_json::from_str::<Vec<ColumnId>>(&saved).ok(), Some(columns));
+        assert!(serde_json::from_str::<ColumnId>(r#""bogus""#).is_err());
+        let sort = Sort {
+            key: SortKey::Plugin(commit),
+            desc: true,
+        };
+        let saved = serde_json::to_string(&sort).expect("a sort is saved");
+        assert_eq!(saved, r#"{"key":"plugin:git/Last commit","desc":true}"#);
+        assert_eq!(serde_json::from_str::<Sort>(&saved).ok(), Some(sort));
+        let def = ColumnId::Plugin(commit).def();
+        assert_eq!((def.label, def.sort), ("Last commit", sort.key));
     }
 
     #[test]
@@ -652,11 +614,19 @@ mod tests {
     }
 
     #[test]
-    fn tables_line_up_with_their_ids() {
-        for (i, (id, def)) in COLUMNS.iter().enumerate() {
-            assert_eq!(*id as usize, i);
-            assert_eq!(id.def(), def);
+    fn every_column_has_an_id_a_width_and_a_sort_of_its_own() {
+        for (i, one) in COLUMN_ORDER.iter().enumerate() {
+            assert_eq!(serde_json::to_value(one).ok(), Some(one.as_str().into()));
+            for other in &COLUMN_ORDER[..i] {
+                assert_ne!(one.as_str(), other.as_str());
+                assert_ne!(one.def().width, other.def().width);
+                assert_ne!(one.def().sort, other.def().sort);
+            }
         }
+    }
+
+    #[test]
+    fn tables_line_up_with_their_ids() {
         for (i, (kind, def)) in KINDS.iter().enumerate() {
             assert_eq!(*kind as usize, i);
             assert_eq!(kind.def(), def);

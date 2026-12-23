@@ -1,5 +1,4 @@
 use super::*;
-use std::fmt::Write as _;
 
 fn key(path: &str) -> Key {
     Key {
@@ -565,30 +564,7 @@ fn what_windows_handler_fails_to_show_glint_shows_itself() {
 
 #[test]
 fn draws_a_pdfs_first_page() {
-    // A one-page PDF (200 × 100 points, a filled rectangle), its cross-references worked out as it's written.
-    let content = "0 0 1 rg 20 20 160 60 re f";
-    let objects = [
-        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
-        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
-        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Contents 4 0 R >>".to_string(),
-        format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()),
-    ];
-    let mut pdf = String::from("%PDF-1.4\n");
-    let mut offsets = Vec::new();
-    for (i, object) in objects.iter().enumerate() {
-        offsets.push(pdf.len());
-        let _ = write!(pdf, "{} 0 obj\n{object}\nendobj\n", i + 1);
-    }
-    let xref = pdf.len();
-    let _ = write!(pdf, "xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
-    for offset in offsets {
-        let _ = writeln!(pdf, "{offset:010} 00000 n ");
-    }
-    let _ = writeln!(
-        pdf,
-        "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF",
-        objects.len() + 1
-    );
+    let pdf = crate::testing::pdf_page((200, 100), "0 0 1 rg 20 20 160 60 re f");
     let dir = std::env::temp_dir().join(format!("glint-thumbs-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("page.pdf");

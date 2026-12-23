@@ -374,6 +374,16 @@ impl SourceReader {
             .named("IMFSourceReader::SetCurrentPosition")
     }
 
+    /// The type `stream` has in the file, which knows more about it than the one it is decoded to.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such stream.
+    pub fn native_media_type(&self, stream: u32) -> Result<IMFMediaType, CallError> {
+        // SAFETY: the reader is live.
+        unsafe { self.reader.GetNativeMediaType(stream, 0) }.named("IMFSourceReader::GetNativeMediaType")
+    }
+
     /// The flags of the next read of `stream` (`MF_SOURCE_READERF_*`), and its sample when it gave one.
     ///
     /// # Errors
@@ -406,6 +416,16 @@ pub struct Sample {
 }
 
 impl Sample {
+    /// When it begins and how long it is shown, in units of 100 ns. `None` when it doesn't say.
+    #[must_use]
+    pub fn time(&self) -> Option<(i64, i64)> {
+        // SAFETY: the sample is live.
+        let begin = unsafe { self.sample.GetSampleTime() }.ok()?;
+        // SAFETY: as above.
+        let length = unsafe { self.sample.GetSampleDuration() }.unwrap_or(0);
+        Some((begin, length))
+    }
+
     /// Calls `read` with the sample's bytes, joined into one buffer and locked for the call.
     ///
     /// # Errors

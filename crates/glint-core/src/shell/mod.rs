@@ -33,6 +33,7 @@ pub use clipboard::{
 pub use error::{Error, WindowsError};
 pub use file_op::{Back, Confirmation, Deleting, Done, FileOp, Mover, Performed, file_op};
 pub(crate) use file_op::{recycle, transfer};
+pub(crate) use imp::find_program;
 pub use imp::in_sta;
 pub use restore::Taken;
 

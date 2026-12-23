@@ -1,15 +1,19 @@
 //! The list's header: a button per column that sorts by it, the edges that resize the columns, and the menu on a
 //! right-click.
 
-use super::{FileList, FileListEvent, Frame, Resize, Source, TabView, Track, layout};
+use super::{Added, FileList, FileListEvent, Frame, Resize, Source, TabView, Track, layout};
 use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Opens, visible_items};
+use crate::dialogs::plugin::allow;
 use crate::kit::prelude::*;
+use crate::plugins::Stands;
+use crate::plugins::showing::waits_for_engine;
 use crate::theme::{self, Tokens};
 use crate::{i18n, state, t};
 use glint_model::columns::{COLUMN_ORDER, ColumnId, DESCENDING};
 use glint_model::entries::{Sort, SortKey};
 use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::num::nearest_f32;
+use glint_model::plugins::{OfPlugin, Plugin};
 use glint_model::store::Column;
 use std::time::{Duration, Instant};
 
@@ -60,20 +64,24 @@ impl FileList {
                 }
                 Track::Column { id, width } => {
                     let def = id.def();
+                    let added = frame.added.iter().find(|added| ColumnId::Plugin(added.of) == id);
                     // The Recycle Bin's date is when each was deleted; the Gallery's, when each was taken.
                     let label = if id == ColumnId::Modified && view.source.recycled() {
                         t!("Date deleted")
                     } else if id == ColumnId::Modified && view.source == Source::Gallery {
                         t!("Date")
                     } else {
-                        i18n::translate(def.label)
+                        added.map_or_else(|| i18n::translate(def.label), |added| added.name.clone())
                     };
                     let edge = Self::column_edge(id, before, held == Some(def.width), &label, t, cx);
+                    let cell = match added {
+                        Some(added) => self.added_cell(frame, added, sort, t, cx),
+                        None => Self::sort_cell(def.sort, &label, sort, t, cx),
+                    };
                     cells.push(
-                        Self::sort_cell(def.sort, &label, sort, t, cx)
-                            .w(width)
+                        cell.w(width)
                             .flex_none()
-                            .when(def.end, Logical::pack_end)
+                            .when(added.map_or(def.end, |added| added.kind.is_number()), Logical::pack_end)
                             .child(edge)
                             .test_support()
                             .into_any_element(),
@@ -115,24 +123,66 @@ impl FileList {
         } else {
             IconName::ChevronUp
         };
-        row_start()
-            .id(SharedString::from(format!("file-list-sort-{key:?}")))
-            .role(Role::Button)
-            .aria_label(label.clone())
-            .aria_description(t!("Sort by {name}", name = label.to_lowercase()))
-            .relative()
-            .h_full()
-            .gap(space(1.))
-            .cursor_pointer()
-            .hover(|style| style.text_color(t.foreground))
-            .when(active, |this| this.text_color(t.foreground))
-            .tooltip({
-                let tip = t!("Sort by {name}", name = label.to_lowercase());
-                move |window, cx| tooltip(tip.clone(), window, cx)
-            })
+        let tip = t!("Sort by {name}", name = label.to_lowercase());
+        head(key, label, tip, active, t)
             .on_click(cx.listener(move |this, _, _, cx| this.sort_by(key, cx)))
-            .child(div().min_w_0().truncate().child(isolate(label.clone())))
             .when(active, |this| this.child(icon(arrow).size(rems(0.875)).flex_none()))
+    }
+
+    /// The header cell of a plugin's column. It sorts as any other does, and has a sign where there is something to say of
+    /// the column: all of it is being read for the sort, the plugin's code fails, or the person has to agree to the plugin
+    /// first.
+    fn added_cell(
+        &self,
+        frame: &Frame,
+        added: &Added,
+        sort: Sort,
+        t: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let of = added.of;
+        let key = SortKey::Plugin(of);
+        let active = sort.key == key;
+        let sign = |name| icon(name).size(rems(0.875)).flex_none();
+        match self.columns.read(cx).stands(&frame.facts_key, of, cx) {
+            Stands::Well => Self::sort_cell(key, &added.name, sort, t, cx),
+            Stands::Reads => {
+                let tip = t!("Sort by {name}", name = added.name.to_lowercase());
+                let reads = div()
+                    .id("file-list-column-reads")
+                    .role(Role::ProgressIndicator)
+                    .aria_label(t!("Loading {name}", name = added.name))
+                    .test_support()
+                    .flex_none()
+                    .child(Spinner::new().xsmall());
+                head(key, &added.name, tip, active, t)
+                    .on_click(cx.listener(move |this, _, _, cx| this.sort_by(key, cx)))
+                    .child(reads)
+            }
+            Stands::Fails(why) => head(key, &added.name, why, active, t)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.columns
+                        .update(cx, |columns, cx| columns.renew(|column| column == of, cx));
+                    if !active {
+                        this.sort_by(key, cx);
+                    }
+                }))
+                .child(sign(IconName::TriangleAlert).text_color(t.warning)),
+            Stands::Asks => {
+                let known = self.columns.read(cx).known(cx);
+                let plugin = known.column(of).map(|(plugin, _)| plugin);
+                let title = plugin.map_or_else(|| of.plugin(), Plugin::title);
+                let title = SharedString::from(title.to_owned());
+                let tip = if plugin.is_some_and(|plugin| known.is_agreed(plugin) && known.needs_engine(plugin)) {
+                    waits_for_engine(&title)
+                } else {
+                    t!("The plugin “{name}” fills this column once you allow it.", name = title)
+                };
+                head(key, &added.name, tip, active, t)
+                    .on_click(move |_, window, cx| allow(of.plugin().to_owned(), title.clone(), window, cx))
+                    .child(sign(IconName::Puzzle))
+            }
+        }
     }
 
     /// The edge between a column and the one `before` it, or the name: dragged, it gives one the room of the other, and
@@ -219,10 +269,17 @@ impl FileList {
                 return px(before);
             }
         }
-        match layout::saved_width(&state::settings(cx).columns, name) {
-            Some(width) => px(nearest_f32(width)),
-            None => rems(layout::default_rems(name)).to_pixels(window.rem_size()),
+        if let Some(width) = layout::saved_width(&state::settings(cx).columns, name) {
+            return px(nearest_f32(width));
         }
+        let usual = match name {
+            Column::Plugin(of) => {
+                let (name, kind) = self.columns.read(cx).known(cx).about(of);
+                layout::added_rems(&name, kind)
+            }
+            _ => layout::default_rems(name),
+        };
+        rems(usual).to_pixels(window.rem_size())
     }
 
     /// The pointer moved while an edge is held: the edge follows it, the columns beside it kept between the limits.
@@ -262,10 +319,13 @@ impl FileList {
         };
         let next = Sort {
             key,
-            desc: if current.key == key {
-                !current.desc
-            } else {
-                DESCENDING.contains(&key)
+            desc: match key {
+                _ if current.key == key => !current.desc,
+                SortKey::Plugin(of) => {
+                    let (_, kind) = self.columns.read(cx).known(cx).about(of);
+                    kind.begins_with_greatest()
+                }
+                _ => DESCENDING.contains(&key),
             },
         };
         self.explorer.update(cx, |explorer, cx| {
@@ -276,8 +336,20 @@ impl FileList {
     }
 
     /// What the header's menu is made of, taken now so the menu can be built later.
-    fn header_menu_data(view: &TabView) -> HeaderMenu {
+    fn header_menu_data(&self, view: &TabView, cx: &App) -> HeaderMenu {
+        let plugins = self.columns.read(cx).known(cx).plugins().iter();
+        let plugins = plugins.filter(|plugin| !plugin.columns.is_empty());
         HeaderMenu {
+            added: plugins
+                .map(|plugin| {
+                    let column = |label: &String| {
+                        let of = OfPlugin::new(&plugin.id, label)?;
+                        Some((ColumnId::Plugin(of), plugin.say(label).to_owned().into()))
+                    };
+                    let columns = plugin.columns.iter().filter_map(|about| column(&about.label));
+                    (plugin.title().to_owned().into(), columns.collect())
+                })
+                .collect(),
             columns: view.columns.clone(),
             sort: view.sort,
             group: view.group,
@@ -307,7 +379,7 @@ impl FileList {
         }
         let Some(view) = self.read_tab(cx) else { return };
         self.close_header_menu(cx);
-        let data = Self::header_menu_data(&view);
+        let data = self.header_menu_data(&view, cx);
         let nodes = visible_items(data.nodes());
         let menu = OpenMenu::open(nodes, t!("Columns"), at, Opens::Down, window, cx, Self::on_header_menu);
         self.header_menu = Some(HeaderOpen { menu, data });
@@ -327,7 +399,7 @@ impl FileList {
         match event {
             MenuViewEvent::Chose(run) => {
                 if let Some(&pick) = run.picked::<HeaderPick>() {
-                    self.header_pick(pick, &open.data, cx);
+                    self.header_pick(pick, &open.data, window, cx);
                 }
             }
             MenuViewEvent::Dismissed => {
@@ -345,15 +417,26 @@ impl FileList {
     }
 
     /// Does what a chosen row of the header's menu says.
-    fn header_pick(&mut self, pick: HeaderPick, data: &HeaderMenu, cx: &mut Context<Self>) {
+    fn header_pick(&mut self, pick: HeaderPick, data: &HeaderMenu, window: &mut Window, cx: &mut Context<Self>) {
         match pick {
             HeaderPick::Column(id) => {
-                let next = if data.columns.contains(&id) {
+                let is_shown = data.columns.contains(&id);
+                let next = if is_shown {
                     data.columns.iter().copied().filter(|&c| c != id).collect()
                 } else {
                     data.with_column(id)
                 };
                 cx.emit(FileListEvent::SetColumns { columns: next });
+                // Nothing is in it before the person has agreed to the plugin.
+                let known = self.columns.read(cx).known(cx);
+                if let ColumnId::Plugin(of) = id
+                    && !is_shown
+                    && !known.runs(of.plugin())
+                    && let Some((plugin, _)) = known.column(of)
+                {
+                    let title = plugin.title().to_owned().into();
+                    allow(of.plugin().to_owned(), title, window, cx);
+                }
             }
             HeaderPick::LikeOthers => cx.emit(FileListEvent::ResetFolderView),
             HeaderPick::Group(by) => {
@@ -391,6 +474,23 @@ impl FileList {
     }
 }
 
+/// The button that is the head of the column called `label`, and does what `tip` says.
+fn head(key: SortKey, label: &SharedString, tip: SharedString, is_active: bool, t: &Tokens) -> Stateful<Div> {
+    row_start()
+        .id(SharedString::from(format!("file-list-sort-{key:?}")))
+        .role(Role::Button)
+        .aria_label(label.clone())
+        .aria_description(tip.clone())
+        .relative()
+        .h_full()
+        .gap(space(1.))
+        .cursor_pointer()
+        .hover(|style| style.text_color(t.foreground))
+        .when(is_active, |this| this.text_color(t.foreground))
+        .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
+        .child(div().min_w_0().truncate().child(isolate(label.clone())))
+}
+
 /// The header's menu on screen.
 pub(super) struct HeaderOpen {
     menu: OpenMenu,
@@ -415,6 +515,8 @@ enum HeaderPick {
 /// The header's right-click menu: the columns to show, Group by, Sort by.
 #[derive(Clone)]
 struct HeaderMenu {
+    /// The columns of each plugin that has some, with the names they go by.
+    added: Vec<(SharedString, Vec<(ColumnId, SharedString)>)>,
     columns: Vec<ColumnId>,
     sort: Sort,
     group: GroupBy,
@@ -425,8 +527,8 @@ struct HeaderMenu {
 impl HeaderMenu {
     /// The columns shown with `id` added, in their usual order.
     fn with_column(&self, id: ColumnId) -> Vec<ColumnId> {
-        let mut all: Vec<&str> = self.columns.iter().map(|c| c.as_str()).collect();
-        all.push(id.as_str());
+        let mut all = self.columns.clone();
+        all.push(id);
         glint_model::columns::in_order(&all)
     }
 
@@ -439,7 +541,14 @@ impl HeaderMenu {
                 entry.check = check;
                 nodes.push(Node::Item(entry));
             };
+        let submenu = |label: SharedString, icon: IconName, items: Vec<Node>| Node::Menu {
+            label,
+            icon: Some(icon),
+            disabled: false,
+            items,
+        };
         let shown = |id: ColumnId| self.columns.contains(&id);
+        let added = || self.added.iter().flat_map(|(_, columns)| columns);
         if !self.fixed {
             nodes.push(Node::Heading(t!("Columns")));
             for id in COLUMN_ORDER {
@@ -450,6 +559,14 @@ impl HeaderMenu {
                     Some(shown(id)),
                     HeaderPick::Column(id),
                 );
+            }
+            for (plugin, columns) in &self.added {
+                let mut items = Vec::new();
+                for (id, name) in columns {
+                    let pick = HeaderPick::Column(*id);
+                    row(&mut items, name.clone(), IconName::Check, Some(shown(*id)), pick);
+                }
+                nodes.push(submenu(plugin.clone(), IconName::Puzzle, items));
             }
         }
         if let Some(label) = &self.like_others {
@@ -480,6 +597,12 @@ impl HeaderMenu {
                 .filter(|&&id| !self.fixed || shown(id))
                 .map(|&id| (id.def().sort, i18n::translate(id.def().label), Some(id))),
         );
+        // Plugins can have many, and most aren't for the files here: only those that are shown.
+        keys.extend(
+            added()
+                .filter(|(id, _)| shown(*id))
+                .map(|(id, name)| (id.def().sort, name.clone(), Some(*id))),
+        );
         for (key, label, column) in keys {
             row(
                 &mut sorting,
@@ -489,12 +612,6 @@ impl HeaderMenu {
                 HeaderPick::Sort { key, column },
             );
         }
-        let submenu = |label: SharedString, icon: IconName, items: Vec<Node>| Node::Menu {
-            label,
-            icon: Some(icon),
-            disabled: false,
-            items,
-        };
         nodes.push(submenu(t!("Sort by"), IconName::ArrowUpDown, sorting));
         nodes.push(submenu(t!("Group by"), IconName::Layers, grouping));
         nodes
@@ -508,6 +625,7 @@ mod tests {
     #[test]
     fn the_columns_menu_lists_label_tags_and_comment_and_group_by_lists_label() {
         let menu = HeaderMenu {
+            added: Vec::new(),
             columns: vec![ColumnId::Modified],
             sort: Sort {
                 key: SortKey::Name,

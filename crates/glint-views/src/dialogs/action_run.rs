@@ -2,7 +2,7 @@
 //!
 //! - [`main_window`], [`no_core`]: core's calls, boxed as [`Fut`], and why they fail, [`CoreError`].
 //! - [`choices`] over [`Choice`]: a group of choices, one picked.
-//! - [`offer_undo`]: Ctrl+Z for what a run made, and the notification that offers Undo.
+//! - [`offer_undo`]: Ctrl+Z for what a run made, and the notification that offers Undo ([`offer`]).
 //! - [`tools_model`], and [`Tooling`] over `settings::tools::needed`: the card for a tool that isn't installed.
 
 use crate::components::settings::tools::{self, Tools};
@@ -238,16 +238,9 @@ pub fn choices<V: 'static, T: Copy + PartialEq + 'static>(
         }))
 }
 
-/// The undo step a run's report left in the explorer.
-struct UndoSteps {
-    explorer: Entity<explorer::Explorer>,
-    /// The one step: what it made going to the Recycle Bin, then the files it replaced coming back from it.
-    step: explorer::UndoId,
-}
-
 /// Records how to take back what `report` made: what it made is recycled and the files it replaced come back
 /// from the Recycle Bin, as one step. `None` when it made nothing or there is no explorer.
-fn record_undo(report: &Report, what: explorer::UndoWhat, cx: &mut App) -> Option<UndoSteps> {
+fn record_undo(report: &Report, what: explorer::UndoWhat, cx: &mut App) -> Option<explorer::UndoId> {
     if report.made.is_empty() {
         return None;
     }
@@ -265,8 +258,7 @@ fn record_undo(report: &Report, what: explorer::UndoWhat, cx: &mut App) -> Optio
         .filter_map(|r| explorer::MoveItem::back(Path::new(&r.path), PathBuf::from(&r.bin)))
         .collect();
     let action = undo_action(report.made.iter().map(PathBuf::from).collect(), back);
-    let step = explorer.update(cx, |explorer, cx| explorer.remember_undo(what, action, cx));
-    Some(UndoSteps { explorer, step })
+    Some(explorer.update(cx, |explorer, cx| explorer.remember_undo(what, action, cx)))
 }
 
 /// What takes a run back: recycle what it made; and when it replaced files, bring them back after (a
@@ -288,7 +280,14 @@ struct ActionUndoToast;
 /// Keeps how to take back what `report` made, for Ctrl+Z (`record_undo`), and shows the notification that says
 /// `done`, with an Undo button for 8 s.
 pub fn offer_undo(report: &Report, what: explorer::UndoWhat, done: SharedString, window: &mut Window, cx: &mut App) {
-    let Some(UndoSteps { explorer, step }) = record_undo(report, what, cx) else {
+    if let Some(step) = record_undo(report, what, cx) {
+        offer(step, done, window, cx);
+    }
+}
+
+/// Shows the notification that says `done`, with an Undo button for 8 s that takes back `step`.
+pub fn offer(step: explorer::UndoId, done: SharedString, window: &mut Window, cx: &mut App) {
+    let Some(explorer) = explorer::try_explorer(cx) else {
         return;
     };
     let key = glint_model::num::usize_from_u64(step.0);

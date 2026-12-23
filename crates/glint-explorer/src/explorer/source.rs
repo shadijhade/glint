@@ -18,7 +18,9 @@ use super::ops_types::{ClipboardFiles, ClipboardMode, FileOp, JobKind, NewItem, 
 use super::types::{Drive, KnownFolder, ListError, Listed};
 use glint_core::access::Access;
 use glint_core::host::async_runtime::JoinError;
+use glint_core::host::ipc::Channel;
 use glint_core::links;
+use glint_core::plugins::{Carried, Step};
 use glint_core::shell::Mover;
 use glint_model::better_names::Told;
 use glint_model::covers::Covers;
@@ -26,6 +28,8 @@ use glint_model::location::Location;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 /// A future the model awaits on the UI thread (so it needn't be `Send`).
 pub type Fut<T> = Pin<Box<dyn Future<Output = T>>>;
@@ -77,6 +81,15 @@ pub trait Source {
     /// A copy, move, rename, delete or restore through Windows' own file engine: its progress and conflict dialogs
     /// belong to the main window. `mover` says who moves what only needs a rename. Says what became of each item.
     fn file_op(&self, op: FileOp, mover: Mover) -> Fut<Result<Performed, FileOpError>>;
+    /// Does the steps of a plugin's plan, each with its number, by the same operations (`plugins::carry_out`). `at` hears
+    /// how many are done, and `stop` keeps the next ones from being begun. Why it ended early is in what it gives.
+    fn carry_out(
+        &self,
+        steps: Vec<(usize, Step)>,
+        mover: Mover,
+        stop: Arc<AtomicBool>,
+        at: Channel<usize>,
+    ) -> Fut<Carried>;
     /// Adds a copy or move to Glint's copy queue (`queue_add`): the job's id. The queue tells how it goes with
     /// core's "copy-queue" event.
     fn queue_add(

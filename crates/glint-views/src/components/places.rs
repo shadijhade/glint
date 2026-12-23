@@ -41,7 +41,7 @@ impl KnownPlace {
     /// folders it is in (Documents, and everything under it), else none of its own.
     pub fn light(&mut self, location: &Location, known: &Arc<[KnownFolder]>, cx: &App) -> Option<Hsla> {
         let place = match location {
-            Location::Place(Place::ThisPc) => return None,
+            Location::Place(Place::ThisPc | Place::Plugin(_)) => return None,
             Location::Place(Place::RecycleBin) => theme::Place::RecycleBin,
             Location::Place(Place::Recent) => theme::Place::Recent,
             Location::Place(Place::Gallery) => theme::Place::Gallery,
@@ -76,7 +76,8 @@ fn section(kind: RootKind) -> usize {
         RootKind::Drive(_) => 0,
         RootKind::Known(_) => 1,
         RootKind::Recent | RootKind::Gallery | RootKind::RecycleBin => 2,
-        RootKind::Share => 3,
+        RootKind::Plugin(_) => 3,
+        RootKind::Share => 4,
     }
 }
 
@@ -87,17 +88,19 @@ fn icon_of(kind: RootKind) -> IconName {
         RootKind::Recent => IconName::Clock,
         RootKind::Gallery => IconName::Images,
         RootKind::RecycleBin => IconName::Trash,
+        RootKind::Plugin(icon) => icon,
         RootKind::Share => drive_icon(DriveKind::Network),
     }
 }
 
-/// The menu's rows: the drives with what is free on each, then the known folders, the places and the shares. The one
+/// The menu's rows: the drives with what is free on each, then the known folders, the places, the pages of plugins and the
+/// shares. The one
 /// `here` is in (the drive, for a folder on it) is lit.
 pub(crate) fn nodes(explorer: &Explorer, here: &Location, cx: &App) -> Vec<Node> {
     let top = here.crumbs().into_iter().next().map(|crumb| crumb.location);
     let mut rows = Vec::new();
     let mut last = None;
-    for root in roots(explorer.drives(), explorer.known_folders(), cx) {
+    for root in roots(explorer, cx) {
         let section = section(root.kind);
         if last.replace(section).is_some_and(|last| last != section) {
             rows.push(Node::Separator);

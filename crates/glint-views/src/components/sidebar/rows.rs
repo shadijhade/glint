@@ -5,6 +5,7 @@
 //! tested without a window, and the view rebuilds the list only when an input changed and keeps the rows that did not.
 
 use super::tree::{Kids, Tree};
+use crate::components::plugin_pages::Way;
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name};
 use glint_core::fsx::CloudDrive;
 use glint_model::file_dialog::Offered;
@@ -15,6 +16,7 @@ use glint_model::paths::share_root;
 use glint_model::sidebar::{SidebarPart, SidebarSection};
 use glint_model::store::{RemoteConnection, SavedSearch};
 use gpui_kit::SharedString;
+use gpui_kit::assets::IconName;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// What a place's icon is. The view maps it to an icon and a color.
@@ -28,6 +30,8 @@ pub(super) enum Glyph {
     Drive(DriveKind),
     Cloud,
     RecycleBin,
+    /// A plugin's page, by the icon it has.
+    Plugin(IconName),
 }
 
 /// A place's name: one of Glint's own (translated when drawn) or a folder's or connection's (as it is).
@@ -381,6 +385,7 @@ impl Row {
             Glyph::Gallery => Some(SidebarPart::Gallery),
             Glyph::Known(id) => Some(SidebarPart::Known(id)),
             Glyph::RecycleBin => Some(SidebarPart::RecycleBin),
+            Glyph::Plugin(_) => place.location.plugin_place().map(SidebarPart::Plugin),
             // glint-core names a drive's root as text.
             Glyph::Drive(_) | Glyph::Cloud => Some(SidebarPart::Drive(place.location.text().into_owned())),
             Glyph::Folder => None,
@@ -415,6 +420,8 @@ pub(super) struct Inputs<'a> {
     pub groups: &'a [Group],
     pub saved: &'a [SavedSearch],
     pub remotes: &'a [RemoteConnection],
+    /// The pages of plugins.
+    pub pages: &'a [Way],
     /// The labels to list ([`shown_labels`]).
     pub labels: &'a [LabelRow],
     /// The tags to list ([`shown_tags`]).
@@ -490,7 +497,7 @@ pub(super) fn reads_files(query: &str) -> bool {
 }
 
 /// The rows, top to bottom: the sections in the order they were put in, which comes as where you go first (Quick access,
-/// the pinned folders, the drives, the network, Linux), then what finds things (the labels, the tags, the saved
+/// the pinned folders, the drives, the network, Linux, the pages of plugins), then what finds things (the labels, the tags, the saved
 /// searches). A folded section is its title, and one with nothing in it isn't there. Beside a program's dialog, the
 /// folders offered there come before them all.
 pub(super) fn build_rows(i: &Inputs) -> Vec<Row> {
@@ -508,6 +515,7 @@ pub(super) fn build_rows(i: &Inputs) -> Vec<Row> {
             SidebarSection::ThisPc => push_this_pc(&mut rows, i),
             SidebarSection::Network => push_network(&mut rows, i),
             SidebarSection::Linux => push_linux(&mut rows, i),
+            SidebarSection::Plugins => push_plugins(&mut rows, i),
             SidebarSection::Labels => push_labels(&mut rows, i),
             SidebarSection::Tags => push_tags(&mut rows, i),
             SidebarSection::Searches => push_searches(&mut rows, i),
@@ -1068,6 +1076,35 @@ fn heading(section: SidebarSection, folded: Option<bool>) -> Row {
     }
 }
 
+/// The pages that plugins have for a tab, such as the programs on this PC.
+fn push_plugins(rows: &mut Vec<Row>, i: &Inputs) {
+    let shown = |way: &&Way| i.shows(&SidebarPart::Plugin(way.place));
+    let mut ways = i.pages.iter().filter(shown).peekable();
+    if ways.peek().is_none() {
+        return;
+    }
+    let folded = i.is_folded(SidebarSection::Plugins);
+    rows.push(heading(SidebarSection::Plugins, Some(folded)));
+    if folded {
+        return;
+    }
+    rows.extend(ways.map(|way| {
+        Row::Place(Place {
+            glyph: Glyph::Plugin(way.icon),
+            label: Label::Plain(way.name.clone()),
+            location: way.to(),
+            active: i.here(&way.to()),
+            detail: way.about.clone(),
+            tree: None,
+            capacity: None,
+            eject: None,
+            added: None,
+            gutter: i.folder_tree,
+            tile: false,
+        })
+    }));
+}
+
 /// The folders in `place`, while it is open in the tree, each a row (and its folders, while open).
 fn push_kids(rows: &mut Vec<Row>, i: &Inputs, place: &Location, depth: usize) {
     // The tree keeps its folders as text, as glint-core lists them.
@@ -1108,6 +1145,7 @@ mod tests {
     use crate::dialogs::action_run::CoreError;
     use crate::testing::share;
     use glint_model::paths::{RECYCLE_BIN, THIS_PC};
+    use glint_model::plugins::OfPlugin;
 
     fn known(id: KnownId, path: &str) -> KnownFolder {
         KnownFolder {
@@ -1138,6 +1176,7 @@ mod tests {
         groups: Vec<Group>,
         saved: Vec<SavedSearch>,
         remotes: Vec<RemoteConnection>,
+        pages: Vec<Way>,
         labels: Vec<LabelRow>,
         tags: Vec<Tag>,
         tree: Tree,
@@ -1172,6 +1211,7 @@ mod tests {
                     folder: Location::Place(location::Place::ThisPc),
                 }],
                 remotes: Vec::new(),
+                pages: Vec::new(),
                 labels: Vec::new(),
                 tags: Vec::new(),
                 tree: Tree::default(),
@@ -1206,6 +1246,7 @@ mod tests {
                 groups: &self.groups,
                 saved: &self.saved,
                 remotes: &self.remotes,
+                pages: &self.pages,
                 labels: &self.labels,
                 tags: &self.tags,
                 folder_tree,
@@ -1312,6 +1353,48 @@ mod tests {
             matches!(google[..], [Row::Place(pin), Row::Place(cloud)] if pin.is_pin() && cloud.glyph == Glyph::Cloud),
             "{google:?}"
         );
+    }
+
+    #[test]
+    fn the_pages_of_plugins_are_a_section_that_folds_and_each_can_be_hidden() {
+        let mut world = World::new();
+        let way = |id: &str, name: &'static str, icon| Way {
+            place: OfPlugin::new(id, name).unwrap(),
+            icon,
+            name: name.into(),
+            about: "What it is for".into(),
+        };
+        world.pages = vec![
+            way("programs", "Programs", IconName::Package),
+            way("projects", "مشاريع", IconName::FolderKanban),
+        ];
+        let rows = world.rows("plugin:programs/Programs", true);
+        let all = describe(&rows);
+        let at = all.iter().position(|row| row == "# Plugins").unwrap();
+        assert_eq!(
+            all[at - 1..at + 4],
+            ["Ubuntu (WSL)", "# Plugins", "Programs", "مشاريع", "# Searches"]
+        );
+        let Row::Place(programs) = &rows[at + 1] else {
+            panic!("{:?}", rows[at + 1])
+        };
+        assert!(programs.active && programs.tree.is_none() && !programs.is_pin());
+        assert_eq!(programs.glyph, Glyph::Plugin(IconName::Package));
+        assert_eq!(rows[at + 1].target().unwrap().text(), "plugin:programs/Programs");
+        assert!(matches!(&rows[at + 2], Row::Place(projects) if !projects.active));
+        // One that is hidden goes, and is still there while the sidebar is edited.
+        let part = rows[at + 1].part().unwrap();
+        assert_eq!(part, SidebarPart::Plugin(world.pages[0].place));
+        part.set_hidden(&mut world.hidden, true);
+        assert!(!describe(&world.rows("", true)).contains(&"Programs".to_owned()));
+        let hidden = |row: &Row| matches!(row, Row::Edit(edit) if edit.part == Some(part.clone()) && !edit.shown);
+        assert!(world.edit_rows().iter().any(hidden));
+        // Folded it is its title, and with all of them hidden not even that.
+        world.folded = vec![SidebarSection::Plugins.title().to_owned()];
+        let folded = describe(&world.rows("", true));
+        assert!(folded.contains(&"# Plugins".to_owned()) && !folded.contains(&"مشاريع".to_owned()));
+        SidebarPart::Plugin(world.pages[1].place).set_hidden(&mut world.hidden, true);
+        assert!(!describe(&world.rows("", true)).contains(&"# Plugins".to_owned()));
     }
 
     #[test]

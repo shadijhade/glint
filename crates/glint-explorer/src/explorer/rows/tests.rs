@@ -553,6 +553,53 @@ fn specs_with_the_very_same_media_map_are_equal_and_only_the_media_sorts_read_on
 }
 
 #[test]
+fn a_sort_by_a_plugins_column_goes_by_what_was_handed_in_for_it() {
+    let column = |label| OfPlugin::new("git", label).expect("neither is empty");
+    let cells = |label| {
+        let values = [
+            ("a.jpg", Value::Date(300)),
+            ("b.jpg", Value::Date(100)),
+            ("notes.txt", Value::Date(200)),
+        ];
+        let values = values.map(|(name, value)| (PathBuf::from(format!("C:\\x\\{name}")), value));
+        RowCells {
+            column: column(label),
+            values: Arc::new(values.into_iter().collect()),
+        }
+    };
+    let entries = media_listing();
+    let by = |desc, cells: Option<RowCells>| {
+        let spec = RowSpec {
+            sort: Sort {
+                key: SortKey::Plugin(column("Last commit")),
+                desc,
+            },
+            cells,
+            ..Default::default()
+        };
+        names(&build_rows(&entries, &spec, 0))
+    };
+    // c.jpg has no commit: it is last whichever way it goes.
+    let commits = cells("Last commit");
+    assert_eq!(
+        by(false, Some(commits.clone())),
+        ["album", "b.jpg", "notes.txt", "a.jpg", "c.jpg"]
+    );
+    assert_eq!(
+        by(true, Some(commits.clone())),
+        ["album", "a.jpg", "notes.txt", "b.jpg", "c.jpg"]
+    );
+    assert_eq!(by(true, None), ["album", "a.jpg", "b.jpg", "c.jpg", "notes.txt"]);
+    // The very same map is the same; another isn't, though it has the same in it.
+    assert_eq!(commits, commits.clone());
+    assert_ne!(commits, cells("Last commit"));
+    let sort = |key| Sort { key, desc: true };
+    let last_commit = SortKey::Plugin(column("Last commit"));
+    assert_eq!(reads_cells(sort(last_commit)), Some(column("Last commit")));
+    assert_eq!(reads_cells(sort(SortKey::Taken)), None);
+}
+
+#[test]
 fn rows_no_longer_wanted_are_not_finished_and_wanted_ones_are_the_same_rows() {
     let entries = tricky_listing(20_000);
     let spec = RowSpec {

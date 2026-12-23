@@ -13,6 +13,7 @@ use super::hex::HexPreview;
 use super::pdf::PdfView;
 use super::picture::PictureView;
 use super::player::PlayerView;
+use super::plugin::PluginPreview;
 use super::probe::{As, TextProbe};
 use super::sheet::SheetPreview;
 use super::shell::ShellHost;
@@ -264,6 +265,7 @@ impl AnyPreviewer {
                 .into(),
             Body::Pdf => cx.new(|cx| PdfView::new(entry.clone(), window, cx).at(place)).into(),
             Body::Shell => cx.new(|cx| ShellHost::new(entry, place, None, cx)).into(),
+            Body::Plugin(of) => cx.new(|cx| PluginPreview::new(entry.clone(), of, window, cx)).into(),
         }
     }
 

@@ -1267,6 +1267,33 @@ fn this_pc_has_only_refresh_and_the_recycle_bin_has_its_own_menu() {
     assert_eq!(labels(&menu), ["Open", "Open in new tab", "-", "Empty the Recycle Bin"]);
 }
 
+/// There is nothing to paste into it, to copy or to search.
+#[test]
+fn a_plugins_page_is_refreshed_in_its_tab_and_opened_or_hidden_from_the_sidebar() {
+    let _guard = english();
+    let page = Location::parse("plugin:programs/Programs");
+    let menu = folder_menu(&page, true, &shown_folder());
+    assert_eq!(labels(&menu), ["Refresh"]);
+    assert_eq!(
+        find(&menu, "Refresh").map(|e| e.run.clone()),
+        Some(Run::Command(Command::Refresh))
+    );
+    let part = SidebarPart::Plugin(page.plugin_place().expect("a plugin's page"));
+    let c = FolderCtx {
+        seat: SidebarSeat {
+            part: Some(part.clone()),
+            ..SidebarSeat::default()
+        },
+        ..FolderCtx::default()
+    };
+    let menu = folder_menu(&page, false, &c);
+    assert_eq!(labels(&menu), ["Open", "Open in new tab", "Hide from sidebar"]);
+    assert_eq!(
+        find(&menu, "Hide from sidebar").map(|e| e.run.clone()),
+        Some(Run::Do(Task::HideInSidebar(part)))
+    );
+}
+
 #[test]
 fn every_icon_the_menus_draw_is_in_the_embedded_assets() {
     use gpui_kit::AssetSource as _;

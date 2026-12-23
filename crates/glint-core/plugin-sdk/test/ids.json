@@ -1,0 +1,4 @@
+{
+  "fine": ["ab", "a1", "s3", "3d", "git", "data-peek", "mp3-to-ogg", "glint-notes", "my-plugin-2"],
+  "refused": ["", "a", "Git", "data peek", "-git", "git-", "a--b", "a_b", "a.b", "..", "a/b", "é1", "con", "nul", "com1", "lpt9", "glint", "official", "plugin", "plugins", "windows", "microsoft", "store", "abcdefghijklmnopqrstuvwxyz-abcdefghijklmn"]
+}

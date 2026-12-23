@@ -19,6 +19,7 @@ use crate::components::mosaic::miniature::as_icon;
 use crate::components::pane_head::SheetTop;
 use crate::components::peek_card::PeekHost;
 use crate::components::places::KnownPlace;
+use crate::components::plugin_pages::{about, icon_at};
 use crate::components::sidebar;
 use crate::components::slim::{self, SlimCell};
 use crate::components::this_pc::drive_title;
@@ -127,6 +128,8 @@ pub(crate) enum Glyph {
     Recent,
     Gallery,
     Folder,
+    /// A plugin's page, by the icon it has.
+    Plugin(IconName),
     /// Home, Documents…: the known folder's emblem in the rail, or its sculpted folder at header sizes.
     Known(explorer::KnownId),
     Drive {
@@ -143,6 +146,7 @@ impl Glyph {
         use theme::Place;
         let (mark, tone, lit) = match self {
             Glyph::Folder => return crate::art::folder(across, theme::folder_tone(cx), None, cx),
+            Glyph::Plugin(sign) => return crate::art::place(sign, across, theme::tokens(cx).primary, active, cx),
             Glyph::Known(id) => {
                 if across >= px(28.) {
                     return crate::art::known_folder(id, across, cx);
@@ -259,6 +263,7 @@ pub(crate) fn name_of(explorer: &Explorer, tab: Option<&Tab>) -> String {
         Location::Place(Place::RecycleBin) => t!("Recycle Bin").to_string(),
         Location::Place(Place::Recent) => t!("Recent").to_string(),
         Location::Place(Place::Gallery) => t!("Gallery").to_string(),
+        Location::Place(Place::Plugin(_)) => explorer.tab_name(location),
         // A shadow copy is told by its text, and a root no drive has is named by its path.
         _ if location.is_root() && !is_shadow_path(&location.text()) => {
             explorer::drive_at(explorer.drives(), location).map_or_else(|| location.text().into_owned(), drive_title)
@@ -283,6 +288,7 @@ pub(crate) fn glyph_at(explorer: &Explorer, location: &Location) -> Glyph {
         Location::Place(Place::RecycleBin) => Glyph::RecycleBin,
         Location::Place(Place::Recent) => Glyph::Recent,
         Location::Place(Place::Gallery) => Glyph::Gallery,
+        Location::Place(Place::Plugin(place)) => Glyph::Plugin(icon_at(explorer, *place)),
         _ => {
             if let Some(known) = explorer
                 .known_folders()
@@ -382,6 +388,10 @@ fn tab_data(explorer: &Explorer, id: TabId, cx: &App) -> TabData {
         Location::Place(Place::RecycleBin) => t!("Recycle Bin").to_string(),
         Location::Place(Place::Recent) => t!("Recent: the files opened lately").to_string(),
         Location::Place(Place::Gallery) => t!("Gallery: your photos and videos").to_string(),
+        Location::Place(Place::Plugin(place)) => {
+            let about = about(explorer, *place).unwrap_or_default();
+            i18n::join(&[name.as_str(), about.as_ref()], i18n::Separator::Dot)
+        }
         // The tooltip shows a folder's path as text.
         _ => location.text().into_owned(),
     };
@@ -401,7 +411,7 @@ fn tab_data(explorer: &Explorer, id: TabId, cx: &App) -> TabData {
         drop_into: tab
             .filter(|t| {
                 t.find.is_none()
-                    && !t.is_this_pc()
+                    && !t.location.is_page()
                     && t.listing.as_ref().is_none_or(|l| l.archive.is_none())
                     && !t.is_closed()
                     && !t.location.in_archive_path()
@@ -412,7 +422,7 @@ fn tab_data(explorer: &Explorer, id: TabId, cx: &App) -> TabData {
         peek: tab
             .filter(|t| {
                 t.find.is_none()
-                    && !t.is_this_pc()
+                    && !t.location.is_page()
                     && !t.is_recycle_bin()
                     && !t.location.is_recent()
                     && !t.location.is_gallery()
@@ -741,7 +751,7 @@ impl TabStrip {
             TabAction::Reopen => explorer.update(cx, Explorer::reopen_closed_tab),
             TabAction::Swap => explorer.update(cx, Explorer::swap_panes),
             TabAction::ShowInOther(of) => explorer.update(cx, |e, cx| {
-                let location = e.pane_tab(of).map(|t| t.location.clone()).filter(|l| !l.is_this_pc());
+                let location = e.pane_tab(of).map(|t| t.location.clone()).filter(|l| !l.is_page());
                 if let Some(location) = location {
                     e.open_in_other_pane(location, Some(of), cx).detach();
                 }
@@ -1243,7 +1253,7 @@ fn tab_menu(e: &Explorer, id: TabId) -> Vec<Node> {
 /// A pane's menu: swap, show this folder in the other pane, bring the other pane's folder here, even out the panes,
 /// close the pane.
 fn pane_menu(e: &Explorer, pane: usize) -> Vec<Node> {
-    let folder = |of: &usize| e.pane_tab(*of).is_some_and(|t| !t.is_this_pc());
+    let folder = |of: &usize| e.pane_tab(*of).is_some_and(|t| !t.location.is_page());
     let other = e.other_pane(pane).filter(folder);
     vec![
         Some(Entry::pick(t!("Swap panes"), IconName::ArrowLeftRight, TabAction::Swap).node()),

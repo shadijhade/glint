@@ -12,7 +12,7 @@
 mod find;
 mod menu;
 
-use super::choose::{Body, View, choose, effective_view, views};
+use super::choose::{Body, View, ViewChoice, choose, effective_view, views};
 use super::details::{DetailsCard, DetailsLine, Reading, brief, has_details, rows};
 use super::look;
 use super::marks::MarksBlock;
@@ -33,6 +33,7 @@ use crate::dialogs::password::{Unlocks, unlocks};
 use crate::explorer::{self, ExplorerEvent};
 use crate::kit::joined::body_fill;
 use crate::kit::prelude::*;
+use crate::plugins::{self, Known};
 use crate::{actions, state, t, theme};
 use find::FindBar;
 use glint_model::entries::{FileEntry, is_recycled};
@@ -118,9 +119,10 @@ pub enum EntryEvent {
 
 impl EventEmitter<EntryEvent> for EntryView {}
 
-/// The view chosen for files that have it.
+/// The view chosen for files that have it. None is chosen where each shows as it does by itself.
+#[derive(Default)]
 pub struct Chosen {
-    pub view: View,
+    pub view: Option<View>,
 }
 
 struct SharedChosen(Entity<Chosen>);
@@ -132,9 +134,33 @@ pub fn chosen(cx: &mut App) -> Entity<Chosen> {
     if let Some(shared) = cx.try_global::<SharedChosen>() {
         return shared.0.clone();
     }
-    let chosen = cx.new(|_| Chosen { view: View::File });
+    let chosen = cx.new(|_| Chosen::default());
     cx.set_global(SharedChosen(chosen.clone()));
     chosen
+}
+
+/// What decides about an item's previewer, beside the item.
+struct Deciding {
+    chosen: Entity<Chosen>,
+    unlocks: Entity<Unlocks>,
+    known: Entity<Known>,
+}
+
+impl Deciding {
+    /// The views that `entry` has.
+    fn views(&self, entry: &FileEntry, cx: &App) -> Vec<ViewChoice> {
+        views(entry, self.known.read(cx))
+    }
+
+    /// What `entry` calls for now, in the view chosen if it has it.
+    fn key(&self, entry: &FileEntry, cx: &App) -> Key {
+        let view = effective_view(&self.views(entry, cx), self.chosen.read(cx).view);
+        Key {
+            body: choose(entry, view),
+            view,
+            unlocks: self.unlocks.read(cx).count(),
+        }
+    }
 }
 
 /// What a previewer was built for: another is built when any of it changes.
@@ -144,18 +170,6 @@ struct Key {
     view: View,
     /// How many passwords have been given: one more may open what was locked.
     unlocks: usize,
-}
-
-impl Key {
-    /// What `entry` calls for now, in the view chosen if it has it.
-    fn of(entry: &FileEntry, chosen: &Entity<Chosen>, unlocks: &Entity<Unlocks>, cx: &App) -> Self {
-        let view = effective_view(entry, chosen.read(cx).view);
-        Key {
-            body: choose(entry, view),
-            view,
-            unlocks: unlocks.read(cx).count(),
-        }
-    }
 }
 
 /// The previewer on screen.
@@ -183,8 +197,7 @@ impl Built {
 pub struct EntryView {
     entry: FileEntry,
     place: Place,
-    chosen: Entity<Chosen>,
-    unlocks: Entity<Unlocks>,
+    deciding: Deciding,
     built: Built,
     media: Option<Media>,
     /// What the details read is in (or nothing was asked for): the rows are all there.
@@ -212,16 +225,26 @@ pub struct EntryView {
 impl EntryView {
     /// The preview of `entry`.
     pub fn new(entry: FileEntry, place: Place, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let chosen = chosen(cx);
-        let unlocks = unlocks(cx);
+        let deciding = Deciding {
+            chosen: chosen(cx),
+            unlocks: unlocks(cx),
+            known: plugins::known(cx),
+        };
         let sources = sources(cx);
         let explorer = explorer::explorer(cx);
         // Marks are kept by the path as text.
         let marks = takes_marks(&entry)
             .then(|| cx.new(|cx| MarksBlock::new(vec![into_text(entry.path.clone())], place.prefix(), window, cx)));
         let mut subscriptions = vec![
-            cx.observe_in(&chosen, window, |this, _, window, cx| this.rebuild(window, cx)),
-            cx.observe_in(&unlocks, window, |this, _, window, cx| this.rebuild(window, cx)),
+            cx.observe_in(&deciding.chosen, window, |this, _, window, cx| this.rebuild(window, cx)),
+            cx.observe_in(&deciding.unlocks, window, |this, _, window, cx| {
+                this.rebuild(window, cx);
+            }),
+            cx.observe_in(&deciding.known, window, |this, _, window, cx| {
+                this.rebuild(window, cx);
+                // The item can have other views, whichever of them is shown.
+                cx.notify();
+            }),
             // The pair Compare opens follows the selection (and the other pane's).
             cx.subscribe(&explorer, |this, _, event: &ExplorerEvent, cx| {
                 if matches!(
@@ -251,13 +274,12 @@ impl EntryView {
                 .ok();
             })
         });
-        let key = Key::of(&entry, &chosen, &unlocks, cx);
+        let key = deciding.key(&entry, cx);
         EntryView {
             built: Built::new(key, &entry, place, window, cx),
             entry,
             place,
-            chosen,
-            unlocks,
+            deciding,
             media: None,
             media_done: media.is_none(),
             maximized: false,
@@ -339,7 +361,7 @@ impl EntryView {
 
     /// Shows `entry`, which is its file written since, when its previewer can in place. Returns whether it does.
     pub(super) fn renew(&mut self, entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let key = Key::of(entry, &self.chosen, &self.unlocks, cx);
+        let key = self.deciding.key(entry, cx);
         if key != self.built.key || !self.built.previewer.renew(entry, window, cx) {
             return false;
         }
@@ -423,7 +445,7 @@ impl EntryView {
 
     /// Builds the previewer again when something else is called for than what is on screen.
     fn rebuild(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let key = Key::of(&self.entry, &self.chosen, &self.unlocks, cx);
+        let key = self.deciding.key(&self.entry, cx);
         if self.built.key != key {
             self.built = Built::new(key, &self.entry, self.place, window, cx);
             self.begin_find(window, cx);
@@ -435,14 +457,16 @@ impl EntryView {
 impl EntryView {
     /// The switch between the views of the entry (text, hex, …), when there is more than one.
     fn views_switch(&self, prefix: &'static str, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
-        let choices = views(&self.entry);
-        if choices.len() < 2 {
+        let choices = self.deciding.views(&self.entry, cx);
+        let first = choices.first()?.view;
+        // With little room the switch isn't there, unless another view than the file's own was chosen: the way back.
+        if choices.len() < 2 || self.place.has_little_room(cx) && self.built.key.view == first {
             return None;
         }
         let options = choices
             .into_iter()
             .map(|choice| Segment::new(choice.view, choice.label).hinted(choice.title));
-        let chosen = self.chosen.clone();
+        let chosen = self.deciding.chosen.clone();
         let switch = segmented_small(
             &format!("{prefix}-views"),
             t!("Show"),
@@ -450,7 +474,7 @@ impl EntryView {
             options.collect(),
             move |view, _, cx| {
                 chosen.update(cx, |chosen, cx| {
-                    chosen.view = view;
+                    chosen.view = Some(view).filter(|view| *view != first);
                     cx.notify();
                 });
             },
@@ -549,9 +573,7 @@ impl EntryView {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        // With little room the switch isn't there, unless another view than the file's own was chosen: the way back.
-        let choose = !self.place.has_little_room(cx) || self.built.key.view != View::File;
-        let show = choose.then(|| self.views_switch(prefix, cx)).flatten();
+        let show = self.views_switch(prefix, cx);
         let name = self.entry.name.clone();
         let path = self.entry.original_path().unwrap_or_else(|| self.entry.path.clone());
         let path = SharedString::from(into_text(path));

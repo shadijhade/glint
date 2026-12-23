@@ -91,7 +91,7 @@ impl FileList {
             (DropAt::Row(folder.to_path_buf()), folder.to_path_buf())
         } else {
             // The folder shown: not This PC, a search, an archive (read-only), a folder Windows keeps closed.
-            let plain = !tab.is_this_pc()
+            let plain = !tab.location.is_page()
                 && tab.find.is_none()
                 && tab.archive().is_none()
                 && tab.no_access().is_none()

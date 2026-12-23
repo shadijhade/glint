@@ -17,7 +17,7 @@ pub use filter::{
     is_path_term, is_prop_term, matcher, matcher_at, matcher_marks, prop_test, terms,
 };
 pub use sort::{
-    FactsOf, MarkReads, MarksOf, Reads, SizeOf, Sort, SortKey, TakenOf, by_name, entry_order, entry_order_by,
+    CellOf, FactsOf, MarkReads, MarksOf, Reads, SizeOf, Sort, SortKey, TakenOf, by_name, entry_order, entry_order_by,
     natural_compare, sort_entries,
 };
 
@@ -45,6 +45,8 @@ pub mod attr {
     pub const UNPINNED: u32 = 0x0010_0000;
     /// `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS`, set when reading the file's data downloads it.
     pub const RECALL_ON_DATA_ACCESS: u32 = 0x40_0000;
+    /// Any of the three: the data is only online, and reading it starts a download.
+    pub const ONLINE_ONLY: u32 = OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS;
     /// Glint's: a cloud file (OneDrive...) that's synced, or on its way (fsx.rs).
     pub const CLOUD: u32 = 0x0080_0000;
     /// Glint's: a cloud file that isn't in sync yet: changed here, or never uploaded.
@@ -268,7 +270,7 @@ pub fn is_hidden(e: &FileEntry) -> bool {
 /// OneDrive-style placeholders: reading them would start a download.
 #[must_use]
 pub fn is_online_only(e: &FileEntry) -> bool {
-    e.attrs & (attr::OFFLINE | attr::RECALL_ON_OPEN | attr::RECALL_ON_DATA_ACCESS) != 0
+    e.attrs & attr::ONLINE_ONLY != 0
 }
 
 /// A cloud file's state (OneDrive's, Dropbox's...), as File Explorer's Status column shows it.

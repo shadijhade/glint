@@ -103,6 +103,7 @@ pub(super) fn look_icon(look: Look, across: Pixels, cx: &App) -> AnyElement {
         Look::ThisPc => emblem(Emblem::ThisPc, across, t.primary, false, cx)
             .flex_none()
             .into_any_element(),
+        Look::Plugin(sign) => crate::art::place(sign, across, t.primary, false, cx).into_any_element(),
         Look::Search => emblem(Emblem::Search, across, t.primary, false, cx)
             .flex_none()
             .into_any_element(),

@@ -279,18 +279,15 @@ pub enum Problem {
 ///
 /// When it is empty or too long, or another command has it.
 pub fn check_label(commands: &[CustomCommand], id: &str, label: &str) -> Result<String, Problem> {
-    label_beside(commands.iter().filter(|command| command.id != id), label)
+    label_beside(labels(commands.iter().filter(|command| command.id != id)), label)
 }
 
-/// `label` as a command beside `others` can have it, its words with single spaces between them.
+/// `label` as a command beside those that are called `others` can have it, its words with single spaces between them.
 ///
 /// # Errors
 ///
 /// As [`check_label`].
-pub(crate) fn label_beside<'a>(
-    others: impl Iterator<Item = &'a CustomCommand>,
-    label: &str,
-) -> Result<String, Problem> {
+pub(crate) fn label_beside<'a>(others: impl Iterator<Item = &'a str>, label: &str) -> Result<String, Problem> {
     let label = clean_name(label, usize::MAX);
     if label.is_empty() {
         return Err(Problem::EmptyLabel);
@@ -304,22 +301,27 @@ pub(crate) fn label_beside<'a>(
     Ok(label)
 }
 
-/// Whether one of `commands` has `label`, in any case.
-fn has_label<'a>(mut commands: impl Iterator<Item = &'a CustomCommand>, label: &str) -> bool {
+/// What `commands` are called.
+fn labels<'a>(commands: impl IntoIterator<Item = &'a CustomCommand>) -> impl Iterator<Item = &'a str> {
+    commands.into_iter().map(|command| command.label.as_str())
+}
+
+/// Whether `label` is one of `labels`, in any case.
+fn has_label<'a>(mut labels: impl Iterator<Item = &'a str>, label: &str) -> bool {
     let label = label.to_lowercase();
-    commands.any(|command| command.label.to_lowercase() == label)
+    labels.any(|other| other.to_lowercase() == label)
 }
 
 /// `label`, with a number after it when one of `commands` has it.
 fn free_label(commands: &[CustomCommand], label: String) -> String {
-    if !has_label(commands.iter(), &label) {
+    if !has_label(labels(commands), &label) {
         return label;
     }
     // Room for a space and a number below a hundred, which is more than there are commands.
     let label = clean_name(&label, LONGEST_LABEL - 3);
     (2..=commands.len() + 1)
         .map(|n| format!("{label} {n}"))
-        .find(|numbered| !has_label(commands.iter(), numbered))
+        .find(|numbered| !has_label(labels(commands), numbered))
         .unwrap_or(label)
 }
 
@@ -345,7 +347,7 @@ pub(crate) fn read_plugin_line(line: &str) -> Result<(String, Vec<String>), Prob
     if line.chars().count() > LONGEST_LINE {
         return Err(Problem::LongLine);
     }
-    if let Some(hidden) = HIDDEN.find(line).and_then(|found| found.as_str().chars().next()) {
+    if let Some(hidden) = hidden_in(line) {
         return Err(Problem::HiddenCharacter(hidden));
     }
     if line.split(|c| !is_blank(c)).any(|gap| gap.len() > WIDEST_GAP) {
@@ -409,6 +411,11 @@ fn is_git(name: &str) -> bool {
 static HIDDEN: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"[\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\x{2800}--[ \t]]").expect("a pattern that compiles")
 });
+
+/// The first character of `text` that isn't seen, or not for what it is, if there is one.
+pub(crate) fn hidden_in(text: &str) -> Option<char> {
+    HIDDEN.find(text).and_then(|found| found.as_str().chars().next())
+}
 
 /// The program and the arguments of `line`. `is_one` is whether a token is filled in with one text there.
 ///
@@ -681,7 +688,7 @@ pub(crate) fn read_commands(saved: Value) -> Result<Vec<CustomCommand>, serde_js
 pub fn merged(here: &[CustomCommand], added: &[CustomCommand]) -> Vec<CustomCommand> {
     let mut all = here.to_vec();
     for command in added {
-        if !has_label(all.iter(), &command.label) {
+        if !has_label(labels(&all), &command.label) {
             add(&mut all, command.clone());
         }
     }

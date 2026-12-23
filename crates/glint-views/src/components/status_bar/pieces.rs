@@ -86,7 +86,9 @@ impl StatusBar {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let brief = Self::brief(s, wide);
-        let text: SharedString = if s.this_pc {
+        let text: SharedString = if let Some(plugin) = &s.page_of {
+            t!("A page of the plugin “{name}”", name = isolate(plugin.clone()))
+        } else if s.this_pc {
             drives(s.drives)
         } else if brief {
             sentence::words(&sentence::pieces_in(s, deep, true))

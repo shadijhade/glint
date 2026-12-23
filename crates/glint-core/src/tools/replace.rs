@@ -115,7 +115,8 @@ pub fn sweep() {
     }
 }
 
-pub(super) fn sweep_in(dir: &Path, settled: Duration) {
+/// [`sweep`] in the folder `dir`, where what is `settled` for so long is nobody's any more.
+pub(crate) fn sweep_in(dir: &Path, settled: Duration) {
     let Ok(entries) = fs::read_dir(dir) else { return };
     for entry in entries.flatten() {
         let name = entry.file_name();

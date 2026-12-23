@@ -145,10 +145,15 @@ pub(crate) mod secrets {
 
     /// A connection's credential's name.
     pub(crate) fn target(id: &str) -> String {
+        name_of(&format!("remote/{id}"))
+    }
+
+    /// What this Glint calls the credential for `what`, so that no other's is the same.
+    pub(crate) fn name_of(what: &str) -> String {
         let app = super::APP.get().map_or("Glint", String::as_str);
         match portable::name() {
-            Some(copy) => format!("{app} {copy}/remote/{id}"),
-            None => format!("{app}/remote/{id}"),
+            Some(copy) => format!("{app} {copy}/{what}"),
+            None => format!("{app}/{what}"),
         }
     }
 

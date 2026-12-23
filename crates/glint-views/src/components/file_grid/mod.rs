@@ -42,6 +42,7 @@ use crate::components::shown::{Shown, shown_in};
 use crate::components::{disk_usage, time_machine};
 use crate::explorer::{self, Explorer, ExplorerEvent, LoadState, Rows, Selection, TabId};
 use crate::kit::prelude::*;
+use crate::plugins::{self, PluginMarks, Signs};
 use crate::{i18n, state, t, theme};
 use covers::FolderCovers;
 use glint_model::columns::DESCENDING;
@@ -294,6 +295,8 @@ pub struct FileGrid {
     read_ahead: ReadAhead,
     /// The tags of the tiles: the dots.
     facts: Entity<RowFacts>,
+    /// What plugins say of them.
+    marks: Entity<PluginMarks>,
     /// The tiles the tags were last asked for, so a frame that draws the same ones asks nothing again.
     asked: Rc<RefCell<Option<tile::Asked>>>,
     marquee: Option<Marquee>,
@@ -339,7 +342,7 @@ impl FileGrid {
         let explorer = explorer::explorer(cx);
         let thumbs = thumbnail::thumbnails(cx);
         let covers = cx.new(|_| FolderCovers::new(explorer.clone()));
-        let facts = row_facts::shared(cx);
+        let (facts, marks) = (row_facts::shared(cx), plugins::marks(cx));
         let asked: Rc<RefCell<Option<tile::Asked>>> = Rc::default();
         let id = cx.entity_id();
         let forget = asked.clone();
@@ -359,6 +362,7 @@ impl FileGrid {
                 forget.take();
                 cx.notify();
             }),
+            cx.observe(&marks, |_, _, cx| cx.notify()),
             // The tile size, the text size.
             cx.observe_global::<state::UiState>(|_, cx| cx.notify()),
             cx.subscribe_in(&explorer, window, |this, _, event, window, cx| {
@@ -402,6 +406,7 @@ impl FileGrid {
             resting: None,
             read_ahead: ReadAhead::default(),
             facts,
+            marks,
             asked,
             marquee: None,
             marquee_scroll: None,
@@ -706,6 +711,8 @@ struct PaneView {
     /// The sizes are being measured now.
     measuring: bool,
     diffs: Option<Arc<explorer::Comparison>>,
+    /// What plugins say of the items.
+    signs: Signs,
     /// Why there is nothing to show, when there is nothing.
     empty: Option<empty::Empty>,
 }

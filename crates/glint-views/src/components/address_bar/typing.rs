@@ -10,14 +10,17 @@ use glint_model::location::{Location, Place};
 use std::rc::Rc;
 
 impl AddressBar {
-    /// The path as the box starts out: the places by name, a folder by its whole path (the box holds text).
+    /// The path as the box starts out: the places by name, a folder by its whole path (the box holds text) and a plugin's
+    /// page by the text that leads to it.
     fn typed_path(location: &Location) -> String {
         match location {
             Location::Place(Place::ThisPc) => "This PC".to_string(),
             Location::Place(Place::RecycleBin) => "Recycle Bin".to_string(),
             Location::Place(Place::Recent) => "Recent".to_string(),
             Location::Place(Place::Gallery) => "Gallery".to_string(),
-            Location::Disk(_) | Location::Archive { .. } => location.text().into_owned(),
+            Location::Place(Place::Plugin(_)) | Location::Disk(_) | Location::Archive { .. } => {
+                location.text().into_owned()
+            }
         }
     }
 

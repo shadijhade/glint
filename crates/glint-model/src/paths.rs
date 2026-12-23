@@ -56,6 +56,18 @@ pub fn is_gallery(path: &str) -> bool {
     path.eq_ignore_ascii_case("shell:gallery")
 }
 
+/// What the text of a page that a plugin adds begins with. The plugin's id follows, a slash, and what its `plugin.json`
+/// calls the page: `plugin:projects/Projects`. The other things that plugins add are named alike
+/// ([`crate::plugins::OfPlugin`]).
+pub const PLUGIN: &str = "plugin:";
+/// The plugin whose page `path` names, and what the page is called in its `plugin.json`.
+#[must_use]
+pub fn plugin_place(path: &str) -> Option<(&str, &str)> {
+    let (before, name) = path.split_at_checked(PLUGIN.len())?;
+    let (id, label) = before.eq_ignore_ascii_case(PLUGIN).then(|| name.split_once('/'))??;
+    (!id.is_empty() && !label.is_empty()).then_some((id, label))
+}
+
 /// A Windows known folder, such as Home or Downloads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum KnownId {
@@ -236,11 +248,16 @@ pub fn shadow_name(path: &str) -> String {
     })
 }
 
-/// A folder on this PC (on disk, or in an archive) rather than This PC, the Recycle Bin, Recent or the Gallery:
-/// what's in it has its path, for other tools too.
+/// A folder on this PC (on disk, or in an archive) rather than This PC, the Recycle Bin, Recent, the Gallery or a plugin's
+/// page: what's in it has its path, for other tools too.
 #[must_use]
 pub fn is_folder_path(path: &str) -> bool {
-    path != THIS_PC && !is_recycle_bin(path) && !is_recent(path) && !is_gallery(path)
+    path != THIS_PC && !is_place(path)
+}
+
+/// The Recycle Bin, Recent, the Gallery or a plugin's page: a place that This PC is above.
+fn is_place(path: &str) -> bool {
+    is_recycle_bin(path) || is_recent(path) || is_gallery(path) || plugin_place(path).is_some()
 }
 
 fn is_separator(c: char) -> bool {
@@ -265,7 +282,7 @@ fn is_bare_drive(path: &str) -> bool {
 }
 
 /// "C:\", "C:", "\\server\share", "\\server" (its shares) and "/" are roots, and so are the Recycle Bin,
-/// Recent and the Gallery (This PC is above them).
+/// Recent, the Gallery and the pages of plugins (This PC is above them).
 pub fn is_root(path: &str) -> bool {
     // C:, C:\ or C:/
     let drive = path.strip_suffix(is_separator).unwrap_or(path);
@@ -289,7 +306,7 @@ pub fn is_root(path: &str) -> bool {
             return true;
         }
     }
-    path == "/" || is_recycle_bin(path) || is_recent(path) || is_gallery(path)
+    path == "/" || is_place(path)
 }
 
 /// Joins a folder and a name with the folder's own kind of separator (a `/` folder keeps `/`).
@@ -611,6 +628,9 @@ pub(crate) fn crumbs_with(path: &str, name_of_shadow: impl Fn(&str) -> String) -
     }
     if is_gallery(path) {
         return vec![crumb("Gallery", GALLERY)];
+    }
+    if let Some((_, label)) = plugin_place(path) {
+        return vec![crumb(label, path)];
     }
     // A shadow copy's top is named for its drive and when it was taken.
     let shadow = shadow_root_of(path);
@@ -961,6 +981,17 @@ mod tests {
     #[test]
     fn small_places_and_names() {
         assert!(is_recent("shell:RECENT") && is_gallery("Shell:gallery") && !is_recent(GALLERY));
+        assert_eq!(plugin_place("Plugin:git/A/B"), Some(("git", "A/B")));
+        for other in [
+            "plugin:git",
+            "plugin:/A",
+            "plugin:git/",
+            "plugins:git/A",
+            "plugi",
+            "D:\\plugin:git/A",
+        ] {
+            assert_eq!(plugin_place(other), None, "{other}");
+        }
         assert_eq!(base_name("C:\\a\\b\\"), "b");
         assert_eq!(base_name("C:\\"), "C:");
         assert_eq!(base_name("\\"), "\\");

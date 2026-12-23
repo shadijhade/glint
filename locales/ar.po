@@ -34,8 +34,8 @@ msgid "Nothing was made"
 msgstr "لم يُنشأ شيء"
 
 #: crates/glint-core/src/actions.rs crates/glint-core/src/media_tools.rs
-#: crates/glint-core/src/openers.rs crates/glint-core/src/shell/error.rs
-#: crates/glint-core/src/text_search.rs
+#: crates/glint-core/src/openers.rs crates/glint-core/src/plugins.rs
+#: crates/glint-core/src/shell/error.rs crates/glint-core/src/text_search.rs
 msgid "Couldn't start {name}: {error}"
 msgstr "تعذر تشغيل {name}: {error}"
 
@@ -1296,6 +1296,7 @@ msgstr "{mm} mm (يكافئ {full} mm بإطار كامل)"
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/theme_gallery/room.rs
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
+#: crates/glint-views/src/dialogs/plugin/market/large.rs
 msgid "{n} of {total}"
 msgstr "{n} من {total}"
 
@@ -1403,7 +1404,7 @@ msgstr ""
 "لا توجد لغة OCR مثبتة في Windows: إضافة لغة من الإعدادات ← الوقت واللغة ← "
 "اللغة والمنطقة تضيف معها لغة OCR"
 
-#: crates/glint-core/src/ocr.rs
+#: crates/glint-core/src/ocr.rs crates/glint-core/src/plugins/pictures.rs
 msgid "Windows couldn't read this picture: {error}"
 msgstr "تعذر على Windows قراءة هذه الصورة: {error}"
 
@@ -1414,6 +1415,135 @@ msgstr "لا يعرف Glint هذا البرنامج."
 #: crates/glint-core/src/openers.rs
 msgid "{name} isn't installed anymore."
 msgstr "لم يعد {name} مثبتًا."
+
+#: crates/glint-core/src/plugins/market.rs crates/glint-ui/src/updater/words.rs
+msgid "Couldn't reach the server. Are you online?"
+msgstr "تعذر الوصول إلى الخادم. هل أنت متصل بالإنترنت؟"
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The plugin marketplace answered with an error: {error}"
+msgstr "ردّ متجر المكونات الإضافية بخطأ: {error}"
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The plugin marketplace's list can't be read."
+msgstr "تتعذر قراءة قائمة متجر المكونات الإضافية."
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The plugin marketplace needs a newer version of Glint."
+msgstr "يحتاج متجر المكونات الإضافية إلى إصدار أحدث من Glint."
+
+#: crates/glint-core/src/plugins/market.rs
+msgid ""
+"What was downloaded isn't what the plugin marketplace lists, so it was "
+"thrown away."
+msgstr "ما تم تنزيله ليس ما يدرجه متجر المكونات الإضافية، لذا تم التخلص منه."
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The plugin is larger than plugins can be."
+msgstr "حجم المكون الإضافي أكبر من المسموح به."
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The plugin can't be unpacked because of “{name}” in it."
+msgstr "يتعذر فك ضغط المكون الإضافي بسبب «{name}» الموجود فيه."
+
+#: crates/glint-core/src/plugins/market.rs crates/glint-core/src/plugins.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "There is a folder called “{name}” among your plugins already."
+msgstr "يوجد بالفعل مجلد باسم «{name}» بين مكوناتك الإضافية."
+
+#: crates/glint-core/src/plugins/market.rs
+msgid "The files of this plugin were changed since it was installed."
+msgstr "تغيّرت ملفات هذا المكون الإضافي منذ تثبيته."
+
+#: crates/glint-core/src/plugins/market.rs crates/glint-core/src/tools.rs
+msgid "The copy there now is in use, so it can't be replaced yet ({error})"
+msgstr ""
+"النسخة الموجودة هناك حاليًا قيد الاستخدام، لذا لا يمكن استبدالها بعد "
+"({error})"
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "{host} can't be reached: {error}"
+msgstr "يتعذر الوصول إلى {host}: {error}"
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "The connection to {host} broke off: {error}"
+msgstr "انقطع الاتصال بـ {host}: {error}"
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "There is no https at this address."
+msgstr "لا يتوفر https على هذا العنوان."
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "A firewall doesn't let Glint through."
+msgstr "جدار حماية يمنع Glint من الاتصال."
+
+#: crates/glint-core/src/plugins/net.rs
+msgid ""
+"Windows doesn't know who issued its certificate. If the server is yours, "
+"install its certificate in Windows."
+msgstr ""
+"لا يعرف Windows من أصدر شهادته. إذا كان الخادم لك، فثبّت شهادته في Windows."
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "Its certificate has expired."
+msgstr "انتهت صلاحية شهادته."
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "Its certificate is for another address."
+msgstr "شهادته صادرة لعنوان آخر."
+
+#: crates/glint-core/src/plugins/net.rs
+msgid "Its certificate isn't valid."
+msgstr "شهادته غير صالحة."
+
+#: crates/glint-core/src/plugins/pictures/source.rs
+msgid "There is no picture of “{name}”."
+msgstr "لا توجد صورة لـ «{name}»."
+
+#: crates/glint-core/src/plugins/pictures/written.rs
+msgid "Windows couldn't save the picture as {type}: {error}"
+msgstr "تعذر على Windows حفظ الصورة بتنسيق {type}: {error}"
+
+#: crates/glint-core/src/plugins/pictures.rs
+msgid "The picture is too large."
+msgstr "الصورة كبيرة جدًا."
+
+#: crates/glint-core/src/plugins/plans/doing.rs
+#: crates/glint-core/src/shell/error.rs
+msgid "It isn't there anymore."
+msgstr "لم يعد موجودًا."
+
+#: crates/glint-core/src/plugins/plans/doing.rs crates/glint-core/src/queue.rs
+msgid "“{path}” can't go into itself"
+msgstr "لا يمكن وضع «{path}» داخل نفسه"
+
+#: crates/glint-core/src/plugins/programs.rs
+msgid "{name} isn't on this PC."
+msgstr "{name} غير موجود على هذا الكمبيوتر."
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "There is a fault in the plugin: {error}"
+msgstr "في المكون الإضافي خطأ: {error}"
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "There is a fault in the plugin, in {file}, line {line}: {error}"
+msgstr "في المكون الإضافي خطأ، في الملف {file}، السطر {line}: {error}"
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "The plugin took too long to start."
+msgstr "استغرق بدء المكون الإضافي وقتًا أطول من اللازم."
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "The plugin took too long to answer."
+msgstr "استغرق رد المكون الإضافي وقتًا أطول من اللازم."
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "The plugin stopped working."
+msgstr "توقف المكون الإضافي عن العمل."
+
+#: crates/glint-core/src/plugins/running.rs
+msgid "The plugin ran out of memory."
+msgstr "نفدت الذاكرة المتاحة للمكون الإضافي."
 
 #: crates/glint-core/src/plugins.rs
 msgid "Plugins don't run while Glint runs as administrator."
@@ -1432,12 +1562,49 @@ msgid "The plugin doesn't have this command anymore."
 msgstr "لم يعد هذا الأمر موجودًا في المكون الإضافي."
 
 #: crates/glint-core/src/plugins.rs
+msgid "The plugin isn't here anymore."
+msgstr "لم يعد المكون الإضافي موجودًا هنا."
+
+#: crates/glint-core/src/plugins.rs
+msgid "The plugin is switched off."
+msgstr "المكون الإضافي متوقف."
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"This plugin was taken out of the marketplace, so it doesn't run anymore: "
+"{why}"
+msgstr "أُزيل هذا المكون الإضافي من المتجر، لذا لم يعد يعمل: {why}"
+
+#: crates/glint-core/src/plugins.rs
 msgid ""
 "There are more than {count} files and folders or {size} in its folder, too "
 "much to check before each run."
 msgstr ""
 "يوجد في مجلده أكثر من {count} من الملفات والمجلدات أو {size}، وهذا أكثر من "
 "أن يُفحص قبل كل تشغيل."
+
+#: crates/glint-core/src/plugins.rs
+msgid "{name} is missing, which runs the code of plugins."
+msgstr "{name} غير موجود، وهو الذي يشغّل شيفرة المكونات الإضافية."
+
+#: crates/glint-core/src/plugins.rs
+msgid "Glint couldn't check the plugin: {error}"
+msgstr "تعذر على Glint فحص المكون الإضافي: {error}"
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"“{name}” in the plugin's folder leads elsewhere, so the plugin can't be sent."
+msgstr ""
+"يؤدي «{name}» في مجلد المكون الإضافي إلى مكان آخر، لذا لا يمكن إرسال المكون "
+"الإضافي."
+
+#: crates/glint-core/src/plugins.rs
+msgid "Couldn't start the plugin: {error}"
+msgstr "تعذر بدء تشغيل المكون الإضافي: {error}"
+
+#: crates/glint-core/src/plugins.rs
+msgid "Plugins can't use an item with a name like this: {name}"
+msgstr "لا يمكن للمكونات الإضافية استخدام عنصر باسم كهذا: {name}"
 
 #: crates/glint-core/src/proc.rs
 msgid "{exe} is missing next to the app; reinstall the app"
@@ -1483,10 +1650,6 @@ msgstr "تعذر التحقق منه: {error}"
 #: crates/glint-core/src/queue.rs
 msgid "“{path}” isn't a folder"
 msgstr "«{path}» ليس مجلدًا"
-
-#: crates/glint-core/src/queue.rs
-msgid "“{path}” can't go into itself"
-msgstr "لا يمكن وضع «{path}» داخل نفسه"
 
 #: crates/glint-core/src/queue.rs
 msgid ""
@@ -1683,10 +1846,6 @@ msgstr "تعذر على Windows إظهار الخصائص"
 #: crates/glint-core/src/shell/error.rs
 msgid "Windows doesn't let your account open it."
 msgstr "لا يسمح Windows لحسابك بفتحه."
-
-#: crates/glint-core/src/shell/error.rs
-msgid "It isn't there anymore."
-msgstr "لم يعد موجودًا."
 
 #: crates/glint-core/src/shell/error.rs
 msgid "Some of these items no longer exist"
@@ -1906,6 +2065,7 @@ msgid "Downloading"
 msgstr "جارٍ التنزيل"
 
 #: crates/glint-core/src/tools/installs.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "Unpacking"
 msgstr "جارٍ فك الضغط"
 
@@ -1973,12 +2133,6 @@ msgid "{name} in the download is too big to unpack"
 msgstr "{name} الموجود في التنزيل أكبر من أن يُفك ضغطه"
 
 #: crates/glint-core/src/tools.rs
-msgid "The copy there now is in use, so it can't be replaced yet ({error})"
-msgstr ""
-"النسخة الموجودة هناك حاليًا قيد الاستخدام، لذا لا يمكن استبدالها بعد "
-"({error})"
-
-#: crates/glint-core/src/tools.rs
 msgid "Glint didn't download {name}, so it leaves it alone"
 msgstr "لم يُنزّل Glint {name}، لذا يتركه كما هو"
 
@@ -2035,6 +2189,11 @@ msgstr ""
 #: crates/glint-core/src/tools.rs
 msgid "EPS drawings, such as Illustrator's, in previews and thumbnails"
 msgstr "رسومات EPS، مثل رسومات Illustrator، في المعاينات والصور المصغرة"
+
+#. what Glint uses a program for, under its name in Settings → Tools.
+#: crates/glint-core/src/tools.rs
+msgid "Running the code of plugins"
+msgstr "تشغيل شيفرة المكونات الإضافية"
 
 #: crates/glint-core/src/verbs.rs
 msgid "Only a copy installed with the setup program or Scoop can do this."
@@ -2407,6 +2566,8 @@ msgstr "الخروج من Glint"
 #: crates/glint-views/src/components/sidebar/groups.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
+#: crates/glint-views/src/plugins/page/text.rs
+#: crates/glint-views/src/plugins/page/wishes/address.rs
 msgid "Open"
 msgstr "فتح"
 
@@ -2444,6 +2605,7 @@ msgstr "الانتقال إلى المسار المنسوخ"
 #: crates/glint-kit/src/actions.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/theme_gallery/title.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Back"
 msgstr "رجوع"
 
@@ -2513,6 +2675,7 @@ msgstr "تحديد ما كان محددًا من قبل"
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Copy"
 msgstr "نسخ"
 
@@ -2662,6 +2825,7 @@ msgstr "الشبكة: الحجم المعتاد"
 #: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 #: crates/glint-views/src/dialogs/history/chrome.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 #: crates/glint-views/src/dialogs/timeline/chrome.rs
 #: crates/glint-views/src/dialogs/versions.rs
 #: crates/glint-views/src/dialogs/xray.rs
@@ -2911,6 +3075,7 @@ msgid "Any folder"
 msgstr "أي مجلد"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
+#: crates/glint-model/src/plugins.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -3332,6 +3497,194 @@ msgstr "الرئيسية"
 msgid "Desktop"
 msgstr "سطح المكتب"
 
+#: crates/glint-model/src/plugins/check.rs crates/glint-model/src/style/make.rs
+#: crates/glint-model/src/style/parts.rs
+#: crates/glint-views/src/components/file_grid/body.rs
+#: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/knobs.rs
+#: crates/glint-views/src/components/studio/panel.rs
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Files"
+msgstr "الملفات"
+
+#: crates/glint-model/src/plugins/check.rs crates/glint-ui/src/about.rs
+#: crates/glint-ui/src/updater/view.rs
+msgid "What's new"
+msgstr "ما الجديد"
+
+#: crates/glint-model/src/plugins/check.rs
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Code"
+msgstr "شيفرة"
+
+#: crates/glint-model/src/plugins/check.rs
+msgid "Types"
+msgstr "الأنواع"
+
+#: crates/glint-model/src/plugins/check.rs
+#: crates/glint-views/src/components/settings/instant.rs
+msgid "Start"
+msgstr "بدء"
+
+#: crates/glint-model/src/plugins/check.rs
+msgid "Tests"
+msgstr "الاختبارات"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "A command"
+msgstr "أمر"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "A preview"
+msgstr "معاينة"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "A column"
+msgstr "عمود"
+
+#: crates/glint-model/src/plugins/make.rs
+#: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Marks"
+msgstr "العلامات"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "A page"
+msgstr "صفحة"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "Answers"
+msgstr "إجابات"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "In the right-click menu"
+msgstr "في القائمة المختصرة"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "In the pane beside the files"
+msgstr "في الجزء المجاور للملفات"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "In the list of files"
+msgstr "في قائمة الملفات"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "On files and folders"
+msgstr "على الملفات والمجلدات"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/files.rs
+msgid "In the sidebar"
+msgstr "في الشريط الجانبي"
+
+#: crates/glint-model/src/plugins/make.rs
+msgid "In Ctrl+K"
+msgstr "في Ctrl+K"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Blue"
+msgstr "أزرق"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Purple"
+msgstr "أرجواني"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Pink"
+msgstr "وردي"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Red"
+msgstr "أحمر"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Orange"
+msgstr "برتقالي"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Yellow"
+msgstr "أصفر"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Green"
+msgstr "أخضر"
+
+#: crates/glint-model/src/plugins/make.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/studio/paint.rs
+msgid "Teal"
+msgstr "أزرق مخضر"
+
+#: crates/glint-model/src/plugins/make.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Gray"
+msgstr "رمادي"
+
+#. whether a theme has what is named before it: "Folder picture: Yes".
+#: crates/glint-model/src/plugins/value.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Yes"
+msgstr "نعم"
+
+#: crates/glint-model/src/plugins/value.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "No"
+msgstr "لا"
+
+#: crates/glint-model/src/plugins.rs
+msgid "Documents and data"
+msgstr "المستندات والبيانات"
+
+#: crates/glint-model/src/plugins.rs
+msgid "Video and audio"
+msgstr "الفيديو والصوت"
+
+#: crates/glint-model/src/plugins.rs
+msgid "Development"
+msgstr "التطوير"
+
+#: crates/glint-model/src/plugins.rs
+msgid "Places and devices"
+msgstr "الأماكن والأجهزة"
+
+#: crates/glint-model/src/plugins.rs
+msgid "Tidying up"
+msgstr "التنظيم"
+
 #: crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 msgid "Quick access"
@@ -3363,6 +3716,13 @@ msgstr "التصنيفات"
 msgid "Searches"
 msgstr "عمليات البحث"
 
+#: crates/glint-model/src/sidebar.rs
+#: crates/glint-views/src/components/settings/plugins.rs
+#: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Plugins"
+msgstr "المكونات الإضافية"
+
 #: crates/glint-model/src/style/ink.rs crates/glint-model/src/style.rs
 msgid "The accent color"
 msgstr "لون التمييز"
@@ -3392,62 +3752,6 @@ msgstr "الملفات"
 msgid "Menus and dialogs"
 msgstr "القوائم ومربعات الحوار"
 
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Red"
-msgstr "أحمر"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Orange"
-msgstr "برتقالي"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Yellow"
-msgstr "أصفر"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Green"
-msgstr "أخضر"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Teal"
-msgstr "أزرق مخضر"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Blue"
-msgstr "أزرق"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Purple"
-msgstr "أرجواني"
-
-#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/paint.rs
-msgid "Pink"
-msgstr "وردي"
-
 #: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
 #: crates/glint-views/src/components/preview/picture/tools.rs
 #: crates/glint-views/src/components/settings/labels.rs
@@ -3465,18 +3769,6 @@ msgstr "الخلفية"
 #: crates/glint-views/src/components/studio/panel.rs
 msgid "Shapes"
 msgstr "الأشكال"
-
-#: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
-#: crates/glint-views/src/components/file_grid/body.rs
-#: crates/glint-views/src/components/file_list/mod.rs
-#: crates/glint-views/src/components/settings/custom_menu.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/knobs.rs
-#: crates/glint-views/src/components/studio/panel.rs
-#: crates/glint-views/src/components/theme_gallery/stage.rs
-#: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Files"
-msgstr "الملفات"
 
 #: crates/glint-model/src/style/make.rs
 msgid "Header"
@@ -3515,6 +3807,7 @@ msgid "Black and white"
 msgstr "أبيض وأسود"
 
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Popular"
 msgstr "الشائعة"
 
@@ -3524,6 +3817,7 @@ msgstr "هذا الأسبوع"
 
 #. in what order themes hang: those that came last are first.
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Newest"
 msgstr "الأحدث"
 
@@ -3535,11 +3829,15 @@ msgstr "الأحدث"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 #: crates/glint-views/src/dialogs/remote.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Name"
 msgstr "الاسم"
 
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
 msgid "Color"
 msgstr "اللون"
 
@@ -3656,11 +3954,6 @@ msgid "As on a poster"
 msgstr "كما في ملصق إعلاني"
 
 #: crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/settings/files.rs
-msgid "In the sidebar"
-msgstr "في الشريط الجانبي"
-
-#: crates/glint-model/src/style.rs
 msgid "Folder tabs"
 msgstr "علامات تبويب المجلدات"
 
@@ -3768,6 +4061,8 @@ msgid "Confetti"
 msgstr "كونفيتي"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Your own"
 msgstr "خاص بك"
 
@@ -4264,6 +4559,8 @@ msgstr "جارٍ التحديث…"
 
 #: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 #: crates/glint-views/src/components/settings/instant.rs
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 #: crates/glint-views/src/notices.rs
 msgid "Update"
 msgstr "تحديث"
@@ -4306,6 +4603,9 @@ msgstr "جارٍ التثبيت…"
 
 #: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Install"
 msgstr "تثبيت"
 
@@ -4316,6 +4616,9 @@ msgstr ""
 "نزّل Glint-portable.zip، ثم اخرج من Glint، وفك ضغط الملف فوق مجلد Glint"
 
 #: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+#: crates/glint-views/src/dialogs/plugin/question.rs
 msgid "Download"
 msgstr "تنزيل"
 
@@ -4336,6 +4639,7 @@ msgid "Couldn't check: {reason}"
 msgstr "تعذّر التحقق: {reason}"
 
 #: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Updates"
 msgstr "التحديثات"
 
@@ -4354,10 +4658,6 @@ msgstr "التحديثات متوقفة في إصدار تصحيح الأخطا�
 #: crates/glint-ui/src/about.rs
 msgid "Couldn't install: {reason}"
 msgstr "تعذّر التثبيت: {reason}"
-
-#: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
-msgid "What's new"
-msgstr "ما الجديد"
 
 #: crates/glint-ui/src/about.rs
 msgid "Scoop updates Glint when you quit it, or when it starts with Windows"
@@ -4634,6 +4934,7 @@ msgid "Get access to open it."
 msgstr "احصل على إذن الوصول لفتحه."
 
 #: crates/glint-ui/src/startup/toasts.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Installing {name}"
 msgstr "جارٍ تثبيت {name}"
 
@@ -4643,16 +4944,19 @@ msgstr "7-Zip"
 
 #: crates/glint-ui/src/startup/toasts.rs
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/plugins/engine.rs
 msgid "Starting"
 msgstr "جارٍ البدء"
 
 #: crates/glint-ui/src/startup/toasts.rs
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 msgid "{name} is installed"
 msgstr "تم تثبيت {name}"
 
 #: crates/glint-ui/src/startup/toasts.rs
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 msgid "Couldn't install {name}"
 msgstr "تعذّر تثبيت {name}"
 
@@ -4676,7 +4980,11 @@ msgstr "جارٍ قراءة {name}… {percent}%"
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/marks_export.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 #: crates/glint-views/src/notices.rs
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Stop"
 msgstr "إيقاف"
 
@@ -4938,10 +5246,6 @@ msgstr "الاتصالات الآمنة غير مُعدّة في هذه النس
 #: crates/glint-ui/src/updater/words.rs
 msgid "The server took too long to answer."
 msgstr "استغرق الخادم وقتًا طويلًا للرد."
-
-#: crates/glint-ui/src/updater/words.rs
-msgid "Couldn't reach the server. Are you online?"
-msgstr "تعذر الوصول إلى الخادم. هل أنت متصل بالإنترنت؟"
 
 #: crates/glint-ui/src/updater/words.rs
 msgid "The connection to the server failed."
@@ -5651,6 +5955,7 @@ msgstr "المزيد في مربع حوار Windows"
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+#: crates/glint-views/src/plugins/page/form.rs
 msgid "Find"
 msgstr "بحث"
 
@@ -5753,6 +6058,7 @@ msgid "Keep both"
 msgstr "الاحتفاظ بالاثنين"
 
 #: crates/glint-views/src/components/answer_bar/draw.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 #: crates/glint-views/src/dialogs/versions.rs
 msgid "Replace"
 msgstr "استبدال"
@@ -6227,6 +6533,8 @@ msgstr "تخصيص…"
 #: crates/glint-views/src/components/menus/custom.rs
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/time_machine/draw.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Folder"
 msgstr "مجلد"
 
@@ -6285,6 +6593,7 @@ msgstr "إعادة التسمية ({items})"
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Rename"
 msgstr "إعادة تسمية"
 
@@ -6648,6 +6957,7 @@ msgstr "ينتظر ردك"
 #: crates/glint-views/src/components/copy_queue/job.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/sidebar/edit.rs
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
 msgid "Done"
 msgstr "تم"
 
@@ -6693,6 +7003,7 @@ msgid "{n} checked"
 msgstr "تم التحقق: {n}"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "{done} of {total}"
 msgstr "{done} من {total}"
 
@@ -7113,6 +7424,8 @@ msgstr "تعذّر رسم خريطة «{title}»"
 #: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/components/theme_gallery/wall.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Try again"
 msgstr "إعادة المحاولة"
 
@@ -7168,6 +7481,8 @@ msgstr "0%"
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/components/this_pc/tiles.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
+#: crates/glint-views/src/plugins/page/compare.rs
+#: crates/glint-views/src/plugins/page/form.rs
 msgid "{n}%"
 msgstr "{n}%"
 
@@ -7295,6 +7610,7 @@ msgstr "نتائج البحث"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/palette/mod.rs
 #: crates/glint-views/src/components/preview/find.rs
 #: crates/glint-views/src/components/quick_search/mod.rs
 msgid "Searching…"
@@ -7458,6 +7774,7 @@ msgstr "فرز حسب"
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/plugins/page/table.rs
 msgid "Sort by {name}"
 msgstr "فرز حسب {name}"
 
@@ -7467,6 +7784,7 @@ msgstr "فرز حسب {name}"
 #: crates/glint-views/src/components/menus/view/draw.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Loading…"
 msgstr "جارٍ التحميل…"
 
@@ -7474,6 +7792,7 @@ msgstr "جارٍ التحميل…"
 #: crates/glint-views/src/components/file_list/rename.rs
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-views/src/dialogs/batch_rename/dialog/rows.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "New name"
 msgstr "الاسم الجديد"
 
@@ -7558,6 +7877,7 @@ msgstr "الوسوم: {tags}"
 #: crates/glint-views/src/components/miniature/head.rs
 #: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/plugins/page/tiles/draw.rs
 msgid "+{n}"
 msgstr "+{n}"
 
@@ -7708,6 +8028,16 @@ msgstr "حُذف من"
 #: crates/glint-views/src/components/file_list/header.rs
 msgid "Right-click for the columns to show and what to sort by"
 msgstr "انقر بزر الماوس الأيمن لاختيار الأعمدة المعروضة وطريقة الفرز"
+
+#: crates/glint-views/src/components/file_list/header.rs
+#: crates/glint-views/src/components/plugin_pages.rs
+#: crates/glint-views/src/components/preview/states.rs
+msgid "Loading {name}"
+msgstr "جارٍ تحميل {name}"
+
+#: crates/glint-views/src/components/file_list/header.rs
+msgid "The plugin “{name}” fills this column once you allow it."
+msgstr "يملأ المكون الإضافي «{name}» هذا العمود بمجرد أن تسمح به."
 
 #: crates/glint-views/src/components/file_list/header.rs
 msgid "{name} column width"
@@ -8186,10 +8516,6 @@ msgid "Terminal"
 msgstr "طرفية"
 
 #: crates/glint-views/src/components/menus/custom.rs
-msgid "Code"
-msgstr "شيفرة"
-
-#: crates/glint-views/src/components/menus/custom.rs
 #: crates/glint-views/src/components/preview/picture/playback.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Play"
@@ -8318,16 +8644,16 @@ msgstr "لا شيء للتراجع عنه"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Paste into folder"
-msgstr "لصق في المجلد"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/mosaic/island.rs
 #: crates/glint-views/src/components/mosaic/zone.rs
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Open side by side"
 msgstr "فتح جنبًا إلى جنب"
+
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Paste into folder"
+msgstr "لصق في المجلد"
 
 #: crates/glint-views/src/components/menus/folder.rs
 msgid "Edit the connection…"
@@ -8399,10 +8725,12 @@ msgid "Show hidden files"
 msgstr "إظهار الملفات المخفية"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/plugins/page/table.rs
 msgid "Ascending"
 msgstr "تصاعدي"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/plugins/page/table.rs
 msgid "Descending"
 msgstr "تنازلي"
 
@@ -8743,6 +9071,8 @@ msgstr "فتح باستخدام {editor}"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/markdown/pictures.rs
+#: crates/glint-views/src/plugins/page/picture.rs
+#: crates/glint-views/src/plugins/page/text.rs
 msgid "Picture"
 msgstr "صورة"
 
@@ -8946,12 +9276,6 @@ msgstr "لصق العلامات"
 #: crates/glint-views/src/components/palette/commands/files.rs
 msgid "Clear marks"
 msgstr "مسح العلامات"
-
-#: crates/glint-views/src/components/menus/item/submenus.rs
-#: crates/glint-views/src/components/preview/marks/draw.rs
-#: crates/glint-views/src/components/settings/labels.rs
-msgid "Marks"
-msgstr "العلامات"
 
 #: crates/glint-views/src/components/menus/item.rs
 msgid "The other pane shows nothing that can take items"
@@ -9473,6 +9797,19 @@ msgid "Edit sidebar"
 msgstr "تحرير الشريط الجانبي"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/plugin_pages.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Plugin marketplace"
+msgstr "متجر المكونات الإضافية"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Make a plugin"
+msgstr "إنشاء مكون إضافي"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/draw.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Add a remote connection"
@@ -9772,6 +10109,14 @@ msgstr "إغلاق {title}"
 msgid "{size} free"
 msgstr "{size} متاحة"
 
+#: crates/glint-views/src/components/plugin_pages.rs
+msgid "“{name}” opens here once you allow it."
+msgstr "يُفتح «{name}» هنا بمجرد أن تسمح به."
+
+#: crates/glint-views/src/components/plugin_pages.rs
+msgid "Can't show this page"
+msgstr "يتعذر عرض هذه الصفحة"
+
 #: crates/glint-views/src/components/preview/cards.rs
 msgid "This file is online-only. Opening it downloads it."
 msgstr "هذا الملف متاح عبر الإنترنت فقط. فتحه يؤدي إلى تنزيله."
@@ -9824,6 +10169,10 @@ msgstr "لا يستطيع Glint قراءة هذا الملف من الأرشيف
 #: crates/glint-views/src/components/preview/sheet.rs
 msgid "This file is password-protected."
 msgstr "هذا الملف محمي بكلمة مرور."
+
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "As the plugin “{name}” shows it"
+msgstr "كما يعرضه المكون الإضافي «{name}»"
 
 #: crates/glint-views/src/components/preview/choose.rs
 msgid "Rendered"
@@ -10087,11 +10436,13 @@ msgstr "إظهاره على OpenStreetMap"
 
 #: crates/glint-views/src/components/preview/details/card.rs
 #: crates/glint-views/src/dialogs/xray.rs
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Copy {name}"
 msgstr "نسخ {name}"
 
 #: crates/glint-views/src/components/preview/details/card.rs
 #: crates/glint-views/src/dialogs/xray.rs
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Couldn't copy {name}"
 msgstr "تعذر نسخ {name}"
 
@@ -10534,6 +10885,7 @@ msgstr "العناصر المفتوحة مؤخرًا: {items}"
 #: crates/glint-views/src/components/preview/previewer.rs
 #: crates/glint-views/src/components/preview/text.rs
 #: crates/glint-views/src/components/preview/trouble.rs
+#: crates/glint-views/src/plugins/page.rs
 msgid "Couldn't copy the text"
 msgstr "تعذر نسخ النص"
 
@@ -10917,6 +11269,10 @@ msgstr "لا يمكن تشغيل هذا التسجيل هنا"
 msgid "At {time}"
 msgstr "عند {time}"
 
+#: crates/glint-views/src/components/preview/plugin.rs
+msgid "The plugin “{name}” shows this file once you allow it."
+msgstr "يعرض المكون الإضافي «{name}» هذا الملف بمجرد أن تسمح به."
+
 #: crates/glint-views/src/components/preview/previewer.rs
 msgid "Copied {hex}"
 msgstr "تم نسخ {hex}"
@@ -10989,10 +11345,6 @@ msgstr "هذا الملف فارغ."
 msgid "Preview shows the beginning of the file. Open it to see the rest."
 msgstr "تعرض المعاينة بداية الملف. افتحه لرؤية الباقي."
 
-#: crates/glint-views/src/components/preview/states.rs
-msgid "Loading {name}"
-msgstr "جارٍ تحميل {name}"
-
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/preview/table/draw.rs
 msgid "{n} row"
@@ -11036,6 +11388,7 @@ msgstr "{shown} من صف واحد"
 #. a count other than one: {n} is the number
 #. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
 #: crates/glint-views/src/components/preview/table/draw.rs
+#: crates/glint-views/src/plugins/page/table.rs
 msgid "{shown} of {n} rows"
 msgstr "{shown} من {n} صف"
 
@@ -11194,6 +11547,7 @@ msgid "Open it to see the rest"
 msgstr "افتحه لرؤية الباقي"
 
 #: crates/glint-views/src/components/preview/table/grid.rs
+#: crates/glint-views/src/plugins/page/table.rs
 msgid "No rows"
 msgstr "لا صفوف"
 
@@ -11712,6 +12066,7 @@ msgid "Files and folders"
 msgstr "الملفات والمجلدات"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
 msgid "Icon"
 msgstr "الأيقونة"
 
@@ -11792,7 +12147,6 @@ msgid "Run for each"
 msgstr "تشغيل لكل عنصر"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
-#: crates/glint-views/src/components/settings/plugins.rs
 msgid "{count} commands at most"
 msgstr "الحد الأقصى {count} أمرًا"
 
@@ -12652,10 +13006,6 @@ msgid "Index file names and folder sizes"
 msgstr "فهرسة أسماء الملفات وأحجام المجلدات"
 
 #: crates/glint-views/src/components/settings/instant.rs
-msgid "Start"
-msgstr "بدء"
-
-#: crates/glint-views/src/components/settings/instant.rs
 msgid "Allow me"
 msgstr "السماح لي"
 
@@ -12778,10 +13128,6 @@ msgstr ""
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Win+E opens Glint"
 msgstr "يفتح Win+E برنامج Glint"
-
-#: crates/glint-views/src/components/settings/labels.rs
-msgid "Gray"
-msgstr "رمادي"
 
 #: crates/glint-views/src/components/settings/labels.rs
 msgid "Sky"
@@ -12939,6 +13285,7 @@ msgid "Overview"
 msgstr "نظرة عامة"
 
 #: crates/glint-views/src/components/settings/overview.rs
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
 msgid "Looking…"
 msgstr "جارٍ البحث…"
 
@@ -13030,6 +13377,7 @@ msgid "Folders open in File Explorer"
 msgstr "تُفتح المجلدات في مستكشف الملفات"
 
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Browse"
 msgstr "التصفح"
 
@@ -13578,11 +13926,6 @@ msgstr "أجزاء بزجاج مصنفر"
 msgid "Pane opacity"
 msgstr "عتامة الأجزاء"
 
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Plugins folder"
-msgstr "مجلد المكونات الإضافية"
-
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Add a folder or pattern"
 msgstr "إضافة مجلد أو نمط"
@@ -13633,48 +13976,46 @@ msgstr "إزالة {name}"
 msgid "Add"
 msgstr "إضافة"
 
+#. a count of one: {n} is 1
 #: crates/glint-views/src/components/settings/plugins.rs
-msgid "There is no {file} in this folder"
-msgstr "لا يوجد {file} في هذا المجلد"
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} update"
+msgstr "تحديث واحد"
 
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
 #: crates/glint-views/src/components/settings/plugins.rs
-msgid "Its {file} is over {size}"
-msgstr "حجم {file} أكبر من {size}"
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} updates"
+msgstr "{n} تحديث"
 
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Its {file} isn't saved as UTF-8"
-msgstr "الملف {file} غير محفوظ بترميز UTF-8"
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "{n} updates"
+msgstr "لا تحديثات"
 
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Couldn't read its {file}: {reason}"
-msgstr "تعذرت قراءة {file}: {reason}"
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} updates"
+msgstr "تحديثان"
 
-#. {reason} is in English, and says what isn't as JSON has it, and in which line.
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Its {file} is wrong: {reason}"
-msgstr "في {file} خطأ: {reason}"
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "{n} updates"
+msgstr "{n} تحديثات"
 
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Its {file} has no commands"
-msgstr "لا توجد أوامر في {file}"
-
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Command {number}: {problem}"
-msgstr "الأمر {number}: {problem}"
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "{n} updates"
+msgstr "{n} تحديثًا"
 
 #: crates/glint-views/src/components/settings/plugins.rs
 msgid ""
-"Each folder in it with a {file} adds commands to the right-click menus and "
-"the command palette. Glint asks before a plugin runs for the first time, and "
-"again once its files change."
+"Plugins add commands to the right-click menus and the command palette. Get "
+"them from the marketplace, or make your own."
 msgstr ""
-"كل مجلد بداخله يحتوي على {file} يضيف أوامر إلى القوائم المختصرة ولوحة "
-"الأوامر. يسأل Glint قبل أن يعمل المكون الإضافي لأول مرة، ويسأل مجددًا عندما "
-"تتغير ملفاته."
-
-#: crates/glint-views/src/components/settings/plugins.rs
-msgid "Plugins"
-msgstr "المكونات الإضافية"
+"تضيف المكونات الإضافية أوامر إلى القوائم المختصرة ولوحة الأوامر. احصل عليها "
+"من المتجر، أو أنشئ مكوناتك الخاصة."
 
 #: crates/glint-views/src/components/settings/shortcut.rs
 msgid ""
@@ -13858,14 +14199,18 @@ msgid "Comes with Glint"
 msgstr "مضمّن في Glint"
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Removing"
 msgstr "جارٍ الإزالة"
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 msgid "{name} is removed"
 msgstr "تمت إزالة {name}"
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 msgid "Couldn't remove {name}"
 msgstr "تعذّرت إزالة {name}"
 
@@ -13874,11 +14219,14 @@ msgid "Ready"
 msgstr "جاهز"
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "Update to {version}"
 msgstr "التحديث إلى {version}"
 
 #: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/components/studio/own.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Remove"
 msgstr "إزالة"
@@ -13888,6 +14236,7 @@ msgid "Looking for them…"
 msgstr "جارٍ البحث عنها…"
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Update all ({count})"
 msgstr "تحديث الكل ({count})"
 
@@ -13919,6 +14268,7 @@ msgstr ""
 "winget إلا عندما يتعذر ذلك التنزيل."
 
 #: crates/glint-views/src/components/settings/tools.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Install {name}"
 msgstr "تثبيت {name}"
 
@@ -14358,6 +14708,7 @@ msgid "Choose a picture, or a folder of them"
 msgstr "اختر صورة أو مجلد صور"
 
 #: crates/glint-views/src/components/settings/wallpaper.rs
+#: crates/glint-views/src/dialogs/plugin/market/large.rs
 msgid "Next picture"
 msgstr "الصورة التالية"
 
@@ -14858,6 +15209,10 @@ msgstr "شريط الحالة"
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Copy selected paths (Ctrl+Shift+C)"
 msgstr "نسخ مسارات العناصر المحددة (Ctrl+Shift+C)"
+
+#: crates/glint-views/src/components/status_bar/pieces.rs
+msgid "A page of the plugin “{name}”"
+msgstr "صفحة من المكون الإضافي «{name}»"
 
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "X-Ray"
@@ -15944,15 +16299,6 @@ msgstr "إغلاق علامات التبويب الأخرى"
 msgid "{names} +{n}"
 msgstr "{names} ‎+{n}"
 
-#. whether a theme has what is named before it: "Folder picture: Yes".
-#: crates/glint-views/src/components/theme_gallery/changes.rs
-msgid "Yes"
-msgstr "نعم"
-
-#: crates/glint-views/src/components/theme_gallery/changes.rs
-msgid "No"
-msgstr "لا"
-
 #. of the toolbar's parts: the theme leaves out some of its buttons.
 #: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Some left out"
@@ -16287,6 +16633,7 @@ msgstr ""
 "تعذر الوصول إلى سمات المجتمع، وهذه من المرة السابقة. اضغط لإعادة المحاولة."
 
 #: crates/glint-views/src/components/theme_gallery/title.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Community"
 msgstr "المجتمع"
 
@@ -16412,12 +16759,16 @@ msgstr "عرض بعض الأفكار بدلًا منها"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/theme_gallery/works.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "{n} download"
 msgstr "تنزيل واحد"
 
 #. a count other than one: {n} is the number
 #. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
 #: crates/glint-views/src/components/theme_gallery/works.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "{n} downloads"
 msgstr "{n} تنزيل"
 
@@ -17438,10 +17789,12 @@ msgid "Move {what} to the Recycle Bin?"
 msgstr "هل تريد نقل {what} إلى سلة المحذوفات؟"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move to the Recycle Bin"
 msgstr "نقل إلى سلة المحذوفات"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Move"
 msgstr "نقل"
 
@@ -18497,6 +18850,7 @@ msgid "What happened"
 msgstr "ما حدث"
 
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
+#: crates/glint-views/src/plugins/page/tiles/draw.rs
 msgid "Items"
 msgstr "العناصر"
 
@@ -18863,15 +19217,960 @@ msgstr "ضغط «{name}» بكلمة مرور"
 msgid "Compress {what} with a password"
 msgstr "ضغط {what} بكلمة مرور"
 
-#: crates/glint-views/src/dialogs/plugin.rs
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "There is no {file} in this folder"
+msgstr "لا يوجد {file} في هذا المجلد"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its {file} is over {size}"
+msgstr "حجم {file} أكبر من {size}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its {file} isn't saved as UTF-8"
+msgstr "الملف {file} غير محفوظ بترميز UTF-8"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Couldn't read its {file}: {reason}"
+msgstr "تعذرت قراءة {file}: {reason}"
+
+#. {reason} is in English, and says what isn't as JSON has it, and in which line.
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its {file} is wrong: {reason}"
+msgstr "في {file} خطأ: {reason}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "It needs Glint {version} or later"
+msgstr "يحتاج إلى Glint {version} أو أحدث"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"“{key}”: “{written}” isn't a version. Write three numbers, such as 1.0.0."
+msgstr "النص «{written}» في «{key}» ليس إصدارًا. اكتب ثلاثة أرقام، مثل 1.0.0."
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"“main”: “{written}” isn't a file with code in the plugin's folder. Its name "
+"ends in .js, .mjs or .ts."
+msgstr ""
+"النص «{written}» في «main» ليس ملف شيفرة في مجلد المكون الإضافي. ينتهي اسم "
+"الملف بـ .js أو .mjs أو .ts."
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“{key}” has {count} entries at most"
+msgstr "الحد الأقصى لعدد الإدخالات في «{key}» هو {count}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Entry {number} of “{key}”: {problem}"
+msgstr "الإدخال {number} في «{key}»: {problem}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Give it a name"
+msgstr "أعطه اسمًا"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its name is {count} characters at most"
+msgstr "اسمه {count} حرفًا على الأكثر"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Another one is called that"
+msgstr "يوجد إدخال آخر بهذا الاسم"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Give it either “run”, a line that starts a program, or “call”, a function"
+msgstr "أعطه إما «run» (سطر يشغّل برنامجًا) أو «call» (دالة)"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“call” needs the plugin to have code: name its file as “main”"
+msgstr "يتطلب «call» أن تكون للمكون الإضافي شيفرة: اذكر ملفها في «main»"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“{written}” can't be the name of a function"
+msgstr "لا يمكن أن يكون «{written}» اسم دالة"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Say in “types” which files it is for"
+msgstr "اذكر في «types» الملفات التي يخصها"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“types” are for files, and “kinds” says that it is for folders"
+msgstr "تخص «types» الملفات، بينما يذكر «kinds» أنه للمجلدات"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“within”: nothing can be called “{written}”"
+msgstr "في «within»: لا يمكن أن يكون «{written}» اسمًا لأي شيء"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“within” has {count} names at most"
+msgstr "الحد الأقصى لعدد الأسماء في «within» هو {count}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“atLeast” is more than “atMost”"
+msgstr "قيمة «atLeast» أكبر من قيمة «atMost»"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"“{written}” can't be a keyword. Write up to {count} small letters and digits."
+msgstr ""
+"لا يمكن أن يكون «{written}» كلمة مفتاحية. اكتب ما يصل إلى {count} من الأحرف "
+"الإنجليزية الصغيرة والأرقام."
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Give it a “keyword”: a plugin that reaches servers doesn't get all that is "
+"typed in the palette"
+msgstr ""
+"أعطه «keyword»: المكون الإضافي الذي يصل إلى خوادم لا يحصل على كل ما يُكتب في "
+"لوحة الأوامر"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Ask for one thing in each entry: “read”, “write”, “plan”, “reach” or “run”"
+msgstr ""
+"اطلب شيئًا واحدًا في كل إدخال: «read» أو «write» أو «plan» أو «reach» أو "
+"«run»"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Glint has no “{written}” to give"
+msgstr "لا يوجد في Glint إذن باسم «{written}»"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Say in “why” what the plugin needs it for"
+msgstr "اذكر في «why» سبب حاجة المكون الإضافي إليه"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“why” has {count} characters at most"
+msgstr "الحد الأقصى لعدد الأحرف في «why» هو {count}"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Read the files and folders you choose it for"
+msgstr "قراءة الملفات والمجلدات التي تستخدمه معها"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Read the files beside those you choose it for, and in the folders there"
+msgstr "قراءة الملفات المجاورة لما تستخدمه معه، والملفات في المجلدات هناك"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Read the files in the folders you open"
+msgstr "قراءة الملفات في المجلدات التي تفتحها"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Read the files and folders you pick for it"
+msgstr "قراءة الملفات والمجلدات التي تختارها له"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Read {place}"
+msgstr "قراءة {place}"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Put new files beside what you choose it for, or into it"
+msgstr "وضع ملفات جديدة بجانب ما تستخدمه معه أو بداخله"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Change the files you choose it for"
+msgstr "تغيير الملفات التي تستخدمه معها"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Change the files and folders you pick for it"
+msgstr "تغيير الملفات والمجلدات التي تختارها له"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid ""
+"Suggest what to move, rename or recycle. Glint does it only once you agree"
+msgstr ""
+"اقتراح ما يُنقل أو تُعاد تسميته أو يوضع في سلة المحذوفات. لا ينفّذ Glint ذلك "
+"إلا بعد موافقتك"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Exchange data with {host}"
+msgstr "تبادل البيانات مع {host}"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Exchange data with the servers you let it reach"
+msgstr "تبادل البيانات مع الخوادم التي تسمح له بالوصول إليها"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Exchange data with devices in your network"
+msgstr "تبادل البيانات مع الأجهزة في شبكتك"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Start {program}"
+msgstr "تشغيل {program}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "{name}, picture {n} of {count}"
+msgstr "{name}، الصورة {n} من {count}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Couldn't take it back"
+msgstr "تعذر سحبه من المكون الإضافي"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Couldn't open the folder"
+msgstr "تعذر فتح المجلد"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+msgid "By {author}"
+msgstr "من {author}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Version {version}"
+msgstr "الإصدار {version}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Installed"
+msgstr "مثبّت"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "What's new in {version}"
+msgstr "ما الجديد في {version}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Show the picture larger"
+msgstr "عرض الصورة بحجم أكبر"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Its commands are in the right-click menus and the command palette"
+msgstr "أوامره في القوائم المختصرة ولوحة الأوامر"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Use it"
+msgstr "استخدامه"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid ""
+"Glint takes each change as soon as a file is saved, and says what is wrong "
+"with it"
+msgstr "يلتقط Glint كل تغيير بمجرد حفظ الملف، ويخبرك بما فيه من أخطاء"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "I'm working on it"
+msgstr "أعمل عليه"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Open its folder"
+msgstr "فتح مجلده"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "On this PC"
+msgstr "على هذا الكمبيوتر"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "A server that it may reach"
+msgstr "خادم يُسمح له بالوصول إليه"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "A password that it keeps"
+msgstr "كلمة مرور يحفظها"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Take back “{name}”"
+msgstr "سحب «{name}» منه"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "You gave it"
+msgstr "ما منحته له"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Its source code"
+msgstr "شيفرته المصدرية"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Report it"
+msgstr "الإبلاغ عنه"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "It adds nothing that this version of Glint knows."
+msgstr "لا يضيف شيئًا يعرفه هذا الإصدار من Glint."
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "It adds"
+msgstr "يضيف"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "It may"
+msgstr "يمكنه"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "Shows {types} files"
+msgstr "يعرض ملفات {types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "A column of the file list"
+msgstr "عمود في قائمة الملفات"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "In the file list"
+msgstr "في قائمة الملفات"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "In the command palette, after “{keyword}”"
+msgstr "في لوحة الأوامر، بعد «{keyword}»"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "In the command palette"
+msgstr "في لوحة الأوامر"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "A page of its own"
+msgstr "صفحة خاصة به"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For {types} and folders"
+msgstr "لملفات {types} والمجلدات"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For {types}"
+msgstr "لملفات {types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For the folder that is open"
+msgstr "للمجلد المفتوح"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For files"
+msgstr "للملفات"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For folders"
+msgstr "للمجلدات"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For files and folders"
+msgstr "للملفات والمجلدات"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid ""
+"There is a folder called “{name}” among your plugins already, so this one "
+"can't be installed."
+msgstr ""
+"يوجد بالفعل مجلد باسم «{name}» بين مكوناتك الإضافية، لذا لا يمكن تثبيت هذا "
+"المكون."
+
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+msgid "Update {name}?"
+msgstr "هل تريد تحديث {name}؟"
+
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+msgid "Install {name}?"
+msgstr "هل تريد تثبيت {name}؟"
+
+#: crates/glint-views/src/dialogs/plugin/market/ask.rs
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "It wants more than you allowed before."
+msgstr "يطلب أكثر مما سمحت به من قبل."
+
+#: crates/glint-views/src/dialogs/plugin/market/large.rs
+msgid "Previous picture"
+msgstr "الصورة السابقة"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Look for a sign"
+msgstr "البحث عن رمز"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Your name, or one that people know you by"
+msgstr "اسمك، أو اسم يعرفك به الناس"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Use 2 to 40 small letters and digits, with single dashes between them."
+msgstr ""
+"استخدم من 2 إلى 40 من الأحرف الإنجليزية الصغيرة والأرقام، ويمكن أن تفصل "
+"بينها شرطات مفردة."
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "This would be taken for something of Glint's own."
+msgstr "قد يُظن أنه شيء من Glint نفسه."
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "A plugin of the marketplace is called this already."
+msgstr "يوجد في المتجر مكون إضافي بهذا الاسم بالفعل."
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "In the marketplace it can't be changed any more."
+msgstr "لا يمكن تغييره بعد ذلك في المتجر."
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Made by"
+msgstr "المؤلف"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "It begins with"
+msgstr "ما يبدأ به"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid ""
+"Glint writes a small one that works, for you to change. More can come to it "
+"later."
+msgstr ""
+"يكتب Glint مكونًا إضافيًا صغيرًا يعمل، لتعدّله أنت. ويمكن إضافة المزيد إليه "
+"لاحقًا."
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "No sign is called that. Their names are in English."
+msgstr "لا يوجد رمز بهذا الاسم. أسماء الرموز بالإنجليزية."
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Sign"
+msgstr "الرمز"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Download and make"
+msgstr "التنزيل والإنشاء"
+
+#: crates/glint-views/src/dialogs/plugin/market/make.rs
+msgid "Make"
+msgstr "إنشاء"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "{name} doesn't run anymore"
+msgstr "لم يعد {name} يعمل"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "It was taken out of the marketplace: {why}"
+msgstr "أُزيل من المتجر: {why}"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "Couldn't switch the plugin on"
+msgstr "تعذر تشغيل المكون الإضافي"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "Couldn't switch the plugin off"
+msgstr "تعذر إيقاف المكون الإضافي"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "{name} is updated"
+msgstr "تم تحديث {name}"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "It adds: {names}"
+msgstr "يضيف: {names}"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "In the right-click menus: {commands}"
+msgstr "في القوائم المختصرة: {commands}"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "Replace the changed {name}?"
+msgstr "هل تريد استبدال {name} المعدَّل؟"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid ""
+"Its files were changed since it was installed. The folder with the changes "
+"goes to the Recycle Bin."
+msgstr "تغيّرت ملفاته منذ تثبيته. ينتقل المجلد مع التغييرات إلى سلة المحذوفات."
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "Remove {name}?"
+msgstr "هل تريد إزالة {name}؟"
+
+#: crates/glint-views/src/dialogs/plugin/market/model.rs
+msgid "Everything the plugin has kept on this PC is deleted with it."
+msgstr "يُحذف معه كل ما حفظه المكون الإضافي على هذا الكمبيوتر."
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Wants more"
+msgstr "يطلب المزيد"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Version {version}: {news}"
+msgstr "الإصدار {version}: {news}"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Taken out of the marketplace: {why}"
+msgstr "أُزيل من المتجر: {why}"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Marks on files"
+msgstr "علامات على الملفات"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Stop installing {name}"
+msgstr "إيقاف تثبيت {name}"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Update {name}"
+msgstr "تحديث {name}"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Use {name}"
+msgstr "استخدام {name}"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Send it to the marketplace"
+msgstr "إرساله إلى المتجر"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid ""
+"The marketplace has version {version} of it. Give this one a higher number."
+msgstr "يوجد الإصدار {version} منه في المتجر. أعطِ هذا الإصدار رقمًا أعلى."
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "What the marketplace checks"
+msgstr "ما يتحقق منه المتجر"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "{n} fault"
+msgstr "خطأ واحد"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "{n} faults"
+msgstr "{n} خطأ"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "{n} faults"
+msgstr "لا أخطاء"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} faults"
+msgstr "خطآن"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "{n} faults"
+msgstr "{n} أخطاء"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "{n} faults"
+msgstr "{n} خطأً"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "{n} test passed"
+msgstr "نجح اختبار واحد"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "{n} tests passed"
+msgstr "نجح {n} اختبار"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "{n} tests passed"
+msgstr "لا توجد اختبارات"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} tests passed"
+msgstr "نجح اختباران"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "{n} tests passed"
+msgstr "نجحت {n} اختبارات"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "{n} tests passed"
+msgstr "نجح {n} اختبارًا"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "And {n} more fault"
+msgstr "وخطأ آخر"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "And {n} more faults"
+msgstr "و{n} خطأ آخر"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "And {n} more faults"
+msgstr "ولا أخطاء أخرى"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "And {n} more faults"
+msgstr "وخطآن آخران"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "And {n} more faults"
+msgstr "و{n} أخطاء أخرى"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "And {n} more faults"
+msgstr "و{n} خطأً آخر"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Nothing is wrong"
+msgstr "لا أخطاء"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid ""
+"Glint puts the plugin into one file and opens a form on GitHub that it goes "
+"into. You need an account there, which is free. What you send is for "
+"everyone to see: the code, the page about it and the name “{author}”. "
+"Somebody looks at it before it's in the marketplace."
+msgstr ""
+"يضع Glint المكون الإضافي في ملف واحد ويفتح نموذجًا على GitHub لإرفاقه به. "
+"تحتاج إلى حساب هناك، وهو مجاني. ما ترسله يراه الجميع: الشيفرة والصفحة التي "
+"تصفه والاسم «{author}». ويراجعه شخص قبل أن يظهر في المتجر."
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Open the form"
+msgstr "فتح النموذج"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid ""
+"The form is open in your browser. Press the box under “The file” there, then "
+"Ctrl+V and Enter in the window that it opens: the path of the plugin's file "
+"is on the clipboard. Then send the form off."
+msgstr ""
+"النموذج مفتوح في متصفحك. اضغط هناك على المربع أسفل «The file»، ثم Ctrl+V "
+"وEnter في النافذة التي تُفتح: مسار ملف المكون الإضافي موجود في الحافظة. ثم "
+"أرسل النموذج."
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid ""
+"The form is open in your browser. Drag the plugin's file into the box under "
+"“The file” there, and send the form off."
+msgstr ""
+"النموذج مفتوح في متصفحك. اسحب ملف المكون الإضافي إلى المربع أسفل «The file» "
+"هناك، ثم أرسل النموذج."
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Show the file"
+msgstr "إظهار الملف"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Open the form again"
+msgstr "فتح النموذج مجددًا"
+
+#: crates/glint-views/src/dialogs/plugin/market/submit.rs
+msgid "Not yet"
+msgstr "ليس بعد"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Search plugins"
+msgstr "البحث في المكونات الإضافية"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Parts of the marketplace"
+msgstr "أقسام المتجر"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Plugins folder"
+msgstr "مجلد المكونات الإضافية"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugin found"
+msgstr "عُثر على مكون إضافي واحد"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugins found"
+msgstr "عُثر على {n} مكون إضافي"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "{n} plugins found"
+msgstr "لم يُعثر على أي مكون إضافي"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} plugins found"
+msgstr "عُثر على مكونين إضافيين"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "{n} plugins found"
+msgstr "عُثر على {n} مكونات إضافية"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "{n} plugins found"
+msgstr "عُثر على {n} مكونًا إضافيًا"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugin on this PC"
+msgstr "مكون إضافي واحد على هذا الكمبيوتر"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugins on this PC"
+msgstr "{n} مكون إضافي على هذا الكمبيوتر"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "{n} plugins on this PC"
+msgstr "لا مكونات إضافية على هذا الكمبيوتر"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} plugins on this PC"
+msgstr "مكونان إضافيان على هذا الكمبيوتر"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "{n} plugins on this PC"
+msgstr "{n} مكونات إضافية على هذا الكمبيوتر"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "{n} plugins on this PC"
+msgstr "{n} مكونًا إضافيًا على هذا الكمبيوتر"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugin"
+msgstr "مكون إضافي واحد"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} plugins"
+msgstr "{n} مكون إضافي"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "{n} plugins"
+msgstr "لا مكونات إضافية"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} plugins"
+msgstr "مكونان إضافيان"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "{n} plugins"
+msgstr "{n} مكونات إضافية"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "{n} plugins"
+msgstr "{n} مكونًا إضافيًا"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Order"
+msgstr "الترتيب"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} more plugin needs a newer version of Glint."
+msgstr "يحتاج مكون إضافي آخر إلى إصدار أحدث من Glint."
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "{n} more plugins need a newer version of Glint."
+msgstr "يحتاج {n} مكون إضافي آخر إلى إصدار أحدث من Glint."
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "{n} more plugins need a newer version of Glint."
+msgstr "لا تحتاج مكونات إضافية أخرى إلى إصدار أحدث من Glint."
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} more plugins need a newer version of Glint."
+msgstr "يحتاج مكونان إضافيان آخران إلى إصدار أحدث من Glint."
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "{n} more plugins need a newer version of Glint."
+msgstr "تحتاج {n} مكونات إضافية أخرى إلى إصدار أحدث من Glint."
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "{n} more plugins need a newer version of Glint."
+msgstr "يحتاج {n} مكونًا إضافيًا آخر إلى إصدار أحدث من Glint."
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "The marketplace can't be reached"
+msgstr "يتعذر الوصول إلى المتجر"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Date of this list: {date}. {reason}"
+msgstr "آخر تحديث لهذه القائمة: {date}. {reason}"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "No plugin matches “{words}”"
+msgstr "لا يوجد مكون إضافي يطابق «{words}»"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid ""
+"What you install from the marketplace is here, and what you put in the "
+"plugins folder yourself."
+msgstr ""
+"يظهر هنا ما تثبّته من المتجر، وما تضعه بنفسك في مجلد المكونات الإضافية."
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "No plugins yet"
+msgstr "لا مكونات إضافية بعد"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "All plugins are up to date"
+msgstr "كل المكونات الإضافية محدّثة"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "There is nothing here yet"
+msgstr "لا شيء هنا بعد"
+
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Kinds"
+msgstr "الفئات"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Glint checks its code as soon as {name} is here."
+msgstr "يفحص Glint شيفرته بمجرد توفر {name} هنا."
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "When it ran last: {error}"
+msgstr "عند آخر تشغيل له: {error}"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Send it in…"
+msgstr "إرساله…"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Couldn't copy the log"
+msgstr "تعذر نسخ السجل"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Copy the log"
+msgstr "نسخ السجل"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Log"
+msgstr "السجل"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Nothing is wrong with its code"
+msgstr "لا أخطاء في شيفرته"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Try it"
+msgstr "جرّبه"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Choose a file of these types and open the preview (Alt+P): {types}"
+msgstr "افتح المعاينة (Alt+P) واختر ملفًا من هذه الأنواع: {types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a column's head in the file list and tick it there"
+msgstr ""
+"انقر بزر الماوس الأيمن فوق رأس عمود في قائمة الملفات وحدد هذا العمود هناك"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Look at the names in the file list"
+msgstr "انظر إلى الأسماء في قائمة الملفات"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Press Ctrl+K and type “{keyword}” first"
+msgstr "اضغط Ctrl+K واكتب «{keyword}» أولًا"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Press Ctrl+K and type something"
+msgstr "اضغط Ctrl+K واكتب شيئًا"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Open it in the sidebar, under Plugins"
+msgstr "افتحها في الشريط الجانبي، ضمن «المكونات الإضافية»"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a folder, or a file of these types: {types}"
+msgstr "انقر بزر الماوس الأيمن فوق مجلد، أو فوق ملف من هذه الأنواع: {types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a file of these types: {types}"
+msgstr "انقر بزر الماوس الأيمن فوق ملف من هذه الأنواع: {types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click the empty space in a folder"
+msgstr "انقر بزر الماوس الأيمن فوق المساحة الفارغة في مجلد"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a file"
+msgstr "انقر بزر الماوس الأيمن فوق ملف"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a folder"
+msgstr "انقر بزر الماوس الأيمن فوق مجلد"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Right-click a file or a folder"
+msgstr "انقر بزر الماوس الأيمن فوق ملف أو مجلد"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Checking its code…"
+msgstr "جارٍ فحص شيفرته…"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "You make it"
+msgstr "أنت تصنعه"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Download {name}?"
+msgstr "هل تريد تنزيل {name}؟"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
 msgid "Run the plugin “{name}”?"
 msgstr "هل تريد تشغيل المكون الإضافي «{name}»؟"
 
-#: crates/glint-views/src/dialogs/plugin.rs
-msgid "What it runs"
-msgstr "ما يشغّله المكون الإضافي"
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Download and run"
+msgstr "التنزيل والتشغيل"
 
-#: crates/glint-views/src/dialogs/plugin.rs
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Download and allow"
+msgstr "التنزيل والسماح"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Allow and run"
+msgstr "السماح والتشغيل"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid "Allow"
+msgstr "السماح"
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Its files have changed since you allowed it."
+msgstr "تغيّرت ملفاته منذ أن سمحت به."
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Some of its files came from the internet."
+msgstr "بعض ملفاته من الإنترنت."
+
+#: crates/glint-views/src/dialogs/plugin/question.rs
+msgid "Look at its files"
+msgstr "عرض ملفاته"
+
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid ""
+"It can do whatever you can: change and delete your files, and use the "
+"internet. Install it only if you trust who made it."
+msgstr ""
+"يمكنه فعل كل ما يمكنك فعله: تغيير ملفاتك وحذفها واستخدام الإنترنت. ثبّته فقط "
+"إذا كنت تثق بمن صنعه."
+
+#: crates/glint-views/src/dialogs/plugin/rights.rs
 msgid ""
 "It can do whatever you can: change and delete your files, and use the "
 "internet. Allow it only if you trust where it comes from. Glint asks again "
@@ -18880,21 +20179,35 @@ msgstr ""
 "يمكنه فعل كل ما يمكنك فعله: تغيير ملفاتك وحذفها واستخدام الإنترنت. اسمح به "
 "فقط إذا كنت تثق بمصدره. يسأل Glint مجددًا عندما تتغير ملفاته."
 
-#: crates/glint-views/src/dialogs/plugin.rs
-msgid "Its files have changed since you allowed it."
-msgstr "تغيّرت ملفاته منذ أن سمحت به."
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid ""
+"It can only show you something. It reaches none of your files and no other "
+"computer."
+msgstr ""
+"يمكنه فقط أن يعرض لك شيئًا. لا يصل إلى أي من ملفاتك ولا إلى أي كمبيوتر آخر."
 
-#: crates/glint-views/src/dialogs/plugin.rs
-msgid "Some of its files came from the internet."
-msgstr "بعض ملفاته من الإنترنت."
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid ""
+"It can do what is listed here and nothing else. Glint asks again when it "
+"wants more."
+msgstr ""
+"يمكنه فعل ما هو مذكور هنا ولا شيء غيره. يسأل Glint مجددًا عندما يطلب المزيد."
 
-#: crates/glint-views/src/dialogs/plugin.rs
-msgid "Look at its files"
-msgstr "عرض ملفاته"
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid "Its reason: {reason}"
+msgstr "السبب الذي يذكره: {reason}"
 
-#: crates/glint-views/src/dialogs/plugin.rs
-msgid "Allow and run"
-msgstr "السماح والتشغيل"
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid "Not allowed yet"
+msgstr "لم يُسمح به بعد"
+
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid "What it runs"
+msgstr "ما يشغّله المكون الإضافي"
+
+#: crates/glint-views/src/dialogs/plugin/rights.rs
+msgid "What it may do"
+msgstr "ما يُسمح له بفعله"
 
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Connected: there's nothing there yet"
@@ -20096,6 +21409,37 @@ msgstr "تم التراجع عن استيراد التصنيفات"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
+msgid "Undid what “{name}” did with {n} item"
+msgstr "تم التراجع عن تغييرات «{name}» في عنصر واحد"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undid what “{name}” did with {n} items"
+msgstr "تم التراجع عن تغييرات «{name}» في {n} عنصر"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "Undid what “{name}” did with {n} items"
+msgstr "تم التراجع عن تغييرات «{name}» في {n} من العناصر"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "Undid what “{name}” did with {n} items"
+msgstr "تم التراجع عن تغييرات «{name}» في عنصرين"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "Undid what “{name}” did with {n} items"
+msgstr "تم التراجع عن تغييرات «{name}» في {n} عناصر"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "Undid what “{name}” did with {n} items"
+msgstr "تم التراجع عن تغييرات «{name}» في {n} عنصرًا"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
 msgid "Couldn't undo the copy of {n} item"
 msgstr "تعذر التراجع عن نسخ عنصر واحد"
 
@@ -20505,6 +21849,37 @@ msgstr "تعذر التراجع عن استيراد {n} عنصرًا"
 #: crates/glint-views/src/notices/undo.rs
 msgid "Couldn't undo the import of labels"
 msgstr "تعذر التراجع عن استيراد التصنيفات"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo what “{name}” did with {n} item"
+msgstr "تعذر التراجع عن تغييرات «{name}» في عنصر واحد"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo what “{name}” did with {n} items"
+msgstr "تعذر التراجع عن تغييرات «{name}» في {n} عنصر"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "Couldn't undo what “{name}” did with {n} items"
+msgstr "تعذر التراجع عن تغييرات «{name}» في {n} من العناصر"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "Couldn't undo what “{name}” did with {n} items"
+msgstr "تعذر التراجع عن تغييرات «{name}» في عنصرين"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "Couldn't undo what “{name}” did with {n} items"
+msgstr "تعذر التراجع عن تغييرات «{name}» في {n} عناصر"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "Couldn't undo what “{name}” did with {n} items"
+msgstr "تعذر التراجع عن تغييرات «{name}» في {n} عنصرًا"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
@@ -20920,6 +22295,37 @@ msgstr "جارٍ التراجع عن استيراد التصنيفات…"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
+msgid "Undoing what “{name}” did with {n} item…"
+msgstr "جارٍ التراجع عن تغييرات «{name}» في عنصر واحد…"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undoing what “{name}” did with {n} items…"
+msgstr "جارٍ التراجع عن تغييرات «{name}» في {n} عنصر…"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "Undoing what “{name}” did with {n} items…"
+msgstr "جارٍ التراجع عن تغييرات «{name}» في {n} من العناصر…"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "Undoing what “{name}” did with {n} items…"
+msgstr "جارٍ التراجع عن تغييرات «{name}» في عنصرين…"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "Undoing what “{name}” did with {n} items…"
+msgstr "جارٍ التراجع عن تغييرات «{name}» في {n} عناصر…"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "Undoing what “{name}” did with {n} items…"
+msgstr "جارٍ التراجع عن تغييرات «{name}» في {n} عنصرًا…"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
 msgid "Undo the copy of {n} item"
 msgstr "التراجع عن نسخ عنصر واحد"
 
@@ -21329,6 +22735,37 @@ msgstr "التراجع عن استيراد {n} عنصرًا"
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undo the import of labels"
 msgstr "التراجع عن استيراد التصنيفات"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo what “{name}” did with {n} item"
+msgstr "التراجع عن تغييرات «{name}» في عنصر واحد"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo what “{name}” did with {n} items"
+msgstr "التراجع عن تغييرات «{name}» في {n} عنصر"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "Undo what “{name}” did with {n} items"
+msgstr "التراجع عن تغييرات «{name}» في {n} من العناصر"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "Undo what “{name}” did with {n} items"
+msgstr "التراجع عن تغييرات «{name}» في عنصرين"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "Undo what “{name}” did with {n} items"
+msgstr "التراجع عن تغييرات «{name}» في {n} عناصر"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "Undo what “{name}” did with {n} items"
+msgstr "التراجع عن تغييرات «{name}» في {n} عنصرًا"
 
 #: crates/glint-views/src/notices.rs
 msgid "Archives are read-only: open a folder in the other pane to copy into"
@@ -21899,6 +23336,301 @@ msgstr "تمت إزالة «{name}» من الأخيرة"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "تمت إزالة {what} من الأخيرة"
+
+#: crates/glint-views/src/plugins/engine.rs
+msgid ""
+"Plugins run in {name}: a 44 MB program from its GitHub release, which Glint "
+"downloads once and checks before it's used."
+msgstr ""
+"تعمل المكونات الإضافية في {name}: برنامج حجمه 44 MB من إصداره على GitHub، "
+"ينزّله Glint مرة واحدة ويتحقق منه قبل استخدامه."
+
+#: crates/glint-views/src/plugins/making.rs
+msgid "Couldn't open the code"
+msgstr "تعذر فتح الشيفرة"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/plugins/making.rs
+msgid "{name}: {n} fault"
+msgstr "خطأ واحد في {name}"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/plugins/making.rs
+msgid "{name}: {n} faults"
+msgstr "{n} خطأ في {name}"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "{name}: {n} faults"
+msgstr "لا أخطاء في {name}"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{name}: {n} faults"
+msgstr "خطآن في {name}"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "{name}: {n} faults"
+msgstr "{n} أخطاء في {name}"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "{name}: {n} faults"
+msgstr "{n} خطأً في {name}"
+
+#: crates/glint-views/src/plugins/making.rs
+msgid "Open the code"
+msgstr "فتح الشيفرة"
+
+#: crates/glint-views/src/plugins/page/compare.rs
+msgid "Before and after"
+msgstr "قبل وبعد"
+
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "Run again"
+msgstr "تشغيل مجددًا"
+
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "The plugin has changed since this began."
+msgstr "تغيّر المكون الإضافي منذ بدء هذا التشغيل."
+
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "Working…"
+msgstr "جارٍ العمل…"
+
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "{what} · {n}%"
+msgstr "{what} · {n}%"
+
+#: crates/glint-views/src/plugins/page/draw.rs
+msgid "A newer version of Glint shows more here."
+msgstr "يعرض إصدار أحدث من Glint المزيد هنا."
+
+#: crates/glint-views/src/plugins/page/moves.rs
+msgid "The arrow keys move it, and + and − make it larger or smaller."
+msgstr "تحرّكها مفاتيح الأسهم، ويكبّرها المفتاح + ويصغّرها المفتاح −."
+
+#: crates/glint-views/src/plugins/page/moves.rs
+msgid "The arrow keys move it."
+msgstr "تحرّكها مفاتيح الأسهم."
+
+#: crates/glint-views/src/plugins/page/moves.rs
+msgid "+ and − make it larger or smaller."
+msgstr "يكبّرها المفتاح + ويصغّرها المفتاح −."
+
+#: crates/glint-views/src/plugins/page/picture.rs
+msgid "This picture can't be shown."
+msgstr "لا يمكن عرض هذه الصورة."
+
+#: crates/glint-views/src/plugins/page/table.rs
+msgid "{n} of {total} ticked"
+msgstr "المحدد: {n} من {total}"
+
+#: crates/glint-views/src/plugins/page/table.rs
+msgid "Rows"
+msgstr "الصفوف"
+
+#: crates/glint-views/src/plugins/page/table.rs
+msgid "All rows"
+msgstr "كل الصفوف"
+
+#: crates/glint-views/src/plugins/page/table.rs
+msgid "Ticked"
+msgstr "محدد"
+
+#: crates/glint-views/src/plugins/page/text.rs
+msgid "Open this link?"
+msgstr "هل تريد فتح هذا الارتباط؟"
+
+#: crates/glint-views/src/plugins/page/tiles/draw.rs
+msgid "{shown} of {n} items"
+msgstr "العناصر: {shown} من {n}"
+
+#: crates/glint-views/src/plugins/page/tiles/draw.rs
+msgid "An arrow with Alt+Shift moves an item"
+msgstr "مفاتيح الأسهم مع Alt+Shift تنقل العنصر"
+
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid "Let “{name}” reach this server?"
+msgstr "هل تريد السماح لـ «{name}» بالوصول إلى هذا الخادم؟"
+
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid "Open this web page?"
+msgstr "هل تريد فتح صفحة الويب هذه؟"
+
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid ""
+"“{name}” wants to exchange data with this server, now and later. You can "
+"take that back on its page in the marketplace."
+msgstr ""
+"يريد «{name}» تبادل البيانات مع هذا الخادم، الآن ولاحقًا. يمكنك التراجع عن "
+"ذلك من صفحته في المتجر."
+
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid "“{name}” wants to open this page in your browser:"
+msgstr "يريد «{name}» فتح هذه الصفحة في متصفحك:"
+
+#: crates/glint-views/src/plugins/page/wishes/address.rs
+msgid "What they exchange isn't encrypted, so others on the way can read it."
+msgstr "ما يتبادلانه غير مشفّر، لذا يمكن لآخرين في الطريق قراءته."
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "“{name}” wants to change {n} item."
+msgstr "يريد «{name}» تغيير عنصر واحد."
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid ""
+"“{name}” wants to change {n} items. Untick those that should stay as they "
+"are."
+msgstr "يريد «{name}» تغيير {n} عنصر. ألغِ تحديد ما ينبغي أن يبقى كما هو."
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid ""
+"“{name}” wants to change {n} items. Untick those that should stay as they "
+"are."
+msgstr ""
+"يريد «{name}» تغيير {n} من العناصر. ألغِ تحديد ما ينبغي أن يبقى كما هو."
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid ""
+"“{name}” wants to change {n} items. Untick those that should stay as they "
+"are."
+msgstr "يريد «{name}» تغيير عنصرين. ألغِ تحديد ما ينبغي أن يبقى كما هو."
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid ""
+"“{name}” wants to change {n} items. Untick those that should stay as they "
+"are."
+msgstr "يريد «{name}» تغيير {n} عناصر. ألغِ تحديد ما ينبغي أن يبقى كما هو."
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid ""
+"“{name}” wants to change {n} items. Untick those that should stay as they "
+"are."
+msgstr "يريد «{name}» تغيير {n} عنصرًا. ألغِ تحديد ما ينبغي أن يبقى كما هو."
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Make these changes"
+msgstr "إجراء هذه التغييرات"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Goes to"
+msgstr "الوجهة"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "What happens"
+msgstr "ما سيحدث"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Goes to the Recycle Bin"
+msgstr "ينتقل إلى سلة المحذوفات"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Is then called “{name}”"
+msgstr "يصبح اسمه «{name}»"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "Goes to {folder}"
+msgstr "ينتقل إلى {folder}"
+
+#: crates/glint-views/src/plugins/page/wishes/plan.rs
+msgid "A copy goes to {folder}"
+msgstr "توضع نسخة منه في {folder}"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "Pick a folder for “{name}”"
+msgstr "اختيار مجلد لـ «{name}»"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "Pick a file for “{name}”"
+msgstr "اختيار ملف لـ «{name}»"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "Files that “{name}” can use"
+msgstr "ملفات يمكن لـ «{name}» استخدامها"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "{n} of {total} done"
+msgstr "تم {n} من {total}"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "“{name}” changed {n} item"
+msgstr "أجرى «{name}» تغييرات على عنصر واحد"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "“{name}” changed {n} items"
+msgstr "أجرى «{name}» تغييرات على {n} عنصر"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "“{name}” changed {n} items"
+msgstr "لم يغيّر «{name}» أي عنصر"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "“{name}” changed {n} items"
+msgstr "أجرى «{name}» تغييرات على عنصرين"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "“{name}” changed {n} items"
+msgstr "أجرى «{name}» تغييرات على {n} عناصر"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "“{name}” changed {n} items"
+msgstr "أجرى «{name}» تغييرات على {n} عنصرًا"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "Nothing was changed"
+msgstr "لم يتغير شيء"
+
+#: crates/glint-views/src/plugins/page/wishes.rs
+msgid "Not everything was done"
+msgstr "لم يكتمل كل شيء"
+
+#: crates/glint-views/src/plugins/showing.rs
+msgid "There was nothing to show."
+msgstr "لم يكن هناك ما يُعرض."
+
+#: crates/glint-views/src/plugins/showing.rs
+msgid "Download…"
+msgstr "تنزيل…"
+
+#: crates/glint-views/src/plugins/showing.rs
+msgid "Allow…"
+msgstr "السماح…"
+
+#: crates/glint-views/src/plugins/showing.rs
+msgid "The plugin “{name}” needs {engine}, which runs its code."
+msgstr "يحتاج المكون الإضافي «{name}» إلى {engine}، الذي يشغّل شيفرته."
+
+#~ msgid "Its {file} has no commands"
+#~ msgstr "لا توجد أوامر في {file}"
+
+#~ msgid "Command {number}: {problem}"
+#~ msgstr "الأمر {number}: {problem}"
+
+#~ msgid ""
+#~ "Each folder in it with a {file} adds commands to the right-click menus "
+#~ "and the command palette. Glint asks before a plugin runs for the first "
+#~ "time, and again once its files change."
+#~ msgstr ""
+#~ "كل مجلد بداخله يحتوي على {file} يضيف أوامر إلى القوائم المختصرة ولوحة "
+#~ "الأوامر. يسأل Glint قبل أن يعمل المكون الإضافي لأول مرة، ويسأل مجددًا "
+#~ "عندما تتغير ملفاته."
 
 #~ msgid ""
 #~ "Colors, layout, toolbar and fonts, as Glint has them now. No folders and "

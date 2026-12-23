@@ -7,7 +7,8 @@ use super::look::{look_icon, suggestion_name, tip};
 use super::roots::{RootKind, roots};
 use super::{AddressBar, CrumbView};
 use crate::components::peek_card::{self, PeekHost};
-use crate::explorer::{self, Visit};
+use crate::components::plugin_pages::icon_at;
+use crate::explorer::{self, Explorer, Visit};
 use crate::kit::prelude::*;
 use crate::theme::{self, Region};
 use crate::{i18n, state, t};
@@ -106,10 +107,10 @@ fn folder_items(entries: &[FileEntry], show_hidden: bool) -> Vec<Suggestion> {
 }
 
 impl AddressBar {
-    /// What the menu after "This PC" lists: every drive, the known folders, Recent, Gallery, the Recycle Bin
-    /// and the Windows shares with a connection.
+    /// What the menu after "This PC" lists: every drive, the known folders, Recent, Gallery, the Recycle Bin, the pages of
+    /// plugins and the Windows shares with a connection.
     fn roots(&self, cx: &App) -> Vec<Suggestion> {
-        roots(&self.seen.drives, &self.seen.known, cx)
+        roots(self.explorer.read(cx), cx)
             .into_iter()
             .map(|root| {
                 let look = match root.kind {
@@ -118,6 +119,7 @@ impl AddressBar {
                     RootKind::Recent => Look::Recent,
                     RootKind::Gallery => Look::Gallery,
                     RootKind::RecycleBin => Look::RecycleBin,
+                    RootKind::Plugin(sign) => Look::Plugin(sign),
                     RootKind::Share => Look::Drive(explorer::DriveKind::Network),
                 };
                 Suggestion {
@@ -156,7 +158,7 @@ impl AddressBar {
                         ..Suggestion::opening(format!("“{query}”"), location, Look::Search)
                     },
                     None => {
-                        let look = self.look_of(&location);
+                        let look = self.look_of(&location, explorer);
                         Suggestion::opening(name, location, look)
                     }
                 }
@@ -164,13 +166,14 @@ impl AddressBar {
             .collect()
     }
 
-    /// How a place in the history looks: a drive, a known folder, one of Glint's places, or a folder.
-    fn look_of(&self, location: &Location) -> Look {
+    /// How a place in the history looks: a drive, a known folder, one of Glint's places, a plugin's page, or a folder.
+    fn look_of(&self, location: &Location, explorer: &Explorer) -> Look {
         match location {
             Location::Place(Place::ThisPc) => Look::ThisPc,
             Location::Place(Place::RecycleBin) => Look::RecycleBin,
             Location::Place(Place::Recent) => Look::Recent,
             Location::Place(Place::Gallery) => Look::Gallery,
+            Location::Place(Place::Plugin(place)) => Look::Plugin(icon_at(explorer, *place)),
             Location::Disk(_) | Location::Archive { .. } => {
                 if let Some(drive) = explorer::drive_at(&self.seen.drives, location) {
                     Look::Drive(drive.kind)

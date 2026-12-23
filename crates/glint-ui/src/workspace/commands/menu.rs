@@ -208,8 +208,14 @@ impl Workspace {
             MenuEvent::RemoveConnection { id } => dialogs::remote::remove_remote(window, cx, id),
             // The person's own commands.
             MenuEvent::CustomCommand { id, targets } => Self::run_custom_command(id, targets, window, cx),
-            MenuEvent::PluginCommand { plugin, label, targets } => {
-                dialogs::plugin::run(plugin.clone(), label.clone(), targets.clone(), window, cx);
+            MenuEvent::PluginCommand {
+                plugin,
+                label,
+                title,
+                targets,
+            } => {
+                let (plugin, label, title) = (plugin.clone(), label.clone(), title.clone());
+                dialogs::plugin::run(plugin, label, title, targets.clone(), window, cx);
             }
         }
     }

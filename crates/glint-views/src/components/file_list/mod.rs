@@ -54,6 +54,7 @@ use crate::explorer::{
     TabId,
 };
 use crate::kit::prelude::*;
+use crate::plugins::{self, Columns, PluginMarks, Signs};
 use crate::theme::{self, Tokens};
 use crate::{state, t};
 use glint_model::columns::{ColumnId, FolderKind, GridTrack};
@@ -62,6 +63,8 @@ use glint_model::groups::GroupBy;
 use glint_model::location::Location;
 use glint_model::num::{nearest_f32, saturating_usize};
 use glint_model::paths::RelativeTo;
+use glint_model::plugins::OfPlugin;
+use glint_model::plugins::value::Kind;
 use glint_model::store::Column;
 use glint_model::style;
 use incoming::DropAt;
@@ -163,6 +166,15 @@ pub(crate) enum Track {
     Name,
     Where,
     Column { id: ColumnId, width: Pixels },
+}
+
+/// A plugin's column among the tracks.
+pub(crate) struct Added {
+    pub of: OfPlugin,
+    /// What the plugin calls it in the interface's language.
+    pub name: SharedString,
+    /// What its values are.
+    pub kind: Kind,
 }
 
 /// A search's run, as far as the list shows it.
@@ -302,9 +314,11 @@ pub(crate) struct Frame {
     pub focus_path: Option<PathBuf>,
     pub renaming: Option<PathBuf>,
     pub tracks: Vec<Track>,
+    /// Those of them that are plugins' columns.
+    pub added: Vec<Added>,
     /// How the dates in them are written.
     pub dates: layout::Dates,
-    /// What the rows' tags and media facts are kept under (`TabView::facts_key`).
+    /// What the rows' tags and media facts are kept under (`TabView::facts_key`), and what plugins' columns have.
     pub facts_key: String,
     /// What the shown columns need read of the media files (none unless one of their columns is shown).
     pub media: Media,
@@ -316,6 +330,8 @@ pub(crate) struct Frame {
     pub sizes: Option<Sizes>,
     /// How the items differ from the other pane's (compare panes): a pill after the name, the same ones dimmed.
     pub diffs: Option<Arc<Comparison>>,
+    /// What plugins say of the items: a pill after the name.
+    pub signs: Signs,
     pub flashed: Arc<HashSet<PathBuf>>,
     /// Rows selected just now, whose fill eases in, and the turn that animation belongs to.
     pub fresh: Arc<HashSet<PathBuf>>,
@@ -463,6 +479,7 @@ struct Asked {
     to: usize,
     rows: usize,
     want: Want,
+    added: Vec<OfPlugin>,
 }
 
 /// What was worked out when the rows (or the tab) last changed.
@@ -527,6 +544,10 @@ pub struct FileList {
     thumbs_shown: Rc<Cell<u64>>,
     /// The tags and media facts of the rows (`row_facts`).
     facts: Entity<RowFacts>,
+    /// What plugins' columns have for them.
+    columns: Entity<Columns>,
+    /// And say of the rows.
+    marks: Entity<PluginMarks>,
     /// The lines the facts were last asked for; cleared when the rows or the facts change.
     asked: Option<Asked>,
     /// Where the list is on screen (the area under the header), measured by the canvas under it.
@@ -568,6 +589,7 @@ impl FileList {
         let thumbs = thumbnail::thumbnails(cx);
         let viewer = cx.entity_id();
         let facts = row_facts::shared(cx);
+        let columns = plugins::columns(cx);
         let subscriptions = Self::subscribe(&explorer, &thumbs, &facts, &focus, viewer, window, cx);
         let scroll = UniformListScrollHandle::new();
         let name_click = cx.new(|_| NameClick::new(explorer.clone(), pane, focus.clone(), scroll.clone()));
@@ -600,6 +622,8 @@ impl FileList {
             viewer,
             thumbs_shown: Rc::new(Cell::new(0)),
             facts,
+            columns,
+            marks: plugins::marks(cx),
             asked: None,
             area: Rc::new(Cell::new(Bounds::default())),
             wheel: crate::stage::Notches::default(),
@@ -632,6 +656,7 @@ impl FileList {
         cx: &mut Context<Self>,
     ) -> Vec<Subscription> {
         let (usage, moments) = (disk_usage::shared(cx), time_machine::shared(cx));
+        let (columns, marks) = (plugins::columns(cx), plugins::marks(cx));
         let mut subscriptions = vec![
             // The map or Time Machine taking the pane's place, or giving it back, puts the list out of sight or on
             // screen again.
@@ -673,6 +698,12 @@ impl FileList {
                 this.asked = None;
                 cx.notify();
             }),
+            // And so with what plugins say, and which plugins there are to say something.
+            cx.observe(&columns, |this, _, cx| {
+                this.asked = None;
+                cx.notify();
+            }),
+            cx.observe(&marks, |_, _, cx| cx.notify()),
             // Column widths and the text size are settings.
             cx.observe_global::<state::UiState>(|_, cx| cx.notify()),
             // A click or a key in this list makes its pane the one the toolbar and the keys act on.
@@ -1023,13 +1054,19 @@ impl FileList {
     }
 
     /// The tracks of a row for the width the list has now, with their widths in pixels, and how the dates in them are
-    /// written.
+    /// written. A column whose plugin isn't there is left out, and comes back with the plugin.
     fn tracks(&self, view: &TabView, window: &Window, cx: &App) -> (Vec<Track>, layout::Dates) {
         let rem = f32::from(window.rem_size());
         let width = self.width.get();
         let rems_wide = if width > 0. { width / rem } else { FIRST_WIDTH / rem };
         let width_of = |id: ColumnId| f32::from(self.column_width(id.def().width, window, cx));
-        let (tracks, dates) = layout::fit(&view.columns, view.source.located(), rems_wide, |id| width_of(id) / rem);
+        let known = self.columns.read(cx).known(cx);
+        let is_there = |id: &ColumnId| match id {
+            ColumnId::Plugin(of) => known.may_have(*of),
+            _ => true,
+        };
+        let columns: Vec<ColumnId> = view.columns.iter().copied().filter(is_there).collect();
+        let (tracks, dates) = layout::fit(&columns, view.source.located(), rems_wide, |id| width_of(id) / rem);
         let tracks = tracks.into_iter().map(|track| match track {
             GridTrack::Name => Track::Name,
             GridTrack::Where => Track::Where,
@@ -1039,6 +1076,24 @@ impl FileList {
             },
         });
         (tracks.collect(), dates)
+    }
+
+    /// The plugins' columns among `tracks`.
+    fn added(&self, tracks: &[Track], cx: &App) -> Vec<Added> {
+        let known = self.columns.read(cx).known(cx);
+        let added = tracks.iter().filter_map(|track| match track {
+            Track::Column {
+                id: ColumnId::Plugin(of),
+                ..
+            } => Some(*of),
+            _ => None,
+        });
+        added
+            .map(|of| {
+                let (name, kind) = known.about(of);
+                Added { of, name, kind }
+            })
+            .collect()
     }
 
     /// The lines of the list that are on screen.
@@ -1070,9 +1125,9 @@ impl FileList {
             .collect()
     }
 
-    /// Asks for the tags (and, while a column of them is shown, the media facts) of the lines about to be drawn and
-    /// a half screen either side, not of the whole folder. Asking for what is read costs lookups, so a frame that
-    /// draws the same lines as the last asks nothing.
+    /// Asks for the tags (and, while a column of them is shown, the media facts and what plugins say) of the lines about
+    /// to be drawn and a half screen either side, not of the whole folder. Asking for what is read costs lookups, so a
+    /// frame that draws the same lines as the last asks nothing.
     fn ask_facts(&mut self, frame: &Frame, range: &Range<usize>, cx: &mut Context<Self>) {
         // UniformList measures row 0 (`0..1`) before asking for the visible range; skip that measurement pass
         // when scrolled so `self.asked` doesn't thrash `RowFacts` twice every frame (matching `show_thumbnails`).
@@ -1091,6 +1146,7 @@ impl FileList {
         let same = self.asked.as_ref().is_some_and(|asked| {
             asked.key == frame.facts_key
                 && (asked.from, asked.to, asked.rows, asked.want) == (from, to, frame.rows.len(), want)
+                && asked.added.iter().eq(frame.added.iter().map(|added| &added.of))
         });
         if same || from >= to {
             return;
@@ -1101,10 +1157,15 @@ impl FileList {
             to,
             rows: frame.rows.len(),
             want,
+            added: frame.added.iter().map(|added| added.of).collect(),
         });
-        let entries = cells::entries_on(&frame.rows, from..to);
+        let entries = || cells::entries_on(&frame.rows, from..to);
         self.facts
-            .update(cx, |facts, cx| facts.ask(&frame.facts_key, entries, want, cx));
+            .update(cx, |facts, cx| facts.ask(&frame.facts_key, entries(), want, cx));
+        for added in &frame.added {
+            self.columns
+                .update(cx, |columns, cx| columns.ask(&frame.facts_key, added.of, entries(), cx));
+        }
     }
 
     /// The tags of what tab `tab` has selected are read, if it is this pane's and the selection is of a size worth
@@ -1150,6 +1211,7 @@ impl Frame {
             focus_path: None,
             renaming: None,
             tracks: Vec::new(),
+            added: Vec::new(),
             dates: layout::Dates::default(),
             facts_key: String::new(),
             media: Media::None,
@@ -1159,6 +1221,7 @@ impl Frame {
             max_size: 0,
             sizes: None,
             diffs: None,
+            signs: Signs::default(),
             flashed: Arc::new(HashSet::new()),
             fresh: Arc::new(HashSet::new()),
             fresh_turn: 0,
@@ -1249,6 +1312,7 @@ impl FileList {
         cx: &mut Context<Self>,
     ) -> Rc<Frame> {
         let (tracks, dates) = self.tracks(view, window, cx);
+        let added = self.added(&tracks, cx);
         let (fresh, fresh_turn) = self.eased.read(view.id, &view.selection, cx);
         let explorer = self.explorer.read(cx);
         let (cut, flashed) = (explorer.cut_paths().clone(), explorer.flashed().clone());
@@ -1292,6 +1356,7 @@ impl FileList {
                 Media::None
             },
             tracks,
+            added,
             dates,
             facts_key: view.facts_key.clone(),
             inactive: view.inactive,
@@ -1300,6 +1365,11 @@ impl FileList {
             max_size: self.shown.max_size,
             sizes: view.sizes.clone(),
             diffs: view.diffs.as_ref().map(|diffs| diffs.comparison.clone()),
+            signs: if view.source == Source::Folder {
+                self.marks.read(cx).signs(&view.path)
+            } else {
+                Signs::default()
+            },
             flashed,
             fresh,
             fresh_turn,

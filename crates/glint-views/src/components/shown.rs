@@ -12,6 +12,8 @@ use glint_model::store::ViewMode;
 pub enum Shown {
     /// This PC's drives and folders.
     ThisPc,
+    /// A page that a plugin has for a tab.
+    Plugin,
     /// The map of what fills the folder.
     DiskUsage,
     /// Time Machine's moments of the folder.
@@ -44,6 +46,8 @@ pub fn shown_in(pane: usize, cx: &App) -> Option<Shown> {
     // A search of every drive is run from This PC: its results are rows, not the This PC page.
     Some(if tab.shows_this_pc() {
         Shown::ThisPc
+    } else if tab.plugin_place().is_some() {
+        Shown::Plugin
     } else if disk_usage::visible(cx, tab.id) {
         Shown::DiskUsage
     } else if time_machine::visible(cx, tab.id) {

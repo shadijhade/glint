@@ -134,16 +134,8 @@ enum Awaited {
     Items(Vec<FileEntry>),
     /// The folder's own menu: the folder that is open, once its date has been read.
     Folder(Option<FileEntry>),
-}
-
-impl Awaited {
-    /// The items or the folder whose answers are waited for: none yet while the folder's date is being read.
-    fn entries(&self) -> Option<&[FileEntry]> {
-        match self {
-            Awaited::Items(chosen) => Some(chosen),
-            Awaited::Folder(folder) => folder.as_ref().map(std::slice::from_ref),
-        }
-    }
+    /// The menu of a folder that isn't the one shown, and where that is in the sidebar.
+    Place(Location, SidebarSeat),
 }
 
 /// What the head of the folder's own menu follows while the menu is open.
@@ -163,8 +155,11 @@ struct Waiting {
     pane: usize,
     what: Awaited,
     at: Point<Pixels>,
-    /// Hears Aware's answers, so the menu opens the moment everything it waits for is known.
-    _wake: Subscription,
+    /// Whether what lies around it is still being looked at ([`MenuData::around`]).
+    looks_around: bool,
+    /// Hears Aware's answers, so the menu opens the moment everything it waits for is known. Without this it waits for
+    /// none.
+    wake: Option<Subscription>,
 }
 
 /// The window's menu host, kept where the commands' island can ask it what it would suggest.
@@ -336,6 +331,8 @@ pub struct MenuHost {
     opening: u64,
     /// A menu was asked for and waits its breath ([`LOOK_FIRST`]): it is as good as open to what is under it.
     waiting: Option<Waiting>,
+    /// Takes the plugins once others are found.
+    _plugins: Subscription,
     /// Tests: stands in for Windows' own menu, which can't be shown headless.
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) shell_calls: std::rc::Rc<std::cell::RefCell<Vec<ShellCall>>>,
@@ -362,25 +359,31 @@ fn folder_entry(path: &str, modified: i64) -> FileEntry {
 impl EventEmitter<MenuEvent> for MenuHost {}
 
 impl MenuHost {
-    /// A host that reads the editors, New kinds and plugins from glint-core.
+    /// A host that reads the editors and New kinds from glint-core.
     pub fn new(cx: &mut Context<Self>) -> Self {
         Self::with_sources(Sources::core(), cx)
     }
 
     /// A host reading its lists from `sources` (tests give fakes).
     pub fn with_sources(sources: Sources, cx: &mut Context<Self>) -> Self {
+        let plugins = crate::plugins::known(cx);
         let mut host = MenuHost {
             open: None,
-            data: MenuData::default(),
+            data: MenuData {
+                plugins: plugins.read(cx).plugins().clone(),
+                ..MenuData::default()
+            },
             sources,
             read_at: None,
             opening: 0,
             waiting: None,
+            _plugins: cx.observe(&plugins, |host: &mut Self, plugins, cx| {
+                host.data.plugins = plugins.read(cx).plugins().clone();
+            }),
             #[cfg(any(test, feature = "test-support"))]
             shell_calls: std::rc::Rc::default(),
         };
         host.read_lists(true, cx);
-        host.read_plugins(cx);
         cx.set_global(SharedHost(cx.weak_entity()));
         host
     }
@@ -576,22 +579,6 @@ impl MenuHost {
                     Ok(list) => this.data.new_kinds = list,
                     Err(error) => glint_core::crash::note(format_args!("couldn't read the kinds of New: {error}")),
                 }
-            })
-            .ok();
-        })
-        .detach();
-    }
-
-    /// Reads the plugins in the background: for each menu, and when the person comes back to the window, as they do once
-    /// they have put one in its folder or changed one. No menu waits for it.
-    pub fn read_plugins(&self, cx: &mut Context<Self>) {
-        let plugins = (self.sources.plugins)();
-        cx.spawn(async move |this, cx| {
-            let plugins = core_bridge::call(plugins).await;
-            this.update(cx, |this, _| match plugins {
-                Ok(list) => this.data.plugins = list,
-                // The list stays as it was.
-                Err(error) => glint_core::crash::note(format_args!("couldn't read the plugins: {error}")),
             })
             .ok();
         })

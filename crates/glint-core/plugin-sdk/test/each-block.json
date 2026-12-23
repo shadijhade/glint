@@ -1,0 +1,392 @@
+{
+  "title": "Each block",
+  "blocks": [
+    {
+      "id": "text",
+      "text": "**Two** files in C\\:\\\\my\\_\\[files\\]"
+    },
+    {
+      "note": "Nothing was changed",
+      "tone": "good",
+      "id": "note"
+    },
+    {
+      "id": "facts",
+      "facts": [
+        [
+          "Name",
+          "a.txt"
+        ],
+        [
+          "Size",
+          {
+            "size": 1536
+          }
+        ],
+        [
+          "Changed",
+          {
+            "date": 1700000000000
+          }
+        ],
+        [
+          "Long",
+          {
+            "duration": 90
+          }
+        ]
+      ]
+    },
+    {
+      "id": "table",
+      "table": {
+        "columns": [
+          {
+            "title": "Name"
+          },
+          {
+            "title": "Size",
+            "kind": "size"
+          }
+        ],
+        "rows": [
+          [
+            "a.txt",
+            10
+          ],
+          [
+            "b",
+            null
+          ]
+        ]
+      }
+    },
+    {
+      "id": "files",
+      "table": {
+        "pick": "many",
+        "open": "open files",
+        "columns": [
+          {
+            "title": "Name"
+          },
+          {
+            "title": "Size",
+            "kind": "size"
+          },
+          {
+            "title": "Changed",
+            "kind": "date"
+          },
+          {
+            "title": "Hidden",
+            "kind": "yesno"
+          }
+        ],
+        "rows": [
+          [
+            "a.txt",
+            10,
+            {
+              "date": 1700000000000
+            },
+            false
+          ],
+          [
+            "b",
+            null,
+            null,
+            true
+          ]
+        ],
+        "total": 20000
+      }
+    },
+    {
+      "id": "table 2",
+      "table": {
+        "pick": "one",
+        "picked": [
+          1
+        ],
+        "change": "change",
+        "columns": [
+          {
+            "title": "File"
+          },
+          {
+            "title": "State"
+          }
+        ],
+        "rows": [
+          [
+            {
+              "file": "cat.jpg",
+              "isFolder": false
+            },
+            {
+              "chip": "new",
+              "tone": "good"
+            }
+          ],
+          [
+            "b.txt",
+            {
+              "chip": "left"
+            }
+          ],
+          [
+            "c.txt",
+            null
+          ]
+        ],
+        "groups": [
+          [
+            0,
+            "Changed"
+          ],
+          [
+            2,
+            "As it was"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "tiles",
+      "tiles": {
+        "pick": "many",
+        "each": [
+          {
+            "picture": {
+              "file": "C:\\cat.jpg",
+              "changed": 0,
+              "page": 1,
+              "steps": [
+                {
+                  "fit": [
+                    200,
+                    300
+                  ]
+                }
+              ]
+            },
+            "title": "Page 1",
+            "detail": ""
+          },
+          {
+            "picture": {
+              "file": "C:\\cat.jpg",
+              "changed": 0,
+              "page": 2,
+              "steps": [
+                {
+                  "fit": [
+                    200,
+                    300
+                  ]
+                }
+              ]
+            },
+            "title": "Page 2",
+            "detail": "Turned"
+          }
+        ],
+        "order": "order tiles"
+      }
+    },
+    {
+      "id": "bars",
+      "bars": [
+        [
+          "Pictures",
+          {
+            "size": 3000
+          },
+          1
+        ],
+        [
+          "Music",
+          {
+            "size": 1500
+          },
+          0.5
+        ]
+      ]
+    },
+    {
+      "id": "form",
+      "form": [
+        {
+          "kind": "text",
+          "hint": "Of the file",
+          "placeholder": "a.txt",
+          "lines": 3,
+          "id": "Name",
+          "label": "Name",
+          "value": "New"
+        },
+        {
+          "kind": "secret",
+          "placeholder": "Of the server",
+          "wrong": "Nobody is called that",
+          "id": "Password",
+          "label": "Password",
+          "value": ""
+        },
+        {
+          "kind": "number",
+          "min": 1,
+          "max": 10000,
+          "unit": "px",
+          "id": "Width",
+          "label": "Width",
+          "value": 640
+        },
+        {
+          "kind": "slider",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "id": "Quality",
+          "label": "Quality",
+          "value": 80,
+          "change": "change"
+        },
+        {
+          "kind": "choice",
+          "id": "kind",
+          "label": "Kind",
+          "value": "2",
+          "of": [
+            {
+              "value": "1",
+              "label": "1"
+            },
+            {
+              "value": "2",
+              "label": "Two"
+            }
+          ]
+        },
+        {
+          "kind": "switch",
+          "off": true,
+          "id": "Smaller only",
+          "label": "Smaller only",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "picture",
+      "picture": {
+        "width": 2,
+        "height": 1,
+        "bytes": [
+          0,
+          8
+        ],
+        "alt": "Two pixels"
+      }
+    },
+    {
+      "id": "map",
+      "picture": {
+        "bytes": [
+          8,
+          6
+        ],
+        "alt": "",
+        "drag": "drag map",
+        "zoom": "zoom map"
+      }
+    },
+    {
+      "id": "compare",
+      "compare": [
+        {
+          "file": "C:\\cat.jpg",
+          "changed": 0
+        },
+        {
+          "file": "C:\\cat.jpg",
+          "changed": 0,
+          "steps": [
+            {
+              "fit": [
+                800,
+                800
+              ]
+            },
+            {
+              "put": [
+                {
+                  "bytes": [
+                    14,
+                    3
+                  ]
+                },
+                10,
+                20,
+                50
+              ]
+            }
+          ]
+        }
+      ],
+      "alt": "A cat"
+    },
+    {
+      "progress": {
+        "done": 1,
+        "of": 3,
+        "text": "a.txt"
+      },
+      "id": "progress"
+    },
+    {
+      "id": "columns",
+      "columns": [
+        [
+          {
+            "id": "text 2",
+            "text": "Left"
+          }
+        ],
+        [
+          {
+            "id": "text 3",
+            "text": "Right"
+          },
+          {
+            "note": "Mind this",
+            "tone": "warn",
+            "id": "note 2"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "buttons",
+      "buttons": [
+        {
+          "label": "Go",
+          "kind": "main",
+          "closes": true,
+          "icon": "check",
+          "press": "press"
+        },
+        {
+          "label": "Delete",
+          "kind": "danger",
+          "off": true,
+          "press": "press 2"
+        },
+        {
+          "label": "Close"
+        }
+      ]
+    }
+  ]
+}

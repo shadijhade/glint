@@ -1,0 +1,325 @@
+//! How the tiles look.
+
+use super::super::picture::{Sight, gives_room};
+use super::super::table::{COUNTS, all_of, below, ticked_of};
+use super::{Carried, Tiles};
+use crate::components::preview::picture::measuring;
+use crate::i18n;
+use crate::kit::one_line;
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use glint_model::format::format_count;
+use glint_model::num::nearest_f32;
+use glint_model::plugins::page::{Grid, Landing};
+use gpui_kit::{ObjectFit, img, uniform_list};
+use std::ops::Range;
+
+/// How wide a tile is at least, in rems, and how tall the place of its picture is.
+const LEAST_WIDE: f32 = 10.;
+const PICTURE: f32 = 9.;
+
+/// The room around what is in a tile, in rems, how much a tile keeps from the next one, and how tall its title is and what
+/// else there is to say.
+const PADDING: f32 = 0.375;
+const APART: f32 = 0.125;
+const TITLE: f32 = 1.25;
+const DETAIL: f32 = 1.;
+
+/// How many rows there are at least in sight, where there are so many.
+const FEWEST_ROWS: usize = 1;
+
+impl Tiles {
+    /// How tall a row is, in rems.
+    fn tall(&self) -> f32 {
+        let has_details = self.block.each.iter().any(|tile| !tile.detail.is_empty());
+        let words = if has_details { TITLE + DETAIL } else { TITLE };
+        PICTURE + words + 2. * (PADDING + APART)
+    }
+
+    /// Reckons how they stand in the room they had last. Before that is known, as in a dialog that is as wide as it can be.
+    fn stands(&mut self, rem: Pixels) {
+        let room = self.area.get().size.width;
+        let room = if room > Pixels::ZERO {
+            room
+        } else {
+            rem * LEAST_WIDE * 5.
+        };
+        let rem = f32::from(rem);
+        self.grid = Grid::within(
+            f32::from(room),
+            LEAST_WIDE * rem,
+            self.tall() * rem,
+            self.block.each.len(),
+        );
+    }
+
+    /// How tall they are where there is room for only a few, and all of them.
+    pub(in super::super) fn heights(&self, rem: Pixels) -> (Pixels, Pixels) {
+        let counts = self.counts().map(|_| below(rem)).unwrap_or_default();
+        let rows = |rows: usize| px(self.grid.tall * nearest_f32(rows.max(1))) + counts;
+        let all = self.grid.rows();
+        (rows(all.min(FEWEST_ROWS)), rows(all))
+    }
+
+    /// How many tiles there are, and how many of them are ticked, where that isn't seen.
+    fn counts(&self) -> Option<SharedString> {
+        let here = self.grid.count;
+        let all = all_of(here, self.block.total);
+        if self.ticks.takes_many() {
+            Some(ticked_of(self.ticks.numbers().len(), all))
+        } else {
+            (all > here).then(|| {
+                t!(
+                    "{shown} of {n} items",
+                    shown = format_count(here),
+                    n = format_count(all)
+                )
+            })
+        }
+    }
+
+    fn rows(&mut self, range: Range<usize>, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let (across, count) = (self.grid.across, self.grid.count);
+        self.forgets(&(range.start * across..range.end * across));
+        let row = |row: usize| {
+            let first = row * across;
+            let tiles = first..(first + across).min(count);
+            row_start()
+                .w_full()
+                .h(px(self.grid.tall))
+                .children(tiles.map(|number| self.tile(number, window, cx)).collect::<Vec<_>>())
+                .into_any_element()
+        };
+        range.map(row).collect()
+    }
+
+    fn tile(&mut self, number: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let t = theme::tokens(cx).clone();
+        let picture = self.sight(number, cx);
+        let (title, detail) = self.block.each.get(number).map_or_else(Default::default, |tile| {
+            (SharedString::from(&tile.title), SharedString::from(&tile.detail))
+        });
+        let (can_be_used, is_ticked) = (self.can_be_used(), self.ticks.has(number));
+        let has_keyboard = self.focus.is_focused(window) && number == self.cursor;
+        let is_marked = has_keyboard && window.last_input_was_keyboard();
+        let name = i18n::join(&[title.as_ref(), detail.as_ref()], i18n::Separator::Comma);
+        let words = |id: &'static str, words: SharedString, tall: f32| {
+            let words = one_line(id, isolate(words));
+            div().w_full().h(rems(tall)).min_w_0().text_center().child(words)
+        };
+        let whole = col()
+            .id(("plugin-tile", number))
+            .role(if can_be_used {
+                Role::ListBoxOption
+            } else {
+                Role::ListItem
+            })
+            .aria_label(name)
+            .aria_position_in_set(number + 1)
+            .aria_size_of_set(self.grid.count)
+            .test_support()
+            .size_full()
+            .p(rems(PADDING))
+            .rounded(theme::size::RADIUS)
+            .border_1()
+            .border_color(if is_marked { t.ring } else { transparent_black() })
+            .child(self.picture(picture.as_ref(), cx))
+            .child(words("title", title.clone(), TITLE).text_size(theme::size::XS))
+            .when(!detail.is_empty(), |tile| {
+                tile.child(
+                    words("detail", detail, DETAIL)
+                        .text_size(theme::size::XXS)
+                        .text_color(t.muted_foreground),
+                )
+            })
+            .when(is_ticked, |tile| tile.bg(t.selected))
+            .when(self.ticks.is_possible(), |tile| tile.child(tick(is_ticked, &t)))
+            .when(can_be_used, |tile| {
+                tile.aria_selected(is_ticked)
+                    .when(has_keyboard, StatefulInteractiveElement::aria_active_descendant)
+                    .when(!is_ticked, |tile| tile.hover(|tile| tile.bg(t.accent)))
+                    .on_click(cx.listener(move |tiles, event, window, cx| tiles.clicked(number, event, window, cx)))
+            });
+        let whole = if self.block.order.is_some() {
+            let carried = Carried {
+                from: cx.entity_id(),
+                number,
+                title,
+                others: self.go_along_with(number).len() - 1,
+            };
+            whole.on_drag(carried, |carried, _, _, cx| {
+                let (title, others) = (carried.title.clone(), carried.others);
+                cx.new(|_| Chip { title, others })
+            })
+        } else {
+            whole
+        };
+        div()
+            .relative()
+            .flex_none()
+            .w(px(self.grid.wide))
+            .h_full()
+            .p(rems(APART))
+            .child(whole)
+            .children(self.line(number, &t, cx))
+            .into_any_element()
+    }
+
+    /// The picture of a tile, as large as it is by itself or as there is room for, in the middle of its place.
+    fn picture(&self, sight: Option<&Entity<Sight>>, cx: &App) -> AnyElement {
+        let t = theme::tokens(cx);
+        let place = row_start()
+            .relative()
+            .w_full()
+            .h(rems(PICTURE))
+            .flex_none()
+            .justify_center();
+        let Some(sight) = sight else {
+            let sign = icon(IconName::File).size_8().text_color(t.muted_foreground);
+            return place.child(sign).into_any_element();
+        };
+        let rem = theme::rem_size(cx);
+        let tall = rem * PICTURE;
+        // Its border is a part of the place.
+        let wide = px(self.grid.wide) - rem * (2. * (PADDING + APART)) - px(2.);
+        let place = place.child(gives_room([sight.clone()], tall));
+        let sight = sight.read(cx);
+        let Some((image, own)) = sight.image().zip(sight.own()) else {
+            let sign = if sight.can_be_seen() {
+                IconName::Image
+            } else {
+                IconName::FileX
+            };
+            let sign = icon(sign).size_8().text_color(t.muted_foreground.opacity(0.5));
+            return place.child(sign).into_any_element();
+        };
+        let scale = (wide / px(own.width)).min(tall / px(own.height)).min(1.);
+        place
+            .child(
+                img(image.clone())
+                    .object_fit(ObjectFit::Fill)
+                    .flex_none()
+                    .w(px(own.width * scale))
+                    .h(px(own.height * scale))
+                    .rounded(theme::size::RADIUS_SM)
+                    .border_1()
+                    .border_color(t.border),
+            )
+            .into_any_element()
+    }
+
+    /// The line at the side of the tile of the number `number` where one that is dragged would go.
+    fn line(&self, number: usize, t: &theme::Tokens, cx: &App) -> Option<Div> {
+        let Landing { beside, is_after } = self.held.as_ref()?.landing?;
+        if beside != number || !cx.has_active_drag() {
+            return None;
+        }
+        let line = div()
+            .absolute()
+            .top_1()
+            .bottom_1()
+            .w(px(2.))
+            .rounded_full()
+            .bg(t.primary);
+        Some(if is_after == i18n::is_rtl() {
+            line.left(px(-1.))
+        } else {
+            line.right(px(-1.))
+        })
+    }
+}
+
+/// The mark of a tile that can be ticked.
+fn tick(is_ticked: bool, t: &theme::Tokens) -> Div {
+    let mark = row_start()
+        .absolute()
+        .top(rems(0.625))
+        .size(rems(1.125))
+        .justify_center()
+        .rounded(theme::size::RADIUS_SM)
+        .border_1()
+        .border_color(if is_ticked { t.primary } else { t.stroke })
+        .bg(if is_ticked { t.primary } else { t.background })
+        .children(is_ticked.then(|| icon(IconName::Check).size_3().text_color(t.primary_foreground)));
+    if i18n::is_rtl() {
+        mark.right(rems(0.625))
+    } else {
+        mark.left(rems(0.625))
+    }
+}
+
+/// What follows the pointer while a tile is dragged.
+struct Chip {
+    title: SharedString,
+    others: usize,
+}
+
+impl Render for Chip {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::tokens(cx).clone();
+        let others = (self.others > 0).then(|| t!("+{n}", n = format_count(self.others)));
+        row_start()
+            .h(space(7.))
+            .px(space(2.5))
+            .gap(space(1.5))
+            .max_w(space(52.))
+            .rounded(theme::size::RADIUS_LG)
+            .border_1()
+            .border_color(t.stroke)
+            .bg(t.popover)
+            .text_color(t.foreground)
+            .text_size(theme::size::SM)
+            .shadow(theme::elevation::floating(cx))
+            .child(div().min_w_0().truncate().child(isolate(self.title.clone())))
+            .children(others.map(|others| div().flex_none().text_color(t.muted_foreground).child(others)))
+    }
+}
+
+impl Render for Tiles {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        release_returned(window);
+        let t = theme::tokens(cx).clone();
+        self.stands(window.rem_size());
+        let can_be_used = self.can_be_used();
+        let list = uniform_list("plugin-tile-rows", self.grid.rows(), cx.processor(Self::rows));
+        let list = div()
+            .id("plugin-tiles")
+            .role(if can_be_used { Role::ListBox } else { Role::List })
+            .aria_label(t!("Items"))
+            .when(self.block.order.is_some(), |list| {
+                list.aria_description(t!("An arrow with Alt+Shift moves an item"))
+            })
+            .test_support()
+            .relative()
+            .w_full()
+            .flex_1()
+            .min_h_0()
+            .when(can_be_used, |list| {
+                list.track_focus(&self.focus)
+                    .on_key_down(cx.listener(Self::key))
+                    .on_drag_move(cx.listener(Self::dragged))
+                    .on_drop(cx.listener(Self::dropped))
+            })
+            .child(keeps_wheel(&self.list))
+            .child(measuring(self.area.clone(), cx.entity_id()))
+            .child(list.track_scroll(&self.list).size_full())
+            .vertical_scrollbar(&self.list);
+        col()
+            .size_full()
+            .gap(space(1.))
+            .child(list)
+            .children(self.counts().map(|counts| {
+                div()
+                    .id("plugin-tiles-count")
+                    .role(Role::Status)
+                    .aria_label(counts.clone())
+                    .test_support()
+                    .flex_none()
+                    .h(rems(COUNTS))
+                    .text_start()
+                    .text_size(theme::size::XS)
+                    .text_color(t.muted_foreground)
+                    .child(counts)
+            }))
+    }
+}

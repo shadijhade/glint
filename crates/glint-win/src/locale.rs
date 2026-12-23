@@ -10,8 +10,9 @@ use windows::Win32::Globalization::{
     COMPARE_STRING_FLAGS, CP_OEMCP, CSTR_EQUAL, CSTR_GREATER_THAN, CSTR_LESS_THAN, CompareStringEx, DATE_LONGDATE,
     ENUM_DATE_FORMATS_FLAGS, GetACP, GetDateFormatEx, GetLocaleInfoEx, GetNumberFormatEx, GetOEMCP, GetTimeFormatEx,
     GetUserPreferredUILanguages, LINGUISTIC_IGNORECASE, LINGUISTIC_IGNOREDIACRITIC, LOCALE_SDECIMAL, LOCALE_SGROUPING,
-    LOCALE_SLONGDATE, LOCALE_STHOUSAND, MUI_LANGUAGE_NAME, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar,
-    NUMBERFMTW, NormalizationKC, NormalizeString, SORT_DIGITSASNUMBERS, TIME_FORMAT_FLAGS, TIME_NOSECONDS,
+    LOCALE_SLONGDATE, LOCALE_SNAME, LOCALE_STHOUSAND, MUI_LANGUAGE_NAME, MULTI_BYTE_TO_WIDE_CHAR_FLAGS,
+    MultiByteToWideChar, NORM_FORM, NUMBERFMTW, NormalizationD, NormalizationKC, NormalizeString, SORT_DIGITSASNUMBERS,
+    TIME_FORMAT_FLAGS, TIME_NOSECONDS,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
@@ -63,6 +64,8 @@ pub enum Setting {
     DecimalMark,
     /// The picture of the long date, as "dddd, MMMM d, yyyy" (`LOCALE_SLONGDATE`).
     LongDatePicture,
+    /// Its own name, as "en-US" (`LOCALE_SNAME`).
+    Name,
 }
 
 /// Whether a time of day is written with its seconds.
@@ -147,6 +150,7 @@ impl Locale {
             Setting::DigitSeparator => LOCALE_STHOUSAND,
             Setting::DecimalMark => LOCALE_SDECIMAL,
             Setting::LongDatePicture => LOCALE_SLONGDATE,
+            Setting::Name => LOCALE_SNAME,
         };
         read_text("GetLocaleInfoEx", |buffer| {
             // SAFETY: the name is null or a string ending in a zero that `self` keeps alive, and the call writes at
@@ -393,6 +397,23 @@ fn text(buffer: &[u16], written: usize) -> Result<String, LocaleError> {
 ///
 /// When `text` is too long for Windows, or Windows can't normalize it.
 pub fn compatible(text: &str) -> Result<String, LocaleError> {
+    normalized(text, NormalizationKC)
+}
+
+/// `text` without the marks above and below its letters: "Médiathèque" as "Mediatheque". One that Windows can't take apart
+/// is as it was.
+#[must_use]
+pub fn without_marks(text: &str) -> String {
+    let is_mark = |c: char| matches!(c, '\u{0300}'..='\u{036F}');
+    normalized(text, NormalizationD).map_or_else(|_| text.to_owned(), |apart| apart.replace(is_mark, ""))
+}
+
+/// `text` in one of Unicode's normalization forms.
+///
+/// # Errors
+///
+/// When it is too long for Windows, or Windows can't normalize it.
+fn normalized(text: &str, form: NORM_FORM) -> Result<String, LocaleError> {
     /// The most units that one unit becomes: U+FDFA is a whole phrase of Arabic.
     const MOST: usize = 18;
     let source: Vec<u16> = text.encode_utf16().collect();
@@ -403,7 +424,7 @@ pub fn compatible(text: &str) -> Result<String, LocaleError> {
     i32::try_from(room).map_err(|_| LocaleError::TooLong)?;
     let mut buffer = vec![0u16; room];
     // SAFETY: both slices go with their lengths, which fit an `i32`, and the call writes within the second.
-    let written = unsafe { NormalizeString(NormalizationKC, &source, Some(&mut buffer)) };
+    let written = unsafe { NormalizeString(form, &source, Some(&mut buffer)) };
     match usize::try_from(written) {
         // With the length given, the text has no closing zero.
         Ok(written @ 1..) => String::from_utf16(&buffer[..written.min(room)]).map_err(|_| LocaleError::NotUtf16),
@@ -479,6 +500,17 @@ mod tests {
         // Other text stays as it is, beyond the first 65,536 characters too.
         assert_eq!(compatible("a café 公司 \u{1F600}"), "a café 公司 \u{1F600}");
         assert_eq!(compatible(""), "");
+    }
+
+    #[test]
+    fn letters_lose_the_marks_on_them() {
+        assert_eq!(
+            without_marks("Médiathèque, Zdj\u{0119}cia, a\u{0308}"),
+            "Mediatheque, Zdjecia, a"
+        );
+        // One that is a letter of its own stays, and so does what isn't written with letters.
+        assert_eq!(without_marks("Größe 公司 \u{1F600}"), "Große 公司 \u{1F600}");
+        assert_eq!(without_marks(""), "");
     }
 
     /// A call that writes `text` and its closing zero into a buffer with room for them, says how long a buffer it

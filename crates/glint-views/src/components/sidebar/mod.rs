@@ -29,6 +29,7 @@ mod tree;
 pub mod workspaces;
 
 use crate::components::menus::SidebarSeat;
+use crate::components::plugin_pages::ways;
 use crate::components::seen_listing::SeenListing;
 use crate::components::slim::{self, SlimCell};
 use crate::components::tab_strip::menu as tab_menu;
@@ -46,6 +47,7 @@ use glint_model::file_types::kind_of;
 use glint_model::location::Location;
 use glint_model::marks::Label as MarkLabel;
 use glint_model::paths::into_text;
+use glint_model::plugins::Plugin;
 use glint_model::sidebar::{SidebarPart, SidebarSection};
 use glint_model::store::{CloudSettings, PinnedSet, RemoteConnection, SavedSearch};
 use order::Landing;
@@ -192,6 +194,7 @@ struct Seen {
     location: Location,
     known: Arc<[crate::explorer::KnownFolder]>,
     drives: Arc<[crate::explorer::Drive]>,
+    plugins: Arc<[Plugin]>,
     listing: Option<SeenListing>,
     switches: Switches,
     clouds: CloudSettings,
@@ -480,7 +483,7 @@ impl Sidebar {
     /// What the rows are built from now, and the folder shown's listing (which the tree is told about, and `Seen`
     /// holds only weakly).
     fn gather(&self, cx: &App) -> (Seen, Option<ShownListing>) {
-        let (location, known, drives, listing) = {
+        let (location, known, drives, plugins, listing) = {
             let e = self.explorer.read(cx);
             // The tree holds its folders as text.
             let listing = tree_listing(e).map(|l| (l.path.text().into_owned(), l.entries.clone()));
@@ -488,6 +491,7 @@ impl Sidebar {
                 e.current_location().clone(),
                 e.known_folders().clone(),
                 e.drives().clone(),
+                e.plugins().clone(),
                 listing,
             )
         };
@@ -521,6 +525,7 @@ impl Sidebar {
         let seen = Seen {
             known,
             drives,
+            plugins,
             listing: listing.as_ref().map(|(_, entries)| SeenListing::of(entries)),
             location,
             switches,
@@ -632,6 +637,7 @@ impl Sidebar {
             groups: &groups::listed(&now.groups, now.front_group.as_deref()),
             saved: &now.saved,
             remotes: &now.remotes,
+            pages: &ways(&now.plugins),
             labels: &label_rows,
             tags: &shown,
             folder_tree: now.switches.folder_tree,
@@ -686,6 +692,7 @@ impl Sidebar {
             && seen.location == *e.current_location()
             && Arc::ptr_eq(&seen.known, e.known_folders())
             && Arc::ptr_eq(&seen.drives, e.drives())
+            && Arc::ptr_eq(&seen.plugins, e.plugins())
             && seen.switches
                 == Switches {
                     folder_tree: s.sidebar.folder_tree,

@@ -46,6 +46,11 @@ impl UndoRunner for CoreRunner {
         Box::pin(async move { Ok(call.await??) })
     }
 
+    fn remove_folders(&self, folders: Vec<PathBuf>) -> UndoFut<Result<(), UndoError>> {
+        let call = host::async_runtime::spawn(glint_core::plugins::remove_made(folders));
+        Box::pin(async move { Ok(call.await??) })
+    }
+
     fn put_marks(&self, items: Vec<(String, Marks)>) -> UndoFut<Result<(), UndoError>> {
         let call = host::async_runtime::spawn(glint_core::marks::marks_put(items));
         Box::pin(async move {
@@ -207,6 +212,7 @@ impl Explorer {
                     },
                     UndoRun::RenameBatch(pairs) => runner.rename_batch(pairs).await,
                     UndoRun::RemoveLinks(paths) => runner.remove_links(paths).await,
+                    UndoRun::RemoveFolders(folders) => runner.remove_folders(folders).await,
                     UndoRun::Marks(items) => {
                         let paths: Vec<String> = items.iter().map(|(path, _)| path.clone()).collect();
                         let put = runner.put_marks(items).await;

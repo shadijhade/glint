@@ -26,11 +26,12 @@ use crate::explorer::{
     self, CoreSource, Drive, DriveKind, Explorer, KnownFolder, NavOptions, Refresh, Source, TabId, Visit,
 };
 use crate::kit::prelude::*;
-use crate::{aware, clipboard, i18n, t, theme};
+use crate::{aware, clipboard, i18n, plugins, t, theme};
 use completion::{Look, Suggestion, Typed};
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
 use glint_model::mosaic::Mosaic;
+use glint_model::plugins::Plugin;
 use look::{eased, look_icon, suggestion_name, tip};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -109,8 +110,12 @@ pub(crate) fn crumbs_of(explorer: &Explorer, tab: Option<&explorer::Tab>) -> Vec
         .into_iter()
         .enumerate()
         .map(|(i, crumb)| {
+            let page = crumb.location.plugin_place().is_some();
             let place = i == 0
-                && (crumb.location.is_recycle_bin() || crumb.location.is_recent() || crumb.location.is_gallery());
+                && (page
+                    || crumb.location.is_recycle_bin()
+                    || crumb.location.is_recent()
+                    || crumb.location.is_gallery());
             let drive = (i == 0)
                 .then(|| explorer::drive_at(explorer.drives(), &crumb.location))
                 .flatten();
@@ -124,6 +129,8 @@ pub(crate) fn crumbs_of(explorer: &Explorer, tab: Option<&explorer::Tab>) -> Vec
                 } else {
                     crumb.name
                 }
+            } else if page {
+                explorer.tab_name(&crumb.location)
             } else if place {
                 place_name(&crumb.name)
             } else if let Some(drive) = drive {
@@ -207,6 +214,8 @@ struct Seen {
     pane: usize,
     drives: Arc<[Drive]>,
     known: Arc<[KnownFolder]>,
+    /// What the pages of plugins are called.
+    plugins: Arc<[Plugin]>,
     crumbs: Vec<CrumbView>,
     /// What the search box says it searches ("Search {folder}").
     folder_name: String,
@@ -240,6 +249,7 @@ impl Seen {
             && self.pane == explorer.active_pane()
             && Arc::ptr_eq(&self.drives, explorer.drives())
             && Arc::ptr_eq(&self.known, explorer.known_folders())
+            && Arc::ptr_eq(&self.plugins, explorer.plugins())
             && self.rtl == i18n::is_rtl()
     }
 
@@ -257,6 +267,8 @@ impl Seen {
         let tab = explorer.active_tab();
         let this_pc = Location::default();
         let location = tab.map_or(&this_pc, |t| &t.location);
+        // From a page, a search looks on every drive.
+        let searched = if location.is_page() { &this_pc } else { location };
         Seen {
             tab: explorer.active_tab_id(),
             back: tab.and_then(|t| t.back.last()).map(Place::of),
@@ -266,10 +278,11 @@ impl Seen {
             editing: explorer.editing_address,
             panes: explorer.is_split().then(|| explorer.mosaic().clone()),
             pane: explorer.active_pane(),
-            folder_name: explorer.tab_name(location),
+            folder_name: explorer.tab_name(searched),
             location: location.clone(),
             drives: explorer.drives().clone(),
             known: explorer.known_folders().clone(),
+            plugins: explorer.plugins().clone(),
             crumbs: crumbs_of(explorer, tab),
             rtl: i18n::is_rtl(),
         }
@@ -521,8 +534,9 @@ impl AddressBar {
         }
     }
 
-    /// Refresh (F5): the folder is read again; a search shown is run again by the find part.
+    /// Refresh (F5): the folder is read again, and what plugins say of it; a search shown is run again by the find part.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        plugins::come_back(cx);
         let refreshing = self.explorer.update(cx, Explorer::refresh);
         match refreshing {
             Refresh::Folder(task) => task.detach(),

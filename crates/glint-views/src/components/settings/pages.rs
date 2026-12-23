@@ -941,8 +941,8 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Menu,
-        glint_model::english!("Plugins folder"),
-        "plugins extensions addons add-ons scripts custom commands plugin.json",
+        glint_model::english!("Plugin marketplace"),
+        "plugins extensions addons add-ons store install scripts custom commands plugin.json folder",
     ),
     entry(
         Page::Labels,

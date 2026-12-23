@@ -1,13 +1,14 @@
 //! The cells of the plain columns (name aside): a date, a size, a hit's text, a group's header.
 
 use super::{
-    AnyElement, FluentBuilder as _, FontWeight, GroupHeader, HighlightStyle, InteractiveElement as _, IntoElement as _,
-    Logical as _, MediaCells, ParentElement as _, Pixels, ROW_HEIGHT, Role, SharedString,
-    StatefulInteractiveElement as _, Styled as _, StyledText, TestSupportExt as _, Tokens, div, format_full_date,
-    format_size, i18n, isolate, nearest_f32, plural, relative, rems, row_start, space, t, theme, tooltip_under,
+    Added, AnyElement, App, FluentBuilder as _, FontWeight, GroupHeader, HighlightStyle, IconName,
+    InteractiveElement as _, IntoElement as _, Logical, MediaCells, ParentElement as _, Pixels, ROW_HEIGHT, Role,
+    SharedString, StatefulInteractiveElement as _, Styled as _, StyledText, TestSupportExt as _, Tokens, Value, div,
+    format_date_shared, format_full_date, format_size, i18n, icon, isolate, label_and_value, nearest_f32, plural,
+    relative, rems, row_start, space, t, theme, tooltip_under,
 };
 use crate::i18n::Separator;
-use crate::kit::label_and_value;
+use crate::plugins::draw::on_a_line;
 use glint_model::num::usize_from_u64;
 
 /// The date's title: the full date and time ("Deleted …" in the Recycle Bin).
@@ -196,6 +197,54 @@ pub(super) fn said_cell(id: (&'static str, usize), width: Pixels, text: String, 
     let title: SharedString = text.clone().into();
     cell.child(isolate(text))
         .tooltip(move |window, cx| tooltip_under(title.clone(), window, cx))
+        .test_support()
+        .into_any_element()
+}
+
+/// What a plugin's column has for an item, as a table on a plugin's page draws it: a sign for yes and for no, a pill for
+/// what stands out, and numbers at the end. A date is written as the list writes its own, and the tooltip has it in full.
+pub(super) fn added_cell(
+    i: usize,
+    width: Pixels,
+    (added, value): (&Added, &Value),
+    now: i64,
+    t: &Tokens,
+    cx: &App,
+) -> AnyElement {
+    let is_end = added.kind.is_number();
+    let cell = row_start()
+        .id((added.of.text(), i))
+        .w(width)
+        .flex_none()
+        .overflow_hidden()
+        .when(is_end, Logical::pack_end)
+        .text_size(theme::size::XS)
+        .text_color(t.muted_foreground);
+    let line = |words: SharedString| {
+        let line = div().id(("file-list-added", i)).min_w_0().truncate();
+        line.child(isolate(words)).test_support().into_any_element()
+    };
+    let (shown, tip) = match value {
+        Value::Nothing => return cell.into_any_element(),
+        Value::YesNo(true) => {
+            let sign = icon(IconName::Check).size_3p5().text_color(t.foreground);
+            (sign.into_any_element(), None)
+        }
+        Value::YesNo(false) => (icon(IconName::Minus).size_3p5().into_any_element(), None),
+        Value::Date(ms) => {
+            let date = format_date_shared(*ms, now, i18n::language());
+            (line(date.into()), Some(format_full_date(*ms).into()))
+        }
+        Value::Chip(..) | Value::File { .. } => (on_a_line(value, t, cx), Some(value.words().into())),
+        _ => {
+            let words = SharedString::from(value.words());
+            (line(words.clone()), Some(words))
+        }
+    };
+    cell.child(shown)
+        .when_some(tip, |cell, tip: SharedString| {
+            cell.tooltip(move |window, cx| tooltip_under(tip.clone(), window, cx))
+        })
         .test_support()
         .into_any_element()
 }

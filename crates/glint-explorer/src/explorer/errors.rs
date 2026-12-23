@@ -48,6 +48,9 @@ pub enum UndoError {
     Rename(#[from] batch_rename::Error),
     #[error(transparent)]
     Links(#[from] links::Error),
+    /// A folder that was made for others couldn't be removed.
+    #[error(transparent)]
+    Folders(#[from] fsx::Error),
     /// The marks of one item couldn't be put back; `reason` is core's words.
     // For translators: an item whose marks Undo couldn't put back, then why, as in "a.jpg: Access is denied."
     #[error("{}", crate::t!("{name}: {reason}", name = .name, reason = .reason))]

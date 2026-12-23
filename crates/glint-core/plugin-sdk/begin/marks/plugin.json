@@ -1,0 +1,13 @@
+{
+  "$schema": "./.glint/plugin.schema.json",
+  "name": "My Plugin",
+  "version": "1.0.0",
+  "description": "Marks the files that were changed today",
+  "author": "",
+  "license": "MIT",
+  "glint": "1.0",
+  "categories": ["order"],
+  "main": "main.ts",
+  "marks": [{ "call": "today" }],
+  "may": [{ "read": "shown", "why": "To see when the files were changed" }]
+}

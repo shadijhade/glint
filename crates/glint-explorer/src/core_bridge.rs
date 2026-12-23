@@ -311,6 +311,14 @@ pub fn call<T: Send + 'static, E: From<JoinError> + Send + 'static>(
     Box::pin(async move { joined.await? })
 }
 
+/// As [`call`], for as long as somebody waits for the answer: a call that is dropped ends where it waits next.
+pub fn call_while_wanted<T: Send + 'static, E: From<JoinError> + Send + 'static>(
+    future: impl Future<Output = Result<T, E>> + Send + 'static,
+) -> Call<T, E> {
+    let joined = host::async_runtime::spawn_while_wanted(future);
+    Box::pin(async move { joined.await? })
+}
+
 /// Why a call into glint-core failed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CallError {

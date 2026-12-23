@@ -14,6 +14,7 @@ use crate::components::settings::tests::{click, go_to};
 use crate::components::shown::{Shown, shown_in};
 use crate::components::sidebar::SidebarEvent;
 use crate::components::time_machine;
+use crate::dialogs::plugin::market;
 use crate::explorer::{self, Explorer, ExplorerEvent};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{DragEnd, DropEffect};
@@ -2172,6 +2173,26 @@ fn a_menu_command_chosen_in_the_palette_reaches_the_workspace_through_the_menus_
 }
 
 #[gpui_kit::test]
+fn a_command_of_the_palette_opened_from_the_mark_reaches_the_window(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx, false);
+    // Glint's mark, "Command palette", and one of its commands. The menu under the mark had the keyboard, and once it
+    // was gone nothing had it, so the command was told to no view at all.
+    click(&mut visual, "glint-mark");
+    settle(&mut visual);
+    testing::click_label(&mut visual, "Command palette");
+    settle(&mut visual);
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.input("keyboard shortcuts", cx);
+    });
+    settle(&mut visual);
+    visual.update(|window, cx| window.press("enter", cx));
+    settle(&mut visual);
+    assert_eq!(role_of(&mut visual, "Keyboard shortcuts"), Some(Role::Group));
+}
+
+#[gpui_kit::test]
 fn a_new_window_opens_on_a_folder_whose_name_is_not_valid_unicode_as_it_is(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let odd = Location::from_path(path_with_unit("C:\\Work\\a", 0xD800, ""));
@@ -2235,6 +2256,47 @@ fn settings_in_a_secondary_window_go_to_the_main_window(cx: &mut TestAppContext)
         1,
         "and nothing was asked"
     );
+}
+
+#[gpui_kit::test]
+fn the_dialogs_about_plugins_open_in_the_main_window(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    let asked = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = asked.clone();
+    visual.update(|_, cx| {
+        market::offline::init(cx);
+        secondary::use_main_ask(
+            cx,
+            Arc::new(move |section: Option<String>| {
+                seen.lock().unwrap_or_else(PoisonError::into_inner).push(section);
+                true
+            }),
+        );
+    });
+    let actions: [(Box<dyn Action>, &str, &'static str); 2] = [
+        (Box::new(actions::OpenPlugins), market::SECTION, "market"),
+        (Box::new(actions::MakePlugin), market::MAKE_SECTION, "make-plugin"),
+    ];
+    for (action, section, dialog) in actions {
+        let secondary_window = secondary::as_secondary(secondary::window_on("C:\\Work"));
+        visual.update(|window, cx| window.dispatch_action(action, cx));
+        settle(&mut visual);
+        let asked = std::mem::take(&mut *asked.lock().unwrap_or_else(PoisonError::into_inner));
+        assert_eq!(asked, [Some(section.to_owned())]);
+        visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
+        // What was asked for opens in the main window, and is no part of Settings.
+        drop(secondary_window);
+        visual.update(|window, cx| {
+            workspace.update(cx, |_, cx| {
+                Workspace::open_settings_at(asked[0].as_deref(), window, cx);
+            });
+        });
+        settle(&mut visual);
+        assert!(testing::has_id(&mut visual, dialog));
+        visual.update(WindowExt::close_all_dialogs);
+        settle(&mut visual);
+    }
 }
 
 /// What the status bar was told each of its ends has, and what the island's last drawing leaves them.
@@ -2574,7 +2636,7 @@ fn the_files_have_the_keyboard_once_the_preview_that_had_it_is_hidden(cx: &mut T
         disk.folder(&folder, vec![file(&folder, "notes.txt", 4, 1)]);
     });
     visual.update(|_, cx| {
-        preview::frame::chosen(cx).update(cx, |chosen, _| chosen.view = preview::choose::View::Hex);
+        preview::frame::chosen(cx).update(cx, |chosen, _| chosen.view = Some(preview::choose::View::Hex));
         if !state::settings(cx).preview.show_preview_pane {
             preview::toggle_pane(cx);
         }

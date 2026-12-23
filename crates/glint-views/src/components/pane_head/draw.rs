@@ -9,9 +9,11 @@ use crate::components::places;
 use crate::components::status_bar::summary::{Category, chip_active, chip_title};
 use crate::components::tab_strip::Glyph;
 use crate::kit::prelude::*;
+use crate::plugins::draw::sign;
 use crate::{state, t, theme};
 use glint_model::format::{format_count, plural, plural_sentence};
 use glint_model::num::nearest_f32;
+use glint_model::plugins::Mark;
 use glint_model::style::{HeadAlign, HeadCase, HeadCover, HeadSize, HeadWeight};
 use gpui_kit::{TextRun, font};
 
@@ -298,6 +300,22 @@ pub(super) fn chip_width(words: &[SharedString], window: &Window) -> f32 {
     f32::from(drawn.fold(round, |sum, word| sum + word))
 }
 
+/// How wide the pills with these `signs` of plugins are behind the name, in pixels, with the gaps before them.
+pub(super) fn signs_width(signs: &[Mark], window: &Window) -> f32 {
+    let rem = window.rem_size();
+    let mut style = window.text_style();
+    style.font_weight = FontWeight::MEDIUM;
+    let size = theme::size::XS.to_pixels(rem);
+    let widths = signs.iter().map(|mark| {
+        let run = style.to_run(mark.text.len());
+        let line = window
+            .text_system()
+            .shape_line(mark.text.clone().into(), size, &[run], None);
+        line.width.ceil() + space(6.).to_pixels(rem)
+    });
+    f32::from(widths.fold(px(0.), |sum, width| sum + width))
+}
+
 /// How many of the chips this wide stand in `room`, with `gap` between them.
 fn standing(widths: &[f32], gap: f32, room: f32) -> usize {
     let mut end = -gap;
@@ -540,6 +558,14 @@ impl PaneHead {
             .line_height(rems(looks.line))
             .font_weight(looks.heft(cx))
             .child(isolate(cased(&head.title, theme::head(cx).case)));
+        // What plugins say of the folder stands behind its name.
+        let title = row_start()
+            .min_w_0()
+            .max_w_full()
+            .items_center()
+            .gap(space(2.))
+            .child(title.flex_shrink(1.))
+            .children(Self::signs(head, t, cx));
         let facts = div()
             .id("pane-head-facts")
             .test_support()
@@ -568,6 +594,15 @@ impl PaneHead {
         .flex_none()
         .max_w(relative(name_share(cx)))
         .min_w_0()
+    }
+
+    /// The pills with what plugins say of the folder.
+    pub(super) fn signs(head: &Head, t: &theme::Tokens, cx: &App) -> Vec<AnyElement> {
+        let pill = |(nth, mark): (usize, &Mark)| {
+            let sign = sign(("pane-head-sign", nth).into(), mark, theme::size::XS, t);
+            cover::grounded(sign.px(space(2.)).rounded(theme::size::RADIUS_PILL), cx)
+        };
+        head.signs.iter().enumerate().map(pill).collect()
     }
 
     /// How the smart buttons stand in `room`, the end block's width. A pane too narrow for a button's word

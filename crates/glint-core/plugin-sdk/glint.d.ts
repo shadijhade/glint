@@ -1,0 +1,871 @@
+// The module `glint`: all that the code of a plugin has beside the language itself. Glint carries it, so a plugin
+// imports it by its name and has nothing to install.
+
+/**
+ * What the file exports that `main` names in plugin.json: `export default plugin({ … })`. Each part has functions, by
+ * the names that `"call"` has in plugin.json.
+ */
+export interface Plugin {
+    /** What the commands of the right-click menus do. */
+    commands?: Record<string, Shows<Call>>;
+    /** What shows a file in the pane beside the files, once the person chooses it there. */
+    previews?: Record<string, Shows<Look>>;
+    /** What shows a page of the plugin's own, which the person opens from the sidebar. */
+    places?: Record<string, Shows<Stay>>;
+    /**
+     * What stands in a column of the plugin's: a value for each file or folder. It is asked for once a row is in sight,
+     * and for every row once the person sorts by the column. Glint asks again when something in the folder has changed,
+     * when a command of the plugin has run, and when the person comes back to Glint. After ten seconds the row stays
+     * empty.
+     */
+    columns?: Record<string, (item: Item, about: { signal: AbortSignal }) => Value | Promise<Value>>;
+    /**
+     * What marks the files and folders of a folder, by their names there. A mark for "." is that of the folder itself,
+     * and stands above its files. It is asked for when the folder is opened, and again when something in it has
+     * changed, when a command of the plugin has run, and when the person comes back to Glint.
+     */
+    marks?: Record<string, (folder: Item, about: { signal: AbortSignal }) => Marks | Promise<Marks>>;
+    /** What is found for a text that the person types in Ctrl+K. */
+    search?: Record<string, (text: string, about: { signal: AbortSignal }) => Found[] | Promise<Found[]>>;
+}
+
+/** Says what a plugin is. */
+export function plugin(plugin: Plugin): Plugin;
+
+/**
+ * A function that shows something: what it returns is its page. A command that returns nothing just does its work, and
+ * Glint shows that something is under way, with a button to stop it, once that takes a while.
+ *
+ * What it throws, the person reads: `throw new Error("There are no tables in it")`. A fault in the code, such as a
+ * `TypeError`, goes to the plugin's log, and the person reads only that the plugin has a fault.
+ */
+export type Shows<Given extends Showing> = (given: Given) => View | void | Promise<View | void>;
+
+/** What the function of a command gets. */
+export interface Call extends Showing {
+    /** What the person chose: files, folders or both, as the command is for. */
+    items: Item[];
+    /** Closes the page. */
+    close(): void;
+}
+
+/** What the function of a preview gets. */
+export interface Look extends Showing {
+    /** The file that is shown. */
+    item: Item;
+}
+
+/** What the function of a place gets. */
+export interface Stay extends Showing {
+    /** Closes the page. */
+    close(): void;
+}
+
+/** What each function gets that shows something. */
+export interface Showing {
+    /**
+     * Is aborted once the person stops the function or closes its page. What the plugin asks of Glint ends by itself
+     * then, and so does the function that waits for it. Only a long calculation has to look at this, or to say its
+     * {@link progress}.
+     */
+    signal: AbortSignal;
+    /**
+     * Shows a page. Give it a function that says how the page looks now: Glint calls it again after each function of
+     * the page has run, and so the buttons only have to change the plugin's own variables.
+     *
+     *     let count = 0;
+     *     show(() => [`Pressed ${count} times`, ui.button("Again", () => void (count += 1))]);
+     *
+     * Without a view, it shows what the last one says now. That is for something that changes while a function runs,
+     * and can be called as often as that does: Glint draws the page ten times a second at most.
+     *
+     * A page that is shown while the command's own function still runs can be used already. So its buttons can change
+     * what that function goes on with. They wait only for each other.
+     */
+    show(view?: View): void;
+    /**
+     * Says how far the function is: `await progress(3, 10, "a.png")`. When it is awaited, a long calculation can be
+     * stopped there.
+     */
+    progress(done: number, of?: number, text?: string): Promise<void>;
+    /** Says what is under way, when nobody knows how long it takes. */
+    progress(text: string): Promise<void>;
+    /** Tells the person something in a corner of the window, for what is done without a page. */
+    notify(text: string): void;
+    /**
+     * Opens a file in its program or a folder in Glint, for a button that the person pressed. `with` is another program
+     * that opens it, one that `"run"` names in plugin.json. It gets the `args` and then the path, and goes on when the
+     * plugin is long done.
+     *
+     *     ui.button("Open in the editor", () => open(folder, { with: "code", args: ["--new-window"] }))
+     *
+     * A web address opens in the browser: `open("https://github.com")`. When `"reach"` doesn't name its server, Glint
+     * shows the person where it leads, and asks first.
+     *
+     * This, {@link reveal}, {@link copy} and all that asks the person work only in a function that somebody waits for:
+     * that of a command, or of a button that was pressed.
+     */
+    open(what: Item | string, by?: { with: string; args?: readonly (string | number)[] }): Promise<void>;
+    /** Shows a file or a folder where it is, in Glint. */
+    reveal(what: Item | string): Promise<void>;
+    /** Puts a text on the clipboard. */
+    copy(text: string): Promise<void>;
+}
+
+/**
+ * The marks of what is in a folder, by the names there: a word or two each, as "new", or that with more about it. On an
+ * item there is room for 12 characters, and for 40 above the files, where the mark called "." stands. A longer one is
+ * cut in the middle. The `tip` is shown when somebody points at the mark, and is read out in its place. It has ten
+ * lines at most.
+ */
+export type Marks = Record<string, string | { text: string; tone?: Tone; tip?: string }>;
+
+/** What a plugin finds in Ctrl+K. When the person chooses it, it is opened, or shows a page as a command does. */
+export type Found = {
+    title: string;
+    /** What stands behind the title, in grey. */
+    detail?: string;
+} & ({ /** A file in its program, or a folder in Glint. */ open: Item | string } | { run: Shows<Stay> });
+
+/** Of what kind something is that stands out. */
+export type Tone = "info" | "good" | "warn" | "bad";
+
+// ------------------------------------------------------------------------------------------------------------- Files
+
+/**
+ * A file or a folder. What the plugin can do with it is what `"may"` says in plugin.json, and what the person chose.
+ */
+export interface Item {
+    /** Where it is: `C:\Pictures\Cat.JPG`. */
+    readonly path: string;
+    /** `Cat.JPG`. */
+    readonly name: string;
+    /** Its name without the type: `Cat`. */
+    readonly stem: string;
+    /** What stands behind the last dot, in small letters: `jpg`. It is empty for a folder. */
+    readonly type: string;
+    /** The path of the folder it is in. It is empty for a drive. */
+    readonly parent: string;
+    /** Its bytes. A folder has 0. */
+    readonly size: number;
+    /** When it was changed last. */
+    readonly modified: Date;
+    readonly isFolder: boolean;
+    /** Whether it leads to something elsewhere. */
+    readonly isLink: boolean;
+    /** Whether Windows hides it. */
+    readonly isHidden: boolean;
+    /**
+     * Whether what is in it is only online, as with OneDrive. To read it is to download it. A plugin can do that with
+     * what the person chose, but not for a column or a mark.
+     */
+    readonly isOnline: boolean;
+
+    /** Its bytes: all of them, up to 256 MB, or `length` of them from `at` on. A file that ends before has fewer. */
+    bytes(at?: number, length?: number): Promise<Uint8Array<ArrayBuffer>>;
+    /**
+     * Its text line by line, for files of any size: `for await (const line of item.lines())`. Without an `encoding` it
+     * is read as with {@link text}.
+     */
+    lines(encoding?: string): AsyncIterableIterator<string>;
+    /** Its text in parts, for who looks at each character: a part has 64,000 of them at most, and ends anywhere. */
+    texts(encoding?: string): AsyncIterableIterator<string>;
+    /** Its bytes one part after another, for files of any size: `for await (const part of item.stream())`. */
+    stream(at?: number): ReadableStream<Uint8Array<ArrayBuffer>> & AsyncIterable<Uint8Array<ArrayBuffer>>;
+    /**
+     * Its text. Without an `encoding` (as "windows-1252") it is read as UTF-8, or as UTF-16 when it begins with that
+     * mark.
+     */
+    text(encoding?: string): Promise<string>;
+    /** What it says as JSON. */
+    json<Json = any>(): Promise<Json>;
+    /** What is in the folder. */
+    list(): Promise<Item[]>;
+    /**
+     * All that is in the folder and in the folders below it: `for await (const item of folder.walk())`. It doesn't
+     * follow links. A folder that can't be read ends it with an error, unless there is `missed` to tell.
+     */
+    walk(options?: { missed?(folder: Item, error: Error): void }): AsyncIterableIterator<Item>;
+    /** How many bytes there are in all files of the folder and of those below it, and how many files that are. */
+    total(): Promise<{ size: number; files: number }>;
+    /**
+     * The BLAKE3 hash of its bytes, or of `length` of them from `at` on. Files with the same one are the same. Glint
+     * calculates it, which is faster than to read the file.
+     */
+    hash(at?: number, length?: number): Promise<string>;
+    /**
+     * By what Windows knows a file or a folder. Two with the same `id` are one and the same, though they have two
+     * paths, and `links` says how many names it has on its drive. Look at this before one of two "copies" is taken
+     * away.
+     */
+    identity(): Promise<{ id: string; links: number }>;
+    /**
+     * What there is to see in it: a photo or another picture, a page of a PDF, a TIFF or a GIF (1 unless `page` says
+     * another), or how a video looks after `at` seconds. A photo stands as the camera was held, and has the colors of a
+     * usual display.
+     */
+    picture(which?: { page?: number; at?: number }): Picture;
+
+    /** A place for something new in the same folder: `await item.beside("small.png").write(bytes)`. */
+    beside(name: string): Place;
+    /** A place for something new in this folder. */
+    inside(name: string): Place;
+    /** Its path from this folder on: `docs\a.txt`. It is empty when it isn't in there. */
+    within(folder: Item | string): string;
+    /**
+     * Writes the file anew. It keeps what is in it until all of `data` is there, so nothing is lost when this fails
+     * halfway.
+     */
+    replace(data: Data | ByProgram, options?: { modified?: Date | number }): Promise<Item>;
+
+    /** Its name. */
+    toString(): string;
+}
+
+/** Where something new goes. */
+export interface Place {
+    readonly name: string;
+    readonly path: string;
+    /**
+     * Writes a file there, and gives what came of it. When the name is taken, that is `small (2).png`. With `over`, it
+     * takes the place of the file that is there. `modified` says when it was changed last, for a copy of something.
+     */
+    write(data: Data | ByProgram, options?: { over?: boolean; modified?: Date | number }): Promise<Item>;
+    /** Makes a folder there. When the name is taken, it is another one, as with a file. */
+    makeFolder(): Promise<Item>;
+}
+
+/**
+ * Has a program write a file: `await item.beside("a.mp3").write((path) => run("ffmpeg", ["-y", "-i", item.path,
+ * path]))`. The `path` has the type of the file, and is another one until the function has ended. When it fails, there
+ * is no file.
+ */
+export type ByProgram = (path: string) => PromiseLike<unknown>;
+
+/** Bytes, in whatever they are held. */
+export type Bytes = ArrayBuffer | ArrayBufferView<ArrayBufferLike>;
+
+/** What can be written: a text, bytes, or parts that come one after another, as from {@link Item.stream}. */
+export type Data = string | Bytes | Blob | ReadableStream | Iterable<string | Bytes> | AsyncIterable<string | Bytes>;
+
+/**
+ * Unpacks what was packed with Deflate, as PNG, PDF, ZIP, GZIP and many other formats have it inside. It takes the
+ * bytes that `packed` begins with and says how many those are, as others can follow. Of what is cut off or broken it
+ * gives all that comes before that.
+ *
+ * A file that is packed as a whole can be large: read that piece by piece, with {@link Item.stream} and
+ * `DecompressionStream`.
+ */
+export function inflate(
+    packed: Uint8Array,
+    options?: {
+        /**
+         * What is around the packed bytes: that of zlib, as in a PNG or a PDF, that of GZIP, or nothing, as in a ZIP.
+         */
+        format?: "zlib" | "gzip" | "raw";
+        /**
+         * The most bytes to unpack, as a small file can hold more than there is memory for: 256 MB if nothing is said.
+         */
+        most?: number;
+    },
+): {
+    bytes: Uint8Array<ArrayBuffer>;
+    /** How many of the packed bytes belong to it. */
+    length: number;
+    /** Whether this is all of it, and the sum behind it is right. */
+    isWhole: boolean;
+};
+
+/**
+ * The item at a path or a place, or `null` when there is none. With `"read": "beside"` that can be what lies next to a
+ * file that the person chose: `await itemAt(film.beside(`${film.stem}.srt`))`.
+ */
+export function itemAt(where: string | Place): Promise<Item | null>;
+
+/** The items at a place that `"read"` names in plugin.json: `await itemsAt("%APPDATA%/Code/storage.json")`. */
+export function itemsAt(place: string): Promise<Item[]>;
+
+/**
+ * A new folder with nothing in it, for what only the plugin's programs need. It is gone once the page of the command is
+ * closed, or once a command without a page has ended.
+ */
+export function temporaryFolder(): Promise<Item>;
+
+/**
+ * Finds what is below a folder, by names in which a `*` stands for any text, by types, or by both. Glint looks through
+ * the folders itself, so this is much faster than {@link Item.walk}.
+ *
+ *     for await (const item of find(folder, { names: ["package.json", "*.sln"], skip: ["node_modules"] })) …
+ *
+ * What it finds comes in no order. Folders and links are found too, and links aren't followed.
+ */
+export function find(
+    folder: Item,
+    options?: {
+        names?: readonly string[];
+        /** Types as {@link Item.type} has them. */
+        types?: readonly string[];
+        /** The names of folders in which nothing is looked for. They themselves are found. */
+        skip?: readonly string[];
+        /** What is called for each folder that can't be read. */
+        missed?(folder: Item, error: Error): void;
+    },
+): AsyncIterableIterator<Item>;
+
+/**
+ * Glint didn't do what the plugin asked for: nothing in its `"may"` allows that, or the person didn't choose the item.
+ * It has words only for who writes the plugin. The person reads that the plugin has a fault.
+ */
+export class Refused extends Error {}
+
+/**
+ * Whether an error has words for the person, as "a.txt: Access is denied". It hasn't when it comes from a fault in the
+ * code, or because the person stopped the function: what goes on after an error should throw such a one again.
+ *
+ *     for (const item of items) {
+ *         try {
+ *             await shrink(item);
+ *         } catch (error) {
+ *             if (!isForPerson(error)) throw error;
+ *             failed.push([item, error.message]);
+ *         }
+ *     }
+ */
+export function isForPerson(error: unknown): error is Error;
+
+/**
+ * Does something that has to be done though the person has stopped the function or closed its page: everything else
+ * that a plugin asks of Glint ends then. It has ten seconds for that.
+ *
+ *     try {
+ *         await run("git", ["rebase", "main"], { in: folder });
+ *     } catch (error) {
+ *         await tidy(() => run("git", ["rebase", "--abort"], { in: folder }));
+ *         throw error;
+ *     }
+ */
+export function tidy<Of>(work: () => Of | PromiseLike<Of>): Promise<Of>;
+
+/**
+ * Suggests what is to be done with files, for `"plan": true` in plugin.json. Glint shows the person each step, and does
+ * them once they agree. They can take it back with Ctrl+Z. It gives the steps that were done.
+ *
+ * Each step is for something that is there before any of them is done.
+ *
+ *     const done = await plan("Remove 3 copies", copies.map((item) => ({ recycle: item })));
+ */
+export function plan<Of extends Step>(title: string, steps: readonly Of[]): Promise<Of[]>;
+
+/**
+ * One thing that is done with a file or a folder. The folder that something goes `to` can be a new one, which Glint
+ * makes: `{ move: photo, to: folder.inside("2026") }`. It is one that the plugin may read, or in one where it may write
+ * something.
+ */
+export type Step =
+    | { recycle: Item | string }
+    | { rename: Item | string; to: string }
+    | { move: Item | string; to: Item | Place | string }
+    | { copy: Item | string; to: Item | Place | string };
+
+/** What the plugin keeps from one time to the next: a thousand values and 10 MB in all. */
+export const store: {
+    /** What is kept as `key`, or `null`. */
+    get<Kept = any>(key: string): Promise<Kept | null>;
+    /** Keeps `value` as `key`. It can be all that JSON can. `null` takes away what was kept. */
+    set(key: string, value: unknown): Promise<void>;
+};
+
+/**
+ * The folders that the person picked for the plugin, for `"picked"` in plugin.json. It can come back to them whenever
+ * it runs, until the person takes them away.
+ */
+export const folders: {
+    /** Has the person pick one. It is `null` when they don't. */
+    pick(title?: string): Promise<Item | null>;
+    /** Those that are there. One on a drive that isn't plugged in comes back with it. */
+    all(): Promise<Item[]>;
+    forget(folder: Item | string): Promise<void>;
+};
+
+/** The same for single files, as a logo or a list. */
+export const files: {
+    /** Has the person pick one, which can be of these `types`: `files.pick("Which logo?", ["png", "svg"])`. */
+    pick(title?: string, types?: readonly string[]): Promise<Item | null>;
+    all(): Promise<Item[]>;
+    forget(file: Item | string): Promise<void>;
+};
+
+// ---------------------------------------------------------------------------------------------------------- Pictures
+
+/**
+ * A picture, and what is to be done with it. Each step gives another picture, and nothing is done before one is shown,
+ * written or looked at: then Glint does all steps at once.
+ *
+ *     const small = item.picture().fit(1600).sharpen(20);
+ *     await item.beside(`${item.stem}.jpg`).write(await small.encode("jpeg", { quality: 80 }));
+ */
+export interface Picture {
+    /** Makes it smaller, so that it fits into so many pixels. One that fits already stays as it is. */
+    fit(width: number, height?: number): Picture;
+    /** Makes it as large as this, whatever its shape is. */
+    resize(width: number, height: number): Picture;
+    /** Takes a part of it, which begins `x` pixels from the left and `y` from the top. */
+    crop(x: number, y: number, width: number, height: number): Picture;
+    /** Turns it to the right, by 90 degrees or by 180 or 270. */
+    turn(degrees: number): Picture;
+    /** Swaps its left with its right, or its top with its bottom. */
+    flip(way: "sideways" | "upside down"): Picture;
+    /** Changes its light and its colors, each from -100 to 100. At 0 it stays as it is. */
+    adjust(by: { brightness?: number; contrast?: number; saturation?: number }): Picture;
+    /** Makes its edges clearer, from 0 to 100. */
+    sharpen(amount?: number): Picture;
+    /**
+     * Puts it in the middle of a ground that is as large as this, in a color as "#1d4ed8". That is white without one.
+     */
+    on(width: number, height: number, color?: string): Picture;
+    /**
+     * Puts another picture over it, `x` pixels from the left and `y` from the top, as `solid` as this from 0 to 100.
+     */
+    put(picture: Seen, x: number, y: number, solid?: number): Picture;
+
+    /**
+     * How large it is in pixels, after all its steps, and how many `pages` there are in the file that it comes from.
+     */
+    size(): Promise<{ width: number; height: number; pages: number }>;
+    /** Its pixels, up to 16 million: four bytes each, for red, green, blue and how solid it is. */
+    pixels(): Promise<Pixels>;
+    /**
+     * Its bytes as a file has them. The `quality` is for JPEG and HEIC, from 0 to 100, and 85 unless it is given. HEIC
+     * is there only on a PC that has it. A JPEG is white where the picture is see-through. What a camera wrote into the
+     * file isn't in the new one.
+     */
+    encode(
+        type: "png" | "jpeg" | "tiff" | "bmp" | "gif" | "heic",
+        options?: { quality?: number },
+    ): Promise<Uint8Array<ArrayBuffer>>;
+}
+
+/** A picture as pixels, row by row, each of them four bytes: red, green, blue and how solid it is. */
+export interface Pixels {
+    data: Uint8ClampedArray<ArrayBuffer>;
+    width: number;
+    height: number;
+}
+
+/** What can be shown as a picture: one, a file, the bytes of a file (PNG, JPEG, WebP, GIF, BMP or SVG), or pixels. */
+export type Seen = Picture | Item | Bytes | { data: Bytes; width: number; height: number };
+
+/** The picture that bytes or pixels are, for what can be done with one. */
+export function pictureOf(picture: Seen): Picture;
+
+// -------------------------------------------------------------------------------------------- Programs and the network
+
+/**
+ * Runs a program that `"run"` names in plugin.json. Glint takes its own copy of one that is among its tools, and else
+ * the one that Windows finds. No shell comes between: each of the `args` is what the program gets, with nothing to
+ * escape.
+ *
+ *     const { text } = await run("git", ["status", "--short"], { in: folder });
+ *     for await (const line of run("git", ["log", "--oneline"], { in: folder }).lines()) …
+ *
+ * It throws an {@link Exited} when the program ends with another code than 0. The program is stopped with the function
+ * that runs it. Eight can run at once for a plugin, and any other waits for one of them to end.
+ */
+export function run(program: string, args?: readonly (string | number)[], options?: RunOptions): Running;
+
+export interface RunOptions {
+    /** The folder it runs in, whatever the plugin may read itself: else the one that Windows is in. */
+    in?: Item | string;
+    /** What it reads. Parts that come one after another go to it as they come, so that it can be asked and answer. */
+    input?: Data;
+    /** What stands in its environment besides what Glint has there. */
+    env?: Record<string, string>;
+    /** The codes with which all is well, when 0 isn't the only one: `[0, 1]`. */
+    codes?: readonly number[];
+    /** Stops it once this is aborted, though the function goes on: `AbortSignal.timeout(5_000)`. */
+    signal?: AbortSignal;
+    /** Whether it runs to its end though the person stops the function, as something should that installs a program. */
+    toEnd?: boolean;
+}
+
+/** Whether a program that `"run"` names in plugin.json is on this PC. */
+export function canRun(program: string): Promise<boolean>;
+
+/** A program that runs. It is awaited, or read while it runs. */
+export interface Running extends Promise<Ran> {
+    /**
+     * What it writes, line by line as it comes. With `errors` that is also what it says of its errors, and how far it
+     * is.
+     */
+    lines(options?: { errors?: boolean }): AsyncIterableIterator<string>;
+    /** What it writes, as bytes. */
+    stream(): AsyncIterableIterator<Uint8Array<ArrayBuffer>>;
+}
+
+/** What came of a program. */
+export interface Ran {
+    code: number;
+    /** What it wrote, as a text and as bytes. */
+    text: string;
+    bytes: Uint8Array<ArrayBuffer>;
+    /** The end of what it said of its errors. */
+    errors: string;
+}
+
+/** A program ended with a code that says it failed. The person reads the last line of what it said of that. */
+export class Exited extends Error {
+    /** As Windows' command prompt shows it, where 0x8A15002B is -1978335189. */
+    readonly code: number;
+    readonly errors: string;
+    /** What it wrote besides, when it was awaited: some say there what went wrong. */
+    readonly text: string;
+}
+
+/**
+ * Asks a server, as in a browser. It is one that `"reach"` names in plugin.json, by HTTPS, or one of the {@link
+ * servers}. No cookies are kept, and what a browser forbids for the sake of its pages (CORS) is no matter here. When
+ * nobody answers, the error says why in words for the person.
+ */
+export const fetch: typeof globalThis.fetch;
+
+/** The servers that the person lets the plugin reach, for `"reach": "added"` in plugin.json. */
+export const servers: {
+    /**
+     * Asks the person whether it may reach the one at this address, as "https://files.example.com". For one that they
+     * agreed to before, nobody is asked.
+     */
+    add(address: string): Promise<boolean>;
+    all(): Promise<string[]>;
+    forget(address: string): Promise<void>;
+};
+
+/** Passwords and keys. Windows keeps them, locked with the person's own sign-in. */
+export const secrets: {
+    /** What is kept by this name, or `null`. */
+    get(name: string): Promise<string | null>;
+    /** Keeps a secret. `null` takes away what was kept. */
+    set(name: string, value: string | null): Promise<void>;
+};
+
+// ------------------------------------------------------------------------------------------------------------- Pages
+
+/** What is shown, or a function that says how that looks now ({@link Showing.show}). */
+export type View = Page | Content | (() => Page | Content);
+
+/**
+ * What stands on a page: a block, a text in Markdown, or a list of them, from the top down. `false`, `null`,
+ * `undefined` and an empty text are left out: `isWide && ui.note("Too wide")`. A page can have 200 blocks, and 256 KB
+ * of text.
+ */
+export type Content = Block | string | false | null | undefined | readonly Content[];
+
+/** A page with a title, made by {@link ui.page}. */
+export interface Page {
+    readonly title: string;
+    readonly [made]: "page";
+}
+
+/** Something on a page, made by {@link ui}. */
+export interface Block {
+    readonly [made]: "block";
+}
+
+declare const made: unique symbol;
+
+/**
+ * Makes what stands on a page. Glint draws it, so it looks as the rest of Glint, and works with keys and a screen
+ * reader.
+ */
+export const ui: {
+    /** A page with a title. One without it is called as its command is. */
+    page(title: string, ...content: Content[]): Page;
+    /**
+     * A text in Markdown. As a template, it shows what is put in as it is, though there is a `*` in a file's name:
+     *
+     *     ui.text`**${item.name}** has no tables.`
+     */
+    text(text: string): Block;
+    text(text: TemplateStringsArray, ...values: unknown[]): Block;
+    /** A text as it is, whatever signs are in it, with its lines. */
+    plain(text: string): Block;
+    /**
+     * A text as it is, in letters of one width: what a program said, a piece of code or, in the `language` "diff", what
+     * has changed. It shows the first 64,000 characters.
+     */
+    code(text: string, language?: string): Block;
+    /** A line that stands out. Its `tone` says of what kind it is, and is "info" unless it is given. */
+    note(text: string, tone?: Tone): Block;
+    /** Names with their values, one under another: `ui.facts({ Pages: 12, Changed: item.modified })`. */
+    facts(facts: Record<string, Value> | readonly (readonly [name: string, value: Value])[]): Block;
+    /**
+     * A table. Give it the values as they are: Glint writes them for the person, and sorts by them.
+     *
+     *     ui.table(["Name", { title: "Size", kind: "size" }], [["a.txt", 1536], ["b.txt", 20]])
+     *     ui.table([{ title: "Name", value: "name" }, { title: "Size", value: "size", kind: "size" }], items)
+     *
+     * It can have 100 columns. It shows the first 5,000 rows, and says how many there are.
+     */
+    table<Row>(columns: readonly (string | Column<Row>)[], rows: Iterable<Row>, options?: TableOptions<Row>): Block;
+    /**
+     * Tiles in rows, each with a picture and a name: the pages of a document, or the photos of a folder. It shows the
+     * first 2,000.
+     *
+     *     ui.tiles(pages, { picture: (page) => file.picture({ page }).fit(300), title: (page) => `Page ${page}` })
+     */
+    tiles<Thing>(things: Iterable<Thing>, options: TileOptions<Thing>): Block;
+    /**
+     * Bars under one another, for what is to be compared: `ui.bars([["Pictures", { size: 9e9 }], ["Music", { size: 4e9
+     * }]])`. The longest is that of the greatest value, or of `most`. There can be 1,000 of them.
+     */
+    bars(bars: readonly (readonly [name: string, value: Value])[], options?: { most?: number }): Block;
+    /**
+     * A picture. `alt` says what there is to see, for those who can't see it. With `drag` and `zoom` it is one that the
+     * person moves about in, as a map, or a model that turns:
+     *
+     *     ui.picture(drawn(), "The model", { drag: (x, y) => turn(x * 180, y * 180), zoom: (times) => (far /= times) })
+     *
+     * When it takes long to draw, give a function that draws it. It is told whether the person is moving the picture just
+     * now, for one that is made faster until they rest. `resize` has a small one seen as large as the others:
+     *
+     *     ui.picture(({ isMoving }) => (isMoving ? drawn(300).resize(1200) : drawn(1200)), "The model", { drag })
+     */
+    picture(picture: Seen | ((now: { isMoving: boolean }) => Seen), alt?: string, options?: PictureOptions): Block;
+    /** Two pictures in one place, with a line between them that the person drags: how it was, and how it will be. */
+    compare(before: Seen, after: Seen, alt?: string): Block;
+    /** How far something is: `ui.progress(3, 10, "a.png")`. Without `of`, `done` is a part of 1. */
+    progress(done: number, of?: number, text?: string): Block;
+    /** What is under way, when nobody knows how long it takes. */
+    progress(text: string): Block;
+    /** Up to three side by side, or one under another where there is no room for that. None can be in another. */
+    columns(...columns: Content[]): Block;
+    /**
+     * A button. One without a function just closes the page. The buttons at the end of a page stay in sight below it.
+     *
+     * While its function runs, nothing else on the page can be pressed.
+     */
+    button(label: string, press?: (filled: Filled) => unknown, options?: ButtonOptions): Block;
+    /** A line of text to fill in, or several. */
+    input(label: string, value?: string, options?: InputOptions): Block;
+    /** A password or a key to type. Nobody can read it on the screen. */
+    secret(label: string, value?: string, options?: InputOptions): Block;
+    /** A number to type. It is `null` while nothing is in it. */
+    number(label: string, value?: number | null, options?: NumberOptions): Block;
+    /**
+     * A number to drag, from 0 to 100 in steps of 1 unless `options` say something else. Up to 100 fields can follow
+     * one another.
+     */
+    slider(label: string, value: number, options?: SliderOptions): Block;
+    /** One of several: texts, numbers, or values with a text for each. There can be 1,000 of them. */
+    choice<const Of extends string | number>(
+        label: string,
+        value: Of | undefined,
+        of: readonly (Of | { value: Of; label: string })[],
+        options?: FieldOptions<Of>,
+    ): Block;
+    /** On or off. */
+    switch(label: string, value?: boolean, options?: FieldOptions<boolean>): Block;
+};
+
+/** What the person did on a page, for the function that is called then. */
+export interface Filled {
+    /** What is in the fields now, by their labels. A field that has an `id` is there by that instead. */
+    fields: Record<string, any>;
+    /** The rows and tiles that are ticked, as the plugin has them. */
+    picked: any[];
+    /** Is aborted once the person stops this function or closes the page. */
+    signal: AbortSignal;
+}
+
+/**
+ * A value in a table, among facts or in a column. Glint writes numbers and dates as Windows' region has them, and an
+ * {@link Item} by its name and its icon. An object says what its value is: `{ size: 1536 }` is "1.5 KB", `{ duration:
+ * 90 }` is "1:30", a `chip` a word that stands out, and `file` or `folder` the name of one that isn't on this PC.
+ *
+ * A number that is a name of something, as a year or an id, is a text: 2026 would be "2,026".
+ */
+export type Value =
+    | string
+    | number
+    | bigint
+    | boolean
+    | Date
+    | Item
+    | { size: number }
+    | { date: Date | number | string }
+    | { duration: number }
+    | { number: number }
+    | { text: string }
+    | { chip: string; tone?: Tone }
+    | { file: string }
+    | { folder: string }
+    | null
+    | undefined;
+
+/** A column of a table. */
+export interface Column<Row> {
+    title: string;
+    /**
+     * What its values are: bytes, moments (milliseconds since 1970, or a `Date`), seconds. Each one says it itself
+     * without this.
+     */
+    kind?: "text" | "number" | "size" | "date" | "duration" | "yesno";
+    /** What a row has here: the name of a key, or a function. It isn't needed where the rows are lists. */
+    value?: (keyof Row & string) | ((row: Row) => Value);
+}
+
+/** What the rows of a table and tiles have in common. */
+export interface ListOptions<Of> {
+    id?: string;
+    /**
+     * Whether they can be picked: "one", which a press on it does, or "many", each with a box to tick. The functions of
+     * the page have them as {@link Filled.picked}.
+     */
+    pick?: "one" | "many" | boolean;
+    /**
+     * Those that are picked at first, and what is new later. What the person picks stays for as long as this is the
+     * same, wherever it stands when the page is shown again.
+     */
+    picked?: Iterable<Of>;
+    /** What is called when the person has picked others, with all that are picked now. */
+    change?(picked: Of[], filled: Filled): unknown;
+    /** What a double click does, or Enter. */
+    open?(one: Of, filled: Filled): unknown;
+}
+
+export interface TableOptions<Row> extends ListOptions<Row> {
+    /**
+     * What stands above the rows that belong together, for rows that come in that order. With an `id`, two groups can
+     * have the same title. Once the person sorts the table, there are no groups.
+     */
+    group?(row: Row): string | { id: string | number; title: string };
+    /** How many rows there are in all, when `rows` are only the first of them. */
+    total?: number;
+}
+
+export interface TileOptions<Thing> extends ListOptions<Thing> {
+    picture?(thing: Thing): Seen | null | undefined;
+    title?(thing: Thing): string;
+    /** What stands below the title, in grey. */
+    detail?(thing: Thing): string;
+    /** Lets the person move the tiles, and gets them in their new order. */
+    order?(things: Thing[], filled: Filled): unknown;
+}
+
+export interface PictureOptions {
+    id?: string;
+    /**
+     * What is called when the person drags the picture: to the right by so much of its width and down by so much of its
+     * height, less than 0 the other way. An arrow key is a drag by a twentieth.
+     *
+     * One call follows another while the person goes on, each for what they did since the one before.
+     */
+    drag?(across: number, down: number, filled: Filled): unknown;
+    /**
+     * What is called when the person wants to see it so many `times` as large, less than 1 for smaller: with Ctrl and
+     * the wheel, two fingers, or + and −.
+     */
+    zoom?(times: number, filled: Filled): unknown;
+}
+
+export interface ButtonOptions {
+    /** Whether it is what the page is for. Enter presses it. */
+    main?: boolean;
+    /** Whether it does something that can't be taken back. Enter doesn't press it then. */
+    danger?: boolean;
+    /** Whether the page closes once its function has ended without an error. */
+    closes?: boolean;
+    /** Whether it can't be pressed now. */
+    off?: boolean;
+    /** The sign before its label, by the name it has at https://lucide.dev/icons. */
+    icon?: string;
+}
+
+/** What every field can have. */
+export interface FieldOptions<Held> {
+    /** Its name among {@link Filled.fields}. Without one, that is its label. */
+    id?: string;
+    /** A line below it, for what the label doesn't say. */
+    hint?: string;
+    /** What is wrong with what stands in it, in place of the hint: "There is no such day". */
+    wrong?: string | false | null;
+    /** Whether it can't be changed now. */
+    off?: boolean;
+    /** What is called when the person has changed it, for a page that shows at once what comes of that. */
+    change?(value: Held, filled: Filled): unknown;
+}
+
+export interface InputOptions extends FieldOptions<string> {
+    /** What stands in it while it is empty. */
+    placeholder?: string;
+    /** How many lines of it are in sight. With more than one, Enter begins the next. */
+    lines?: number;
+}
+
+export interface NumberOptions extends FieldOptions<number | null> {
+    min?: number;
+    max?: number;
+    /** What it is a number of: "px". */
+    unit?: string;
+}
+
+export interface SliderOptions extends FieldOptions<number> {
+    min?: number;
+    max?: number;
+    step?: number;
+    /** What it is a number of: "%". */
+    unit?: string;
+}
+
+// ------------------------------------------------------------------------------------------------------------- Words
+
+/** Writes values into sentences, as Glint does it in the person's region. Tables and facts do that by themselves. */
+export const format: {
+    /** `1,234.5`, with three decimals at most, or `digits` of them. */
+    number(number: number, digits?: number): string;
+    /** `1.5 KB`. */
+    size(bytes: number): string;
+    /** `Oct 3, 2026, 9:31 PM`. With `seconds` that is `9:31:07 PM`, and without `time` only the day. */
+    date(date: Date | number, options?: { time?: boolean; seconds?: boolean }): string;
+    /** `1:30` for 90 seconds, and `1:30.25` with two `digits` for the parts of one. */
+    duration(seconds: number, digits?: number): string;
+    /** `a, b, and c`, in the language of Glint's windows. */
+    list(things: Iterable<string | number | Item>): string;
+};
+
+/**
+ * Makes the function that says the plugin's sentences in the language of the person. Each language has its own words
+ * for the sentences as the code writes them. What it has no words for is said as it is written.
+ *
+ *     const say = words({
+ *         en: { "{n} files": { one: "{n} file", other: "{n} files" } },
+ *         de: { "{n} files": { one: "{n} Datei", other: "{n} Dateien" }, "Write": "Schreiben" },
+ *     });
+ *     say("{n} files", { n: items.length });
+ *
+ * A sentence about `n` things can have a form for each of its language's numbers: "zero", "one", "two", "few", "many"
+ * and "other". What is written in plugin.json has its words there, under `"words"`.
+ *
+ * In a language that is read from the right, the values have marks around them that nobody sees. Glint takes them out
+ * of the name of a new file.
+ */
+export function words(
+    languages: Record<
+        string,
+        Record<string, string | ({ other: string } & Partial<Record<Intl.LDMLPluralRule, string>>)>
+    >,
+): (sentence: string, values?: Record<string, string | number | Item>) => string;
+
+/** The Glint that runs the plugin. */
+export const app: {
+    /** Its version: "1.0.0". */
+    readonly version: string;
+    /** The language of its windows: "en", "pt-BR". */
+    readonly language: string;
+    /** Whether that is read from the right. */
+    readonly isRightToLeft: boolean;
+    /** The region that Windows writes numbers and dates for: "de-DE". */
+    readonly region: string;
+    /** What stands before the decimals of a number there, and between its groups of digits. */
+    readonly decimal: string;
+    readonly group: string;
+};

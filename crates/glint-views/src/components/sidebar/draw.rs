@@ -519,6 +519,7 @@ impl Sidebar {
         let nearly = place.capacity.is_some_and(|(total, free)| is_nearly_full(total, free));
         let (mark, tone) = match &place.glyph {
             Glyph::Folder => return crate::art::folder(across, self.folder_color(t), None, cx),
+            Glyph::Plugin(sign) => return crate::art::place(*sign, across, t.primary, active, cx),
             Glyph::Recent => (Emblem::Recent, theme::place_tone(Tone::Recent, cx)),
             Glyph::Gallery => (Emblem::Gallery, theme::place_tone(Tone::Gallery, cx)),
             Glyph::Known(id) => (Emblem::for_known(*id), theme::place_tone(Tone::Known(*id), cx)),

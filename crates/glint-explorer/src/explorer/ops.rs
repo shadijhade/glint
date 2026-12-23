@@ -11,6 +11,7 @@ use super::clipboard::link_into;
 use super::errors::FileOpError;
 use super::model::{Explorer, Prefs, Seen};
 use super::nav::same_item;
+use super::ops_state::BusyWork;
 use super::ops_types::{
     ArchiveJob, Ask, BusyEvent, Confirmation, Deleting, DropAction, Failing, FileOp, ItemResult, JobKind, MoveItem,
     OpNotice, OtherPane, Performed, PurgeAsk, Working,
@@ -36,30 +37,39 @@ impl Explorer {
     /// Slow work starts. Its toast shows if it is still running half a second from now. Pair with
     /// [`Explorer::end_busy`].
     pub(super) fn begin_busy(&mut self, what: Working, cx: &mut Context<Self>) -> u64 {
-        self.ops.busy_seq += 1;
-        let id = self.ops.busy_seq;
+        let id = self.next_busy();
         let timer = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(BUSY_AFTER).await;
-            this.update(cx, |this, cx| this.show_busy(id, cx)).ok();
+            this.update(cx, |this, cx| this.show_busy(id, what, cx)).ok();
         });
-        self.ops.busy.insert(
-            id,
-            super::ops_state::BusyWork {
-                what,
-                shown: false,
-                _timer: Some(timer),
-            },
-        );
+        let work = BusyWork {
+            shown: false,
+            _timer: Some(timer),
+        };
+        self.ops.busy.insert(id, work);
         id
     }
 
-    fn show_busy(&mut self, id: u64, cx: &mut Context<Self>) {
+    /// Slow work starts that is seen elsewhere: it has no toast. Pair with [`Explorer::end_busy`].
+    pub(super) fn begin_quietly(&mut self) -> u64 {
+        let id = self.next_busy();
+        let work = BusyWork {
+            shown: false,
+            _timer: None,
+        };
+        self.ops.busy.insert(id, work);
+        id
+    }
+
+    fn next_busy(&mut self) -> u64 {
+        self.ops.busy_seq += 1;
+        self.ops.busy_seq
+    }
+
+    fn show_busy(&mut self, id: u64, what: Working, cx: &mut Context<Self>) {
         if let Some(work) = self.ops.busy.get_mut(&id) {
             work.shown = true;
-            cx.emit(ExplorerEvent::Busy(BusyEvent::Shown {
-                id,
-                what: work.what.clone(),
-            }));
+            cx.emit(ExplorerEvent::Busy(BusyEvent::Shown { id, what }));
         }
     }
 
@@ -121,7 +131,7 @@ fn for_queue(op: &FileOp) -> Option<(JobKind, Vec<PathBuf>, PathBuf)> {
 
 /// What the person is told of the items whose marks didn't come along and stay where they were, with why for the
 /// first or for them all when they share it. None when every item's marks came along.
-fn marks_left(uncarried: &[Uncarried]) -> Option<String> {
+pub(super) fn marks_left(uncarried: &[Uncarried]) -> Option<String> {
     let first = uncarried.first()?;
     let (name, why) = (base_name(&first.source), first.why.to_string());
     let said = if uncarried.len() == 1 {

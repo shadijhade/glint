@@ -225,7 +225,7 @@ fn reads_bytes_from_winget_progress_bars() {
 /// whose program (and what it needs beside it) Glint knows how to take out.
 #[test]
 fn every_tool_installs_without_winget() {
-    for tool in TOOLS {
+    for tool in TOOLS.iter().chain([&ENGINE]) {
         let release = &tool.release;
         let github = release.url.starts_with("https://github.com/") && release.url.contains("/releases/download/");
         assert!(github, "{}'s release is on GitHub", tool.id);
@@ -306,11 +306,20 @@ fn the_installer_offers_every_tool() {
     );
 }
 
+/// Another Deno that is on the PC is the person's own, and a plugin that may start that isn't given Glint's.
+#[test]
+fn what_runs_plugins_is_the_one_that_glint_downloaded() {
+    assert!(get("deno").is_some_and(|tool| std::ptr::eq(tool, &raw const ENGINE)));
+    assert!(by_exe("deno").is_none());
+    assert!(ENGINE.located().is_none(), "there is no folder for tools in tests");
+}
+
 #[test]
 fn every_tool_has_its_own_name_and_program() {
-    for (i, tool) in TOOLS.iter().enumerate() {
+    let all: Vec<_> = TOOLS.iter().chain([&ENGINE]).collect();
+    for (i, tool) in all.iter().enumerate() {
         assert!(
-            TOOLS[i + 1..]
+            all[i + 1..]
                 .iter()
                 .all(|other| other.id != tool.id && other.exe != tool.exe),
             "{} is listed twice",
@@ -540,6 +549,7 @@ fn pinned_releases_download_and_unpack() {
     let only = std::env::var("TOOLS").ok();
     let failed: Vec<String> = TOOLS
         .iter()
+        .chain([&ENGINE])
         .filter(|tool| only.as_deref().is_none_or(|ids| ids.split(',').any(|id| id == tool.id)))
         .filter_map(|tool| {
             let stop = AtomicBool::new(false);

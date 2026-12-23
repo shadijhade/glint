@@ -231,18 +231,12 @@ impl Chooser {
 
     /// The signs that go with what is looked for.
     fn signs(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let looked_for = self.looked_for.read(cx).value().trim().to_lowercase().replace(' ', "-");
-        let names: Vec<SharedString> = if looked_for.is_empty() {
+        let looked_for = self.looked_for.read(cx).value();
+        let names: Vec<SharedString> = if looked_for.trim().is_empty() {
             SIGNS.iter().map(|name| SharedString::new_static(name)).collect()
         } else {
-            let mut found: Vec<SharedString> = art::signs()
-                .map(|(name, _)| name)
-                .filter(|name| name.contains(&looked_for))
-                .collect();
-            // Those that begin with it first.
-            found.sort_by_key(|name| (!name.starts_with(&looked_for), name.len()));
-            found.truncate(MOST_SIGNS);
-            found
+            let found = art::signs_like(&looked_for, MOST_SIGNS);
+            found.into_iter().map(|(name, _)| name).collect()
         };
         names
             .into_iter()

@@ -2,23 +2,26 @@
 //!
 //! Type a few letters of a folder you have been to or of a command and Enter takes you there or does it. Text that
 //! looks like a path gets a "Go to" line first. [`Palette`] is opened with [`open`] / [`toggle`]; `commands` holds the
-//! commands, their ranking and highlights; [`Sources`] finds the editors and the plugins. It is a dialog of the kit's
-//! dialog layer; its keys are bound here, not in `actions::BINDINGS`. A command that does things to files tells the
-//! window a [`MenuEvent`](crate::components::menus::MenuEvent) through the menus' host
-//! ([`crate::components::menus::run`]); one that only changes the explorer or a setting is a [`commands::Change`].
+//! commands, their ranking and highlights; [`Sources`] finds the editors. It is a dialog of the kit's dialog layer; its
+//! keys are bound here, not in `actions::BINDINGS`. A command that does things to files tells the window a
+//! [`MenuEvent`](crate::components::menus::MenuEvent) through the menus' host ([`crate::components::menus::run`]); one
+//! that only changes the explorer or a setting is a [`commands::Change`].
 
 pub mod commands;
 mod keys;
+mod searches;
 
 #[cfg(test)]
 mod tests;
 
 use self::commands::{
-    Closed, Command, History, Inputs, Kind, Listing, Look, Panes, Preview, Run, Selection, Tiles, View,
+    Around, Closed, Command, History, Inputs, Kind, Listing, Look, Panes, Preview, Run, Selection, Tiles, View,
 };
 use self::keys::{PaletteAccept, PaletteCancel, PaletteDown, PaletteKeep, PaletteUp};
+use self::searches::Searches;
 use crate::aware::{self, Aware};
 use crate::components::command_bar::Facts;
+use crate::components::menus::custom;
 use crate::components::preview;
 use crate::components::tab_strip::glyph_at;
 use crate::explorer::{Explorer, NavOptions, explorer};
@@ -29,7 +32,6 @@ use crate::notices::report;
 use crate::{persistence, state, t, theme};
 use glint_model::location::Location;
 use glint_model::paths::into_text;
-use glint_model::plugins::Plugin;
 use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, Task, UniformListScrollHandle};
 use std::future::Future;
 use std::ops::Range;
@@ -53,20 +55,15 @@ pub struct Tools {
 /// Reads the [`Tools`] for a folder.
 pub type ToolsSource = Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Tools> + Send>> + Send + Sync>;
 
-/// Reads the plugins that can be used.
-pub type PluginsSource = Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Vec<Plugin>> + Send>> + Send + Sync>;
-
 /// Where the palette gets what takes work: glint-core in the app, fakes in tests.
 #[derive(Clone)]
 pub struct Sources {
     /// The editors, asked for when the palette opens.
     pub tools: ToolsSource,
-    /// The plugins, asked for then as well. Neither waits for the other.
-    pub plugins: PluginsSource,
 }
 
 impl Sources {
-    /// glint-core's openers and plugins.
+    /// glint-core's openers.
     #[must_use]
     pub fn core() -> Self {
         Sources {
@@ -78,18 +75,15 @@ impl Sources {
                     }
                 })
             }),
-            // The menus' own read notes why there are none.
-            plugins: Arc::new(|| Box::pin(async { glint_core::plugins::usable().await.unwrap_or_default() })),
         }
     }
 
-    /// Sources that find no editors and no plugins, so a test asks nothing of this PC.
+    /// Sources that find no editors, so a test asks nothing of this PC.
     #[cfg(any(test, feature = "test-support"))]
     #[must_use]
     pub fn none() -> Self {
         Sources {
             tools: Arc::new(|_| Box::pin(async { Tools::default() })),
-            plugins: Arc::new(|| Box::pin(async { Vec::new() })),
         }
     }
 }
@@ -97,7 +91,7 @@ impl Sources {
 /// One line of the list as drawn: a heading, or a result (by its place in the results).
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Row {
-    Header(&'static str),
+    Header(SharedString),
     Item(usize),
 }
 
@@ -112,19 +106,20 @@ pub struct Palette {
     input: Entity<InputState>,
     /// What the box held when the results were last made.
     query: SharedString,
+    searches: Searches,
     results: Vec<Command>,
     rows: Vec<Row>,
     /// The highlighted result.
     active: usize,
     scroll: UniformListScrollHandle,
     tools_task: Keep<Task<()>>,
-    plugins_task: Keep<Task<()>>,
+    looks_around: Keep<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl Palette {
     /// A palette over `inputs`, its box focused.
-    pub fn new(inputs: Inputs, sources: Sources, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(mut inputs: Inputs, sources: Sources, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Type a folder, a path or a command…")));
         let mut subscriptions = vec![cx.subscribe_in(&input, window, |this, _, event: &InputEvent, _, cx| {
             if matches!(event, InputEvent::Change) {
@@ -135,6 +130,14 @@ impl Palette {
             subscriptions.push(cx.observe(&aware, |this, _, cx| this.copied_changed(cx)));
             aware.update(cx, Aware::look_at_clipboard);
         }
+        // Those that are known, and what has changed about them once that is read.
+        let plugins = crate::plugins::known(cx);
+        inputs.plugins = plugins.read(cx).plugins().clone();
+        subscriptions.push(cx.observe(&plugins, |this, plugins, cx| {
+            this.inputs.plugins = plugins.read(cx).plugins().clone();
+            this.remake_commands(cx);
+            this.look_around(cx);
+        }));
         let labels: Vec<String> = state::try_settings(cx)
             .map(|settings| settings.labels.iter().map(|label| label.name.clone()).collect())
             .unwrap_or_default();
@@ -146,19 +149,20 @@ impl Palette {
             all,
             input: input.clone(),
             query: SharedString::default(),
+            searches: Searches::default(),
             results: Vec::new(),
             rows: Vec::new(),
             active: 0,
             scroll: UniformListScrollHandle::new(),
             tools_task: Keep::default(),
-            plugins_task: Keep::default(),
+            looks_around: Keep::default(),
             _subscriptions: subscriptions,
         };
         palette.remake_results();
         let tools = palette.ask_tools(cx);
         palette.tools_task.hold(tools);
-        let plugins = palette.ask_plugins(cx);
-        palette.plugins_task.hold(plugins);
+        palette.look_around(cx);
+        crate::plugins::look_again(cx);
         // The dialog layer takes the focus when it opens; the box takes it from there.
         window.defer(cx, move |window, cx| {
             input.update(cx, |input, cx| input.focus(window, cx));
@@ -182,19 +186,33 @@ impl Palette {
         })
     }
 
-    /// Reads the plugins (each time the palette opens) and adds their commands to the list.
-    fn ask_plugins(&self, cx: &mut Context<Self>) -> Task<()> {
-        let asking = (self.sources.plugins)();
-        cx.spawn(async move |this, cx| {
-            let Ok(plugins) = glint_core::host::async_runtime::spawn(asking).await else {
-                return;
-            };
-            this.update(cx, |this, cx| {
-                this.inputs.plugins = plugins;
-                this.remake_commands(cx);
+    /// Looks at what lies around the selected items and the folder shown, when a plugin's command asks for that, and adds
+    /// the commands that are for such items to the list.
+    fn look_around(&mut self, cx: &mut Context<Self>) {
+        let Inputs {
+            plugins,
+            path,
+            chosen_entries: chosen,
+            ..
+        } = &self.inputs;
+        let chosen = crate::plugins::look_around(plugins, || custom::items(chosen), cx);
+        let folder = crate::plugins::look_around(plugins, || custom::folder(path.to_path_buf()), cx);
+        let looks = chosen.zip(folder).map(|(chosen, folder)| {
+            cx.spawn(async move |this, cx| {
+                let around = Around {
+                    chosen: chosen.await,
+                    folder: folder.await,
+                };
+                this.update(cx, |this, cx| {
+                    if this.inputs.around != around {
+                        this.inputs.around = around;
+                        this.remake_commands(cx);
+                    }
+                })
+                .ok();
             })
-            .ok();
-        })
+        });
+        self.looks_around.hold(looks);
     }
 
     /// The clipboard may have been read: the copied path's command comes or goes.
@@ -206,11 +224,16 @@ impl Palette {
         }
     }
 
-    /// The inputs changed: the commands on offer, made again. The highlight stays on its command, so that one which
-    /// comes late never gets the Enter meant for another.
+    /// The inputs changed: the commands on offer, made again.
     fn remake_commands(&mut self, cx: &mut Context<Self>) {
-        let highlighted = self.results.get(self.active).map(|command| command.id.clone());
         self.all = commands::all_with(&self.inputs, &self.labels);
+        self.remake_in_place(cx);
+    }
+
+    /// Makes the results again. The highlight stays on its command, so that one which comes late never gets the Enter meant
+    /// for another.
+    fn remake_in_place(&mut self, cx: &mut Context<Self>) {
+        let highlighted = self.results.get(self.active).map(|command| command.id.clone());
         self.remake_results();
         if let Some(at) = self
             .results
@@ -235,6 +258,7 @@ impl Palette {
         }
         self.query = text;
         self.active = 0;
+        self.ask_searches(cx);
         self.remake_results();
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
         cx.notify();
@@ -242,8 +266,9 @@ impl Palette {
 
     /// Ranks again for the box's text, keeping the highlight on the same row when it still exists.
     fn remake_results(&mut self) {
-        self.results = commands::results(&self.all, &self.query);
-        self.rows = rows_for(&self.results, self.query.trim().is_empty());
+        let results = commands::results(&self.all, &self.query);
+        let rows = rows_for(&results, self.query.trim().is_empty());
+        (self.results, self.rows) = self.searches.beside(results, rows);
         self.active = self.active.min(self.results.len().saturating_sub(1));
     }
 
@@ -264,11 +289,18 @@ impl Palette {
         cx.notify();
     }
 
-    /// Closes the palette, then does what result `ix` says.
+    /// Closes the palette, then does what result `ix` says. The keyword of a search that runs only goes into the box.
     fn choose(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(command) = self.results.get(ix).cloned() else {
             return;
         };
+        if let Run::Keyword { plugin, keyword, .. } = &command.run
+            && crate::plugins::known(cx).read(cx).runs(plugin)
+        {
+            let typed = format!("{keyword} ");
+            self.input.update(cx, |input, cx| input.set_value(typed, window, cx));
+            return self.typed(cx);
+        }
         window.close_dialog(cx);
         carry_out(command.run, window, cx);
     }
@@ -285,7 +317,7 @@ impl Palette {
                 .text_size(theme::size::XS)
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(t.muted_foreground)
-                .child(crate::i18n::translate(text))
+                .child(isolate(text.clone()))
                 .into_any_element(),
             Row::Item(item) => self.item(*item, t, cx),
         }
@@ -298,7 +330,7 @@ impl Palette {
         };
         let active = item == self.active;
         // A match in the label is highlighted; a folder's path, where the letters must be close together.
-        let typed = self.query.clone();
+        let typed = command.found_for.as_ref().unwrap_or(&self.query).clone();
         // A place has the picture it has in the sidebar, and a command its sign.
         let picture = match &command.run {
             Run::Navigate(place) => {
@@ -451,9 +483,9 @@ fn rows_for(results: &[Command], empty: bool) -> Vec<Row> {
         let new_kind = i == 0 || results[i - 1].kind != command.kind;
         if empty && new_kind {
             rows.push(Row::Header(if command.kind == Kind::Folder {
-                glint_model::english!("Go to")
+                t!("Go to")
             } else {
-                glint_model::english!("Commands")
+                t!("Commands")
             }));
         }
         rows.push(Row::Item(i));
@@ -472,18 +504,22 @@ impl Palette {
             (row * glint_model::num::nearest_f32(rows.min(MOST_ROWS))).min(cap)
         };
         if self.results.is_empty() {
-            let typed = self.query.trim().to_string();
+            let said = if self.searches.are_asked() {
+                t!("Searching…")
+            } else {
+                t!("Nothing matches “{query}”", query = self.query.trim())
+            };
             return div()
                 .id("palette-empty")
                 .role(Role::Status)
-                .aria_label(t!("Nothing matches “{query}”", query = typed.clone()))
+                .aria_label(said.clone())
                 .test_support()
                 .px(space(3.))
                 .py(space(6.))
                 .text_center()
                 .text_size(theme::size::SM)
                 .text_color(t.muted_foreground)
-                .child(t!("Nothing matches “{query}”", query = typed))
+                .child(said)
                 .into_any_element();
         }
         uniform_list(
@@ -621,6 +657,19 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
                 commands::WorkspaceDo::Rename(id) => ws::ask_rename(window, cx, id),
                 commands::WorkspaceDo::Delete(id) => ws::ask_delete(window, cx, id),
             }
+        }),
+        Run::Open(path) => {
+            explorer(cx).update(cx, |e, cx| e.open_file(&path, None, cx).detach());
+        }
+        Run::Function {
+            plugin,
+            title,
+            function,
+        } => window.defer(cx, move |window, cx| {
+            crate::dialogs::plugin::lead(*plugin, title, &*function, window, cx);
+        }),
+        Run::Keyword { plugin, title, .. } => window.defer(cx, move |window, cx| {
+            crate::dialogs::plugin::allow(plugin, title, window, cx);
         }),
         // The files are rewritten in their place, and Undo is offered in a notification over the window.
         Run::ToUtf8(paths) => window.defer(cx, move |window, cx| {

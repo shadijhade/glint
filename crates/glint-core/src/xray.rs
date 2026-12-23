@@ -224,6 +224,23 @@ fn read_mark(path: &Path) -> io::Result<Option<String>> {
     }
 }
 
+/// Marks the file at `path` as one from the internet, so that Windows asks before it runs. Where files have no streams,
+/// they have no marks either.
+///
+/// # Errors
+///
+/// When Windows can't write the mark.
+pub(crate) fn mark_downloaded(path: &Path) -> io::Result<()> {
+    let marked = fs::write(
+        stream_path(path, MARK),
+        format!("[ZoneTransfer]\r\nZoneId={INTERNET}\r\n"),
+    );
+    match marked {
+        Err(_) if keeps_streams(path).is_ok_and(|keeps| !keeps) => Ok(()),
+        marked => marked,
+    }
+}
+
 fn parse_zone_identifier(text: &str) -> Option<ZoneIdentifier> {
     let mut zone_id = None;
     let mut host_url = None;

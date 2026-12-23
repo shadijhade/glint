@@ -27,8 +27,8 @@ pub async fn diagnostics(app: crate::host::AppHandle) -> Result<String, JoinErro
         };
         let mut out = format!("Glint {version} ({kind})\n");
         let _ = writeln!(out, "{}", glint_index::windows_version());
-        for tool in tools::TOOLS {
-            let found = proc::locate(tool.exe);
+        for tool in tools::TOOLS.iter().chain([&tools::ENGINE]) {
+            let found = tool.located();
             let version = found
                 .as_ref()
                 .and_then(|(path, _)| tools::version_of(path))

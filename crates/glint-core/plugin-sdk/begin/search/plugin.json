@@ -1,0 +1,12 @@
+{
+  "$schema": "./.glint/plugin.schema.json",
+  "name": "My Plugin",
+  "version": "1.0.0",
+  "description": "Says a color in other ways, in Ctrl+K",
+  "author": "",
+  "license": "MIT",
+  "glint": "1.0",
+  "categories": ["developer"],
+  "main": "main.ts",
+  "search": [{ "label": "Colors", "call": "color", "keyword": "color" }]
+}

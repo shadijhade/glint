@@ -1,0 +1,16 @@
+{
+  "$schema": "./.glint/plugin.schema.json",
+  "name": "My Plugin",
+  "version": "1.0.0",
+  "description": "Counts the lines and words of text files",
+  "author": "",
+  "license": "MIT",
+  "glint": "1.0",
+  "categories": ["documents"],
+  "main": "main.ts",
+  "commands": [{ "label": "Count words", "call": "count", "types": ["txt", "md", "csv", "log"], "icon": "whole-word" }],
+  "may": [
+    { "read": "chosen", "why": "To count the words in the files" },
+    { "write": "beside", "why": "To save the numbers next to them" }
+  ]
+}

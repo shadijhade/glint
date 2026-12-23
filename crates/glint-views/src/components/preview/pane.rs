@@ -27,6 +27,7 @@ use super::quick_look;
 use super::states::{Middle, middle};
 use crate::components::file_grid::thumbnail::{self, Thumbnails, Want};
 use crate::components::menus::OpenMenu;
+use crate::components::plugin_pages;
 use crate::components::seen_listing::SeenListing;
 use crate::components::slim;
 use crate::explorer::{self, Explorer, ExplorerEvent, Rows, Selection};
@@ -35,6 +36,7 @@ use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::format::format_size;
+use glint_model::location::Location;
 use glint_model::paths::{THIS_PC, base_name, is_gallery, is_recent, is_recycle_bin};
 use glint_model::store::PreviewPlace;
 use gpui_kit::{ScrollHandle, Subscription, Task};
@@ -415,6 +417,18 @@ fn special_folder(summary: &Summary, t: &theme::Tokens, cx: &App) -> Option<AnyE
                 .into_any_element(),
         );
     }
+    if let Some(place) = Location::parse(&summary.path).plugin_place() {
+        let explorer = explorer::try_explorer(cx)?.read(cx);
+        let name = SharedString::from(explorer.tab_name(&Location::parse(&summary.path)));
+        let about = plugin_pages::about(explorer, place).unwrap_or_default();
+        return Some(
+            folder_card("preview-page", name.clone(), cx)
+                .child(muted_icon(plugin_pages::icon_at(explorer, place)))
+                .child(folder_name(t, name))
+                .child(folder_line(about.to_string()))
+                .into_any_element(),
+        );
+    }
     if is_recent(&summary.path) {
         return Some(
             folder_card("preview-recent", t!("Recent"), cx)
@@ -487,8 +501,8 @@ fn folder_hint(t: &theme::Tokens, text: SharedString) -> Div {
         .child(text)
 }
 
-/// Whether the pane is on screen: the setting is on, and the tab is a folder (This PC has nothing to preview,
-/// unless it shows a search). At the foot of the sidebar it stays for This PC too, so that the places over it don't
+/// Whether the pane is on screen: the setting is on, and the tab is a folder (This PC and a plugin's page have nothing to
+/// preview, unless the tab shows a search). At the foot of the sidebar it stays for This PC too, so that the places over it don't
 /// move as folders are opened.
 pub fn should_show(cx: &App) -> bool {
     if !state::settings(cx).preview.show_preview_pane {
@@ -497,12 +511,8 @@ pub fn should_show(cx: &App) -> bool {
     if is_in_sidebar(cx) {
         return true;
     }
-    explorer::try_explorer(cx).is_none_or(|explorer| {
-        explorer
-            .read(cx)
-            .active_tab()
-            .is_none_or(|tab| !tab.is_this_pc() || tab.find.is_some())
-    })
+    explorer::try_explorer(cx)
+        .is_none_or(|explorer| explorer.read(cx).active_tab().is_none_or(|tab| !tab.shows_a_page()))
 }
 
 /// Whether the pane's place is the foot of the sidebar.

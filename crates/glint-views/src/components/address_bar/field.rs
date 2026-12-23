@@ -8,6 +8,7 @@ use super::{ListCancel, ListComplete, ListDown, ListUp};
 use crate::actions::GoToCopied;
 use crate::components::file_list::pointer::start_drag;
 use crate::components::peek_card::{self, PeekHost};
+use crate::components::plugin_pages::about;
 use crate::explorer::{Explorer, NavOptions, TabId};
 use crate::kit::parts::{Part, probe};
 use crate::kit::prelude::*;
@@ -704,6 +705,8 @@ impl AddressBar {
             t!("An archive, opened like a folder (read-only)")
         } else if crumb.location.is_recycle_bin() {
             t!("What you deleted, to restore or delete for good")
+        } else if let Some(place) = crumb.location.plugin_place() {
+            about(self.explorer.read(cx), place).unwrap_or_default()
         } else {
             // The tooltip shows the path as text.
             crumb.location.text().into_owned().into()

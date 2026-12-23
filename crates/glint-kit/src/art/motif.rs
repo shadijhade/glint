@@ -15,24 +15,31 @@ use std::sync::{LazyLock, OnceLock};
 /// The sign called `name` in Lucide's set. `None` where there is none.
 #[must_use]
 pub fn sign_named(name: &str) -> Option<IconName> {
-    static SIGNS: LazyLock<HashMap<SharedString, IconName>> = LazyLock::new(|| {
-        let named = |icon: &IconName| {
-            let path = icon.path();
-            let name = path.strip_prefix("icons/")?.strip_suffix(".svg")?;
-            Some((SharedString::from(name.to_owned()), *icon))
-        };
-        IconName::ALL.iter().filter_map(named).collect()
-    });
+    static SIGNS: LazyLock<HashMap<SharedString, IconName>> = LazyLock::new(|| signs().collect());
     SIGNS.get(name).copied()
+}
+
+/// What `sign` is called in Lucide's set.
+#[must_use]
+pub fn name_of_sign(sign: IconName) -> SharedString {
+    let path = sign.path();
+    let name = path.strip_prefix("icons/").unwrap_or(&path);
+    name.strip_suffix(".svg").unwrap_or(name).to_owned().into()
 }
 
 /// The names of all signs, in the order of the alphabet.
 pub fn signs() -> impl Iterator<Item = (SharedString, IconName)> {
-    IconName::ALL.iter().filter_map(|icon| {
-        let path = icon.path();
-        let name = path.strip_prefix("icons/")?.strip_suffix(".svg")?;
-        Some((SharedString::from(name.to_owned()), *icon))
-    })
+    IconName::ALL.iter().map(|icon| (name_of_sign(*icon), *icon))
+}
+
+/// The signs whose names have what somebody `typed`, at most `most` of them. Those that begin with it come first.
+#[must_use]
+pub fn signs_like(typed: &str, most: usize) -> Vec<(SharedString, IconName)> {
+    let typed = typed.trim().to_lowercase().replace(' ', "-");
+    let mut found: Vec<_> = signs().filter(|(name, _)| name.contains(&typed)).collect();
+    found.sort_by_key(|(name, _)| (!name.starts_with(&typed), name.len()));
+    found.truncate(most);
+    found
 }
 
 /// The drawing called `name` of those that come with Glint to be stuck on a window. Each is read when it is first asked for.

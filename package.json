@@ -16,6 +16,7 @@
     "test:store": "node scripts/lib/store-submission.test.mjs",
     "test:i18n": "node scripts/lib/i18n.test.mjs",
     "test:bench": "node scripts/lib/bench-report.test.mjs",
+    "test:plugins": "node --test --test-timeout=60000 \"crates/glint-core/plugin-sdk/test/*.test.js\"",
     "site": "npm --prefix site run dev",
     "bench": "node scripts/bench.mjs"
   }

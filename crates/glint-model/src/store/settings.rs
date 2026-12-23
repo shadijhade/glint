@@ -10,9 +10,11 @@ use crate::grid::TileSize;
 use crate::groups::GroupBy;
 use crate::marks::{Label, default_labels};
 use crate::path_json;
+use crate::plugins::OfPlugin;
 use crate::style::{Style, ThemeFile};
 use crate::wallpaper::WallpaperSettings;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 /// The interface's theme.
@@ -168,6 +170,9 @@ pub enum Column {
     Tags,
     /// The first line of the item's comment.
     Comment,
+    /// What a plugin says of the item.
+    #[serde(untagged)]
+    Plugin(OfPlugin),
 }
 
 /// Widths dragged in the list's header, in pixels; unset: the default (`Partial<Record<Column, number>>`).
@@ -206,6 +211,9 @@ pub struct ColumnWidths {
     /// The comment column's width.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub comment: Option<f64>,
+    /// The widths of the columns of plugins, by the text that names each ([`OfPlugin::text`]).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub plugins: BTreeMap<String, f64>,
 }
 
 /// Glint's settings. They are saved flat, in the order of the `lenient_deserialize!` list below, whichever group a
@@ -872,6 +880,7 @@ lenient_deserialize!(ColumnWidths {
     "label" => label,
     "tags" => tags,
     "comment" => comment,
+    "plugins" => plugins,
 });
 lenient_deserialize!(CleanupSettings {
     "lastKind" => last_kind,

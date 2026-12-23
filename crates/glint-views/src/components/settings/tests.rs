@@ -18,9 +18,9 @@ use crate::state;
 #[cfg(test)]
 pub(super) use crate::testing::type_into;
 use crate::testing::{self, Host};
-use glint_core::host::{self, async_runtime::JoinError};
+use glint_core::host::async_runtime::JoinError;
 use glint_core::index::{VolumeSource, VolumeState};
-use glint_core::{openers, plugins, verbs};
+use glint_core::{openers, verbs};
 use glint_model::store::{AppState, Backdrop};
 #[cfg(test)]
 use glint_model::store::{Theme, ThemeMemory};
@@ -32,7 +32,6 @@ use gpui_kit::test::ElementSnapshot;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{App, AppContext as _, Entity, Global, SharedString, TestAppContext, VisualTestContext, px};
 use std::collections::VecDeque;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 #[cfg(test)]
 use std::time::Duration;
@@ -83,10 +82,6 @@ pub struct Fake {
     pub holds_whole_themes: Mutex<Option<async_channel::Receiver<()>>>,
     /// How turning instant search off fails next.
     pub fail_disable: Mutex<Option<CallError>>,
-    /// What is in the plugins' folder.
-    pub plugins: Mutex<Vec<plugins::Found>>,
-    /// Where the plugins' folder is, unless it can't be made.
-    pub plugins_folder: Mutex<Option<PathBuf>>,
 }
 
 impl Fake {
@@ -117,8 +112,6 @@ impl Fake {
             hides_whole_themes: Mutex::new(false),
             holds_whole_themes: Mutex::new(None),
             fail_disable: Mutex::new(None),
-            plugins: Mutex::new(Vec::new()),
-            plugins_folder: Mutex::new(None),
         }
     }
 
@@ -291,16 +284,6 @@ impl Backend for Fake {
 
     fn diagnostics(&self) -> Fut<String, JoinError> {
         ready(Ok("Glint 0.10.0\nrg 14".into()))
-    }
-
-    fn plugins(&self) -> Fut<Vec<plugins::Found>, plugins::Error> {
-        ready(Ok(lock(&self.plugins).clone()))
-    }
-
-    fn plugins_folder(&self) -> Fut<PathBuf, plugins::Error> {
-        self.said("plugins_folder");
-        let folder = lock(&self.plugins_folder).clone();
-        ready(folder.ok_or_else(|| host::Error::Unset("APPDATA").into()))
     }
 
     fn pick_folder(

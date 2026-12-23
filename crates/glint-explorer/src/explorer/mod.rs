@@ -69,6 +69,7 @@
 //! | `tiles.rs` | the size of the grid's tiles, a tab's own or Settings' |
 //! | `select.rs` | selection |
 //! | `open.rs` | opening files and entries, go to, Get access |
+//! | `pages.rs` | the pages that plugins add, and what they are called |
 //! | `start.rs` | start-up, session, watches, hints |
 //! | `requested.rs` | folders a later launch hands over |
 //! | `archive_types.rs` | archives' types: [`CompressFormat`], [`Staged`], [`Doing`], [`ArchiveNotice`]… |
@@ -121,6 +122,8 @@ mod open;
 mod ops;
 mod ops_state;
 mod ops_types;
+mod pages;
+mod plan;
 mod queue;
 mod recycle;
 mod rename;
@@ -176,6 +179,8 @@ mod mosaic_tests;
 #[cfg(test)]
 mod ops_tests;
 #[cfg(test)]
+mod pages_tests;
+#[cfg(test)]
 mod sets_tests;
 #[cfg(test)]
 mod sizes_tests;
@@ -208,7 +213,8 @@ pub use nav::same_item;
 pub use open::{OPENED_UNASKED, is_disk_image};
 pub use ops::{droppable, is_bin};
 pub use ops_types::*;
-pub use rows::{HitLine, Line, RowFileMarks, RowFileMedia, Rows};
+pub use plan::{Plan, PlanDone};
+pub use rows::{HitLine, Line, RowCells, RowFileMarks, RowFileMedia, Rows};
 pub use rows::{RowSpec, build_rows};
 pub use sets::TabSet;
 pub use source::{Fut, Source};

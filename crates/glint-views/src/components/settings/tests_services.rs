@@ -1,17 +1,19 @@
 //! Tests of the sections that talk to the PC through the backend: instant search, tools and File Explorer's
 //! switches.
 
-use super::backend::{IndexState, Volume};
+use super::backend::{IndexState, Origin, Volume};
 use super::instant::{describe_volume, state_hint};
 use super::tests::*;
 use super::*;
 use crate::components::status_bar::index::{self, Index, IndexError, IndexModel};
 use crate::core_bridge::CallError;
-use crate::testing;
+use crate::{plugins, testing};
 use glint_core::index::VolumeState;
+use glint_core::tools::ENGINE;
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt as _;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 #[gpui_kit::test]
 fn instant_search_turns_on_says_so_and_turns_off(cx: &mut TestAppContext) {
@@ -207,6 +209,29 @@ fn a_tool_installs_from_its_row_and_is_ready_after(cx: &mut TestAppContext) {
     settle(&mut visual, |cx| {
         label_of(cx, "settings-button-tool-jaq-install").is_none()
     });
+}
+
+/// The plugins hear of it when what runs them goes, and when it comes.
+#[gpui_kit::test]
+fn what_runs_plugins_goes_and_comes_in_its_row(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    lock(&fake.tools).push(tool(ENGINE.id, ENGINE.name, Some(Origin::Downloaded)));
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    let count = r#"{"main": "main.js", "commands": [{"label": "Count", "call": "count"}]}"#;
+    let there = plugins::fake::fake(&[("count", count)]);
+    visual.update(|_, cx| there.install(cx));
+    let lacks_engine =
+        |visual: &mut VisualTestContext| visual.update(|_, cx| plugins::known(cx).read(cx).lacks_engine());
+    go_to(&mut visual, "tools");
+    assert!(!lacks_engine(&mut visual));
+    there.has_engine.store(false, Ordering::Relaxed);
+    let tools = visual.update(|_, cx| view.read(cx).tools.clone());
+    visual.update(|window, cx| tools.update(cx, |tools, cx| tools.remove(ENGINE.id.into(), window, cx)));
+    settle(&mut visual, lacks_engine);
+    there.has_engine.store(true, Ordering::Relaxed);
+    visual.update(|window, cx| tools.update(cx, |tools, cx| tools.install(ENGINE.id.into(), window, cx)));
+    settle(&mut visual, |visual| !lacks_engine(visual));
 }
 
 #[gpui_kit::test]

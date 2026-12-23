@@ -12,7 +12,7 @@ use glint_model::custom::{Menu, Target};
 use glint_model::entries::{FileEntry, is_archive_file, is_archived};
 use glint_model::file_types::PreviewKind;
 use glint_model::paths::into_text;
-use glint_model::plugins::PluginCommand;
+use glint_model::plugins::{Plugin, PluginCommand, Search};
 use std::cell::LazyCell;
 use std::sync::Arc;
 
@@ -333,8 +333,9 @@ pub(super) fn custom_commands(inputs: &Inputs, place: &Place) -> Vec<Command> {
             custom::event(command, targets),
         ))
     });
-    let in_chosen = on_chosen.map(|menu| plugins::in_menu_of(menu, chosen));
-    let in_folder = on_folder.map(|_| plugins::in_folder_menu());
+    let around = &inputs.around;
+    let in_chosen = on_chosen.map(|menu| plugins::in_menu_of(menu, chosen, &around.chosen));
+    let in_folder = on_folder.map(|_| plugins::in_folder_menu(&around.folder));
     let of_plugins = inputs.plugins.iter().flat_map(|plugin| {
         let listed = |command: &PluginCommand| {
             let is_for_chosen = in_chosen.as_ref().is_some_and(|is_in| is_in(command));
@@ -343,16 +344,41 @@ pub(super) fn custom_commands(inputs: &Inputs, place: &Place) -> Vec<Command> {
             let label = &command.command.label;
             let mut row = menu(
                 &format!("plugin:{}:{label}", plugin.id),
-                label.clone(),
-                custom::icon_of(&command.command).icon,
+                plugins::title_of(plugin, command),
+                plugins::icon_of(command),
                 plugins::event(plugin, command, targets),
             );
-            row.detail = Some(plugin.name.clone().into());
+            row.detail = Some(plugin.title().to_owned().into());
             Some(row)
         };
         plugin.commands.iter().filter_map(listed).collect::<Vec<_>>()
     });
     added.chain(of_plugins).collect()
+}
+
+/// The searches of plugins that a keyword begins, for who doesn't know it.
+pub(super) fn keywords(plugins: &[Plugin]) -> Vec<Command> {
+    let of_one = |plugin: &Plugin| {
+        let line = |search: &Search| {
+            let keyword = search.keyword.clone()?;
+            let mut line = Command::new(
+                format!("plugin:{}:search:{}", plugin.id, search.label),
+                plugin.say(&search.label).to_owned(),
+                IconName::Search,
+                Kind::Action,
+                Run::Keyword {
+                    plugin: plugin.id.clone(),
+                    title: plugin.title().to_owned().into(),
+                    keyword: keyword.clone(),
+                },
+            );
+            line.shortcut = Some(keyword.into());
+            line.detail = Some(plugin.title().to_owned().into());
+            Some(line)
+        };
+        plugin.searches.iter().filter_map(line).collect::<Vec<_>>()
+    };
+    plugins.iter().flat_map(of_one).collect()
 }
 
 /// X-Ray, comparing, the folder's history and cleaning up.

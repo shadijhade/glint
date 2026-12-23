@@ -9,6 +9,7 @@
 
 use crate::location::Location;
 use crate::paths::{KnownId, is_network_path};
+use crate::plugins::OfPlugin;
 use std::collections::BTreeSet;
 
 /// A section of the sidebar.
@@ -30,16 +31,19 @@ pub enum SidebarSection {
     Tags,
     /// The saved searches.
     Searches,
+    /// The pages that plugins add.
+    Plugins,
 }
 
 impl SidebarSection {
     /// Every section, in the order they come in: where you go first, then what finds things.
-    pub const ALL: [SidebarSection; 8] = [
+    pub const ALL: [SidebarSection; 9] = [
         SidebarSection::QuickAccess,
         SidebarSection::Pinned,
         SidebarSection::ThisPc,
         SidebarSection::Network,
         SidebarSection::Linux,
+        SidebarSection::Plugins,
         SidebarSection::Labels,
         SidebarSection::Tags,
         SidebarSection::Searches,
@@ -57,6 +61,7 @@ impl SidebarSection {
             SidebarSection::Labels => "labels",
             SidebarSection::Tags => "tags",
             SidebarSection::Searches => "searches",
+            SidebarSection::Plugins => "plugins",
         }
     }
 
@@ -72,6 +77,7 @@ impl SidebarSection {
             SidebarSection::Labels => crate::english!("Labels"),
             SidebarSection::Tags => crate::english!("Tags"),
             SidebarSection::Searches => crate::english!("Searches"),
+            SidebarSection::Plugins => crate::english!("Plugins"),
         }
     }
 
@@ -154,6 +160,8 @@ pub enum SidebarPart {
     RecycleBin,
     /// A drive or a Linux system, by its root: `E:\`, `\\wsl.localhost\Ubuntu`. A cloud drive, by its folder.
     Drive(String),
+    /// A plugin's page.
+    Plugin(OfPlugin),
     /// A section, with all that is in it.
     Section(SidebarSection),
 }
@@ -174,6 +182,7 @@ impl SidebarPart {
             SidebarPart::Known(KnownId::Videos) => "videos",
             SidebarPart::RecycleBin => "recycleBin",
             SidebarPart::Drive(root) => root,
+            SidebarPart::Plugin(place) => place.text(),
             SidebarPart::Section(section) => section.code(),
         }
     }
@@ -213,6 +222,7 @@ mod tests {
             .chain(known.map(SidebarPart::Known))
             .chain(SidebarSection::ALL.map(SidebarPart::Section))
             .chain(["E:\\", "\\\\wsl.localhost\\Ubuntu"].map(|root| SidebarPart::Drive(root.into())))
+            .chain(OfPlugin::new("git", "Plugins").map(SidebarPart::Plugin))
             .collect();
         let codes: std::collections::HashSet<&str> = parts.iter().map(SidebarPart::code).collect();
         assert_eq!(codes.len(), parts.len());
@@ -230,15 +240,35 @@ mod tests {
 
     #[test]
     fn a_section_takes_the_place_of_another_and_the_order_they_come_in_is_not_kept() {
-        use SidebarSection::{Labels, Linux, Network, Pinned, QuickAccess, Searches, Tags, ThisPc};
+        use SidebarSection::{Labels, Linux, Network, Pinned, Plugins, QuickAccess, Searches, Tags, ThisPc};
         let mut saved = Vec::new();
         assert_eq!(SidebarSection::in_order(&saved), SidebarSection::ALL);
         // From above it goes below the one whose place it takes, and from below above it.
         QuickAccess.take_place_of(ThisPc, &mut saved);
-        let order = [Pinned, ThisPc, QuickAccess, Network, Linux, Labels, Tags, Searches];
+        let order = [
+            Pinned,
+            ThisPc,
+            QuickAccess,
+            Network,
+            Linux,
+            Plugins,
+            Labels,
+            Tags,
+            Searches,
+        ];
         assert_eq!(SidebarSection::in_order(&saved), order);
         Searches.take_place_of(Pinned, &mut saved);
-        let order = [Searches, Pinned, ThisPc, QuickAccess, Network, Linux, Labels, Tags];
+        let order = [
+            Searches,
+            Pinned,
+            ThisPc,
+            QuickAccess,
+            Network,
+            Linux,
+            Plugins,
+            Labels,
+            Tags,
+        ];
         assert_eq!(SidebarSection::in_order(&saved), order);
         Searches.take_place_of(Searches, &mut saved);
         assert_eq!(SidebarSection::in_order(&saved), order);
@@ -250,14 +280,34 @@ mod tests {
 
     #[test]
     fn a_section_the_kept_order_lacks_stands_after_the_one_it_comes_after_and_an_unknown_one_keeps_its_place() {
-        use SidebarSection::{Labels, Linux, Network, Pinned, QuickAccess, Searches, Tags, ThisPc};
+        use SidebarSection::{Labels, Linux, Network, Pinned, Plugins, QuickAccess, Searches, Tags, ThisPc};
         let mut saved = ["tags", "from a newer Glint", "thisPc", "pinned", "tags"]
             .map(String::from)
             .to_vec();
-        let order = [QuickAccess, Tags, Searches, ThisPc, Network, Linux, Labels, Pinned];
+        let order = [
+            QuickAccess,
+            Tags,
+            Searches,
+            ThisPc,
+            Network,
+            Linux,
+            Plugins,
+            Labels,
+            Pinned,
+        ];
         assert_eq!(SidebarSection::in_order(&saved), order);
         Pinned.take_place_of(QuickAccess, &mut saved);
-        let order = [Pinned, QuickAccess, Tags, Searches, ThisPc, Network, Linux, Labels];
+        let order = [
+            Pinned,
+            QuickAccess,
+            Tags,
+            Searches,
+            ThisPc,
+            Network,
+            Linux,
+            Plugins,
+            Labels,
+        ];
         assert_eq!(SidebarSection::in_order(&saved), order);
         let at = |code: &str| saved.iter().position(|kept| kept == code);
         assert!(at("searches") < at("from a newer Glint") && at("from a newer Glint") < at("thisPc"));

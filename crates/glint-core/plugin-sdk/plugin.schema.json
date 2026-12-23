@@ -1,0 +1,321 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "A plugin for Glint",
+  "description": "plugin.json, which says what a plugin is, what it adds to Glint, and what its code may do.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "version", "description", "author", "license", "categories", "main"],
+  "anyOf": [
+    { "required": ["commands"] },
+    { "required": ["previews"] },
+    { "required": ["columns"] },
+    { "required": ["marks"] },
+    { "required": ["search"] },
+    { "required": ["places"] }
+  ],
+  "properties": {
+    "$schema": { "type": "string" },
+    "glint": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+(\\.\\d+)?$",
+      "description": "The least version of Glint that the plugin needs, such as \"1.0\"."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "What the plugin is called, in the marketplace and in the menus."
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$",
+      "description": "Three numbers. Whoever has the plugin gets a new version once this is higher. CHANGELOG.md says what is new in it."
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "What the plugin is for, in a line. README.md has the rest."
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "Who made it: your name, or the one you go by on GitHub."
+    },
+    "license": {
+      "description": "The license of the code, by its SPDX id. MIT lets anybody use it who names you.",
+      "enum": [
+        "0BSD",
+        "AGPL-3.0-only",
+        "AGPL-3.0-or-later",
+        "Apache-2.0",
+        "BSD-2-Clause",
+        "BSD-3-Clause",
+        "GPL-2.0-only",
+        "GPL-2.0-or-later",
+        "GPL-3.0-only",
+        "GPL-3.0-or-later",
+        "ISC",
+        "LGPL-2.1-only",
+        "LGPL-2.1-or-later",
+        "LGPL-3.0-only",
+        "LGPL-3.0-or-later",
+        "MIT",
+        "MIT-0",
+        "MPL-2.0",
+        "Unlicense",
+        "Zlib"
+      ]
+    },
+    "categories": {
+      "type": "array",
+      "description": "What the plugin is about.",
+      "minItems": 1,
+      "maxItems": 3,
+      "uniqueItems": true,
+      "items": { "enum": ["pictures", "documents", "media", "developer", "places", "order"] }
+    },
+    "main": {
+      "type": "string",
+      "pattern": "\\.(ts|js|mjs)$",
+      "description": "The file that the plugin's code begins in, such as \"main.ts\"."
+    },
+    "commands": {
+      "type": "array",
+      "description": "What the plugin adds to the right-click menus and to the command palette.",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": { "$ref": "#/$defs/command" }
+    },
+    "previews": {
+      "type": "array",
+      "description": "Views of files that the plugin adds to the preview, beside Glint's own.",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "types", "call"],
+        "properties": {
+          "label": { "$ref": "#/$defs/label", "description": "What the view is called, such as \"Table\"." },
+          "types": { "$ref": "#/$defs/types", "description": "What the names of the files end in that it is for, in small letters and without the dot." },
+          "call": { "$ref": "#/$defs/call", "description": "The function in the code that makes the view: one of `previews`." }
+        }
+      }
+    },
+    "columns": {
+      "type": "array",
+      "description": "Columns that the plugin adds to the lists of files.",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "call"],
+        "properties": {
+          "label": { "$ref": "#/$defs/label", "description": "What stands above it." },
+          "kind": {
+            "enum": ["text", "number", "size", "date", "duration", "yesno"],
+            "default": "text",
+            "description": "What its values are. Glint writes and sorts them by it."
+          },
+          "types": { "$ref": "#/$defs/types", "description": "What the names of the files end in that have a value in it. Without this, all of them." },
+          "call": { "$ref": "#/$defs/call", "description": "The function in the code that has the value of a file: one of `columns`." }
+        }
+      }
+    },
+    "marks": {
+      "type": "array",
+      "description": "Marks beside the names of files, such as whether Git knows them.",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["call"],
+        "properties": {
+          "call": { "$ref": "#/$defs/call", "description": "The function in the code that has the marks of a folder: one of `marks`." }
+        }
+      }
+    },
+    "search": {
+      "type": "array",
+      "description": "What the plugin finds for a text in Ctrl+K.",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "call"],
+        "properties": {
+          "label": { "$ref": "#/$defs/label", "description": "What it is that the plugin finds, as a heading for it: \"Projects\"." },
+          "keyword": {
+            "type": "string",
+            "pattern": "^[a-z0-9]{1,20}$",
+            "description": "The word to begin the text with. Without it, the plugin is asked for every text. One that reaches servers needs it."
+          },
+          "call": { "$ref": "#/$defs/call", "description": "The function in the code that finds it: one of `search`." }
+        }
+      }
+    },
+    "places": {
+      "type": "array",
+      "description": "Pages of the plugin's own, which the sidebar opens.",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "call"],
+        "properties": {
+          "label": { "$ref": "#/$defs/label", "description": "What it is called in the sidebar." },
+          "icon": { "$ref": "#/$defs/icon" },
+          "call": { "$ref": "#/$defs/call", "description": "The function in the code that makes its page: one of `places`." }
+        }
+      }
+    },
+    "may": {
+      "type": "array",
+      "description": "What the plugin's code may do. Whatever isn't here fails. People read this before they install the plugin, so ask for little.",
+      "maxItems": 20,
+      "items": { "$ref": "#/$defs/right" }
+    },
+    "words": {
+      "type": "object",
+      "description": "The texts of this file in other languages: { \"de\": { \"Merge\": \"Zusammenfügen\" } }.",
+      "propertyNames": { "enum": ["ar", "de", "en", "es", "he", "pl", "pt", "pt-BR", "ru", "tr", "zh-CN"] },
+      "additionalProperties": { "type": "object", "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 200 } }
+    }
+  },
+  "$defs": {
+    "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "call": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "maxLength": 80 },
+    "types": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^[^\\s.*?/\\\\:|<>\",;A-Z]+$" } },
+    "icon": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "The name of a sign at https://lucide.dev/icons, such as \"file-stack\"."
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "call"],
+      "properties": {
+        "label": { "$ref": "#/$defs/label", "description": "What the command is called in the menu." },
+        "call": {
+          "$ref": "#/$defs/call",
+          "description": "The function in the code that does it: one of `commands` in `export default plugin({ commands: { … } })`."
+        },
+        "types": {
+          "$ref": "#/$defs/types",
+          "description": "What the names of the files end in that it is for, in small letters and without the dot. Without this, it is for all."
+        },
+        "scope": {
+          "enum": ["items", "folders", "both"],
+          "description": "Which menus have it: that of files and folders, that of the empty space in a folder, or both. It is \"both\" without this, and \"items\" for a command with `types`."
+        },
+        "kinds": {
+          "enum": ["any", "files", "folders"],
+          "description": "Whether it is for files, for folders, or for any. It is \"any\" without this, and \"files\" for a command with `types`. With both, \"any\" is for these files and for folders."
+        },
+        "within": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": { "type": "string", "pattern": "^[^:*?\"<>|\\\\/]*[^:*?\"<>|\\\\/. ]$" },
+          "description": "Files and folders of which one has to lie beside the chosen items, or in a folder above them: [\".git\"] is for what is in a repository. What lies in a chosen folder counts too."
+        },
+        "atLeast": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "How many items it needs. It is 1 without this." },
+        "atMost": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "How many items it is for at most. Without this, it is for any number." },
+        "icon": { "$ref": "#/$defs/icon" }
+      }
+    },
+    "why": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "What the plugin needs that for. People read it before they install the plugin."
+    },
+    "right": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["read", "why"],
+          "properties": {
+            "read": {
+              "description": "\"chosen\": the files and folders that a command is chosen for, with all in them. \"beside\": the files next to those, and in the folders there. \"shown\": what is in the folders that are opened. \"picked\": the folders that the person picks for the plugin. Or a list of places, such as \"%APPDATA%/Code/storage.json\".",
+              "oneOf": [
+                { "enum": ["chosen", "beside", "shown", "picked"] },
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 20,
+                  "items": { "type": "string", "pattern": "^%(APPDATA|LOCALAPPDATA|USERPROFILE|PROGRAMDATA|PROGRAMFILES)%/." }
+                }
+              ]
+            },
+            "why": { "$ref": "#/$defs/why" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["write", "why"],
+          "properties": {
+            "write": {
+              "enum": ["beside", "chosen", "picked"],
+              "description": "\"beside\": new files next to those that a command is chosen for. \"chosen\": those files themselves, too. \"picked\": the folders that the person picks for the plugin."
+            },
+            "why": { "$ref": "#/$defs/why" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["plan", "why"],
+          "properties": {
+            "plan": { "const": true, "description": "Suggest what to move, copy, rename or recycle. Glint shows each step, asks, and does it." },
+            "why": { "$ref": "#/$defs/why" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reach", "why"],
+          "properties": {
+            "reach": {
+              "description": "A list of hosts, such as \"api.github.com\". \"added\": the servers that the person adds. \"nearby\": other devices in the person's network.",
+              "oneOf": [
+                { "enum": ["added", "nearby"] },
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 20,
+                  "items": { "type": "string", "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$" }
+                }
+              ]
+            },
+            "why": { "$ref": "#/$defs/why" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["run", "why"],
+          "properties": {
+            "run": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 20,
+              "description": "Programs of the PC that the plugin starts, by their names. Nothing holds a program back, so Glint asks again each time the plugin changes.",
+              "items": { "type": "string", "pattern": "^[A-Za-z0-9_+][A-Za-z0-9._+-]*$", "maxLength": 64 }
+            },
+            "why": { "$ref": "#/$defs/why" }
+          }
+        }
+      ]
+    }
+  }
+}

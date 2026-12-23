@@ -130,6 +130,7 @@ impl PaneHead {
         let tab = explorer.pane_tab(self.pane);
         let active = explorer.active_pane() == self.pane;
         let name = name_of(explorer, tab);
+        let signs = self.head.as_ref().map(|head| Self::signs(head, t, cx));
         let line = row_start()
             .id(("pane-line", self.pane))
             .group(self.group())
@@ -155,6 +156,7 @@ impl PaneHead {
                     cx,
                 ),
             )
+            .children(signs.into_iter().flatten())
             .child(buttons);
         Some(line.into_any_element())
     }

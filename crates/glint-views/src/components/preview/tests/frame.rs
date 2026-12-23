@@ -45,7 +45,7 @@ fn markdown_is_rendered_and_can_be_shown_as_written_or_as_bytes(cx: &mut TestApp
     env.select("sub");
     assert_eq!(env.body(), Some(Body::Folder), "a folder has no bytes");
     let view = env.visual.update(|_, cx| chosen(cx));
-    view.update(&mut env.visual, |c, _| c.view = View::File);
+    view.update(&mut env.visual, |c, _| c.view = None);
 }
 
 /// At the foot of the sidebar there is little room. The file has it: one view, its details on a line, and no marks,
@@ -85,7 +85,7 @@ fn json_is_a_tree_with_a_text_view(cx: &mut TestAppContext) {
     env.click("preview-views-1");
     assert_eq!(env.body(), Some(Body::Text));
     let view = env.visual.update(|_, cx| chosen(cx));
-    view.update(&mut env.visual, |c, _| c.view = View::File);
+    view.update(&mut env.visual, |c, _| c.view = None);
 }
 
 #[gpui_kit::test]
@@ -112,7 +112,7 @@ fn a_workbook_shows_a_table_or_windows_previewer(cx: &mut TestAppContext) {
             .contains(&format!("show 1 {}", env.path("sheet.xlsx")))
     );
     let view = env.visual.update(|_, cx| chosen(cx));
-    view.update(&mut env.visual, |c, _| c.view = View::File);
+    view.update(&mut env.visual, |c, _| c.view = None);
 }
 
 #[gpui_kit::test]
@@ -130,7 +130,7 @@ fn a_document_shows_its_text_or_windows_previewer(cx: &mut TestAppContext) {
     assert_eq!(env.body(), Some(Body::Shell));
     assert!(env.fake.logged().contains(&format!("show 1 {path}")));
     let view = env.visual.update(|_, cx| chosen(cx));
-    view.update(&mut env.visual, |c, _| c.view = View::File);
+    view.update(&mut env.visual, |c, _| c.view = None);
 }
 
 #[gpui_kit::test]

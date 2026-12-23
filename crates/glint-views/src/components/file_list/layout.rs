@@ -3,7 +3,9 @@
 //! A row is a flex row whose cells have these widths (the name takes what's left). Everything here is pure, so it is
 //! easy to test.
 
+use crate::components::letters::name_rems;
 use glint_model::columns::{ColumnId, DropAt, GridTrack, grid_tracks};
+use glint_model::plugins::value::Kind;
 use glint_model::store::{Column, ColumnWidths};
 
 /// The narrowest and widest a column can be dragged.
@@ -19,9 +21,23 @@ pub(super) fn default_rems(width: Column) -> f32 {
         // The marks' columns are a label's pill, a few tags' chips and a comment's first line.
         Column::Dimensions | Column::Label => 7.,
         Column::Duration => 4.5,
-        Column::Artist | Column::Album | Column::Tags => 9.,
+        Column::Artist | Column::Album | Column::Tags | Column::Plugin(_) => 9.,
         Column::Comment => 14.,
     }
+}
+
+/// The same for a plugin's column called `name`, with values of this `kind`: as wide as Glint's own of that, and wide enough
+/// for its name.
+pub(super) fn added_rems(name: &str, kind: Kind) -> f32 {
+    let values = match kind {
+        Kind::Text => 9.,
+        Kind::Number | Kind::Size => 5.5,
+        Kind::Date => 9.5,
+        Kind::Duration => 4.5,
+        Kind::YesNo => 3.,
+    };
+    // The heads are in small letters, and the arrow stands behind the name.
+    (name_rems(name, 24) * 0.75 + 1.25).max(values)
 }
 
 /// The width dragged for a column, in pixels, if there is one (`settings.columns[column]`).
@@ -38,6 +54,7 @@ pub(super) fn saved_width(widths: &ColumnWidths, width: Column) -> Option<f64> {
         Column::Label => widths.label,
         Column::Tags => widths.tags,
         Column::Comment => widths.comment,
+        Column::Plugin(of) => widths.plugins.get(of.text()).copied(),
     }
 }
 
@@ -55,6 +72,13 @@ pub(super) fn set_saved_width(widths: &mut ColumnWidths, width: Column, value: O
         Column::Label => &mut widths.label,
         Column::Tags => &mut widths.tags,
         Column::Comment => &mut widths.comment,
+        Column::Plugin(of) => {
+            match value {
+                Some(value) => widths.plugins.insert(of.text().to_owned(), value),
+                None => widths.plugins.remove(of.text()),
+            };
+            return;
+        }
     };
     *slot = value;
 }
@@ -124,7 +148,9 @@ pub(super) fn fit(
 ) -> (Vec<GridTrack>, Dates) {
     let mut tracks = tracks_for(columns, located, rems_wide);
     let has_date = |tracks: &[GridTrack]| tracks.contains(&GridTrack::Column(ColumnId::Modified));
-    leave_room(&mut tracks, DropAt::Md, &width_of, rems_wide, NAME_ROOM);
+    for at in [DropAt::Md, DropAt::Room] {
+        leave_room(&mut tracks, at, &width_of, rems_wide, NAME_ROOM);
+    }
     let short = has_date(&tracks) && rems_wide - fixed(&tracks, &width_of) < NAME_ROOM;
     let (dates, least) = if short {
         (Dates::Short, NAME_LEAST)
@@ -173,6 +199,7 @@ fn leave_room(tracks: &mut Vec<GridTrack>, at: DropAt, width_of: impl Fn(ColumnI
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_model::plugins::OfPlugin;
 
     #[test]
     fn widths_are_kept_between_the_limits_and_whole() {
@@ -205,6 +232,16 @@ mod tests {
     }
 
     #[test]
+    fn a_plugins_column_is_as_wide_as_its_name_or_its_values() {
+        assert_eq!(added_rems("By", Kind::Text), default_rems(Column::Artist));
+        assert_eq!(added_rems("Lines", Kind::Number), default_rems(Column::Size));
+        let commits = added_rems("Commits this year", Kind::Number);
+        assert!(commits > 8. && commits < 9., "{commits}");
+        let endless = added_rems(&"Commits ".repeat(20), Kind::Number);
+        assert!(endless < 12., "{endless}");
+    }
+
+    #[test]
     fn dragged_widths_round_trip_through_the_settings() {
         let mut widths = ColumnWidths::default();
         assert_eq!(saved_width(&widths, Column::Size), None);
@@ -215,6 +252,12 @@ mod tests {
         set_saved_width(&mut widths, Column::Size, None);
         assert_eq!(saved_width(&widths, Column::Size), None);
         assert_eq!(saved_width(&widths, Column::Date), None);
+        let of = |label| Column::Plugin(OfPlugin::new("git", label).expect("neither is empty"));
+        set_saved_width(&mut widths, of("Commits"), Some(70.));
+        assert_eq!(saved_width(&widths, of("Commits")), Some(70.));
+        assert_eq!(saved_width(&widths, of("Clean")), None);
+        set_saved_width(&mut widths, of("Commits"), None);
+        assert!(widths.plugins.is_empty());
     }
 
     #[test]
@@ -264,6 +307,29 @@ mod tests {
         assert_eq!(drawn_width(ColumnId::Size, Dates::Short, 88., 16.), 72.);
         assert_eq!(drawn_width(ColumnId::Size, Dates::Whole, 88., 16.), 88.);
         assert_eq!(drawn_width(ColumnId::Type, Dates::Short, 160., 16.), 160.);
+    }
+
+    #[test]
+    fn a_plugins_column_stays_for_as_long_as_there_is_room() {
+        let of = |label| ColumnId::Plugin(OfPlugin::new("git", label).expect("neither is empty"));
+        let (modified, size) = (ColumnId::Modified, ColumnId::Size);
+        let columns = [modified, ColumnId::Type, of("Last commit"), of("Changed by"), size];
+        let width_of = |id: ColumnId| default_rems(id.def().width);
+        let left = |total: f32| {
+            let (tracks, _) = fit(&columns, false, total, width_of);
+            let ids = tracks
+                .into_iter()
+                .filter_map(|t| if let GridTrack::Column(id) = t { Some(id) } else { None });
+            ids.collect::<Vec<_>>()
+        };
+        assert_eq!(left(60.), columns);
+        // Nobody asked for the type.
+        assert_eq!(left(50.), [modified, of("Last commit"), of("Changed by"), size]);
+        for total in [43., 40.] {
+            assert_eq!(left(total), [modified, of("Last commit"), size], "{total}");
+        }
+        assert_eq!(left(37.), [modified, size]);
+        assert_eq!(left(19.), [size]);
     }
 
     #[test]

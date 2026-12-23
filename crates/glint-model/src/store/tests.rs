@@ -352,9 +352,20 @@ fn notices_and_recent_tags_are_saved_and_loaded() {
 fn allowed_plugins_are_written_only_once_there_are_any() {
     let mut state = AppState::default();
     assert!(!persisted_json(&state).unwrap().contains("allowedPlugins"));
-    state.allowed_plugins.insert("picture-tools".into(), "a1".into());
+    let agreed = Agreed {
+        files: Some("a1".into()),
+        may: BTreeSet::from(["read:chosen".into()]),
+        in_making: false,
+    };
+    let made = Agreed {
+        in_making: true,
+        ..Agreed::default()
+    };
+    state.allowed_plugins.insert("mine".into(), made);
+    state.allowed_plugins.insert("picture-tools".into(), agreed);
     let json = persisted_json(&state).unwrap();
-    assert!(json.contains(r#""allowedPlugins":{"picture-tools":"a1"}"#), "{json}");
+    let kept = r#""allowedPlugins":{"mine":{"inMaking":true},"picture-tools":{"files":"a1","may":["read:chosen"]}}"#;
+    assert!(json.contains(kept), "{json}");
     assert_eq!(load_persisted(&json), state);
 }
 
