@@ -300,6 +300,24 @@ fn the_deck_is_mirrored_for_arabic(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn two_files_are_told_apart_by_their_dates_and_sizes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    for (names, told) in [
+        (&["notes.txt", "readme.md"][..], true),
+        (&["notes.txt", "readme.md", "photo.bmp"][..], false),
+    ] {
+        env.select_all_of(names);
+        assert_eq!(
+            env.has("“readme.md” is 1 min 40 s newer and 100 B bigger"),
+            told,
+            "{names:?}"
+        );
+        assert_eq!(env.has_id("preview-many-differ"), told, "{names:?}");
+    }
+}
+
+#[gpui_kit::test]
 fn the_menu_of_several_items_opens_copies_and_shows_all_of_them(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx);

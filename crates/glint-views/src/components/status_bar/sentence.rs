@@ -75,7 +75,8 @@ pub fn deep_with<P: Borrow<Probed>>(
 /// How two files differ in date and size, said of the newer one, or of the bigger one when their dates don't tell.
 /// `None` when they differ in neither: they may still differ inside. In the Recycle Bin the date is when an item was
 /// deleted, which says nothing of the file.
-fn difference(one: &FileEntry, other: &FileEntry) -> Option<SharedString> {
+#[must_use]
+pub fn difference(one: &FileEntry, other: &FileEntry) -> Option<SharedString> {
     if is_recycled(one) {
         return None;
     }

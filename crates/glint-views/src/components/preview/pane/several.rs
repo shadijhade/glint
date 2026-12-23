@@ -8,10 +8,12 @@ use crate::components::file_grid::thumbnail;
 use crate::components::menus::{Command, Entry, Node, OpenMenu, Opens};
 use crate::components::preview::more;
 use crate::components::preview::states::column;
+use crate::components::status_bar::sentence::difference;
 use crate::dialogs::{batch_rename, compare_files};
 use crate::explorer::{CompressFormat, Explorer};
 use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
+use crate::kit::spoken;
 use crate::{actions, notices, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::file_types::kind_of;
@@ -103,7 +105,15 @@ pub(in crate::components::preview) fn many_totals(many: &Many) -> (String, Optio
     (sub, span)
 }
 
-/// How many they are, and under it what they add up to.
+/// Which of two files is newer, and which is bigger. The status bar says it too, where it has room for it.
+fn how_two_differ(many: &Many) -> Option<SharedString> {
+    match many.deck.as_slice() {
+        [one, other] if many.files == 2 => difference(one, other),
+        _ => None,
+    }
+}
+
+/// How many they are, under it what they add up to, and how two files differ.
 fn totals(many: &Many, t: &theme::Tokens) -> impl IntoElement + use<> {
     let (sub, span) = many_totals(many);
     let title: SharedString = plural(many.count, "selected item").into();
@@ -134,6 +144,18 @@ fn totals(many: &Many, t: &theme::Tokens) -> impl IntoElement + use<> {
                 .text_size(theme::size::XXS)
                 .text_color(t.muted_foreground.opacity(0.8))
                 .child(span)
+        }))
+        .children(how_two_differ(many).map(|said| {
+            div()
+                .id("preview-many-differ")
+                .role(Role::Status)
+                .aria_label(spoken(said.clone()))
+                .test_support()
+                .pt(space(1.))
+                .w_full()
+                .text_center()
+                .text_size(theme::size::XS)
+                .child(said)
         }))
 }
 
