@@ -414,6 +414,55 @@ fn sets_are_kept_with_the_session(cx: &mut TestAppContext) {
     assert_eq!((third.listed(cx), third.seen(cx)), ("[abc] d".into(), "abc".into()));
 }
 
+#[gpui_kit::test]
+fn a_set_closed_before_a_restart_comes_back_as_it_was(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx, 4);
+    h.tile(cx, 'b', &edge(Side::Bottom));
+    h.tile(cx, 'c', &edge(Side::End));
+    let laid = h.read(cx, |e| {
+        e.mosaic()
+            .laid(&ROOM)
+            .panes
+            .iter()
+            .map(|(_, rect)| *rect)
+            .collect::<Vec<_>>()
+    });
+    // First a folder of it, which has no set to go back to after a restart, then what is left of it.
+    h.act(cx, |e, cx| e.close_tab(None, cx));
+    let lead = h.read(cx, |e| e.lead_of(e.active_tab_id()));
+    h.act(cx, |e, cx| e.close_tab(Some(lead), cx));
+    assert_eq!(h.listed(cx), "d");
+    let closed = h.read(cx, Explorer::closed_kept);
+
+    let other = harness(cx, 1);
+    other.act(cx, |e, cx| e.remember_closed_tabs(&closed, cx));
+    other.act(cx, Explorer::reopen_closed_tab);
+    assert_eq!((other.listed(cx), other.seen(cx)), ("[ab] a".into(), "ab".into()));
+    other.act(cx, Explorer::reopen_closed_tab);
+    // At the place it had, which is right after the set here.
+    assert_eq!((other.listed(cx), other.seen(cx)), ("[ab] c a".into(), "c".into()));
+    // One closed whole is laid out as it was.
+    h.act(cx, Explorer::reopen_closed_tab);
+    h.act(cx, Explorer::reopen_closed_tab);
+    assert_eq!(h.listed(cx), "[abc] d");
+    let lead = h.read(cx, |e| e.lead_of(e.active_tab_id()));
+    h.act(cx, |e, cx| e.close_tab(Some(lead), cx));
+    let closed = h.read(cx, Explorer::closed_kept);
+    other.act(cx, |e, cx| e.remember_closed_tabs(&closed, cx));
+    other.act(cx, Explorer::reopen_closed_tab);
+    assert_eq!((other.seen(cx), other.keyboard(cx)), ("abc".into(), 'c'));
+    let again = other.read(cx, |e| {
+        e.mosaic()
+            .laid(&ROOM)
+            .panes
+            .iter()
+            .map(|(_, rect)| *rect)
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(again, laid);
+}
+
 /// Whatever is done, no tab is lost or shown twice, and what is on screen is laid out.
 #[gpui_kit::test]
 fn nothing_done_to_sets_loses_a_tab(cx: &mut TestAppContext) {

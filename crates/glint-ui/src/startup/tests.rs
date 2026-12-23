@@ -4,7 +4,7 @@ use super::tray_settings::{
 };
 use super::*;
 use crate::components::settings::Backend;
-use crate::components::settings::tests::{Fake, click, go_to, open_settings};
+use crate::components::settings::tests::{Fake, click, go_to, open_settings, press_notice};
 use crate::components::settings::transfer::Transfer;
 use crate::explorer::fake::{FakeDisk, file, path_with_unit};
 use crate::explorer::{ClipboardMode, Notice, ReadingNote, init_with};
@@ -575,6 +575,34 @@ fn the_folders_cleared_in_settings_stay_cleared_when_the_next_folder_opens(cx: &
         (music.clone(), music),
         "the cleared folder stays out"
     );
+}
+
+#[gpui_kit::test]
+fn the_tabs_closed_go_with_the_folders_cleared_in_settings_and_come_back_with_undo(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = settings_and_explorer(cx);
+    open_folder(&mut visual, "C:\\Work");
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| {
+            e.new_tab(Some(Location::from_path("C:\\Music")), cx);
+            e.close_tab(None, cx);
+        });
+    });
+    visual.run_until_parked();
+    let closed = |visual: &mut VisualTestContext| {
+        visual.update(|_, cx| {
+            let session = persistence::app(cx).and_then(|app| app.session.as_ref());
+            let saved = session.map_or(0, |session| session.closed.len());
+            (saved, explorer::explorer(cx).read(cx).can_reopen_tab())
+        })
+    };
+    assert_eq!(closed(&mut visual), (1, true));
+    go_to(&mut visual, "history");
+    click(&mut visual, "settings-button-visits-clear");
+    assert_eq!(closed(&mut visual), (0, false));
+    press_notice(&mut visual, "settings-undo-clear");
+    visual.run_until_parked();
+    assert_eq!(closed(&mut visual), (1, true));
 }
 
 #[gpui_kit::test]

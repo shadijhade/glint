@@ -477,6 +477,7 @@ fn optional_fields_round_trip_and_stay_out_when_unset() {
             tiles: None,
             sets: None,
         }],
+        closed: Vec::new(),
     });
     let json = persisted_json(&state).unwrap();
     assert!(json.contains(r#""columns":{"size":120.5}"#) && json.contains(r#""startFolder":"thispc""#));
@@ -917,6 +918,7 @@ fn layout(paths: &[&str], dual_split: Option<f64>) -> Workspace {
                     sets: None,
                 })
                 .collect(),
+            closed: Vec::new(),
         },
         dual_split,
         scrolls: vec![vec![Some(TabScroll {
@@ -1117,6 +1119,7 @@ fn paths_that_are_not_valid_unicode_are_saved_and_loaded_whole() {
             tiles: None,
             sets: None,
         }],
+        closed: Vec::new(),
     };
     s.session = Some(session.clone());
     s.save_workspace(

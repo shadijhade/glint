@@ -1,6 +1,6 @@
 //! The tabs of a list, with the sets among them, as the session keeps them, and back.
 
-use super::model::Explorer;
+use super::model::{ClosedFolder, ClosedTab, Explorer, Was};
 use super::mosaic::side_by_side;
 use super::sets::TabSet;
 use super::tab::Tab;
@@ -94,7 +94,86 @@ fn wanted(saved: &SessionPane, number: usize, index: Option<usize>) -> Option<Wa
     })
 }
 
+/// `folders` as the tabs of a pane are kept, the one numbered `active` in front.
+fn kept(folders: &[ClosedFolder], active: usize) -> SessionPane {
+    let tiles: Vec<Option<TileSize>> = folders.iter().map(|folder| folder.tiles).collect();
+    SessionPane {
+        paths: folders.iter().map(|folder| folder.location.clone()).collect(),
+        active,
+        views: Some(folders.iter().map(|folder| folder.view).collect()),
+        tiles: tiles.iter().any(Option::is_some).then_some(tiles),
+        sets: None,
+    }
+}
+
 impl Explorer {
+    /// The closed tabs as the session keeps them. A folder that was closed out of a set is kept as a tab at the end of
+    /// the list: the next start has no set to put it back in.
+    pub(super) fn closed_kept(&self) -> Vec<SessionSet> {
+        let list = self.panes.get(self.list_of(self.active_pane));
+        let end = list.map_or(0, |list| list.tabs.len());
+        let keep = |closed: &ClosedTab| SessionSet {
+            tab: match closed.was {
+                Was::Listed { index, .. } => index,
+                Was::Tiled { .. } => end,
+            },
+            own: closed.own,
+            set: FolderSet {
+                folders: kept(&closed.folders, closed.active),
+                mosaic: (closed.folders.len() > 1).then(|| closed.laid.saved()),
+            },
+            pin: closed.pin.clone(),
+        };
+        self.closed_tabs.iter().map(keep).collect()
+    }
+
+    /// Has Ctrl+Shift+T bring back `closed`, tabs that a session kept, once the tabs closed since then are back.
+    pub fn remember_closed_tabs(&mut self, closed: &[SessionSet], cx: &mut Context<Self>) {
+        let since = std::mem::take(&mut self.closed_tabs);
+        for closed in closed {
+            let list = &closed.set.folders;
+            let count = list.paths.len();
+            if closed.own >= count {
+                continue;
+            }
+            let laid = closed.set.mosaic.as_ref();
+            let folders = (0..count).filter_map(|number| wanted(list, number, None));
+            let folders = folders.map(|folder| ClosedFolder {
+                id: self.new_tab_id(),
+                location: folder.location.clone(),
+                view: folder.view,
+                tiles: folder.tiles,
+            });
+            let closed = ClosedTab {
+                folders: folders.collect(),
+                laid: laid
+                    .and_then(|kept| Mosaic::from_saved(kept, count))
+                    .unwrap_or_else(|| side_by_side(count)),
+                own: closed.own,
+                active: list.active.min(count - 1),
+                pin: closed.pin.clone(),
+                was: Was::Listed {
+                    list: 0,
+                    index: closed.tab,
+                },
+            };
+            self.remember_closed(closed);
+        }
+        for closed in since {
+            self.remember_closed(closed);
+        }
+        self.changed(cx);
+    }
+
+    /// Forgets the tabs that Ctrl+Shift+T would bring back. Gives them, for
+    /// [`remember_closed_tabs`](Self::remember_closed_tabs).
+    pub fn forget_closed_tabs(&mut self, cx: &mut Context<Self>) -> Vec<SessionSet> {
+        let closed = self.closed_kept();
+        self.closed_tabs.clear();
+        self.changed(cx);
+        closed
+    }
+
     /// The list of tabs in `pane`, for the next start or a workspace.
     pub(super) fn saved_list(&self, pane: &Pane) -> SessionPane {
         let sets = pane.tabs.iter().enumerate().filter_map(|(tab, lead)| {
@@ -229,20 +308,14 @@ impl Explorer {
 
     /// What `tabs` show, and how.
     fn saved_tabs(&self, tabs: &[TabId], active: TabId) -> SessionPane {
-        let held = || tabs.iter().map(|id| self.tabs.get(id));
-        let tiles: Vec<Option<TileSize>> = held().map(|tab| tab.and_then(|tab| tab.tiles)).collect();
-        SessionPane {
-            paths: held()
-                .map(|tab| tab.map_or_else(Location::default, |tab| tab.location.clone()))
-                .collect(),
-            active: tabs.iter().position(|&tab| tab == active).unwrap_or(0),
-            views: Some(
-                held()
-                    .map(|tab| tab.map_or(ViewMode::List, |tab| tab.usual.view()))
-                    .collect(),
-            ),
-            tiles: tiles.iter().any(Option::is_some).then_some(tiles),
-            sets: None,
-        }
+        let nowhere = |id| ClosedFolder {
+            id,
+            location: Location::default(),
+            view: ViewMode::List,
+            tiles: None,
+        };
+        let folder = |&id: &TabId| self.tabs.get(&id).map_or_else(|| nowhere(id), ClosedFolder::of);
+        let folders: Vec<ClosedFolder> = tabs.iter().map(folder).collect();
+        kept(&folders, tabs.iter().position(|&tab| tab == active).unwrap_or(0))
     }
 }

@@ -1366,6 +1366,7 @@ fn with_session() -> AppState {
             tiles: None,
             sets: None,
         }],
+        closed: Vec::new(),
     });
     state
 }

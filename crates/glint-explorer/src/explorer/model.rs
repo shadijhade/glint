@@ -43,7 +43,7 @@ pub(super) const ROWS_IN_BACKGROUND: usize = 5_000;
 /// How long a flashed path stays highlighted.
 const FLASH_FOR: Duration = Duration::from_millis(1200);
 
-/// A folder of a closed tab: what its tab is made of when it comes back.
+/// A folder of a tab: what its tab is made of when it comes back.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct ClosedFolder {
     /// The tab it had.

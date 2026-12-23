@@ -8,6 +8,7 @@ use super::labels;
 use super::shortcut;
 use super::widgets::{self, Named, named, setting_row};
 use crate::components::studio::{knobs::Section, rows::Knobs};
+use crate::explorer::{Explorer, try_explorer};
 use crate::kit::prelude::*;
 use crate::notices::OFFER_FOR;
 use crate::persistence;
@@ -128,17 +129,20 @@ enum OpensIn {
     Typed,
 }
 
-/// What a bit of history is cleared by: the searches kept for Home, or the folders Ctrl+K ranks.
+/// What a bit of history is cleared by: the searches kept for Home, or the folders that Ctrl+K ranks and those of the
+/// tabs that Ctrl+Shift+T would bring back.
 #[derive(Clone, Copy)]
 pub(super) enum Clear {
     History,
     Visits,
 }
 
-/// Clears the searches kept for Home, or the folders the command palette ranks, with Undo.
+/// Clears the searches kept for Home, or the folders remembered, with Undo.
 fn clear_with_undo(what: Clear, window: &mut Window, cx: &mut App) {
     let Some(app) = persistence::app(cx) else { return };
     let (history, visits) = (app.history.clone(), app.visits.clone());
+    let explorer = matches!(what, Clear::Visits).then(|| try_explorer(cx)).flatten();
+    let closed = explorer.map_or_else(Vec::new, |explorer| explorer.update(cx, Explorer::forget_closed_tabs));
     super::update_kept(cx, |app| match what {
         Clear::History => app.history.clear(),
         Clear::Visits => app.visits = OrderedMap::new(),
@@ -150,11 +154,14 @@ fn clear_with_undo(what: Clear, window: &mut Window, cx: &mut App) {
     window.push_notification(
         Notification::success(said)
             .action(move |_, _, cx| {
-                let (history, visits) = (history.clone(), visits.clone());
+                let (history, visits, closed) = (history.clone(), visits.clone(), closed.clone());
                 Button::new("settings-undo-clear")
                     .label(t!("Undo"))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         restore(what, history.clone(), visits.clone(), cx);
+                        if let Some(explorer) = try_explorer(cx) {
+                            explorer.update(cx, |explorer, cx| explorer.remember_closed_tabs(&closed, cx));
+                        }
                         this.dismiss(window, cx);
                     }))
             })

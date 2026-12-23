@@ -103,7 +103,10 @@ impl Explorer {
         let home = self.home_folder();
         let session = self.memory.session().cloned();
         let restored = match session {
-            Some(session) if prefs.restore_tabs => self.restore_session(&session),
+            Some(session) if prefs.restore_tabs && self.restore_session(&session) => {
+                self.remember_closed_tabs(&session.closed, cx);
+                true
+            }
             _ => false,
         };
         let start = if restored {
@@ -182,7 +185,11 @@ impl Explorer {
         if !self.startup.restored {
             return;
         }
-        if self.memory.set_session(self.session_now()) {
+        let now = Session {
+            closed: self.closed_kept(),
+            ..self.session_now()
+        };
+        if self.memory.set_session(now) {
             cx.emit(ExplorerEvent::MemoryChanged);
         }
         self.keep_pinned(cx);
@@ -197,6 +204,7 @@ impl Explorer {
             active_pane: self.lists.iter().position(|&here| here == list).unwrap_or(0),
             panes: lists.map(|pane| self.saved_list(pane)).collect(),
             mosaic: self.arranged_saved(),
+            closed: Vec::new(),
         }
     }
 

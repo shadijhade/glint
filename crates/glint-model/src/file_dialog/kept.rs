@@ -228,6 +228,7 @@ mod tests {
                 pane(&["D:\\Left", "", "D:\\Work"], 0),
                 pane(&["D:\\Work", "D:\\Photos"], 1),
             ],
+            closed: Vec::new(),
         };
         let used = places(&["D:\\photos\\", "D:\\Scans", "D:\\a.zip\\inside"]);
         let offered = Offered::of(Some(&session), &used);

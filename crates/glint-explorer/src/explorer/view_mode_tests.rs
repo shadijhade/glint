@@ -63,6 +63,7 @@ fn rig_restored(cx: &mut TestAppContext, tabs: &[(&str, ViewMode)]) -> Rig {
             tiles: None,
             sets: None,
         }],
+        closed: Vec::new(),
     };
     r.run(cx, |e, cx| {
         let saved = AppState {

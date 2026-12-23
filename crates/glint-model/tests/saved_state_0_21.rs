@@ -288,6 +288,7 @@ fn expected() -> AppState {
                     sets: None,
                 },
             ],
+            closed: Vec::new(),
         }),
         workspaces: vec![Workspace {
             id: "ws-1".to_string(),
@@ -312,6 +313,7 @@ fn expected() -> AppState {
                         sets: None,
                     },
                 ],
+                closed: Vec::new(),
             },
             dual_split: Some(0.6),
             scrolls: vec![

@@ -396,6 +396,7 @@ fn a_workspace_that_closes_a_frozen_tab_ends_its_freeze(cx: &mut TestAppContext)
                 tiles: None,
                 sets: None,
             }],
+            closed: Vec::new(),
         },
         dual_split: None,
         scrolls: Vec::new(),

@@ -115,6 +115,10 @@ pub struct Session {
     /// single pane: without it two panes are side by side.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mosaic: Option<Saved>,
+    /// The tabs closed before that Ctrl+Shift+T brings back, the last one closed at the end. `tab` is the place each had
+    /// in its list. The field was added later, and is left out when there are none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub closed: Vec<SessionSet>,
 }
 
 /// A tab's list scroll position. `key` names the folder or search it applies to (`Tab::view_key`), and `top` is
@@ -205,6 +209,7 @@ lenient_deserialize!(Session {
     "activePane" => active_pane,
     "panes" => panes,
     "mosaic" => mosaic,
+    "closed" => closed,
 });
 lenient_deserialize!(TabScroll { "key" => key, "top" => top });
 lenient_deserialize!(Workspace {

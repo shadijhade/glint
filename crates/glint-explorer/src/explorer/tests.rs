@@ -701,6 +701,58 @@ fn ctrl_shift_t_brings_back_closed_tabs_where_they_were_newest_first(cx: &mut Te
 }
 
 #[gpui_kit::test]
+fn ctrl_shift_t_brings_back_tabs_closed_before_a_restart(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let start = |session: Option<Session>, cx: &mut TestAppContext| {
+        let h = harness(cx);
+        standard_disk(&h.disk);
+        let task = h.explorer.update(cx, |e, cx| {
+            let app = glint_model::store::AppState {
+                session,
+                ..Default::default()
+            };
+            e.set_memory(Memory::from_app_state(app), cx);
+            e.init_explorer(Vec::new(), cx)
+        });
+        cx.foreground_executor().block_test(task);
+        cx.run_until_parked();
+        h
+    };
+    let h = start(None, cx);
+    assert!(h.go(cx, "C:\\a"));
+    for path in ["C:\\b", "C:\\c"] {
+        h.run(cx, |e, cx| e.new_tab(Some(Location::parse(path)), cx));
+    }
+    let ids: Vec<TabId> = h.read(cx, |e| e.panes()[0].tabs.clone());
+    h.run(cx, |e, cx| e.close_tab(Some(ids[1]), cx)); // b
+    h.run(cx, |e, cx| e.close_tab(Some(ids[0]), cx)); // a
+    let session = |h: &Harness, cx: &TestAppContext| h.read(cx, |e| e.memory.session().cloned());
+
+    let h = start(session(&h, cx), cx);
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\c"]);
+    // One that is closed now comes back before them.
+    h.run(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a\\sub")), cx));
+    h.run(cx, |e, cx| e.close_tab(None, cx));
+    h.run(cx, Explorer::reopen_closed_tab);
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\c", "C:\\a\\sub"]);
+    h.run(cx, Explorer::reopen_closed_tab);
+    h.run(cx, Explorer::reopen_closed_tab);
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\b", "C:\\c", "C:\\a\\sub"]);
+    assert_eq!(h.path(cx), "C:\\b");
+    assert!(!h.read(cx, Explorer::can_reopen_tab));
+    assert_eq!(session(&h, cx).map(|session| session.closed.len()), Some(0));
+
+    // Forgotten, they are gone from the session too, until that is taken back.
+    h.run(cx, |e, cx| e.close_tab(None, cx));
+    let closed = h.explorer.update(cx, Explorer::forget_closed_tabs);
+    assert!(!h.read(cx, Explorer::can_reopen_tab));
+    assert_eq!(session(&h, cx).map(|session| session.closed.len()), Some(0));
+    h.run(cx, |e, cx| e.remember_closed_tabs(&closed, cx));
+    h.run(cx, Explorer::reopen_closed_tab);
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\b", "C:\\c", "C:\\a\\sub"]);
+}
+
+#[gpui_kit::test]
 fn cycling_and_numbered_tab_keys_stay_inside_the_active_pane(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
@@ -1905,6 +1957,7 @@ fn start_restores_last_times_tabs_and_panes_and_opens_the_shown_ones(cx: &mut Te
                 sets: None,
             },
         ],
+        closed: Vec::new(),
     };
     h.explorer.update(cx, |e, cx| {
         let app = glint_model::store::AppState {
