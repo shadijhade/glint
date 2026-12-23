@@ -41,7 +41,7 @@ Glint goes by a file's first bytes, not its name. A renamed zip (`data.bin`), or
 -   **Name search** (`Enter` in the search box) searches the archive's folders from its list of entries, with the same rules as everywhere else; the status bar says *zip · 13 found in 10 ms*.
 -   **Folder sizes and the disk usage map** come from the archive's own list of entries, at once.
 -   **Live.** An archive that changes on disk while it's open (a download finishing, a backup tool rewriting it) is read again.
--   **Extract here** (right-click an archive on disk) extracts all of it, with every check below, straight into a new folder next to it named after it (`photos` for `photos.zip` or `photos.tar.gz`, `photos (2)` if that's taken). It shows its progress and can be stopped; stopped or failed, the folder goes. Files that can't be extracted are left out and named.
+-   **Extract here** (right-click an archive on disk) extracts all of it, with every check below, straight into a new folder next to it named after it (`photos` for `photos.zip` or `photos.tar.gz`, `photos (2)` if that's taken). An archive that holds nothing but one folder of that name comes out as that folder, not as a folder in a folder. It shows its progress and can be stopped; stopped or failed, the folder goes. Files that can't be extracted are left out and named.
 -   **Compress to zip file** (right-click files and folders on disk) writes a zip next to them, named after the first one: Deflate, the files' dates, zip64 only for an entry that needs it, junctions and symlinked folders not followed. Progress and stopping work the same; a file that can't be read is left out and named. `Ctrl+Z` takes back either.
 
 ## How it's read

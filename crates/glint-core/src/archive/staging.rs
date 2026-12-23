@@ -13,6 +13,7 @@ use crate::fsx;
 use crate::host::async_runtime::spawn_blocking;
 use crate::host::ipc::Channel;
 use glint_model::archives::CompressFormat;
+use glint_model::better_names::without_number;
 use glint_model::paths::into_text;
 use std::collections::HashMap;
 use std::ffi::OsStr;
@@ -195,7 +196,8 @@ pub async fn archive_add(
 
 /// Extract here: a whole archive on disk into a new folder next to it named after it, as Explorer's
 /// Extract All does ("photos" for photos.zip or photos.tar.gz, numbered if taken), with the same
-/// limits and checks as every extraction, and progress. A single compressed file is written next to
+/// limits and checks as every extraction, and progress. An archive that holds nothing but one folder
+/// of that name comes out as that folder, not as a folder in a folder. A single compressed file is written next to
 /// it instead ("notes.txt" for notes.txt.gz), as gzip -d would. Cancel (the tab `lane`) or a failure
 /// leaves nothing behind; files that can't be extracted are left out and reported. The folder (or the
 /// one file) is `folder` of what comes back.
@@ -264,9 +266,19 @@ pub(crate) fn extract_beside(
             }
         };
     }
+    let name = without_tar(stem);
+    // A folder around the one it holds would say the same twice.
+    let is_that_folder = match (tree.node(spot.node).children.as_slice(), tops.as_slice()) {
+        ([only], [(_, held)]) => tree.node(*only).dir && is_named_after(name, held),
+        _ => false,
+    };
     let tops: Vec<String> = tops.into_iter().map(|(top, _)| top).collect();
-    let folder = fsx::create_numbered(parent, without_tar(stem), fsx::NewItem::Folder)?;
-    match guarded(|| stage_into(Path::new(&folder), &tops, None, cancel, on_progress)) {
+    let folder = fsx::create_numbered(parent, name, fsx::NewItem::Folder)?;
+    let made = Path::new(&folder).file_name().and_then(OsStr::to_str);
+    match guarded(|| match made.filter(|_| is_that_folder) {
+        Some(made) => stage_into(Path::new(parent), &tops, Some(made), cancel, on_progress),
+        None => stage_into(Path::new(&folder), &tops, None, cancel, on_progress),
+    }) {
         Ok(staged) if !staged.paths.is_empty() => Ok(Staged { folder, ..staged }),
         // Nothing in it: a file that failed made `stage_into` fail with why.
         other => {
@@ -274,6 +286,15 @@ pub(crate) fn extract_beside(
             Err(other.map_or_else(Error::from, |_| Error::Empty))
         }
     }
+}
+
+/// Whether an archive called `name` has the name of the folder `held` in it. A browser numbers what is downloaded again.
+fn is_named_after(name: &str, held: &str) -> bool {
+    let held = held.to_lowercase();
+    [Some(name), without_number(name)]
+        .into_iter()
+        .flatten()
+        .any(|name| name.to_lowercase() == held)
 }
 
 /// A compressed tar's name without its ".tar" ("photos" for the "photos.tar" of photos.tar.gz).

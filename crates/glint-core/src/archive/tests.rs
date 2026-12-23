@@ -843,6 +843,48 @@ fn extracts_here_next_to_the_archive() {
     assert!(matches!(error, Failure::Damaged(_)), "{error}");
 }
 
+#[test]
+fn an_archive_of_one_folder_with_its_name_comes_out_as_that_folder() {
+    let dir = scratch("one-folder");
+    let here = |path: &Path| {
+        let extracting = archive_extract_here(text(path), "one".into(), Channel::new(|_| Ok(())));
+        crate::host::async_runtime::block_on(extracting).map(|made| PathBuf::from(made.folder))
+    };
+    let zip = |name: &str, files: &[(&str, &[u8])]| {
+        let path = dir.join(name);
+        write_zip(&path, files, zip::CompressionMethod::Deflated);
+        path
+    };
+    let pack: &[(&str, &[u8])] = &[("pack/a.txt", b"a"), ("pack/sub/b.txt", b"b")];
+    // With the archive's name, whatever the folder in it is called: another case, or without a browser's number.
+    for (archive, folder) in [
+        ("pack.zip", "pack"),
+        ("pack (1).zip", "pack (1)"),
+        ("PACK.zip", "PACK (2)"),
+    ] {
+        let made = here(&zip(archive, pack)).unwrap();
+        assert_eq!(made, dir.join(folder), "{archive}");
+        assert_eq!(fs::read(made.join("a.txt")).unwrap(), b"a", "{archive}");
+        assert_eq!(fs::read(made.join("sub").join("b.txt")).unwrap(), b"b", "{archive}");
+        assert!(!made.join("pack").exists(), "{archive}");
+    }
+    let tgz = dir.join("source.tar.gz");
+    fs::write(&tgz, compressed(&write_tar(&[("source/main.rs", b"fn")]), Codec::Gz)).unwrap();
+    assert_eq!(fs::read(here(&tgz).unwrap().join("main.rs")).unwrap(), b"fn");
+    assert!(here(&zip("empty.zip", &[("empty/", b"")])).unwrap().is_dir());
+    // The folder around it says something where the one inside has another name, or isn't all there is.
+    let other = here(&zip("photos.zip", &[("2024/a.jpg", b"a")])).unwrap();
+    assert!(other.join("2024").join("a.jpg").is_file());
+    let more = here(&zip("both.zip", &[("both/a.txt", b"a"), ("read me.txt", b"r")])).unwrap();
+    assert!(more.join("both").join("a.txt").is_file() && more.join("read me.txt").is_file());
+    let file = here(&zip("notes.zip", &[("notes", b"n")])).unwrap();
+    assert_eq!(
+        fs::read(file.join("notes")).unwrap(),
+        b"n",
+        "a file of that name is no folder"
+    );
+}
+
 /// A tar.zst of a 128 MB file of zeros, in about 4 KB: a frame of the tar header as a raw block, then
 /// a thousand RLE blocks of 128 KB each (one stored byte apiece), made by hand rather than by
 /// compressing 128 MB.

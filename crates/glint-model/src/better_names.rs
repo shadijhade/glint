@@ -364,8 +364,10 @@ fn original(stem: &str, is_there: impl Fn(&str) -> bool) -> Option<&str> {
     (rest.len() < stem.len()).then_some(rest)
 }
 
-/// `stem` without the number in brackets at its end. One of four digits is a year.
-fn without_number(stem: &str) -> Option<&str> {
+/// `stem` without the number in brackets that a browser or Windows put at its end ("report" of "report (1)"). `None` when
+/// it has none: one of four digits is a year.
+#[must_use]
+pub fn without_number(stem: &str) -> Option<&str> {
     let (rest, number) = stem.strip_suffix(')')?.rsplit_once('(')?;
     let is_number = (1..=3).contains(&number.len()) && number.bytes().all(|b| b.is_ascii_digit());
     let rest = rest.trim_end();
