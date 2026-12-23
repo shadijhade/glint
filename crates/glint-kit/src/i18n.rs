@@ -68,7 +68,7 @@ pub fn language() -> Language {
     model::current()
 }
 
-/// Whether views mirror themselves now: the language is written right to left (Arabic), or a test set the
+/// Whether views mirror themselves now: the language is written right to left (Arabic or Hebrew), or a test set the
 /// mirror (`set_mirror`). Two atomic loads, so views ask it every frame.
 pub fn is_rtl() -> bool {
     MIRROR.load(Ordering::Relaxed) || model::is_rtl(language())
@@ -192,6 +192,7 @@ mod tests {
         assert_eq!(in_(Language::Es, &["a", "b", "c"]), "a, b y c");
         assert_eq!(in_(Language::Pl, &["a", "b", "c"]), "a, b i c");
         assert_eq!(in_(Language::PtBr, &["a", "b", "c"]), "a, b e c");
+        assert_eq!(in_(Language::He, &["a", "b", "c"]), "\u{200F}a, b ו-c");
     }
 
     #[test]
@@ -228,6 +229,7 @@ mod tests {
             Language::Es,
             Language::Pl,
             Language::PtBr,
+            Language::He,
             Language::Pseudo,
         ] {
             for separator in [Separator::Comma, Separator::Dot, Separator::Sentence, Separator::Slash] {
@@ -320,6 +322,7 @@ mod tests {
         assert_eq!(chosen(None, windows(&["es-CL", "en-US"])), Language::Es);
         assert_eq!(chosen(None, windows(&["pl-PL", "en-US"])), Language::Pl);
         assert_eq!(chosen(None, windows(&["pt-BR", "en-US"])), Language::PtBr);
+        assert_eq!(chosen(None, windows(&["he-IL", "en-US"])), Language::He);
         assert_eq!(chosen(None, windows(&[])), Language::En);
         assert_eq!(chosen(Some("en"), windows(&["zh-CN"])), Language::En);
         assert_eq!(chosen(Some(" zh-CN "), windows(&["en-US"])), Language::ZhHans);

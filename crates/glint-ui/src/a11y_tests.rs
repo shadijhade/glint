@@ -935,6 +935,7 @@ fn cleanup_sweep(cx: &mut TestAppContext, language: Language, rtl: bool) {
         Language::Tr => "Clean up (Turkish)".to_string(),
         Language::Pl => "Clean up (Polish)".to_string(),
         Language::PtBr => "Clean up (Brazilian Portuguese)".to_string(),
+        Language::He => "Clean up (Hebrew)".to_string(),
         Language::Pseudo => "Clean up (pseudo)".to_string(),
     };
     let mut visual = dialog_window(cx, rtl);

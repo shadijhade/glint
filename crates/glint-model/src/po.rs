@@ -453,13 +453,18 @@ fn signs_in_order(translation: &str) -> String {
     text
 }
 
-/// Where the sign that a Latin word begins with is in `word`: after a bracket, a quotation mark or an Arabic word of
-/// one letter ("و.git").
+/// Where the sign that a Latin word begins with is in `word`: after a bracket, a quotation mark, an Arabic word of one
+/// letter ("و.git") or a Hebrew one with the hyphen that joins it to what follows ("ב-.git").
 fn sign_before(word: &str) -> Option<usize> {
     let word_and_more = word.trim_start_matches(['(', '[', '«', '“', '"']);
-    let own = word_and_more
-        .strip_prefix(is_other_letter)
-        .filter(|rest| !rest.starts_with(char::is_alphabetic))
+    let after_letters = word_and_more.trim_start_matches(is_other_letter);
+    let own = after_letters
+        .strip_prefix('-')
+        .filter(|_| after_letters.len() < word_and_more.len())
+        .or_else(|| {
+            let rest = word_and_more.strip_prefix(is_other_letter)?;
+            (!rest.starts_with(char::is_alphabetic)).then_some(rest)
+        })
         .unwrap_or(word_and_more);
     let is_sign = |c: char| c.is_ascii_punctuation() && !"()[]{}\"',;?%".contains(c);
     let latin = own.trim_start_matches(is_sign);
@@ -778,6 +783,8 @@ msgstr "один файл"
                 "(Ctrl+=\u{200E} وCtrl+-\u{200E}، أو Ctrl+/\u{200E})",
             ),
             ("برنامج notepad++\nأو غيره", "برنامج notepad++\u{200E}\nأو غيره"),
+            // Hebrew's hyphen after a prefix is the prefix's, and what follows it may begin with a sign.
+            ("קובץ ה-.portable שב-*.tmp", "קובץ ה-\u{200E}.portable שב-\u{200E}*.tmp"),
         ] {
             assert_eq!(signs_in_order(text), held);
         }
@@ -791,6 +798,9 @@ msgstr "один файл"
             "أما Ctrl+عجلة الماوس",
             "الحجم هكذا: size:>10mb",
             "Glint - ملفاتك",
+            // A Hebrew prefix, joined to its word by a hyphen.
+            "{a} ו-{b} ב-Glint",
+            "שב-Windows",
             // Marked by its translator.
             "تصنيف label:\u{200E} هنا، و\u{200E}~$\u{200E} هناك",
             // Nothing here is read from the right.

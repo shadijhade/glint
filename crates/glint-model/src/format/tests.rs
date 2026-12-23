@@ -395,6 +395,19 @@ fn polish_counts_agree_with_their_last_digits() {
 }
 
 #[test]
+fn hebrew_counts_use_their_dual_form() {
+    let ago = |n| plural_sentence_in(n, "{n} day ago", "{n} days ago", &[], Some("en-US"), Language::He);
+    assert_eq!(ago(1), "לפני יום");
+    assert_eq!(ago(2), "לפני יומיים");
+    assert_eq!(ago(3), "לפני 3 ימים");
+    let files = |n| plural_in(n, "file", Some("en-US"), Language::He);
+    assert_eq!(files(0), "0 קבצים");
+    assert_eq!(files(1), "קובץ אחד");
+    assert_eq!(files(2), "2 קבצים");
+    assert_eq!(files(5), "5 קבצים");
+}
+
+#[test]
 fn a_counts_sentences_are_two_texts_filled_in_one_pass() {
     let ago = |n, language| plural_sentence_in(n, "{n} day ago", "{n} days ago", &[], Some("en-US"), language);
     assert_eq!(ago(1, Language::En), "1 day ago");

@@ -422,6 +422,7 @@ fn the_selections_size_is_said_once_in_every_language() {
         Language::Es,
         Language::Pl,
         Language::PtBr,
+        Language::He,
         Language::Pseudo,
     ] {
         for brief in [false, true] {

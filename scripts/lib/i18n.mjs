@@ -476,6 +476,12 @@ export const COUNT_FORMS = {
             few: "the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14",
         },
     },
+    he: {
+        rest: "0, 3 and up",
+        forms: {
+            two: "the count is 2: {n} may be left out",
+        },
+    },
 };
 const ANY_FORM = ["zero", "one", "two", "few", "many"];
 
