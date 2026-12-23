@@ -6,7 +6,7 @@
 //! that needs another language speaks it on its own thread only (`glint_model::i18n::speaking`).
 
 use crate::kit::prelude::{Context, ElementId, InputState, IntoElement, Role, Styled as _, div};
-use crate::theme::{self, Looks};
+use crate::theme::{self, Looks, WindowsAccent};
 use crate::{actions, i18n, interface_size};
 use glint_model::store::{Backdrop, InterfaceSize, Settings};
 use gpui_kit::base::Root;
@@ -87,6 +87,12 @@ pub fn open_window<V: Render>(
     let visual = VisualTestContext::from_window(handle, cx);
     visual.run_until_parked();
     (visual, view)
+}
+
+/// Windows has the accent color `accent` from now on, and shades that are the same.
+pub fn set_windows_accent(cx: &mut App, accent: [u8; 3]) {
+    let (light, dark) = ([accent; 3], [accent; 3]);
+    theme::set_windows_accent(cx, WindowsAccent { accent, light, dark });
 }
 
 /// An empty view that fills the window, to host dialogs and other layers.

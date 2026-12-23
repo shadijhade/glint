@@ -5,8 +5,8 @@ use super::{Studio, StudioEvent};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
 use crate::testing::{self, Scratch, click, has, has_id, press};
-use crate::{art, state, theme};
-use glint_model::store::{Settings, Theme};
+use crate::{art, persistence, state, theme};
+use glint_model::store::{AppState, Settings, Theme};
 use glint_model::style::{Corners as Round, Motif, StickOn, Sticker, Stickers, Style, TabsAt, ThemeFile};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Corners, Modifiers, TestAppContext, VisualTestContext, size};
@@ -165,6 +165,45 @@ fn the_colors_are_those_of_the_mode_that_is_on(cx: &mut TestAppContext) {
     // The mode is a part of the look, so it is undone as the rest is.
     press(&mut visual, "ctrl-z");
     assert_eq!(settings(&mut visual).theme, Theme::Dark);
+}
+
+/// The next theme for both modes was put on in the mode that the last one had brought.
+#[gpui_kit::test]
+fn whose_choice_the_mode_is_comes_back_with_the_look(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _, _) = open(cx);
+    visual.update(|_, cx| {
+        persistence::init_with(cx, AppState::default());
+        keep::choose_mode(Theme::Dark, cx);
+    });
+    let mode = |visual: &mut VisualTestContext| {
+        visual.update(|_, cx| {
+            let now = state::settings(cx).theme;
+            (now, persistence::theme_memory(cx).own_mode(now))
+        })
+    };
+    let puts_on = |visual: &mut VisualTestContext, mode: Theme| {
+        let theme = ThemeFile {
+            mode: Some(mode),
+            ..keep::plain()
+        };
+        visual.update(|_, cx| keep::put_on(&theme, cx));
+        visual.run_until_parked();
+    };
+    puts_on(&mut visual, Theme::Light);
+    assert_eq!(mode(&mut visual), (Theme::Light, Theme::Dark));
+    puts_on(&mut visual, Theme::Dark);
+    assert_eq!(mode(&mut visual), (Theme::Dark, Theme::Dark));
+    press(&mut visual, "ctrl-z");
+    assert_eq!(mode(&mut visual), (Theme::Light, Theme::Dark));
+    press(&mut visual, "ctrl-y");
+    assert_eq!(mode(&mut visual), (Theme::Dark, Theme::Dark));
+    press(&mut visual, "ctrl-z");
+    // A look at the other mode chooses none.
+    click(&mut visual, "settings-button-studio-mode");
+    assert_eq!(mode(&mut visual).0, Theme::Dark);
+    click(&mut visual, "settings-button-studio-mode");
+    assert_eq!(mode(&mut visual), (Theme::Light, Theme::Dark));
 }
 
 #[gpui_kit::test]

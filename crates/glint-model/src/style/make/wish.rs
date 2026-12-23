@@ -59,6 +59,8 @@ pub(super) struct Wish {
     pub tags: Vec<String>,
     /// Whether nothing is painted behind its window and nothing falls there: its colors are what there is to see.
     pub bare: bool,
+    /// Whether something is to fall or rise there all the same, whatever it is.
+    pub moves: bool,
 }
 
 impl Wish {
@@ -74,12 +76,13 @@ impl Wish {
                 (self.weather.is_some_and(|weather| own.weather.0 == weather), 2),
                 (pattern.is_some_and(|pattern| own.pattern.0 == pattern), 1),
                 (self.bare && own.is_bare(), 1),
+                (self.moves && own.moves(self.dark), 1),
             ];
             has.iter().filter(|(has, _)| *has).map(|(_, counts)| counts).sum()
         };
         let own = dice.best(family.sceneries, merit).copied().unwrap_or(Scenery::BARE);
         if self.bare {
-            return own.cleared();
+            return self.moving(own.cleared(), dice);
         }
         let own = match scene {
             Some(scene) if !own.shows(scene) => own.before(scene),
@@ -99,10 +102,21 @@ impl Wish {
             Some(weather) if own.weather.0 != weather => own.under(weather),
             _ => own,
         };
+        let own = self.moving(own, dice);
         match self.film {
             Some(film) if dice.chance(70) => Scenery { film, ..own },
             _ => own,
         }
+    }
+
+    /// `scenery` with something that falls or rises in it, where that is wished and nothing does in the mode it is for.
+    fn moving(&self, scenery: Scenery, dice: &mut Dice) -> Scenery {
+        /// What goes with any window, by day and by night.
+        const GENTLE: [Weather; 4] = [Weather::Snow, Weather::Petals, Weather::Leaves, Weather::Bubbles];
+        if !self.moves || scenery.moves(self.dark) {
+            return scenery;
+        }
+        dice.pick(&GENTLE).map_or(scenery, |weather| scenery.under(*weather))
     }
 
     /// How a theme of `family` shows files: one of its own ways, drawn as is wished.
@@ -239,6 +253,13 @@ impl Scenery {
             && self.weather.0 == Weather::None
             && self.by_day.weather.is_none()
             && self.by_night.weather.is_none()
+    }
+
+    /// Whether something falls or rises in it, in the `dark` or in the light. In both, where it isn't known which.
+    fn moves(&self, dark: Option<bool>) -> bool {
+        let falls = |own: Own| own.weather.unwrap_or(self.weather.0) != Weather::None;
+        let (by_day, by_night) = (falls(self.by_day), falls(self.by_night));
+        dark.map_or(by_day && by_night, |dark| if dark { by_night } else { by_day })
     }
 
     /// This without all that [`Self::is_bare`] doesn't have, and with more light.

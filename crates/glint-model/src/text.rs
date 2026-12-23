@@ -32,6 +32,15 @@ pub fn is_rtl_letter(c: char) -> bool {
         && c.is_alphabetic()
 }
 
+/// Whether `c` is as wide as two letters where all letters are as wide: a Chinese, Japanese or Korean character.
+#[must_use]
+pub const fn is_wide_letter(c: char) -> bool {
+    matches!(c,
+        '\u{1100}'..='\u{115F}' | '\u{2E80}'..='\u{A4CF}' | '\u{AC00}'..='\u{D7A3}' | '\u{F900}'..='\u{FAFF}'
+        | '\u{FE30}'..='\u{FE6F}' | '\u{FF00}'..='\u{FF60}' | '\u{FFE0}'..='\u{FFE6}'
+        | '\u{20000}'..='\u{3FFFD}')
+}
+
 /// Whether `c` is one of the marks that set the direction of a line, or of the embeddings, overrides and isolates that
 /// set the one of the text they enclose. None of them is ever seen.
 #[must_use]

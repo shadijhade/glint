@@ -9,7 +9,7 @@ const HALVINGS: usize = 11;
 
 /// A color by its lightness, its chroma and its hue.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Oklch {
+pub(in crate::style) struct Oklch {
     /// How light it is, from 0 (black) to 1 (white).
     pub light: f64,
     /// How much color it has: 0 for a gray, about 0.1 for a soft color, and 0.25 for the strongest of a screen.
@@ -21,12 +21,12 @@ pub(super) struct Oklch {
 
 impl Oklch {
     /// The color with this lightness, chroma and hue.
-    pub(super) const fn new(light: f64, chroma: f64, hue: f64) -> Self {
+    pub(in crate::style) const fn new(light: f64, chroma: f64, hue: f64) -> Self {
         Self { light, chroma, hue }
     }
 
     /// `color` as the eye has it.
-    pub(super) fn of(color: Color) -> Self {
+    pub(in crate::style) fn of(color: Color) -> Self {
         let [red, green, blue] = color.0.map(|part| {
             let part = f64::from(part) / 255.;
             if part <= 0.040_45 {
@@ -97,7 +97,7 @@ impl Oklch {
     }
 
     /// The color of a screen that is the nearest to it.
-    pub(super) fn color(self) -> Color {
+    pub(in crate::style) fn color(self) -> Color {
         Color(self.shown().lamps().map(|lamp| {
             let lamp = lamp.clamp(0., 1.);
             let part = if lamp <= 0.003_130_8 {

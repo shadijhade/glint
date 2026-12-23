@@ -5,8 +5,8 @@
 use super::SettingsView;
 use super::integration::needs_installing;
 use super::labels;
+use super::shortcut;
 use super::widgets::{self, Named, named, setting_row};
-use super::{picture, shortcut};
 use crate::components::studio::{knobs::Section, rows::Knobs};
 use crate::kit::prelude::*;
 use crate::notices::OFFER_FOR;
@@ -236,7 +236,7 @@ impl SettingsView {
                 // The whole window in small, over what says where its parts are.
                 col()
                     .gap(space(5.))
-                    .child(Self::in_small(cx))
+                    .child(self.in_small(cx))
                     .child(knobs)
                     .into_any_element()
             } else {
@@ -289,15 +289,9 @@ impl SettingsView {
     }
 
     /// The window as it looks now, in small.
-    fn in_small(cx: &mut App) -> Div {
-        let (style, dress) = (
-            state::settings(cx).style.clone(),
-            theme::dress_in(theme::is_dark(cx), cx),
-        );
-        row_start()
-            .w_full()
-            .justify_center()
-            .child(picture::window(&dress, &style, 2., cx))
+    fn in_small(&self, cx: &mut App) -> Div {
+        let small = self.themes.clone().update(cx, |themes, cx| themes.small(cx));
+        row_start().w_full().justify_center().child(small)
     }
 
     /// The patterns of the item menu's "Rename as" and the names of New's quick folders, each used in one press.

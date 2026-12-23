@@ -707,6 +707,7 @@ msgstr "{items} eski haline döndürülemedi: {names}."
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/menus/opening.rs
+#: crates/glint-views/src/components/miniature/world.rs
 #: crates/glint-views/src/components/pane_head/mod.rs
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/settings/instant.rs
@@ -741,6 +742,7 @@ msgstr "{n} öğe"
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/menus/opening.rs
+#: crates/glint-views/src/components/miniature/world.rs
 #: crates/glint-views/src/components/pane_head/mod.rs
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/settings/instant.rs
@@ -1200,6 +1202,7 @@ msgstr "{mm} mm (tam kare karşılığı {full} mm)"
 #: crates/glint-core/src/media.rs
 #: crates/glint-views/src/components/preview/find.rs
 #: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/components/theme_gallery/room.rs
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "{n} of {total}"
 msgstr "{n} / {total}"
@@ -2071,6 +2074,7 @@ msgstr "{n} öğenin işaretleri aktarılamadı. İlk öğe “{name}”: {why}"
 #: crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/pane.rs
 #: crates/glint-views/src/components/settings/files.rs
@@ -2084,6 +2088,7 @@ msgstr "Bu bilgisayar"
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/file_grid/body.rs
 #: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/pane.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
@@ -2097,6 +2102,7 @@ msgstr "Geri Dönüşüm Kutusu"
 #: crates/glint-model/src/columns.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/preview/pane.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
@@ -2109,6 +2115,7 @@ msgstr "Son öğeler"
 #: crates/glint-model/src/columns.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/preview/pane.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
@@ -2279,6 +2286,7 @@ msgstr "Kopyalanan yola git"
 
 #: crates/glint-kit/src/actions.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/theme_gallery/title.rs
 msgid "Back"
 msgstr "Geri"
 
@@ -2458,6 +2466,7 @@ msgstr ""
 #: crates/glint-kit/src/actions.rs crates/glint-model/src/style.rs
 #: crates/glint-model/src/wallpaper.rs
 #: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "Grid"
 msgstr "Izgara"
 
@@ -2465,6 +2474,7 @@ msgstr "Izgara"
 #: crates/glint-views/src/components/answer_bar/controls.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "List"
 msgstr "Liste"
 
@@ -2490,7 +2500,6 @@ msgstr "Izgara: normal boyut"
 #: crates/glint-kit/src/actions.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
-#: crates/glint-views/src/components/settings/themes.rs
 #: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 #: crates/glint-views/src/dialogs/history/chrome.rs
@@ -2680,6 +2689,7 @@ msgstr "{label}: {value}"
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/miniature/files.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Date modified"
 msgstr "Değiştirilme tarihi"
@@ -2696,6 +2706,7 @@ msgstr "Çekim tarihi"
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/miniature/files.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/details.rs
 msgid "Type"
@@ -2704,6 +2715,7 @@ msgstr "Tür"
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/miniature/files.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/details.rs
 #: crates/glint-views/src/components/studio/stick.rs
@@ -2724,6 +2736,7 @@ msgstr "Renk etiketi"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/file_grid/header.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Tags"
 msgstr "Etiketler"
@@ -2744,6 +2757,7 @@ msgstr "Herhangi bir klasör"
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/wallpaper.rs
 #: crates/glint-views/src/components/studio/choose.rs
@@ -2755,16 +2769,20 @@ msgstr "Resimler"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/file_types.rs
 #: crates/glint-model/src/paths.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Videos"
 msgstr "Videolar"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Music"
 msgstr "Müzik"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
+#: crates/glint-views/src/components/miniature/rail.rs
+#: crates/glint-views/src/components/miniature/window.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Downloads"
 msgstr "İndirilenler"
@@ -2786,6 +2804,7 @@ msgstr "Arşivler"
 
 #: crates/glint-model/src/file_types.rs crates/glint-model/src/paths.rs
 #: crates/glint-views/src/components/address_bar/find.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Documents"
 msgstr "Belgeler"
@@ -3147,17 +3166,20 @@ msgstr ""
 "durduruldu: {message}"
 
 #: crates/glint-model/src/paths.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Home"
 msgstr "Ana sayfa"
 
 #: crates/glint-model/src/paths.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Desktop"
 msgstr "Masaüstü"
 
 #: crates/glint-model/src/sidebar.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 msgid "Quick access"
 msgstr "Hızlı erişim"
 
@@ -3216,86 +3238,88 @@ msgstr "Dosyalar"
 msgid "Menus and dialogs"
 msgstr "Menüler ve iletişim kutuları"
 
-#: crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/paint.rs
 msgid "Red"
 msgstr "Kırmızı"
 
-#: crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/paint.rs
 msgid "Orange"
 msgstr "Turuncu"
 
-#: crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/paint.rs
 msgid "Yellow"
 msgstr "Sarı"
 
-#: crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/paint.rs
 msgid "Green"
 msgstr "Yeşil"
 
-#: crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/paint.rs
 msgid "Teal"
 msgstr "Turkuaz"
 
-#: crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/paint.rs
 msgid "Blue"
 msgstr "Mavi"
 
-#: crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/paint.rs
 msgid "Purple"
 msgstr "Mor"
 
-#: crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/paint.rs
 msgid "Pink"
 msgstr "Pembe"
 
-#: crates/glint-model/src/style/make.rs
+#: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
 #: crates/glint-views/src/components/preview/picture/tools.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/studio/panel.rs
 msgid "Colors"
 msgstr "Renkler"
 
-#: crates/glint-model/src/style/make.rs
+#: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
 #: crates/glint-views/src/components/studio/panel.rs
 msgid "Background"
 msgstr "Arka plan"
 
-#: crates/glint-model/src/style/make.rs crates/glint-model/src/style.rs
+#: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
+#: crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/studio/panel.rs
 msgid "Shapes"
 msgstr "Şekiller"
 
-#: crates/glint-model/src/style/make.rs
+#: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
 #: crates/glint-views/src/components/file_grid/body.rs
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/knobs.rs
 #: crates/glint-views/src/components/studio/panel.rs
+#: crates/glint-views/src/components/theme_gallery/stage.rs
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Files"
 msgstr "Dosyalar"
@@ -3309,6 +3333,77 @@ msgstr "Başlık"
 #: crates/glint-views/src/components/studio/knobs.rs
 msgid "Toolbar"
 msgstr "Araç çubuğu"
+
+#: crates/glint-model/src/style/parts.rs
+#: crates/glint-views/src/components/studio/panel.rs
+msgid "Header and bars"
+msgstr "Başlık ve çubuklar"
+
+#: crates/glint-model/src/style/parts.rs
+#: crates/glint-views/src/components/answer_bar/controls.rs
+#: crates/glint-views/src/components/preview/choose.rs
+#: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/studio/panel.rs
+#: crates/glint-views/src/dialogs/compare_files/dialog.rs
+msgid "Text"
+msgstr "Metin"
+
+#: crates/glint-model/src/style/parts.rs
+#: crates/glint-views/src/components/studio/panel.rs
+#: crates/glint-views/src/components/studio/stick.rs
+msgid "Stickers"
+msgstr "Çıkartmalar"
+
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Black and white"
+msgstr "Siyah beyaz"
+
+#: crates/glint-model/src/style/shelf.rs
+msgid "Popular"
+msgstr "Popüler"
+
+#: crates/glint-model/src/style/shelf.rs
+msgid "This week"
+msgstr "Bu hafta"
+
+#. in what order themes hang: those that came last are first.
+#: crates/glint-model/src/style/shelf.rs
+msgid "Newest"
+msgstr "En yeni"
+
+#: crates/glint-model/src/style/shelf.rs
+#: crates/glint-views/src/components/file_grid/header.rs
+#: crates/glint-views/src/components/file_list/header.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/miniature/files.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+#: crates/glint-views/src/dialogs/remote.rs
+msgid "Name"
+msgstr "Ad"
+
+#: crates/glint-model/src/style/shelf.rs
+msgid "Color"
+msgstr "Renk"
+
+#: crates/glint-model/src/style/shelf.rs
+#: crates/glint-views/src/components/preview/picture.rs
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "Light"
+msgstr "Açık"
+
+#: crates/glint-model/src/style/shelf.rs
+#: crates/glint-views/src/components/preview/picture.rs
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "Dark"
+msgstr "Koyu"
 
 #: crates/glint-model/src/style/sticker.rs
 msgid "Behind"
@@ -3389,6 +3484,7 @@ msgstr "Sıkı"
 
 #: crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Regular"
 msgstr "Normal"
 
@@ -3629,14 +3725,14 @@ msgstr "Tane"
 msgid "Dark edges"
 msgstr "Koyu kenarlar"
 
+#. how plain the lines between the window's parts are: these are easy to see.
 #: crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/basket_drawer.rs
-msgid "Clear"
-msgstr "Temizle"
+msgid "Distinct"
+msgstr "Belirgin"
 
+#. how plain the lines between the window's parts are: these are as dark as text.
 #: crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/settings/text.rs
-msgid "Bold"
+msgid "Strong"
 msgstr "Kalın"
 
 #: crates/glint-model/src/style.rs
@@ -3719,10 +3815,10 @@ msgstr "Doldur"
 msgid "Full color"
 msgstr "Tam renk"
 
+#. how something is drawn: only a line round it, or as pictures of lines.
 #: crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/preview/markdown.rs
-msgid "Outline"
-msgstr "Anahat"
+msgid "Outlined"
+msgstr "Dış çizgi"
 
 #: crates/glint-model/src/style.rs
 msgid "Line at the edge"
@@ -3840,6 +3936,7 @@ msgstr "Sahneler ve çıkartmalar"
 
 #: crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Semibold"
 msgstr "Yarı kalın"
 
@@ -4776,6 +4873,18 @@ msgstr "Yeniden boyutlandırmak için sürükleyin · Sıfırlamak için çift t
 msgid "Glint: settings and more"
 msgstr "Glint: ayarlar ve daha fazlası"
 
+#. the kinds of file that Import lists: looks of Glint's window and other programs' color themes.
+#: crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/themes.rs
+#: crates/glint-views/src/components/studio/keep.rs
+#: crates/glint-views/src/components/theme_gallery/mod.rs
+#: crates/glint-views/src/components/theme_gallery/title.rs
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Themes"
+msgstr "Temalar"
+
 #: crates/glint-ui/src/workspace/chrome.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -5060,6 +5169,7 @@ msgstr "Silinen öğeleri geri yükle veya kalıcı olarak sil"
 
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
+#: crates/glint-views/src/components/miniature/window.rs
 msgid "Search {folder}"
 msgstr "{folder} içinde ara"
 
@@ -5369,14 +5479,6 @@ msgstr "Bul"
 msgid "Options"
 msgstr "Seçenekler"
 
-#: crates/glint-views/src/components/answer_bar/controls.rs
-#: crates/glint-views/src/components/preview/choose.rs
-#: crates/glint-views/src/components/settings/text.rs
-#: crates/glint-views/src/components/studio/panel.rs
-#: crates/glint-views/src/dialogs/compare_files/dialog.rs
-msgid "Text"
-msgstr "Metin"
-
 #: crates/glint-views/src/components/answer_bar/draw.rs
 msgid "Select a folder"
 msgstr "Klasör seçin"
@@ -5422,6 +5524,7 @@ msgstr "Önizleme bölmesi ({0})"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item.rs
+#: crates/glint-views/src/components/theme_gallery/room.rs
 msgid "More"
 msgstr "Daha fazla"
 
@@ -5553,6 +5656,11 @@ msgstr "Sepet: {summary}"
 #: crates/glint-views/src/components/command_bar/mod.rs
 msgid "Basket"
 msgstr "Sepet"
+
+#: crates/glint-views/src/components/basket_drawer.rs
+#: crates/glint-views/src/components/theme_gallery/words.rs
+msgid "Clear"
+msgstr "Temizle"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
@@ -6011,6 +6119,7 @@ msgstr "Yeniden adlandır"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
+#: crates/glint-views/src/components/theme_gallery/menu.rs
 #: crates/glint-views/src/notices.rs
 msgid "Delete"
 msgstr "Sil"
@@ -6053,8 +6162,8 @@ msgid "Clean up this folder…"
 msgstr "Bu klasörü temizle…"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/settings/themes.rs
 #: crates/glint-views/src/components/studio/saving.rs
+#: crates/glint-views/src/components/theme_gallery/menu.rs
 msgid "Share"
 msgstr "Paylaş"
 
@@ -6083,7 +6192,6 @@ msgstr "Terminal açılamadı"
 
 #: crates/glint-views/src/components/command_bar/mod.rs
 #: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/settings/themes.rs
 msgid "New"
 msgstr "Yeni"
 
@@ -6775,6 +6883,7 @@ msgstr "“{title}” eşlenemedi"
 #: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/preview/trouble.rs
+#: crates/glint-views/src/components/theme_gallery/wall.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
 msgid "Try again"
 msgstr "Tekrar dene"
@@ -7096,16 +7205,6 @@ msgstr "Tarih"
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-#: crates/glint-views/src/components/settings/custom_menu.rs
-#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
-#: crates/glint-views/src/dialogs/remote.rs
-msgid "Name"
-msgstr "Ad"
-
-#: crates/glint-views/src/components/file_grid/header.rs
-#: crates/glint-views/src/components/file_list/header.rs
-#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Sort by"
 msgstr "Sırala"
@@ -7210,6 +7309,7 @@ msgstr "Etiketler: {tags}"
 
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 #: crates/glint-views/src/components/menus/view/fit.rs
+#: crates/glint-views/src/components/miniature/head.rs
 #: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 msgid "+{n}"
@@ -8527,6 +8627,47 @@ msgstr "Hızlı eylemler"
 msgid "Nothing in this menu matches"
 msgstr "Bu menüdeki hiçbir şey eşleşmiyor"
 
+#: crates/glint-views/src/components/miniature/rail.rs
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Open tabs"
+msgstr "Açık sekmeler"
+
+#: crates/glint-views/src/components/miniature/window.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Search"
+msgstr "Arama"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/miniature/world.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/components/status_bar/summary.rs
+msgid "{n} selected item"
+msgstr "Seçili {n} öğe"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/miniature/world.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/components/status_bar/summary.rs
+msgid "{n} selected items"
+msgstr "Seçili {n} öğe"
+
+#: crates/glint-views/src/components/miniature/world.rs
+#: crates/glint-views/src/components/status_bar/summary.rs
+msgid "shown in {time}"
+msgstr "{time} içinde gösterildi"
+
+#: crates/glint-views/src/components/miniature/world.rs
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Local Disk"
+msgstr "Yerel Disk"
+
+#: crates/glint-views/src/components/miniature/world.rs
+#: crates/glint-views/src/components/this_pc/mod.rs
+#: crates/glint-views/src/dialogs/versions.rs
+msgid "Drive"
+msgstr "Sürücü"
+
 #: crates/glint-views/src/components/mosaic/mod.rs
 msgid "Resize the panes"
 msgstr "Bölmeleri yeniden boyutlandır"
@@ -9785,6 +9926,10 @@ msgstr "{name} öğesine geri dön"
 msgid "Show it in its folder"
 msgstr "Kendi klasöründe göster"
 
+#: crates/glint-views/src/components/preview/markdown.rs
+msgid "Outline"
+msgstr "Anahat"
+
 #: crates/glint-views/src/components/preview/marks/adding.rs
 #: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Add a tag"
@@ -9855,18 +10000,6 @@ msgstr "Bu bilgisayarda tutulur"
 #: crates/glint-views/src/components/preview/pane/several.rs
 msgid "{oldest} – {newest}"
 msgstr "{oldest} – {newest}"
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/components/preview/pane/several.rs
-#: crates/glint-views/src/components/status_bar/summary.rs
-msgid "{n} selected item"
-msgstr "Seçili {n} öğe"
-
-#. a count other than one: {n} is the number
-#: crates/glint-views/src/components/preview/pane/several.rs
-#: crates/glint-views/src/components/status_bar/summary.rs
-msgid "{n} selected items"
-msgstr "Seçili {n} öğe"
 
 #: crates/glint-views/src/components/preview/pane/several.rs
 msgid "Selected items"
@@ -10125,16 +10258,6 @@ msgstr "Bölmeyi doldur"
 #: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "{size} px"
 msgstr "{size} piksel"
-
-#: crates/glint-views/src/components/preview/picture.rs
-#: crates/glint-views/src/components/settings/appearance.rs
-msgid "Dark"
-msgstr "Koyu"
-
-#: crates/glint-views/src/components/preview/picture.rs
-#: crates/glint-views/src/components/settings/appearance.rs
-msgid "Light"
-msgstr "Açık"
 
 #: crates/glint-views/src/components/preview/picture.rs
 msgid ""
@@ -10483,7 +10606,6 @@ msgid "Go to line (Ctrl+G)"
 msgstr "Satıra git (Ctrl+G)"
 
 #: crates/glint-views/src/components/preview/text/status.rs
-#: crates/glint-views/src/components/settings/themes.rs
 msgid "Show more"
 msgstr "Daha fazlasını göster"
 
@@ -12214,17 +12336,6 @@ msgid "Browse"
 msgstr "Gezinme"
 
 #: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Search"
-msgstr "Arama"
-
-#. the kinds of file that Import lists: looks of Glint's window and other programs' color themes.
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/keep.rs
-msgid "Themes"
-msgstr "Temalar"
-
-#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/knobs.rs
 msgid "Layout"
 msgstr "Düzen"
@@ -12338,13 +12449,16 @@ msgstr "Sürüm, güncellemeler, ayar dosyası ve yardım"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/themes.rs
+#: crates/glint-views/src/components/theme_gallery/wall.rs
 msgid "Community themes"
 msgstr "Topluluk temaları"
 
 #: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/settings/themes/card.rs
+#: crates/glint-views/src/components/settings/themes.rs
 #: crates/glint-views/src/components/studio/panel.rs
 #: crates/glint-views/src/components/studio/saving.rs
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+#: crates/glint-views/src/components/theme_gallery/tells.rs
 msgid "Save this look"
 msgstr "Bu görünümü kaydet"
 
@@ -12355,11 +12469,13 @@ msgstr "Bir temanızı paylaşın"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Font"
 msgstr "Yazı tipi"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Font of titles"
 msgstr "Başlık yazı tipi"
 
@@ -12370,11 +12486,13 @@ msgstr "Metin boyutu"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Text weight"
 msgstr "Yazı kalınlığı"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Font for code"
 msgstr "Kod için yazı tipi"
 
@@ -12485,7 +12603,6 @@ msgstr "Gündüz ve gece"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/knobs.rs
-#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Pattern"
 msgstr "Desen"
 
@@ -12743,11 +12860,6 @@ msgstr "Bulanıklık"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/wallpaper.rs
-msgid "Black and white"
-msgstr "Siyah beyaz"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/settings/wallpaper.rs
 msgid "Accent tint"
 msgstr "Vurgu rengi tonu"
 
@@ -12919,43 +13031,48 @@ msgstr "Pijamalı hasta yağız şoföre çabucak güvendi"
 msgid "Heavier letters are easier to read on a large screen, or from afar"
 msgstr "Daha kalın harfler büyük ekranda veya uzaktan daha kolay okunur"
 
-#: crates/glint-views/src/components/settings/themes/card.rs
-msgid "by {author}"
-msgstr "{author} tarafından"
+#: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Bold"
+msgstr "Kalın"
 
-#. a count of one: {n} is 1
-#: crates/glint-views/src/components/settings/themes/card.rs
-msgid "{n} download"
-msgstr "{n} indirme"
+#: crates/glint-views/src/components/settings/themes.rs
+msgid "Themes people made"
+msgstr "Kullanıcıların yaptığı temalar"
 
-#. a count other than one: {n} is the number
-#: crates/glint-views/src/components/settings/themes/card.rs
-msgid "{n} downloads"
-msgstr "{n} indirme"
-
-#: crates/glint-views/src/components/settings/themes/card.rs
-msgid "{downloads}, {n} this week"
-msgstr "{downloads}, bu hafta {n}"
-
-#: crates/glint-views/src/components/settings/themes/card.rs
+#: crates/glint-views/src/components/settings/themes.rs
 msgid ""
-"Colors, layout, toolbar and fonts, as Glint has them now. No folders and no "
-"shortcuts."
+"The list comes from GitHub when you ask for it. A theme changes only how "
+"Glint looks."
 msgstr ""
-"Renkler, düzen, araç çubuğu ve yazı tipleri, Glint'te şu an olduğu gibi. "
-"Klasörler ve kısayollar dahil değil."
+"Liste, istediğinizde GitHub'dan gelir. Tema yalnızca Glint'in görünümünü "
+"değiştirir."
 
 #: crates/glint-views/src/components/settings/themes.rs
-msgid "Search the themes"
-msgstr "Temalarda ara"
+msgid "Show the themes"
+msgstr "Temaları göster"
 
 #: crates/glint-views/src/components/settings/themes.rs
-msgid "{name} is yours"
-msgstr "{name} artık sizin"
+#: crates/glint-views/src/components/studio/panel.rs
+msgid "Save or share"
+msgstr "Kaydet veya paylaş"
 
 #: crates/glint-views/src/components/settings/themes.rs
-msgid "Couldn't get the theme"
-msgstr "Tema alınamadı"
+msgid "Give it a name, and it hangs in the gallery with the others"
+msgstr "Bir ad verin, galeride diğerlerinin yanına asılsın"
+
+#: crates/glint-views/src/components/settings/themes.rs
+#: crates/glint-views/src/components/studio/start.rs
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+#: crates/glint-views/src/dialogs/marks_import.rs
+msgid "Import"
+msgstr "İçe aktar"
+
+#: crates/glint-views/src/components/settings/themes.rs
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+#: crates/glint-views/src/components/theme_gallery/wall.rs
+msgid "Your themes"
+msgstr "Temalarınız"
 
 #: crates/glint-views/src/components/settings/themes.rs
 msgid "Open the Studio"
@@ -12971,6 +13088,7 @@ msgid "Glint makes up a theme"
 msgstr "Glint bir tema uydurur"
 
 #: crates/glint-views/src/components/settings/themes.rs
+#: crates/glint-views/src/components/theme_gallery/foot.rs
 msgid "Make a theme"
 msgstr "Tema yap"
 
@@ -12982,89 +13100,6 @@ msgstr ""
 "Pencerenin istediğiniz bir yerini gösterip değiştirin, üzerine bir kedi "
 "yapıştırın ya da bir resim veya sözcükle başlayın. Değişiklikleri anında "
 "görürsünüz."
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Bring it back"
-msgstr "Geri getir"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Your look from before"
-msgstr "Önceki görünümünüz"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "It isn't saved as a theme. It's kept until Glint closes."
-msgstr "Tema olarak kaydedilmedi. Glint kapanana kadar saklanır."
-
-#: crates/glint-views/src/components/settings/themes.rs
-#: crates/glint-views/src/components/studio/saving.rs
-msgid "Copies the theme and opens GitHub, where you offer it to everyone"
-msgstr "Temayı kopyalar ve GitHub'ı açar; orada herkese sunabilirsiniz"
-
-#: crates/glint-views/src/components/settings/themes.rs
-#: crates/glint-views/src/components/studio/saving.rs
-#: crates/glint-views/src/dialogs/marks_export.rs
-msgid "Export"
-msgstr "Dışa aktar"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Delete {name}"
-msgstr "Sil: {name}"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Your themes"
-msgstr "Temalarınız"
-
-#: crates/glint-views/src/components/settings/themes.rs
-#: crates/glint-views/src/components/studio/start.rs
-#: crates/glint-views/src/dialogs/marks_import.rs
-msgid "Import"
-msgstr "İçe aktar"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Order of the themes"
-msgstr "Tema sırası"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Popular"
-msgstr "Popüler"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "This week"
-msgstr "Bu hafta"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "No theme is called that"
-msgstr "Bu adda bir tema yok"
-
-#: crates/glint-views/src/components/settings/themes.rs
-#: crates/glint-views/src/components/studio/choose.rs
-msgid "Yours"
-msgstr "Sizinkiler"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Get"
-msgstr "Al"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Get {name}"
-msgstr "Al: {name}"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Themes people made"
-msgstr "Kullanıcıların yaptığı temalar"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid ""
-"The list comes from GitHub when you ask for it. A theme changes only how "
-"Glint looks."
-msgstr ""
-"Liste, istediğinizde GitHub'dan gelir. Tema yalnızca Glint'in görünümünü "
-"değiştirir."
-
-#: crates/glint-views/src/components/settings/themes.rs
-#: crates/glint-views/src/dialogs/compare_files/pictures.rs
-msgid "Show them"
-msgstr "Göster"
 
 #: crates/glint-views/src/components/settings/themes.rs
 msgid "Make it yours"
@@ -13101,15 +13136,20 @@ msgstr "Kimlere ulaşacağını görün"
 
 #: crates/glint-views/src/components/settings/themes.rs
 msgid ""
-"Once it's accepted it's in this list for everyone, with your name and its "
-"downloads"
+"Once it's accepted it hangs in the gallery for everyone, with your name and "
+"its downloads"
 msgstr ""
-"Kabul edildiğinde bu listede herkese görünür; adınız ve indirme sayısıyla "
-"birlikte"
+"Kabul edildiğinde adınız ve indirme sayısıyla birlikte galeride herkese "
+"görünür"
 
 #: crates/glint-views/src/components/settings/themes.rs
 msgid "How it works"
 msgstr "Nasıl çalışır"
+
+#. a button that opens all the themes there are, {n} of them.
+#: crates/glint-views/src/components/settings/themes.rs
+msgid "See all {n}"
+msgstr "Tümünü gör ({n})"
 
 #: crates/glint-views/src/components/settings/tools.rs
 msgid "{stage} · {done} of {total}"
@@ -14153,10 +14193,6 @@ msgid "{count} cached"
 msgstr "{count} önbellekten"
 
 #: crates/glint-views/src/components/status_bar/summary.rs
-msgid "shown in {time}"
-msgstr "{time} içinde gösterildi"
-
-#: crates/glint-views/src/components/status_bar/summary.rs
 msgid "{format} · read in {time} ·"
 msgstr "{format} · {time} içinde okundu ·"
 
@@ -14283,6 +14319,11 @@ msgid "Words"
 msgstr "Sözcükler"
 
 #: crates/glint-views/src/components/studio/choose.rs
+#: crates/glint-views/src/components/theme_gallery/title.rs
+msgid "Yours"
+msgstr "Sizinkiler"
+
+#: crates/glint-views/src/components/studio/choose.rs
 msgid "Cat, moon, rocket…"
 msgstr "Kedi, ay, roket…"
 
@@ -14315,6 +14356,17 @@ msgstr "Çıkartma ekle"
 #: crates/glint-views/src/components/studio/keep.rs
 msgid "Import a theme"
 msgstr "Tema içe aktar"
+
+#: crates/glint-views/src/components/studio/keep.rs
+#: crates/glint-views/src/components/theme_gallery/door.rs
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "A look of your own"
+msgstr "Kendi görünümünüz"
+
+#. what a theme is called that is saved without a name.
+#: crates/glint-views/src/components/studio/keep.rs
+msgid "My theme"
+msgstr "Benim temam"
 
 #. the kind of file that Import and Export list, a look of Glint's window.
 #: crates/glint-views/src/components/studio/keep.rs
@@ -14591,19 +14643,12 @@ msgid "Rows and tiles on cards, and shelves"
 msgstr "Kartlardaki satırlar ve döşemeler ile raflar"
 
 #: crates/glint-views/src/components/studio/panel.rs
-msgid "Header and bars"
-msgstr "Başlık ve çubuklar"
-
-#: crates/glint-views/src/components/studio/panel.rs
-#: crates/glint-views/src/components/studio/stick.rs
-msgid "Stickers"
-msgstr "Çıkartmalar"
-
-#: crates/glint-views/src/components/studio/panel.rs
+#: crates/glint-views/src/components/theme_gallery/trial.rs
 msgid "See it in the light"
 msgstr "Açık modda gör"
 
 #: crates/glint-views/src/components/studio/panel.rs
+#: crates/glint-views/src/components/theme_gallery/trial.rs
 msgid "See it in the dark"
 msgstr "Koyu modda gör"
 
@@ -14638,10 +14683,6 @@ msgstr "Bir parçayı göster"
 #: crates/glint-views/src/components/studio/panel.rs
 msgid "Press any part of the window to change it"
 msgstr "Değiştirmek için pencerenin herhangi bir parçasına basın"
-
-#: crates/glint-views/src/components/studio/panel.rs
-msgid "Save or share"
-msgstr "Kaydet veya paylaş"
 
 #: crates/glint-views/src/components/studio/point.rs
 msgid "Press a part of the window to change it"
@@ -14724,6 +14765,16 @@ msgstr "Üzerine kaydet"
 msgid "Think of a name"
 msgstr "Bir ad düşünün"
 
+#: crates/glint-views/src/components/studio/saving.rs
+msgid "Copies the theme and opens GitHub, where you offer it to everyone"
+msgstr "Temayı kopyalar ve GitHub'ı açar; orada herkese sunabilirsiniz"
+
+#: crates/glint-views/src/components/studio/saving.rs
+#: crates/glint-views/src/components/theme_gallery/menu.rs
+#: crates/glint-views/src/dialogs/marks_export.rs
+msgid "Export"
+msgstr "Dışa aktar"
+
 #: crates/glint-views/src/components/studio/start.rs
 msgid "Rainy night, candy, old maps…"
 msgstr "Yağmurlu gece, şeker, eski haritalar…"
@@ -14780,7 +14831,10 @@ msgstr "Altı tane daha"
 msgid "More like this"
 msgstr "Buna benzer daha fazla"
 
+#. themes that Glint makes up by itself, of the words that were typed or by chance.
 #: crates/glint-views/src/components/studio/start.rs
+#: crates/glint-views/src/components/theme_gallery/title.rs
+#: crates/glint-views/src/components/theme_gallery/wall.rs
 msgid "Ideas"
 msgstr "Fikirler"
 
@@ -14950,10 +15004,6 @@ msgstr "Bölme menüsü"
 msgid "This pane: swap, show a folder in the other pane, even out, close"
 msgstr "Bu bölme: yer değiştir, diğer bölmedeki klasörü göster, eşitle, kapat"
 
-#: crates/glint-views/src/components/tab_strip/draw.rs
-msgid "Open tabs"
-msgstr "Açık sekmeler"
-
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Left pane"
 msgstr "Sol bölme"
@@ -14994,6 +15044,456 @@ msgstr "Grubu kopyala"
 msgid "Close other tabs"
 msgstr "Diğer sekmeleri kapat"
 
+#. after the names of a few things that a theme changes, how many more there are: "Corners, Lines +2".
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "{names} +{n}"
+msgstr "{names} +{n}"
+
+#. whether a theme has what is named before it: "Folder picture: Yes".
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Yes"
+msgstr "Var"
+
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "No"
+msgstr "Yok"
+
+#. of the toolbar's parts: the theme leaves out some of its buttons.
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Some left out"
+msgstr "Bazıları gizli"
+
+#. of the emblem in the window's corner or the sign on its folders: the theme has one of its own.
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Its own"
+msgstr "Temaya özel"
+
+#. of the light and the dark mode: each has a scene and weather of its own.
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Each its own"
+msgstr "Ayrı ayrı"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "{n} sticker"
+msgstr "{n} çıkartma"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "{n} stickers"
+msgstr "{n} çıkartma"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "{n} drawing"
+msgstr "{n} çizim"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "{n} drawings"
+msgstr "{n} çizim"
+
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Drawings of its own"
+msgstr "Kendi çizimleri"
+
+#: crates/glint-views/src/components/theme_gallery/door.rs
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+#: crates/glint-views/src/components/theme_gallery/room.rs
+msgid "On now"
+msgstr "Kullanımda"
+
+#: crates/glint-views/src/components/theme_gallery/door.rs
+msgid "Open the gallery"
+msgstr "Galeriyi aç"
+
+#: crates/glint-views/src/components/theme_gallery/door.rs
+#: crates/glint-views/src/components/theme_gallery/menu.rs
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+#: crates/glint-views/src/components/theme_gallery/room.rs
+msgid "Change it in the Studio"
+msgstr "Stüdyoda düzenle"
+
+#: crates/glint-views/src/components/theme_gallery/door.rs
+#: crates/glint-views/src/components/theme_gallery/menu.rs
+msgid "Bring it back"
+msgstr "Geri getir"
+
+#: crates/glint-views/src/components/theme_gallery/door.rs
+msgid "Your look from before"
+msgstr "Önceki görünümünüz"
+
+#: crates/glint-views/src/components/theme_gallery/door.rs
+msgid "It isn't saved as a theme. It's kept until Glint closes."
+msgstr "Tema olarak kaydedilmedi. Glint kapanana kadar saklanır."
+
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+msgid "Which themes are shown"
+msgstr "Hangi temaların gösterildiği"
+
+#. only the themes in which something moves, such as snow or rain.
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+msgid "Moving"
+msgstr "Hareketli"
+
+#. a button that makes up other themes in the place of those that are shown.
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+msgid "Others"
+msgstr "Başka fikirler"
+
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+#: crates/glint-views/src/components/theme_gallery/menu.rs
+msgid "Order of the themes"
+msgstr "Tema sırası"
+
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+#: crates/glint-views/src/components/time_machine/draw.rs
+#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
+msgid "All"
+msgstr "Hepsi"
+
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+msgid "Saved themes"
+msgstr "Kaydedilenler"
+
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+msgid "Favorites"
+msgstr "Favoriler"
+
+#. the themes that were on in the last weeks.
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+msgid "Worn lately"
+msgstr "Son kullanılanlar"
+
+#. the name on a poster that has no theme yet. Whoever presses it makes one.
+#: crates/glint-views/src/components/theme_gallery/ideas.rs
+msgid "Make your own"
+msgstr "Temanızı yapın"
+
+#: crates/glint-views/src/components/theme_gallery/ideas.rs
+msgid ""
+"Glint can think of some for you. Keep the one you like, or change it in the "
+"Studio."
+msgstr ""
+"Glint sizin için birkaç fikir üretebilir. Beğendiğinizi alın ya da stüdyoda "
+"düzenleyin."
+
+#: crates/glint-views/src/components/theme_gallery/menu.rs
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+#: crates/glint-views/src/components/theme_gallery/room.rs
+msgid "Try it on"
+msgstr "Dene"
+
+#: crates/glint-views/src/components/theme_gallery/menu.rs
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "Show its page on the web"
+msgstr "Web sayfasını aç"
+
+#: crates/glint-views/src/components/theme_gallery/menu.rs
+msgid "Deleted {name}"
+msgstr "{name} silindi"
+
+#: crates/glint-views/src/components/theme_gallery/mod.rs
+#: crates/glint-views/src/components/theme_gallery/title.rs
+msgid "Search the themes"
+msgstr "Temalarda ara"
+
+#. over the theme that the gallery shows large, another one every day.
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "Theme of the day"
+msgstr "Günün teması"
+
+#. over a theme that Glint has made up this moment.
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "Thought of just now"
+msgstr "Taze bir fikir"
+
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "On since {date}"
+msgstr "{date} tarihinden beri kullanımda"
+
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "No theme is like that"
+msgstr "Böyle bir tema henüz yok"
+
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "{name} by {author}"
+msgstr "{name}, {author} tarafından"
+
+#. of a theme that has come to the community's list since the gallery was open last.
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "Just added"
+msgstr "Yeni eklendi"
+
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "One of your favorites"
+msgstr "Favorilerinizden biri"
+
+#. a button. It shows themes that Glint makes up itself.
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "See some ideas"
+msgstr "Fikirlere bak"
+
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+#: crates/glint-views/src/components/theme_gallery/room.rs
+msgid "by {author}"
+msgstr "{author} tarafından"
+
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "Remove from your favorites"
+msgstr "Favorilerden kaldır"
+
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "Add to your favorites"
+msgstr "Favorilere ekle"
+
+#: crates/glint-views/src/components/theme_gallery/room.rs
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "The previous theme"
+msgstr "Önceki tema"
+
+#: crates/glint-views/src/components/theme_gallery/room.rs
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "The next theme"
+msgstr "Sonraki tema"
+
+#. when a theme came to the community's list, after who made it: "by Ada · added Oct 3, 2026".
+#: crates/glint-views/src/components/theme_gallery/room.rs
+msgid "added {date}"
+msgstr "{date} tarihinde eklendi"
+
+#. over the half of a picture with Glint as it looks now. The other half is in another theme.
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "Now"
+msgstr "Şimdi"
+
+#. the line between the halves of a picture. It can be moved.
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "The line between the two"
+msgstr "İki yarı arasındaki çizgi"
+
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "Light or dark"
+msgstr "Açık veya koyu"
+
+#. the light and the dark side of a theme, both at once.
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "Both"
+msgstr "İkisi de"
+
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "Beside mine"
+msgstr "Karşılaştır"
+
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "What the picture shows"
+msgstr "Resimde gösterilenler"
+
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "Show the themes with “{word}”"
+msgstr "“{word}” etiketli temaları göster"
+
+#. a button. All parts of the theme are taken again, after some were left out or changed.
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "All of it again"
+msgstr "Temanın tamamına dön"
+
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "What it is made of"
+msgstr "Nelerden oluşur"
+
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "Any part of it can be taken from another theme."
+msgstr "Dilediğiniz parçayı başka bir temadan alabilirsiniz."
+
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "What it changes"
+msgstr "Neleri değiştirir"
+
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid ""
+"Untick what is to stay as you have it, or take a part from another theme."
+msgstr ""
+"Değişmesini istemediklerinizin işaretini kaldırın ya da bir parçayı başka "
+"bir temadan alın."
+
+#. a part of the theme, such as its colors, is taken from the other one that is named.
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "From {name}"
+msgstr "{name} temasından"
+
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "Stays as you have it"
+msgstr "Sizdeki gibi kalır"
+
+#. a part of the theme, such as its shapes, that is as Glint has it before anything is changed.
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "As Glint comes"
+msgstr "Glint varsayılanı"
+
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "As you have it"
+msgstr "Sizdeki gibi"
+
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "Take it from another theme"
+msgstr "Başka bir temadan al"
+
+#. over other themes that are like the one that is shown.
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "More like it"
+msgstr "Benzer temalar"
+
+#: crates/glint-views/src/components/theme_gallery/title.rs
+msgid ""
+"The community's themes can't be reached: these are from the last time. Press "
+"to try again."
+msgstr ""
+"Topluluk temalarına ulaşılamıyor: bunlar geçen seferden kalanlar. Tekrar "
+"denemek için basın."
+
+#: crates/glint-views/src/components/theme_gallery/title.rs
+msgid "Community"
+msgstr "Topluluk"
+
+#. said where somebody changed the look that they were only trying on: it isn't taken off again.
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "The look you have now stays on"
+msgstr "Şu anki görünüm kalıyor"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "{name} is on, and saved with your themes"
+msgstr "{name} artık kullanımda ve temalarınıza kaydedildi"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "{name} is on"
+msgstr "{name} artık kullanımda"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+#: crates/glint-views/src/components/theme_gallery/whole.rs
+msgid "Couldn't get the drawings of {name}"
+msgstr "{name} temasının çizimleri alınamadı"
+
+#. a button that shows how Glint looked before the theme was tried on.
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "How it was"
+msgstr "Öncesi"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Shows how it was before (F8)"
+msgstr "Önceki görünümü göster (F8)"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Make the bar larger (F9)"
+msgstr "Çubuğu büyüt (F9)"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Make the bar smaller (F9)"
+msgstr "Çubuğu küçült (F9)"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "The bar's size"
+msgstr "Çubuğun boyutu"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "How it was before"
+msgstr "Önceki görünümünüz"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid ""
+"Trying it on. Use Glint as you like: it comes off again unless you keep it."
+msgstr ""
+"Temayı deniyorsunuz. Glint'i rahatça kullanın: “Böyle kalsın” demezseniz "
+"eski hâline döner."
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+#: crates/glint-views/src/components/theme_gallery/whole.rs
+msgid "Getting its drawings…"
+msgstr "Çizimleri alınıyor…"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Its drawings can't be reached just now"
+msgstr "Çizimlerine şu anda ulaşılamıyor"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Put it back as it was"
+msgstr "Önceki görünüme dön"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Take it off"
+msgstr "Çıkar"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Back to the look from before (Esc)"
+msgstr "Önceki görünüme dön (Esc)"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Keep it"
+msgstr "Böyle kalsın"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Keep it (Enter)"
+msgstr "Böyle kalsın (Enter)"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "The theme you are trying on"
+msgstr "Denediğiniz tema"
+
+#: crates/glint-views/src/components/theme_gallery/wall.rs
+msgid "Getting the themes…"
+msgstr "Temalar alınıyor…"
+
+#: crates/glint-views/src/components/theme_gallery/wall.rs
+msgid "The community's themes can't be reached"
+msgstr "Topluluk temalarına ulaşılamıyor"
+
+#: crates/glint-views/src/components/theme_gallery/wall.rs
+msgid "No themes are here yet"
+msgstr "Burada henüz tema yok"
+
+#. Glint is making up themes.
+#: crates/glint-views/src/components/theme_gallery/wall.rs
+msgid "Thinking of some…"
+msgstr "Fikir üretiliyor…"
+
+#: crates/glint-views/src/components/theme_gallery/wall.rs
+msgid "None of yours is called that"
+msgstr "Sizinkiler arasında bu adda bir tema yok"
+
+#: crates/glint-views/src/components/theme_gallery/wall.rs
+msgid "Press the heart of a theme, and it hangs here"
+msgstr "Beğendiğiniz temada kalbe basın, buraya asılsın"
+
+#: crates/glint-views/src/components/theme_gallery/wall.rs
+msgid "Themes that you wore for a day or longer hang here"
+msgstr "En az bir gün kullandığınız temalar buraya asılır"
+
+#: crates/glint-views/src/components/theme_gallery/wall.rs
+msgid "Make a look and save it, and it hangs here"
+msgstr "Bir görünüm yapıp kaydedin, buraya asılsın"
+
+#: crates/glint-views/src/components/theme_gallery/wall.rs
+msgid "See some ideas instead"
+msgstr "Fikirlere göz at"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/theme_gallery/works.rs
+msgid "{n} download"
+msgstr "{n} indirme"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/theme_gallery/works.rs
+msgid "{n} downloads"
+msgstr "{n} indirme"
+
+#: crates/glint-views/src/components/theme_gallery/works.rs
+msgid "{downloads}, {n} this week"
+msgstr "{downloads}, bu hafta {n}"
+
+#: crates/glint-views/src/components/theme_gallery/works.rs
+msgid "As it is now"
+msgstr "Şimdiki görünüm"
+
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Not ready"
 msgstr "Hazır değil"
@@ -15032,10 +15532,6 @@ msgid "{free} free"
 msgstr "{free} boş alan"
 
 #: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Local Disk"
-msgstr "Yerel Disk"
-
-#: crates/glint-views/src/components/this_pc/mod.rs
 msgid "USB Drive"
 msgstr "USB Sürücü"
 
@@ -15050,11 +15546,6 @@ msgstr "DVD Sürücüsü"
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "RAM Disk"
 msgstr "RAM Diski"
-
-#: crates/glint-views/src/components/this_pc/mod.rs
-#: crates/glint-views/src/dialogs/versions.rs
-msgid "Drive"
-msgstr "Sürücü"
 
 #: crates/glint-views/src/components/this_pc/tiles.rs
 msgid "Windows Subsystem for Linux distribution"
@@ -15092,11 +15583,6 @@ msgstr "Anlık görüntüler taranıyor…"
 #: crates/glint-views/src/components/time_machine/draw.rs
 msgid "Still looking for more…"
 msgstr "Daha fazlası aranıyor…"
-
-#: crates/glint-views/src/components/time_machine/draw.rs
-#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "All"
-msgstr "Hepsi"
 
 #: crates/glint-views/src/components/time_machine/draw.rs
 msgid "Time Machine position"
@@ -15284,6 +15770,10 @@ msgstr "Yeni metin"
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Find and replace"
 msgstr "Bul ve değiştir"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+msgid "Name pattern"
+msgstr "Ad deseni"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Start #"
@@ -16288,6 +16778,10 @@ msgstr "Daha fazla: {what}"
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "This image can't be shown here"
 msgstr "Bu resim burada gösterilemiyor"
+
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
+msgid "Show them"
+msgstr "Göster"
 
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Swipe"
@@ -18837,6 +19331,38 @@ msgstr "“{name}” son öğelerden çıkarıldı"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "{what} son öğelerden çıkarıldı"
+
+#~ msgid ""
+#~ "Colors, layout, toolbar and fonts, as Glint has them now. No folders and "
+#~ "no shortcuts."
+#~ msgstr ""
+#~ "Renkler, düzen, araç çubuğu ve yazı tipleri, Glint'te şu an olduğu gibi. "
+#~ "Klasörler ve kısayollar dahil değil."
+
+#~ msgid "{name} is yours"
+#~ msgstr "{name} artık sizin"
+
+#~ msgid "Couldn't get the theme"
+#~ msgstr "Tema alınamadı"
+
+#~ msgid "Delete {name}"
+#~ msgstr "Sil: {name}"
+
+#~ msgid "No theme is called that"
+#~ msgstr "Bu adda bir tema yok"
+
+#~ msgid "Get"
+#~ msgstr "Al"
+
+#~ msgid "Get {name}"
+#~ msgstr "Al: {name}"
+
+#~ msgid ""
+#~ "Once it's accepted it's in this list for everyone, with your name and its "
+#~ "downloads"
+#~ msgstr ""
+#~ "Kabul edildiğinde bu listede herkese görünür; adınız ve indirme sayısıyla "
+#~ "birlikte"
 
 #~ msgid "{verb} → {name}"
 #~ msgstr "{verb} → {name}"

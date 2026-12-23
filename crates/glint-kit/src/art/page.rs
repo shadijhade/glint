@@ -34,6 +34,8 @@ pub(super) enum Words {
     AtRight,
     /// In its middle.
     InMiddle,
+    /// In its top corner at the left, or at the `right`: over so many thousandths of its width and of its height.
+    InCorner { right: bool, across: u16, down: u16 },
 }
 
 impl Words {
@@ -46,10 +48,36 @@ impl Words {
             Self::AtLeft => at - 0.6,
             Self::AtRight => 0.4 - at,
             Self::InMiddle => (at - 0.5).abs() - 0.3,
+            Self::InCorner { right, across, .. } => {
+                let across = f32::from(across) / 1000.;
+                // What would end right before the other side goes on to it: an edge down the picture is seen.
+                if across + ASIDE > 0.9 {
+                    return 1.;
+                }
+                let from = if right { 1. - at } else { at };
+                (from - across) * OVER / ASIDE
+            }
         };
-        let gone = (beyond / OVER).clamp(0., 1.);
-        1. - gone * gone * (3. - 2. * gone)
+        1. - smooth(beyond / OVER)
     }
+
+    /// How much they count `at` (0 to 1) of the way from its top to its foot.
+    fn count_down(self, at: f32) -> f32 {
+        match self {
+            Self::InCorner { down, .. } => 1. - smooth((at - f32::from(down) / 1000.) / DOWN),
+            Self::Everywhere | Self::AtLeft | Self::AtRight | Self::InMiddle => 1.,
+        }
+    }
+}
+
+/// Over how much of the way words in a corner cease to count to the side, and down.
+const ASIDE: f32 = 0.24;
+const DOWN: f32 = 0.32;
+
+/// `at`, from 0 to 1, with a soft start and a soft end.
+fn smooth(at: f32) -> f32 {
+    let at = at.clamp(0., 1.);
+    at * at * (3. - 2. * at)
 }
 
 /// The light that each step of a channel gives.
@@ -164,9 +192,14 @@ fn under(pixels: &mut [Pixel], wide: usize, page: Page, words: Words, whole: usi
     let counts: Vec<f32> = (0..wide)
         .map(|column| words.count((before + nearest_f32(column) + 0.5) / whole))
         .collect();
+    let high = nearest_f32((pixels.len() / wide.max(1)).max(1));
     let mut last = None;
-    for row in pixels.chunks_exact_mut(wide) {
-        for (pixel, &count) in row.iter_mut().zip(&counts) {
+    for (nth, row) in pixels.chunks_exact_mut(wide).enumerate() {
+        let down = words.count_down((nearest_f32(nth) + 0.5) / high);
+        if down <= 0. {
+            break;
+        }
+        for (pixel, count) in row.iter_mut().zip(counts.iter().map(|across| across * down)) {
             if pixel[3] == 0 || count <= 0. {
                 continue;
             }
@@ -342,6 +375,45 @@ mod tests {
         let mut pixels = [white; 100];
         under(&mut pixels, 100, DARK, Words::AtLeft, 400);
         assert_eq!(pixels, [white; 100]);
+    }
+
+    #[test]
+    fn words_in_a_corner_are_read_there_and_the_rest_is_as_it_was_drawn() {
+        const WIDE: usize = 100;
+        let white: Pixel = [255; 4];
+        let drawn = |right, across| {
+            let mut pixels = vec![white; WIDE * WIDE];
+            let words = Words::InCorner {
+                right,
+                across,
+                down: 300,
+            };
+            under(&mut pixels, WIDE, DARK, words, WIDE);
+            pixels
+        };
+        for right in [false, true] {
+            let pixels = drawn(right, 400);
+            let at = |across: usize, down: usize| {
+                let across = if right { WIDE - 1 - across } else { across };
+                pixels[down * WIDE + across]
+            };
+            assert!(
+                at(10, 10)[0] < 140 && at(38, 28)[0] < 140,
+                "right={right}: {:?}",
+                at(38, 28)
+            );
+            assert_eq!((at(90, 10), at(10, 90)), (white, white), "right={right}");
+            // It goes over into the rest: there is no edge to be seen.
+            let steps = |line: Vec<Pixel>| line.windows(2).map(|two| two[0][0].abs_diff(two[1][0])).max();
+            let (across, down) = (
+                (0..WIDE).map(|n| at(n, 10)).collect(),
+                (0..WIDE).map(|n| at(10, n)).collect(),
+            );
+            assert!(steps(across) < Some(16) && steps(down) < Some(16), "right={right}");
+        }
+        // Words that go nearly all the way have all of it, rather than an edge down the last of it.
+        let pixels = drawn(false, 700);
+        assert!(pixels[WIDE - 1][0] < 140 && pixels[WIDE * WIDE - 1] == white);
     }
 
     #[test]

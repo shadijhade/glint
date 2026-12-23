@@ -56,7 +56,7 @@ impl Workspace {
                 }
                 // Safe in a listener, where `ShowWindow` is not: GPUI uses `ShowWindowAsync`, which only posts, so
                 // Windows sends the window nothing before this returns.
-                Some(Fallback::Minimize) if this.close_studio(window, cx) => {}
+                Some(Fallback::Minimize) if this.take_off(window, cx) || this.close_studio(window, cx) => {}
                 Some(Fallback::Minimize) => window.minimize_window(),
                 None => return,
             }

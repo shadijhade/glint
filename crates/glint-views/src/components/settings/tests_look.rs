@@ -1,38 +1,18 @@
 //! Tests of the pages a look is made on: Themes, the colors and the light of Appearance, and Layout.
 
 use super::Page;
-use super::tests::{Fake, click, go_to, has, label_of, lock, open_settings, settings};
+use super::tests::{Fake, click, go_to, has, label_of, open_settings, settings};
 use crate::kit::prelude::*;
-use crate::platform::pickers::fake;
-use crate::testing::{self, Scratch};
-use crate::{state, theme};
+use crate::state;
+use crate::testing;
 use glint_model::store::Theme;
 use glint_model::style::{
-    BarAlign, BarEdge, BarPart, BarShape, BarWords, Color, Corners, Density, GlowFrom, Head, HeadSize, Listed, Palette,
-    SidebarAt, Style, TabsAt, ThemeFile,
+    BarAlign, BarEdge, BarPart, BarShape, BarWords, Color, Corners, Density, GlowFrom, Head, HeadSize, Palette,
+    SidebarAt, Style, TabsAt,
 };
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
 use std::sync::Arc;
-
-/// A theme with a color and a layout of its own.
-fn harbor() -> ThemeFile {
-    ThemeFile {
-        name: "Harbor".into(),
-        author: "Mara".into(),
-        about: "Fog and brass".into(),
-        mode: Some(Theme::Dark),
-        style: Style {
-            dark: Palette {
-                window: Some(Color([12, 24, 36]).into()),
-                ..Palette::default()
-            },
-            tabs: TabsAt::Top,
-            ..Style::default()
-        },
-        ..ThemeFile::default()
-    }
-}
 
 #[gpui_kit::test]
 fn the_layouts_choices_write_their_settings_and_each_section_resets_its_own(cx: &mut TestAppContext) {
@@ -176,144 +156,6 @@ fn the_light_takes_the_accents_color_and_resets(cx: &mut TestAppContext) {
     assert_eq!((glow.from, glow.strength.get()), (GlowFrom::Accent, 0));
     click(&mut visual, "settings-button-glow-reset");
     assert_eq!(settings(&mut visual).style, Style::default());
-}
-
-#[gpui_kit::test]
-fn a_look_is_saved_put_on_again_saved_over_and_deleted(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
-    visual.update(|_, cx| state::update(cx, |s| s.style.corners = Corners::Square));
-    go_to(&mut visual, "themes");
-    // The keyboard is in the box for the name at once.
-    click(&mut visual, "settings-button-theme-name");
-    visual.simulate_input("Blocks");
-    visual.simulate_keystrokes("enter");
-    let saved = settings(&mut visual).themes;
-    assert_eq!(saved.len(), 1);
-    assert_eq!(
-        (saved[0].name.as_str(), saved[0].style.corners),
-        ("Blocks", Corners::Square)
-    );
-    // Glint's own, and back.
-    click(&mut visual, "settings-theme-glint-0");
-    assert_eq!(settings(&mut visual).style, Style::default());
-    assert!(!has(&mut visual, "Bring it back"), "the look before is saved");
-    click(&mut visual, "settings-theme-mine-0");
-    assert_eq!(settings(&mut visual).style.corners, Corners::Square);
-    // It is changed, and its name is still in the box: saving goes over it.
-    visual.update(|_, cx| state::update(cx, |s| s.style.density = Density::Roomy));
-    assert!(has(&mut visual, "Save over it"));
-    click(&mut visual, "settings-button-theme-save");
-    let saved = settings(&mut visual).themes;
-    assert_eq!((saved.len(), saved[0].style.density), (1, Density::Roomy));
-    click(&mut visual, "settings-button-theme-delete");
-    assert_eq!(settings(&mut visual).themes, []);
-    assert_eq!(
-        settings(&mut visual).style.density,
-        Density::Roomy,
-        "what is on stays on"
-    );
-}
-
-#[gpui_kit::test]
-fn the_communitys_themes_come_on_a_press_and_the_look_before_one_can_be_brought_back(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let fake = Arc::new(Fake::new());
-    let (mut visual, _) = open_settings(cx, &fake, None);
-    visual.update(|_, cx| {
-        state::update(cx, |s| {
-            s.theme = Theme::Light;
-            s.style.corners = Corners::Full;
-        });
-    });
-    go_to(&mut visual, "themes");
-    assert!(
-        !fake.calls().contains(&"community_themes".to_string()),
-        "nothing is asked for by itself"
-    );
-    // It fails, and says so; the button asks again.
-    click(&mut visual, "settings-button-themes-ask");
-    assert!(has(&mut visual, "That isn't a Glint theme"));
-    *lock(&fake.community) = Some(vec![Listed {
-        theme: harbor(),
-        file: "harbor.json".to_string(),
-        downloads: 1204,
-        week: 37,
-        added: "2026-12-22".to_string(),
-        partial: false,
-    }]);
-    click(&mut visual, "settings-button-themes-ask");
-    assert!(!has(&mut visual, "That isn't a Glint theme"));
-    assert_eq!(
-        label_of(&mut visual, "settings-theme-community-0").as_deref(),
-        Some("Harbor, by Mara, 1,204 downloads, 37 this week")
-    );
-    click(&mut visual, "settings-theme-community-0");
-    let s = settings(&mut visual);
-    assert_eq!((s.theme, s.style), (Theme::Dark, harbor().style));
-    visual.update(|_, cx| assert_eq!(theme::as_color(theme::tokens(cx).chrome), Color([12, 24, 36])));
-    // Kept among one's own, once: its file is what comes.
-    assert!(!fake.calls().contains(&"community_theme harbor.json".to_string()));
-    click(&mut visual, "settings-button-theme-get-0");
-    assert_eq!(settings(&mut visual).themes, [harbor()]);
-    assert!(fake.calls().contains(&"community_theme harbor.json".to_string()));
-    assert_eq!(
-        label_of(&mut visual, "settings-button-theme-get-0").as_deref(),
-        Some("Harbor is yours")
-    );
-    // What was on before was saved nowhere.
-    click(&mut visual, "settings-button-theme-back");
-    let s = settings(&mut visual);
-    assert_eq!(
-        (s.theme, s.style.corners, s.style.tabs),
-        (Theme::Light, Corners::Full, TabsAt::Sidebar)
-    );
-    assert!(!has(&mut visual, "Bring it back"));
-}
-
-#[gpui_kit::test]
-fn a_theme_is_written_to_a_file_read_from_one_and_shared(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
-    let dir = Scratch::new("theme-files");
-    let (out, bad) = (dir.join("harbor.json"), dir.join("bad.json"));
-    std::fs::write(&bad, "[1, 2]").expect("written");
-    visual.update(|_, cx| {
-        state::update(cx, |s| {
-            harbor().put_on(s);
-            s.themes.push(harbor());
-        });
-    });
-    go_to(&mut visual, "themes");
-    let file = |path: &std::path::Path| Ok(vec![path.display().to_string()]);
-    fake::answer_with(vec![file(&out), file(&bad), file(&out)]);
-    click(&mut visual, "settings-button-theme-mine-export");
-    testing::settle(&mut visual, "the file is written", |_| out.exists());
-    let written = std::fs::read_to_string(&out).expect("a file");
-    assert_eq!(ThemeFile::parse(&written), Ok(harbor()));
-
-    // What is said of the file lies over the button for a while.
-    visual.update(WindowExt::clear_notifications);
-    testing::settle_notifications(&mut visual);
-    click(&mut visual, "settings-button-theme-mine-share");
-    assert_eq!(testing::clipboard_text(&mut visual), Some(written));
-    assert_eq!(
-        visual.opened_url().as_deref(),
-        Some("https://github.com/shadijhade/glint-themes/new/master/themes?filename=harbor.json")
-    );
-
-    // One that isn't a theme changes nothing; one of a name that is taken gets a number.
-    visual.update(|_, cx| state::update(cx, |s| s.style = Style::default()));
-    go_to(&mut visual, "themes");
-    testing::settle_notifications(&mut visual);
-    let said = testing::notices(&mut visual);
-    click(&mut visual, "settings-button-theme-import");
-    testing::settle(&mut visual, "it is said", |cx| testing::notices(cx) > said);
-    assert_eq!(settings(&mut visual).themes.len(), 1);
-    click(&mut visual, "settings-button-theme-import");
-    testing::settle(&mut visual, "it is kept", |cx| settings(cx).themes.len() == 2);
-    let s = settings(&mut visual);
-    assert_eq!((s.themes[1].name.as_str(), s.style), ("Harbor 2", harbor().style));
 }
 
 #[gpui_kit::test]

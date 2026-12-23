@@ -295,6 +295,167 @@ fn a_theme_touches_nothing_but_looks() {
 }
 
 #[test]
+fn a_theme_can_be_put_on_in_parts() {
+    let (theme, mut settings) = (whole(), Settings::default());
+    let plain = ThemeFile::of(&settings, "Plain");
+    assert_eq!(theme.over(&plain, Parts::ALL), theme);
+    assert!(theme.over(&plain, Parts::default()).is_on(&settings));
+    assert_eq!(
+        (theme.parts(), ThemeFile::default().parts()),
+        (Parts::ALL, Parts::default())
+    );
+    // All of it but where things are.
+    let looks = Parts::ALL.with(Part::Bars, false);
+    theme.over(&plain, looks).put_on(&mut settings);
+    assert!(theme.is_on_in(&settings, looks) && !theme.is_on_in(&settings, Parts::ALL) && !theme.is_on(&settings));
+    let (style, usual) = (&settings.style, Style::default());
+    assert_eq!((style.tabs, style.bar, style.head), (usual.tabs, usual.bar, usual.head));
+    assert_eq!((style.dark, style.corners), (theme.style.dark, theme.style.corners));
+    assert_eq!(Parts::only(Part::Text).iter().collect::<Vec<_>>(), [Part::Text]);
+}
+
+#[test]
+fn a_theme_can_be_mixed_of_several_and_stays_the_one_it_is() {
+    let of = |name: &str, more: Style| ThemeFile {
+        name: name.to_owned(),
+        style: more,
+        ..ThemeFile::default()
+    };
+    let (theme, base) = (whole(), ThemeFile::of(&Settings::default(), "Plain"));
+    let harbor = of(
+        "Harbor",
+        Style {
+            corners: Corners::Square,
+            scene: Backcloth {
+                scene: Scene::Sea,
+                ..Backcloth::default()
+            },
+            ..Style::default()
+        },
+    );
+    let meadow = of(
+        "Meadow",
+        Style {
+            corners: Corners::Full,
+            density: Density::Roomy,
+            ..Style::default()
+        },
+    );
+    // All but its colors, with the shapes of one and the background of another.
+    let parts = Parts::ALL.with(Part::Colors, false);
+    let mixed = theme.mixed(&base, parts, [(Part::Shapes, &meadow), (Part::Background, &harbor)]);
+    assert_eq!((&mixed.name, &mixed.author), (&theme.name, &theme.author));
+    assert_eq!(
+        (mixed.style.dark.window, mixed.mode),
+        (base.style.dark.window, base.mode)
+    );
+    assert_eq!(mixed.style.corners, Corners::Full);
+    assert_eq!(mixed.style.scene.scene, Scene::Sea);
+    assert_eq!(
+        mixed.style.density, theme.style.density,
+        "that is of the bars, which are its own"
+    );
+    // With nobody else's, it is what it is with those parts.
+    assert_eq!(theme.mixed(&base, parts, []), theme.over(&base, parts));
+}
+
+#[test]
+fn every_option_is_in_one_part() {
+    /// What is written of `theme` that isn't of `plain`: a palette's options each by themselves.
+    fn said(theme: &ThemeFile, plain: &ThemeFile) -> Vec<String> {
+        let [own, usual] = [theme, plain].map(|theme| serde_json::to_value(theme).unwrap());
+        let mut said = Vec::new();
+        let fields = |value: &serde_json::Value| value.as_object().unwrap().clone();
+        for (key, value) in fields(&own) {
+            if key == "style" {
+                for (key, value) in fields(&value) {
+                    match key.as_str() {
+                        "light" | "dark" => said.extend(fields(&value).keys().map(|color| format!("{key} {color}"))),
+                        "drawings" => {}
+                        _ => said.push(key),
+                    }
+                }
+            } else if usual.get(&key) != Some(&value) {
+                said.push(key);
+            }
+        }
+        said
+    }
+    let plain = ThemeFile {
+        name: whole().name,
+        author: whole().author,
+        about: whole().about,
+        tags: whole().tags,
+        ..ThemeFile::default()
+    };
+    let mut parts: Vec<String> = Vec::new();
+    for part in Part::ALL {
+        parts.extend(said(&whole().over(&plain, Parts::only(*part)), &plain));
+    }
+    let mut all = said(&whole(), &plain);
+    parts.sort();
+    all.sort();
+    assert_eq!(parts, all);
+}
+
+#[test]
+fn every_drawing_is_for_a_part_that_has_some() {
+    let names = Drawings::uses().into_iter().chain(["own"]);
+    let drawn: Parts = names.map(Part::of_drawing).collect();
+    let all = Part::ALL.iter().copied();
+    assert_eq!(drawn, all.filter(|part| part.has_drawings()).collect());
+}
+
+#[test]
+fn a_part_brings_its_drawings_along() {
+    let other = {
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 2h20v20H2z" fill="@text"/></svg>"#;
+        Drawing::read(svg).unwrap()
+    };
+    let theme = |drawing: &Drawing, sign: &str| {
+        let names = ["scene", "folder", "head", "moon", "file-cabinet"];
+        let own = Motif::parse(sign).unwrap();
+        ThemeFile {
+            style: Style {
+                drawings: names.iter().map(|name| ((*name).into(), drawing.clone())).collect(),
+                emblem: Some(own.clone()),
+                folder_sign: Some(own.clone()),
+                stickers: [Sticker::new(own)].into_iter().collect(),
+                ..Style::default()
+            },
+            ..ThemeFile::default()
+        }
+    };
+    let drawn = |theme: &ThemeFile, motif: &Motif| match motif {
+        Motif::Own(name) => theme.style.drawings.get(name).cloned(),
+        _ => None,
+    };
+    let (own, base) = (theme(&other, "own:moon"), theme(&lamp(), "own:moon"));
+    let worn = own.over(&base, Parts::only(Part::Bars));
+    let of = |name: &str| worn.style.drawings.get(name).cloned();
+    assert_eq!(
+        (of("head"), of("scene"), of("folder")),
+        (Some(other.clone()), Some(lamp()), Some(lamp()))
+    );
+    // A name that isn't a use's is a sticker's, whatever it begins with.
+    assert_eq!(of("file-cabinet"), Some(lamp()));
+    // Both have a moon: each sign is still its own theme's.
+    let (emblem, sign) = (
+        worn.style.emblem.as_ref().unwrap(),
+        worn.style.folder_sign.as_ref().unwrap(),
+    );
+    assert_eq!(
+        (drawn(&worn, emblem), drawn(&worn, sign)),
+        (Some(other.clone()), Some(lamp()))
+    );
+    assert_eq!(drawn(&worn, &worn.style.stickers[0].draw), Some(lamp()));
+    // The folder's picture as an emblem doesn't make it the picture of folders.
+    let worn = theme(&other, "own:folder").over(&base, Parts::only(Part::Bars));
+    assert_eq!(drawn(&worn, worn.style.emblem.as_ref().unwrap()), Some(other));
+    assert_eq!(worn.style.drawings.get("folder"), Some(&lamp()));
+}
+
+#[test]
 fn every_option_a_theme_can_have_differs_from_glints_own_in_the_whole_one() {
     // What is left out of `whole` would be left out of every test that goes through it.
     let text = serde_json::to_value(whole().style).unwrap();
@@ -673,6 +834,11 @@ fn a_list_has_the_themes_that_read_each_name_once() {
     assert_eq!(ThemeFile::parse_list("<html>"), Err(ThemeFileError::NotJson));
     let later = r#"{"glint":"themes","version":2,"themes":[]}"#;
     assert_eq!(ThemeFile::parse_list(later), Err(ThemeFileError::Newer));
+    // None at all is a list too, but not something else in its place.
+    let of = |themes: &str| ThemeFile::parse_list(&format!(r#"{{"glint":"themes","version":1{themes}}}"#));
+    assert_eq!(of(r#","themes":[]"#), Ok(Vec::new()));
+    assert_eq!(of(r#","themes":{}"#), Err(ThemeFileError::NotTheme));
+    assert_eq!(of(""), Err(ThemeFileError::NotTheme));
 }
 
 #[test]
@@ -688,10 +854,10 @@ fn a_listed_theme_says_how_often_it_was_downloaded_and_where_its_file_is() {
     assert_eq!((whole.file.as_str(), whole.downloads), ("reef.json", 1204));
     assert_eq!(whole.added, "2026-12-22");
     assert_eq!(whole.theme.tags, ["sea", "dark"]);
-    for typed in ["", "reef", "SEA mo", "fish night"] {
-        assert!(whole.has(typed), "{typed}");
+    for typed in ["", "reef", "SEA mo", "fish night", "a réef theme"] {
+        assert!(whole.theme.has(&make::telling(typed)), "{typed}");
     }
-    assert!(!whole.has("reef desert"));
+    assert!(!whole.theme.has(&make::telling("reef desert")));
     // The file's name becomes a part of an address.
     for file in [
         "../../evil.json",
@@ -705,6 +871,38 @@ fn a_listed_theme_says_how_often_it_was_downloaded_and_where_its_file_is() {
     }
     let odd = listed(r#","downloads":-3,"added":"yesterday!""#);
     assert_eq!((odd.downloads, odd.added.as_str()), (0, ""));
+}
+
+#[test]
+fn a_theme_that_is_on_is_known_where_the_list_leaves_its_drawings_out() {
+    let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 9 9\"><path d=\"M0 0h9v9H0z\"/></svg>";
+    let bare = Style {
+        corners: Corners::Square,
+        ..Style::default()
+    };
+    let whole = Style {
+        drawings: Drawings::default().with(Drawings::SCENE, Some(Drawing::read(svg).expect("it reads"))),
+        ..bare.clone()
+    };
+    let listed = |partial| Listed {
+        theme: ThemeFile {
+            style: bare.clone(),
+            ..ThemeFile::default()
+        },
+        partial,
+        ..Listed::default()
+    };
+    let worn = |style: &Style| Settings {
+        style: style.clone(),
+        ..Settings::default()
+    };
+    assert!(listed(true).is_on(&worn(&whole)) && !listed(false).is_on(&worn(&whole)));
+    assert!(listed(true).is_on(&worn(&bare)) && listed(false).is_on(&worn(&bare)));
+    let other = Style {
+        corners: Corners::Round,
+        ..whole
+    };
+    assert!(!listed(true).is_on(&worn(&other)));
 }
 
 #[test]

@@ -2,7 +2,7 @@
 //! name, or over all of it, where the pointer goes through them.
 
 use super::own::Pose;
-use super::{motif, own};
+use super::{motif, own, small};
 use crate::theme;
 use glint_model::style::{Mirrors, StickOn, Sticker};
 use gpui_kit::prelude::*;
@@ -34,7 +34,8 @@ fn place_of(sticker: &Sticker, room: Bounds<Pixels>, own: Size<Pixels>) -> Bound
 }
 
 /// How large the box of `sticker` is, turned as it is.
-fn sides_of(sticker: &Sticker, cx: &App) -> Size<Pixels> {
+#[must_use]
+pub fn sides_of(sticker: &Sticker, cx: &App) -> Size<Pixels> {
     sides_turned(sticker, sticker.turn, cx)
 }
 
@@ -89,6 +90,10 @@ pub fn stickers(all: &[Sticker], layer: StickOn, round: Corners<Pixels>, cx: &Ap
     let mut on = all.iter().filter(|sticker| sticker.on == layer).peekable();
     on.peek()?;
     let note = move |room: Bounds<Pixels>, _: &mut Window, _: &mut App| {
+        // Those of a picture of a window are no one's to move.
+        if small::clock().is_some() {
+            return;
+        }
         let mut rooms = ROOMS.get();
         rooms[layer as usize] = Some(room);
         ROOMS.set(rooms);

@@ -31,9 +31,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
 
-mod band;
-mod cover;
-mod draw;
+pub(crate) mod band;
+pub(crate) mod cover;
+pub(crate) mod draw;
 mod head;
 pub mod lenses;
 pub(crate) mod pill;
@@ -50,7 +50,7 @@ pub use head::{Head, LabelChip, holds, label_chips};
 pub use probes::Probes;
 
 /// How many kinds get a chip of their own: the commonest ones. One more counts the others and lists them (`rest.rs`).
-const CHIPS: usize = 6;
+pub(crate) const CHIPS: usize = 6;
 /// A pane that is lower than one in a window of this height has the head on one line (the name, then the facts beside it),
 /// so a small window keeps its room for the files.
 const SHORT_WINDOW: Pixels = px(620.);

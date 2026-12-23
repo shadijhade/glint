@@ -37,7 +37,7 @@ pub(super) enum Pointed {
 }
 
 /// The color of a kind, on its chip and in the line.
-pub(super) fn tone(kind: &Category) -> Hsla {
+pub(crate) fn tone(kind: &Category) -> Hsla {
     theme::hsl(nearest_f32(kind.group.hue), nearest_f32(kind.group.sat), 54.)
 }
 

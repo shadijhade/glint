@@ -217,8 +217,7 @@ impl SettingsView {
     fn edit_sidebar(t: &theme::Tokens) -> AnyElement {
         let edit = widgets::button("edit-sidebar", t!("Edit sidebar"), Some(IconName::SlidersHorizontal)).on_click(
             |_, window, cx| {
-                window.close_dialog(cx);
-                window.dispatch_action(Box::new(actions::EditSidebar), cx);
+                crate::dialogs::hand_over(Box::new(actions::EditSidebar), window, cx);
             },
         );
         setting_row(

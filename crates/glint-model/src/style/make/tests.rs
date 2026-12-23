@@ -201,6 +201,107 @@ fn every_seed_makes_a_theme_of_its_own() {
 }
 
 #[test]
+fn several_at_once_are_unlike_each_other_and_none_comes_again() {
+    let of = |words| Asked {
+        words,
+        ..Asked::default()
+    };
+    let any = |words, seed| of(words).several(seed, 11, |_| true);
+    let kind = |theme: &ThemeFile| (theme.mode, theme.style.scene.scene, theme.shades().first().copied());
+    let kinds: Vec<_> = of("").several(7, 6, |_| true).iter().map(kind).collect();
+    assert_eq!(kinds.len(), 6);
+    assert!((1..6).all(|nth| !kinds[..nth].contains(&kinds[nth])), "{kinds:?}");
+    assert_eq!(any("", 7), any("", 7), "the same seed has the same");
+
+    for words in ["", "rainy night in Tokyo", "coffee"] {
+        let (now, then) = (any(words, 1), any(words, 2));
+        assert_eq!((now.len(), then.len()), (11, 11), "{words}");
+        assert!(now.iter().all(|theme| !then.contains(theme)), "{words}");
+    }
+    let dark = of("").several(3, 11, |theme| theme.mode == Some(Theme::Dark));
+    assert_eq!(dark.len(), 11);
+    assert!(dark.iter().all(|theme| theme.mode == Some(Theme::Dark)));
+    assert_eq!(of("").several(3, 11, |_| false), [], "none where none fits");
+    for (seed, words) in [(3, ""), (9, "coffee")] {
+        assert_eq!(of(words).theme(seed), from_words(words, seed), "nothing more is asked");
+    }
+}
+
+#[test]
+fn a_mode_and_something_that_moves_are_there_whatever_the_words_say() {
+    // Of those that nothing falls in, that are never light or never dark, and whose weather is only there by night.
+    let words = [
+        "",
+        "yellow",
+        "jazz",
+        "night",
+        "bright summer",
+        "minimal white",
+        "starry sky",
+        "hacker",
+        "zorblax",
+    ];
+    for words in words {
+        for dark in [None, Some(false), Some(true)] {
+            let asked = Asked {
+                words,
+                dark,
+                moves: true,
+            };
+            let themes = asked.several(5, 13, |_| true);
+            assert_eq!(themes.len(), 13, "{words}, {dark:?}");
+            for theme in themes {
+                let is_dark = theme.mode == Some(Theme::Dark);
+                assert!(
+                    dark.is_none_or(|dark| dark == is_dark),
+                    "{words}, {dark:?}: {}",
+                    theme.name
+                );
+                let sky = theme.style.sky_in(is_dark);
+                assert!(!sky.is_none(), "{words}, {dark:?}: {}", theme.name);
+            }
+        }
+    }
+}
+
+#[test]
+fn themes_side_by_side_have_a_name_of_their_own() {
+    for words in ["", "rain", "rainy night in Tokyo", "مطر"] {
+        let asked = Asked {
+            words,
+            ..Asked::default()
+        };
+        for seed in 0..40 {
+            let mut themes = asked.several(seed, 13, |_| true);
+            let before = themes.clone();
+            call_apart(&mut themes, seed);
+            let names: BTreeSet<String> = themes.iter().map(|theme| folded(&theme.name)).collect();
+            assert_eq!(names.len(), themes.len(), "{words}, {seed}: {names:?}");
+            assert_eq!(themes[0], before[0], "the first is called what was asked for");
+            let is_as_it_was = |(theme, before): (&ThemeFile, &ThemeFile)| theme.style == before.style;
+            assert!(themes.iter().zip(&before).all(is_as_it_was));
+        }
+    }
+}
+
+#[test]
+fn what_is_typed_says_something_without_its_small_words() {
+    for (typed, words) in [
+        ("Dark theme", vec!["dark"]),
+        ("a blue theme, please", vec!["blue"]),
+        ("ein dunkles Design mit Bergen", vec!["dunkles", "bergen"]),
+        ("Müller", vec!["muller"]),
+        ("海边小镇 主题", vec!["海边小镇"]),
+        // There is nothing else.
+        ("the", vec!["the"]),
+        ("my theme", vec!["my", "theme"]),
+        ("  ", Vec::new()),
+    ] {
+        assert_eq!(telling(typed), words, "{typed}");
+    }
+}
+
+#[test]
 fn a_theme_comes_back_from_its_file_as_it_was() {
     for theme in SURPRISES.iter().chain(ASKED.iter()) {
         let text = theme.text().unwrap();

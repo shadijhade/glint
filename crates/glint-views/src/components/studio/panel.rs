@@ -15,7 +15,7 @@ use crate::components::settings::{app_backend, widgets};
 use crate::kit::parts::Part;
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::Answer;
-use crate::{drops, state, t, theme};
+use crate::{drops, persistence, state, t, theme};
 use glint_model::store::Theme;
 use glint_model::style::ThemeFile;
 use glint_model::style::make::{self, Facet};
@@ -216,18 +216,21 @@ fn look(cx: &App) -> Look {
     Look {
         theme: ThemeFile::of(state::settings(cx), ""),
         began_as: cx.try_global::<keep::Kept>().and_then(|kept| kept.worn.clone()),
+        brought: persistence::theme_memory(cx).mode,
     }
 }
 
 /// Goes to the look `there`, which there was before or after.
 fn go_to(there: Look, cx: &mut App) {
     cx.default_global::<keep::Kept>().worn = there.began_as;
+    persistence::change_theme_memory(cx, |memory| memory.mode = there.brought);
     state::update(cx, |s| there.theme.put_on(s));
 }
 
 impl Studio {
     /// The Studio, with the keyboard.
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        keep::settle(cx);
         ensure_bound(cx);
         let focus = cx.focus_handle();
         let stick = cx.new(|cx| Stick::new(focus.clone(), window, cx));
@@ -682,7 +685,7 @@ impl Render for Studio {
                     .flex_1()
                     .min_h_0()
                     .w_full()
-                    .child(scrolled)
+                    .child(follows_keyboard(&self.scroll, cx.entity_id(), scrolled))
                     .vertical_scrollbar(&self.scroll),
             )
             .child(self.foot(&t, cx))

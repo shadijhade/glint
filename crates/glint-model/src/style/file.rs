@@ -1,5 +1,6 @@
 //! A theme in a file: what the community shares, and what Settings keeps of the ones a person saved.
 
+use super::make::folded;
 use super::{Style, borrowed};
 use crate::store::{Backdrop, Settings, TextWeight, Theme};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -121,17 +122,28 @@ impl ThemeFile {
         settings.style.clone_from(&self.style);
     }
 
+    /// The one mode it is made for. `None` for one that is made for the light and for the dark: it is worn in the mode
+    /// that the person has.
+    #[must_use]
+    pub fn only_mode(&self) -> Option<Theme> {
+        self.mode.filter(|mode| *mode != Theme::System)
+    }
+
     /// Whether `settings` look as it says.
     #[must_use]
     pub fn is_on(&self, settings: &Settings) -> bool {
-        self.mode.is_none_or(|mode| mode == settings.theme)
+        self.is_on_but_for_style(settings) && self.style == settings.style
+    }
+
+    /// Whether `settings` look as it says in all that is no matter of style.
+    fn is_on_but_for_style(&self, settings: &Settings) -> bool {
+        self.only_mode().is_none_or(|mode| mode == settings.theme)
             && self.backdrop.is_none_or(|backdrop| backdrop == settings.backdrop)
             && self.font == settings.font
             && self.head_font == settings.head_font
             && self.code_font == settings.code_font
             && self.text_weight == settings.text_weight
             && self.stripes == settings.list.stripes
-            && self.style == settings.style
     }
 
     /// Whether `other` is this one, of the same name and by the same person, whatever it looks like by now.
@@ -197,8 +209,9 @@ impl ThemeFile {
     pub fn parse_list(text: &str) -> Result<Vec<Listed>, ThemeFileError> {
         let value = serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|_| ThemeFileError::NotJson)?;
         let listed = file_of("themes", &value)?.get("themes").and_then(Value::as_array);
+        let listed = listed.ok_or(ThemeFileError::NotTheme)?;
         let mut themes: Vec<Listed> = Vec::new();
-        for theme in listed.into_iter().flatten().filter_map(Listed::read) {
+        for theme in listed.iter().filter_map(Listed::read) {
             if themes.len() == MOST_LISTED {
                 break;
             }
@@ -213,6 +226,15 @@ impl ThemeFile {
     #[must_use]
     pub fn is_named(&self, name: &str) -> bool {
         self.name.to_lowercase() == name.to_lowercase()
+    }
+
+    /// Whether each of `words` is in its name, its author's, the line about it or its tags. They are what was typed, as
+    /// [`telling`](super::make::telling) has it.
+    #[must_use]
+    pub fn has(&self, words: &[String]) -> bool {
+        let said = [&self.name, &self.author, &self.about, &self.tags.join(" ")];
+        let said = folded(&said.map(String::as_str).join(" "));
+        words.iter().all(|word| said.contains(word))
     }
 
     /// The name of a file for a theme called `name`: its letters and digits in lower case, with `-` between the words. One
@@ -282,6 +304,20 @@ pub struct Listed {
 }
 
 impl Listed {
+    /// Whether `settings` look as the theme says, whose drawings aren't known where the list leaves them out.
+    #[must_use]
+    pub fn is_on(&self, settings: &Settings) -> bool {
+        if !self.partial {
+            return self.theme.is_on(settings);
+        }
+        self.theme.is_on_but_for_style(settings)
+            && settings.style
+                == Style {
+                    drawings: settings.style.drawings.clone(),
+                    ..self.theme.style.clone()
+                }
+    }
+
     /// The theme `value` lists. None where it isn't one.
     fn read(value: &Value) -> Option<Self> {
         let theme = ThemeFile::read(value).ok()?;
@@ -305,21 +341,6 @@ impl Listed {
                 .to_owned(),
             partial: value.get("partial").and_then(Value::as_bool).unwrap_or(false),
         })
-    }
-
-    /// Whether what was typed is in its name, its author's, the line about it or its tags: each word of it, in any case.
-    #[must_use]
-    pub fn has(&self, typed: &str) -> bool {
-        let theme = &self.theme;
-        let said = format!(
-            "{} {} {} {}",
-            theme.name,
-            theme.author,
-            theme.about,
-            theme.tags.join(" ")
-        )
-        .to_lowercase();
-        typed.to_lowercase().split_whitespace().all(|word| said.contains(word))
     }
 }
 

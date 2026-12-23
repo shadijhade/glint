@@ -518,6 +518,41 @@ fn local_datetime(ms: i64) -> Option<DateTime<Local>> {
     Local.timestamp_millis_opt(ms).single()
 }
 
+/// The day that is `day` after 1970-01-01 ([`crate::calendar`]) as a date: "Oct 3, 2026". Empty for a day no calendar has.
+#[must_use]
+pub fn format_day_number(day: i64, language: Language) -> String {
+    let (year, month, day) = crate::calendar::civil_from_days(day);
+    let date = i32::try_from(year)
+        .ok()
+        .and_then(|year| NaiveDate::from_ymd_opt(year, month, day));
+    format_day_of(date, language)
+}
+
+/// The day that is written `2026-10-03` as a date: "Oct 3, 2026". Empty for what isn't one.
+#[must_use]
+pub fn format_day_text(day: &str, language: Language) -> String {
+    format_day_of(NaiveDate::parse_from_str(day, "%Y-%m-%d").ok(), language)
+}
+
+/// `date` as it is written of a day long ago. Empty for none.
+fn format_day_of(date: Option<NaiveDate>, language: Language) -> String {
+    let Some(date) = date.and_then(midnight_of).and_then(local_datetime) else {
+        return String::new();
+    };
+    with_cache(|cache| in_order(day_cached(cache, &date).clone(), language))
+}
+
+/// The day it is where the person is, counted from 1970-01-01 ([`crate::calendar`]).
+#[must_use]
+pub fn today() -> i64 {
+    let today = Local::now().date_naive();
+    crate::calendar::days_from_civil(
+        i64::from(today.year()),
+        i64::from(today.month()),
+        i64::from(today.day()),
+    )
+}
+
 /// Unix milliseconds of local midnight at the start of the day `ms` falls in. Where a daylight-saving change
 /// skips midnight, this uses 1 AM, which is what JavaScript's setHours(0) does too.
 fn local_midnight(ms: i64) -> i64 {

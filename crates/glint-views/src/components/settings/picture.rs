@@ -1,6 +1,6 @@
-//! Glint's window in small, as a theme dresses it: its colors and what is behind them, its corners, its pictures of folders
-//! and files, and where its parts stand. The themes to choose from are drawn with it, and so is the sample of
-//! Settings → Layout.
+//! Glint's window in small, as a theme dresses it: its colors and what is behind them, its corners, its pictures of
+//! folders and files, and where its parts stand. It is for a picture so small that nothing in it can be read: a line
+//! stands for each name. A larger one is [`crate::components::miniature`].
 
 use crate::art::Pose;
 use crate::kit::prelude::*;
@@ -9,9 +9,8 @@ use crate::{art, i18n};
 use glint_model::num::saturating_i16;
 use glint_model::store::Theme;
 use glint_model::style::{
-    Address, BarAlign, BarEdge, BarShape, Buttons, Color, Corners as Round, Drawings, HeadAlign, HeadCase, HeadCover,
-    HeadSize, HeadWeight, Lines, Marks, Role as Tint, Rows, SheetShape, SidebarAt, StickOn, Sticker, Style, TabsAt,
-    ThemeFile,
+    Address, BarAlign, BarEdge, BarShape, Buttons, Color, Corners as Round, Drawings, HeadAlign, HeadCover, HeadSize,
+    Lines, Marks, Role as Tint, Rows, SheetShape, SidebarAt, StickOn, Sticker, Style, TabsAt, ThemeFile,
 };
 use gpui_kit::base::StyledExt as _;
 
@@ -34,8 +33,6 @@ const FILES: [(f32, Option<Tint>); 7] = [
     (24., Some(Tint::Purple)),
     (42., Some(Tint::Orange)),
 ];
-/// From how many times its own size the head has words in it.
-const LEGIBLE: f32 = 1.5;
 
 /// What a picture is drawn from.
 struct Picture<'a> {
@@ -44,47 +41,20 @@ struct Picture<'a> {
     inks: Inks,
     /// How many times its own size it is.
     times: f32,
-    /// What is written in the head, and in which font.
-    title: Option<(SharedString, SharedString)>,
 }
 
-/// Glint's window in the colors of `dress` and laid out as `style` says, `times` its own size.
-pub(crate) fn window(dress: &Dress, style: &Style, times: f32, cx: &mut App) -> Div {
-    drawn(dress, style, times, None, cx)
-}
-
-/// How many times its own size it is where it is `wide`.
-pub(crate) fn times_in(wide: f32) -> f32 {
-    wide / SIZE.0
-}
-
-/// How high it is where it is `wide`.
-pub(crate) fn high_in(wide: f32) -> f32 {
-    SIZE.1 * times_in(wide)
-}
-
-/// Glint's window dressed in `theme`, `times` its own size, with the theme's name for that of the folder shown.
+/// Glint's window dressed in `theme`, `times` its own size.
 pub(crate) fn of_theme(theme: &ThemeFile, times: f32, cx: &mut App) -> Div {
     let dark = match theme.mode {
         Some(Theme::Dark) => true,
         Some(Theme::Light) => false,
         Some(Theme::System) | None => theme::is_dark(cx),
     };
-    let title = (times >= LEGIBLE && !theme.name.is_empty()).then(|| {
-        let chosen = [&theme.head_font, &theme.font]
-            .into_iter()
-            .find(|font| !font.is_empty());
-        let chosen = chosen.map(|font| SharedString::from(font.clone()));
-        let font = chosen.filter(|font| theme::is_installed(font.clone(), cx));
-        (
-            isolate(theme.name.clone()),
-            font.unwrap_or_else(|| theme::own_families(cx).text),
-        )
-    });
-    drawn(&theme::dress_with(dark, &theme.style), &theme.style, times, title, cx)
+    window(&theme::dress_with(dark, &theme.style), &theme.style, times, cx)
 }
 
-fn drawn(dress: &Dress, style: &Style, times: f32, title: Option<(SharedString, SharedString)>, cx: &mut App) -> Div {
+/// Glint's window in the colors of `dress` and laid out as `style` says, `times` its own size.
+pub(crate) fn window(dress: &Dress, style: &Style, times: f32, cx: &mut App) -> Div {
     let sheet = dress.of(Region::Sheet);
     let own = style.palette(sheet.dark).second();
     let second = own.unwrap_or_else(|| theme::as_color(sheet.folder));
@@ -93,7 +63,6 @@ fn drawn(dress: &Dress, style: &Style, times: f32, title: Option<(SharedString, 
         style,
         inks: Inks::new(sheet, style, second),
         times,
-        title,
     };
     art::dressed(style, sheet, second, || picture.draw(second, cx))
 }
@@ -400,40 +369,16 @@ impl Picture<'_> {
         self.style.drawings.first(names).is_some()
     }
 
-    /// The name of the folder shown, `high` large where it is written and else a line `line` high.
-    fn name(&self, (high, line): (f32, f32), t: &Tokens) -> Div {
-        let Some((name, font)) = &self.title else {
-            return self.line(36., line, t.foreground.opacity(0.75));
-        };
-        div()
-            .truncate()
-            .text_size(self.px(high))
-            .line_height(self.px(high * 1.3))
-            .font_family(font.clone())
-            .font_weight(match self.style.head.weight {
-                HeadWeight::Thin => FontWeight::LIGHT,
-                HeadWeight::Regular => FontWeight::NORMAL,
-                HeadWeight::Semibold => FontWeight::SEMIBOLD,
-                HeadWeight::Heavy => FontWeight::BLACK,
-            })
-            .text_color(t.foreground)
-            .child(match self.style.head.case {
-                HeadCase::Plain => name.clone(),
-                HeadCase::Upper => name.to_uppercase().into(),
-                HeadCase::Lower => name.to_lowercase().into(),
-            })
-    }
-
     /// The head over the files, `wide` across, where what is behind it is as `round` as the sheet is there.
     fn head(&self, wide: Pixels, round: Corners<Pixels>, cx: &mut App) -> Option<Div> {
         let head = &self.style.head;
         let (picture, name) = match head.size {
             HeadSize::Hidden => return None,
-            HeadSize::Small => (0., (5., 2.5)),
-            HeadSize::Regular => (8., (6., 3.)),
-            HeadSize::Large => (11., (7.5, 4.)),
-            HeadSize::Huge => (15., (10., 6.)),
-            HeadSize::Poster => (17., (14., 9.)),
+            HeadSize::Small => (0., 2.5),
+            HeadSize::Regular => (8., 3.),
+            HeadSize::Large => (11., 4.),
+            HeadSize::Huge => (15., 6.),
+            HeadSize::Poster => (17., 9.),
         };
         let cover = self.cover();
         let t = self.of(match cover {
@@ -446,7 +391,7 @@ impl Picture<'_> {
         let words = col()
             .min_w_0()
             .gap(self.px(1.5))
-            .child(self.name(name, t))
+            .child(self.line(36., name, t.foreground.opacity(0.75)))
             .children(facts);
         let row = row_start()
             .relative()

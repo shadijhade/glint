@@ -178,17 +178,18 @@ const fn files(icons: Icons) -> Option<&'static Files> {
 }
 
 impl Files {
-    /// The file `shape` is drawn from at `device` pixels.
-    fn of(&self, shape: Shape, device: u16) -> &'static str {
+    /// The file `shape` is drawn from at `device` pixels. None for what is the same in every look.
+    fn of(&self, shape: Shape, device: u16) -> Option<&'static str> {
         let sized = |files: [&'static str; 2]| files[usize::from(device < SMALL)];
-        match shape {
+        Some(match shape {
+            Shape::Logo => return None,
             Shape::Folder => sized(self.folder),
             Shape::FolderBack => self.folder_back,
             Shape::FolderFront => self.folder_front,
             Shape::Page => sized(self.page),
             Shape::Emblem { active: false, .. } => sized(self.emblem),
             Shape::Emblem { active: true, .. } => sized(self.emblem_on),
-        }
+        })
     }
 }
 
@@ -203,10 +204,10 @@ fn body(icons: Icons, color: Color) -> Color {
 /// The SVG of `key` in its look. None for Glint's own.
 pub(super) fn svg(key: &Key, cx: &App) -> Option<String> {
     let Look { icons, ink, paper } = key.look;
-    let file = files(icons)?.of(key.shape, key.device);
+    let file = files(icons)?.of(key.shape, key.device)?;
     let mark = match key.shape {
         Shape::Emblem { emblem, .. } => Some(emblem.fallback_icon()),
-        Shape::Folder | Shape::FolderBack | Shape::FolderFront | Shape::Page => key.mark,
+        Shape::Folder | Shape::FolderBack | Shape::FolderFront | Shape::Page | Shape::Logo => key.mark,
     };
     let sign: Cow<'_, str> = match mark {
         None => Cow::default(),

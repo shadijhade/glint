@@ -685,6 +685,7 @@ fn hear_later_launches(cx: &mut App) {
                 })
                 .collect();
             explorer::explorer(cx).update(cx, |explorer, cx| explorer.open_requested(&targets, cx));
+            uncover_files(cx);
             // Launch already brought the window forward; this maximizes it if it starts in the tray maximized.
             core_bridge::post_to_ui(reveal_main);
         }
@@ -698,6 +699,7 @@ fn hear_later_launches(cx: &mut App) {
                 })
                 .collect();
             explorer::explorer(cx).update(cx, |explorer, cx| explorer.reveal_requested(targets, cx));
+            uncover_files(cx);
             core_bridge::post_to_ui(reveal_main);
         }
         launch::LaunchEvent::QuickSearch => quick_search(cx),
@@ -709,6 +711,17 @@ fn hear_later_launches(cx: &mut App) {
     })
     .detach();
     launch::hear_win_e();
+}
+
+/// Has the main window show its files, where the gallery of themes was over them.
+fn uncover_files(cx: &mut App) {
+    let (Some(main), Some(workspace)) = (main_window(cx), main_workspace(cx)) else {
+        return;
+    };
+    main.update(cx, |_, window, cx| {
+        workspace.update(cx, |workspace, cx| workspace.uncover_files(window, cx));
+    })
+    .ok();
 }
 
 /// Settings in the main window, at `section` when one is named.
@@ -748,6 +761,7 @@ fn start_quick_search(cx: &mut App) {
                 }
             };
             explorer::explorer(cx).update(cx, |explorer, cx| explorer.open_requested(&[target], cx));
+            uncover_files(cx);
             core_bridge::post_to_ui(reveal_main);
         }
     })

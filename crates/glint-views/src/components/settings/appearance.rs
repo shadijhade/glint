@@ -3,6 +3,7 @@
 use super::widgets::{self, named, setting_row, stacked_row};
 use super::{SettingsView, picture};
 use crate::components::segments::{self, Segment};
+use crate::components::studio::keep;
 use crate::kit::prelude::*;
 use crate::theme;
 use crate::{state, t};
@@ -159,7 +160,7 @@ pub(crate) fn themes(slot: &str, chosen: Theme, cx: &mut App) -> AnyElement {
                         .child(label),
                 )
                 .focus_visible(move |style| style.border_color(ring))
-                .on_click(move |_, _, cx| state::update(cx, |settings| settings.theme = option))
+                .on_click(move |_, _, cx| keep::choose_mode(option, cx))
         }))
         .into_any_element()
 }

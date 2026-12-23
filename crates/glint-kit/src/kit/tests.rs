@@ -114,11 +114,19 @@ const ICONS_THE_SKELETON_DRAWS: &[IconName] = &[
     IconName::Eraser,
     IconName::Archive,
     IconName::ArchiveRestore,
+    IconName::ArrowDown,
+    IconName::ArrowDownAZ,
+    IconName::ArrowDownLeft,
+    IconName::ArrowDownRight,
+    IconName::ArrowDownUp,
     IconName::ArrowLeft,
     IconName::ArrowLeftRight,
     IconName::ArrowRight,
     IconName::ArrowRightLeft,
     IconName::ArrowUp,
+    IconName::ArrowUpDown,
+    IconName::ArrowUpLeft,
+    IconName::ArrowUpRight,
     IconName::AudioLines,
     IconName::Binary,
     IconName::BookOpen,
@@ -126,7 +134,9 @@ const ICONS_THE_SKELETON_DRAWS: &[IconName] = &[
     IconName::BookmarkCheck,
     IconName::Box,
     IconName::Braces,
+    IconName::BringToFront,
     IconName::BrushCleaning,
+    IconName::Bubbles,
     IconName::CalendarClock,
     IconName::CalendarDays,
     IconName::Captions,
@@ -137,6 +147,7 @@ const ICONS_THE_SKELETON_DRAWS: &[IconName] = &[
     IconName::ChevronRight,
     IconName::ChevronUp,
     IconName::ChevronsDownUp,
+    IconName::ChevronsLeftRight,
     IconName::ChevronsUpDown,
     IconName::Circle,
     IconName::CircleCheck,
@@ -144,13 +155,16 @@ const ICONS_THE_SKELETON_DRAWS: &[IconName] = &[
     IconName::Clapperboard,
     IconName::ClipboardCopy,
     IconName::ClipboardPaste,
+    IconName::ClipboardType,
     IconName::Clock,
     IconName::ClockArrowLeft,
     IconName::Cloud,
     IconName::CloudDownload,
     IconName::CloudOff,
+    IconName::CloudRain,
     IconName::CloudUpload,
     IconName::Code,
+    IconName::CodeXml,
     IconName::Cog,
     IconName::Columns2,
     IconName::Columns3,
@@ -161,6 +175,7 @@ const ICONS_THE_SKELETON_DRAWS: &[IconName] = &[
     IconName::Cpu,
     IconName::Database,
     IconName::DatabaseBackup,
+    IconName::Dices,
     IconName::Disc,
     IconName::Disc3,
     IconName::Download,
@@ -183,6 +198,7 @@ const ICONS_THE_SKELETON_DRAWS: &[IconName] = &[
     IconName::FileImage,
     IconName::FileLock,
     IconName::FilePen,
+    IconName::FilePenLine,
     IconName::FilePlay,
     IconName::FilePlus,
     IconName::FileSearch,
@@ -196,6 +212,9 @@ const ICONS_THE_SKELETON_DRAWS: &[IconName] = &[
     IconName::Film,
     IconName::FingerprintPattern,
     IconName::Flame,
+    IconName::FlameKindling,
+    IconName::FlipHorizontal2,
+    IconName::Flower2,
     IconName::Folder,
     IconName::FolderCog,
     IconName::FolderInput,
@@ -206,8 +225,10 @@ const ICONS_THE_SKELETON_DRAWS: &[IconName] = &[
     IconName::FolderSearch,
     IconName::FolderX,
     IconName::Funnel,
+    IconName::GitBranch,
     IconName::GitCompareArrows,
     IconName::Globe,
+    IconName::GripVertical,
     IconName::HardDrive,
     IconName::Hash,
     IconName::Heart,
@@ -225,6 +246,7 @@ const ICONS_THE_SKELETON_DRAWS: &[IconName] = &[
     IconName::Layers,
     IconName::LayoutDashboard,
     IconName::LayoutGrid,
+    IconName::Leaf,
     IconName::Lightbulb,
     IconName::Link,
     IconName::Link2,
@@ -244,17 +266,25 @@ const ICONS_THE_SKELETON_DRAWS: &[IconName] = &[
     IconName::Minus,
     IconName::Monitor,
     IconName::Moon,
+    IconName::MountainSnow,
+    IconName::MousePointerClick,
+    IconName::Move,
     IconName::MoveHorizontal,
     IconName::Music,
     IconName::Network,
     IconName::OctagonAlert,
     IconName::OctagonX,
     IconName::Package,
+    IconName::Paintbrush,
+    IconName::Palette,
     IconName::PanelLeft,
     IconName::PanelRight,
+    IconName::PanelTop,
+    IconName::PanelsTopLeft,
     IconName::Paperclip,
     IconName::Pause,
     IconName::PenLine,
+    IconName::Pencil,
     IconName::PencilOff,
     IconName::Pin,
     IconName::PinOff,
@@ -262,9 +292,12 @@ const ICONS_THE_SKELETON_DRAWS: &[IconName] = &[
     IconName::Play,
     IconName::PlugZap,
     IconName::Plus,
+    IconName::Power,
     IconName::Presentation,
     IconName::Puzzle,
     IconName::Radar,
+    IconName::Rainbow,
+    IconName::Redo2,
     IconName::RefreshCw,
     IconName::Regex,
     IconName::Replace,
@@ -284,23 +317,33 @@ const ICONS_THE_SKELETON_DRAWS: &[IconName] = &[
     IconName::Send,
     IconName::Server,
     IconName::Settings,
+    IconName::Settings2,
+    IconName::Shapes,
     IconName::Share2,
+    IconName::Sheet,
     IconName::Shield,
     IconName::ShieldAlert,
     IconName::ShieldCheck,
     IconName::ShieldQuestionMark,
     IconName::ShieldX,
+    IconName::Shirt,
     IconName::Sigma,
     IconName::SlidersHorizontal,
     IconName::Smartphone,
+    IconName::Snowflake,
     IconName::Sparkles,
     IconName::Square,
     IconName::SquarePlus,
     IconName::SquareTerminal,
     IconName::Stamp,
+    IconName::Star,
+    IconName::Sticker,
     IconName::Sun,
+    IconName::SwatchBook,
     IconName::Table2,
     IconName::Tag,
+    IconName::Terminal,
+    IconName::TextAlignStart,
     IconName::TextSearch,
     IconName::TextWrap,
     IconName::Thermometer,
@@ -312,6 +355,7 @@ const ICONS_THE_SKELETON_DRAWS: &[IconName] = &[
     IconName::Undo2,
     IconName::UnfoldVertical,
     IconName::Unplug,
+    IconName::Upload,
     IconName::Usb,
     IconName::User,
     IconName::Video,
@@ -322,6 +366,10 @@ const ICONS_THE_SKELETON_DRAWS: &[IconName] = &[
     IconName::WandSparkles,
     IconName::WholeWord,
     IconName::Wifi,
+    IconName::Wind,
+    IconName::WindowClose,
+    IconName::WindowMaximize,
+    IconName::WindowMinimize,
     IconName::Wrench,
     IconName::X,
     IconName::Zap,
@@ -988,4 +1036,90 @@ mod names_have_no_direction_controls {
             assert_eq!(window.find_all_by_label("Glint متاح").len(), 1);
         });
     }
+}
+
+/// Tab led to what was far under the edge, and nobody saw where the keyboard was.
+#[gpui_kit::test]
+fn a_list_goes_along_with_the_keyboard(cx: &mut gpui_kit::TestAppContext) {
+    /// Twenty rows of 40 pixels in a list of 200, under a button of its own.
+    struct Rows {
+        scroll: ScrollHandle,
+        over: FocusHandle,
+        each: Vec<FocusHandle>,
+    }
+
+    impl Render for Rows {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let row = |(nth, handle): (usize, &FocusHandle)| {
+                div()
+                    .id(("row", nth))
+                    .track_focus(handle)
+                    .flex_none()
+                    .h(px(40.))
+                    .w_full()
+            };
+            let rows = self.each.iter().enumerate().map(row);
+            let list = col()
+                .id("rows")
+                .size_full()
+                .overflow_y_scroll()
+                .track_scroll(&self.scroll)
+                .children(rows);
+            col()
+                .w(px(300.))
+                .h(px(240.))
+                .child(div().id("over").track_focus(&self.over).flex_none().h(px(40.)).w_full())
+                .child(
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .child(follows_keyboard(&self.scroll, cx.entity_id(), list)),
+                )
+        }
+    }
+
+    let _guard = crate::testing::lock();
+    cx.update(crate::testing::init);
+    let (mut visual, view) = crate::testing::open_window(cx, |_, cx| {
+        let stop = |cx: &mut Context<Rows>| cx.focus_handle().tab_stop(true);
+        cx.new(|cx| Rows {
+            scroll: ScrollHandle::new(),
+            over: stop(cx),
+            each: (0..20).map(|_| stop(cx)).collect(),
+        })
+    });
+    let frames = |visual: &mut gpui_kit::VisualTestContext| crate::testing::frames(visual);
+    let at = |visual: &mut gpui_kit::VisualTestContext| view.read_with(visual, |view, _| -view.scroll.offset().y);
+    let gives = |visual: &mut gpui_kit::VisualTestContext, nth: Option<usize>| {
+        visual.update(|window, cx| {
+            let handle = view.read_with(cx, |view, _| nth.map_or(&view.over, |nth| &view.each[nth]).clone());
+            handle.focus(window, cx);
+        });
+        crate::testing::frames(visual);
+    };
+    // A press leaves what is pressed where it is.
+    crate::testing::press_at(&mut visual, gpui_kit::point(px(20.), px(20.)), 1);
+    gives(&mut visual, Some(4));
+    assert_eq!(at(&mut visual), px(0.));
+    // The keyboard: all of the row shows, and a little round it.
+    crate::testing::press(&mut visual, "tab");
+    frames(&mut visual);
+    let focused = |visual: &mut gpui_kit::VisualTestContext| {
+        visual.update(|window, cx| view.read(cx).each.iter().position(|row| row.is_focused(window)))
+    };
+    assert_eq!(focused(&mut visual), Some(5));
+    assert_eq!(at(&mut visual), px(48.));
+    gives(&mut visual, Some(19));
+    assert_eq!(at(&mut visual), px(600.), "there is no more under it");
+    gives(&mut visual, Some(3));
+    assert_eq!(at(&mut visual), px(112.));
+    // Whoever scrolls on is let go, and what is beside the list is no reason to scroll it.
+    view.read_with(&visual, |view, _| {
+        view.scroll.set_offset(gpui_kit::point(px(0.), px(-400.)));
+    });
+    visual.update(|window, _| window.refresh());
+    frames(&mut visual);
+    assert_eq!(at(&mut visual), px(400.));
+    gives(&mut visual, None);
+    assert_eq!(at(&mut visual), px(400.));
 }

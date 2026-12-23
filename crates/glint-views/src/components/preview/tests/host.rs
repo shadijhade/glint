@@ -142,6 +142,22 @@ fn the_host_hides_until_the_last_menu_or_drawer_over_it_is_gone(cx: &mut TestApp
     assert_eq!(env.fake.count("hide"), 1, "it was hidden already");
 }
 
+/// The gallery of themes is in the place of all that the window has.
+#[gpui_kit::test]
+fn the_host_hides_though_its_box_is_not_drawn_any_more(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.select("report.doc");
+    env.visual.update(|window, cx| {
+        window.replace_root(cx, |_, _| testing::Host);
+    });
+    env.frame();
+    assert_eq!(env.fake.count("hide"), 0, "nobody has told it");
+    let gallery = env.visual.update(|_, cx| Cover::new(cx));
+    assert_eq!(env.fake.count("hide 1"), 1);
+    drop(gallery);
+}
+
 /// Nothing went wrong, so nothing is said to have.
 #[gpui_kit::test]
 fn a_type_with_no_previewer_keeps_its_icon_and_says_so(cx: &mut TestAppContext) {

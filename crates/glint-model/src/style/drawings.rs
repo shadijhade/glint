@@ -195,6 +195,13 @@ impl Drawings {
     }
 }
 
+impl FromIterator<(Arc<str>, Drawing)> for Drawings {
+    /// The first [`Self::MOST`] of them.
+    fn from_iter<I: IntoIterator<Item = (Arc<str>, Drawing)>>(all: I) -> Self {
+        Self(Arc::new(all.into_iter().take(Self::MOST).collect()))
+    }
+}
+
 impl Serialize for Drawings {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_map(self.iter().map(|(name, drawing)| (name, &**drawing.text())))
@@ -209,8 +216,6 @@ impl<'de> Deserialize<'de> for Drawings {
             let drawing = Drawing::read(text.as_str()?).ok()?;
             is_name(&name).then(|| (Arc::from(name), drawing))
         };
-        Ok(Self(Arc::new(
-            all.into_iter().filter_map(read).take(Self::MOST).collect(),
-        )))
+        Ok(all.into_iter().filter_map(read).collect())
     }
 }

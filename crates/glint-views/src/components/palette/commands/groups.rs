@@ -931,6 +931,10 @@ pub(super) fn app_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)
     );
     push(
         true,
+        Command::action("themes", t!("Themes"), I::Palette, || Box::new(actions::OpenThemes)),
+    );
+    push(
+        true,
         Command::action("theme-studio", t!("Theme Studio"), I::Paintbrush, || {
             Box::new(actions::OpenStudio)
         }),

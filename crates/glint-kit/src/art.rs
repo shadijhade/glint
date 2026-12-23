@@ -17,6 +17,7 @@ mod own;
 mod page;
 mod pattern;
 mod scene;
+mod small;
 mod stickers;
 mod strokes;
 mod tiled;
@@ -29,8 +30,9 @@ pub use looks::dressed;
 pub use motif::{motif, sign_named, signs, sticker_names, turns, wide};
 pub use own::{Pose, fitted};
 pub use pattern::pattern;
-pub use scene::{banner, has_banner, scene, scene_swatch};
-pub use stickers::{put_sticker, sticker_box, stickers};
+pub use scene::{banner, has_banner, has_head_drawing, poster, scene, scene_is_in_head, scene_swatch};
+pub use small::{Clock, Small};
+pub use stickers::{put_sticker, sides_of, sticker_box, stickers};
 pub use strokes::{Assets, path_for};
 pub use weather::{tints, weather};
 
@@ -66,6 +68,8 @@ enum Shape {
         dark: bool,
         active: bool,
     },
+    /// Glint's own mark, which is the same in every theme.
+    Logo,
 }
 
 /// One picture: the drawing, how many device pixels square, its color, its glyph, and the look it is drawn in.
@@ -96,6 +100,13 @@ struct Kept {
     /// The picture's BGRA bytes; nothing for one that couldn't be drawn.
     bytes: usize,
     image: Option<Arc<RenderImage>>,
+}
+
+impl Kept {
+    /// Whether anyone but the store has the picture.
+    fn is_held(&self) -> bool {
+        self.image.as_ref().is_some_and(|image| Arc::strong_count(image) > 1)
+    }
 }
 
 /// What a picture is kept by.
@@ -150,7 +161,11 @@ impl<K: Named> MadeCache<K> {
         self.tick += 1;
         entry.tick = self.tick;
         entry.frame = self.frame;
-        entry.image.clone().map_or(Held::Undrawable, Held::Picture)
+        let Some(image) = &entry.image else {
+            return Held::Undrawable;
+        };
+        noted(image);
+        Held::Picture(image.clone())
     }
 
     /// The picture that was used last of those whose names `are` what is looked for.
@@ -168,6 +183,9 @@ impl<K: Named> MadeCache<K> {
 
     fn insert(&mut self, key: K, image: Option<Arc<RenderImage>>, evicted: &mut Vec<Arc<RenderImage>>) {
         self.tick += 1;
+        if let Some(image) = &image {
+            noted(image);
+        }
         let bytes = if image.is_some() { key.bytes() } else { 0 };
         let kept = Kept {
             tick: self.tick,
@@ -185,7 +203,7 @@ impl<K: Named> MadeCache<K> {
     }
 
     /// Starts a frame: lets go of the pictures neither it nor the one before it used, least recently used
-    /// first, until the store is within its byte and entry budgets.
+    /// first, until the store is within its byte and entry budgets. One that somebody holds ([`holding`]) stays.
     fn begin_frame(&mut self, evicted: &mut Vec<Arc<RenderImage>>) {
         self.frame += 1;
         if self.fits() {
@@ -196,7 +214,7 @@ impl<K: Named> MadeCache<K> {
         let mut order: Vec<(u64, K)> = self
             .entries
             .iter()
-            .filter(|(_, kept)| kept.frame < pinned)
+            .filter(|(_, kept)| kept.frame < pinned && !kept.is_held())
             .map(|(&key, kept)| (kept.tick, key))
             .collect();
         order.sort_unstable_by_key(|&(tick, _)| tick);
@@ -223,6 +241,34 @@ thread_local! {
     static EVICTED: RefCell<Vec<Arc<RenderImage>>> = const { RefCell::new(Vec::new()) };
     /// The icon set's glyphs as the inside of their SVGs.
     static GLYPHS: RefCell<HashMap<IconName, Option<Arc<str>>>> = RefCell::new(HashMap::new());
+    /// The pictures that were asked for since somebody began to hold them. `None` while nobody does.
+    static NOTED: RefCell<Option<Pictures>> = const { RefCell::new(None) };
+}
+
+/// Pictures that are drawn. The stores let go of none of them while this is there.
+#[derive(Clone, Default)]
+pub struct Pictures(Vec<Arc<RenderImage>>);
+
+/// Notes that `image` was asked for.
+fn noted(image: &Arc<RenderImage>) {
+    NOTED.with_borrow_mut(|noted| {
+        if let Some(Pictures(noted)) = noted
+            && !noted.iter().any(|known| Arc::ptr_eq(known, image))
+        {
+            noted.push(image.clone());
+        }
+    });
+}
+
+/// Runs `draw`, and adds the pictures it asks for to `held`. For what is drawn once and then shown again as it was, frame
+/// after frame, without asking for them: a view that is cached. The stores can't know that its pictures are on the screen.
+pub fn holding<R>(held: &mut Pictures, draw: impl FnOnce() -> R) -> R {
+    let outer = NOTED.replace(Some(std::mem::take(held)));
+    let drawn = draw();
+    let noted = NOTED.replace(outer).unwrap_or_default();
+    noted.0.iter().for_each(self::noted);
+    *held = noted;
+    drawn
 }
 
 /// Returns evicted `RenderImage`s so the window can release their GPU atlas tiles with
@@ -336,6 +382,9 @@ fn gradient(id: &str, lean: f32, from: Hsla, to: Hsla) -> String {
     )
 }
 
+/// Glint's own mark.
+const LOGO: &str = include_str!("../../glint/installer/logo.svg");
+
 /// The back of a folder with its tab, in the gradient `b`.
 const FOLDER_BACK: &str = "<path d=\"M4 12.5a4 4 0 0 1 4-4h9.1a4 4 0 0 1 3.1 1.5l2 2.5a2 2 0 0 0 1.6.8H40a4 4 0 0 1 4 4V36a4 4 0 \
      0 1-4 4H8a4 4 0 0 1-4-4Z\" fill=\"url(#b)\"/>";
@@ -417,6 +466,7 @@ fn picture(key: Key, color: Hsla, cx: &App) -> Option<Arc<RenderImage>> {
     let svg = looks::svg(&key, cx).unwrap_or_else(|| {
         let inside = key.mark.and_then(|mark| glyph(mark, cx));
         match key.shape {
+            Shape::Logo => LOGO.to_owned(),
             Shape::Folder => folder_svg(key.device, color, inside.as_deref()),
             Shape::FolderBack => folder_back_svg(key.device, color),
             Shape::FolderFront => folder_front_svg(key.device, color),
@@ -474,6 +524,11 @@ fn shown(shape: Shape, across: Pixels, color: Hsla, mark: Option<IconName>, spar
         Some(image) => square.child(img(image).size(across).object_fit(ObjectFit::Fill)),
         None => square.child(crate::kit::icon(spare).size(across).text_color(color)),
     }
+}
+
+/// Glint's own mark, `across` wide.
+pub fn logo(across: Pixels, cx: &App) -> Div {
+    shown(Shape::Logo, across, gpui_kit::black(), None, IconName::Folder, cx)
 }
 
 /// A folder, `across` wide, in `color` (the theme's folder color, or a known folder's own), with `mark` pressed
@@ -867,6 +922,47 @@ mod tests {
         assert_eq!(cache.bytes, BYTES_KEPT);
         assert_eq!(cache.entries.len(), 16);
         assert!(matches!(cache.get(newest), Held::Picture(_)));
+    }
+
+    #[test]
+    fn a_picture_that_somebody_holds_stays_until_they_let_go() {
+        let mut cache = MadeCache::new();
+        let (mut evicted, mut held) = (Vec::new(), Pictures::default());
+        // 80 MiB, which is over budget, in something that is drawn once and shown again as it was.
+        holding(&mut held, || {
+            for i in 0..20u32 {
+                cache.insert(key(1024, i), Some(drawn()), &mut evicted);
+            }
+        });
+        for _ in 0..3 {
+            cache.begin_frame(&mut evicted);
+        }
+        assert_eq!((cache.entries.len(), evicted.len()), (20, 0));
+        drop(held);
+        cache.begin_frame(&mut evicted);
+        assert!(cache.bytes <= BYTES_KEPT);
+        assert_ne!(evicted.len(), 0);
+    }
+
+    #[test]
+    fn who_holds_pictures_inside_of_what_another_holds_has_them_for_both() {
+        let mut cache = MadeCache::new();
+        let mut evicted = Vec::new();
+        let (mut outer, mut inner) = (Pictures::default(), Pictures::default());
+        cache.insert(key(8, 0), Some(drawn()), &mut evicted);
+        holding(&mut outer, || {
+            cache.get(key(8, 0));
+            holding(&mut inner, || {
+                cache.get(key(8, 0));
+                cache.insert(key(8, 1), Some(drawn()), &mut evicted);
+            });
+            cache.insert(key(8, 2), Some(drawn()), &mut evicted);
+        });
+        assert_eq!((outer.0.len(), inner.0.len()), (3, 2), "each once");
+        // What is drawn after that is nobody's, and what is drawn again is held already.
+        cache.insert(key(8, 3), Some(drawn()), &mut evicted);
+        holding(&mut inner, || cache.get(key(8, 1)));
+        assert_eq!((outer.0.len(), inner.0.len()), (3, 2));
     }
 
     /// Prints what the cache keeps for many big pictures, before the byte budget and after it:

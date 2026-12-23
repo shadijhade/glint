@@ -24,14 +24,10 @@ pub(in crate::workspace) struct Open {
 const SECTION: &str = "themes";
 
 impl Workspace {
-    /// Opens the Studio, and closes a dialog that is over the window (Settings, which has a button for it). When it is open
-    /// it closes, unless a dialog was over it.
+    /// Opens the Studio. When it is open it closes, unless a dialog that was over it asks for it (Settings, which has a
+    /// button for it).
     pub(super) fn toggle_studio(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let under_a_dialog = window.has_active_dialog(cx);
-        if under_a_dialog {
-            window.close_all_dialogs(cx);
-        }
-        if self.studio.is_some() && !under_a_dialog {
+        if self.studio.is_some() && !crate::dialogs::was_handed_over(cx) {
             self.close_studio(window, cx);
         } else {
             self.open_studio(window, cx);
@@ -44,6 +40,8 @@ impl Workspace {
         if self.dialog.is_some() || settings::handed_to_main(window, cx, Some(SECTION)) {
             return None;
         }
+        self.drop_gallery();
+        cx.notify();
         if let Some(open) = &self.studio {
             let panel = open.panel.clone();
             panel.focus_handle(cx).focus(window, cx);
@@ -62,7 +60,6 @@ impl Workspace {
             panel: panel.clone(),
             _heard: heard,
         });
-        cx.notify();
         Some(panel)
     }
 

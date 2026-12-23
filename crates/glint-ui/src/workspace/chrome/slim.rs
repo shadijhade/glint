@@ -100,7 +100,8 @@ impl Workspace {
     /// Brings a sidebar that opens on hover up to this frame, and tells what is in it how far open it is. For the start of
     /// a frame.
     pub(super) fn follow_slim(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if slim::is_on(cx) {
+        // Under the gallery there is none, and none that a pointer had come onto is left open once that is gone.
+        if slim::is_on(cx) && self.gallery_in_front().is_none() {
             self.turn_slim(window, cx);
             self.slim.drawn = Some(self.draw_slim(window, cx));
             // Windows' previewers are windows of their own, over all that is drawn.

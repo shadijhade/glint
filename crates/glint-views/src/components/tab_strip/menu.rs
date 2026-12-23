@@ -77,6 +77,12 @@ impl Popup {
         })
     }
 
+    /// Whether it has the keyboard still. A press outside may have given that to something else, a box say, before `done`
+    /// hears of it.
+    pub(crate) fn has_keyboard(&self, window: &Window, cx: &App) -> bool {
+        self.view.focus_handle(cx).contains_focused(window, cx)
+    }
+
     /// The menu, to put among the owner's children (outside anything that clips).
     #[must_use]
     pub fn element(&self) -> impl IntoElement {

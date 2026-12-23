@@ -5,7 +5,7 @@
 //! window, where child windows are invisible). The host shows one preview at a time, and Quick Look's wins over the
 //! pane's.
 
-use super::cover::is_covered;
+use super::cover::{Covered, covers, is_covered};
 use super::find::{FindCommand, FindStatus, Searched};
 use super::frame::Place;
 use super::previewer::{AnyPreviewer, Previewer};
@@ -138,6 +138,8 @@ impl ShellHost {
         let unblocked = cx.subscribe(&unblocks, |this, _, event: &Unblocked, cx| {
             this.unblocked(&event.paths, cx);
         });
+        let covers = covers(cx);
+        let covered = cx.subscribe(&covers, |this, _, _: &Covered, _| this.hide());
         let followed = bytes.as_ref().map(|bytes| bytes.notifies(cx));
         ShellHost {
             entry: entry.clone(),
@@ -151,7 +153,7 @@ impl ShellHost {
             taken: 0,
             bounds: Cell::new(None),
             events: Keep::default(),
-            _subscriptions: std::iter::once(unblocked).chain(followed).collect(),
+            _subscriptions: [unblocked, covered].into_iter().chain(followed).collect(),
         }
     }
 
@@ -259,6 +261,16 @@ impl ShellHost {
         }));
     }
 
+    /// Hides the previewer, if it is there, until the box is drawn with nothing over it.
+    fn hide(&mut self) {
+        if let Some(token) = self.state.token()
+            && !self.hidden
+        {
+            self.hidden = true;
+            (self.native.hide)(token);
+        }
+    }
+
     /// Follows the box: asks for the previewer once it has a place, then keeps it there, and hides it while something is
     /// over it. A previewer asked for with other options, such as in the other theme, is asked for again.
     fn follow(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
@@ -277,12 +289,7 @@ impl ShellHost {
         // Quick Look is a dialog, so the pane's preview is covered while it is open; Quick Look's own is not.
         let covered = small || is_covered() || (self.place == Place::Pane && window.has_active_dialog(cx));
         if covered {
-            if let Some(token) = self.state.token()
-                && !self.hidden
-            {
-                self.hidden = true;
-                (self.native.hide)(token);
-            }
+            self.hide();
             return;
         }
         let Some(token) = self.state.token().filter(|_| current && !self.overtaken()) else {

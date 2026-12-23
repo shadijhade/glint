@@ -721,6 +721,7 @@ msgstr "{items} не удалось вернуть: {names}."
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/menus/opening.rs
+#: crates/glint-views/src/components/miniature/world.rs
 #: crates/glint-views/src/components/pane_head/mod.rs
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/settings/instant.rs
@@ -756,6 +757,7 @@ msgstr "{n} элемент"
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/menus/opening.rs
+#: crates/glint-views/src/components/miniature/world.rs
 #: crates/glint-views/src/components/pane_head/mod.rs
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/settings/instant.rs
@@ -1265,6 +1267,7 @@ msgstr "{mm} мм ({full} мм в полнокадровом эквивален�
 #: crates/glint-core/src/media.rs
 #: crates/glint-views/src/components/preview/find.rs
 #: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/components/theme_gallery/room.rs
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "{n} of {total}"
 msgstr "{n} из {total}"
@@ -2177,6 +2180,7 @@ msgstr "Отметки {n} элементов не перенеслись. Пе�
 #: crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/pane.rs
 #: crates/glint-views/src/components/settings/files.rs
@@ -2190,6 +2194,7 @@ msgstr "Этот компьютер"
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/file_grid/body.rs
 #: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/pane.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
@@ -2203,6 +2208,7 @@ msgstr "Корзина"
 #: crates/glint-model/src/columns.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/preview/pane.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
@@ -2215,6 +2221,7 @@ msgstr "Недавние"
 #: crates/glint-model/src/columns.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/preview/pane.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
@@ -2388,6 +2395,7 @@ msgstr "Перейти по скопированному пути"
 
 #: crates/glint-kit/src/actions.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/theme_gallery/title.rs
 msgid "Back"
 msgstr "Назад"
 
@@ -2566,6 +2574,7 @@ msgstr ""
 #: crates/glint-kit/src/actions.rs crates/glint-model/src/style.rs
 #: crates/glint-model/src/wallpaper.rs
 #: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "Grid"
 msgstr "Сетка"
 
@@ -2573,6 +2582,7 @@ msgstr "Сетка"
 #: crates/glint-views/src/components/answer_bar/controls.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "List"
 msgstr "Список"
 
@@ -2598,7 +2608,6 @@ msgstr "Сетка: обычный размер"
 #: crates/glint-kit/src/actions.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
-#: crates/glint-views/src/components/settings/themes.rs
 #: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 #: crates/glint-views/src/dialogs/history/chrome.rs
@@ -2788,6 +2797,7 @@ msgstr "{label}: {value}"
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/miniature/files.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Date modified"
 msgstr "Дата изменения"
@@ -2804,6 +2814,7 @@ msgstr "Дата съёмки"
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/miniature/files.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/details.rs
 msgid "Type"
@@ -2812,6 +2823,7 @@ msgstr "Тип"
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/miniature/files.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/details.rs
 #: crates/glint-views/src/components/studio/stick.rs
@@ -2832,6 +2844,7 @@ msgstr "Метка"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/file_grid/header.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Tags"
 msgstr "Теги"
@@ -2852,6 +2865,7 @@ msgstr "Любая папка"
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/wallpaper.rs
 #: crates/glint-views/src/components/studio/choose.rs
@@ -2863,16 +2877,20 @@ msgstr "Изображения"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/file_types.rs
 #: crates/glint-model/src/paths.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Videos"
 msgstr "Видео"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Music"
 msgstr "Музыка"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
+#: crates/glint-views/src/components/miniature/rail.rs
+#: crates/glint-views/src/components/miniature/window.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Downloads"
 msgstr "Загрузки"
@@ -2894,6 +2912,7 @@ msgstr "Архивы"
 
 #: crates/glint-model/src/file_types.rs crates/glint-model/src/paths.rs
 #: crates/glint-views/src/components/address_bar/find.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Documents"
 msgstr "Документы"
@@ -3255,17 +3274,20 @@ msgstr ""
 "{message}"
 
 #: crates/glint-model/src/paths.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Home"
 msgstr "Домой"
 
 #: crates/glint-model/src/paths.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Desktop"
 msgstr "Рабочий стол"
 
 #: crates/glint-model/src/sidebar.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 msgid "Quick access"
 msgstr "Быстрый доступ"
 
@@ -3324,86 +3346,88 @@ msgstr "Файлы"
 msgid "Menus and dialogs"
 msgstr "Меню и диалоги"
 
-#: crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/paint.rs
 msgid "Red"
 msgstr "Красный"
 
-#: crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/paint.rs
 msgid "Orange"
 msgstr "Оранжевый"
 
-#: crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/paint.rs
 msgid "Yellow"
 msgstr "Жёлтый"
 
-#: crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/paint.rs
 msgid "Green"
 msgstr "Зелёный"
 
-#: crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/paint.rs
 msgid "Teal"
 msgstr "Бирюзовый"
 
-#: crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/paint.rs
 msgid "Blue"
 msgstr "Синий"
 
-#: crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/paint.rs
 msgid "Purple"
 msgstr "Фиолетовый"
 
-#: crates/glint-model/src/style/ink.rs
+#: crates/glint-model/src/style/ink.rs crates/glint-model/src/style/shade.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/paint.rs
 msgid "Pink"
 msgstr "Розовый"
 
-#: crates/glint-model/src/style/make.rs
+#: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
 #: crates/glint-views/src/components/preview/picture/tools.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/studio/panel.rs
 msgid "Colors"
 msgstr "Цвета"
 
-#: crates/glint-model/src/style/make.rs
+#: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
 #: crates/glint-views/src/components/studio/panel.rs
 msgid "Background"
 msgstr "Фон"
 
-#: crates/glint-model/src/style/make.rs crates/glint-model/src/style.rs
+#: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
+#: crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/studio/panel.rs
 msgid "Shapes"
 msgstr "Формы"
 
-#: crates/glint-model/src/style/make.rs
+#: crates/glint-model/src/style/make.rs crates/glint-model/src/style/parts.rs
 #: crates/glint-views/src/components/file_grid/body.rs
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/knobs.rs
 #: crates/glint-views/src/components/studio/panel.rs
+#: crates/glint-views/src/components/theme_gallery/stage.rs
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Files"
 msgstr "Файлы"
@@ -3417,6 +3441,77 @@ msgstr "Шапка"
 #: crates/glint-views/src/components/studio/knobs.rs
 msgid "Toolbar"
 msgstr "Панель инструментов"
+
+#: crates/glint-model/src/style/parts.rs
+#: crates/glint-views/src/components/studio/panel.rs
+msgid "Header and bars"
+msgstr "Шапка и панели"
+
+#: crates/glint-model/src/style/parts.rs
+#: crates/glint-views/src/components/answer_bar/controls.rs
+#: crates/glint-views/src/components/preview/choose.rs
+#: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/studio/panel.rs
+#: crates/glint-views/src/dialogs/compare_files/dialog.rs
+msgid "Text"
+msgstr "Текст"
+
+#: crates/glint-model/src/style/parts.rs
+#: crates/glint-views/src/components/studio/panel.rs
+#: crates/glint-views/src/components/studio/stick.rs
+msgid "Stickers"
+msgstr "Наклейки"
+
+#: crates/glint-model/src/style/shade.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Black and white"
+msgstr "Чёрно-белое"
+
+#: crates/glint-model/src/style/shelf.rs
+msgid "Popular"
+msgstr "Популярные"
+
+#: crates/glint-model/src/style/shelf.rs
+msgid "This week"
+msgstr "За неделю"
+
+#. in what order themes hang: those that came last are first.
+#: crates/glint-model/src/style/shelf.rs
+msgid "Newest"
+msgstr "Новинки"
+
+#: crates/glint-model/src/style/shelf.rs
+#: crates/glint-views/src/components/file_grid/header.rs
+#: crates/glint-views/src/components/file_list/header.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/miniature/files.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+#: crates/glint-views/src/dialogs/remote.rs
+msgid "Name"
+msgstr "Имя"
+
+#: crates/glint-model/src/style/shelf.rs
+msgid "Color"
+msgstr "Цвет"
+
+#: crates/glint-model/src/style/shelf.rs
+#: crates/glint-views/src/components/preview/picture.rs
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "Light"
+msgstr "Светлая"
+
+#: crates/glint-model/src/style/shelf.rs
+#: crates/glint-views/src/components/preview/picture.rs
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "Dark"
+msgstr "Тёмная"
 
 #: crates/glint-model/src/style/sticker.rs
 msgid "Behind"
@@ -3497,6 +3592,7 @@ msgstr "Компактно"
 
 #: crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Regular"
 msgstr "Обычный"
 
@@ -3737,15 +3833,15 @@ msgstr "Зернистость"
 msgid "Dark edges"
 msgstr "Тёмные края"
 
+#. how plain the lines between the window's parts are: these are easy to see.
 #: crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/basket_drawer.rs
-msgid "Clear"
-msgstr "Очистить"
+msgid "Distinct"
+msgstr "Чёткие"
 
+#. how plain the lines between the window's parts are: these are as dark as text.
 #: crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/settings/text.rs
-msgid "Bold"
-msgstr "Жирный"
+msgid "Strong"
+msgstr "Толстые"
 
 #: crates/glint-model/src/style.rs
 msgid "Part of the window"
@@ -3827,10 +3923,10 @@ msgstr "Заполнение"
 msgid "Full color"
 msgstr "Заливка цветом"
 
+#. how something is drawn: only a line round it, or as pictures of lines.
 #: crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/preview/markdown.rs
-msgid "Outline"
-msgstr "Оглавление"
+msgid "Outlined"
+msgstr "Контур"
 
 #: crates/glint-model/src/style.rs
 msgid "Line at the edge"
@@ -3948,6 +4044,7 @@ msgstr "Сцены и наклейки"
 
 #: crates/glint-model/src/style.rs
 #: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Semibold"
 msgstr "Полужирный"
 
@@ -4898,6 +4995,18 @@ msgstr "Потяните для изменения размера · Двойн�
 msgid "Glint: settings and more"
 msgstr "Glint: настройки и другое"
 
+#. the kinds of file that Import lists: looks of Glint's window and other programs' color themes.
+#: crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/themes.rs
+#: crates/glint-views/src/components/studio/keep.rs
+#: crates/glint-views/src/components/theme_gallery/mod.rs
+#: crates/glint-views/src/components/theme_gallery/title.rs
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Themes"
+msgstr "Темы"
+
 #: crates/glint-ui/src/workspace/chrome.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -5204,6 +5313,7 @@ msgstr "То, что вы удалили: можно восстановить и
 
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
+#: crates/glint-views/src/components/miniature/window.rs
 msgid "Search {folder}"
 msgstr "Поиск в: {folder}"
 
@@ -5509,14 +5619,6 @@ msgstr "Найти"
 msgid "Options"
 msgstr "Параметры"
 
-#: crates/glint-views/src/components/answer_bar/controls.rs
-#: crates/glint-views/src/components/preview/choose.rs
-#: crates/glint-views/src/components/settings/text.rs
-#: crates/glint-views/src/components/studio/panel.rs
-#: crates/glint-views/src/dialogs/compare_files/dialog.rs
-msgid "Text"
-msgstr "Текст"
-
 #: crates/glint-views/src/components/answer_bar/draw.rs
 msgid "Select a folder"
 msgstr "Выбор папки"
@@ -5562,6 +5664,7 @@ msgstr "Панель предпросмотра ({0})"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item.rs
+#: crates/glint-views/src/components/theme_gallery/room.rs
 msgid "More"
 msgstr "Ещё"
 
@@ -5693,6 +5796,11 @@ msgstr "Подборка: {summary}"
 #: crates/glint-views/src/components/command_bar/mod.rs
 msgid "Basket"
 msgstr "Подборка"
+
+#: crates/glint-views/src/components/basket_drawer.rs
+#: crates/glint-views/src/components/theme_gallery/words.rs
+msgid "Clear"
+msgstr "Очистить"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
@@ -6148,6 +6256,7 @@ msgstr "Переименовать"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
+#: crates/glint-views/src/components/theme_gallery/menu.rs
 #: crates/glint-views/src/notices.rs
 msgid "Delete"
 msgstr "Удалить"
@@ -6190,8 +6299,8 @@ msgid "Clean up this folder…"
 msgstr "Очистка этой папки…"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/settings/themes.rs
 #: crates/glint-views/src/components/studio/saving.rs
+#: crates/glint-views/src/components/theme_gallery/menu.rs
 msgid "Share"
 msgstr "Поделиться"
 
@@ -6220,7 +6329,6 @@ msgstr "Не удалось открыть терминал"
 
 #: crates/glint-views/src/components/command_bar/mod.rs
 #: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/settings/themes.rs
 msgid "New"
 msgstr "Создать"
 
@@ -6942,6 +7050,7 @@ msgstr "Не удалось построить карту «{title}»"
 #: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/preview/trouble.rs
+#: crates/glint-views/src/components/theme_gallery/wall.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
 msgid "Try again"
 msgstr "Повторить попытку"
@@ -7275,16 +7384,6 @@ msgstr "Дата"
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-#: crates/glint-views/src/components/settings/custom_menu.rs
-#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
-#: crates/glint-views/src/dialogs/remote.rs
-msgid "Name"
-msgstr "Имя"
-
-#: crates/glint-views/src/components/file_grid/header.rs
-#: crates/glint-views/src/components/file_list/header.rs
-#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Sort by"
 msgstr "Сортировка"
@@ -7389,6 +7488,7 @@ msgstr "Теги: {tags}"
 
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 #: crates/glint-views/src/components/menus/view/fit.rs
+#: crates/glint-views/src/components/miniature/head.rs
 #: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 msgid "+{n}"
@@ -8792,6 +8892,58 @@ msgstr "Быстрые действия"
 msgid "Nothing in this menu matches"
 msgstr "В этом меню ничего не подходит"
 
+#: crates/glint-views/src/components/miniature/rail.rs
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Open tabs"
+msgstr "Открытые вкладки"
+
+#: crates/glint-views/src/components/miniature/window.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Search"
+msgstr "Поиск"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/miniature/world.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/components/status_bar/summary.rs
+msgid "{n} selected item"
+msgstr "{n} выделенный элемент"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/components/miniature/world.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/components/status_bar/summary.rs
+msgid "{n} selected items"
+msgstr "{n} выделенных элементов"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "{n} selected items"
+msgstr "{n} выделенный элемент"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "{n} selected items"
+msgstr "{n} выделенных элемента"
+
+#: crates/glint-views/src/components/miniature/world.rs
+#: crates/glint-views/src/components/status_bar/summary.rs
+msgid "shown in {time}"
+msgstr "показано за {time}"
+
+#: crates/glint-views/src/components/miniature/world.rs
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Local Disk"
+msgstr "Локальный диск"
+
+#: crates/glint-views/src/components/miniature/world.rs
+#: crates/glint-views/src/components/this_pc/mod.rs
+#: crates/glint-views/src/dialogs/versions.rs
+msgid "Drive"
+msgstr "Диск"
+
 #: crates/glint-views/src/components/mosaic/mod.rs
 msgid "Resize the panes"
 msgstr "Изменить размер панелей"
@@ -10083,6 +10235,10 @@ msgstr "Назад к {name}"
 msgid "Show it in its folder"
 msgstr "Показать в его папке"
 
+#: crates/glint-views/src/components/preview/markdown.rs
+msgid "Outline"
+msgstr "Оглавление"
+
 #: crates/glint-views/src/components/preview/marks/adding.rs
 #: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Add a tag"
@@ -10153,29 +10309,6 @@ msgstr "Хранятся на этом компьютере"
 #: crates/glint-views/src/components/preview/pane/several.rs
 msgid "{oldest} – {newest}"
 msgstr "{oldest} – {newest}"
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/components/preview/pane/several.rs
-#: crates/glint-views/src/components/status_bar/summary.rs
-msgid "{n} selected item"
-msgstr "{n} выделенный элемент"
-
-#. a count other than one: {n} is the number
-#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
-#: crates/glint-views/src/components/preview/pane/several.rs
-#: crates/glint-views/src/components/status_bar/summary.rs
-msgid "{n} selected items"
-msgstr "{n} выделенных элементов"
-
-#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
-msgctxt "one"
-msgid "{n} selected items"
-msgstr "{n} выделенный элемент"
-
-#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
-msgctxt "few"
-msgid "{n} selected items"
-msgstr "{n} выделенных элемента"
 
 #: crates/glint-views/src/components/preview/pane/several.rs
 msgid "Selected items"
@@ -10444,16 +10577,6 @@ msgstr "Заполнить панель"
 #: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "{size} px"
 msgstr "{size} пикс."
-
-#: crates/glint-views/src/components/preview/picture.rs
-#: crates/glint-views/src/components/settings/appearance.rs
-msgid "Dark"
-msgstr "Тёмная"
-
-#: crates/glint-views/src/components/preview/picture.rs
-#: crates/glint-views/src/components/settings/appearance.rs
-msgid "Light"
-msgstr "Светлая"
 
 #: crates/glint-views/src/components/preview/picture.rs
 msgid ""
@@ -10882,7 +11005,6 @@ msgid "Go to line (Ctrl+G)"
 msgstr "Перейти к строке (Ctrl+G)"
 
 #: crates/glint-views/src/components/preview/text/status.rs
-#: crates/glint-views/src/components/settings/themes.rs
 msgid "Show more"
 msgstr "Показать ещё"
 
@@ -12636,17 +12758,6 @@ msgid "Browse"
 msgstr "Просмотр"
 
 #: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Search"
-msgstr "Поиск"
-
-#. the kinds of file that Import lists: looks of Glint's window and other programs' color themes.
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/studio/keep.rs
-msgid "Themes"
-msgstr "Темы"
-
-#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/knobs.rs
 msgid "Layout"
 msgstr "Макет"
@@ -12757,13 +12868,16 @@ msgstr "Версия, обновления, файл настроек и спр�
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/themes.rs
+#: crates/glint-views/src/components/theme_gallery/wall.rs
 msgid "Community themes"
 msgstr "Темы сообщества"
 
 #: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/settings/themes/card.rs
+#: crates/glint-views/src/components/settings/themes.rs
 #: crates/glint-views/src/components/studio/panel.rs
 #: crates/glint-views/src/components/studio/saving.rs
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+#: crates/glint-views/src/components/theme_gallery/tells.rs
 msgid "Save this look"
 msgstr "Сохранить этот вид"
 
@@ -12774,11 +12888,13 @@ msgstr "Поделиться своей темой"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Font"
 msgstr "Шрифт"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Font of titles"
 msgstr "Шрифт заголовков"
 
@@ -12789,11 +12905,13 @@ msgstr "Размер текста"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Text weight"
 msgstr "Насыщенность текста"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
 msgid "Font for code"
 msgstr "Шрифт для кода"
 
@@ -12904,9 +13022,8 @@ msgstr "День и ночь"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/knobs.rs
-#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Pattern"
-msgstr "Шаблон"
+msgstr "Узор"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/knobs.rs
@@ -13162,11 +13279,6 @@ msgstr "Размытие"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/wallpaper.rs
-msgid "Black and white"
-msgstr "Чёрно-белое"
-
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/settings/wallpaper.rs
 msgid "Accent tint"
 msgstr "Оттенок контрастного цвета"
 
@@ -13338,54 +13450,48 @@ msgstr "Съешь же ещё этих мягких французских бу
 msgid "Heavier letters are easier to read on a large screen, or from afar"
 msgstr "Более жирные буквы легче читать на большом экране или издалека"
 
-#: crates/glint-views/src/components/settings/themes/card.rs
-msgid "by {author}"
-msgstr "автор: {author}"
+#: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Bold"
+msgstr "Жирный"
 
-#. a count of one: {n} is 1
-#: crates/glint-views/src/components/settings/themes/card.rs
-msgid "{n} download"
-msgstr "{n} загрузка"
+#: crates/glint-views/src/components/settings/themes.rs
+msgid "Themes people made"
+msgstr "Темы от пользователей"
 
-#. a count other than one: {n} is the number
-#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
-#: crates/glint-views/src/components/settings/themes/card.rs
-msgid "{n} downloads"
-msgstr "{n} загрузок"
-
-#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
-msgctxt "one"
-msgid "{n} downloads"
-msgstr "{n} загрузка"
-
-#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
-msgctxt "few"
-msgid "{n} downloads"
-msgstr "{n} загрузки"
-
-#: crates/glint-views/src/components/settings/themes/card.rs
-msgid "{downloads}, {n} this week"
-msgstr "{downloads}, за неделю: {n}"
-
-#: crates/glint-views/src/components/settings/themes/card.rs
+#: crates/glint-views/src/components/settings/themes.rs
 msgid ""
-"Colors, layout, toolbar and fonts, as Glint has them now. No folders and no "
-"shortcuts."
+"The list comes from GitHub when you ask for it. A theme changes only how "
+"Glint looks."
 msgstr ""
-"Цвета, макет, панель инструментов и шрифты в том виде, как сейчас в Glint. "
-"Без папок и сочетаний клавиш."
+"Список загружается с GitHub по вашему запросу. Тема меняет только внешний "
+"вид Glint."
 
 #: crates/glint-views/src/components/settings/themes.rs
-msgid "Search the themes"
-msgstr "Поиск по темам"
+msgid "Show the themes"
+msgstr "Показать темы"
 
 #: crates/glint-views/src/components/settings/themes.rs
-msgid "{name} is yours"
-msgstr "{name} — ваша тема"
+#: crates/glint-views/src/components/studio/panel.rs
+msgid "Save or share"
+msgstr "Сохранить или поделиться"
 
 #: crates/glint-views/src/components/settings/themes.rs
-msgid "Couldn't get the theme"
-msgstr "Не удалось получить тему"
+msgid "Give it a name, and it hangs in the gallery with the others"
+msgstr "Дайте ему название, и он займёт место в галерее рядом с остальными"
+
+#: crates/glint-views/src/components/settings/themes.rs
+#: crates/glint-views/src/components/studio/start.rs
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+#: crates/glint-views/src/dialogs/marks_import.rs
+msgid "Import"
+msgstr "Импортировать"
+
+#: crates/glint-views/src/components/settings/themes.rs
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+#: crates/glint-views/src/components/theme_gallery/wall.rs
+msgid "Your themes"
+msgstr "Ваши темы"
 
 #: crates/glint-views/src/components/settings/themes.rs
 msgid "Open the Studio"
@@ -13401,6 +13507,7 @@ msgid "Glint makes up a theme"
 msgstr "Glint придумает тему"
 
 #: crates/glint-views/src/components/settings/themes.rs
+#: crates/glint-views/src/components/theme_gallery/foot.rs
 msgid "Make a theme"
 msgstr "Создать тему"
 
@@ -13411,89 +13518,6 @@ msgid ""
 msgstr ""
 "Укажите на любую часть окна и измените её, наклейте на неё кота или начните "
 "с картинки или слова. Результат виден сразу."
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Bring it back"
-msgstr "Вернуть"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Your look from before"
-msgstr "Ваш прежний вид"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "It isn't saved as a theme. It's kept until Glint closes."
-msgstr "Он не сохранён как тема. Он хранится, пока Glint не закроется."
-
-#: crates/glint-views/src/components/settings/themes.rs
-#: crates/glint-views/src/components/studio/saving.rs
-msgid "Copies the theme and opens GitHub, where you offer it to everyone"
-msgstr "Копирует тему и открывает GitHub, где вы предлагаете её всем"
-
-#: crates/glint-views/src/components/settings/themes.rs
-#: crates/glint-views/src/components/studio/saving.rs
-#: crates/glint-views/src/dialogs/marks_export.rs
-msgid "Export"
-msgstr "Экспортировать"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Delete {name}"
-msgstr "Удалить {name}"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Your themes"
-msgstr "Ваши темы"
-
-#: crates/glint-views/src/components/settings/themes.rs
-#: crates/glint-views/src/components/studio/start.rs
-#: crates/glint-views/src/dialogs/marks_import.rs
-msgid "Import"
-msgstr "Импортировать"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Order of the themes"
-msgstr "Порядок тем"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Popular"
-msgstr "Популярные"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "This week"
-msgstr "За неделю"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "No theme is called that"
-msgstr "Тем с таким названием нет"
-
-#: crates/glint-views/src/components/settings/themes.rs
-#: crates/glint-views/src/components/studio/choose.rs
-msgid "Yours"
-msgstr "Ваши"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Get"
-msgstr "Получить"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Get {name}"
-msgstr "Получить {name}"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid "Themes people made"
-msgstr "Темы от пользователей"
-
-#: crates/glint-views/src/components/settings/themes.rs
-msgid ""
-"The list comes from GitHub when you ask for it. A theme changes only how "
-"Glint looks."
-msgstr ""
-"Список загружается с GitHub по вашему запросу. Тема меняет только внешний "
-"вид Glint."
-
-#: crates/glint-views/src/components/settings/themes.rs
-#: crates/glint-views/src/dialogs/compare_files/pictures.rs
-msgid "Show them"
-msgstr "Показать их"
 
 #: crates/glint-views/src/components/settings/themes.rs
 msgid "Make it yours"
@@ -13529,15 +13553,20 @@ msgstr "Смотрите, кто её берёт"
 
 #: crates/glint-views/src/components/settings/themes.rs
 msgid ""
-"Once it's accepted it's in this list for everyone, with your name and its "
-"downloads"
+"Once it's accepted it hangs in the gallery for everyone, with your name and "
+"its downloads"
 msgstr ""
-"После одобрения она появится в этом списке для всех, с вашим именем и числом "
+"После одобрения она появится в галерее для всех, с вашим именем и числом "
 "загрузок"
 
 #: crates/glint-views/src/components/settings/themes.rs
 msgid "How it works"
 msgstr "Как это работает"
+
+#. a button that opens all the themes there are, {n} of them.
+#: crates/glint-views/src/components/settings/themes.rs
+msgid "See all {n}"
+msgstr "Показать все ({n})"
 
 #: crates/glint-views/src/components/settings/tools.rs
 msgid "{stage} · {done} of {total}"
@@ -14709,10 +14738,6 @@ msgid "{count} cached"
 msgstr "из кэша: {count}"
 
 #: crates/glint-views/src/components/status_bar/summary.rs
-msgid "shown in {time}"
-msgstr "показано за {time}"
-
-#: crates/glint-views/src/components/status_bar/summary.rs
 msgid "{format} · read in {time} ·"
 msgstr "{format} · прочитано за {time} ·"
 
@@ -14840,6 +14865,11 @@ msgid "Words"
 msgstr "Слова"
 
 #: crates/glint-views/src/components/studio/choose.rs
+#: crates/glint-views/src/components/theme_gallery/title.rs
+msgid "Yours"
+msgstr "Ваши"
+
+#: crates/glint-views/src/components/studio/choose.rs
 msgid "Cat, moon, rocket…"
 msgstr "Кот, луна, ракета…"
 
@@ -14872,6 +14902,17 @@ msgstr "Добавить наклейку"
 #: crates/glint-views/src/components/studio/keep.rs
 msgid "Import a theme"
 msgstr "Импорт темы"
+
+#: crates/glint-views/src/components/studio/keep.rs
+#: crates/glint-views/src/components/theme_gallery/door.rs
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "A look of your own"
+msgstr "Собственный вид"
+
+#. what a theme is called that is saved without a name.
+#: crates/glint-views/src/components/studio/keep.rs
+msgid "My theme"
+msgstr "Моя тема"
 
 #. the kind of file that Import and Export list, a look of Glint's window.
 #: crates/glint-views/src/components/studio/keep.rs
@@ -15146,19 +15187,12 @@ msgid "Rows and tiles on cards, and shelves"
 msgstr "Строки и плитки на карточках, а также полки"
 
 #: crates/glint-views/src/components/studio/panel.rs
-msgid "Header and bars"
-msgstr "Шапка и панели"
-
-#: crates/glint-views/src/components/studio/panel.rs
-#: crates/glint-views/src/components/studio/stick.rs
-msgid "Stickers"
-msgstr "Наклейки"
-
-#: crates/glint-views/src/components/studio/panel.rs
+#: crates/glint-views/src/components/theme_gallery/trial.rs
 msgid "See it in the light"
 msgstr "Посмотреть в светлом режиме"
 
 #: crates/glint-views/src/components/studio/panel.rs
+#: crates/glint-views/src/components/theme_gallery/trial.rs
 msgid "See it in the dark"
 msgstr "Посмотреть в тёмном режиме"
 
@@ -15193,10 +15227,6 @@ msgstr "Укажите часть"
 #: crates/glint-views/src/components/studio/panel.rs
 msgid "Press any part of the window to change it"
 msgstr "Нажмите на любую часть окна, чтобы изменить её"
-
-#: crates/glint-views/src/components/studio/panel.rs
-msgid "Save or share"
-msgstr "Сохранить или поделиться"
 
 #: crates/glint-views/src/components/studio/point.rs
 msgid "Press a part of the window to change it"
@@ -15279,6 +15309,16 @@ msgstr "Сохранить поверх"
 msgid "Think of a name"
 msgstr "Придумайте название"
 
+#: crates/glint-views/src/components/studio/saving.rs
+msgid "Copies the theme and opens GitHub, where you offer it to everyone"
+msgstr "Копирует тему и открывает GitHub, где вы предлагаете её всем"
+
+#: crates/glint-views/src/components/studio/saving.rs
+#: crates/glint-views/src/components/theme_gallery/menu.rs
+#: crates/glint-views/src/dialogs/marks_export.rs
+msgid "Export"
+msgstr "Экспортировать"
+
 #: crates/glint-views/src/components/studio/start.rs
 msgid "Rainy night, candy, old maps…"
 msgstr "Дождливая ночь, конфеты, старые карты…"
@@ -15335,7 +15375,10 @@ msgstr "Ещё шесть"
 msgid "More like this"
 msgstr "Ещё похожие"
 
+#. themes that Glint makes up by itself, of the words that were typed or by chance.
 #: crates/glint-views/src/components/studio/start.rs
+#: crates/glint-views/src/components/theme_gallery/title.rs
+#: crates/glint-views/src/components/theme_gallery/wall.rs
 msgid "Ideas"
 msgstr "Идеи"
 
@@ -15507,10 +15550,6 @@ msgstr ""
 "Эта панель: поменять местами, показать папку в другой панели, выровнять "
 "ширину, закрыть"
 
-#: crates/glint-views/src/components/tab_strip/draw.rs
-msgid "Open tabs"
-msgstr "Открытые вкладки"
-
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Left pane"
 msgstr "Левая панель"
@@ -15551,6 +15590,489 @@ msgstr "Дублировать группу"
 msgid "Close other tabs"
 msgstr "Закрыть другие вкладки"
 
+#. after the names of a few things that a theme changes, how many more there are: "Corners, Lines +2".
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "{names} +{n}"
+msgstr "{names} +{n}"
+
+#. whether a theme has what is named before it: "Folder picture: Yes".
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Yes"
+msgstr "Да"
+
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "No"
+msgstr "Нет"
+
+#. of the toolbar's parts: the theme leaves out some of its buttons.
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Some left out"
+msgstr "Часть скрыта"
+
+#. of the emblem in the window's corner or the sign on its folders: the theme has one of its own.
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Its own"
+msgstr "Свой вариант"
+
+#. of the light and the dark mode: each has a scene and weather of its own.
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Each its own"
+msgstr "Разные"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "{n} sticker"
+msgstr "{n} наклейка"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "{n} stickers"
+msgstr "{n} наклеек"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "{n} stickers"
+msgstr "{n} наклейка"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "{n} stickers"
+msgstr "{n} наклейки"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "{n} drawing"
+msgstr "{n} рисунок"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "{n} drawings"
+msgstr "{n} рисунков"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "{n} drawings"
+msgstr "{n} рисунок"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "{n} drawings"
+msgstr "{n} рисунка"
+
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Drawings of its own"
+msgstr "Свои рисунки"
+
+#: crates/glint-views/src/components/theme_gallery/door.rs
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+#: crates/glint-views/src/components/theme_gallery/room.rs
+msgid "On now"
+msgstr "Используется"
+
+#: crates/glint-views/src/components/theme_gallery/door.rs
+msgid "Open the gallery"
+msgstr "Открыть галерею"
+
+#: crates/glint-views/src/components/theme_gallery/door.rs
+#: crates/glint-views/src/components/theme_gallery/menu.rs
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+#: crates/glint-views/src/components/theme_gallery/room.rs
+msgid "Change it in the Studio"
+msgstr "Изменить в студии"
+
+#: crates/glint-views/src/components/theme_gallery/door.rs
+#: crates/glint-views/src/components/theme_gallery/menu.rs
+msgid "Bring it back"
+msgstr "Вернуть"
+
+#: crates/glint-views/src/components/theme_gallery/door.rs
+msgid "Your look from before"
+msgstr "Ваш прежний вид"
+
+#: crates/glint-views/src/components/theme_gallery/door.rs
+msgid "It isn't saved as a theme. It's kept until Glint closes."
+msgstr "Он не сохранён как тема. Он хранится, пока Glint не закроется."
+
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+msgid "Which themes are shown"
+msgstr "Какие темы показаны"
+
+#. only the themes in which something moves, such as snow or rain.
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+msgid "Moving"
+msgstr "Живая"
+
+#. a button that makes up other themes in the place of those that are shown.
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+msgid "Others"
+msgstr "Другие"
+
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+#: crates/glint-views/src/components/theme_gallery/menu.rs
+msgid "Order of the themes"
+msgstr "Порядок тем"
+
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+#: crates/glint-views/src/components/time_machine/draw.rs
+#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
+msgid "All"
+msgstr "Все"
+
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+msgid "Saved themes"
+msgstr "Сохранённые"
+
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+msgid "Favorites"
+msgstr "Избранное"
+
+#. the themes that were on in the last weeks.
+#: crates/glint-views/src/components/theme_gallery/foot.rs
+msgid "Worn lately"
+msgstr "Недавние"
+
+#. the name on a poster that has no theme yet. Whoever presses it makes one.
+#: crates/glint-views/src/components/theme_gallery/ideas.rs
+msgid "Make your own"
+msgstr "Создайте свою"
+
+#: crates/glint-views/src/components/theme_gallery/ideas.rs
+msgid ""
+"Glint can think of some for you. Keep the one you like, or change it in the "
+"Studio."
+msgstr ""
+"Glint может придумать несколько тем для вас. Оставьте ту, что понравится, "
+"или измените её в студии."
+
+#: crates/glint-views/src/components/theme_gallery/menu.rs
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+#: crates/glint-views/src/components/theme_gallery/room.rs
+msgid "Try it on"
+msgstr "Примерить"
+
+#: crates/glint-views/src/components/theme_gallery/menu.rs
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "Show its page on the web"
+msgstr "Открыть страницу темы в браузере"
+
+#: crates/glint-views/src/components/theme_gallery/menu.rs
+msgid "Deleted {name}"
+msgstr "Удалено: {name}"
+
+#: crates/glint-views/src/components/theme_gallery/mod.rs
+#: crates/glint-views/src/components/theme_gallery/title.rs
+msgid "Search the themes"
+msgstr "Поиск по темам"
+
+#. over the theme that the gallery shows large, another one every day.
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "Theme of the day"
+msgstr "Тема дня"
+
+#. over a theme that Glint has made up this moment.
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "Thought of just now"
+msgstr "Только что придумана"
+
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "On since {date}"
+msgstr "Используется с {date}"
+
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "No theme is like that"
+msgstr "Такой темы пока нет"
+
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "{name} by {author}"
+msgstr "{name}, автор: {author}"
+
+#. of a theme that has come to the community's list since the gallery was open last.
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "Just added"
+msgstr "Новинка"
+
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "One of your favorites"
+msgstr "В избранном"
+
+#. a button. It shows themes that Glint makes up itself.
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "See some ideas"
+msgstr "Посмотреть идеи"
+
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+#: crates/glint-views/src/components/theme_gallery/room.rs
+msgid "by {author}"
+msgstr "автор: {author}"
+
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "Remove from your favorites"
+msgstr "Удалить из избранного"
+
+#: crates/glint-views/src/components/theme_gallery/poster.rs
+msgid "Add to your favorites"
+msgstr "Добавить в избранное"
+
+#: crates/glint-views/src/components/theme_gallery/room.rs
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "The previous theme"
+msgstr "Предыдущая тема"
+
+#: crates/glint-views/src/components/theme_gallery/room.rs
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "The next theme"
+msgstr "Следующая тема"
+
+#. when a theme came to the community's list, after who made it: "by Ada · added Oct 3, 2026".
+#: crates/glint-views/src/components/theme_gallery/room.rs
+msgid "added {date}"
+msgstr "добавлена {date}"
+
+#. over the half of a picture with Glint as it looks now. The other half is in another theme.
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "Now"
+msgstr "Сейчас"
+
+#. the line between the halves of a picture. It can be moved.
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "The line between the two"
+msgstr "Линия между половинами"
+
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "Light or dark"
+msgstr "Светлая или тёмная"
+
+#. the light and the dark side of a theme, both at once.
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "Both"
+msgstr "Обе"
+
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "Beside mine"
+msgstr "Сравнить с моей"
+
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "What the picture shows"
+msgstr "Что показывать на картинке"
+
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "Show the themes with “{word}”"
+msgstr "Показать темы с тегом «{word}»"
+
+#. a button. All parts of the theme are taken again, after some were left out or changed.
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "All of it again"
+msgstr "Вернуть всё"
+
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "What it is made of"
+msgstr "Из чего состоит"
+
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "Any part of it can be taken from another theme."
+msgstr "Любую часть можно взять из другой темы."
+
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "What it changes"
+msgstr "Что изменится"
+
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid ""
+"Untick what is to stay as you have it, or take a part from another theme."
+msgstr ""
+"Снимите флажок с того, что менять не нужно, или возьмите часть из другой "
+"темы."
+
+#. a part of the theme, such as its colors, is taken from the other one that is named.
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "From {name}"
+msgstr "Из темы «{name}»"
+
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "Stays as you have it"
+msgstr "Без изменений"
+
+#. a part of the theme, such as its shapes, that is as Glint has it before anything is changed.
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "As Glint comes"
+msgstr "Как в обычном Glint"
+
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "As you have it"
+msgstr "Как у вас"
+
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "Take it from another theme"
+msgstr "Взять из другой темы"
+
+#. over other themes that are like the one that is shown.
+#: crates/glint-views/src/components/theme_gallery/tells.rs
+msgid "More like it"
+msgstr "Похожие темы"
+
+#: crates/glint-views/src/components/theme_gallery/title.rs
+msgid ""
+"The community's themes can't be reached: these are from the last time. Press "
+"to try again."
+msgstr ""
+"Темы сообщества сейчас недоступны: здесь те, что были в прошлый раз. "
+"Нажмите, чтобы попробовать снова."
+
+#: crates/glint-views/src/components/theme_gallery/title.rs
+msgid "Community"
+msgstr "Сообщество"
+
+#. said where somebody changed the look that they were only trying on: it isn't taken off again.
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "The look you have now stays on"
+msgstr "Текущее оформление остаётся"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "{name} is on, and saved with your themes"
+msgstr "Тема «{name}» включена и сохранена среди ваших"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "{name} is on"
+msgstr "Теперь у вас тема «{name}»"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+#: crates/glint-views/src/components/theme_gallery/whole.rs
+msgid "Couldn't get the drawings of {name}"
+msgstr "Не удалось получить рисунки темы «{name}»"
+
+#. a button that shows how Glint looked before the theme was tried on.
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "How it was"
+msgstr "Как было"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Shows how it was before (F8)"
+msgstr "Показать, как было раньше (F8)"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Make the bar larger (F9)"
+msgstr "Увеличить панель (F9)"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Make the bar smaller (F9)"
+msgstr "Уменьшить панель (F9)"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "The bar's size"
+msgstr "Размер панели"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "How it was before"
+msgstr "Как было раньше"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid ""
+"Trying it on. Use Glint as you like: it comes off again unless you keep it."
+msgstr ""
+"Это примерка. Пользуйтесь Glint как обычно: тема снимется, если её не "
+"оставить."
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+#: crates/glint-views/src/components/theme_gallery/whole.rs
+msgid "Getting its drawings…"
+msgstr "Загрузка рисунков…"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Its drawings can't be reached just now"
+msgstr "Рисунки темы сейчас недоступны"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Put it back as it was"
+msgstr "Вернуть как было"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Take it off"
+msgstr "Снять"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Back to the look from before (Esc)"
+msgstr "Вернуться к прежнему виду (Esc)"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Keep it"
+msgstr "Оставить"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "Keep it (Enter)"
+msgstr "Оставить (Enter)"
+
+#: crates/glint-views/src/components/theme_gallery/trial.rs
+msgid "The theme you are trying on"
+msgstr "Тема, которую вы примеряете"
+
+#: crates/glint-views/src/components/theme_gallery/wall.rs
+msgid "Getting the themes…"
+msgstr "Загрузка тем…"
+
+#: crates/glint-views/src/components/theme_gallery/wall.rs
+msgid "The community's themes can't be reached"
+msgstr "Темы сообщества сейчас недоступны"
+
+#: crates/glint-views/src/components/theme_gallery/wall.rs
+msgid "No themes are here yet"
+msgstr "Здесь пока нет тем"
+
+#. Glint is making up themes.
+#: crates/glint-views/src/components/theme_gallery/wall.rs
+msgid "Thinking of some…"
+msgstr "Glint придумывает темы…"
+
+#: crates/glint-views/src/components/theme_gallery/wall.rs
+msgid "None of yours is called that"
+msgstr "У вас нет темы с таким названием"
+
+#: crates/glint-views/src/components/theme_gallery/wall.rs
+msgid "Press the heart of a theme, and it hangs here"
+msgstr "Отметьте тему сердечком, и она появится здесь"
+
+#: crates/glint-views/src/components/theme_gallery/wall.rs
+msgid "Themes that you wore for a day or longer hang here"
+msgstr "Тема, с которой вы провели хотя бы день, появится здесь"
+
+#: crates/glint-views/src/components/theme_gallery/wall.rs
+msgid "Make a look and save it, and it hangs here"
+msgstr "Создайте и сохраните тему, и она появится здесь"
+
+#: crates/glint-views/src/components/theme_gallery/wall.rs
+msgid "See some ideas instead"
+msgstr "Посмотреть идеи"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/theme_gallery/works.rs
+msgid "{n} download"
+msgstr "{n} загрузка"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/components/theme_gallery/works.rs
+msgid "{n} downloads"
+msgstr "{n} загрузок"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "{n} downloads"
+msgstr "{n} загрузка"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "{n} downloads"
+msgstr "{n} загрузки"
+
+#: crates/glint-views/src/components/theme_gallery/works.rs
+msgid "{downloads}, {n} this week"
+msgstr "{downloads}, за неделю: {n}"
+
+#: crates/glint-views/src/components/theme_gallery/works.rs
+msgid "As it is now"
+msgstr "Как сейчас"
+
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Not ready"
 msgstr "Не готов"
@@ -15589,10 +16111,6 @@ msgid "{free} free"
 msgstr "{free} свободно"
 
 #: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Local Disk"
-msgstr "Локальный диск"
-
-#: crates/glint-views/src/components/this_pc/mod.rs
 msgid "USB Drive"
 msgstr "USB-накопитель"
 
@@ -15607,11 +16125,6 @@ msgstr "DVD-дисковод"
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "RAM Disk"
 msgstr "RAM-диск"
-
-#: crates/glint-views/src/components/this_pc/mod.rs
-#: crates/glint-views/src/dialogs/versions.rs
-msgid "Drive"
-msgstr "Диск"
 
 #: crates/glint-views/src/components/this_pc/tiles.rs
 msgid "Windows Subsystem for Linux distribution"
@@ -15649,11 +16162,6 @@ msgstr "Поиск снимков…"
 #: crates/glint-views/src/components/time_machine/draw.rs
 msgid "Still looking for more…"
 msgstr "Поиск продолжается…"
-
-#: crates/glint-views/src/components/time_machine/draw.rs
-#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "All"
-msgstr "Все"
 
 #: crates/glint-views/src/components/time_machine/draw.rs
 msgid "Time Machine position"
@@ -15893,6 +16401,10 @@ msgstr "Заменить на"
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Find and replace"
 msgstr "Поиск и замена"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+msgid "Name pattern"
+msgstr "Шаблон имени"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Start #"
@@ -16991,6 +17503,10 @@ msgstr "Больше: {what}"
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "This image can't be shown here"
 msgstr "Это изображение нельзя показать здесь"
+
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
+msgid "Show them"
+msgstr "Показать их"
 
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Swipe"
@@ -20235,6 +20751,38 @@ msgstr "Убрано из недавних: «{name}»"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "Убрано из недавних: {what}"
+
+#~ msgid ""
+#~ "Colors, layout, toolbar and fonts, as Glint has them now. No folders and "
+#~ "no shortcuts."
+#~ msgstr ""
+#~ "Цвета, макет, панель инструментов и шрифты в том виде, как сейчас в "
+#~ "Glint. Без папок и сочетаний клавиш."
+
+#~ msgid "{name} is yours"
+#~ msgstr "{name} — ваша тема"
+
+#~ msgid "Couldn't get the theme"
+#~ msgstr "Не удалось получить тему"
+
+#~ msgid "Delete {name}"
+#~ msgstr "Удалить {name}"
+
+#~ msgid "No theme is called that"
+#~ msgstr "Тем с таким названием нет"
+
+#~ msgid "Get"
+#~ msgstr "Получить"
+
+#~ msgid "Get {name}"
+#~ msgstr "Получить {name}"
+
+#~ msgid ""
+#~ "Once it's accepted it's in this list for everyone, with your name and its "
+#~ "downloads"
+#~ msgstr ""
+#~ "После одобрения она появится в этом списке для всех, с вашим именем и "
+#~ "числом загрузок"
 
 #~ msgid "{verb} → {name}"
 #~ msgstr "{verb} → {name}"

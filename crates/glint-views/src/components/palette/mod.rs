@@ -673,7 +673,7 @@ fn apply(change: commands::Change, window: &mut Window, cx: &mut App) {
                 e.set_view(glint_model::store::ViewMode::Grid, None, cx);
             });
         }
-        C::Theme(theme) => state::update(cx, |settings| settings.theme = theme),
+        C::Theme(theme) => crate::components::studio::keep::choose_mode(theme, cx),
         // Settings opens once the palette's layer is gone.
         C::ChooseWallpaper => window.defer(cx, |window, cx| {
             crate::components::settings::open_at(window, cx, Some("wallpaper"));

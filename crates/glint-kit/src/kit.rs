@@ -17,10 +17,12 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 mod edit_menu;
+mod follows;
 pub mod joined;
 pub mod parts;
 mod presence;
 
+pub use follows::{FollowsKeyboard, follows_keyboard};
 #[cfg(any(test, feature = "test-support"))]
 pub use presence::leaving;
 pub use presence::{
@@ -55,7 +57,7 @@ pub fn fitted(
 
 /// Everything a view imports.
 pub mod prelude {
-    pub use super::{Arrival, afterimages, arrives, fitted, fold_arrow, leaves, settling, uncovered};
+    pub use super::{Arrival, afterimages, arrives, fitted, fold_arrow, follows_keyboard, leaves, settling, uncovered};
     pub use super::{
         Button, ButtonCustomVariant, ButtonVariants, Checkbox, Column, DataTable, DialogFooter, Disableable, Icon,
         IconName, Input, InputEvent, InputState, Kbd, Notification, ScrollableElement, Selectable, Sizable, Spinner,

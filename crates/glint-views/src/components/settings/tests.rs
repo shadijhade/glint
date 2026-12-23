@@ -12,6 +12,7 @@ use crate::components::status_bar::index::IndexError;
 use crate::core_bridge::CallError;
 #[cfg(test)]
 use crate::kit::prelude::{Role, ScrollDelta, ScrollEvent, WindowExt, point};
+use crate::persistence;
 use crate::platform::pickers::PickerError;
 use crate::state;
 #[cfg(test)]
@@ -20,16 +21,16 @@ use crate::testing::{self, Host};
 use glint_core::host::{self, async_runtime::JoinError};
 use glint_core::index::{VolumeSource, VolumeState};
 use glint_core::{openers, plugins, verbs};
-#[cfg(test)]
-use glint_model::store::Theme;
 use glint_model::store::{AppState, Backdrop};
+#[cfg(test)]
+use glint_model::store::{Theme, ThemeMemory};
 use glint_model::style::{Listed, ThemeFile, ThemeFileError};
 use glint_win::fonts::Family;
 use glint_win::window::Hwnd;
 #[cfg(test)]
 use gpui_kit::test::ElementSnapshot;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
-use gpui_kit::{AppContext as _, Entity, SharedString, TestAppContext, VisualTestContext, px};
+use gpui_kit::{App, AppContext as _, Entity, Global, SharedString, TestAppContext, VisualTestContext, px};
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -38,6 +39,21 @@ use std::time::Duration;
 
 pub(super) fn ready<T: Send + 'static, E: Send + 'static>(value: Result<T, E>) -> Fut<T, E> {
     Box::pin(async move { value })
+}
+
+/// What answers the app in the place of glint-core.
+struct StandsIn(Arc<dyn Backend>);
+
+impl Global for StandsIn {}
+
+/// Has `fake` answer all that the app itself asks for from here on.
+pub fn stand_in(cx: &mut App, fake: &Arc<Fake>) {
+    cx.set_global(StandsIn(fake.clone()));
+}
+
+/// What was told to [`stand_in`].
+pub(super) fn stands_in(cx: &App) -> Option<Arc<dyn Backend>> {
+    cx.try_global::<StandsIn>().map(|stands_in| stands_in.0.clone())
 }
 
 pub fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -57,6 +73,14 @@ pub struct Fake {
     pub fail_next: Mutex<Option<IndexError>>,
     /// The community's themes; none of them is a list that couldn't be read.
     pub community: Mutex<Option<Vec<Listed>>>,
+    /// Those that were there the last time.
+    pub kept_themes: Mutex<Vec<Listed>>,
+    /// What the themes are whose drawings the list left out, by their files. Any other can't be had.
+    pub whole_themes: Mutex<Vec<(String, ThemeFile)>>,
+    /// Whether they can only be downloaded, and not be looked at before that.
+    pub hides_whole_themes: Mutex<bool>,
+    /// They can be looked at only once the sender of this is gone.
+    pub holds_whole_themes: Mutex<Option<async_channel::Receiver<()>>>,
     /// How turning instant search off fails next.
     pub fail_disable: Mutex<Option<CallError>>,
     /// What is in the plugins' folder.
@@ -88,6 +112,10 @@ impl Fake {
             integration_available: true,
             fail_next: Mutex::new(None),
             community: Mutex::new(None),
+            kept_themes: Mutex::new(Vec::new()),
+            whole_themes: Mutex::new(Vec::new()),
+            hides_whole_themes: Mutex::new(false),
+            holds_whole_themes: Mutex::new(None),
             fail_disable: Mutex::new(None),
             plugins: Mutex::new(Vec::new()),
             plugins_folder: Mutex::new(None),
@@ -108,6 +136,13 @@ impl Fake {
             return ready(Err(error));
         }
         ready(Ok(lock(&self.picks).pop_front().flatten()))
+    }
+
+    /// The theme in `file` with all its drawings.
+    fn whole(&self, file: &str) -> Option<ThemeFile> {
+        let whole = lock(&self.whole_themes);
+        let whole = whole.iter().find(|(whole, _)| whole == file);
+        whole.map(|(_, theme)| theme.clone())
     }
 
     fn failure(&self) -> Option<IndexError> {
@@ -286,12 +321,31 @@ impl Backend for Fake {
         )
     }
 
+    fn kept_themes(&self) -> Fut<glint_core::themes::Kept, glint_core::themes::Error> {
+        ready(Ok(glint_core::themes::Kept {
+            themes: lock(&self.kept_themes).clone(),
+            at: None,
+        }))
+    }
+
+    fn whole_theme(&self, listed: Listed) -> Fut<ThemeFile, glint_core::themes::Error> {
+        self.said(format!("whole_theme {}", listed.file));
+        let whole = self.whole(&listed.file).filter(|_| !*lock(&self.hides_whole_themes));
+        let held = lock(&self.holds_whole_themes).clone();
+        Box::pin(async move {
+            if let Some(held) = held {
+                held.recv().await.ok();
+            }
+            whole.ok_or_else(|| ThemeFileError::NotTheme.into())
+        })
+    }
+
     fn community_theme(&self, listed: Listed) -> Fut<ThemeFile, glint_core::themes::Error> {
         self.said(format!("community_theme {}", listed.file));
         ready(if listed.file.is_empty() {
             Err(ThemeFileError::NotTheme.into())
         } else {
-            Ok(listed.theme)
+            Ok(self.whole(&listed.file).unwrap_or(listed.theme))
         })
     }
 
@@ -312,7 +366,7 @@ pub fn open_settings(
 ) -> (VisualTestContext, Entity<SettingsView>) {
     cx.update(|cx| {
         testing::init(cx);
-        crate::persistence::init_with(cx, AppState::default());
+        persistence::init_with(cx, AppState::default());
         state::update(cx, |s| s.backdrop = Backdrop::Solid);
     });
     let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Host));
@@ -714,8 +768,12 @@ fn a_segmented_choice_marks_the_chosen_option_and_writes_the_setting(cx: &mut Te
     });
     assert_eq!(role, Some(Role::RadioGroup));
     assert_eq!(settings(&mut visual).theme, Theme::System);
+    // The dark isn't what a theme has brought any more.
+    let brought = |memory: &mut ThemeMemory| memory.brought(Some(Theme::Dark), Theme::System);
+    visual.update(|_, cx| persistence::change_theme_memory(cx, brought));
     click(&mut visual, "settings-choice-theme-1");
     assert_eq!(settings(&mut visual).theme, Theme::Dark);
+    assert_eq!(visual.update(|_, cx| persistence::theme_memory(cx).mode), None);
     let checked = |cx: &mut VisualTestContext, i: usize| {
         cx.update(|window, cx| {
             window.render_frame(cx);

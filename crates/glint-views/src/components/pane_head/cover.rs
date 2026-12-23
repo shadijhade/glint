@@ -10,7 +10,7 @@ use crate::theme::{self, Region, Tokens};
 use crate::{explorer, state};
 use glint_model::mosaic::Side;
 use glint_model::num::nearest_f32;
-use glint_model::style::{BarEdge, BarShape, HeadCover, HeadSize, SheetShape, StickOn};
+use glint_model::style::{BarEdge, BarShape, HeadCover, HeadSize, SheetShape, StickOn, Style};
 use gpui_kit::{linear_color_stop, linear_gradient};
 use std::cell::Cell;
 
@@ -64,7 +64,20 @@ pub(crate) struct SheetTop {
 impl SheetTop {
     /// What pane `pane` has at the head of the sheet. `place` finds the place its folder is in.
     pub(crate) fn of(pane: usize, place: &mut KnownPlace, cx: &App) -> Self {
-        let style = &state::settings(cx).style;
+        let explorer = explorer::explorer(cx).read(cx);
+        let lies_over = explorer.is_split()
+            && (state::settings(cx).panes.paths || explorer.mosaic().along(pane) == Some(Side::Bottom));
+        let is_headed = !lies_over && super::is_headed(pane, cx);
+        let tone = || {
+            let tab = explorer.pane_tab(pane)?;
+            place.light(&tab.location, explorer.known_folders(), cx)
+        };
+        Self::with(&state::settings(cx).style, is_headed, tone, cx)
+    }
+
+    /// What a window with the parts of `style` has there, with a head under it or without. `tone` is the color of the place
+    /// that is open, where it has one.
+    pub(crate) fn with(style: &Style, is_headed: bool, tone: impl FnOnce() -> Option<Hsla>, cx: &App) -> Self {
         let sheet = Self {
             region: Region::Sheet,
             fill: Region::Sheet.within(|| sheet_fill(cx)),
@@ -86,10 +99,7 @@ impl SheetTop {
                 BarShape::Floating | BarShape::Flat => sheet,
             };
         }
-        let explorer = explorer::explorer(cx).read(cx);
-        let lies_over = explorer.is_split()
-            && (state::settings(cx).panes.paths || explorer.mosaic().along(pane) == Some(Side::Bottom));
-        if lies_over || style.head.size == HeadSize::Hidden || !super::is_headed(pane, cx) {
+        if !is_headed || style.head.size == HeadSize::Hidden {
             return sheet;
         }
         match theme::head_cover(cx) {
@@ -100,11 +110,9 @@ impl SheetTop {
             }
             HeadCover::Scene if crate::art::has_banner(cx) => sheet,
             HeadCover::Wash | HeadCover::Scene => Region::Sheet.within(|| {
-                let tab = explorer.pane_tab(pane);
-                let own = tab.and_then(|tab| place.light(&tab.location, explorer.known_folders(), cx));
                 let t = theme::tokens(cx);
                 Self {
-                    wash: Some(washed(own.unwrap_or(t.primary), t)),
+                    wash: Some(washed(tone().unwrap_or(t.primary), t)),
                     ..sheet
                 }
             }),
@@ -114,7 +122,7 @@ impl SheetTop {
 }
 
 /// The part of the window whose colors a head with this `cover` has.
-pub(super) const fn region(cover: HeadCover) -> Region {
+pub(crate) const fn region(cover: HeadCover) -> Region {
     match cover {
         HeadCover::Block | HeadCover::Card => Region::Cover,
         HeadCover::None | HeadCover::Wash | HeadCover::Scene => Region::Sheet,
@@ -122,7 +130,7 @@ pub(super) const fn region(cover: HeadCover) -> Region {
 }
 
 /// `color` as it is at the top of a wash on the sheet: as much of it as leaves what is written there readable.
-fn washed(color: Hsla, t: &Tokens) -> Hsla {
+pub(crate) fn washed(color: Hsla, t: &Tokens) -> Hsla {
     let ground = theme::as_color(t.background);
     let share = [(t.foreground, READS), (t.muted_foreground, READS_QUIETLY)]
         .map(|(text, reads)| ground.most_light(theme::as_color(color), theme::as_color(text), reads, WASH));

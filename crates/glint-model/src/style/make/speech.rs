@@ -89,6 +89,12 @@ impl Tongue {
         }
     }
 
+    /// Whether `word`, which is [`folded`], only joins others in it or asks for a theme.
+    pub(super) fn has_no_use_for(self, word: &str) -> bool {
+        let listed = self.small().split(' ').chain(self.asking().split(' '));
+        listed.map(folded).any(|one| one == word)
+    }
+
     /// Whether more than one of something ends in an s.
     const fn adds_an_s(self) -> bool {
         matches!(self, Self::English | Self::German | Self::Spanish | Self::Portuguese)
@@ -415,7 +421,7 @@ const fn is_unseen(letter: char) -> bool {
 }
 
 /// Whether `letter` ends what comes before it.
-fn is_mark(letter: char) -> bool {
+pub(super) fn is_mark(letter: char) -> bool {
     ",;:.!?/|،؛؟。，、！？；：…\n".contains(letter)
 }
 
@@ -480,7 +486,7 @@ fn capital(word: &str, tongue: Tongue) -> String {
 
 /// `text` in small letters, without accents and without the marks and the seats of Arabic letters, so that a word is
 /// found however it is written.
-pub(super) fn folded(text: &str) -> String {
+pub(in crate::style) fn folded(text: &str) -> String {
     let mut plain = String::with_capacity(text.len());
     for letter in text.chars().flat_map(char::to_lowercase) {
         let own = match letter {

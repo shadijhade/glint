@@ -23,26 +23,26 @@ const WORDS_FROM: f32 = 44.;
 
 /// How large the head's parts are. All but the padding and the gap, which are in [`space`]'s units, in rem.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Looks {
+pub(crate) struct Looks {
     /// How wide the folder's picture is.
-    pub(super) picture: f32,
+    pub(crate) picture: f32,
     /// The size of the name, and of the line it is on.
-    title: f32,
-    line: f32,
+    pub(crate) title: f32,
+    pub(crate) line: f32,
     /// The size of the facts.
-    facts: Rems,
+    pub(crate) facts: Rems,
     /// The facts are beside the name, and not under it.
-    pub(super) one_line: bool,
+    pub(crate) one_line: bool,
     /// The air over the head and under it, and between its rows.
-    pub(super) over: f32,
-    pub(super) under: f32,
-    pub(super) gap: f32,
+    pub(crate) over: f32,
+    pub(crate) under: f32,
+    pub(crate) gap: f32,
 }
 
 impl Looks {
     /// The looks of a head of `size`. In a `short` window or a narrow pane it has one line, whatever was chosen, so that
     /// the files keep their room.
-    pub(super) fn of(size: HeadSize, short: bool) -> Self {
+    pub(crate) fn of(size: HeadSize, short: bool) -> Self {
         let regular = Self {
             picture: 2.5,
             title: 1.375,
@@ -98,7 +98,7 @@ impl Looks {
     }
 
     /// How heavy the name is written: as it was chosen, but not thin where it is as small as on one line.
-    fn heft(self, cx: &App) -> FontWeight {
+    pub(crate) fn heft(self, cx: &App) -> FontWeight {
         let chosen = heft(theme::head(cx).weight);
         if self.one_line && chosen < FontWeight::NORMAL {
             FontWeight::NORMAL
@@ -110,7 +110,7 @@ impl Looks {
     /// These with the `title` as large as it can be whole in a head `across` pixels wide: a long one is smaller, down to the
     /// size it has in Glint's own head, before any of it is left out. The head is as high for all of them, and higher for a
     /// font whose letters are.
-    pub(super) fn with_room_for(self, title: &SharedString, across: f32, window: &Window, cx: &App) -> Self {
+    pub(crate) fn with_room_for(self, title: &SharedString, across: f32, window: &Window, cx: &App) -> Self {
         const LEAST: f32 = 1.375;
         /// How much of what a font keeps for the highest and the lowest of its letters a name needs.
         const OF_LETTERS: f32 = 0.82;
@@ -255,7 +255,7 @@ impl PaneHead {
 }
 
 /// `title` as names are written in the head.
-fn cased(title: &SharedString, case: HeadCase) -> SharedString {
+pub(crate) fn cased(title: &SharedString, case: HeadCase) -> SharedString {
     match case {
         HeadCase::Plain => title.clone(),
         HeadCase::Upper => title.to_uppercase().into(),

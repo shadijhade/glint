@@ -30,6 +30,11 @@ impl Dropdown {
         self.dismissed = None;
     }
 
+    /// Whether the menu is there.
+    pub(crate) fn is_open(&self) -> bool {
+        self.menu.is_some()
+    }
+
     /// The menu, in a layer over the window.
     pub(crate) fn layer(&self) -> Option<impl IntoElement + use<>> {
         self.menu.as_ref().map(OpenMenu::layer)

@@ -29,6 +29,7 @@ impl Workspace {
                 dialogs::history::open(window, cx, &action.query);
             }))
             .on_action(cx.listener(|_, _: &actions::OpenSettings, window, cx| Self::open_settings(window, cx)))
+            .on_action(cx.listener(|this, _: &actions::OpenThemes, window, cx| this.toggle_gallery(window, cx)))
             .on_action(cx.listener(|this, _: &actions::OpenStudio, window, cx| this.toggle_studio(window, cx)))
             // Ctrl+N: another window on the folder shown.
             .on_action(cx.listener(|_, _: &actions::NewWindow, _, cx| {

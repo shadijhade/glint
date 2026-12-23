@@ -10,10 +10,10 @@ use glint_model::marks::{Label, MAX_LABELS};
 use glint_model::rank::Visit;
 use glint_model::sidebar::SidebarSection;
 use glint_model::store::{
-    CleanupSettings, FolderViewPatch, HistoryItem, RemoteConnection, SavedSearch, Settings, Theme, ViewMode,
+    Backdrop, CleanupSettings, FolderViewPatch, HistoryItem, RemoteConnection, SavedSearch, Settings, Theme, ViewMode,
     parse_persisted,
 };
-use glint_model::style::ThemeFile;
+use glint_model::style::{Corners, ThemeFile};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -1739,6 +1739,58 @@ fn recent_tags_are_saved_and_loaded(cx: &mut gpui_kit::TestAppContext) {
     a_run(cx, &path, |cx| {
         assert_eq!(recent_tags(cx), ["Work", "Blue"]);
     });
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[gpui_kit::test]
+fn what_is_remembered_of_the_themes_is_saved_and_loaded(cx: &mut gpui_kit::TestAppContext) {
+    let _guard = crate::testing::lock();
+    let dir = temp_dir("theme-memory");
+    let path = dir.join(STATE_FILE);
+    a_run(cx, &path, |cx| {
+        assert_eq!(theme_memory(cx), ThemeMemory::default());
+        change_theme_memory(cx, |memory| memory.toggle_favorite("metro.json"));
+    });
+    a_run(cx, &path, |cx| assert!(theme_memory(cx).is_favorite("metro.json")));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Should Glint end while a theme is tried on, it starts with the look from before: with every part of it, and with
+/// what else was changed meanwhile.
+#[gpui_kit::test]
+fn a_look_that_is_only_tried_on_is_never_saved(cx: &mut gpui_kit::TestAppContext) {
+    let _guard = crate::testing::lock();
+    let dir = temp_dir("held-look");
+    let path = dir.join(STATE_FILE);
+    let mut before = sample();
+    before.settings.font = "Georgia".into();
+    before.settings.list.stripes = true;
+    before.settings.style.corners = Corners::Full;
+    let tried = ThemeFile {
+        mode: Some(Theme::Light),
+        backdrop: Some(Backdrop::Solid),
+        ..ThemeFile::default()
+    };
+    save_to(&path, &before);
+    a_run(cx, &path, |cx| {
+        assert_eq!(held_look(cx), None);
+        let look = ThemeFile::of(crate::state::settings(cx), "");
+        hold_look(cx, Some(look));
+        crate::state::update(cx, |s| tried.put_on(s));
+        crate::state::update(cx, |s| s.show_hidden = true);
+        sync(cx);
+        assert!(tried.is_on(crate::state::settings(cx)));
+    });
+    before.settings.show_hidden = true;
+    assert_eq!(load_from(&path).state, before);
+    // One that is kept is saved from then on.
+    a_run(cx, &path, |cx| {
+        let look = ThemeFile::of(crate::state::settings(cx), "");
+        hold_look(cx, Some(look));
+        crate::state::update(cx, |s| tried.put_on(s));
+        hold_look(cx, None);
+    });
+    assert!(tried.is_on(&load_from(&path).state.settings));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

@@ -1,7 +1,7 @@
 //! Text sizes and corner radii. The text sizes are rems, so the text-size setting scales them (a rem is 14, 16 or 18
 //! pixels, 16 by default). A radius is in pixels, times how round the person has corners ([`Radius`]).
 
-use glint_model::style::{Corners, Density, Rounds, Rows};
+use glint_model::style::{Corners, Density, Rounds, Rows, Style};
 use gpui_kit::component::button::ButtonRounded;
 use gpui_kit::{AbsoluteLength, Length, Pixels, Rems, px, rems};
 use std::cell::Cell;
@@ -48,12 +48,49 @@ pub const PILL: f32 = 999.;
 const PILL_SLIGHT: f32 = 4.;
 
 thread_local! {
-    /// How round the corners of each [`Thing`] are: the UI thread's, which alone draws.
-    static CORNERS: Cell<[Corners; 6]> = const { Cell::new([Corners::Soft; 6]) };
+    /// What sizes are worked out from: the UI thread's, which alone draws.
+    static SIZES: Cell<Sizes> = const {
+        Cell::new(Sizes {
+            corners: [Corners::Soft; 6],
+            density: Density::Regular,
+            rows: Rows::Plain,
+        })
+    };
+}
+
+/// What the sizes of things are worked out from, as a style says it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Sizes {
+    /// How round the corners of each [`Thing`] are.
+    corners: [Corners; 6],
     /// How much air rows have.
-    static DENSITY: Cell<Density> = const { Cell::new(Density::Regular) };
+    density: Density,
     /// How the files' rows are set apart.
-    static ROWS: Cell<Rows> = const { Cell::new(Rows::Plain) };
+    rows: Rows,
+}
+
+impl Sizes {
+    /// Those of `style`.
+    pub(super) fn of(style: &Style) -> Self {
+        Self::new(style.corners, style.round, style.density, style.rows)
+    }
+
+    /// Corners as round as `corners` says, but for the things that `own` says more of, and rows with as much air as
+    /// `density` says, the files' set apart as `rows` says.
+    fn new(corners: Corners, own: Rounds, density: Density, rows: Rows) -> Self {
+        // In [`Thing`]'s order.
+        let own = [own.rows, own.tabs, own.controls, own.panels, own.sheet, own.bar];
+        Self {
+            corners: own.map(|own| own.unwrap_or(corners)),
+            density,
+            rows,
+        }
+    }
+
+    /// Draws with these from here on. Gives the ones there were before.
+    pub(super) fn put(self) -> Self {
+        SIZES.replace(self)
+    }
 }
 
 /// What a corner is of. The person can have each as round as they like.
@@ -73,23 +110,10 @@ enum Thing {
     Bar,
 }
 
-/// Draws corners as round as `corners` says from here on, but for the things that `own` says more of.
-pub(super) fn set_corners(corners: Corners, own: Rounds) {
-    // In [`Thing`]'s order.
-    let own = [own.rows, own.tabs, own.controls, own.panels, own.sheet, own.bar];
-    CORNERS.set(own.map(|own| own.unwrap_or(corners)));
-}
-
 /// How round the corners of the window are: as those of the sheet it holds.
 #[must_use]
 pub fn window_corners() -> Corners {
-    CORNERS.get()[Thing::Sheet as usize]
-}
-
-/// Gives rows as much air as `density` says from here on, and the files' what they need to be set apart as `rows` says.
-pub(super) fn set_rows(density: Density, rows: Rows) {
-    DENSITY.set(density);
-    ROWS.set(rows);
+    SIZES.get().corners[Thing::Sheet as usize]
 }
 
 /// How high a row is as Glint has it, in rems. It turns into a height where it is used, by how much air the person has
@@ -118,12 +142,9 @@ impl Row {
     #[must_use]
     pub fn now(self) -> Rems {
         const GAP: f32 = 0.25;
-        let gap = if self.file && ROWS.get() == Rows::Cards {
-            GAP
-        } else {
-            0.
-        };
-        rems(DENSITY.get().row(self.usual) + gap)
+        let Sizes { density, rows, .. } = SIZES.get();
+        let gap = if self.file && rows == Rows::Cards { GAP } else { 0. };
+        rems(density.row(self.usual) + gap)
     }
 
     /// The height now in pixels, where a rem is `rem`.
@@ -152,7 +173,7 @@ impl Mul<f32> for Row {
 /// higher or lower as one that has a height ([`Row`]).
 #[must_use]
 pub fn row_pad(usual: Rems) -> Rems {
-    rems(DENSITY.get().row(usual.0 * 2.) / 2.)
+    rems(SIZES.get().density.row(usual.0 * 2.) / 2.)
 }
 
 /// How round something is as Glint has it. It turns into pixels where it is used, by how round the person has corners.
@@ -171,7 +192,7 @@ impl Radius {
     /// The radius now.
     #[must_use]
     pub fn now(self) -> Pixels {
-        let corners = CORNERS.get()[self.of as usize];
+        let corners = SIZES.get().corners[self.of as usize];
         if self.usual < PILL {
             return px(self.usual * corners.times());
         }
@@ -233,17 +254,22 @@ impl Div<f32> for Radius {
 mod tests {
     use super::*;
 
+    /// Draws corners as round as `corners` says, but for those `own` says more of.
+    fn put(corners: Corners, own: Rounds) -> Sizes {
+        Sizes::new(corners, own, Density::Regular, Rows::Plain).put()
+    }
+
     #[test]
     fn corners_are_as_round_as_was_chosen() {
         let all = |corners| {
-            set_corners(corners, Rounds::default());
+            put(corners, Rounds::default());
             [RADIUS_SM.now(), RADIUS_XL.now(), RADIUS_PILL.now()].map(f32::from)
         };
         assert_eq!(all(Corners::Soft), [4., 12., 999.], "Glint's own");
         assert_eq!(all(Corners::Square), [0., 0., 0.]);
         assert_eq!(all(Corners::Slight), [2., 6., 4.]);
         assert_eq!(all(Corners::Full), [8., 24., 999.]);
-        set_corners(Corners::Square, Rounds::default());
+        put(Corners::Square, Rounds::default());
         assert_eq!(RADIUS_LG + px(4.), px(0.), "nothing round is put round a square");
         assert_eq!(RADIUS_XL - px(1.), px(0.));
         // Square, but for round buttons and a toolbar that is a pill.
@@ -252,11 +278,22 @@ mod tests {
             bar: Some(Corners::Full),
             ..Rounds::default()
         };
-        set_corners(Corners::Square, own);
+        put(Corners::Square, own);
         let all = [RADIUS, RADIUS_PILL, RADIUS_BAR, RADIUS_ROW, RADIUS_SHEET, RADIUS_XL]
             .map(|radius| f32::from(radius.now()));
         assert_eq!(all, [6., 999., 20., 0., 0., 0.]);
         assert_eq!(window_corners(), Corners::Square);
-        set_corners(Corners::Soft, Rounds::default());
+        put(Corners::Soft, Rounds::default());
+    }
+
+    #[test]
+    fn sizes_that_are_put_on_give_the_ones_from_before() {
+        let before = put(Corners::Full, Rounds::default());
+        let roomy = Sizes::new(Corners::Square, Rounds::default(), Density::Roomy, Rows::Cards);
+        let full = roomy.put();
+        assert_eq!((Row::of(2.).now(), Row::of_file(2.).now()), (rems(2.375), rems(2.625)));
+        assert_eq!(full.put(), roomy);
+        assert_eq!((RADIUS.now(), Row::of_file(2.).now()), (px(12.), rems(2.)));
+        before.put();
     }
 }

@@ -21,6 +21,7 @@ mod session;
 mod settings;
 #[cfg(test)]
 mod tests;
+mod theme_memory;
 mod travel;
 
 pub(crate) use lenient::lenient_deserialize;
@@ -40,6 +41,7 @@ pub use settings::{
     PreviewSettings, QuickLookSettings, RailSettings, Settings, SidebarSettings, StartFolder, StartupSettings,
     StripSettings, TextSearchSettings, TextWeight, Theme, TransferSettings, TraySettings,
 };
+pub use theme_memory::{Brought, ThemeMemory, Worn};
 pub use travel::{Anchors, Travel, Volume};
 
 /// The saved wrapper's version, always 0. A file of another version is not read.
@@ -161,6 +163,9 @@ pub struct AppState {
     /// person was never asked about. Not written while empty.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub allowed_plugins: BTreeMap<String, String>,
+    /// The themes that are favorites, and those worn lately. Not written before there is one.
+    #[serde(skip_serializing_if = "is_untouched")]
+    pub theme_memory: ThemeMemory,
 }
 
 /// Whether nothing was kept in a part of the state yet.
@@ -192,6 +197,7 @@ impl Default for AppState {
             notices: BTreeMap::new(),
             file_dialogs: DialogMemory::default(),
             allowed_plugins: BTreeMap::new(),
+            theme_memory: ThemeMemory::default(),
         }
     }
 }
@@ -226,6 +232,7 @@ lenient_deserialize!(AppState {
     "notices" => notices,
     "fileDialogs" => file_dialogs,
     "allowedPlugins" => allowed_plugins,
+    "themeMemory" => theme_memory,
 });
 
 /// An id that starts with `prefix` and that none of `ids` is: it counts on from the highest in use. A damaged id at u64's

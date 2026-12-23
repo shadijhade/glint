@@ -195,6 +195,7 @@ fn each_row_of_the_marks_menu_hands_back_its_own_item() {
         picked,
         [
             Some(MarkItem::Settings),
+            Some(MarkItem::Themes),
             Some(MarkItem::Studio),
             Some(MarkItem::Palette),
             Some(MarkItem::Shortcuts),

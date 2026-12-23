@@ -7,7 +7,7 @@ use super::dice::{Dice, seed_of};
 use super::families::{FAMILIES, Family, Kin};
 use super::moods::{self, Mood};
 use super::shades::{SHADES, Shade};
-use super::speech::{Hit, Speech, Tongue, folded};
+use super::speech::{Hit, Speech, Tongue, folded, is_mark};
 use super::story::{Story, Tints};
 use super::wish::Wish;
 use crate::num::{nearest_f64, saturating_u8};
@@ -125,6 +125,48 @@ pub(super) fn asked(words: &str, seed: u64) -> Option<(&'static Family, Wish, Di
         wish.word = wish.name.clone().filter(is_short);
     }
     Some((family, wish, dice))
+}
+
+/// The English words for what `words` mean, whatever language of the app's they are in, and all that say the same: what a
+/// theme may be tagged with that is looked for with them.
+pub(super) fn meant(words: &str) -> Vec<String> {
+    let speech = Speech::of(words);
+    let found = found(&speech);
+    let tongues: Vec<(Tongue, Hit)> = found.iter().map(|(_, tongue, hit)| (*tongue, *hit)).collect();
+    let said = understood(&speech, speech.tongue(&tongues), found);
+    let says = said.into_iter().flat_map(|(meaning, _)| {
+        let [english, ..] = match meaning {
+            Meaning::Mood(mood) => mood.says,
+            Meaning::Shade(shade) => shade.says,
+        };
+        english.split(' ')
+    });
+    // Part of a word, and an emoji, are nobody's tag.
+    says.filter(|word| word.is_ascii() && !word.starts_with('*'))
+        .map(|word| word.trim_end_matches('*').replace('_', " "))
+        .collect()
+}
+
+/// The words of what was `typed` that say something, [`folded`]: neither the small ones of its language nor those that
+/// ask for a theme, unless there is no other.
+pub(super) fn telling(typed: &str) -> Vec<String> {
+    let all: Vec<String> = typed
+        .split_whitespace()
+        .map(|word| folded(word.trim_matches(is_mark)))
+        .filter(|word| !word.is_empty())
+        .collect();
+    if all.len() < 2 {
+        return all;
+    }
+    let speech = Speech::of(typed);
+    let found: Vec<(Tongue, Hit)> = found(&speech).iter().map(|(_, tongue, hit)| (*tongue, *hit)).collect();
+    let tongue = speech.tongue(&found);
+    let telling: Vec<String> = all
+        .iter()
+        .filter(|word| !tongue.has_no_use_for(word))
+        .cloned()
+        .collect();
+    if telling.is_empty() { all } else { telling }
 }
 
 /// Every place of `speech` where a word of a mood or of a color is, in any language.

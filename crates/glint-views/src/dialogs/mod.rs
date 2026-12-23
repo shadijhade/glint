@@ -132,6 +132,56 @@ pub fn close(view: EntityId, window: &mut Window, cx: &mut App) {
     }
 }
 
+/// Marks that what the window is told to do just now came from a dialog that was over it.
+struct HandedOver;
+
+impl Global for HandedOver {}
+
+/// What gives the keyboard of a window to what is under its dialogs.
+type GivesBack = std::rc::Rc<dyn Fn(&mut Window, &mut App)>;
+
+/// [`GivesBack`] of the windows that have one.
+#[derive(Default)]
+struct Under(std::collections::HashMap<WindowId, GivesBack>);
+
+impl Global for Under {}
+
+/// Has `give_back` give the keyboard of `window` to what is under its dialogs, where what had it before them is gone by the
+/// time they close.
+pub fn gives_back(window: &Window, cx: &mut App, give_back: impl Fn(&mut Window, &mut App) + 'static) {
+    let open: Vec<WindowId> = cx.windows().iter().map(AnyWindowHandle::window_id).collect();
+    let under = &mut cx.default_global::<Under>().0;
+    under.retain(|id, _| open.contains(id));
+    under.insert(window.window_handle().window_id(), std::rc::Rc::new(give_back));
+}
+
+/// Closes all that is over the window and has the window itself do `action`: from inside a dialog it wouldn't hear of it.
+pub fn hand_over(action: Box<dyn Action>, window: &mut Window, cx: &mut App) {
+    window.close_all_dialogs(cx);
+    // The keyboard is where it was before them. Where that is gone, as the menu is that they were opened from, or the box
+    // that a path is typed in, the window would hear of nothing that is said there.
+    let id = window.window_handle().window_id();
+    let under = cx.try_global::<Under>().and_then(|under| under.0.get(&id).cloned());
+    if let Some(give_back) = under.filter(|_| !window.is_action_available(&*action, cx)) {
+        give_back(window, cx);
+    }
+    cx.set_global(HandedOver);
+    window.dispatch_action(action, cx);
+    // The window has done it by then.
+    cx.defer(|cx| {
+        if cx.has_global::<HandedOver>() {
+            cx.remove_global::<HandedOver>();
+        }
+    });
+}
+
+/// Whether what the window does just now came from a dialog ([`hand_over`]): what somebody asks for there is opened, and
+/// never closed because it is open.
+#[must_use]
+pub fn was_handed_over(cx: &App) -> bool {
+    cx.has_global::<HandedOver>()
+}
+
 /// Shows `view` in the window's dialog layer, titled `title`, `width` wide.
 ///
 /// Every dialog shows the same way: it opens with the dialog layer's quiet pop and leaves with a fade, Escape
@@ -370,10 +420,11 @@ pub(crate) fn interrupt(window: &mut Window, cx: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::actions::OpenThemes;
     use crate::testing::{self, Host};
     use gpui_kit::test::TestWindowExt;
     use gpui_kit::{AccessibleAction, TestAppContext, VisualTestContext};
-    use std::cell::Cell;
+    use std::cell::{Cell, RefCell};
     use std::rc::Rc;
 
     /// A dialog with a main action (counted), a body as tall as `rows` lines, and Cancel.
@@ -419,6 +470,63 @@ mod tests {
         visual.run_until_parked();
         visual.update(TestWindowExt::render_frame);
         (visual, main, flag, view)
+    }
+
+    /// The window under a dialog, which opens its gallery, and what it knew each time it was told to.
+    struct Hears {
+        focus: FocusHandle,
+        handed: Rc<RefCell<Vec<(bool, bool)>>>,
+    }
+
+    impl Render for Hears {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let opens = cx.listener(|this, _: &OpenThemes, window, cx| {
+                let told = (was_handed_over(cx), window.has_active_dialog(cx));
+                this.handed.borrow_mut().push(told);
+            });
+            div().size_full().track_focus(&self.focus).on_action(opens)
+        }
+    }
+
+    #[gpui_kit::test]
+    fn what_a_dialog_has_the_window_do_is_heard_there(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let handed = Rc::<RefCell<Vec<(bool, bool)>>>::default();
+        let (mut visual, view) = testing::open_window(cx, {
+            let handed = handed.clone();
+            |_, cx| {
+                cx.new(|cx| Hears {
+                    focus: cx.focus_handle(),
+                    handed,
+                })
+            }
+        });
+        let opened = |visual: &mut VisualTestContext| {
+            visual.update(|window, cx| {
+                view.read(cx).focus.clone().focus(window, cx);
+                let probe = cx.new(|_| Probe {
+                    main: Rc::default(),
+                    enabled: Rc::default(),
+                    rows: 1,
+                });
+                show(window, cx, "Probe".into(), px(400.), probe);
+            });
+            testing::frames(visual);
+        };
+        opened(&mut visual);
+        visual.update(|window, cx| hand_over(Box::new(OpenThemes), window, cx));
+        testing::frames(&mut visual);
+        assert_eq!(*handed.borrow(), [(true, false)], "the dialog is closed by then");
+        assert!(!visual.update(|_, cx| was_handed_over(cx)), "that was for this once");
+        visual.update(|window, cx| window.dispatch_action(Box::new(OpenThemes), cx));
+        testing::frames(&mut visual);
+        assert_eq!(handed.borrow().last(), Some(&(false, false)), "a key of the window's");
+        // What is told to do something from inside a dialog, without this, is never heard.
+        opened(&mut visual);
+        visual.update(|window, cx| window.dispatch_action(Box::new(OpenThemes), cx));
+        testing::frames(&mut visual);
+        assert_eq!(handed.borrow().len(), 2);
     }
 
     #[gpui_kit::test]

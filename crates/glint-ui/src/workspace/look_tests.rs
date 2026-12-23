@@ -12,7 +12,7 @@ use gpui_kit::test::TestWindowExt as _;
 use std::collections::HashMap;
 
 /// The parts of the window and where each is, as somebody finds them who goes over all of it.
-fn parts_of(visual: &mut VisualTestContext) -> HashMap<Part, Bounds<Pixels>> {
+pub(super) fn parts_of(visual: &mut VisualTestContext) -> HashMap<Part, Bounds<Pixels>> {
     /// How many places are looked at along a side.
     const STEPS: u16 = 64;
     visual.update(|window, cx| {
@@ -187,7 +187,7 @@ fn a_sticker_in_the_window_is_sized_and_turned_by_its_dots(cx: &mut TestAppConte
 }
 
 /// Where the Studio's panel is, if it is there.
-fn studio(visual: &mut VisualTestContext) -> Option<Bounds<Pixels>> {
+pub(super) fn studio(visual: &mut VisualTestContext) -> Option<Bounds<Pixels>> {
     visual.update(|window, cx| {
         window.render_frame(cx);
         window.try_find("studio-place").map(|panel| panel.bounds())

@@ -13,6 +13,8 @@ mod chrome;
 mod commands;
 mod dialog;
 #[cfg(test)]
+mod gallery_tests;
+#[cfg(test)]
 mod look_tests;
 #[cfg(test)]
 mod pane_tests;
@@ -44,6 +46,7 @@ use crate::components::shown::{Shown, shown_in};
 use crate::components::sidebar::Sidebar;
 use crate::components::status_bar::StatusBar;
 use crate::components::tab_strip::{TabStrip, menu as tab_menu};
+use crate::components::theme_gallery::Presses;
 use crate::components::this_pc::ThisPc;
 use crate::components::time_machine::{self, TimeMachineView};
 use crate::explorer::{self, ExplorerEvent};
@@ -245,6 +248,11 @@ pub(crate) struct Workspace {
     sizing: bool,
     /// The Theme Studio at the window's end, while it is open.
     studio: Option<chrome::Studio>,
+    /// The gallery of themes over all of the window, while it is open.
+    gallery: Option<chrome::Gallery>,
+    /// What is pressed since the window has the place of the gallery again: the files aren't what the second press of a
+    /// double click on something in that was meant for.
+    presses: Option<Presses>,
     /// The app's own menu opened from Glint's logo mark.
     mark_menu: Option<tab_menu::Popup>,
     /// When the mark menu last dismissed, so clicking its trigger closes it cleanly instead of reopening.
@@ -346,6 +354,8 @@ impl Workspace {
             known_place: KnownPlace::default(),
             sizing: false,
             studio: None,
+            gallery: None,
+            presses: None,
             mark_menu: None,
             mark_dismissed: None,
             mark_bounds: Rc::default(),
@@ -407,13 +417,17 @@ impl Workspace {
             // The light behind the window dims while another window is in front.
             cx.notify();
         }));
-        // What had the keyboard is gone (the preview was hidden, or shows another view of the file): the files have it,
-        // or no key would do anything. A dialog's own is the dialog's to give back.
+        // What had the keyboard is gone (the preview was hidden, or shows another view of the file): the files have it, or
+        // the bar of a theme that is tried on, or no key would do anything. A dialog's own is the dialog's to give back.
         subscriptions.push(cx.on_focus_lost(window, |this, window, cx| {
             if !window.has_active_dialog(cx) {
-                this.focus_files(window, cx);
+                this.take_keyboard(window, cx);
             }
         }));
+        let workspace = cx.weak_entity();
+        dialogs::gives_back(window, cx, move |window, cx| {
+            workspace.update(cx, |this, cx| this.take_keyboard(window, cx)).ok();
+        });
         // The explorer decides what each pane shows; the keyboard follows the active pane when it moves.
         let explorer = explorer::explorer(cx);
         subscriptions.push(cx.observe_in(&explorer, window, |this, _, window, cx| this.follow_panes(window, cx)));
@@ -753,8 +767,19 @@ impl Workspace {
         }
     }
 
-    /// Gives the keyboard to the active pane's file view (the list, the grid, the map, or This PC's first tile).
+    /// Gives the keyboard to what has it while nothing else asks for it: the bar of a theme that is tried on, or the files.
+    pub(super) fn take_keyboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.focus_trial(window, cx) {
+            self.focus_files(window, cx);
+        }
+    }
+
+    /// Gives the keyboard to the active pane's file view (the list, the grid, the map, or This PC's first tile). The
+    /// gallery of themes has it instead while it has all of the window.
     pub(crate) fn focus_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.focus_gallery(window, cx) {
+            return;
+        }
         let pane = explorer::explorer(cx).read(cx).active_pane();
         let Some(views) = self.views(pane) else {
             window.focus(&self.focus, cx);

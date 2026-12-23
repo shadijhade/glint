@@ -121,7 +121,7 @@ impl BatchRenameDialog {
                     .flex_1()
                     .min_w_0()
                     .font_family(mono.clone())
-                    .child(Input::new(&self.pattern).small().aria_label(t!("Pattern"))),
+                    .child(Input::new(&self.pattern).small().aria_label(t!("Name pattern"))),
             )
             .child(number(t!("Start #"), &self.start))
             .child(number(t!("Step"), &self.step));

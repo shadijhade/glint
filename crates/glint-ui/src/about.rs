@@ -106,10 +106,7 @@ impl About {
 
     /// Closes Settings, which "sits above everything", and shows the shortcuts sheet.
     fn show_shortcuts(window: &mut Window, cx: &mut App) {
-        window.close_dialog(cx);
-        window.defer(cx, |window, cx| {
-            window.dispatch_action(Box::new(actions::ShowShortcuts), cx);
-        });
+        crate::dialogs::hand_over(Box::new(actions::ShowShortcuts), window, cx);
     }
 }
 

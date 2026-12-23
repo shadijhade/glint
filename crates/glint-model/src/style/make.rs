@@ -22,7 +22,7 @@ mod harmony;
 mod kinship;
 mod moods;
 mod names;
-mod oklch;
+pub(super) mod oklch;
 mod photo;
 mod shades;
 mod speech;
@@ -42,6 +42,8 @@ use dice::Dice;
 use families::{Body, FAMILIES, Family, Kin};
 pub use names::name;
 use serde::{Deserialize, Serialize};
+pub(super) use speech::folded;
+use std::collections::HashSet;
 use wish::Wish;
 
 /// How often one facet is thrown until it goes with the others.
@@ -81,15 +83,7 @@ const TAGS: usize = 5;
 /// A theme that `seed` makes: a look of its own with a name, both palettes and the mode it is made for.
 #[must_use]
 pub fn surprise(seed: u64) -> ThemeFile {
-    let dice = Dice::new(seed);
-    let family = dice
-        .about("family")
-        .weighed(FAMILIES, |_, family| f64::from(family.often))
-        .copied()
-        .unwrap_or(FAMILIES[0]);
-    let mut theme = made(family, &Wish::default(), &dice);
-    theme.name = name(seed, &theme);
-    theme
+    asked(None, seed)
 }
 
 /// A theme of what `words` say, in any of the app's languages: `rainy night in Tokyo`, `coffee`, `80s arcade`. It is
@@ -98,6 +92,90 @@ pub fn surprise(seed: u64) -> ThemeFile {
 #[must_use]
 pub fn from_words(words: &str, seed: u64) -> ThemeFile {
     asked(words::asked(words, seed), seed)
+}
+
+/// What is asked of themes that are made up here: what words say, and what else there is to choose.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Asked<'a> {
+    /// What they are of, as for [`from_words`].
+    pub words: &'a str,
+    /// Whether they are made for the dark, or for the light, whatever the words say of that.
+    pub dark: Option<bool>,
+    /// Whether something falls or rises behind the window.
+    pub moves: bool,
+}
+
+impl Asked<'_> {
+    /// A theme of it. Another `seed` is another one.
+    #[must_use]
+    pub fn theme(&self, seed: u64) -> ThemeFile {
+        let (family, mut wish, dice) = words::asked(self.words, seed).unwrap_or_else(|| by_chance(seed));
+        let dark = self.dark.or(wish.dark).unwrap_or_else(|| is_dark(family, &dice));
+        (wish.dark, wish.moves) = (Some(dark), self.moves);
+        wished(family, wish, &dice, seed)
+    }
+
+    /// So many themes of it that `fits` takes, as unlike each other as may be: in other modes, scenes and colors.
+    /// Fewer, where next to none fits.
+    #[must_use]
+    pub fn several(&self, seed: u64, many: usize, fits: impl Fn(&ThemeFile) -> bool) -> Vec<ThemeFile> {
+        /// How many are thrown for each that is taken.
+        const THROWN: usize = 6;
+        /// How far apart two seeds are: far enough for the next press to have none of these again.
+        const APART: u64 = 0x9e37_79b9_7f4a_7c15;
+        let mut kinds = Vec::new();
+        let (mut taken, mut alike) = (Vec::new(), Vec::new());
+        let mut seed = seed;
+        for _ in 0..many * THROWN {
+            if taken.len() == many {
+                break;
+            }
+            seed = seed.wrapping_add(APART);
+            let theme = self.theme(seed);
+            if !fits(&theme) {
+                continue;
+            }
+            let kind = (theme.mode, theme.style.scene.scene, theme.shades().first().copied());
+            if kinds.contains(&kind) {
+                alike.push(theme);
+            } else {
+                kinds.push(kind);
+                taken.push(theme);
+            }
+        }
+        let short = many - taken.len();
+        taken.extend(alike.into_iter().take(short));
+        taken
+    }
+}
+
+/// Gives each of `themes`, which are seen side by side, a name of its own: the first of those that are called the same
+/// keeps that name, and the others are called after what is seen in them.
+pub fn call_apart(themes: &mut [ThemeFile], seed: u64) {
+    let mut taken = HashSet::new();
+    for theme in themes {
+        for more in 0..TRIES as u64 {
+            // The window may write it in other letters: `Rice Paper` and `rice paper` are one name.
+            if taken.insert(folded(&theme.name)) {
+                break;
+            }
+            theme.name = name(seed.wrapping_add(more), theme);
+        }
+    }
+}
+
+/// The English words for what `words` mean, whatever language of the app's they are in: what a theme may be tagged with
+/// that is looked for with them.
+#[must_use]
+pub fn meant(words: &str) -> Vec<String> {
+    words::meant(words)
+}
+
+/// The words of what was `typed` that say something, small and without their accents: those that only join others and
+/// those that ask for a theme are left out, in any language of the app's, unless there is nothing else.
+#[must_use]
+pub fn telling(typed: &str) -> Vec<String> {
+    words::telling(typed)
 }
 
 /// A theme in the `colors` of a picture, each with its share of the picture: dark or light as that is, with the other
@@ -109,12 +187,31 @@ pub fn from_colors(colors: &[(Color, f32)], seed: u64) -> ThemeFile {
 
 /// The theme of the family that was asked for, thrown with its dice. A surprise, where nothing was asked.
 fn asked(asked: Option<(&'static Family, Wish, Dice)>, seed: u64) -> ThemeFile {
-    let Some((family, wish, dice)) = asked else {
-        return surprise(seed);
-    };
-    let mut theme = made(family, &wish, &dice);
+    let (family, wish, dice) = asked.unwrap_or_else(|| by_chance(seed));
+    wished(family, wish, &dice, seed)
+}
+
+/// The family that `seed` picks where nothing is asked, with nothing wished of it, and the dice for the rest.
+fn by_chance(seed: u64) -> (&'static Family, Wish, Dice) {
+    let dice = Dice::new(seed);
+    let family = dice
+        .about("family")
+        .weighed(FAMILIES, |_, family| f64::from(family.often))
+        .copied()
+        .unwrap_or(FAMILIES[0]);
+    (family, Wish::default(), dice)
+}
+
+/// A theme of `family` as `wish` asks, called what that says or what `seed` finds for it.
+fn wished(family: &'static Family, wish: Wish, dice: &Dice, seed: u64) -> ThemeFile {
+    let mut theme = made(family, &wish, dice);
     theme.name = wish.name.unwrap_or_else(|| name(seed, &theme));
     theme
+}
+
+/// Whether a theme of `family` is dark where nobody says which it is to be.
+fn is_dark(family: &Family, dice: &Dice) -> bool {
+    dice.about("mode").chance(family.dark)
 }
 
 /// Throws one facet of `theme` again, for another look of it that goes with the rest. Nothing else of it changes.
@@ -129,7 +226,7 @@ pub fn shuffle(theme: &mut ThemeFile, facet: Facet, seed: u64) {
 
 /// A theme of `family` as `wish` asks.
 fn made(family: &'static Family, wish: &Wish, dice: &Dice) -> ThemeFile {
-    let is_dark = wish.dark.unwrap_or_else(|| dice.about("mode").chance(family.dark));
+    let is_dark = wish.dark.unwrap_or_else(|| is_dark(family, dice));
     let body = dice.about("body").early(family.bodies).copied().unwrap_or(Body::USUAL);
     let mut theme = ThemeFile {
         tags: tags(family, wish),

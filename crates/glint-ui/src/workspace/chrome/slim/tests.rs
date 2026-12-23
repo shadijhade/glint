@@ -1,6 +1,8 @@
 //! Tests of the sidebar that opens on hover, in the window.
 
 use super::{CLOSES_AFTER, Drawn, OPENS_AFTER};
+use crate::actions;
+use crate::components::settings::tests::{self as settings, Fake};
 use crate::components::shown::shown_in;
 use crate::components::{hop, preview};
 use crate::dialogs;
@@ -19,6 +21,7 @@ use glint_model::style::{SheetShape, SidebarAt, TabsAt};
 use gpui_kit::test::{TestEventExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 /// How wide the strip is.
@@ -613,6 +616,25 @@ fn the_preview_of_the_sidebars_foot_is_beside_the_files(cx: &mut TestAppContext)
     assert!(bounds_of(&mut w.visual, "content").contains(&beside.center()));
     w.set(|s| s.rail.opens_on_hover = false);
     assert_eq!(bounds_of(&mut w.visual, "preview-pane"), below);
+}
+
+/// The gallery of themes has all of the window, and the pointer may be anywhere once that is closed.
+#[gpui_kit::test]
+fn one_that_is_open_is_a_strip_after_the_gallery(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = World::new(cx);
+    let fake = Arc::new(Fake::new());
+    w.visual.update(|_, cx| settings::stand_in(cx, &fake));
+    w.opens();
+    w.visual.dispatch_action(actions::OpenThemes);
+    w.rest(LONG);
+    assert!(testing::has_id(&mut w.visual, "theme-gallery"));
+    assert_eq!(w.drawn(), None);
+    w.moves(600., None);
+    testing::press(&mut w.visual, "escape");
+    w.rest(Duration::ZERO);
+    assert_eq!(w.wide(), STRIP);
+    assert!(w.files_are_keyed());
 }
 
 /// With cards that stand apart the strip is a card too, with the gap round it, and its icons have the room they have

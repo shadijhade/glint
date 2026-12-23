@@ -253,6 +253,42 @@ fn a_now_outside_the_calendar_does_not_overflow_its_day() {
 }
 
 #[test]
+fn a_day_without_a_time_is_said_as_a_date_is() {
+    let day = crate::calendar::days_from_civil(2026, 10, 3);
+    let said = format_day_number(day, Language::En);
+    assert_eq!(said, format_day_text("2026-10-03", Language::En));
+    // The date of a file of that day has it too, before the time.
+    let of_a_file = format_date(local_ms(2026, 10, 3, 9, 5), None, Language::En);
+    assert!(
+        !said.is_empty() && of_a_file.starts_with(&said),
+        "{said:?} and {of_a_file:?}"
+    );
+    assert_ne!(said, format_day_number(day + 1, Language::En));
+    for none in [
+        "",
+        "soon",
+        "2026-10",
+        "2026-13-01",
+        "2026-02-30",
+        "2026-10-03-1",
+        "2026-10-03T09:00",
+    ] {
+        assert_eq!(format_day_text(none, Language::En), "", "{none:?}");
+    }
+    assert_eq!(format_day_number(i64::MAX / 2, Language::En), "");
+}
+
+#[test]
+fn today_is_the_day_of_now() {
+    let before = crate::calendar::civil_from_days(today());
+    let now = Local::now().date_naive();
+    let after = crate::calendar::civil_from_days(today());
+    // Unless the day ended in between.
+    let now = (i64::from(now.year()), now.month(), now.day());
+    assert!(now == before || now == after, "{now:?}, {before:?}, {after:?}");
+}
+
+#[test]
 fn a_zero_date_is_empty() {
     assert_eq!(format_date(0, None, Language::En), "");
     assert_eq!(format_full_date(0), "");

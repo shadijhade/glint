@@ -2,6 +2,7 @@
 
 mod behind;
 mod escape;
+mod gallery;
 mod handlers;
 mod layout;
 mod sheet;
@@ -10,6 +11,7 @@ mod staging;
 mod studio;
 
 pub(super) use behind::Light;
+pub(super) use gallery::Open as Gallery;
 pub(super) use slim::SlimRail;
 pub(super) use studio::Open as Studio;
 
@@ -24,6 +26,7 @@ use crate::components::menus::{Entry, MenuHost, Node};
 use crate::components::palette;
 use crate::components::preview;
 use crate::components::tab_strip::menu as tab_menu;
+use crate::components::theme_gallery::Presses;
 use crate::explorer;
 use crate::explorer::{Explorer, Tab};
 use crate::kit::parts::{self, Part};
@@ -56,6 +59,7 @@ impl Workspace {
     pub(super) fn mark_nodes() -> Vec<Node> {
         vec![
             MarkItem::Settings.row(),
+            MarkItem::Themes.row(),
             MarkItem::Studio.row(),
             MarkItem::Palette.row(),
             MarkItem::Shortcuts.row(),
@@ -98,8 +102,11 @@ impl Workspace {
                 let Some(item) = chose else {
                     return;
                 };
+                // The menu had it. What opens now gives it back to whatever has it.
+                this.take_keyboard(window, cx);
                 match item {
                     MarkItem::Settings => Self::open_settings(window, cx),
+                    MarkItem::Themes => this.toggle_gallery(window, cx),
                     MarkItem::Studio => this.toggle_studio(window, cx),
                     MarkItem::Palette => palette::toggle(window, cx),
                     MarkItem::Shortcuts => dialogs::shortcuts::open(window, cx),
@@ -217,12 +224,15 @@ impl Render for Workspace {
         // stayed until the next preview was drawn.
         preview::picture::release_retired(window);
         release_images(window, crate::art::take_evicted());
-        let t = theme::tokens(cx).clone();
         // Pixels in a rem follow the text-size setting; rem-based sizes (the type scale, `space`) scale with it.
         let rem = theme::rem_size(cx);
         if window.rem_size() != rem {
             window.set_rem_size(rem);
         }
+        if let Some(gallery) = self.gallery_over(cx) {
+            return gallery;
+        }
+        let t = theme::tokens(cx).clone();
         let in_dialog = self.dialog.is_some();
         let root = col()
             .id("workspace")
@@ -236,6 +246,7 @@ impl Render for Workspace {
             .text_size(theme::size::SM)
             // Text starts at the reading direction's start edge (text alignment is inherited by everything below).
             .text_start()
+            .children(self.presses.as_ref().map(Presses::in_window))
             // The window is chrome all over (over Mica, the material with a veil); the sheet lies on it. Under everything:
             // the wallpaper, or the light, a scene and a pattern.
             .child(self.behind(window, cx));
@@ -252,6 +263,7 @@ impl Render for Workspace {
             Self::tool_actions(root, cx)
         };
         let root = Self::escape_fallback(root, cx);
+        let root = self.trial_keys(root, cx);
         root
             // The bar: the mark and the room that moves the window at the start edge (before the address in English,
             // after it in Arabic), the address, then what the window has to say at the end.
@@ -294,9 +306,14 @@ impl Render for Workspace {
                     |body, scale: f32| body.paint_scale(scale),
                 )
             })
-            // Over everything: the copy queue (in a dialog's window, over the files, clear of the strip), then any open
-            // menu above it.
-            .when(!in_dialog, |root| root.child(self.queue.clone()))
+            // The room of the bar that a theme is tried on with.
+            .child(div().flex_none().h(self.trial_high(cx)))
+            // Over everything: the copy queue (in a dialog's window, over the files, clear of the strip and of the bar
+            // that a theme is tried on with), then any open menu above it.
+            .when(!in_dialog, |root| {
+                let over = div().absolute().inset_0().bottom(self.trial_high(cx));
+                root.child(over.child(self.queue.clone()))
+            })
             .child(self.menus.clone())
             .when_some(self.mark_menu.as_ref(), |root, menu| root.child(menu.element()))
             // Above all of it: hop mode's badges, while the mode is on.
@@ -306,10 +323,12 @@ impl Render for Workspace {
             // What is stuck over everything, and last, what the window is seen through.
             .children(
                 crate::art::stickers(theme::stickers(cx), StickOn::Top, Corners::default(), cx)
-                    .map(|stuck| self.beside_studio(stuck, window)),
+                    .map(|stuck| self.beside_studio(stuck, window).bottom(self.trial_high(cx))),
             )
             .children(crate::art::film(theme::film(cx), Corners::default(), cx))
             .children(self.studio_overlay(window, cx))
+            .children(self.trial_bar(cx))
+            .into_any_element()
     }
 }
 
@@ -338,6 +357,7 @@ fn title_bar_ends(window: &Window) -> (f32, f32) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum MarkItem {
     Settings,
+    Themes,
     Studio,
     Palette,
     Shortcuts,
@@ -349,6 +369,7 @@ impl MarkItem {
     fn row(self) -> Node {
         let (label, icon, action): (SharedString, IconName, &dyn Action) = match self {
             Self::Settings => (t!("Settings"), IconName::Settings, &actions::OpenSettings),
+            Self::Themes => (t!("Themes"), IconName::Palette, &actions::OpenThemes),
             Self::Studio => (t!("Theme Studio"), IconName::Paintbrush, &actions::OpenStudio),
             Self::Palette => (t!("Command palette"), IconName::Command, &actions::CommandPalette),
             Self::Shortcuts => (t!("Keyboard shortcuts"), IconName::Keyboard, &actions::ShowShortcuts),

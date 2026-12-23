@@ -16,6 +16,7 @@ Three rules hold for all of it:
 | `ThemeFile` | `style/file.rs`: a name, an author, a line about it, tags, the mode, the fonts and a `Style`. The file people share |
 | The look Glint has now | `Settings::style`, with the theme mode, the backdrop, the fonts, the weight of text and the stripes beside it. `ThemeFile::of` takes them out of the settings and `ThemeFile::put_on` puts them in |
 | The themes a person saved | `Settings::themes` |
+| What the gallery remembers | `AppState::theme_memory` (`store/theme_memory.rs`): the favorites, what was worn lately, and the mode the person had before a theme for one mode brought its own |
 
 Only what isn't the default is written, so a file says what somebody chose and nothing else. Reading is lenient, as with all settings: a value Glint doesn't know (from a later version, or a slip in a file edited by hand) is left out and the rest is taken. `ThemeFile::is_on` says whether a theme is the look there is.
 
@@ -71,9 +72,20 @@ A color can be named by what it is for (`Role`: accent, text, folder…), so tha
 - `history.rs` is undo and redo. A drag, or a slider that is held, is one step.
 - `live.rs` writes the look to a file, opens it in the editor and puts on what is saved there.
 
+## The gallery
+
+`crates/glint-views/src/components/theme_gallery/` has all of the window while it is open, over the files. `Workspace::toggle_gallery` opens it (`actions::OpenThemes`; Glint's menu, `Ctrl+K`, and **Settings → Themes**).
+
+- **Three walls** (`wall.rs`): the community's themes, ideas that `glint_model::style::make` thinks up from what is typed and chosen (`ideas.rs`), and the person's own (`yours.rs`). What hangs on any of them is a `Work` (`works.rs`). Finding, ordering and comparing the community's is `glint_model::style::Shelf`'s, which knows no window.
+- **A room for each theme** (`room.rs`): the stage with the theme at its largest (`stage.rs`), and beside it what the theme changes, in the Studio's own words (`tells.rs`, `changes.rs`). Each `Part` can be left as it is now or be another theme's (`mix.rs`).
+- **Trying one on** (`trial.rs`) dresses the window itself, which is used as ever over a bar that says so. `persistence::hold_look` has the look from before saved until somebody keeps another: should Glint end meanwhile, it starts with the old one.
+- **What is round the themes is never in the theme that is on** (`plain.rs`), so the buttons that put one on and take it off always look the same.
+
+**Pictures of themes** are `Miniature`s (`components/miniature/`): Glint's window, drawn by what draws the real one, in a theme that isn't on. `theme::Outfit` is such a theme with its tokens, and what is made inside `theme::wearing(&outfit, …)` is laid out and painted in it.
+
 ## The community's themes
 
-`glint_core::themes` asks `https://shadijhade.github.io/glint-themes/index.json` for the list, and only when somebody presses **Show them**. The list has every theme in it, so trying one on needs no other request. A theme whose drawings are large is listed without them (`partial`), and its file is fetched when it is put on. **Get** downloads the theme's file from the repository's release, because GitHub counts those downloads; the repository's own workflow reads the counts and writes them into the list. Glint sends nothing about the person or the PC.
+`glint_core::themes` asks `https://shadijhade.github.io/glint-themes/index.json` for the list, and only when somebody opens the gallery. The last list is kept on the PC, so the gallery is there at once and without a connection. The list has every theme in it, so looking at one and trying it on need no other request. A theme whose drawings are large is listed without them (`partial`), and these come from `whole/` beside the list once it is looked at. **Keep it** downloads the theme's file from the repository's release, because GitHub counts those downloads; the repository's own workflow reads the counts and writes them into the list. Looking and trying count as nothing. Glint sends nothing about the person or the PC.
 
 **Share** copies the theme and opens GitHub's page for a new file, `themes/<name>.json`, in the repository. The rest is a pull request in the person's own name, checked by the repository's workflow.
 
@@ -86,10 +98,10 @@ $env:GLINT_THEMES = "http://127.0.0.1:8137"; .\Glint.exe
 
 ## Adding an option
 
-1. Add the choice to `style.rs` with `choice!` (or a field to an existing struct), its key to the lenient reader, and its words with `english!`. The first rule above decides whether it belongs there, and the second what its default is.
+1. Add the choice to `style.rs` with `choice!` (or a field to an existing struct), its key to the lenient reader, and its words with `english!`. The first rule above decides whether it belongs there, and the second what its default is. Say in `style/parts.rs` which part of a theme it goes with.
 2. Read it in one place in `glint-kit` (a getter in `theme.rs`, or the module that draws it). Views ask the kit.
 3. Add one `Knob` to `studio/knobs.rs`. A choice that is better seen than named gets a sample in `studio/samples.rs`.
-4. If it changes the shape of the window, draw it in the small picture (`settings/picture.rs`), so that the gallery shows it.
+4. If it changes the shape of the window, draw it in the pictures of it (`components/miniature/`), so that the gallery shows it. What a theme changes is told by the same `Knob`s; a new section of them is named in `theme_gallery/changes.rs`.
 5. Let the theme maker use it where it suits a family (`style/make/cuts.rs`).
 6. In `glint-themes`, describe it in `scripts/format.mjs` and run `node scripts/describe.mjs`, which writes the schema and the tables of `OPTIONS.md` again. With `GLINT_SOURCE` set to this folder, a test there fails while the two differ.
 7. Look at it in the dark and the light theme, in Arabic, in a narrow window, with a compact and a roomy density, and with a theme that has gradients and a scene.

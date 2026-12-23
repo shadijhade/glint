@@ -22,6 +22,12 @@ const LEFT_OUT: Pixels = px(2.);
 pub struct JoinedTabs(Rc<RefCell<Vec<Bounds<Pixels>>>>);
 
 impl JoinedTabs {
+    /// `tabs`, for whoever has drawn them without their row.
+    #[must_use]
+    pub fn of(tabs: impl IntoIterator<Item = Bounds<Pixels>>) -> Self {
+        Self(Rc::new(RefCell::new(tabs.into_iter().collect())))
+    }
+
     /// Forgets them all: their row is made anew.
     pub fn forget(&self) {
         self.0.borrow_mut().clear();
@@ -67,9 +73,9 @@ impl JoinedTabs {
         free
     }
 
-    /// All of `card` but what of its top edge is under a tab.
-    fn around(&self, card: Bounds<Pixels>) -> Vec<Bounds<Pixels>> {
-        let below = card.top() + LEFT_OUT;
+    /// All of `card` but what of its top edge is under a tab, `deep` from its top.
+    fn around(&self, card: Bounds<Pixels>, deep: Pixels) -> Vec<Bounds<Pixels>> {
+        let below = card.top() + deep;
         let edge = self
             .beside(card.left(), card.right())
             .into_iter()
@@ -87,7 +93,11 @@ impl JoinedTabs {
             |_, _, _| (),
             move |card, (), window, _| {
                 let line = quad(card, round, transparent_black(), widths, color, BorderStyle::default());
-                masked(tabs.around(card), window, |window| window.paint_quad(line.clone()));
+                // In a picture of a window the line is thicker than it is there: it is a pixel of the screen at least.
+                let deep = LEFT_OUT.max(px(1.5 / window.scale_factor()));
+                masked(tabs.around(card, deep), window, |window| {
+                    window.paint_quad(line.clone());
+                });
             },
         )
         .absolute()
@@ -192,31 +202,28 @@ mod tests {
         Bounds::new(point(px(left), px(10.)), size(px(wide), px(30.)))
     }
 
-    fn of(tabs: impl IntoIterator<Item = Bounds<Pixels>>) -> JoinedTabs {
-        JoinedTabs(Rc::new(RefCell::new(tabs.into_iter().collect())))
-    }
-
     #[test]
     fn a_cards_edge_is_open_between_the_sides_of_its_tab() {
-        assert_eq!(of([]).beside(px(0.), px(100.)), [(px(0.), px(100.))]);
+        let of = |tabs: &[Bounds<Pixels>]| JoinedTabs::of(tabs.iter().copied());
+        assert_eq!(of(&[]).beside(px(0.), px(100.)), [(px(0.), px(100.))]);
         assert_eq!(
-            of([tab(20., 30.)]).beside(px(0.), px(100.)),
+            of(&[tab(20., 30.)]).beside(px(0.), px(100.)),
             [(px(0.), px(21.)), (px(49.), px(100.))]
         );
         // Two panes' tabs, in any order, and one that reaches past the card's end.
         assert_eq!(
-            of([tab(60., 80.), tab(20., 30.)]).beside(px(0.), px(100.)),
+            of(&[tab(60., 80.), tab(20., 30.)]).beside(px(0.), px(100.)),
             [(px(0.), px(21.)), (px(49.), px(61.))]
         );
         // A tab over another card leaves this one whole.
-        assert_eq!(of([tab(120., 30.)]).beside(px(0.), px(100.)), [(px(0.), px(100.))]);
-        assert_eq!(of([tab(-60., 30.)]).beside(px(0.), px(100.)), [(px(0.), px(100.))]);
+        assert_eq!(of(&[tab(120., 30.)]).beside(px(0.), px(100.)), [(px(0.), px(100.))]);
+        assert_eq!(of(&[tab(-60., 30.)]).beside(px(0.), px(100.)), [(px(0.), px(100.))]);
     }
 
     #[test]
     fn only_the_edge_under_a_tab_is_left_out() {
         let card = Bounds::new(point(px(0.), px(40.)), size(px(100.), px(50.)));
-        let parts = of([tab(20., 30.)]).around(card);
+        let parts = JoinedTabs::of([tab(20., 30.)]).around(card, LEFT_OUT);
         let has = |x: f32, y: f32| parts.iter().any(|part| part.contains(&point(px(x), px(y))));
         assert!(
             !has(30., 40.5) && has(30., 42.5),

@@ -695,7 +695,7 @@ fn opens_with_every_current_name_and_the_cards_named(cx: &mut TestAppContext) {
     assert_eq!(role_of(&mut visual, "New names"), Some(Role::List));
     assert_eq!(role_of(&mut visual, "Find text"), Some(Role::TextInput));
     assert_eq!(role_of(&mut visual, "Replace with"), Some(Role::TextInput));
-    assert_eq!(role_of(&mut visual, "Pattern"), Some(Role::TextInput));
+    assert_eq!(role_of(&mut visual, "Name pattern"), Some(Role::TextInput));
     assert_eq!(role_of(&mut visual, "Letter case"), Some(Role::RadioGroup));
     // Nothing changes yet: every row is there, the hint says what to do, and Rename is off.
     for name in ["IMG_0001.jpg", "IMG_0002.jpg", "تقرير.pdf"] {

@@ -2,8 +2,10 @@
 //!
 //! Where each flake is follows from its number and the time alone, so nothing is kept of any, and the same weather goes on
 //! under a part of the window that is seen through: whoever draws it there draws the same flakes, in the same places of the
-//! window. It moves only while its window is in front and Windows' animations are on; else it stands still where it is.
+//! window. It moves only while its window is in front and Windows' animations are on; else it stands still where it is. A
+//! picture of a window has a [`Clock`](super::Clock) of its own.
 
+use super::small;
 use crate::theme;
 use glint_model::num::{nearest_f32, saturating_u32};
 use glint_model::style::{Color, Ink, Role, Sky, Weather};
@@ -53,8 +55,10 @@ pub fn weather(sky: Sky, share: f32, cx: &App) -> Option<AnyElement> {
     }
     let tints = tints(sky.weather, cx);
     let paint = move |_: Bounds<Pixels>, (): (), window: &mut Window, cx: &mut App| {
-        let still = cx.reduce_motion() || !window.is_window_active();
-        let time = passed(Instant::now(), still);
+        let clock = small::clock();
+        let runs = clock.map_or_else(|| window.is_window_active(), |clock| clock.runs);
+        let still = cx.reduce_motion() || !runs;
+        let time = clock.map_or_else(|| passed(Instant::now(), still), |clock| clock.passed);
         // Where a flake is is a place in the window, whatever part of it this is.
         let air = Air {
             room: window.viewport_size().map(f32::from),

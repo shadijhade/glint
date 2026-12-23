@@ -33,6 +33,7 @@ mod ground;
 mod inks;
 mod marks;
 pub mod motion;
+mod outfit;
 mod palette;
 pub mod region;
 pub mod size;
@@ -41,6 +42,7 @@ mod turn;
 pub use ground::Ground;
 pub use inks::{Inks, ink, inks};
 pub use marks::{Mark, here_mark, marks_are_solid, selected_mark};
+pub use outfit::{Outfit, Wearing, wearing};
 pub use palette::{Dress, as_color, of_color};
 pub use region::Region;
 use turn::Colors;
@@ -574,6 +576,18 @@ pub fn is_dark(cx: &App) -> bool {
     turn::shown(cx).dress.sheet.dark
 }
 
+/// Whether the window is drawn in the dark where `mode` is chosen, as Windows is now.
+pub fn is_dark_in(mode: ThemeSetting, cx: &App) -> bool {
+    match mode {
+        ThemeSetting::Dark => true,
+        ThemeSetting::Light => false,
+        ThemeSetting::System => matches!(
+            cx.window_appearance(),
+            WindowAppearance::Dark | WindowAppearance::VibrantDark
+        ),
+    }
+}
+
 /// While the theme turns: the tokens it comes from, the ones it goes to, and how far it is, 0 to 1. For a picture made in
 /// a color of theirs: the one in the color before goes as the one in the color after comes, and none is made for each
 /// color between the two.
@@ -813,6 +827,12 @@ fn families(looks: &Looks, cx: &mut App) -> Families {
     }
 }
 
+/// The family of the folder's name over its files, where one was chosen that is installed.
+fn head_family(looks: &Looks, cx: &App) -> Option<SharedString> {
+    let chosen = &looks.head_font;
+    (!chosen.is_empty() && is_installed(chosen.clone(), cx)).then(|| chosen.clone())
+}
+
 /// How many times [`apply`] has run in this app (tests check that a change the theme doesn't read leaves it).
 #[cfg(any(test, feature = "test-support"))]
 struct Applied(usize);
@@ -1045,7 +1065,7 @@ pub fn windows_accent(cx: &App) -> Option<Hsla> {
     Some(Tokens::new(tokens(cx).dark, Some(accent)).primary)
 }
 
-fn set_windows_accent(cx: &mut App, accent: WindowsAccent) {
+pub(crate) fn set_windows_accent(cx: &mut App, accent: WindowsAccent) {
     // The first one comes while the window opens, which isn't to be seen turning to it.
     let gently = if cx.has_global::<GlintTheme>() {
         let theme = cx.global_mut::<GlintTheme>();
@@ -1103,14 +1123,7 @@ fn apply_to(cx: &mut App, gently: bool) {
         let theme = cx.global::<GlintTheme>();
         (theme.looks.clone(), theme.windows_accent.clone())
     };
-    let dark = match looks.theme {
-        ThemeSetting::Dark => true,
-        ThemeSetting::Light => false,
-        ThemeSetting::System => matches!(
-            cx.window_appearance(),
-            WindowAppearance::Dark | WindowAppearance::VibrantDark
-        ),
-    };
+    let dark = is_dark_in(looks.theme, cx);
     // The menus that Windows draws for Glint go with it: the tray icon's, and Windows' own for files and folders.
     glint_win::menu::set_dark(dark);
     let accent = (looks.accent == Accent::Windows)
@@ -1126,8 +1139,7 @@ fn apply_to(cx: &mut App, gently: bool) {
         None
     };
     cx.text_system().set_heavier(looks.text_weight.raise());
-    size::set_corners(looks.style.corners, looks.style.round);
-    size::set_rows(looks.style.density, looks.style.rows);
+    size::Sizes::of(&looks.style).put();
     motion::set(looks.style.motion);
     let colors = Colors::new(
         dressed,
@@ -1152,8 +1164,8 @@ fn dress(cx: &mut App) {
         let theme = cx.global::<GlintTheme>();
         (theme.looks.clone(), theme.rem)
     };
-    let families = families(&looks, cx);
-    let head = Some(looks.head_font).filter(|family| !family.is_empty() && is_installed(family.clone(), cx));
+    let Families { text, code } = families(&looks, cx);
+    let head = head_family(&looks, cx);
     cx.global_mut::<GlintTheme>().head_font = head;
     let colors = turn::shown(cx).clone();
     // gpui-component loads its registered theme for the mode, and only then are colors edited (its docs:
@@ -1162,18 +1174,24 @@ fn dress(cx: &mut App) {
     let notices_at = cx.try_global::<NoticesAt>().copied().unwrap_or_default();
     wear(cx, &colors, |theme| {
         place_notices(theme, notices_at);
-        theme.font_family = families.text;
-        theme.mono_font_family = families.code;
-        theme.font_size = font_size;
-        theme.mono_font_size = font_size * 0.875;
-        theme.radius = size::RADIUS.now();
-        theme.radius_lg = size::RADIUS_XL.now();
-        theme.shadow = true;
-        // The kit's own controls move on Glint's clock (dialogs, switches, tabs, progress).
-        theme.motion.duration_fast = motion::FAST.mul_f32(motion::slowed());
-        theme.motion.duration_normal = motion::BASE.mul_f32(motion::slowed());
-        theme.motion.duration_slow = motion::SLOW.mul_f32(motion::slowed());
+        furnish(theme, &text, &code, font_size);
     });
+}
+
+/// Gives the kit's `theme` what it has from Glint besides colors: the families `text` and `code` are written in, where
+/// a rem is `font_size`, how round corners are, and how long things take.
+fn furnish(theme: &mut Theme, text: &SharedString, code: &SharedString, font_size: Pixels) {
+    theme.font_family = text.clone();
+    theme.mono_font_family = code.clone();
+    theme.font_size = font_size;
+    theme.mono_font_size = font_size * 0.875;
+    theme.radius = size::RADIUS.now();
+    theme.radius_lg = size::RADIUS_XL.now();
+    theme.shadow = true;
+    // The kit's own controls move on Glint's clock (dialogs, switches, tabs, progress).
+    theme.motion.duration_fast = motion::FAST.mul_f32(motion::slowed());
+    theme.motion.duration_normal = motion::BASE.mul_f32(motion::slowed());
+    theme.motion.duration_slow = motion::SLOW.mul_f32(motion::slowed());
 }
 
 fn mode_of(tokens: &Tokens) -> ThemeMode {
@@ -1188,14 +1206,31 @@ fn wear(cx: &mut App, colors: &Colors, edit: impl FnOnce(&mut Theme)) {
         edit(theme);
         map_colors(theme, sheet, bars, dim);
     });
-    let parts = Region::OWN.map(|region| {
-        let t = colors.dress.own(region)?;
-        Some(Theme::global(cx).edited(|theme| {
-            theme.mode = mode_of(t);
-            map_colors(theme, t, bars, dim);
-        }))
-    });
-    Theme::set_regions(cx, parts.into());
+    let parts = kit_parts(Theme::global(cx), colors);
+    Theme::set_regions(cx, parts);
+}
+
+/// The kit's themes for the parts of a window that have others of `colors` than `theme` has. A theme is large: together
+/// they would take up too much of the stack.
+fn kit_parts(theme: &Theme, colors: &Colors) -> Vec<Option<Theme>> {
+    let of = |region: &Region| Some(in_colors(theme, colors.dress.own(*region)?, colors, |_| ()));
+    Region::OWN.iter().map(of).collect()
+}
+
+/// The kit's themes in `colors`: the one of the window, which is `theme` with `edit` made to it, and those of its parts.
+fn kit_themes(theme: &Theme, colors: &Colors, edit: impl FnOnce(&mut Theme)) -> (Theme, Vec<Option<Theme>>) {
+    let theme = in_colors(theme, &colors.dress.sheet, colors, edit);
+    let parts = kit_parts(&theme, colors);
+    (theme, parts)
+}
+
+/// `theme` with `edit` made to it, in the colors `t` of a part of what has `colors`.
+fn in_colors(theme: &Theme, t: &Tokens, colors: &Colors, edit: impl FnOnce(&mut Theme)) -> Theme {
+    theme.edited(|theme| {
+        edit(theme);
+        theme.mode = mode_of(t);
+        map_colors(theme, t, colors.bars, colors.dim);
+    })
 }
 
 /// Glint's colors onto the ones gpui-component's controls read, with `chrome` for its bars and `dim` for what a dialog dims

@@ -268,7 +268,7 @@ impl SettingsView {
         let (instant, tools, integration, about) = Self::panels(&backend, store, window, cx);
         let text = cx.new(|cx| text::TextPanel::new(&backend, window, cx));
         let scroll = ScrollHandle::new();
-        let themes = cx.new(|cx| themes::ThemesPanel::new(&backend, &scroll, window, cx));
+        let themes = cx.new(|cx| themes::ThemesPanel::new(&backend, cx));
 
         let mut subscriptions = vec![
             // What is typed goes to the settings as it is typed; a change from elsewhere (Reset, an import)
@@ -636,7 +636,9 @@ impl SettingsView {
             .w_full()
             .flex_1()
             .min_h_0()
-            .child(
+            .child(follows_keyboard(
+                &self.scroll,
+                cx.entity_id(),
                 col()
                     .id("settings-body")
                     .role(Role::Group)
@@ -666,7 +668,7 @@ impl SettingsView {
                     .overflow_y_scroll()
                     .track_scroll(&self.scroll)
                     .children(body),
-            )
+            ))
             .vertical_scrollbar(&self.scroll)
     }
 }
@@ -739,6 +741,10 @@ impl Render for SettingsView {
 
 /// The backend the app uses: glint-core through the app's handle.
 pub(crate) fn app_backend(cx: &App) -> Arc<dyn Backend> {
+    #[cfg(any(test, feature = "test-support"))]
+    if let Some(stands_in) = tests::stands_in(cx) {
+        return stands_in;
+    }
     Arc::new(CoreBackend::new(cx.global::<core_bridge::Core>().app.clone()))
 }
 

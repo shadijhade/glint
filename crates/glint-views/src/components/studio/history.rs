@@ -1,5 +1,6 @@
 //! What the look was before each change of it, to go back to and forward again.
 
+use glint_model::store::Brought;
 use glint_model::style::ThemeFile;
 use std::time::{Duration, Instant};
 
@@ -31,12 +32,15 @@ impl With {
     }
 }
 
-/// A look, and the theme it began as.
+/// A look, and what is known of it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Look {
     /// Without a name.
     pub(super) theme: ThemeFile,
+    /// The theme it began as.
     pub(super) began_as: Option<ThemeFile>,
+    /// Its mode, where a theme brought that.
+    pub(super) brought: Option<Brought>,
 }
 
 /// The looks before and after the one there is.
@@ -62,7 +66,7 @@ impl History {
     pub(super) fn note(&mut self, look: Look, with: With) {
         if look.theme == self.now.theme {
             // It can have been saved under a name of its own.
-            self.now.began_as = look.began_as;
+            self.now = look;
             return;
         }
         let goes_on = self.last.is_some_and(|last| with.goes_on(last));
@@ -113,6 +117,7 @@ mod tests {
                 ..ThemeFile::default()
             },
             began_as: None,
+            brought: None,
         }
     }
 

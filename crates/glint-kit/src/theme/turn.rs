@@ -23,7 +23,7 @@ pub(super) struct Colors {
 }
 
 /// The colors on screen, and where they are going.
-struct Shown {
+pub(super) struct Shown {
     colors: Colors,
     turn: Option<Turn>,
     /// Has them there in time when no window has a frame. The one before stops when others are to be shown.
@@ -31,6 +31,17 @@ struct Shown {
 }
 
 impl Global for Shown {}
+
+impl Shown {
+    /// `colors`, which go nowhere.
+    pub(super) fn still(colors: Colors) -> Self {
+        Self {
+            colors,
+            turn: None,
+            _in_time: Task::ready(()),
+        }
+    }
+}
 
 struct Turn {
     from: Colors,
@@ -63,11 +74,7 @@ pub(super) fn show(to: Colors, gently: bool, cx: &mut App) {
     let gently = gently && !cx.reduce_motion() && !cx.windows().is_empty();
     let from = cx.try_global::<Shown>().map(|shown| &shown.colors);
     let Some(from) = from.filter(|from| gently && from.differs(&to)).cloned() else {
-        cx.set_global(Shown {
-            colors: to,
-            turn: None,
-            _in_time: Task::ready(()),
-        });
+        cx.set_global(Shown::still(to));
         return;
     };
     let since = cx.background_executor().now();

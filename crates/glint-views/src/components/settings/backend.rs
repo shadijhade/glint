@@ -203,6 +203,15 @@ pub trait Backend: Send + Sync + 'static {
     fn community_themes(&self) -> Fut<Vec<Listed>, glint_core::themes::Error> {
         Box::pin(async { Ok(Vec::new()) })
     }
+    /// The community's themes as they were the last time they were asked for. None for a backend that keeps none.
+    fn kept_themes(&self) -> Fut<glint_core::themes::Kept, glint_core::themes::Error> {
+        Box::pin(async { Ok(glint_core::themes::Kept::default()) })
+    }
+    /// All of the theme that `listed` lists, to look at it: nobody counts that. The one in the list for a backend
+    /// without any.
+    fn whole_theme(&self, listed: Listed) -> Fut<ThemeFile, glint_core::themes::Error> {
+        Box::pin(async move { Ok(listed.theme) })
+    }
     /// The theme that `listed` lists, downloaded as the file it is. The one in the list for a backend without any.
     fn community_theme(&self, listed: Listed) -> Fut<ThemeFile, glint_core::themes::Error> {
         Box::pin(async move { Ok(listed.theme) })
@@ -374,6 +383,14 @@ impl Backend for CoreBackend {
 
     fn community_themes(&self) -> Fut<Vec<Listed>, glint_core::themes::Error> {
         core_bridge::call(glint_core::themes::community())
+    }
+
+    fn kept_themes(&self) -> Fut<glint_core::themes::Kept, glint_core::themes::Error> {
+        core_bridge::call(glint_core::themes::kept())
+    }
+
+    fn whole_theme(&self, listed: Listed) -> Fut<ThemeFile, glint_core::themes::Error> {
+        core_bridge::call(async move { glint_core::themes::whole(&listed).await })
     }
 
     fn community_theme(&self, listed: Listed) -> Fut<ThemeFile, glint_core::themes::Error> {

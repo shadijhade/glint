@@ -18,9 +18,13 @@ mod drawing;
 mod drawings;
 mod file;
 mod fill;
+mod hang;
 mod hsv;
 mod ink;
 pub mod make;
+mod parts;
+mod shade;
+mod shelf;
 mod sticker;
 #[cfg(test)]
 mod tests;
@@ -30,8 +34,12 @@ pub use drawing::{Drawing, DrawingError};
 pub use drawings::Drawings;
 pub use file::{Listed, MOST_BYTES, ThemeFile, ThemeFileError};
 pub use fill::Fill;
+pub use hang::{Hung, Opened, Place, Toward, Wall};
 pub use hsv::Hsv;
 pub use ink::{Ink, Role};
+pub use parts::{Part, Parts};
+pub use shade::Shade;
+pub use shelf::{Facts, Found, Offers, Order, Shelf, Sought};
 pub use sticker::{Motif, Spot, StickOn, Sticker, Stickers};
 
 /// A color, as `#rrggbb` in a file.
@@ -686,9 +694,11 @@ choice! {
         /// As Glint has them.
         Soft "soft" english!("Soft"),
         /// Plain to see.
-        Clear "clear" english!("Clear"),
+        // For translators: how plain the lines between the window's parts are: these are easy to see.
+        Clear "clear" english!("Distinct"),
         /// In the color of text.
-        Bold "bold" english!("Bold"),
+        // For translators: how plain the lines between the window's parts are: these are as dark as text.
+        Bold "bold" english!("Strong"),
     } default Soft
 }
 
@@ -782,7 +792,8 @@ choice! {
         /// The whole color, with what is written on it in one that reads there.
         Solid "solid" english!("Full color"),
         /// An outline.
-        Outline "outline" english!("Outline"),
+        // For translators: how something is drawn: only a line round it, or as pictures of lines.
+        Outline "outline" english!("Outlined"),
         /// A line at its edge.
         Line "line" english!("Line at the edge"),
     } default Fill
@@ -796,7 +807,7 @@ choice! {
         /// Plain shapes.
         Flat "flat" english!("Flat"),
         /// Outlines.
-        Line "line" english!("Outline"),
+        Line "line" english!("Outlined"),
         /// Bright glass.
         Glass "glass" english!("Glass"),
         /// Thick lines and hard shadows.

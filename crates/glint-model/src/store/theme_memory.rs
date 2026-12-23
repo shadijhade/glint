@@ -1,0 +1,189 @@
+//! What is remembered of the themes somebody liked and wore.
+
+use super::Theme;
+use serde::{Deserialize, Deserializer, Serialize};
+
+/// The most favorites. The one chosen longest ago goes first.
+const MOST_FAVORITES: usize = 200;
+/// The most themes that were worn lately.
+const MOST_WORN: usize = 12;
+
+/// What the theme gallery remembers. Saved as `themeMemory`, and only once there is something.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ThemeMemory {
+    /// The favorites, each by the name of its file in the community's list: the one chosen last is first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub favorites: Vec<String>,
+    /// The themes that were worn, the one worn last first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub worn: Vec<Worn>,
+    /// The day the newest theme was added that the gallery has shown, as `2026-12-23`: what was added later is new. Empty
+    /// before it was open once.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub seen: String,
+    /// The mode that the theme which is on brought with it, where it is for one alone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mode: Option<Brought>,
+}
+
+/// A mode that came with a theme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Brought {
+    /// The one that is on since.
+    pub to: Theme,
+    /// The one that the person had chosen, which comes back with a theme for both.
+    pub from: Theme,
+}
+
+/// A theme that was worn, and since when.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Worn {
+    /// What it is called.
+    pub name: String,
+    /// The day it was put on, in days since 1970-01-01 where the person is.
+    pub since: i64,
+}
+
+lenient_deserialize!(ThemeMemory { "favorites" => favorites, "worn" => worn, "seen" => seen, "mode" => mode });
+lenient_deserialize!(Worn { "name" => name, "since" => since });
+
+impl ThemeMemory {
+    /// The mode that the person has chosen, where Glint is in the mode `now`: that one, unless a theme brought it.
+    #[must_use]
+    pub fn own_mode(&self, now: Theme) -> Theme {
+        self.mode
+            .filter(|brought| brought.to == now)
+            .map_or(now, |brought| brought.from)
+    }
+
+    /// Remembers that a theme was put on where Glint was in the mode `now`. `only`: the one mode that it is for.
+    pub fn brought(&mut self, only: Option<Theme>, now: Theme) {
+        let from = self.own_mode(now);
+        self.mode = only.filter(|to| *to != from).map(|to| Brought { to, from });
+    }
+
+    /// Remembers that somebody chose a mode: no theme brought it, whichever it is.
+    pub fn chose_mode(&mut self) {
+        self.mode = None;
+    }
+
+    /// Whether the theme in `file` is a favorite.
+    #[must_use]
+    pub fn is_favorite(&self, file: &str) -> bool {
+        self.favorites.iter().any(|favorite| favorite == file)
+    }
+
+    /// Makes the theme in `file` a favorite, or no longer one.
+    pub fn toggle_favorite(&mut self, file: &str) {
+        if self.is_favorite(file) {
+            self.favorites.retain(|favorite| favorite != file);
+        } else if !file.is_empty() {
+            self.favorites.insert(0, file.to_owned());
+            self.favorites.truncate(MOST_FAVORITES);
+        }
+    }
+
+    /// Remembers that the theme called `name` was put on that `day`. One that was worn for less than a day before is
+    /// forgotten: it was only tried.
+    pub fn wore(&mut self, name: &str, day: i64) {
+        let last = self.worn.first();
+        if name.is_empty() || last.is_some_and(|last| last.name == name) {
+            return;
+        }
+        if last.is_some_and(|last| last.since >= day) {
+            self.worn.remove(0);
+        }
+        // It goes on where the theme before that was the same one.
+        if self.worn.first().is_some_and(|last| last.name == name) {
+            return;
+        }
+        self.worn.insert(
+            0,
+            Worn {
+                name: name.to_owned(),
+                since: day,
+            },
+        );
+        self.worn.truncate(MOST_WORN);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn worn(memory: &ThemeMemory) -> Vec<(&str, i64)> {
+        memory
+            .worn
+            .iter()
+            .map(|worn| (worn.name.as_str(), worn.since))
+            .collect()
+    }
+
+    #[test]
+    fn a_theme_worn_for_a_day_is_remembered_and_one_tried_is_not() {
+        let mut memory = ThemeMemory::default();
+        memory.wore("Metro", 10);
+        memory.wore("Sumi", 12);
+        memory.wore("Loud", 12);
+        assert_eq!(worn(&memory), [("Loud", 12), ("Metro", 10)]);
+        memory.wore("Loud", 13);
+        assert_eq!(worn(&memory), [("Loud", 12), ("Metro", 10)], "it is the same time");
+        memory.wore("Sumi", 14);
+        memory.wore("Loud", 14);
+        assert_eq!(worn(&memory), [("Loud", 12), ("Metro", 10)], "back on the same day");
+        for day in 20..60 {
+            memory.wore(&format!("Theme {day}"), day);
+        }
+        assert_eq!(memory.worn.len(), MOST_WORN);
+        assert_eq!(worn(&memory)[0], ("Theme 59", 59));
+    }
+
+    #[test]
+    fn the_mode_a_theme_brought_goes_with_it() {
+        let mut memory = ThemeMemory::default();
+        assert_eq!(memory.own_mode(Theme::System), Theme::System);
+        // One for the light, one for the dark, and then one for both.
+        memory.brought(Some(Theme::Light), Theme::System);
+        assert_eq!(memory.own_mode(Theme::Light), Theme::System);
+        memory.brought(Some(Theme::Dark), Theme::Light);
+        assert_eq!(memory.own_mode(Theme::Dark), Theme::System);
+        assert_eq!(memory.own_mode(Theme::Light), Theme::Light, "it was chosen since");
+        let saved = serde_json::to_string(&memory).unwrap();
+        assert_eq!(saved, r#"{"mode":{"to":"dark","from":"system"}}"#);
+        assert_eq!(serde_json::from_str::<ThemeMemory>(&saved).unwrap(), memory);
+        memory.brought(None, Theme::Dark);
+        assert_eq!(memory, ThemeMemory::default());
+        // Whoever has it dark already has nothing brought.
+        memory.brought(Some(Theme::Dark), Theme::Dark);
+        assert_eq!(memory.mode, None);
+        // Nor has whoever chose it after a theme had brought it.
+        memory.brought(Some(Theme::Dark), Theme::Light);
+        memory.chose_mode();
+        assert_eq!(memory.own_mode(Theme::Dark), Theme::Dark);
+    }
+
+    #[test]
+    fn a_favorite_is_one_until_it_is_pressed_again() {
+        let mut memory = ThemeMemory::default();
+        memory.toggle_favorite("metro.json");
+        memory.toggle_favorite("sumi.json");
+        memory.toggle_favorite("");
+        assert_eq!(memory.favorites, ["sumi.json", "metro.json"]);
+        assert!(memory.is_favorite("metro.json"));
+        memory.toggle_favorite("metro.json");
+        assert_eq!(memory.favorites, ["sumi.json"]);
+    }
+
+    #[test]
+    fn what_cannot_be_read_costs_only_itself() {
+        let saved = r#"{"favorites":["a.json"],"worn":[{"name":"Metro","since":"Monday"}],"seen":7}"#;
+        let memory: ThemeMemory = serde_json::from_str(saved).unwrap();
+        assert_eq!(memory.favorites, ["a.json"]);
+        assert_eq!(worn(&memory), [("Metro", 0)]);
+        assert_eq!(memory.seen, "");
+        assert_eq!(serde_json::to_string(&ThemeMemory::default()).unwrap(), "{}");
+    }
+}

@@ -231,6 +231,15 @@ impl Drawing {
         let sized = |own: Own| Own {
             shown: 0,
             whole: 0,
+            words: match own.words {
+                // The same words cover less of a larger box.
+                Words::InCorner { right, .. } => Words::InCorner {
+                    right,
+                    across: 0,
+                    down: 0,
+                },
+                words => words,
+            },
             ..own
         };
         let without = |drawing: Self| Self {
@@ -455,13 +464,15 @@ impl Shown {
 }
 
 /// Whether the theme has a drawing for the head over the files alone.
-fn has_head_drawing(cx: &App) -> bool {
+#[must_use]
+pub fn has_head_drawing(cx: &App) -> bool {
     own_drawing(Drawings::HEAD, theme::is_dark(cx), cx).is_some()
 }
 
 /// Whether the head over the files has the scene behind it, which then isn't behind the window: that is so where the theme has
 /// no drawing for the head alone.
-fn scene_is_in_head(cx: &App) -> bool {
+#[must_use]
+pub fn scene_is_in_head(cx: &App) -> bool {
     theme::head_cover(cx) == HeadCover::Scene && !has_head_drawing(cx)
 }
 
@@ -528,7 +539,7 @@ pub fn scene_swatch(
     }
     let scale = super::SCALE.with(std::cell::Cell::get);
     let (drawing, file) = Drawing::asked(chosen.scene, t, second, Words::Everywhere, cx);
-    let picture = drawing.over_all(room, scale).picture(file, cx)?;
+    let picture = drawing.over_all(room, scale).picture_soon(file, cx)?;
     let layer = div().absolute().inset_0().opacity(chosen.strength.share());
     Some(layer.child(covering(picture, 1., round)).into_any_element())
 }
@@ -568,15 +579,51 @@ pub fn banner(
     round: Corners<Pixels>,
     cx: &App,
 ) -> Option<AnyElement> {
-    let on_sheet = Tokens {
-        chrome: t.background,
-        ..t.clone()
-    };
     let words = match align {
         None => Words::Everywhere,
         Some(HeadAlign::Center) => Words::InMiddle,
         Some(HeadAlign::Start) if crate::i18n::is_rtl() && !over(cx) => Words::AtRight,
         Some(HeadAlign::Start) => Words::AtLeft,
+    };
+    behind_words((chosen, Share::Band), words, t, second, round, cx)
+}
+
+/// The theme's art over all of the box this is put in, whose corners are `round`: its drawing for a head, as high as
+/// the box and kept at its end, or else the scene. In the corner where text begins there are words over such a share of
+/// it (0 to 1 each way), and there alone it is as faint as they need. On what has the colors `t`, whose second color is
+/// `second`. `None` where the theme has neither.
+pub fn poster(words: Size<f32>, t: &Tokens, second: Color, round: Corners<Pixels>, cx: &App) -> Option<AnyElement> {
+    let part = |share: f32| saturating_u16((share.clamp(0., 1.) * 1000.).round());
+    let words = Words::InCorner {
+        right: crate::i18n::is_rtl() && !over(cx),
+        across: part(words.width),
+        down: part(words.height),
+    };
+    behind_words((theme::scene(cx), Share::Whole), words, t, second, round, cx)
+}
+
+/// How much of a scene there is in a box.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Share {
+    /// A band of it, through what it is a picture of, and on what the files are on.
+    Band,
+    /// All of it, on the window itself.
+    Whole,
+}
+
+/// The theme's own drawing for a head, or else so much of the `chosen` scene, over all of the box this is put in
+/// ([`banner`], [`poster`]).
+fn behind_words(
+    (chosen, share): (Backcloth, Share),
+    words: Words,
+    t: &Tokens,
+    second: Color,
+    round: Corners<Pixels>,
+    cx: &App,
+) -> Option<AnyElement> {
+    let on_sheet = Tokens {
+        chrome: t.background,
+        ..t.clone()
     };
     let own = own_drawing(Drawings::HEAD, t.dark, cx);
     let of_head = own.is_some();
@@ -589,15 +636,22 @@ pub fn banner(
             (drawing.with(&file, words, cx), Some(file))
         }
         None if chosen.is_none() => return None,
-        None => Drawing::asked(chosen.scene, &on_sheet, second, words, cx),
+        None => {
+            let on = if share == Share::Band { &on_sheet } else { t };
+            Drawing::asked(chosen.scene, on, second, words, cx)
+        }
     };
     let strength = if of_head { 1. } else { chosen.strength.share() };
     let paint = move |bounds: Bounds<Pixels>, (): (), window: &mut Window, cx: &mut App| {
         let scale = window.scale_factor();
+        let (room, at) = match share {
+            Share::Band => (size(bounds.size.width, px(1.)), heart(drawing.scene)),
+            Share::Whole => (bounds.size, 1.),
+        };
         let drawing = if of_head {
             drawing.at_the_end(bounds.size, scale)
         } else {
-            drawing.over_all(size(bounds.size.width, px(1.)), scale)
+            drawing.over_all(room, scale)
         };
         let Some(picture) = drawing.picture_soon(file, cx) else {
             return;
@@ -606,7 +660,7 @@ pub fn banner(
             let made = picture.size(0).map(|side| saturating_u16(side.0));
             ending(bounds, &picture, (made.width, made.height) == drawing.device, scale)
         } else {
-            around(bounds, &picture, heart(drawing.scene))
+            around(bounds, &picture, at)
         };
         paint_in(bounds, all, round, picture, window);
     };
@@ -679,6 +733,42 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn a_poster_has_the_drawing_for_a_head_or_the_scene_of_the_theme_that_is_worn(cx: &mut gpui_kit::TestAppContext) {
+        let _guard = crate::testing::lock();
+        cx.update(crate::testing::init);
+        cx.update(|cx| {
+            let has_poster = |style: style::Style, cx: &mut App| {
+                let settings = glint_model::store::Settings {
+                    style,
+                    ..Default::default()
+                };
+                let outfit = theme::Outfit::new(&settings, true, cx);
+                outfit.wear(cx, |cx| {
+                    let (t, words) = (theme::tokens(cx).clone(), size(0.6, 0.3));
+                    poster(words, &t, theme::second(cx), Corners::default(), cx).is_some()
+                })
+            };
+            assert!(!has_poster(style::Style::default(), cx));
+            let scene = Backcloth {
+                scene: style::Scene::Sea,
+                ..Backcloth::default()
+            };
+            let with_scene = style::Style {
+                scene,
+                ..Default::default()
+            };
+            assert!(has_poster(with_scene, cx));
+            let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 9 9\"><path fill=\"#2040ff\" d=\"M0 0h9v9H0z\"/></svg>";
+            let drawing = style::Drawing::read(svg).expect("it reads");
+            let with_drawing = style::Style {
+                drawings: Drawings::default().with(Drawings::HEAD, Some(drawing)),
+                ..Default::default()
+            };
+            assert!(has_poster(with_drawing, cx));
+        });
+    }
+
+    #[gpui_kit::test]
     fn what_is_behind_a_head_is_as_high_as_it_and_ends_where_it_ends(cx: &mut gpui_kit::TestAppContext) {
         let _guard = crate::testing::lock();
         cx.update(crate::testing::init);
@@ -711,6 +801,17 @@ mod tests {
             assert_eq!((wide.device, wide.own.map(|own| own.whole)), ((500, 50), Some(800)));
             assert!(pixels[499][2] > 240 && pixels[2][0] < 235);
             assert!(narrow.is_as(wide));
+            // On a poster that grows its name covers less of it, but isn't at another side.
+            let poster = |wide: f32, across: u16, right: bool| {
+                let words = Words::InCorner {
+                    right,
+                    across,
+                    down: 300,
+                };
+                made(wide, words, false).0
+            };
+            assert!(poster(310., 600, false).is_as(poster(390., 480, false)));
+            assert!(!poster(310., 600, false).is_as(poster(310., 600, true)));
         });
     }
 }

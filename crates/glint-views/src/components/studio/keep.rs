@@ -8,7 +8,7 @@ use crate::platform::pickers::{self, Filter, Options};
 use crate::{core_bridge, persistence, state, t};
 use glint_core::themes;
 use glint_model::paths::into_text;
-use glint_model::store::Settings;
+use glint_model::store::{Settings, Theme, ThemeMemory, Worn};
 use glint_model::style::{Listed, MOST_BYTES, ThemeFile, ThemeFileError};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
@@ -24,11 +24,20 @@ pub(crate) struct Kept {
     pub(crate) community: Option<Rc<[Listed]>>,
     /// The theme that was put on or saved last, which the look there is began as.
     pub(crate) worn: Option<ThemeFile>,
+    /// The theme that is seen while it is only tried on.
+    tried: Option<Tried>,
     /// The file the look is edited in, while it is.
     pub(super) live: Option<Live>,
 }
 
 impl Global for Kept {}
+
+/// A theme that is tried on.
+struct Tried {
+    theme: Rc<ThemeFile>,
+    /// All of the look there is with it.
+    seen: ThemeFile,
+}
 
 /// Why a theme's file couldn't be read.
 #[derive(Debug, thiserror::Error)]
@@ -50,6 +59,15 @@ pub(crate) fn plain() -> ThemeFile {
 /// The theme's name as it is shown: whatever its letters are, they leave what is around them as it is.
 pub(crate) fn title(theme: &ThemeFile) -> SharedString {
     isolate(theme.name.clone())
+}
+
+/// [`title`], or what a look is called that nobody has given a name.
+pub(crate) fn called(theme: &ThemeFile) -> SharedString {
+    if theme.name.is_empty() {
+        t!("A look of your own")
+    } else {
+        title(theme)
+    }
 }
 
 /// Reads the theme in the file at `path`, and no more of a file than a theme has.
@@ -82,13 +100,14 @@ pub(crate) fn free_name(name: &str, themes: &[ThemeFile]) -> String {
 }
 
 /// Whether all of the look `s` has now can be brought back, its mode and its material too: it is a theme that is listed
-/// somewhere, and one that says both. Glint's own leaves them as they are.
+/// somewhere, and one that says both. Glint's own leaves them as they are. One that is listed without its drawings doesn't
+/// count: those there are could be the person's.
 fn is_kept(s: &Settings, cx: &App) -> bool {
+    let says_both = |theme: &ThemeFile| theme.mode.is_some() && theme.backdrop.is_some();
     let community = cx.try_global::<Kept>().and_then(|kept| kept.community.as_deref());
-    s.themes
-        .iter()
-        .chain(community.into_iter().flatten().map(|listed| &listed.theme))
-        .any(|theme| theme.mode.is_some() && theme.backdrop.is_some() && theme.is_on(s))
+    let mut community = community.into_iter().flatten();
+    s.themes.iter().any(|theme| says_both(theme) && theme.is_on(s))
+        || community.any(|listed| says_both(&listed.theme) && listed.theme.is_on(s))
 }
 
 /// Whether the look `s` has now is the theme that was put on last, as it was then: nobody's work.
@@ -97,31 +116,190 @@ fn is_as_put_on(s: &Settings, cx: &App) -> bool {
     worn.is_some_and(|worn| worn.is_on(s))
 }
 
-/// Dresses Glint in `theme`. The look it takes the place of is kept, unless it is listed, or was only tried itself in place of
-/// one that is kept.
-pub(crate) fn put_on(theme: &ThemeFile, cx: &mut App) {
-    let s = state::settings(cx);
-    let holds_one = cx.try_global::<Kept>().is_some_and(|kept| kept.before.is_some());
-    let only_tried = holds_one && is_as_put_on(s, cx);
-    if !theme.is_on(s) && !only_tried && !is_kept(s, cx) {
-        let before = ThemeFile::of(s, "");
-        cx.default_global::<Kept>().before = Some(before);
-    }
-    cx.default_global::<Kept>().worn = Some(theme.clone());
-    state::update(cx, |s| theme.put_on(s));
+/// Whether the look `s` has now is somebody's work that is saved nowhere.
+fn is_unsaved(s: &Settings, cx: &App) -> bool {
+    !is_as_put_on(s, cx) && !is_kept(s, cx)
 }
 
-/// Brings back the look that was there before others were tried. The one it takes the place of is kept in turn, where somebody
-/// worked on it.
+/// Puts `theme` on `s`, in the mode `own` where it is made for both.
+fn dress(theme: &ThemeFile, own: Theme, s: &mut Settings) {
+    theme.put_on(s);
+    s.theme = theme.only_mode().unwrap_or(own);
+}
+
+/// Dresses Glint in `theme`. The look it takes the place of is kept, unless it is listed, or was only tried itself in place of
+/// one that is kept. A theme that is only tried on goes first.
+pub(crate) fn put_on(theme: &ThemeFile, cx: &mut App) {
+    take_off(cx);
+    // Before the mode that came with the theme there was is forgotten.
+    let own = persistence::theme_memory(cx).own_mode(state::settings(cx).theme);
+    stays(theme, theme.only_mode(), cx);
+    state::update(cx, |s| dress(theme, own, s));
+}
+
+/// Somebody has chosen `mode`. A look at the other one, as the Studio has it, is no choice.
+pub(crate) fn choose_mode(mode: Theme, cx: &mut App) {
+    persistence::change_theme_memory(cx, ThemeMemory::chose_mode);
+    state::update(cx, |s| s.theme = mode);
+}
+
+/// `theme` is what is saved from here on, in the place of the look that is saved now. `mode`: the one that came with it.
+fn stays(theme: &ThemeFile, mode: Option<Theme>, cx: &mut App) {
+    let mut was = state::settings(cx).clone();
+    if let Some(before) = persistence::held_look(cx) {
+        before.put_on(&mut was);
+    }
+    takes_the_place(theme, &was, cx);
+    persistence::change_theme_memory(cx, |memory| memory.brought(mode, was.theme));
+    persistence::hold_look(cx, None);
+}
+
+/// Dresses the window in `theme` to try it on, in the mode `own` where it is made for both. Where it says nothing of the
+/// window's material that is the one from before, and never that of the theme that was tried last.
+pub(crate) fn try_on(theme: Rc<ThemeFile>, own: Theme, cx: &mut App) {
+    let backdrop = theme
+        .backdrop
+        .or_else(|| persistence::held_look(cx).and_then(|before| before.backdrop));
+    state::update(cx, |s| {
+        dress(&theme, own, s);
+        s.backdrop = backdrop.unwrap_or(s.backdrop);
+    });
+    let seen = ThemeFile::of(state::settings(cx), "");
+    cx.default_global::<Kept>().tried = Some(Tried { theme, seen });
+}
+
+/// The look from before is seen again, while another is tried on.
+pub(crate) fn see_before(cx: &mut App) {
+    cx.default_global::<Kept>().tried = None;
+    if let Some(before) = persistence::held_look(cx).cloned() {
+        state::update(cx, |s| before.put_on(s));
+    }
+}
+
+/// Takes off a theme that is only tried on: the look from before is there again and is what is saved, and the bar of
+/// the other hears of it.
+pub(crate) fn take_off(cx: &mut App) {
+    if persistence::held_look(cx).is_some() {
+        see_before(cx);
+        persistence::hold_look(cx, None);
+    }
+}
+
+/// Whether somebody changed the look there is while it was only tried on: in Settings, say, or by a command.
+pub(crate) fn is_changed(cx: &App) -> bool {
+    persistence::held_look(cx).is_some_and(|before| {
+        let tried = cx.try_global::<Kept>().and_then(|kept| kept.tried.as_ref());
+        let seen = tried.map_or(before, |tried| &tried.seen);
+        ThemeFile::of(state::settings(cx), "") != *seen
+    })
+}
+
+/// Whatever look there is stays, also where it was only tried on: somebody keeps it, or is about to change it. The mode
+/// it is seen in came with it, unless somebody has chosen another meanwhile.
+pub(crate) fn settle(cx: &mut App) {
+    if persistence::held_look(cx).is_none() {
+        return;
+    }
+    let Some(Tried { theme, seen }) = cx.default_global::<Kept>().tried.take() else {
+        persistence::hold_look(cx, None);
+        return;
+    };
+    let now = state::settings(cx).theme;
+    stays(&theme, seen.mode.filter(|mode| *mode == now), cx);
+}
+
+/// `whole` is `theme` with all its drawings, which stayed on without them before they were here. It is on with them now, if
+/// nobody has put on another or changed it since. While one is tried on in its place it has them once that is taken off.
+pub(crate) fn is_whole(theme: &ThemeFile, whole: &ThemeFile, cx: &mut App) {
+    let mut was = state::settings(cx).clone();
+    let before = persistence::held_look(cx);
+    if let Some(before) = before {
+        before.put_on(&mut was);
+    }
+    let is_tried = before.is_some();
+    if !theme.is_on(&was) {
+        return;
+    }
+    cx.default_global::<Kept>().worn = Some(whole.clone());
+    if is_tried {
+        let own = was.theme;
+        dress(whole, own, &mut was);
+        persistence::hold_look(cx, Some(ThemeFile::of(&was, "")));
+    } else {
+        state::update(cx, |s| dress(whole, s.theme, s));
+    }
+}
+
+/// How all was before another theme stayed on: the look, and what is known of it.
+#[derive(Clone, Debug)]
+pub(crate) struct AsItWas {
+    look: ThemeFile,
+    before: Option<ThemeFile>,
+    worn: Option<ThemeFile>,
+    /// What was worn lately.
+    lately: Vec<Worn>,
+}
+
+impl AsItWas {
+    /// How it is now, but for a theme that is only tried on.
+    pub(crate) fn now(cx: &App) -> Self {
+        let look = persistence::held_look(cx).cloned();
+        let kept = cx.try_global::<Kept>();
+        Self {
+            look: look.unwrap_or_else(|| ThemeFile::of(state::settings(cx), "")),
+            before: kept.and_then(|kept| kept.before.clone()),
+            worn: kept.and_then(|kept| kept.worn.clone()),
+            lately: persistence::theme_memory(cx).worn,
+        }
+    }
+
+    /// Has it like that again. What somebody made of the look there is now is kept.
+    pub(crate) fn again(&self, cx: &mut App) {
+        take_off(cx);
+        let now = unsaved(cx).or_else(|| self.before.clone());
+        let kept = cx.default_global::<Kept>();
+        (kept.before, kept.worn) = (now, self.worn.clone());
+        persistence::change_theme_memory(cx, |memory| memory.worn.clone_from(&self.lately));
+        bring_back(&self.look, cx);
+    }
+}
+
+/// The look there is now, where it is somebody's work that is saved nowhere.
+fn unsaved(cx: &App) -> Option<ThemeFile> {
+    let s = state::settings(cx);
+    is_unsaved(s, cx).then(|| ThemeFile::of(s, ""))
+}
+
+/// Dresses Glint in the look from `before` again. A mode that came with the look there was is no choice of the person's.
+fn bring_back(before: &ThemeFile, cx: &mut App) {
+    let now = state::settings(cx).theme;
+    persistence::change_theme_memory(cx, |memory| memory.brought(before.only_mode(), now));
+    state::update(cx, |s| before.put_on(s));
+}
+
+/// Remembers what `theme` takes the place of: the look that `was` there.
+fn takes_the_place(theme: &ThemeFile, was: &Settings, cx: &mut App) {
+    let holds_one = cx.try_global::<Kept>().is_some_and(|kept| kept.before.is_some());
+    let only_tried = holds_one && is_as_put_on(was, cx);
+    let before = (!theme.is_on(was) && !only_tried && !is_kept(was, cx)).then(|| ThemeFile::of(was, ""));
+    let kept = cx.default_global::<Kept>();
+    if before.is_some() {
+        kept.before = before;
+    }
+    kept.worn = Some(theme.clone());
+}
+
+/// Brings back the look that was there before others were put on. The one it takes the place of is kept in turn, where
+/// somebody worked on it. A theme that is only tried on goes first.
 pub(crate) fn go_back(cx: &mut App) {
+    take_off(cx);
     let Some(before) = cx.default_global::<Kept>().before.take() else {
         return;
     };
-    let s = state::settings(cx);
-    let now = (!is_as_put_on(s, cx) && !is_kept(s, cx)).then(|| ThemeFile::of(s, ""));
+    let now = unsaved(cx);
     let kept = cx.default_global::<Kept>();
     (kept.before, kept.worn) = (now, None);
-    state::update(cx, |s| before.put_on(s));
+    bring_back(&before, cx);
 }
 
 /// A number no two presses have the same of, for the maker of themes.
@@ -130,10 +308,20 @@ pub(crate) fn seed() -> u64 {
     u64::try_from(now.as_nanos() % u128::from(u64::MAX)).unwrap_or_default()
 }
 
+/// `theme`, which is called something where it had no name: no theme can be read without one.
+fn named(theme: &ThemeFile) -> ThemeFile {
+    let mut named = theme.clone();
+    if named.name.is_empty() {
+        // For translators: what a theme is called that is saved without a name.
+        named.name = t!("My theme").to_string();
+    }
+    named
+}
+
 /// Keeps `theme`, which is on, among the themes saved here, and gives what it is called there: none of the others is.
 pub(crate) fn keep(theme: &ThemeFile, cx: &mut App) -> ThemeFile {
-    let name = free_name(&theme.name, &state::settings(cx).themes);
-    let kept = ThemeFile { name, ..theme.clone() };
+    let mut kept = named(theme);
+    kept.name = free_name(&kept.name, &state::settings(cx).themes);
     save(kept.clone(), cx);
     kept
 }
@@ -240,6 +428,7 @@ pub(crate) fn paste(window: &mut Window, cx: &mut App) {
 
 /// Writes `theme` to a file the person names.
 pub(crate) fn export(theme: &ThemeFile, window: &mut Window, cx: &mut App) {
+    let theme = &named(theme);
     let text = match text_of(theme) {
         Ok(text) => text,
         Err(error) => {
@@ -299,6 +488,7 @@ pub(crate) fn share(theme: &ThemeFile, window: &mut Window, cx: &mut App) {
 mod tests {
     use super::*;
     use crate::testing;
+    use glint_model::store::AppState;
     use glint_model::style::{Corners, Drawing, Drawings, make};
     use gpui_kit::TestAppContext;
 
@@ -339,6 +529,32 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn a_theme_for_both_modes_is_put_on_in_the_one_that_was_chosen(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        cx.update(|cx| {
+            persistence::init_with(cx, AppState::default());
+            let for_one = |mode: Theme| ThemeFile {
+                name: format!("{mode:?}"),
+                mode: Some(mode),
+                ..plain()
+            };
+            let mode = |cx: &App| state::settings(cx).theme;
+            assert_eq!(mode(cx), Theme::System);
+            put_on(&for_one(Theme::Dark), cx);
+            assert_eq!(mode(cx), Theme::Dark);
+            put_on(&for_one(Theme::System), cx);
+            assert_eq!(mode(cx), Theme::System, "nobody chose the dark");
+            // One that is chosen by hand is what is chosen, though a theme had brought it.
+            put_on(&for_one(Theme::Dark), cx);
+            choose_mode(Theme::Light, cx);
+            choose_mode(Theme::Dark, cx);
+            put_on(&for_one(Theme::System), cx);
+            assert_eq!(mode(cx), Theme::Dark);
+        });
+    }
+
+    #[gpui_kit::test]
     fn what_is_saved_by_a_new_name_is_that_theme_from_then_on(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         cx.update(testing::init);
@@ -362,6 +578,30 @@ mod tests {
             assert_eq!(worn(cx).as_deref(), Some("Harbor 2"));
             let names = state::settings(cx).themes.iter().map(|theme| theme.name.clone());
             assert_eq!(names.collect::<Vec<_>>(), ["Harbor", "Dusk", "Harbor 2"]);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn all_is_as_it_was_again_and_what_was_made_since_is_kept(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        cx.update(|cx| {
+            let own = work_on_it(cx);
+            let was = AsItWas::now(cx);
+            put_on(&make::surprise(1), cx);
+            assert_eq!(cx.global::<Kept>().before.as_ref(), Some(&own));
+            was.again(cx);
+            assert!(own.is_on(state::settings(cx)));
+            let kept = cx.global::<Kept>();
+            assert_eq!(
+                (&kept.before, &kept.worn),
+                (&None, &None),
+                "nobody made anything of the other"
+            );
+            put_on(&make::surprise(1), cx);
+            let made = work_on_it(cx);
+            was.again(cx);
+            assert_eq!(cx.global::<Kept>().before.as_ref(), Some(&made));
         });
     }
 

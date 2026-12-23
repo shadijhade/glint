@@ -15,7 +15,8 @@
 //! in [`Persistence`].
 
 use crate::unheard::{Unheard, unheard};
-use glint_model::store::{AppState, PinnedSet, Session, Settings};
+use glint_model::store::{AppState, PinnedSet, Session, Settings, ThemeMemory};
+use glint_model::style::ThemeFile;
 use gpui_kit::{App, Global};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -400,6 +401,7 @@ fn followed(base: &AppState, mine: AppState, theirs: AppState) -> AppState {
         notices,
         file_dialogs,
         allowed_plugins,
+        theme_memory,
     } = mine;
     AppState {
         query: pick(&base.query, query, theirs.query),
@@ -423,6 +425,7 @@ fn followed(base: &AppState, mine: AppState, theirs: AppState) -> AppState {
         notices: pick(&base.notices, notices, theirs.notices),
         file_dialogs: pick(&base.file_dialogs, file_dialogs, theirs.file_dialogs),
         allowed_plugins: followed_plugins(&base.allowed_plugins, allowed_plugins, theirs.allowed_plugins),
+        theme_memory: pick(&base.theme_memory, theme_memory, theirs.theme_memory),
     }
 }
 
@@ -468,9 +471,30 @@ fn followed_settings(base: &Settings, mine: &Settings, theirs: &Settings) -> Res
     serde_json::from_value(serde_json::Value::Object(merged)).map_err(SettingsPartError::Decode)
 }
 
+/// The look that is saved while another is only tried on ([`hold_look`]).
+#[derive(Default)]
+pub struct HeldLook(Option<ThemeFile>);
+
+impl Global for HeldLook {}
+
+/// Saves `look` from now on, whatever look there is: that one is only tried on, and should Glint end meanwhile, it starts
+/// with this one again. `None`: the look there is, which stays.
+pub fn hold_look(cx: &mut App, look: Option<ThemeFile>) {
+    cx.set_global(HeldLook(look));
+    sync(cx);
+}
+
+/// The look that is saved while another is only tried on. `None` while the one there is stays.
+pub fn held_look(cx: &App) -> Option<&ThemeFile> {
+    cx.try_global::<HeldLook>()?.0.as_ref()
+}
+
 /// Copies the live settings into the saved state; true if they had changed.
 fn sync_quietly(cx: &mut App) -> bool {
-    let live = crate::state::settings(cx).clone();
+    let mut live = crate::state::settings(cx).clone();
+    if let Some(look) = held_look(cx) {
+        look.put_on(&mut live);
+    }
     if !cx.has_global::<Persistence>() {
         return false;
     }
@@ -582,6 +606,7 @@ fn changes_what_main_keeps(before: &AppState, after: &AppState) -> bool {
         recent_tags,
         notices,
         file_dialogs,
+        theme_memory,
     } = after;
     *history != before.history
         || *settings != before.settings
@@ -595,6 +620,7 @@ fn changes_what_main_keeps(before: &AppState, after: &AppState) -> bool {
         || *recent_tags != before.recent_tags
         || *notices != before.notices
         || *file_dialogs != before.file_dialogs
+        || *theme_memory != before.theme_memory
 }
 
 /// Notes in the log that a change to the saved state wasn't made, once a run: the window says nothing of it.
@@ -655,6 +681,23 @@ pub fn set_recent_tags(cx: &mut App, tags: Vec<String>) {
         }
     });
     if let Err(why) = kept {
+        note_refused(why);
+    }
+}
+
+/// What is remembered of the themes: the favorites, and those worn lately.
+pub fn theme_memory(cx: &App) -> ThemeMemory {
+    app(cx).map(|app| app.theme_memory.clone()).unwrap_or_default()
+}
+
+/// Changes what is remembered of the themes with `change` (saved soon). A secondary window keeps the main window's.
+pub fn change_theme_memory(cx: &mut App, change: impl FnOnce(&mut ThemeMemory)) {
+    let changed = try_update_app_if(cx, |app| {
+        let before = app.theme_memory.clone();
+        change(&mut app.theme_memory);
+        app.theme_memory != before
+    });
+    if let Err(why) = changed {
         note_refused(why);
     }
 }
