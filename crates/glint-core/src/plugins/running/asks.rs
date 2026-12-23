@@ -8,7 +8,7 @@ use super::super::pictures::{self, Rest, in_turn};
 use super::super::plans;
 use super::super::programs::{About, Program, open_with};
 use super::super::talk::{Doing, Hears};
-use super::super::wish::{Picks, Reply};
+use super::super::wish::{AskedLook, Picks, Reply};
 use super::super::{Error, passwords};
 use super::*;
 use glint_model::paths::into_text;
@@ -16,6 +16,7 @@ use glint_model::plugins::ask::{
     Ask, FileAsk, FindAsk, KeptAsk, NetAsk, PickedAsk, PictureAsk, RunAsk, SecretAsk, ServerAsk, Step, WindowAsk, Word,
 };
 use glint_model::plugins::extensions;
+use glint_model::plugins::look::LookAsk;
 use glint_model::plugins::picture::{Size, Written as Recipe};
 use glint_model::plugins::wire::NoMessage;
 use glint_win::locale::from_oem;
@@ -66,6 +67,7 @@ fn acts(ask: &Ask) -> bool {
         Ask::Run(ask) => matches!(ask, RunAsk::Start { .. }),
         Ask::Net(NetAsk::Begin { request, .. }) => !matches!(request.method.as_str(), "GET" | "HEAD"),
         Ask::Window(_) => true,
+        Ask::Look(ask) => ask.acts() || matches!(ask, LookAsk::Save { .. }),
         Ask::Net(_)
         | Ask::Find(_)
         | Ask::Picture(_)
@@ -100,6 +102,7 @@ impl Hears for Process {
             Ask::Picked(ask) => self.picked(ask),
             Ask::Server(ask) => self.server(ask),
             Ask::Window(ask) => self.window(ask),
+            Ask::Look(ask) => Doing::wait(self.look(ask)),
         }
     }
 
@@ -149,6 +152,7 @@ impl Hears for Process {
         for running in now.pages.values_mut() {
             // Whoever waits for an answer to one of these goes with it.
             running.wishes.clear();
+            running.looks.clear();
             if !std::mem::replace(&mut running.is_over, true) {
                 let _ = running.events.send(Event::Over(Err(why.clone())));
             }
@@ -562,6 +566,38 @@ impl Process {
             .hears_of(page, |answer| Wish::Plan { title, steps, answer })
             .await?;
         Ok(just(json!(done)))
+    }
+
+    /// Asks something of the look, which the window of the page has that this is for.
+    ///
+    /// # Errors
+    ///
+    /// When the plugin may have nothing to do with that, or this can't be done.
+    async fn look(self: Arc<Self>, ask: LookAsk) -> Result<Answer, Failure> {
+        if !self.has_looks {
+            let why = "nothing in \"may\" lets the plugin have to do with the `looks` of Glint";
+            return Err(Failure::Refused(why.into()));
+        }
+        let (page, acts, changes) = (ask.page(), ask.acts(), ask.changes());
+        let (reply, answer) = Reply::new();
+        let asked = AskedLook { ask, answer: reply };
+        if acts {
+            self.in_window(page, |running| running.looks(asked))?;
+        } else {
+            // Nobody who looks at a file wants another look for that.
+            let is_asked = self.with(page, |running| {
+                let may = !changes || !running.is_unasked || running.pressed > 0;
+                may.then(|| running.looks(asked)).is_some()
+            });
+            match is_asked {
+                Some(true) => {}
+                Some(false) => return Err(Failure::Refused("a preview changes nothing by itself".into())),
+                None => return Err(Failure::Cancelled),
+            }
+        }
+        let answer = answer.await.ok_or(Failure::Cancelled)?;
+        let answer = answer.and_then(|answer| serde_json::to_value(answer).map_err(|error| error.to_string()));
+        answer.map(just).map_err(Failure::Said)
     }
 
     /// What the person says when they are asked for what `wish` makes, in the window of the page `page`. When they say

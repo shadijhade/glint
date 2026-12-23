@@ -905,7 +905,7 @@ fn opening_many_files_asks_first_and_opens_them_on_yes(cx: &mut TestAppContext) 
     let files: Vec<FileEntry> = (0..12).map(|i| file("C:\\Work", &format!("f{i}.txt"), 1, 0)).collect();
     let paths: Vec<String> = files.iter().map(|file| into_text(file.path.clone())).collect();
     let request = explorer::Request::OpenMany { files };
-    visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::on_request(request, window, cx)));
+    visual.update(|window, cx| workspace.update(cx, |workspace, cx| workspace.on_request(request, window, cx)));
     visual.run_until_parked();
     // Asked, nothing opened yet.
     visual.update(|window, cx| {

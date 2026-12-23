@@ -1,16 +1,21 @@
 //! Pictures on a plugin's page. Each is made in the background with as many pixels as it is seen with, and the one before
-//! stays until it is there.
+//! stays until it is there. A small window of Glint in some look, or something that can be stuck on that, Glint draws at
+//! once ([`seen`]).
 
 use super::Room;
 use super::moves::Hand;
+use crate::art::{self, Pose};
+use crate::components::miniature::{self, Files, Look, Miniature};
 use crate::core_bridge;
 use crate::kit::prelude::*;
 use crate::plugins::Fut;
 use crate::{t, theme};
 use glint_core::plugins::{Drawn, Frame};
 use glint_model::num::{nearest_f32, saturating_u32};
+use glint_model::plugins::look::{self, Shows, Sign};
 use glint_model::plugins::page::Moves;
-use glint_model::plugins::picture;
+use glint_model::plugins::picture::{self, Source};
+use glint_model::store::Theme;
 use gpui_kit::{ObjectFit, RenderImage, img};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -40,7 +45,13 @@ pub(crate) struct Sight {
     making: Option<Task<()>>,
     /// Whether another one is to be made after that.
     is_old: bool,
+    /// What a small window is drawn with, and whether that is of the dark. It stays until the picture is another.
+    work: Option<(Look, bool)>,
+    held: miniature::Held,
 }
+
+/// How large something is by itself that can be stuck on the window.
+const SIGN: f32 = 96.;
 
 impl Sight {
     /// Nothing is made of `picture` before it has room.
@@ -54,6 +65,8 @@ impl Sight {
             own: None,
             making: None,
             is_old: false,
+            work: None,
+            held: miniature::Held::default(),
         }
     }
 
@@ -69,7 +82,12 @@ impl Sight {
             return;
         }
         self.picture = picture.clone();
-        if goes_on && self.making.is_some() {
+        self.work = None;
+        if self.picture.from.is_drawn() {
+            self.making = None;
+            self.drawn.set(None);
+            cx.notify();
+        } else if goes_on && self.making.is_some() {
             self.is_old = true;
         } else {
             self.make(None, cx);
@@ -78,6 +96,9 @@ impl Sight {
 
     /// It has this much `room` now, in which it is made as sharp as the `window` shows it.
     pub(super) fn has_room(&mut self, room: Size<Pixels>, window: &Window, cx: &mut Context<Self>) {
+        if self.picture.from.is_drawn() {
+            return;
+        }
         let density = f64::from(window.scale_factor());
         let side = |side: Pixels| saturating_u32((f64::from(f32::from(side)) * density).round());
         let frame = Frame {
@@ -147,14 +168,118 @@ impl Sight {
 
     /// How large it is by itself, in logical pixels, once it is there.
     pub(super) fn own(&self) -> Option<Size<f32>> {
-        let own = self.own?;
-        Some(size(nearest_f32(own.width), nearest_f32(own.height)))
+        match &self.picture.from {
+            Source::Look(_) => Some(size(miniature::WIDE, miniature::WIDE * miniature::SHAPE)),
+            Source::Sign(_) => Some(size(SIGN, SIGN)),
+            Source::Item(_) | Source::File(_) | Source::Pixels { .. } => {
+                let own = self.own?;
+                Some(size(nearest_f32(own.width), nearest_f32(own.height)))
+            }
+        }
     }
 
     /// Whether there is something to see, now or soon.
     pub(super) fn can_be_seen(&self) -> bool {
-        self.frame.is_none() || self.making.is_some() || self.drawn.get().is_some()
+        let is_drawn = self.picture.from.is_drawn();
+        is_drawn || self.frame.is_none() || self.making.is_some() || self.drawn.get().is_some()
     }
+
+    /// What a window in `look` is drawn with.
+    fn work(&mut self, look: &look::Look, cx: &mut App) -> Look {
+        let only = look.theme.only_mode().map(|mode| mode == Theme::Dark);
+        let is_dark = only.or(look.is_dark).unwrap_or_else(|| theme::is_dark(cx));
+        if let Some((work, _)) = self.work.as_ref().filter(|(_, was_dark)| *was_dark == is_dark) {
+            return work.clone();
+        }
+        let work = Look::of(&look.theme, is_dark, cx);
+        self.work = Some((work.clone(), is_dark));
+        work
+    }
+}
+
+impl Render for Sight {
+    /// What Glint draws itself. The others are images ([`seen`]).
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let drawn = match self.picture.from.clone() {
+            Source::Look(look) => {
+                let (files, held) = (files_of(look.shows), self.held.clone());
+                let look = self.work(&look, cx);
+                Some(fitted(move |bounds, window, cx| {
+                    if !bounds.intersects(&window.content_mask().bounds) {
+                        return div().into_any_element();
+                    }
+                    // What is in a very small window is larger for its size, or nothing could be told in it.
+                    let wide = (f32::from(bounds.size.width) * 2.6).clamp(440., miniature::WIDE);
+                    let round = theme::size::RADIUS_SM.now();
+                    let picture = Miniature::new(&look)
+                        .files(files)
+                        .of_width(wide)
+                        .round(round)
+                        .held(&held);
+                    let edge = theme::tokens(cx).border;
+                    let edge = div().absolute().inset_0().rounded(round).border_1().border_color(edge);
+                    div()
+                        .relative()
+                        .size_full()
+                        .child(picture)
+                        .child(edge)
+                        .into_any_element()
+                }))
+            }
+            Source::Sign(sign) => Some(stuck(sign, cx)),
+            Source::Item(_) | Source::File(_) | Source::Pixels { .. } => None,
+        };
+        div().size_full().children(drawn.map(Styled::size_full))
+    }
+}
+
+/// `sign` as large as it fits into its room, in the colors of its theme where it has one.
+fn stuck(sign: Sign, cx: &mut App) -> Canvas<AnyElement> {
+    let outfit = sign.theme.map(|theme| {
+        let is_dark = theme::is_dark(cx);
+        Look::of(&theme, is_dark, cx).outfit().clone()
+    });
+    let (motif, color) = (sign.motif, sign.color);
+    fitted(move |bounds, _, cx| {
+        let draw = |cx: &mut App| {
+            let color = color.map_or_else(|| theme::tokens(cx).foreground, theme::of_color);
+            let high = bounds.size.height;
+            let (_, room) = art::motif(&motif, high, Pose::UPRIGHT, color, cx)?;
+            // Words can be wider than there is room for.
+            let fits = (bounds.size.width / room.width.max(px(1.))).min(1.);
+            let (sign, room) = art::motif(&motif, high * fits, Pose::UPRIGHT, color, cx)?;
+            Some(div().flex_none().w(room.width).h(room.height).child(sign))
+        };
+        let sign = match &outfit {
+            Some(outfit) => outfit.wear(cx, draw),
+            None => draw(cx),
+        };
+        let around = row_start().size_full().justify_center().overflow_hidden();
+        around.children(sign).into_any_element()
+    })
+}
+
+/// How the files are shown in a small window.
+const fn files_of(shows: Shows) -> Files {
+    match shows {
+        Shows::List => Files::List,
+        Shows::Tiles => Files::Tiles,
+        Shows::Cover => Files::Cover,
+    }
+}
+
+/// What there is to see of `sight` over all of the room that it is put in, and how large it is by itself. `None` as long as
+/// nothing is.
+pub(super) fn seen(sight: &Entity<Sight>, cx: &App) -> Option<(AnyElement, Size<f32>)> {
+    let this = sight.read(cx);
+    let own = this.own()?;
+    if this.picture.from.is_drawn() {
+        // It is drawn anew only when it is another.
+        let view = AnyView::from(sight.clone()).cached(StyleRefinement::default().size_full());
+        return Some((view.into_any_element(), own));
+    }
+    let image = img(this.image()?.clone()).object_fit(ObjectFit::Fill).size_full();
+    Some((image.into_any_element(), own))
 }
 
 /// How many pixels of the screen a picture of the size `own` has across for each of its own, in its `frame`.
@@ -225,7 +350,7 @@ impl Shown {
     /// Has `picture` for the one before.
     pub(super) fn take(&mut self, picture: &picture::Picture, alt: &str, moves: &Moves, cx: &mut Context<Self>) {
         self.alt = alt.to_owned().into();
-        self.hand.take(moves);
+        self.hand.take(moves, cx);
         self.sight.update(cx, |sight, cx| {
             if self.hand.can_move() {
                 sight.take_next(picture, true, cx);
@@ -299,7 +424,7 @@ impl Render for Shown {
             .justify_center()
             .child(gives_room([self.sight.clone()], tallest));
         let around = self.with_keys(around, cx).test_support();
-        let Some((image, own)) = sight.image().zip(sight.own()) else {
+        let Some((picture, own)) = seen(&self.sight, cx) else {
             let (place, words) = no_picture_yet(sight.can_be_seen(), t);
             return around
                 .when_some(words, StatefulInteractiveElement::aria_description)
@@ -310,7 +435,7 @@ impl Render for Shown {
             .w_full()
             .max_w(width_within(own, tallest))
             .aspect_ratio(own.width / own.height)
-            .child(img(image.clone()).object_fit(ObjectFit::Fill).size_full());
+            .child(picture);
         around.child(self.with_hand(drawn, window, cx).test_support())
     }
 }

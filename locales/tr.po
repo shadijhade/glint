@@ -3537,6 +3537,12 @@ msgid "Places and devices"
 msgstr "Konumlar ve cihazlar"
 
 #: crates/glint-model/src/plugins.rs
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Appearance"
+msgstr "Görünüm"
+
+#: crates/glint-model/src/plugins.rs
 msgid "Tidying up"
 msgstr "Düzen ve temizlik"
 
@@ -5163,6 +5169,15 @@ msgstr "Güncelleme kaydedilemedi: {reason}"
 msgid "Couldn't save the update."
 msgstr "Güncelleme kaydedilemedi."
 
+#: crates/glint-ui/src/workspace/chrome/docked.rs
+msgid "Resize the panel"
+msgstr "Paneli yeniden boyutlandır"
+
+#: crates/glint-ui/src/workspace/chrome/docked.rs
+#: crates/glint-ui/src/workspace/chrome/layout.rs
+msgid "Drag to resize · Double-click to reset"
+msgstr "Yeniden boyutlandırmak için sürükleyin · Sıfırlamak için çift tıklayın"
+
 #: crates/glint-ui/src/workspace/chrome/handlers.rs
 msgid ""
 "For something inside an archive, the preview pane (Alt+P) shows its details."
@@ -5177,10 +5192,6 @@ msgstr "Özellikler diskteki dosyalar içindir"
 #: crates/glint-ui/src/workspace/chrome/layout.rs
 msgid "Resize sidebar"
 msgstr "Kenar çubuğunu yeniden boyutlandır"
-
-#: crates/glint-ui/src/workspace/chrome/layout.rs
-msgid "Drag to resize · Double-click to reset"
-msgstr "Yeniden boyutlandırmak için sürükleyin · Sıfırlamak için çift tıklayın"
 
 #: crates/glint-ui/src/workspace/chrome.rs
 msgid "Glint: settings and more"
@@ -9641,6 +9652,7 @@ msgid "Close {title} (Esc)"
 msgstr "{title}'u kapat (Esc)"
 
 #: crates/glint-views/src/components/panel_header.rs
+#: crates/glint-views/src/components/plugin_beside.rs
 msgid "Close {title}"
 msgstr "Kapat: {title}"
 
@@ -11244,11 +11256,6 @@ msgid ""
 msgstr ""
 "Windows ölçeğine ek olarak metinlerin, simgelerin ve aralarındaki "
 "boşlukların boyutunu ayarlar"
-
-#: crates/glint-views/src/components/settings/appearance.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Appearance"
-msgstr "Görünüm"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -15081,6 +15088,7 @@ msgid "Press any part of the window to change it"
 msgstr "Değiştirmek için pencerenin herhangi bir parçasına basın"
 
 #: crates/glint-views/src/components/studio/point.rs
+#: crates/glint-views/src/plugins/page/looks.rs
 msgid "Press a part of the window to change it"
 msgstr "Değiştirmek için pencerenin bir parçasına basın"
 
@@ -18083,6 +18091,10 @@ msgid "Exchange data with devices in your network"
 msgstr "Ağınızdaki cihazlarla veri alışverişi yapma"
 
 #: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Change how Glint looks, and save themes"
+msgstr "Glint'in görünümünü değiştirme ve temaları kaydetme"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
 msgid "Start {program}"
 msgstr "{program} programını başlatma"
 
@@ -20640,6 +20652,10 @@ msgid "Before and after"
 msgstr "Öncesi ve sonrası"
 
 #: crates/glint-views/src/plugins/page/draw.rs
+msgid "{name} ({keys})"
+msgstr "{name} ({keys})"
+
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Run again"
 msgstr "Yeniden çalıştır"
 
@@ -20659,6 +20675,10 @@ msgstr "{what} · %{n}"
 msgid "A newer version of Glint shows more here."
 msgstr "Glint'in daha yeni bir sürümü burada daha fazlasını gösterir."
 
+#: crates/glint-views/src/plugins/page/form.rs
+msgid "{name}: {color}"
+msgstr "{name}: {color}"
+
 #: crates/glint-views/src/plugins/page/moves.rs
 msgid "The arrow keys move it, and + and − make it larger or smaller."
 msgstr "Ok tuşlarıyla hareket eder, + ve − ile büyür veya küçülür."
@@ -20670,6 +20690,10 @@ msgstr "Ok tuşlarıyla hareket eder."
 #: crates/glint-views/src/plugins/page/moves.rs
 msgid "+ and − make it larger or smaller."
 msgstr "+ ve − ile büyür veya küçülür."
+
+#: crates/glint-views/src/plugins/page/moves.rs
+msgid "{x}% from the left, {y}% from the top"
+msgstr "Soldan %{x}, üstten %{y}"
 
 #: crates/glint-views/src/plugins/page/picture.rs
 msgid "This picture can't be shown."

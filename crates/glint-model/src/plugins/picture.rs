@@ -4,6 +4,7 @@
 //! Glint does it (`glint_core::plugins::pictures`), so that a photo of fifty megapixels never goes to the plugin and back,
 //! and a page of a thousand pictures decodes those that are in sight.
 
+use super::look::{Look, Sign, WrittenDrawn};
 use crate::num::{nearest_f32, saturating_i32, saturating_u32};
 use serde::Deserialize;
 use std::fmt;
@@ -39,6 +40,10 @@ pub enum Source {
         /// How large it is.
         size: Size,
     },
+    /// Glint's own window in a look. Only the window draws it, and as large as there is room.
+    Look(Look),
+    /// Something that can be stuck on that. The window draws it too.
+    Sign(Sign),
 }
 
 /// What there is to see in a file.
@@ -177,6 +182,14 @@ impl Step {
     }
 }
 
+impl Source {
+    /// Whether Glint's window draws it, and there are no pixels of it.
+    #[must_use]
+    pub const fn is_drawn(&self) -> bool {
+        matches!(self, Self::Look(_) | Self::Sign(_))
+    }
+}
+
 impl Picture {
     /// How large it is after all its steps, when what it comes from has this `size`.
     #[must_use]
@@ -255,6 +268,9 @@ pub struct Written {
     /// Both of them for a picture that comes as pixels.
     width: Option<u32>,
     height: Option<u32>,
+    /// Or what Glint's window draws.
+    #[serde(flatten)]
+    drawn: WrittenDrawn,
     #[serde(default)]
     steps: Vec<WrittenStep>,
 }
@@ -290,6 +306,11 @@ impl Written {
     ///
     /// As [`Self::read`].
     fn read_with(self, bytes: &Arc<[u8]>, left: &mut usize) -> Result<Picture, String> {
+        if let Some(from) = self.drawn.read()? {
+            let is_alone = self.file.is_none() && self.bytes.is_none() && self.steps.is_empty();
+            let alone = is_alone.then(|| Picture { from, steps: vec![] });
+            return alone.ok_or_else(|| "what `looks` draws can only be shown".into());
+        }
         let from = match (self.file, self.bytes) {
             (Some(path), None) => Source::Item(Seen {
                 path,

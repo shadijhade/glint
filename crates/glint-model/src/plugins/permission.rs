@@ -102,6 +102,8 @@ pub enum Grant {
     Reach(Reach),
     /// Start the program of this name, which isn't held back by anything here.
     Run(String),
+    /// Change what Glint looks like, and keep themes.
+    Looks,
 }
 
 /// Which files a plugin may read.
@@ -142,7 +144,7 @@ pub enum Reach {
     Nearby,
 }
 
-/// An entry as it is written: one of the first five, and why.
+/// An entry as it is written: one of the first six, and why.
 #[derive(Deserialize)]
 pub(super) struct Written {
     read: Option<Names>,
@@ -150,6 +152,7 @@ pub(super) struct Written {
     plan: Option<bool>,
     reach: Option<Names>,
     run: Option<Names>,
+    looks: Option<bool>,
     #[serde(default)]
     why: String,
 }
@@ -169,11 +172,12 @@ impl Written {
     ///
     /// The first thing that is wrong in it.
     pub(super) fn read(self) -> Result<Permission, Problem> {
-        let plan = self.plan.filter(|is_asked| *is_asked);
+        let is_asked = |asked: Option<bool>, grant: Grant| asked.filter(|asked| *asked).map(|_| Ok(vec![grant]));
         let asked = [
             self.read.map(Names::for_read),
             self.write.map(|word| for_write(&word)),
-            plan.map(|_| Ok(vec![Grant::Plan])),
+            is_asked(self.plan, Grant::Plan),
+            is_asked(self.looks, Grant::Looks),
             self.reach.map(Names::for_reach),
             self.run.map(Names::for_run),
         ];
@@ -345,6 +349,7 @@ impl fmt::Display for Grant {
             Self::Reach(Reach::Added) => f.write_str("reach:added"),
             Self::Reach(Reach::Nearby) => f.write_str("reach:nearby"),
             Self::Run(program) => write!(f, "run:{program}"),
+            Self::Looks => f.write_str("looks"),
         }
     }
 }
@@ -385,6 +390,7 @@ mod tests {
             (r#""write": "chosen""#, Grant::Write(Write::Chosen)),
             (r#""write": "picked""#, Grant::Write(Write::Picked)),
             (r#""plan": true"#, Grant::Plan),
+            (r#""looks": true"#, Grant::Looks),
             (r#""reach": "added""#, Grant::Reach(Reach::Added)),
             (r#""reach": "nearby""#, Grant::Reach(Reach::Nearby)),
         ] {
@@ -393,6 +399,7 @@ mod tests {
         for none_or_two in [
             "",
             r#""plan": false,"#,
+            r#""plan": true, "looks": true,"#,
             r#""read": "chosen", "write": "chosen","#,
             r#""read": [],"#,
             r#""later": true,"#,

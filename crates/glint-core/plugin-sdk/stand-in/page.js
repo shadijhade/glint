@@ -122,6 +122,15 @@ export class Page {
         return this.#buttons().map(({ label }) => label);
     }
 
+    get tabs() {
+        return this.#each().flatMap(({ tabs }) => tabs?.each.map(({ label }) => label) ?? []);
+    }
+
+    get openTab() {
+        const { tabs } = this.#each().find(({ tabs }) => tabs) ?? {};
+        return tabs?.each[tabs.open].label;
+    }
+
     list(id) {
         const list = this.#lists.get(id);
         if (!list) throw new Error(`No table and no tiles have the id "${id}": ${named(this.#lists.keys())}`);
@@ -134,6 +143,13 @@ export class Page {
         if (button.off) throw new Error(`The button "${label}" can't be pressed now`);
         if (button.press) await this.#press(button.press);
         if (button.closes || !button.press) await this.close();
+    }
+
+    async tab(label) {
+        const found = this.#each().find(({ tabs }) => tabs?.each.some((tab) => tab.label === label));
+        if (!found) throw new Error(`No tab is called "${label}": ${named(this.tabs)}`);
+        const { each, change } = found.tabs;
+        await this.#press(change, { row: each.findIndex((tab) => tab.label === label) });
     }
 
     async fill(label, value) {
@@ -170,6 +186,19 @@ export class Page {
 
     async zoom(times) {
         await this.#press(this.#moves("zoom"), { by: times });
+    }
+
+    async move(handle, across, down) {
+        await this.#press(this.#moves("move"), { by: { handle, across, down } });
+    }
+
+    async draw(line, { begins = true, ends = true } = {}) {
+        await this.#press(this.#moves("draw"), { by: { line, begins, ends } });
+    }
+
+    /** Another look is there that the plugin didn't put on. */
+    async looksChange() {
+        for (const { changed } of this.#each()) if (changed) await this.#press(changed);
     }
 
     async until(is) {

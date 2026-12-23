@@ -68,14 +68,14 @@ macro_rules! module {
 /// The module `glint`: what a plugin imports, what its tests do, and what looks at a plugin while it is being made
 /// (`check`).
 static MODULE: &[(&str, &str)] = module![
-    "bare.js" "bytes.js" "files.js" "glint.d.ts" "glint.js" "imports.json" "inflate.js" "net.js" "now.js" "page.js"
-    "person.js" "picture.js" "place.js" "plugin.schema.json" "run.js" "serve.js" "start.js" "talk.js" "test.d.ts"
+    "bare.js" "bytes.js" "files.js" "glint.d.ts" "glint.js" "imports.json" "inflate.js" "looks.js" "net.js" "now.js"
+    "page.js" "person.js" "picture.js" "place.js" "plugin.schema.json" "run.js" "serve.js" "start.js" "talk.js" "test.d.ts"
     "test.js" "there.js" "words.js"
     "check/assert.js" "check/check.js" "check/code.js" "check/deno.js" "check/deno.json" "check/folder.js"
     "check/functions.js" "check/icon.js" "check/imports.json" "check/lint.js" "check/main.js" "check/manifest.js"
     "check/node.d.ts" "check/run.js" "check/test.js" "check/tests.js" "check/text.js"
-    "stand-in/files.js" "stand-in/list.js" "stand-in/net.js" "stand-in/page.js" "stand-in/person.js"
-    "stand-in/pictures.js" "stand-in/programs.js"
+    "stand-in/files.js" "stand-in/list.js" "stand-in/looks.js" "stand-in/net.js" "stand-in/page.js"
+    "stand-in/person.js" "stand-in/pictures.js" "stand-in/programs.js"
 ];
 
 /// The file of the module called `path`.

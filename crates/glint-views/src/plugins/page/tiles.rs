@@ -41,9 +41,10 @@ pub(super) struct Tiles {
     draws: Draws,
     /// The pictures that were made, by the numbers of their tiles.
     sights: HashMap<usize, Entity<Sight>>,
-    /// How they stood when they were drawn last, and where.
+    /// How they stood when they were drawn last, where, and how tall the place of a picture was.
     grid: Grid,
     area: Rc<Cell<Bounds<Pixels>>>,
+    picture: Pixels,
     /// The tile that the keyboard is on, and the one that a press with Shift ticks from.
     cursor: usize,
     anchor: usize,
@@ -84,6 +85,7 @@ impl Tiles {
             draws,
             sights: HashMap::new(),
             area: Rc::default(),
+            picture: Pixels::ZERO,
             cursor: 0,
             anchor: 0,
             asked: None,

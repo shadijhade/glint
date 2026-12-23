@@ -261,6 +261,21 @@
       "market": false,
       "set": { "places": [{ "label": "All tables", "call": "all", "icon": "Table!" }] }
     },
+    {
+      "name": "pages beside the files",
+      "glint": true,
+      "market": true,
+      "set": {
+        "places": [{ "label": "All tables", "call": "all", "beside": true }],
+        "commands": [{ "label": "Look into it", "call": "look", "beside": true }]
+      }
+    },
+    {
+      "name": "a page that is beside something",
+      "glint": false,
+      "market": false,
+      "set": { "places": [{ "label": "All tables", "call": "all", "beside": "files" }] }
+    },
 
     {
       "name": "each right there is",
@@ -280,7 +295,8 @@
           { "reach": "added", "why": "Nine" },
           { "reach": "nearby", "why": "Ten" },
           { "reach": ["api.github.com", "xn--bcher-kva.example"], "why": "Eleven" },
-          { "run": ["git", "ffmpeg", "7z"], "why": "Twelve" }
+          { "run": ["git", "ffmpeg", "7z"], "why": "Twelve" },
+          { "looks": true, "why": "Thirteen" }
         ]
       }
     },
@@ -310,6 +326,7 @@
     { "name": "reading a place by the way out", "glint": false, "market": false, "set": { "may": [{ "read": ["%APPDATA%/../x"], "why": "To look" }] } },
     { "name": "reading all of a place", "glint": false, "market": false, "set": { "may": [{ "read": ["%APPDATA%"], "why": "To look" }] } },
     { "name": "a plan that is a word", "glint": false, "market": false, "set": { "may": [{ "plan": "yes", "why": "To tidy" }] } },
+    { "name": "a look that is a word", "glint": false, "market": false, "set": { "may": [{ "looks": "dark", "why": "To paint" }] } },
     { "name": "no plan", "glint": false, "market": false, "set": { "may": [{ "plan": false, "why": "To tidy" }] } },
     { "name": "a host with its scheme", "glint": false, "market": false, "set": { "may": [{ "reach": ["https://a.example"], "why": "To ask" }] } },
     { "name": "a host with a port", "glint": false, "market": false, "set": { "may": [{ "reach": ["a.example:80"], "why": "To ask" }] } },

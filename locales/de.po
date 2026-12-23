@@ -3620,6 +3620,12 @@ msgid "Places and devices"
 msgstr "Orte und Geräte"
 
 #: crates/glint-model/src/plugins.rs
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Appearance"
+msgstr "Darstellung"
+
+#: crates/glint-model/src/plugins.rs
 msgid "Tidying up"
 msgstr "Aufräumen"
 
@@ -5268,6 +5274,15 @@ msgstr "Das Update konnte nicht gespeichert werden: {reason}"
 msgid "Couldn't save the update."
 msgstr "Das Update konnte nicht gespeichert werden."
 
+#: crates/glint-ui/src/workspace/chrome/docked.rs
+msgid "Resize the panel"
+msgstr "Größe des Bereichs ändern"
+
+#: crates/glint-ui/src/workspace/chrome/docked.rs
+#: crates/glint-ui/src/workspace/chrome/layout.rs
+msgid "Drag to resize · Double-click to reset"
+msgstr "Zum Ändern der Größe ziehen · Zum Zurücksetzen doppelklicken"
+
 #: crates/glint-ui/src/workspace/chrome/handlers.rs
 msgid ""
 "For something inside an archive, the preview pane (Alt+P) shows its details."
@@ -5281,10 +5296,6 @@ msgstr "Eigenschaften gibt es für Dateien auf dem Datenträger"
 #: crates/glint-ui/src/workspace/chrome/layout.rs
 msgid "Resize sidebar"
 msgstr "Seitenleiste in der Größe ändern"
-
-#: crates/glint-ui/src/workspace/chrome/layout.rs
-msgid "Drag to resize · Double-click to reset"
-msgstr "Zum Ändern der Größe ziehen · Zum Zurücksetzen doppelklicken"
 
 #: crates/glint-ui/src/workspace/chrome.rs
 msgid "Glint: settings and more"
@@ -9769,6 +9780,7 @@ msgid "Close {title} (Esc)"
 msgstr "{title} schließen (Esc)"
 
 #: crates/glint-views/src/components/panel_header.rs
+#: crates/glint-views/src/components/plugin_beside.rs
 msgid "Close {title}"
 msgstr "{title} schließen"
 
@@ -11380,11 +11392,6 @@ msgid ""
 "Text, icons and the space around them, on top of the scale set in Windows"
 msgstr ""
 "Text, Symbole und die Abstände um sie, zusätzlich zur Skalierung in Windows"
-
-#: crates/glint-views/src/components/settings/appearance.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Appearance"
-msgstr "Darstellung"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -15256,6 +15263,7 @@ msgid "Press any part of the window to change it"
 msgstr "Einen beliebigen Teil des Fensters anklicken, um ihn zu ändern"
 
 #: crates/glint-views/src/components/studio/point.rs
+#: crates/glint-views/src/plugins/page/looks.rs
 msgid "Press a part of the window to change it"
 msgstr "Auf einen Teil des Fensters klicken, um ihn zu ändern"
 
@@ -18272,6 +18280,10 @@ msgid "Exchange data with devices in your network"
 msgstr "Daten mit Geräten in Ihrem Netzwerk austauschen"
 
 #: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Change how Glint looks, and save themes"
+msgstr "Das Aussehen von Glint ändern und Designs speichern"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
 msgid "Start {program}"
 msgstr "{program} starten"
 
@@ -20849,6 +20861,10 @@ msgid "Before and after"
 msgstr "Vorher und nachher"
 
 #: crates/glint-views/src/plugins/page/draw.rs
+msgid "{name} ({keys})"
+msgstr "{name} ({keys})"
+
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Run again"
 msgstr "Erneut ausführen"
 
@@ -20868,6 +20884,10 @@ msgstr "{what} · {n} %"
 msgid "A newer version of Glint shows more here."
 msgstr "Eine neuere Version von Glint zeigt hier mehr."
 
+#: crates/glint-views/src/plugins/page/form.rs
+msgid "{name}: {color}"
+msgstr "{name}: {color}"
+
 #: crates/glint-views/src/plugins/page/moves.rs
 msgid "The arrow keys move it, and + and − make it larger or smaller."
 msgstr ""
@@ -20880,6 +20900,10 @@ msgstr "Die Pfeiltasten verschieben es."
 #: crates/glint-views/src/plugins/page/moves.rs
 msgid "+ and − make it larger or smaller."
 msgstr "+ und − vergrößern oder verkleinern es."
+
+#: crates/glint-views/src/plugins/page/moves.rs
+msgid "{x}% from the left, {y}% from the top"
+msgstr "{x} % von links, {y} % von oben"
 
 #: crates/glint-views/src/plugins/page/picture.rs
 msgid "This picture can't be shown."

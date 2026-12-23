@@ -1,14 +1,18 @@
 //! A picture that the person moves about in, such as a map, or a model that turns: they drag it or press the arrow keys, and
 //! see it larger or smaller with Ctrl and the wheel, two fingers, or + and −. Its plugin draws what there is to see then.
+//!
+//! There can be handles on it too, each of which is moved by itself, and it can be something to draw on.
 
 use super::picture::Shown;
 use super::{Room, track};
 use crate::components::preview::ZoomCommand;
 use crate::kit::prelude::*;
 use crate::stage::{NOTCH, Notches};
-use crate::t;
-use glint_model::plugins::page::{By, Moves};
-use gpui_kit::{HitboxBehavior, Keystroke, MouseDownEvent, MouseMoveEvent, PinchEvent, ScrollEvent};
+use crate::{t, theme};
+use glint_model::format::format_decimal;
+use glint_model::num::nearest_f32;
+use glint_model::plugins::page::{By, Handle, Moves};
+use gpui_kit::{CursorStyle, HitboxBehavior, Keystroke, MouseDownEvent, MouseMoveEvent, PinchEvent, ScrollEvent};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -16,8 +20,24 @@ use std::rc::Rc;
 const STEP: f64 = 0.05;
 const LARGE_STEP: f64 = 0.25;
 
+/// How many of its own steps a handle goes with an arrow key and Shift.
+const STRIDE: f64 = 5.;
+
 /// How many times as large it is after a notch of the wheel, or a key.
 const LARGER: f64 = 1.2;
+
+/// How large a handle is, and one that the pointer holds.
+const GRIP: Pixels = px(18.);
+const HELD_GRIP: Pixels = px(24.);
+
+/// How far from the middle of a handle a press still takes hold of it.
+const REACH: f32 = 22.;
+
+/// How near two places are that are the same to a plugin, which rounds them or has a color for each.
+const SAME: f64 = 0.03;
+
+/// How many places it is remembered of that a plugin heard of them.
+const LATELY: usize = 32;
 
 /// The person moved what is in a picture, and this function is there for that.
 #[derive(Clone, Debug, PartialEq)]
@@ -28,43 +48,117 @@ pub(crate) struct Moved {
 
 impl EventEmitter<Moved> for Shown {}
 
+/// A place in a picture: how far it is from the left and from the top, from 0 to 1.
+type Place = (f64, f64);
+
+/// What the pointer holds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Held {
+    /// The picture, with where the pointer was last.
+    Picture(Point<Pixels>),
+    /// The handle of this number, so far from its middle.
+    Handle(usize, Point<Pixels>),
+    /// A pen, and whether that is on the picture now.
+    Pen(bool),
+}
+
+/// A handle that the person moves. It is seen where they have it at once: its plugin hears of that, and says a moment later
+/// where it is by then. Only where the plugin keeps it from there it is seen where that has it.
+struct Carried {
+    number: usize,
+    at: Place,
+    /// Where the plugin heard that it is.
+    told: Vec<Place>,
+    is_elsewhere: bool,
+}
+
 /// What a picture is moved by.
 pub(super) struct Hand {
     moves: Moves,
     room: Room,
+    /// The keyboard on the picture, and on each of its handles.
     focus: FocusHandle,
-    /// Where the picture is, and where the pointer was last while it holds that.
+    grips: Vec<FocusHandle>,
+    /// Where the picture is.
     bounds: Rc<Cell<Bounds<Pixels>>>,
-    held: Option<Point<Pixels>>,
+    held: Option<Held>,
+    carried: Option<Carried>,
+    /// Whether the plugin has yet to say how it is after what was moved last.
+    waits: bool,
 }
 
 impl Hand {
     pub(super) fn new(moves: Moves, room: Room, cx: &App) -> Self {
+        let grip = |_: &Handle| cx.focus_handle().tab_stop(true);
         Self {
+            grips: moves.handles.iter().map(grip).collect(),
             moves,
             room,
             focus: cx.focus_handle().tab_stop(true),
             bounds: Rc::default(),
             held: None,
+            carried: None,
+            waits: false,
         }
     }
 
     /// Has these `moves` for those before.
-    pub(super) fn take(&mut self, moves: &Moves) {
+    pub(super) fn take(&mut self, moves: &Moves, cx: &App) {
         self.moves.clone_from(moves);
-        if self.moves.drag.is_none() {
+        let count = moves.handles.len();
+        self.grips.resize_with(count, || cx.focus_handle().tab_stop(true));
+        let is_there = match self.held {
+            Some(Held::Picture(_)) => moves.drag.is_some(),
+            Some(Held::Handle(number, _)) => moves.carry.is_some() && number < count,
+            Some(Held::Pen(_)) => moves.draw.is_some(),
+            None => true,
+        };
+        if !is_there {
             self.held = None;
+        }
+        let Some(carried) = &mut self.carried else {
+            return;
+        };
+        match moves.handles.get(carried.number) {
+            Some(handle) => {
+                let is_near = |place: &Place| {
+                    let (across, down) = *place;
+                    (across - handle.across).hypot(down - handle.down) < SAME
+                };
+                carried.is_elsewhere = !carried.told.iter().any(is_near);
+            }
+            None => self.carried = None,
         }
     }
 
-    /// Whether what is in the picture can be moved.
-    pub(super) const fn can_move(&self) -> bool {
-        self.moves.drag.is_some() || self.moves.zoom.is_some()
+    /// Nothing runs any more that would say where something is: each handle is where the plugin has it, but for one that the
+    /// pointer still holds.
+    pub(super) fn rests(&mut self) {
+        self.waits = false;
+        if !matches!(self.held, Some(Held::Handle(..))) {
+            self.carried = None;
+        }
     }
 
-    /// The keyboard on the picture.
-    pub(super) const fn focus(&self) -> &FocusHandle {
-        &self.focus
+    /// Whether the handles can be moved.
+    fn has_handles(&self) -> bool {
+        self.moves.carry.is_some() && !self.moves.handles.is_empty()
+    }
+
+    /// Whether what is in the picture can be moved, or drawn.
+    pub(super) fn can_move(&self) -> bool {
+        self.moves.drag.is_some() || self.moves.zoom.is_some() || self.moves.draw.is_some() || self.has_handles()
+    }
+
+    /// The keyboard on the picture, or on the first of its handles, where one of them does something with it.
+    pub(super) fn keyboard(&self) -> Option<&FocusHandle> {
+        if self.moves.drag.is_some() || self.moves.zoom.is_some() {
+            Some(&self.focus)
+        } else if self.has_handles() {
+            self.grips.first()
+        } else {
+            None
+        }
     }
 
     /// What a key does, for who hears that there is a picture.
@@ -75,6 +169,49 @@ impl Hand {
             (None, Some(_)) => Some(t!("+ and − make it larger or smaller.")),
             (None, None) => None,
         }
+    }
+
+    /// Which place in the picture `position` is, and whether it is on that at all. Past its edge it is the nearest there.
+    fn place(&self, position: Point<Pixels>) -> Option<(Place, bool)> {
+        let bounds = self.bounds.get();
+        if bounds.size.width <= Pixels::ZERO || bounds.size.height <= Pixels::ZERO {
+            return None;
+        }
+        let from = position - bounds.origin;
+        let (across, down) = (from.x / bounds.size.width, from.y / bounds.size.height);
+        let place = (f64::from(across.clamp(0., 1.)), f64::from(down.clamp(0., 1.)));
+        Some((place, bounds.contains(&position)))
+    }
+
+    /// Where the handle of this `number` is seen.
+    fn place_of(&self, number: usize, handle: &Handle) -> Place {
+        match &self.carried {
+            Some(carried) if carried.number == number && !carried.is_elsewhere => carried.at,
+            _ => (handle.across, handle.down),
+        }
+    }
+
+    /// The handle that a press at `position` takes hold of, and how far from its middle that is. Where there is nothing else
+    /// to do with the picture it is the nearest one, which leaps to the pointer then.
+    fn grabs(&self, position: Point<Pixels>) -> Option<(usize, Option<Point<Pixels>>)> {
+        if !self.has_handles() {
+            return None;
+        }
+        let bounds = self.bounds.get();
+        let off = |(number, handle): (usize, &Handle)| {
+            let (across, down) = self.place_of(number, handle);
+            let across = bounds.size.width * nearest_f32(across);
+            let down = bounds.size.height * nearest_f32(down);
+            let off = position - (bounds.origin + point(across, down));
+            (number, off, f32::from(off.x).hypot(f32::from(off.y)))
+        };
+        let each = self.moves.handles.iter().enumerate().map(off);
+        let (number, off, far) = each.min_by(|one, other| one.2.total_cmp(&other.2))?;
+        if far <= REACH {
+            return Some((number, Some(off)));
+        }
+        let is_all = self.moves.drag.is_none() && self.moves.draw.is_none();
+        is_all.then_some((number, None))
     }
 }
 
@@ -101,53 +238,163 @@ fn moved_by(keystroke: &Keystroke) -> Option<By> {
 
 impl Shown {
     /// Tells that the person moved it, if there is a function for that. Whether there is.
-    fn moved(&self, by: By, cx: &mut Context<Self>) -> bool {
+    fn moved(&mut self, by: By, cx: &mut Context<Self>) -> bool {
         let moves = &self.hand.moves;
-        let function = match by {
+        let function = match &by {
             By::Drag(..) => &moves.drag,
             By::Zoom(_) => &moves.zoom,
+            By::Handle { .. } => &moves.carry,
+            By::Line { .. } => &moves.draw,
         };
         let Some(function) = function.clone() else {
             return false;
         };
+        self.hand.waits = true;
         cx.emit(Moved { function, by });
         true
     }
 
-    fn grab(&mut self, event: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if self.hand.moves.drag.is_some() {
-            self.hand.held = Some(event.position);
-            cx.notify();
+    /// What was moved is where the plugin has it now ([`Hand::rests`]).
+    pub(super) fn rests(&mut self, cx: &mut Context<Self>) {
+        self.hand.rests();
+        cx.notify();
+    }
+
+    /// The person moves the handle of this `number` to `at`.
+    fn carry(&mut self, number: usize, at: Place, cx: &mut Context<Self>) {
+        let before = self.hand.carried.take();
+        let before = before.filter(|carried| carried.number == number);
+        let mut carried = before.unwrap_or(Carried {
+            number,
+            at,
+            told: Vec::new(),
+            is_elsewhere: false,
+        });
+        if carried.told.len() >= LATELY {
+            carried.told.remove(0);
         }
+        carried.told.push(at);
+        carried.at = at;
+        self.hand.carried = Some(carried);
+        let by = By::Handle {
+            handle: number,
+            across: at.0,
+            down: at.1,
+        };
+        self.moved(by, cx);
+        cx.notify();
+    }
+
+    fn grab(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((place, _)) = self.hand.place(event.position) else {
+            return;
+        };
+        if let Some((number, off)) = self.hand.grabs(event.position) {
+            self.hand.held = Some(Held::Handle(number, off.unwrap_or_default()));
+            if self.hand.room != Room::Pane
+                && let Some(grip) = self.hand.grips.get(number)
+            {
+                window.focus(grip, cx);
+                // What the picture is on would have the keyboard next.
+                window.prevent_default();
+            }
+            if off.is_none() {
+                self.carry(number, place, cx);
+            }
+        } else if self.hand.moves.draw.is_some() {
+            self.hand.held = Some(Held::Pen(true));
+            self.draws(vec![place], (true, false), cx);
+        } else if self.hand.moves.drag.is_some() {
+            self.hand.held = Some(Held::Picture(event.position));
+        }
+        cx.notify();
+    }
+
+    /// The person draws a `line` on it, which begins or ends with that.
+    fn draws(&mut self, line: Vec<Place>, (begins, ends): (bool, bool), cx: &mut Context<Self>) {
+        self.moved(By::Line { line, begins, ends }, cx);
     }
 
     fn dragged(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
-        let Some(from) = self.hand.held else {
+        let Some(held) = self.hand.held else {
             return;
         };
         // A button let go outside the window never said so.
         if !event.dragging() {
             return self.let_go(cx);
         }
-        let room = self.hand.bounds.get().size;
-        let by = event.position - from;
-        if room.width > Pixels::ZERO && room.height > Pixels::ZERO && by != Point::default() {
-            self.hand.held = Some(event.position);
-            let part = |by: Pixels, of: Pixels| f64::from(by / of);
-            self.moved(By::Drag(part(by.x, room.width), part(by.y, room.height)), cx);
+        match held {
+            Held::Picture(from) => {
+                let room = self.hand.bounds.get().size;
+                let by = event.position - from;
+                if room.width > Pixels::ZERO && room.height > Pixels::ZERO && by != Point::default() {
+                    self.hand.held = Some(Held::Picture(event.position));
+                    let part = |by: Pixels, of: Pixels| f64::from(by / of);
+                    self.moved(By::Drag(part(by.x, room.width), part(by.y, room.height)), cx);
+                }
+            }
+            Held::Handle(number, off) => {
+                if let Some((place, _)) = self.hand.place(event.position - off) {
+                    self.carry(number, place, cx);
+                }
+            }
+            // A line that leaves the picture ends there, and another begins where the pointer comes back.
+            Held::Pen(was_on) => {
+                let Some((place, is_on)) = self.hand.place(event.position) else {
+                    return;
+                };
+                if was_on || is_on {
+                    self.draws(vec![place], (!was_on, !is_on), cx);
+                }
+                self.hand.held = Some(Held::Pen(is_on));
+            }
         }
     }
 
     fn let_go(&mut self, cx: &mut Context<Self>) {
-        if self.hand.held.take().is_some() {
-            cx.notify();
+        let Some(held) = self.hand.held.take() else {
+            return;
+        };
+        if held == Held::Pen(true) {
+            self.draws(Vec::new(), (false, true), cx);
         }
+        if !self.hand.waits {
+            self.hand.rests();
+        }
+        cx.notify();
     }
 
     fn key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         if moved_by(&event.keystroke).is_some_and(|by| self.moved(by, cx)) {
             cx.stop_propagation();
         }
+    }
+
+    /// A key with the keyboard on the handle of this `number`: an arrow moves it, and Space or Enter draws where it is.
+    fn key_on(&mut self, number: usize, event: &KeyDownEvent, cx: &mut Context<Self>) {
+        let modifiers = event.keystroke.modifiers;
+        if modifiers.control || modifiers.alt || modifiers.platform {
+            return;
+        }
+        let Some(handle) = self.hand.moves.handles.get(number) else {
+            return;
+        };
+        let (across, down) = self.hand.place_of(number, handle);
+        let step = handle.step * if modifiers.shift { STRIDE } else { 1. };
+        let (across, down) = match event.keystroke.key.as_str() {
+            "left" => (across - step, down),
+            "right" => (across + step, down),
+            "up" => (across, down - step),
+            "down" => (across, down + step),
+            "space" | "enter" if self.hand.moves.draw.is_some() => {
+                self.draws(vec![(across, down)], (true, true), cx);
+                cx.stop_propagation();
+                return;
+            }
+            _ => return,
+        };
+        self.carry(number, (across.clamp(0., 1.), down.clamp(0., 1.)), cx);
+        cx.stop_propagation();
     }
 
     /// Has the keyboard on the block `around` the picture move that, if it can be moved.
@@ -174,19 +421,68 @@ impl Shown {
             return drawn;
         }
         let follows = track::follows(hand.bounds.clone(), hand.held.is_some(), Self::dragged, cx);
+        let grip = |(number, handle)| self.grip(number, handle, window, cx);
+        let grips: Vec<AnyElement> = hand.moves.handles.iter().enumerate().map(grip).collect();
         drawn
             .on_mouse_down(MouseButton::Left, cx.listener(Self::grab))
             .on_mouse_up(MouseButton::Left, cx.listener(|shown, _, _, cx| shown.let_go(cx)))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|shown, _, _, cx| shown.let_go(cx)))
             .map(|drawn| match (&hand.moves.drag, hand.held) {
+                _ if hand.moves.draw.is_some() => drawn.cursor(CursorStyle::Crosshair),
                 (Some(_), Some(_)) => drawn.cursor_grabbing(),
                 (Some(_), None) => drawn.cursor_grab(),
+                (None, _) if hand.has_handles() => drawn.cursor_pointer(),
                 (None, _) => drawn,
             })
             .relative()
             .child(follows)
             .children(hand.moves.zoom.is_some().then(|| zooms(cx)))
             .children(focus_ring(&hand.focus, window, cx))
+            .children(grips)
+    }
+
+    /// The handle of this `number`, on the picture it is on.
+    fn grip(&self, number: usize, handle: &Handle, window: &Window, cx: &Context<Self>) -> AnyElement {
+        let hand = &self.hand;
+        let (across, down) = hand.place_of(number, handle);
+        let is_held = matches!(hand.held, Some(Held::Handle(held, _)) if held == number);
+        let large = if is_held { HELD_GRIP } else { GRIP };
+        let percent = |part: f64| format_decimal(part * 100., 0);
+        let place = t!(
+            "{x}% from the left, {y}% from the top",
+            x = percent(across),
+            y = percent(down)
+        );
+        let label = SharedString::from(handle.label.clone());
+        let tip = label.clone();
+        let t = theme::tokens(cx);
+        let focus = hand.grips.get(number);
+        let has_keyboard = focus.is_some_and(|focus| focus.is_focused(window)) && window.last_input_was_keyboard();
+        div()
+            .id(("plugin-picture-handle", number))
+            .role(Role::Slider)
+            .aria_label(label)
+            .aria_value(place)
+            .aria_description(t!("The arrow keys move it."))
+            .test_support()
+            .absolute()
+            .left(relative(nearest_f32(across)))
+            .top(relative(nearest_f32(down)))
+            .ml(-large / 2.)
+            .mt(-large / 2.)
+            .size(large)
+            .rounded_full()
+            // White within a shadow, which is seen on every picture.
+            .border_2()
+            .border_color(if has_keyboard { t.ring } else { white() })
+            .bg(handle.color.map_or(t.primary, theme::of_color))
+            .shadow_md()
+            .when_some(focus, InteractiveElement::track_focus)
+            .on_key_down(cx.listener(move |shown, event, _, cx| shown.key_on(number, event, cx)))
+            .when(!is_held, |grip| {
+                grip.tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
+            })
+            .into_any_element()
     }
 }
 

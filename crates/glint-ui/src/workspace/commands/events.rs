@@ -100,7 +100,12 @@ impl Workspace {
     }
 
     /// What the explorer asks of the window: another window, or a yes to opening many files.
-    pub(in crate::workspace) fn on_request(request: explorer::Request, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::workspace) fn on_request(
+        &mut self,
+        request: explorer::Request,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         match request {
             // Another Glint.exe in secondary mode on the folder, centred (`open_window`); the tab strip asks for
             // one at a drop point itself. A failure says so in this window.
@@ -108,6 +113,7 @@ impl Workspace {
             explorer::Request::OpenMany { files } => Self::open_many(files, window, cx),
             // The strip of a window that answers another program's dialog hears these itself.
             explorer::Request::Choose { .. } | explorer::Request::EveryKind => {}
+            explorer::Request::PageBeside(page) => self.open_page(page, window, cx),
         }
     }
 

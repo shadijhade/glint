@@ -1,2 +1,4 @@
 * text=auto
 *.rs diff=rust
+# What a plugin begins with is written from here as it is, and packages are alike wherever they are made.
+crates/glint-core/plugin-sdk/** text=auto eol=lf

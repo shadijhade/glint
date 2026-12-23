@@ -191,6 +191,11 @@ impl Pictures {
     }
 }
 
+/// What only a window draws has no pixels here.
+fn for_the_window() -> Failure {
+    Failure::Broken("what `looks` draws can only be shown on a page".into())
+}
+
 /// How large `picture` is, and how many pages there are where it comes from.
 ///
 /// # Errors
@@ -204,6 +209,7 @@ pub(super) fn size(files: &Files, picture: &Picture, wanted: Wanted) -> Result<(
         }
         Source::File(bytes) => Opened::of_bytes(bytes.get())?,
         Source::Pixels { size, .. } => return Ok((picture.size(*size), 1)),
+        Source::Look(_) | Source::Sign(_) => return Err(for_the_window()),
     };
     Ok((picture.size(opened.own.size), opened.pages))
 }
@@ -329,6 +335,7 @@ impl<'a> Making<'a> {
                 let Size { width, height } = *size;
                 (Opened::made(Pixels { width, height, bgra }), None)
             }
+            Source::Look(_) | Source::Sign(_) => return Err(for_the_window()),
             Source::Item(seen) => {
                 let files = self.files.ok_or_else(|| Failure::Refused(seen.path.clone()))?;
                 let (path, file, _) = files.contents(&seen.path)?;

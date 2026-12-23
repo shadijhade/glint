@@ -8,7 +8,6 @@ use crate::components::mosaic::{MosaicEvent, TileIsland, TileZone, mosaic, shuts
 use crate::components::preview::PreviewPane;
 use crate::components::shown::{Shown, shown_in};
 use crate::components::slim;
-use crate::components::studio::Studio;
 use crate::components::tab_strip::TabStrip;
 use crate::components::{frequent_folders, preview, wallpaper};
 use crate::kit::joined::{JoinedTabs, part_fill};
@@ -499,7 +498,7 @@ impl Workspace {
 
     /// How wide the room is that the files and the preview pane beside them share, and how much of it the pane has.
     pub(super) fn preview_room(&self, window: &Window, cx: &App) -> (f32, f32) {
-        let taken = self.rail_room() + self.studio_width(window);
+        let taken = self.rail_room() + self.docked_width(window);
         let container = f32::from((window.viewport_size().width - taken).max(px(0.)));
         let rem = f32::from(theme::rem_size(cx));
         let width = preview::pane_width(state::settings(cx).preview_width, container, rem, false);
@@ -628,10 +627,10 @@ impl Workspace {
                 .child(rail)
                 .into_any_element();
         }
-        // Its color is painted at the window's edge, where the Studio is while it stands at that side.
+        // Its color is painted at the window's edge, where the panel is that stands at that side.
         let aside = sheet.rail_right != crate::i18n::is_rtl()
-            && self.studio.is_some()
-            && !Studio::lies_over(window)
+            && self.docked.is_some()
+            && !self.docked_lies_over(window)
             && Self::rail_stands_apart(cx);
         region::on(Region::Rail, || {
             let t = theme::tokens(cx);

@@ -9,11 +9,11 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 /// The person pressed this part.
-pub(super) struct Pointed(pub(super) Part);
+pub(crate) struct Pointed(pub(crate) Part);
 
 /// What is under the pointer while a part is being chosen.
 #[derive(Default)]
-pub(super) struct Pointing {
+pub(crate) struct Pointing {
     under: Option<(Part, Bounds<Pixels>)>,
     /// Where this begins in the window, which the parts are measured in.
     from: Rc<Cell<Point<Pixels>>>,

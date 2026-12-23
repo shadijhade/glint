@@ -1,8 +1,11 @@
 //! The desktop: its wallpaper, and whether what is inside windows animates.
 
 use crate::error::{CallError, Named};
+use crate::registry;
 use crate::text::wide;
-use std::path::Path;
+use std::ffi::OsString;
+use std::os::windows::ffi::OsStringExt as _;
+use std::path::{Path, PathBuf};
 use windows::Win32::UI::WindowsAndMessaging::{
     SPI_GETCLIENTAREAANIMATION, SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE,
     SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
@@ -27,6 +30,16 @@ pub fn set_wallpaper(path: &Path) -> Result<(), CallError> {
         )
     }
     .named("SystemParametersInfoW")
+}
+
+/// The picture that is the desktop wallpaper, if there is one.
+#[must_use]
+pub fn wallpaper() -> Option<PathBuf> {
+    let value = registry::get(r"Control Panel\Desktop", "WallPaper")?;
+    let (units, _) = value.data.as_chunks::<2>();
+    let units = units.iter().map(|&unit| u16::from_le_bytes(unit));
+    let path: Vec<u16> = units.take_while(|&unit| unit != 0).collect();
+    (!path.is_empty()).then(|| OsString::from_wide(&path).into())
 }
 
 /// Whether Windows' "Animation effects" setting is on, which asks programs to animate what is inside their windows.

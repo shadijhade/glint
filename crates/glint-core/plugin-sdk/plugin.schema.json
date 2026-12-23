@@ -74,7 +74,7 @@
       "minItems": 1,
       "maxItems": 3,
       "uniqueItems": true,
-      "items": { "enum": ["pictures", "documents", "media", "developer", "places", "order"] }
+      "items": { "enum": ["pictures", "documents", "media", "developer", "places", "order", "looks"] }
     },
     "main": {
       "type": "string",
@@ -171,6 +171,7 @@
         "properties": {
           "label": { "$ref": "#/$defs/label", "description": "What it is called in the sidebar." },
           "icon": { "$ref": "#/$defs/icon" },
+          "beside": { "$ref": "#/$defs/beside" },
           "call": { "$ref": "#/$defs/call", "description": "The function in the code that makes its page: one of `places`." }
         }
       }
@@ -196,6 +197,10 @@
       "type": "string",
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
       "description": "The name of a sign at https://lucide.dev/icons, such as \"file-stack\"."
+    },
+    "beside": {
+      "type": "boolean",
+      "description": "Whether its page is shown beside the files, which stay in sight and can be used."
     },
     "command": {
       "type": "object",
@@ -228,7 +233,8 @@
         },
         "atLeast": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "How many items it needs. It is 1 without this." },
         "atMost": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "How many items it is for at most. Without this, it is for any number." },
-        "icon": { "$ref": "#/$defs/icon" }
+        "icon": { "$ref": "#/$defs/icon" },
+        "beside": { "$ref": "#/$defs/beside" }
       }
     },
     "why": {
@@ -312,6 +318,15 @@
               "description": "Programs of the PC that the plugin starts, by their names. Nothing holds a program back, so Glint asks again each time the plugin changes.",
               "items": { "type": "string", "pattern": "^[A-Za-z0-9_+][A-Za-z0-9._+-]*$", "maxLength": 64 }
             },
+            "why": { "$ref": "#/$defs/why" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["looks", "why"],
+          "properties": {
+            "looks": { "const": true, "description": "Change what Glint looks like, and keep themes." },
             "why": { "$ref": "#/$defs/why" }
           }
         }

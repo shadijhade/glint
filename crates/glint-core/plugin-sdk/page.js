@@ -4,6 +4,7 @@
 
 import { Buffer } from "node:buffer";
 import { Item } from "./files.js";
+import { Drawn } from "./looks.js";
 import { apart } from "./now.js";
 import { pictureOf } from "./picture.js";
 
@@ -20,6 +21,8 @@ const MOST_BESIDE = 3;
 const MOST_BARS = 1_000;
 const MOST_FIELDS = 100;
 const MOST_CHOICES = 1_000;
+const MOST_TABS = 12;
+const MOST_HANDLES = 50;
 
 /** What a block can be, by the key that says so. */
 const KINDS = [
@@ -35,6 +38,10 @@ const KINDS = [
     "progress",
     "columns",
     "buttons",
+    "tabs",
+    "rows",
+    "section",
+    "changed",
 ];
 
 /** What a cell can have in it, by the key that says so. */
@@ -57,6 +64,7 @@ export const ui = {
     compare: (before, after, alt) => ({ compare: [before, after], alt }),
     progress: (...far) => ({ progress: howFar(...far) }),
     columns: (...columns) => ({ columns }),
+    tabs: (open, each, change) => ({ tabs: { open, each, change } }),
     button(label, press, { main, danger, ...more } = {}) {
         return { button: { label, press, kind: danger ? "danger" : main ? "main" : undefined, ...more } };
     },
@@ -66,6 +74,7 @@ export const ui = {
     slider: (label, value, more) => field("slider", label, value, { min: 0, max: 100, ...more }),
     choice: (label, value, of, more) => field("choice", label, value, { of, ...more }),
     switch: (label, value, more) => field("switch", label, value, more),
+    color: (label, value, more) => field("color", label, value, more),
 };
 
 /** What Glint presses when the person has filled in or ticked something: then all fields and lists are looked at. */
@@ -257,9 +266,25 @@ export class Shown {
             }
             case "buttons":
                 return { id, buttons: what.map((button) => this.#button(button)) };
+            case "tabs":
+                return { id, tabs: this.#tabs(what, id) };
+            case "rows":
+                checkCount(what.length, MOST_FIELDS, "options one after another");
+                return { id, rows: what };
+            case "changed":
+                return { id, changed: this.#function(id, what, what) };
             default:
                 return { ...block, id };
         }
+    }
+
+    #tabs({ open, each, change }, id) {
+        checkCount(each.length, MOST_TABS, "tabs");
+        const at = each.findIndex(({ value }) => value === open);
+        if (at < 0) throw new RangeError(`No tab has the value ${JSON.stringify(open)}, which is to be open`);
+        const chosen = (filled, { row }) => change(each[row].value, filled);
+        const written = each.map(({ label, icon }) => ({ label, icon }));
+        return { open: at, each: written, change: this.#function(`tab ${id}`, change, chosen) };
     }
 
     #table({ columns, rows, total, group, ...more }, id) {
@@ -337,16 +362,23 @@ export class Shown {
     }
 
     /** What is called when the person moves what is in a picture. */
-    #moves({ drag, zoom }, id) {
+    #moves({ drag, zoom, handles, move, draw }, id) {
+        checkCount(handles?.length, MOST_HANDLES, "handles on a picture");
         const dragged = (filled, { by: [across, down] }) => drag(across, down, filled);
         const zoomed = (filled, { by }) => zoom(by, filled);
+        const moved = (filled, { by: { handle, across, down } }) => move(handle, across, down, filled);
+        const drawn = (filled, { by: { line, begins, ends } }) => draw(line, { ...filled, begins, ends });
         return {
             drag: drag && this.#function(`drag ${id}`, drag, dragged),
             zoom: zoom && this.#function(`zoom ${id}`, zoom, zoomed),
+            handles: handles?.map(({ across, down, label, color, step }) => ({ across, down, label, color, step })),
+            move: move && this.#function(`move ${id}`, move, moved),
+            draw: draw && this.#function(`draw ${id}`, draw, drawn),
         };
     }
 
     #picture(picture) {
+        if (picture instanceof Drawn) return picture.written();
         return pictureOf(picture).written((data) => {
             // Copied, as the plugin can go on to draw in the same memory while this is on its way.
             const bytes = new Uint8Array(data);
@@ -409,9 +441,18 @@ function saysOf(kind, value) {
             return value;
         case "switch":
             return Boolean(value);
+        case "color":
+            return colorOf(value);
         default:
             return String(value ?? "");
     }
+}
+
+/** The color that is `written` as Glint tells it: "#1d4ed8". */
+function colorOf(written) {
+    const [, digits] = /^#?([\da-f]{3}|[\da-f]{6})$/i.exec(written) ?? [];
+    if (!digits) throw new TypeError(`A color is written like "#1d4ed8", and not ${JSON.stringify(written)}`);
+    return `#${digits.length === 3 ? digits.replace(/./g, "$&$&") : digits}`.toLowerCase();
 }
 
 /** What the `rows` of a table are under, by the numbers of the first ones: a head for each `group` that begins. */

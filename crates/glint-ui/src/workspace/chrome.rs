@@ -1,6 +1,7 @@
 //! The window's own parts: the bar, the rail, the sheet and its panes, and how the window draws.
 
 mod behind;
+mod docked;
 mod escape;
 mod gallery;
 mod handlers;
@@ -8,12 +9,11 @@ mod layout;
 mod sheet;
 mod slim;
 mod staging;
-mod studio;
 
 pub(super) use behind::Light;
+pub(super) use docked::{Docked, Wide};
 pub(super) use gallery::Open as Gallery;
 pub(super) use slim::SlimRail;
-pub(super) use studio::Open as Studio;
 
 use super::{
     ADDRESS_FIRST, BAR_START_LEAST, MARK_MENU_GAP, MARK_MENU_UNPLACED, MARK_SIZE, TITLE_BAR_ENDS, TITLE_BAR_HEIGHT,
@@ -297,7 +297,7 @@ impl Render for Workspace {
             .child({
                 let behind = window.has_active_dialog(cx);
                 let body = self.body(window, cx).into_any_element();
-                let body = self.with_studio(body, window, cx);
+                let body = self.with_docked(body, window, cx);
                 div().flex_1().min_h_0().child(body).with_spring(
                     "workspace-depth",
                     SpringAnimation::new(theme::motion::DEPTH_SPRING)
@@ -323,10 +323,10 @@ impl Render for Workspace {
             // What is stuck over everything, and last, what the window is seen through.
             .children(
                 crate::art::stickers(theme::stickers(cx), StickOn::Top, Corners::default(), cx)
-                    .map(|stuck| self.beside_studio(stuck, window).bottom(self.trial_high(cx))),
+                    .map(|stuck| self.beside_docked(stuck, window).bottom(self.trial_high(cx))),
             )
             .children(crate::art::film(theme::film(cx), Corners::default(), cx))
-            .children(self.studio_overlay(window, cx))
+            .children(self.docked_overlay(window, cx))
             .children(self.trial_bar(cx))
             .into_any_element()
     }

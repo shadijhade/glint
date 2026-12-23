@@ -30,6 +30,7 @@ pub mod check;
 mod command;
 pub mod form;
 mod hooks;
+pub mod look;
 pub mod make;
 pub mod market;
 mod of;
@@ -113,17 +114,20 @@ pub enum Category {
     Places,
     /// Keeping files in order.
     Order,
+    /// What Glint looks like.
+    Looks,
 }
 
 impl Category {
     /// All of them, in the order they are listed.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Pictures,
         Self::Documents,
         Self::Media,
         Self::Developer,
         Self::Places,
         Self::Order,
+        Self::Looks,
     ];
 
     /// As a manifest has it.
@@ -136,6 +140,7 @@ impl Category {
             Self::Developer => "developer",
             Self::Places => "places",
             Self::Order => "order",
+            Self::Looks => "looks",
         }
     }
 
@@ -148,6 +153,7 @@ impl Category {
             Self::Media => english!("Video and audio"),
             Self::Developer => english!("Development"),
             Self::Places => english!("Places and devices"),
+            Self::Looks => english!("Appearance"),
             Self::Order => english!("Tidying up"),
         }
     }

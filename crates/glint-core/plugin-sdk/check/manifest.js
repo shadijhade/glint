@@ -5,7 +5,7 @@
 
 import { hiddenIn, inOneLine, linesOf, readJson } from "./text.js";
 
-export const CATEGORIES = ["pictures", "documents", "media", "developer", "places", "order"];
+export const CATEGORIES = ["pictures", "documents", "media", "developer", "places", "order", "looks"];
 
 /** The languages of Glint. */
 export const LANGUAGES = ["ar", "de", "en", "es", "he", "pl", "pt", "pt-BR", "ru", "tr", "zh-CN"];
@@ -60,6 +60,7 @@ export const RIGHTS = {
     plan: { words: [true] },
     reach: { words: ["added", "nearby"], isName: isHost, names: "hosts, such as api.github.com" },
     run: { words: [], isName: isProgram, names: "names of programs, such as git" },
+    looks: { words: [true] },
 };
 
 const KEYS = new Set([
@@ -79,12 +80,12 @@ const KEYS = new Set([
 
 /** What there can be in each of those that a plugin adds. */
 export const PART_KEYS = {
-    commands: ["label", "call", "types", "scope", "kinds", "within", "atLeast", "atMost", "icon", "run"],
+    commands: ["label", "call", "types", "scope", "kinds", "within", "atLeast", "atMost", "icon", "beside", "run"],
     previews: ["label", "call", "types"],
     columns: ["label", "call", "types", "kind"],
     marks: ["call"],
     search: ["label", "call", "keyword"],
-    places: ["label", "call", "icon"],
+    places: ["label", "call", "icon", "beside"],
 };
 
 /** What each of them has to say with its label. */
@@ -347,7 +348,7 @@ class Reader {
 
     /** Something that the plugin adds to Glint: one of those under `key`. */
     part(key, part, where) {
-        const { label, call, types, scope, kinds, icon, kind, keyword } = part;
+        const { label, call, types, scope, kinds, icon, kind, keyword, beside } = part;
         if (key === "commands" && "run" in part) {
             this.fault(
                 `\`${where}\` starts a program with \`run\`. A plugin of the marketplace does its work in its code, and ` +
@@ -397,6 +398,9 @@ class Reader {
         this.place(part, where);
         if (icon !== undefined && !(isText(icon) && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(icon))) {
             this.fault(`\`${where}.icon\` is the name of a sign at https://lucide.dev/icons, and not ${quoted(icon)}`);
+        }
+        if (beside !== undefined && typeof beside !== "boolean") {
+            this.fault(`\`${where}.beside\` is true for a page beside the files, and not ${quoted(beside)}`);
         }
     }
 
@@ -470,6 +474,6 @@ export function grantsOf(entry) {
     const key = Object.keys(RIGHTS).find((key) => key in entry);
     if (key === undefined) return [];
     const value = entry[key];
-    if (key === "plan") return value === true ? ["plan"] : [];
+    if (RIGHTS[key].words.includes(true)) return value === true ? [key] : [];
     return [value].flat().map((name) => `${key}:${isText(name) ? name.replaceAll("\\", "/") : name}`);
 }

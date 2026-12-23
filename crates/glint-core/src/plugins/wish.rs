@@ -1,5 +1,7 @@
-//! What a plugin's code wants that only the person can give: the window asks them for it.
+//! What a plugin's code wants that only the window can give: something to ask the person, or that it has to do with its
+//! own look.
 
+use glint_model::plugins::look::{LookAnswer, LookAsk};
 use std::path::PathBuf;
 use tokio::sync::oneshot;
 
@@ -74,7 +76,16 @@ pub enum Deed {
     Copy(PathBuf),
 }
 
-/// Whoever waits for the person's answer.
+/// Something that a plugin's code asks of the look. Without an answer, that is over for it.
+#[derive(Debug)]
+pub struct AskedLook {
+    /// What it is.
+    pub ask: LookAsk,
+    /// What there is to say to it, or why it can't be done, in words for the person.
+    pub answer: Reply<Result<LookAnswer, String>>,
+}
+
+/// Whoever waits for an answer.
 #[derive(Debug)]
 pub struct Reply<T>(oneshot::Sender<T>);
 
@@ -85,7 +96,7 @@ impl<T> Reply<T> {
         (Self(sends), async move { answer.await.ok() })
     }
 
-    /// This is what the person says.
+    /// This is the answer.
     pub fn give(self, answer: T) {
         // Nobody may wait for it any more.
         let _ = self.0.send(answer);

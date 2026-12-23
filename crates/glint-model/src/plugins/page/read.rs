@@ -1,9 +1,13 @@
 //! Reads a page from the JSON of a plugin, and says where it isn't one.
 
 use super::super::form::{Field, MOST_FIELDS};
+use super::super::look::Options;
 use super::super::picture::{self, Picture};
 use super::super::value::{Kind, Value};
-use super::{Bar, Block, Column, Does, MOST_ROWS, MOST_TILES, Moves, Page, Pick, Progress, Table, Tile, Tiles, What};
+use super::{
+    Bar, Block, Column, Does, MOST_ROWS, MOST_TILES, Moves, Page, Pick, Progress, Table, Tabs, Tile, TileSize, Tiles,
+    What,
+};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value as Json};
@@ -25,6 +29,12 @@ const MOST_BESIDE: usize = 3;
 
 /// The most bars of a block.
 const MOST_BARS: usize = 1_000;
+
+/// The most sides of a page.
+const MOST_TABS: usize = 12;
+
+/// The most handles on a picture.
+const MOST_HANDLES: usize = 50;
 
 /// What isn't as a page has it, for who wrote the plugin: where, as they would write it, and what.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -180,6 +190,8 @@ struct WrittenTiles {
     #[serde(flatten)]
     does: Does,
     order: Option<String>,
+    #[serde(default)]
+    size: TileSize,
 }
 
 /// One of them.
@@ -265,8 +277,9 @@ impl Reading {
             return Ok(What::Form(at.each(form, MOST_FIELDS, |json, at| self.field(json, at))?));
         }
         if let Some((written, at)) = take("picture") {
-            let WrittenPicture { picture, alt, moves } = at.read(written)?;
-            return Ok(What::Picture(self.picture(picture, &at)?, alt, moves));
+            let written: WrittenPicture = at.read(written)?;
+            let moves = moves(written.moves, &at)?;
+            return Ok(What::Picture(self.picture(written.picture, &at)?, written.alt, moves));
         }
         if let Some((both, at)) = take("compare") {
             let alt = take("alt").map(|(alt, at)| at.read(alt)).transpose()?;
@@ -298,8 +311,8 @@ impl Reading {
             self.is_beside = false;
             return Ok(What::Columns(columns));
         }
-        if let Some((buttons, at)) = take("buttons") {
-            return Ok(What::Buttons(at.read(buttons)?));
+        if let Some(what) = alone(&mut take)? {
+            return Ok(what);
         }
         // The last, as it stands beside what only a later version knows, and says the same in words.
         let Some((text, at)) = take("text") else {
@@ -347,6 +360,7 @@ impl Reading {
             each,
             total: written.total,
             order: written.order,
+            size: written.size,
         })
     }
 
@@ -358,6 +372,56 @@ impl Reading {
     fn picture(&self, written: picture::Written, at: &At) -> Result<Picture, Wrong> {
         written.read(&self.bytes).map_err(|what| at.wrong(what))
     }
+}
+
+/// The block whose key `take` finds, of those that have neither text nor pictures and no other block in them.
+///
+/// # Errors
+///
+/// The first thing that is wrong in it.
+fn alone(take: &mut impl FnMut(&str) -> Option<(Json, At)>) -> Result<Option<What>, Wrong> {
+    if let Some((buttons, at)) = take("buttons") {
+        return Ok(Some(What::Buttons(at.read(buttons)?)));
+    }
+    if let Some((written, at)) = take("tabs") {
+        let tabs: Tabs = at.read(written)?;
+        let count = tabs.each.len();
+        if count > MOST_TABS || tabs.open >= count {
+            let what = format_args!("number {} of {count} is open: there can be {MOST_TABS}", tabs.open);
+            return Err(at.wrong(what));
+        }
+        return Ok(Some(What::Tabs(tabs)));
+    }
+    if let Some((rows, at)) = take("rows") {
+        let rows = at.each(rows, MOST_FIELDS, |json, at| at.read(json))?;
+        return Ok(Some(What::Look(Options::Rows(rows))));
+    }
+    if let Some((section, at)) = take("section") {
+        return Ok(Some(What::Look(Options::Section(at.read(section)?))));
+    }
+    if let Some((function, at)) = take("changed") {
+        return Ok(Some(What::Changed(at.read(function)?)));
+    }
+    Ok(None)
+}
+
+/// How what is in a picture can be moved, as `written`, with its handles on it.
+///
+/// # Errors
+///
+/// When there are too many of those.
+fn moves(mut written: Moves, at: &At) -> Result<Moves, Wrong> {
+    let count = written.handles.len();
+    if count > MOST_HANDLES {
+        let what = format_args!("{count} of them: there can be {MOST_HANDLES}");
+        return Err(at.key("handles").wrong(what));
+    }
+    for handle in &mut written.handles {
+        handle.across = handle.across.clamp(0.0, 1.0);
+        handle.down = handle.down.clamp(0.0, 1.0);
+        handle.step = handle.step.clamp(0.0, 1.0);
+    }
+    Ok(written)
 }
 
 /// The fact that `json` is: a pair of its name and what it is.

@@ -1,4 +1,5 @@
 use super::super::form::{Choice, Input};
+use super::super::look::{Options, Shows};
 use super::super::picture::{Size, Source, Step};
 use super::read::{MOST_BLOCKS, MOST_COLUMNS, MOST_TEXT};
 use super::*;
@@ -63,6 +64,16 @@ fn in_words(what: &What) -> String {
             table.does,
             table.groups
         ),
+        What::Tiles(tiles) if tiles.size == TileSize::Small => {
+            let signs = tiles
+                .each
+                .iter()
+                .map(|tile| match &tile.picture.as_ref().unwrap().from {
+                    Source::Sign(sign) => sign.motif.text(),
+                    other => panic!("{other:?}"),
+                });
+            format!("small {:?}", signs.collect::<Vec<_>>())
+        }
         What::Tiles(tiles) => {
             let each = tiles.each.iter().map(|tile| (&*tile.title, &*tile.detail));
             let pages = tiles.each.iter().map(|tile| {
@@ -87,13 +98,29 @@ fn in_words(what: &What) -> String {
         }
         What::Bars(bars) => format!("{bars:?}"),
         What::Form(fields) => format!("{} fields", fields.len()),
-        What::Picture(picture, alt, moves) => format!("{:?} {alt:?} {moves:?}", picture.from),
+        What::Picture(picture, alt, moves) => {
+            let handles = moves
+                .handles
+                .iter()
+                .map(|handle| (&*handle.label, handle.across, handle.down));
+            let handles: Vec<_> = handles.collect();
+            let calls = [&moves.drag, &moves.zoom, &moves.carry, &moves.draw];
+            let calls: Vec<_> = calls.into_iter().flatten().collect();
+            let from = match &picture.from {
+                Source::Look(look) => format!("{} {:?} {:?}", look.theme.name, look.is_dark, look.shows),
+                other => format!("{other:?}"),
+            };
+            format!("{from} {alt:?} {calls:?} {handles:?}")
+        }
         What::Compare(both, alt) => {
             format!("{} and {} steps, {alt:?}", both[0].steps.len(), both[1].steps.len())
         }
         What::Progress(progress) => format!("{} of {:?}: {:?}", progress.done, progress.of, progress.text),
         What::Columns(columns) => format!("{} columns", columns.len()),
         What::Buttons(buttons) => format!("{} buttons", buttons.len()),
+        What::Tabs(tabs) => format!("{tabs:?}"),
+        What::Look(options) => format!("{options:?}"),
+        What::Changed(function) => format!("then {function}"),
         What::Later => "later".to_owned(),
     }
 }
@@ -134,32 +161,153 @@ fn the_blocks_that_the_module_glint_makes_are_read_as_they_were_meant() {
         ("form", "6 fields"),
         (
             "picture",
-            r#"Pixels { bytes: Bytes(0..8), size: Size { width: 2, height: 1 } } "Two pixels" Moves { drag: None, zoom: None }"#,
+            r#"Pixels { bytes: Bytes(0..8), size: Size { width: 2, height: 1 } } "Two pixels" [] []"#,
         ),
-        (
-            "map",
-            r#"File(Bytes(8..14)) "" Moves { drag: Some("drag map"), zoom: Some("zoom map") }"#,
-        ),
+        ("map", r#"File(Bytes(8..14)) "" ["drag map", "zoom map"] []"#),
         ("compare", r#"0 and 2 steps, "A cat""#),
         ("progress", r#"1 of Some(3.0): Some("a.txt")"#),
         ("columns", "2 columns"),
         ("text 2", "Left"),
         ("text 3", "Right"),
         ("note 2", "Warn Mind this"),
-        ("buttons", "3 buttons"),
+        (
+            "tabs",
+            r#"Tabs { open: 1, each: [Tab { label: "Colors", icon: Some("palette") }, Tab { label: "Text", icon: None }], change: "tab tabs" }"#,
+        ),
+        ("form 2", "1 fields"),
+        (
+            "wheel",
+            r#"Dusk Some(true) Tiles "Dusk" ["move wheel", "draw wheel"] [("Accent", 0.5, 0.25)]"#,
+        ),
+        ("signs", r#"small ["art:lighthouse"]"#),
+        ("rows", r#"Rows(["glow", "radius"])"#),
+        ("section", r#"Section("weather")"#),
+        ("changed", "then changed"),
+        ("buttons", "4 buttons"),
     ];
     assert_eq!(shown, expected.map(|(id, what)| (id, what.to_owned())));
-    // Two of tiles, two alone and two to compare.
-    assert_eq!(page.pictures().count(), 6);
+    // Two of tiles, two alone, two to compare, and a look and a sign that Glint draws.
+    assert_eq!(page.pictures().count(), 8);
 }
 
 #[test]
 fn what_is_done_with_a_picture_meanwhile_counts_together() {
-    assert_eq!(By::Drag(0.5, 0.25).and(By::Drag(-0.25, 0.5)), By::Drag(0.25, 0.75));
-    assert_eq!(By::Zoom(2.0).and(By::Zoom(0.5)), By::Zoom(1.0));
-    assert_eq!(By::Drag(0.5, 0.25).and(By::Zoom(2.0)), By::Zoom(2.0));
-    let written = [By::Drag(0.5, -0.25), By::Zoom(1.5)].map(|by| serde_json::to_value(by).unwrap());
-    assert_eq!(written, [json!([0.5, -0.25]), json!(1.5)]);
+    let both = |mut first: By, more: &By| first.takes(more).then_some(first);
+    let handle = |handle, across| By::Handle {
+        handle,
+        across,
+        down: 0.5,
+    };
+    let line = |places: &[f64], begins, ends| By::Line {
+        line: places.iter().map(|across| (*across, 0.5)).collect(),
+        begins,
+        ends,
+    };
+    let dragged = both(By::Drag(0.5, 0.25), &By::Drag(-0.25, 0.5));
+    assert_eq!(dragged, Some(By::Drag(0.25, 0.75)));
+    assert_eq!(both(By::Zoom(2.0), &By::Zoom(0.5)), Some(By::Zoom(1.0)));
+    assert_eq!(both(By::Drag(0.5, 0.25), &By::Zoom(2.0)), None);
+    // A handle is where it was last, and another one is another.
+    assert_eq!(both(handle(1, 0.25), &handle(1, 0.75)), Some(handle(1, 0.75)));
+    assert_eq!(both(handle(1, 0.25), &handle(2, 0.75)), None);
+    // A line goes on until it ends.
+    let goes_on = both(line(&[0.25], true, false), &line(&[0.5, 0.75], false, true));
+    assert_eq!(goes_on, Some(line(&[0.25, 0.5, 0.75], true, true)));
+    assert_eq!(both(line(&[0.25], true, true), &line(&[0.5], true, false)), None);
+    let written = [
+        By::Drag(0.5, -0.25),
+        By::Zoom(1.5),
+        handle(1, 0.25),
+        line(&[0.25], true, false),
+    ];
+    assert_eq!(
+        written.map(|by| serde_json::to_value(by).unwrap()),
+        [
+            json!([0.5, -0.25]),
+            json!(1.5),
+            json!({"handle": 1, "across": 0.25, "down": 0.5}),
+            json!({"line": [[0.25, 0.5]], "begins": true, "ends": false})
+        ]
+    );
+}
+
+#[test]
+fn the_sides_of_a_page_are_there() {
+    let tabs = |open: usize| {
+        let each = json!([{"label": "Colors", "icon": "palette"}, {"label": "Text"}]);
+        json!({"tabs": {"open": open, "each": each, "change": "tab"}})
+    };
+    let tab = |label: &str, icon: Option<&str>| Tab {
+        label: label.into(),
+        icon: icon.map(str::to_owned),
+    };
+    let expected = Tabs {
+        open: 1,
+        each: vec![tab("Colors", Some("palette")), tab("Text", None)],
+        change: "tab".into(),
+    };
+    assert_eq!(block(tabs(1)), What::Tabs(expected));
+    assert_eq!(wrong(tabs(2)), "blocks[0].tabs: number 2 of 2 is open: there can be 12");
+}
+
+#[test]
+fn a_page_has_options_and_windows_of_the_look() {
+    let rows = Options::Rows(vec!["glow".into(), "radius".into()]);
+    assert_eq!(block(json!({"rows": ["glow", "radius"]})), What::Look(rows));
+    assert_eq!(
+        block(json!({"section": "weather"})),
+        What::Look(Options::Section("weather".into()))
+    );
+    assert_eq!(block(json!({"changed": "again"})), What::Changed("again".into()));
+    let of = |picture: Json| match block(json!({"picture": picture})) {
+        What::Picture(picture, ..) => picture.from,
+        other => panic!("{other:?}"),
+    };
+    let theme = json!({"glint": "theme", "version": 1, "name": "Dusk", "style": {}});
+    let Source::Look(look) = of(json!({"look": theme, "dark": true, "shows": "tiles"})) else {
+        panic!("no look")
+    };
+    assert_eq!(
+        (&*look.theme.name, look.is_dark, look.shows),
+        ("Dusk", Some(true), Shows::Tiles)
+    );
+    let Source::Sign(sign) = of(json!({"sign": "art:lighthouse", "color": "#ff8800"})) else {
+        panic!("no sign")
+    };
+    assert_eq!(
+        (sign.motif.text(), sign.color),
+        ("art:lighthouse".into(), Color::parse("#f80"))
+    );
+    // Nothing else can be done with one than to show it.
+    assert_eq!(
+        wrong(json!({"picture": {"look": theme, "steps": [{"turn": 90}]}})),
+        "blocks[0].picture: what `looks` draws can only be shown"
+    );
+}
+
+#[test]
+fn a_picture_has_handles_on_it() {
+    let picture = |handles: Json| json!({"picture": {"file": "a.png", "handles": handles, "move": "moved"}});
+    let What::Picture(_, _, moves) = block(picture(json!([
+        {"across": 0.5, "down": 1.25, "label": "Accent", "color": "#1d4ed8"},
+        {"across": 0, "down": 0.5, "label": "Ground"}
+    ]))) else {
+        panic!("no picture")
+    };
+    let places: Vec<_> = moves
+        .handles
+        .iter()
+        .map(|handle| (handle.across, handle.down))
+        .collect();
+    assert_eq!(
+        (places, moves.carry.as_deref()),
+        (vec![(0.5, 1.0), (0.0, 0.5)], Some("moved"))
+    );
+    let many = vec![json!({"across": 0, "down": 0, "label": ""}); 51];
+    assert_eq!(
+        wrong(picture(json!(many))),
+        "blocks[0].picture.handles: 51 of them: there can be 50"
+    );
 }
 
 #[test]
@@ -175,12 +323,20 @@ fn the_buttons_that_the_module_glint_makes_are_read_as_they_were_meant() {
         closes,
         is_off,
         icon: icon.map(str::to_owned),
+        is_small: false,
+        keys: None,
+    };
+    let undo = Button {
+        is_small: true,
+        keys: Keys::try_from("Ctrl+Z".to_owned()).ok(),
+        ..button("Undo", Some("press"), ButtonKind::Plain, false, false, Some("undo-2"))
     };
     assert_eq!(
         buttons[..],
         [
-            button("Go", Some("press"), ButtonKind::Main, true, false, Some("check")),
-            button("Delete", Some("press 2"), ButtonKind::Danger, false, true, None),
+            undo,
+            button("Go", Some("press 2"), ButtonKind::Main, true, false, Some("check")),
+            button("Delete", Some("press 3"), ButtonKind::Danger, false, true, None),
             button("Close", None, ButtonKind::Plain, false, false, None),
         ]
     );

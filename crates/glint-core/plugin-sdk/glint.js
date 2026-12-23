@@ -6,6 +6,7 @@ import { ask } from "./now.js";
 
 export { find, itemAt, itemsAt, temporaryFolder } from "./files.js";
 export { inflate } from "./inflate.js";
+export { looks } from "./looks.js";
 export { fetch } from "./net.js";
 export { app, tidy } from "./now.js";
 export { ui } from "./page.js";

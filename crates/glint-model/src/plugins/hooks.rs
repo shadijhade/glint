@@ -63,6 +63,8 @@ pub struct Place {
     pub call: String,
     /// The sign before its label, by its name.
     pub icon: Option<String>,
+    /// Whether it is shown beside the files that are open, and not in a tab of its own.
+    pub is_beside: bool,
 }
 
 /// Whether what has `types` is for a file with this extension, which is in lower case.
@@ -200,6 +202,8 @@ pub(super) struct WrittenPlace {
     label: String,
     call: String,
     icon: Option<String>,
+    #[serde(default)]
+    beside: bool,
 }
 
 /// `label` as a part of a plugin can have it, beside those of its kind that are called `others`.
@@ -299,6 +303,7 @@ impl WrittenPlace {
             label,
             call: self.call,
             icon: self.icon,
+            is_beside: self.beside,
         })
     }
 }

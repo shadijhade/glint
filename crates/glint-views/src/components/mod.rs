@@ -29,6 +29,7 @@ pub mod pane_path;
 pub mod panel_header;
 pub mod peek_card;
 pub mod places;
+pub mod plugin_beside;
 pub mod plugin_pages;
 pub mod preview;
 pub mod quick_search;

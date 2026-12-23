@@ -3395,6 +3395,12 @@ msgid "Places and devices"
 msgstr "位置和设备"
 
 #: crates/glint-model/src/plugins.rs
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Appearance"
+msgstr "外观"
+
+#: crates/glint-model/src/plugins.rs
 msgid "Tidying up"
 msgstr "整理"
 
@@ -4968,6 +4974,15 @@ msgstr "无法保存更新：{reason}"
 msgid "Couldn't save the update."
 msgstr "无法保存更新。"
 
+#: crates/glint-ui/src/workspace/chrome/docked.rs
+msgid "Resize the panel"
+msgstr "调整面板大小"
+
+#: crates/glint-ui/src/workspace/chrome/docked.rs
+#: crates/glint-ui/src/workspace/chrome/layout.rs
+msgid "Drag to resize · Double-click to reset"
+msgstr "拖动调整大小 · 双击重置"
+
 #: crates/glint-ui/src/workspace/chrome/handlers.rs
 msgid ""
 "For something inside an archive, the preview pane (Alt+P) shows its details."
@@ -4980,10 +4995,6 @@ msgstr "属性适用于磁盘上的文件"
 #: crates/glint-ui/src/workspace/chrome/layout.rs
 msgid "Resize sidebar"
 msgstr "调整侧边栏大小"
-
-#: crates/glint-ui/src/workspace/chrome/layout.rs
-msgid "Drag to resize · Double-click to reset"
-msgstr "拖动调整大小 · 双击重置"
 
 #: crates/glint-ui/src/workspace/chrome.rs
 msgid "Glint: settings and more"
@@ -9307,6 +9318,7 @@ msgid "Close {title} (Esc)"
 msgstr "关闭 {title}（Esc）"
 
 #: crates/glint-views/src/components/panel_header.rs
+#: crates/glint-views/src/components/plugin_beside.rs
 msgid "Close {title}"
 msgstr "关闭 {title}"
 
@@ -10877,11 +10889,6 @@ msgstr "界面大小"
 msgid ""
 "Text, icons and the space around them, on top of the scale set in Windows"
 msgstr "文本、图标及其周围的间距，在 Windows 中设置的缩放比例之上再放大"
-
-#: crates/glint-views/src/components/settings/appearance.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Appearance"
-msgstr "外观"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -14529,6 +14536,7 @@ msgid "Press any part of the window to change it"
 msgstr "点击窗口的任意部分即可更改"
 
 #: crates/glint-views/src/components/studio/point.rs
+#: crates/glint-views/src/plugins/page/looks.rs
 msgid "Press a part of the window to change it"
 msgstr "点击窗口的某个部分即可更改"
 
@@ -17435,6 +17443,10 @@ msgid "Exchange data with devices in your network"
 msgstr "与你网络中的设备交换数据"
 
 #: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Change how Glint looks, and save themes"
+msgstr "更改 Glint 的外观并保存主题"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
 msgid "Start {program}"
 msgstr "启动 {program}"
 
@@ -19912,6 +19924,10 @@ msgid "Before and after"
 msgstr "前后对比"
 
 #: crates/glint-views/src/plugins/page/draw.rs
+msgid "{name} ({keys})"
+msgstr "{name}（{keys}）"
+
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Run again"
 msgstr "重新运行"
 
@@ -19931,6 +19947,10 @@ msgstr "{what} · {n}%"
 msgid "A newer version of Glint shows more here."
 msgstr "较新版本的 Glint 会在此显示更多内容。"
 
+#: crates/glint-views/src/plugins/page/form.rs
+msgid "{name}: {color}"
+msgstr "{name}：{color}"
+
 #: crates/glint-views/src/plugins/page/moves.rs
 msgid "The arrow keys move it, and + and − make it larger or smaller."
 msgstr "方向键可移动图片，+ 和 − 可放大或缩小。"
@@ -19942,6 +19962,10 @@ msgstr "方向键可移动图片。"
 #: crates/glint-views/src/plugins/page/moves.rs
 msgid "+ and − make it larger or smaller."
 msgstr "+ 和 − 可放大或缩小图片。"
+
+#: crates/glint-views/src/plugins/page/moves.rs
+msgid "{x}% from the left, {y}% from the top"
+msgstr "距左侧 {x}%，距顶部 {y}%"
 
 #: crates/glint-views/src/plugins/page/picture.rs
 msgid "This picture can't be shown."

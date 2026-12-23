@@ -3524,6 +3524,12 @@ msgid "Places and devices"
 msgstr "מקומות והתקנים"
 
 #: crates/glint-model/src/plugins.rs
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Appearance"
+msgstr "מראה"
+
+#: crates/glint-model/src/plugins.rs
 msgid "Tidying up"
 msgstr "עשיית סדר"
 
@@ -5126,6 +5132,15 @@ msgstr "לא ניתן לשמור את העדכון: {reason}"
 msgid "Couldn't save the update."
 msgstr "לא ניתן לשמור את העדכון."
 
+#: crates/glint-ui/src/workspace/chrome/docked.rs
+msgid "Resize the panel"
+msgstr "שינוי גודל החלונית"
+
+#: crates/glint-ui/src/workspace/chrome/docked.rs
+#: crates/glint-ui/src/workspace/chrome/layout.rs
+msgid "Drag to resize · Double-click to reset"
+msgstr "גררו לשינוי גודל · לחיצה כפולה לאיפוס"
+
 #: crates/glint-ui/src/workspace/chrome/handlers.rs
 msgid ""
 "For something inside an archive, the preview pane (Alt+P) shows its details."
@@ -5138,10 +5153,6 @@ msgstr "מאפיינים זמינים עבור קבצים על הדיסק"
 #: crates/glint-ui/src/workspace/chrome/layout.rs
 msgid "Resize sidebar"
 msgstr "שינוי רוחב סרגל הצד"
-
-#: crates/glint-ui/src/workspace/chrome/layout.rs
-msgid "Drag to resize · Double-click to reset"
-msgstr "גררו לשינוי גודל · לחיצה כפולה לאיפוס"
 
 #: crates/glint-ui/src/workspace/chrome.rs
 msgid "Glint: settings and more"
@@ -9648,6 +9659,7 @@ msgid "Close {title} (Esc)"
 msgstr "סגור את {title} (Esc)"
 
 #: crates/glint-views/src/components/panel_header.rs
+#: crates/glint-views/src/components/plugin_beside.rs
 msgid "Close {title}"
 msgstr "סגור את {title}"
 
@@ -11291,11 +11303,6 @@ msgstr "גודל ממשק"
 msgid ""
 "Text, icons and the space around them, on top of the scale set in Windows"
 msgstr "טקסט, סמלים והמרווח סביבם, בנוסף לקנה המידה שנקבע ב-Windows"
-
-#: crates/glint-views/src/components/settings/appearance.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Appearance"
-msgstr "מראה"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -15141,6 +15148,7 @@ msgid "Press any part of the window to change it"
 msgstr "לחץ על חלק כלשהו בחלון כדי לשנות אותו"
 
 #: crates/glint-views/src/components/studio/point.rs
+#: crates/glint-views/src/plugins/page/looks.rs
 msgid "Press a part of the window to change it"
 msgstr "לחץ על חלק בחלון כדי לשנות אותו"
 
@@ -18236,6 +18244,10 @@ msgid "Exchange data with devices in your network"
 msgstr "להחליף נתונים עם התקנים ברשת שלך"
 
 #: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Change how Glint looks, and save themes"
+msgstr "לשנות את המראה של Glint ולשמור ערכות נושא"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
 msgid "Start {program}"
 msgstr "להפעיל את {program}"
 
@@ -21169,6 +21181,10 @@ msgid "Before and after"
 msgstr "לפני ואחרי"
 
 #: crates/glint-views/src/plugins/page/draw.rs
+msgid "{name} ({keys})"
+msgstr "{name} ({keys})"
+
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Run again"
 msgstr "הפעל שוב"
 
@@ -21188,6 +21204,10 @@ msgstr "{what} · {n}%"
 msgid "A newer version of Glint shows more here."
 msgstr "גרסה חדשה יותר של Glint מציגה כאן עוד."
 
+#: crates/glint-views/src/plugins/page/form.rs
+msgid "{name}: {color}"
+msgstr "{name}: {color}"
+
 #: crates/glint-views/src/plugins/page/moves.rs
 msgid "The arrow keys move it, and + and − make it larger or smaller."
 msgstr "מקשי החצים מזיזים אותה, המקש + מגדיל אותה והמקש − מקטין אותה."
@@ -21199,6 +21219,10 @@ msgstr "מקשי החצים מזיזים אותה."
 #: crates/glint-views/src/plugins/page/moves.rs
 msgid "+ and − make it larger or smaller."
 msgstr "המקש + מגדיל אותה והמקש − מקטין אותה."
+
+#: crates/glint-views/src/plugins/page/moves.rs
+msgid "{x}% from the left, {y}% from the top"
+msgstr "{x}% משמאל, {y}% מלמעלה"
 
 #: crates/glint-views/src/plugins/page/picture.rs
 msgid "This picture can't be shown."

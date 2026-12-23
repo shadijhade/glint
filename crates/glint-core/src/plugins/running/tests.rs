@@ -45,6 +45,7 @@ fn code_process() {
                     let copied = code.ask("copy", json!({"page": id, "text": "a"}));
                     Ok(json!(if copied.is_ok() { "copied" } else { "refused" }))
                 }
+                "preview" if params["name"] == "wears" => code.asks(id, "wears", &Json::Null),
                 "preview" | "place" => {
                     let name = |json: &Json| json["name"].as_str().expect("a name").to_owned();
                     Ok(json!(format!(

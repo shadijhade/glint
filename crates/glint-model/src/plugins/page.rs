@@ -6,19 +6,23 @@
 //! version of Glint knows is shown as the `text` it has beside that.
 
 use super::form::Field;
+use super::look;
 use super::picture::{Picture, Source};
 use super::value::{Kind, Tone, Value};
+use crate::style::Color;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
 pub use grid::{Grid, Landing, Way};
+pub use keys::Keys;
 pub use order::moved;
 pub use read::{Wrong, values};
 pub use ticks::Ticks;
 
 mod grid;
+mod keys;
 mod order;
 mod read;
 #[cfg(test)]
@@ -80,6 +84,12 @@ pub enum What {
     Columns(Vec<Vec<Block>>),
     /// What can be pressed. At the end of a dialog's page they are the dialog's own.
     Buttons(Vec<Button>),
+    /// The sides of the page, one of which is open. At its beginning they stay in sight above the rest.
+    Tabs(Tabs),
+    /// What can be chosen about the look of Glint, as its settings have it.
+    Look(look::Options),
+    /// The function to call once the look is another one that the plugin didn't put on. There is nothing to see of it.
+    Changed(String),
     /// A kind of block that this version of Glint doesn't know, and that has no text beside.
     Later,
 }
@@ -189,6 +199,21 @@ pub struct Tiles {
     pub does: Does,
     /// The function to call with their numbers in another order, once the person has moved one.
     pub order: Option<String>,
+    /// How large they are.
+    pub size: TileSize,
+}
+
+/// How large the tiles of a block are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TileSize {
+    /// As a sign or a small pattern needs it.
+    Small,
+    /// As the photos of a folder.
+    #[default]
+    Medium,
+    /// Few stand side by side, and more of each is to be seen.
+    Large,
 }
 
 impl Tiles {
@@ -247,7 +272,7 @@ impl Tile {
 }
 
 /// The functions to call when the person moves what is in a picture.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Deserialize)]
 pub struct Moves {
     /// They dragged it.
     #[serde(default)]
@@ -255,30 +280,119 @@ pub struct Moves {
     /// They want to see it larger or smaller.
     #[serde(default)]
     pub zoom: Option<String>,
+    /// What lies on it to be moved by itself.
+    #[serde(default)]
+    pub handles: Vec<Handle>,
+    /// They moved one of those.
+    #[serde(default, rename = "move")]
+    pub carry: Option<String>,
+    /// They drew on it.
+    #[serde(default)]
+    pub draw: Option<String>,
+}
+
+/// Something on a picture that the person can move by itself.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Handle {
+    /// How far it is from the left, from 0 to 1.
+    pub across: f64,
+    /// How far it is from the top.
+    pub down: f64,
+    /// What it is for.
+    pub label: String,
+    /// What it is filled with.
+    #[serde(default)]
+    pub color: Option<Color>,
+    /// How far an arrow key moves it, as a part of the picture's width or height.
+    #[serde(default = "a_hundredth")]
+    pub step: f64,
+}
+
+/// How far an arrow key moves a handle that says nothing of it.
+const fn a_hundredth() -> f64 {
+    0.01
 }
 
 /// How the person moved what is in a picture.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(untagged)]
 pub enum By {
     /// They dragged it to the right by so much of its width, and down by so much of its height.
     Drag(f64, f64),
     /// They want it so many times as large.
     Zoom(f64),
+    /// They moved a handle.
+    Handle {
+        /// Its number.
+        handle: usize,
+        /// How far it is from the left now, from 0 to 1.
+        across: f64,
+        /// And from the top.
+        down: f64,
+    },
+    /// They drew.
+    Line {
+        /// The places that the pointer was at, each from the left and from the top.
+        line: Vec<(f64, f64)>,
+        /// Whether a line begins with them.
+        begins: bool,
+        /// Whether it ends with them.
+        ends: bool,
+    },
 }
 
 impl By {
-    /// This, and then `more` of the same.
-    #[must_use]
-    pub fn and(self, more: Self) -> Self {
+    /// Has `more` be a part of this, which came after it. Whether that can be: else each is something of its own.
+    pub fn takes(&mut self, more: &Self) -> bool {
         match (self, more) {
             (Self::Drag(across, down), Self::Drag(more_across, more_down)) => {
-                Self::Drag(across + more_across, down + more_down)
+                (*across, *down) = (*across + more_across, *down + more_down);
             }
-            (Self::Zoom(times), Self::Zoom(more)) => Self::Zoom(times * more),
-            (Self::Drag(..) | Self::Zoom(_), _) => more,
+            (Self::Zoom(times), Self::Zoom(more)) => *times *= more,
+            (
+                Self::Handle { handle, across, down },
+                Self::Handle {
+                    handle: next,
+                    across: to,
+                    down: below,
+                },
+            ) if *handle == *next => (*across, *down) = (*to, *below),
+            (
+                Self::Line { line, ends, .. },
+                Self::Line {
+                    line: more,
+                    begins: false,
+                    ends: ended,
+                },
+            ) if !*ends => {
+                line.extend(more);
+                *ends = *ended;
+            }
+            _ => return false,
         }
+        true
     }
+}
+
+/// The sides of a page.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Tabs {
+    /// The number of the one that is open.
+    pub open: usize,
+    /// All of them.
+    pub each: Vec<Tab>,
+    /// The function to call with the number of another one that is to be open.
+    pub change: String,
+}
+
+/// One of them.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Tab {
+    /// What it is called.
+    pub label: String,
+    /// The sign before that, by its name.
+    #[serde(default)]
+    pub icon: Option<String>,
 }
 
 /// A bar.
@@ -357,6 +471,12 @@ pub struct Button {
     /// The sign before its label, by its name.
     #[serde(default)]
     pub icon: Option<String>,
+    /// Whether only that sign is seen, and what it says where somebody points at it.
+    #[serde(default, rename = "small")]
+    pub is_small: bool,
+    /// What presses it too while the keyboard is on the page.
+    #[serde(default)]
+    pub keys: Option<Keys>,
 }
 
 /// What a button is among the others of its page. At the end of a page they stand in this order.

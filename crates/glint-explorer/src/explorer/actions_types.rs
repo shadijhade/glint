@@ -12,6 +12,8 @@
 //! [`Request`](super::ExplorerEvent::Request)).
 
 use super::types::TabId;
+use glint_core::plugins::Shows;
+use glint_model::custom::Target;
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
 use std::collections::HashMap;
@@ -137,6 +139,19 @@ pub enum Request {
     },
     /// List files of every kind, whichever the dialog that the window answers asks for.
     EveryKind,
+    /// Show this page of a plugin beside the files.
+    PageBeside(PageBeside),
+}
+
+/// A page of a plugin that belongs beside the files, and not in a tab or in a dialog.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PageBeside {
+    /// The plugin, by its folder's name.
+    pub plugin: String,
+    /// The place or the command that has the page, by its label.
+    pub shows: (Shows, String),
+    /// What the command is for.
+    pub targets: Arc<[Target]>,
 }
 
 /// What failed, for the title of the error notice that says why.

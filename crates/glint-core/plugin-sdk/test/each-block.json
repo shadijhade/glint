@@ -368,20 +368,108 @@
       ]
     },
     {
+      "id": "tabs",
+      "tabs": {
+        "open": 1,
+        "each": [
+          {
+            "label": "Colors",
+            "icon": "palette"
+          },
+          {
+            "label": "Text"
+          }
+        ],
+        "change": "tab tabs"
+      }
+    },
+    {
+      "id": "form 2",
+      "form": [
+        {
+          "kind": "color",
+          "id": "Accent",
+          "label": "Accent",
+          "value": "#ff8800",
+          "change": "change"
+        }
+      ]
+    },
+    {
+      "id": "wheel",
+      "picture": {
+        "look": {
+          "glint": "theme",
+          "version": 1,
+          "name": "Dusk",
+          "mode": "dark",
+          "style": {}
+        },
+        "dark": true,
+        "shows": "tiles",
+        "alt": "Dusk",
+        "handles": [
+          {
+            "across": 0.5,
+            "down": 0.25,
+            "label": "Accent",
+            "color": "#1d4ed8"
+          }
+        ],
+        "move": "move wheel",
+        "draw": "draw wheel"
+      }
+    },
+    {
+      "id": "signs",
+      "tiles": {
+        "size": "small",
+        "each": [
+          {
+            "picture": {
+              "sign": "art:lighthouse"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "rows",
+      "rows": [
+        "glow",
+        "radius"
+      ]
+    },
+    {
+      "section": "weather",
+      "id": "section"
+    },
+    {
+      "id": "changed",
+      "changed": "changed"
+    },
+    {
       "id": "buttons",
       "buttons": [
+        {
+          "label": "Undo",
+          "icon": "undo-2",
+          "small": true,
+          "keys": "Ctrl+Z",
+          "press": "press"
+        },
         {
           "label": "Go",
           "kind": "main",
           "closes": true,
           "icon": "check",
-          "press": "press"
+          "press": "press 2"
         },
         {
           "label": "Delete",
           "kind": "danger",
           "off": true,
-          "press": "press 2"
+          "press": "press 3"
         },
         {
           "label": "Close"

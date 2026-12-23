@@ -19,6 +19,7 @@ pub(super) fn words(grant: &Grant) -> SharedString {
         Grant::Reach(Reach::Host(host)) => t!("Exchange data with {host}", host = isolate(host.clone())),
         Grant::Reach(Reach::Added) => t!("Exchange data with the servers you let it reach"),
         Grant::Reach(Reach::Nearby) => t!("Exchange data with devices in your network"),
+        Grant::Looks => t!("Change how Glint looks, and save themes"),
         Grant::Run(program) => t!("Start {program}", program = isolate(program.clone())),
     }
 }
@@ -30,6 +31,7 @@ pub(super) fn sign(grant: &Grant) -> IconName {
         Grant::Write(_) => IconName::FilePen,
         Grant::Plan => IconName::ListChecks,
         Grant::Reach(_) => IconName::Globe,
+        Grant::Looks => IconName::Palette,
         Grant::Run(_) => IconName::Terminal,
     }
 }

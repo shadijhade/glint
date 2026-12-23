@@ -49,6 +49,13 @@ impl Known {
         &self.plugins
     }
 
+    /// Whether the page of the command `label` of the plugin called `id` belongs beside the files.
+    pub(crate) fn is_beside(&self, id: &str, label: &str) -> bool {
+        let plugin = self.plugins.iter().find(|plugin| plugin.id == id);
+        let mut commands = plugin.into_iter().flat_map(|plugin| &plugin.commands);
+        commands.any(|command| command.is_beside && command.command.label == label)
+    }
+
     /// Whether what runs the code of plugins is here, or nobody knows yet.
     pub(crate) fn has_engine(&self) -> bool {
         self.has_engine || !self.is_read

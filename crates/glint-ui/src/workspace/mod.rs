@@ -252,7 +252,9 @@ pub(crate) struct Workspace {
     /// Whether the bar was last told folder sizes are being measured.
     sizing: bool,
     /// The Theme Studio at the window's end, while it is open.
-    studio: Option<chrome::Studio>,
+    docked: Option<chrome::Docked>,
+    /// How wide that is.
+    docked_wide: chrome::Wide,
     /// The gallery of themes over all of the window, while it is open.
     gallery: Option<chrome::Gallery>,
     /// What is pressed since the window has the place of the gallery again: the files aren't what the second press of a
@@ -364,7 +366,8 @@ impl Workspace {
             frame: Frame::USUAL,
             known_place: KnownPlace::default(),
             sizing: false,
-            studio: None,
+            docked: None,
+            docked_wide: chrome::Wide::default(),
             gallery: None,
             presses: None,
             mark_menu: None,
@@ -481,7 +484,7 @@ impl Workspace {
             ExplorerEvent::Archive(notice) => notices::archive(notice, window, cx),
             // The menus' other actions say how they went; a few ask the window for something.
             ExplorerEvent::Action(notice) => notices::action(notice, window, cx),
-            ExplorerEvent::Request(request) => Self::on_request(request.clone(), window, cx),
+            ExplorerEvent::Request(request) => self.on_request(request.clone(), window, cx),
             // Opening an item in the Recycle Bin asks for Quick Look, and another tab coming forward closes it.
             ExplorerEvent::QuickLookChanged => preview::quick_look::sync(window, cx),
             _ => {}

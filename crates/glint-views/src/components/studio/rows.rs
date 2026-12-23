@@ -732,6 +732,9 @@ impl Render for Knobs {
             .filter(|knob| Self::applies(knob, &s, dark))
             .map(|knob| self.row(knob, &s, &t, cx))
             .collect();
+        if !group.has_title() {
+            return widgets::card(rows, &t).into_any_element();
+        }
         let slot = group.slot;
         let title = match (slot, dark) {
             // Each mode has colors of its own, and these are the ones of the mode that is on.

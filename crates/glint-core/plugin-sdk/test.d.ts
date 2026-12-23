@@ -8,7 +8,7 @@
 //     const page = await glint.run("Show as a table", "C:\\a.csv");
 //     assert.deepEqual(page.rows, [["1", "2"]]);
 
-import type { Bytes, Item, Plugin, Tone } from "./glint.js";
+import type { Bytes, Item, LookOption, Plugin, Theme, Tone } from "./glint.js";
 
 /**
  * Starts a plugin as Glint would, with files that are made up. The plugin may do there what its plugin.json says, as on
@@ -58,6 +58,21 @@ export function startGlint(options: {
     programs?: Record<string, (args: string[], about: Started) => Written | Promise<Written> | Says>;
     /** What answers for all other computers: `(request) => Response.json({ name: "a" })`. */
     network?(request: Request): Response | Promise<Response>;
+    /** What Glint looks like, for a plugin that has to do with that. */
+    look?: {
+        /** What it looks like as the plugin starts. */
+        theme?: Theme;
+        isDark?: boolean;
+        /** The themes that the person has saved, and those that others have shared. */
+        saved?: readonly Theme[];
+        shared?: readonly Theme[];
+        /** The colors of the picture behind the desktop. */
+        wallpaper?: readonly string[];
+        /** All that can be chosen about the look. */
+        options?: readonly LookOption[];
+        /** The parts of the window that the person presses when the plugin asks for one. `null` is Escape. */
+        points?: readonly ({ label: string; options: string[] } | null)[];
+    };
     /** The language of Glint's windows. It is "en" unless a test says so. */
     language?: string;
     isRightToLeft?: boolean;
@@ -196,6 +211,20 @@ export interface Glint {
     add(path: string, file: FileData | FileAbout): void;
     remove(path: string): void;
 
+    /**
+     * What Glint looks like now, the themes that are saved, those that the plugin has had written to a file, and those
+     * that it has offered to everyone.
+     */
+    readonly look: {
+        readonly theme: Theme;
+        readonly isDark: boolean;
+        readonly saved: Theme[];
+        readonly exported: Theme[];
+        readonly offered: Theme[];
+    };
+    /** Has Glint look like this, as the person does in its settings or in the gallery. */
+    wear(theme: Theme, isDark?: boolean): Promise<void>;
+
     /** The paths and the web addresses that the plugin has opened for the person. */
     readonly opened: string[];
     /** The paths of what it has shown where it is, and the texts it has copied. */
@@ -237,6 +266,9 @@ export interface Page {
     readonly fields: Record<string, any>;
     /** What its buttons say. */
     readonly buttons: string[];
+    /** What its tabs are called, and the one that is open. */
+    readonly tabs: string[];
+    readonly openTab: string | undefined;
     /** All that is on it, as Glint gets it, and the bytes of its pictures. */
     readonly blocks: any[];
     readonly pictures: Uint8Array;
@@ -250,6 +282,8 @@ export interface Page {
 
     /** Presses the button that says `label`, and waits until its function has ended. */
     press(label: string): Promise<void>;
+    /** Opens the tab that is called so. */
+    tab(label: string): Promise<void>;
     /** Fills in the field with this label or id, and waits for its `change` if it has one. */
     fill(field: string, value: string | number | boolean | null): Promise<void>;
     /** Ticks rows by their numbers, from 0 on, in the first table that has something to tick, or tiles. */
@@ -266,6 +300,13 @@ export interface Page {
     drag(across: number, down?: number): Promise<void>;
     /** Asks for so many times as large a view of what is in the first picture that has a `zoom`. */
     zoom(times: number): Promise<void>;
+    /** Moves the handle of this number on the first picture that has a `move`. */
+    move(handle: number, across: number, down: number): Promise<void>;
+    /** Draws through these places on the first picture that has a `draw`. It is a whole line, if a test says no more. */
+    draw(
+        line: readonly (readonly [across: number, down: number])[],
+        part?: { begins?: boolean; ends?: boolean },
+    ): Promise<void>;
     /** Waits while a function of the page runs, until this is so: `await page.until(() => page.rows.length > 3)`. */
     until(is: (page: Page) => unknown): Promise<void>;
     /**

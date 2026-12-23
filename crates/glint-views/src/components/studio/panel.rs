@@ -9,7 +9,7 @@ use super::point::{Pointed, Pointing};
 use super::rows::Knobs;
 use super::saving::Saving;
 use super::start::Start;
-use super::stick::Stick;
+use super::stick::{Handles, Stick};
 use crate::components::settings::text::TextPanel;
 use crate::components::settings::{app_backend, widgets};
 use crate::kit::parts::Part;
@@ -169,19 +169,6 @@ enum Page {
     Saving,
 }
 
-/// The handles of the stickers, drawn over the window.
-struct Handles {
-    stick: Entity<Stick>,
-    _heard: Vec<Subscription>,
-}
-
-impl Render for Handles {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = theme::tokens(cx).clone();
-        self.stick.update(cx, |stick, cx| stick.handles(&t, cx))
-    }
-}
-
 /// The panel.
 pub struct Studio {
     focus: FocusHandle,
@@ -234,13 +221,7 @@ impl Studio {
         ensure_bound(cx);
         let focus = cx.focus_handle();
         let stick = cx.new(|cx| Stick::new(focus.clone(), window, cx));
-        let handles = cx.new(|cx| Handles {
-            _heard: vec![
-                cx.observe(&stick, |_, _, cx| cx.notify()),
-                cx.observe_global_in::<state::UiState>(window, |_, _, cx| cx.notify()),
-            ],
-            stick: stick.clone(),
-        });
+        let handles = cx.new(|cx| Handles::new(stick.clone(), window, cx));
         focus.focus(window, cx);
         let look_changes = cx.observe_global_in::<state::UiState>(window, |this, _, cx| {
             this.history.note(look(cx), this.hand.get().0);

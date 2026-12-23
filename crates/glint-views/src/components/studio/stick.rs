@@ -42,7 +42,7 @@ enum Hold {
 }
 
 /// The stickers' tab.
-pub(super) struct Stick {
+pub(crate) struct Stick {
     /// The Studio's own: a sticker that is taken hold of in the window has the keyboard there.
     focus: FocusHandle,
     /// The one that is being changed, by its place among them.
@@ -99,7 +99,7 @@ fn turn_of(turn: i16) -> Percent {
 
 impl Stick {
     /// The tab of a Studio that has `focus`.
-    pub(super) fn new(focus: FocusHandle, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(focus: FocusHandle, window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self {
             focus,
             chosen: None,
@@ -129,7 +129,7 @@ impl Stick {
     }
 
     /// Lets go of the chosen one, and closes what one is chosen in. Whether there was either.
-    pub(super) fn let_go(&mut self, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn let_go(&mut self, cx: &mut Context<Self>) -> bool {
         // Without a sticker, what one is chosen in is always open.
         let chosen = self.chosen.is_some() || (self.choosing.is_some() && !all(cx).is_empty());
         self.choosing = None;
@@ -209,7 +209,7 @@ impl Stick {
     }
 
     /// Sticks the drawings in `files` on the window, and keeps them in the theme.
-    pub(super) fn take_files(files: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn take_files(files: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
         let drawings = cx.background_spawn(async move {
             let read = files.iter().take(Stickers::MOST).map(|file| own::read(file));
             read.collect::<Vec<_>>()
@@ -267,7 +267,7 @@ impl Stick {
 
     /// What a key does to the chosen one: the arrows move it, Delete takes it off and Ctrl+D sticks another like it on. Whether
     /// it was one of those.
-    pub(super) fn key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
         let Some(nth) = self.chosen else {
             return false;
         };
@@ -615,7 +615,7 @@ fn keep_to(sticker: &mut Sticker, spot: Spot) {
 /// What there is to take hold of in the window.
 impl Stick {
     /// The stickers' outlines over the window, to be dragged, sized and turned.
-    pub(super) fn handles(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn handles(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let from = self.from.get();
         let boxes: Vec<_> = all(cx)
             .iter()
@@ -830,6 +830,31 @@ fn turned(turn: i16, by: f32, stepped: bool) -> i16 {
         nearest(90)
     } else {
         turned
+    }
+}
+
+/// The handles of the stickers, drawn over the window.
+pub(crate) struct Handles {
+    stick: Entity<Stick>,
+    _heard: [Subscription; 2],
+}
+
+impl Handles {
+    pub(crate) fn new(stick: Entity<Stick>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self {
+            _heard: [
+                cx.observe(&stick, |_, _, cx| cx.notify()),
+                cx.observe_global_in::<state::UiState>(window, |_, _, cx| cx.notify()),
+            ],
+            stick,
+        }
+    }
+}
+
+impl Render for Handles {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::tokens(cx).clone();
+        self.stick.update(cx, |stick, cx| stick.handles(&t, cx))
     }
 }
 

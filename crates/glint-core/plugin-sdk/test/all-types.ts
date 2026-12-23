@@ -7,6 +7,7 @@ import {
     format,
     itemAt,
     itemsAt,
+    looks,
     pictureOf,
     plan,
     plugin,
@@ -18,7 +19,7 @@ import {
     ui,
     words,
 } from "glint";
-import type { Item, Marks, Pixels, Value } from "glint";
+import type { Item, LookOption, Marks, Pixels, Theme, Value } from "glint";
 import { startGlint } from "glint/test";
 
 const say = words({
@@ -196,7 +197,46 @@ export default plugin({
         wrong: ({ items }) => items.length > 0 && "x",
         show: async ({ item, signal }) => (signal.aborted ? "" : ui.picture(item, item.name)),
     },
-    places: { mine: ({ show, close }) => show(() => ui.button("Close", close)) },
+    places: {
+        mine: ({ show, close }) => show(() => ui.button("Close", close, { small: true, icon: "x", keys: "Ctrl+W" })),
+        look: async ({ show }) => {
+            const { theme, isDark }: { theme: Theme; isDark: boolean } = await looks.now();
+            let tab: "colors" | "draw" = "colors";
+            const colors: Record<string, string> = await looks.colors(theme, isDark);
+            const options: LookOption[] = await looks.options();
+            const [idea] = await looks.ideas({ count: 1, seed: 5, colors: Object.values(colors), isDark });
+            const wears = async (accent: string) =>
+                looks.wear({ ...theme, style: { dark: { accent } } }, { isDark: true });
+            show(() => [
+                ui.tabs(
+                    tab,
+                    [
+                        { value: "colors", label: "Colors", icon: "palette" },
+                        { value: "draw", label: "Draw" },
+                    ],
+                    (value) => {
+                        tab = value;
+                    },
+                ),
+                // @ts-expect-error: no tab has this value
+                ui.tabs("other", [{ value: "colors", label: "Colors" }], () => {}),
+                ui.color("Accent", "#1d4ed8", { change: wears }),
+                ui.picture(looks.picture(idea ?? theme, { isDark, shows: "tiles" }), "Idea", {
+                    handles: [{ across: 0, down: 1, label: "Accent", color: "#1d4ed8" }],
+                    move: (handle, across, down) => console.log(handle, across, down),
+                    draw: (line, { begins, ends }) => console.log(line[0]?.[0], begins, ends),
+                }),
+                ui.tiles(["star"], { picture: (sign) => looks.sign(sign, { theme, color: "#ffffff" }), size: "small" }),
+                looks.rows(options.map(({ id }) => id)),
+                looks.section("weather"),
+                looks.changed(({ signal }) => signal.throwIfAborted()),
+                ui.button("Save", async () => console.log(await looks.save(theme, { over: true }))),
+                ui.button("Point", async () => console.log((await looks.point())?.options[0])),
+            ]);
+            // @ts-expect-error: what Glint draws can only be shown
+            pictureOf(looks.picture(theme));
+        },
+    },
     columns: {
         lines: async (item, { signal }) => (signal.aborted ? null : (await item.text()).split("\n").length),
         hash: (item) => item.hash(0, 4096),
@@ -276,6 +316,7 @@ console.log(page.rows[0]?.[0], page.facts.Pages, glint.text("C:\\a.txt"), glint.
 
 const more = await startGlint({
     plugin: plugin({}),
+    look: { isDark: true, wallpaper: ["#1d4ed8"], points: [null] },
     manifest: {
         columns: [{ label: "Lines", call: "lines", types: ["txt"] }],
         marks: [{ call: "state" }],
@@ -300,8 +341,12 @@ const more = await startGlint({
 });
 const same: boolean = (await more.item("C:\\a.jpg").text()).length === more.reads["C:\\a.jpg"];
 const [found] = await more.search("a");
+await more.wear(more.look.saved[0] ?? more.look.theme, false);
 const looked = await more.preview("Show", "C:\\a.jpg");
 await looked.order(1, 0);
+await looked.tab("Colors");
+await looked.move(0, 0.5, 0.5);
+await looked.draw([[0, 0.5]], { ends: false });
 await (await more.place("Mine")).open(0);
 console.log(
     found?.open,

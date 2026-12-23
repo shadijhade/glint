@@ -3,9 +3,11 @@
 //! Such a tab lists nothing. The page in it is the views' own (`components::plugin_pages`), and so are the plugins: the
 //! views read them, and hand them in here for what their pages are called.
 
+use super::actions_types::{PageBeside, Request};
 use super::model::Explorer;
 use super::tab::Tab;
-use super::types::{NavOptions, TabId};
+use super::types::{ExplorerEvent, NavOptions, TabId};
+use glint_core::plugins::Shows;
 use glint_model::location::Location;
 use glint_model::plugins::{OfPlugin, Place, Plugin};
 use gpui_kit::Context;
@@ -60,6 +62,23 @@ impl Explorer {
             self.go_through_history_of(id, true, 1, cx)
         };
         goes.detach();
+    }
+
+    /// Has the window show the plugin's page at `location` beside the files, if that is where it belongs. Whether it does:
+    /// no tab goes there then.
+    pub(super) fn shows_beside(&self, location: &Location, cx: &mut Context<Self>) -> bool {
+        let page = location.plugin_place().filter(|&place| {
+            let page = self.page_at(place);
+            page.is_some_and(|(_, page)| page.is_beside)
+        });
+        if let Some(place) = page {
+            cx.emit(ExplorerEvent::Request(Request::PageBeside(PageBeside {
+                plugin: place.plugin().to_owned(),
+                shows: (Shows::Place, place.label().to_owned()),
+                targets: Arc::default(),
+            })));
+        }
+        page.is_some()
     }
 
     /// What the page at `place` is called, in the interface's language where the plugin says so.

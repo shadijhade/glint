@@ -5,6 +5,7 @@
 import { Item } from "./files.js";
 import { Served } from "./serve.js";
 import { Files, Finds } from "./stand-in/files.js";
+import { Looks } from "./stand-in/looks.js";
 import { Net } from "./stand-in/net.js";
 import { Page } from "./stand-in/page.js";
 import { Kept, Person, Picks, Servers } from "./stand-in/person.js";
@@ -39,6 +40,7 @@ class Glint {
     #secrets;
     #servers;
     #person;
+    #looks;
     /** What does what the plugin asks for: `fs.list` is `list` of the part `fs`. */
     #parts;
     #talk;
@@ -59,10 +61,12 @@ class Glint {
         const running = new Programs(programs, may, this.#files);
         const net = new Net(network, may, this.#servers.list);
         this.#person = new Person(this.#files, running, net, may, agrees);
+        this.#looks = new Looks(may, others.look);
         const next = [...picks];
         this.#parts = {
             fs: this.#files,
             find: new Finds(this.#files),
+            look: this.#looks,
             picture: new Pictures(this.#files, others.encodes),
             run: running,
             net,
@@ -160,6 +164,11 @@ class Glint {
         return page;
     }
 
+    async wear(theme, isDark = this.look.isDark) {
+        Object.assign(this.look, { theme, isDark });
+        for (const page of this.#pages.values()) await page.looksChange();
+    }
+
     item(path) {
         const [item] = this.#files.give(this.#talk.number(), [path]);
         return new Item(item);
@@ -195,6 +204,10 @@ class Glint {
 
     get reads() {
         return this.#files.reads;
+    }
+
+    get look() {
+        return this.#looks.look;
     }
 
     get stored() {

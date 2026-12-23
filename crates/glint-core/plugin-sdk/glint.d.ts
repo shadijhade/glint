@@ -10,7 +10,10 @@ export interface Plugin {
     commands?: Record<string, Shows<Call>>;
     /** What shows a file in the pane beside the files, once the person chooses it there. */
     previews?: Record<string, Shows<Look>>;
-    /** What shows a page of the plugin's own, which the person opens from the sidebar. */
+    /**
+     * What shows a page of the plugin's own, which the person opens from the sidebar. It is in a tab, or beside the files
+     * with `"beside": true` in plugin.json.
+     */
     places?: Record<string, Shows<Stay>>;
     /**
      * What stands in a column of the plugin's: a value for each file or folder. It is asked for once a row is in sight,
@@ -452,11 +455,14 @@ export interface Pixels {
     height: number;
 }
 
-/** What can be shown as a picture: one, a file, the bytes of a file (PNG, JPEG, WebP, GIF, BMP or SVG), or pixels. */
-export type Seen = Picture | Item | Bytes | { data: Bytes; width: number; height: number };
+/**
+ * What can be shown as a picture: one, a file, the bytes of a file (PNG, JPEG, WebP, GIF, BMP or SVG), pixels, or what
+ * {@link looks} draws.
+ */
+export type Seen = Picture | Item | Bytes | { data: Bytes; width: number; height: number } | Drawn;
 
 /** The picture that bytes or pixels are, for what can be done with one. */
-export function pictureOf(picture: Seen): Picture;
+export function pictureOf(picture: Exclude<Seen, Drawn>): Picture;
 
 // -------------------------------------------------------------------------------------------- Programs and the network
 
@@ -546,6 +552,137 @@ export const secrets: {
     /** Keeps a secret. `null` takes away what was kept. */
     set(name: string, value: string | null): Promise<void>;
 };
+
+// ------------------------------------------------------------------------------------------------- The look of Glint
+
+/**
+ * A look of Glint's window, as the file of a theme has it. All that can stand in its `style` is listed at
+ * https://github.com/shadijhade/glint-themes/blob/master/OPTIONS.md. What it doesn't say is as Glint comes.
+ */
+export interface Theme {
+    glint: "theme";
+    version: number;
+    /** What it is called. A look that nobody has saved yet has an empty name. */
+    name: string;
+    author?: string;
+    /** A line about it. */
+    about?: string;
+    tags?: string[];
+    /** The side it is made for, if it isn't for both. */
+    mode?: "light" | "dark" | "system";
+    backdrop?: "mica" | "solid";
+    /** The fonts of all text, of a folder's name over its files, and of code. */
+    font?: string;
+    headFont?: string;
+    codeFont?: string;
+    textWeight?: "regular" | "semibold" | "bold";
+    stripes?: boolean;
+    style?: Record<string, any>;
+}
+
+/** One thing that can be chosen about the look, as Glint's settings have it. */
+export interface LookOption {
+    /** Its name in {@link looks.rows}. */
+    id: string;
+    /** What it is called, in the person's language. */
+    label: string;
+    /** What there is to say of it. */
+    hint?: string;
+    /** The section that it is in, which {@link looks.section} draws. */
+    section: string;
+    sectionLabel: string;
+    /** What can be chosen, for one of a few. */
+    of?: string[];
+}
+
+/**
+ * The look of Glint's window, for a plugin with `{ "looks": true }` in its `"may"`. All of it works in what shows a page
+ * and in what a page calls, as Glint draws it.
+ *
+ * A theme is only what something looks like: there is no file, no program and no web address in it. So the themes of
+ * others can be worn too.
+ */
+export const looks: {
+    /** The look that there is, and whether its dark side is seen. */
+    now(): Promise<{ theme: Theme; isDark: boolean }>;
+    /**
+     * Has Glint look like `theme` from now on, at once: often enough for a slider that is dragged. `isDark` shows its
+     * other side. The person can bring back the look that was there before the plugin's page was opened.
+     */
+    wear(theme: Theme, options?: { isDark?: boolean }): Promise<void>;
+    /**
+     * All colors of one side of a look as they are seen, by the names that a theme has for them: also those that Glint
+     * works out, as the theme says nothing of them. A ground can be two: "#1b2430 to #402040 at 90".
+     */
+    colors(theme: Theme, isDark: boolean): Promise<Record<string, string>>;
+    /** All that can be chosen about the look, for what looks through it. */
+    options(): Promise<LookOption[]>;
+
+    /** The themes that the person has saved. */
+    saved(): Promise<Theme[]>;
+    /**
+     * Saves a theme, and says how it is called then: another with the same name stays, unless it is to be written `over`.
+     */
+    save(theme: Theme, options?: { over?: boolean }): Promise<string>;
+    /** Takes away the saved theme that is called so. */
+    forget(name: string): Promise<void>;
+    /** The themes that others have shared, as Glint has them for its gallery. There are none until it has asked for them. */
+    shared(): Promise<Theme[]>;
+
+    /**
+     * Themes that Glint thinks up, up to 24 at once. The same `seed` gives the same ones. They can go by `words` that
+     * the person typed, or by `colors`, and be for one side only.
+     */
+    ideas(wanted?: {
+        count?: number;
+        seed?: number;
+        words?: string;
+        colors?: string[];
+        isDark?: boolean;
+    }): Promise<Theme[]>;
+    /** Reads a theme: one of Glint's, or the colors of one for VS Code, Windows Terminal or base16. */
+    read(text: string, name?: string): Promise<Theme>;
+    /** The theme's file as a text, as {@link looks.read} reads it. */
+    write(theme: Theme): Promise<string>;
+    /** Has the person say where a theme's file is to be, and writes it there. */
+    export(theme: Theme): Promise<void>;
+    /** Copies a theme and opens the page where the person offers it to everyone. */
+    share(theme: Theme): Promise<void>;
+    /**
+     * The strongest colors, up to 8, of the picture that the person has behind the window, or else of the one behind their
+     * desktop. There can be none.
+     */
+    wallpaper(): Promise<string[]>;
+
+    /**
+     * Has the person press a part of the window, and says what it is called and which options there are for it. It is
+     * `null` when they press Escape.
+     */
+    point(): Promise<{ label: string; options: string[] } | null>;
+
+    /** Glint's window in a look, as a picture as large as there is room. It shows the files as a list or as tiles. */
+    picture(theme: Theme, options?: { isDark?: boolean; shows?: "list" | "tiles" | "cover" }): Drawn;
+    /** What can be stuck on the window, as a picture: "art:lighthouse", a sign's name, an emoji, or "words:Hello". */
+    sign(sign: string, options?: { color?: string; theme?: Theme }): Drawn;
+
+    /**
+     * Options as Glint's settings have them, one under another: their names are the `id`s of {@link looks.options}. The
+     * person changes the look with them, and Glint sees to all of that.
+     */
+    rows(options: readonly string[]): Block;
+    /** A whole section of the options, with its title. Beside those, "fonts" and "stickers" are there. */
+    section(section: string): Block;
+    /**
+     * Nothing that is seen: what is called when the look has changed, by the options on the page or anywhere else. What
+     * the plugin has worn itself is no change.
+     */
+    changed(change: (filled: Filled) => unknown): Block;
+};
+
+/** What Glint draws for the plugin, made by {@link looks}: only it can show it. */
+export interface Drawn {
+    readonly [made]: "drawn";
+}
 
 // ------------------------------------------------------------------------------------------------------------- Pages
 
@@ -639,6 +776,17 @@ export const ui: {
     /** Up to three side by side, or one under another where there is no room for that. None can be in another. */
     columns(...columns: Content[]): Block;
     /**
+     * Tabs, for a page that has several sides. As the first on a page they stay in sight above it. With an `icon` for each
+     * there is room for ten, as only the open one has its name beside it.
+     *
+     *     ui.tabs(tab, [{ value: "colors", label: "Colors", icon: "palette" }, …], (value) => void (tab = value))
+     */
+    tabs<const Of extends string>(
+        open: NoInfer<Of>,
+        of: readonly { value: Of; label: string; icon?: string }[],
+        change: (value: Of, filled: Filled) => unknown,
+    ): Block;
+    /**
      * A button. One without a function just closes the page. The buttons at the end of a page stay in sight below it.
      *
      * While its function runs, nothing else on the page can be pressed.
@@ -664,6 +812,8 @@ export const ui: {
     ): Block;
     /** On or off. */
     switch(label: string, value?: boolean, options?: FieldOptions<boolean>): Block;
+    /** A color, as "#1d4ed8". The person mixes it, or types it. */
+    color(label: string, value: string, options?: FieldOptions<string>): Block;
 };
 
 /** What the person did on a page, for the function that is called then. */
@@ -749,6 +899,8 @@ export interface TileOptions<Thing> extends ListOptions<Thing> {
     detail?(thing: Thing): string;
     /** Lets the person move the tiles, and gets them in their new order. */
     order?(things: Thing[], filled: Filled): unknown;
+    /** How large they are. Without it they are as large as the photos of a folder. */
+    size?: "small" | "medium" | "large";
 }
 
 export interface PictureOptions {
@@ -765,6 +917,39 @@ export interface PictureOptions {
      * the wheel, two fingers, or + and −.
      */
     zoom?(times: number, filled: Filled): unknown;
+    /**
+     * Handles on the picture that the person moves about, as the corners of what is cut out, or the colors on a wheel.
+     * Each is `across` from the left and `down` from the top: 0 at the one side and 1 at the other. With the keyboard,
+     * Tab goes from one to the next, and the arrow keys move it.
+     */
+    handles?: readonly Handle[];
+    /** What is called when a handle was moved, with its number and where it is now. The others stay where they are. */
+    move?(handle: number, across: number, down: number, filled: Filled): unknown;
+    /**
+     * What is called when the person draws on the picture: with the places that the pointer was at since the call before,
+     * each from 0 to 1. A press is a line with one place. It is no picture to drag then.
+     */
+    draw?(line: readonly (readonly [across: number, down: number])[], filled: Filled & Drawing): unknown;
+}
+
+/** A handle on a picture. */
+export interface Handle {
+    across: number;
+    down: number;
+    /** What it is for, which is shown and read out. */
+    label: string;
+    /** What it is filled with. */
+    color?: string;
+    /** How far an arrow key moves it, from 0 to 1: 0.01, unless you say otherwise. */
+    step?: number;
+}
+
+/** Where in a line one is that the person draws. */
+export interface Drawing {
+    /** Whether the line begins with these places. */
+    begins: boolean;
+    /** Whether it ends with them. */
+    ends: boolean;
 }
 
 export interface ButtonOptions {
@@ -778,6 +963,10 @@ export interface ButtonOptions {
     off?: boolean;
     /** The sign before its label, by the name it has at https://lucide.dev/icons. */
     icon?: string;
+    /** Whether only its sign is seen. The label is shown when somebody points at it, and is read out. */
+    small?: boolean;
+    /** The keys that press it while the person is on the page: "Ctrl+Z", or "Escape" for one that leads back. */
+    keys?: string;
 }
 
 /** What every field can have. */

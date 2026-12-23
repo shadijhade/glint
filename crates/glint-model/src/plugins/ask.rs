@@ -3,6 +3,7 @@
 //!
 //! Whether the plugin may have it is for `glint_core::plugins` to say.
 
+use super::look::LookAsk;
 use super::page::Progress;
 use super::picture::Written as Picture;
 use super::wire::Failure;
@@ -55,6 +56,8 @@ pub enum Ask {
     Picked(PickedAsk),
     /// The servers that the person lets it reach.
     Server(ServerAsk),
+    /// What Glint looks like.
+    Look(LookAsk),
     /// Something of the window that shows its page.
     Window(WindowAsk),
 }
@@ -76,6 +79,7 @@ impl Ask {
             Some("secret") => Self::Secret(meant(method, params)?),
             Some("folders" | "files") => Self::Picked(meant(method, params)?),
             Some("servers") => Self::Server(meant(method, params)?),
+            Some("look") => Self::Look(meant(method, params)?),
             _ => Self::Window(meant(method, params)?),
         })
     }

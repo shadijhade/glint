@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { test } from "node:test";
 import { Item } from "../files.js";
+import { looks } from "../looks.js";
 import { app } from "../now.js";
 import { Shown, ui } from "../page.js";
 import { pictureOf } from "../picture.js";
@@ -12,6 +13,7 @@ import { pictureOf } from "../picture.js";
 const read = (view) => JSON.parse(new Shown(view).json);
 const blocks = (...view) => read(view).blocks;
 const nothing = () => {};
+const THEME = { glint: "theme", version: 1, name: "Dusk", mode: "dark", style: {} };
 
 const EACH_BLOCK = new URL("each-block.json", import.meta.url);
 
@@ -83,6 +85,26 @@ test("a page with each block is as Glint reads it", async () => {
             ),
             ui.progress(1, 3, "a.txt"),
             ui.columns([ui.text("Left")], [ui.text("Right"), ui.note("Mind this", "warn")]),
+            ui.tabs(
+                "text",
+                [
+                    { value: "colors", label: "Colors", icon: "palette" },
+                    { value: "text", label: "Text" },
+                ],
+                nothing,
+            ),
+            ui.color("Accent", "#F80", { change: nothing }),
+            ui.picture(looks.picture(THEME, { isDark: true, shows: "tiles" }), "Dusk", {
+                id: "wheel",
+                handles: [{ across: 0.5, down: 0.25, label: "Accent", color: "#1d4ed8" }],
+                move: nothing,
+                draw: nothing,
+            }),
+            ui.tiles(["art:lighthouse"], { id: "signs", picture: (sign) => looks.sign(sign), size: "small" }),
+            looks.rows(["glow", "radius"]),
+            looks.section("weather"),
+            looks.changed(nothing),
+            ui.button("Undo", nothing, { icon: "undo-2", small: true, keys: "Ctrl+Z" }),
             ui.button("Go", nothing, { main: true, closes: true, icon: "check" }),
             ui.button("Delete", nothing, { danger: true, off: true }),
             ui.button("Close"),

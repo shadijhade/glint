@@ -81,7 +81,7 @@ impl Workspace {
                 crate::art::stickers(theme::stickers(cx), StickOn::Window, Corners::default(), cx),
             )
         });
-        let stuck = stuck.map(|stuck| self.beside_studio(stuck, window));
+        let stuck = stuck.map(|stuck| self.beside_docked(stuck, window));
         layer()
             .child(parts::probe(Part::Window))
             .child(light)

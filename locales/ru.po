@@ -3644,6 +3644,12 @@ msgid "Places and devices"
 msgstr "Места и устройства"
 
 #: crates/glint-model/src/plugins.rs
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Appearance"
+msgstr "Внешний вид"
+
+#: crates/glint-model/src/plugins.rs
 msgid "Tidying up"
 msgstr "Наведение порядка"
 
@@ -5284,6 +5290,15 @@ msgstr "Не удалось сохранить обновление: {reason}"
 msgid "Couldn't save the update."
 msgstr "Не удалось сохранить обновление."
 
+#: crates/glint-ui/src/workspace/chrome/docked.rs
+msgid "Resize the panel"
+msgstr "Изменить размер панели"
+
+#: crates/glint-ui/src/workspace/chrome/docked.rs
+#: crates/glint-ui/src/workspace/chrome/layout.rs
+msgid "Drag to resize · Double-click to reset"
+msgstr "Потяните для изменения размера · Двойной клик для сброса"
+
 #: crates/glint-ui/src/workspace/chrome/handlers.rs
 msgid ""
 "For something inside an archive, the preview pane (Alt+P) shows its details."
@@ -5298,10 +5313,6 @@ msgstr "Свойства — для файлов на диске"
 #: crates/glint-ui/src/workspace/chrome/layout.rs
 msgid "Resize sidebar"
 msgstr "Изменить размер боковой панели"
-
-#: crates/glint-ui/src/workspace/chrome/layout.rs
-msgid "Drag to resize · Double-click to reset"
-msgstr "Потяните для изменения размера · Двойной клик для сброса"
 
 #: crates/glint-ui/src/workspace/chrome.rs
 msgid "Glint: settings and more"
@@ -9948,6 +9959,7 @@ msgid "Close {title} (Esc)"
 msgstr "Закрыть «{title}» (Esc)"
 
 #: crates/glint-views/src/components/panel_header.rs
+#: crates/glint-views/src/components/plugin_beside.rs
 msgid "Close {title}"
 msgstr "Закрыть «{title}»"
 
@@ -11650,11 +11662,6 @@ msgid ""
 "Text, icons and the space around them, on top of the scale set in Windows"
 msgstr ""
 "Текст, значки и промежутки между ними, поверх масштаба, заданного в Windows"
-
-#: crates/glint-views/src/components/settings/appearance.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Appearance"
-msgstr "Внешний вид"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -15645,6 +15652,7 @@ msgid "Press any part of the window to change it"
 msgstr "Нажмите на любую часть окна, чтобы изменить её"
 
 #: crates/glint-views/src/components/studio/point.rs
+#: crates/glint-views/src/plugins/page/looks.rs
 msgid "Press a part of the window to change it"
 msgstr "Нажмите на часть окна, чтобы изменить её"
 
@@ -18889,6 +18897,10 @@ msgstr "Обмениваться данными с серверами, дост�
 #: crates/glint-views/src/dialogs/plugin/grants.rs
 msgid "Exchange data with devices in your network"
 msgstr "Обмениваться данными с устройствами в вашей сети"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Change how Glint looks, and save themes"
+msgstr "Менять внешний вид Glint и сохранять темы"
 
 #: crates/glint-views/src/dialogs/plugin/grants.rs
 msgid "Start {program}"
@@ -22209,6 +22221,10 @@ msgid "Before and after"
 msgstr "До и после"
 
 #: crates/glint-views/src/plugins/page/draw.rs
+msgid "{name} ({keys})"
+msgstr "{name} ({keys})"
+
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Run again"
 msgstr "Запустить снова"
 
@@ -22228,6 +22244,10 @@ msgstr "{what} · {n}%"
 msgid "A newer version of Glint shows more here."
 msgstr "Более новая версия Glint покажет здесь больше."
 
+#: crates/glint-views/src/plugins/page/form.rs
+msgid "{name}: {color}"
+msgstr "{name}: {color}"
+
 #: crates/glint-views/src/plugins/page/moves.rs
 msgid "The arrow keys move it, and + and − make it larger or smaller."
 msgstr "Клавиши со стрелками двигают его, а + и − увеличивают и уменьшают."
@@ -22239,6 +22259,10 @@ msgstr "Клавиши со стрелками двигают его."
 #: crates/glint-views/src/plugins/page/moves.rs
 msgid "+ and − make it larger or smaller."
 msgstr "Клавиши + и − увеличивают и уменьшают его."
+
+#: crates/glint-views/src/plugins/page/moves.rs
+msgid "{x}% from the left, {y}% from the top"
+msgstr "{x}% слева, {y}% сверху"
 
 #: crates/glint-views/src/plugins/page/picture.rs
 msgid "This picture can't be shown."

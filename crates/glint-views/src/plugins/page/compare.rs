@@ -1,15 +1,14 @@
 //! Two pictures in one place with a line between them, which is moved to see more of the one or of the other: a photo as it
 //! was and as it is now.
 
-use super::picture::{Draws, Sight, Tallest, gives_room, no_picture_yet, width_within};
+use super::picture::{Draws, Sight, Tallest, gives_room, no_picture_yet, seen, width_within};
 use super::track::{self, OnTrack, Step, Track};
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_model::format::format_decimal;
 use glint_model::num::nearest_f32;
 use glint_model::plugins::picture::Picture;
-use gpui_kit::{MouseDownEvent, ObjectFit, RenderImage, img};
-use std::sync::Arc;
+use gpui_kit::MouseDownEvent;
 
 /// How far a key takes the line, and one that takes it further.
 const STEP: f64 = 0.02;
@@ -86,11 +85,8 @@ impl Compare {
     /// The two pictures, once both are there.
     fn both(&self, cx: &App) -> Option<[Seen; 2]> {
         let seen = |sight: &Entity<Sight>| {
-            let sight = sight.read(cx);
-            Some(Seen {
-                image: sight.image()?.clone(),
-                own: sight.own()?,
-            })
+            let (picture, own) = seen(sight, cx)?;
+            Some(Seen { picture, own })
         };
         let [first, second] = &self.sights;
         Some([seen(first)?, seen(second)?])
@@ -99,20 +95,20 @@ impl Compare {
 
 /// A picture that is there.
 struct Seen {
-    image: Arc<RenderImage>,
+    picture: AnyElement,
     /// How large it is by itself, in logical pixels.
     own: Size<f32>,
 }
 
 impl Seen {
     /// The picture in the middle of a place that is `scale` times as large as the larger of the two is by itself.
-    fn draw(&self, scale: f32) -> impl IntoElement + use<> {
-        let picture = img(self.image.clone()).object_fit(ObjectFit::Fill);
+    fn draw(self, scale: f32) -> impl IntoElement {
         row_start().size_full().justify_center().child(
-            picture
+            div()
                 .flex_none()
                 .w(px(self.own.width * scale))
-                .h(px(self.own.height * scale)),
+                .h(px(self.own.height * scale))
+                .child(self.picture),
         )
     }
 }

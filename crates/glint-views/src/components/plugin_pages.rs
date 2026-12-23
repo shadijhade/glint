@@ -218,94 +218,21 @@ impl PluginTab {
         self.showing.update(cx, |showing, cx| showing.refresh(window, cx));
     }
 
-    /// What the tab is called.
-    fn name(&self, cx: &App) -> SharedString {
+    /// What the tab is called, and the page's picture.
+    fn named(&self, cx: &App) -> Named {
         let place = Location::Place(Place::Plugin(self.place));
-        explorer(cx).read(cx).tab_name(&place).into()
-    }
-
-    /// The page's picture, where there is no page.
-    fn picture(&self, cx: &App) -> impl IntoElement + use<> {
-        icon(icon_at(explorer(cx).read(cx), self.place))
-            .size(rems(3.))
-            .flex_none()
-            .text_color(theme::tokens(cx).muted_foreground)
-    }
-
-    /// Nothing at first, and after a while that something comes.
-    fn waiting(&self, is_late: bool, cx: &App) -> Middle {
-        let name = self.name(cx);
-        let words = t!("Loading {name}", name = name);
-        let spinner = is_late.then(|| {
-            align_row(2.)
-                .child(Spinner::new().small())
-                .child(isolate(words.clone()))
-        });
-        middle("plugin-tab-waiting", Role::Status, words, cx)
-            .children(is_late.then(|| self.picture(cx)))
-            .children(spinner)
-    }
-
-    /// What there is while the person hasn't agreed to what the plugin does.
-    fn card(&self, question: &Question, cx: &App) -> Middle {
-        let name = self.name(cx);
-        let why = if question.is_agreed() {
-            waits_for_engine(question.plugin.title())
-        } else {
-            t!("“{name}” opens here once you allow it.", name = isolate(name.clone()))
-        };
-        let purpose = question.plugin.purpose().map(|purpose| isolate(purpose.to_owned()));
-        middle("plugin-tab-asks", Role::Group, name, cx)
-            .child(self.picture(cx))
-            .child(
-                sentence(why.clone())
-                    .id("plugin-tab-why")
-                    .role(Role::Status)
-                    .aria_label(why)
-                    .test_support()
-                    .text_color(theme::tokens(cx).foreground),
-            )
-            .children(purpose.map(sentence))
-            .child(allow_button("plugin-tab-allow", question))
-    }
-
-    /// Why there is nothing to see. Where the plugin is gone or switched off, the marketplace has it.
-    fn trouble(&self, fault: &Fault, cx: &mut Context<Self>) -> Middle {
-        let is_here = plugins::known(cx).read(cx).has(self.place.plugin());
-        let edit = fault.button("plugin-tab-edit", self.place.plugin(), cx);
-        let trouble = Trouble::new(fault.why.clone());
-        let trouble = trouble.passing().headed(t!("Can't show this page"));
-        let again = cx.listener(|this, _, window, cx| {
-            this.showing.update(cx, |showing, cx| showing.begin(window, cx));
-        });
-        let market = Button::new("plugin-tab-market")
-            .outline()
-            .small()
-            .icon(IconName::Blocks)
-            .label(t!("Plugin marketplace"))
-            .on_click(|_, window, cx| market::open(market::Place::Browse, window, cx));
-        let told = Told::new(&trouble)
-            .or_again(again)
-            .children(edit)
-            .children((!is_here).then_some(market));
-        middle("plugin-tab-failed", Role::Group, self.name(cx), cx)
-            .child(self.picture(cx))
-            .child(told)
+        let explorer = explorer(cx).read(cx);
+        Named {
+            name: explorer.tab_name(&place).into(),
+            icon: icon_at(explorer, self.place),
+        }
     }
 }
 
 impl Render for PluginTab {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let showing = self.showing.read(cx);
-        let inside = match (showing.page(cx), showing.state()) {
-            (Some(page), _) => div().size_full().p(space(4.)).child(page.clone()).into_any_element(),
-            (None, State::Opens { .. } | State::Runs { .. }) => self.waiting(showing.is_late(), cx).into_any_element(),
-            (None, State::Asks(question)) => self.card(question, cx).into_any_element(),
-            (None, State::Failed(fault)) => {
-                let fault = fault.clone();
-                self.trouble(&fault, cx).into_any_element()
-            }
-        };
+        let has_page = self.showing.read(cx).page(cx).is_some();
+        let inside = inside(&self.showing, self.place.plugin(), &self.named(cx), cx);
         div()
             .id("plugin-tab")
             .size_full()
@@ -320,7 +247,99 @@ impl Render for PluginTab {
                 });
                 this.focus(window, cx);
             }))
+            .when(has_page, |tab| tab.p(space(4.)))
             .child(inside)
+    }
+}
+
+/// What a page is called, and its picture: for what is there before it.
+pub(crate) struct Named {
+    pub name: SharedString,
+    pub icon: IconName,
+}
+
+/// What there is to see of `showing` where the page of the plugin called `plugin` belongs: that page, or why there is none.
+pub(crate) fn inside(showing: &Entity<Showing>, plugin: &str, of: &Named, cx: &mut App) -> AnyElement {
+    let is_here = plugins::known(cx).read(cx).has(plugin);
+    let shown = showing.read(cx);
+    match (shown.page(cx), shown.state()) {
+        (Some(page), _) => page.clone().into_any_element(),
+        (None, State::Opens { .. } | State::Runs { .. }) => of.waiting(shown.is_late(), cx).into_any_element(),
+        (None, State::Asks(question)) => of.card(question, cx).into_any_element(),
+        (None, State::Failed(fault)) => of.trouble((plugin, is_here), fault, showing, cx).into_any_element(),
+    }
+}
+
+impl Named {
+    /// The page's picture, where there is no page.
+    fn picture(&self, cx: &App) -> impl IntoElement + use<> {
+        icon(self.icon)
+            .size(rems(3.))
+            .flex_none()
+            .text_color(theme::tokens(cx).muted_foreground)
+    }
+
+    /// Nothing at first, and after a while that something comes.
+    fn waiting(&self, is_late: bool, cx: &App) -> Middle {
+        let words = t!("Loading {name}", name = self.name);
+        let spinner = is_late.then(|| {
+            align_row(2.)
+                .child(Spinner::new().small())
+                .child(isolate(words.clone()))
+        });
+        middle("plugin-tab-waiting", Role::Status, words, cx)
+            .children(is_late.then(|| self.picture(cx)))
+            .children(spinner)
+    }
+
+    /// What there is while the person hasn't agreed to what the plugin does.
+    fn card(&self, question: &Question, cx: &App) -> Middle {
+        let why = if question.is_agreed() {
+            waits_for_engine(question.plugin.title())
+        } else {
+            t!(
+                "“{name}” opens here once you allow it.",
+                name = isolate(self.name.clone())
+            )
+        };
+        let purpose = question.plugin.purpose().map(|purpose| isolate(purpose.to_owned()));
+        middle("plugin-tab-asks", Role::Group, self.name.clone(), cx)
+            .child(self.picture(cx))
+            .child(
+                sentence(why.clone())
+                    .id("plugin-tab-why")
+                    .role(Role::Status)
+                    .aria_label(why)
+                    .test_support()
+                    .text_color(theme::tokens(cx).foreground),
+            )
+            .children(purpose.map(sentence))
+            .child(allow_button("plugin-tab-allow", question))
+    }
+
+    /// Why there is nothing to see of a plugin, whose name comes with whether it is there. Where it is gone or switched off,
+    /// the marketplace has it.
+    fn trouble(&self, (plugin, is_here): (&str, bool), fault: &Fault, showing: &Entity<Showing>, cx: &App) -> Middle {
+        let edit = fault.button("plugin-tab-edit", plugin, cx);
+        let trouble = Trouble::new(fault.why.clone());
+        let trouble = trouble.passing().headed(t!("Can't show this page"));
+        let showing = showing.clone();
+        let again = move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+            showing.update(cx, |showing, cx| showing.begin(window, cx));
+        };
+        let market = Button::new("plugin-tab-market")
+            .outline()
+            .small()
+            .icon(IconName::Blocks)
+            .label(t!("Plugin marketplace"))
+            .on_click(|_, window, cx| market::open(market::Place::Browse, window, cx));
+        let told = Told::new(&trouble)
+            .or_again(again)
+            .children(edit)
+            .children((!is_here).then_some(market));
+        middle("plugin-tab-failed", Role::Group, self.name.clone(), cx)
+            .child(self.picture(cx))
+            .child(told)
     }
 }
 
@@ -331,7 +350,7 @@ pub(crate) fn icon_at(explorer: &Explorer, place: OfPlugin) -> IconName {
 }
 
 /// The icon that its plugin gives `page`.
-fn icon_of(page: &model::Place) -> IconName {
+pub(crate) fn icon_of(page: &model::Place) -> IconName {
     page.icon.as_deref().and_then(icon_named).unwrap_or(IconName::Puzzle)
 }
 

@@ -3555,6 +3555,12 @@ msgid "Places and devices"
 msgstr "Locais e dispositivos"
 
 #: crates/glint-model/src/plugins.rs
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Appearance"
+msgstr "Aparência"
+
+#: crates/glint-model/src/plugins.rs
 msgid "Tidying up"
 msgstr "Organização"
 
@@ -5187,6 +5193,15 @@ msgstr "Não foi possível salvar a atualização: {reason}"
 msgid "Couldn't save the update."
 msgstr "Não foi possível salvar a atualização."
 
+#: crates/glint-ui/src/workspace/chrome/docked.rs
+msgid "Resize the panel"
+msgstr "Redimensionar o painel"
+
+#: crates/glint-ui/src/workspace/chrome/docked.rs
+#: crates/glint-ui/src/workspace/chrome/layout.rs
+msgid "Drag to resize · Double-click to reset"
+msgstr "Arraste para redimensionar · Clique duas vezes para restaurar"
+
 #: crates/glint-ui/src/workspace/chrome/handlers.rs
 msgid ""
 "For something inside an archive, the preview pane (Alt+P) shows its details."
@@ -5201,10 +5216,6 @@ msgstr "Propriedades disponíveis apenas para arquivos em disco"
 #: crates/glint-ui/src/workspace/chrome/layout.rs
 msgid "Resize sidebar"
 msgstr "Redimensionar barra lateral"
-
-#: crates/glint-ui/src/workspace/chrome/layout.rs
-msgid "Drag to resize · Double-click to reset"
-msgstr "Arraste para redimensionar · Clique duas vezes para restaurar"
 
 #: crates/glint-ui/src/workspace/chrome.rs
 msgid "Glint: settings and more"
@@ -9667,6 +9678,7 @@ msgid "Close {title} (Esc)"
 msgstr "Fechar {title} (Esc)"
 
 #: crates/glint-views/src/components/panel_header.rs
+#: crates/glint-views/src/components/plugin_beside.rs
 msgid "Close {title}"
 msgstr "Fechar {title}"
 
@@ -11267,11 +11279,6 @@ msgstr "Tamanho da interface"
 msgid ""
 "Text, icons and the space around them, on top of the scale set in Windows"
 msgstr "Ajusta texto, ícones e espaçamento além da escala definida no Windows"
-
-#: crates/glint-views/src/components/settings/appearance.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Appearance"
-msgstr "Aparência"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -15114,6 +15121,7 @@ msgid "Press any part of the window to change it"
 msgstr "Clique em qualquer parte da janela para mudá-la"
 
 #: crates/glint-views/src/components/studio/point.rs
+#: crates/glint-views/src/plugins/page/looks.rs
 msgid "Press a part of the window to change it"
 msgstr "Clique em uma parte da janela para mudá-la"
 
@@ -18112,6 +18120,10 @@ msgid "Exchange data with devices in your network"
 msgstr "Trocar dados com dispositivos da sua rede"
 
 #: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid "Change how Glint looks, and save themes"
+msgstr "Mudar a aparência do Glint e salvar temas"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
 msgid "Start {program}"
 msgstr "Iniciar {program}"
 
@@ -20661,6 +20673,10 @@ msgid "Before and after"
 msgstr "Antes e depois"
 
 #: crates/glint-views/src/plugins/page/draw.rs
+msgid "{name} ({keys})"
+msgstr "{name} ({keys})"
+
+#: crates/glint-views/src/plugins/page/draw.rs
 msgid "Run again"
 msgstr "Executar novamente"
 
@@ -20680,6 +20696,10 @@ msgstr "{what} · {n}%"
 msgid "A newer version of Glint shows more here."
 msgstr "Uma versão mais recente do Glint mostra mais aqui."
 
+#: crates/glint-views/src/plugins/page/form.rs
+msgid "{name}: {color}"
+msgstr "{name}: {color}"
+
 #: crates/glint-views/src/plugins/page/moves.rs
 msgid "The arrow keys move it, and + and − make it larger or smaller."
 msgstr "As teclas de seta movem a imagem; + e − a ampliam ou reduzem."
@@ -20691,6 +20711,10 @@ msgstr "As teclas de seta movem a imagem."
 #: crates/glint-views/src/plugins/page/moves.rs
 msgid "+ and − make it larger or smaller."
 msgstr "+ e − ampliam ou reduzem a imagem."
+
+#: crates/glint-views/src/plugins/page/moves.rs
+msgid "{x}% from the left, {y}% from the top"
+msgstr "{x}% da esquerda, {y}% do topo"
 
 #: crates/glint-views/src/plugins/page/picture.rs
 msgid "This picture can't be shown."

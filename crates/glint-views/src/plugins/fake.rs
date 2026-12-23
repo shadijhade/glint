@@ -9,7 +9,9 @@ use crate::testing::{self, page_of};
 use crate::{core_bridge, persistence};
 use glint_core::host::async_runtime::JoinError;
 use glint_core::host::ipc::Channel;
-use glint_core::plugins::{self as core, Drawn, Error, Event, Frame, News, Question, Shows, Stopped, Usable, Wish};
+use glint_core::plugins::{
+    self as core, AskedLook, Drawn, Error, Event, Frame, News, Question, Shows, Stopped, Usable, Wish,
+};
 use glint_model::custom::Target;
 use glint_model::plugins::page::{Page, Progress};
 use glint_model::plugins::picture::Picture;
@@ -79,6 +81,8 @@ pub(crate) struct Code {
     pub(crate) news: Mutex<News>,
     /// What it asks the person for.
     pub(crate) wishes: Mutex<VecDeque<Wish>>,
+    /// What it asks about the look.
+    pub(crate) looks: Mutex<VecDeque<AskedLook>>,
     /// How many pages it has shown.
     shown: AtomicU64,
     pressed: Mutex<Vec<Pressed>>,
@@ -240,6 +244,7 @@ fn begins(events: Channel<Event>, targets: Arc<[Target]>) -> Arc<Code> {
         events,
         news: Mutex::default(),
         wishes: Mutex::default(),
+        looks: Mutex::default(),
         shown: AtomicU64::new(0),
         pressed: Mutex::default(),
         has_acted: AtomicBool::new(false),
@@ -384,6 +389,10 @@ impl Session for Running {
 
     fn wish(&self) -> Option<Wish> {
         lock(&self.0.wishes).pop_front()
+    }
+
+    fn look(&self) -> Option<AskedLook> {
+        lock(&self.0.looks).pop_front()
     }
 
     fn stop(&self) {

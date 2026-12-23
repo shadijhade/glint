@@ -9,7 +9,10 @@
 //! it.
 
 use crate::components::menus::{self, MenuHost};
+use crate::components::plugin_beside;
+use crate::explorer::PageBeside;
 use crate::kit::prelude::*;
+use crate::platform::file_dialog;
 use crate::plugins::making::{Fault, edit_button};
 use crate::plugins::page::PageEvent;
 use crate::plugins::{self, Came, Opens};
@@ -45,6 +48,11 @@ pub fn run(
     window: &mut Window,
     cx: &mut App,
 ) {
+    let is_beside = !file_dialog::is_one(cx) && plugins::known(cx).read(cx).is_beside(&plugin, &label);
+    if is_beside {
+        let shows = (Shows::Command, label);
+        return plugin_beside::open(PageBeside { plugin, shows, targets }, cx);
+    }
     let command = Chosen { label, title, targets };
     // Chosen again because nothing seemed to happen: a large plugin takes a while to read, and its code to show something.
     let is_there = cx.try_global::<Waiting>().is_some_and(|waiting| {

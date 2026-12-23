@@ -65,7 +65,7 @@ pub use plans::{Carried, Change, carry_out, remove_made};
 pub(crate) use running::end_idle;
 pub use running::{Event, Function, News, Session, Shows, Stopped, log};
 pub use watch::{Watch, watch};
-pub use wish::{Deed, Picks, Reply, Step, Wish};
+pub use wish::{AskedLook, Deed, Picks, Reply, Step, Wish};
 
 /// The most plugins read: menus read them all.
 const MOST_PLUGINS: usize = 100;

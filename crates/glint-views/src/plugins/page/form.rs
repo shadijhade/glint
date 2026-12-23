@@ -6,6 +6,7 @@
 use super::slider::{Moved, Shape, Slider};
 use crate::components::letters::letters;
 use crate::components::segments::{Segment, segmented_small};
+use crate::components::settings::mixer::{Mixed, Mixer};
 use crate::kit::prelude::*;
 use crate::kit::{Textarea, TextareaState};
 use crate::{t, theme};
@@ -13,6 +14,7 @@ use glint_model::format::format_number;
 use glint_model::num::nearest_f32;
 use glint_model::plugins::form::{Choice, Field, Held, Input as Filling, Scale, read_number};
 use glint_model::plugins::page::{Page, What};
+use glint_model::style::Color;
 use std::collections::BTreeMap;
 
 /// The most choices that stand side by side, and the most letters they have together. More are a list that opens.
@@ -84,6 +86,11 @@ enum Holds {
         list: Option<List>,
     },
     Switch(bool),
+    Color {
+        value: Color,
+        /// What it is mixed with, while that is open under the field.
+        mixer: Option<(Entity<Mixer>, Subscription)>,
+    },
     Later,
 }
 
@@ -136,6 +143,7 @@ impl Form {
                 Holds::Slider(slider) => Held::Number(Some(slider.read(cx).at())),
                 Holds::Choice { value, .. } => Held::Text(value.clone()),
                 Holds::Switch(is_on) => Held::Switch(*is_on),
+                Holds::Color { value, .. } => Held::Text(value.hex()),
                 Holds::Later => return None,
             };
             Some((row.field.id.clone(), held))
@@ -259,6 +267,39 @@ impl Form {
         }
     }
 
+    /// The person mixed `color` in the field `id`.
+    fn mix(&mut self, id: &str, color: Color, cx: &mut Context<Self>) {
+        if let Some(Row {
+            holds: Holds::Color { value, .. },
+            ..
+        }) = self.row_mut(id)
+            && *value != color
+        {
+            *value = color;
+            self.changed(id, cx);
+        }
+    }
+
+    /// Opens what the color in the field `id` is mixed with, or closes it. There is one at a time.
+    fn turn_mixer(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        for row in &mut self.rows {
+            let name = name_of(&row.field);
+            let Holds::Color { value, mixer } = &mut row.holds else {
+                continue;
+            };
+            let was_open = mixer.take().is_some();
+            if row.field.id == id && !was_open {
+                let (id, color) = (id.to_owned(), *value);
+                let view = cx.new(|cx| Mixer::new(name, color, window, cx));
+                let heard = cx.subscribe(&view, move |form, _, Mixed(color): &Mixed, cx| {
+                    form.mix(&id, *color, cx);
+                });
+                *mixer = Some((view, heard));
+            }
+        }
+        cx.notify();
+    }
+
     /// The person turned the field `id` on or off.
     fn turn(&mut self, id: &str, is_on: bool, cx: &mut Context<Self>) {
         if let Some(Row {
@@ -333,6 +374,10 @@ impl Row {
                 }
             }
             Filling::Switch { value } => Holds::Switch(*value),
+            Filling::Color { value } => Holds::Color {
+                value: *value,
+                mixer: None,
+            },
             Filling::Later => Holds::Later,
         };
         Self {
@@ -408,6 +453,17 @@ impl Row {
                 }
             }
             (Holds::Switch(there), Filling::Switch { value }) if is_new => *there = *value,
+            (Holds::Color { value: there, mixer }, Filling::Color { value }) => {
+                if is_new && *there != *value {
+                    *there = *value;
+                    if let Some((mixer, _)) = mixer {
+                        mixer.update(cx, |mixer, cx| mixer.show(*value, window, cx));
+                    }
+                }
+                if field.is_off {
+                    *mixer = None;
+                }
+            }
             _ => {}
         }
         if !is_waited {
@@ -428,6 +484,7 @@ impl Holds {
             | (Self::Slider(_), Filling::Slider { .. })
             | (Self::Choice { .. }, Filling::Choice { .. })
             | (Self::Switch(_), Filling::Switch { .. })
+            | (Self::Color { .. }, Filling::Color { .. })
             | (Self::Later, Filling::Later) => true,
             _ => false,
         }
@@ -695,8 +752,36 @@ impl Row {
                     )
                     .into_any_element()
             }
+            Holds::Color { value, mixer } => self.color(*value, mixer.as_ref().map(|(mixer, _)| mixer), t, cx),
             Holds::Later => super::draw::later(t).into_any_element(),
         }
+    }
+
+    /// A button with the `color` that is there, and under it what that is mixed with while it is open.
+    fn color(&self, color: Color, mixer: Option<&Entity<Mixer>>, t: &theme::Tokens, cx: &Context<Form>) -> AnyElement {
+        let field = self.field.id.clone();
+        let hex = SharedString::from(color.hex());
+        let dot = div()
+            .flex_none()
+            .size(space(4.))
+            .rounded_full()
+            .border_1()
+            .border_color(t.foreground.opacity(0.2))
+            .bg(theme::of_color(color));
+        let swatch = Button::new(id_of(&field))
+            .small()
+            .outline()
+            .disabled(self.field.is_off)
+            .selected(mixer.is_some())
+            .accessibility_label(t!("{name}: {color}", name = name_of(&self.field), color = hex))
+            .child(row_start().gap(space(2.)).child(dot).child(hex.clone()))
+            .on_click(cx.listener(move |form, _, window, cx| form.turn_mixer(&field, window, cx)));
+        col()
+            .align_start()
+            .gap(space(2.))
+            .child(swatch)
+            .children(mixer.cloned())
+            .into_any_element()
     }
 }
 

@@ -11,7 +11,7 @@ use crate::{core_bridge, persistence};
 use glint_core::host::async_runtime;
 use glint_core::host::ipc::Channel;
 use glint_core::plugins::{
-    self, Drawn, Error, Event, Frame, Function, News, Outcome, Question, Shows, Stopped, Usable, Wish,
+    self, AskedLook, Drawn, Error, Event, Frame, Function, News, Outcome, Question, Shows, Stopped, Usable, Wish,
 };
 use glint_core::tools::ENGINE;
 use glint_model::custom::Target;
@@ -155,6 +155,9 @@ pub trait Session: Send {
     /// The next thing that the code asks the person for.
     fn wish(&self) -> Option<Wish>;
 
+    /// The next thing that it asks about the look of the window.
+    fn look(&self) -> Option<AskedLook>;
+
     /// Stops the function that it all began with, where that goes on once it has shown the page. The page stays.
     fn stop(&self);
 
@@ -278,6 +281,10 @@ impl Session for plugins::Session {
 
     fn wish(&self) -> Option<Wish> {
         self.wish()
+    }
+
+    fn look(&self) -> Option<AskedLook> {
+        self.look()
     }
 
     fn stop(&self) {

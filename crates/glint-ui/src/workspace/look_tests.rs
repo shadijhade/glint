@@ -4,7 +4,9 @@ use super::pane_tests::open_workspace;
 use crate::kit::parts::{self, Part};
 use crate::kit::prelude::*;
 use crate::testing::{self, click, has_id, press, press_at};
-use crate::{actions, state};
+use crate::{actions, explorer, state};
+use glint_model::location::Location;
+use glint_model::plugins::Plugin;
 use glint_model::style::{
     BarEdge, BarShape, Lines, Motif, SheetShape, SidebarAt, StickOn, Sticker, Stickers, Style, TabsAt,
 };
@@ -190,7 +192,7 @@ fn a_sticker_in_the_window_is_sized_and_turned_by_its_dots(cx: &mut TestAppConte
 pub(super) fn studio(visual: &mut VisualTestContext) -> Option<Bounds<Pixels>> {
     visual.update(|window, cx| {
         window.render_frame(cx);
-        window.try_find("studio-place").map(|panel| panel.bounds())
+        window.try_find("docked-place").map(|panel| panel.bounds())
     })
 }
 
@@ -221,6 +223,49 @@ fn the_studio_stands_beside_the_files_and_an_escape_closes_it(cx: &mut TestAppCo
     visual.dispatch_action(actions::OpenStudio);
     visual.run_until_parked();
     assert_eq!(studio(&mut visual), None);
+}
+
+#[gpui_kit::test]
+fn the_page_of_the_plugin_that_has_the_studio_stands_beside_the_files(cx: &mut TestAppContext) {
+    const PLUGIN: &str = r#"{"name": "Theme Studio", "main": "main.js", "may": [{"looks": true, "why": "It makes themes"}],
+        "places": [{"label": "Theme Studio", "call": "studio", "beside": true}]}"#;
+    let _guard = testing::lock();
+    let (mut visual, _) = open_workspace(cx);
+    visual.simulate_resize(size(px(1400.), px(900.)));
+    let explorer = visual.update(|_, cx| explorer::explorer(cx));
+    let plugin = Plugin::read("theme-studio", PLUGIN).expect("a plugin");
+    explorer.update(&mut visual, |explorer, cx| explorer.set_plugins(&[plugin].into(), cx));
+    let toggles = |visual: &mut VisualTestContext| {
+        visual.dispatch_action(actions::OpenStudio);
+        visual.run_until_parked();
+    };
+    toggles(&mut visual);
+    let panel = studio(&mut visual).expect("it is open");
+    assert!(
+        has_id(&mut visual, "plugin-beside") && parts_of(&mut visual)[&Part::Files].right() <= panel.left() + px(1.)
+    );
+    // Its edge makes it wider, and stays where it was let go.
+    drag(&mut visual, "docked-resize", point(px(-80.), px(0.)));
+    let wider = studio(&mut visual).expect("it is still there");
+    assert!(
+        (wider.size.width - panel.size.width - px(80.)).abs() < px(2.),
+        "{wider:?} was {panel:?}"
+    );
+    toggles(&mut visual);
+    assert_eq!(studio(&mut visual), None);
+    // From the sidebar it opens there too, and the tab stays in its folder.
+    let place = |visual: &VisualTestContext| {
+        explorer.read_with(visual, |explorer, _| explorer.current_location().text().into_owned())
+    };
+    let before = place(&visual);
+    let page = Location::parse("plugin:theme-studio/Theme Studio");
+    explorer.update(&mut visual, |explorer, cx| {
+        explorer.navigate(page, explorer::NavOptions::default(), cx);
+    });
+    visual.run_until_parked();
+    assert!(has_id(&mut visual, "plugin-beside"));
+    assert_eq!(studio(&mut visual), Some(wider));
+    assert_eq!(place(&visual), before);
 }
 
 #[gpui_kit::test]

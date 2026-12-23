@@ -279,14 +279,44 @@ fn bring_back(before: &ThemeFile, cx: &mut App) {
 
 /// Remembers what `theme` takes the place of: the look that `was` there.
 fn takes_the_place(theme: &ThemeFile, was: &Settings, cx: &mut App) {
+    if !theme.is_on(was) {
+        goes(was, cx);
+    }
+    cx.default_global::<Kept>().worn = Some(theme.clone());
+}
+
+/// Remembers the look that `was` there before another, unless it is listed, or was only tried itself in place of one that is
+/// remembered.
+fn goes(was: &Settings, cx: &mut App) {
     let holds_one = cx.try_global::<Kept>().is_some_and(|kept| kept.before.is_some());
     let only_tried = holds_one && is_as_put_on(was, cx);
-    let before = (!theme.is_on(was) && !only_tried && !is_kept(was, cx)).then(|| ThemeFile::of(was, ""));
-    let kept = cx.default_global::<Kept>();
-    if before.is_some() {
-        kept.before = before;
+    if !only_tried && !is_kept(was, cx) {
+        cx.default_global::<Kept>().before = Some(ThemeFile::of(was, ""));
     }
-    kept.worn = Some(theme.clone());
+}
+
+/// Somebody begins to work on the look there is, which can be brought back as it is now.
+pub(crate) fn begins(cx: &mut App) {
+    settle(cx);
+    let was = state::settings(cx).clone();
+    goes(&was, cx);
+}
+
+/// Somebody works on the look: from now on it is `theme`, seen in the `dark` or in the light where that is said. It is not
+/// that theme which was put on, and a mode that comes with it is no choice of theirs.
+pub(crate) fn work_on(theme: &ThemeFile, dark: Option<bool>, cx: &mut App) {
+    settle(cx);
+    let was = state::settings(cx).theme;
+    state::update(cx, |s| {
+        theme.put_on(s);
+        if let Some(dark) = dark {
+            s.theme = if dark { Theme::Dark } else { Theme::Light };
+        }
+    });
+    let now = state::settings(cx).theme;
+    if now != was {
+        persistence::change_theme_memory(cx, |memory| memory.brought(Some(now), was));
+    }
 }
 
 /// Brings back the look that was there before others were put on. The one it takes the place of is kept in turn, where
@@ -343,7 +373,7 @@ pub(crate) fn save(theme: ThemeFile, cx: &mut App) {
 /// # Errors
 ///
 /// When it can't be written, or is more than is read of a theme, as text.
-pub(super) fn text_of(theme: &ThemeFile) -> Result<String, String> {
+pub(crate) fn text_of(theme: &ThemeFile) -> Result<String, String> {
     let text = theme.text().map_err(|error| error.to_string())?;
     if text.len() > MOST_BYTES {
         return Err(ThemeFileError::TooBig.to_string());

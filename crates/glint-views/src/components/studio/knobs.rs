@@ -339,6 +339,10 @@ impl Section {
         Self::ALL.iter().find(|section| section.slot == slot).copied()
     }
 
+    pub(crate) fn title(&self) -> SharedString {
+        (self.title)()
+    }
+
     /// The knob called `slot`, and the section it is in.
     pub(crate) fn of(slot: &str) -> Option<(&'static Self, &'static Knob)> {
         Self::ALL
@@ -367,6 +371,25 @@ impl From<&'static Section> for Group {
 }
 
 impl Group {
+    /// The knobs called `slots`, in that order and without a title. `None` where there are none of them.
+    pub(crate) fn of_slots(slots: &[String]) -> Option<Self> {
+        let knobs: Vec<&'static Knob> = slots
+            .iter()
+            .filter_map(|slot| Section::of(slot))
+            .map(|(_, knob)| knob)
+            .collect();
+        (!knobs.is_empty()).then_some(Self {
+            slot: "",
+            title: SharedString::default,
+            knobs,
+        })
+    }
+
+    /// Whether it says what it is about.
+    pub(crate) const fn has_title(&self) -> bool {
+        !self.slot.is_empty()
+    }
+
     pub(crate) fn title(&self) -> SharedString {
         (self.title)()
     }

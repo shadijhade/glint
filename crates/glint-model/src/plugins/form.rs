@@ -1,6 +1,7 @@
 //! What a person fills in: the fields of a plugin's pages.
 
 use crate::format::format_number;
+use crate::style::Color;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 
@@ -106,6 +107,11 @@ pub enum Input {
         #[serde(default)]
         value: bool,
     },
+    /// A color, to mix or to type.
+    Color {
+        /// The one it is.
+        value: Color,
+    },
     /// One that a later version of Glint has.
     #[serde(other)]
     Later,
@@ -166,6 +172,7 @@ impl Input {
             Self::Number { value, .. } => Held::Number(*value),
             Self::Slider { value, .. } => Held::Number(Some(*value)),
             Self::Switch { value } => Held::Switch(*value),
+            Self::Color { value } => Held::Text(value.hex()),
             Self::Later => return None,
         })
     }
@@ -361,7 +368,7 @@ impl Field {
                 }
             }
             Input::Text { lines, .. } => *lines = (*lines).clamp(1, 40),
-            Input::Secret { .. } | Input::Switch { .. } | Input::Later => {}
+            Input::Secret { .. } | Input::Switch { .. } | Input::Color { .. } | Input::Later => {}
         }
         Ok(field)
     }

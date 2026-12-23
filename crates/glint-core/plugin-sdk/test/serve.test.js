@@ -2,13 +2,17 @@
 
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { app, fetch, folders, plugin, store, ui } from "../glint.js";
 import { Served } from "../serve.js";
 import { Talk } from "../talk.js";
 import { startGlint } from "../test.js";
 
 const FILE = "D:\\Work\\a.txt";
+
+// Node 22 gives up on a test while nothing but a wait that holds nobody up is left, such as the one for a stopped function.
+const awake = setInterval(() => {}, 1000);
+after(() => clearInterval(awake));
 
 /** Glint with a plugin whose one command is `run`, on `a.txt`. */
 async function glintWith(run, more = {}) {

@@ -23,6 +23,7 @@ use glint_model::location::Location;
 use glint_model::plugins::Plugin;
 use glint_model::plugins::page::{self, Block, ButtonKind, By, Progress, What};
 use glint_model::plugins::wire::Press;
+use looks::{Looks, Options};
 use moves::Moved;
 use picture::{Draws, Shown, Tallest};
 use std::cell::RefCell;
@@ -38,6 +39,8 @@ use wishes::Wishes;
 mod compare;
 mod draw;
 mod form;
+mod keys;
+mod looks;
 mod moves;
 pub(crate) mod picture;
 mod slider;
@@ -60,6 +63,8 @@ pub(crate) enum Room {
     Dialog,
     /// In a part of the window, which it fills.
     Pane,
+    /// At the side of the window, beside all that it is about.
+    Beside,
     /// All that this tab shows. What the page opens is a step on from it, which Back returns from.
     Tab(TabId),
 }
@@ -117,6 +122,10 @@ pub(crate) struct PluginPage {
     wishes: Wishes,
     /// What went wrong last.
     trouble: Option<Fault>,
+    /// What it has to do with the look of the window.
+    looks: Looks,
+    /// The tab that was pressed last, by its block's id and its number there, until its page comes.
+    opens: Option<(String, usize)>,
     settles: Settles,
     /// The keyboard, where nothing on the page has it.
     body: FocusHandle,
@@ -176,22 +185,25 @@ struct Pressed {
 struct Meanwhile {
     /// They changed a field or ticked rows. It is the function of what they did last, which hears of all the others too.
     changed: Option<String>,
+    /// The window looks different now.
+    look: Option<String>,
     /// They moved what is in pictures.
     moved: Vec<Moved>,
 }
 
 impl Meanwhile {
-    /// They `moved` something, which counts together with how they moved that before.
+    /// They `moved` something, which counts together with how they moved that before, where both are one.
     fn moves(&mut self, moved: &Moved) {
-        match self.moved.iter_mut().find(|before| before.function == moved.function) {
-            Some(before) => before.by = before.by.and(moved.by),
-            None => self.moved.push(moved.clone()),
+        let mut before = self.moved.iter_mut().rev();
+        let last = before.find(|before| before.function == moved.function);
+        if !last.is_some_and(|last| last.by.takes(&moved.by)) {
+            self.moved.push(moved.clone());
         }
     }
 
     /// What there is to do first, which is left out then.
     fn next(&mut self) -> Option<Pressed> {
-        let (function, by) = match self.changed.take() {
+        let (function, by) = match self.changed.take().or_else(|| self.look.take()) {
             Some(function) => (function, None),
             None if self.moved.is_empty() => return None,
             None => {
@@ -215,6 +227,7 @@ enum Part {
     Form(Entity<Form>, Subscription),
     Picture(Entity<Shown>, Subscription),
     Compare(Entity<Compare>),
+    Look(Options),
 }
 
 impl PluginPage {
@@ -257,6 +270,8 @@ impl PluginPage {
             meanwhile: Meanwhile::default(),
             wishes: Wishes::default(),
             trouble: None,
+            looks: Looks::default(),
+            opens: None,
             settles: Settles::default(),
             body: cx.focus_handle(),
             scrolled: ScrollHandle::new(),
@@ -296,6 +311,7 @@ impl PluginPage {
         cx: &mut Context<Self>,
     ) {
         self.asks_no_more(window, cx);
+        self.looks.begins_again();
         (self.plugin, self.name) = (plugin, name);
         self.session.replace(Rc::from(session));
         self.listens = Self::listens(heard, window, cx);
@@ -375,12 +391,13 @@ impl PluginPage {
                 }
             }
             Event::Wish => self.next_wish(cx),
+            Event::Look => self.next_look(window, cx),
             Event::News => self.take_news(window, cx),
             Event::Done => {
                 self.take_news(window, cx);
                 self.has_run(cx);
                 self.has_begun();
-                self.rests();
+                self.rests(cx);
                 cx.emit(PageEvent::IsSeen);
                 cx.notify();
             }
@@ -416,8 +433,9 @@ impl PluginPage {
         self.code = Code::Over;
         self.has_begun();
         self.asks_no_more(window, cx);
+        self.looks.points_no_more();
         (self.running, self.change, self.meanwhile) = (None, None, Meanwhile::default());
-        self.rests();
+        self.rests(cx);
         cx.notify();
     }
 
@@ -472,8 +490,10 @@ impl PluginPage {
                 form.update(cx, |form, cx| form.line_up(label, cx));
             }
         }
-        // Other buttons are under the pointer now, but where a field was changed: no press is on its way then.
-        let has_others = |before: &page::Page| buttons_of(before).ne(buttons_of(&page));
+        // Other buttons are under the pointer now, but where a field was changed: no press is on its way then. Beside the
+        // window nothing comes by itself, and who presses one tab after another isn't to wait.
+        let is_beside = self.room == Room::Beside;
+        let has_others = |before: &page::Page| !is_beside && buttons_of(before).ne(buttons_of(&page));
         if self.page.is_none() || self.change.is_none() && self.page.as_ref().is_some_and(has_others) {
             self.settles.start_again();
         }
@@ -495,7 +515,12 @@ impl PluginPage {
             keys.insert(key, focus.unwrap_or_else(|| cx.focus_handle().tab_stop(true)));
         }
         self.keys = keys;
+        if self.page.as_ref().and_then(open_tab) != open_tab(&page) {
+            self.scrolled.set_offset(Point::default());
+        }
+        self.opens = None;
         self.page = Some(page);
+        keys::bind(self.each_button().filter_map(|button| button.keys.as_ref()), cx);
     }
 
     /// Says that what began it all goes on, `after` a while.
@@ -526,11 +551,13 @@ impl PluginPage {
                 Part::Tiles(tiles, _) if tiles.read(cx).can_be_used() => {
                     return tiles.focus_handle(cx).focus(window, cx);
                 }
-                Part::Picture(shown, _) if shown.read(cx).hand.can_move() => {
-                    let focus = shown.read(cx).hand.focus().clone();
-                    return focus.focus(window, cx);
+                Part::Picture(shown, _) if shown.read(cx).hand.keyboard().is_some() => {
+                    if let Some(focus) = shown.read(cx).hand.keyboard().cloned() {
+                        focus.focus(window, cx);
+                    }
+                    return;
                 }
-                Part::Picture(..) | Part::Compare(_) => begins = false,
+                Part::Picture(..) | Part::Compare(_) | Part::Look(_) => begins = false,
                 Part::Text(_) | Part::Tiles(..) => {}
             }
         }
@@ -552,10 +579,16 @@ impl PluginPage {
         self.running.as_ref().is_some_and(|running| running.is_long)
     }
 
-    /// Nothing is under way any more, if no function runs.
-    fn rests(&mut self) {
-        if !self.is_under_way() {
-            self.progress = None;
+    /// Nothing is under way any more, if no function runs. What was moved in pictures is where the code has it now.
+    fn rests(&mut self, cx: &mut Context<Self>) {
+        if self.is_under_way() {
+            return;
+        }
+        (self.progress, self.opens) = (None, None);
+        for part in self.parts.values() {
+            if let Part::Picture(shown, _) = part {
+                shown.update(cx, Shown::rests);
+            }
         }
     }
 
@@ -577,7 +610,7 @@ impl PluginPage {
                 }
                 Part::Table(rows, _) => rows.read(cx).picked(cx),
                 Part::Tiles(tiles, _) => tiles.read(cx).picked(),
-                Part::Text(_) | Part::Picture(..) | Part::Compare(_) => None,
+                Part::Text(_) | Part::Picture(..) | Part::Compare(_) | Part::Look(_) => None,
             };
             press.picked.extend(picked.map(|picked| (id.clone(), picked)));
         }
@@ -589,7 +622,13 @@ impl PluginPage {
         if !self.answers() || self.running.is_some() || self.settles.is_new(cx) {
             return;
         }
-        (self.change, self.meanwhile, self.trouble) = (None, Meanwhile::default(), None);
+        // The code hears with this of all that was filled in, but not that the window looks different.
+        let look = self.meanwhile.look.take();
+        let meanwhile = Meanwhile {
+            look,
+            ..Meanwhile::default()
+        };
+        (self.change, self.meanwhile, self.trouble) = (None, meanwhile, None);
         let closes = pressed.closes;
         let answer = self.session().press(self.filled(pressed, cx));
         let waits = cx.spawn_in(window, async move |this, cx| {
@@ -627,15 +666,16 @@ impl PluginPage {
         } else {
             self.goes_on(window, cx);
         }
-        self.rests();
+        self.rests(cx);
         cx.notify();
     }
 
     /// Stops the function of what was pressed.
     fn stop(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.running = None;
+        self.looks.points_no_more();
         self.goes_on(window, cx);
-        self.rests();
+        self.rests(cx);
         cx.notify();
     }
 
@@ -705,7 +745,7 @@ impl PluginPage {
                 page.change = None;
                 page.trouble = ended.err().as_ref().map(Fault::from);
                 page.goes_on(window, cx);
-                page.rests();
+                page.rests(cx);
                 cx.notify();
             })
             .ok();
@@ -730,6 +770,28 @@ impl PluginPage {
         self.press(pressed, window, cx);
     }
 
+    /// A press on the tab of this `number` in a `block`.
+    fn press_tab(
+        &mut self,
+        block: &str,
+        tabs: &page::Tabs,
+        number: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if number == tabs.open && self.opens.is_none() {
+            return;
+        }
+        let pressed = Pressed {
+            function: tabs.change.clone(),
+            row: Some(number),
+            ..Pressed::default()
+        };
+        self.press(pressed, window, cx);
+        // Its page comes in a moment, and the press is seen until then.
+        self.opens = self.running.is_some().then(|| (block.to_owned(), number));
+    }
+
     /// A press on `button`.
     fn press_button(&mut self, button: &page::Button, window: &mut Window, cx: &mut Context<Self>) {
         match &button.press {
@@ -752,11 +814,16 @@ impl PluginPage {
         self.room.is_dialog() || button.press.is_some()
     }
 
+    /// The buttons that are to be seen on the page.
+    fn each_button(&self) -> impl Iterator<Item = &page::Button> {
+        let buttons = self.page.iter().flat_map(page_buttons).map(|(_, _, button)| button);
+        buttons.filter(|button| self.has_button(button))
+    }
+
     /// What Enter presses.
     fn main_button(&self) -> Option<&page::Button> {
-        let page = self.page.as_ref()?;
-        let mut buttons = page_buttons(page).map(|(_, _, button)| button);
-        buttons.find(|button| button.kind == ButtonKind::Main && self.has_button(button) && !self.is_off(button))
+        self.each_button()
+            .find(|button| button.kind == ButtonKind::Main && !self.is_off(button))
     }
 
     /// Whether `button` can't be pressed.
@@ -792,7 +859,7 @@ impl PluginPage {
         self.parts.values().any(|part| match part {
             Part::Table(rows, _) => rows.update(cx, |rows, cx| rows.enter(window, cx)),
             Part::Tiles(tiles, _) => tiles.update(cx, |tiles, cx| tiles.enter(window, cx)),
-            Part::Text(_) | Part::Form(..) | Part::Picture(..) | Part::Compare(_) => false,
+            Part::Text(_) | Part::Form(..) | Part::Picture(..) | Part::Compare(_) | Part::Look(_) => false,
         })
     }
 
@@ -800,6 +867,10 @@ impl PluginPage {
     /// row, and Escape.
     fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let keystroke = &event.keystroke;
+        let mut parts = self.parts.values();
+        if parts.any(|part| matches!(part, Part::Look(options) if options.key(event, cx))) {
+            return cx.stop_propagation();
+        }
         let is_taken = match keystroke.key.as_str() {
             "enter" if !keystroke.modifiers.modified() => self.opens_row(window, cx),
             "escape" if !keystroke.modifiers.modified() => self.escape(window, cx),
@@ -811,10 +882,10 @@ impl PluginPage {
         }
     }
 
-    /// Escape where the page is a part of the window: it stops what runs, or else has the field or the rows with the
-    /// keyboard give it to the page. Whether there was either.
-    fn escape(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.stop_plan() {
+    /// Escape where the page is a part of the window: it stops pointing at a part of that, stops what runs, or else has
+    /// the field or the rows with the keyboard give it to the page. Whether there was any of it.
+    pub(crate) fn escape(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.stop_plan() || self.lets_go_of_look(cx) {
             return true;
         }
         if self.running.is_some() {
@@ -836,7 +907,7 @@ impl PluginPage {
             || parts.any(|part| match part {
                 Part::Table(rows, _) => rows.read(cx).scroll(page, cx),
                 Part::Tiles(tiles, _) => tiles.read(cx).scroll(page),
-                Part::Text(_) | Part::Form(..) | Part::Picture(..) | Part::Compare(_) => false,
+                Part::Text(_) | Part::Form(..) | Part::Picture(..) | Part::Compare(_) | Part::Look(_) => false,
             });
         if moved {
             cx.notify();
@@ -905,6 +976,8 @@ impl PluginPage {
                 shown.update(cx, |shown, cx| shown.take(picture, alt, moves, cx));
                 Part::Picture(shown, heard)
             }
+            (What::Look(look), Some(Part::Look(options))) if options.is_of(look) => Part::Look(options),
+            (What::Look(look), _) => Part::Look(Options::new(look.clone(), &self.body, window, cx)?),
             (What::Picture(picture, alt, moves), _) => {
                 let (picture, alt, moves) = (picture.clone(), alt.clone(), moves.clone());
                 let (draws, tallest, room) = (self.draws(), self.tallest(), self.room);
@@ -928,6 +1001,8 @@ impl PluginPage {
                 | What::Progress(_)
                 | What::Columns(_)
                 | What::Buttons(_)
+                | What::Tabs(_)
+                | What::Changed(_)
                 | What::Later,
                 _,
             ) => return None,
@@ -966,6 +1041,7 @@ impl Part {
             Self::Form(form, _) => form.clone().into_any_element(),
             Self::Picture(shown, _) => shown.clone().into_any_element(),
             Self::Compare(compare) => compare.clone().into_any_element(),
+            Self::Look(options) => options.draw(),
         }
     }
 
@@ -974,9 +1050,18 @@ impl Part {
         match self {
             Self::Table(rows, _) => Some(rows.read(cx).heights(theme::rem_size(cx), cx)),
             Self::Tiles(tiles, _) => Some(tiles.read(cx).heights(theme::rem_size(cx))),
-            Self::Text(_) | Self::Form(..) | Self::Picture(..) | Self::Compare(_) => None,
+            Self::Text(_) | Self::Form(..) | Self::Picture(..) | Self::Compare(_) | Self::Look(_) => None,
         }
     }
+}
+
+/// The tab that is open on `page`: where it is, and its number. Only the first tabs count: the others are a part of what
+/// is on those.
+fn open_tab(page: &page::Page) -> Option<(&str, usize)> {
+    page.blocks.iter().find_map(|block| match &block.what {
+        What::Tabs(tabs) => Some((block.id.as_str(), tabs.open)),
+        _ => None,
+    })
 }
 
 /// The buttons of `page`: the block each is in, its place there, and what it is.
@@ -1004,7 +1089,7 @@ impl Room {
     fn reveal(self, path: &Path, cx: &mut App) {
         let options = match self {
             Self::Tab(tab) => NavOptions::in_tab(tab),
-            Self::Dialog | Self::Pane => NavOptions::default(),
+            Self::Dialog | Self::Pane | Self::Beside => NavOptions::default(),
         };
         if let Some(explorer) = try_explorer(cx) {
             let folder = Location::from_path(path).parent();
@@ -1021,7 +1106,7 @@ impl Room {
         explorer.update(cx, |explorer, cx| match self {
             _ if !is_folder => explorer.open_file(path, None, cx).detach(),
             Self::Tab(tab) => explorer.navigate(Location::from_path(path), NavOptions::in_tab(tab), cx),
-            Self::Dialog | Self::Pane => {
+            Self::Dialog | Self::Pane | Self::Beside => {
                 explorer.new_tab(Some(Location::from_path(path)), cx);
             }
         });

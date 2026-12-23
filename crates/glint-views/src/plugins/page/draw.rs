@@ -9,7 +9,7 @@ use crate::plugins::draw::{color_of, on_a_line};
 use crate::{t, theme};
 use glint_model::format::format_decimal;
 use glint_model::num::nearest_f32;
-use glint_model::plugins::page::{self, Bar, Block, ButtonKind, Progress, What};
+use glint_model::plugins::page::{self, Bar, Block, ButtonKind, Progress, Tabs, What};
 use glint_model::plugins::value::{Tone, Value};
 
 /// What a dialog needs beside what is on the page, in rems: its title, its last line and the room around them.
@@ -35,7 +35,8 @@ impl PluginPage {
             let narrow = div().w_full().max_w(rems(WIDEST)).child(drawn);
             row_start().w_full().flex_none().child(narrow).into_any_element()
         };
-        blocks.iter().map(draw).collect()
+        let to_see = blocks.iter().filter(|block| !matches!(block.what, What::Changed(_)));
+        to_see.map(draw).collect()
     }
 
     /// How tall the rows or tiles are that need the first of `heights` at least and the second for all of them. They take
@@ -43,6 +44,13 @@ impl PluginPage {
     /// they are the only ones: one thing scrolls then, and not the page too.
     fn tall(&self, around: Stateful<Div>, heights: (Pixels, Pixels), window: &Window, cx: &App) -> Stateful<Div> {
         let (least, all) = heights;
+        if self.room == Room::Beside {
+            // So narrow a page is one thing from its top to its end, and all of it scrolls. Only what goes on for long does so
+            // by itself.
+            let whole = self.scrolled.bounds().size.height.max(least);
+            let is_long = all > whole * 4.;
+            return around.flex_none().h(if is_long { whole * 0.9 } else { all });
+        }
         if !self.room.is_dialog() {
             return around.flex_grow(1.).flex_basis(least).min_h(least).max_h(all);
         }
@@ -89,8 +97,16 @@ impl PluginPage {
                 .capture_any_mouse_down(cx.listener(Self::hold))
                 .children(self.buttons(&block.id, buttons.iter().enumerate(), cx))
                 .into_any_element(),
+            What::Tabs(tabs) => self.tabs(&block.id, tabs, t, window, cx).into_any_element(),
             What::Later => later(t).into_any_element(),
-            What::Text(_) | What::Table(_) | What::Tiles(_) | What::Form(_) | What::Picture(..) | What::Compare(..) => {
+            What::Changed(_) => Empty.into_any_element(),
+            What::Text(_)
+            | What::Table(_)
+            | What::Tiles(_)
+            | What::Form(_)
+            | What::Picture(..)
+            | What::Compare(..)
+            | What::Look(_) => {
                 let part = self.parts.get(&block.id);
                 let around = col()
                     .id(SharedString::from(format!("plugin-block-{}", block.id)))
@@ -115,15 +131,27 @@ impl PluginPage {
         let draw = |(at, button): (usize, &page::Button)| {
             let pressed = button.clone();
             let keys = self.keys.get(&(block.to_owned(), at));
+            let name = isolate(button.label.clone());
+            let tip = match &button.keys {
+                Some(keys) => Some(t!("{name} ({keys})", name = name, keys = keys)),
+                None => button.is_small.then(|| name.clone()),
+            };
             Button::new(SharedString::from(format!("plugin-button-{block}-{at}")))
-                .label(isolate(button.label.clone()))
+                .map(|drawn| {
+                    if button.is_small {
+                        drawn.ghost().small()
+                    } else {
+                        drawn.label(name)
+                    }
+                })
+                .when_some(tip, Button::tooltip)
                 .accessibility_label(spoken(button.label.clone()))
                 .map(|drawn| match button.kind {
                     ButtonKind::Plain => drawn,
                     ButtonKind::Main => drawn.primary(),
                     ButtonKind::Danger => drawn.danger(),
                 })
-                .when_some(button.icon.as_deref().and_then(icon_named), Button::icon)
+                .when_some(sign_of(button), Button::icon)
                 .when_some(keys, Button::track_focus)
                 .disabled(is_long || self.is_off(button))
                 .on_click(cx.listener(move |page, _, window, cx| page.press_button(&pressed, window, cx)))
@@ -132,16 +160,114 @@ impl PluginPage {
         each.map(draw).collect()
     }
 
+    /// The tabs of a `block`, with as many of their names as there is room for.
+    fn tabs(&self, block: &str, tabs: &Tabs, t: &theme::Tokens, window: &Window, cx: &Context<Self>) -> AnyElement {
+        let pressed = self.opens.as_ref().filter(|(pressed, _)| pressed == block);
+        let open = pressed.map_or(tabs.open, |(_, number)| *number);
+        let named = Named::of(tabs, open, self.scrolled.bounds().size.width / window.rem_size());
+        let each = (0..tabs.each.len()).map(|number| {
+            let is_open = number == open;
+            let has_name = named == Named::All || named == Named::Open && is_open;
+            Self::tab((block, tabs, number), (is_open, has_name), t, cx)
+        });
+        let line = row_start()
+            .id(SharedString::from(format!("plugin-tabs-{block}")))
+            .role(Role::TabList)
+            .aria_label(self.title())
+            .test_support()
+            .flex_none()
+            .w_full()
+            .when(named == Named::All, Styled::flex_wrap)
+            .gap(px(2.))
+            .children(each);
+        let below = tabs.each.get(open).filter(|_| named == Named::Below).map(|tab| {
+            div()
+                .truncate()
+                .font_family(theme::head_font(cx))
+                .text_size(rems(1.125))
+                .line_height(rems(1.5))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(isolate(tab.label.clone()))
+        });
+        col()
+            .flex_none()
+            .w_full()
+            .gap(space(2.5))
+            .child(line)
+            .children(below)
+            .into_any_element()
+    }
+
+    /// The tab of this `number` in a `block` of tabs, whether it is open and whether its name is in it.
+    fn tab(
+        (block, tabs, number): (&str, &Tabs, usize),
+        (is_open, has_name): (bool, bool),
+        t: &theme::Tokens,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let tab = &tabs.each[number];
+        let label = isolate(tab.label.clone());
+        let sign = tab.icon.as_deref();
+        let sign = sign.map(|icon| icon_named(icon).unwrap_or(IconName::Puzzle));
+        let (ring, over) = (t.ring, t.accent);
+        let mark = theme::here_mark(cx);
+        let color = if is_open {
+            mark.text.unwrap_or(t.primary)
+        } else {
+            t.muted_foreground
+        };
+        let (id, all) = (block.to_owned(), tabs.clone());
+        row_start()
+            .id(SharedString::from(format!("plugin-tab-{block}-{number}")))
+            .role(Role::Tab)
+            .aria_label(spoken(tab.label.clone()))
+            .aria_selected(is_open)
+            .test_support()
+            .tab_index(0)
+            .h(space(8.))
+            .min_w(space(7.))
+            .when(has_name, |tab| tab.px(space(2.5)))
+            .justify_center()
+            .gap(space(1.5))
+            .rounded(theme::size::RADIUS_TAB)
+            .border_1()
+            .border_color(if is_open { mark.edge } else { transparent_black() })
+            .cursor_pointer()
+            .map(|this| {
+                if is_open {
+                    this.bg(mark.fill.paint())
+                } else {
+                    this.hover(move |style| style.bg(over))
+                }
+            })
+            .focus_visible(move |style| style.border_color(ring))
+            .when(!has_name, |this| {
+                let tip = label.clone();
+                this.flex_1()
+                    .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
+            })
+            .on_click(cx.listener(move |page, _, window, cx| page.press_tab(&id, &all, number, window, cx)))
+            .children(sign.map(|sign| icon(sign).size_4().flex_none().text_color(color)))
+            .children(has_name.then(|| {
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .when(is_open, |words| words.font_weight(FontWeight::MEDIUM).text_color(color))
+                    .child(label)
+            }))
+    }
+
     /// The line under the page: how far what was pressed is, with a button that stops it, and at its end the `buttons` that
     /// the page has at its own. Once the code has broken off or is another, there is one that has it begin again.
-    fn last_line(&self, buttons: Vec<Button>, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<Div> {
+    fn last_line(&self, buttons: Buttons, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<Div> {
+        let Buttons { small, others: buttons } = buttons;
         let is_over = self.code == Code::Over;
         let is_long = self.is_long() || self.lasts || self.is_carrying_out();
         // Until something is shown, stopping is what closing the dialog does.
         let can_stop = is_long || self.page.is_none() && self.room.is_dialog() && !is_over;
         let is_told = (self.page.is_some() || self.trouble.is_some()) && (is_long || self.progress.is_some());
         let can_begin = self.can_begin && (is_over || self.is_old());
-        if buttons.is_empty() && !can_stop && !is_told && !can_begin {
+        if small.is_empty() && buttons.is_empty() && !can_stop && !is_told && !can_begin {
             return None;
         }
         let stop = Button::new("plugin-stop")
@@ -157,10 +283,11 @@ impl PluginPage {
             .gap(space(2.))
             .pt(space(1.))
             .capture_any_mouse_down(cx.listener(Self::hold))
+            .children(small)
             .child(
                 row_start()
                     .flex_1()
-                    .min_w(space(20.))
+                    .min_w(space(if is_told { 20. } else { 0. }))
                     .children(is_told.then(|| self.under_way(t))),
             )
             .children(can_stop.then_some(stop))
@@ -171,7 +298,8 @@ impl PluginPage {
 
     /// How far what runs is: first of all what Glint does for the code.
     fn progress_now(&self) -> Option<Progress> {
-        self.plan_progress().or_else(|| self.progress.clone())
+        let waits = self.plan_progress().or_else(|| self.looks.waits());
+        waits.or_else(|| self.progress.clone())
     }
 
     /// How far what runs is, on a line.
@@ -214,15 +342,28 @@ impl PluginPage {
         trouble.into_iter().chain(old).collect()
     }
 
-    /// The blocks, and the buttons of the last of them, which stay in sight under the others.
-    fn body(&self, t: &theme::Tokens, window: &Window, cx: &mut Context<Self>) -> (Vec<AnyElement>, Vec<Button>) {
+    /// The tabs that the page begins with, which stay in sight over the others.
+    fn first_line(&self, t: &theme::Tokens, window: &Window, cx: &Context<Self>) -> Option<AnyElement> {
+        let first = self.page.as_ref()?.blocks.first()?;
+        match &first.what {
+            What::Tabs(tabs) => Some(self.tabs(&first.id, tabs, t, window, cx)),
+            _ => None,
+        }
+    }
+
+    /// The blocks but for the first tabs, and the buttons of the last of them, which stay in sight under the others.
+    fn body(&self, t: &theme::Tokens, window: &Window, cx: &mut Context<Self>) -> (Vec<AnyElement>, Buttons) {
         let Some(page) = &self.page else {
             // What went wrong is all there is to see.
             let begins = self.trouble.is_none();
             let begins = begins.then(|| how_far("first", self.progress_now().as_ref(), t).into_any_element());
-            return (begins.into_iter().collect(), Vec::new());
+            return (begins.into_iter().collect(), Buttons::default());
         };
-        match page.blocks.split_last() {
+        let blocks = match page.blocks.as_slice() {
+            [first, others @ ..] if matches!(first.what, What::Tabs(_)) => others,
+            all => all,
+        };
+        match blocks.split_last() {
             Some((
                 Block {
                     id,
@@ -230,19 +371,24 @@ impl PluginPage {
                 },
                 blocks,
             )) => {
-                let mut buttons: Vec<(usize, &page::Button)> = buttons.iter().enumerate().collect();
+                let each = buttons.iter().enumerate();
+                let (small, mut others): (Vec<_>, Vec<_>) = each.partition(|(_, button)| button.is_small);
                 // The main one is the last, as in every dialog.
-                buttons.sort_by_key(|(_, button)| button.kind);
-                (self.blocks(blocks, t, window, cx), self.buttons(id, buttons, cx))
+                others.sort_by_key(|(_, button)| button.kind);
+                let buttons = Buttons {
+                    small: self.buttons(id, small, cx),
+                    others: self.buttons(id, others, cx),
+                };
+                (self.blocks(blocks, t, window, cx), buttons)
             }
-            _ => (self.blocks(&page.blocks, t, window, cx), Vec::new()),
+            _ => (self.blocks(blocks, t, window, cx), Buttons::default()),
         }
     }
 
-    /// The page's title, where no dialog has it. All of a tab has one like the head over a folder's files.
+    /// The page's title, where nothing round it has that. All of a tab has one like the head over a folder's files.
     fn heading(&self, cx: &App) -> Option<impl IntoElement + use<>> {
         let title = self.page.as_ref()?.title.clone();
-        let title = SharedString::from(title.filter(|_| !self.room.is_dialog())?);
+        let title = SharedString::from(title.filter(|_| !self.room.is_dialog() && self.room != Room::Beside)?);
         let heading = div()
             .id("plugin-page-title")
             .role(Role::Heading)
@@ -259,14 +405,61 @@ impl PluginPage {
     }
 }
 
+/// Which of the tabs in a line have their names in them.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Named {
+    All,
+    /// The one that is open, beside the signs of the others.
+    Open,
+    /// None. The name of the one that is open stands below the line.
+    Below,
+}
+
+impl Named {
+    /// As many as a line of `room` rems has room for while the tab `open` is open.
+    fn of(tabs: &Tabs, open: usize, room: f32) -> Self {
+        // In rems: a letter, what a name has around it, and a sign by itself.
+        const LETTER: f32 = 0.5;
+        const AROUND: f32 = 3.;
+        const SIGN: f32 = 2.;
+        let named = |tab: &page::Tab| nearest_f32(tab.label.chars().count()) * LETTER + AROUND;
+        let all: f32 = tabs.each.iter().map(named).sum();
+        if all <= room || tabs.each.iter().any(|tab| tab.icon.is_none()) {
+            return Self::All;
+        }
+        let open = tabs.each.get(open).map_or(0., named);
+        if nearest_f32(tabs.each.len() - 1) * SIGN + open <= room {
+            Self::Open
+        } else {
+            Self::Below
+        }
+    }
+}
+
+/// The buttons that stay in sight under a page.
+#[derive(Default)]
+struct Buttons {
+    /// The small ones, at the start of the line.
+    small: Vec<Button>,
+    /// The others, at its end.
+    others: Vec<Button>,
+}
+
+/// The sign on `button`. A small one has nothing else.
+fn sign_of(button: &page::Button) -> Option<IconName> {
+    let sign = button.icon.as_deref().and_then(icon_named);
+    sign.or_else(|| button.is_small.then_some(IconName::Puzzle))
+}
+
 impl Render for PluginPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
         self.settles.comes_into_sight(window, cx);
+        let first_line = self.first_line(&t, window, cx);
         let (body, buttons) = self.body(&t, window, cx);
         let is_picture = self.page.as_ref().is_some_and(|page| {
             let is_picture = |block: &Block| matches!(block.what, What::Picture(..) | What::Compare(..));
-            page.blocks.iter().all(is_picture)
+            page.blocks.iter().all(is_picture) && self.room != Room::Beside
         });
         let notes = self.notes(&t, cx);
         let last_line = self.last_line(buttons, &t, cx);
@@ -275,8 +468,8 @@ impl Render for PluginPage {
         let tallest = (window.viewport_size().height * 0.88 - rem * OTHER_REMS).max(rem * 8.);
         // Room for the ring around a box at the edge.
         let ring = px(3.);
-        col()
-            .id("plugin-page")
+        let page = col().id("plugin-page");
+        Self::with_keys_of_buttons(page, cx)
             .role(Role::Group)
             .aria_label(self.title())
             .aria_description(self.plugin.title().to_owned())
@@ -287,6 +480,7 @@ impl Render for PluginPage {
             .gap(space(3.))
             .text_size(theme::size::SM)
             .text_start()
+            .children(first_line)
             .child(
                 col()
                     .relative()

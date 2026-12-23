@@ -10,14 +10,14 @@ pub(crate) mod keep;
 pub(crate) mod knobs;
 mod live;
 mod own;
-mod paint;
+pub(crate) mod paint;
 mod panel;
-mod point;
+pub(crate) mod point;
 pub(crate) mod rows;
 mod samples;
 pub(crate) mod saving;
 mod start;
-mod stick;
+pub(crate) mod stick;
 #[cfg(test)]
 mod tests;
 

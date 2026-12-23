@@ -32,6 +32,8 @@ pub struct PluginCommand {
     pub within: Vec<String>,
     /// How many items it is for.
     pub count: RangeInclusive<usize>,
+    /// Whether its page is shown beside the files that are open, and not in a dialog over them.
+    pub is_beside: bool,
 }
 
 /// A command as it is written.
@@ -52,6 +54,8 @@ pub(super) struct Written {
     #[serde(default)]
     repeat: Repeat,
     icon: Option<String>,
+    #[serde(default)]
+    beside: bool,
 }
 
 impl Written {
@@ -108,6 +112,7 @@ impl Written {
             types,
             within: self.within,
             count,
+            is_beside: self.beside,
         })
     }
 }

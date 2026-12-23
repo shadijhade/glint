@@ -19,7 +19,6 @@ macro_rules! paints {
 
         impl Paint {
             /// Every one.
-            #[cfg(test)]
             pub(crate) const ALL: &[Self] = &[$(Self::$paint,)+];
 
             /// Its element's name.
@@ -127,6 +126,15 @@ paints! {
 }
 
 impl Paint {
+    /// What a theme's file calls it.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Pattern => "patternColor",
+            Self::Weather => "weatherColor",
+            _ => self.slot().trim_start_matches("color-"),
+        }
+    }
+
     /// What the window has for it now, in the mode it is in.
     pub(crate) fn shown(self, cx: &App) -> Fill {
         let dress = theme::dress_in(theme::is_dark(cx), cx);

@@ -3,6 +3,7 @@
 use super::*;
 use crate::plugins::wish::{Deed, Picks};
 use glint_model::plugins::Reach;
+use glint_model::plugins::look::{LookAnswer, LookAsk};
 use glint_model::plugins::picture::Size;
 use std::fs::File;
 use std::net::TcpListener;
@@ -58,6 +59,15 @@ impl Code {
             "picks a file" => self.picks_a_file(page),
             "picked" => Ok(json!(self.ask("folders.all", json!({}))?.to_string())),
             "leads" => self.leads(page, path),
+            "wears" => {
+                let theme = json!({"glint": "theme", "version": 1, "name": "Dusk", "style": {}});
+                let params = json!({"page": page, "theme": theme, "dark": true});
+                Ok(json!(match self.ask("look.wear", params) {
+                    Ok(worn) => format!("worn {worn}"),
+                    Err(Failure::Said(why)) => why,
+                    Err(why) => format!("{why:?}"),
+                }))
+            }
             "looks around" => self.looks_around(page, path),
             "plans" => {
                 let steps = json!([{ "recycle": path }, {"rename": path, "to": "b.txt"}]);
@@ -236,6 +246,7 @@ fn played(id: &str) -> Played {
     played.may.extend([
         Grant::Read(Read::Picked),
         Grant::Plan,
+        Grant::Looks,
         Grant::Reach(Reach::Added),
         Grant::Run("cmd".into()),
         Grant::Run("no-such-program".into()),
@@ -353,6 +364,35 @@ fn the_person_is_asked_for_a_folder_and_can_take_it_back() {
     let begun = played.run("picks");
     drop(begun.wish());
     assert_eq!(begun.ends_with(), "none");
+}
+
+#[test]
+fn the_window_answers_what_the_code_asks_of_the_look() {
+    let allowed = played("run-looks");
+    let answers = |answer: Option<Result<LookAnswer, String>>| {
+        let begun = allowed.run("wears");
+        assert_eq!(begun.next(), Event::Look);
+        let asked = begun.session.look().expect("it asks something");
+        assert!(begun.session.look().is_none(), "it is asked once");
+        let LookAsk::Wear { theme, dark, .. } = &asked.ask else {
+            panic!("{:?}", asked.ask);
+        };
+        assert_eq!((theme.name.as_str(), *dark), ("Dusk", Some(true)));
+        if let Some(answer) = answer {
+            asked.answer.give(answer);
+        } else {
+            drop(asked);
+        }
+        begun.ends_with()
+    };
+    assert_eq!(answers(Some(Ok(LookAnswer::Nothing))), "worn null");
+    assert_eq!(answers(Some(Err("Not now".into()))), "Not now");
+    assert_eq!(answers(None), "Cancelled");
+    // A look at a file is no reason to change the look of Glint, and who didn't ask for that may not at all.
+    let looked = allowed.shows(Shows::Preview, "wears").ends_with();
+    assert!(looked.contains("a preview changes nothing by itself"), "{looked}");
+    let refused = Played::new("run-no-looks", "fine").page_of("wears");
+    assert!(refused.contains("`looks` of Glint"), "{refused}");
 }
 
 #[test]

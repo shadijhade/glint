@@ -263,6 +263,11 @@ impl Explorer {
         cx: &mut Context<Self>,
     ) -> Task<Landed> {
         let id = options.tab.unwrap_or_else(|| self.active_tab_id());
+        // A tab that shows nothing yet has no files that the page could be beside.
+        let shows_files = self.tabs.get(&id).is_some_and(|tab| tab.ready);
+        if shows_files && self.shows_beside(&target, cx) {
+            return Task::ready(Landed::Superseded);
+        }
         let Some(tab) = self.tabs.get_mut(&id) else {
             return Task::ready(Landed::Superseded);
         };

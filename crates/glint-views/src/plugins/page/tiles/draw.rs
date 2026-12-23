@@ -1,8 +1,9 @@
 //! How the tiles look.
 
-use super::super::picture::{Sight, gives_room};
+use super::super::picture::{Sight, gives_room, seen};
 use super::super::table::{COUNTS, all_of, below, ticked_of};
 use super::{Carried, Tiles};
+use crate::components::miniature;
 use crate::components::preview::picture::measuring;
 use crate::i18n;
 use crate::kit::one_line;
@@ -10,13 +11,19 @@ use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::format::format_count;
 use glint_model::num::nearest_f32;
-use glint_model::plugins::page::{Grid, Landing};
+use glint_model::plugins::page::{self, Grid, Landing, TileSize};
+use glint_model::plugins::picture::Source;
 use gpui_kit::{ObjectFit, img, uniform_list};
 use std::ops::Range;
 
-/// How wide a tile is at least, in rems, and how tall the place of its picture is.
-const LEAST_WIDE: f32 = 10.;
-const PICTURE: f32 = 9.;
+/// How wide a tile of this `size` is at least, in rems, and how tall the place of its picture is.
+const fn least(size: TileSize) -> (f32, f32) {
+    match size {
+        TileSize::Small => (3.5, 2.75),
+        TileSize::Medium => (10., 9.),
+        TileSize::Large => (16., 10.),
+    }
+}
 
 /// The room around what is in a tile, in rems, how much a tile keeps from the next one, and how tall its title is and what
 /// else there is to say.
@@ -29,28 +36,46 @@ const DETAIL: f32 = 1.;
 const FEWEST_ROWS: usize = 1;
 
 impl Tiles {
-    /// How tall a row is, in rems.
-    fn tall(&self) -> f32 {
-        let has_details = self.block.each.iter().any(|tile| !tile.detail.is_empty());
-        let words = if has_details { TITLE + DETAIL } else { TITLE };
-        PICTURE + words + 2. * (PADDING + APART)
+    /// How tall what is written under the pictures is, in rems. The words of small ones are in their tooltips.
+    fn words(&self) -> f32 {
+        let has = |words: fn(&page::Tile) -> &str| self.block.each.iter().any(|tile| !words(tile).is_empty());
+        if self.block.size == TileSize::Small || !has(|tile| &tile.title) {
+            0.
+        } else if has(|tile| &tile.detail) {
+            TITLE + DETAIL
+        } else {
+            TITLE
+        }
+    }
+
+    /// Whether each of them has a small window of Glint for its picture. Those have all of the width, and are as tall for that
+    /// as the window is.
+    fn are_windows(&self) -> bool {
+        let is_window = |tile: &page::Tile| {
+            let picture = tile.picture.as_ref();
+            picture.is_some_and(|picture| matches!(picture.from, Source::Look(_)))
+        };
+        self.block.each.iter().all(is_window)
     }
 
     /// Reckons how they stand in the room they had last. Before that is known, as in a dialog that is as wide as it can be.
     fn stands(&mut self, rem: Pixels) {
+        let (least, picture) = least(self.block.size);
         let room = self.area.get().size.width;
-        let room = if room > Pixels::ZERO {
-            room
-        } else {
-            rem * LEAST_WIDE * 5.
+        let room = if room > Pixels::ZERO { room } else { rem * least * 5. };
+        let within = |tall: Pixels| {
+            let count = self.block.each.len();
+            Grid::within(f32::from(room), f32::from(rem * least), f32::from(tall), count)
         };
-        let rem = f32::from(rem);
-        self.grid = Grid::within(
-            f32::from(room),
-            LEAST_WIDE * rem,
-            self.tall() * rem,
-            self.block.each.len(),
-        );
+        let picture = if self.are_windows() {
+            wide_within(px(within(rem).wide), rem) * miniature::SHAPE
+        } else {
+            rem * picture
+        };
+        // Its border is a part of a tile.
+        let around = rem * (self.words() + 2. * (PADDING + APART)) + px(2.);
+        self.grid = within(picture + around);
+        self.picture = picture;
     }
 
     /// How tall they are where there is room for only a few, and all of them.
@@ -107,6 +132,16 @@ impl Tiles {
             let words = one_line(id, isolate(words));
             div().w_full().h(rems(tall)).min_w_0().text_center().child(words)
         };
+        let has_words = self.words() > 0.;
+        // Where only one can be chosen, a ring says which.
+        let has_ring = is_ticked && !self.ticks.takes_many();
+        let edge = if is_marked {
+            t.ring
+        } else if has_ring {
+            t.primary
+        } else {
+            transparent_black()
+        };
         let whole = col()
             .id(("plugin-tile", number))
             .role(if can_be_used {
@@ -122,10 +157,16 @@ impl Tiles {
             .p(rems(PADDING))
             .rounded(theme::size::RADIUS)
             .border_1()
-            .border_color(if is_marked { t.ring } else { transparent_black() })
+            .border_color(edge)
             .child(self.picture(picture.as_ref(), cx))
-            .child(words("title", title.clone(), TITLE).text_size(theme::size::XS))
-            .when(!detail.is_empty(), |tile| {
+            .when(has_words, |tile| {
+                tile.child(words("title", title.clone(), TITLE).text_size(theme::size::XS))
+            })
+            .when(!has_words && !title.is_empty(), |tile| {
+                let title = title.clone();
+                tile.tooltip(move |window, cx| tooltip(title.clone(), window, cx))
+            })
+            .when(has_words && !detail.is_empty(), |tile| {
                 tile.child(
                     words("detail", detail, DETAIL)
                         .text_size(theme::size::XXS)
@@ -133,7 +174,7 @@ impl Tiles {
                 )
             })
             .when(is_ticked, |tile| tile.bg(t.selected))
-            .when(self.ticks.is_possible(), |tile| tile.child(tick(is_ticked, &t)))
+            .when(self.ticks.takes_many(), |tile| tile.child(tick(is_ticked, &t)))
             .when(can_be_used, |tile| {
                 tile.aria_selected(is_ticked)
                     .when(has_keyboard, StatefulInteractiveElement::aria_active_descendant)
@@ -171,21 +212,17 @@ impl Tiles {
         let place = row_start()
             .relative()
             .w_full()
-            .h(rems(PICTURE))
+            .h(self.picture)
             .flex_none()
             .justify_center();
         let Some(sight) = sight else {
             let sign = icon(IconName::File).size_8().text_color(t.muted_foreground);
             return place.child(sign).into_any_element();
         };
-        let rem = theme::rem_size(cx);
-        let tall = rem * PICTURE;
-        // Its border is a part of the place.
-        let wide = px(self.grid.wide) - rem * (2. * (PADDING + APART)) - px(2.);
+        let (wide, tall) = (wide_within(px(self.grid.wide), theme::rem_size(cx)), self.picture);
         let place = place.child(gives_room([sight.clone()], tall));
-        let sight = sight.read(cx);
-        let Some((image, own)) = sight.image().zip(sight.own()) else {
-            let sign = if sight.can_be_seen() {
+        let Some((picture, own)) = seen(sight, cx) else {
+            let sign = if sight.read(cx).can_be_seen() {
                 IconName::Image
             } else {
                 IconName::FileX
@@ -194,17 +231,20 @@ impl Tiles {
             return place.child(sign).into_any_element();
         };
         let scale = (wide / px(own.width)).min(tall / px(own.height)).min(1.);
+        let (wide, high) = (px(own.width * scale), px(own.height * scale));
+        let picture = match sight.read(cx).image() {
+            Some(image) => img(image.clone())
+                .object_fit(ObjectFit::Fill)
+                .size_full()
+                .rounded(theme::size::RADIUS_SM)
+                .border_1()
+                .border_color(t.border)
+                .into_any_element(),
+            // What Glint draws itself has the edge that it needs.
+            None => picture,
+        };
         place
-            .child(
-                img(image.clone())
-                    .object_fit(ObjectFit::Fill)
-                    .flex_none()
-                    .w(px(own.width * scale))
-                    .h(px(own.height * scale))
-                    .rounded(theme::size::RADIUS_SM)
-                    .border_1()
-                    .border_color(t.border),
-            )
+            .child(div().flex_none().w(wide).h(high).child(picture))
             .into_any_element()
     }
 
@@ -227,6 +267,11 @@ impl Tiles {
             line.right(px(-1.))
         })
     }
+}
+
+/// How wide a picture can be in a tile that is so `wide`.
+fn wide_within(wide: Pixels, rem: Pixels) -> Pixels {
+    wide - rem * (2. * (PADDING + APART)) - px(2.)
 }
 
 /// The mark of a tile that can be ticked.

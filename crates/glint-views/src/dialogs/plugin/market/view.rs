@@ -57,6 +57,7 @@ impl Place {
             Self::Kind(Category::Developer) => IconName::Code,
             Self::Kind(Category::Places) => IconName::Server,
             Self::Kind(Category::Order) => IconName::Sparkles,
+            Self::Kind(Category::Looks) => IconName::Palette,
         }
     }
 

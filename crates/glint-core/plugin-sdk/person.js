@@ -5,7 +5,7 @@ import { Item } from "./files.js";
 import { ask, calls, unmarked } from "./now.js";
 
 /** The page that somebody looks at, or whose command they wait for. */
-function page() {
+export function page() {
     const page = calls.getStore()?.page;
     if (page === undefined)
         throw new TypeError("Nobody can be asked now: that is for a command, or a button of its page");

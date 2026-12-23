@@ -16,7 +16,7 @@ use super::pictures::{Drawn, Frame, Pictures, in_turn};
 use super::programs::Programs;
 use super::stored::Stored;
 use super::talk::{Answer, NoAnswer, Talk};
-use super::wish::Wish;
+use super::wish::{AskedLook, Wish};
 use super::{Error, Part};
 use crate::host::async_runtime::{spawn, spawn_blocking};
 use crate::host::ipc::Channel;
@@ -30,7 +30,7 @@ use glint_model::plugins::page::{Block, Page, Progress, What};
 use glint_model::plugins::picture::Picture;
 use glint_model::plugins::value::Tone;
 use glint_model::plugins::wire::{Failure, PROTOCOL, Press, Spot, Start};
-use glint_model::plugins::{Permission, Version};
+use glint_model::plugins::{Grant, Permission, Version};
 use glint_win::job_objects::Job;
 use glint_win::locale::{Locale, Setting};
 use serde_json::{Value as Json, json};
@@ -169,6 +169,8 @@ pub enum Event {
     News,
     /// Its code has something to ask the person: [`Session::wish`].
     Wish,
+    /// Its code asks something of the look: [`Session::look`].
+    Look,
     /// Something to open.
     Open {
         /// Where it is.
@@ -271,6 +273,8 @@ struct Process {
     pictures: Pictures,
     programs: Programs,
     net: Arc<Net>,
+    /// Whether it may have to do with the look.
+    has_looks: bool,
     log: Arc<Mutex<Log>>,
     /// Hears, once all is in the log, whether that says that the memory ran out.
     last_words: Mutex<mpsc::Receiver<bool>>,
@@ -342,8 +346,11 @@ enum Beginning {
 struct Running {
     events: Channel<Event>,
     news: News,
-    /// What its code asks the person.
+    /// What its code asks the person, and what of the look.
     wishes: VecDeque<Wish>,
+    looks: VecDeque<AskedLook>,
+    /// Whether it came without anybody's asking for it.
+    is_unasked: bool,
     has_page: bool,
     beginning: Beginning,
     /// How many functions are running of what was pressed on its page.
@@ -503,6 +510,14 @@ impl Session {
     pub fn wish(&self) -> Option<Wish> {
         self.process
             .with(self.page, |running| running.wishes.pop_front())
+            .flatten()
+    }
+
+    /// The next thing that its code asks of the look, if there is one that this didn't give yet.
+    #[must_use]
+    pub fn look(&self) -> Option<AskedLook> {
+        self.process
+            .with(self.page, |running| running.looks.pop_front())
             .flatten()
     }
 
@@ -690,6 +705,7 @@ impl Process {
             pictures: Pictures::new(),
             programs: Programs::new(&code.may),
             net: Arc::new(Net::new(&code.may, given.clone())),
+            has_looks: code.may.iter().any(|entry| entry.grants.contains(&Grant::Looks)),
             given,
             id: code.id,
             parts: code.parts,
@@ -801,6 +817,8 @@ impl Process {
             events,
             news: News::default(),
             wishes: VecDeque::new(),
+            looks: VecDeque::new(),
+            is_unasked: beginning == Beginning::Unasked,
             has_page: false,
             beginning,
             pressed: 0,
@@ -1133,6 +1151,12 @@ impl Running {
     fn wishes(&mut self, wish: Wish) {
         self.wishes.push_back(wish);
         let _ = self.events.send(Event::Wish);
+    }
+
+    /// Asks something of the look.
+    fn looks(&mut self, asked: AskedLook) {
+        self.looks.push_back(asked);
+        let _ = self.events.send(Event::Look);
     }
 }
 
