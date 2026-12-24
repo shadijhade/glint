@@ -4,6 +4,7 @@ mod words;
 
 use super::*;
 use crate::components::preview::MIN_WIDTH;
+use crate::components::preview::look::Look;
 use crate::components::preview::picture::{ahead, stet};
 use crate::components::preview::trouble::Trouble;
 use crate::components::settings::tests::Fake as Installs;
@@ -1217,6 +1218,80 @@ fn the_next_photo_is_read_while_this_one_is_looked_at(cx: &mut TestAppContext) {
     env.press("escape");
     env.settle();
     assert_eq!(ahead::now(), None, "nothing is held once it is closed");
+}
+
+/// Bug: every arrow went back to the whole photo, so one face in five photos of a group took five zooms and drags.
+#[gpui_kit::test]
+fn the_next_photo_of_the_same_size_shows_the_part_that_was_looked_at(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let photo = |width, height| png(width, height, |x, _| [x.to_le_bytes()[0], 10, 10, 255]);
+    let (wide, tall) = (photo(400, 300), photo(300, 400));
+    env.open_files(
+        "pictures",
+        &[("a.png", &wide), ("b.png", &wide), ("c.png", &tall), ("d.png", &wide)],
+    );
+    env.select("a.png");
+    env.look();
+    let placed = |env: &mut Env| {
+        env.settle();
+        let picture = env.looked_as::<PictureView>();
+        picture.read_with(&env.visual, |picture, _| picture.placed().expect("it is shown"))
+    };
+    let whole = placed(&mut env);
+    for _ in 0..12 {
+        env.press("=");
+    }
+    let from = whole.center();
+    env.visual
+        .update(|window, cx| window.drag(from, from + point(px(100.), px(-60.)), cx));
+    let part = placed(&mut env);
+    assert_eq!(
+        part.size,
+        size(px(1600.), px(1200.)),
+        "8 times its size, on a screen with two pixels to one"
+    );
+    assert_ne!(part.center(), whole.center());
+    env.press("right");
+    assert_eq!(env.looked_at().as_deref(), Some("b.png"));
+    assert_eq!(placed(&mut env), part);
+    // One of another size is shown whole, and so is the one after it.
+    env.press("right");
+    assert_eq!(env.looked_at().as_deref(), Some("c.png"));
+    assert_eq!(placed(&mut env).center(), whole.center());
+    env.press("right");
+    assert_eq!(placed(&mut env), whole);
+    // It is over once Quick Look closed.
+    env.press("=");
+    env.press("=");
+    assert_ne!(placed(&mut env), whole);
+    env.press("escape");
+    env.settle();
+    env.select("a.png");
+    env.look();
+    assert_eq!(placed(&mut env), whole);
+    env.press("escape");
+    env.settle();
+    // Bug: what was looked at in Time Machine's own look was where the next Quick Look began.
+    let path = env.path("b.png");
+    let entry = env.explorer.read_with(&env.visual, |explorer, _| {
+        let rows = &explorer.active_tab().expect("a tab").rows;
+        rows.iter()
+            .find(|row| row.path == Path::new(&path))
+            .expect("b.png")
+            .clone()
+    });
+    env.visual.update(|window, cx| {
+        let look = cx.new(|cx| Look::new("time-machine-look", &entry, window, cx));
+        Look::open(&look, look.clone(), |_, _| None, window, cx);
+    });
+    env.settle();
+    env.press("=");
+    env.press("=");
+    env.press("escape");
+    env.settle();
+    env.look();
+    assert_eq!(placed(&mut env), whole);
 }
 
 #[gpui_kit::test]

@@ -1,9 +1,10 @@
-//! The next picture, read while the one before it is looked at, so that going on to it shows it at once.
+//! What goes from one picture to the next in Quick Look: the next one itself, read while the one before it is looked at,
+//! so that going on to it shows it at once, and the part of it that was looked at.
 //!
 //! There is one at a time, made for the most space that Quick Look has for them. The view that comes to show it finds it
 //! here, or waits for it where it is still being read.
 
-use super::decode::{MAX_BYTES, Whole, while_waited_for};
+use super::decode::{MAX_BYTES, OwnSize, Whole, while_waited_for};
 use super::viewport::{Viewport, Zoom};
 use super::{KEPT, Kept, KeptKey, whole_of};
 use crate::components::menus::kinds::readable;
@@ -15,6 +16,7 @@ use glint_model::entries::FileEntry;
 use glint_model::file_types::{is_codec_picture, is_postscript};
 use gpui_kit::{BackgroundExecutor, Size, Task};
 use std::cell::{Cell, RefCell};
+use std::path::{Path, PathBuf};
 
 /// The pictures that Glint decodes itself, of kinds that don't move.
 const EXTS: [&str; 8] = ["jpg", "jpeg", "jfif", "png", "webp", "bmp", "tif", "tiff"];
@@ -23,6 +25,15 @@ thread_local! {
     static AHEAD: RefCell<Option<Ahead>> = const { RefCell::new(None) };
     /// The most space that Quick Look had for a picture when it was drawn last.
     static SPACE: Cell<Option<Size<Pixels>>> = const { Cell::new(None) };
+    static LOOKED_INTO: RefCell<Option<LookedInto>> = const { RefCell::new(None) };
+}
+
+/// The picture that Quick Look shows, while it is zoomed in.
+struct LookedInto {
+    path: PathBuf,
+    own: OwnSize,
+    zoom: Zoom,
+    pan: Point<Pixels>,
 }
 
 /// The picture read ahead.
@@ -113,9 +124,26 @@ pub(super) fn coming(key: &KeptKey) -> Option<Receiver<()>> {
     })
 }
 
-/// Lets go of the picture read ahead: Quick Look closed.
+/// Lets go of the picture read ahead and of the part looked at: Quick Look closed.
 pub(in crate::components::preview) fn let_go() {
     AHEAD.set(None);
+    LOOKED_INTO.set(None);
+}
+
+/// The zoom and the pan of the picture at `path`, `own` large, which has `zoom` and `pan` in Quick Look: those of the one
+/// before it when that was as large. So the same face is seen in one photo of a group after another.
+pub(super) fn looked_into(path: &Path, own: OwnSize, zoom: Zoom, pan: Point<Pixels>) -> (Zoom, Point<Pixels>) {
+    LOOKED_INTO.with_borrow_mut(|last| {
+        let before = last.take().filter(|before| before.path != path && before.own == own);
+        let (zoom, pan) = before.map_or((zoom, pan), |before| (before.zoom, before.pan));
+        *last = (zoom != Zoom::Fit).then(|| LookedInto {
+            path: path.to_path_buf(),
+            own,
+            zoom,
+            pan,
+        });
+        (zoom, pan)
+    })
 }
 
 /// Quick Look has at most this much space for a picture.

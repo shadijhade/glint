@@ -676,6 +676,9 @@ impl PictureView {
     fn follow_space(&mut self, window: &Window) {
         let Load::Ready(ready) = &self.load else { return };
         let viewport = self.viewport_of(ready.own, window);
+        if self.place == Place::QuickLook && !self.space.get().size.is_zero() {
+            (self.zoom, self.pan) = ahead::looked_into(&self.entry.path, ready.own, self.zoom, self.pan);
+        }
         self.pan = viewport.held(self.pan, viewport.times(self.zoom));
         if let Load::Ready(ready) = &mut self.load {
             ready.viewport = viewport;

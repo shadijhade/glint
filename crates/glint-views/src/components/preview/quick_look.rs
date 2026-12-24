@@ -166,7 +166,6 @@ impl QuickLook {
         ];
         // The model's flag stays set only while this is open.
         cx.on_release(|_, cx| {
-            ahead::let_go();
             if let Some(explorer) = explorer::try_explorer(cx) {
                 explorer.update(cx, |explorer, cx| explorer.set_quick_look(false, cx));
             }

@@ -27,6 +27,7 @@ use super::choose::Body;
 use super::frame::{EntryEvent, EntryView, HEADER, Place, Position, header_action};
 use super::handover::Handover;
 use super::on_page::following;
+use super::picture::ahead;
 use super::player::{Kind, SEEK_SMALL};
 use super::toolbar::ZoomCommand;
 use crate::kit::DialogView;
@@ -135,6 +136,7 @@ impl Look {
             },
         );
         let resized = cx.observe_window_bounds(window, |this, _, _| this.place.forget());
+        cx.on_release(|_, _| ahead::let_go()).detach();
         Look {
             id,
             preview,
