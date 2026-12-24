@@ -20161,6 +20161,11 @@ msgstr "Взять фильтры, распознанные в обычных с
 msgid "Clear the search, then minimize the window"
 msgstr "Очистить поиск, затем свернуть окно"
 
+#. beside its keys, in the list of keyboard shortcuts. The dialog is another program's; the keys take it to the folder that Glint's window shows.
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "In an Open or Save dialog: go to the folder shown in Glint"
+msgstr "В диалоге открытия или сохранения: перейти к папке, показанной в Glint"
+
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Close it"
 msgstr "Закрыть"

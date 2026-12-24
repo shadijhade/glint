@@ -20851,6 +20851,11 @@ msgstr "اعتماد عوامل التصفية المستخلصة من الكل�
 msgid "Clear the search, then minimize the window"
 msgstr "مسح البحث، ثم تصغير النافذة"
 
+#. beside its keys, in the list of keyboard shortcuts. The dialog is another program's; the keys take it to the folder that Glint's window shows.
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "In an Open or Save dialog: go to the folder shown in Glint"
+msgstr "في مربع حوار الفتح أو الحفظ: الانتقال إلى المجلد المعروض في Glint"
+
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Close it"
 msgstr "إغلاق"

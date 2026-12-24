@@ -19207,6 +19207,11 @@ msgstr "Aplicar os filtros identificados no texto digitado"
 msgid "Clear the search, then minimize the window"
 msgstr "Limpar a pesquisa e depois minimizar a janela"
 
+#. beside its keys, in the list of keyboard shortcuts. The dialog is another program's; the keys take it to the folder that Glint's window shows.
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "In an Open or Save dialog: go to the folder shown in Glint"
+msgstr "Em uma janela Abrir ou Salvar: ir para a pasta aberta no Glint"
+
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Close it"
 msgstr "Fechar"

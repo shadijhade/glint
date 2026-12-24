@@ -19401,6 +19401,11 @@ msgstr "החל את המסננים שזוהו מהמילים החופשיות"
 msgid "Clear the search, then minimize the window"
 msgstr "נקה את החיפוש, ולאחר מכן מזער את החלון"
 
+#. beside its keys, in the list of keyboard shortcuts. The dialog is another program's; the keys take it to the folder that Glint's window shows.
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "In an Open or Save dialog: go to the folder shown in Glint"
+msgstr "בתיבת דו-שיח לפתיחה או לשמירה: מעבר לתיקייה המוצגת ב-Glint"
+
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Close it"
 msgstr "סגירה"

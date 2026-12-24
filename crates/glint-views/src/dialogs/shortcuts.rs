@@ -159,6 +159,15 @@ const DOCUMENTED: &[(Group, &[&str], &str, &str)] = &[
         glint_model::english!("Clear the search, then minimize the window"),
         "",
     ),
+    // Heard while another program's dialog is in front (`glint_core::dialogs`), so no binding of the window's.
+    (
+        Group::Anywhere,
+        &["Ctrl+G", "Ctrl+Alt+G"],
+        // For translators: beside its keys, in the list of keyboard shortcuts. The dialog is another program's; the keys
+        // take it to the folder that Glint's window shows.
+        glint_model::english!("In an Open or Save dialog: go to the folder shown in Glint"),
+        "This sheet",
+    ),
     (
         Group::QuickLook,
         &["Space"],
@@ -777,6 +786,8 @@ mod tests {
         assert_eq!(&look[..4], ["Esc", "Space", "Space", "Enter"]);
         // The keys that change the item come after those that go to another.
         assert_eq!(&look[6..11], ["Delete", "Alt+1…9", "Alt+0", "Ctrl+Z", "PageUp"]);
+        let anywhere: Vec<_> = rows_of(None, Group::Anywhere).iter().map(Row::keys_in_words).collect();
+        assert_eq!(anywhere, ["Ctrl+,", "Ctrl+G / Ctrl+Alt+G", "F1 / Ctrl+/"]);
     }
 
     #[test]

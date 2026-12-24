@@ -19287,6 +19287,12 @@ msgstr "Aplicar los filtros leídos de palabras simples"
 msgid "Clear the search, then minimize the window"
 msgstr "Borrar la búsqueda y luego minimizar la ventana"
 
+#. beside its keys, in the list of keyboard shortcuts. The dialog is another program's; the keys take it to the folder that Glint's window shows.
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "In an Open or Save dialog: go to the folder shown in Glint"
+msgstr ""
+"En un cuadro de diálogo Abrir o Guardar: ir a la carpeta mostrada en Glint"
+
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Close it"
 msgstr "Cerrarlo"

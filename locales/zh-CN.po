@@ -18484,6 +18484,11 @@ msgstr "采用从普通文字读出的筛选器"
 msgid "Clear the search, then minimize the window"
 msgstr "清除搜索，然后最小化窗口"
 
+#. beside its keys, in the list of keyboard shortcuts. The dialog is another program's; the keys take it to the folder that Glint's window shows.
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "In an Open or Save dialog: go to the folder shown in Glint"
+msgstr "在打开或保存对话框中：转到 Glint 中显示的文件夹"
+
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Close it"
 msgstr "关闭它"

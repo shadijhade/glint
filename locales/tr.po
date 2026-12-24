@@ -19178,6 +19178,11 @@ msgstr "Düz sözcüklerden anlaşılan filtreleri uygula"
 msgid "Clear the search, then minimize the window"
 msgstr "Aramayı temizle, sonra pencereyi simge durumuna küçült"
 
+#. beside its keys, in the list of keyboard shortcuts. The dialog is another program's; the keys take it to the folder that Glint's window shows.
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "In an Open or Save dialog: go to the folder shown in Glint"
+msgstr "Açma veya Kaydetme iletişim kutusunda: Glint'te gösterilen klasöre git"
+
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Close it"
 msgstr "Kapat"
