@@ -28,10 +28,20 @@ pub fn double_click_time() -> Duration {
 /// as Wacom's does with Windows Ink off: Windows doesn't know of a pen then.
 #[must_use]
 pub fn by_pen() -> bool {
+    by_pen_or_finger() && press_maker() & 0x80 == 0
+}
+
+/// Whether the mouse message this thread is handling was made by a pen, as [`by_pen`] tells it, or by a finger.
+#[must_use]
+pub fn by_pen_or_finger() -> bool {
+    press_maker() & 0xFFFF_FF00 == 0xFF51_5700
+}
+
+/// What made the mouse message this thread is handling. Windows marks what it makes of a pen or a finger: the last 7 bits
+/// number it, and the one before is a finger's.
+fn press_maker() -> isize {
     // SAFETY: a number only.
-    let maker = unsafe { GetMessageExtraInfo() }.0;
-    // How Windows marks what it makes of a pen or a finger. The last 7 bits number it, and the one before is a finger's.
-    maker & 0xFFFF_FF80 == 0xFF51_5700
+    unsafe { GetMessageExtraInfo() }.0
 }
 
 /// Whether Shift was down as of the latest keyboard message this thread read, rather than now.
@@ -158,20 +168,20 @@ mod tests {
 
     #[test]
     fn a_pens_press_is_told_from_a_mouses_and_a_fingers() {
-        for (maker, pen) in [
-            (0, false),
-            (0xFF51_5700, true),
-            (0xFF51_5701, true),
-            (0xFF51_577F, true),
-            (0xFF51_5780, false),
-            (0xFF51_57FF, false),
+        for (maker, pen, finger) in [
+            (0, false, false),
+            (0xFF51_5700, true, false),
+            (0xFF51_5701, true, false),
+            (0xFF51_577F, true, false),
+            (0xFF51_5780, false, true),
+            (0xFF51_57FF, false, true),
             // What another program says of a click it makes.
-            (0x5700, false),
-            (-1, false),
+            (0x5700, false, false),
+            (-1, false, false),
         ] {
             // SAFETY: a number only.
             unsafe { SetMessageExtraInfo(LPARAM(maker)) };
-            assert_eq!(by_pen(), pen, "{maker:#x}");
+            assert_eq!((by_pen(), by_pen_or_finger()), (pen, pen || finger), "{maker:#x}");
         }
     }
 

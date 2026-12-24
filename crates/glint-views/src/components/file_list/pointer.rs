@@ -1,6 +1,6 @@
 //! What the pointer does on the list besides clicking: a press on an item that turns into dragging the selection out of
-//! the window, a press on the empty part that turns into a rectangle selecting the rows it crosses, and the middle
-//! button's scrolling (`crate::components::autoscroll`).
+//! the window, a press on the empty part or beside a name that turns into a rectangle selecting the rows it crosses, and
+//! the middle button's scrolling (`crate::components::autoscroll`).
 //!
 //! A canvas under the list registers window-level mouse listeners while a press or a marquee is under way
 //! ([`FileList::tracking`] says so), so the drag follows the pointer wherever it goes in the window, and the button
@@ -8,7 +8,7 @@
 
 use super::{DragFromArchive, FileList, FileListEvent, NameClick, Press, ROW_HEIGHT};
 use crate::components::autoscroll::{self, Autoscroll, Autoscrolls};
-use crate::explorer::Rows;
+use crate::explorer::{Rows, Selection};
 use crate::frames::{Frames, each_frame};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
@@ -50,13 +50,13 @@ impl From<Option<(usize, usize)>> for Covered {
     }
 }
 
-/// A rectangle being dragged over the list's empty part.
+/// A rectangle being dragged over the list.
 pub(super) struct Marquee {
     /// Where the button went down, in the list's content pixels (the scrolled part included).
     start: ContentPoint,
     /// Where the pointer is now, in window pixels.
     pointer: Point<Pixels>,
-    /// What was selected when the button went down with Ctrl or Shift held: it stays selected.
+    /// What was selected before the button went down with Ctrl or Shift held: it stays selected.
     base: Vec<PathBuf>,
     /// The pointer has moved far enough for the rectangle to show.
     drawn: bool,
@@ -213,7 +213,11 @@ impl FileList {
 
     /// A press on an item may turn into a drag: remembered with where it began (`press.current`).
     pub(super) fn begin_press(&mut self, narrow_to: Option<PathBuf>, at: Point<Pixels>) {
-        self.press = Some(Press { narrow_to, at });
+        self.press = Some(Press {
+            narrow_to,
+            at,
+            sweeps: None,
+        });
         self.tracking.set(true);
     }
 
@@ -241,7 +245,15 @@ impl FileList {
             f32::from(event.position.y - press.at.y),
         );
         if dx.hypot(dy) >= DRAG_AFTER {
-            self.press = None;
+            let Some(press) = self.press.take() else { return };
+            if let Some(kept) = press.sweeps {
+                self.marquee_from(press.at, &kept);
+                if let Some(marquee) = self.marquee.as_mut() {
+                    marquee.pointer = event.position;
+                }
+                self.update_marquee(window, cx);
+                return;
+            }
             self.stop_tracking_if_idle();
             self.drag_out(window, cx);
         }
@@ -314,15 +326,20 @@ impl FileList {
 
     /// A press on the empty part starts a marquee. Nothing shows until the pointer has moved; what was selected stays
     /// selected where it is `additive`.
-    pub(super) fn begin_marquee(&mut self, at: Point<Pixels>, additive: bool, cx: &mut Context<Self>) {
-        let base = match (additive, self.explorer.read(cx).pane_tab(self.pane)) {
-            (true, Some(tab)) => tab.selection.iter().map(Path::to_path_buf).collect(),
-            _ => Vec::new(),
+    pub(super) fn begin_marquee(&mut self, at: Point<Pixels>, additive: bool, cx: &App) {
+        let kept = match (additive, self.explorer.read(cx).pane_tab(self.pane)) {
+            (true, Some(tab)) => tab.selection.clone(),
+            _ => Selection::default(),
         };
+        self.marquee_from(at, &kept);
+    }
+
+    /// A marquee starts at `at`, and `kept` stays selected with what it covers.
+    fn marquee_from(&mut self, at: Point<Pixels>, kept: &Selection) {
         self.marquee = Some(Marquee {
             start: self.content_point(at),
             pointer: at,
-            base,
+            base: kept.iter().map(Path::to_path_buf).collect(),
             drawn: false,
             last: Covered::Unread,
             scroller: Keep::default(),

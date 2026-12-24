@@ -161,6 +161,8 @@ struct Press {
     narrow_to: Option<PathBuf>,
     /// Where the button went down, in window pixels: moving 6 px from here with it held is a drag.
     at: Point<Pixels>,
+    /// The drag draws a rectangle that selects, and this stays selected with it. Otherwise it moves the items.
+    sweeps: Option<Selection>,
 }
 
 /// Where a track of the row is and how wide.
@@ -525,6 +527,10 @@ pub struct FileList {
     press: Option<Press>,
     /// A pen's second tap on a name, which renames the item.
     name_click: Entity<NameClick>,
+    /// The press being handled is on an item's icon or its name.
+    on_name: bool,
+    /// Whether the press being handled is a pen's or a finger's.
+    by_hand: fn() -> bool,
     /// Pixels scrolled when last saved to the explorer.
     saved_top: f32,
     /// The scroll was just restored: the focused row is not scrolled to (`restoring`).
@@ -618,6 +624,8 @@ impl FileList {
             typeahead: cx.new(|_| TypeAhead::new(glint_win::input::keyboards)),
             press: None,
             name_click,
+            on_name: false,
+            by_hand: glint_win::input::by_pen_or_finger,
             saved_top: 0.,
             restoring: false,
             read_ahead: ReadAhead::default(),

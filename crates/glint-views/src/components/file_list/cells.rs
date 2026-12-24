@@ -622,21 +622,20 @@ impl FileList {
             .gap(space(2.))
             .flex_1()
             .min_w_0()
-            .child(mark)
             // Not over the box being typed in.
             .when(!renaming, |cell| {
                 cell.tooltip(move |window, cx| tooltip_under(name_tip.clone(), window, cx))
             });
-        name_cell = match self.rename.as_ref().filter(|_| renaming) {
-            Some(rename) => name_cell.child(Self::rename_input(rename, cx)),
-            None => name_cell.child(
-                name_line(name, move |cx, away| {
-                    let rows = &list.read(cx).frame.rows;
-                    Some(rows.get(i.checked_add_signed(away)?)?.name.as_str())
-                })
-                .when_some(theme::name_tone(kind, cx), Styled::text_color)
-                .when(row.alone(), |name| NameClick::on(&self.name_click, &entry.path, name)),
-            ),
+        name_cell = if let Some(rename) = self.rename.as_ref().filter(|_| renaming) {
+            name_cell.child(mark).child(Self::rename_input(rename, cx))
+        } else {
+            let name = name_line(name, move |cx, away| {
+                let rows = &list.read(cx).frame.rows;
+                Some(rows.get(i.checked_add_signed(away)?)?.name.as_str())
+            })
+            .when_some(theme::name_tone(kind, cx), Styled::text_color)
+            .when(row.alone(), |name| NameClick::on(&self.name_click, &entry.path, name));
+            name_cell.child(Self::held_by(mark, name, cx))
         };
         // A comment: a small note mark after the name, which gives way before the name does.
         if let Some(comment) = read.marked.as_ref().and_then(|marked| marked.comment.clone()) {
@@ -677,6 +676,21 @@ impl FileList {
         name_cell
     }
 
+    /// The icon and the name, by which an unselected item is dragged. That is the name itself with a few pixels around it,
+    /// which take no room of the cell's, and not the rest of its column. The press comes here before the row hears of it.
+    fn held_by(mark: AnyElement, name: Div, cx: &mut Context<Self>) -> Div {
+        row_start()
+            .gap(space(2.))
+            .min_w_0()
+            .py(space(1.))
+            .my(-space(1.))
+            .pe(1.)
+            .me(-1.)
+            .child(mark)
+            .child(name)
+            .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, _| this.on_name = true))
+    }
+
     /// File Lego: the ring filling while the pointer dwells on this file, then the pill saying what the drop does.
     /// Over the row's end, not in its cells, so the badge never moves a name.
     fn lego_badge(fill: Stateful<Div>, row: &RowCtx, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -709,7 +723,7 @@ impl FileList {
         let line = line
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(move |this, event: &MouseDownEvent, window, cx| this.row_down(i, event, window, cx)),
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| this.row_pressed(i, event, window, cx)),
             )
             .on_mouse_down(
                 MouseButton::Right,

@@ -1,7 +1,7 @@
 //! A press on a row or on the empty part and what it opens or selects, and resting the pointer on a row.
 
 use super::{FileList, FileListEvent};
-use crate::explorer::{Explorer, OpenHow};
+use crate::explorer::{Explorer, OpenHow, Selection};
 use crate::kit::prelude::*;
 use crate::state;
 use glint_model::entries::{is_archive_file, is_recycled};
@@ -110,6 +110,28 @@ impl FileList {
         self.explorer.update(cx, |explorer, cx| {
             explorer.open_on_disk(Path::new(path), &how, cx).detach();
         });
+    }
+
+    /// The left button pressed on row `i` itself: [`Self::row_down`]. Beside its icon and name (`on_name` says so) a drag
+    /// from there draws the rectangle that one from the empty part does, unless the item was selected already. A pen and a
+    /// finger move the item from anywhere on its row.
+    pub(super) fn row_pressed(
+        &mut self,
+        i: usize,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let on_name = std::mem::take(&mut self.on_name);
+        let before = self.explorer.read(cx).pane_tab(self.pane).and_then(|tab| {
+            let item = tab.rows.get(i)?;
+            (!tab.selection.contains(&item.path)).then(|| tab.selection.clone())
+        });
+        self.row_down(i, event, window, cx);
+        if let (Some(press), Some(before), false, false) = (&mut self.press, before, on_name, (self.by_hand)()) {
+            let additive = event.modifiers.control || event.modifiers.platform || event.modifiers.shift;
+            press.sweeps = Some(if additive { before } else { Selection::default() });
+        }
     }
 
     /// A button pressed on row `i`: Ctrl toggles, Shift selects from the anchor, a plain press selects only it (but
