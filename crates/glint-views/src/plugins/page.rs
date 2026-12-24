@@ -135,6 +135,8 @@ pub(crate) struct PluginPage {
     settles: Settles,
     /// The keyboard, where nothing on the page has it.
     body: FocusHandle,
+    /// The title of the page that the keyboard began on. On one that has another it begins anew.
+    began_on: Option<String>,
     scrolled: ScrollHandle,
     listens: Task<()>,
     _subscriptions: [Subscription; 2],
@@ -287,6 +289,7 @@ impl PluginPage {
             opens: None,
             settles: Settles::default(),
             body: cx.focus_handle(),
+            began_on: None,
             scrolled: ScrollHandle::new(),
             listens: Self::listens(heard, window, cx),
             _subscriptions: [comes_back, focus_lost],
@@ -525,6 +528,9 @@ impl PluginPage {
             self.scrolled.set_offset(Point::default());
         }
         self.opens = None;
+        if self.page.is_none() {
+            self.began_on.clone_from(&page.title);
+        }
         self.page = Some(page);
         keys::bind(self.each_button().filter_map(|button| button.keys.as_ref()), cx);
     }

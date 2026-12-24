@@ -53,6 +53,24 @@ fn a_press_has_what_is_in_every_field(cx: &mut TestAppContext) {
     );
 }
 
+#[gpui_kit::test]
+fn on_another_page_the_keyboard_is_in_the_first_box_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let with = |title: &str, id: &str| {
+        format!(
+            r#"{{"title": "{title}", "blocks": [{{"form": [{{"id": "{id}", "label": "Word", "kind": "text", "value": ""}}]}},
+            {{"buttons": [{{"label": "Go", "press": "go", "kind": "main"}}]}}]}}"#
+        )
+    };
+    let (mut visual, code) = page(cx, &with("Begin", "mood"));
+    types(&mut visual, "a");
+    code.shows(&with("Find", "word"), &mut visual);
+    frames(&mut visual);
+    types(&mut visual, "b");
+    press(&mut visual, "enter");
+    assert_eq!(held("word", &code), Held::Text("b".into()));
+}
+
 /// The keyboard is where a person begins: in a box that comes first, and never in one that comes after other things.
 #[gpui_kit::test]
 fn the_keyboard_begins_only_in_a_box_that_comes_first(cx: &mut TestAppContext) {

@@ -1,6 +1,7 @@
 //! The page of a plugin that belongs beside the files, as `"beside": true` in its `plugin.json` says: the person sees what it
 //! does to the rest of the window, and can go on in their folders meanwhile. There is one at a time.
 
+use crate::components::menus::plugins::icon_of as icon_of_command;
 use crate::components::panel_header::close_tip;
 use crate::components::plugin_pages::{Named, icon_of, inside};
 use crate::components::settings::widgets;
@@ -12,7 +13,6 @@ use crate::plugins::page::{PluginPage, Room};
 use crate::plugins::showing::{Closed, Showing, State};
 use crate::{t, theme};
 use glint_core::plugins::Shows;
-use glint_model::plugins::Plugin;
 
 #[cfg(test)]
 mod tests;
@@ -160,8 +160,14 @@ impl PluginBeside {
             .plugins()
             .iter()
             .find(|plugin| plugin.id == self.of.plugin);
-        let place = |plugin: &Plugin| plugin.places.iter().find(|page| page.label == *label).map(icon_of);
-        let icon = plugin.filter(|_| *shows == Shows::Place).and_then(place);
+        let icon = plugin.and_then(|plugin| match shows {
+            Shows::Place => plugin.places.iter().find(|place| place.label == *label).map(icon_of),
+            Shows::Command => {
+                let command = plugin.commands.iter().find(|command| command.command.label == *label);
+                command.map(icon_of_command)
+            }
+            Shows::Preview => None,
+        });
         let name = plugin.map_or(&**label, |plugin| plugin.say(label));
         Named {
             name: name.trim_end_matches('…').to_owned().into(),

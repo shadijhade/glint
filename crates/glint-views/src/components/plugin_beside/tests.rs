@@ -336,6 +336,11 @@ fn a_plugin_asks_glint_for_themes_and_colors(cx: &mut TestAppContext) {
             .iter()
             .all(|name| colors.contains_key(name))
     );
+    let away = |of: &str| colors[of].middle().contrast(colors["sheet"].middle());
+    assert!(
+        away("line") < 2. && away("text") > 10.,
+        "a line is as faint as it is seen"
+    );
     let LookAnswer::Options(options) = w.asks(&code, LookAsk::Options { page: 1 }) else {
         panic!("options")
     };

@@ -192,9 +192,16 @@ impl PluginPage {
         })
     }
 
-    /// What had the keyboard is gone. The list that has come back has it then, or else the page.
+    /// What had the keyboard is gone. The list that has come back has it then, or else the page, and on one with another
+    /// title than the one before it what a person begins with.
     pub(super) fn takes_lost_keyboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let back = self.away.back.take();
-        back.as_ref().unwrap_or(&self.body).focus(window, cx);
+        let title = self.page.as_ref().and_then(|page| page.title.clone());
+        let is_another = title != self.began_on;
+        self.began_on = title;
+        match self.away.back.take() {
+            Some(back) => back.focus(window, cx),
+            None if is_another => self.takes_keyboard(window, cx),
+            None => self.body.focus(window, cx),
+        }
     }
 }

@@ -286,8 +286,11 @@ impl PluginPage {
             .capture_any_mouse_down(cx.listener(Self::hold))
             .children(small)
             .child(
+                // On a line of its own where there is no room for its words beside the buttons.
                 row_start()
-                    .flex_1()
+                    .flex_grow(1.)
+                    .flex_shrink(1.)
+                    .max_w_full()
                     .min_w(space(if is_told { 20. } else { 0. }))
                     .children(is_told.then(|| self.under_way(t))),
             )

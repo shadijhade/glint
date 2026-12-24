@@ -142,6 +142,8 @@ impl Paint {
         let ground = |region: Region| fill_of(dress.of(region).ground);
         let plain = |color: Hsla| Fill::plain(theme::as_color(color));
         let ink = |role: Role| plain(theme::ink(Ink::Of(role), cx));
+        // Some are see-through: what they are among the files, and not what they would be alone.
+        let over = |color: Hsla| plain(sheet.background.blend(color));
         match self {
             Self::Window => ground(Region::Window),
             Self::Title => ground(Region::Title),
@@ -154,8 +156,8 @@ impl Paint {
             Self::Text => plain(sheet.foreground),
             Self::Quiet => plain(sheet.muted_foreground),
             Self::Accent => plain(sheet.primary),
-            Self::Selection => plain(theme::selected_mark(false, cx).over.middle()),
-            Self::Line => plain(sheet.stroke),
+            Self::Selection => over(theme::selected_mark(false, cx).over.middle()),
+            Self::Line => over(sheet.stroke),
             Self::Folder => plain(sheet.folder),
             Self::Glow => {
                 let (first, second) = theme::glow_colors(cx);
