@@ -98,9 +98,10 @@ impl Explorer {
         self.ops.busy.len() + self.archives.running()
     }
 
-    /// Nothing is running: no operation, and no archive work (the taskbar button is cleared once this is so).
+    /// Nothing is running: no operation, no archive work, and no job of the copy queue, whose bar the taskbar button has then
+    /// (it is cleared once this is so).
     pub(super) fn is_idle(&self) -> bool {
-        self.busy_count() == 0
+        self.busy_count() == 0 && self.ops.queue_seen.values().all(|finished| *finished)
     }
 }
 

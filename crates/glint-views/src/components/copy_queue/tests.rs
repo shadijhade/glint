@@ -398,6 +398,13 @@ fn the_taskbar_follows_the_running_jobs() {
         ..job(3, JobState::Planning)
     };
     assert_eq!(taskbar(&[planning]).0, ProgressState::Indeterminate);
+    // One that asks stands still, whatever else runs.
+    let copying = [job(1, JobState::Copying), job(2, JobState::Copying)];
+    let asking = [job(1, JobState::Copying), job(2, JobState::Asking)];
+    assert_eq!(taskbar(&asking).0, ProgressState::Paused);
+    // It is told of once for each question.
+    assert!(asks_anew(&copying, &asking) && !asks_anew(&asking, &asking));
+    assert!(asks_anew(&[], &asking) && !asks_anew(&[], &copying));
     // Half a percent is the smallest visible step.
     let key = |done| job::taskbar_key(ProgressState::Normal, done, 1000);
     assert_eq!(key(400), key(401));

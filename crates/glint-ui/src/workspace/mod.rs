@@ -52,7 +52,7 @@ use crate::components::tab_strip::{TabStrip, menu as tab_menu};
 use crate::components::theme_gallery::Presses;
 use crate::components::this_pc::ThisPc;
 use crate::components::time_machine::{self, TimeMachineView};
-use crate::explorer::{self, ExplorerEvent};
+use crate::explorer::{self, ArchiveNotice, BusyEvent, ExplorerEvent};
 use crate::frame::Frame;
 use crate::kit::prelude::*;
 use crate::platform::{dragdrop, drive_events};
@@ -471,7 +471,12 @@ impl Workspace {
             ExplorerEvent::PrefetchReady => cx.notify(),
             // What the file operations tell the person, and ask first.
             ExplorerEvent::Operation(notice) => notices::show(notice, window, cx),
-            ExplorerEvent::Busy(busy) => notices::busy(busy, window, cx),
+            ExplorerEvent::Busy(busy) => {
+                notices::busy(busy, window, cx);
+                if matches!(busy, BusyEvent::Ended { was_shown: true, .. }) {
+                    self.queue.update(cx, CopyQueue::show_on_taskbar_again);
+                }
+            }
             ExplorerEvent::Ask(question) => notices::ask(question, window, cx),
             ExplorerEvent::QueueOpened => self.queue.update(cx, CopyQueue::show),
             ExplorerEvent::BatchRename(paths) => dialogs::batch_rename::open(window, cx, paths),
@@ -481,7 +486,12 @@ impl Workspace {
                 let job = job.clone();
                 Self::explorer(cx, |_, cx| explorer::Explorer::run_archive_job(job, cx).detach());
             }
-            ExplorerEvent::Archive(notice) => notices::archive(notice, window, cx),
+            ExplorerEvent::Archive(notice) => {
+                notices::archive(notice, window, cx);
+                if matches!(notice, ArchiveNotice::Ended { .. }) {
+                    self.queue.update(cx, CopyQueue::show_on_taskbar_again);
+                }
+            }
             // The menus' other actions say how they went; a few ask the window for something.
             ExplorerEvent::Action(notice) => notices::action(notice, window, cx),
             ExplorerEvent::Request(request) => self.on_request(request.clone(), window, cx),

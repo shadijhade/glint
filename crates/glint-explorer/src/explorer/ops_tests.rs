@@ -3045,6 +3045,37 @@ fn quick_work_never_shows_a_toast(cx: &mut TestAppContext) {
     )));
 }
 
+/// Bug: deleting a file while the copy queue ran took the queue's bar off the taskbar button, and with a paused copy it never
+/// came back.
+#[gpui_kit::test]
+fn work_that_ends_beside_the_copy_queue_leaves_it_the_taskbar_button(cx: &mut TestAppContext) {
+    use glint_core::queue::{JobState, JobView};
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    for (state, path, is_idle) in [
+        (JobState::Paused, "C:\\a\\one.txt", false),
+        (JobState::Done, "C:\\a\\two.txt", true),
+    ] {
+        let job = JobView {
+            id: 7,
+            state,
+            ..JobView::default()
+        };
+        Harness::queue_says(cx, vec![job]);
+        cx.run_until_parked();
+        h.task(cx, |e, cx| {
+            e.delete_paths(vec![path.into()], Deleting::ToRecycleBin, None, cx)
+        });
+        cx.run_until_parked();
+        let ended = h.events().into_iter().rev().find_map(|event| match event {
+            ExplorerEvent::Busy(BusyEvent::Ended { idle, .. }) => Some(idle),
+            _ => None,
+        });
+        assert_eq!(ended, Some(is_idle), "{state:?}");
+    }
+}
+
 #[gpui_kit::test]
 fn the_focus_moves_without_touching_the_selection(cx: &mut TestAppContext) {
     let _guard = testing::lock();

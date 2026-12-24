@@ -16,7 +16,7 @@ mod tests;
 use crate::components::panel_header::{Header, header_row, tool_button};
 use crate::i18n::{PART, put_part};
 use crate::kit::prelude::*;
-use crate::platform::window_state::taskbar_progress;
+use crate::platform::window_state::{ask_for_attention, taskbar_progress};
 use crate::{core_bridge, t, theme};
 use glint_core::queue::{FailureKind, JobKind, JobState, JobView};
 use glint_model::format::format_count;
@@ -248,28 +248,46 @@ impl CopyQueue {
                 *slide = (slide.1, to, slide.2.wrapping_add(1));
             }
         }
+        let asks = asks_anew(&self.jobs, &jobs);
         self.jobs = jobs;
         // What has just been told is there to be read for the whole of its time.
         self.leaving = None;
         self.sync_taskbar(cx);
+        if asks {
+            // The copy stands until somebody answers, who may be at work in another program.
+            self.on_taskbar_window(ask_for_attention, cx);
+        }
         cx.notify();
+    }
+
+    /// Something else had the taskbar button's bar meanwhile: the queue's is set again while a job runs.
+    pub fn show_on_taskbar_again(&mut self, cx: &mut Context<Self>) {
+        if self.running() {
+            self.taskbar_shown.clear();
+            self.sync_taskbar(cx);
+        }
     }
 
     /// Sets the taskbar button's bar when the running jobs' progress changed enough to see.
     fn sync_taskbar(&mut self, cx: &mut Context<Self>) {
-        let Some(handle) = self.taskbar else { return };
         let (state, done, total) = taskbar(&self.jobs);
         let key = job::taskbar_key(state, done, total);
         if key == self.taskbar_shown {
             return;
         }
         self.taskbar_shown = key;
-        // A task, so it runs between updates, with the window free (this may be inside one).
+        self.on_taskbar_window(
+            move |window| taskbar_progress(window, state, Some(done), Some(total)),
+            cx,
+        );
+    }
+
+    /// Does `act` with the window whose taskbar button shows the queue. In a task, so it runs between updates, with the
+    /// window free (this may be inside one).
+    fn on_taskbar_window(&self, act: impl FnOnce(&Window) + 'static, cx: &mut Context<Self>) {
+        let Some(handle) = self.taskbar else { return };
         cx.spawn(async move |_, cx| {
-            cx.update_window(handle, |_, window, _| {
-                taskbar_progress(window, state, Some(done), Some(total));
-            })
-            .ok();
+            cx.update_window(handle, |_, window, _| act(window)).ok();
         })
         .detach();
     }
@@ -303,6 +321,14 @@ fn share_of(job: &JobView) -> f64 {
     } else {
         0.0
     }
+}
+
+/// Whether a job of `jobs` asks what to do about a name that is taken, and did not in `before`.
+fn asks_anew(before: &[JobView], jobs: &[JobView]) -> bool {
+    let asks = |job: &&JobView| job.state == JobState::Asking;
+    jobs.iter()
+        .filter(asks)
+        .any(|job| !before.iter().filter(asks).any(|asked| asked.id == job.id))
 }
 
 /// How long a bar takes to reach the number core just told: as long as core waits between news, so it is always

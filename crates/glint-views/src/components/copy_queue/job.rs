@@ -296,9 +296,9 @@ pub fn job_from(job: &JobView) -> String {
     i18n::list(&folders)
 }
 
-/// How the taskbar button's bar should look for these jobs: no bar with nothing running, yellow when all running jobs
-/// are paused, green with a value when bytes are known, else a marquee. The numbers are the running jobs' bytes done
-/// and total.
+/// How the taskbar button's bar should look for these jobs: no bar with nothing running, yellow when one asks something or
+/// all running jobs are paused, green with a value when bytes are known, else a marquee. The numbers are the running jobs'
+/// bytes done and total.
 #[must_use]
 pub fn taskbar(jobs: &[JobView]) -> (ProgressState, u64, u64) {
     let running: Vec<&JobView> = jobs.iter().filter(|j| !finished(j)).collect();
@@ -306,7 +306,8 @@ pub fn taskbar(jobs: &[JobView]) -> (ProgressState, u64, u64) {
     let done: u64 = running.iter().map(|j| j.bytes_done).sum();
     let state = if running.is_empty() {
         ProgressState::None
-    } else if running.iter().all(|j| j.state == JobState::Paused) {
+    } else if running.iter().any(|j| j.state == JobState::Asking) || running.iter().all(|j| j.state == JobState::Paused)
+    {
         ProgressState::Paused
     } else if total > 0 {
         ProgressState::Normal

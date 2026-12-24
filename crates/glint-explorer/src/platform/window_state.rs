@@ -550,6 +550,14 @@ pub fn taskbar_progress(window: &gpui_kit::Window, state: ProgressState, complet
     }
 }
 
+/// Flashes the taskbar button of `window` when another program is in front, for a question that waits there. Best effort. Call
+/// on the UI thread.
+pub fn ask_for_attention(window: &gpui_kit::Window) {
+    if let Some(hwnd) = crate::core_bridge::hwnd_of(window) {
+        imp::flash_unless_in_front(hwnd);
+    }
+}
+
 /// `set_thumb_buttons` for a bare handle (the start-up glue posts it, outside GPUI's callbacks).
 pub fn set_thumb_buttons_hwnd(hwnd: Hwnd, back: bool, forward: bool, up: bool) {
     if crate::platform::secondary::is_secondary() {
@@ -690,8 +698,8 @@ mod imp {
         let mut under_way = UNDER_WAY.get();
         let ended = under_way.ends_long_work(window, state, Instant::now());
         UNDER_WAY.set(under_way);
-        if ended && foreground().is_none_or(|front| front.process_id() != std::process::id()) {
-            flash(window);
+        if ended {
+            flash_unless_in_front(window);
         }
         let Some(bar) = taskbar() else {
             return;
@@ -700,6 +708,13 @@ mod imp {
         let _ = bar.set_progress_state(window, state);
         if let Some((done, all)) = progress_value(state, completed, total) {
             let _ = bar.set_progress_value(window, done, all);
+        }
+    }
+
+    /// Flashes the taskbar button of `window` unless a window of Glint is in front.
+    pub(super) fn flash_unless_in_front(window: Hwnd) {
+        if foreground().is_none_or(|front| front.process_id() != std::process::id()) {
+            flash(window);
         }
     }
 
