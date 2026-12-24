@@ -10,13 +10,13 @@
 //! The box lives in the grid, not in the tile: tiles are drawn again every frame (and move to other places as
 //! the grid reflows), but the box and its text stay, and each frame's tile for the item draws the same box.
 
+use super::FileGrid;
 use super::tile::Handler;
-use super::{FileGrid, keys};
 use crate::actions::{BackOrUp, OpenInNewTab, OpenItem, Properties, Rename};
 use crate::components::file_list::{
     Finish, NameIdeas, NextIdea, PreviousIdea, RENAME_CONTEXT, RenameNext, RenamePrevious, Step, Taken,
-    ensure_rename_keys_bound, finish_rename_in, next_name_part, pasted_name, refuse_sign, selection_end,
-    step_rename_in, without_line_breaks,
+    ensure_rename_keys_bound, finish_rename_in, next_name_part, pasted_name, refuse_sign, refuses_in_name,
+    selection_end, step_rename_in, without_line_breaks,
 };
 use crate::kit::prelude::*;
 use crate::kit::{Paste, Textarea, TextareaState, take_focus_back};
@@ -41,6 +41,8 @@ pub(super) struct RenameBox {
 #[derive(Clone)]
 pub(super) struct RenameView {
     pub path: PathBuf,
+    /// It is a new folder, which takes the names of folders in it too.
+    folders: bool,
     pub state: Entity<TextareaState>,
     ideas: Entity<NameIdeas>,
     /// Escape cancels.
@@ -134,7 +136,9 @@ impl FileGrid {
 
     /// Ctrl+V: what was copied is often a title, which has things in it that no name can have.
     fn paste_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(rename), Some(name)) = (&self.rename, pasted_name(cx)) else {
+        let Some(rename) = &self.rename else { return };
+        let folders = self.explorer.read(cx).is_new_folder(&rename.path);
+        let Some(name) = pasted_name(folders, cx) else {
             return;
         };
         cx.stop_propagation();
@@ -211,6 +215,7 @@ impl FileGrid {
         let rename = self.rename.as_ref()?;
         Some(RenameView {
             path: rename.path.clone(),
+            folders: self.explorer.read(cx).is_new_folder(&rename.path),
             state: rename.state.clone(),
             ideas: rename.ideas.clone(),
             on_finish: super::handler(cx, |this, finish: &Finish, window, cx| {
@@ -251,7 +256,7 @@ fn drop_line_breaks(input: &Entity<TextareaState>, window: &mut Window, cx: &mut
 pub(super) fn box_element(view: &RenameView, t: &theme::Tokens) -> AnyElement {
     let (cancel, part, paste) = (view.on_finish.clone(), view.on_part.clone(), view.on_paste.clone());
     let (next, previous) = (view.on_step.clone(), view.on_step.clone());
-    let (down, up) = (view.on_idea.clone(), view.on_idea.clone());
+    let (down, up, folders) = (view.on_idea.clone(), view.on_idea.clone(), view.folders);
     div()
         .key_context(RENAME_CONTEXT)
         .relative()
@@ -291,7 +296,7 @@ pub(super) fn box_element(view: &RenameView, t: &theme::Tokens) -> AnyElement {
             if keystroke.key == "escape" {
                 cancel(&Finish::Cancel, window, cx);
                 cx.stop_propagation();
-            } else if keys::refuses_in_name(keystroke) {
+            } else if refuses_in_name(keystroke, folders) {
                 cx.stop_propagation();
                 refuse_sign(window, cx);
             }

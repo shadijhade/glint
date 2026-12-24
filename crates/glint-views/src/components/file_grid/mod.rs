@@ -15,7 +15,6 @@ mod drop;
 mod empty;
 mod folder_picture;
 mod header;
-mod keys;
 mod pane;
 mod picture_size;
 mod pointer;

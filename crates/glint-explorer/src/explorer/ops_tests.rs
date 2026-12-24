@@ -2122,6 +2122,36 @@ fn a_new_folder_is_made_selected_and_named_in_place(cx: &mut TestAppContext) {
     assert_eq!(h.disk.bin_names(), ["New Text Document.txt"]);
 }
 
+#[gpui_kit::test]
+fn a_new_folder_named_with_others_in_it_gets_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\c"));
+    h.task(cx, |e, cx| e.new_item(NewItem::Folder, cx));
+    assert!(h.task(cx, |e, cx| e.commit_rename("2024\\Q3\\drafts", cx)));
+    assert_eq!(h.disk.names("C:\\c"), ["2024"]);
+    assert_eq!(h.disk.names("C:\\c\\2024"), ["Q3"]);
+    assert_eq!(h.disk.names("C:\\c\\2024\\Q3"), ["drafts"]);
+    assert_eq!(h.selected(cx), ["2024"]);
+    assert!(matches!(&h.said()[..], [OpNotice::Renamed { to, .. }] if to == "C:\\c\\2024"));
+    // One that has its name already is given another, and no path.
+    h.run(cx, |e, cx| e.begin_rename(None, cx));
+    assert!(!h.task(cx, |e, cx| e.commit_rename("2025\\Q3", cx)));
+    assert_eq!(h.said().last(), Some(&OpNotice::InvalidName));
+    h.run(cx, Explorer::cancel_rename);
+    // Undo takes its name back, and then all of it.
+    h.task(cx, |e, cx| e.undo(None, cx));
+    assert_eq!(h.disk.names("C:\\c"), ["New folder"]);
+    h.task(cx, |e, cx| e.undo(None, cx));
+    assert_eq!(h.disk.names("C:\\c"), Vec::<String>::new());
+    assert_eq!(h.disk.bin_names(), ["New folder"]);
+    // One that keeps the name it was made with.
+    h.task(cx, |e, cx| e.new_item(NewItem::Folder, cx));
+    assert!(h.task(cx, |e, cx| e.commit_rename("New folder\\Q3", cx)));
+    assert_eq!(h.disk.names("C:\\c\\New folder"), ["Q3"]);
+    assert_eq!((h.selected(cx), h.renaming(cx)), (vec!["New folder".to_owned()], None));
+}
+
 /// Something a person does in the open folder, which is read again after it.
 type Operation = fn(&mut Explorer, &mut gpui_kit::Context<Explorer>) -> gpui_kit::Task<()>;
 

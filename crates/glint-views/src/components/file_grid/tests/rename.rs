@@ -276,6 +276,31 @@ fn the_names_keys_stay_in_the_box_and_a_character_no_name_can_hold_is_refused(cx
 }
 
 #[gpui_kit::test]
+fn a_new_folder_is_named_with_the_folders_in_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = disk(0);
+    let mut env = env(cx, &disk, plain());
+    env.click(2);
+    env.f2();
+    env.press("\\");
+    assert_eq!(env.box_text().map(|(_, text)| text).as_deref(), Some("b.txt"));
+    env.press("escape");
+    let new = explorer::NewItem::Folder;
+    let making = env.explorer.update(&mut env.visual, |e, cx| e.new_item(new, cx));
+    env.visual.foreground_executor().block_test(making);
+    env.frame();
+    env.frame();
+    env.press("2");
+    env.press("\\");
+    env.visual
+        .write_to_clipboard(ClipboardItem::new_string("q3\\drafts".into()));
+    env.press("ctrl-v");
+    env.press("enter");
+    env.settle(|env| env.renaming().is_none());
+    assert_eq!(disk.names(r"C:\x\2\q3"), ["drafts"]);
+}
+
+#[gpui_kit::test]
 fn undo_and_redo_in_the_box_are_about_what_is_typed(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = env(cx, &disk(0), plain());

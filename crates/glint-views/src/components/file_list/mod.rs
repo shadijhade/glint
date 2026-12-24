@@ -36,8 +36,8 @@ pub use rename::{
     ensure_bound as ensure_rename_keys_bound, next_part as next_name_part, selection_end,
 };
 pub(crate) use rename::{
-    Finish, Step, finish_in as finish_rename_in, pasted as pasted_name, refuse_sign, step_in as step_rename_in,
-    without_line_breaks,
+    Finish, Step, finish_in as finish_rename_in, pasted as pasted_name, refuse_sign, refuses as refuses_in_name,
+    step_in as step_rename_in, without_line_breaks,
 };
 pub(crate) use rename_ideas::{NameIdeas, NextIdea, PreviousIdea, Taken};
 pub(crate) use states::{no_differences_note, nothing_found_hint};

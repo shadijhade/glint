@@ -85,11 +85,25 @@ pub fn next_part(name: &str, dir: bool, selected: &Range<usize>) -> Range<usize>
     }
 }
 
-/// The clipboard's text made to fit in a name, or `None` when it does already and the box can paste it as it is. It is
-/// empty when it holds only signs that no name can have.
-pub(crate) fn pasted(cx: &App) -> Option<String> {
+/// Whether no name can have `sign`. In the box of a new folder (`folders`, [`Explorer::is_new_folder`]) `\` stands between
+/// the folders to make.
+fn is_refused(sign: char, folders: bool) -> bool {
+    INVALID_NAME_CHARS.contains(&sign) && !(folders && sign == '\\')
+}
+
+/// Whether the box refuses this key: a sign that no name can have ([`is_refused`]). With Ctrl it is a shortcut, but with
+/// Ctrl and Alt together, which the right Alt key is on many keyboards, a sign.
+pub(crate) fn refuses(keystroke: &Keystroke, folders: bool) -> bool {
+    let mut signs = keystroke.key_char.as_deref().unwrap_or("").chars();
+    let shortcut = keystroke.modifiers.control && !keystroke.modifiers.alt;
+    matches!((signs.next(), signs.next()), (Some(sign), None) if !shortcut && is_refused(sign, folders))
+}
+
+/// The clipboard's text made to fit in a name, or `None` when it does already and the box can paste it as it is
+/// (`folders` as in [`is_refused`]). It is empty when it holds only signs that no name can have.
+pub(crate) fn pasted(folders: bool, cx: &App) -> Option<String> {
     let text = cx.read_from_clipboard()?.text()?;
-    let refused = |c: char| c.is_control() || INVALID_NAME_CHARS.contains(&c);
+    let refused = |c: char| c.is_control() || is_refused(c, folders);
     text.contains(refused).then(|| fitting(text.trim_end()))
 }
 
@@ -261,9 +275,15 @@ impl FileList {
         finish_in(&self.explorer, tab, finish, &typed, window, cx);
     }
 
+    /// Whether the box is open on a new folder, which takes the names of folders in it too.
+    fn names_folders(&self, cx: &App) -> bool {
+        let rename = self.rename.as_ref();
+        rename.is_some_and(|rename| self.explorer.read(cx).is_new_folder(&rename.path))
+    }
+
     /// Ctrl+V: what was copied is often a title, which has things in it that no name can have ([`pasted`]).
     fn paste_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(rename), Some(name)) = (&self.rename, pasted(cx)) else {
+        let (Some(rename), Some(name)) = (&self.rename, pasted(self.names_folders(cx), cx)) else {
             return;
         };
         cx.stop_propagation();
@@ -338,18 +358,10 @@ impl FileList {
             .on_action(cx.listener(|this, _: &PreviousIdea, window, cx| this.step_idea(Step::Previous, window, cx)))
             .capture_action(cx.listener(|this, _: &Paste, window, cx| this.paste_name(window, cx)))
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                let key = event.keystroke.key.as_str();
-                if key == "escape" {
+                if event.keystroke.key == "escape" {
                     this.finish_rename(Finish::Cancel, window, cx);
                     cx.stop_propagation();
-                    return;
-                }
-                let typed = event.keystroke.key_char.as_deref().unwrap_or("");
-                let mut chars = typed.chars();
-                if let (Some(c), None) = (chars.next(), chars.next())
-                    && INVALID_NAME_CHARS.contains(&c)
-                    && !event.keystroke.modifiers.control
-                {
+                } else if refuses(&event.keystroke, this.names_folders(cx)) {
                     cx.stop_propagation();
                     refuse_sign(window, cx);
                 }
@@ -397,6 +409,25 @@ mod tests {
         assert_eq!(steps(".gitignore", false), [".gitignore"; 4]);
         // From a selection of the person's own.
         assert_eq!(next_part("report.pdf", false, &(2..4)), 0..6);
+    }
+
+    #[test]
+    fn the_box_refuses_what_no_name_can_have() {
+        let key = |text: &'static str| Keystroke::parse(text).expect("a keystroke written in the tests");
+        let typing = |keys: &'static str, sign: &str| Keystroke {
+            key_char: Some(sign.to_owned()),
+            ..key(keys)
+        };
+        for sign in INVALID_NAME_CHARS.map(String::from) {
+            assert!(refuses(&typing("a", &sign), false), "{sign}");
+            // The key of a German keyboard with AltGr. With Ctrl alone it is a shortcut.
+            assert!(refuses(&typing("ctrl-alt-a", &sign), false), "{sign}");
+            assert!(!refuses(&typing("ctrl-a", &sign), false), "{sign}");
+            assert_eq!(refuses(&typing("a", &sign), true), sign != "\\", "{sign}");
+        }
+        for allowed in ["a", "enter", "escape", "left", "ctrl-a", "shift-a"] {
+            assert!(!refuses(&key(allowed), false), "{allowed}");
+        }
     }
 
     #[test]

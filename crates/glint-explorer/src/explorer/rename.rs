@@ -9,14 +9,15 @@
 use super::model::{Explorer, Seen};
 use super::nav::same_item;
 use super::ops::{in_folder, notify_failed, run_op, sharing};
-use super::ops_types::{Failing, FileOp, OpNotice, RenameStep};
+use super::ops_types::{Failing, FileOp, NewItem, OpNotice, RenameStep};
 use super::tab::{Selection, Tab};
 use super::types::{ExplorerEvent, TabId};
+use super::undo_types::{UndoAction, UndoWhat};
 use glint_model::better_names::{Idea, Told, ideas, today};
 use glint_model::entries::{FileEntry, RawEntry, is_archived, is_closed, is_online_only, is_recycled, with_details};
 use glint_model::paths::into_text;
 use glint_model::text::trim;
-use gpui_kit::{Context, Task};
+use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -35,6 +36,31 @@ pub(super) fn clean_name(name: &str) -> Option<Result<&str, ()>> {
         return Some(Err(()));
     }
     Some(Ok(trimmed))
+}
+
+/// The folders typed as a new one's name, as in `2024\Q3`: its own name, and the folders that go in it, each in the one
+/// before it. `None` for a name that is no such path.
+fn folders_in(typed: &str) -> Option<(&str, Vec<String>)> {
+    let names = trim(typed).trim_end_matches('\\').split('\\');
+    let mut names = names.map(|name| clean_name(name)?.ok());
+    let own = names.next()??;
+    let inside = names.map(|name| name.map(str::to_owned));
+    Some((own, inside.collect::<Option<_>>()?))
+}
+
+/// Makes the folders `names` in `folder`, each in the one before it. Where one can't be made, that is said, and those that
+/// would be in it aren't tried.
+async fn make_folders_in(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, folder: &Path, names: Vec<String>) {
+    let mut folder = folder.to_path_buf();
+    for name in names {
+        let Ok(making) = this.read_with(cx, |this, _| this.source.create_entry(&folder, &name, NewItem::Folder)) else {
+            return;
+        };
+        match making.await {
+            Ok(made) => folder = made,
+            Err(error) => return notify_failed(this, cx, Failing::Create(NewItem::Folder), error),
+        }
+    }
 }
 
 /// Whether the item in the rename box of `tab` is gone from its folder, which was just read again. A Tab rename that is
@@ -354,6 +380,9 @@ impl Explorer {
             Self::recycled_notice(cx);
             return refused(self);
         }
+        // A new folder can be given the folders that go in it with its name.
+        let folders = self.is_new_folder(&entry.path).then_some(name);
+        let (name, inside) = folders.and_then(folders_in).unwrap_or_else(|| (name, Vec::new()));
         // The name it has may end in a dot or a space: left as it is, it is no other name.
         let typed = if name == entry.name { None } else { clean_name(name) };
         let trimmed = match typed {
@@ -362,6 +391,8 @@ impl Explorer {
                 cx.emit(ExplorerEvent::Operation(OpNotice::InvalidName));
                 return refused(self);
             }
+            // The name it was made with, and folders in it.
+            _ if !inside.is_empty() => entry.name.clone(),
             // Nothing to rename to (empty, or the name it has): the box is done with this item.
             _ => {
                 return match then {
@@ -374,7 +405,17 @@ impl Explorer {
             }
         };
         let seen = self.seen(tab);
-        Self::rename_entry(tab, entry, trimmed, then, seen, cx)
+        Self::rename_entry(tab, entry, (trimmed, inside), then, seen, cx)
+    }
+
+    /// Whether the folder at `path` was just made by New folder, with nothing done since that Undo would take back first. In
+    /// its rename box `\` is no sign that a name can't have: `2024\Q3` names it and a folder in it.
+    #[must_use]
+    pub fn is_new_folder(&self, path: &Path) -> bool {
+        self.ops.undo.last().is_some_and(|step| {
+            let made = matches!(&step.action, UndoAction::Recycle(made) if made.as_slice() == [path]);
+            made && matches!(step.what, UndoWhat::NewFolder(_))
+        })
     }
 
     /// The item at `path` in the tab's listing, or in its search's results when it shows them.
@@ -383,12 +424,12 @@ impl Explorer {
         entries.iter().find(|e| e.path.as_os_str() == path.as_os_str()).cloned()
     }
 
-    /// Renames `entry` to `trimmed` on disk, then shows the new name and does what `then` says. Answers whether it was
-    /// renamed.
+    /// Renames `entry` to `trimmed` on disk and makes the folders `inside` it ([`make_folders_in`]), then shows the new
+    /// name and does what `then` says. Answers whether it was renamed.
     fn rename_entry(
         tab: TabId,
         entry: FileEntry,
-        trimmed: String,
+        (trimmed, inside): (String, Vec<String>),
         then: AfterRename,
         seen: Option<Seen>,
         cx: &mut Context<Self>,
@@ -398,13 +439,18 @@ impl Explorer {
                 path: entry.path.clone(),
                 name: trimmed.clone().into(),
             };
-            let failed = |this: &gpui_kit::WeakEntity<Self>, cx: &mut gpui_kit::AsyncApp| {
+            let failed = |this: &WeakEntity<Self>, cx: &mut AsyncApp| {
                 if matches!(then, AfterRename::Step(_)) {
                     this.update(cx, |this, _| this.rename_ended(tab, &entry.path)).ok();
                 }
                 false
             };
-            match run_op(&this, cx, op).await {
+            let done = if trimmed == entry.name {
+                Ok(true)
+            } else {
+                run_op(&this, cx, op).await
+            };
+            match done {
                 Ok(false) => failed(&this, cx),
                 Err(error) => {
                     notify_failed(
@@ -419,6 +465,7 @@ impl Explorer {
                 }
                 Ok(true) => {
                     let renamed = entry.path.with_file_name(&trimmed);
+                    make_folders_in(&this, cx, &renamed, inside).await;
                     let updated = this
                         .update(cx, |this, cx| {
                             this.show_renamed(tab, &entry, &trimmed, &renamed, seen, cx)
@@ -497,6 +544,29 @@ mod tests {
         assert_eq!(clean_name(""), None);
         // Dots inside a name stay.
         assert_eq!(clean_name("a.b.c"), Some(Ok("a.b.c")));
+    }
+
+    #[test]
+    fn a_path_of_folders_is_told_from_what_is_none() {
+        let path = |typed| folders_in(typed).map(|(own, inside)| (own, inside.join("|")));
+        assert_eq!(path("2024\\Q3"), Some(("2024", "Q3".to_owned())));
+        assert_eq!(
+            path(" 2024 \\ Q3. \\ drafts\\ "),
+            Some(("2024", "Q3|drafts".to_owned()))
+        );
+        assert_eq!(path("2024"), Some(("2024", String::new())));
+        for other in [
+            "",
+            "\\",
+            "\\2024",
+            "2024\\\\Q3",
+            "C:\\2024",
+            "..\\2024",
+            "2024\\Q?",
+            "\\\\server\\share",
+        ] {
+            assert_eq!(path(other), None, "{other}");
+        }
     }
 
     #[test]

@@ -792,12 +792,36 @@ fn a_character_no_name_can_hold_is_refused(cx: &mut TestAppContext) {
     let disk = small_disk();
     let mut ui = open(cx, &disk, "C:\\x");
     ui.begin_rename("C:\\x\\alpha.txt");
-    ui.press("?");
+    for sign in ["?", "\\"] {
+        ui.press(sign);
+    }
     // Nothing replaced the selected "alpha".
     assert_eq!(ui.box_text().as_deref(), Some("alpha.txt"));
     ui.press("enter");
     ui.settle_rename(None);
     assert_eq!(renames(&disk), [], "the name is the one it had");
+}
+
+#[gpui_kit::test]
+fn a_new_folder_is_named_with_the_folders_in_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = small_disk();
+    let mut ui = open(cx, &disk, "C:\\x");
+    let new = explorer::NewItem::Folder;
+    let making = ui.explorer.update(&mut ui.visual, |e, cx| e.new_item(new, cx));
+    ui.visual.foreground_executor().block_test(making);
+    ui.frame();
+    ui.frame();
+    for sign in ["2", "\\", "q", "/"] {
+        ui.press(sign);
+    }
+    assert_eq!(ui.box_text().as_deref(), Some("2\\q"), "/ is in no name");
+    ui.visual
+        .write_to_clipboard(ClipboardItem::new_string("3\\drafts".into()));
+    ui.press("ctrl-v");
+    ui.press("enter");
+    ui.settle_rename(None);
+    assert_eq!(disk.names("C:\\x\\2\\q3"), ["drafts"]);
 }
 
 #[gpui_kit::test]
