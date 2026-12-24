@@ -20,7 +20,8 @@ use std::ops::Range;
 const fn least(size: TileSize) -> (f32, f32) {
     match size {
         TileSize::Small => (3.5, 2.75),
-        TileSize::Medium => (10., 9.),
+        // Two of them stand side by side beside the files.
+        TileSize::Medium => (9.5, 9.),
         TileSize::Large => (16., 10.),
     }
 }
@@ -59,7 +60,8 @@ impl Tiles {
     }
 
     /// Reckons how they stand in the room they had last. Before that is known, as in a dialog that is as wide as it can be.
-    fn stands(&mut self, rem: Pixels) {
+    fn stands(&mut self, window: &Window) {
+        let rem = window.rem_size();
         let (least, picture) = least(self.block.size);
         let room = self.area.get().size.width;
         let room = if room > Pixels::ZERO { room } else { rem * least * 5. };
@@ -74,7 +76,9 @@ impl Tiles {
         };
         // Its border is a part of a tile.
         let around = rem * (self.words() + 2. * (PADDING + APART)) + px(2.);
-        self.grid = within(picture + around);
+        // GPUI draws each row in whole pixels of the screen. The list would be a little too low for all of them otherwise.
+        let scale = window.scale_factor();
+        self.grid = within(px((f32::from(picture + around) * scale).ceil() / scale));
         self.picture = picture;
     }
 
@@ -324,7 +328,7 @@ impl Render for Tiles {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         release_returned(window);
         let t = theme::tokens(cx).clone();
-        self.stands(window.rem_size());
+        self.stands(window);
         let can_be_used = self.can_be_used();
         let list = uniform_list("plugin-tile-rows", self.grid.rows(), cx.processor(Self::rows));
         let list = div()

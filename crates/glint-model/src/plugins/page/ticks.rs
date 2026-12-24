@@ -28,7 +28,8 @@ impl Ticks {
     /// before, unless it is new.
     ///
     /// A tick goes with what it is on. What the plugin says counts for what is new, and for all of them once that is
-    /// something else than it said before, unless the person has ticked others since (`is_late`).
+    /// something else than it said before, unless the person has ticked others since (`is_late`). Where only one can be
+    /// ticked and the person has taken that away, it counts again too: a plugin can have it that there is always one.
     pub fn take(&mut self, does: &Does, is_late: bool, stood: &[Option<usize>]) {
         if self.pick != does.pick {
             *self = Self::new(does);
@@ -46,7 +47,8 @@ impl Ticks {
             is_ticked.map(|(now, _)| now).collect()
         };
         let said = self.said.as_ref().map(goes_on);
-        if !is_late && says.is_some() && says != said {
+        let has_none = self.takes_one() && self.numbers.is_empty();
+        if !is_late && says.is_some() && (says != said || has_none) {
             *self = Self::new(does);
             return;
         }
@@ -197,6 +199,20 @@ mod tests {
         assert_eq!(numbers(&ticks), [1]);
         ticks.take(&says, false, &[None, None]);
         assert_eq!(numbers(&ticks), [0], "that one is gone");
+    }
+
+    #[test]
+    fn the_only_one_is_ticked_again_if_the_plugin_says_so() {
+        let says = |picked| does(Pick::One, Some(picked));
+        let mut ticks = Ticks::new(&says(&[1]));
+        assert!(ticks.turn(1));
+        ticks.take(&says(&[1]), true, &stays(3));
+        assert_eq!(numbers(&ticks), [0; 0], "it hasn't heard of that yet");
+        ticks.take(&says(&[1]), false, &stays(3));
+        assert_eq!(numbers(&ticks), [1]);
+        assert!(ticks.turn(1));
+        ticks.take(&says(&[]), false, &stays(3));
+        assert_eq!(numbers(&ticks), [0; 0]);
     }
 
     #[test]

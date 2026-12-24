@@ -185,6 +185,24 @@ test("a tick goes with what it is on", async () => {
     assert.deepEqual(page.ticked, { table: [2] }, "the plugin says something else than before");
 });
 
+test("the only one that is ticked is ticked again if the plugin says so", async () => {
+    let on = "b";
+    let again = 0;
+    const names = ["a", "b", "c"];
+    const page = await pageOf(({ show }) => {
+        const change = ([name]) => {
+            if (name) on = name;
+            else again += 1;
+        };
+        show(() => ui.table([{ title: "Name", value: String }], names, { pick: "one", picked: [on], change }));
+    });
+    await page.untick(1);
+    assert.deepEqual([again, page.ticked], [1, { table: [1] }]);
+    await page.tick(2);
+    await page.untick(2);
+    assert.deepEqual([again, page.ticked], [2, { table: [2] }]);
+});
+
 test("what is in a picture is moved as the person drags and zooms it", async () => {
     const pixels = { data: new Uint8Array(4), width: 1, height: 1 };
     const place = { x: 0, y: 0, times: 1 };

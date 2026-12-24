@@ -136,7 +136,7 @@ export class Shown {
     fields = new Map();
     /**
      * Its tables and its tiles, by their ids: the `rows` as the plugin has them, how they are `written` for Glint,
-     * which of them the plugin `says` are ticked, and the function for a `change` of that.
+     * which of them the plugin `says` are ticked, whether only one can be, and the function for a `change` of that.
      */
     lists = new Map();
     /** Whether the person is moving what is in one of its pictures. */
@@ -341,7 +341,7 @@ export class Shown {
         if (change && typeof change !== "function") throw notAFunction(change);
         const isPicked = picked && new Set(picked);
         const says = isPicked && [...rows.keys()].filter((number) => isPicked.has(rows[number]));
-        this.lists.set(id, { rows, written, says, change });
+        this.lists.set(id, { rows, written, says, isOne: pick === "one", change });
         return {
             ...more,
             pick: pick === true ? "many" : pick || undefined,

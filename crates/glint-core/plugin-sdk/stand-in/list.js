@@ -39,7 +39,10 @@ export class List {
                 ),
             );
         const said = this.#said && goesOn(this.#said);
-        if (isAnother || (!isLate && says && !(said?.symmetricDifference(says).size === 0))) {
+        // Where only one can be ticked and none is any more, the plugin has it ticked again if it says so.
+        const hasNone = about.pick === "one" && this.#ticked.size === 0;
+        const saysOthers = () => said?.symmetricDifference(says).size !== 0;
+        if (isAnother || (!isLate && says && (hasNone || saysOthers()))) {
             this.#ticked = new Set(says);
             this.#said = says;
             return;

@@ -892,7 +892,8 @@ export interface ListOptions<Of> {
     pick?: "one" | "many" | boolean;
     /**
      * Those that are picked at first, and what is new later. What the person picks stays for as long as this is the
-     * same, wherever it stands when the page is shown again.
+     * same, wherever it stands when the page is shown again. With "one", it is picked again once the person has taken
+     * that away and the page is shown with it.
      */
     picked?: Iterable<Of>;
     /** What is called when the person has picked others, with all that are picked now. */

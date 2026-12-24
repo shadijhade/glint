@@ -415,12 +415,19 @@ class Page {
         const goesOn = (known, says) => (known?.says === says ? known : { says, knows: says });
         const fields = [...state.fields].map(([id, { says }]) => [id, goesOn(this.#fields.get(id), says)]);
         this.#fields = new Map(fields);
+        // Where only one can be ticked and the person has taken that away, the plugin can have it back.
+        let isBack = false;
         const lists = [...state.lists].filter(([, { change }]) => change);
         this.#lists = new Map(
-            lists.map(([id, { says }]) => [id, goesOn(this.#lists.get(id), state.looksOf(id, says))]),
+            lists.map(([id, { says, isOne }]) => {
+                const [known, looks] = [this.#lists.get(id), state.looksOf(id, says)];
+                const comesBack = isOne && looks !== "" && known?.knows === "";
+                isBack ||= comesBack;
+                return [id, goesOn(comesBack ? undefined : known, looks)];
+            }),
         );
         const before = this.#states.get(this.#version);
-        if (!state.isLike(before)) {
+        if (isBack || !state.isLike(before)) {
             before?.ages();
             this.#version += 1;
             this.#states.delete(this.#version - KEPT);
