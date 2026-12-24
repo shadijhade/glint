@@ -206,7 +206,9 @@ mod tests {
         let held = HeldName::take(&name).unwrap();
         let user = user_sid().unwrap();
         let (first, second) = (security_of(&held.0), security_of(&another(&name)));
-        assert_eq!(first, format!("O:{user}D:P(A;;FA;;;{user})"));
+        // The built-in administrator, whom CI runs as, is written with two letters.
+        let written = if user.ends_with("-500") { "LA" } else { user.as_str() };
+        assert_eq!(first, format!("O:{written}D:P(A;;FA;;;{written})"));
         assert_eq!(second, first);
         let _instance = another(&name);
         assert_eq!(owner_of(open(&name).unwrap()).unwrap(), user);
