@@ -144,24 +144,26 @@ fn stands_beside(one: Area, other: Area) -> bool {
 fn the_parts_of_a_window_of_any_shape_stand_beside_each_other(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     cx.update(testing::init);
+    // As narrow as the smallest pictures have it, too.
     let plans = while_drawing(cx, |window, cx| {
-        let small = Small {
-            place: place(),
-            times: ACROSS / WIDE,
-            clock: Clock::default(),
-        };
-        let planned = |style: Style| {
+        let planned = |(style, wide): (Style, f32)| {
+            let small = Small {
+                place: place(),
+                times: ACROSS / wide,
+                clock: Clock::default(),
+            };
             let look = look(&style, false, cx);
             within(&look, small, &mut Pictures::default(), window, cx, |window, cx| {
                 let brush = Brush::new(&look.outfit, window, cx);
                 (window::Plan::of(&style, &brush, px(8.)), brush.all(), style)
             })
         };
-        shapes().into_iter().map(planned).collect::<Vec<_>>()
+        let of = |wide: f32| shapes().into_iter().map(move |style| (style, wide));
+        of(WIDE).chain(of(440.)).map(planned).collect::<Vec<_>>()
     });
     for (plan, all, style) in plans {
         let said = format!("{:?} {:?} {:?} {:?}", style.sidebar, style.sheet, style.tabs, style.bar);
-        let rail = Area::at((plan.rail, window::TITLE), window::RAIL, all.high() - window::TITLE);
+        let rail = Area::at((plan.rail, window::TITLE), plan.rail_wide, all.high() - window::TITLE);
         assert!(holds(all, rail) && holds(all, plan.bar), "{said}");
         assert!(holds(all, plan.sheet) && holds(plan.sheet, plan.files), "{said}");
         for part in [plan.bar, plan.files] {
@@ -170,7 +172,18 @@ fn the_parts_of_a_window_of_any_shape_stand_beside_each_other(cx: &mut TestAppCo
         assert!(stands_beside(plan.files, plan.bar), "{said}");
         assert!(plan.foot > plan.files.bottom && plan.foot < all.bottom, "{said}");
         // Most of the window is its files, whatever stands round them.
-        assert!(plan.files.high() > all.high() * 0.6, "{said}");
+        let least = if all.wide() < 500. { 0.35 } else { 0.6 };
+        assert!(plan.files.high() > all.high() * least, "{said}");
+        assert!(plan.files.wide() > all.wide() * 0.6, "{said}");
+    }
+}
+
+#[test]
+fn the_address_has_room_beside_the_signs() {
+    for wide in (440..1000_u16).step_by(20).map(f32::from) {
+        let (signs, field) = window::beside_the_signs(wide * 0.33, wide - 109.);
+        assert!(signs >= 2 && field.wide() >= 120., "{wide}: {signs}");
+        assert!(signs == 4 || wide < 600., "{wide}: {signs}");
     }
 }
 

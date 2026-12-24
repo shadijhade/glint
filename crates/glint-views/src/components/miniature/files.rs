@@ -32,14 +32,49 @@ const PRINTS: [Scene; 6] = [
     Scene::Forest,
 ];
 
-/// Where the columns of the list are.
+/// Where the columns of the list are. One is `None` where there is no room for it.
 #[derive(Clone, Copy)]
 struct Columns {
-    dates: f32,
-    types: f32,
+    dates: Option<f32>,
+    types: Option<f32>,
     right: f32,
     /// Whether there is room for the time beside a day.
     timed: bool,
+}
+
+impl Columns {
+    /// Those of a list over all of `area`, whose sizes are at its end in any case.
+    fn of(area: Area) -> Self {
+        let at = |share: f32| area.x + area.wide() * share;
+        let (dates, types) = if area.wide() >= 420. {
+            (Some(at(0.435)), Some(at(0.68)))
+        } else if area.wide() >= 240. {
+            (Some(at(0.47)), None)
+        } else {
+            (None, None)
+        };
+        Self {
+            dates,
+            types,
+            right: area.right,
+            timed: false,
+        }
+    }
+
+    /// Where the sizes begin, whatever they are.
+    fn sizes(self) -> f32 {
+        self.right - 74.
+    }
+
+    /// Where the names end.
+    fn names(self) -> f32 {
+        self.dates.unwrap_or_else(|| self.sizes())
+    }
+
+    /// How much room the dates have.
+    fn of_dates(self) -> f32 {
+        self.types.unwrap_or_else(|| self.sizes()) - self.dates.unwrap_or_default() - 8.
+    }
 }
 
 /// The files under one another, with the names of the columns over them.
@@ -47,14 +82,11 @@ pub(super) fn list(brush: &mut Brush<'_>, area: Area, look: &Look) {
     let world = World::now();
     let t = brush.tokens();
     let quiet = Words::of(t.muted_foreground).sized(QUIET);
-    let (dates, types) = (area.x + area.wide() * 0.435, area.x + area.wide() * 0.68);
-    let room = types - dates - 10.;
+    let columns = Columns::of(area);
     let mut said = world.files.iter().map(|file| file.date.clone());
     let columns = Columns {
-        dates,
-        types,
-        right: area.right,
-        timed: said.all(|date| brush.measured(date, &quiet) < room),
+        timed: said.all(|date| brush.measured(date, &quiet) < columns.of_dates()),
+        ..columns
     };
     heading(brush, area, columns);
     let is_cards = theme::rows(brush.cx) == Rows::Cards;
@@ -85,8 +117,14 @@ fn heading(brush: &mut Brush<'_>, area: Area, columns: Columns) {
     let quiet = words(t.muted_foreground);
     let wide = brush.say(t!("Name"), (area.x + 12., middle), &words(t.foreground));
     brush.sign(IconName::ChevronUp, (area.x + 24. + wide, middle), 12., t.foreground);
-    brush.say(t!("Date modified"), (columns.dates, middle), &quiet);
-    brush.say(t!("Type"), (columns.types, middle), &quiet);
+    if let Some(dates) = columns.dates {
+        let words = quiet.clone().within(columns.of_dates());
+        brush.say(t!("Date modified"), (dates, middle), &words);
+    }
+    if let Some(types) = columns.types {
+        let words = quiet.clone().within(columns.sizes() - types);
+        brush.say(t!("Type"), (types, middle), &words);
+    }
     brush.say(t!("Size"), (area.right - 12., middle), &quiet.to(To::End));
     brush.rule((area.x, area.y + HEADING - 1.), area.wide(), t.border);
 }
@@ -123,13 +161,16 @@ fn what_is_on(brush: &mut Brush<'_>, row: Area, file: &File, columns: Columns) {
     let picture = art::kind(file.kind, px(PICTURE), brush.cx);
     brush.put(Area::at((row.x + 6., middle - PICTURE / 2.), PICTURE, PICTURE), picture);
     let tone = theme::name_tone(file.kind, brush.cx).unwrap_or(t.foreground);
-    let name = Words::of(tone).within(columns.dates - row.x - 42.);
+    let name = Words::of(tone).within(columns.names() - row.x - 42.);
     brush.say(file.name.clone(), (row.x + 33., middle), &name);
-    let date = if columns.timed { &file.date } else { &file.day };
-    let room = columns.types - columns.dates - 8.;
-    brush.say(date.clone(), (columns.dates, middle), &quiet.clone().within(room));
-    let room = columns.right - columns.types - 78.;
-    brush.say(file.typed.clone(), (columns.types, middle), &quiet.clone().within(room));
+    if let Some(dates) = columns.dates {
+        let date = if columns.timed { &file.date } else { &file.day };
+        brush.say(date.clone(), (dates, middle), &quiet.clone().within(columns.of_dates()));
+    }
+    if let Some(types) = columns.types {
+        let words = quiet.clone().within(columns.sizes() - types - 4.);
+        brush.say(file.typed.clone(), (types, middle), &words);
+    }
     if file.share >= BAR_FROM {
         let wide = 84. * file.share;
         let bar = Area::at((columns.right - 11. - wide, middle - 9.), wide, 18.);

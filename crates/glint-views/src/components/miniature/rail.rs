@@ -2,7 +2,7 @@
 
 use super::Look;
 use super::brush::{Area, Brush, To, Words};
-use super::window::{Plan, RAIL, TITLE, card, marked, on_icon, row_of};
+use super::window::{Plan, TITLE, card, marked, on_icon, row_of};
 use super::world::{Drive, TAGS, World};
 use crate::kit::prelude::*;
 use crate::theme::{self, Place, Region, Tokens};
@@ -14,6 +14,8 @@ use glint_model::style::{SheetShape, TabsAt};
 const GAP: f32 = 8.;
 /// How large a place's picture is.
 const PICTURE: f32 = 16.;
+/// How wide it is at the least with its places in two columns, and with what closes a tab.
+const ROOMY: f32 = 180.;
 
 /// The places in their two columns.
 const PLACES: [[Known; 2]; 4] = [
@@ -74,9 +76,9 @@ pub(super) fn rail(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
         (GAP / 2., GAP)
     };
     let (x, right) = if is_card {
-        (plan.rail + first, plan.rail + RAIL - last)
+        (plan.rail + first, plan.rail + plan.rail_wide - last)
     } else {
-        (plan.rail, plan.rail + RAIL)
+        (plan.rail, plan.rail + plan.rail_wide)
     };
     let bottom = brush.high - GAP;
     Region::Rail.within(|| {
@@ -106,6 +108,11 @@ pub(super) fn rail(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
 }
 
 impl Rail {
+    /// Whether it isn't narrow.
+    fn is_roomy(&self) -> bool {
+        self.right - self.x >= ROOMY
+    }
+
     /// The words over a part of it, whose middle is `off` further down.
     fn heading(&self, brush: &mut Brush<'_>, text: SharedString, off: f32) {
         let words = Words::of(self.t.muted_foreground)
@@ -131,20 +138,19 @@ impl Rail {
             let folder = art::folder(px(PICTURE), theme::folder_tone(brush.cx), None, brush.cx);
             put_picture(brush, self.x + 18., middle, folder);
             let words = Words::of(t.foreground).heavy(FontWeight::MEDIUM);
-            let room = self.right - self.x - 74.;
+            let room = self.right - self.x - if self.is_roomy() { 74. } else { 54. };
             brush.say(look.folder(), (self.x + 42., middle), &words.within(room));
-            brush.sign(IconName::X, (self.right - 21., middle), 12., t.muted_foreground);
+            if self.is_roomy() {
+                brush.sign(IconName::X, (self.right - 21., middle), 12., t.muted_foreground);
+            }
         });
         self.y += high + 2.;
         let middle = self.y + high / 2.;
         let downloads = Known::Folder(KnownId::Downloads);
         let picture = art::known_folder(KnownId::Downloads, px(PICTURE), brush.cx);
         put_picture(brush, self.x + 18., middle, picture);
-        brush.say(
-            downloads.name(),
-            (self.x + 42., middle),
-            &Words::of(self.t.muted_foreground),
-        );
+        let words = Words::of(self.t.muted_foreground).within(self.right - self.x - 54.);
+        brush.say(downloads.name(), (self.x + 42., middle), &words);
         self.y += high + 9.;
         brush.rule((self.x + 8., self.y), self.right - self.x - 16., self.t.border);
         self.y += 9.;
@@ -154,6 +160,16 @@ impl Rail {
         self.heading(brush, t!("Quick access"), 12.);
         self.y += 25.;
         let (row, second) = (row_of(2.), f32::midpoint(self.x, self.right));
+        if !self.is_roomy() {
+            for place in PLACES.into_iter().flatten() {
+                let (x, middle) = (self.x + 18., self.y + row / 2.);
+                put_picture(brush, x, middle, place.picture(brush.cx));
+                let words = self.usual().within(self.right - self.x - 54.);
+                brush.say(place.name(), (x + 24., middle), &words);
+                self.y += row;
+            }
+            return;
+        }
         for both in PLACES {
             let middle = self.y + row / 2.;
             for (place, x) in both.into_iter().zip([self.x + 14., second + 6.]) {

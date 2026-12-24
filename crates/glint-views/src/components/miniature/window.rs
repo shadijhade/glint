@@ -9,6 +9,7 @@ use crate::kit::joined::{JoinedTabs, part_fill, round_card, sheet_fill};
 use crate::kit::prelude::*;
 use crate::theme::{self, Region, Tokens};
 use crate::{art, i18n, t};
+use glint_model::num::nearest_f32;
 use glint_model::paths::KnownId;
 use glint_model::style::{
     Address, BarEdge, BarShape, Color, Lines, SheetShape, SidebarAt, StickOn, Sticker, Style, TabsAt,
@@ -16,7 +17,7 @@ use glint_model::style::{
 
 /// The title bar, the sidebar, and the room round a card, as Glint's own window has them.
 pub(super) const TITLE: f32 = 48.;
-pub(super) const RAIL: f32 = 228.;
+const RAIL: f32 = 228.;
 const GAP: f32 = 8.;
 /// What the toolbar is in, and how high it is where it goes from side to side, or is flat and over the files.
 const DOCK: f32 = 52.;
@@ -34,10 +35,17 @@ const WEATHER_UNDER_FILES: f32 = 0.6;
 /// How large the window's sign is, in the title bar.
 const SIGN: f32 = 20.;
 
+/// How wide the sidebar is in a window that is so `wide`. In a narrow one it leaves the files more of it than they would
+/// have, as they are what the picture is about.
+fn rail_of(wide: f32) -> f32 {
+    (RAIL - (700. - wide).max(0.) * 0.37).max(124.)
+}
+
 /// Where the parts of the window are.
 pub(super) struct Plan {
-    /// Where the sidebar begins, and whether that is at the window's start.
+    /// Where the sidebar begins, how wide it is, and whether it is at the window's start.
     pub(super) rail: f32,
+    pub(super) rail_wide: f32,
     pub(super) rail_first: bool,
     /// How round the corners of the window are.
     outer: Pixels,
@@ -56,7 +64,7 @@ impl Plan {
     pub(super) fn of(style: &Style, brush: &Brush<'_>, outer: Pixels) -> Self {
         let (wide, high) = (brush.wide, brush.high);
         let (shape, edge) = (style.bar.shape, style.bar.edge);
-        let rail_first = style.sidebar == SidebarAt::Start;
+        let (rail_wide, rail_first) = (rail_of(wide), style.sidebar == SidebarAt::Start);
         let apart = style.sheet == SheetShape::Islands;
         let top = edge == BarEdge::Top;
         let (near, far) = match style.sheet {
@@ -65,9 +73,9 @@ impl Plan {
             SheetShape::Joined | SheetShape::Open => (0., 0.),
         };
         let (x, right) = if rail_first {
-            (RAIL + near, wide - far)
+            (rail_wide + near, wide - far)
         } else {
-            (far, wide - RAIL - near)
+            (far, wide - rail_wide - near)
         };
         let air = if apart && shape == BarShape::Strip { GAP } else { 0. };
         let tall = match shape {
@@ -94,12 +102,13 @@ impl Plan {
             foot - under + air
         };
         Self {
-            rail: if rail_first { 0. } else { wide - RAIL },
+            rail: if rail_first { 0. } else { wide - rail_wide },
+            rail_wide,
             rail_first,
             outer,
             sheet,
             tabs: (style.tabs != TabsAt::Sidebar).then(|| {
-                let start = if rail_first { RAIL + near } else { 0. };
+                let start = if rail_first { rail_wide + near } else { 0. };
                 (start, TITLE + if bar_first { over } else { 0. })
             }),
             has_folder_tabs: style.tabs == TabsAt::Folder,
@@ -140,7 +149,7 @@ pub(super) fn behind(brush: &mut Brush<'_>, plan: &Plan) {
         art::scene_swatch(chosen, t, second, room, round, brush.cx)
     });
     if theme::stands_apart(Region::Rail, brush.cx) && theme::sheet(brush.cx) != SheetShape::Islands {
-        let rail = Area::at((plan.rail, 0.), RAIL, all.high());
+        let rail = Area::at((plan.rail, 0.), plan.rail_wide, all.high());
         Region::Rail.within(|| {
             let ground = brush.tokens().ground;
             brush.fill(rail, at_the_corners(rail, all, plan.outer), ground.paint());
@@ -246,7 +255,11 @@ pub(super) fn title_bar(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
     };
     // Windows has its buttons at the right in every language.
     let (before, after) = if brush.mirrored { (BUTTONS, 0.) } else { (0., BUTTONS) };
-    let start = if plan.rail_first { RAIL + 15. } else { before + 143. };
+    let start = if plan.rail_first {
+        plan.rail_wide + 15.
+    } else {
+        before + if brush.wide < 620. { 60. } else { 143. }
+    };
     let all = brush.all();
     if apart {
         Region::Title.within(|| {
@@ -263,20 +276,29 @@ pub(super) fn title_bar(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
     on(of_buttons).within(|| buttons(brush));
     Region::Title.within(|| {
         let t = brush.tokens();
-        let mut x = start;
+        let (shown, field) = beside_the_signs(start, brush.wide - after - 8.);
         let signs = [back_icon(), forward_icon(), IconName::ArrowUp, IconName::RotateCw];
-        for (nth, sign) in signs.into_iter().enumerate() {
+        for (nth, sign) in signs.into_iter().enumerate().take(shown) {
             // There is nothing to go forward to.
             let color = if nth == 1 {
                 t.foreground.opacity(0.4)
             } else {
                 t.foreground
             };
-            brush.sign(sign, (x, TITLE / 2.), 16., color);
-            x += 32.;
+            brush.sign(sign, (start + nearest_f32(nth) * 32., TITLE / 2.), 16., color);
         }
-        address(brush, Area::new(x - 10., 7., brush.wide - after - 8., 41.), look, &t);
+        address(brush, field, look, &t);
     });
+}
+
+/// How many of the signs before the address there is room for from `start` on, and where the address is then, which ends at
+/// `end`.
+pub(super) fn beside_the_signs(start: f32, end: f32) -> (usize, Area) {
+    /// How wide the address is at the least, while a sign can give way to it.
+    const LEAST: f32 = 120.;
+    let from = |signs: usize| start + nearest_f32(signs) * 32. - 10.;
+    let signs = (2..=4).rev().find(|signs| end - from(*signs) >= LEAST).unwrap_or(1);
+    (signs, Area::new(from(signs), 7., end, 41.))
 }
 
 /// What stands for the window at its corner: Glint's mark, or what the theme has in its place, up to `end`.
@@ -319,6 +341,8 @@ fn buttons(brush: &mut Brush<'_>) {
 fn address(brush: &mut Brush<'_>, field: Area, look: &Look, t: &Tokens) {
     /// How much wider than its name a folder is in an address.
     const STEP: f32 = 32.;
+    /// How narrow it is with the folder alone in it.
+    const NARROW: f32 = 220.;
     let middle = TITLE / 2.;
     let round = match theme::address(brush.cx) {
         Address::Box => Some(theme::size::RADIUS_FIELD.now()),
@@ -340,8 +364,15 @@ fn address(brush: &mut Brush<'_>, field: Area, look: &Look, t: &Tokens) {
     let least = field.right - brush.measured(word.clone(), &quiet) - 48.;
     let folder = brush.measured(name.clone(), &open) + STEP;
     let both = field.x + 19. + brush.measured(drive.clone(), &quiet) + STEP + folder + 40.;
-    let part = if both > usual { usual.max(least) } else { usual };
-    let drive = (both <= part).then_some((drive, quiet.clone()));
+    let is_narrow = field.wide() < NARROW;
+    let part = if is_narrow {
+        field.right + 20.
+    } else if both > usual {
+        usual.max(least)
+    } else {
+        usual
+    };
+    let drive = (both <= part && !is_narrow).then_some((drive, quiet.clone()));
     let mut x = field.x + 19.;
     brush.sign(IconName::Monitor, (x, middle), 16., t.muted_foreground);
     for (text, words) in drive.into_iter().chain([(name, open)]) {
@@ -349,6 +380,9 @@ fn address(brush: &mut Brush<'_>, field: Area, look: &Look, t: &Tokens) {
         brush.sign(on_icon(), (x, middle), 12., t.muted_foreground.opacity(0.8));
         x += 14.;
         x += brush.say(text, (x, middle), &words.within((part - x - 30.).max(24.))) - 6.;
+    }
+    if is_narrow {
+        return;
     }
     brush.sign(on_icon(), (x + 24., middle), 12., t.muted_foreground.opacity(0.8));
     let part = part.max(x + 40.);
