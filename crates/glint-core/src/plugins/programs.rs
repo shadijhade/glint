@@ -534,8 +534,10 @@ mod tests {
             reason: "To test".into(),
         };
         let programs = Programs::new(&[permission]);
+        // It is called as whoever looked for it first has written it.
         let cmd = programs.find("CMD").expect("Windows has it");
-        assert!(cmd.is_absolute() && cmd.ends_with("cmd.exe"), "{}", cmd.display());
+        let is_cmd = cmd.file_name().is_some_and(|name| name.eq_ignore_ascii_case("cmd.exe"));
+        assert!(cmd.is_absolute() && is_cmd, "{}", cmd.display());
         assert!(matches!(programs.find("powershell"), Err(Failure::Refused(_))));
         assert_eq!(
             programs.find("no-such-program"),

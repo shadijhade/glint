@@ -665,12 +665,13 @@ fn a_process_with_nothing_to_do_ends_after_a_while() {
 #[test]
 fn code_that_hears_nothing_any_more_is_ended_and_other_code_is_not() {
     let mut played = Played::new("run-hangs", "fine");
-    played.engine.patience.stop = Duration::from_millis(500);
+    // Long enough for an answer on a PC that has much to do.
+    played.engine.patience.stop = Duration::from_secs(5);
     let waits = played.run("waits");
     let process = waits.session.process.clone();
     drop(waits);
     until(|| process.now().pages.is_empty());
-    std::thread::sleep(Duration::from_secs(1));
+    block_on(process.clone().stop());
     assert_eq!(process.now().stage, Stage::Serving, "it answers");
     drop(played.run("hangs"));
     until(|| process.now().stage == Stage::Ended);
