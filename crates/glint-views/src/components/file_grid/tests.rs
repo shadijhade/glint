@@ -9,7 +9,7 @@ use super::*;
 use crate::actions::QuickLook;
 use crate::core_bridge::CallError;
 use crate::explorer::fake::{FakeDisk, file, folder};
-use crate::explorer::{FileOp, NavOptions, ViewMode};
+use crate::explorer::{FileOp, LaunchTarget, NavOptions, ViewMode};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent, DropPlace};
 use crate::plugins::fake::{fake, fake_with_marks};
 use crate::plugins::look_again;
@@ -783,6 +783,28 @@ fn only_the_visible_rows_are_drawn_and_scrolling_brings_the_rest(cx: &mut TestAp
     env.press("end");
     let end = env.tile_names();
     assert!(end.iter().any(|name| name == "f599.dat"), "{end:?}");
+}
+
+/// Another program asks for an item in the folder shown, which the keyboard is on already.
+#[gpui_kit::test]
+fn an_item_asked_for_comes_into_view_wherever_the_grid_was_left(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(600), plain());
+    let sees = |env: &mut Env| env.tile_names().iter().any(|name| name == "f599.dat");
+    let ask = |env: &mut Env| {
+        let item = LaunchTarget {
+            path: Location::parse("C:\\x"),
+            select: Some("C:\\x\\f599.dat".into()),
+        };
+        env.explorer.update(&mut env.visual, |e, cx| {
+            e.open_requested(&[item], cx);
+        });
+        env.settle(sees);
+    };
+    ask(&mut env);
+    env.wheel(100_000., Modifiers::default());
+    assert!(!sees(&mut env));
+    ask(&mut env);
 }
 
 /// A big folder's rows are put in order a moment after it is read, so a file made in it is selected before it has one.

@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, inside_event, inside_match, path_with_unit};
-use crate::explorer::{Choosing, ClipboardMode, ExplorerEvent, NavOptions, OpenHow, Request, ViewMode};
+use crate::explorer::{Choosing, ClipboardMode, ExplorerEvent, LaunchTarget, NavOptions, OpenHow, Request, ViewMode};
 use crate::testing::allocations::allocations_of;
 use crate::testing::{self, under};
 use glint_model::columns::ColumnId;
@@ -1538,6 +1538,48 @@ fn where_the_list_is_scrolled_is_kept_for_the_folder_and_comes_back(cx: &mut Tes
     });
     assert!((offset - kept).abs() < 30., "restored {offset}, kept {kept}");
     assert!(ui.labels().iter().any(|l| l == "file000499.txt"));
+}
+
+/// Another program asks for an item in a folder that a tab shows already.
+#[gpui_kit::test]
+fn an_item_asked_for_comes_into_view_wherever_the_list_was_left(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &big_disk(500), "C:\\big");
+    let sees = |ui: &mut Ui| {
+        ui.frame();
+        ui.labels().contains(&"file000499.txt".to_string())
+    };
+    let ask = |ui: &mut Ui| {
+        let item = LaunchTarget {
+            path: Location::parse("C:\\big"),
+            select: Some("C:\\big\\file000499.txt".into()),
+        };
+        ui.explorer.update(&mut ui.visual, |e, cx| {
+            e.open_requested(&[item], cx);
+        });
+        ui.frame();
+    };
+    let leave_at = |ui: &mut Ui, top: f32| {
+        ui.list.update(&mut ui.visual, |list, _| {
+            list.scroll.0.borrow().base_handle.set_offset(point(px(0.), px(-top)));
+        });
+        ui.frame();
+    };
+    ask(&mut ui);
+    assert!(sees(&mut ui));
+    // The keyboard is on it still, and the list elsewhere.
+    leave_at(&mut ui, 0.);
+    assert!(!sees(&mut ui));
+    ask(&mut ui);
+    assert!(sees(&mut ui));
+    // And from another tab, whose folder's list comes back where it was left.
+    leave_at(&mut ui, 1000.);
+    ui.explorer.update(&mut ui.visual, |e, cx| {
+        e.new_tab(Some(Location::parse("C:\\big\\sub")), cx);
+    });
+    ui.frame();
+    ask(&mut ui);
+    assert!(sees(&mut ui));
 }
 
 #[gpui_kit::test]

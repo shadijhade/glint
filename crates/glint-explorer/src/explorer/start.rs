@@ -38,9 +38,9 @@ impl Explorer {
     /// resolves once they are all open.
     ///
     /// Call it once, after [`Explorer::set_memory`] (the saved last folder and session) and with the
-    /// launch module's targets: folders from File Explorer, a double-click or the command line, each in a tab
-    /// of its own. Drives and known folders are read first and don't hold up the first folder, except that
-    /// the known folders (Home) are found before it opens.
+    /// launch module's targets: folders from File Explorer, a double-click or the command line, each in a tab.
+    /// Drives and known folders are read first and don't hold up the first folder, except that the known
+    /// folders (Home) are found before it opens.
     #[must_use = "dropping the task cancels start-up; `.detach()` it to let it run"]
     pub fn init_explorer(&mut self, launch: Vec<LaunchTarget>, cx: &mut Context<Self>) -> Task<()> {
         // Once: a second call has nothing to start.
@@ -110,7 +110,7 @@ impl Explorer {
             _ => false,
         };
         let start = if restored {
-            let last = self.place_outside_tabs(launch, true);
+            let last = self.place_outside_tabs(launch, cx);
             self.show_on_start(last);
             Start::Tabs(self.visible_tabs())
         } else if let Some((first, rest)) = launch.split_first() {
@@ -119,7 +119,7 @@ impl Explorer {
             let view = self.tabs.get(&id).map_or(ViewMode::List, |t| t.usual.view());
             self.tabs
                 .insert(id, Tab::blank(id, first.path.clone(), view, first.select.as_deref()));
-            let last = self.place_outside_tabs(rest, false);
+            let last = self.place_outside_tabs(rest, cx);
             self.show_on_start(last);
             Start::Tabs(self.visible_tabs())
         } else {

@@ -26,7 +26,7 @@ use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
-/// A folder to open in a new tab, and the file to select in it when a file was given.
+/// A folder to open in a tab, and the file to select in it when a file was given.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Target {
     /// The folder to open, as text.
@@ -40,7 +40,7 @@ pub struct Target {
 #[derive(Serialize, Deserialize, Debug, Default, PartialEq, Eq, Clone)]
 #[serde(default)]
 pub struct Request {
-    /// Folders to open here, each in a new tab.
+    /// Folders to open here, each in a tab.
     pub open: Vec<Target>,
     /// Places Glint can't open, as given, which go to File Explorer.
     pub explorer: Vec<String>,
@@ -823,8 +823,8 @@ fn forward(name: &str, request: &Request, patience: Duration) -> bool {
 /// What a later launch asked of the running copy.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LaunchEvent {
-    /// Open these folders, each in a new tab, selecting the file when one is given. The window has already
-    /// been brought forward.
+    /// Open these folders, each in a tab, selecting the file when one is given. The window has already been brought
+    /// forward.
     Open(Vec<Target>),
     /// The taskbar's Quick search task: summon quick search (the window is not brought forward).
     QuickSearch,

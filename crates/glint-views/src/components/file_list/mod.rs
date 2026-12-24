@@ -712,6 +712,11 @@ impl FileList {
                 }
                 // What follows from the tab changing is done as it changes, not while drawing.
                 this.follow(window, cx);
+                // An item asked for by another program can be the one that the keyboard was on, far from what is in view.
+                if matches!(event, ExplorerEvent::FlashChanged) && this.explorer.read(cx).flashes_focus(this.pane) {
+                    this.restoring = false;
+                    this.shown.scrolled_to = None;
+                }
             }),
             // A picture arrived, or one was let go of.
             cx.observe(thumbs, |_, _, cx| cx.notify()),

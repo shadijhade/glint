@@ -566,6 +566,14 @@ impl Explorer {
         &self.flashed
     }
 
+    /// Whether the item that the keyboard is on in `pane` is one of them: its view brings it into sight then, wherever it
+    /// was scrolled.
+    #[must_use]
+    pub fn flashes_focus(&self, pane: usize) -> bool {
+        let focus = self.pane_tab(pane).and_then(|tab| tab.selection.focus());
+        focus.is_some_and(|focus| self.flashed.contains(focus))
+    }
+
     /// Whether Ctrl+Shift+T has a tab to bring back.
     #[must_use]
     pub fn can_reopen_tab(&self) -> bool {

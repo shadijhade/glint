@@ -6,12 +6,13 @@
 
 use super::model::{ClosedFolder, ClosedTab, DualView, Explorer, Was};
 use super::sets::TabSet;
-use super::tab::Tab;
+use super::tab::{Selection, Tab};
 use super::types::{ExplorerEvent, LaunchTarget, NavOptions, Pane, TabId, ViewMode};
 use glint_model::location::Location;
 use gpui_kit::{Context, Task};
 use std::cmp::Reverse;
-use std::path::Path;
+use std::collections::HashMap;
+use std::path::PathBuf;
 use std::time::Instant;
 
 /// How many closed tabs Ctrl+Shift+T can reopen.
@@ -24,16 +25,15 @@ pub(super) fn neighbour(tabs: &[TabId], at: usize) -> Option<TabId> {
 }
 
 impl Explorer {
-    /// Adds a tab for `location` to the list that `pane` goes by, after `after` (default: the tab in front there), with
-    /// `select` selected once it opens. Its folders are shown as in `like` (default: the active tab), but for those with
-    /// a view of their own, and its tiles are that one's size. Does not show it.
+    /// Adds a tab for `location` to the list that `pane` goes by, after `after` (default: the tab in front there). Its
+    /// folders are shown as in `like` (default: the active tab), but for those with a view of their own, and its tiles are
+    /// that one's size. Does not show it.
     pub(super) fn add_tab(
         &mut self,
         location: Location,
         pane: usize,
         after: Option<TabId>,
         like: Option<TabId>,
-        select: Option<&Path>,
     ) -> TabId {
         let (view, tiles) = self
             .tabs
@@ -53,36 +53,57 @@ impl Explorer {
             p.tabs.insert(at, id);
         }
         self.tabs
-            .insert(id, Tab::blank(id, location, view, select).with_tiles(tiles));
+            .insert(id, Tab::blank(id, location, view, None).with_tiles(tiles));
         id
     }
 
-    /// Adds a tab at the end of the active pane for each folder handed over from outside, and returns the
-    /// last one's id. With `reuse` (at start), a restored tab on screen that already shows a folder stands in
-    /// for it: an update restarts the app with the folders it was first started with.
-    pub(super) fn place_outside_tabs(&mut self, targets: &[LaunchTarget], reuse: bool) -> Option<TabId> {
+    /// Finds each folder handed over from outside its tab, and returns the last one's: the tab that shows the folder already
+    /// (at start a restored one, as an update restarts the app with the folders it was first started with), or else a new
+    /// one at the end of the active pane. What the targets name in a folder is selected in its tab.
+    pub(super) fn place_outside_tabs(&mut self, targets: &[LaunchTarget], cx: &mut Context<Self>) -> Option<TabId> {
         let mut last = None;
+        let mut asked: HashMap<TabId, Vec<PathBuf>> = HashMap::new();
         for target in targets {
-            let location = target.path.clone();
-            let shown = (reuse && target.select.is_none())
-                .then(|| {
-                    self.on_screen()
-                        .into_iter()
-                        .filter_map(|pane| self.panes.get(pane))
-                        .flat_map(|p| p.tabs.iter())
-                        .find(|&&id| self.tabs.get(&id).is_some_and(|t| t.location.same(&location)))
-                        .copied()
-                })
-                .flatten();
-            if let Some(shown) = shown {
-                last = Some(shown);
-                continue;
-            }
-            let pane = self.list_of(self.active_pane);
-            let end = self.panes.get(pane).and_then(|p| p.tabs.last().copied());
-            last = Some(self.add_tab(location, pane, end, None, target.select.as_deref()));
+            let id = self.tab_showing(&target.path).unwrap_or_else(|| {
+                let pane = self.list_of(self.active_pane);
+                let end = self.panes.get(pane).and_then(|p| p.tabs.last().copied());
+                self.add_tab(target.path.clone(), pane, end, None)
+            });
+            asked.entry(id).or_default().extend(target.select.clone());
+            last = Some(id);
+        }
+        for (id, items) in asked {
+            self.select_once_read(id, items, cx);
         }
         last
+    }
+
+    /// Selects `items` in tab `id` once its folder is read: it is read again for them when the tab shows it already, as
+    /// they can be newer than what it shows.
+    fn select_once_read(&mut self, id: TabId, items: Vec<PathBuf>, cx: &mut Context<Self>) {
+        let Some(tab) = self.tabs.get_mut(&id).filter(|_| !items.is_empty()) else {
+            return;
+        };
+        if !tab.ready {
+            let items = items.iter().map(PathBuf::as_path);
+            tab.selection = Selection::of(tab.selection.iter().chain(items));
+            return;
+        }
+        let location = tab.location.clone();
+        let options = NavOptions {
+            select: Some(items),
+            quiet: true,
+            ..NavOptions::in_tab(id)
+        };
+        self.navigate_task(location, options, cx).detach();
+    }
+
+    /// The tab that shows `folder` with all that is in it, among the lists on screen: the one in front of the person, or
+    /// else one beside it, or else the one they were in last.
+    fn tab_showing(&self, folder: &Location) -> Option<TabId> {
+        let shows = |id: &TabId| self.tabs.get(id).is_some_and(|tab| tab.shows_all_of(folder));
+        let in_sight = std::iter::once(self.active_tab_id()).chain(self.visible_tabs());
+        in_sight.chain(self.other_tabs()).find(shows)
     }
 
     /// At start, before any folder opens: makes `id` the tab on screen in its pane, and that pane the active
@@ -148,7 +169,7 @@ impl Explorer {
         }
         let location = location.unwrap_or_else(|| self.current_location().clone());
         let shown = self.active_tab_id();
-        let id = self.add_tab(location, self.active_pane, None, None, None);
+        let id = self.add_tab(location, self.active_pane, None, None);
         self.open_like(id, shown, cx);
         self.activate_tab(id, cx);
     }
@@ -169,7 +190,7 @@ impl Explorer {
             }
             _ => from,
         };
-        let added = self.add_tab(location, pane, Some(after), None, None);
+        let added = self.add_tab(location, pane, Some(after), None);
         self.opened_from = Some((from, added));
         cx.emit(ExplorerEvent::TabsChanged);
         self.changed(cx);
@@ -186,7 +207,7 @@ impl Explorer {
         let Some(location) = self.tabs.get(&id).map(|tab| tab.location.clone()) else {
             return;
         };
-        let added = self.add_tab(location, list, Some(id), Some(id), None);
+        let added = self.add_tab(location, list, Some(id), Some(id));
         self.open_like(added, id, cx);
         if let Some(set) = self.set_of(id).cloned() {
             let twins = set.laid.panes().into_iter().map(|tab| {

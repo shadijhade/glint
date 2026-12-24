@@ -61,6 +61,13 @@ pub fn shown_in(pane: usize, cx: &App) -> Option<Shown> {
     })
 }
 
+/// Has the files of the tab in front on screen: the map or Time Machine that it shows in their place goes.
+pub fn show_files(cx: &mut App) {
+    let tab = explorer::explorer(cx).read(cx).active_tab_id();
+    disk_usage::set(cx, tab, false);
+    time_machine::set(cx, tab, false);
+}
+
 /// Whether all there is to show of `tab` is why its folder can't be: the list says that, with what can be done.
 fn has_only_a_reason(tab: &Tab) -> bool {
     let has_items = tab.listing.is_some() || tab.find.is_some();

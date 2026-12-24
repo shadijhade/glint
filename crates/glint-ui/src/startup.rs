@@ -682,7 +682,8 @@ fn notify(cx: &mut App, notification: Notification) {
 fn hear_later_launches(cx: &mut App) {
     let hub = launch::init(cx);
     cx.subscribe(&hub, |_, event: &launch::LaunchEvent, cx| match event {
-        launch::LaunchEvent::Open(targets) => {
+        // Folders to go to, or the item an app's "Show in folder" asks for in one that a launch opened just before (#13).
+        launch::LaunchEvent::Open(targets) | launch::LaunchEvent::Reveal(targets) => {
             // A launch names its folders and items as text.
             let targets: Vec<_> = targets
                 .iter()
@@ -694,19 +695,6 @@ fn hear_later_launches(cx: &mut App) {
             explorer::explorer(cx).update(cx, |explorer, cx| explorer.open_requested(&targets, cx));
             uncover_files(cx);
             // Launch already brought the window forward; this maximizes it if it starts in the tray maximized.
-            core_bridge::post_to_ui(reveal_main);
-        }
-        // What an app's "Show in folder" asked for, in the folder a launch opened just before (#13).
-        launch::LaunchEvent::Reveal(targets) => {
-            let targets = targets
-                .iter()
-                .map(|target| explorer::LaunchTarget {
-                    path: Location::parse(&target.path),
-                    select: target.select.as_ref().map(PathBuf::from),
-                })
-                .collect();
-            explorer::explorer(cx).update(cx, |explorer, cx| explorer.reveal_requested(targets, cx));
-            uncover_files(cx);
             core_bridge::post_to_ui(reveal_main);
         }
         launch::LaunchEvent::QuickSearch => quick_search(cx),
@@ -751,7 +739,7 @@ fn quick_search(cx: &mut App) {
 }
 
 /// The Quick Search window's hub: "show it in Glint" opens the folder (or the file's folder, the file selected)
-/// in a new tab and brings the main window forward.
+/// in a tab and brings the main window forward.
 fn start_quick_search(cx: &mut App) {
     let hub = quick_search::init(cx);
     cx.subscribe(&hub, |_, event: &quick_search::QuickSearchEvent, cx| {

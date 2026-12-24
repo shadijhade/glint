@@ -3,6 +3,7 @@
 
 use crate::actions;
 use crate::components::settings;
+use crate::components::shown::show_files;
 use crate::components::theme_gallery::{self, Gallery, GalleryEvent, Presses, Trial, TrialEvent};
 use crate::dialogs;
 use crate::kit::prelude::*;
@@ -128,9 +129,10 @@ impl Workspace {
         bar.is_some()
     }
 
-    /// Has the files in the window again, which are to be seen now: another program opened a folder in it. A theme that is
-    /// tried on stays on.
+    /// Has the files in the window again, which are to be seen now: another program opened a folder in it, whose tab can
+    /// have been there with its map on. A theme that is tried on stays on.
     pub(crate) fn uncover_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        show_files(cx);
         if self.gallery_in_front().is_some() {
             self.close_gallery(window, cx);
         }

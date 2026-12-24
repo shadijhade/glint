@@ -297,6 +297,26 @@ fn a_folder_gets_a_tab_of_its_own_again(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_folder_of_a_set_that_is_opened_from_outside_comes_with_the_others(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx, 3);
+    h.tile(cx, 'b', &edge(Side::End));
+    h.act(cx, |e, cx| e.cycle_tab(1, cx));
+    assert_eq!((h.listed(cx), h.seen(cx)), ("[ab] c".into(), "c".into()));
+    let folder = LaunchTarget {
+        path: Location::parse("C:\\a"),
+        select: None,
+    };
+    h.act(cx, |e, cx| {
+        e.open_requested(&[folder], cx);
+    });
+    assert_eq!(
+        (h.listed(cx), h.seen(cx), h.keyboard(cx)),
+        ("[ab] c".into(), "ab".into(), 'a')
+    );
+}
+
+#[gpui_kit::test]
 fn a_set_is_tiled_into_another_with_all_of_its_folders(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx, 4);

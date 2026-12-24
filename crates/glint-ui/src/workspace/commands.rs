@@ -11,6 +11,7 @@ use super::{MAIN, Workspace};
 use crate::components::disk_usage;
 use crate::components::file_grid::FileGrid;
 use crate::components::menus;
+use crate::components::shown::show_files;
 use crate::components::time_machine;
 use crate::explorer;
 use crate::explorer::Explorer;
@@ -185,9 +186,7 @@ impl Workspace {
 
     /// The list or the grid for the active tab: a map or Time Machine it showed goes first.
     pub(super) fn choose_view(view: ViewMode, cx: &mut App) {
-        let tab = explorer::explorer(cx).read(cx).active_tab_id();
-        disk_usage::set(cx, tab, false);
-        time_machine::set(cx, tab, false);
+        show_files(cx);
         Self::explorer(cx, |e, cx| e.set_view(view, None, cx));
     }
 

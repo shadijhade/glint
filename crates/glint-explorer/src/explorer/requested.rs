@@ -2,14 +2,16 @@
 //! command line; and the item an app's "Show in folder" asks for in one of them a moment later.
 
 use super::model::Explorer;
-use super::tab::Selection;
-use super::types::{LaunchTarget, NavOptions, TabId};
-use glint_model::location::Location;
+use super::tab::Tab;
+use super::types::{LaunchTarget, NavOptions};
 use gpui_kit::Context;
 
 impl Explorer {
-    /// Opens each target in a tab of its own at the end of the active pane, selecting the file a target names,
-    /// and shows the last (as [`Explorer::new_tab`] shows its tab). False when there was nothing to open.
+    /// Goes to each target's folder, selecting the file a target names, and shows the last one: in the tab that shows it
+    /// already, or else in one of its own at the end of the active pane (as [`Explorer::new_tab`] shows its tab). So a
+    /// folder opened from the desktop time after time has one tab (#76), and what an app's "Show in folder" asks for once
+    /// the folder was handed over (`platform::shell_window`, #13) is selected in that one. False when there was nothing
+    /// to open.
     ///
     /// Call it once start-up has opened the first folders (the launch hub starts delivering after
     /// [`Explorer::init_explorer`]'s task): tabs placed earlier would be replaced by the restored session. Switching
@@ -25,56 +27,20 @@ impl Explorer {
             self.navigate_task(target.path.clone(), options, cx).detach();
             return true;
         }
-        let Some(last) = self.place_outside_tabs(targets, false) else {
+        let on_screen = self.visible_tabs();
+        let Some(last) = self.place_outside_tabs(targets, cx) else {
             return false;
         };
         self.activate_tab(last, cx);
+        // Of a set, the folder that had the keyboard last has it now.
+        if let Some(pane) = self.pane_showing(last) {
+            self.focus_pane(pane, cx);
+        }
+        // One that was on screen is read again, as one that comes there is: the folder may not have opened the last time.
+        let is_idle = |tab: &Tab| !tab.loading && !tab.nav.selecting;
+        if on_screen.contains(&last) && self.tabs.get(&last).is_some_and(is_idle) {
+            self.show_tab(last, cx);
+        }
         true
-    }
-
-    /// Selects the item each target names in the tab showing its folder, and shows that tab: what an app's "Show in
-    /// folder" asked for once the folder had been handed over (`platform::shell_window`, #13). The tab is the active
-    /// one when it shows the folder, else the newest that does (the launch's); a folder no tab shows any more opens in
-    /// a tab of its own. False when no target named an item.
-    pub fn reveal_requested(&mut self, targets: Vec<LaunchTarget>, cx: &mut Context<Self>) -> bool {
-        let mut any = false;
-        for target in targets {
-            let Some(item) = target.select.clone() else {
-                continue;
-            };
-            any = true;
-            let Some(id) = self.tab_showing(&target.path) else {
-                if let Some(id) = self.place_outside_tabs(std::slice::from_ref(&target), false) {
-                    self.activate_tab(id, cx);
-                }
-                continue;
-            };
-            self.activate_tab(id, cx);
-            // Read again where the tab is (its own spelling of the folder), with the item selected.
-            if let Some(location) = self
-                .tabs
-                .get(&id)
-                .filter(|tab| tab.ready)
-                .map(|tab| tab.location.clone())
-            {
-                self.navigate_task(location, NavOptions::in_tab(id).selecting(item), cx)
-                    .detach();
-            } else {
-                // Still opening: what it was opened with is selected once its folder is read, as a tab opened on a
-                // file.
-                self.update_tab(id, |tab| tab.selection = Selection::of([item.as_path()]));
-            }
-        }
-        any
-    }
-
-    /// The tab showing `folder`: the active one if it does, else the newest that does.
-    fn tab_showing(&self, folder: &Location) -> Option<TabId> {
-        let shows = |id: &TabId| self.tabs.get(id).is_some_and(|tab| tab.location.same(folder));
-        let active = self.active_tab_id();
-        if shows(&active) {
-            return Some(active);
-        }
-        self.tabs.keys().copied().filter(shows).max_by_key(|id| id.0)
     }
 }

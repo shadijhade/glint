@@ -2194,6 +2194,140 @@ fn start_with_launch_targets_opens_the_first_instead_of_the_start_folder(cx: &mu
     assert_eq!(h.selected(cx), ["notes.md"]);
 }
 
+/// A folder that another program opens.
+fn opened(path: &str) -> LaunchTarget {
+    LaunchTarget {
+        path: Location::parse(path),
+        select: None,
+    }
+}
+
+/// An item that another program asks for in its folder.
+fn asked_for(path: &str, item: &str) -> LaunchTarget {
+    LaunchTarget {
+        select: Some(item.into()),
+        ..opened(path)
+    }
+}
+
+/// #76: a folder that is opened from the desktop time after time has one tab, in whichever pane that is.
+#[gpui_kit::test]
+fn a_folder_opened_from_outside_goes_to_the_tab_that_shows_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    assert!(h.go(cx, "C:\\"));
+    h.run(cx, |e, cx| e.open_requested(&[opened("C:\\a"), opened("C:\\b")], cx));
+    assert_eq!(h.path(cx), "C:\\b");
+    h.run(cx, |e, cx| e.open_requested(&[opened("c:\\A\\")], cx));
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\", "C:\\a", "C:\\b"]);
+    assert_eq!(h.path(cx), "C:\\a");
+    // In front already, it is read again: the folder may not have opened the last time.
+    let reads = || h.disk.listed().iter().filter(|folder| *folder == "C:\\a").count();
+    let before = reads();
+    h.run(cx, |e, cx| e.open_requested(&[opened("C:\\a")], cx));
+    assert_eq!(reads(), before + 1);
+
+    // In the other pane, which gets the keyboard.
+    h.run(cx, Explorer::toggle_dual);
+    assert!(h.go(cx, "C:\\c"));
+    h.run(cx, |e, cx| e.focus_pane(0, cx));
+    h.run(cx, |e, cx| e.open_requested(&[opened("C:\\c")], cx));
+    assert_eq!(h.read(cx, Explorer::active_pane), 1);
+    assert_eq!(h.tab_paths(cx, 1), ["C:\\c"]);
+    // A pane that was put away doesn't come back for one of its tabs.
+    h.run(cx, Explorer::toggle_dual);
+    h.run(cx, |e, cx| e.open_requested(&[opened("C:\\c")], cx));
+    assert!(!h.read(cx, Explorer::is_dual));
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\", "C:\\a", "C:\\b", "C:\\c"]);
+
+    assert!(!h.run(cx, |e, cx| e.open_requested(&[], cx)), "nothing to open");
+}
+
+#[gpui_kit::test]
+fn a_tab_that_does_not_show_all_of_the_folder_stays_as_it_is(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    assert!(h.go(cx, "C:\\a"));
+    // Words in the search box.
+    h.run(cx, |e, cx| e.set_filter("file", None, cx));
+    h.run(cx, |e, cx| e.open_requested(&[opened("C:\\a")], cx));
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\a"]);
+    assert_eq!(h.names(cx), ["sub", "file2.txt", "file10.txt", "notes.md"]);
+    let filters = |e: &Explorer| e.tabs().map(|tab| tab.filter.clone()).collect::<Vec<_>>();
+    assert!(h.read(cx, filters).contains(&"file".to_string()));
+    // On its way to another folder.
+    let gate = h.disk.hold("C:\\b");
+    h.run(cx, |e, cx| {
+        e.navigate(Location::parse("C:\\b"), NavOptions::default(), cx);
+    });
+    h.run(cx, |e, cx| e.open_requested(&[opened("C:\\a")], cx));
+    gate.close();
+    cx.run_until_parked();
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\b", "C:\\a"]);
+}
+
+#[gpui_kit::test]
+fn all_that_is_asked_for_in_a_folder_is_selected_in_its_tab(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    let two = |one: &str, other: &str| {
+        let [one, other] = [one, other].map(|name| asked_for("C:\\a", &format!("C:\\a\\{name}")));
+        [one, opened("C:\\b"), other]
+    };
+    // The app starts with them, and nothing to restore.
+    let task = h
+        .explorer
+        .update(cx, |e, cx| e.init_explorer(two("notes.md", "file2.txt").into(), cx));
+    cx.foreground_executor().block_test(task);
+    cx.run_until_parked();
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\b"]);
+    assert_eq!(
+        (h.path(cx), h.selected(cx)),
+        ("C:\\a".into(), vec!["notes.md".into(), "file2.txt".into()])
+    );
+    // The tab shows the folder by now.
+    h.run(cx, |e, cx| e.open_requested(&two("sub", "file10.txt"), cx));
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\b"]);
+    assert_eq!(
+        (h.path(cx), h.selected(cx)),
+        ("C:\\a".into(), vec!["sub".into(), "file10.txt".into()])
+    );
+}
+
+/// An update restarts the app with the folders it was first started with.
+#[gpui_kit::test]
+fn an_item_asked_for_at_start_is_selected_in_the_tab_of_last_time(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    let session = Session {
+        panes: vec![SessionPane {
+            paths: ["C:\\a", "C:\\b"].map(Location::parse).into(),
+            active: 1,
+            views: None,
+            tiles: None,
+            sets: None,
+        }],
+        ..Default::default()
+    };
+    h.explorer.update(cx, |e, cx| {
+        let app = glint_model::store::AppState {
+            session: Some(session),
+            ..Default::default()
+        };
+        e.set_memory(Memory::from_app_state(app), cx);
+    });
+    let targets = vec![asked_for("C:\\a", "C:\\a\\notes.md")];
+    let task = h.explorer.update(cx, |e, cx| e.init_explorer(targets, cx));
+    cx.foreground_executor().block_test(task);
+    cx.run_until_parked();
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\b"]);
+    assert_eq!((h.path(cx), h.selected(cx)), ("C:\\a".into(), vec!["notes.md".into()]));
+}
+
 /// #13: a launch hands over a folder, and a moment later the item an app's "Show in folder" asked for in it arrives.
 /// It is selected in the tab the launch opened, whether its folder was read by then or not, and no tab is added; a
 /// folder no tab shows any more opens in a tab of its own with the item selected.
@@ -2203,19 +2337,11 @@ fn an_item_asked_for_after_its_folder_is_selected_in_the_folders_tab(cx: &mut Te
     let h = harness(cx);
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\"));
-    let open = |path: &str| LaunchTarget {
-        path: Location::parse(path),
-        select: None,
-    };
-    let item = |path: &str, item: &str| LaunchTarget {
-        path: Location::parse(path),
-        select: Some(item.into()),
-    };
 
     // The folder was read by the time the item came.
-    h.run(cx, |e, cx| e.open_requested(&[open("C:\\a")], cx));
+    h.run(cx, |e, cx| e.open_requested(&[opened("C:\\a")], cx));
     assert!(h.run(cx, |e, cx| {
-        e.reveal_requested(vec![item("C:\\a", "C:\\a\\notes.md")], cx)
+        e.open_requested(&[asked_for("C:\\a", "C:\\a\\notes.md")], cx)
     }));
     assert_eq!(h.tab_paths(cx, 0), ["C:\\", "C:\\a"]);
     assert_eq!(h.path(cx), "C:\\a");
@@ -2223,9 +2349,9 @@ fn an_item_asked_for_after_its_folder_is_selected_in_the_folders_tab(cx: &mut Te
 
     // Still being read: selected once it is.
     let gate = h.disk.hold("C:\\b");
-    h.run(cx, |e, cx| e.open_requested(&[open("C:\\b")], cx));
+    h.run(cx, |e, cx| e.open_requested(&[opened("C:\\b")], cx));
     h.read(cx, |e| assert!(!e.active_tab().expect("a tab").ready));
-    h.run(cx, |e, cx| e.reveal_requested(vec![item("C:\\b", "C:\\b\\b2.txt")], cx));
+    h.run(cx, |e, cx| e.open_requested(&[asked_for("C:\\b", "C:\\b\\b2.txt")], cx));
     gate.close();
     cx.run_until_parked();
     assert_eq!(h.tab_paths(cx, 0), ["C:\\", "C:\\a", "C:\\b"]);
@@ -2236,7 +2362,7 @@ fn an_item_asked_for_after_its_folder_is_selected_in_the_folders_tab(cx: &mut Te
     let start = h.read(cx, |e| e.panes()[0].tabs[0]);
     h.run(cx, |e, cx| e.activate_tab(start, cx));
     h.run(cx, |e, cx| {
-        e.reveal_requested(vec![item("c:\\A\\", "C:\\a\\file2.txt")], cx)
+        e.open_requested(&[asked_for("c:\\A\\", "C:\\a\\file2.txt")], cx)
     });
     assert_eq!(h.tab_paths(cx, 0), ["C:\\", "C:\\a", "C:\\b"]);
     assert_eq!(h.path(cx), "C:\\a");
@@ -2244,14 +2370,11 @@ fn an_item_asked_for_after_its_folder_is_selected_in_the_folders_tab(cx: &mut Te
 
     // No tab shows the folder: one of its own, with the item.
     h.run(cx, |e, cx| {
-        e.reveal_requested(vec![item("C:\\a\\sub", "C:\\a\\sub\\deep.txt")], cx)
+        e.open_requested(&[asked_for("C:\\a\\sub", "C:\\a\\sub\\deep.txt")], cx)
     });
     assert_eq!(h.tab_paths(cx, 0), ["C:\\", "C:\\a", "C:\\b", "C:\\a\\sub"]);
     assert_eq!(h.path(cx), "C:\\a\\sub");
     assert_eq!(h.selected(cx), ["deep.txt"]);
-
-    // Nothing named: nothing done.
-    assert!(!h.run(cx, |e, cx| e.reveal_requested(vec![open("C:\\a")], cx)));
 }
 
 #[gpui_kit::test]

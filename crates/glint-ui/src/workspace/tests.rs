@@ -1546,6 +1546,28 @@ fn toggle_time_machine_shows_scrubber_and_list_view_returns_to_files(cx: &mut Te
     assert!(!visual.update(|_, cx| time_machine::shows(cx, tab)));
 }
 
+/// Another program opens a folder whose tab shows its map, or Time Machine.
+#[gpui_kit::test]
+fn a_folder_opened_from_outside_has_its_files_on_screen_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace_on(cx, false, |_| {});
+    let shown = |visual: &mut VisualTestContext| visual.update(|_, cx| shown_in(0, cx));
+    let uncover = |visual: &mut VisualTestContext| {
+        visual.update(|window, cx| workspace.update(cx, |workspace, cx| workspace.uncover_files(window, cx)));
+        visual.run_until_parked();
+    };
+    visual.dispatch_action(actions::DiskUsage);
+    visual.run_until_parked();
+    assert_eq!(shown(&mut visual), Some(Shown::DiskUsage));
+    uncover(&mut visual);
+    assert_eq!(shown(&mut visual), Some(Shown::List));
+    visual.dispatch_action(actions::ToggleTimeMachine);
+    visual.run_until_parked();
+    assert_eq!(shown(&mut visual), Some(Shown::TimeMachine));
+    uncover(&mut visual);
+    assert_eq!(shown(&mut visual), Some(Shown::List));
+}
+
 /// A dialog's button that goes away when it is pressed leaves the keyboard in the dialog, so that Escape closes it.
 #[gpui_kit::test]
 fn escape_closes_a_dialog_whose_button_went_with_its_press(cx: &mut TestAppContext) {

@@ -465,6 +465,10 @@ impl FileGrid {
                 self.scrolled_to = None;
             }
         }
+        // An item asked for by another program can be the one that the keyboard was on, far from what is in view.
+        if matches!(event, ExplorerEvent::FlashChanged) && self.explorer.read(cx).flashes_focus(self.pane) {
+            self.scrolled_to = None;
+        }
         if matches!(event, ExplorerEvent::ListingChanged { tab, .. } if self.shows_tab(*tab, cx)) {
             self.covers.update(cx, |covers, _| covers.listed());
         }

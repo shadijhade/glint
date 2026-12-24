@@ -110,7 +110,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
 pub enum QuickSearchEvent {
     /// Put the window away. The window's plumbing does it; nothing else needs to.
     Hide,
-    /// Show `path` in Glint: a folder (`dir`) opens in a new tab; a file's folder opens with the file selected. The
+    /// Show `path` in Glint: a folder (`dir`) opens in a tab; a file's folder opens with the file selected. The
     /// window has been put away. Heard through the hub [`init`] returns.
     Reveal { path: PathBuf, dir: bool },
 }

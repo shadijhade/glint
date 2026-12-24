@@ -562,6 +562,13 @@ impl Tab {
         self.find.is_none() && self.location.is_folder_path() && self.server().is_none()
     }
 
+    /// Whether it shows `folder` with all that is in it, or will once it has read it: not a search's results, nor what the
+    /// words in the search box leave, and it isn't on its way to another folder.
+    pub(super) fn shows_all_of(&self, folder: &Location) -> bool {
+        let leaves = self.ready && self.loading;
+        self.location.same(folder) && self.find.is_none() && self.filter.trim().is_empty() && !leaves
+    }
+
     /// A tab that opens `location` when it's first shown, as `view` unless the folder has its own, with `select`
     /// selected.
     #[must_use]

@@ -9,6 +9,7 @@ use super::{Item, LANE};
 use crate::components::cursor::asks_for_menu;
 use crate::components::file_grid::thumbnail::{self, Thumbnails, Want};
 use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Opens, visible_items};
+use crate::components::shown::show_files;
 use crate::core_bridge;
 use crate::explorer::{self, LaunchTarget};
 use crate::kit::prelude::*;
@@ -341,6 +342,7 @@ impl CleanupDialog {
                     cx,
                 );
             });
+            show_files(cx);
         }
     }
 
