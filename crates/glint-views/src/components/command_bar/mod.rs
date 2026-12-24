@@ -17,7 +17,7 @@ mod tests;
 #[cfg(test)]
 mod tests_paste;
 
-pub use facts::{Facts, Fold, Folding, Pair};
+pub use facts::{Facts, Fold, Folding, Pair, compare_pair};
 pub use menus::{Pick, keyed, keyed_with, keys_of};
 
 use crate::actions;

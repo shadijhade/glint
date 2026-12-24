@@ -4,7 +4,7 @@ use crate::components::menus::kinds::{shared_by, takes_marks};
 use crate::components::menus::on_disk;
 use crate::components::seen_listing::SeenListing;
 use crate::explorer::{self, Rows, Selection, Tab};
-use glint_model::entries::{FileEntry, is_archived, is_recycled};
+use glint_model::entries::{FileEntry, is_archived, is_recycled, older_first};
 use glint_model::paths::into_text;
 
 /// The deck shows this many items.
@@ -97,10 +97,10 @@ impl Many {
         self.deck.first().is_some_and(is_recycled)
     }
 
-    /// The paths of the two files they are, when they are that.
-    pub(super) fn two_files(&self) -> Option<(&str, &str)> {
-        match self.paths.as_slice() {
-            [left, right] if self.files == 2 => Some((left, right)),
+    /// The two files they are, the older one first, when they are that.
+    pub(super) fn two_files(&self) -> Option<(&FileEntry, &FileEntry)> {
+        match self.deck.as_slice() {
+            [one, other] if self.files == 2 => Some(older_first(one, other)),
             _ => None,
         }
     }

@@ -539,6 +539,7 @@ impl MenuHost {
         if ctx.split {
             const MOST_TO_PAIR: usize = 64;
             let other = ex.other_pane(ex.active_pane());
+            ctx.reads_first = other.is_some_and(|other| ex.reads_before(pane, other));
             if let Some(tab) = other.and_then(|other| ex.pane_tab(other)) {
                 if tab.ready
                     && tab.location.is_folder_path()

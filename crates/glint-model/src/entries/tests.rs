@@ -768,6 +768,18 @@ fn named_files(list: &[&str]) -> Vec<FileEntry> {
 }
 
 #[test]
+fn of_two_files_the_older_one_is_first_when_their_dates_tell() {
+    let first = |one: i64, other: i64| {
+        let (one, other) = (entry_with("one", 1, one), entry_with("other", 1, other));
+        older_first(&one, &other).0.name.clone()
+    };
+    assert_eq!(first(1000, 2000), "one");
+    assert_eq!(first(2000, 1000), "other");
+    assert_eq!(first(1000, 1000), "one");
+    assert_eq!((first(1000, 0), first(0, 1000)), ("one".into(), "one".into()));
+}
+
+#[test]
 fn dual_pane_comparison() {
     let own = |size, modified| entry_with("a.txt", size, modified);
     assert_eq!(compare_entries(&own(10, 5000), None, None, None), DiffStatus::Unique);

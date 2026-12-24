@@ -3898,7 +3898,7 @@ fn file_lego_hover_dwell_lights_target_and_emits_compare(cx: &mut TestAppContext
     let disk = FakeDisk::new();
     disk.folder(
         "C:\\notes",
-        vec![file("C:\\notes", "a.txt", 10, 0), file("C:\\notes", "b.txt", 20, 0)],
+        vec![file("C:\\notes", "a.txt", 10, 2), file("C:\\notes", "b.txt", 20, 1)],
     );
     let mut ui = open(cx, &disk, "C:\\notes");
     let answers = DropAnswers::default();
@@ -3934,10 +3934,70 @@ fn file_lego_hover_dwell_lights_target_and_emits_compare(cx: &mut TestAppContext
         },
     );
     ui.frame();
-    assert!(
-        ui.events()
-            .iter()
-            .any(|ev| matches!(ev, FileListEvent::FileLego(LegoAction::CompareFiles { .. })))
+    // The one that was dropped is the older one, which is on the left.
+    let compare = LegoAction::CompareFiles {
+        left: "C:\\notes\\b.txt".into(),
+        right: "C:\\notes\\a.txt".into(),
+    };
+    assert!(ui.events().contains(&FileListEvent::FileLego(compare)));
+}
+
+/// Bug: of two files of a search's results the one that was dropped was on the left, whatever their dates.
+#[gpui_kit::test]
+fn of_two_results_that_a_drop_compares_the_older_one_is_on_the_left(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = FakeDisk::new();
+    let (old, new) = ("C:\\notes\\2024", "C:\\notes\\2025");
+    disk.folder(
+        "C:\\notes",
+        vec![folder("C:\\notes", "2024"), folder("C:\\notes", "2025")],
+    );
+    disk.folder(old, vec![file(old, "plan.txt", 10, 1)]);
+    disk.folder(new, vec![file(new, "plan.txt", 20, 2)]);
+    let mut ui = open(cx, &disk, "C:\\notes");
+    let search = ui.explorer.update(&mut ui.visual, |e, cx| {
+        e.run_find("plan", &explorer::Wider::default(), cx)
+    });
+    cx.foreground_executor().block_test(search);
+    ui.frame();
+    let paths = [old, new].map(|folder| PathBuf::from(folder).join("plan.txt"));
+    let answers = DropAnswers::default();
+    for (dragged, onto) in [(&paths[1], &paths[0]), (&paths[0], &paths[1])] {
+        let row = ui.explorer.read_with(&ui.visual, |e, _| {
+            e.active_tab()
+                .and_then(|tab| tab.rows.position_of(onto))
+                .expect("it is among the results")
+        });
+        let at = ui.row_at(row).center();
+        ui.over(&answers, &[&glint_model::paths::into_text(dragged)], at);
+        ui.visual.background_executor.advance_clock(Duration::from_millis(260));
+        ui.frame();
+        ui.dispatch(
+            &answers,
+            DropEvent::Drop {
+                paths: vec![dragged.clone()],
+                x: f32::from(at.x),
+                y: f32::from(at.y),
+                drag: testing::drag_for(DropEffect::Copy),
+            },
+        );
+        ui.frame();
+    }
+    let compared = LegoAction::CompareFiles {
+        left: paths[0].clone(),
+        right: paths[1].clone(),
+    };
+    let events = ui.events();
+    let drops: Vec<_> = events
+        .iter()
+        .filter(|event| matches!(event, FileListEvent::FileLego(_)))
+        .collect();
+    assert_eq!(
+        drops,
+        [
+            &FileListEvent::FileLego(compared.clone()),
+            &FileListEvent::FileLego(compared)
+        ]
     );
 }
 

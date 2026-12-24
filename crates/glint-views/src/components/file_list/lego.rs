@@ -10,6 +10,7 @@
 //! The dwell itself is [`under`], which the list and the grid ([`Host`]) both call as files are dragged over them.
 
 use crate::drops;
+use crate::explorer::Rows;
 use crate::kit::prelude::*;
 use crate::kit::spoken;
 use crate::platform::dragdrop::{Answer, Under, are_promised};
@@ -18,7 +19,7 @@ use crate::platform::haptics::{self, HapticCue};
 use crate::theme::Tokens;
 use crate::{aware, state, t, theme};
 use glint_model::aware::Kind;
-use glint_model::entries::FileEntry;
+use glint_model::entries::{FileEntry, older_first};
 use glint_model::file_lego::{LegoAction, classify_drop, open_in, pack_into, program_name};
 use glint_model::num::{nearest_f32, saturating_usize, usize_from_u64};
 use glint_model::paths::{base_name, into_text};
@@ -128,6 +129,23 @@ pub(crate) fn recipe(dragged: &[PathBuf], entry: &FileEntry, cx: &mut App) -> Op
         classify_drop(dragged, &entry.path, false)
     };
     made.or_else(|| opens_in(dragged, entry, cx))
+}
+
+/// What a drop on a file of the list `rows` does by `recipe`. Of two files in that list that are compared the older one is
+/// on the left, as when both are selected there.
+pub(crate) fn dropped(recipe: LegoAction, rows: &Rows) -> LegoAction {
+    let LegoAction::CompareFiles { left, right } = &recipe else {
+        return recipe;
+    };
+    let find = |path: &FilePath| rows.get(rows.position_of(path)?);
+    let (Some(one), Some(other)) = (find(left), find(right)) else {
+        return recipe;
+    };
+    let (older, newer) = older_first(one, other);
+    LegoAction::CompareFiles {
+        left: older.path.clone(),
+        right: newer.path.clone(),
+    }
 }
 
 /// The recipe that opens `dragged` in `entry`, if that is a program or a shortcut to one: what a shortcut leads to is

@@ -2241,6 +2241,44 @@ fn compare_needs_two_files_and_move_and_copy_need_a_folder_that_can_take_them(cx
     assert_eq!(rig.jobs(), Vec::<MenuEvent>::new());
 }
 
+/// Bug: where the newer file's name comes first, what was added in it showed as taken out.
+#[gpui_kit::test]
+fn the_older_of_two_files_is_on_the_left_when_they_are_compared(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = Rig::with_open_drawer(cx, false);
+    let (new, old) = ("C:\\Letters\\letter new.txt", "C:\\Letters\\letter old.txt");
+    let letters = [("letter new.txt", 2000), ("letter old.txt", 1000)];
+    let letters = letters.map(|(name, modified)| file("C:\\Letters", name, 7, modified));
+    rig.disk.folder("C:\\Letters", letters.to_vec());
+    rig.go("C:\\Letters");
+    rig.select(&[new, old]);
+    let pair = rig.facts().pair.map(|pair| (pair.left, pair.right));
+    assert_eq!(pair, Some((old.to_owned(), new.to_owned())));
+    // And from the basket.
+    rig.act(|e, cx| {
+        e.add_to_basket(vec![new.into(), old.into()], cx);
+        e.remove_from_basket("C:\\Work\\notes.txt", cx);
+        e.remove_from_basket(&format!("C:\\Work\\{ARABIC}"), cx);
+    });
+    rig.clear();
+    rig.click_id("basket-compare");
+    let compare = |left: &str, right: &str| MenuEvent::Compare {
+        left: left.into(),
+        right: right.into(),
+    };
+    assert_eq!(rig.jobs(), [compare(old, new)]);
+    // Bug: it went by the dates they had when they were added.
+    let letters = [("letter new.txt", 2000), ("letter old.txt", 3000)];
+    let letters = letters.map(|(name, modified)| file("C:\\Letters", name, 7, modified));
+    rig.disk.folder("C:\\Letters", letters.to_vec());
+    rig.click("basket");
+    rig.settle();
+    rig.click("basket");
+    rig.settle();
+    rig.click_id("basket-compare");
+    assert_eq!(rig.jobs(), [compare(old, new), compare(new, old)]);
+}
+
 /// Bug: a labeled folder was an ordinary one in the basket, though it has its color everywhere else.
 #[gpui_kit::test]
 fn a_folder_with_a_label_has_its_color_in_the_basket(cx: &mut TestAppContext) {

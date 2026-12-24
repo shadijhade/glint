@@ -665,7 +665,7 @@ impl Facts<'_> {
             })
         };
         if let (Some(e), Some(chosen)) = (one, other_chosen) {
-            let (left, right) = if c.pane == 0 {
+            let (left, right) = if c.reads_first {
                 (path_text(e), path_text(chosen))
             } else {
                 (path_text(chosen), path_text(e))
@@ -679,7 +679,7 @@ impl Facts<'_> {
             ));
         }
         if let (Some(e), Some(other)) = (one, namesake) {
-            let (left, right) = if c.pane == 0 {
+            let (left, right) = if c.reads_first {
                 (path_text(e), path_text(other))
             } else {
                 (path_text(other), path_text(e))

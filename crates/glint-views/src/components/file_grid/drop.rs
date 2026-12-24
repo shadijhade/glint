@@ -157,7 +157,11 @@ impl FileGrid {
             && entry.path.as_os_str().eq_ignore_ascii_case(&lego_path)
             && let Some(fresh) = lego::recipe(paths, &entry, cx)
         {
-            cx.emit(FileGridEvent::FileLego(fresh));
+            let done = match self.explorer.read(cx).pane_tab(self.pane) {
+                Some(tab) => lego::dropped(fresh, &tab.rows),
+                None => fresh,
+            };
+            cx.emit(FileGridEvent::FileLego(done));
             return;
         }
         let Some((dest, _)) = self.drop_under(at, paths, cx) else {

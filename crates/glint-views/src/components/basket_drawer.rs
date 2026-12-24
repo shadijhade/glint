@@ -18,12 +18,12 @@ use crate::kit::one_line;
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{self, Offer};
 use crate::{i18n, t, theme};
-use glint_model::entries::FileEntry;
+use glint_model::entries::{FileEntry, older_first};
 use glint_model::file_types::{has_row_picture, kind_of};
 use glint_model::format::{format_count, format_size, plural};
 use glint_model::location::Location;
 use glint_model::num::nearest_f32;
-use glint_model::paths::{base_name, parent_path};
+use glint_model::paths::{base_name, into_text, parent_path};
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -221,14 +221,15 @@ impl BasketDrawer {
         }
     }
 
-    /// The two files Compare would take: exactly two items, neither a folder.
+    /// The two files Compare would take, the older one first: exactly two items, neither a folder.
     #[must_use]
     pub fn compare_pair(&self) -> Option<(String, String)> {
-        let [left, right] = self.paths.as_slice() else {
+        let [one, other] = self.paths.as_slice() else {
             return None;
         };
-        let file = |path: &String| self.entries.get(path).is_some_and(|entry| !entry.dir);
-        (file(left) && file(right)).then(|| (left.clone(), right.clone()))
+        let file = |path: &String| self.entries.get(path).filter(|entry| !entry.dir);
+        let (older, newer) = older_first(file(one)?, file(other)?);
+        Some((into_text(&older.path), into_text(&newer.path)))
     }
 
     /// Opens the drawer.
@@ -241,8 +242,10 @@ impl BasketDrawer {
         self.cursor = self.cursor.min(self.paths.len() - 1);
         self.asked = 0;
         self.focus.focus(window, cx);
-        // What was moved or deleted since it was added is dropped, so the drawer says what is true.
+        // What was moved or deleted since it was added is dropped, and what was written to has another size and date, so
+        // the drawer says what is true.
         self.explorer.update(cx, Explorer::prune_basket).detach();
+        self.read(true, cx);
         cx.notify();
     }
 
@@ -263,8 +266,7 @@ impl BasketDrawer {
         self.press = None;
     }
 
-    /// Takes in what the basket holds now: reads the new items' sizes and dates once, in the background
-    /// (`Explorer::rows_of`), and forgets the gone ones.
+    /// Takes in what the basket holds now: reads what the new items are, and forgets the gone ones.
     fn sync(&mut self, cx: &mut Context<Self>) {
         let held = self.explorer.read(cx).basket();
         if held == self.paths.as_slice() {
@@ -274,42 +276,44 @@ impl BasketDrawer {
         self.entries.retain(|path, _| self.paths.contains(path));
         self.reading.retain(|path| self.paths.contains(path));
         self.cursor = self.cursor.min(self.paths.len().saturating_sub(1));
-        let unknown: Vec<String> = self
-            .paths
-            .iter()
-            .filter(|path| !self.entries.contains_key(*path) && !self.reading.contains(*path))
-            .cloned()
-            .collect();
-        if !unknown.is_empty() {
-            self.reading.extend(unknown.iter().cloned());
-            let looking = self
-                .explorer
-                .read(cx)
-                .rows_of(unknown.into_iter().map(PathBuf::from).collect());
-            cx.spawn(async move |this, cx| {
-                let rows = looking.await;
-                this.update(cx, |this, cx| {
-                    for row in rows {
-                        // The basket names its items by text.
-                        let Some(path) = row.path.to_str().map(str::to_string) else {
-                            continue;
-                        };
-                        this.reading.remove(&path);
-                        if this.paths.contains(&path) {
-                            this.entries.insert(path, row);
-                        }
-                    }
-                    cx.notify();
-                })
-                .ok();
-            })
-            .detach();
-        }
+        self.read(false, cx);
         if self.paths.is_empty() && self.open.take().is_some() {
             self.release(cx);
             cx.emit(BasketDrawerEvent::Closed);
         }
         cx.notify();
+    }
+
+    /// Reads the items' sizes and dates in the background (`Explorer::rows_of`): of those known already only when `again`.
+    fn read(&mut self, again: bool, cx: &mut Context<Self>) {
+        let is_read = |path: &String| self.reading.contains(path) || (!again && self.entries.contains_key(path));
+        let asked: Vec<String> = self.paths.iter().filter(|path| !is_read(path)).cloned().collect();
+        if asked.is_empty() {
+            return;
+        }
+        self.reading.extend(asked.iter().cloned());
+        let paths = asked.into_iter().map(PathBuf::from).collect();
+        let looking = self.explorer.read(cx).rows_of(paths);
+        cx.spawn(async move |this, cx| {
+            let rows = looking.await;
+            this.update(cx, |this, cx| {
+                for row in rows {
+                    // The basket names its items by text.
+                    let Some(path) = row.path.to_str().map(str::to_string) else {
+                        continue;
+                    };
+                    this.reading.remove(&path);
+                    // Without a date it couldn't be read just now, and what was known of it is more.
+                    let is_news = row.modified != 0 || !this.entries.contains_key(&path);
+                    if is_news && this.paths.contains(&path) {
+                        this.entries.insert(path, row);
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Takes one item out (the row's button, Delete).

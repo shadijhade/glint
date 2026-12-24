@@ -167,7 +167,11 @@ impl FileList {
             && entry.path.as_os_str().eq_ignore_ascii_case(&lego_path)
             && let Some(fresh) = lego::recipe(paths, &entry, cx)
         {
-            cx.emit(FileListEvent::FileLego(fresh));
+            let done = match self.explorer.read(cx).pane_tab(self.pane) {
+                Some(tab) => lego::dropped(fresh, &tab.rows),
+                None => fresh,
+            };
+            cx.emit(FileListEvent::FileLego(done));
             return;
         }
         let Some((_, dest)) = self.drop_dest(at, paths, window, cx) else {

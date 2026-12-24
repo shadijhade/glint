@@ -914,6 +914,33 @@ fn the_menu_of_a_usb_drive_ejects_it_and_no_other_place_offers_that(cx: &mut Tes
     assert_eq!(disk.ejected(), ["E:\\"]);
 }
 
+/// Bug: it went by the panes' numbers, which stay with them when they are swapped.
+#[gpui_kit::test]
+fn of_two_compared_files_the_one_in_the_pane_that_reads_first_is_on_the_left(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = host_disk();
+    disk.folder("C:\\y", vec![file("C:\\y", "alpha.txt", 1, 0)]);
+    let mut rig = rig_on(cx, &disk, "C:\\x");
+    let explorer = rig.ui.explorer.clone();
+    let beside = explorer.update(&mut rig.ui.visual, |e, cx| {
+        e.open_in_other_pane(Location::from_path("C:\\y"), None, cx)
+    });
+    rig.ui.visual.foreground_executor().block_test(beside);
+    rig.ui.visual.run_until_parked();
+    let mut left = || {
+        rig.opened_on(ALPHA);
+        let menu = rig.ui.nodes();
+        let compare = find(&menu, "Compare with “alpha.txt” in the other pane").expect("the row");
+        let Run::Ask(MenuEvent::Compare { left, .. }) = &compare.run else {
+            panic!("{:?}", compare.run);
+        };
+        let left = left.clone();
+        explorer.update(&mut rig.ui.visual, Explorer::swap_panes);
+        left
+    };
+    assert_eq!([left(), left(), left()], [ALPHA, "C:\\y\\alpha.txt", ALPHA]);
+}
+
 #[test]
 fn a_dual_panes_rows_say_what_the_other_pane_cannot_do() {
     let _guard = english();

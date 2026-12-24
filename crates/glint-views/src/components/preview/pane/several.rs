@@ -302,7 +302,7 @@ impl PreviewPane {
         };
         let pair = many
             .two_files()
-            .map(|(left, right)| (left.to_owned(), right.to_owned()));
+            .map(|(older, newer)| (into_text(&older.path), into_text(&newer.path)));
         let more = t!("More actions");
         row_start()
             .flex_wrap()

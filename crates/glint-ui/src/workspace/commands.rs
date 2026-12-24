@@ -8,20 +8,20 @@ mod menu;
 pub(super) use files::Deleting;
 
 use super::{MAIN, Workspace};
+use crate::components::command_bar::compare_pair;
 use crate::components::disk_usage;
 use crate::components::file_grid::FileGrid;
 use crate::components::menus;
 use crate::components::time_machine;
 use crate::explorer;
 use crate::explorer::Explorer;
-use crate::explorer::same_item;
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{self, DragEnd, Offer};
 use crate::{dialogs, t};
 use glint_model::entries::FileEntry;
 use glint_model::format::plural;
 use glint_model::location::Location;
-use glint_model::paths::{base_name, into_text};
+use glint_model::paths::base_name;
 use std::path::{Path, PathBuf};
 
 impl Workspace {
@@ -103,56 +103,10 @@ impl Workspace {
         }
     }
 
-    /// The two files Ctrl+M compares: the two selected here, the one selected here against the one selected in the
-    /// other pane, or its namesake in the other pane's folder. The one of the pane that reads first is on the left.
-    pub(super) fn compare_pair(cx: &App) -> Option<(String, String)> {
-        let explorer = explorer::explorer(cx);
-        let explorer = explorer.read(cx);
-        let here = explorer.active_pane();
-        let files_chosen = |tab: &explorer::Tab| -> Vec<FileEntry> {
-            tab.rows
-                .chosen(&tab.selection)
-                .into_iter()
-                .filter(|e| !e.dir && menus::on_disk(e))
-                .cloned()
-                .collect()
-        };
-        let tab = explorer.active_tab()?;
-        // The compare dialog opens files by their paths as text.
-        let text = |entry: &FileEntry| into_text(entry.path.clone());
-        let own = files_chosen(tab);
-        if own.len() == 2 && tab.selection.len() == 2 {
-            return Some((text(&own[0]), text(&own[1])));
-        }
-        let [one] = own.as_slice() else { return None };
-        let beside = explorer.other_pane(here)?;
-        let other = explorer.pane_tab(beside)?;
-        let ordered = |a: &FileEntry, b: &FileEntry| {
-            if explorer.reads_before(here, beside) {
-                (text(a), text(b))
-            } else {
-                (text(b), text(a))
-            }
-        };
-        if let [theirs] = files_chosen(other).as_slice()
-            && !same_item(&one.path, &theirs.path)
-        {
-            return Some(ordered(one, theirs));
-        }
-        if other.archive().is_some() || tab.location.same(&other.location) {
-            return None;
-        }
-        let namesake = other
-            .entries()
-            .iter()
-            .find(|e| !e.dir && e.lower == one.lower && menus::on_disk(e))?;
-        Some(ordered(one, namesake))
-    }
-
     /// Ctrl+M: compares the pair, or says how to choose one.
     pub(super) fn compare_selected(window: &mut Window, cx: &mut App) {
-        match Self::compare_pair(cx) {
-            Some((left, right)) => dialogs::compare_files::open(window, cx, left, right),
+        match compare_pair(explorer::explorer(cx).read(cx)) {
+            Some(pair) => dialogs::compare_files::open(window, cx, pair.left, pair.right),
             None => window.push_notification(
                 Notification::info(t!("Or one in each pane, side by side (Ctrl+Shift+D)."))
                     .title(t!("Select two files to compare")),

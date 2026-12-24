@@ -286,6 +286,17 @@ pub fn is_link(e: &FileEntry) -> bool {
     e.attrs & attr::LINK != 0
 }
 
+/// Two files as they stand side by side when they are compared: the older one first, so that what is new is in the
+/// other. `one` stays first where the dates don't tell: they are the same, or one isn't known (0).
+#[must_use]
+pub fn older_first<'a>(one: &'a FileEntry, other: &'a FileEntry) -> (&'a FileEntry, &'a FileEntry) {
+    if other.modified > 0 && other.modified < one.modified {
+        (other, one)
+    } else {
+        (one, other)
+    }
+}
+
 /// Hidden (the Windows attribute).
 #[must_use]
 pub fn is_hidden(e: &FileEntry) -> bool {

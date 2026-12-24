@@ -26,7 +26,7 @@ use crate::kit::prelude::*;
 use crate::{notices, t};
 use glint_model::entries::{
     CloudState, FileEntry, InArchive, attr, cloud_state, is_archive_file, is_archived, is_browsable, is_closed,
-    is_cloud_file, is_recycled,
+    is_cloud_file, is_recycled, older_first,
 };
 use glint_model::location::Location;
 use glint_model::paths::{into_text, same_path};
@@ -35,9 +35,12 @@ use std::path::PathBuf;
 /// The facts about the pane the items are in. Built by the host from the explorer, the saved state and
 /// [`MenuData`]; tests build it by hand.
 #[derive(Clone, Debug, Default)]
+#[expect(clippy::struct_excessive_bools, reason = "each is one thing about the pane")]
 pub struct ItemCtx {
-    /// The pane, for "Open in the other pane" and for which side Compare puts a file.
+    /// The pane, for "Open in the other pane".
     pub pane: usize,
+    /// It comes before the other pane in the order they read in: its file is the left one when two are compared.
+    pub reads_first: bool,
     /// The folder shown (`path`).
     pub folder: String,
     /// A search's results are shown (`find`).
@@ -161,7 +164,7 @@ impl<'a> Facts<'a> {
         // Two files side by side: the two chosen in this pane, the one chosen here against the one chosen in the
         // other pane, or its namesake in the other pane.
         let pair = match targets {
-            [a, b] if !fixed && !a.dir && !b.dir => Some((a, b)),
+            [a, b] if !fixed && !a.dir && !b.dir => Some(older_first(a, b)),
             _ => None,
         };
         let other_chosen = match (one, c.other_selected.as_slice()) {

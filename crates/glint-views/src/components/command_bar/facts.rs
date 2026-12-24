@@ -8,7 +8,7 @@ use crate::components::menus::on_disk;
 use crate::components::seen_listing::SeenListing;
 use crate::components::shown::Shown;
 use crate::explorer::{Explorer, TabId, same_item};
-use glint_model::entries::FileEntry;
+use glint_model::entries::{FileEntry, older_first};
 use glint_model::grid::TileSize;
 use glint_model::location::Location;
 use glint_model::paths::into_text;
@@ -17,7 +17,7 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-/// Two files to compare: the first pane's on the left.
+/// Two files to compare, as they stand side by side.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pair {
     /// The left file's path.
@@ -294,11 +294,11 @@ pub(super) fn selected_entries(explorer: &Explorer) -> Vec<FileEntry> {
 /// The most items selected for the bar to look for a pair among (the pair is two files, or one beside a few folders).
 const MOST_TO_COMPARE: usize = 64;
 
-/// The two files Ctrl+M compares: the two selected here, the one selected here against the one selected in the other
-/// pane, or its namesake in the other pane's folder. The one of the pane that reads first is on the left.
-// The workspace's compare_pair picks the same two, as paths; this one keeps the entries and looks at no more than
-// MOST_TO_COMPARE selected.
-fn compare_pair(explorer: &Explorer) -> Option<Pair> {
+/// The two files Ctrl+M compares: the two selected here, with the older one on the left; or the one selected here against
+/// the one selected in the other pane, or its namesake in the other pane's folder, with the pane that reads first on the
+/// left.
+#[must_use]
+pub fn compare_pair(explorer: &Explorer) -> Option<Pair> {
     let here = explorer.active_pane();
     let tab = explorer.active_tab()?;
     let files_chosen = |tab: &crate::explorer::Tab| -> Vec<FileEntry> {
@@ -324,7 +324,8 @@ fn compare_pair(explorer: &Explorer) -> Option<Pair> {
     if let [a, b] = own.as_slice()
         && tab.selection.len() == 2
     {
-        return Some(pair(a, b));
+        let (older, newer) = older_first(a, b);
+        return Some(pair(older, newer));
     }
     let [one] = own.as_slice() else { return None };
     let beside = explorer.other_pane(here)?;

@@ -4,6 +4,7 @@
 use super::chrome::{MarkItem, bar_start_width, dragged_preview_width};
 use super::commands::unblock_failure;
 use super::{SIDEBAR, SIDEBAR_START, Workspace};
+use crate::components::command_bar::compare_pair;
 use crate::components::copy_queue::CopyQueue;
 use crate::components::disk_usage;
 use crate::components::file_grid::{FileGrid, FileGridEvent};
@@ -1790,7 +1791,10 @@ fn no_key_selects_several_items_on_the_map(cx: &mut TestAppContext) {
 fn ctrl_m_pairs_the_two_files_selected(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = open(cx, false);
-    let pair = |visual: &mut VisualTestContext| visual.update(|_, cx| Workspace::compare_pair(cx));
+    let pair = |visual: &mut VisualTestContext| {
+        let pair = visual.update(|_, cx| compare_pair(explorer::explorer(cx).read(cx)));
+        pair.map(|pair| (pair.left, pair.right))
+    };
     assert_eq!(pair(&mut visual), None, "nothing selected");
     visual.update(|_, cx| {
         explorer::explorer(cx).update(cx, |e, cx| e.select_only(Some(Path::new("C:\\Work\\notes.txt")), cx));

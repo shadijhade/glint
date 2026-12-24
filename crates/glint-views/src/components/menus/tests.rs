@@ -550,6 +550,7 @@ fn in_the_other_pane_items_copy_move_and_compare() {
     let _guard = english();
     let mut c = ctx();
     c.split = true;
+    c.reads_first = true;
     c.other_folder = Some("Docs".into());
     c.other_selected = vec![file("C:\\y", "alpha.txt", 1, 0)];
     c.other_listing = Some((
@@ -579,7 +580,7 @@ fn in_the_other_pane_items_copy_move_and_compare() {
             right: "C:\\y\\alpha.txt".into()
         })
     );
-    c.pane = 1;
+    c.reads_first = false;
     let menu = item_menu(&[text("alpha.txt")], &c);
     assert!(matches!(
         &find(&menu, "Compare with “alpha.txt” in the other pane").map(|e| e.run.clone()),
