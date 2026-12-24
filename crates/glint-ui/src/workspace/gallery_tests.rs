@@ -5,6 +5,7 @@ use super::look_tests::{installs_studio, parts_of, runs_studio, studio, toggles}
 use super::pane_tests::open_workspace;
 use crate::components::settings::tests::{self as settings, Fake, lock};
 use crate::components::shown::shown_in;
+use crate::explorer::{self, ExplorerEvent};
 use crate::kit::parts::Part;
 use crate::kit::prelude::*;
 use crate::platform::secondary;
@@ -485,6 +486,36 @@ fn the_copy_queue_stands_on_the_bar(cx: &mut TestAppContext) {
     assert_eq!(foot(&mut shown, "copy-queue-pill"), was - bar.size.height);
     shown.click("copy-queue-pill");
     assert!(foot(&mut shown, "copy-queue") < bar.top());
+}
+
+/// Bug: with the copy queue open the notices over the gallery stood high up in it, over a panel that wasn't there.
+#[gpui_kit::test]
+fn notices_over_the_gallery_stand_at_its_foot(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut shown = open(cx, community());
+    let foot = |shown: &mut Shown| {
+        frames(&mut shown.visual);
+        let theme = |_: &mut Window, cx: &mut App| component::Theme::global(cx).notification.margins.bottom;
+        shown.visual.update(theme)
+    };
+    let at_rest = foot(&mut shown);
+    let copies = JobView {
+        id: 1,
+        state: JobState::Copying,
+        ..JobView::default()
+    };
+    shown.visual.update(|_, cx| {
+        core_bridge::emit(cx, core_bridge::CoreEvent::CopyQueue(vec![copies]));
+        explorer::explorer(cx).update(cx, |_, cx| cx.emit(ExplorerEvent::QueueOpened));
+    });
+    testing::settle(&mut shown.visual, "the queue is open", |visual| {
+        has_id(visual, "copy-queue")
+    });
+    assert!(foot(&mut shown) > at_rest);
+    shown.tells(actions::OpenThemes);
+    assert_eq!(foot(&mut shown), at_rest);
+    shown.tells(actions::OpenThemes);
+    assert!(foot(&mut shown) > at_rest);
 }
 
 #[gpui_kit::test]

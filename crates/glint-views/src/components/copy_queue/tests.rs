@@ -895,6 +895,31 @@ fn what_didnt_go_is_listed_as_the_job_ends_while_the_panel_is_open(cx: &mut Test
     assert!(!list(&mut visual));
 }
 
+/// Bug: a notice lay over the panel, whose corner is the notices' as well.
+#[gpui_kit::test]
+fn notices_stand_above_the_open_panel(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, queue, _) = open(cx, Fake::default());
+    visual.update(|window, cx| {
+        let note = Notification::info("Copied").autohide(false);
+        let note = note.action(|_, _, _| Button::new("undo").label("Undo"));
+        window.push_notification(note, cx);
+    });
+    let undo = |visual: &mut VisualTestContext| {
+        testing::frames(visual);
+        testing::by_id(visual, "undo").bounds()
+    };
+    let at_the_foot = undo(&mut visual);
+    queue.update(&mut visual, CopyQueue::show);
+    tell_and_draw(&mut visual, &queue, &[job(1, JobState::Copying)]);
+    let above = undo(&mut visual);
+    let panel = testing::bounds_of(&mut visual, "copy-queue");
+    assert!(panel.top() < at_the_foot.bottom(), "they have one corner");
+    assert!(above.bottom() < panel.top(), "{above:?} is above {panel:?}");
+    queue.update(&mut visual, CopyQueue::hide);
+    assert_eq!(undo(&mut visual), at_the_foot);
+}
+
 /// A project's thousands of folder links are all left out. The panel made a row for each in every frame.
 #[gpui_kit::test]
 fn of_thousands_that_didnt_go_only_those_in_sight_are_drawn(cx: &mut TestAppContext) {

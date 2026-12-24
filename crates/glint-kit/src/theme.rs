@@ -534,51 +534,64 @@ pub enum NoticesAt {
     Head,
 }
 
-impl Global for NoticesAt {}
-
-/// How much the windows of this process have over their files besides a title bar: the rows of the address and the toolbar,
-/// where the tabs are in the title bar.
+/// The place of the notices, kept for when the theme is applied again.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct RowsOver(Pixels);
+struct NoticePlace {
+    at: NoticesAt,
+    /// How much the windows of this process have over their files besides a title bar: the rows of the address and the
+    /// toolbar, where the tabs are in the title bar.
+    rows_over: Pixels,
+    /// How far up from the foot of the window something reaches that stands in their corner.
+    above: Pixels,
+}
 
-impl Global for RowsOver {}
+impl Global for NoticePlace {}
 
 /// Puts the notices of every window of this process at `at`, now and whenever the theme is applied again.
 pub fn set_notices_at(cx: &mut App, at: NoticesAt) {
-    cx.set_global(at);
-    place_notices(cx);
+    let place = notice_place(cx);
+    move_notices(cx, NoticePlace { at, ..place });
 }
 
 /// Keeps the notices at the top of the windows clear of `rows` under the title bar as well, now and whenever the theme is
 /// applied again.
 pub fn set_rows_over_notices(cx: &mut App, rows: Pixels) {
-    let rows = RowsOver(rows);
-    if cx.try_global::<RowsOver>().copied().unwrap_or_default() != rows {
-        cx.set_global(rows);
-        place_notices(cx);
+    let place = notice_place(cx);
+    if place.rows_over != rows {
+        move_notices(
+            cx,
+            NoticePlace {
+                rows_over: rows,
+                ..place
+            },
+        );
     }
 }
 
-/// Where notices go and which rows they are clear of, in the windows of this process.
-fn notices(cx: &App) -> (NoticesAt, RowsOver) {
-    (
-        cx.try_global::<NoticesAt>().copied().unwrap_or_default(),
-        cx.try_global::<RowsOver>().copied().unwrap_or_default(),
-    )
+/// Keeps the notices at the foot of the windows clear of a panel that stands in their corner, whose upper edge is
+/// `height` above the window's foot. Zero once it has gone. Cheap when nothing changes.
+pub fn set_notices_above(cx: &mut App, height: Pixels) {
+    let place = notice_place(cx);
+    if place.above != height {
+        move_notices(cx, NoticePlace { above: height, ..place });
+    }
 }
 
-/// Puts the notices where they go now.
-fn place_notices(cx: &mut App) {
-    let (at, rows) = notices(cx);
-    Theme::update(cx, |theme| place_notices_in(theme, at, rows));
+fn notice_place(cx: &App) -> NoticePlace {
+    cx.try_global::<NoticePlace>().copied().unwrap_or_default()
 }
 
-/// Where notices go in `theme`, how far from the window's edges, and which way they read. There are `rows` under the title bar.
-fn place_notices_in(theme: &mut Theme, at: NoticesAt, RowsOver(rows): RowsOver) {
+fn move_notices(cx: &mut App, place: NoticePlace) {
+    cx.set_global(place);
+    Theme::update(cx, |theme| place_notices(theme, place));
+}
+
+/// Where notices go in `theme`, how far from the window's edges, and which way they read.
+fn place_notices(theme: &mut Theme, place: NoticePlace) {
     let rtl = crate::i18n::is_rtl();
     let settings = &mut theme.notification;
     settings.right_to_left = rtl;
-    settings.placement = match at {
+    settings.placement = match place.at {
         NoticesAt::Foot if rtl => Anchor::BottomLeft,
         NoticesAt::Foot => Anchor::BottomRight,
         NoticesAt::Head if rtl => Anchor::TopLeft,
@@ -586,8 +599,8 @@ fn place_notices_in(theme: &mut Theme, at: NoticesAt, RowsOver(rows): RowsOver) 
     };
     // Both, as one notice can ask for a place of its own. Clear of Glint's title bar, which is taller than the kit's,
     // and of the status bar, which says how a copy or a search went.
-    settings.margins.top = px(64.) + rows;
-    settings.margins.bottom = px(72.);
+    settings.margins.top = px(64.) + place.rows_over;
+    settings.margins.bottom = px(72.).max(place.above + px(8.));
 }
 
 /// Stores the settings the theme reads, and returns whether they changed. [`apply`] shows them.
@@ -1254,9 +1267,9 @@ fn dress(cx: &mut App) {
     // gpui-component loads its registered theme for the mode, and only then are colors edited (its docs:
     // "edit colors in a second update after switching mode").
     Theme::change(mode_of(&colors.dress.sheet), None, cx);
-    let (notices_at, rows) = notices(cx);
+    let notices = notice_place(cx);
     wear(cx, &colors, |theme| {
-        place_notices_in(theme, notices_at, rows);
+        place_notices(theme, notices);
         furnish(theme, &text, &code, font_size);
     });
 }

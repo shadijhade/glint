@@ -914,6 +914,19 @@ impl CopyQueue {
     }
 }
 
+/// Keeps the notices, which come up in the same corner, above the panel that this is laid over.
+fn notices_above() -> impl IntoElement {
+    canvas(
+        |panel, window, cx| {
+            let height = window.viewport_size().height - panel.top();
+            cx.defer(move |cx| theme::set_notices_above(cx, height));
+        },
+        |_, (), _, _| {},
+    )
+    .absolute()
+    .size_full()
+}
+
 /// The row over the bottom end corner of the window, above the status bar (`fixed end-4 bottom-10`).
 fn frame() -> Div {
     row_start()
@@ -929,7 +942,11 @@ fn frame() -> Div {
 impl Render for CopyQueue {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _span = crate::perf::span("copy queue");
-        self.mind_leaving(self.open && !self.jobs.is_empty(), window, cx);
+        let shown = self.open && !self.jobs.is_empty();
+        self.mind_leaving(shown, window, cx);
+        if !shown {
+            cx.defer(|cx| theme::set_notices_above(cx, px(0.)));
+        }
         if self.jobs.is_empty() {
             return div().into_any_element();
         }
@@ -985,6 +1002,7 @@ impl Render for CopyQueue {
                     .text_size(theme::size::SM)
                     .text_start()
                     .floats(cx)
+                    .child(notices_above())
                     .child(header)
                     .child(jobs),
             )

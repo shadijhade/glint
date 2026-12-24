@@ -264,6 +264,8 @@ impl Render for Workspace {
             window.set_rem_size(rem);
         }
         if let Some(gallery) = self.gallery_over(cx) {
+            // Nor is the copy queue's panel there, which they stand above.
+            cx.defer(|cx| theme::set_notices_above(cx, px(0.)));
             return gallery;
         }
         let t = theme::tokens(cx).clone();
