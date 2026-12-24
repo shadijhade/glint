@@ -198,7 +198,7 @@ fn a_text_scrolls_no_further_than_its_last_line(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn long_lines_wrap_when_asked_and_the_button_says_so(cx: &mut TestAppContext) {
+fn long_lines_wrap_when_asked_and_in_the_next_file_too(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
     let (view, mut visual) = preview(cx, "C:\\t\\a.txt", read_of("a line\n"));
@@ -209,6 +209,12 @@ fn long_lines_wrap_when_asked_and_the_button_says_so(cx: &mut TestAppContext) {
     click(&mut visual, "text-wrap");
     assert!(view.read_with(&visual, |v, _| v.wrapping()));
     assert_eq!(on(&mut visual), Some(true));
+    let (next, mut visual) = preview(cx, "C:\\t\\b.txt", read_of("a line\n"));
+    assert!(next.read_with(&visual, |v, _| v.wrapping()));
+    assert_eq!(on(&mut visual), Some(true));
+    click(&mut visual, "text-wrap");
+    let (_next, mut visual) = preview(cx, "C:\\t\\c.txt", read_of("a line\n"));
+    assert_eq!(on(&mut visual), Some(false));
 }
 
 #[gpui_kit::test]

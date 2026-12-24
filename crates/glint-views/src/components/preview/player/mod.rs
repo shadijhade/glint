@@ -165,6 +165,18 @@ struct Volume {
     muted: bool,
 }
 
+impl Default for Volume {
+    fn default() -> Self {
+        Self {
+            level: 1.,
+            muted: false,
+        }
+    }
+}
+
+/// How the last song or video was left: the next one starts as loud.
+impl Global for Volume {}
+
 /// A video or a recording, playing.
 pub struct PlayerView {
     entry: FileEntry,
@@ -234,10 +246,7 @@ impl PlayerView {
             position: 0.,
             playback: Playback::Paused,
             waiting: false,
-            volume: Volume {
-                level: 1.,
-                muted: false,
-            },
+            volume: cx.try_global().copied().unwrap_or_default(),
             rate: 1.,
             frame: None,
             cover: Beside::None,
@@ -434,6 +443,12 @@ impl PlayerView {
         let Opened { engine, events } = (self.sources.open)(path, self.kind);
         self.engine = Some(engine);
         self.phase = Phase::Playing;
+        if self.volume.level < 1. {
+            self.send(Command::Volume(self.volume.level));
+        }
+        if self.volume.muted {
+            self.send(Command::Muted(true));
+        }
         self.play_at_once();
         self.events.hold(cx.spawn_in(window, async move |this, cx| {
             while let Ok(first) = events.recv().await {
@@ -465,10 +480,6 @@ impl PlayerView {
         self.playback = Playback::Paused;
         self.waiting = false;
         self.asked = (0, 0);
-        self.volume = Volume {
-            level: 1.,
-            muted: false,
-        };
         self.rate = 1.;
     }
 
@@ -644,6 +655,7 @@ impl PlayerView {
             self.volume.muted = false;
             self.send(Command::Muted(false));
         }
+        cx.set_global(self.volume);
         cx.notify();
     }
 
@@ -651,6 +663,7 @@ impl PlayerView {
     pub fn toggle_mute(&mut self, cx: &mut Context<Self>) {
         self.volume.muted = !self.volume.muted;
         self.send(Command::Muted(self.volume.muted));
+        cx.set_global(self.volume);
         cx.notify();
     }
 

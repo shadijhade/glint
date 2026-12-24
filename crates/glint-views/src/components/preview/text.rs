@@ -41,6 +41,12 @@ fn grammar(language: Option<&Language>) -> &'static str {
     language.map_or("text", |language| language.grammar)
 }
 
+/// Whether long lines wrapped in the last text that was asked: the next one is shown the same way.
+#[derive(Clone, Copy, Default)]
+struct Wraps(bool);
+
+impl Global for Wraps {}
+
 /// Text and code, highlighted with the kit's Editor (read-only).
 pub struct TextPreview {
     /// The file as its listing has it, whose attributes say whether it can be rewritten where it is.
@@ -79,10 +85,11 @@ impl TextPreview {
         let spot = cx.observe_global_in::<super::Spot>(window, Self::show_spot);
         let numbers = state::settings(cx).text_search.show_line_numbers;
         let language = Language::of(entry);
+        let Wraps(wrap) = cx.try_global().copied().unwrap_or_default();
         let editor = cx.new(|cx| {
             EditorState::new(window, cx)
                 .line_number(numbers)
-                .soft_wrap(false)
+                .soft_wrap(wrap)
                 .searchable(false)
                 .folding(false)
                 // Room under the last line is for typing the next one.
@@ -103,7 +110,7 @@ impl TextPreview {
             language,
             editor,
             room: Room::new(cx),
-            wrap: false,
+            wrap,
             search: None,
             marks,
             mark,
@@ -127,16 +134,17 @@ impl TextPreview {
         self
     }
 
-    /// Whether long lines wrap (off at first).
+    /// Whether long lines wrap.
     #[cfg(test)]
     #[must_use]
     pub fn wrapping(&self) -> bool {
         self.wrap
     }
 
-    /// Wraps long lines or scrolls them sideways.
+    /// Wraps long lines or scrolls them sideways, here and in the next text.
     pub fn set_wrap(&mut self, wrap: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.wrap = wrap;
+        cx.set_global(Wraps(wrap));
         self.editor
             .update(cx, |editor, cx| editor.set_soft_wrap(wrap, window, cx));
         cx.notify();

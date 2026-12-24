@@ -368,6 +368,23 @@ fn volume_mute_and_speed_have_their_controls(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_next_song_is_as_loud_as_the_last_was_left(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut first = open(cx, "a.mp3", Kind::Audio);
+    first.click_across("player-volume", 0.5);
+    let left = first.last_volume().expect("it was changed");
+    assert!(left < 1.);
+    let next = open(cx, "b.mp3", Kind::Audio);
+    assert_eq!(next.last_volume(), Some(left));
+    assert!(!next.opening.was_sent(&Command::Muted(true)));
+    first.click("player-mute");
+    let mut muted = open(cx, "c.mp3", Kind::Audio);
+    assert!(muted.opening.was_sent(&Command::Muted(true)));
+    assert!(muted.has("Unmute"));
+}
+
+#[gpui_kit::test]
 fn a_video_that_ended_plays_again_from_the_start(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
