@@ -1,6 +1,7 @@
-//! The small previews that are a card in the middle of the pane: a folder's counts, an archive's summary, a file that
-//! can't be read, a file that is only online, a folder Windows keeps closed.
+//! The small previews that are a card in the middle of the pane: a folder's counts, with what is in it where there is
+//! room, an archive's summary, a file that can't be read, a file that is only online, a folder Windows keeps closed.
 
+use super::inside::Inside;
 use super::previewer::Previewer;
 use super::sources::{ArchiveFacts, Counts, sources};
 use super::states::{Middle, Waiting, icon_and_text, middle};
@@ -16,6 +17,7 @@ use glint_model::entries::{FileEntry, attr};
 use glint_model::file_types::kind_of;
 use glint_model::format::format_size;
 use glint_model::location::Location;
+use glint_model::store::ViewMode;
 use gpui_kit::{Subscription, Task, canvas};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -127,6 +129,8 @@ pub fn items(n: usize) -> String {
 /// How wide the picture of a folder is on its card, and how wide where the card would be cut otherwise.
 const FOLDER: Rems = rems(9.);
 const SMALL_FOLDER: Rems = rems(5.);
+/// From how high a room on a folder's card has a list of what is in it.
+const WITH_LIST: Rems = rems(18.);
 /// How wide the page of an archive is, whose sign is to be about as big as the folder.
 const PAGE: Rems = rems(6.);
 
@@ -191,23 +195,39 @@ pub struct FolderCard {
     fit: Fit,
     counts: Option<Result<Counts, Trouble>>,
     counting: Keep<Task<()>>,
-    /// Folder sizes arriving (the explorer measures them) redraw the card.
+    /// The list of what is in it, from the same read ahead that opens the folder. None for a folder that can't be opened
+    /// from here, and in the Columns view, which lists it beside the card.
+    inside: Option<Entity<Inside>>,
+    /// Folder sizes arriving (the explorer measures them) redraw the card, and what was read ahead is listed.
     _sizes: Option<Subscription>,
 }
 
 impl FolderCard {
     pub fn new(entry: FileEntry, cx: &mut Context<Self>) -> Self {
-        let sizes = explorer::try_explorer(cx).map(|explorer| {
-            cx.subscribe(&explorer, |_, _, event: &ExplorerEvent, cx| {
+        let explorer = explorer::try_explorer(cx);
+        let sizes = explorer.as_ref().map(|explorer| {
+            cx.subscribe(explorer, |this: &mut Self, _, event: &ExplorerEvent, cx| {
                 if matches!(
                     event,
-                    ExplorerEvent::SizesChanged { .. }
+                    ExplorerEvent::PrefetchReady
+                        | ExplorerEvent::SizesChanged { .. }
                         | ExplorerEvent::TabChanged(_)
                         | ExplorerEvent::ListingChanged { .. }
                 ) {
+                    this.look_inside(cx);
                     cx.notify();
                 }
             })
+        });
+        let on_disk =
+            matches!(Location::from_path(&entry.path), Location::Disk(_)) && entry.attrs & attr::RECYCLED == 0;
+        let inside = explorer.filter(|explorer| {
+            let tab = explorer.read(cx).active_tab();
+            on_disk && tab.is_none_or(|tab| tab.view != ViewMode::Columns)
+        });
+        let inside = inside.map(|explorer| {
+            explorer.update(cx, |explorer, cx| explorer.prefetch_folder(&entry.path, cx));
+            cx.new(|cx| Inside::new(entry.path.clone(), cx))
         });
         let mut card = FolderCard {
             picture: cx.new(|cx| FolderPicture::new(entry.clone(), FOLDER, cx)),
@@ -215,10 +235,38 @@ impl FolderCard {
             entry,
             counts: None,
             counting: Keep::default(),
+            inside,
             _sizes: sizes,
         };
         card.count(cx);
+        card.look_inside(cx);
         card
+    }
+
+    /// Lists what the folder held when it was last read ahead. One that couldn't be read has no list.
+    fn look_inside(&mut self, cx: &mut Context<Self>) {
+        let (Some(inside), Some(explorer)) = (self.inside.clone(), explorer::try_explorer(cx)) else {
+            return;
+        };
+        let (place, explorer) = (Location::from_path(&self.entry.path), explorer.read(cx));
+        let peeks = explorer.peeks();
+        let read = peeks.into_iter().find(|(folder, _)| folder.same(&place));
+        if let Some(items) = read.map(|(_, listed)| listed.entries.clone()) {
+            inside.update(cx, |inside, cx| inside.list(&items, cx));
+        } else if !explorer.is_peeking(&place) && !inside.read(cx).is_read() {
+            self.inside = None;
+        }
+    }
+
+    /// The list of what is in the folder.
+    #[cfg(test)]
+    pub(super) fn list(&self) -> Option<Entity<Inside>> {
+        self.inside.clone()
+    }
+
+    /// Whether the list has nothing more to wait for: it is there, or there won't be one.
+    fn is_listed(&self, cx: &App) -> bool {
+        self.inside.as_ref().is_none_or(|inside| inside.read(cx).is_read())
     }
 
     /// Counts what is directly inside the folder.
@@ -256,26 +304,99 @@ impl FolderCard {
 }
 
 impl Previewer for FolderCard {
-    fn is_ready(&self, _: &App) -> bool {
-        self.counts.is_some()
+    fn is_ready(&self, cx: &App) -> bool {
+        self.counts.is_some() && self.is_listed(cx)
+    }
+
+    fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
+        let inside = self.inside.as_ref();
+        inside.is_some_and(|inside| inside.update(cx, |inside, cx| inside.page(page, cx)))
     }
 }
 
 impl Render for FolderCard {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Built for the room it gets in this frame.
+        let card = cx.entity();
+        fitted(move |room, window, cx| {
+            let with_list = room.size.height >= WITH_LIST.to_pixels(window.rem_size());
+            card.update(cx, |card, cx| card.drawn(with_list, cx))
+        })
+        .size_full()
+    }
+}
+
+impl FolderCard {
+    /// The card: in the middle, or, where there is room `with_list` and something to list, at the top of that.
+    fn drawn(&mut self, with_list: bool, cx: &mut Context<Self>) -> AnyElement {
+        let id = cx.entity_id();
+        // Until it is known that there is nothing to list, the card is where it is with a list: most folders hold
+        // something, and there nothing moves when the names are in.
+        let empty = match &self.counts {
+            None => false,
+            Some(Ok(counts)) => counts.folders + counts.files == 0,
+            Some(Err(_)) => true,
+        };
+        let inside = self
+            .inside
+            .clone()
+            .filter(|inside| with_list && !empty && !inside.read(cx).is_empty());
+        let small = inside.is_some() || self.fit.is_low();
+        let across = if small { SMALL_FOLDER } else { FOLDER };
+        self.picture.update(cx, |picture, _| picture.resize(across));
+        let Some(inside) = inside else {
+            let card = middle("preview-folder", Role::Group, self.entry.name.clone(), cx)
+                .child(self.fit.card(id))
+                .child(self.picture.clone())
+                .children(self.said(cx));
+            let card = div().relative().size_full().child(self.fit.room(id)).child(card);
+            return card.into_any_element();
+        };
+        let t = theme::tokens(cx).clone();
+        let head = row_start()
+            .flex_none()
+            .gap(space(4.))
+            .p(space(4.))
+            .text_size(theme::size::SM)
+            .text_color(t.muted_foreground)
+            .child(self.picture.clone())
+            .child(
+                col()
+                    .flex_1()
+                    .min_w_0()
+                    .items_start()
+                    .gap(space(2.))
+                    .children(self.said(cx)),
+            );
+        col()
+            .id("preview-folder")
+            .role(Role::Group)
+            .aria_label(self.entry.name.clone())
+            .test_support()
+            .size_full()
+            .child(head)
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .border_t_1()
+                    .border_color(t.border)
+                    .child(inside),
+            )
+            .into_any_element()
+    }
+
+    /// What the card says of the folder: its counts, or why there are none, and its size, or the button that measures it.
+    fn said(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let t = theme::tokens(cx).clone();
         // A folder in the Recycle Bin comes with its size, as Windows noted it.
         let (size, can_calculate, sizing) = self.size(cx);
-        let across = if self.fit.is_low() { SMALL_FOLDER } else { FOLDER };
-        self.picture.update(cx, |picture, _| picture.resize(across));
-        let id = cx.entity_id();
-        let mut card = middle("preview-folder", Role::Group, self.entry.name.clone(), cx)
-            .child(self.fit.card(id))
-            .child(self.picture.clone());
+        let mut said = Vec::new();
         match &self.counts {
             None => {}
             Some(Err(trouble)) => {
-                card = card.child(Told::new(trouble).or_again(cx.listener(|this, _, _, cx| this.count(cx))));
+                let again = cx.listener(|this: &mut Self, _: &ClickEvent, _: &mut Window, cx| this.count(cx));
+                said.push(Told::new(trouble).or_again(again).into_any_element());
             }
             Some(Ok(counts)) => {
                 let what = if counts.folders + counts.files == 0 {
@@ -290,37 +411,33 @@ impl Render for FolderCard {
                     }
                     crate::i18n::list(&parts)
                 };
-                card = card.child(
-                    col()
-                        .gap(space(0.5))
-                        .child(
-                            div()
-                                .text_color(t.foreground)
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(line("preview-folder-counts", what)),
-                        )
-                        .when(counts.files > 0, |c| {
-                            c.child(div().text_size(theme::size::XS).child(line(
-                                "preview-folder-bytes",
-                                t!("{size} in files directly inside", size = format_size(counts.bytes)),
-                            )))
-                        }),
-                );
+                let counted = col()
+                    .gap(space(0.5))
+                    .child(
+                        div()
+                            .text_color(t.foreground)
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(line("preview-folder-counts", what)),
+                    )
+                    .when(counts.files > 0, |c| {
+                        c.child(div().text_size(theme::size::XS).child(line(
+                            "preview-folder-bytes",
+                            t!("{size} in files directly inside", size = format_size(counts.bytes)),
+                        )))
+                    });
+                said.push(counted.into_any_element());
             }
         }
         if let Some(size) = size {
-            card = card.child(
-                div()
-                    .text_color(t.foreground)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(line(
-                        "preview-folder-total",
-                        t!("{size} in total", size = format_size(size)),
-                    )),
-            );
+            let total = line("preview-folder-total", t!("{size} in total", size = format_size(size)));
+            let total = div()
+                .text_color(t.foreground)
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(total);
+            said.push(total.into_any_element());
         } else if can_calculate {
             // Sized by the index or pdu, for every folder here at once; while it runs the button waits.
-            card = card.child(
+            said.push(
                 Button::new("preview-folder-sizes")
                     .outline()
                     .small()
@@ -336,10 +453,11 @@ impl Render for FolderCard {
                     .disabled(sizing)
                     .on_click(|_, _, cx| {
                         explorer::explorer(cx).update(cx, Explorer::calc_sizes);
-                    }),
+                    })
+                    .into_any_element(),
             );
         }
-        div().relative().size_full().child(self.fit.room(id)).child(card)
+        said
     }
 }
 

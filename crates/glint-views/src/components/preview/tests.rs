@@ -8,6 +8,7 @@ mod cards;
 mod find;
 mod frame;
 mod host;
+mod inside;
 mod menu;
 mod pane;
 mod picture;

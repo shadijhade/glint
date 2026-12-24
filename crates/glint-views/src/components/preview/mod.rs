@@ -16,6 +16,7 @@ pub mod find;
 mod foot;
 pub mod frame;
 mod handover;
+mod inside;
 pub mod look;
 pub mod marks;
 pub mod more;

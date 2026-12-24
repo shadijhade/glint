@@ -115,10 +115,9 @@ impl Explorer {
                     this.prefetched.remove(&key);
                     return;
                 }
-                // Its row can say what is in it now: said to who draws rows, tiles and cards, not to everyone.
-                if listed.is_some() {
-                    cx.emit(ExplorerEvent::PrefetchReady);
-                }
+                // Its row can say what is in it now, or no longer: said to who draws rows, tiles and cards, not to
+                // everyone.
+                cx.emit(ExplorerEvent::PrefetchReady);
             })
             .ok();
         })
@@ -142,6 +141,13 @@ impl Explorer {
                 listed.map(|listed| (&entry.path, listed))
             })
             .collect()
+    }
+
+    /// Whether `folder` is being read ahead right now.
+    #[must_use]
+    pub fn is_peeking(&self, folder: &Location) -> bool {
+        let known = self.prefetched.get(&folder.lower_key());
+        known.is_some_and(|known| matches!(known.state, PrefetchState::Pending(_)))
     }
 
     /// A number that is the same for as long as [`Explorer::peeks`] says the same: a view that drew from the peeks
