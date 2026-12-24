@@ -1048,7 +1048,7 @@ fn with_tab(inputs: Inputs, e: &Explorer, tab: &crate::explorer::Tab, cx: &App) 
             ..inputs.history
         },
         selection: Selection {
-            chosen: !tab.selection.is_empty(),
+            chosen: !chosen.is_empty(),
             focused: tab.selection.focus().is_some(),
             groups: tab.rows.is_grouped(),
             can_reselect: can_reselect(tab, cx),
@@ -1058,7 +1058,7 @@ fn with_tab(inputs: Inputs, e: &Explorer, tab: &crate::explorer::Tab, cx: &App) 
             _ => None,
         },
         chosen_entries: chosen.into_iter().cloned().collect(),
-        selected: tab.selection.iter().map(std::path::Path::to_path_buf).collect(),
+        selected: tab.selected_paths(),
         shown: Shown {
             rows: tab.rows.clone(),
             marks: tab.row_marks().cloned(),

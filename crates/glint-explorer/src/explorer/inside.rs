@@ -344,6 +344,7 @@ impl Explorer {
                     find.inside.took = Some(took);
                 }
             });
+            self.keep_what_was_found(job.tab, cx);
             cx.emit(ExplorerEvent::TabChanged(job.tab));
             cx.notify();
         }
@@ -583,10 +584,11 @@ impl Explorer {
             }
         }
         self.update_tab(tab, |t| t.find = Some(run));
+        self.rebuild_rows(tab, cx);
         if ends {
             self.searching.inside = None;
+            self.keep_what_was_found(tab, cx);
         }
-        self.rebuild_rows(tab, cx);
         cx.emit(ExplorerEvent::TabChanged(tab));
         cx.notify();
     }
@@ -606,6 +608,7 @@ impl Explorer {
                 }
             }
         });
+        self.keep_what_was_found(job.tab, cx);
         cx.emit(ExplorerEvent::TabChanged(job.tab));
         cx.notify();
     }

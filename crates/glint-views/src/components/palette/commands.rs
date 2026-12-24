@@ -466,7 +466,7 @@ pub struct Inputs {
     pub comes_apart: Option<FileEntry>,
     /// The rows of the tab, which words can select.
     pub shown: Shown,
-    /// The selected paths, in the order they were selected.
+    /// The paths of the selected rows, in their order.
     pub selected: Vec<PathBuf>,
     /// The item the keyboard is on, as text.
     pub focus_path: Option<String>,

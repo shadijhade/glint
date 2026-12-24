@@ -1735,6 +1735,27 @@ fn copying_to_the_other_pane_copies_the_selection_and_shows_it_there(cx: &mut Te
 }
 
 #[gpui_kit::test]
+fn a_selected_item_that_the_filter_hides_is_neither_moved_nor_renamed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    two_panes(&h, cx);
+    let [one, two] = ["C:\\a\\one.txt", "C:\\a\\two.txt"].map(Path::new);
+    h.run(cx, |e, cx| {
+        e.select_only(Some(one), cx);
+        e.toggle_selected(two, cx);
+        e.set_filter("one", None, cx);
+    });
+    h.run(cx, |e, cx| e.begin_rename(None, cx));
+    assert_eq!(h.renaming(cx).as_deref(), Some(one));
+    h.run(cx, |e, cx| {
+        e.cancel_rename(cx);
+        e.toggle_selected(two, cx);
+    });
+    h.task(cx, |e, cx| e.copy_to_other_pane(JobKind::Move, None, cx));
+    assert!(h.disk.exists("C:\\b\\one.txt") && h.disk.exists("C:\\a\\two.txt"));
+}
+
+#[gpui_kit::test]
 fn a_copy_that_ends_leaves_the_other_pane_in_the_folder_it_went_on_to(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);

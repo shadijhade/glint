@@ -444,12 +444,7 @@ impl Explorer {
         cx: &mut Context<Self>,
     ) -> Task<()> {
         let tab_id = self.active_tab_id();
-        let paths = paths.unwrap_or_else(|| {
-            self.tabs
-                .get(&tab_id)
-                .map(|t| t.selection.iter().map(Path::to_path_buf).collect())
-                .unwrap_or_default()
-        });
+        let paths = paths.unwrap_or_else(|| self.selected_paths());
         let Some((target_tab, target)) = self.other_pane_folder() else {
             let other = self.other_pane(self.active_pane).and_then(|other| self.pane_tab(other));
             let why = match other {

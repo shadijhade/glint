@@ -2,6 +2,7 @@
 //!
 //! Nothing here touches GPUI or the disk, so it is all easy to test.
 
+use super::find_types::{FindEngine, Wider};
 use glint_core::index::Elsewhere;
 use glint_model::entries::{FileEntry, InArchive};
 use glint_model::location::{Location, Place};
@@ -273,9 +274,11 @@ pub struct FindRun {
     /// It is a search with nothing to match, so it streams, sorts, groups and renames as results do.
     pub flat: bool,
     /// Who answers; None until known.
-    pub engine: Option<super::find_types::FindEngine>,
+    pub engine: Option<FindEngine>,
     /// Folder searched (with its subfolders); This PC searches every drive.
     pub scope: Location,
+    /// How much more widely than Settings say it was asked to search.
+    pub wider: Wider,
     /// The matches found so far, in the order they arrived.
     pub entries: Arc<[FileEntry]>,
     /// Matches that were deleted or moved away since, for Undo to bring back (`gone.rs`).
@@ -295,6 +298,16 @@ pub struct FindRun {
     pub skipped: Vec<NotSearched>,
     /// What the same words found inside files (`inside.rs`): their files are among `entries` too.
     pub inside: Inside,
+}
+
+impl FindRun {
+    /// What the same search is asked with again: where it ran, and as widely.
+    pub(super) fn again(&self) -> Wider {
+        Wider {
+            scope: Some(self.scope.clone()),
+            ..self.wider.clone()
+        }
+    }
 }
 
 /// What a search by name didn't look in ([`FindRun::skipped`]).

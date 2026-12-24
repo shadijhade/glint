@@ -790,7 +790,22 @@ fn settings_decide_the_options_and_a_wider_search_overrides_them_once(cx: &mut T
         .skipping_nothing();
     let task = r.run(cx, |e, cx| e.run_find("report", &wider, cx));
     cx.foreground_executor().block_test(task);
-    let call = r.disk.finds().pop().expect("a search was started");
+    // F5 asks for the same, and what is selected stays so. Other words are another search.
+    let report = Path::new("C:\\a\\report.pdf");
+    r.run(cx, |e, cx| e.select_only(Some(report), cx));
+    for (query, selected) in [("report", vec!["report.pdf"]), ("report2", vec![])] {
+        let task = r.run(cx, |e, cx| match query {
+            "report" => e.rerun_find(cx),
+            other => e.run_find(other, &wider, cx),
+        });
+        cx.foreground_executor().block_test(task);
+        assert_eq!(r.selected(cx), selected, "{query}");
+    }
+    let task = r.run(cx, |e, cx| e.run_find("report", &wider, cx));
+    cx.foreground_executor().block_test(task);
+    let mut calls = r.disk.finds();
+    let call = calls.pop().expect("a search was started");
+    assert!(calls.iter().rev().take(3).all(|other| other.options == call.options));
     assert_eq!(call.options.max_results, None);
     assert!(!call.options.respect_ignore && call.options.exclude.is_empty());
     assert_eq!(r.run_of(cx).expect("a search").skipped, []);
@@ -799,6 +814,38 @@ fn settings_decide_the_options_and_a_wider_search_overrides_them_once(cx: &mut T
         3,
         "hidden ones too, now that hidden items show"
     );
+}
+
+/// A command would reach it unseen.
+#[gpui_kit::test]
+fn what_isnt_found_again_is_no_longer_selected(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    reports(&r.disk);
+    r.go(cx, "C:\\");
+    r.find(cx, "report");
+    let [first, second] = ["C:\\a\\report.pdf", "C:\\b\\report2.pdf"].map(Path::new);
+    let again = |cx: &mut TestAppContext| {
+        let task = r.run(cx, Explorer::rerun_find);
+        cx.foreground_executor().block_test(task);
+    };
+    r.run(cx, |e, cx| {
+        e.select_only(Some(first), cx);
+        e.toggle_selected(second, cx);
+    });
+    again(cx);
+    assert_eq!(r.selected(cx), ["report.pdf", "report2.pdf"]);
+    r.disk.folder("C:\\b", vec![file("C:\\b", "other.txt", 50, 5)]);
+    again(cx);
+    let selection = r.read(cx, |e| e.active_tab().expect("a tab").selection.clone());
+    assert_eq!(selection.iter().collect::<Vec<_>>(), [first]);
+    assert_eq!(selection.focus(), Some(first));
+    // The keyboard's place alone, too.
+    r.run(cx, |e, cx| e.toggle_selected(first, cx));
+    r.disk.folder("C:\\a", Vec::new());
+    again(cx);
+    let focus = r.read(cx, |e| e.active_tab()?.selection.focus().map(Path::to_path_buf));
+    assert_eq!(focus, None);
 }
 
 #[gpui_kit::test]

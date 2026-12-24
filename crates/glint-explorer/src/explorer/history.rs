@@ -22,6 +22,7 @@
 //! Results brought back that are gone from the disk meanwhile are taken out (a look in the background once they
 //! show). A folder that is gone is skipped: Back says so and goes on to the place before it.
 
+use super::find_types::Wider;
 use super::model::Explorer;
 use super::nav::{Landed, failure_notice, same_item};
 use super::tab::{PathSet, ScrollMemo, Selection, Step, Tab};
@@ -80,6 +81,8 @@ pub struct SearchVisit {
     pub query: String,
     /// The folder searched, with its subfolders (This PC searches every drive).
     pub scope: Location,
+    /// How much more widely than Settings say it was asked to search.
+    pub(super) wider: Wider,
     /// The grouping chosen for the results, if one was ([`Tab::results_group`]).
     pub(super) group: Option<GroupBy>,
     /// The results as they were left, brought back at once; `None` once the search is too far back to keep them
@@ -168,6 +171,7 @@ impl Tab {
             search: self.find.as_ref().map(|find| SearchVisit {
                 query: find.query.clone(),
                 scope: find.scope.clone(),
+                wider: find.wider.clone(),
                 group: self.results_group,
                 run: Some(find.clone()),
             }),
@@ -528,13 +532,17 @@ impl Explorer {
     }
 
     /// The results a visit brings back (settled: nothing streams them now), and the search to run again instead
-    /// (its words and the folder searched) when they weren't kept or were still coming in when it was left.
-    pub(super) fn restored_run(visit: &Visit) -> (Option<FindRun>, Option<(String, Location)>) {
+    /// (its words, and what it was asked with) when they weren't kept or were still coming in when it was left.
+    pub(super) fn restored_run(visit: &Visit) -> (Option<FindRun>, Option<(String, Wider)>) {
         let Some(search) = &visit.search else {
             return (None, None);
         };
         let incomplete = search.run.as_ref().is_none_or(|run| run.running || run.inside.running);
-        let rerun = incomplete.then(|| (search.query.clone(), search.scope.clone()));
+        let asked = || Wider {
+            scope: Some(search.scope.clone()),
+            ..search.wider.clone()
+        };
+        let rerun = incomplete.then(|| (search.query.clone(), asked()));
         (search.run.clone().map(settled), rerun)
     }
 
@@ -543,12 +551,12 @@ impl Explorer {
     pub(super) fn after_restore(
         &mut self,
         id: TabId,
-        rerun: Option<(String, Location)>,
+        rerun: Option<(String, Wider)>,
         check: bool,
         cx: &mut Context<Self>,
     ) {
-        if let Some((query, scope)) = rerun {
-            self.run_find_again(id, &query, scope, cx).detach();
+        if let Some((query, wider)) = rerun {
+            self.run_find_again(id, &query, &wider, cx).detach();
         } else if check {
             self.drop_vanished_results(id, cx);
         }
@@ -609,6 +617,7 @@ mod tests {
             search: Some(SearchVisit {
                 query: query.to_string(),
                 scope: Location::parse(path),
+                wider: Wider::default().without_limit(),
                 group: None,
                 run: Some(FindRun {
                     query: query.to_string(),
@@ -764,13 +773,11 @@ mod tests {
         }
         let (run, rerun) = Explorer::restored_run(&visit);
         assert!(run.is_some_and(|run| !run.running), "shown meanwhile, not running");
-        assert_eq!(rerun, Some(("x".to_string(), Location::parse("C:\\a"))));
+        let asked = Wider::in_scope(Location::parse("C:\\a")).without_limit();
+        assert_eq!(rerun.as_ref(), Some(&("x".to_string(), asked)));
         if let Some(search) = visit.search.as_mut() {
             search.run = None;
         }
-        assert_eq!(
-            Explorer::restored_run(&visit).1,
-            Some(("x".to_string(), Location::parse("C:\\a")))
-        );
+        assert_eq!(Explorer::restored_run(&visit).1, rerun);
     }
 }

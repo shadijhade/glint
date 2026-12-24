@@ -36,6 +36,7 @@ use super::errors::FindError;
 use super::find_types::{
     FLAT_QUERY, FindEngine, FindNotice, FindOptions, Found, InsideFiles, Matching, SearchIndex, Wider,
 };
+use super::history::restored_selection;
 use super::in_comments::Flagged;
 use super::model::{Explorer, Prefs};
 use super::tab::Selection;
@@ -46,6 +47,7 @@ use glint_model::location::Location;
 use glint_model::store::SavedSearch;
 use gpui_kit::{App, AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -332,22 +334,17 @@ impl Explorer {
         self.run_find_with(tab, query, wider, true, cx)
     }
 
-    /// A search brought back from Back or Forward runs again where it ran (its results weren't kept, or weren't all
-    /// in when it was left). The history already has it where it belongs.
+    /// A search brought back from Back or Forward runs again as `wider` says it ran (its results weren't kept, or weren't
+    /// all in when it was left). The history already has it where it belongs.
     #[must_use = "dropping the task stops waiting for the search, not the search; `.detach()` it to let it run"]
     pub(super) fn run_find_again(
         &mut self,
         tab: TabId,
         query: &str,
-        scope: Location,
+        wider: &Wider,
         cx: &mut Context<Self>,
     ) -> Task<()> {
-        // Only a flat view has no words.
-        let wider = Wider {
-            flat: query.is_empty(),
-            ..Wider::in_scope(scope)
-        };
-        self.run_find_with(tab, query, &wider, false, cx)
+        self.run_find_with(tab, query, wider, false, cx)
     }
 
     /// Runs a search in `tab`. With `history`, a search begun where the tab showed its folder is a place of its own
@@ -397,6 +394,8 @@ impl Explorer {
         // The same folder searched again keeps showing the last results until the first new ones come.
         let before = t.find.as_ref().filter(|f| f.scope == scope);
         let entries = before.map_or_else(no_entries, |f| f.entries.clone());
+        // The same search again also keeps what is selected.
+        let again = before.is_some_and(|f| f.query == query && f.flat == flat);
         let engine = t.find.as_ref().and_then(|f| f.engine);
         let kept = !entries.is_empty();
         // The folder, as it was before the search: Back from the results goes there.
@@ -416,6 +415,7 @@ impl Explorer {
                 flat,
                 engine,
                 scope,
+                wider: wider.clone(),
                 entries,
                 lost: no_entries(),
                 kept,
@@ -426,7 +426,9 @@ impl Explorer {
                 skipped,
                 inside,
             });
-            t.selection = Selection::default();
+            if !again {
+                t.selection = Selection::default();
+            }
             t.renaming = None;
         });
         if self.resolve_view(tab, cx) {
@@ -479,17 +481,14 @@ impl Explorer {
         cx.spawn(async move |_, _| while wait.recv().await.is_ok() {})
     }
 
-    /// F5 with results showing: the same search again, where it was run. Nothing if the active tab shows no search.
+    /// F5 with results showing: the same search again, where it was run and as widely. Nothing if the active tab shows no
+    /// search.
     #[must_use = "dropping the task stops waiting for the search, not the search; `.detach()` it to let it run"]
     pub fn rerun_find(&mut self, cx: &mut Context<Self>) -> Task<()> {
         let Some(find) = self.active_tab().and_then(|t| t.find.as_ref()) else {
             return Task::ready(());
         };
-        let (query, scope) = (find.query.clone(), find.scope.clone());
-        let wider = Wider {
-            flat: find.flat,
-            ..Wider::in_scope(scope)
-        };
+        let (query, wider) = (find.query.clone(), find.again());
         self.run_find(&query, &wider, cx)
     }
 
@@ -583,6 +582,7 @@ impl Explorer {
             }
         });
         self.rebuild_rows(tab, cx);
+        self.keep_what_was_found(tab, cx);
         cx.emit(ExplorerEvent::TabChanged(tab));
         cx.notify();
     }
@@ -736,6 +736,9 @@ impl Explorer {
             self.inside_left(tab);
         }
         self.rebuild_rows(tab, cx);
+        if ended {
+            self.keep_what_was_found(tab, cx);
+        }
         // Not `tab_changed`: nothing the session keeps changed, and this runs for every batch.
         cx.emit(ExplorerEvent::TabChanged(tab));
         cx.notify();
@@ -743,6 +746,28 @@ impl Explorer {
             self.offer_instant_search(cx);
         }
         ended
+    }
+
+    /// The search in `tab` has ended: what stayed selected from the same one before and wasn't found again isn't selected
+    /// any more. A command would reach it unseen.
+    pub(super) fn keep_what_was_found(&mut self, tab: TabId, cx: &mut Context<Self>) {
+        let Some(t) = self.tabs.get(&tab) else { return };
+        let Some(find) = t.find.as_ref().filter(|find| !find.running && !find.inside.running) else {
+            return;
+        };
+        let was = &t.selection;
+        let found = |path: &&Path| find.entries.iter().any(|entry| entry.path == **path);
+        let now = if was.is_empty() {
+            // The keyboard can be on an item that isn't selected.
+            Selection {
+                focus: was.focus().filter(found).map(Path::to_path_buf),
+                anchor: was.anchor().filter(found).map(Path::to_path_buf),
+                ..Selection::default()
+            }
+        } else {
+            restored_selection(was, &find.entries)
+        };
+        self.replace_selection(tab, now, cx);
     }
 
     /// After a slow search without the index: what it would have been with it, once. Raised only when instant search

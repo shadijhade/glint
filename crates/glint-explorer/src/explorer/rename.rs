@@ -138,14 +138,11 @@ impl Explorer {
             Self::recycled_notice(cx);
             return;
         }
+        // The items chosen are those of the selection that the list shows.
+        let shown = |path: &&Path| tab.rows.position_of(path).is_some();
         if path.is_none() {
-            // The items chosen are those of the selection that the list shows. The batch rename takes them as text.
-            let chosen = tab
-                .selection
-                .iter()
-                .filter(|p| tab.rows.position_of(p).is_some())
-                .map(into_text)
-                .collect::<Vec<_>>();
+            // The batch rename takes them as text.
+            let chosen = tab.selection.iter().filter(shown).map(into_text).collect::<Vec<_>>();
             if chosen.len() > 1 {
                 if !Self::shared_notice(sharing(&chosen), cx) {
                     cx.emit(ExplorerEvent::BatchRename(chosen));
@@ -154,10 +151,9 @@ impl Explorer {
             }
         }
         let target = path
-            .map(Path::to_path_buf)
-            .or_else(|| tab.selection.focus.clone())
-            .or_else(|| tab.selection.iter().next().map(Path::to_path_buf));
-        if let Some(target) = target
+            .or_else(|| tab.selection.focus().filter(shown))
+            .or_else(|| tab.selection.iter().find(shown));
+        if let Some(target) = target.map(Path::to_path_buf)
             && !Self::shared_notice(sharing(&[&target]), cx)
         {
             self.start_renaming(id, &target, cx);

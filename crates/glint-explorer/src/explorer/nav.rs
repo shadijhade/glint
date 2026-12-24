@@ -6,6 +6,7 @@
 //! the tab's newest was superseded (the person clicked elsewhere meanwhile, or the tab closed) and is
 //! dropped: it changes nothing, and its `Task` resolves `false`.
 
+use super::find_types::Wider;
 use super::model::Explorer;
 use super::rename::renames_what_is_gone;
 use super::tab::{PathSet, Step, way_between};
@@ -143,7 +144,7 @@ struct Arrival {
     selection: super::tab::Selection,
     selected: Vec<PathBuf>,
     restored_run: Option<FindRun>,
-    rerun: Option<(String, Location)>,
+    rerun: Option<(String, Wider)>,
     asleep: bool,
     /// A search of the folder left was ended, and whether it was still running.
     dropped_find: Option<bool>,

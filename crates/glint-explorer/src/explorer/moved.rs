@@ -74,8 +74,8 @@ impl Explorer {
         for &id in &along {
             self.freezes.release(id, &self.ops.cut);
             let find = self.tabs.get(&id).and_then(|tab| tab.find.as_ref());
-            if let Some((query, scope)) = find.map(|find| (find.query.clone(), find.scope.clone())) {
-                self.run_find_again(id, &query, scope, cx).detach();
+            if let Some((query, wider)) = find.map(|find| (find.query.clone(), find.again())) {
+                self.run_find_again(id, &query, &wider, cx).detach();
             } else if self.visible_tabs().contains(&id) {
                 // Its items are listed by the paths they had. A tab that isn't on screen is read when it is shown.
                 self.reload(Some(id), cx).detach();
