@@ -18,11 +18,16 @@ impl TextPane {
             None => div().into_any_element(),
             Some(Item::Fold { start, count, .. }) => {
                 let label = super::fold_label(count);
+                let ring = t.ring;
                 row()
                     .id(("compare-fold", vix))
                     .role(Role::Button)
                     .aria_label(label.clone())
                     .test_support()
+                    .tab_index(0)
+                    .border_1()
+                    .border_color(transparent_black())
+                    .focus_visible(move |style| style.border_color(ring))
                     .h(LINE)
                     .w_full()
                     .gap(space(1.5))
@@ -35,7 +40,7 @@ impl TextPane {
                         let (bg, ink) = (t.muted.opacity(0.8), t.foreground);
                         move |style| style.bg(bg).text_color(ink)
                     })
-                    .on_click(cx.listener(move |this, _, _, cx| this.unfold(start, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| this.unfold(start, window, cx)))
                     .child(icon(IconName::UnfoldVertical).size_3())
                     .child(label)
                     .into_any_element()

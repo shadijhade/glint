@@ -7,6 +7,7 @@ use super::text::{PaneEvent, TextModel, TextPane, side_tone};
 use crate::actions;
 use crate::components::segments::{Segment, segmented_small};
 use crate::components::settings::tools::Tools;
+use crate::dialogs::typing;
 use crate::kit::page_list;
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
@@ -459,8 +460,13 @@ pub fn open_with(
             .right_to_left(i18n::is_rtl())
             .w(width)
             .centered()
-            // Enter belongs to the dialog's own boxes and buttons, not to the dialog layer (which would close it).
-            .on_ok(|_, _, _| false)
+            // Enter belongs to the dialog's own boxes, buttons and folds, not to the dialog layer (which would close it).
+            .on_ok(|_, window, cx| {
+                if !typing(window) {
+                    cx.propagate();
+                }
+                false
+            })
             .on_cancel(move |_, window, cx| close_requested(&closing, window, cx))
             .child(shown.clone())
     });

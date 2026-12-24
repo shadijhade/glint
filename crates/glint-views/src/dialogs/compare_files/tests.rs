@@ -18,7 +18,7 @@ use crate::testing::{self, Scratch, has, role_of, settle, window};
 use glint_core::filediff::{self, CompareOptions, IgnoreWhitespace, TextCompare, TextEngine};
 use glint_model::cut::Cut;
 use glint_model::find::Words;
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
+use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{MouseButton, RenderImage, SvgRenderer, TestAppContext, VisualTestContext, point};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
@@ -666,6 +666,24 @@ fn the_context_view_folds_what_is_the_same_and_a_click_unfolds_it(cx: &mut TestA
     visual.update(|window, cx| window.click("compare-filter-0", cx));
     visual.update(TestWindowExt::render_frame);
     assert_eq!(pane.read_with(&visual, |p, _| p.shown().len()), 40);
+    // Bug: the keyboard came to no fold. Tab does, and Enter opens it.
+    visual.update(|window, cx| window.click("compare-filter-1", cx));
+    visual.update(TestWindowExt::render_frame);
+    let before = pane.read_with(&visual, |p, _| p.shown().len());
+    let fold = "2 unchanged lines — click to expand, Button";
+    for _ in 0..40 {
+        if testing::heard(&mut visual) == fold {
+            break;
+        }
+        testing::press(&mut visual, "tab");
+    }
+    assert_eq!(testing::heard(&mut visual), fold);
+    testing::press(&mut visual, "enter");
+    visual.update(|window, cx| window.key_up("enter", cx));
+    visual.run_until_parked();
+    assert_eq!(pane.read_with(&visual, |p, _| p.shown().len()), before - 1 + 2);
+    // The row that had the keyboard is gone, and the keyboard is still in the dialog.
+    assert_eq!(testing::heard(&mut visual), "Compare a.txt and b.txt, Group");
 }
 
 #[gpui_kit::test]
@@ -976,6 +994,15 @@ fn swap_exchanges_the_sides_and_the_view_buttons_switch_views(cx: &mut TestAppCo
     settle(&mut visual, "the swapped rows", |cx| has(cx, "Compare b.txt and a.txt"));
     assert_eq!(dialog.read_with(&visual, |d, _| d.sides().0.path), "C:\\w\\b.txt");
     settle(&mut visual, "the rows", |cx| has(cx, "2: 2 | 2: two"));
+    // Bug: Enter did nothing on a button. It presses the one with the keyboard.
+    for _ in 0..40 {
+        if testing::heard(&mut visual) == "Swap the sides, Button" {
+            break;
+        }
+        testing::press(&mut visual, "tab");
+    }
+    testing::press(&mut visual, "enter");
+    assert_eq!(dialog.read_with(&visual, |d, _| d.sides().0.path), "C:\\w\\a.txt");
     // Bytes, then back to text.
     visual.update(|window, cx| {
         window.render_frame(cx);

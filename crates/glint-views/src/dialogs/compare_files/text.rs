@@ -261,9 +261,11 @@ impl TextPane {
         cx.notify();
     }
 
-    fn unfold(&mut self, start: usize, cx: &mut Context<Self>) {
+    fn unfold(&mut self, start: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.expanded.insert(start);
         self.rebuild_items();
+        // The row that was pressed goes.
+        window.focus(&self.focus, cx);
         cx.notify();
     }
 
