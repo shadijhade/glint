@@ -1,7 +1,7 @@
 //! The tables of a page: how they are sorted, ticked and opened, and what the plugin is told of its rows.
 
 use super::*;
-use crate::testing::{by_id, click, element, press, press_at};
+use crate::testing::{by_id, click, element, frames, press, press_at};
 use gpui_kit::Role;
 use gpui_kit::test::TestQueryExt as _;
 
@@ -39,7 +39,13 @@ fn names(cx: &mut VisualTestContext) -> Vec<&'static str> {
 fn sort_by(cx: &mut VisualTestContext, name: &str) {
     let head = element(cx, name).expect("the column is there").bounds().center();
     press_at(cx, head, 1);
-    testing::frames(cx);
+    frames(cx);
+}
+
+/// Whether something is called `name`.
+fn is_there(cx: &mut VisualTestContext, name: &str) -> bool {
+    frames(cx);
+    cx.update(|window, _| !window.find_all_by_label(name).is_empty())
 }
 
 /// The rows of the table that were ticked at the last press.
@@ -127,10 +133,24 @@ fn a_table_without_room_for_all_shows_more_than_its_first_column(cx: &mut TestAp
     );
     let (mut visual, _) = page(cx, &wide);
     visual.simulate_resize(size(px(420.), px(700.)));
-    testing::frames(&mut visual);
+    frames(&mut visual);
     let table = by_id(&mut visual, "plugin-block-files").bounds();
     let two = element(&mut visual, "Sort by two").expect("it is there").bounds();
     assert!(two.left() < table.center().x + px(8.), "{two:?} in {table:?}");
+}
+
+/// The first column doesn't stand wide open beside texts that are cut off.
+#[gpui_kit::test]
+fn what_room_is_left_is_for_the_longest_texts(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let long = "a text that needs more room than most columns have ".repeat(3);
+    let rows = format!(
+        r#"[{{"id": "files", "table": {{"columns": ["Name", "About", "Size"], "rows": [["a.txt", "{long}", 5]]}}}}]"#
+    );
+    let (mut visual, _) = page(cx, &rows);
+    let width = |cx: &mut VisualTestContext, head| element(cx, head).expect("it is there").bounds().size.width;
+    let [name, about] = ["Sort by name", "Sort by about"].map(|head| width(&mut visual, head));
+    assert!(about > name * 4., "{about:?} beside {name:?}");
 }
 
 #[gpui_kit::test]
@@ -188,6 +208,89 @@ fn a_tick_stays_with_a_row_that_is_the_same_as_before(cx: &mut TestAppContext) {
 fn is_selected(cx: &mut VisualTestContext, name: &str) -> bool {
     let row = element(cx, name).expect("the row is there");
     row.selected() == Some(true)
+}
+
+/// `FILES` with `count` rows, which are called after their `folder`.
+fn folder(folder: &str, count: usize) -> String {
+    let rows = Vec::from_iter((0..count).map(|number| format!(r#"["{folder} {number}", {number}]"#)));
+    FILES.replace(r#"["b.txt", 2048], ["c.txt", null], ["a.txt", 512]"#, &rows.join(", "))
+}
+
+/// The way from a list to what is behind a row of it, and back again.
+#[gpui_kit::test]
+fn who_opens_a_row_and_goes_back_is_where_they_were(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, code) = page(cx, &folder("Music", 300));
+    let opens = |cx: &mut VisualTestContext| {
+        press(cx, "enter");
+        code.last().row
+    };
+    sort_by(&mut visual, "Size");
+    for key in ["down", "pagedown", "pagedown", "down", "space"] {
+        press(&mut visual, key);
+    }
+    let row = opens(&mut visual).expect("it is a row");
+    assert!((100..290).contains(&row), "{row} isn't far down from the largest");
+    let at = cell(&mut visual, &format!("Music {row}")).top();
+    let inside = folder("Songs", 200).replace("Take", "Back");
+    code.shows(&inside, &mut visual);
+    code.ends(Ok(()), &mut visual);
+    visual.executor().advance_clock(SETTLES);
+    // What is behind it begins at its top, sorted like that too, and has the keyboard.
+    press(&mut visual, "down");
+    assert_eq!(opens(&mut visual), Some(199));
+    code.ends(Ok(()), &mut visual);
+    click(&mut visual, TAKE);
+    code.shows(&folder("Music", 300), &mut visual);
+    code.ends(Ok(()), &mut visual);
+    visual.executor().advance_clock(SETTLES);
+    assert_eq!(cell(&mut visual, &format!("Music {row}")).top(), at, "as far down");
+    assert_eq!(label_of(&mut visual, "plugin-rows").as_deref(), Some("1 of 300 ticked"));
+    assert_eq!(opens(&mut visual), Some(row), "with the keyboard");
+}
+
+/// A press for the next ones begins at their top, and one for more doesn't.
+#[gpui_kit::test]
+fn a_press_begins_at_the_top_only_of_other_rows(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, code) = page(cx, &folder("Music", 100));
+    for key in ["pagedown", "pagedown"] {
+        press(&mut visual, key);
+    }
+    assert!(!is_there(&mut visual, "Music 0"));
+    for (count, name, is_at_top) in [(300, "Music", false), (100, "Songs", true)] {
+        click(&mut visual, TAKE);
+        code.shows(&folder(name, count), &mut visual);
+        code.ends(Ok(()), &mut visual);
+        assert_eq!(
+            is_there(&mut visual, &format!("{name} 0")),
+            is_at_top,
+            "{count} of {name}"
+        );
+    }
+}
+
+/// Another would be opened by Enter otherwise.
+#[gpui_kit::test]
+fn the_selected_row_is_the_same_one_where_others_come_and_go(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, code) = page(cx, FILES);
+    let row = cell(&mut visual, "a.txt").center();
+    press_at(&mut visual, row, 1);
+    let opens = |cx: &mut VisualTestContext| {
+        press(cx, "enter");
+        code.ends(Ok(()), cx);
+        code.last().row
+    };
+    let more = FILES.replace(r#"["b.txt""#, r#"["d.txt", 1], ["b.txt""#);
+    code.shows(&more, &mut visual);
+    assert_eq!(opens(&mut visual), Some(3));
+    sort_by(&mut visual, "Name");
+    assert!(is_selected(&mut visual, "a.txt, 512 B"));
+    assert_eq!(opens(&mut visual), Some(3));
+    // What comes after it takes its place.
+    code.shows(&more.replace(r#", ["a.txt", 512]"#, ""), &mut visual);
+    assert_eq!(opens(&mut visual), Some(1), "b.txt");
 }
 
 /// One row is picked as in a list of files: it is the one that is selected, with no box to tick.

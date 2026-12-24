@@ -3,7 +3,8 @@
 //!
 //! One function of a page runs at a time that a press started, and one more that a changed field or a tick did. While the
 //! first runs nothing else can be pressed, and it can be stopped. A page is shown again after each of them: its blocks are
-//! known by their ids, so a text stays scrolled, a table sorted and ticked, and a field as the person filled it in.
+//! known by their ids, so a text stays scrolled, a table sorted and ticked, and a field as the person filled it in. A
+//! list that was gone comes back like that too ([`lists`]).
 //!
 //! The page is a view for whoever has a place for it: `dialogs::plugin` has a dialog of its own for each. They hear from it
 //! ([`PageEvent`]) when there is something to see on it, and when there is nothing more.
@@ -23,6 +24,7 @@ use glint_model::location::Location;
 use glint_model::plugins::Plugin;
 use glint_model::plugins::page::{self, Block, ButtonKind, By, Progress, What};
 use glint_model::plugins::wire::Press;
+use lists::{Away, Came};
 use looks::{Looks, Options};
 use moves::Moved;
 use picture::{Draws, Shown, Tallest};
@@ -41,6 +43,7 @@ mod draw;
 mod dropped;
 mod form;
 mod keys;
+mod lists;
 mod looks;
 mod moves;
 pub(crate) mod picture;
@@ -104,6 +107,8 @@ pub(crate) struct PluginPage {
     page: Option<page::Page>,
     /// What is on the page that keeps something from one time it is shown to the next, by the ids of the blocks.
     parts: HashMap<String, Part>,
+    /// The lists that were on it before.
+    away: Away,
     /// The keyboard on each of its buttons, by the block's id and the button's place in it.
     keys: HashMap<(String, usize), FocusHandle>,
     /// How far what runs now is.
@@ -151,6 +156,8 @@ enum Code {
 /// A function that a press started. Without this it is stopped.
 struct Running {
     _waits: Task<()>,
+    /// Why the first page comes that it shows, until that is there.
+    came: Came,
     /// Whether it takes long enough for the buttons to look as if they can't be pressed.
     is_long: bool,
     _becomes_long: Task<()>,
@@ -181,6 +188,8 @@ struct Pressed {
     dropped: Vec<PathBuf>,
     /// Whether the page closes once the function has ended well.
     closes: bool,
+    /// Whether it opened that row, and the page that comes is of what is behind it.
+    opens: bool,
 }
 
 /// What the person did while a function ran, for those to be called after it.
@@ -251,7 +260,7 @@ impl PluginPage {
         let focus_lost = cx.on_focus_lost(window, |page, window, cx| {
             let left = window.focus_lost_restore_target(cx);
             if left.is_some_and(|left| page.body.contains(&left, window)) {
-                page.body.focus(window, cx);
+                page.takes_lost_keyboard(window, cx);
             }
         });
         Self {
@@ -263,6 +272,7 @@ impl PluginPage {
             can_begin: true,
             page: None,
             parts: HashMap::new(),
+            away: Away::default(),
             keys: HashMap::new(),
             progress: None,
             is_beginning: true,
@@ -417,6 +427,7 @@ impl PluginPage {
             // It has nothing to show any more.
             self.page = None;
             self.parts.clear();
+            self.away.clear();
             self.keys.clear();
         }
         self.has_run(cx);
@@ -477,15 +488,7 @@ impl PluginPage {
 
     /// Has `page` for what was shown before.
     fn show(&mut self, page: page::Page, window: &mut Window, cx: &mut Context<Self>) {
-        // What is said about a field that was changed since is too old.
-        let is_late = self.meanwhile.changed.is_some();
-        let mut before = std::mem::take(&mut self.parts);
-        for block in page.each_block() {
-            let before = before.remove(&block.id);
-            if let Some(part) = self.part_of(block, before, is_late, window, cx) {
-                self.parts.insert(block.id.clone(), part);
-            }
-        }
+        self.take_parts(&page, window, cx);
         // The fields of all forms stand under one another.
         let label = form::label_width(&page);
         for part in self.parts.values() {
@@ -632,6 +635,7 @@ impl PluginPage {
             ..Meanwhile::default()
         };
         (self.change, self.meanwhile, self.trouble) = (None, meanwhile, None);
+        let came = if pressed.opens { Came::OfARow } else { Came::OfAPress };
         let (closes, dropped) = (pressed.closes, std::mem::take(&mut pressed.dropped));
         let press = self.filled(pressed, cx);
         let answer = if dropped.is_empty() {
@@ -656,6 +660,7 @@ impl PluginPage {
         });
         self.running = Some(Running {
             _waits: waits,
+            came,
             is_long: false,
             _becomes_long: becomes_long,
         });
@@ -767,6 +772,7 @@ impl PluginPage {
             Did::Opened(function, row) => Pressed {
                 function,
                 row: Some(row),
+                opens: true,
                 ..Pressed::default()
             },
             Did::Moved(function, order) => Pressed {
@@ -951,6 +957,9 @@ impl PluginPage {
             }
             (What::Table(table), _) => {
                 let rows = cx.new(|cx| Rows::new(table.clone(), window, cx));
+                if let Some(like) = self.away.like(&block.id, table, cx) {
+                    rows.update(cx, |rows, cx| rows.begins_as(&like, cx));
+                }
                 let heard = cx.subscribe_in(&rows, window, Self::done);
                 Part::Table(rows, heard)
             }

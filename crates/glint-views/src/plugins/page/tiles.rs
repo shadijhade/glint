@@ -11,7 +11,7 @@ use crate::i18n;
 use crate::kit::page_list;
 use crate::kit::prelude::*;
 use glint_model::num::saturating_usize;
-use glint_model::plugins::page::{self, Grid, Landing, Ticks, Way, moved};
+use glint_model::plugins::page::{self, Grid, Landing, Line, Ticks, Way, follows, moved};
 use gpui_kit::{DragMoveEvent, ScrollStrategy, UniformListScrollHandle};
 use std::cell::Cell;
 use std::collections::{BTreeSet, HashMap};
@@ -39,8 +39,9 @@ pub(super) struct Tiles {
     block: Arc<page::Tiles>,
     ticks: Ticks,
     draws: Draws,
-    /// The pictures that were made, by the numbers of their tiles.
+    /// The pictures that were made, by the numbers of their tiles, and the tiles that were in sight last.
     sights: HashMap<usize, Entity<Sight>>,
+    in_sight: Range<usize>,
     /// How they stood when they were drawn last, where, and how tall the place of a picture was.
     grid: Grid,
     area: Rc<Cell<Bounds<Pixels>>>,
@@ -84,6 +85,7 @@ impl Tiles {
             block,
             draws,
             sights: HashMap::new(),
+            in_sight: 0..0,
             area: Rc::default(),
             picture: Pixels::ZERO,
             cursor: 0,
@@ -95,19 +97,18 @@ impl Tiles {
         }
     }
 
-    /// Has `tiles` for those before. Ticks and pictures go with their tiles, and so does the keyboard where the person put
-    /// them into another order.
+    /// Has `tiles` for those before. Ticks and pictures go with their tiles, and so does the keyboard, which comes into
+    /// sight with its tile where the person put them into another order.
     pub(super) fn take(&mut self, tiles: &Arc<page::Tiles>, is_late: bool, cx: &mut Context<Self>) {
         let before = std::mem::replace(&mut self.block, tiles.clone());
         let asked = self.asked.take().filter(|order| before.is_put(order, tiles));
-        let stood = if let Some(order) = asked {
-            let place = order.iter().position(|&number| number == self.cursor);
-            self.goes_to(place.unwrap_or_default());
-            order.into_iter().map(Some).collect()
-        } else {
-            self.cursor = self.cursor.min(tiles.each.len().saturating_sub(1));
-            before.stood(tiles)
-        };
+        let was_put = asked.is_some();
+        let stood = asked.map_or_else(|| before.stood(tiles), |order| order.into_iter().map(Some).collect());
+        let lines = |tiles: &page::Tiles| (0..tiles.each.len()).map(Line::Row).collect::<Vec<_>>();
+        self.cursor = follows(&lines(&before), self.cursor, &stood, &lines(tiles)).unwrap_or_default();
+        if was_put {
+            self.goes_to(self.cursor);
+        }
         self.anchor = self.cursor;
         self.ticks.take(&tiles.does, is_late, &stood);
         let mut sights = std::mem::take(&mut self.sights);
@@ -137,11 +138,23 @@ impl Tiles {
     }
 
     /// Lets go of pictures far from the tiles `in_sight`, once there are many.
-    fn forgets(&mut self, in_sight: &Range<usize>) {
+    fn forgets(&mut self, in_sight: Range<usize>) {
         if self.sights.len() > KEPT {
             let near = in_sight.start.saturating_sub(KEPT_AROUND)..in_sight.end + KEPT_AROUND;
             self.sights.retain(|number, _| near.contains(number));
         }
+        self.in_sight = in_sight;
+    }
+
+    /// They aren't on the page any more, and can come back. Until then only the pictures are kept that were in sight.
+    pub(super) fn leaves(&mut self) {
+        self.sights.retain(|number, _| self.in_sight.contains(number));
+        self.held = None;
+    }
+
+    /// What they are now, as the plugin gave them.
+    pub(super) fn tiles(&self) -> &page::Tiles {
+        &self.block
     }
 
     /// The numbers of those that are ticked, if any can be.

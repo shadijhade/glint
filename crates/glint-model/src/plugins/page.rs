@@ -19,9 +19,10 @@ use std::sync::Arc;
 
 pub use grid::{Grid, Landing, Way};
 pub use keys::Keys;
-pub use order::moved;
+pub use order::{Share, follows, moved};
 pub use read::{Wrong, values};
 pub use ticks::Ticks;
+pub use widths::{Need, shared};
 
 mod grid;
 mod keys;
@@ -30,6 +31,7 @@ mod read;
 #[cfg(test)]
 mod tests;
 mod ticks;
+mod widths;
 
 /// The most rows of a table.
 pub const MOST_ROWS: usize = 5_000;
@@ -188,6 +190,26 @@ impl Table {
     pub fn stood(&self, now: &Self) -> Vec<Option<usize>> {
         order::stood(&self.rows, &now.rows, |row| row)
     }
+
+    /// Whether its columns have the names of those in `now`. It stays sorted and as wide then.
+    #[must_use]
+    pub fn has_columns_of(&self, now: &Self) -> bool {
+        let is_same = |(one, other): (&Column, &Column)| one.title == other.title;
+        self.columns.len() == now.columns.len() && self.columns.iter().zip(&now.columns).all(is_same)
+    }
+
+    /// How much of it is in `now`. `None` where that has other columns, and is another table.
+    #[must_use]
+    pub fn share(&self, now: &Self) -> Option<Share> {
+        self.has_columns_of(now)
+            .then(|| Share::of(self.rows.len(), &self.stood(now)))
+    }
+
+    /// Whether `now` is the same table, with a few changes at most. It is quick where it can't be.
+    #[must_use]
+    pub fn is_most_of(&self, now: &Self) -> bool {
+        Share::can_be_most(self.rows.len(), now.rows.len()) && self.share(now) == Some(Share::Most)
+    }
 }
 
 /// What stands in a line of a table.
@@ -268,6 +290,18 @@ impl Tiles {
             *stood = place.and_then(|place| gone.get(place).copied());
         }
         stood
+    }
+
+    /// How much of them is in `now`.
+    #[must_use]
+    pub fn share(&self, now: &Self) -> Share {
+        Share::of(self.each.len(), &self.stood(now))
+    }
+
+    /// Whether those in `now` are the same, with a few changes at most. It is quick where they can't be.
+    #[must_use]
+    pub fn is_most_of(&self, now: &Self) -> bool {
+        Share::can_be_most(self.each.len(), now.each.len()) && self.share(now) == Share::Most
     }
 
     /// Whether the tiles in `now` are these in this `order`, which has their numbers here.
@@ -439,7 +473,7 @@ pub struct Bar {
 pub struct Column {
     /// What stands above it.
     pub title: String,
-    /// What its values are.
+    /// What its values are, as the plugin says or as all of them are.
     pub kind: Kind,
 }
 

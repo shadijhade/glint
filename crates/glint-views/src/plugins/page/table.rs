@@ -9,14 +9,22 @@ use crate::plugins::draw::on_a_line;
 use crate::{i18n, t, theme};
 use glint_model::format::format_count;
 use glint_model::num::{nearest_f32, usize_from_u64};
-use glint_model::plugins::page::{self, Line, Ticks};
+use glint_model::plugins::page::{self, Line, Need, Ticks, follows, shared};
 use glint_model::plugins::value::{Kind, Value};
 use gpui_kit::base::actions::Cancel;
 use gpui_kit::component::table::TableEvent;
 use std::sync::Arc;
 
-/// The most letters that a column begins with room for.
+/// The most letters of a column's name that it has room for, and of what is in it, where there is that much room.
 const MOST_LETTERS: usize = 40;
+const LONGEST: usize = 160;
+
+/// How wide a column is at least, and at most before the others have what they need, in rems.
+const NARROWEST: f32 = 3.;
+const FIRST: f32 = 20.;
+
+/// How wide the boxes to tick are, in rems.
+const BOXES: f32 = 2.25;
 
 /// The rows that are looked at for how wide a column is.
 const LOOKED_AT: usize = 200;
@@ -69,23 +77,43 @@ impl Rows {
         }
     }
 
-    /// Has `table` for the one before. With the same columns it stays sorted and as wide, and the ticks go with their rows.
+    /// Has `table` for the one before. With the same columns it stays sorted and as wide, and the ticks go with their
+    /// rows, as does the keyboard.
     pub(super) fn take(&mut self, table: Arc<page::Table>, is_late: bool, cx: &mut Context<Self>) {
         let rem = theme::rem_size(cx);
         self.grid.update(cx, |grid, cx| {
             if *grid.delegate().table == *table {
                 return;
             }
-            let widths = widths_now(grid);
-            let has_others = grid.delegate().table.rows != table.rows;
-            grid.delegate_mut().take(table, is_late, widths, rem);
+            let (widths, selected) = (widths_now(grid), grid.selected_row());
+            let has_same_columns = grid.delegate().table.has_columns_of(&table);
+            let selected = grid.delegate_mut().take(table, is_late, widths, selected, rem);
             grid.refresh(cx);
-            if has_others || grid.delegate().ticks.takes_one() {
+            if has_same_columns {
+                select(grid, selected, cx);
+            } else {
                 select_picked(grid, cx);
             }
             cx.notify();
         });
         cx.notify();
+    }
+
+    /// Is sorted and as wide as `other`, which has the same columns.
+    pub(super) fn begins_as(&mut self, other: &Entity<Self>, cx: &mut Context<Self>) {
+        let other = other.read(cx).grid.clone();
+        self.grid.update(cx, |grid, cx| {
+            let other = other.read(cx);
+            let widths = widths_now(other);
+            grid.delegate_mut().begins_as(other.delegate(), widths);
+            grid.refresh(cx);
+            cx.notify();
+        });
+    }
+
+    /// What is in it now, as the plugin gave it.
+    pub(super) fn table<'a>(&self, cx: &'a App) -> &'a page::Table {
+        &self.grid.read(cx).delegate().table
     }
 
     /// The numbers of the rows that are ticked, if any can be.
@@ -232,6 +260,22 @@ fn widths_now(grid: &TableState<Grid>) -> Option<Vec<Pixels>> {
         .collect()
 }
 
+/// Selects the row that is drawn at `line`, or none any more. The person can have scrolled away from it, and stays where
+/// they are.
+fn select(grid: &mut TableState<Grid>, line: Option<usize>, cx: &mut Context<TableState<Grid>>) {
+    match line {
+        Some(line) if grid.selected_row() != Some(line) => {
+            grid.set_selected_row(line, cx);
+            // The kit would scroll to it. What is in the middle is in sight already.
+            let in_sight = grid.visible_range().rows();
+            let middle = usize::midpoint(in_sight.start, in_sight.end);
+            grid.scroll_to_row(middle, cx);
+        }
+        None if grid.selected_row().is_some() => grid.clear_selection(cx),
+        _ => {}
+    }
+}
+
 /// Selects the row that is picked, wherever it stands now, where one can be. Else none is selected any more.
 fn select_picked(grid: &mut TableState<Grid>, cx: &mut Context<TableState<Grid>>) {
     let line = grid.delegate().picked_line();
@@ -316,7 +360,7 @@ struct Grid {
     /// How wide the boxes and each column are.
     widths: Vec<Pixels>,
     /// How wide they have to be for what is in them.
-    needs: Vec<Pixels>,
+    needs: Vec<Need>,
     /// How wide they were made last. One that isn't so any more is as wide as the person has it.
     made: Vec<Pixels>,
     /// How wide the table was when its columns filled it.
@@ -329,11 +373,12 @@ struct Grid {
 impl Grid {
     fn new(table: Arc<page::Table>, rem: Pixels) -> Self {
         let needs = needs_of(&table, rem);
+        let widths = firsts(&needs);
         Self {
             sort: None,
             lines: table.lines(None),
-            widths: needs.clone(),
-            made: needs.clone(),
+            widths: widths.clone(),
+            made: widths,
             needs,
             room: None,
             ticks: Ticks::new(&table.does),
@@ -342,23 +387,54 @@ impl Grid {
         }
     }
 
-    /// See [`Rows::take`].
-    fn take(&mut self, table: Arc<page::Table>, is_late: bool, widths: Option<Vec<Pixels>>, rem: Pixels) {
-        let has_same_columns = table.columns == self.table.columns && table.does.pick == self.table.does.pick;
-        self.needs = needs_of(&table, rem);
-        match widths {
-            // Without rows only their names were known.
-            Some(widths) if has_same_columns && !self.table.rows.is_empty() => self.widths = widths,
-            _ => (self.widths, self.made, self.room) = (self.needs.clone(), self.needs.clone(), None),
-        }
-        if has_same_columns {
-            self.ticks.take(&table.does, is_late, &self.table.stood(&table));
+    /// See [`Rows::take`]. The columns are as wide as `widths` now, and the line `selected` is the one that is selected. It
+    /// says which that is now.
+    fn take(
+        &mut self,
+        table: Arc<page::Table>,
+        is_late: bool,
+        widths: Option<Vec<Pixels>>,
+        selected: Option<usize>,
+        rem: Pixels,
+    ) -> Option<usize> {
+        let had_boxes = self.has_boxes();
+        let has_same_columns = self.table.has_columns_of(&table);
+        let stood = if has_same_columns {
+            let stood = self.table.stood(&table);
+            self.ticks.take(&table.does, is_late, &stood);
+            stood
         } else {
             self.sort = None;
             self.ticks = Ticks::new(&table.does);
+            Vec::new()
+        };
+        self.needs = needs_of(&table, rem);
+        let has_same_columns = has_same_columns && had_boxes == self.has_boxes();
+        match widths {
+            // Without rows only their names were known.
+            Some(widths) if has_same_columns && !self.table.rows.is_empty() => self.widths = widths,
+            _ => {
+                let widths = firsts(&self.needs);
+                (self.widths, self.made, self.room) = (widths.clone(), widths, None);
+            }
         }
         self.table = table;
+        let before = std::mem::replace(&mut self.lines, self.table.lines(self.sort));
+        if self.ticks.takes_one() {
+            self.picked_line()
+        } else {
+            follows(&before, selected?, &stood, &self.lines)
+        }
+    }
+
+    /// See [`Rows::begins_as`]. The columns of `other` have these `widths` now. What the person made of them stays, and the
+    /// others fit what is in this one.
+    fn begins_as(&mut self, other: &Self, widths: Option<Vec<Pixels>>) {
+        self.sort = other.sort;
         self.lines = self.table.lines(self.sort);
+        if let Some(widths) = widths.filter(|widths| widths.len() == self.widths.len()) {
+            (self.widths, self.made, self.room) = (widths, other.made.clone(), None);
+        }
     }
 
     /// Sorts by the table's `column`: words from A on, and numbers and dates from the greatest. A second time sorts the
@@ -392,7 +468,12 @@ impl Grid {
     /// Where the row is drawn that is picked, where one can be.
     fn picked_line(&self) -> Option<usize> {
         let picked = *self.ticks.numbers().first().filter(|_| self.ticks.takes_one())?;
-        self.lines.iter().position(|line| *line == Line::Row(picked))
+        self.line_of(picked)
+    }
+
+    /// Where the row of the number `row` is drawn.
+    fn line_of(&self, row: usize) -> Option<usize> {
+        self.lines.iter().position(|line| *line == Line::Row(row))
     }
 
     /// What stands in the head that is drawn at `line`, if that is one.
@@ -422,40 +503,26 @@ impl Grid {
         self.table.columns.get(ix).is_some_and(|column| column.kind.is_number())
     }
 
-    /// Has the columns fill `room`, now that they are as wide as `now`: the first one with words takes what the others
-    /// leave. Where there is too little for all, none has more than half of it, so that others are in sight beside it. One
-    /// that the person made wider or narrower stays so.
+    /// Has the columns fill `room`, now that they are as wide as `now`. One that the person made wider or narrower stays so.
     fn fill(&mut self, now: &[Pixels], room: Pixels, rem: Pixels) {
         // The kit has 12 pixels after the last column, where the bar is that a table scrolls by.
         let inside = room - px(12.);
-        let is_theirs: Vec<bool> = now.iter().zip(&self.made).map(|(now, made)| now != made).collect();
-        let each = now.iter().zip(&self.needs).zip(&is_theirs);
-        let mut widths: Vec<Pixels> = each
-            .map(|((now, needed), is_theirs)| if *is_theirs { *now } else { *needed })
+        let is_theirs = |(now, made): (&Pixels, &Pixels)| (now != made).then(|| f32::from(*now));
+        let own = now.iter().zip(&self.made).map(is_theirs);
+        let needs: Vec<Need> = self
+            .needs
+            .iter()
+            .zip(own)
+            .map(|(need, own)| Need { own, ..*need })
             .collect();
-        if sum(&widths) > inside {
-            let most = (inside * 0.5).max(rem * LEAST_HALF);
-            for (width, _) in widths.iter_mut().zip(&is_theirs).filter(|(_, is_theirs)| !**is_theirs) {
-                *width = (*width).min(most);
+        let widths = shared(&needs, f32::from(inside), f32::from(rem * LEAST_HALF));
+        self.widths = widths.into_iter().map(px).collect();
+        for ((made, width), need) in self.made.iter_mut().zip(&self.widths).zip(&needs) {
+            if need.own.is_none() {
+                *made = *width;
             }
         }
-        let with_words = |column: &page::Column| column.kind == Kind::Text;
-        let first = self.table.columns.iter().position(with_words).unwrap_or_default();
-        let first = first + usize::from(self.has_boxes());
-        let left = (inside - sum(&widths)).max(Pixels::ZERO);
-        if is_theirs.get(first) == Some(&false) {
-            widths[first] += left;
-        }
-        for ((made, width), _) in self
-            .made
-            .iter_mut()
-            .zip(&widths)
-            .zip(&is_theirs)
-            .filter(|(_, theirs)| !**theirs)
-        {
-            *made = *width;
-        }
-        (self.widths, self.room) = (widths, Some(room));
+        self.room = Some(room);
     }
 
     /// The value that is drawn there.
@@ -496,15 +563,21 @@ impl Grid {
     }
 }
 
-fn sum(widths: &[Pixels]) -> Pixels {
-    widths.iter().copied().sum()
+/// How wide each column is before others have what they need, by these `needs`.
+fn firsts(needs: &[Need]) -> Vec<Pixels> {
+    needs.iter().map(|need| px(need.first)).collect()
 }
 
 /// How wide the boxes and each column have to be: a column as wide as the widest of the values that are looked at and as
-/// its name with the arrow after it, between 3 and 20 rems. Nothing is measured for it, since a table is laid out before
-/// it has a window.
-fn needs_of(table: &page::Table, rem: Pixels) -> Vec<Pixels> {
-    let ticks = Ticks::new(&table.does).takes_many().then_some(rem * 2.25);
+/// its name with the arrow after it. Nothing is measured for it, since a table is laid out before it has a window.
+fn needs_of(table: &page::Table, rem: Pixels) -> Vec<Need> {
+    let need = |rems: f32, has_words| Need {
+        all: f32::from(rem * rems),
+        first: f32::from(rem * rems.min(FIRST)),
+        has_words,
+        own: None,
+    };
+    let ticks = Ticks::new(&table.does).takes_many().then(|| need(BOXES, false));
     let columns = table.columns.iter().enumerate().map(|(at, column)| {
         let values = table.rows.iter().take(LOOKED_AT).filter_map(|row| row.get(at));
         let widest = values.map(|value| {
@@ -514,13 +587,13 @@ fn needs_of(table: &page::Table, rem: Pixels) -> Vec<Pixels> {
             } else {
                 0
             };
-            letters(&value.words(), MOST_LETTERS) + more
+            letters(&value.words(), LONGEST) + more
         });
         let widest = widest.max();
         // A letter of a cell is 0.42 rem wide.
         let cell = nearest_f32(widest.unwrap_or_default()) * 0.42 + 1.25;
         let name = name_rems(&column.title, MOST_LETTERS) + 2.5;
-        rem * cell.max(name).clamp(3., 20.)
+        need(cell.max(name).max(NARROWEST), column.kind == Kind::Text)
     });
     ticks.into_iter().chain(columns).collect()
 }
@@ -586,9 +659,10 @@ impl TableDelegate for Grid {
             .cursor_pointer()
             .font_weight(FontWeight::SEMIBOLD)
             .on_click(cx.listener(move |grid, _, _, cx| {
+                let selected = grid.selected_row().and_then(|line| grid.delegate().row_at(line));
                 grid.delegate_mut().sort_by(ix);
-                // The row that was selected is elsewhere now.
-                select_picked(grid, cx);
+                let line = selected.and_then(|row| grid.delegate().line_of(row));
+                select(grid, line, cx);
                 cx.notify();
             }))
             .child(one_line("name", isolate(column.title.clone())))

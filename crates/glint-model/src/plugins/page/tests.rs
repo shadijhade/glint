@@ -460,6 +460,24 @@ fn a_column_is_of_the_kind_that_its_values_are() {
 }
 
 #[test]
+fn a_table_with_the_same_columns_can_be_the_one_before() {
+    let table = |columns: &[&str], rows: Json| {
+        let table = block(json!({"table": {"columns": columns, "rows": rows}}));
+        let What::Table(table) = table else { panic!("{table:?}") };
+        table
+    };
+    let before = table(&["Name", "Size"], json!([["a", 1], ["b", 2], ["c", 3]]));
+    let share = |columns: &[&str], rows: Json| before.share(&table(columns, rows));
+    let columns = &["Name", "Size"];
+    assert_eq!(share(columns, json!([["c", 3], ["a", 1]])), Some(Share::Most));
+    assert_eq!(share(columns, json!([["a", 1], ["d", 2]])), Some(Share::Something));
+    // What is in them by itself doesn't matter: a column can be empty at first.
+    assert_eq!(share(columns, json!([["d", "?"]])), Some(Share::Nothing));
+    assert_eq!(share(&["Name"], json!([["a"]])), None);
+    assert_eq!(share(&["Name", "Date"], json!([["a", 1]])), None);
+}
+
+#[test]
 fn rows_that_belong_together_stay_together() {
     let table = |groups: Json| {
         json!({"table": {

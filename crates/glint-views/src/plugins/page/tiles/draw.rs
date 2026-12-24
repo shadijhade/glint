@@ -109,7 +109,7 @@ impl Tiles {
 
     fn rows(&mut self, range: Range<usize>, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let (across, count) = (self.grid.across, self.grid.count);
-        self.forgets(&(range.start * across..range.end * across));
+        self.forgets(range.start * across..range.end * across);
         let row = |row: usize| {
             let first = row * across;
             let tiles = first..(first + across).min(count);

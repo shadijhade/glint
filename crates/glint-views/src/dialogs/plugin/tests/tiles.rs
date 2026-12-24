@@ -128,6 +128,31 @@ fn tiles_are_dragged_to_where_they_are_to_be(cx: &mut TestAppContext) {
     );
 }
 
+#[gpui_kit::test]
+fn tiles_come_back_as_the_person_left_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, code) = page(cx, PAGES);
+    press(&mut visual, "end");
+    press(&mut visual, "space");
+    heard(&code, &mut visual);
+    press(&mut visual, "enter");
+    let of_one = PAGES.replace("title\": \"", "title\": \"Part ").replace("Save", "Back");
+    code.shows(&of_one, &mut visual);
+    let opened = heard(&code, &mut visual);
+    assert_eq!((opened.press.as_str(), opened.row), ("look", Some(3)));
+    visual.executor().advance_clock(SETTLES);
+    assert_eq!(ticked(&mut visual), [0; 0], "they are others");
+    press(&mut visual, "enter");
+    assert_eq!(heard(&code, &mut visual).row, Some(0), "with the keyboard on the first");
+    click(&mut visual, "plugin-button-1-0");
+    code.shows(PAGES, &mut visual);
+    heard(&code, &mut visual);
+    visual.executor().advance_clock(SETTLES);
+    assert_eq!(ticked(&mut visual), [3]);
+    press(&mut visual, "enter");
+    assert_eq!(heard(&code, &mut visual).row, Some(3));
+}
+
 /// A page that only shows them has nothing to press.
 #[gpui_kit::test]
 fn tiles_that_do_nothing_are_no_stop_for_the_keyboard(cx: &mut TestAppContext) {
