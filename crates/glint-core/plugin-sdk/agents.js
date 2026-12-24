@@ -22,7 +22,7 @@ const NAME = /^[a-z0-9_]{1,48}$/;
 const KEY = /^[\w.-]{1,64}$/;
 
 /** The kinds of pictures that agents look at, with what the bytes of each begin with. */
-const PICTURES = {
+export const PICTURES = {
     "image/png": /^\x89PNG/,
     "image/jpeg": /^\xff\xd8\xff/,
     "image/webp": /^RIFF.{4}WEBP/s,

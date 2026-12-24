@@ -1,7 +1,11 @@
 // Pictures in a test. Nothing is drawn there. A picture has a size and is grey, and the file that is written of one is
 // a text that says what it is made of, unless the test makes another.
 
+import { PICTURES } from "../agents.js";
 import { bytesOf } from "../bytes.js";
+
+// Agents look at such a text as at the picture that it stands for.
+PICTURES["a PNG or a JPEG in a test"] = /^\{"as":"(png"|jpeg)/;
 
 /** The most pixels that Glint gives at once. */
 const MOST_PIXELS = 16 << 20;

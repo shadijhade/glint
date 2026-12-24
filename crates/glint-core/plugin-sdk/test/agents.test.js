@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { together } from "../bytes.js";
-import { agents, looks, plugin, store, ui } from "../glint.js";
+import { agents, looks, pictureOf, plugin, store, ui } from "../glint.js";
 import { checkSchema, wrongIn } from "../schema.js";
 import { Served } from "../serve.js";
 import { startGlint } from "../test.js";
@@ -81,6 +81,19 @@ test("an agent uses what the page offers, and the page shows what came of it", a
     assert.equal(text, "Cursor made it red");
     assert.deepEqual(page.texts, ["red"]);
     assert.deepEqual(await glint.agents.call("see"), { text: "Here", pictures: [PNG, WEBP] });
+});
+
+test("an agent looks at what is made of a picture", async () => {
+    const picture = pictureOf({ data: new Uint8Array(8 * 6 * 4), width: 8, height: 6 }).fit(4);
+    const does = async ({ as }) => ({ text: "", pictures: [await picture.encode(as)] });
+    const { glint } = await shown(offers({ takes: { type: "object" }, does }));
+    for (const as of ["jpeg", "png"]) {
+        const [bytes] = (await glint.agents.call("see", { as })).pictures;
+        const made = JSON.parse(new TextDecoder().decode(bytes));
+        assert.deepEqual([made.as, made.width, made.height], [as, 4, 3]);
+    }
+    const why = /An agent can only look at a PNG, a JPEG or a WebP/;
+    await assert.rejects(glint.agents.call("see", { as: "bmp" }), why);
 });
 
 test("an agent hears what it did wrong, and that is no fault of the plugin", async () => {
