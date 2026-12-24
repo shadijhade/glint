@@ -161,6 +161,26 @@ fn what_a_job_made_is_told_once_when_it_has_finished() {
     assert_eq!(told(&job).state, JobState::Done);
 }
 
+/// A folder that went is followed before the job goes on with the next item, or waits for an answer.
+#[test]
+fn what_went_is_told_at_once_and_once() {
+    let job = quiet();
+    let went = |name: &str| Made {
+        from: format!("C:\\{name}"),
+        to: format!("D:\\{name}"),
+    };
+    let goes = |name: &str| job.set(|view| view.went.push(went(name)));
+    job.set(|view| view.state = JobState::Asking);
+    goes("a");
+    assert_eq!(told(&job).went, [went("a")]);
+    assert!(told(&job).went.is_empty(), "it was told");
+    goes("b");
+    goes("c");
+    job.set(|view| view.state = JobState::Done);
+    assert_eq!(told(&job).went, [went("b"), went("c")]);
+    assert!(told(&job).went.is_empty(), "and never again");
+}
+
 /// Two reports of the queue are said in the order they were taken: the window never applies an older list
 /// after a newer one, which would put a finished job back to running or lose its Undo.
 #[test]

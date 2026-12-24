@@ -133,6 +133,8 @@ pub(super) fn move_within_drive(job: &Job, sources: Vec<PathBuf>, dest: &Path) -
                     v.went.push(made.clone());
                     v.made.push(made);
                 });
+                // The next item can take long. A tab in this folder is not to find it gone meanwhile.
+                super::tell_soon();
             }
             Err(_) => left.push(source),
         }

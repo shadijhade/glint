@@ -175,7 +175,13 @@ fn what_left_with_the_copy_queue_is_followed_and_what_is_only_called_alike_is_no
     assert_eq!(h.path(cx), "C:\\a\\sub\\inner");
     h.run(cx, |e, cx| e.focus_pane(1, cx));
     says(cx, JobState::Copying, Vec::new(), Vec::new());
-    says(cx, JobState::Done, vec![made.clone()], vec![made]);
+    // It went, and the job waits for an answer about the next item. Its folders are looked at again meanwhile.
+    says(cx, JobState::Asking, Vec::new(), vec![made.clone()]);
+    h.disk.remove("C:\\a\\sub\\inner");
+    let stale = crate::core_bridge::CoreEvent::DirStale("c:\\a\\sub\\inner".into());
+    cx.update(|cx| crate::core_bridge::emit(cx, stale));
+    cx.run_until_parked();
+    says(cx, JobState::Done, vec![made], Vec::new());
     assert_eq!(h.path(cx), "C:\\a\\sub2");
     h.run(cx, |e, cx| e.focus_pane(0, cx));
     assert_eq!(

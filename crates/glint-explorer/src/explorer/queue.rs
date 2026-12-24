@@ -42,13 +42,18 @@ pub(super) async fn queue_take(
 }
 
 impl Explorer {
-    /// Core's copy-queue event: every job as it is now. A job that went from running to finished is handled.
+    /// Core's copy-queue event: every job as it is now. What a move took elsewhere is followed at once, and a job that went
+    /// from running to finished is handled.
     pub(super) fn on_queue_event(&mut self, jobs: &[JobView], cx: &mut Context<Self>) {
         // The jobs as last told: only a job seen running before counts as newly finished (one first told as
         // finished, such as a list that was cleared and came back, isn't new).
         let before = std::mem::take(&mut self.ops.queue_seen);
         let mut newly_finished = Vec::new();
         for job in jobs {
+            // Not what was made: a folder that a file couldn't leave is still there, and whoever is in it stays.
+            if !job.went.is_empty() {
+                self.take_along(&job.went.iter().map(|m| (&m.from, &m.to)).collect(), cx);
+            }
             let done = job.state.finished();
             self.ops.queue_seen.insert(job.id, done);
             if done && before.get(&job.id) == Some(&false) {
@@ -66,8 +71,6 @@ impl Explorer {
         let moving = job.kind == JobKind::Move;
         if moving {
             self.basket_moved(job.made.iter().map(|m| m.from.as_str()), cx);
-            // Not what was made: a folder that a file couldn't leave is still there, and whoever is in it stays.
-            self.take_along(&job.went.iter().map(|m| (&m.from, &m.to)).collect(), cx);
         }
         let count = job.made.len();
         if count > 0 {

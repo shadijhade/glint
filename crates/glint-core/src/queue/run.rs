@@ -5,7 +5,9 @@ use super::copy::{copy_file, copy_plain, make_folder, workers};
 use super::names::{ask, clear_for_replacing, clear_read_only, free_name, key};
 use super::plan::{enough_room, item_root, move_within_drive, plan};
 use super::verify::same;
-use super::{Answer, Failure, FailureKind, FileError, Job, JobKind, JobState, Made, Step, finish, tell_left};
+use super::{
+    Answer, Failure, FailureKind, FileError, Job, JobKind, JobState, Made, Step, finish, tell_left, tell_soon,
+};
 use crate::marks::Transfer;
 use crate::marks::carry::Uncarried;
 use crate::said;
@@ -415,6 +417,8 @@ impl Work<'_> {
             // A move: the originals that were copied (and checked) go, file by file, then the folders left
             // empty; what was skipped or failed stays where it was.
             if self.kind == JobKind::Move {
+                let is_folder = source.is_dir();
+                let _unwatched = is_folder.then(|| crate::watch::let_go_below(&[into_text(source)]));
                 // The copies have their marks before an original goes; then the line an original had beside it or on
                 // this PC goes with it. Never sooner: a move that is stopped, or a copy that fails its check, leaves
                 // the original as it was, marks and all.
@@ -435,7 +439,7 @@ impl Work<'_> {
                     }
                 }
                 copies.keep_left(crate::marks::carry::carry_files(&gone, Transfer::Move));
-                if source.is_dir() {
+                if is_folder {
                     remove_empty(source);
                     if !source.exists() {
                         // It stands for all that was in it, but for what has another name there.
@@ -445,6 +449,10 @@ impl Work<'_> {
                 }
                 let went = gone.into_iter().map(|(from, to)| Made { from, to });
                 job.set(|v| v.went.extend(went));
+                // The next item can take long. A tab in this folder is not to find it gone meanwhile.
+                if is_folder {
+                    tell_soon();
+                }
             }
         }
     }

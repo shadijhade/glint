@@ -17,7 +17,7 @@ pub use add::queue_add;
 pub(crate) use copy::{look_like, workers};
 pub(crate) use names::{clear_read_only, free_name, key};
 
-use crate::host::async_runtime::JoinError;
+use crate::host::async_runtime::{self, JoinError};
 use crate::host::{AppHandle, Event};
 use crate::marks::carry::Uncarried;
 use crate::remote::smb::Refusal;
@@ -28,7 +28,7 @@ use run::run;
 use std::collections::VecDeque;
 use std::io;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -240,7 +240,7 @@ pub struct JobView {
     /// The items made, for Undo.
     pub made: Vec<Made>,
     /// What a move took away from where it was, with where it is now. A folder that something stayed in isn't among them,
-    /// but the files that left it are.
+    /// but the files that left it are. An event has those that the events before it hadn't.
     pub went: Vec<Made>,
 }
 
@@ -278,6 +278,8 @@ struct Job {
     dest: PathBuf,
     /// Its `made` has been told: the first event that says it finished carries it, and only that one.
     made_told: AtomicBool,
+    /// How many of its `went` have been told.
+    went_told: AtomicUsize,
     control: Mutex<Control>,
     /// Whether `control` says paused or cancelled. Written only under its lock, and read without it, so that a job
     /// that's neither goes on without taking the lock.
@@ -297,6 +299,7 @@ impl Job {
             sources,
             dest,
             made_told: AtomicBool::new(false),
+            went_told: AtomicUsize::new(0),
             control: Mutex::default(),
             interrupted: AtomicBool::new(false),
             always: Mutex::new(None),
@@ -398,11 +401,14 @@ fn queue() -> MutexGuard<'static, Queue> {
     QUEUE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Tells the app how the jobs are (every 150 ms at most while bytes flow; at once when `now`). One report at a
+/// The least time between two reports while bytes flow.
+const REPORT_EVERY: Duration = Duration::from_millis(150);
+
+/// Tells the app how the jobs are ([`REPORT_EVERY`] at most; at once when `now`). One report at a
 /// time, from its snapshot to its emit, so that they are heard in the order they were taken.
 fn tell(now: bool) {
     let mut told_at = TOLD.lock().unwrap_or_else(PoisonError::into_inner);
-    if !now && told_at.is_some_and(|t| t.elapsed() < Duration::from_millis(150)) {
+    if !now && told_at.is_some_and(|t| t.elapsed() < REPORT_EVERY) {
         return;
     }
     *told_at = Some(Instant::now());
@@ -414,6 +420,19 @@ fn tell(now: bool) {
     hold_report();
     if let Some(app) = app {
         app.emit(Event::CopyQueue(views));
+    }
+}
+
+/// Tells the app how the jobs are a moment later, whatever they do until then. Asked for thousands of times by then, it is
+/// one report: each has all that the queue holds.
+fn tell_soon() {
+    static COMING: AtomicBool = AtomicBool::new(false);
+    if !COMING.swap(true, Ordering::SeqCst) {
+        async_runtime::spawn(async {
+            tokio::time::sleep(REPORT_EVERY).await;
+            COMING.store(false, Ordering::SeqCst);
+            tell(true);
+        });
     }
 }
 
@@ -448,17 +467,18 @@ fn hold_report() {
     held.release.recv().expect("the test lets the report go");
 }
 
-/// A job as an event tells it. What it made and what went (an entry for every item copied or moved so far) are what
-/// the app offers Undo for and follows once the job has finished: they go in the first event that says so and in no
-/// other, where they made every event of a big copy longer than the one before.
+/// A job as an event tells it. What it made (an entry for every item copied or moved so far) is what the app offers Undo
+/// for once the job has finished: it goes in the first event that says so and in no other, where it made every event of
+/// a big copy longer than the one before. What went is told once as well, but at once: whoever has it open follows it.
 fn told(job: &Job) -> JobView {
     let view = job.view();
-    let finished = view.state.finished();
-    let (made, went) = if finished && !job.made_told.swap(true, Ordering::SeqCst) {
-        (view.made.clone(), view.went.clone())
+    let made = if view.state.finished() && !job.made_told.swap(true, Ordering::SeqCst) {
+        view.made.clone()
     } else {
-        Default::default()
+        Vec::new()
     };
+    let told = job.went_told.swap(view.went.len(), Ordering::SeqCst);
+    let went = view.went.get(told..).unwrap_or_default().to_vec();
     JobView {
         id: view.id,
         kind: view.kind,
