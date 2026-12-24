@@ -132,6 +132,10 @@ impl SvgRenderer {
     pub fn new(asset_source: Arc<dyn AssetSource>) -> Self {
         static SYSTEM_FONT_DB: LazyLock<Arc<usvg::fontdb::Database>> = LazyLock::new(|| {
             let mut db = usvg::fontdb::Database::new();
+            // Glint: several threads read them.
+            #[cfg(target_os = "windows")]
+            load_system_fonts(&mut db);
+            #[cfg(not(target_os = "windows"))]
             db.load_system_fonts();
             Arc::new(db)
         });
@@ -338,6 +342,78 @@ fn rasterize_tree(tree: &usvg::Tree, size: SvgSize) -> Result<Pixmap, usvg::Erro
     resvg::render(tree, transform, &mut pixmap.as_mut());
 
     Ok(pixmap)
+}
+
+/// Glint: reads the fonts of this PC into `db`, the same ones in the same order as fontdb's own
+/// `load_system_fonts`. That opens one file after another, and the first time since Windows started
+/// each is read from the disk and looked through for viruses: two seconds for four hundred, which
+/// the first picture with a text in it waits for. Eight threads need a quarter of a second.
+#[cfg(target_os = "windows")]
+fn load_system_fonts(db: &mut usvg::fontdb::Database) {
+    use std::path::Path;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use usvg::fontdb::{Database, FaceInfo};
+
+    let mut files = Vec::new();
+    let windows = std::env::var_os("SYSTEMROOT").unwrap_or_else(|| "C:\\Windows".into());
+    list_fonts(&Path::new(&windows).join("Fonts"), &mut files);
+    if let Some(home) = std::env::var_os("USERPROFILE") {
+        let of_user = Path::new(&home).join("AppData");
+        for folder in ["Local", "Roaming"] {
+            let fonts = of_user.join(folder).join("Microsoft\\Windows\\Fonts");
+            list_fonts(&fonts, &mut files);
+        }
+    }
+
+    let next = AtomicUsize::new(0);
+    let read = || {
+        let mut read: Vec<(usize, Vec<FaceInfo>)> = Vec::new();
+        loop {
+            let at = next.fetch_add(1, Ordering::Relaxed);
+            let Some(file) = files.get(at) else {
+                return read;
+            };
+            let mut font = Database::new();
+            if let Err(error) = font.load_font_file(file) {
+                log::warn!("Failed to load '{}' cause {error}.", file.display());
+            }
+            read.push((at, font.faces().cloned().collect()));
+        }
+    };
+    let threads = std::thread::available_parallelism().map_or(1, |threads| threads.get().min(8));
+    let mut faces = std::thread::scope(|scope| {
+        // This thread reads, too: it does all of it where Windows gives no other.
+        let others: Vec<_> = (1..threads)
+            .filter_map(|_| std::thread::Builder::new().spawn_scoped(scope, &read).ok())
+            .collect();
+        let mut faces = read();
+        faces.extend(others.into_iter().filter_map(|other| other.join().ok()).flatten());
+        faces
+    });
+    faces.sort_unstable_by_key(|(at, _)| *at);
+    for face in faces.into_iter().flat_map(|(_, faces)| faces) {
+        db.push_face_info(face);
+    }
+}
+
+/// Glint: adds the font files in `folder` to `files`, and those in the folders in it.
+#[cfg(target_os = "windows")]
+fn list_fonts(folder: &std::path::Path, files: &mut Vec<std::path::PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let is_font = path.extension().is_some_and(|extension| {
+            let mut fonts = ["ttf", "ttc", "otf", "otc"].iter();
+            fonts.any(|font| extension.eq_ignore_ascii_case(font))
+        });
+        if is_font {
+            files.push(path);
+        } else if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            list_fonts(&path, files);
+        }
+    }
 }
 
 fn load_bundled_fonts(asset_source: &dyn AssetSource, db: &mut usvg::fontdb::Database) {

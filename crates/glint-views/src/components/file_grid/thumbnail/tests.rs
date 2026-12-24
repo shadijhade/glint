@@ -168,6 +168,27 @@ fn a_drawing_has_the_pictures_written_in_it_and_opens_none_it_names() {
     );
 }
 
+/// The fonts of this PC are read on several threads for that.
+#[test]
+fn the_words_in_a_drawing_are_in_the_font_that_it_names() {
+    let dir = Scratch::new("vector-words");
+    let path = dir.join("drawing.svg");
+    let renderer = SvgRenderer::new(Arc::new(()));
+    let reaches = |font: &str| {
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="20"><text y="15" font-size="16" font-family="{font}">iiiiiiii</text></svg>"#
+        );
+        std::fs::write(&path, svg).expect("a drawing");
+        let image = draw_vector(path.to_str().expect("a path in Unicode"), 100, &renderer).expect("it is drawn");
+        let wide = usize::try_from(image.size(0).width.0).expect("a width");
+        let (pixels, _) = image.as_bytes(0).expect("its pixels").as_chunks::<4>();
+        let inked = pixels.iter().enumerate().filter(|(_, pixel)| pixel[3] != 0);
+        inked.map(|(at, _)| at % wide).max().expect("there is something to see")
+    };
+    let (narrow, wide) = (reaches("Arial"), reaches("Courier New"));
+    assert!(wide > narrow * 2, "{narrow} and {wide}");
+}
+
 #[test]
 fn a_packed_drawing_is_drawn_as_the_others_are() {
     assert!(is_vector(&file("C:\\x", "drawing.svgz", 5, 1)));
@@ -204,6 +225,7 @@ fn room(folder: bool, square: f32, cx: &App) -> (f32, f32, f32) {
 
 #[gpui_kit::test]
 fn a_folder_in_a_large_tile_is_as_wide_as_a_photo(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
     cx.update(testing::init);
     cx.update(|cx| {
         let rem = f32::from(theme::rem_size(cx));
@@ -232,6 +254,7 @@ fn a_folder_in_a_large_tile_is_as_wide_as_a_photo(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn marks_stand_on_the_picture_however_round_its_corners_are(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
     cx.update(testing::init);
     cx.update(|cx| {
         let rem = f32::from(theme::rem_size(cx));
@@ -256,6 +279,7 @@ fn marks_stand_on_the_picture_however_round_its_corners_are(cx: &mut TestAppCont
 
 #[gpui_kit::test]
 fn a_themes_own_folder_stays_in_its_tiles_square(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
     cx.update(testing::init);
     cx.update(|cx| {
         for (shape, what) in [
