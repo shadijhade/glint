@@ -2,7 +2,7 @@
 //! edge, blurred and lit. What is behind it is what the window has painted there, so there has to be something to see: a
 //! scene, a pattern, a light, or files that go by under the toolbar.
 
-use super::{Ground, apply, elevation, style, tokens};
+use super::{Ground, Tokens, apply, elevation, style, tokens};
 use glint_model::style::{Depth, GlassKind, GlassOn, Style};
 use gpui_kit::{App, GlassMaterial, Hsla, Pixels, Styled, px, transparent_black};
 use std::cell::Cell;
@@ -213,15 +213,19 @@ const OVER_WORDS: Pixels = px(8.);
 
 /// The glass that a part of the window is made of, if it is, `own` being the color it would be filled with.
 pub fn glass(pane: Pane, own: Hsla, cx: &App) -> Option<GlassMaterial> {
-    glass_in(style(cx), pane, own, tokens(cx).darkness)
+    glass_in(style(cx), pane, own, tokens(cx))
 }
 
-/// [`glass`] for a window in this `style`, in a mode that is `darkness` dark, from 0 to 1.
-pub(super) fn glass_in(style: &Style, pane: Pane, own: Hsla, darkness: f32) -> Option<GlassMaterial> {
+/// [`glass`] for a window in this `style` and with the colors `t`.
+pub(super) fn glass_in(style: &Style, pane: Pane, own: Hsla, t: &Tokens) -> Option<GlassMaterial> {
     let glass = style.glass;
     if !pane.is_of(glass.on) || !EFFECTS.get() {
         return None;
     }
+    let darkness = t.darkness;
+    // What a sheet and a field are filled with is little and is seen through: in the dark it is a breath of white. Glass is
+    // tinted with the color that they have with it.
+    let own = t.chrome.blend(own);
     let (material, range) = made(glass.kind);
     // What floats lies over words, which are not to be read through the ones on it.
     let blur = if pane == Pane::Floating {
@@ -339,7 +343,7 @@ mod tests {
     fn nothing_is_glass_until_it_is_chosen_and_each_choice_makes_more_of_it() {
         let made_of = |on: GlassOn| {
             let style = style_with(on, GlassKind::Soft, 30);
-            PANES.map(|pane| glass_in(&style, pane, gpui_kit::white(), 0.).is_some())
+            PANES.map(|pane| glass_in(&style, pane, gpui_kit::white(), &Tokens::light()).is_some())
         };
         assert_eq!(GlassOn::default(), GlassOn::None);
         assert_eq!(made_of(GlassOn::None), [false; 5]);
@@ -360,16 +364,18 @@ mod tests {
             let least = if kind == GlassKind::Clear { 3.4 } else { 4.5 };
             for tint in [0, 30, 100] {
                 let style = style_with(GlassOn::All, kind, tint);
-                for (t, darkness) in [(Tokens::light(), 0.), (Tokens::dark(), 1.)] {
-                    let glass = glass_in(&style, Pane::Sheet, t.background, darkness).expect("glass");
-                    for &behind in &behind {
-                        let seen = seen(&glass, behind);
-                        let reads = as_color(t.foreground).contrast(seen);
-                        let (behind, seen) = (behind.hex(), seen.hex());
-                        assert!(
-                            reads >= least,
-                            "{kind:?} at {tint}, {darkness} dark: {behind} is {seen}, {reads:.1}"
-                        );
+                for t in [Tokens::light(), Tokens::dark()] {
+                    for (pane, own) in [(Pane::Sheet, t.sheet), (Pane::Field, t.glass)] {
+                        let glass = glass_in(&style, pane, own, &t).expect("glass");
+                        for &behind in &behind {
+                            let seen = seen(&glass, behind);
+                            let reads = as_color(t.foreground).contrast(seen);
+                            let (behind, seen, darkness) = (behind.hex(), seen.hex(), t.darkness);
+                            assert!(
+                                reads >= least,
+                                "{kind:?} at {tint}, {darkness} dark, {pane:?}: {behind} is {seen}, {reads:.1}"
+                            );
+                        }
                     }
                 }
             }
@@ -380,7 +386,7 @@ mod tests {
     fn a_menu_is_never_so_clear_that_two_texts_are_read_at_once() {
         for &kind in GlassKind::ALL {
             let style = style_with(GlassOn::All, kind, 30);
-            let blur = |pane| glass_in(&style, pane, gpui_kit::white(), 0.).map(|glass| glass.blur);
+            let blur = |pane| glass_in(&style, pane, gpui_kit::white(), &Tokens::light()).map(|glass| glass.blur);
             assert!(blur(Pane::Floating) >= Some(OVER_WORDS), "{kind:?}");
             assert!(blur(Pane::Floating) >= blur(Pane::Sheet), "{kind:?}");
         }

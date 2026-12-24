@@ -1213,7 +1213,7 @@ fn furnish(theme: &mut Theme, text: &SharedString, code: &SharedString, font_siz
 
 /// What the kit's menus, dialogs, notices and tooltips are made of in a window of this `style`, if it is glass.
 fn floating_glass(style: &Style, sheet: &Tokens) -> Option<gpui_kit::GlassMaterial> {
-    glass::glass_in(style, glass::Pane::Floating, sheet.popover, sheet.darkness)
+    glass::glass_in(style, glass::Pane::Floating, sheet.popover, sheet)
 }
 
 fn mode_of(tokens: &Tokens) -> ThemeMode {
