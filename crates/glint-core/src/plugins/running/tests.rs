@@ -165,6 +165,7 @@ impl Code {
             "wrong" => Ok(json!({"blocks": [{"table": 5}]})),
             "says" => Err(Failure::Said("There are no tables in it".into())),
             "breaks" => Err(Failure::Broken("x is not defined".into())),
+            "swells" => Err(Failure::Full),
             "exits" => std::process::exit(3),
             "fills" => {
                 let last = "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory";
@@ -578,6 +579,7 @@ fn why_a_command_came_to_nothing_is_told() {
         played.run("breaks").stopped(),
         Stopped::Broken("x is not defined".into())
     );
+    assert_eq!(played.run("swells").stopped(), Stopped::Full);
     assert!(played.page_of("wrong").contains("blocks[0].table"));
     // What the code writes itself comes through a pipe of its own.
     until(|| log("run-fails").join("\n").contains("The code is fine"));

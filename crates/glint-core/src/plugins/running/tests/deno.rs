@@ -148,8 +148,13 @@ fn code_that_takes_too_much_memory_is_over() {
                     const all: string[][] = [];
                     while (true) all.push(new Array(100_000).fill("").map((_, at) => `${at}`));
                 },
+                swells() {
+                    const all: Uint8Array[] = [];
+                    while (true) all.push(new Uint8Array(100_000_000).fill(1));
+                },
             },
         });"#,
     );
+    assert_eq!(played.run("swells").stopped(), Stopped::Full);
     assert_eq!(played.run("fills").stopped(), Stopped::Full);
 }

@@ -13,6 +13,7 @@ const MOST_BYTES = 64 << 20;
 const SAID = 1;
 const REFUSED = 2;
 const CANCELLED = 3;
+const FULL = 4;
 const BROKEN = -32_000;
 
 const LINE_BREAK = 10;
@@ -168,6 +169,9 @@ function tooMany(count, what, most) {
     return new RangeError(`${count} bytes ${what} in one message: there can be ${most}`);
 }
 
+/** What the engine says of bytes, and of a text, that there is no memory for. */
+const NO_ROOM = ["Array buffer allocation failed", "Invalid string length"];
+
 /**
  * Whether `error` tells of a fault in the plugin. Any other has words for the person: `throw new Error("No tables")`.
  */
@@ -185,6 +189,8 @@ export function isForPerson(error) {
 function failureOf(error) {
     // What the plugin stopped itself, nobody has to hear of.
     if (error?.name === "AbortError") return { code: CANCELLED, message: "cancelled" };
+    // The code has no fault then: what it was given is too large.
+    if (NO_ROOM.includes(error?.message)) return { code: FULL, message: error.message };
     if (error instanceof Refused) return { code: REFUSED, message: error.message, data: placeOf(error) };
     if (!isFault(error)) return { code: SAID, message: error.message };
     return { code: BROKEN, message: faultIn(error), data: placeOf(error) };
@@ -200,6 +206,8 @@ function failed({ code, message, data }) {
             return new Refused(fault);
         case CANCELLED:
             return new DOMException(message, "AbortError");
+        case FULL:
+            return new Error("The plugin ran out of memory");
         default:
             return new TypeError(fault);
     }

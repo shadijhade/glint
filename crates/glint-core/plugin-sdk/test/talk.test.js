@@ -90,6 +90,10 @@ test("a failure is the same kind of error on the other side", async () => {
         name: "TypeError",
         message: "ReferenceError: x is not defined",
     });
+    // One that was given too much isn't at fault.
+    const full = { name: "Error", message: "The plugin ran out of memory" };
+    await assert.rejects(pair({ asked: async () => new Uint8Array(2 ** 50) }).ask("it", {}), full);
+    await assert.rejects(pair({ asked: async () => "a".repeat(2 ** 30) }).ask("it", {}), full);
     await assert.rejects(fail("thrown"), { name: "TypeError", message: "thrown" });
     await assert.rejects(fail(new Error()), { name: "TypeError", message: "Error" });
 });

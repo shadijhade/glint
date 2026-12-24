@@ -228,7 +228,7 @@ pub enum Stopped {
     /// Its process ended.
     #[error("{}", said(english!("The plugin stopped working."), &[]))]
     Ended,
-    /// It did because the code needed more memory than there is for it.
+    /// The code needed more memory than there is for it.
     #[error("{}", said(english!("The plugin ran out of memory."), &[]))]
     Full,
 }
@@ -1113,6 +1113,7 @@ impl Process {
         match failure {
             Failure::Said(why) => Some(Stopped::Said(why)),
             Failure::Cancelled => None,
+            Failure::Full => Some(Stopped::Full),
             Failure::Refused(why) | Failure::Broken(why) => Some(Stopped::Broken(why)),
             Failure::BrokenAt(spot, why) => Some(Stopped::BrokenAt(spot, why)),
         }

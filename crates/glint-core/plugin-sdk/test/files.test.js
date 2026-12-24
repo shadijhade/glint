@@ -155,25 +155,23 @@ test("a large file is read whole, in parts, and piece by piece", async () => {
     const { made } = await has(
         [READS],
         ["D:\\large"],
-        async (item) => {
-            const pieces = [];
-            for await (const piece of item.stream()) pieces.push(piece.length);
-            return [
-                await item.bytes(),
-                await item.bytes(4_000_000, 2),
-                await item.bytes(8_999_999),
-                await item.bytes(9_000_000),
-                pieces,
-            ];
-        },
+        async (item) => [
+            await item.bytes(),
+            await item.bytes(4_000_000, 2),
+            await item.bytes(8_999_999),
+            await item.bytes(9_000_000),
+            await Array.fromAsync(item.stream()),
+        ],
         files,
     );
-    const [whole, middle, end, beyond, pieces] = made;
+    const [whole, middle, end, beyond, parts] = made;
     assert.equal(Buffer.compare(whole, data), 0);
     assert.deepEqual([...middle], [...data.subarray(4_000_000, 4_000_002)]);
     assert.deepEqual([...end], [data.at(-1)]);
     assert.equal(beyond.length, 0);
-    assert.deepEqual(pieces, [4 << 20, 4 << 20, 9_000_000 - (8 << 20)]);
+    assert.equal(Buffer.compare(Buffer.concat(parts), data), 0);
+    // What is packed in one can be a thousand times as large.
+    assert.equal(Math.max(...parts.map(({ length }) => length)), 64 << 10);
 });
 
 test("a text is read line by line, in whatever parts it comes", async () => {

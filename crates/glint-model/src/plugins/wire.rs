@@ -34,6 +34,7 @@ pub const MOST_BYTES: u64 = 64 << 20;
 const SAID: i64 = 1;
 const REFUSED: i64 = 2;
 const CANCELLED: i64 = 3;
+const FULL: i64 = 4;
 const BROKEN: i64 = -32_000;
 
 /// The most characters of the path of a file in a plugin's folder.
@@ -88,6 +89,9 @@ pub enum Failure {
     /// Whoever asked doesn't wait for it any more.
     #[error("cancelled")]
     Cancelled,
+    /// There isn't enough memory for something large.
+    #[error("out of memory")]
+    Full,
     /// Something is wrong in the code that asked or that was asked. It says what in words for who wrote it.
     #[error("{0}")]
     Broken(String),
@@ -278,6 +282,7 @@ impl From<WrittenFailure> for Failure {
         match (written.code, Spot::read(written.data)) {
             (SAID, _) => Self::Said(written.message),
             (CANCELLED, _) => Self::Cancelled,
+            (FULL, _) => Self::Full,
             // What code was refused and hasn't reckoned with is its fault too.
             (_, Some(spot)) => Self::BrokenAt(spot, written.message),
             (REFUSED, None) => Self::Refused(written.message),
@@ -292,6 +297,7 @@ impl From<Failure> for Json {
             Failure::Said(_) => SAID,
             Failure::Refused(_) => REFUSED,
             Failure::Cancelled => CANCELLED,
+            Failure::Full => FULL,
             Failure::Broken(_) => BROKEN,
             Failure::BrokenAt(spot, why) => return json!({ "code": BROKEN, "message": why, "data": spot }),
         };
@@ -408,6 +414,10 @@ mod tests {
                     },
                     "x is not defined".into(),
                 )),
+            }),
+            Message::new(Said::Answer {
+                id: 8,
+                answer: Err(Failure::Full),
             }),
         ];
         let mut pipe = Vec::new();

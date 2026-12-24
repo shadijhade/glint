@@ -7,8 +7,11 @@ import { Picture } from "./picture.js";
 /** The most bytes of a file that are read as a whole. The process has 1 GB for everything. */
 const WHOLE = 256 << 20;
 
-/** How many bytes become a text at once. What is cut out of a text keeps all of it in memory. */
-const TEXT = 64 << 10;
+/**
+ * How many bytes of a file are one part of it. What comes of one can be far larger: a thousand times, where it is
+ * packed. And what is cut out of a text keeps all of that text in memory.
+ */
+const PART = 64 << 10;
 
 /** A file or a folder. */
 export class Item {
@@ -73,12 +76,15 @@ export class Item {
     stream(at = 0) {
         checkPart(at);
         const { path } = this;
+        let piece = new Uint8Array();
         return new ReadableStream(
             {
                 async pull(stream) {
-                    const { bytes } = await read(path, at, PIECE);
-                    at += bytes.length;
-                    if (bytes.length) stream.enqueue(bytes);
+                    if (!piece.length) piece = (await read(path, at, PIECE)).bytes;
+                    const part = piece.subarray(0, PART);
+                    piece = piece.subarray(part.length);
+                    at += part.length;
+                    if (part.length) stream.enqueue(part);
                     else stream.close();
                 },
             },
@@ -99,10 +105,8 @@ export class Item {
     async *texts(encoding) {
         const decoder = new TextDecoder(encoding ?? encodingOf(await this.bytes(0, 2)));
         for await (const bytes of this.stream()) {
-            for (let at = 0; at < bytes.length; at += TEXT) {
-                const text = decoder.decode(bytes.subarray(at, at + TEXT), { stream: true });
-                if (text) yield text;
-            }
+            const text = decoder.decode(bytes, { stream: true });
+            if (text) yield text;
         }
         const rest = decoder.decode();
         if (rest) yield rest;
