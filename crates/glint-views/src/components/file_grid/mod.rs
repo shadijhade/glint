@@ -208,6 +208,17 @@ enum SortPlace {
 }
 
 impl SortScope {
+    /// What the tiles are called for a screen reader.
+    fn name(self) -> SharedString {
+        if self.in_search {
+            t!("Search results")
+        } else if self.recycled() {
+            t!("Recycle Bin")
+        } else {
+            t!("Files")
+        }
+    }
+
     fn recycled(self) -> bool {
         self.place == SortPlace::RecycleBin
     }
@@ -829,8 +840,11 @@ impl FileGrid {
                 this.child(Self::loading_state(cx))
             });
 
+        // It has the keyboard: with a role, a screen reader hears of the tile that the arrows are on.
         col()
             .id(("file-grid-pane", self.pane))
+            .role(Role::Group)
+            .aria_label(scope.name())
             .relative()
             .key_context("FileList")
             .track_focus(&self.focus)

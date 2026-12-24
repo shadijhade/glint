@@ -1493,6 +1493,7 @@ impl FileList {
                     .id("file-list-box")
                     .role(Role::ListBox)
                     .aria_label(Self::list_label(view))
+                    .aria_size_of_set(frame.rows.len())
                     .size_full()
                     .child(list)
                     .test_support(),
@@ -1618,15 +1619,18 @@ impl FileList {
         let _span = crate::perf::span("file list");
         self.fit(f32::from(wide));
         let t: Tokens = theme::tokens(cx).clone();
+        // It has the keyboard. Without a role a screen reader would hear of nothing in it, whatever row the arrows are on.
         let root = col()
             .id(("file-list", self.pane))
+            .role(Role::Group)
             .size_full()
             .min_h_0()
             .relative()
             .key_context("FileList");
         let reading = crate::perf::span("list read tab");
         let Some(view) = self.read_tab(cx) else {
-            return root.track_focus(&self.focus).into_any_element();
+            let root = root.aria_label(t!("Files")).track_focus(&self.focus);
+            return root.into_any_element();
         };
         drop(reading);
         let syncing = crate::perf::span("list sync");
@@ -1647,7 +1651,8 @@ impl FileList {
 
         let area = self.area(&view, &frame, state, &t, window, cx);
 
-        root.track_focus(&self.focus)
+        root.aria_label(Self::list_label(&view))
+            .track_focus(&self.focus)
             // Files dragged over the list: the folder under them takes them (see `incoming.rs`).
             .on_drag_move::<ExternalPaths>(cx.listener(|this, event: &DragMoveEvent<ExternalPaths>, window, cx| {
                 this.answer_drag(event, window, cx);

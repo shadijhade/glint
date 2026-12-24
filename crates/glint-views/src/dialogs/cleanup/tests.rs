@@ -203,7 +203,7 @@ fn source(fake: &Arc<Fake>) -> Source {
 }
 
 fn checked(cx: &mut VisualTestContext, start: &str) -> Option<bool> {
-    checkbox(cx, start).and_then(|element| element.checked())
+    checkbox(cx, start).and_then(|line| line.checked().or_else(|| line.selected()))
 }
 
 /// The line (a group's heading or an item) named with `start`: a line is named by its path, size and date (or its
@@ -1300,7 +1300,7 @@ fn shift_chooses_and_unchooses_a_run_of_rows(cx: &mut TestAppContext) {
     let view = open_dialog(&mut visual, "C:\\Repos", Kind::Big, &fake);
     settle(&mut visual, |cx| has_check(cx, "1.iso"));
     let chosen = |visual: &mut VisualTestContext| {
-        let is_on = |n: &usize| by_id(visual, ("cleanup-line", *n)).checked() == Some(true);
+        let is_on = |n: &usize| by_id(visual, ("cleanup-line", *n)).selected() == Some(true);
         (1..=6usize).filter(is_on).collect::<Vec<_>>()
     };
     // The heading is line 0.
@@ -1802,10 +1802,10 @@ fn stop_from_the_progress_state_stops_the_scan(cx: &mut TestAppContext) {
     assert!(!has_id(&mut visual, "cleanup-progress"));
 }
 
-/// The results are one list: its rows are options, its headings toggles, and the keyboard's line says it is the
-/// cursor.
+/// The results are one list: its rows are options, its headings toggles, and a screen reader hears the line that the
+/// keyboard is on. Bug: that line was said to be selected, and whether an item is chosen wasn't said at all.
 #[gpui_kit::test]
-fn the_results_are_a_listbox_and_the_cursor_is_shown(cx: &mut TestAppContext) {
+fn the_results_are_a_listbox_and_the_keyboards_line_is_heard(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = window(cx);
     let fake = Fake::new();
@@ -1816,19 +1816,22 @@ fn the_results_are_a_listbox_and_the_cursor_is_shown(cx: &mut TestAppContext) {
     // Its items are the list's options; a heading is a toggle.
     assert_eq!(role_check(&mut visual, "app\\target"), Some(Role::ListBoxOption));
     assert_eq!(role_check(&mut visual, "Rust builds"), Some(Role::CheckBox));
-    // The first line is the cursor at first, and only it says so.
-    let selected = |cx: &mut VisualTestContext, start: &str| checkbox(cx, start).and_then(|line| line.selected());
-    assert_eq!(selected(&mut visual, "Rust builds"), Some(true));
-    assert_eq!(selected(&mut visual, "app\\target"), Some(false));
-    // The keyboard moves it.
     let focus = view.read_with(&visual, |view, _| view.focus_handle().clone());
-    visual.update(|window, cx| {
-        window.focus(&focus, cx);
-        window.render_frame(cx);
-        window.press("down", cx);
-    });
-    assert_eq!(selected(&mut visual, "Rust builds"), Some(false));
-    assert_eq!(selected(&mut visual, "app\\target"), Some(true));
+    visual.update(|window, cx| window.focus(&focus, cx));
+    let first = testing::heard(&mut visual);
+    assert!(
+        first.starts_with("Rust builds") && first.ends_with("CheckBox"),
+        "{first}"
+    );
+    // The keyboard goes on, and Space chooses what it is on.
+    testing::press(&mut visual, "down");
+    let item = testing::heard(&mut visual);
+    assert!(item.starts_with("app\\target"), "{item}");
+    let was = checked(&mut visual, "app\\target");
+    assert_eq!(item.ends_with("ListBoxOption, selected"), was == Some(true), "{item}");
+    testing::press(&mut visual, "space");
+    let item = testing::heard(&mut visual);
+    assert_eq!(item.ends_with("ListBoxOption, selected"), was == Some(false), "{item}");
 }
 
 /// A row is named by what it found (path, size, date), not by the buttons it holds.

@@ -168,8 +168,7 @@ impl MenuView {
             .when_some(entry.level, |d, level| {
                 // A row the filter found stands by itself.
                 let depth = if let Spot::Row(..) = spot { level } else { 0 };
-                d.ps(fit::ROW_PAD + fit::INDENT * nearest_f32(depth))
-                    .aria_level(level + 1)
+                d.ps(fit::ROW_PAD + fit::INDENT * nearest_f32(depth)).aria_level(level)
             })
             .rounded(theme::size::RADIUS)
             .text_size(theme::size::SM)

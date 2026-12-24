@@ -2397,7 +2397,7 @@ msgstr "Dieser PC"
 #: crates/glint-explorer/src/platform/window_state.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
-#: crates/glint-views/src/components/file_grid/body.rs
+#: crates/glint-views/src/components/file_grid/mod.rs
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
@@ -3577,7 +3577,7 @@ msgstr "Desktop"
 
 #: crates/glint-model/src/plugins/check.rs crates/glint-model/src/style/make.rs
 #: crates/glint-model/src/style/parts.rs
-#: crates/glint-views/src/components/file_grid/body.rs
+#: crates/glint-views/src/components/file_grid/mod.rs
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/preview/inside.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
@@ -7806,12 +7806,6 @@ msgstr "Speicherbelegung von {title}"
 msgid "Disk usage of {title}: {items}"
 msgstr "Speicherbelegung von {title}: {items}"
 
-#: crates/glint-views/src/components/file_grid/body.rs
-#: crates/glint-views/src/components/file_list/mod.rs
-#: crates/glint-views/src/components/pane_bars/mod.rs
-msgid "Search results"
-msgstr "Suchergebnisse"
-
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/palette/mod.rs
@@ -7974,6 +7968,12 @@ msgstr "Sortieren nach"
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "Sort by {name}"
 msgstr "Nach {name} sortieren"
+
+#: crates/glint-views/src/components/file_grid/mod.rs
+#: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+msgid "Search results"
+msgstr "Suchergebnisse"
 
 #: crates/glint-views/src/components/file_grid/rename.rs
 #: crates/glint-views/src/components/file_list/rename.rs

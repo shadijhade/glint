@@ -4,7 +4,7 @@ use super::{
     Context, DispatchPhase, FileGrid, FileGridEvent, HitboxBehavior, InteractiveElement, IntoElement, Measured,
     MouseButton, MouseMoveEvent, MouseUpEvent, NameClick, ParentElement, PathBuf, PinchEvent, Pixels, Point, Rc, Role,
     ScrollEvent, ScrollableElement, SortKey, StatefulInteractiveElement, Styled, TestSupportExt, Thumb, Window,
-    autoscroll, canvas, div, empty, px, saturating_usize, settle, t, theme, tile, uniform_list,
+    autoscroll, canvas, div, empty, px, saturating_usize, settle, theme, tile, uniform_list,
 };
 use crate::components::file_list::gone;
 use crate::i18n;
@@ -37,13 +37,6 @@ impl FileGrid {
         let list = div().size_full().relative().child(self.gone(frame)).child(list);
         let list = crate::stage::stage(&self.zooming, self.zoom_cue.clone(), list);
 
-        let name = if scope.in_search {
-            t!("Search results")
-        } else if scope.recycled() {
-            t!("Recycle Bin")
-        } else {
-            t!("Files")
-        };
         div()
             .id("file-grid-body")
             .test_support()
@@ -54,7 +47,8 @@ impl FileGrid {
                 div()
                     .id("file-grid")
                     .role(Role::ListBox)
-                    .aria_label(name)
+                    .aria_label(scope.name())
+                    .aria_size_of_set(frame.rows.len())
                     .test_support()
                     .size_full()
                     .on_mouse_down(MouseButton::Left, cx.listener(FileGrid::background_down))

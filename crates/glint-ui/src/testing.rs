@@ -2,7 +2,7 @@
 //! `glint_views::testing`'s, which has the explorer's and the kit's too, and are re-exported here.
 
 pub(crate) use glint_views::testing::{
-    Board, Host, Scratch, bounds_of, by_id, click, click_label, clipboard_text, element, frames, has, has_id,
+    Board, Host, Scratch, bounds_of, by_id, click, click_label, clipboard_text, element, frames, has, has_id, heard,
     held_clipboard, notices, open_window, passes_on, press, press_at, role_of, second_click_at, set_rtl, settle,
     settle_notifications, take_down_not_copied, until, written::on_letter,
 };

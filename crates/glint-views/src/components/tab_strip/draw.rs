@@ -256,7 +256,7 @@ impl TabStrip {
             .aria_label(d.name.clone())
             .aria_description(d.tooltip.clone())
             .aria_selected(selected)
-            .aria_position_in_set(index + 1)
+            .aria_position_in_set(index)
             .group(group)
             .relative()
             // A tab takes the mouse from the strip behind it, but not the wheel: the list that scrolls is behind it
@@ -451,6 +451,7 @@ impl TabStrip {
                 .test_support()
                 .role(Role::TabList)
                 .aria_label(Self::list_label(data.side))
+                .aria_size_of_set(count)
                 .flex()
                 .flex_col()
                 .w_full()
@@ -518,6 +519,7 @@ impl TabStrip {
                 .test_support()
                 .role(Role::TabList)
                 .aria_label(Self::list_label(data.side))
+                .aria_size_of_set(count)
                 // The keyboard goes from the first to the last, whichever side that is at.
                 .tab_group()
                 .flex()

@@ -319,6 +319,24 @@ fn arrows_home_end_and_pages_move_the_selection_and_shift_extends(cx: &mut TestA
     assert_eq!(ui.selected(), ["beta.md"], "a page past the end stops at the last");
 }
 
+/// Bug: a screen reader was told that the keyboard is on the window, so no item was named as the arrows went over them. A
+/// row's place in the list was one too many, and of how many it is wasn't said.
+#[gpui_kit::test]
+fn a_screen_reader_hears_the_item_that_the_arrows_are_on(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    ui.press("down");
+    assert_eq!(testing::heard(&mut ui.visual), "docs, ListBoxOption, selected, 1 of 4");
+    ui.press("end");
+    assert_eq!(
+        testing::heard(&mut ui.visual),
+        "beta.md, ListBoxOption, selected, 4 of 4"
+    );
+    // The box that a name is changed in has the keyboard itself.
+    ui.begin_rename("C:\\x\\beta.md");
+    assert_eq!(testing::heard(&mut ui.visual), "New name, TextInput");
+}
+
 #[gpui_kit::test]
 fn letters_jump_to_the_next_name_that_starts_with_them(cx: &mut TestAppContext) {
     let _guard = testing::lock();

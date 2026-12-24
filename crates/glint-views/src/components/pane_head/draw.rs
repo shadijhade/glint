@@ -575,7 +575,7 @@ impl PaneHead {
         let title = div()
             .id("pane-head-title")
             .role(Role::Heading)
-            .aria_level(1)
+            .aria_level(0)
             .aria_label(head.title.clone())
             .test_support()
             .min_w_0()

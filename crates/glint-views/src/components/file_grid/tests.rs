@@ -638,6 +638,18 @@ fn space_goes_on_with_a_name_and_ctrl_with_a_double_click_opens_a_tab(cx: &mut T
     assert_eq!((env.path().as_str(), tabs), ("C:\\x", 2));
 }
 
+/// Bug: as in the list, a screen reader was told of the window alone.
+#[gpui_kit::test]
+fn a_screen_reader_hears_the_tile_that_the_arrows_are_on(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(0), plain());
+    env.click(1);
+    env.press("right");
+    let tile = testing::heard(&mut env.visual);
+    assert!(tile.starts_with("b.txt"), "{tile}");
+    assert!(tile.ends_with("ListBoxOption, selected, 3 of 4"), "{tile}");
+}
+
 #[gpui_kit::test]
 fn arrows_move_by_tile_and_by_row_and_home_end_go_to_the_ends(cx: &mut TestAppContext) {
     let _guard = testing::lock();

@@ -10,10 +10,11 @@ use crate::theme::{self, Looks, WindowsAccent};
 use crate::{actions, i18n, interface_size};
 use glint_model::store::{Backdrop, InterfaceSize, Settings};
 use gpui_kit::base::Root;
+use gpui_kit::private::serde_json::{self, Value};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{
-    App, Bounds, Entity, FocusHandle, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point, Render,
-    TestAppContext, VisualTestContext, Window, WindowBounds, WindowOptions, point, px, size,
+    AccessibleAction, App, Bounds, Entity, FocusHandle, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels,
+    Point, Render, TestAppContext, VisualTestContext, Window, WindowBounds, WindowOptions, point, px, size,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -133,6 +134,48 @@ pub fn role_of(cx: &mut VisualTestContext, label: &str) -> Option<Role> {
         window.render_frame(cx);
         window.try_find_by_label(label).and_then(|element| element.role())
     })
+}
+
+/// What a screen reader says of the place where the keyboard is: `notes.txt, ListBoxOption, selected, 2 of 4`.
+///
+/// It is read from the tree that Windows gets, as AccessKit hands it on: places and levels count from 0 there, and how many
+/// there are is asked of what is around. "The window" is said when the place with the keyboard has no role, whatever row the
+/// keyboard is on.
+///
+/// # Panics
+///
+/// When the window gives no tree.
+pub fn heard(cx: &mut VisualTestContext) -> String {
+    // It is asked of nothing. Accessibility is on from the first time on.
+    cx.simulate_a11y_action(&[], AccessibleAction::Focus);
+    let tree = cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.debug_a11y_tree_json()
+    });
+    let tree: Value = serde_json::from_str(&tree.unwrap_or_default()).expect("the tree is written as JSON");
+    let place = tree["active_descendant_focus"].as_str();
+    let Some(at) = place.or_else(|| tree["gpui_focus"].as_str()) else {
+        return "The window".to_owned();
+    };
+    let nodes = tree["nodes"].as_object().expect("the tree has nodes");
+    let around = |id: &str| {
+        let holds = |node: &Value| {
+            let inside = node["children"].as_array();
+            inside.is_some_and(|inside| inside.iter().any(|child| child == id))
+        };
+        nodes.iter().find(|(_, node)| holds(node)).map(|(id, _)| id.as_str())
+    };
+    let count = std::iter::successors(around(at), |id| around(id))
+        .find_map(|id| nodes[id]["aria"]["size_of_set"].as_u64())
+        .map_or_else(|| "?".to_owned(), |count| count.to_string());
+    let said = &nodes[at]["aria"];
+    let named = [&said["label"], &said["role"]].map(|word| word.as_str().map(ToOwned::to_owned));
+    let selected = (said["selected"] == true).then(|| "selected".to_owned());
+    let level = said["level"].as_u64().map(|level| format!("level {}", level + 1));
+    let place = said["position_in_set"].as_u64();
+    let place = place.map(|place| format!("{} of {count}", place + 1));
+    let words: Vec<String> = named.into_iter().chain([selected, level, place]).flatten().collect();
+    words.join(", ")
 }
 
 /// Focuses a box and types into it, as a person does (programmatic changes to a box say nothing).

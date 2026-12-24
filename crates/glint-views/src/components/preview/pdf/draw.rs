@@ -121,9 +121,9 @@ impl Render for PdfView {
             State::Ready => {}
         }
         self.sync(window, cx);
-        if self.layout.is_none() {
+        let Some(pages) = self.page_count() else {
             return root;
-        }
+        };
 
         let (vw, _) = self.scroll.viewport();
         let overflows = self.scroll.get().content.0 > vw + 0.5;
@@ -142,6 +142,7 @@ impl Render for PdfView {
             .id("pdf-pages")
             .role(Role::List)
             .aria_label(t!("Pages of {name}", name = self.entry.name.clone()))
+            .aria_size_of_set(pages)
             .test_support()
             .track_focus(&self.focus)
             .relative()
@@ -235,8 +236,7 @@ impl PdfView {
                     .id(("pdf-page", index))
                     .role(Role::ListItem)
                     .aria_label(t!("Page {n}", n = index + 1))
-                    .aria_position_in_set(index + 1)
-                    .aria_size_of_set(layout.len())
+                    .aria_position_in_set(index)
                     .test_support()
                     .absolute()
                     .left(px(x))

@@ -864,7 +864,7 @@ fn assert_cleanup_rows(
             "{name}: {shown:?}'s row doesn't say its date ({date}): {label}"
         );
         assert!(
-            row.checked().is_some(),
+            row.selected().is_some(),
             "{name}: {shown:?}'s row says whether it is chosen"
         );
         let line = line_of(row).unwrap_or_else(|| panic!("{name}: {shown:?}'s row isn't a results line"));
@@ -1037,28 +1037,28 @@ fn the_cleanup_scan_while_it_looks_and_its_results_are_exposed(cx: &mut TestAppC
     });
     let rows = with_role(&mut visual, Role::ListBoxOption).len();
     assert_eq!(rows, scan.items.len(), "each item found is one option of the list");
-    // The keyboard's line is the selected one: a click puts the cursor on a row, and Down moves it.
+    // The keyboard's line is the one that is heard: a click puts the cursor on a row, and Down moves it.
     visual.update(|window, cx| {
         window.render_frame(cx);
         window.click(("cleanup-line", 1usize), cx);
     });
     visual.run_until_parked();
-    let selected = |cx: &mut VisualTestContext, line: usize| {
-        element(cx, ("cleanup-line", line)).and_then(|element| element.selected())
-    };
-    assert_eq!(selected(&mut visual, 1), Some(true), "the row clicked is the cursor's");
+    let first = testing::heard(&mut visual);
+    assert!(first.starts_with("app\\target, "), "the row clicked: {first}");
     visual.update(|window, cx| window.press("down", cx));
     visual.run_until_parked();
-    assert_eq!(selected(&mut visual, 1), Some(false), "the cursor left it");
-    assert_eq!(selected(&mut visual, 2), Some(true), "Down moved the cursor's line");
-    let option_selected = with_role(&mut visual, Role::ListBoxOption)
-        .iter()
-        .filter(|row| row.selected() == Some(true))
-        .count();
-    assert_eq!(option_selected, 1, "the cursor's row is the one selected option");
+    let next = testing::heard(&mut visual);
+    assert!(
+        next.starts_with("تقرير\\target, "),
+        "Down moved the cursor's line: {next}"
+    );
     visual.update(|window, cx| window.press("end", cx));
     visual.run_until_parked();
-    assert_eq!(selected(&mut visual, 4), Some(true), "End went to the last row");
+    let last = testing::heard(&mut visual);
+    assert!(
+        last.starts_with("web\\node_modules, "),
+        "End went to the last row: {last}"
+    );
 }
 
 #[gpui_kit::test]

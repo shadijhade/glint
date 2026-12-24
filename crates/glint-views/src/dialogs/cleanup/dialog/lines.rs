@@ -78,7 +78,6 @@ impl CleanupDialog {
                 Mark::Some => Toggled::Mixed,
                 Mark::All => Toggled::True,
             })
-            .aria_selected(ix == frame.cursor)
             .when(
                 frame.focused && ix == frame.cursor,
                 StatefulInteractiveElement::aria_active_descendant,
@@ -192,8 +191,7 @@ impl CleanupDialog {
             .id(("cleanup-line", ix))
             .role(Role::ListBoxOption)
             .aria_label(named)
-            .aria_toggled(if on { Toggled::True } else { Toggled::False })
-            .aria_selected(ix == frame.cursor)
+            .aria_selected(on)
             .when(
                 frame.focused && ix == frame.cursor,
                 StatefulInteractiveElement::aria_active_descendant,

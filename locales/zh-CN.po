@@ -2188,7 +2188,7 @@ msgstr "此电脑"
 #: crates/glint-explorer/src/platform/window_state.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
-#: crates/glint-views/src/components/file_grid/body.rs
+#: crates/glint-views/src/components/file_grid/mod.rs
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
@@ -3341,7 +3341,7 @@ msgstr "桌面"
 
 #: crates/glint-model/src/plugins/check.rs crates/glint-model/src/style/make.rs
 #: crates/glint-model/src/style/parts.rs
-#: crates/glint-views/src/components/file_grid/body.rs
+#: crates/glint-views/src/components/file_grid/mod.rs
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/preview/inside.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
@@ -7424,12 +7424,6 @@ msgstr "{title} 的磁盘占用"
 msgid "Disk usage of {title}: {items}"
 msgstr "{title} 的磁盘占用：{items}"
 
-#: crates/glint-views/src/components/file_grid/body.rs
-#: crates/glint-views/src/components/file_list/mod.rs
-#: crates/glint-views/src/components/pane_bars/mod.rs
-msgid "Search results"
-msgstr "搜索结果"
-
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/palette/mod.rs
@@ -7584,6 +7578,12 @@ msgstr "排序方式"
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "Sort by {name}"
 msgstr "按 {name} 排序"
+
+#: crates/glint-views/src/components/file_grid/mod.rs
+#: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+msgid "Search results"
+msgstr "搜索结果"
 
 #: crates/glint-views/src/components/file_grid/rename.rs
 #: crates/glint-views/src/components/file_list/rename.rs
