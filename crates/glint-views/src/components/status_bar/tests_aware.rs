@@ -847,12 +847,14 @@ fn the_chip_says_changing_now_when_the_folder_is_written_to_and_pressing_it_tell
         }),
         Some(Role::Button)
     );
-    win.visual.update(|window, cx| {
-        window.render_frame(cx);
-        window.click("status-insight", cx);
-    });
-    win.visual.run_until_parked();
+    let chip = bounds(&mut win, "status-insight").expect("the chip").center();
+    let expanded = |win: &mut Win| testing::by_id(&mut win.visual, "status-insight").expanded();
+    assert!(testing::has_a_tip(&mut win.visual, chip));
+    assert_eq!(expanded(&mut win), Some(false));
+    press_chip(&mut win);
     assert!(has(&mut win, "Files being written") || has(&mut win, "Nothing is being written right now"));
+    assert!(!testing::has_a_tip(&mut win.visual, chip), "it would lie over the list");
+    assert_eq!(expanded(&mut win), Some(true));
     assert!(
         win.events.borrow().is_empty(),
         "pressing the chip opens the list, it doesn't leave the folder"

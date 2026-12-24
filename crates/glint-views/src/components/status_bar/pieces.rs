@@ -424,7 +424,11 @@ impl StatusBar {
             .bg(fill)
             .hover(move |style| style.bg(hover))
             .cursor_pointer()
-            .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
+            .when(changing, |chip| chip.aria_expanded(self.feed.open))
+            // It would lie over the open list.
+            .when(!(changing && self.feed.open), |chip| {
+                chip.tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
+            })
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 if changing {
                     this.toggle_activity(event.position(), window, cx);
@@ -537,6 +541,7 @@ impl StatusBar {
             .compact()
             // The popover is the one named "What's in this folder"; the button that opens it says what it is.
             .accessibility_label(t!("Folder details"))
+            .aria_expanded(self.details_open)
             .on_click(
                 cx.listener(|this, event: &ClickEvent, window, cx| this.toggle_details(event.position(), window, cx)),
             )
@@ -558,7 +563,8 @@ impl StatusBar {
                         i18n::Separator::Dot,
                     )),
             );
-        let trigger = match title {
+        // It would lie over the open details.
+        let trigger = match title.filter(|_| !self.details_open) {
             Some(title) => trigger.tooltip(title),
             None => trigger,
         };
