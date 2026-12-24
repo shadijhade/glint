@@ -27,6 +27,10 @@ const IN_SIGHT: usize = 12;
 /// How narrow and how wide the labels before the fields can be, in rems. A longer one goes on in the next line.
 const LABELS: (f32, f32) = (7.5, 11.25);
 
+/// How much of the room that is left goes to a field and not to its label. Only a label that stands alone in its line has
+/// all of it.
+const IS_ALL: f32 = 9999.;
+
 /// How wide the labels of the fields on `page` are, so that all fields begin under one another.
 pub(super) fn label_width(page: &Page) -> Rems {
     let fields = page.each_block().flat_map(|block| match &block.what {
@@ -635,7 +639,8 @@ impl Row {
                     row_start()
                         .id(SharedString::from(format!("plugin-label-{}", field.id)))
                         .test_support()
-                        .flex_none()
+                        .flex_shrink_0()
+                        .flex_grow(1.)
                         .w(label_width)
                         .min_h(space(6.))
                         .text_start()
@@ -653,7 +658,8 @@ impl Row {
             .child(
                 col()
                     .flex_1()
-                    .min_w(space(48.))
+                    .flex_grow(IS_ALL)
+                    .min_w(space(if is_switch { 10. } else { 48. }))
                     .gap(space(1.))
                     .child(content)
                     .children(under.map(|words| {

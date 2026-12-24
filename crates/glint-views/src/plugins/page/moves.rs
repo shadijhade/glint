@@ -191,8 +191,9 @@ impl Hand {
         }
     }
 
-    /// The handle that a press at `position` takes hold of, and how far from its middle that is. Where there is nothing else
-    /// to do with the picture it is the nearest one, which leaps to the pointer then.
+    /// The handle that a press at `position` takes hold of, and how far from its middle that is. Of two in one place it is
+    /// the upper one, which is seen. Where there is nothing else to do with the picture it is the nearest one, which leaps
+    /// to the pointer then.
     fn grabs(&self, position: Point<Pixels>) -> Option<(usize, Option<Point<Pixels>>)> {
         if !self.has_handles() {
             return None;
@@ -205,7 +206,7 @@ impl Hand {
             let off = position - (bounds.origin + point(across, down));
             (number, off, f32::from(off.x).hypot(f32::from(off.y)))
         };
-        let each = self.moves.handles.iter().enumerate().map(off);
+        let each = self.moves.handles.iter().enumerate().rev().map(off);
         let (number, off, far) = each.min_by(|one, other| one.2.total_cmp(&other.2))?;
         if far <= REACH {
             return Some((number, Some(off)));

@@ -407,8 +407,9 @@ pub fn keeps_wheel<H: gpui_kit::base::ScrollbarHandle + Clone>(handle: &H) -> im
                     let turn = event.delta.pixel_delta(window.line_height());
                     let hidden = (handle.content_size().height - handle.viewport_bounds().size.height).max(px(0.));
                     let at = handle.offset().y;
-                    let moves = turn.y.abs() >= turn.x.abs()
-                        && ((turn.y > px(0.) && at < px(0.)) || (turn.y < px(0.) && at > -hidden));
+                    // Half a pixel is no way to go. `Pixels` tell 0 from -0, and a list that is all in sight has either.
+                    let left = if turn.y > px(0.) { -at } else { hidden + at };
+                    let moves = turn.y.abs() >= turn.x.abs() && left > px(0.5);
                     kept.set(moves);
                     if moves {
                         gpui_kit::base::claim_scroll(list, cx);

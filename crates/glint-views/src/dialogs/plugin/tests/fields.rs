@@ -107,6 +107,28 @@ fn labels_have_the_room_that_the_longest_of_them_needs(cx: &mut TestAppContext) 
     }
 }
 
+/// In a narrow page a field stands under its label, which then has the whole line. A switch needs no more than its own room.
+#[gpui_kit::test]
+fn a_label_over_its_field_has_the_whole_line(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let blocks = r#"[{"form": [
+        {"id": "word", "label": "A word for it, or a mood", "kind": "choice", "value": "a", "of": ["a", "b"]},
+        {"id": "keep", "label": "Keep", "kind": "switch", "value": true}
+    ]}]"#;
+    let (mut visual, _) = page(cx, blocks);
+    visual.simulate_resize(size(px(380.), px(600.)));
+    visual.run_until_parked();
+    let [word, keep] = ["plugin-label-word", "plugin-label-keep"].map(|id| by_id(&mut visual, id).bounds());
+    let [field, switch] = ["plugin-field-word", "plugin-field-keep"].map(|id| by_id(&mut visual, id).bounds());
+    assert!(field.top() >= word.bottom(), "{field:?} under {word:?}");
+    assert_eq!(word.size.height, keep.size.height);
+    assert!(word.size.width > keep.size.width);
+    assert!(
+        switch.top() < keep.bottom() && switch.left() > keep.right(),
+        "{switch:?} beside {keep:?}"
+    );
+}
+
 #[gpui_kit::test]
 fn who_hears_the_page_is_told_what_each_field_is_called(cx: &mut TestAppContext) {
     let _guard = testing::lock();

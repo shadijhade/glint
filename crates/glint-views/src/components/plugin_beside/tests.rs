@@ -13,7 +13,10 @@ use glint_model::plugins::Agreed;
 use glint_model::plugins::look::{LookAnswer, LookAsk, Now};
 use glint_model::store::AppState;
 use glint_model::style::{Corners, ThemeFile};
-use gpui_kit::{FileDropEvent, PlatformInput, Task, TestAppContext, VisualTestContext};
+use gpui_kit::{
+    FileDropEvent, InputEvent as _, PlatformInput, ScrollDelta, ScrollEvent, Task, TestAppContext, VisualTestContext,
+    point, size,
+};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -212,6 +215,41 @@ fn a_tab_of_a_page_is_told_which_one_is_pressed(cx: &mut TestAppContext) {
     let code = w.opens();
     testing::click(&mut w.visual, "plugin-tab-tabs-1");
     assert_eq!((code.last().press.as_str(), code.last().row), ("turns", Some(1)));
+}
+
+/// Tiles that are all in sight leave the wheel to the page, from its first turn on.
+#[gpui_kit::test]
+fn the_wheel_over_tiles_scrolls_the_page(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let code = w.opens();
+    let tile = |number: usize| {
+        let theme = r#"{"glint": "theme", "version": 1, "name": "Harbor", "style": {}}"#;
+        format!(r#"{{"id": "{number}", "title": "Harbor {number}", "picture": {{"look": {theme}}}}}"#)
+    };
+    let tiles: Vec<String> = (0..14).map(tile).collect();
+    let page = format!(
+        r#"[{{"id": "looks", "tiles": {{"each": [{}]}}}}, "That is all"]"#,
+        tiles.join(",")
+    );
+    w.visual.simulate_resize(size(px(1000.), px(600.)));
+    code.shows(&page, &mut w.visual);
+    w.settles();
+    let mut top_after = |lines: f32| {
+        w.visual.update(|window, cx| {
+            let turn = ScrollEvent {
+                position: point(px(800.), px(300.)),
+                delta: ScrollDelta::Lines(point(0., lines)),
+                ..ScrollEvent::default()
+            };
+            window.dispatch_event(turn.to_platform_input(), cx);
+        });
+        w.settles();
+        testing::by_id(&mut w.visual, "plugin-tiles").bounds().top()
+    };
+    let tops = [0., -3., -3., 3., 3.].map(&mut top_after);
+    assert!(tops[1] < tops[0] - px(20.) && tops[2] < tops[1] - px(20.), "{tops:?}");
+    assert_eq!((tops[3], tops[4]), (tops[1], tops[0]));
 }
 
 #[gpui_kit::test]
