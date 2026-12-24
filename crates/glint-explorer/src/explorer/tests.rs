@@ -2237,8 +2237,11 @@ fn a_folder_opened_from_outside_goes_to_the_tab_that_shows_it(cx: &mut TestAppCo
     // In front already, it is read again: the folder may not have opened the last time.
     let reads = || h.disk.listed().iter().filter(|folder| *folder == "C:\\a").count();
     let before = reads();
+    // Bug: Quick Look stayed over it, which a tab of its own had closed.
+    h.run(cx, |e, cx| e.set_quick_look(true, cx));
     h.run(cx, |e, cx| e.open_requested(&[opened("C:\\a")], cx));
     assert_eq!(reads(), before + 1);
+    assert!(!h.read(cx, Explorer::quick_look));
 
     // In the other pane, which gets the keyboard.
     h.run(cx, Explorer::toggle_dual);
@@ -2254,6 +2257,29 @@ fn a_folder_opened_from_outside_goes_to_the_tab_that_shows_it(cx: &mut TestAppCo
     assert_eq!(h.tab_paths(cx, 0), ["C:\\", "C:\\a", "C:\\b", "C:\\c"]);
 
     assert!(!h.run(cx, |e, cx| e.open_requested(&[], cx)), "nothing to open");
+}
+
+/// Bug: a tab that hadn't shown its folder yet and was on its way to another one was taken for the folder's own, and the
+/// folder never opened.
+#[gpui_kit::test]
+fn a_folder_opened_from_outside_does_not_go_to_a_tab_that_is_leaving_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    assert!(h.go(cx, "C:\\"));
+    let gates = ["C:\\a", "C:\\b"].map(|folder| h.disk.hold(folder));
+    h.run(cx, |e, cx| e.open_requested(&[opened("C:\\a")], cx));
+    // It is on its way there: asked for again, it needs no other tab.
+    h.run(cx, |e, cx| e.open_requested(&[opened("C:\\a")], cx));
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\", "C:\\a"]);
+    h.run(cx, |e, cx| {
+        e.navigate(Location::parse("C:\\b"), NavOptions::default(), cx);
+    });
+    h.run(cx, |e, cx| e.open_requested(&[opened("C:\\a")], cx));
+    drop(gates);
+    cx.run_until_parked();
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\", "C:\\b", "C:\\a"]);
+    assert_eq!(h.path(cx), "C:\\a");
 }
 
 #[gpui_kit::test]

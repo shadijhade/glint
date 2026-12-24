@@ -298,6 +298,7 @@ impl Explorer {
         tab.nav.selecting = options.quiet && options.select.is_some();
         let started = Instant::now();
         if !options.quiet {
+            tab.nav.goes_to = Some(target.clone());
             tab.loading = true;
             if !tab.ready {
                 tab.load = LoadState::Loading;

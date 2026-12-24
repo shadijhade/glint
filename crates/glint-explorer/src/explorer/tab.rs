@@ -440,6 +440,8 @@ pub(super) struct NavState {
     /// The folder was to be read again while a navigation was under way: it is, once that has landed, if
     /// the tab still shows it (see `Explorer::reload`).
     pub reload_waiting: bool,
+    /// Where the newest navigation goes, unless it is a quiet read.
+    pub goes_to: Option<Location>,
     /// The step the newest navigation takes, if it takes one, until it lands or fails.
     pub step: Option<Step>,
     /// The newest navigation is the quiet read after an operation, which selects what that did, until it lands or
@@ -453,6 +455,7 @@ impl NavState {
     /// The tab goes somewhere else: what was still opening is overtaken, and the step it took with it. Returns the
     /// number of the navigation that begins.
     pub(super) fn overtake(&mut self) -> u64 {
+        self.goes_to = None;
         self.step = None;
         self.selecting = false;
         self.seq += 1;
@@ -565,7 +568,9 @@ impl Tab {
     /// Whether it shows `folder` with all that is in it, or will once it has read it: not a search's results, nor what the
     /// words in the search box leave, and it isn't on its way to another folder.
     pub(super) fn shows_all_of(&self, folder: &Location) -> bool {
-        let leaves = self.ready && self.loading;
+        // One that has shown nothing yet may still be on its way to its first folder.
+        let is_first = !self.ready && self.nav.goes_to.as_ref().is_none_or(|to| to.same(folder));
+        let leaves = self.loading && !is_first;
         self.location.same(folder) && self.find.is_none() && self.filter.trim().is_empty() && !leaves
     }
 

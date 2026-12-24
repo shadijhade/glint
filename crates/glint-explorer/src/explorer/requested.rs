@@ -32,6 +32,8 @@ impl Explorer {
             return false;
         };
         self.activate_tab(last, cx);
+        // Over the tab in front too: the folder was asked for, not what is looked at.
+        self.set_quick_look(false, cx);
         // Of a set, the folder that had the keyboard last has it now.
         if let Some(pane) = self.pane_showing(last) {
             self.focus_pane(pane, cx);
