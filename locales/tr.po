@@ -8614,6 +8614,16 @@ msgstr "{n} aynı dosya"
 msgid "{n} identical files"
 msgstr "{n} aynı dosya"
 
+#. about a file such as "invoice.pdf.exe", which runs a program though its name looks like a document's or a picture's. "{ending}" is "PDF" or "JPG".
+#: crates/glint-views/src/components/menus/head.rs
+msgid "A program, not {ending}"
+msgstr "{ending} değil, program"
+
+#. "{ending}" is ".exe".
+#: crates/glint-views/src/components/menus/head.rs
+msgid "Its name ends in {ending}: opening it runs it"
+msgstr "Adı {ending} ile bitiyor: açınca çalışır"
+
 #: crates/glint-views/src/components/menus/head.rs
 msgid "Online only"
 msgstr "Yalnızca çevrimiçi"

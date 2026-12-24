@@ -21,6 +21,7 @@ pub mod covers;
 pub mod custom;
 pub mod cut;
 pub mod delimited;
+pub mod disguise;
 pub mod editor;
 pub mod entries;
 pub mod errors;

@@ -9,6 +9,7 @@ use crate::i18n;
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::aware::{Inside, Probed, Signer, Verdict};
+use glint_model::disguise::disguise;
 use glint_model::entries::{CloudState, FileEntry, attr, cloud_state, is_hidden};
 use glint_model::file_types::{kind_of, type_label};
 use glint_model::format::{Dated, dated, format_size, plural};
@@ -307,6 +308,23 @@ fn copy_badges(probed: &Probed, all: &mut Vec<Badge>) {
 /// What is worth pointing out about one target, most important first.
 fn badges(entry: &FileEntry, probed: Option<&Probed>, extras: &Extras) -> Vec<Badge> {
     let mut all: Vec<Badge> = Vec::new();
+    if !entry.dir
+        && let Some(hidden) = disguise(&entry.name)
+    {
+        all.push(badge(
+            // For translators: about a file such as "invoice.pdf.exe", which runs a program though its name looks like a
+            // document's or a picture's. "{ending}" is "PDF" or "JPG".
+            t!("A program, not {ending}", ending = hidden.looks.to_uppercase()),
+            IconName::ShieldAlert,
+            Tone::Warn,
+            // For translators: "{ending}" is ".exe".
+            Some(t!(
+                "Its name ends in {ending}: opening it runs it",
+                ending = format!(".{}", hidden.ending)
+            )),
+            Run::Nothing,
+        ));
+    }
     if !entry.dir
         && let Some(probed) = probed
     {

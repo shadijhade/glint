@@ -8303,6 +8303,16 @@ msgstr "{n} 个相同文件"
 msgid "{n} identical files"
 msgstr "{n} 个相同文件"
 
+#. about a file such as "invoice.pdf.exe", which runs a program though its name looks like a document's or a picture's. "{ending}" is "PDF" or "JPG".
+#: crates/glint-views/src/components/menus/head.rs
+msgid "A program, not {ending}"
+msgstr "是程序，不是 {ending}"
+
+#. "{ending}" is ".exe".
+#: crates/glint-views/src/components/menus/head.rs
+msgid "Its name ends in {ending}: opening it runs it"
+msgstr "名称以 {ending} 结尾：打开就会运行"
+
 #: crates/glint-views/src/components/menus/head.rs
 msgid "Online only"
 msgstr "仅联机"

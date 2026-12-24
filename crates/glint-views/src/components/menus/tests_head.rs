@@ -52,6 +52,28 @@ fn line(head: &Head) -> String {
 }
 
 #[test]
+fn a_program_that_looks_like_a_document_is_called_one() {
+    let _guard = english();
+    let badges = |entry: FileEntry| {
+        let badges = head_of(&[entry], None, &Extras::default()).badges;
+        badges
+            .into_iter()
+            .map(|badge| (badge.label, badge.tip, badge.tone))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        badges(file("C:\\x", "invoice.pdf.exe", 1, 1)),
+        [(
+            "A program, not PDF".into(),
+            Some("Its name ends in .exe: opening it runs it".into()),
+            Tone::Warn
+        )]
+    );
+    assert_eq!(badges(file("C:\\x", "setup.exe", 1, 1)), []);
+    assert_eq!(badges(folder("C:\\x", "invoice.pdf.exe")), []);
+}
+
+#[test]
 fn a_file_with_no_answers_says_its_type_and_size_and_when_it_changed() {
     let _guard = english();
     let entry = file("C:\\x", "notes.txt", 2048, 1_700_000_000_000);
