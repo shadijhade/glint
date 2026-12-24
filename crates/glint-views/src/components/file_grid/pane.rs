@@ -25,6 +25,8 @@ impl FileGrid {
                 SortPlace::RecycleBin
             } else if gallery {
                 SortPlace::Gallery
+            } else if tab.location.is_recent() {
+                SortPlace::Recent
             } else {
                 SortPlace::Folder
             },
@@ -268,6 +270,11 @@ impl FileGrid {
             if under.is_some() {
                 self.scrolled_to.clone_from(&focus);
             }
+        }
+        if let Some(path) = self.to_top.take()
+            && let Some(at) = pane.rows.position_of(&path)
+        {
+            self.set_scroll_top(m.wanted_top(nearest_f32(at / m.cols) * m.layout.row_height));
         }
         if focus != self.scrolled_to {
             let row = Self::focus_index(&pane.rows, &pane.selection);

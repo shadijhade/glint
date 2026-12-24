@@ -1,5 +1,6 @@
-//! The gallery's months, to jump through: a column beside the Gallery's list or grid, one per pane. A click selects
-//! the month's first item in the pane's tab, and the list or grid, which follows the tab's focus, scrolls it into view.
+//! The gallery's months, to jump through: a column beside the Gallery's list or grid, one per pane, while that is in the
+//! order of its dates. A click selects the month's first item in the pane's tab, and [`GalleryMonthsEvent::Go`] has the
+//! window bring it to the top.
 //!
 //! The months are worked out when the tab's rows change, not on every draw, and for more than 5,000 rows on a
 //! background thread. The list is virtualized: a gallery of twenty years has hundreds of lines.
@@ -11,7 +12,9 @@ use crate::explorer::{ExplorerEvent, Rows, explorer};
 use crate::kit::prelude::*;
 use crate::platform::local_time::local_system_time;
 use crate::{t, theme};
+use glint_model::entries::SortKey;
 use glint_model::format::{format_count, plural};
+use glint_model::groups::GroupBy;
 use gpui_kit::{ScrollStrategy, UniformListScrollHandle};
 use std::ops::Range;
 use std::path::PathBuf;
@@ -24,6 +27,15 @@ const MIN_WIDTH_REM: f32 = 48.;
 
 /// A line of the list is this tall, a year's heading as well as a month.
 const LINE_HEIGHT_REM: f32 = 1.75;
+
+/// What the view asks the window to do.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GalleryMonthsEvent {
+    /// A month was chosen: the files show its first item, at this path, at their top.
+    Go(PathBuf),
+}
+
+impl EventEmitter<GalleryMonthsEvent> for GalleryMonths {}
 
 /// A month photos and videos were taken in.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -175,20 +187,24 @@ impl GalleryMonths {
 
     /// Groups the pane's rows into months again.
     fn rebuild(&mut self, cx: &mut Context<Self>) {
-        // Only the Gallery has months: any other folder's rows are not walked for them.
+        // What was being grouped is old by now.
+        self.seq += 1;
+        // Only the Gallery has months: any other folder's rows are not walked for them. In another order than that of its
+        // dates, a month's photos aren't together, nor are they in groups, unless those are the dates' own, newest first.
         let rows = {
             let explorer = explorer(cx);
             explorer
                 .read(cx)
                 .pane_tab(self.pane)
                 .filter(|tab| tab.location.is_gallery() && tab.find.is_none())
+                .filter(|tab| tab.sort.key == SortKey::Modified)
+                .filter(|tab| !tab.rows.is_grouped() || tab.group == GroupBy::Date && tab.sort.desc)
                 .map(|tab| tab.rows.clone())
         };
         let Some(rows) = rows else {
             self.set(Vec::new(), cx);
             return;
         };
-        self.seq += 1;
         if rows.len() <= BACKGROUND_ABOVE {
             let months = months_of(&rows);
             self.set(months, cx);
@@ -246,6 +262,7 @@ impl GalleryMonths {
             explorer.focus_pane(pane, cx);
             explorer.select_only(Some(&first), cx);
         });
+        cx.emit(GalleryMonthsEvent::Go(first));
     }
 
     /// Keys on a month: Up and Down move to the previous and next month, Home and End to the first and last, Enter

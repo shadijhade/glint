@@ -22,9 +22,9 @@ use crate::platform::pickers::{self, PickerError};
 use crate::platform::secondary;
 use crate::{actions, aware, state, t, theme};
 use glint_model::aware::Clip;
-use glint_model::entries::FileEntry;
+use glint_model::entries::{FileEntry, Sort, SortKey};
 use glint_model::location::{Location, Place};
-use glint_model::paths::into_text;
+use glint_model::paths::{GALLERY, into_text};
 use glint_model::store::{AppState, FolderViewPatch, SavedSearch, ViewMode};
 
 use crate::explorer::fake::{FakeDisk, file, file_at, folder, path_with_unit};
@@ -732,6 +732,63 @@ fn the_list_that_takes_the_grids_place_shows_first_what_the_grid_did(cx: &mut Te
     frame(&mut visual);
     frame(&mut visual);
     assert_eq!(first(&mut visual, false), Some(shown));
+}
+
+/// Scrolled only as far as it takes to see it, a month's first photo would be the last one in view.
+#[gpui_kit::test]
+fn a_month_chosen_beside_the_gallery_is_brought_to_the_top_of_the_files(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let noon = |month: i64| glint_model::calendar::days_from_civil(2026, month, 15) * 86_400_000 + 12 * 3_600_000;
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| {
+        let photos = [(5, 100), (4, 3), (3, 3), (2, 100)]
+            .into_iter()
+            .flat_map(|(month, count)| {
+                (0..count).map(move |at| file("C:\\Pics", &format!("{month}-{at:02}.jpg"), 10, noon(month)))
+            });
+        disk.folder(GALLERY, photos.collect());
+    });
+    visual.simulate_resize(size(px(1400.), px(700.)));
+    let gallery = Location::parse(GALLERY);
+    visual.update(|_, cx| Workspace::explorer(cx, |e, cx| e.navigate(gallery, explorer::NavOptions::default(), cx)));
+    settle(&mut visual);
+    let by_date = Sort {
+        key: SortKey::Modified,
+        desc: true,
+    };
+    for view in [ViewMode::List, ViewMode::Grid] {
+        visual.update(|_, cx| {
+            Workspace::choose_view(view, cx);
+            Workspace::explorer(cx, |e, cx| e.set_sort(by_date, cx));
+        });
+        // The months are May to February: down, up again, and down to one that is in view already.
+        for (month, starts) in [(2usize, "3-"), (1, "4-"), (3, "2-")] {
+            settle(&mut visual);
+            visual.update(|window, cx| {
+                window.render_frame(cx);
+                window.click(("gallery-month", month), cx);
+            });
+            settle(&mut visual);
+            visual.update(TestWindowExt::render_frame);
+            visual.update(|window, cx| {
+                window.render_frame(cx);
+                let first = explorer::explorer(cx).read(cx).selected_paths();
+                let name = first[0].file_name().expect("a name").to_string_lossy().into_owned();
+                assert!(name.starts_with(starts), "{name}");
+                if view == ViewMode::Grid {
+                    let (tile, body) = (
+                        window.find_by_label(&name).bounds(),
+                        window.find("file-grid-body").bounds(),
+                    );
+                    let down = tile.top() - body.top();
+                    assert!(down >= px(-1.) && down < tile.size.height, "{name} is {down:?} down");
+                } else {
+                    let views = workspace.read(cx).views(0).expect("the pane's views");
+                    let shown = views.list.read(cx).anchor_at(None, window);
+                    assert_eq!(shown.map(|(path, _)| path).as_ref(), first.first());
+                }
+            });
+        }
+    }
 }
 
 #[gpui_kit::test]

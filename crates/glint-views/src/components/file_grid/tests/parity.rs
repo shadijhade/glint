@@ -128,6 +128,23 @@ fn drop_into(env: &mut Env, tile: Option<usize>) -> Option<PathBuf> {
         .map(|(dest, _)| dest)
 }
 
+/// What Recent lists comes from many folders: each tile says which, as the list's rows do.
+#[gpui_kit::test]
+fn a_tile_in_recent_says_which_folder_its_file_is_in(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = disk(0);
+    disk.folder(RECENT, vec![file("D:\\Reports\\2026", "budget.xlsx", 10, 5)]);
+    let mut env = env(cx, &disk, plain());
+    env.go(RECENT);
+    env.explorer
+        .update(&mut env.visual, |e, cx| e.set_view(ViewMode::Grid, None, cx));
+    env.visual.update(|window, cx| {
+        window.render_frame(cx);
+        let tile = window.find_by_label("budget.xlsx");
+        assert_eq!(tile.description(), Some("D:\\Reports\\2026"));
+    });
+}
+
 /// Ctrl+A in a folder just opened leaves the keyboard on none of them.
 #[gpui_kit::test]
 fn with_everything_selected_the_menu_key_asks_for_the_menu_of_that(cx: &mut TestAppContext) {

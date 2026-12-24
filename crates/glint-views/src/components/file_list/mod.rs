@@ -570,6 +570,8 @@ pub struct FileList {
     wheel: crate::stage::Notches,
     /// The grid gave way to the list: the item to show where the grid had it, taken by the next frame.
     landing: Option<crate::stage::Anchor>,
+    /// The item that the next frame brings to the top.
+    to_top: Option<PathBuf>,
     /// And the rows' pictures on their way from their tiles, while that lasts.
     morph: Option<crate::stage::Morph>,
     /// The lines on their way to their places since a few rows came or went, while that lasts (`settle.rs`).
@@ -646,6 +648,7 @@ impl FileList {
             area: Rc::new(Cell::new(Bounds::default())),
             wheel: crate::stage::Notches::default(),
             landing: None,
+            to_top: None,
             morph: None,
             settle: None,
             painted: gone::Painted::default(),
@@ -813,6 +816,12 @@ impl FileList {
         cx.notify();
     }
 
+    /// Has the next frame bring the item at `path` to the top, also when it is in view already.
+    pub fn bring_to_top(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        self.to_top = Some(path);
+        cx.notify();
+    }
+
     /// Gives the list the keyboard (F6 to this pane, a new folder opening): to its rename box while one is open, so
     /// a name being typed keeps it.
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
@@ -961,6 +970,15 @@ impl FileList {
             }
             // The zoom keeps what the pointer is on in view, not what the keyboard is on.
             self.restoring |= under.is_some();
+        }
+        if let Some(path) = self.to_top.take()
+            && let Some(index) = view.rows.position_of(&path)
+        {
+            // Not under the title that stays at the top.
+            let title = usize::from(view.rows.is_grouped());
+            let line = layout_rows::line_of_row(&view.rows, index).saturating_sub(title);
+            let top = nearest_f32(line) * f32::from(ROW_HEIGHT.to_pixels(window.rem_size()));
+            self.scroll.0.borrow().base_handle.set_offset(point(px(0.), px(-top)));
         }
     }
 

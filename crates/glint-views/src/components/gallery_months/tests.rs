@@ -11,7 +11,9 @@ use glint_model::location::{Location, Place};
 use glint_model::store::StartFolder;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+use std::cell::RefCell;
 use std::path::Path;
+use std::rc::Rc;
 use std::sync::Arc;
 
 const GALLERY: &str = "shell:Gallery";
@@ -218,7 +220,13 @@ fn a_month_counts_its_items_in_the_languages_own_forms(cx: &mut TestAppContext) 
 fn a_click_selects_the_months_first_item_and_focuses_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, view, explorer) = setup(cx, arabic_gallery(), false);
+    let asked = Rc::new(RefCell::new(Vec::new()));
+    let sink = asked.clone();
     visual.update(|_, cx| {
+        cx.subscribe(&view, move |_, event: &GalleryMonthsEvent, _| {
+            sink.borrow_mut().push(event.clone());
+        })
+        .detach();
         explorer.update(cx, |e, cx| {
             let rows = e.pane_tab(0).map(|tab| tab.rows.clone()).unwrap_or_default();
             e.select_all(&rows, cx);
@@ -237,8 +245,46 @@ fn a_click_selects_the_months_first_item_and_focuses_it(cx: &mut TestAppContext)
         assert!(selection.contains(Path::new("C:\\Pics\\عيد.jpg")));
         assert_eq!(tab.can_reselect(), Some(6), "what the click dropped can come back");
     });
-    // That month is now the marked one.
+    // That month is now the marked one, and the window is asked to show where it starts.
     assert_eq!(visual.update(|_, cx| view.read(cx).current(cx)), Some(2));
+    assert_eq!(*asked.borrow(), [GalleryMonthsEvent::Go("C:\\Pics\\عيد.jpg".into())]);
+}
+
+/// Sorted by name, one month would be there again and again.
+#[gpui_kit::test]
+fn the_months_are_there_only_while_the_photos_are_in_the_order_of_their_dates(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, view, explorer) = setup(cx, arabic_gallery(), false);
+    let mut shown_by = |key: SortKey| {
+        visual.update(|_, cx| explorer.update(cx, |e, cx| e.set_sort(Sort { key, desc: true }, cx)));
+        settle(&mut visual);
+        view.read_with(&visual, |view, _| view.is_shown())
+    };
+    let keys = [
+        SortKey::Name,
+        SortKey::Modified,
+        SortKey::Size,
+        SortKey::Taken,
+        SortKey::Modified,
+    ];
+    assert_eq!(keys.map(&mut shown_by), [false, true, false, false, true]);
+
+    // Each group has its own run of months. Those of the dates, newest first, go on from one to the next.
+    let mut grouped_by = |group: GroupBy, desc: bool| {
+        let key = SortKey::Modified;
+        visual.update(|_, cx| {
+            explorer.update(cx, |e, cx| {
+                e.set_view(glint_model::store::ViewMode::List, None, cx);
+                e.set_sort(Sort { key, desc }, cx);
+                e.set_group(group, cx);
+            });
+        });
+        settle(&mut visual);
+        view.read_with(&visual, |view, _| view.is_shown())
+    };
+    assert!(!grouped_by(GroupBy::Type, true));
+    assert!(grouped_by(GroupBy::Date, true) && !grouped_by(GroupBy::Date, false));
+    assert!(grouped_by(GroupBy::None, false));
 }
 
 #[gpui_kit::test]

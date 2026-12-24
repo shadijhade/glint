@@ -14,13 +14,13 @@ impl FileGrid {
         let date = match scope.place {
             SortPlace::RecycleBin => t!("Date deleted"),
             SortPlace::Gallery => t!("Date"),
-            SortPlace::Folder => t!("Date modified"),
+            SortPlace::Folder | SortPlace::Recent => t!("Date modified"),
         };
         let mut columns: Vec<(SortKey, SharedString)> = vec![(SortKey::Name, t!("Name")), (SortKey::Modified, date)];
         if !scope.gallery() {
             columns.push((SortKey::Taken, t!("Date taken")));
         }
-        if !scope.located() {
+        if !scope.located() || scope.place == SortPlace::Recent {
             columns.push((SortKey::Type, t!("Type")));
         }
         // The marks' sorts, as the list's header words them; not where rows read no marks.

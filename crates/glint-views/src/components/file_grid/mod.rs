@@ -202,6 +202,7 @@ struct SortScope {
 enum SortPlace {
     Folder,
     Gallery,
+    Recent,
     RecycleBin,
 }
 
@@ -214,15 +215,15 @@ impl SortScope {
         self.place == SortPlace::Gallery
     }
 
-    /// Rows come from many folders, or from the Recycle Bin.
+    /// Rows come from many folders, and say from which.
     fn located(self) -> bool {
-        self.in_search || self.recycled()
+        self.in_search || matches!(self.place, SortPlace::Recent | SortPlace::RecycleBin)
     }
 
     /// Rows read marks (labels, tags, comments) here: in a folder, a search or Recent; not in the Recycle Bin, the
     /// Gallery or an archive.
     fn marked(self) -> bool {
-        self.place == SortPlace::Folder && !self.in_archive
+        matches!(self.place, SortPlace::Folder | SortPlace::Recent) && !self.in_archive
     }
 }
 
@@ -277,6 +278,8 @@ pub struct FileGrid {
     zooms: u64,
     /// The list gave way to the grid: the item to show where the list had it, taken by the next frame.
     landing: Option<crate::stage::Anchor>,
+    /// The item that the next frame brings to the top.
+    to_top: Option<PathBuf>,
     /// And the tiles on their way from their rows, while that lasts.
     morph: Option<crate::stage::Morph>,
     /// The tiles on their way to their places since a few items came or went (`settle.rs`).
@@ -399,6 +402,7 @@ impl FileGrid {
             zoomed_to: None,
             zooms: 0,
             landing: None,
+            to_top: None,
             morph: None,
             settle: settle::Kept::default(),
             placed_for: None,
@@ -545,6 +549,12 @@ impl FileGrid {
         self.morph = morph;
         // The tiles arrive at the size they have: only a size that changes while they are shown is zoomed to.
         self.zoomed_to = None;
+        cx.notify();
+    }
+
+    /// Has the next frame bring the item at `path` to the top, also when it is in view already.
+    pub fn bring_to_top(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        self.to_top = Some(path);
         cx.notify();
     }
 

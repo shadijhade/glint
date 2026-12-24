@@ -34,7 +34,7 @@ use crate::components::file_grid::FileGrid;
 use crate::components::file_list::DragFromArchive;
 use crate::components::file_list::FileList;
 use crate::components::frequent_folders::{FrequentFolders, FrequentFoldersEvent};
-use crate::components::gallery_months::GalleryMonths;
+use crate::components::gallery_months::{GalleryMonths, GalleryMonthsEvent};
 use crate::components::hop::HopOverlay;
 use crate::components::menus::MenuHost;
 use crate::components::mosaic::MosaicHand;
@@ -564,6 +564,19 @@ impl Workspace {
                     FrequentFoldersEvent::ContextMenu { path, position } => this
                         .menus
                         .update(cx, |menus, cx| menus.open_folder_menu(path, *position, window, cx)),
+                }
+            },
+        ));
+        // A month chosen beside the Gallery starts at the top of the files.
+        let (list, grid) = (views.list.clone(), views.grid.clone());
+        views.subscriptions.push(cx.subscribe(
+            &views.months,
+            move |_, _, GalleryMonthsEvent::Go(first): &GalleryMonthsEvent, cx| {
+                let first = first.clone();
+                if shown_in(pane, cx) == Some(Shown::Grid) {
+                    grid.update(cx, |grid, cx| grid.bring_to_top(first, cx));
+                } else {
+                    list.update(cx, |list, cx| list.bring_to_top(first, cx));
                 }
             },
         ));
