@@ -2,9 +2,10 @@
 //! the basket and the app.
 
 use super::files::{
-    custom_commands, inspect_and_clean, keywords, marks, marks_files, share_and_files, to_the_other_pane, tools,
+    custom_commands, goes_elsewhere, inspect_and_clean, keywords, marks, marks_files, share_and_files,
+    to_the_other_pane, tools,
 };
-use super::{Change, Closed, Command, Inputs, Kind, Listing, Preview, Run, WorkspaceDo, shortcut_of};
+use super::{Change, Closed, Command, Inputs, Kind, Listing, Preview, Run, SEND_TO_FOLDER, WorkspaceDo, shortcut_of};
 use crate::actions;
 use crate::components::menus::kinds::{can_rotate, on_a_drive, shared_by};
 use crate::components::menus::{MenuEvent, reselect_label};
@@ -562,6 +563,12 @@ pub(super) fn file_commands(
     for command in to_the_other_pane(inputs, place) {
         push(true, command);
     }
+    push(
+        goes_elsewhere(inputs, place).is_some(),
+        Command::action(SEND_TO_FOLDER, t!("Move or copy to a folder"), I::FolderOutput, || {
+            Box::new(actions::SendToFolder)
+        }),
+    );
     item_commands(inputs, place, push);
     for command in marks(inputs, place, labels) {
         push(true, command);

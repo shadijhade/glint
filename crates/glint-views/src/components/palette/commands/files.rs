@@ -243,24 +243,31 @@ pub(super) fn marks_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
     out
 }
 
+/// What can be done with the selection in another folder: it can be moved there and copied, only copied, or neither.
+pub(super) fn goes_elsewhere(inputs: &Inputs, place: &Place) -> Option<JobKind> {
+    if place.bin || !inputs.selection.chosen {
+        return None;
+    }
+    let stays = inputs.listing.in_archive || place.shut() || place.shares.chosen;
+    Some(if stays { JobKind::Copy } else { JobKind::Move })
+}
+
 /// Copy or move the selection into the folder of the other pane.
 pub(super) fn to_the_other_pane(inputs: &Inputs, place: &Place) -> Vec<Command> {
     let mut out = Vec::new();
-    if place.other.is_none() || !inputs.selection.chosen {
+    let Some(goes) = goes_elsewhere(inputs, place).filter(|_| place.other.is_some()) else {
         return out;
-    }
-    if !place.bin {
-        out.push(menu(
-            "copy-other",
-            t!("Copy the selection to the other pane"),
-            IconName::CopyPlus,
-            MenuEvent::CopyToOtherPane {
-                paths: inputs.selected.clone(),
-                kind: JobKind::Copy,
-            },
-        ));
-    }
-    if !inputs.listing.in_archive && !place.shut() && !place.bin && !place.shares.chosen {
+    };
+    out.push(menu(
+        "copy-other",
+        t!("Copy the selection to the other pane"),
+        IconName::CopyPlus,
+        MenuEvent::CopyToOtherPane {
+            paths: inputs.selected.clone(),
+            kind: JobKind::Copy,
+        },
+    ));
+    if goes == JobKind::Move {
         out.push(menu(
             "move-other",
             t!("Move the selection to the other pane"),

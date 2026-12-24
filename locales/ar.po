@@ -1649,7 +1649,7 @@ msgstr "يختلف عن أصله بعد النسخ: احتُفظ بالنسخة 
 msgid "Couldn't check it: {error}"
 msgstr "تعذر التحقق منه: {error}"
 
-#: crates/glint-core/src/queue.rs
+#: crates/glint-core/src/queue.rs crates/glint-explorer/src/explorer/ops.rs
 msgid "“{path}” isn't a folder"
 msgstr "«{path}» ليس مجلدًا"
 
@@ -2810,6 +2810,12 @@ msgid ""
 msgstr ""
 "إضافة التحديد إلى السلة، لنقل العناصر أو نسخها أو ضغطها أو إعادة تسميتها "
 "معًا من أي مجلد"
+
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/menus/send_to.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Move or copy to a folder"
+msgstr "نقل أو نسخ إلى مجلد"
 
 #: crates/glint-kit/src/actions.rs
 msgid ""
@@ -9939,6 +9945,68 @@ msgstr "الانتقال إلى {path}"
 msgid "Type a folder, a path or a command…"
 msgstr "اكتب مجلدًا أو مسارًا أو أمرًا…"
 
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Move {n} item to…"
+msgstr "نقل عنصر واحد إلى…"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Move {n} items to…"
+msgstr "نقل {n} عنصر إلى…"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "Move {n} items to…"
+msgstr "نقل العناصر إلى…"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "Move {n} items to…"
+msgstr "نقل عنصرين إلى…"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "Move {n} items to…"
+msgstr "نقل {n} عناصر إلى…"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "Move {n} items to…"
+msgstr "نقل {n} عنصرًا إلى…"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Copy {n} item to…"
+msgstr "نسخ عنصر واحد إلى…"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Copy {n} items to…"
+msgstr "نسخ {n} عنصر إلى…"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "Copy {n} items to…"
+msgstr "نسخ العناصر إلى…"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "Copy {n} items to…"
+msgstr "نسخ عنصرين إلى…"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "Copy {n} items to…"
+msgstr "نسخ {n} عناصر إلى…"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "Copy {n} items to…"
+msgstr "نسخ {n} عنصرًا إلى…"
+
 #. beside a folder's name in Ctrl+K. Enter goes to the tab that shows this folder already.
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Open in a tab"
@@ -9965,6 +10033,11 @@ msgstr "أمر أو مجلد"
 #: crates/glint-views/src/components/quick_search/mod.rs
 msgid "Results"
 msgstr "النتائج"
+
+#. under a list of folders, about the items that are to go to one of them.
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Enter moves them, Ctrl+Enter copies them"
+msgstr "Enter للنقل، وCtrl+Enter للنسخ"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "all drives"

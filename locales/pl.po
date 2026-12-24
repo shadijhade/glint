@@ -1607,7 +1607,7 @@ msgstr ""
 msgid "Couldn't check it: {error}"
 msgstr "Nie udało się sprawdzić: {error}"
 
-#: crates/glint-core/src/queue.rs
+#: crates/glint-core/src/queue.rs crates/glint-explorer/src/explorer/ops.rs
 msgid "“{path}” isn't a folder"
 msgstr "„{path}” nie jest folderem"
 
@@ -2765,6 +2765,12 @@ msgid ""
 msgstr ""
 "Dodaj zaznaczenie do koszyka, aby razem przenieść, skopiować, spakować lub "
 "zmienić nazwy z dowolnego folderu"
+
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/menus/send_to.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Move or copy to a folder"
+msgstr "Przenieś lub kopiuj do folderu"
 
 #: crates/glint-kit/src/actions.rs
 msgid ""
@@ -9742,6 +9748,38 @@ msgstr "Przejdź do {path}"
 msgid "Type a folder, a path or a command…"
 msgstr "Wpisz nazwę folderu, ścieżkę lub polecenie…"
 
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Move {n} item to…"
+msgstr "Przenieś {n} element do…"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 21, 25 to 31…, and the next form if left empty
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Move {n} items to…"
+msgstr "Przenieś {n} elementów do…"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "Move {n} items to…"
+msgstr "Przenieś {n} elementy do…"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Copy {n} item to…"
+msgstr "Kopiuj {n} element do…"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 21, 25 to 31…, and the next form if left empty
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Copy {n} items to…"
+msgstr "Kopiuj {n} elementów do…"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "Copy {n} items to…"
+msgstr "Kopiuj {n} elementy do…"
+
 #. beside a folder's name in Ctrl+K. Enter goes to the tab that shows this folder already.
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Open in a tab"
@@ -9768,6 +9806,11 @@ msgstr "Polecenie lub folder"
 #: crates/glint-views/src/components/quick_search/mod.rs
 msgid "Results"
 msgstr "Wyniki"
+
+#. under a list of folders, about the items that are to go to one of them.
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Enter moves them, Ctrl+Enter copies them"
+msgstr "Enter przenosi, Ctrl+Enter kopiuje"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "all drives"

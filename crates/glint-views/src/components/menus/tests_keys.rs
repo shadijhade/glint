@@ -40,6 +40,7 @@ fn command_key(command: Command) -> &'static str {
         Command::NewFolder => "cmd:new-folder",
         Command::Properties => "cmd:properties",
         Command::CompareFiles => "cmd:compare-files",
+        Command::SendToFolder => "cmd:send-to-folder",
         Command::ListView => "cmd:list-view",
         Command::GridView => "cmd:grid-view",
         Command::ColumnsView => "cmd:columns-view",

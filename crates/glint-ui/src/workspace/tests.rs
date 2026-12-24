@@ -3303,3 +3303,20 @@ fn a_pane_closed_beside_the_files_is_painted_on_its_way_out(cx: &mut TestAppCont
     dual(&mut visual);
     assert_eq!(going(&mut visual), 0);
 }
+
+#[gpui_kit::test]
+fn ctrl_shift_s_asks_which_folder_the_selection_goes_to(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx, false);
+    visual.update(|window, cx| window.press("ctrl-shift-s", cx));
+    settle(&mut visual);
+    visual.update(|window, cx| assert!(!window.has_active_dialog(cx), "nothing is selected"));
+    visual.update(|_, cx| {
+        let notes = PathBuf::from("C:\\Work\\notes.txt");
+        explorer::explorer(cx).update(cx, |e, cx| e.select_only(Some(&notes), cx));
+    });
+    settle(&mut visual);
+    visual.update(|window, cx| window.press("ctrl-shift-s", cx));
+    settle(&mut visual);
+    assert_eq!(role_of(&mut visual, "Move 1 item to…"), Some(Role::TextInput));
+}

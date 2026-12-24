@@ -62,6 +62,7 @@ mod commands {
             FlatView,
             AddToBasket,
             ToggleBasket,
+            SendToFolder,
             ColumnsView,
             GridLarger,
             GridSmaller,
@@ -378,6 +379,7 @@ pub static BINDINGS: &[Binding] = &[
         AddToBasket,
         "Add the selection to the basket, to move, copy, zip or rename together from any folder"
     ),
+    bind!("ctrl-shift-s", "Workspace", SendToFolder, "Move or copy to a folder"),
     bind!(
         "alt-b",
         "Workspace",

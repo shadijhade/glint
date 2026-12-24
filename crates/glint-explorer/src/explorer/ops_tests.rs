@@ -3038,3 +3038,30 @@ fn marks_that_didnt_come_along_with_a_move_are_told_with_why(cx: &mut TestAppCon
         "nothing to tell when every item's marks came along"
     );
 }
+
+#[gpui_kit::test]
+fn items_are_sent_to_the_folder_that_was_typed_and_to_nothing_else(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.disk.on_resolve("~", "C:\\b", true);
+    h.disk.on_resolve("C:\\a\\one.txt", "C:\\a\\one.txt", false);
+    for typed in ["C:\\a\\one.txt", "C:\\nowhere"] {
+        let to = Destination::Typed(typed.into());
+        h.task(cx, |e, cx| {
+            e.send_to(vec!["C:\\a\\two.txt".into()], to, JobKind::Move, cx)
+        });
+    }
+    assert_eq!(h.disk.ops(), []);
+    let said = h.events().into_iter().filter_map(|event| match event {
+        ExplorerEvent::Notice(Notice::Message(message)) => Some(message),
+        _ => None,
+    });
+    let said: Vec<_> = said.collect();
+    assert_eq!(said.len(), 2);
+    assert_eq!(said[0], "“C:\\a\\one.txt” isn't a folder");
+    let to = Destination::Typed("~".into());
+    h.task(cx, |e, cx| {
+        e.send_to(vec!["C:\\a\\two.txt".into()], to, JobKind::Move, cx)
+    });
+    assert!(h.disk.exists("C:\\b\\two.txt") && !h.disk.exists("C:\\a\\two.txt"));
+}

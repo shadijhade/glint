@@ -652,7 +652,7 @@ fn a_share_opens_and_copies_and_only_its_server_changes_it() {
         Node::Item(choose) => Some(choose.disabled),
         _ => None,
     });
-    assert_eq!(send_to.collect::<Vec<_>>(), [true, false]);
+    assert_eq!(send_to.collect::<Vec<_>>(), [false, true, false]);
     // There is no folder over it that could keep its marks.
     assert!(!has_submenu(&menu, "Marks") && !menu.iter().any(|node| matches!(node, Node::Swatches(_))));
     assert!(!has_submenu(&menu, "Compress to") && find(&menu, "Rename items in this folder…").is_none());

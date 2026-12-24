@@ -483,18 +483,28 @@ pub struct PurgeAsk {
     pub next: Option<PathBuf>,
 }
 
+/// The folder that items are sent to by its name ([`Explorer::send_to`](super::Explorer::send_to)).
+#[derive(Clone, Debug)]
+pub enum Destination {
+    /// This one.
+    Folder(PathBuf),
+    /// The one that somebody typed: a whole path, `~`, `%APPDATA%`.
+    Typed(String),
+}
+
 /// Work on files in an archive or on a remote connection, which
 /// [`Explorer::run_archive_job`](super::Explorer::run_archive_job) does: they have to be extracted (staged) first, then
 /// the step named here is done on the staged copies.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ArchiveJob {
     /// Copy to the other pane's folder: extract `paths`, then `Explorer::copy_staged(staged,
-    /// target_tab, target_path)`, then remove the staged copies.
+    /// target_tab, target_path)`, then remove the staged copies. Without a tab it ends as
+    /// [`Explorer::drop_files`](super::Explorer::drop_files) does.
     CopyTo {
         /// Paths inside the archive or connection to copy.
         paths: Vec<String>,
-        /// The tab whose folder receives the copies.
-        target_tab: TabId,
+        /// The tab whose folder receives the copies, where one is to show them.
+        target_tab: Option<TabId>,
         /// The folder the copies go into.
         target: PathBuf,
     },

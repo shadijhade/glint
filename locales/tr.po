@@ -1540,7 +1540,7 @@ msgstr ""
 msgid "Couldn't check it: {error}"
 msgstr "Kontrol edilemedi: {error}"
 
-#: crates/glint-core/src/queue.rs
+#: crates/glint-core/src/queue.rs crates/glint-explorer/src/explorer/ops.rs
 msgid "“{path}” isn't a folder"
 msgstr "“{path}” bir klasör değil"
 
@@ -2657,6 +2657,12 @@ msgid ""
 msgstr ""
 "Herhangi bir klasörden birlikte taşımak, kopyalamak, sıkıştırmak veya "
 "yeniden adlandırmak için seçimi sepete ekleyin"
+
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/menus/send_to.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Move or copy to a folder"
+msgstr "Bir klasöre taşı veya kopyala"
 
 #: crates/glint-kit/src/actions.rs
 msgid ""
@@ -9507,6 +9513,26 @@ msgstr "{path}'a git"
 msgid "Type a folder, a path or a command…"
 msgstr "Bir klasör, yol veya komut yazın…"
 
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Move {n} item to…"
+msgstr "{n} öğeyi şuraya taşı…"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Move {n} items to…"
+msgstr "{n} öğeyi şuraya taşı…"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Copy {n} item to…"
+msgstr "{n} öğeyi şuraya kopyala…"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Copy {n} items to…"
+msgstr "{n} öğeyi şuraya kopyala…"
+
 #. beside a folder's name in Ctrl+K. Enter goes to the tab that shows this folder already.
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Open in a tab"
@@ -9533,6 +9559,11 @@ msgstr "Komut veya klasör"
 #: crates/glint-views/src/components/quick_search/mod.rs
 msgid "Results"
 msgstr "Sonuçlar"
+
+#. under a list of folders, about the items that are to go to one of them.
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Enter moves them, Ctrl+Enter copies them"
+msgstr "Enter taşır, Ctrl+Enter kopyalar"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "all drives"

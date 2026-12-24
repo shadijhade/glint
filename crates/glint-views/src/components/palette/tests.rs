@@ -443,6 +443,7 @@ fn typed_locations_get_a_go_to_line_first() {
         "%APPDATA%",
         ".\\src",
         "../up",
+        "\"C:\\My files\"",
     ] {
         assert!(commands::looks_like_path(path), "{path}");
     }
@@ -1210,4 +1211,5 @@ mod marks;
 mod read_as;
 mod rest;
 mod searches;
+mod send_to;
 mod tabs;

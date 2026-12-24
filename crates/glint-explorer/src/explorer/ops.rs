@@ -8,14 +8,15 @@
 //! resolves when all that is done; detach it to let it run (dropping it stops waiting, not Windows).
 
 use super::clipboard::link_into;
-use super::errors::FileOpError;
+use super::errors::{FileOpError, ResolveError};
 use super::model::{Explorer, Prefs, Seen};
 use super::nav::same_item;
 use super::ops_state::BusyWork;
 use super::ops_types::{
-    ArchiveJob, Ask, BusyEvent, Confirmation, Deleting, DropAction, Failing, FileOp, ItemResult, JobKind, MoveItem,
-    OpNotice, OtherPane, Performed, PurgeAsk, Went, Working,
+    ArchiveJob, Ask, BusyEvent, Confirmation, Deleting, Destination, DropAction, Failing, FileOp, ItemResult, JobKind,
+    MoveItem, OpNotice, OtherPane, Performed, PurgeAsk, Went, Working,
 };
+use super::source::Resolved;
 use super::tab::Selection;
 use super::types::{ExplorerEvent, NavOptions, Notice, TabId};
 use super::undo_types::{UndoAction, UndoWhat};
@@ -441,7 +442,7 @@ impl Explorer {
                 cx.emit(ExplorerEvent::FromArchive(ArchiveJob::CopyTo {
                     // Paths inside an archive are text.
                     paths: paths.iter().map(into_text).collect(),
-                    target_tab,
+                    target_tab: Some(target_tab),
                     target,
                 }));
             }
@@ -544,6 +545,52 @@ impl Explorer {
                     }
                 }
                 Err(error) => notify_failed(&this, cx, Failing::CopyOrMove { kind, count }, error),
+            }
+        })
+    }
+
+    /// Moves or copies `paths`, items of the active tab, into the folder that somebody chose by its name, and stays where
+    /// it is. What is in an archive is extracted for it, and only copied.
+    #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
+    pub fn send_to(&self, paths: Vec<PathBuf>, to: Destination, kind: JobKind, cx: &mut Context<Self>) -> Task<()> {
+        let archived = self.archive_of(None).is_some();
+        let source = self.source.clone();
+        cx.spawn(async move |this, cx| {
+            let folder = match to {
+                Destination::Folder(folder) => Ok(folder),
+                Destination::Typed(text) => match source.resolve(&text).await {
+                    Ok(Resolved::Folder(folder)) if folder.is_folder_path() && !folder.in_archive_path() => {
+                        Ok(folder.to_path_buf())
+                    }
+                    Ok(_) => Err(crate::t!("“{path}” isn't a folder", path = text.trim()).to_string()),
+                    Err(ResolveError::Cancelled) => return,
+                    Err(error) => Err(error.to_string()),
+                },
+            };
+            let sending = this.update(cx, |_, cx| match folder {
+                Ok(target) if archived => {
+                    let job = ArchiveJob::CopyTo {
+                        // Paths inside an archive are text.
+                        paths: paths.iter().map(into_text).collect(),
+                        target_tab: None,
+                        target,
+                    };
+                    Self::run_archive_job(job, cx)
+                }
+                Ok(target) => {
+                    let action = match kind {
+                        JobKind::Copy => DropAction::Copy,
+                        JobKind::Move => DropAction::Move,
+                    };
+                    Self::drop_files(paths, &target, action, cx)
+                }
+                Err(message) => {
+                    cx.emit(ExplorerEvent::Notice(Notice::Message(message)));
+                    Task::ready(())
+                }
+            });
+            if let Ok(sending) = sending {
+                sending.await;
             }
         })
     }

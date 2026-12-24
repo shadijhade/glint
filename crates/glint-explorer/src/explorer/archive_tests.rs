@@ -821,7 +821,7 @@ fn copying_out_of_an_archive_that_cannot_be_extracted_copies_nothing_and_says_wh
         Explorer::run_archive_job(
             ArchiveJob::CopyTo {
                 paths: vec![path],
-                target_tab: TabId(2),
+                target_tab: Some(TabId(2)),
                 target: "C:\\b".into(),
             },
             cx,
@@ -847,7 +847,7 @@ fn a_copy_that_fails_still_removes_the_staged_copies(cx: &mut TestAppContext) {
         Explorer::run_archive_job(
             ArchiveJob::CopyTo {
                 paths: vec![path],
-                target_tab: TabId(2),
+                target_tab: Some(TabId(2)),
                 target: "C:\\b".into(),
             },
             cx,
@@ -1240,4 +1240,22 @@ fn the_busy_count_includes_archive_work_so_an_update_waits_for_it(cx: &mut TestA
     cx.foreground_executor().block_test(job);
     cx.run_until_parked();
     assert_eq!(h.read(cx, Explorer::busy_count), 0);
+}
+
+#[gpui_kit::test]
+fn what_is_sent_out_of_an_archive_is_extracted_and_copied_while_the_tab_stays(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, ARCHIVE_DIR));
+    let paths = vec![PathBuf::from(format!("{ARCHIVE_DIR}\\inner.txt"))];
+    let to = Destination::Folder("C:\\b".into());
+    h.task(cx, |e, cx| e.send_to(paths, to, JobKind::Move, cx));
+    assert_eq!(h.disk.stages()[0].purpose, StagePurpose::Copy);
+    let ops = h.disk.ops();
+    assert!(
+        matches!(&ops[..], [FileOp::Copy { dest, .. }] if dest == Path::new("C:\\b")),
+        "{ops:?}"
+    );
+    assert_eq!(h.disk.unstaged().len(), 1);
+    assert_eq!(h.read(cx, |e| e.current_location().text().into_owned()), ARCHIVE_DIR);
 }

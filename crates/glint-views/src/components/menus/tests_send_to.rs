@@ -31,13 +31,22 @@ fn section(items: &[Node], which: usize) -> Vec<&Entry> {
 }
 
 #[test]
-fn each_heading_has_only_choose_a_folder() {
+fn a_folder_is_found_by_its_name_or_chosen_under_each_heading() {
     let _guard = english();
     let items = menu_items();
     assert_eq!(
         labels(&items),
-        ["# Move to", "Choose a folder…", "# Copy to", "Choose a folder…"]
+        [
+            "Move or copy to a folder",
+            "# Move to",
+            "Choose a folder…",
+            "# Copy to",
+            "Choose a folder…"
+        ]
     );
+    let by_name = find(&items, "Move or copy to a folder").expect("the first row");
+    assert_eq!(by_name.run, Run::Command(Command::SendToFolder));
+    assert_eq!(by_name.hint.as_deref(), Some("Ctrl+Shift+S"));
     assert_eq!(
         section(&items, 0)[0].run,
         Run::Ask(MenuEvent::ChooseSendTo {

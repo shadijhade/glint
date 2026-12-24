@@ -1462,7 +1462,7 @@ msgstr "复制后与原件不同：副本已保留，以供查看"
 msgid "Couldn't check it: {error}"
 msgstr "无法检查它：{error}"
 
-#: crates/glint-core/src/queue.rs
+#: crates/glint-core/src/queue.rs crates/glint-explorer/src/explorer/ops.rs
 msgid "“{path}” isn't a folder"
 msgstr "“{path}”不是文件夹"
 
@@ -2521,6 +2521,12 @@ msgid ""
 "Add the selection to the basket, to move, copy, zip or rename together from "
 "any folder"
 msgstr "将选中项加入收集篮，从任意文件夹一起移动、复制、压缩或重命名"
+
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/menus/send_to.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Move or copy to a folder"
+msgstr "移动或复制到文件夹"
 
 #: crates/glint-kit/src/actions.rs
 msgid ""
@@ -9182,6 +9188,26 @@ msgstr "转到 {path}"
 msgid "Type a folder, a path or a command…"
 msgstr "输入文件夹、路径或命令…"
 
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Move {n} item to…"
+msgstr "将 {n} 个项目移动到…"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Move {n} items to…"
+msgstr "将 {n} 个项目移动到…"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Copy {n} item to…"
+msgstr "将 {n} 个项目复制到…"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Copy {n} items to…"
+msgstr "将 {n} 个项目复制到…"
+
 #. beside a folder's name in Ctrl+K. Enter goes to the tab that shows this folder already.
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Open in a tab"
@@ -9208,6 +9234,11 @@ msgstr "命令或文件夹"
 #: crates/glint-views/src/components/quick_search/mod.rs
 msgid "Results"
 msgstr "结果"
+
+#. under a list of folders, about the items that are to go to one of them.
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Enter moves them, Ctrl+Enter copies them"
+msgstr "按 Enter 移动，按 Ctrl+Enter 复制"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "all drives"

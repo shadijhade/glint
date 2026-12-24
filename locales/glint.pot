@@ -1459,7 +1459,7 @@ msgstr ""
 msgid "Couldn't check it: {error}"
 msgstr ""
 
-#: crates/glint-core/src/queue.rs
+#: crates/glint-core/src/queue.rs crates/glint-explorer/src/explorer/ops.rs
 msgid "“{path}” isn't a folder"
 msgstr ""
 
@@ -2515,6 +2515,12 @@ msgstr ""
 msgid ""
 "Add the selection to the basket, to move, copy, zip or rename together from "
 "any folder"
+msgstr ""
+
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/menus/send_to.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Move or copy to a folder"
 msgstr ""
 
 #: crates/glint-kit/src/actions.rs
@@ -9167,6 +9173,26 @@ msgstr ""
 msgid "Type a folder, a path or a command…"
 msgstr ""
 
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Move {n} item to…"
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Move {n} items to…"
+msgstr ""
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Copy {n} item to…"
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Copy {n} items to…"
+msgstr ""
+
 #. beside a folder's name in Ctrl+K. Enter goes to the tab that shows this folder already.
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Open in a tab"
@@ -9192,6 +9218,11 @@ msgstr ""
 #: crates/glint-views/src/components/palette/mod.rs
 #: crates/glint-views/src/components/quick_search/mod.rs
 msgid "Results"
+msgstr ""
+
+#. under a list of folders, about the items that are to go to one of them.
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Enter moves them, Ctrl+Enter copies them"
 msgstr ""
 
 #: crates/glint-views/src/components/pane_bars/mod.rs

@@ -40,7 +40,7 @@ fn works(run: &Run) -> bool {
     match run {
         Run::Command(command) => !matches!(
             command,
-            Command::OpenInNewTab | Command::ColumnsView | Command::CompareFiles
+            Command::OpenInNewTab | Command::ColumnsView | Command::CompareFiles | Command::SendToFolder
         ),
         Run::Do(task) => !matches!(
             task,

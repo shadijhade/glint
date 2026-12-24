@@ -210,6 +210,7 @@ impl Workspace {
         .on_action(cx.listener(|this, _: &actions::ToggleBasket, window, cx| {
             this.command_bar.update(cx, |bar, cx| bar.toggle_basket(window, cx));
         }))
+        .on_action(cx.listener(|_, _: &actions::SendToFolder, window, cx| palette::send_selection(window, cx)))
         .on_action(cx.listener(|_, _: &actions::AddToBasket, _, cx| {
             // The basket keeps paths as text.
             let paths = Self::selection(cx).into_iter().map(into_text).collect();

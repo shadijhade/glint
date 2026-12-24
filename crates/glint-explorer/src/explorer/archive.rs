@@ -18,7 +18,7 @@ use super::errors::ArchiveError;
 use super::model::Explorer;
 use super::nav::same_item;
 use super::open::{could_not_open, open_with};
-use super::ops_types::ArchiveJob;
+use super::ops_types::{ArchiveJob, DropAction};
 use super::source::{CompressRequest, Fut, Source};
 use super::types::{ExplorerEvent, Handoff, NavOptions, TabId};
 use super::undo_types::{UndoAction, UndoWhat};
@@ -610,7 +610,10 @@ impl Explorer {
                 };
                 // The staged copies are named as text.
                 let copies = staged.paths.iter().map(PathBuf::from).collect();
-                let copying = this.update(cx, |this, cx| this.copy_staged(copies, target_tab, target, cx));
+                let copying = this.update(cx, |this, cx| match target_tab {
+                    Some(tab) => this.copy_staged(copies, tab, target, cx),
+                    None => Self::drop_files(copies, &target, DropAction::Copy, cx),
+                });
                 if let Ok(copying) = copying {
                     copying.await;
                 }

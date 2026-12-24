@@ -1580,7 +1580,7 @@ msgstr ""
 msgid "Couldn't check it: {error}"
 msgstr "No se pudo comprobar: {error}"
 
-#: crates/glint-core/src/queue.rs
+#: crates/glint-core/src/queue.rs crates/glint-explorer/src/explorer/ops.rs
 msgid "“{path}” isn't a folder"
 msgstr "“{path}” no es una carpeta"
 
@@ -2716,6 +2716,12 @@ msgid ""
 msgstr ""
 "Agregar la selección a la cesta para mover, copiar, comprimir en zip o "
 "renombrar juntos desde cualquier carpeta"
+
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/menus/send_to.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Move or copy to a folder"
+msgstr "Mover o copiar a una carpeta"
 
 #: crates/glint-kit/src/actions.rs
 msgid ""
@@ -9585,6 +9591,26 @@ msgstr "Ir a {path}"
 msgid "Type a folder, a path or a command…"
 msgstr "Escribe una carpeta, una ruta o un comando…"
 
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Move {n} item to…"
+msgstr "Mover {n} elemento a…"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Move {n} items to…"
+msgstr "Mover {n} elementos a…"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Copy {n} item to…"
+msgstr "Copiar {n} elemento a…"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Copy {n} items to…"
+msgstr "Copiar {n} elementos a…"
+
 #. beside a folder's name in Ctrl+K. Enter goes to the tab that shows this folder already.
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Open in a tab"
@@ -9611,6 +9637,11 @@ msgstr "Comando o carpeta"
 #: crates/glint-views/src/components/quick_search/mod.rs
 msgid "Results"
 msgstr "Resultados"
+
+#. under a list of folders, about the items that are to go to one of them.
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Enter moves them, Ctrl+Enter copies them"
+msgstr "Enter los mueve, Ctrl+Enter los copia"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "all drives"

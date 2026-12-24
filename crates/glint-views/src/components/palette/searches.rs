@@ -126,7 +126,7 @@ impl Palette {
         let known = plugins::known(cx);
         let known = known.read(cx);
         let mut before = std::mem::take(&mut self.searches.found);
-        let wanted = if self.inputs.in_dialog || looks_like_path(&self.query) {
+        let wanted = if self.inputs.in_dialog || self.sending.is_some() || looks_like_path(&self.query) {
             Vec::new()
         } else {
             let may_run = known.plugins().iter().filter(|plugin| known.may_run(plugin));

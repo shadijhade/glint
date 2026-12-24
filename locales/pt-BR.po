@@ -1539,7 +1539,7 @@ msgstr "A cópia difere do original e foi mantida para conferência"
 msgid "Couldn't check it: {error}"
 msgstr "Não foi possível verificar o item: {error}"
 
-#: crates/glint-core/src/queue.rs
+#: crates/glint-core/src/queue.rs crates/glint-explorer/src/explorer/ops.rs
 msgid "“{path}” isn't a folder"
 msgstr "“{path}” não é uma pasta"
 
@@ -2673,6 +2673,12 @@ msgid ""
 msgstr ""
 "Adicionar a seleção à cesta para mover, copiar, compactar ou renomear itens "
 "de várias pastas de uma só vez"
+
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/menus/send_to.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Move or copy to a folder"
+msgstr "Mover ou copiar para uma pasta"
 
 #: crates/glint-kit/src/actions.rs
 msgid ""
@@ -9531,6 +9537,26 @@ msgstr "Ir para {path}"
 msgid "Type a folder, a path or a command…"
 msgstr "Digite uma pasta, um caminho ou um comando…"
 
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Move {n} item to…"
+msgstr "Mover {n} item para…"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Move {n} items to…"
+msgstr "Mover {n} itens para…"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Copy {n} item to…"
+msgstr "Copiar {n} item para…"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Copy {n} items to…"
+msgstr "Copiar {n} itens para…"
+
 #. beside a folder's name in Ctrl+K. Enter goes to the tab that shows this folder already.
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Open in a tab"
@@ -9557,6 +9583,11 @@ msgstr "Comando ou pasta"
 #: crates/glint-views/src/components/quick_search/mod.rs
 msgid "Results"
 msgstr "Resultados"
+
+#. under a list of folders, about the items that are to go to one of them.
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Enter moves them, Ctrl+Enter copies them"
+msgstr "Enter move, Ctrl+Enter copia"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "all drives"

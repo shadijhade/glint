@@ -8,7 +8,7 @@ mod groups;
 
 use crate::actions::{self, Binding};
 use crate::components::menus::{MenuEvent, key_text};
-use crate::explorer::{Drive, EarlierStep, KnownId, TabId, UndoId, UndoWhat};
+use crate::explorer::{Drive, EarlierStep, JobKind, KnownId, TabId, UndoId, UndoWhat, droppable};
 use crate::kit::prelude::*;
 use crate::plugins::Opens;
 use crate::{i18n, t};
@@ -19,6 +19,7 @@ use glint_model::grid::TileSize;
 use glint_model::groups::GroupBy;
 use glint_model::i18n::Language;
 use glint_model::location::Location;
+use glint_model::paths::path_key;
 use glint_model::plugins::Plugin;
 use glint_model::rank::{Visit, frecency, fuzzy_indices, fuzzy_score};
 use glint_model::store::{PreviewPlace, RemoteConnection, SavedSearch, Theme, ViewMode};
@@ -28,11 +29,12 @@ use groups::{
     places_and_windows, tab_commands, tile_commands, toggles_and_navigation,
 };
 use std::collections::{HashMap, HashSet};
+use std::ffi::OsString;
 use std::ops::Range;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-/// How many folders the list shows before anything is typed.
+/// How many folders the list shows before anything is typed, above the commands.
 pub const FOLDERS_WHEN_EMPTY: usize = 6;
 /// How many matches a query lists at most.
 pub const MOST_MATCHES: usize = 40;
@@ -584,9 +586,8 @@ fn tab_rows(inputs: &Inputs, folders: &[Command]) -> (Vec<Command>, Vec<Command>
     (rows(false), rows(true))
 }
 
-/// The folders on offer: open tabs, pinned, known, used, drives, remotes, closed tabs.
-#[must_use]
-pub fn folders(inputs: &Inputs) -> Vec<Command> {
+/// The folders that can be opened, each once: pinned, known, used, drives, remotes, and those `open` elsewhere.
+fn places<'a>(inputs: &Inputs, open: impl Iterator<Item = &'a Location>) -> Vec<Command> {
     let scores = UsedScores::new(inputs);
     let mut seen: HashSet<String> = HashSet::new();
     let mut out: Vec<Command> = Vec::new();
@@ -632,6 +633,16 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
             0.5,
         );
     }
+    for place in open {
+        add(place, place.base_name().into_owned().into(), IconName::Folder, 0.);
+    }
+    out
+}
+
+/// The folders on offer: open tabs, places, saved searches, closed tabs.
+#[must_use]
+pub fn folders(inputs: &Inputs) -> Vec<Command> {
+    let mut out = places(inputs, std::iter::empty());
     for saved in &inputs.saved_searches {
         let place = if saved.folder.is_this_pc() {
             t!("every drive").to_string()
@@ -658,6 +669,84 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
     all.extend(out);
     all.extend(closed);
     all
+}
+
+/// The id of the command that asks for the folder that the selection goes to.
+pub const SEND_TO_FOLDER: &str = "send-to-folder";
+
+/// What goes to a folder that is chosen by its name.
+#[derive(Clone, Debug)]
+pub struct Sending {
+    /// The items.
+    pub paths: Vec<PathBuf>,
+    /// What Enter does with them. Ctrl+Enter copies them.
+    pub kind: JobKind,
+    /// Their [`key_of`]s: with thousands of items, a folder can't be compared with each while the window waits.
+    keys: HashSet<OsString>,
+    /// One item out of each folder they are in: a folder that takes it isn't the one that they all are in.
+    one_of_each: Vec<PathBuf>,
+}
+
+/// What `path` is filed under, whatever its case.
+fn key_of(path: &Path) -> OsString {
+    path.to_str().map_or_else(|| path.into(), |text| path_key(text).into())
+}
+
+/// Whether `path`, which [`looks_like_path`], says by itself where it is. `..\` and `c:sub` don't: they would be looked
+/// for beside the folder that Glint runs in, which nobody means.
+fn is_whole(path: &str) -> bool {
+    path.starts_with(['\\', '~', '%']) || path.ends_with(':') || Path::new(path).is_absolute()
+}
+
+impl Sending {
+    /// What is selected, where it can be taken out of the folder shown.
+    #[must_use]
+    pub fn of(inputs: &Inputs) -> Option<Sending> {
+        let kind = files::goes_elsewhere(inputs, &Place::of(inputs)).filter(|_| !inputs.in_dialog)?;
+        let paths = inputs.selected.clone();
+        let mut folders = HashSet::new();
+        let one_of_each = paths.iter().filter(|path| folders.insert(path.parent()));
+        Some(Sending {
+            keys: paths.iter().map(|path| key_of(path)).collect(),
+            one_of_each: one_of_each.cloned().collect(),
+            paths,
+            kind,
+        })
+    }
+
+    /// Whether they can go to `folder`: it is on a disk, one of them isn't there already, and it is neither one of them
+    /// nor in one.
+    fn can_go_to(&self, folder: &Location) -> bool {
+        let is_folder = folder.is_folder_path() && !folder.in_archive_path();
+        let folder = folder.to_path_buf();
+        let in_one = || folder.ancestors().any(|above| self.keys.contains(&key_of(above)));
+        is_folder && !in_one() && self.one_of_each.iter().any(|path| droppable(path, &folder))
+    }
+
+    /// The folders they can go to.
+    #[must_use]
+    pub fn folders(&self, inputs: &Inputs) -> Vec<Command> {
+        let tabs = inputs.other_tabs.iter();
+        let tabs = tabs.filter(|tab| tab.is_folder && tab.is != OtherTabIs::Closed);
+        let open = inputs.other_pane.iter().chain(tabs.map(|tab| &tab.place));
+        let mut folders = places(inputs, open);
+        folders.retain(|folder| matches!(&folder.run, Run::Navigate(place) if self.can_go_to(place)));
+        folders
+    }
+
+    /// Those of `folders` that `query` finds, with the path itself first when it is a whole one.
+    #[must_use]
+    pub fn results(&self, folders: &[Command], query: &str) -> Vec<Command> {
+        let mut found = results(folders, query);
+        found.retain_mut(|row| match &row.run {
+            Run::GoTo(text) => {
+                row.label = text.clone().into();
+                is_whole(text) && self.can_go_to(&Location::parse(text))
+            }
+            _ => true,
+        });
+        found
+    }
 }
 
 /// [`actions_with`] without labels.
@@ -773,10 +862,15 @@ pub fn all_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
     commands
 }
 
-/// Typed text that's a location rather than a search: `C:\…`, `\\server`, `~`, `%APPDATA%`, `.\…`.
+/// `text` without the quotes that File Explorer's "Copy as path" puts round a path.
+fn unquoted(text: &str) -> &str {
+    trim(text).trim_matches('"')
+}
+
+/// Typed text that's a location rather than a search: `C:\…`, `\\server`, `~`, `%APPDATA%`, `.\…`, in quotes or not.
 #[must_use]
 pub fn looks_like_path(text: &str) -> bool {
-    let text = trim(text);
+    let text = unquoted(text);
     let mut chars = text.chars();
     let Some(first) = chars.next() else { return false };
     let second = chars.next();
@@ -806,7 +900,10 @@ pub fn rank(commands: &[Command], query: &str) -> Vec<Command> {
         let of = |kind: Kind| commands.iter().filter(move |c| c.kind == kind && !c.search_only);
         let (came_from, mut folders): (Vec<_>, Vec<_>) = of(Kind::Folder).partition(|c| matches!(c.run, Run::Tab(_)));
         folders.sort_by(|a, b| b.weight.total_cmp(&a.weight));
-        folders.truncate(FOLDERS_WHEN_EMPTY);
+        // A list of nothing but folders has all of them.
+        if of(Kind::Action).next().is_some() {
+            folders.truncate(FOLDERS_WHEN_EMPTY);
+        }
         let second = folders.len().min(1);
         folders.splice(second..second, came_from);
         // Then the actions, in the order they were declared.
@@ -899,7 +996,7 @@ pub fn results(commands: &[Command], query: &str) -> Vec<Command> {
     if !looks_like_path(q) {
         return found;
     }
-    std::iter::once(go_row(q)).chain(found).collect()
+    std::iter::once(go_row(unquoted(q))).chain(found).collect()
 }
 
 /// The byte ranges of `text` that `query` matched, merged where letters touch: what to highlight. Empty when
