@@ -3412,7 +3412,6 @@ msgid "Unknown"
 msgstr "Desconhecido"
 
 #: crates/glint-model/src/groups.rs
-#: crates/glint-ui/src/workspace/commands/menu.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
 msgid "Empty"
@@ -5606,6 +5605,11 @@ msgid ""
 msgstr ""
 "Excluir permanentemente todos os itens da Lixeira? Não será possível "
 "restaurá-los."
+
+#. the button that empties the Recycle Bin. One word will do: the verb of "Empty the Recycle Bin".
+#: crates/glint-ui/src/workspace/commands/menu.rs
+msgid "Empty the bin"
+msgstr "Esvaziar"
 
 #: crates/glint-ui/src/workspace/commands/menu.rs
 msgid "That command is no longer in Settings"

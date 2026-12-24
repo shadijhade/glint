@@ -3375,7 +3375,6 @@ msgid "Unknown"
 msgstr "לא ידוע"
 
 #: crates/glint-model/src/groups.rs
-#: crates/glint-ui/src/workspace/commands/menu.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
 msgid "Empty"
@@ -5540,6 +5539,11 @@ msgid ""
 "Delete everything in the Recycle Bin for good? It can't be restored "
 "afterwards."
 msgstr "למחוק את כל מה שבסל המיחזור לצמיתות? לא ניתן יהיה לשחזר לאחר מכן."
+
+#. the button that empties the Recycle Bin. One word will do: the verb of "Empty the Recycle Bin".
+#: crates/glint-ui/src/workspace/commands/menu.rs
+msgid "Empty the bin"
+msgstr "רוקן"
 
 #: crates/glint-ui/src/workspace/commands/menu.rs
 msgid "That command is no longer in Settings"

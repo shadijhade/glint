@@ -66,7 +66,8 @@ impl Workspace {
             cx,
             t!("Empty the Recycle Bin"),
             t!("Delete everything in the Recycle Bin for good? It can't be restored afterwards."),
-            t!("Empty"),
+            // For translators: the button that empties the Recycle Bin. One word will do: the verb of "Empty the Recycle Bin".
+            t!("Empty the bin"),
             dialogs::Question::Danger,
             |_, cx| Self::explorer(cx, |e, cx| e.empty_recycle_bin(cx).detach()),
         );

@@ -445,6 +445,7 @@ pub fn choose(
             .title(title.clone())
             .right_to_left(i18n::is_rtl())
             .w(px(440.))
+            .centered()
             // Enter is the button the keyboard is on, else the main one, unless that one destroys something that can't
             // be taken back: then only a deliberate click does it, and Enter does nothing there or beside the buttons
             // (Escape still cancels).
@@ -738,6 +739,18 @@ mod tests {
         visual.run_until_parked();
         visual.update(TestWindowExt::render_frame);
         ran
+    }
+
+    /// Issue #112.
+    #[gpui_kit::test]
+    fn a_question_is_in_the_middle_of_the_window(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (mut visual, _) = ask(cx, Question::Danger);
+        let (middle, window) = visual.update(|window, _| {
+            let surface = window.find("surface").bounds();
+            (surface.center().y, window.viewport_size().height)
+        });
+        assert!((middle - window / 2.).abs() <= px(1.), "{middle:?} of {window:?}");
     }
 
     #[gpui_kit::test]
