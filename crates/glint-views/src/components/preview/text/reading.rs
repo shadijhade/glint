@@ -28,6 +28,8 @@ struct Ask {
     line: Option<usize>,
     /// The file was written since. Nobody asked for this, so nobody is told that it failed.
     renews: bool,
+    /// It goes on to the line that is wrong, which nobody asked for either.
+    leads: bool,
 }
 
 /// A read under way.
@@ -64,18 +66,35 @@ impl TextPreview {
 
     /// Shows the file on to `line` (1 is the first), and goes there. Past the last line that can be shown, to that.
     pub(super) fn go_to(&mut self, line: usize, window: &mut Window, cx: &mut Context<Self>) {
-        match self.start.further().filter(|_| line > self.start.count) {
-            Some(further) => {
-                let ask = Ask {
-                    extent: further.with_room_for(line),
-                    lines: line,
+        self.wrong.leads = false;
+        match self.on_to(line) {
+            Some(ask) => self.read(
+                Ask {
                     line: Some(line),
-                    ..self.as_shown()
-                };
-                self.read(ask, window, cx);
-            }
+                    ..ask
+                },
+                window,
+                cx,
+            ),
             None => self.reveal(line, window, cx),
         }
+    }
+
+    /// Shows the file on to `line`, which is wrong.
+    pub(super) fn read_on_to_wrong(&mut self, line: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(ask) = self.on_to(line) {
+            self.read(Ask { leads: true, ..ask }, window, cx);
+        }
+    }
+
+    /// The file on to `line`. None when that is shown, or there is no more to read.
+    fn on_to(&self, line: usize) -> Option<Ask> {
+        let further = self.start.further().filter(|_| line > self.start.count)?;
+        Some(Ask {
+            extent: further.with_room_for(line),
+            lines: line,
+            ..self.as_shown()
+        })
     }
 
     /// Shows the file read in the encoding with this label. None: as detected.
@@ -116,6 +135,7 @@ impl TextPreview {
             lines: 0,
             line: None,
             renews: false,
+            leads: false,
         }
     }
 
@@ -153,6 +173,7 @@ impl TextPreview {
             Ok(Some(start)) => self.show(start, ask, window, cx),
             // What is in the file now isn't for this view.
             Ok(None) | Err(_) if ask.renews => return cx.emit(NoText),
+            Ok(None) | Err(_) if ask.leads => {}
             Ok(None) => cannot_read(t!("It isn't a text file"), window, cx),
             Err(error) => cannot_read(error.to_string().into(), window, cx),
         }
@@ -165,6 +186,8 @@ impl TextPreview {
     /// Shows `start`, which was read for `ask`, in the place of what was read before.
     fn show(&mut self, start: Start, ask: Ask, window: &mut Window, cx: &mut Context<Self>) {
         let follows = ask.renews && self.is_at_end(cx);
+        // Somebody who looks at the wrong line is shown where it is now.
+        self.wrong.leads |= ask.line.is_none() && self.has_wrong_in_view(cx);
         self.editor
             .update(cx, |editor, cx| editor.change_value(&start.lines, window, cx));
         self.start = start;
@@ -178,6 +201,7 @@ impl TextPreview {
         if let Some(line) = ask.line {
             self.reveal(line, window, cx);
         }
+        self.mark_wrong(window, cx);
         // The button that showed more goes when there is no more. The keyboard goes on to the text then.
         if self.more_button.is_focused(window) && self.start.further().is_none() {
             self.editor.update(cx, |editor, cx| editor.focus(window, cx));

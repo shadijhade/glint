@@ -24,6 +24,8 @@ pub struct JqAnswer {
     pub truncated: bool,
     /// Why it ended early: the file couldn't be read as its format, or the filter failed.
     pub error: Option<String>,
+    /// The file's line that this is about, where it is known.
+    pub line: Option<usize>,
     /// Milliseconds.
     pub elapsed: f64,
 }
@@ -121,6 +123,7 @@ pub(super) fn parse_answer(queried: jq::Queried) -> Result<JqAnswer, AnswerError
         values,
         truncated: queried.truncated,
         error: queried.error.filter(|e| !e.is_empty()),
+        line: queried.line,
         elapsed: queried.elapsed,
     })
 }

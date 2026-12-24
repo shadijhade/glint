@@ -2,7 +2,9 @@ use super::rows::{key_text, row_label};
 use super::source::{AnswerError, JqAnswer, parse_answer};
 use super::*;
 use crate::components::preview::frame::EntryView;
+use crate::components::preview::probe::Probed;
 use crate::components::preview::tests::{Env, setup as preview_setup};
+use crate::components::preview::text::TextPreview;
 use crate::components::settings::{Backend, tests::Fake};
 use crate::testing::around::{Around, turn_wheel};
 use crate::testing::{self, entry_of, frames, has};
@@ -52,6 +54,7 @@ fn fake(answer: Result<Vec<JsonValue>, fn() -> QueryError>) -> (DataSource, Aske
                     values: values.clone(),
                     truncated: false,
                     error: None,
+                    line: None,
                     elapsed: 1.25,
                 }),
                 Err(failure) => Err(failure()),
@@ -130,6 +133,7 @@ fn queried(truncated: bool, error: Option<&str>, elapsed: f64, values: &[u8]) ->
     jq::Queried {
         truncated,
         error: error.map(str::to_string),
+        line: None,
         elapsed,
         values: values.to_vec(),
     }
@@ -447,14 +451,15 @@ fn arabic_keys_and_strings_show_and_a_bad_file_says_why(cx: &mut TestAppContext)
     let (source, _, _) = fake(Err(|| {
         QueryError::Jq(jq::Error::Unreadable {
             format: "JSON".into(),
-            error: "expected value at line 1 column 2".into(),
+            line: Some(2),
+            error: "value expected".into(),
         })
     }));
     let (view, mut visual) = open_tree(cx, "C:\\data\\bad.json", DataFormat::Json, source);
     ready_tree(&view, &mut visual);
     assert!(has(
         &mut visual,
-        "This file can't be read as JSON: expected value at line 1 column 2"
+        "This file can't be read as JSON: line 2: value expected"
     ));
     assert_eq!(rows_of(&view, &visual), Vec::<String>::new());
 
@@ -636,12 +641,13 @@ fn a_json_with_comments_in_it_shows_its_text_under_the_reason(cx: &mut TestAppCo
         Ok(JqAnswer {
             values: if fails { Vec::new() } else { sample() },
             truncated: false,
-            error: fails.then(|| "This file can't be read as JSON: byte offset 0".to_owned()),
+            error: fails.then(|| "This file can't be read as JSON: line 1: value expected".to_owned()),
+            line: None,
             elapsed: 1.25,
         })
     });
     read_through(&mut env, &tree, source);
-    assert!(env.has("This file can't be read as JSON: byte offset 0"));
+    assert!(env.has("This file can't be read as JSON: line 1: value expected"));
     assert!(!env.has_id("json-status"), "nothing is said of values");
     // Its words are found as in any text.
     let view = env.entry_view().expect("the file is previewed");
@@ -673,6 +679,57 @@ fn a_json_with_comments_in_it_shows_its_text_under_the_reason(cx: &mut TestAppCo
     assert!(tree.read_with(&env.visual, |tree, _| tree.text().is_none()));
 }
 
+/// The line marked as wrong in the text that is shown in `tree`'s place.
+fn wrong_in(tree: &Entity<DataTree>, env: &Env) -> Option<String> {
+    let probe = tree.read_with(&env.visual, |tree, _| tree.text().cloned())?;
+    let text = probe.read_with(&env.visual, |probe, _| match probe.state() {
+        Probed::Text(previewer) => previewer.view().downcast::<TextPreview>().ok(),
+        _ => None,
+    })?;
+    text.read_with(&env.visual, TextPreview::marked_wrong)
+}
+
+#[gpui_kit::test]
+fn in_the_text_of_a_file_that_is_wrong_the_line_that_is_so_is_marked(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut env = preview_setup(cx);
+    env.open_folder("data", |_| Vec::new());
+    let lines: Vec<_> = (1..=3000).map(|n| format!("line {n}")).collect();
+    let text = lines.join("\n");
+    env.save("a.json", &text);
+    env.select("a.json");
+    let tree = env.body_as::<DataTree>().expect("JSON is a tree");
+    let wrong = Arc::new(AtomicUsize::new(120));
+    let line = wrong.clone();
+    let source = answering(move || {
+        // 0: no line is.
+        let line = Some(line.load(Ordering::SeqCst)).filter(|line| *line > 0);
+        Ok(JqAnswer {
+            values: if line.is_some() { Vec::new() } else { sample() },
+            truncated: false,
+            error: line.map(|_| "This file can't be read as JSON".to_owned()),
+            line,
+            elapsed: 1.25,
+        })
+    });
+    let marks = |env: &mut Env, line: &str| env.until(line, |env| wrong_in(&tree, env).as_deref() == Some(line));
+    read_through(&mut env, &tree, source);
+    marks(&mut env, "line 120");
+    // Another program mended that line and wrote one more above it. Now a line is wrong that wasn't read before.
+    wrong.store(2501, Ordering::SeqCst);
+    env.save("a.json", &format!("first\n{text}"));
+    marks(&mut env, "line 2500");
+    wrong.store(0, Ordering::SeqCst);
+    env.save("a.json", &text);
+    env.until("the tree", |env| {
+        tree.read_with(&env.visual, |tree, _| tree.text().is_none())
+    });
+    wrong.store(9, Ordering::SeqCst);
+    env.save("a.json", &format!("first\n{text}"));
+    marks(&mut env, "line 8");
+}
+
 /// A program that writes a file anew empties it first.
 #[gpui_kit::test]
 fn a_file_with_nothing_in_it_says_so_and_is_a_tree_again_once_it_is_written(cx: &mut TestAppContext) {
@@ -691,6 +748,7 @@ fn a_file_with_nothing_in_it_says_so_and_is_a_tree_again_once_it_is_written(cx: 
             values: if is_emptied { vec![object(Vec::new())] } else { sample() },
             truncated: false,
             error: None,
+            line: None,
             elapsed: 1.25,
         })
     });
@@ -729,6 +787,7 @@ fn a_file_saved_while_it_is_looked_at_keeps_the_filter_and_what_is_open(cx: &mut
             values,
             truncated: false,
             error: None,
+            line: None,
             elapsed: 1.25,
         })
     });
@@ -777,6 +836,7 @@ fn a_file_another_app_has_locked_says_so_and_is_tried_again(cx: &mut TestAppCont
             values: sample(),
             truncated: false,
             error: None,
+            line: None,
             elapsed: 1.25,
         })
     });

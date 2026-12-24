@@ -1022,6 +1022,12 @@ msgid "This file can't be read as {format}: {error}"
 msgstr "Diese Datei kann nicht als {format} gelesen werden: {error}"
 
 #: crates/glint-core/src/jq.rs
+msgid "This file has a comment in line {n}, which JSON doesn't allow."
+msgstr ""
+"In Zeile {n} dieser Datei steht ein Kommentar, und JSON erlaubt keine "
+"Kommentare."
+
+#: crates/glint-core/src/jq.rs
 msgid ""
 "This file needs more memory than a preview has (1 GB), or is nested too deep."
 msgstr ""
@@ -1038,6 +1044,11 @@ msgstr ""
 #: crates/glint-core/src/jq.rs
 msgid "The filter was stopped after {time}."
 msgstr "Der Filter wurde nach {time} angehalten."
+
+#. in "This file can't be read as JSON: {error}", where the reader stopped and its own words, which are English: "line 2: value expected".
+#: crates/glint-core/src/jq.rs
+msgid "line {n}: {error}"
+msgstr "Zeile {n}: {error}"
 
 #: crates/glint-core/src/links.rs
 msgid "A drive can't be linked to."

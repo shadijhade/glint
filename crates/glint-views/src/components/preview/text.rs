@@ -11,6 +11,7 @@ mod languages;
 mod reading;
 mod start;
 mod status;
+mod wrong;
 
 pub use convert::convert_to_utf8;
 pub use start::{Extent, Start};
@@ -35,6 +36,7 @@ use languages::Language;
 use reading::Reading;
 use status::Menu;
 use std::ops::Range;
+use wrong::Wrong;
 
 /// What the editor calls the grammar of `language`: one that it doesn't have, for plain text.
 fn grammar(language: Option<&Language>) -> &'static str {
@@ -64,6 +66,7 @@ pub struct TextPreview {
     /// What the matches are marked with in the editor, and over that the one gone to.
     marks: RangeDecorationCollection,
     mark: RangeDecorationCollection,
+    wrong: Wrong,
     /// The menu that is open.
     menu: Option<(Menu, OpenMenu)>,
     line_box: Option<LineBox>,
@@ -99,9 +102,9 @@ impl TextPreview {
                 .language(grammar(language))
                 .default_value(start.lines.clone())
         });
-        let [marks, mark] = editor.update(cx, |editor, cx| {
+        let [wrong, marks, mark] = editor.update(cx, |editor, cx| {
             editor.set_readonly(true, cx);
-            [(); 2].map(|()| editor.create_range_decorations_collection(Vec::new(), cx))
+            [(); 3].map(|()| editor.create_range_decorations_collection(Vec::new(), cx))
         });
         Self {
             entry: entry.clone(),
@@ -114,6 +117,7 @@ impl TextPreview {
             search: None,
             marks,
             mark,
+            wrong: Wrong::marked_with(wrong),
             menu: None,
             line_box: None,
             more_button: cx.focus_handle().tab_stop(true),

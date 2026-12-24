@@ -10,6 +10,7 @@ mod converting;
 mod going;
 mod reading;
 mod status;
+mod wrong;
 
 /// The error a read of a file this account may not open gives.
 fn denied() -> Unread {

@@ -222,6 +222,7 @@ impl DataTree {
             })
             .await;
             this.update_in(cx, |this, window, cx| {
+                let wrong = result.as_ref().ok().and_then(|answer| answer.line);
                 match result {
                     Ok(answer) => {
                         // The same filter over the file as it is now leaves the tree as it was looked at. One saved
@@ -241,7 +242,7 @@ impl DataTree {
                     Err(error) => this.answer = Answer::Failed(error),
                 }
                 this.running = false;
-                this.show_raw(window, cx);
+                this.show_raw(wrong, window, cx);
                 this.rebuild();
                 if this.again {
                     this.query(window, cx);
@@ -269,10 +270,13 @@ impl DataTree {
             }
     }
 
-    /// Has the file's text show in the tree's place when that is all there is to see of it.
-    fn show_raw(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Has the file's text show in the tree's place when that is all there is to see of it, with the line that is
+    /// `wrong` marked.
+    fn show_raw(&mut self, wrong: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
         if !self.is_other_text() {
-            self.shown_raw = None;
+            if let Some(text) = self.shown_raw.take() {
+                text.update(cx, |text, cx| text.show_wrong(None, window, cx));
+            }
             return;
         }
         let renews = self
@@ -283,6 +287,9 @@ impl DataTree {
             self.raw = Some(Raw::new(&self.entry, window, cx));
         }
         self.shown_raw = self.raw.as_ref().map(|raw| raw.text.clone());
+        if let Some(text) = &self.shown_raw {
+            text.update(cx, |text, cx| text.show_wrong(wrong, window, cx));
+        }
     }
 
     /// The file's text, while it shows in the tree's place.

@@ -939,6 +939,10 @@ msgid "This file can't be read as {format}: {error}"
 msgstr ""
 
 #: crates/glint-core/src/jq.rs
+msgid "This file has a comment in line {n}, which JSON doesn't allow."
+msgstr ""
+
+#: crates/glint-core/src/jq.rs
 msgid ""
 "This file needs more memory than a preview has (1 GB), or is nested too deep."
 msgstr ""
@@ -950,6 +954,11 @@ msgstr ""
 
 #: crates/glint-core/src/jq.rs
 msgid "The filter was stopped after {time}."
+msgstr ""
+
+#. in "This file can't be read as JSON: {error}", where the reader stopped and its own words, which are English: "line 2: value expected".
+#: crates/glint-core/src/jq.rs
+msgid "line {n}: {error}"
 msgstr ""
 
 #: crates/glint-core/src/links.rs
