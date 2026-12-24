@@ -11,7 +11,7 @@ use crate::components::sidebar::{Sidebar, SidebarEvent, SidebarRequest};
 use crate::components::status_bar::{Insight, StatusBar, StatusBarEvent};
 use crate::components::this_pc::ThisPcEvent;
 use crate::components::time_machine::TimeMachineEvent;
-use crate::explorer::{Explorer, Tab, TabId};
+use crate::explorer::{Explorer, Tab, TabId, UndoAction, UndoWhat};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{self, DragEnd, DragError, Offer};
 use crate::platform::haptics::HapticCue;
@@ -30,10 +30,11 @@ impl Workspace {
             TimeMachineEvent::Restored { folder, path } => {
                 let name = base_name(path).to_string();
                 let folder = folder.clone();
-                let path = path.clone();
+                let path = PathBuf::from(path);
                 Self::explorer(cx, |e, cx| {
+                    e.remember_undo(UndoWhat::Restore(1), UndoAction::Recycle(vec![path.clone()]), cx);
                     e.reload_folder(&folder, cx);
-                    e.flash_paths([PathBuf::from(path)], cx);
+                    e.flash_paths([path], cx);
                 });
                 window.push_notification(Notification::success(t!("Restored {name}", name = name)), cx);
             }

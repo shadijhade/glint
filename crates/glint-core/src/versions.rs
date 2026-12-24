@@ -210,9 +210,9 @@ pub struct Restored {
     pub at: PathBuf,
     /// It has the name it was asked for, as nothing was there or what was there is gone.
     pub own_name: bool,
-    /// What was in its place went to the Recycle Bin. False when nothing was there, or when Windows deleted it for
+    /// Where what was in its place is in the Recycle Bin. `None` when nothing was there, or when Windows deleted it for
     /// good, as on a drive with no Recycle Bin.
-    pub recycled: bool,
+    pub recycled: Option<PathBuf>,
 }
 
 /// Copies an item out of a shadow copy to `to`, beside what's there or in its place (see [`Restore`]).
@@ -261,7 +261,7 @@ fn restore(
         return Ok(Restored {
             own_name: false,
             at,
-            recycled: false,
+            recycled: None,
         });
     }
     // Nothing is there now, but something may be made there while the copy runs: the version is copied
@@ -271,7 +271,7 @@ fn restore(
         Ok(()) => Ok(Restored {
             own_name: true,
             at: target,
-            recycled: false,
+            recycled: None,
         }),
         Err(error) => {
             crate::crash::note(format_args!(
@@ -282,7 +282,7 @@ fn restore(
             Ok(Restored {
                 own_name: false,
                 at: beside,
-                recycled: false,
+                recycled: None,
             })
         }
     }
@@ -324,8 +324,8 @@ fn swap_in(
     };
     // Windows says where the item went, or nothing when it deleted it for good (a drive with no Recycle Bin) or
     // skipped it, which only the item still there tells apart.
-    let recycled = performed.items.iter().any(|done| done.to.is_some());
-    if !recycled && std::fs::symlink_metadata(target).is_ok() {
+    let recycled = performed.items.into_iter().find_map(|done| done.to);
+    if recycled.is_none() && std::fs::symlink_metadata(target).is_ok() {
         discard(&beside);
         return Err(Swap::Kept);
     }
@@ -1079,7 +1079,7 @@ mod tests {
             Restored {
                 at: target.clone(),
                 own_name: true,
-                recycled: true
+                recycled: Some(bin.join("report.txt"))
             }
         );
         assert_eq!(given, 1);
@@ -1103,7 +1103,7 @@ mod tests {
             Restored {
                 at: target.clone(),
                 own_name: true,
-                recycled: false
+                recycled: None
             }
         );
         assert_eq!(std::fs::read_to_string(&target).unwrap(), "then");
@@ -1122,7 +1122,7 @@ mod tests {
             Restored {
                 at: now.join("report (2).txt"),
                 own_name: false,
-                recycled: true
+                recycled: Some(dir.join("bin 2").join("report.txt"))
             }
         );
         assert_eq!(std::fs::read_to_string(&target).unwrap(), "another");
@@ -1147,7 +1147,7 @@ mod tests {
             Restored {
                 at: now.join("report (2).txt"),
                 own_name: false,
-                recycled: false
+                recycled: None
             }
         );
         assert_eq!(std::fs::read_to_string(&target).unwrap(), "now");
@@ -1160,7 +1160,7 @@ mod tests {
             Restored {
                 at: gone.clone(),
                 own_name: true,
-                recycled: false
+                recycled: None
             }
         );
         assert_eq!(std::fs::read_to_string(&gone).unwrap(), "then");

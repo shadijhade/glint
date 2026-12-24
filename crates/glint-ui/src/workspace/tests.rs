@@ -13,7 +13,7 @@ use crate::components::preview;
 use crate::components::settings::tests::{click, go_to};
 use crate::components::shown::{Shown, shown_in};
 use crate::components::sidebar::SidebarEvent;
-use crate::components::time_machine;
+use crate::components::time_machine::{self, TimeMachineEvent};
 use crate::dialogs::plugin::market;
 use crate::explorer::{self, Explorer, ExplorerEvent};
 use crate::kit::prelude::*;
@@ -1546,6 +1546,27 @@ fn toggle_time_machine_shows_scrubber_and_list_view_returns_to_files(cx: &mut Te
 }
 
 /// How many items are selected in the tab shown.
+/// What Time Machine restored beside what's there goes again with Ctrl+Z.
+#[gpui_kit::test]
+fn an_item_restored_in_time_machine_is_taken_back_with_ctrl_z(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx, false);
+    let restored = TimeMachineEvent::Restored {
+        folder: "C:\\Work".to_string(),
+        path: "C:\\Work\\todo.txt".to_string(),
+    };
+    visual.update(|window, cx| Workspace::on_time_machine_event(&restored, window, cx));
+    let explorer = visual.update(|_, cx| explorer::explorer(cx));
+    let undo = visual.update(|_, cx| explorer.update(cx, |e, cx| e.undo(None, cx)));
+    visual.foreground_executor().block_test(undo);
+    visual.run_until_parked();
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        assert!(window.try_find_by_label("todo.txt").is_none());
+        assert!(window.try_find_by_label("notes.txt").is_some());
+    });
+}
+
 fn count_selected(visual: &mut VisualTestContext) -> usize {
     visual.update(|_, cx| {
         let explorer = explorer::explorer(cx).read(cx);

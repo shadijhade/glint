@@ -263,7 +263,7 @@ fn record_undo(report: &Report, what: explorer::UndoWhat, cx: &mut App) -> Optio
 
 /// What takes a run back: recycle what it made; and when it replaced files, bring them back after (a
 /// `Sequence` undoes its last action first).
-fn undo_action(made: Vec<PathBuf>, replaced: Vec<explorer::MoveItem>) -> explorer::UndoAction {
+pub(super) fn undo_action(made: Vec<PathBuf>, replaced: Vec<explorer::MoveItem>) -> explorer::UndoAction {
     if replaced.is_empty() {
         explorer::UndoAction::Recycle(made)
     } else {

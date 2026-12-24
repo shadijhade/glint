@@ -6,7 +6,8 @@
 //!
 //! The list is short, one entry per shadow copy that differs, so it is a plain scrolling column.
 
-use super::action_run::{CoreError, Fut};
+use super::action_run::{CoreError, Fut, undo_action};
+use crate::explorer::{MoveItem, UndoWhat, try_explorer};
 use crate::kit::prelude::*;
 use crate::notices::OFFER_FOR;
 use crate::{core_bridge, t, theme};
@@ -15,7 +16,7 @@ use glint_model::format::{format_full_date, format_size};
 use glint_model::location::Location;
 use glint_model::paths::{base_name, set_shadow_name};
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -282,6 +283,22 @@ fn shadow_name(drive: &str, created: i64, exact: bool) -> String {
     }
 }
 
+/// Keeps how to take back a restore at `asked`, for Ctrl+Z: what it made goes, and what was there (`replaces`) comes
+/// back. When that was deleted for good, nothing is kept, as it can't come back.
+fn remember_restore(restored: &Restored, asked: &Path, replaces: bool, cx: &mut App) {
+    if replaces && restored.recycled.is_none() {
+        return;
+    }
+    let Some(explorer) = try_explorer(cx) else {
+        return;
+    };
+    let was_there = restored.recycled.clone().and_then(|bin| MoveItem::back(asked, bin));
+    let action = undo_action(vec![restored.at.clone()], was_there.into_iter().collect());
+    explorer.update(cx, |explorer, cx| {
+        explorer.remember_undo(UndoWhat::Restore(1), action, cx);
+    });
+}
+
 /// Says how a restore went: where the version went, with Show to go to it, or why it wasn't restored.
 fn say_restored(window: &mut Window, cx: &mut App, result: Result<Restored, CoreError>, request: OnRequest) {
     let restored = match result {
@@ -299,7 +316,7 @@ fn say_restored(window: &mut Window, cx: &mut App, result: Result<Restored, Core
     } else {
         t!("Restored a copy: “{name}”", name = name)
     };
-    let said = if restored.recycled {
+    let said = if restored.recycled.is_some() {
         Notification::success(t!("What was there is in the Recycle Bin.")).title(title)
     } else {
         Notification::success(title)
@@ -381,11 +398,16 @@ impl VersionsDialog {
     /// Restores `version` (see [`Restore`]) and says in the window how it went, also when the dialog has closed by
     /// then.
     fn restore(&mut self, version: &Version, how: Restore, window: &mut Window, cx: &mut Context<Self>) {
+        let asked = PathBuf::from(self.versions.read(cx).path());
+        let replaces = how == Restore::Replace && !version.gone;
         let restoring = self.versions.update(cx, |model, cx| model.restore(version, how, cx));
         let request = self.on_request.clone();
         window
             .spawn(cx, async move |cx| {
                 let result = restoring.await;
+                if let Ok(restored) = &result {
+                    cx.update(|_, cx| remember_restore(restored, &asked, replaces, cx)).ok();
+                }
                 // A window that has closed has nowhere to say it.
                 cx.update(|window, cx| say_restored(window, cx, result, request)).ok();
             })
@@ -822,6 +844,8 @@ mod restore_words {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::explorer;
+    use crate::explorer::fake::{FakeDisk, file};
     use crate::testing::{self, has, notices, role_of, settle, window};
     use async_channel::Receiver;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
@@ -830,6 +854,8 @@ mod tests {
     use std::sync::Mutex;
 
     const FILE: &str = "C:\\Docs\\report.docx";
+    /// Where the file is that a version was restored over.
+    const IN_BIN: &str = "C:\\bin\\R1.docx";
 
     fn version(n: u32, dir: bool, exact: bool, gone: bool) -> Version {
         Version {
@@ -884,12 +910,12 @@ mod tests {
                         Restore::Replace => Ok(Restored {
                             at: to,
                             own_name: true,
-                            recycled: true,
+                            recycled: Some(PathBuf::from(IN_BIN)),
                         }),
                         Restore::Beside => Ok(Restored {
                             at: PathBuf::from("C:\\Docs\\report (2).docx"),
                             own_name: false,
-                            recycled: false,
+                            recycled: None,
                         }),
                     }
                 })
@@ -1002,6 +1028,51 @@ mod tests {
         click(&mut visual, ("versions-copy", 0));
         settle(&mut visual, "the copy", |_| calls.lock().unwrap().restores.len() == 2);
         assert_eq!(calls.lock().unwrap().restores[1].2, Restore::Beside);
+    }
+
+    /// Ctrl+Z takes a restored copy away, and brings back what a version replaced.
+    #[gpui_kit::test]
+    fn a_restore_is_taken_back_with_ctrl_z(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut visual = window(cx);
+        let disk = FakeDisk::new();
+        disk.folder("C:\\", Vec::new());
+        disk.folder(
+            "C:\\Docs",
+            vec![
+                file("C:\\Docs", "report.docx", 1, 1),
+                file("C:\\Docs", "report (2).docx", 1, 1),
+            ],
+        );
+        disk.folder("C:\\bin", vec![file("C:\\bin", "R1.docx", 1, 1)]);
+        visual.update(|_, cx| explorer::init_with(cx, disk.source()));
+        let undo = |visual: &mut VisualTestContext| {
+            let explorer = visual.update(|_, cx| explorer::explorer(cx));
+            settle(visual, "the step", |cx| {
+                cx.update(|_, cx| explorer.read(cx).next_undo().is_some())
+            });
+            assert_eq!(
+                visual.update(|_, cx| explorer.read(cx).next_undo().map(|(_, what)| what.clone())),
+                Some(UndoWhat::Restore(1))
+            );
+            visual.update(|_, cx| explorer.update(cx, |e, cx| e.undo(None, cx)).detach());
+            settle(visual, "the undo", |cx| {
+                cx.update(|_, cx| explorer.read(cx).next_undo().is_none() && explorer.read(cx).next_redo().is_some())
+            });
+        };
+
+        let v = version(1, false, true, false);
+        open_fake(&mut visual, FILE, fake(Ok(vec![v.clone()]), false).source);
+        settle(&mut visual, "the row", |cx| has(cx, &row_label(&v)));
+        click(&mut visual, ("versions-copy", 0));
+        undo(&mut visual);
+        assert_eq!(disk.names("C:\\Docs"), ["report.docx"]);
+
+        click(&mut visual, ("versions-restore", 0));
+        click(&mut visual, ("versions-replace", 0));
+        undo(&mut visual);
+        assert_eq!(disk.names("C:\\Docs"), ["report.docx"]);
+        assert!(!disk.exists(IN_BIN), "what was replaced came out of the bin");
     }
 
     #[gpui_kit::test]
