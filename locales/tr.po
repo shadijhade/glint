@@ -11165,6 +11165,7 @@ msgid "What shows through a transparent picture: checks, dark or light"
 msgstr "Saydam bir resmin arkasında görünen: dama deseni, koyu veya açık"
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Actual size"
 msgstr "Gerçek boyut"
 

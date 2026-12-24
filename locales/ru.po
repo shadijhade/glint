@@ -11594,6 +11594,7 @@ msgstr ""
 "Что видно сквозь прозрачное изображение: клетки, тёмная или светлая подложка"
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Actual size"
 msgstr "Фактический размер"
 

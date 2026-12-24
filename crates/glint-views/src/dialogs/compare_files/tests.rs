@@ -1391,6 +1391,66 @@ fn a_replaced_difference_picture_leaves_the_atlas(cx: &mut TestAppContext) {
     );
 }
 
+/// The percentage is of the picture's own pixels, as in the preview: a big picture that fits is less than 100%, and a
+/// press goes to actual size and back.
+#[gpui_kit::test]
+fn the_pictures_percentage_is_of_their_own_pixels_and_a_press_shows_actual_size(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let dir = Scratch::new("compare-pictures-actual");
+    let mut visual = window(cx);
+    let paths = ["big-a.bmp", "big-b.bmp"].map(|name| write_bmp(&dir, name, 4000, 1000, [10, 20, 30, 255]));
+    let dialog = open_fake(
+        &mut visual,
+        &Fake::with(&[]),
+        Side::new(&paths[0]),
+        Side::new(&paths[1]),
+    );
+    let pane = dialog
+        .read_with(&visual, |d, _| d.pictures_pane().cloned())
+        .expect("the pictures view");
+    settle(&mut visual, "both pictures", |cx| {
+        pane.read_with(cx, |p, _| p.dimensions() == [Some((4000, 1000)); 2])
+    });
+    // The percentage drawn, and what a press on it says it does.
+    let now = |visual: &mut VisualTestContext, press: bool| {
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            if press {
+                window.click("compare-zoom-reset", cx);
+            }
+            window.render_frame(cx);
+        });
+        let percent = pane.read_with(visual, |p, _| p.zoom * p.fitted().expect("it is measured") * 100.);
+        let actual = has(visual, "Actual size");
+        assert_ne!(actual, has(visual, "Reset zoom and pan"));
+        (percent, actual)
+    };
+    let (fits, offers) = now(&mut visual, false);
+    assert!(fits < 90. && offers, "{fits}");
+    let (percent, offers) = now(&mut visual, true);
+    assert!((percent - 100.).abs() < 0.01 && !offers, "{percent}");
+    // Each is drawn with as many of the screen's pixels as it has, about the middle of its frame.
+    visual.update(|window, _| {
+        let drawn = window.find_all("compare-picture-drawn");
+        assert_eq!(drawn.len(), 2);
+        for (n, drawn) in drawn.iter().enumerate() {
+            let (drawn, frame) = (drawn.bounds(), window.find(("compare-picture", n)).bounds());
+            let across = f32::from(drawn.size.width) * window.scale_factor();
+            assert!((across - 4000.).abs() <= 1., "{across} pixels across");
+            assert!(
+                (drawn.center().x - frame.center().x).abs() < px(2.),
+                "{drawn:?} in {frame:?}"
+            );
+        }
+    });
+    assert_eq!(now(&mut visual, true), (fits, true));
+    // Swiped, each has the whole width: twice the size, as the width is what holds these back.
+    visual.update(|window, cx| window.click("compare-picture-mode-1", cx));
+    visual.update(TestWindowExt::render_frame);
+    let swiped = pane.read_with(&visual, |p, _| p.fitted().expect("it is measured") * 100.);
+    assert!((swiped - 2. * fits).abs() < 0.01, "{fits} and {swiped}");
+}
+
 /// Zoomed in, a scroll with no vertical part (a tilt wheel, a touchpad moved sideways) zooms neither in nor out.
 #[gpui_kit::test]
 fn a_sideways_scroll_leaves_the_pictures_zoom_alone(cx: &mut TestAppContext) {

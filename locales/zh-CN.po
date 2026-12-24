@@ -10785,6 +10785,7 @@ msgid "What shows through a transparent picture: checks, dark or light"
 msgstr "透过透明图片显示的内容：棋盘格、深色或浅色"
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Actual size"
 msgstr "实际大小"
 

@@ -155,6 +155,7 @@ pub(super) struct PicturesPane {
     swiping: bool,
     /// How much a pixel may differ and still be the same, in percent (`tolerance`).
     tolerance: u32,
+    /// How big they are drawn: 1 fits them in their frames.
     pub(super) zoom: f32,
     pub(super) pan: Point<Pixels>,
     /// Where the pointer went down and where the pan was then.
@@ -163,6 +164,8 @@ pub(super) struct PicturesPane {
     diff_generation: u64,
     /// The space the pictures may take, measured while drawing (a frame later it is used).
     area: Rc<Cell<Bounds<Pixels>>>,
+    /// The screen's pixels to one of the window's, as it was drawn last.
+    density: f32,
     focus: FocusHandle,
 }
 
@@ -182,6 +185,7 @@ impl PicturesPane {
             diff: None,
             diff_generation: 0,
             area: Rc::default(),
+            density: 1.,
             focus,
         };
         for n in 0..2 {
@@ -290,9 +294,47 @@ impl PicturesPane {
         cx.notify();
     }
 
+    /// How many of the screen's pixels one of the first picture's own takes while the pictures fit; none until a picture
+    /// is here and its place was measured. The pixel difference is as big as the bigger of the two each way.
+    pub(super) fn fitted(&self) -> Option<f32> {
+        let [first, second] = self.dimensions();
+        let (width, height) = match (self.mode, first, second) {
+            (PictureMode::Diff, Some(a), Some(b)) => (a.0.max(b.0), a.1.max(b.1)),
+            _ => first.or(second)?,
+        };
+        let area = self.area.get().size;
+        let across = if self.mode == PictureMode::Side { 0.5 } else { 1. };
+        let of = |side: Pixels, pixels: u32| f32::from(side) * self.density / glint_model::num::nearest_f32(pixels);
+        let factor = of(area.width * across, width).min(of(area.height, height));
+        (factor.is_finite() && factor > 0.).then_some(factor)
+    }
+
+    /// The zoom at which one pixel of the picture is one of the screen's.
+    fn actual(&self) -> Option<f32> {
+        self.fitted().map(f32::recip)
+    }
+
     fn set_zoom(&mut self, zoom: f32, cx: &mut Context<Self>) {
-        self.zoom = ((zoom * 100.).round() / 100.).clamp(0.25, 8.);
+        // Actual size is always within reach, of a big photo and of an icon.
+        let actual = self.actual().unwrap_or(1.);
+        self.zoom = ((zoom * 100.).round() / 100.).clamp(actual.min(0.25), actual.max(8.));
         cx.notify();
+    }
+
+    /// The pictures are as they were opened: fitted and not moved.
+    fn is_reset(&self) -> bool {
+        self.zoom.to_bits() == 1_f32.to_bits() && self.pan == Point::default()
+    }
+
+    /// The press on the percentage: from the fitted pictures to actual size, and from anything else back.
+    fn fit_or_actual(&mut self, cx: &mut Context<Self>) {
+        match self.actual().filter(|_| self.is_reset()) {
+            Some(actual) => {
+                self.zoom = actual;
+                cx.notify();
+            }
+            None => self.reset_view(cx),
+        }
     }
 
     fn reset_view(&mut self, cx: &mut Context<Self>) {
@@ -329,10 +371,14 @@ impl PicturesPane {
             .items_center()
             .justify_center()
             .child(
-                img(image.clone())
-                    .object_fit(ObjectFit::Contain)
+                div()
+                    .id("compare-picture-drawn")
+                    .test_support()
+                    // Zoomed in, it is larger than the frame.
+                    .flex_none()
                     .w(relative(self.zoom))
-                    .h(relative(self.zoom)),
+                    .h(relative(self.zoom))
+                    .child(img(image.clone()).object_fit(ObjectFit::Contain).size_full()),
             )
     }
 
@@ -572,6 +618,16 @@ impl PicturesPane {
             let show = |d: Option<(u32, u32)>| d.map_or_else(|| "…".to_string(), |(w, h)| format_dimensions(w, h));
             i18n::join(&[show(a), show(b)], i18n::Separator::Dot)
         };
+        // Of the picture's own pixels, as the preview counts it.
+        let percent = self.fitted().map_or_else(
+            || "…".into(),
+            |fitted| t!("{n}%", n = (self.zoom * fitted * 100.).round()),
+        );
+        let press = if self.is_reset() {
+            t!("Actual size")
+        } else {
+            t!("Reset zoom and pan")
+        };
         row_start()
             .id("compare-pictures-toolbar")
             .role(Role::Toolbar)
@@ -603,10 +659,10 @@ impl PicturesPane {
                 Button::new("compare-zoom-reset")
                     .ghost()
                     .xsmall()
-                    .label(t!("{n}%", n = (self.zoom * 100.).round()))
-                    .tooltip(t!("Reset zoom and pan"))
-                    .accessibility_label(t!("Reset zoom and pan"))
-                    .on_click(cx.listener(|this, _, _, cx| this.reset_view(cx))),
+                    .label(percent)
+                    .tooltip(press.clone())
+                    .accessibility_label(press)
+                    .on_click(cx.listener(|this, _, _, cx| this.fit_or_actual(cx))),
             )
             .child(
                 Button::new("compare-zoom-in")
@@ -637,18 +693,19 @@ impl PicturesPane {
             (PictureMode::Side, a, b) => row()
                 .size_full()
                 .children([(0, a), (1, b)].map(|(n, image)| {
-                    let frame = Self::frame(t).when(n == 1, |this| this.border_l_1().border_color(t.border));
                     match image {
-                        Some(image) => frame
+                        Some(image) => Self::frame(t)
                             .id(("compare-picture", n))
                             .role(Role::Image)
                             .aria_label(base_name(&self.sides[n].path).to_string())
                             .test_support()
                             .child(self.picture(&image))
                             .into_any_element(),
-                        None => frame.child(self.missing(n, t)).into_any_element(),
+                        None => Self::frame(t).child(self.missing(n, t)).into_any_element(),
                     }
                 }))
+                // Over the two, as a border would make the second one's frame smaller, and its picture with it.
+                .child(div().absolute().inset_0().left(relative(0.5)).w(px(1.)).bg(t.border))
                 .into_any_element(),
             (PictureMode::Diff, _, _) => {
                 let frame = Self::frame(t);
@@ -729,6 +786,7 @@ impl PicturesPane {
 impl Render for PicturesPane {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         release_returned(window);
+        self.density = window.scale_factor();
         let t = theme::tokens(cx).clone();
         let toolbar = self.toolbar(&t, cx);
         // Measures the space, so the swipe knows how wide the whole picture is.

@@ -11190,6 +11190,7 @@ msgid "What shows through a transparent picture: checks, dark or light"
 msgstr "Fundo para imagens transparentes: quadriculado, escuro ou claro"
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Actual size"
 msgstr "Tamanho real"
 

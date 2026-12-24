@@ -11481,6 +11481,7 @@ msgid "What shows through a transparent picture: checks, dark or light"
 msgstr "Co widać pod przezroczystym obrazem: szachownica, ciemne lub jasne tło"
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Actual size"
 msgstr "Rzeczywisty rozmiar"
 
