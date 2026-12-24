@@ -16355,11 +16355,15 @@ msgid "No past versions yet"
 msgstr "Ainda não há versões anteriores"
 
 #: crates/glint-views/src/components/time_machine/draw.rs
+#: crates/glint-views/src/dialogs/versions.rs
 msgid ""
-"Turn on File History or set up backups to browse how this folder looked."
+"Windows keeps them when System Protection is on for the drive (its restore "
+"points) or a backup makes shadow copies; then a file's versions show here "
+"from the next one on."
 msgstr ""
-"Ative o Histórico de Arquivos ou configure backups para ver como esta pasta "
-"era antes."
+"O Windows guarda versões quando a Proteção do Sistema cria pontos de "
+"restauração na unidade ou quando um backup gera cópias de sombra. As versões "
+"aparecerão aqui a partir da próxima cópia."
 
 #: crates/glint-views/src/components/time_machine/draw.rs
 msgid "No matching items in this snapshot"
@@ -19667,16 +19671,6 @@ msgid "No earlier version of “{name}” is kept on this PC."
 msgstr "Não há versões anteriores de “{name}” neste computador."
 
 #: crates/glint-views/src/dialogs/versions.rs
-msgid ""
-"Windows keeps them when System Protection is on for the drive (its restore "
-"points) or a backup makes shadow copies; then a file's versions show here "
-"from the next one on."
-msgstr ""
-"O Windows guarda versões quando a Proteção do Sistema cria pontos de "
-"restauração na unidade ou quando um backup gera cópias de sombra. As versões "
-"aparecerão aqui a partir da próxima cópia."
-
-#: crates/glint-views/src/dialogs/versions.rs
 msgid "System Protection…"
 msgstr "Proteção do Sistema…"
 
@@ -21353,6 +21347,12 @@ msgstr "Permitir…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "O plugin “{name}” precisa do {engine} para executar o código."
+
+#~ msgid ""
+#~ "Turn on File History or set up backups to browse how this folder looked."
+#~ msgstr ""
+#~ "Ative o Histórico de Arquivos ou configure backups para ver como esta "
+#~ "pasta era antes."
 
 #~ msgid "{w} × {h}"
 #~ msgstr "{w} × {h}"

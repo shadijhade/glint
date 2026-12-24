@@ -15747,9 +15747,12 @@ msgid "No past versions yet"
 msgstr "还没有早期版本"
 
 #: crates/glint-views/src/components/time_machine/draw.rs
+#: crates/glint-views/src/dialogs/versions.rs
 msgid ""
-"Turn on File History or set up backups to browse how this folder looked."
-msgstr "开启文件历史记录或设置备份，以浏览此文件夹过去的样子。"
+"Windows keeps them when System Protection is on for the drive (its restore "
+"points) or a backup makes shadow copies; then a file's versions show here "
+"from the next one on."
+msgstr "当驱动器的系统保护开启（其还原点）或备份制作卷影副本时，Windows 会保留它们；此后文件的版本从下一个开始显示在此。"
 
 #: crates/glint-views/src/components/time_machine/draw.rs
 msgid "No matching items in this snapshot"
@@ -18938,13 +18941,6 @@ msgid "No earlier version of “{name}” is kept on this PC."
 msgstr "此电脑上未保留“{name}”的早期版本。"
 
 #: crates/glint-views/src/dialogs/versions.rs
-msgid ""
-"Windows keeps them when System Protection is on for the drive (its restore "
-"points) or a backup makes shadow copies; then a file's versions show here "
-"from the next one on."
-msgstr "当驱动器的系统保护开启（其还原点）或备份制作卷影副本时，Windows 会保留它们；此后文件的版本从下一个开始显示在此。"
-
-#: crates/glint-views/src/dialogs/versions.rs
 msgid "System Protection…"
 msgstr "系统保护…"
 
@@ -20594,6 +20590,10 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid ""
+#~ "Turn on File History or set up backups to browse how this folder looked."
+#~ msgstr "开启文件历史记录或设置备份，以浏览此文件夹过去的样子。"
 
 #~ msgid "{w} × {h}"
 #~ msgstr "{w} × {h}"

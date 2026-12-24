@@ -16780,11 +16780,15 @@ msgid "No past versions yet"
 msgstr "Brak poprzednich wersji"
 
 #: crates/glint-views/src/components/time_machine/draw.rs
+#: crates/glint-views/src/dialogs/versions.rs
 msgid ""
-"Turn on File History or set up backups to browse how this folder looked."
+"Windows keeps them when System Protection is on for the drive (its restore "
+"points) or a backup makes shadow copies; then a file's versions show here "
+"from the next one on."
 msgstr ""
-"Włącz Historię plików lub skonfiguruj kopie zapasowe, aby przeglądać, jak "
-"ten folder wyglądał wcześniej."
+"System Windows zapisuje je, gdy dla dysku włączona jest Ochrona systemu "
+"(punkty przywracania) lub gdy kopia zapasowa tworzy kopie w tle — wtedy "
+"wersje pliku pojawiają się tutaj począwszy od kolejnej."
 
 #: crates/glint-views/src/components/time_machine/draw.rs
 msgid "No matching items in this snapshot"
@@ -20276,16 +20280,6 @@ msgid "No earlier version of “{name}” is kept on this PC."
 msgstr "Na tym komputerze nie ma wcześniejszych wersji elementu „{name}”."
 
 #: crates/glint-views/src/dialogs/versions.rs
-msgid ""
-"Windows keeps them when System Protection is on for the drive (its restore "
-"points) or a backup makes shadow copies; then a file's versions show here "
-"from the next one on."
-msgstr ""
-"System Windows zapisuje je, gdy dla dysku włączona jest Ochrona systemu "
-"(punkty przywracania) lub gdy kopia zapasowa tworzy kopie w tle — wtedy "
-"wersje pliku pojawiają się tutaj począwszy od kolejnej."
-
-#: crates/glint-views/src/dialogs/versions.rs
 msgid "System Protection…"
 msgstr "Ochrona systemu…"
 
@@ -22365,6 +22359,12 @@ msgstr "Zezwól…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "Wtyczka „{name}” potrzebuje programu {engine}, który uruchamia jej kod."
+
+#~ msgid ""
+#~ "Turn on File History or set up backups to browse how this folder looked."
+#~ msgstr ""
+#~ "Włącz Historię plików lub skonfiguruj kopie zapasowe, aby przeglądać, jak "
+#~ "ten folder wyglądał wcześniej."
 
 #~ msgid "{w} × {h}"
 #~ msgstr "{w} × {h}"

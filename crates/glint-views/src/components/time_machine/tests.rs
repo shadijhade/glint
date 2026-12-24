@@ -9,6 +9,7 @@ use crate::explorer::fake::{FakeDisk, file};
 use crate::testing::{self, Scratch};
 use glint_core::time_machine::Staged;
 use glint_model::location::Location;
+use glint_model::store::FontSize;
 use glint_model::time_machine::{EntryDelta, MomentKind};
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext, point};
@@ -670,6 +671,25 @@ fn a_file_the_journal_only_remembers_cannot_be_looked_at() {
     e.dir = true;
     assert!(!look::can_look(&e));
     let _ = point(px(0.), px(0.));
+}
+
+/// Bug: with a larger text the date had no room beside the size and broke into two lines, in a row too low for them.
+#[gpui_kit::test]
+fn a_row_grows_with_the_text(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Fake::new(vec![moment("m-new", 2_000_000_000_000, MomentSource::VssShadow)]);
+    let (_view, mut visual, _tab, _events) = open(cx, fake.source());
+    for (size, rem) in [(FontSize::Medium, 16.), (FontSize::ExtraLarge, 20.)] {
+        visual.update(|window, cx| {
+            state::update(cx, |settings| settings.font_size = size);
+            window.set_rem_size(theme::rem_size(cx));
+            window.refresh();
+        });
+        visual.run_until_parked();
+        visual.update(TestWindowExt::render_frame);
+        let row = testing::by_id(&mut visual, ("tm-row", 0_usize)).bounds();
+        assert_eq!(row.size.height, px(rem * 2.25));
+    }
 }
 
 #[gpui_kit::test]

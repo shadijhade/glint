@@ -16439,10 +16439,14 @@ msgid "No past versions yet"
 msgstr "אין עדיין גרסאות קודמות"
 
 #: crates/glint-views/src/components/time_machine/draw.rs
+#: crates/glint-views/src/dialogs/versions.rs
 msgid ""
-"Turn on File History or set up backups to browse how this folder looked."
+"Windows keeps them when System Protection is on for the drive (its restore "
+"points) or a backup makes shadow copies; then a file's versions show here "
+"from the next one on."
 msgstr ""
-"הפעל את היסטוריית קבצים או הגדר גיבויים כדי לראות כיצד תיקייה זו נראתה בעבר."
+"Windows שומר אותן כש\"הגנת המערכת\" פעילה עבור הכונן (נקודות השחזור שלו) או "
+"כשגיבוי יוצר עותקי צל; אז גרסאות הקובץ יופיעו כאן מהפעם הבאה ואילך."
 
 #: crates/glint-views/src/components/time_machine/draw.rs
 msgid "No matching items in this snapshot"
@@ -19868,15 +19872,6 @@ msgid "No earlier version of “{name}” is kept on this PC."
 msgstr "לא נשמרה גרסה קודמת של \"{name}\" במחשב זה."
 
 #: crates/glint-views/src/dialogs/versions.rs
-msgid ""
-"Windows keeps them when System Protection is on for the drive (its restore "
-"points) or a backup makes shadow copies; then a file's versions show here "
-"from the next one on."
-msgstr ""
-"Windows שומר אותן כש\"הגנת המערכת\" פעילה עבור הכונן (נקודות השחזור שלו) או "
-"כשגיבוי יוצר עותקי צל; אז גרסאות הקובץ יופיעו כאן מהפעם הבאה ואילך."
-
-#: crates/glint-views/src/dialogs/versions.rs
 msgid "System Protection…"
 msgstr "הגנת המערכת…"
 
@@ -21943,6 +21938,12 @@ msgstr "אפשר…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד שלו."
+
+#~ msgid ""
+#~ "Turn on File History or set up backups to browse how this folder looked."
+#~ msgstr ""
+#~ "הפעל את היסטוריית קבצים או הגדר גיבויים כדי לראות כיצד תיקייה זו נראתה "
+#~ "בעבר."
 
 #~ msgid "{w} × {h}"
 #~ msgstr "{w} × {h}"

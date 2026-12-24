@@ -15700,8 +15700,11 @@ msgid "No past versions yet"
 msgstr ""
 
 #: crates/glint-views/src/components/time_machine/draw.rs
+#: crates/glint-views/src/dialogs/versions.rs
 msgid ""
-"Turn on File History or set up backups to browse how this folder looked."
+"Windows keeps them when System Protection is on for the drive (its restore "
+"points) or a backup makes shadow copies; then a file's versions show here "
+"from the next one on."
 msgstr ""
 
 #: crates/glint-views/src/components/time_machine/draw.rs
@@ -18880,13 +18883,6 @@ msgstr ""
 
 #: crates/glint-views/src/dialogs/versions.rs
 msgid "No earlier version of “{name}” is kept on this PC."
-msgstr ""
-
-#: crates/glint-views/src/dialogs/versions.rs
-msgid ""
-"Windows keeps them when System Protection is on for the drive (its restore "
-"points) or a backup makes shadow copies; then a file's versions show here "
-"from the next one on."
 msgstr ""
 
 #: crates/glint-views/src/dialogs/versions.rs

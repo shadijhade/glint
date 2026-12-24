@@ -5,7 +5,7 @@
 
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
-use glint_model::format::plural_sentence;
+use glint_model::format::{format_date, plural_sentence};
 use glint_model::time_machine::{Moment, MomentKind, MomentSource};
 
 /// The closest two neighbouring stops are drawn, as a fraction of the rail's width, when time alone would put
@@ -156,9 +156,45 @@ pub(super) fn stop_name(m: &Moment, now_ms: i64) -> SharedString {
     i18n::join(&[what, age], i18n::Separator::Comma).into()
 }
 
+/// A stop as it is shown: "Restore point · Sep 23, 2026 10:15 PM". When a shadow copy was taken is only known from the newest
+/// file in it: "Shadow copy · ≈ Sep 23, 2026 10:15 PM", as the previous versions say it.
+pub(super) fn stop_words(m: &Moment, now_ms: i64) -> SharedString {
+    let when = match m.timestamp_ms {
+        ..=0 => m.detail.clone(),
+        at => format_date(at, Some(now_ms), i18n::language()),
+    };
+    let when: SharedString = if m.timestamp_ms > 0 && m.kind == MomentKind::ShadowCopy {
+        format!("≈ {when}").into()
+    } else {
+        when.into()
+    };
+    i18n::join(&[kind_label(m.kind), when], i18n::Separator::Dot).into()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Bug: the line under the rail said "Shadow copy", and nothing on screen said whether that was yesterday or in March.
+    #[test]
+    fn a_stop_is_shown_with_its_day_and_time() {
+        let _guard = crate::testing::lock();
+        let at = 1_790_000_000_000;
+        let now = at + 100 * 86_400_000;
+        let mut stop = Moment {
+            id: "one".into(),
+            timestamp_ms: at,
+            kind: MomentKind::RestorePoint,
+            detail: "C:".into(),
+            shadow_path: None,
+        };
+        let when = format_date(at, Some(now), i18n::language());
+        assert_eq!(stop_words(&stop, now).as_ref(), format!("Restore point · {when}"));
+        stop.kind = MomentKind::ShadowCopy;
+        assert_eq!(stop_words(&stop, now).as_ref(), format!("Shadow copy · ≈ {when}"));
+        stop.timestamp_ms = 0;
+        assert_eq!(stop_words(&stop, now).as_ref(), "Shadow copy · C:");
+    }
 
     #[test]
     fn stops_sit_where_their_time_puts_them_and_never_closer_than_the_gap() {

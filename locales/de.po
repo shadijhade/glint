@@ -16502,11 +16502,16 @@ msgid "No past versions yet"
 msgstr "Noch keine früheren Versionen"
 
 #: crates/glint-views/src/components/time_machine/draw.rs
+#: crates/glint-views/src/dialogs/versions.rs
 msgid ""
-"Turn on File History or set up backups to browse how this folder looked."
+"Windows keeps them when System Protection is on for the drive (its restore "
+"points) or a backup makes shadow copies; then a file's versions show here "
+"from the next one on."
 msgstr ""
-"Schalten Sie den Dateiversionsverlauf ein oder richten Sie Sicherungen ein, "
-"um zu sehen, wie dieser Ordner aussah."
+"Windows bewahrt sie auf, wenn der Computerschutz für das Laufwerk "
+"eingeschaltet ist (seine Wiederherstellungspunkte) oder eine Sicherung "
+"Schattenkopien erstellt; dann erscheinen die Versionen einer Datei ab der "
+"nächsten hier."
 
 #: crates/glint-views/src/components/time_machine/draw.rs
 msgid "No matching items in this snapshot"
@@ -19843,17 +19848,6 @@ msgid "No earlier version of “{name}” is kept on this PC."
 msgstr "Auf diesem PC ist keine frühere Version von „{name}“ gespeichert."
 
 #: crates/glint-views/src/dialogs/versions.rs
-msgid ""
-"Windows keeps them when System Protection is on for the drive (its restore "
-"points) or a backup makes shadow copies; then a file's versions show here "
-"from the next one on."
-msgstr ""
-"Windows bewahrt sie auf, wenn der Computerschutz für das Laufwerk "
-"eingeschaltet ist (seine Wiederherstellungspunkte) oder eine Sicherung "
-"Schattenkopien erstellt; dann erscheinen die Versionen einer Datei ab der "
-"nächsten hier."
-
-#: crates/glint-views/src/dialogs/versions.rs
 msgid "System Protection…"
 msgstr "Computerschutz…"
 
@@ -21547,6 +21541,12 @@ msgstr "Zulassen…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "Das Plugin „{name}“ braucht {engine}, das seinen Code ausführt."
+
+#~ msgid ""
+#~ "Turn on File History or set up backups to browse how this folder looked."
+#~ msgstr ""
+#~ "Schalten Sie den Dateiversionsverlauf ein oder richten Sie Sicherungen "
+#~ "ein, um zu sehen, wie dieser Ordner aussah."
 
 #~ msgid "{w} × {h}"
 #~ msgstr "{w} × {h}"

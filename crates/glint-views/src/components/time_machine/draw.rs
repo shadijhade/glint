@@ -5,9 +5,9 @@ use super::{
     EntryDelta, FilterKind, FluentBuilder as _, FontWeight, Header, Hsla, Icon, IconName, InteractiveElement as _,
     IntoElement, Logical as _, Moment, MomentSource, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement as _,
     Range, RestoreSource, Role, SharedString, Spinner, StatefulInteractiveElement as _, Styled as _, TabState,
-    TestSupportExt as _, TimeEntry, TimeMachineView, canvas, col, div, format_count, format_date, format_size, i18n,
-    icon, look, panel_header, px, rail, relative, row_start, shared, space, summarize_entries, t, theme, tool_button,
-    tooltip, uniform_list,
+    TestSupportExt as _, TimeEntry, TimeMachineView, back_icon, canvas, col, div, format_count, format_date,
+    format_size, forward_icon, i18n, icon, look, panel_header, px, rail, relative, row_start, shared, space,
+    summarize_entries, t, theme, tool_button, tooltip, uniform_list,
 };
 
 impl TimeMachineView {
@@ -23,7 +23,7 @@ impl TimeMachineView {
                 tools: vec![
                     tool_button(
                         "tm-prev",
-                        IconName::ArrowLeft,
+                        back_icon(),
                         t!("Older snapshot"),
                         t!("Older snapshot (Left arrow)"),
                         cx.listener(|this, _, _, cx| this.step(-1, cx)),
@@ -32,7 +32,7 @@ impl TimeMachineView {
                     .into_any_element(),
                     tool_button(
                         "tm-next",
-                        IconName::ArrowRight,
+                        forward_icon(),
                         t!("Newer snapshot"),
                         t!("Newer snapshot (Right arrow)"),
                         cx.listener(|this, _, _, cx| this.step(1, cx)),
@@ -123,7 +123,7 @@ impl TimeMachineView {
             .child(Self::sparkline(&bars, t))
             .child(rail_box)
             .when_some(state.selected_moment().cloned(), |bar, m| {
-                bar.child(Self::stop_line(state, &m, t, cx))
+                bar.child(Self::stop_line(state, &m, t, now_ms, cx))
             })
             .into_any_element()
     }
@@ -205,7 +205,6 @@ impl TimeMachineView {
         now_ms: i64,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
-        let lang = i18n::language();
         let rtl = i18n::is_rtl();
         visible_ix
             .iter()
@@ -215,12 +214,7 @@ impl TimeMachineView {
                 let active = mi == state.selected;
                 let color = rail::source_color(m.kind.source(), t);
                 let name = rail::stop_name(m, now_ms);
-                let when: SharedString = if m.timestamp_ms > 0 {
-                    format_date(m.timestamp_ms, Some(now_ms), lang).into()
-                } else {
-                    m.detail.clone().into()
-                };
-                let tip = SharedString::from(i18n::join(&[rail::kind_label(m.kind), when], i18n::Separator::Dot));
+                let tip = rail::stop_words(m, now_ms);
                 div()
                     .id(("tm-moment", mi))
                     .role(Role::Button)
@@ -366,8 +360,8 @@ impl TimeMachineView {
             .into_any_element()
     }
 
-    /// The stop shown: its name, what changed since, and the filters of the entries.
-    fn stop_line(state: &TabState, m: &Moment, t: &theme::Tokens, cx: &mut Context<Self>) -> Div {
+    /// The stop shown: its name and when it was, what changed since, and the filters of the entries.
+    fn stop_line(state: &TabState, m: &Moment, t: &theme::Tokens, now_ms: i64, cx: &mut Context<Self>) -> Div {
         let (deleted_n, modified_n, unchanged_n) = summarize_entries(&state.entries);
         let summary = t!(
             "{deleted} deleted · {modified} modified · {unchanged} unchanged",
@@ -384,20 +378,24 @@ impl TimeMachineView {
                 }))
                 .child(div().px(space(1.5)).text_size(theme::size::XS).child(label))
         };
+        // In a narrow pane the filters go under the words.
         row_start()
             .w_full()
+            .flex_wrap()
             .items_center()
             .justify_between()
             .gap(space(2.))
             .child(
                 row_start()
+                    .min_w_0()
+                    .flex_wrap()
                     .items_center()
-                    .gap(space(2.))
+                    .gap_x(space(2.))
                     .child(
                         div()
                             .text_size(theme::size::XS)
                             .font_weight(FontWeight::MEDIUM)
-                            .child(rail::kind_label(m.kind)),
+                            .child(rail::stop_words(m, now_ms)),
                     )
                     .child(
                         div()
@@ -457,7 +455,9 @@ impl TimeMachineView {
             notice(
                 IconName::RotateCcwClock,
                 t!("No past versions yet"),
-                t!("Turn on File History or set up backups to browse how this folder looked."),
+                t!(
+                    "Windows keeps them when System Protection is on for the drive (its restore points) or a backup makes shadow copies; then a file's versions show here from the next one on."
+                ),
                 t,
             )
         } else if filtered_idx.is_empty() {
@@ -537,7 +537,7 @@ impl TimeMachineView {
             })
             .test_support()
             .w_full()
-            .h(px(36.))
+            .h(space(9.))
             .px(space(4.))
             .gap(space(2.))
             .items_center()
@@ -603,11 +603,13 @@ impl TimeMachineView {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         row_start()
+            .flex_none()
             .items_center()
             .gap(space(3.))
             .child(
                 div()
-                    .w(px(76.))
+                    .w(space(19.))
+                    .whitespace_nowrap()
                     .text_end()
                     .text_size(theme::size::XS)
                     .text_color(t.muted_foreground)
@@ -615,7 +617,8 @@ impl TimeMachineView {
             )
             .child(
                 div()
-                    .w(px(120.))
+                    .w(space(36.))
+                    .whitespace_nowrap()
                     .text_end()
                     .text_size(theme::size::XS)
                     .text_color(t.muted_foreground)
@@ -747,6 +750,8 @@ pub(super) fn notice(glyph: IconName, title: SharedString, detail: SharedString,
         )
         .child(
             div()
+                .max_w(space(110.))
+                .text_center()
                 .text_size(theme::size::XS)
                 .text_color(t.muted_foreground)
                 .child(detail),

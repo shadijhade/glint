@@ -16431,11 +16431,16 @@ msgid "No past versions yet"
 msgstr "Aún no hay versiones anteriores"
 
 #: crates/glint-views/src/components/time_machine/draw.rs
+#: crates/glint-views/src/dialogs/versions.rs
 msgid ""
-"Turn on File History or set up backups to browse how this folder looked."
+"Windows keeps them when System Protection is on for the drive (its restore "
+"points) or a backup makes shadow copies; then a file's versions show here "
+"from the next one on."
 msgstr ""
-"Activa el Historial de archivos o configura copias de seguridad para "
-"explorar cómo se veía esta carpeta."
+"Windows las guarda cuando Protección del sistema está activada para la "
+"unidad (sus puntos de restauración) o una copia de seguridad crea "
+"instantáneas; a partir de la siguiente, las versiones del archivo aparecerán "
+"aquí."
 
 #: crates/glint-views/src/components/time_machine/draw.rs
 msgid "No matching items in this snapshot"
@@ -19750,17 +19755,6 @@ msgid "No earlier version of “{name}” is kept on this PC."
 msgstr "No se guarda ninguna versión anterior de “{name}” en este equipo."
 
 #: crates/glint-views/src/dialogs/versions.rs
-msgid ""
-"Windows keeps them when System Protection is on for the drive (its restore "
-"points) or a backup makes shadow copies; then a file's versions show here "
-"from the next one on."
-msgstr ""
-"Windows las guarda cuando Protección del sistema está activada para la "
-"unidad (sus puntos de restauración) o una copia de seguridad crea "
-"instantáneas; a partir de la siguiente, las versiones del archivo aparecerán "
-"aquí."
-
-#: crates/glint-views/src/dialogs/versions.rs
 msgid "System Protection…"
 msgstr "Protección del sistema…"
 
@@ -21443,6 +21437,12 @@ msgstr "Permitir…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "El complemento “{name}” necesita {engine} para ejecutar su código."
+
+#~ msgid ""
+#~ "Turn on File History or set up backups to browse how this folder looked."
+#~ msgstr ""
+#~ "Activa el Historial de archivos o configura copias de seguridad para "
+#~ "explorar cómo se veía esta carpeta."
 
 #~ msgid "{w} × {h}"
 #~ msgstr "{w} × {h}"
