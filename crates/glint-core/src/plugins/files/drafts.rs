@@ -25,6 +25,8 @@ pub(in crate::plugins) struct Written {
     pub(in crate::plugins) by_program: bool,
     /// When it was changed last, in milliseconds since 1970, if that isn't when it is written.
     pub(in crate::plugins) modified: Option<i64>,
+    /// Whether it is marked as what comes from the internet, whatever kind of file it is.
+    pub(in crate::plugins) downloaded: bool,
 }
 
 /// A file that the code writes. What there is of it goes when nothing comes of it.
@@ -38,6 +40,8 @@ pub(super) struct Draft {
     replaces: bool,
     /// When it was changed last, if that isn't now.
     modified: Option<SystemTime>,
+    /// Whether a stranger sent it.
+    downloaded: bool,
     state: Mutex<State>,
 }
 
@@ -72,6 +76,7 @@ impl Draft {
             path,
             replaces,
             modified,
+            downloaded: how.downloaded,
             state: Mutex::new(state),
         })
     }
@@ -105,7 +110,7 @@ impl Draft {
         let name = into_text(self.path.file_name().unwrap_or_default());
         let ready = file.and_then(|file| {
             file.sync_all()?;
-            if is_run(&name) {
+            if self.downloaded || is_run(&name) {
                 mark_downloaded(&self.temp)?;
             }
             // The last of all: to mark it is to change it.

@@ -155,6 +155,9 @@ pub enum FileAsk {
         by_program: bool,
         /// When it was changed last, in milliseconds since 1970, if that isn't now.
         modified: Option<i64>,
+        /// Whether a stranger sent it, so that it is marked as what comes from the internet.
+        #[serde(default)]
+        downloaded: bool,
     },
     /// Writes the bytes that come with this at the end of what was written so far.
     #[serde(rename = "fs.write")]
@@ -784,14 +787,15 @@ mod tests {
                 }
             }))
         );
-        let create = json!({"path": "C:\\a.mp3", "over": false, "byProgram": true, "modified": 5});
+        let create = json!({"path": "C:\\a.mp3", "over": false, "byProgram": true, "modified": 5, "downloaded": true});
         assert_eq!(
             Ask::read("fs.create", create),
             Ok(Ask::File(FileAsk::Create {
                 path: "C:\\a.mp3".into(),
                 over: false,
                 by_program: true,
-                modified: Some(5)
+                modified: Some(5),
+                downloaded: true
             }))
         );
         assert_eq!(

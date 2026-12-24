@@ -232,8 +232,14 @@ export interface Place {
     /**
      * Writes a file there, and gives what came of it. When the name is taken, that is `small (2).png`. With `over`, it
      * takes the place of the file that is there. `modified` says when it was changed last, for a copy of something.
+     *
+     * Say `downloaded` of what a stranger sent, as the files in a mail. Such a file has Windows' mark for what came from
+     * the internet, and Word and Excel run nothing that is in it.
      */
-    write(data: Data | ByProgram, options?: { over?: boolean; modified?: Date | number }): Promise<Item>;
+    write(
+        data: Data | ByProgram,
+        options?: { over?: boolean; modified?: Date | number; downloaded?: boolean },
+    ): Promise<Item>;
     /** Makes a folder there. When the name is taken, it is another one, as with a file. */
     makeFolder(): Promise<Item>;
 }

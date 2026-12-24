@@ -202,6 +202,10 @@ class Glint {
         return this.#files.allPaths();
     }
 
+    get downloads() {
+        return this.#files.downloads();
+    }
+
     get reads() {
         return this.#files.reads;
     }

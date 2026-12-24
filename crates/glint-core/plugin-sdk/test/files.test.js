@@ -305,6 +305,14 @@ test("new files go into the chosen folders too, and never over what is there", a
     assert.ok(glint.has("D:\\Work\\Photos.zip"));
 });
 
+test("what a stranger sent is written as a download", async () => {
+    const { glint } = await has([ADDS], ["D:\\Work\\a.txt"], async (item) => {
+        await item.beside("Offer.docx").write("offer", { downloaded: true });
+        await item.beside("Notes.txt").write("own");
+    });
+    assert.deepEqual(glint.downloads, ["D:\\Work\\Offer.docx"]);
+});
+
 test("a temporary folder is gone once the page is closed", async () => {
     let path;
     const commands = {

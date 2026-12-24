@@ -196,8 +196,14 @@ impl Process {
                 over,
                 by_program,
                 modified,
+                downloaded,
             } => {
-                let (file, path) = files.create(&path, over, Written { by_program, modified })?;
+                let how = Written {
+                    by_program,
+                    modified,
+                    downloaded,
+                };
+                let (file, path) = files.create(&path, over, how)?;
                 json!({ "file": file, "path": path })
             }
             FileAsk::Write { file } => json!(files.write(file, bytes)?),

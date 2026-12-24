@@ -248,10 +248,10 @@ async function read(path, at, length) {
 }
 
 /** Writes `data` to a new file, which goes to `path` once it is whole. A function has a program write it. */
-async function write(path, data, { over = false, modified } = {}) {
+async function write(path, data, { over = false, modified, downloaded = false } = {}) {
     const byProgram = typeof data === "function";
     const changed = modified === undefined ? undefined : Number(modified);
-    const { answer: begun } = await ask("fs.create", { path, over, byProgram, modified: changed });
+    const { answer: begun } = await ask("fs.create", { path, over, byProgram, modified: changed, downloaded });
     const { file } = begun;
     try {
         if (byProgram) await data(begun.path);

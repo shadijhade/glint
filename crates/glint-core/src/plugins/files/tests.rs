@@ -105,6 +105,7 @@ const REPLACE: Grant = Grant::Write(Write::Chosen);
 const BY_PROGRAM: Written = Written {
     by_program: true,
     modified: None,
+    downloaded: false,
 };
 
 #[track_caller]
@@ -653,6 +654,7 @@ fn a_file_has_the_date_that_the_code_gives_it() {
         let how = Written {
             by_program,
             modified: Some(old),
+            ..Written::default()
         };
         let (number, _) = world.files.create(&world.at(inside), over, how).unwrap();
         assert_eq!(world.files.finish(number).unwrap().modified, old, "{inside}");
@@ -663,6 +665,31 @@ fn a_file_has_the_date_that_the_code_gives_it() {
     };
     let none = world.files.create(&world.at("none.txt"), false, how);
     assert!(matches!(none, Err(Failure::Said(_))), "{none:?}");
+}
+
+#[test]
+fn what_a_stranger_sent_is_marked_as_a_download() {
+    let world = World::new("wall-mark", &[BESIDE]);
+    world.choose(1, &["d.txt"]);
+    for (name, by_program, downloaded) in [
+        ("offer.docm", false, true),
+        ("sheet.xlsx", true, true),
+        ("own.docm", false, false),
+    ] {
+        let how = Written {
+            by_program,
+            modified: Some(5_000),
+            downloaded,
+        };
+        let (number, _) = world.files.create(&world.at(name), false, how).unwrap();
+        let made = world.files.finish(number).unwrap();
+        assert_eq!(
+            zone_of(Path::new(&made.path)).unwrap(),
+            downloaded.then_some(3),
+            "{name}"
+        );
+        assert_eq!(made.modified, 5_000, "the mark comes before the date");
+    }
 }
 
 #[test]

@@ -108,7 +108,7 @@ export default plugin({
                     ],
                 ),
             );
-            await first.beside("a.txt").write("text", { over: true });
+            await first.beside("a.txt").write("text", { over: true, downloaded: true });
             await first.inside("b").makeFolder();
             const { readable, writable } = new CompressionStream("gzip");
             first.stream().pipeTo(writable);

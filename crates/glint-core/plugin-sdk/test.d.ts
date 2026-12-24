@@ -198,6 +198,8 @@ export interface Glint {
     /** The paths of all files there are now, and whether there is a file or a folder at a path. */
     readonly paths: string[];
     has(path: string): boolean;
+    /** The paths of the files that the plugin has written as `downloaded`. */
+    readonly downloads: string[];
     /** The text of the file at `path`. */
     text(path: string): string;
     bytes(path: string): Uint8Array;
