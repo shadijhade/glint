@@ -9545,6 +9545,10 @@ msgid "Couldn't search inside the files"
 msgstr "无法在文件内部搜索"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
+msgid "Stopped at the limit"
+msgstr "已达到上限而停止"
+
+#: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "Stopped at {n}"
 msgstr "停在 {n} 处"
 

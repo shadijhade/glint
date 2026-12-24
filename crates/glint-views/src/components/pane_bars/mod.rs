@@ -35,7 +35,7 @@ pub struct Outcome {
     pub running: bool,
     /// Nothing matched as typed: these are close matches.
     pub fuzzy: bool,
-    /// The search stopped at the result limit.
+    /// The search stopped at a result limit, by name or inside the files.
     pub limited: bool,
 }
 
@@ -51,9 +51,10 @@ pub struct SearchInfo {
     pub outcome: Outcome,
     /// The search is in the sidebar already.
     pub saved: bool,
-    /// Settings' result limit, for "Stopped at N" (0 when there is none).
+    /// Settings' limit of names, for "Stopped at N" (0 when it isn't names that were cut short).
     pub max_results: u64,
-    /// The files' contents weren't searched (a whole drive is only when asked): the bar offers to.
+    /// The files' contents weren't searched (a whole drive is only when asked, and nowhere as the search is typed): the
+    /// bar offers to.
     pub inside_offered: bool,
     /// Why the search inside the files failed, in the interface's language or in the words of the tool that searched.
     pub inside_failed: Option<String>,
@@ -64,14 +65,6 @@ impl SearchInfo {
     #[must_use]
     pub fn is_flat(&self) -> bool {
         self.query.is_empty()
-    }
-
-    /// The Wider that runs this search again where it ran.
-    fn again(&self) -> Wider {
-        Wider {
-            flat: self.is_flat(),
-            ..Wider::in_scope(self.scope.clone())
-        }
     }
 
     /// What the folder is called in the bar: its name, or "all drives" for This PC.
@@ -113,23 +106,26 @@ pub fn bar_of_tab(tab: &Tab, saved: &[SavedSearch], max_results: Option<u64>) ->
     if let Some(find) = &tab.find {
         // In lower case with closing separators kept, as `toggle_saved_search` compares folders.
         let folder = find.scope.lower_key();
+        let inside = &find.inside;
+        // A search as it is typed looks at names alone. When it finds none, what the files hold is the next place to look.
+        let only_names = !find.running && find.entries.is_empty() && !inside.words.is_empty() && !inside.looked();
         return Bar::Search(SearchInfo {
             tab: tab.id,
             query: find.query.clone(),
             scope: find.scope.clone(),
             outcome: Outcome {
                 // By name or inside the files: Stop ends both.
-                running: find.running || find.inside.running,
+                running: find.running || inside.running,
                 // "Close matches" is about names: not said when the only results are files found by their contents.
-                fuzzy: find.caveats.fuzzy && find.entries.len() > find.inside.only.len(),
-                limited: find.caveats.limited,
+                fuzzy: find.caveats.fuzzy && find.entries.len() > inside.only.len(),
+                limited: find.caveats.limited || inside.limited,
             },
             saved: saved
                 .iter()
                 .any(|s| s.query == find.query && s.folder.lower_key() == folder),
-            max_results: max_results.unwrap_or(0),
-            inside_offered: find.inside.offered && !find.inside.running,
-            inside_failed: find.inside.error.as_ref().map(why_inside_failed),
+            max_results: max_results.filter(|_| find.caveats.limited).unwrap_or(0),
+            inside_offered: (inside.offered || only_names) && !inside.running,
+            inside_failed: inside.error.as_ref().map(why_inside_failed),
         });
     }
     if tab.listing.as_ref().is_some_and(|l| l.from_index) {
@@ -261,12 +257,13 @@ impl PaneBars {
         });
     }
 
-    /// Inside files too: the same search again, in the same place, reading what the files hold as well (a whole
-    /// drive isn't read unasked).
-    fn search_inside(&self, info: &SearchInfo, cx: &mut Context<Self>) {
-        let (tab, query) = (info.tab, info.query.clone());
-        let wider = info.again().inside_too();
+    /// The search of `tab` again, where it ran and as widely as it was asked, `widened` by what a button adds.
+    fn search_again(&self, tab: TabId, widened: impl FnOnce(Wider) -> Wider, cx: &mut Context<Self>) {
         self.explorer.update(cx, |explorer, cx| {
+            let Some(find) = explorer.tab(tab).and_then(|tab| tab.find.as_ref()) else {
+                return;
+            };
+            let (query, wider) = (find.query.clone(), widened(find.again()));
             explorer.run_find_in(tab, &query, &wider, cx).detach();
         });
     }
@@ -274,15 +271,6 @@ impl PaneBars {
     /// Close: back to the folder.
     fn close(&self, tab: TabId, cx: &mut Context<Self>) {
         self.explorer.update(cx, |explorer, cx| explorer.clear_find_in(tab, cx));
-    }
-
-    /// Show all: the same search again, in the same folder, without the result limit.
-    fn show_all(&self, info: &SearchInfo, cx: &mut Context<Self>) {
-        let (tab, query) = (info.tab, info.query.clone());
-        let wider = info.again().without_limit();
-        self.explorer.update(cx, |explorer, cx| {
-            explorer.run_find_in(tab, &query, &wider, cx).detach();
-        });
     }
 
     /// Save: keeps the search in the sidebar, or takes it out if it is there. `window` says so when that wasn't done.
@@ -455,14 +443,19 @@ impl PaneBars {
         Some(fade_in(("pane-search-inside-failed-in", pane), chip))
     }
 
-    /// "Stopped at N" with Show all, when the result limit was hit.
+    /// "Stopped at N" with Show all, when a result limit was hit.
     fn limit_chip(&self, info: &SearchInfo, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
         let pane = self.pane;
         info.outcome.limited.then(|| {
             let n = usize::try_from(info.max_results).unwrap_or(usize::MAX);
-            let said = t!("Stopped at {n}", n = format_count(n));
+            // The lines inside files have a limit of their own.
+            let said = if n == 0 {
+                t!("Stopped at the limit")
+            } else {
+                t!("Stopped at {n}", n = format_count(n))
+            };
             let ink = Tone::Amber.bar_text(t.dark);
-            let chosen = info.clone();
+            let tab = info.tab;
             let chip = row_start()
                 .id(("pane-search-limit", pane))
                 .role(Role::Group)
@@ -491,7 +484,7 @@ impl PaneBars {
                         .xsmall()
                         .label(t!("Show all"))
                         .tooltip(t!("Search again without the limit (Settings → Find files)"))
-                        .on_click(cx.listener(move |this, _, _, cx| this.show_all(&chosen, cx))),
+                        .on_click(cx.listener(move |this, _, _, cx| this.search_again(tab, Wider::without_limit, cx))),
                 );
             fade_in(("pane-search-limit-in", pane), chip)
         })
@@ -500,16 +493,16 @@ impl PaneBars {
     /// What comes and goes sits first, so Save and Close stay where they are when it does.
     fn search_actions(&self, info: &SearchInfo, t: &theme::Tokens, cx: &mut Context<Self>) -> Div {
         let pane = self.pane;
+        let tab = info.tab;
         // "Inside files too", where the files' contents weren't searched unasked.
         let inside = info.inside_offered.then(|| {
-            let chosen = info.clone();
             let button = ghost("pane-search-inside", pane, false, cx)
                 .icon(IconName::TextSearch)
                 .label(t!("Inside files too"))
                 .tooltip(t!(
                     "Read what the files here hold as well. A whole drive takes a while, so it waits to be asked"
                 ))
-                .on_click(cx.listener(move |this, _, _, cx| this.search_inside(&chosen, cx)));
+                .on_click(cx.listener(move |this, _, _, cx| this.search_again(tab, Wider::inside_too, cx)));
             fade_in(("pane-search-inside-in", pane), button)
         });
 
@@ -538,7 +531,6 @@ impl PaneBars {
                 .on_click(cx.listener(|this, _, _, cx| this.stop(cx)));
             fade_in(("pane-search-stop-in", pane), button)
         });
-        let tab = info.tab;
         let close = ghost("pane-search-close", pane, false, cx)
             .icon(IconName::X)
             .label(t!("Close"))

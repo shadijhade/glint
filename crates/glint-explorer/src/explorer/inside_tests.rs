@@ -634,6 +634,31 @@ fn a_refused_files_later_lines_are_not_counted(cx: &mut TestAppContext) {
     assert_eq!(r.lines(cx), ["# Inside files (1)", "main.rs", "  1: needle"]);
 }
 
+/// Core stops at its limit by every line it sends, those of files that the filters refuse too. Without a limit it reads to
+/// the end, however many lines there are.
+#[gpui_kit::test]
+fn a_search_cut_short_says_so_and_one_read_to_the_end_does_not(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    cx.update(|cx| crate::state::update(cx, |s| s.max_results = Some(2)));
+    r.go(cx, "C:\\proj");
+    let lines = || {
+        let line = |at| inside_match("C:\\proj\\readme.md", "needle\n", at, 0, 6);
+        glint_core::TextSaid::Matches(vec![line(1), line(2)])
+    };
+    r.find(cx, "ext:rs needle", &Wider::default());
+    r.say(cx, lines());
+    r.say(cx, glint_core::TextSaid::Finished);
+    let inside = r.run_of(cx).inside;
+    assert_eq!((inside.matches, inside.limited), (0, true));
+
+    r.find(cx, "needle", &Wider::default().without_limit());
+    r.say(cx, lines());
+    r.say(cx, glint_core::TextSaid::Finished);
+    let inside = r.run_of(cx).inside;
+    assert_eq!((inside.matches, inside.limited), (2, false));
+}
+
 #[gpui_kit::test]
 fn a_search_with_nothing_to_look_for_inside_files_asks_no_content_search(cx: &mut TestAppContext) {
     let _guard = testing::lock();

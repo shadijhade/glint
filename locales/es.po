@@ -9965,6 +9965,10 @@ msgid "Couldn't search inside the files"
 msgstr "No se pudo buscar dentro de los archivos"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
+msgid "Stopped at the limit"
+msgstr "Detenido en el límite"
+
+#: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "Stopped at {n}"
 msgstr "Detenido en {n}"
 

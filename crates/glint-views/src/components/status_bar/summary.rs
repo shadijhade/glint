@@ -250,7 +250,7 @@ impl Summary {
             running: find.running,
             found: find.entries.len(),
             elapsed: find.elapsed,
-            limited: find.caveats.limited,
+            limited: find.caveats.limited || find.inside.limited,
         });
         let (selected, selected_files, selected_bytes) = counted.of(tab);
         let mut summary = Summary {

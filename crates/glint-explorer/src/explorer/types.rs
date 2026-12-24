@@ -302,7 +302,8 @@ pub struct FindRun {
 
 impl FindRun {
     /// What the same search is asked with again: where it ran, and as widely.
-    pub(super) fn again(&self) -> Wider {
+    #[must_use]
+    pub fn again(&self) -> Wider {
         Wider {
             scope: Some(self.scope.clone()),
             ..self.wider.clone()

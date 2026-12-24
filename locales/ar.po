@@ -10513,6 +10513,10 @@ msgid "Couldn't search inside the files"
 msgstr "تعذر البحث داخل الملفات"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
+msgid "Stopped at the limit"
+msgstr "توقف عند الحد"
+
+#: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "Stopped at {n}"
 msgstr "توقف عند {n}"
 

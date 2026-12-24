@@ -9940,6 +9940,10 @@ msgid "Couldn't search inside the files"
 msgstr "לא ניתן היה לחפש בתוך הקבצים"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
+msgid "Stopped at the limit"
+msgstr "נעצר במגבלה"
+
+#: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "Stopped at {n}"
 msgstr "נעצר ב-{n}"
 

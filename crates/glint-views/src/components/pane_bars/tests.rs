@@ -5,7 +5,7 @@
 //! built by hand, and its Get access button on a denied folder with the bar forced.
 
 use super::*;
-use crate::explorer::fake::{FakeDisk, file, folder, inside_event};
+use crate::explorer::fake::{FakeDisk, file, folder, inside_event, inside_match};
 use crate::explorer::{FindEngine, Found, Listed, LoadState, NavOptions, NoAccess};
 use crate::state;
 use crate::testing;
@@ -104,6 +104,13 @@ impl Rig {
             .update(&mut self.visual, |e, cx| e.run_find(&query, &Wider::default(), cx));
         task.detach();
         settle(&mut self.visual);
+    }
+
+    /// What the last search inside the files says, applied.
+    fn say(&mut self, said: glint_core::TextSaid) {
+        let (_, request) = self.disk.inside_searches().pop().expect("the files are searched");
+        let event = inside_event(&request.id, said);
+        self.act(|e, cx| e.inside_heard(&event, cx));
     }
 
     /// Starts a search that says what the test sends it, without waiting for it.
@@ -392,6 +399,86 @@ fn a_search_that_hit_the_limit_says_stopped_at_and_show_all_runs_it_without_the_
     assert!(!rig.there(("pane-search-limit", 0)));
 }
 
+/// A flat view that is cut short stays one with Show all.
+#[gpui_kit::test]
+fn show_all_keeps_a_flat_view_flat(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false);
+    rig.visual
+        .update(|_, cx| state::update(cx, |s| s.find_max_results = Some(1)));
+    rig.act(|e, cx| e.toggle_flat_view(cx).detach());
+    rig.click(("pane-search-show-all", 0));
+    assert!(rig.run().is_some_and(|run| run.flat && run.entries.len() == 2));
+}
+
+/// The lines inside the files have a limit of their own, which the bar says and Show all lifts as well.
+#[gpui_kit::test]
+fn a_search_inside_the_files_that_hit_its_limit_says_so_and_show_all_lifts_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false);
+    rig.disk.live_inside();
+    rig.visual
+        .update(|_, cx| state::update(cx, |s| s.max_results = Some(1)));
+    rig.find("report");
+    rig.say(glint_core::TextSaid::Matches(vec![inside_match(
+        "C:\\a\\notes.md",
+        "the report\n",
+        1,
+        4,
+        10,
+    )]));
+    rig.say(glint_core::TextSaid::Finished);
+    assert_eq!(
+        rig.label_of(("pane-search-limit", 0)).as_deref(),
+        Some("Stopped at the limit")
+    );
+    rig.click(("pane-search-show-all", 0));
+    let (_, again) = rig.disk.inside_searches().pop().expect("the files are searched again");
+    assert_eq!(again.max_results, None);
+}
+
+/// A whole drive that is searched inside, as was asked, still is after Show all.
+#[gpui_kit::test]
+fn show_all_after_inside_files_too_still_looks_inside_the_files(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false);
+    rig.visual
+        .update(|_, cx| state::update(cx, |s| s.find_max_results = Some(1)));
+    rig.act(|e, cx| e.navigate(Location::from_path("C:\\"), NavOptions::default(), cx));
+    rig.find("report");
+    assert_eq!(rig.disk.inside_searches().len(), 0, "a drive waits to be asked");
+    rig.click(("pane-search-inside", 0));
+    rig.click(("pane-search-show-all", 0));
+    assert_eq!(rig.disk.inside_searches().len(), 2);
+    let wider = rig.run().expect("the search is shown").wider;
+    assert_eq!(
+        wider,
+        Wider::in_scope(Location::from_path("C:\\"))
+            .inside_too()
+            .without_limit()
+    );
+}
+
+/// A search as it is typed looks at names alone. When none is found, the bar offers to look inside the files.
+#[gpui_kit::test]
+fn a_search_as_it_is_typed_that_finds_no_name_offers_to_look_inside_the_files(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false);
+    rig.disk.live_inside();
+    let type_it = |rig: &mut Rig, query: &str| {
+        rig.act(|e, cx| e.run_find(query, &Wider::default().names_only(), cx).detach());
+    };
+    type_it(&mut rig, "report");
+    assert!(!rig.has(0, "Inside files too"), "a name is found");
+    type_it(&mut rig, "budget");
+    assert!(rig.has(0, "Inside files too"), "{:?}", rig.labels(0));
+    rig.click(("pane-search-inside", 0));
+    let (_, asked) = rig.disk.inside_searches().pop().expect("the files are searched");
+    assert_eq!((asked.query.as_str(), asked.path.as_str()), ("budget", "C:\\a"));
+    rig.say(glint_core::TextSaid::Finished);
+    assert!(!rig.has(0, "Inside files too"), "it was done");
+}
+
 /// A search inside the files that can't start says so over the results, and why. It said nothing at all.
 #[gpui_kit::test]
 fn a_search_inside_the_files_that_cant_start_says_so_and_why(cx: &mut TestAppContext) {
@@ -429,15 +516,8 @@ fn a_search_inside_the_files_that_ripgrep_ended_says_so_in_its_words(cx: &mut Te
         rig.there(("pane-search-stop", 0)),
         "the files' contents are being searched"
     );
-    let id = rig
-        .disk
-        .inside_searches()
-        .last()
-        .map(|(_, request)| request.id.clone())
-        .expect("a search inside the files was started");
     let said = "regex parse error:\n    report(\n          ^\nerror: unclosed group";
-    let event = inside_event(&id, glint_core::TextSaid::Error(said.into()));
-    rig.act(|e, cx| e.inside_heard(&event, cx));
+    rig.say(glint_core::TextSaid::Error(said.into()));
     let failed = ("pane-search-inside-failed", 0);
     assert_eq!(
         rig.label_of(failed).as_deref(),
@@ -797,9 +877,6 @@ fn the_flat_view_says_it_lists_every_file_and_has_nothing_to_save() {
     let (text, bold) = search_words(&flat, false);
     assert_eq!(text, "Every file in a and its subfolders");
     assert_eq!(text.cut(bold), "a", "the folder's name is what is in bold");
-    // Run again (Show all, Inside files too) it stays flat, where it was.
-    assert!(flat.again().flat);
-    assert!(!info().again().flat);
 }
 
 #[gpui_kit::test]

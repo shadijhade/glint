@@ -10271,6 +10271,10 @@ msgid "Couldn't search inside the files"
 msgstr "Не удалось выполнить поиск внутри файлов"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
+msgid "Stopped at the limit"
+msgstr "Остановлено на пределе"
+
+#: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "Stopped at {n}"
 msgstr "Остановлено на {n}"
 

@@ -201,6 +201,9 @@ pub(super) struct InsideJob {
     seen: HashSet<String>,
     /// The files of `seen` that the search's filters refused: their lines in any later batch are left out too.
     refused: HashSet<String>,
+    /// How many lines core was asked for at most, and how many it has sent, with those of `refused`: it stops by that count.
+    limit: Option<usize>,
+    heard: usize,
     /// The start, which asks core to begin. Dropped with the job.
     _starting: Task<()>,
 }
@@ -316,6 +319,8 @@ impl Explorer {
         });
         self.ensure_inside_pump(cx);
         let source = self.source.clone();
+        // None is asked for with 0 as well.
+        let limit = request.max_results.filter(|&max| max > 0);
         let o = options;
         let run_id = id.clone();
         let starting = cx.spawn(async move |this, cx| {
@@ -340,6 +345,8 @@ impl Explorer {
             started: cx.background_executor().now(),
             seen: HashSet::new(),
             refused: HashSet::new(),
+            limit,
+            heard: 0,
             _starting: starting,
         });
         self.rebuild_rows(tab, cx);
@@ -558,9 +565,11 @@ impl Explorer {
         let mut core_took = None;
         let hits = Arc::make_mut(&mut run.inside.hits);
         let mut matches = run.inside.matches;
+        let mut lines = 0;
         for said in heard.said {
             match said {
                 Said::Matches(found) => {
+                    lines += found.len();
                     matches += add_hits(hits, &found, &refused);
                 }
                 Said::Summary { elapsed_ms } => {
@@ -572,6 +581,8 @@ impl Explorer {
         }
         if let Some(job) = self.searching.inside.as_mut() {
             job.refused = refused;
+            job.heard += lines;
+            run.inside.limited = ended.is_some() && job.limit.is_some_and(|limit| job.heard >= limit);
         }
         if !batch.files.is_empty() {
             // The name search may have listed more since.
@@ -594,14 +605,12 @@ impl Explorer {
         if core_took.is_some() {
             run.inside.took = core_took;
         }
-        let limit = Prefs::one(cx, |s| s.max_results).and_then(|max| usize::try_from(max).ok());
         let ends = ended.is_some();
         if let Some(error) = ended {
             run.inside.running = false;
             if run.inside.took.is_none() {
                 run.inside.took = Some(since(started, cx));
             }
-            run.inside.limited = limit.is_some_and(|limit| matches >= limit);
             if error.is_some() {
                 run.inside.error = error;
             }
