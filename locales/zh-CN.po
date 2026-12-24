@@ -15905,16 +15905,16 @@ msgid "Reading snapshot…"
 msgstr "正在读取快照…"
 
 #: crates/glint-views/src/components/time_machine/draw.rs
-msgid "No past versions yet"
-msgstr "还没有早期版本"
-
-#: crates/glint-views/src/components/time_machine/draw.rs
 #: crates/glint-views/src/dialogs/versions.rs
 msgid ""
 "Windows keeps them when System Protection is on for the drive (its restore "
 "points) or a backup makes shadow copies; then a file's versions show here "
 "from the next one on."
 msgstr "当驱动器的系统保护开启（其还原点）或备份制作卷影副本时，Windows 会保留它们；此后文件的版本从下一个开始显示在此。"
+
+#: crates/glint-views/src/components/time_machine/draw.rs
+msgid "No past versions yet"
+msgstr "还没有早期版本"
 
 #: crates/glint-views/src/components/time_machine/draw.rs
 msgid "No matching items in this snapshot"
@@ -17344,6 +17344,10 @@ msgstr "{changes}（最新的 {max} 条；搜索可找到更早的）"
 #: crates/glint-views/src/dialogs/history/chrome.rs
 msgid "kept since {date}"
 msgstr "自 {date} 保留"
+
+#: crates/glint-views/src/dialogs/history/chrome.rs
+msgid "What is moved or deleted on a network drive isn't known here"
+msgstr "这里无法得知网络驱动器上移动或删除了什么"
 
 #: crates/glint-views/src/dialogs/history/chrome.rs
 msgid "Nothing renamed, moved or deleted"

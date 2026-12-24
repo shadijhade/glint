@@ -16643,10 +16643,6 @@ msgid "Reading snapshot…"
 msgstr "קורא צילום מצב…"
 
 #: crates/glint-views/src/components/time_machine/draw.rs
-msgid "No past versions yet"
-msgstr "אין עדיין גרסאות קודמות"
-
-#: crates/glint-views/src/components/time_machine/draw.rs
 #: crates/glint-views/src/dialogs/versions.rs
 msgid ""
 "Windows keeps them when System Protection is on for the drive (its restore "
@@ -16655,6 +16651,10 @@ msgid ""
 msgstr ""
 "Windows שומר אותן כש\"הגנת המערכת\" פעילה עבור הכונן (נקודות השחזור שלו) או "
 "כשגיבוי יוצר עותקי צל; אז גרסאות הקובץ יופיעו כאן מהפעם הבאה ואילך."
+
+#: crates/glint-views/src/components/time_machine/draw.rs
+msgid "No past versions yet"
+msgstr "אין עדיין גרסאות קודמות"
 
 #: crates/glint-views/src/components/time_machine/draw.rs
 msgid "No matching items in this snapshot"
@@ -18214,6 +18214,10 @@ msgstr "{changes} ({max} החדשים ביותר; חיפוש ימצא ישנים
 #: crates/glint-views/src/dialogs/history/chrome.rs
 msgid "kept since {date}"
 msgstr "נשמר מאז {date}"
+
+#: crates/glint-views/src/dialogs/history/chrome.rs
+msgid "What is moved or deleted on a network drive isn't known here"
+msgstr "מה שמועבר או נמחק בכונן רשת אינו ידוע כאן"
 
 #: crates/glint-views/src/dialogs/history/chrome.rs
 msgid "Nothing renamed, moved or deleted"

@@ -452,14 +452,14 @@ impl TimeMachineView {
             // Still asking the sources: the strip above has the spinner, and "nothing" is not known yet.
             div().flex_1().into_any_element()
         } else if state.moments.is_empty() {
-            notice(
-                IconName::RotateCcwClock,
-                t!("No past versions yet"),
+            let why = if glint_core::fsx::on_other_computer(&state.folder) {
+                glint_core::versions::Error::NotOnADrive.to_string().into()
+            } else {
                 t!(
                     "Windows keeps them when System Protection is on for the drive (its restore points) or a backup makes shadow copies; then a file's versions show here from the next one on."
-                ),
-                t,
-            )
+                )
+            };
+            notice(IconName::RotateCcwClock, t!("No past versions yet"), why, t)
         } else if filtered_idx.is_empty() {
             notice(
                 IconName::Clock,

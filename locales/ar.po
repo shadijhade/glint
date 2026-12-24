@@ -17734,10 +17734,6 @@ msgid "Reading snapshot…"
 msgstr "جارٍ قراءة اللقطة…"
 
 #: crates/glint-views/src/components/time_machine/draw.rs
-msgid "No past versions yet"
-msgstr "لا توجد إصدارات سابقة بعد"
-
-#: crates/glint-views/src/components/time_machine/draw.rs
 #: crates/glint-views/src/dialogs/versions.rs
 msgid ""
 "Windows keeps them when System Protection is on for the drive (its restore "
@@ -17747,6 +17743,10 @@ msgstr ""
 "يحتفظ Windows بها عندما تكون حماية النظام قيد التشغيل لمحرك الأقراص (نقاط "
 "الاستعادة الخاصة به) أو عندما تنشئ نسخة احتياطية نسخ الظل؛ عندها تظهر "
 "إصدارات الملف هنا بدءًا من النسخة التالية."
+
+#: crates/glint-views/src/components/time_machine/draw.rs
+msgid "No past versions yet"
+msgstr "لا توجد إصدارات سابقة بعد"
 
 #: crates/glint-views/src/components/time_machine/draw.rs
 msgid "No matching items in this snapshot"
@@ -19587,6 +19587,10 @@ msgstr "{changes} (أحدث {max}؛ والبحث يجد الأقدم)"
 #: crates/glint-views/src/dialogs/history/chrome.rs
 msgid "kept since {date}"
 msgstr "محفوظة منذ {date}"
+
+#: crates/glint-views/src/dialogs/history/chrome.rs
+msgid "What is moved or deleted on a network drive isn't known here"
+msgstr "لا يمكن هنا معرفة ما نُقل أو حُذف على محرك أقراص على الشبكة"
 
 #: crates/glint-views/src/dialogs/history/chrome.rs
 msgid "Nothing renamed, moved or deleted"

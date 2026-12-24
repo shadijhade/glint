@@ -16498,10 +16498,6 @@ msgid "Reading snapshot…"
 msgstr "Anlık görüntü okunuyor…"
 
 #: crates/glint-views/src/components/time_machine/draw.rs
-msgid "No past versions yet"
-msgstr "Henüz geçmiş sürüm yok"
-
-#: crates/glint-views/src/components/time_machine/draw.rs
 #: crates/glint-views/src/dialogs/versions.rs
 msgid ""
 "Windows keeps them when System Protection is on for the drive (its restore "
@@ -16511,6 +16507,10 @@ msgstr ""
 "Windows bunları, sürücüde Sistem Koruması açıkken (geri yükleme noktaları) "
 "veya bir yedekleme gölge kopya oluşturduğunda saklar; bir dosyanın sürümleri "
 "bir sonrakinden itibaren burada gösterilir."
+
+#: crates/glint-views/src/components/time_machine/draw.rs
+msgid "No past versions yet"
+msgstr "Henüz geçmiş sürüm yok"
 
 #: crates/glint-views/src/components/time_machine/draw.rs
 msgid "No matching items in this snapshot"
@@ -17987,6 +17987,10 @@ msgstr "{changes} (en yeni {max}; arama daha eskileri bulur)"
 #: crates/glint-views/src/dialogs/history/chrome.rs
 msgid "kept since {date}"
 msgstr "{date} tarihinden beri tutuluyor"
+
+#: crates/glint-views/src/dialogs/history/chrome.rs
+msgid "What is moved or deleted on a network drive isn't known here"
+msgstr "Bir ağ sürücüsünde nelerin taşındığı veya silindiği burada bilinmez"
 
 #: crates/glint-views/src/dialogs/history/chrome.rs
 msgid "Nothing renamed, moved or deleted"

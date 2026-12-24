@@ -173,8 +173,12 @@ impl HistoryDialog {
 
     /// The notice for a search or a time with no changes, or with some that the kind chosen hides (`hidden`).
     pub(super) fn empty_view(query: &str, hidden: bool, t: &theme::Tokens) -> AnyElement {
+        // This PC's drives keep a journal of what is done on them. What is done on another computer's isn't told here.
+        let unknown = !hidden && glint_core::fsx::on_other_computer(query);
         let line: SharedString = if hidden {
             t!("Nothing matches")
+        } else if unknown {
+            t!("What is moved or deleted on a network drive isn't known here")
         } else {
             let head = if query.is_empty() {
                 t!("Nothing renamed, moved or deleted")
@@ -195,7 +199,7 @@ impl HistoryDialog {
             .text_color(t.muted_foreground)
             .child(icon(IconName::Clock).size_7())
             .child(div().font_weight(FontWeight::MEDIUM).text_color(t.foreground).child(line))
-            .children((!hidden).then(|| {
+            .children((!hidden && !unknown).then(|| {
                 div()
                     .max_w(space(144.))
                     .text_size(theme::size::XS)

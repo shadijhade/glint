@@ -155,6 +155,10 @@ impl Drop for Ended {
 pub async fn previous_versions(path: String) -> Result<Vec<Version>, Error> {
     spawn_blocking(move || {
         let path = crate::fsx::normalize_exact(&path)?;
+        // Of a mapped drive, the versions are on the server's own disks.
+        if crate::fsx::on_other_computer(&path) {
+            return Err(Error::NotOnADrive);
+        }
         let (drive, rest) = path
             .split_at_checked(2)
             .filter(|(drive, _)| drive.ends_with(':'))

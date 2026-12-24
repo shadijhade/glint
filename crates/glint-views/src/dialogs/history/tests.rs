@@ -583,6 +583,23 @@ fn an_empty_answer_names_the_query(cx: &mut TestAppContext) {
     assert_eq!(role_of(&mut visual, line), Some(Role::Status));
 }
 
+/// Bug: "Nothing with “\\server\team” in it in this time", as if nobody had moved or deleted anything on the share.
+#[gpui_kit::test]
+fn a_network_folders_history_is_said_to_be_unknown(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let line = "What is moved or deleted on a network drive isn't known here";
+    // Turning instant search on changes nothing there, so that isn't offered.
+    for answered in [Ok(answer(Vec::new())), Err(Problem::Off)] {
+        let mut visual = window(cx);
+        let fake = Fake::new(answered);
+        visual.update(|window, cx| open_with(window, cx, fake.source(), r"\\server\team"));
+        settle(&mut visual, |cx| has(cx, line));
+        assert_eq!(role_of(&mut visual, line), Some(Role::Status));
+        assert!(!testing::has_id(&mut visual, "history-enable"));
+    }
+}
+
 #[gpui_kit::test]
 fn reveal_is_offered_for_what_is_still_there_and_never_for_the_bin(cx: &mut TestAppContext) {
     let _guard = testing::lock();
