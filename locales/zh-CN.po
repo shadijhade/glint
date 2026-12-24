@@ -2736,8 +2736,8 @@ msgid "Find in what's previewed"
 msgstr "在预览内容中查找"
 
 #: crates/glint-kit/src/actions.rs
-msgid "Go to a line of a text"
-msgstr "转到文本的某一行"
+msgid "Go to a line, a page or an offset"
+msgstr "转到某一行、某一页或某个偏移量"
 
 #: crates/glint-kit/src/actions.rs
 msgid "The previous change"
@@ -20469,6 +20469,9 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid "Go to a line of a text"
+#~ msgstr "转到文本的某一行"
 
 #~ msgid "Make a theme of its colors"
 #~ msgstr "用它的颜色制作主题"

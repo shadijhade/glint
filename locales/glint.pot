@@ -2731,7 +2731,7 @@ msgid "Find in what's previewed"
 msgstr ""
 
 #: crates/glint-kit/src/actions.rs
-msgid "Go to a line of a text"
+msgid "Go to a line, a page or an offset"
 msgstr ""
 
 #: crates/glint-kit/src/actions.rs

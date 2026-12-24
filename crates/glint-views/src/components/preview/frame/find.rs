@@ -5,7 +5,7 @@ use super::{EntryView, Place};
 #[cfg(test)]
 use crate::components::preview::find::FindStatus;
 use crate::components::preview::find::{FindCommand, Searched};
-use crate::components::preview::previewer::Copyable;
+use crate::components::preview::previewer::{Copyable, type_over};
 use crate::components::preview::toolbar::tool_button;
 use crate::kit::prelude::*;
 use crate::kit::rtl_line;
@@ -68,10 +68,7 @@ impl EntryView {
             (Some(Searched::ByBar), Some(bar)) => bar.input.clone(),
             (Some(Searched::ByBar), None) => self.open_find(window, cx),
         };
-        input.update(cx, |input, cx| {
-            input.focus(window, cx);
-            input.select_all(window, cx);
-        });
+        type_over(&input, window, cx);
         true
     }
 

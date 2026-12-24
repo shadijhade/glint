@@ -347,7 +347,8 @@ impl Render for TextPreview {
                     )
                     .child(tools),
             )
-            .children((!little).then(|| self.status(cx)))
+            // With little room the line under the text comes with the box for a line, which is in it.
+            .children((!little || self.line_box.is_some()).then(|| self.status(cx)))
             .children(self.menu.as_ref().map(|(_, menu)| menu.layer()))
     }
 }

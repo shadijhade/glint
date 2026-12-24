@@ -14,7 +14,7 @@ mod search;
 use super::details::size_and_bytes;
 use super::find::{FindCommand, FindStatus, Searched};
 use super::on_core::{self, TaskError};
-use super::previewer::Previewer;
+use super::previewer::{Previewer, type_over};
 use super::states::{Waiting, empty};
 use super::trouble::{Told, Trouble, cant_show};
 use crate::kit::prelude::*;
@@ -685,6 +685,15 @@ impl Previewer for HexPreview {
 
     fn find_status(&self, _: &App) -> Option<FindStatus> {
         self.search.as_ref().map(Search::status)
+    }
+
+    /// The box for an offset is there once the file is known to have bytes.
+    fn go_to_line(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let is_there = matches!(self.readable, Readable::Ready(_)) && self.size.is_some_and(|size| size > 0);
+        if is_there {
+            type_over(&self.typed, window, cx);
+        }
+        is_there
     }
 }
 

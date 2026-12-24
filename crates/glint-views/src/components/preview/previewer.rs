@@ -42,6 +42,14 @@ pub(super) fn copy_text(text: &SharedString, window: &mut Window, cx: &mut App) 
     }
 }
 
+/// Sends the keyboard to `input`, with what is in it selected to be typed over.
+pub(super) fn type_over(input: &Entity<InputState>, window: &mut Window, cx: &mut App) {
+    input.update(cx, |input, cx| {
+        input.focus(window, cx);
+        input.select_all(window, cx);
+    });
+}
+
 /// Puts the color `hex` on the clipboard, and says in a notice whether it got there.
 pub(super) fn copy_color(hex: &SharedString, window: &mut Window, cx: &mut App) {
     let notice = match clipboard::copy_text(cx, hex.to_string()) {
@@ -118,7 +126,8 @@ pub trait Previewer: Render {
         None
     }
 
-    /// Has the number of a line typed in it, to go there. Returns whether it is a text with lines to go to.
+    /// Has a place in it typed, to go there: the number of a text's line or a PDF's page, or an offset among a file's
+    /// bytes. Returns whether it has such places.
     fn go_to_line(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> bool {
         false
     }

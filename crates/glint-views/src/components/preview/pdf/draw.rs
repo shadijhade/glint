@@ -7,7 +7,7 @@ use crate::actions::FindInPreview;
 use crate::components::preview::cards::password_card;
 use crate::components::preview::find::{FindCommand, FindStatus, Searched};
 use crate::components::preview::on_page::{following, lines_of, marked, selected_tone};
-use crate::components::preview::previewer::{Copyable, Previewer};
+use crate::components::preview::previewer::{Copyable, Previewer, type_over};
 use crate::components::preview::room::Room;
 use crate::components::preview::toolbar::{ZoomCommand, tool_button, zoom_level};
 use crate::components::preview::trouble::{Told, cant_show};
@@ -15,7 +15,7 @@ use crate::kit::prelude::*;
 use crate::theme::Tailwind;
 use crate::{t, theme};
 use glint_model::page_text::{Area, PageText};
-use gpui_kit::{CursorStyle, Hsla, MouseButton, ObjectFit, ScrollEvent, img};
+use gpui_kit::{CursorStyle, Hsla, MouseButton, ObjectFit, PinchEvent, ScrollEvent, img};
 
 /// A page is always white: the PDF is drawn for paper, so these are not the theme's.
 const PAGE_WHITE: u32 = 0xff_ff_ff;
@@ -90,6 +90,15 @@ impl Previewer for PdfView {
     fn find_status(&self, _: &App) -> Option<FindStatus> {
         self.search_status()
     }
+
+    /// The page box is there while the pages are, where there is room for it.
+    fn go_to_line(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let is_there = self.state == State::Ready && !self.room.is_little(cx);
+        if is_there {
+            type_over(&self.go_to, window, cx);
+        }
+        is_there
+    }
 }
 
 impl Render for PdfView {
@@ -144,6 +153,10 @@ impl Render for PdfView {
             .when_some(cursor, Styled::cursor)
             .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
                 this.wheel(event, cx);
+                cx.stop_propagation();
+            }))
+            .on_pinch(cx.listener(|this, event: &PinchEvent, _, cx| {
+                this.pinch(event, cx);
                 cx.stop_propagation();
             }))
             .on_mouse_down(

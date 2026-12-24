@@ -3,13 +3,10 @@
 use super::viewport::{Step, Viewport, Zoom};
 use super::{Load, PictureView};
 use crate::components::preview::previewer::{Copyable, Previewer, copy_color};
-use crate::components::preview::toolbar::ZoomCommand;
+use crate::components::preview::toolbar::{ZoomCommand, pinch_zoom, wheel_zoom};
 use crate::kit::prelude::*;
-use crate::stage::{NOTCH, Notches};
 use gpui_kit::{Keystroke, MouseMoveEvent, PinchEvent, ScrollEvent};
 
-/// How much larger a notch of the wheel makes the picture.
-const WHEEL: f32 = 1.2;
 /// How far an arrow key, or a line of the wheel, moves it.
 const LINE: Pixels = px(48.);
 /// How much of its space a page is.
@@ -110,7 +107,7 @@ impl PictureView {
     /// than its space shows, with Shift sideways. When that moves nothing the wheel is for what the picture is in.
     pub(super) fn on_wheel(&mut self, event: &ScrollEvent, cx: &mut Context<Self>) {
         if event.modifiers.control {
-            let factor = WHEEL.powf(Notches::of_wheel(&event.delta) / NOTCH);
+            let factor = wheel_zoom(&event.delta);
             self.zoom_to(|viewport, zoom| viewport.scaled(zoom, factor), Some(event.position), cx);
             cx.stop_propagation();
             return;
@@ -128,7 +125,7 @@ impl PictureView {
 
     /// Two fingers on a touchpad going apart or together.
     pub(super) fn on_pinch(&mut self, event: &PinchEvent, cx: &mut Context<Self>) {
-        let factor = (1. + event.delta).max(0.1);
+        let factor = pinch_zoom(event);
         self.zoom_to(|viewport, zoom| viewport.scaled(zoom, factor), Some(event.position), cx);
         cx.stop_propagation();
     }

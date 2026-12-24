@@ -2935,8 +2935,8 @@ msgid "Find in what's previewed"
 msgstr "Buscar en lo previsualizado"
 
 #: crates/glint-kit/src/actions.rs
-msgid "Go to a line of a text"
-msgstr "Ir a una línea de un texto"
+msgid "Go to a line, a page or an offset"
+msgstr "Ir a una línea, una página o un desplazamiento"
 
 #: crates/glint-kit/src/actions.rs
 msgid "The previous change"
@@ -21318,6 +21318,9 @@ msgstr "Permitir…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "El complemento “{name}” necesita {engine} para ejecutar su código."
+
+#~ msgid "Go to a line of a text"
+#~ msgstr "Ir a una línea de un texto"
 
 #~ msgid "Make a theme of its colors"
 #~ msgstr "Crear un tema con sus colores"

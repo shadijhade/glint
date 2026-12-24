@@ -304,7 +304,11 @@ fn in_quick_look_the_arrows_move_the_byte_and_a_space_is_typed_in_the_go_to_box(
         at(&env)
     );
     let typed = hex.read_with(&env.visual, |hex, _| hex.typed.clone());
-    env.focus(&typed);
+    env.press("ctrl-g");
+    env.type_in("32");
+    env.press("enter");
+    assert_eq!(at(&env), Some(32), "Ctrl+G goes to an offset");
+    env.press("ctrl-g");
     env.type_in("0x 10");
     assert_eq!(
         typed.read_with(&env.visual, |typed, _| typed.value().to_string()),

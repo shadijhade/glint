@@ -373,7 +373,7 @@ impl EntryView {
         true
     }
 
-    /// Ctrl+G: has the number of a line to go to typed in the previewer. Returns false for one that has no such lines.
+    /// Ctrl+G: has the line, the page or the offset to go to typed in the previewer. Returns false for one without any.
     pub fn go_to_line(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         self.built.previewer.go_to_line(window, cx)
     }

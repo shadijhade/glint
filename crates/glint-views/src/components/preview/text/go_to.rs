@@ -3,6 +3,7 @@
 
 use super::{TextPreview, end_of};
 use crate::components::preview::Spot;
+use crate::components::preview::previewer::type_over;
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::paths::same_path;
@@ -33,10 +34,7 @@ impl TextPreview {
             cx.notify();
             input
         };
-        input.update(cx, |input, cx| {
-            input.focus(window, cx);
-            input.select_all(window, cx);
-        });
+        type_over(&input, window, cx);
     }
 
     fn on_line_box(

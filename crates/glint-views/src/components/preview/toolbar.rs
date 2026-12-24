@@ -2,8 +2,23 @@
 //! for, and the buttons over the corner of a text.
 
 use crate::kit::prelude::*;
+use crate::stage::{NOTCH, Notches};
 use crate::{i18n, t, theme};
-use gpui_kit::{ElementId, Keystroke};
+use gpui_kit::{ElementId, Keystroke, PinchEvent, ScrollDelta};
+
+/// How much larger a notch of the wheel makes what is zoomed.
+const WHEEL: f32 = 1.2;
+
+/// How many times as large the wheel makes what it is turned over with Ctrl: by as much as it was turned, which is less
+/// than a notch at a time on a touchpad and on a fine wheel.
+pub(super) fn wheel_zoom(delta: &ScrollDelta) -> f32 {
+    WHEEL.powf(Notches::of_wheel(delta) / NOTCH)
+}
+
+/// How many times as large two fingers on a touchpad make it, going apart or together.
+pub(super) fn pinch_zoom(event: &PinchEvent) -> f32 {
+    (1. + event.delta).max(0.1)
+}
 
 /// What a key or a button asks of the zoom.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

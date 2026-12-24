@@ -3027,8 +3027,8 @@ msgid "Find in what's previewed"
 msgstr "البحث في ما يُعايَن"
 
 #: crates/glint-kit/src/actions.rs
-msgid "Go to a line of a text"
-msgstr "الانتقال إلى سطر في نص"
+msgid "Go to a line, a page or an offset"
+msgstr "الانتقال إلى سطر أو صفحة أو إزاحة"
 
 #: crates/glint-kit/src/actions.rs
 msgid "The previous change"
@@ -24276,6 +24276,9 @@ msgstr "السماح…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "يحتاج المكون الإضافي «{name}» إلى {engine}، الذي يشغّل شيفرته."
+
+#~ msgid "Go to a line of a text"
+#~ msgstr "الانتقال إلى سطر في نص"
 
 #~ msgid "Make a theme of its colors"
 #~ msgstr "إنشاء سمة من ألوانه"

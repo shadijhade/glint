@@ -570,7 +570,7 @@ pub static BINDINGS: &[Binding] = &[
         "The menu of what's previewed (or the menu key)"
     ),
     bind!("ctrl-f", "Preview", FindInPreview, "Find in what's previewed"),
-    bind!("ctrl-g", "Preview", GoToLine, "Go to a line of a text"),
+    bind!("ctrl-g", "Preview", GoToLine, "Go to a line, a page or an offset"),
     // Compare two files
     bind!("alt-up", "Compare", ComparePreviousChange, "The previous change"),
     bind!("alt-down", "Compare", CompareNextChange, "The next change"),

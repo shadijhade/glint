@@ -2877,8 +2877,8 @@ msgid "Find in what's previewed"
 msgstr "Önizlenenlerde bulun"
 
 #: crates/glint-kit/src/actions.rs
-msgid "Go to a line of a text"
-msgstr "Metnin bir satırına gitme"
+msgid "Go to a line, a page or an offset"
+msgstr "Bir satıra, sayfaya veya uzaklığa gitme"
 
 #: crates/glint-kit/src/actions.rs
 msgid "The previous change"
@@ -21207,6 +21207,9 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid "Go to a line of a text"
+#~ msgstr "Metnin bir satırına gitme"
 
 #~ msgid "Make a theme of its colors"
 #~ msgstr "Renklerinden tema yap"

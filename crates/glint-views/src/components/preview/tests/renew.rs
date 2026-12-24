@@ -158,6 +158,30 @@ fn ctrl_g_asks_for_a_line_in_quick_look_and_gives_the_keyboard_back(cx: &mut Tes
     assert!(!env.dialog_open());
 }
 
+/// There is no line under a text there, but for as long as the box is open.
+#[gpui_kit::test]
+fn ctrl_g_shows_its_box_at_the_foot_of_the_sidebar_too(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.open_folder("saved", |_| Vec::new());
+    env.save("a.txt", &lines(900));
+    env.select("a.txt");
+    env.visual.update(|_, cx| super::super::move_pane(cx));
+    env.settle();
+    assert!(!env.has_id("text-status"));
+    let view = env.entry_view().expect("the file is previewed");
+    let editor = env
+        .text_in(&view)
+        .read_with(&env.visual, |text, _| text.editor().clone());
+    env.focus(&editor);
+    env.press("ctrl-g");
+    assert!(env.has("Go to line"));
+    env.type_in("120");
+    env.press("enter");
+    assert_eq!(env.selected_in(&view), "line 120");
+    assert!(!env.has("Go to line") && !env.has_id("text-status"));
+}
+
 /// A picture has no lines, and the key is left to whoever else has a use for it.
 #[gpui_kit::test]
 fn ctrl_g_does_nothing_where_there_are_no_lines(cx: &mut TestAppContext) {
