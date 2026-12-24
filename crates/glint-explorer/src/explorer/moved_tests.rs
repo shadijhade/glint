@@ -253,6 +253,34 @@ fn undo_takes_back_what_went_along_with_a_folder_that_became_one_with_another(cx
         assert_eq!(places(cx), [then, then], "known: {was_known}");
     }
 }
+
+/// Back selects what was selected, by the name it has now: in its folder, and where items of many folders are.
+#[gpui_kit::test]
+fn what_was_selected_before_is_followed_in_every_place(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.disk.folder("shell:Gallery", vec![file(A, "pic.jpg", 30, 30)]);
+    for (place, words) in [(A, None), ("C:\\", Some("pic")), ("shell:Gallery", None)] {
+        assert!(h.go(cx, place));
+        if let Some(words) = words {
+            h.task(cx, |e, cx| e.run_find(words, &Wider::default(), cx));
+        }
+        h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\pic.jpg")), cx));
+    }
+    assert!(h.go(cx, "C:\\b"));
+    h.run(cx, |e, cx| {
+        e.take_along(&Moves::from_iter([("C:\\a\\pic.jpg", "C:\\a\\new.jpg")]), cx);
+    });
+    let selected: Vec<_> = h.read(cx, |e| {
+        let back = &e.active_tab().unwrap().back;
+        let paths = back.iter().flat_map(|visit| visit.selection.iter());
+        paths.map(Path::to_path_buf).collect()
+    });
+    // In the drive the folder that it came from was selected, before the search.
+    let picture = Path::new("C:\\a\\new.jpg");
+    assert_eq!(selected, [picture, Path::new(A), picture, picture]);
+}
+
 #[gpui_kit::test]
 fn an_open_archive_is_watched_where_its_folder_is_now(cx: &mut TestAppContext) {
     let _guard = testing::lock();

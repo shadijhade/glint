@@ -2,7 +2,7 @@
 
 use super::{Location, StandIns};
 use crate::path_json;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 /// Items that were renamed or moved, all at once: two of them can have changed names. A path is found in any case, and by
@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 pub struct Moves {
     /// Where each item is, by the path it had, in lower case.
     now: HashMap<String, String>,
+    /// The folders they were in, in lower case.
+    parents: HashSet<String>,
 }
 
 impl Moves {
@@ -72,6 +74,13 @@ impl Moves {
         }
         self.path(&location.to_path_buf()).map(Location::from_path)
     }
+
+    /// Whether anything right in `folder` can have another path: one of the items was in it, or it went itself.
+    #[must_use]
+    pub fn touches(&self, folder: &Location) -> bool {
+        let path = folder.text().to_lowercase();
+        self.parents.contains(path.trim_end_matches('\\')) || self.location(folder).is_some()
+    }
 }
 
 /// Each item as the path it had and the one it has.
@@ -82,7 +91,10 @@ impl<A: AsRef<Path>, B: AsRef<Path>> FromIterator<(A, B)> for Moves {
             let (from, to) = (text(from.as_ref())?, text(to.as_ref())?);
             (from != to).then(|| (from.to_lowercase(), to))
         });
-        Self { now: now.collect() }
+        let now: HashMap<_, _> = now.collect();
+        let parent = |from: &String| Some(from.rsplit_once('\\')?.0.to_owned());
+        let parents = now.keys().filter_map(parent).collect();
+        Self { now, parents }
     }
 }
 
@@ -115,6 +127,26 @@ mod tests {
             moves.location(&Location::parse(r"C:\Work\Acme\a.zip\in")),
             Some(Location::parse(r"D:\Old\Acme\a.zip\in"))
         );
+    }
+
+    #[test]
+    fn only_the_folders_that_items_were_in_and_those_that_went_are_touched() {
+        let moves = Moves::from_iter([
+            (r"C:\Work\Acme\a.txt", r"C:\b.txt"),
+            (r"D:\Old", r"D:\New"),
+            (r"E:\x", r"E:\y"),
+        ]);
+        for (folder, touched) in [
+            (r"c:\work\ACME", true),
+            (r"C:\Work", false),
+            (r"C:\Work\Acme\in", false),
+            (r"C:\", false),
+            (r"D:\Old\in", true),
+            (r"E:\", true),
+            ("", false),
+        ] {
+            assert_eq!(moves.touches(&Location::parse(folder)), touched, "{folder}");
+        }
     }
 
     #[test]

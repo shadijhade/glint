@@ -107,8 +107,12 @@ impl Tab {
 
 impl Visit {
     fn follow(&mut self, moves: &Moves) {
-        // What was selected can be the item that moved, in a folder that didn't.
-        self.selection.follow(moves);
+        // What was selected can be the item that moved, in a folder that didn't. It can also be 100,000 items, so a folder
+        // that nothing went from isn't gone through. The results of a search, and what the Gallery shows, are of any folder.
+        let is_folder = self.search.is_none() && self.location.is_folder_path();
+        if !is_folder || moves.touches(&self.location) {
+            self.selection.follow(moves);
+        }
         let was = folder_key(&self.location);
         go_along(&mut self.location, moves);
         follow_scroll(&mut self.scroll, &was, &folder_key(&self.location));
