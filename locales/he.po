@@ -7766,8 +7766,11 @@ msgstr ""
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
 msgid ""
-"The files and folders you open, here or in any app, come here, newest first."
-msgstr "הקבצים והתיקיות שתפתח, כאן או בכל אפליקציה, יופיעו כאן, מהחדש לישן."
+"The files and folders you open, here or in any app, come here, newest first. "
+"What is on a network drive isn't listed."
+msgstr ""
+"הקבצים והתיקיות שתפתח, כאן או בכל אפליקציה, יופיעו כאן, מהחדש לישן. פריטים "
+"שנמצאים בכונן רשת אינם מופיעים."
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 msgid "Nothing in {place} matches “{filter}”."
@@ -22262,6 +22265,11 @@ msgstr "אפשר…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד שלו."
+
+#~ msgid ""
+#~ "The files and folders you open, here or in any app, come here, newest "
+#~ "first."
+#~ msgstr "הקבצים והתיקיות שתפתח, כאן או בכל אפליקציה, יופיעו כאן, מהחדש לישן."
 
 #~ msgid ""
 #~ "Leaves out build output and dependencies in code folders. Searches with "

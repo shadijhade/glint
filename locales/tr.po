@@ -7806,10 +7806,12 @@ msgstr ""
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
 msgid ""
-"The files and folders you open, here or in any app, come here, newest first."
+"The files and folders you open, here or in any app, come here, newest first. "
+"What is on a network drive isn't listed."
 msgstr ""
 "Burada veya herhangi bir uygulamada açtığınız dosyalar ve klasörler, en "
-"yenisi önce gelecek şekilde buraya gelir."
+"yenisi önce gelecek şekilde buraya gelir. Ağ sürücüsündeki öğeler "
+"listelenmez."
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 msgid "Nothing in {place} matches “{filter}”."
@@ -21630,6 +21632,13 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid ""
+#~ "The files and folders you open, here or in any app, come here, newest "
+#~ "first."
+#~ msgstr ""
+#~ "Burada veya herhangi bir uygulamada açtığınız dosyalar ve klasörler, en "
+#~ "yenisi önce gelecek şekilde buraya gelir."
 
 #~ msgid ""
 #~ "Leaves out build output and dependencies in code folders. Searches with "

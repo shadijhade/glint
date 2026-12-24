@@ -358,7 +358,9 @@ impl FileList {
                 "It's set not to, in Settings → Personalization → Start: Show recently opened items in Start, Jump Lists and File Explorer. Turned on, the files you open in any app come here."
             )
         } else {
-            t!("The files and folders you open, here or in any app, come here, newest first.")
+            t!(
+                "The files and folders you open, here or in any app, come here, newest first. What is on a network drive isn't listed."
+            )
         };
         centered(t, "file-list-recent-empty")
             .role(Role::Status)

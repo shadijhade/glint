@@ -202,9 +202,8 @@ mod imp {
     }
 }
 
-/// Whether a path's drive is one that answers now: a local drive that's there; a share is taken as
-/// reachable only while its computer answers File Explorer's own check (`fsx::on_other_computer`'s
-/// shares are left out, as asking one that's gone can take half a minute).
+/// Whether a path's drive is a local one that is there. What is on another computer is left out, as asking a share that is
+/// gone can take half a minute.
 fn reachable(path: &Path) -> bool {
     // Only its drive or its share is read as text.
     let path = into_text(path);

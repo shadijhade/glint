@@ -8046,9 +8046,11 @@ msgstr ""
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
 msgid ""
-"The files and folders you open, here or in any app, come here, newest first."
+"The files and folders you open, here or in any app, come here, newest first. "
+"What is on a network drive isn't listed."
 msgstr ""
-"تظهر هنا الملفات والمجلدات التي تفتحها، هنا أو في أي تطبيق، الأحدث أولًا."
+"تظهر هنا الملفات والمجلدات التي تفتحها، هنا أو في أي تطبيق، الأحدث أولًا. "
+"ولا تُدرج العناصر الموجودة على محرك أقراص على الشبكة."
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 msgid "Nothing in {place} matches “{filter}”."
@@ -24828,6 +24830,12 @@ msgstr "السماح…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "يحتاج المكون الإضافي «{name}» إلى {engine}، الذي يشغّل شيفرته."
+
+#~ msgid ""
+#~ "The files and folders you open, here or in any app, come here, newest "
+#~ "first."
+#~ msgstr ""
+#~ "تظهر هنا الملفات والمجلدات التي تفتحها، هنا أو في أي تطبيق، الأحدث أولًا."
 
 #~ msgid ""
 #~ "Leaves out build output and dependencies in code folders. Searches with "
