@@ -14,6 +14,7 @@ use crate::t;
 use glint_model::entries::FileEntry;
 use glint_model::keyboard::readings_of_keys;
 use glint_model::paths::extension_start;
+use glint_win::locale::decomposed;
 use std::time::{Duration, Instant};
 
 /// How long what was typed counts as one word.
@@ -127,8 +128,10 @@ impl TypeAhead {
         let next =
             |typed: &str| find(&|item| item.lower.starts_with(typed)).or_else(|| find(&|item| has_word(item, typed)));
         let word = typed.concat();
+        // A Mac writes a letter and its mark as two characters, which look the same.
+        let as_a_mac = || decomposed(&word).and_then(|word| next(&word));
         let look = || {
-            next(&word).or_else(|| {
+            next(&word).or_else(as_a_mac).or_else(|| {
                 let readings = readings_of_keys(typed, &(self.keyboards)());
                 readings.iter().find_map(|read| next(&read.to_lowercase()))
             })
@@ -296,6 +299,12 @@ mod tests {
     fn arabic_names_match_by_their_first_letters() {
         let rows = rows(&["تقرير.pdf", "Report.txt", "صورة.jpg"]);
         assert_eq!(fresh().press("ص", Instant::now(), None, &rows), Some(2));
+    }
+
+    #[test]
+    fn a_letter_with_a_mark_finds_a_name_that_a_mac_wrote() {
+        let rows = rows(&["alpha", "ultra", "U\u{0308}bersicht.pdf"]);
+        assert_eq!(fresh().press("ü", Instant::now(), None, &rows), Some(2));
     }
 
     #[test]

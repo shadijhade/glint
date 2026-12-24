@@ -408,6 +408,14 @@ pub fn without_marks(text: &str) -> String {
     normalized(text, NormalizationD).map_or_else(|_| text.to_owned(), |apart| apart.replace(is_mark, ""))
 }
 
+/// `text` with each marked letter as the letter and then its mark, which is how a Mac writes names: "é" as "e" and U+0301.
+/// None where that is the same text.
+#[must_use]
+pub fn decomposed(text: &str) -> Option<String> {
+    let apart = (!text.is_ascii()).then(|| normalized(text, NormalizationD))?;
+    apart.ok().filter(|apart| apart != text)
+}
+
 /// `text` in one of Unicode's normalization forms.
 ///
 /// # Errors
@@ -511,6 +519,9 @@ mod tests {
         // One that is a letter of its own stays, and so does what isn't written with letters.
         assert_eq!(without_marks("Größe 公司 \u{1F600}"), "Große 公司 \u{1F600}");
         assert_eq!(without_marks(""), "");
+        assert_eq!(decomposed("Übersicht").as_deref(), Some("U\u{0308}bersicht"));
+        assert_eq!(decomposed("U\u{0308}bersicht"), None);
+        assert_eq!(decomposed("report"), None);
     }
 
     /// A call that writes `text` and its closing zero into a buffer with room for them, says how long a buffer it

@@ -12,6 +12,7 @@ use crate::num::saturating_u64;
 use crate::paths::into_text;
 use chrono::{Local, NaiveDate, TimeDelta, TimeZone};
 use glint_query::{Day, Item, Kind, Prop, Query, Taken, TimeUnit, age_secs, clean_term, fold, parse};
+use glint_win::locale::decomposed;
 use regex::Regex;
 use std::cell::OnceCell;
 
@@ -194,9 +195,9 @@ fn midnight<Tz: TimeZone>(zone: &Tz, day: Day) -> Option<i64> {
 /// path, and a term with `*` or `?` is a glob.
 enum NameTerm {
     /// Part of the name.
-    Name(String),
+    Name(Part),
     /// Part of the path, with `\` between its parts.
-    Path(String),
+    Path(Part),
     /// A glob over the whole name.
     NameGlob(Regex),
     /// A glob over the path, which may start and end anywhere in it.
@@ -205,15 +206,36 @@ enum NameTerm {
     Unusable,
 }
 
+/// A text that is looked for in names.
+struct Part {
+    typed: String,
+    /// The same as a Mac writes it, in its archives and on its sticks, where that is another text. It looks the same.
+    apart: Option<String>,
+}
+
+impl Part {
+    fn new(typed: String) -> Part {
+        Part {
+            apart: decomposed(&typed),
+            typed,
+        }
+    }
+
+    fn is_in(&self, text: &str) -> bool {
+        text.contains(self.typed.as_str()) || self.apart.as_deref().is_some_and(|apart| text.contains(apart))
+    }
+}
+
 impl NameTerm {
     fn new(term: &str) -> NameTerm {
         let path = is_path_term(term);
         let text = fold(&clean_term(term));
         if !text.contains(['*', '?']) {
+            let part = Part::new(text);
             return if path {
-                NameTerm::Path(text)
+                NameTerm::Path(part)
             } else {
-                NameTerm::Name(text)
+                NameTerm::Name(part)
             };
         }
         let glob = if path {
@@ -231,8 +253,8 @@ impl NameTerm {
     fn matches(&self, e: &FileEntry, path: &OnceCell<String>) -> bool {
         let folded = || path.get_or_init(|| folded_path(e)).as_str();
         match self {
-            NameTerm::Name(part) => e.lower.contains(part.as_str()),
-            NameTerm::Path(part) => folded().contains(part.as_str()),
+            NameTerm::Name(part) => part.is_in(&e.lower),
+            NameTerm::Path(part) => part.is_in(folded()),
             NameTerm::NameGlob(re) => re.is_match(&e.lower),
             NameTerm::PathGlob(re) => re.is_match(folded()),
             NameTerm::Unusable => false,

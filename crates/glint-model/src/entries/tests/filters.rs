@@ -172,6 +172,16 @@ fn age_filters_use_the_given_time() {
     assert_eq!(find("dm:d"), "");
 }
 
+/// Bug: the names that a Mac writes have the mark of a letter as a character of its own, and a keyboard types the two as
+/// one: "ü" found none of them.
+#[test]
+fn a_letter_with_a_mark_finds_the_names_that_a_mac_wrote() {
+    let list = [entry("U\u{0308}bersicht.pdf"), entry("Über.txt"), entry("Uber.txt")];
+    let find = |q: &str| matches_in(&list, q);
+    assert_eq!(find("über"), "U\u{0308}bersicht.pdf,Über.txt");
+    assert_eq!(find("uber"), "Uber.txt");
+}
+
 #[test]
 fn globs_take_a_character_and_escape_the_rest() {
     let list = [
