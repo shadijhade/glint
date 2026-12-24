@@ -15,6 +15,7 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::{self, DragEnd, DragError, Offer};
 use glint_model::entries::{FileEntry, is_archived, is_recycled};
 use glint_model::grid::{Point as ContentPoint, marquee_lines};
+use glint_model::num::saturating_usize;
 use glint_model::paths::into_text;
 use std::cell::Cell;
 use std::collections::HashSet;
@@ -172,6 +173,16 @@ impl FileList {
     /// The list's scroll, in pixels from the top.
     pub(super) fn scroll_top(&self) -> f32 {
         -f32::from(self.scroll.0.borrow().base_handle.offset().y)
+    }
+
+    /// The first of `rows` that is in view, and how many fit in it.
+    pub(super) fn in_view(&self, rows: &Rows, window: &Window) -> (usize, usize) {
+        let line = f32::from(ROW_HEIGHT.to_pixels(window.rem_size()));
+        let top = saturating_usize(self.scroll_top() / line);
+        let page = saturating_usize(f32::from(self.area.get().size.height) / line).max(1);
+        // A group's title has no row, nor has a line that matched a search.
+        let first = (top..top + page).find_map(|at| layout_rows::row_of_line(rows, at));
+        (first.unwrap_or(0), page)
     }
 
     /// A window position in the list's content pixels: from its left edge, from its top with the scrolled part

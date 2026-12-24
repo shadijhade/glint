@@ -50,6 +50,7 @@ use crate::components::row_facts::{self, Media, RowFacts, Want};
 use crate::components::seen_listing::SeenListing;
 use crate::components::shown;
 use crate::components::type_ahead::TypeAhead;
+use crate::components::whereabouts::Thumb;
 use crate::components::{disk_usage, time_machine};
 use crate::explorer::{
     self, Comparison, Explorer, ExplorerEvent, FindError, FindRun, LoadState, NoAccess, NotSearched, Rows, Selection,
@@ -1420,9 +1421,13 @@ impl FileList {
         frame: &Frame,
         state: Option<AnyElement>,
         t: &Tokens,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let measure = self.width_probe(cx);
+        let thumb = Thumb::of(&self.scroll, window, cx);
+        let (first, page) = self.in_view(&frame.rows, window);
+        let whereabouts = thumb.label(&frame.rows, first, page, view.sort.key, cx);
         let (gone, along) = frame
             .settle
             .as_ref()
@@ -1454,7 +1459,8 @@ impl FileList {
                     .child(list)
                     .test_support(),
             )
-            .vertical_scrollbar(&self.scroll)
+            .vertical_scrollbar(&thumb)
+            .children(whereabouts)
             // The bar says the next folder is being read while this one stays on screen; with nothing to show
             // yet the state says it.
             .when(view.listing.loading && view.listing.shown, |this| {
@@ -1600,7 +1606,7 @@ impl FileList {
         let state = Self::state_view(&view, &t, cx);
         drop(heading);
 
-        let area = self.area(&view, &frame, state, &t, cx);
+        let area = self.area(&view, &frame, state, &t, window, cx);
 
         root.track_focus(&self.focus)
             // Files dragged over the list: the folder under them takes them (see `incoming.rs`).

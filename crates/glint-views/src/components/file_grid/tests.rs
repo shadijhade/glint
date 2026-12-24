@@ -18,6 +18,8 @@ use crate::{drops, testing};
 use glint_model::location::Location;
 use glint_model::paths::into_text;
 use glint_model::plugins::OfPlugin;
+use gpui_kit::base::ScrollbarMode;
+use gpui_kit::component::Theme;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{InputEvent as _, TestAppContext, VisualTestContext};
 use std::cell::{Cell, RefCell};
@@ -634,6 +636,36 @@ fn arrows_move_by_tile_and_by_row_and_home_end_go_to_the_ends(cx: &mut TestAppCo
     // Ctrl+A selects all (the SelectAll action).
     env.press("ctrl-a");
     assert_eq!(env.selected().len(), 24);
+}
+
+#[gpui_kit::test]
+fn while_the_thumb_is_held_a_label_says_what_the_tiles_have_come_to(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(600), plain());
+    env.visual
+        .update(|_, cx| Theme::set_scrollbar_mode(ScrollbarMode::Always, cx));
+    let body = testing::bounds_of(&mut env.visual, "file-grid-body");
+    let on_bar = |down: f32| point(body.right() - px(5.), body.top() + px(down));
+    env.visual
+        .update(|window, cx| window.pointer_down(on_bar(20.), MouseButton::Left, cx));
+    env.frame();
+    env.visual
+        .update(|window, cx| window.pointer_move(on_bar(200.), Some(MouseButton::Left), cx));
+    env.frame();
+    // The first tile of the row at the top.
+    let first = env.grid.read_with(&env.visual, |grid, cx| {
+        let at = grid.scroll_top() / grid.layout_now().row_height;
+        let rows = grid.explorer.read(cx).pane_tab(0).map(|tab| tab.rows.clone())?;
+        rows.get(saturating_usize(at) * grid.layout_now().cols).cloned()
+    });
+    let first = first.expect("a tile").name;
+    let number = first.trim_end_matches(".dat");
+    assert_ne!(number, "f000");
+    assert!(testing::has(&mut env.visual, number), "{number}");
+    env.visual
+        .update(|window, cx| window.pointer_up(on_bar(200.), MouseButton::Left, cx));
+    env.frame();
+    assert!(!testing::has_id(&mut env.visual, "whereabouts"));
 }
 
 #[gpui_kit::test]

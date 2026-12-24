@@ -53,3 +53,4 @@ pub mod time_machine;
 pub(crate) mod type_ahead;
 pub mod viz;
 pub mod wallpaper;
+pub mod whereabouts;

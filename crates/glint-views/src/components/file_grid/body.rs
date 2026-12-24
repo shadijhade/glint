@@ -3,8 +3,8 @@
 use super::{
     Context, DispatchPhase, FileGrid, FileGridEvent, HitboxBehavior, InteractiveElement, IntoElement, Measured,
     MouseButton, MouseMoveEvent, MouseUpEvent, NameClick, ParentElement, PathBuf, PinchEvent, Pixels, Point, Rc, Role,
-    ScrollEvent, ScrollableElement, SortScope, StatefulInteractiveElement, Styled, TestSupportExt, Window, autoscroll,
-    canvas, div, empty, px, settle, t, theme, tile, uniform_list,
+    ScrollEvent, ScrollableElement, SortKey, StatefulInteractiveElement, Styled, TestSupportExt, Thumb, Window,
+    autoscroll, canvas, div, empty, px, saturating_usize, settle, t, theme, tile, uniform_list,
 };
 use crate::components::file_list::gone;
 use crate::i18n;
@@ -14,12 +14,17 @@ impl FileGrid {
     pub(super) fn body(
         &self,
         frame: &Rc<tile::Frame>,
-        scope: SortScope,
         empty: Option<empty::Empty>,
         m: &Measured,
-        tokens: &theme::Tokens,
+        by: SortKey,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
+        let thumb = Thumb::of(&self.scroll, window, cx);
+        let lines = |pixels: f32| saturating_usize(pixels / m.layout.row_height).saturating_mul(m.cols);
+        let (first, page) = (lines(self.scroll_top()), lines(m.body_height).max(m.cols));
+        let whereabouts = thumb.label(&frame.rows, first, page, by, cx);
+        let scope = frame.place;
         let list = uniform_list("file-grid-rows", m.line_count, {
             let frame = frame.clone();
             move |range, window, cx| tile::rows_in(&frame, range, window, cx)
@@ -65,12 +70,13 @@ impl FileGrid {
                     )
                     .child(list),
             )
-            .vertical_scrollbar(&self.scroll)
+            .vertical_scrollbar(&thumb)
+            .children(whereabouts)
             .children(empty.map(|empty| {
                 let tab = self.explorer.read(cx).pane_tab_id(self.pane);
                 div().absolute().inset_0().child(empty::view(&empty, tab, cx))
             }))
-            .children(self.marquee_rect(tokens))
+            .children(self.marquee_rect(theme::tokens(cx)))
             .child(self.taps(m.width, m.body_height, cx))
             // The middle button's scrolling: its mark, and the window's pointer while it lasts.
             .children(

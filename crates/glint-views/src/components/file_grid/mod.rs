@@ -40,6 +40,7 @@ use crate::components::read_ahead::ReadAhead;
 use crate::components::row_facts::{self, RowFacts};
 use crate::components::shown::{Shown, shown_in};
 use crate::components::type_ahead::TypeAhead;
+use crate::components::whereabouts::Thumb;
 use crate::components::{disk_usage, time_machine};
 use crate::explorer::{self, Explorer, ExplorerEvent, LoadState, Rows, Selection, TabId};
 use crate::frames::Frames;
@@ -795,7 +796,7 @@ impl FileGrid {
                     )
                 });
         let frame = self.frame(pane, &measured, drop_over.as_ref(), window, cx);
-        let body = self.body(&frame, scope, empty, &measured, &tokens, cx);
+        let body = self.body(&frame, empty, &measured, sort.key, window, cx);
         let body = col()
             .relative()
             .flex_1()
