@@ -89,6 +89,10 @@ fn target_names_are_checked_as_windows_does() {
     assert_eq!(validate_target_name("a\u{1}b"), Some(Conflict::InvalidCharacters));
     assert_eq!(validate_target_name("con.txt"), Some(Conflict::ReservedName));
     assert_eq!(validate_target_name("LPT3"), Some(Conflict::ReservedName));
+    // Windows counts UTF-16 units, of which 😀 has two.
+    assert_eq!(validate_target_name(&"a".repeat(255)), None);
+    assert_eq!(validate_target_name(&"a".repeat(256)), Some(Conflict::TooLong));
+    assert_eq!(validate_target_name(&"😀".repeat(128)), Some(Conflict::TooLong));
     assert_eq!(validate_target_name("console.txt"), None);
     assert_eq!(validate_target_name("تقرير 1.pdf"), None);
     assert_eq!(Conflict::Empty.message(), "Name cannot be empty");
@@ -882,6 +886,32 @@ fn conflicts_are_flagged_on_their_rows_and_stop_the_rename(cx: &mut TestAppConte
     visual.run_until_parked();
     assert!(fake.batches().is_empty());
     assert!(is_open(&mut visual));
+}
+
+/// Bug: one item of an odd name that stays as it is, such as "aux.c", kept all the others from being renamed. And a name that
+/// got too long was said to be so by Windows only, once half of the others had been renamed and put back.
+#[gpui_kit::test]
+fn a_name_that_stays_is_no_conflict_and_one_that_gets_too_long_is(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::default();
+    let mut items = ["aux.c", "Vol. 1.", "old.txt"].map(|name| item("C:\\a", name));
+    // Of a file the dot at the end would go: a folder's name is taken whole.
+    items[1].dir = true;
+    let view = open_items(&mut visual, &fake, items.to_vec(), &[]);
+    let (find, replace) = view.read_with(&visual, |v, _| (v.find.clone(), v.replace.clone()));
+    let model = model_of(&mut visual, &view);
+    type_into(&mut visual, &find, "old");
+    type_into(&mut visual, &replace, &"new".repeat(90));
+    let row = format!("old.txt → {}.txt: Longer than 255 characters", "new".repeat(90));
+    assert_eq!(role_of(&mut visual, &row), Some(Role::ListItem));
+    assert!(disabled(&mut visual, "batch-rename-apply"));
+
+    visual.update(|window, cx| replace.update(cx, |box_, cx| box_.set_value("", window, cx)));
+    type_into(&mut visual, &replace, "new");
+    assert_eq!(new_names(&mut visual, &model), ["aux.c", "Vol. 1.", "new.txt"]);
+    assert_eq!(model.read_with(&visual, |m, _| m.simulation().conflict_count), 0);
+    assert!(!disabled(&mut visual, "batch-rename-apply"));
 }
 
 #[gpui_kit::test]

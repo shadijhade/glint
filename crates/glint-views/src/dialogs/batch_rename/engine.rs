@@ -6,7 +6,7 @@ use crate::t;
 use glint_core::batch_rename::RenamePair;
 use glint_model::calendar::civil_from_days;
 use glint_model::entries::FileEntry;
-use glint_model::paths::{base_name, extension_start, into_text, join_path, parent_path};
+use glint_model::paths::{MAX_NAME_UNITS, base_name, extension_start, into_text, join_path, parent_path};
 use glint_model::store::{MatchOptions, SearchOptions};
 use glint_model::text::{escape_regex, is_space, replace_text, trim};
 use std::collections::{HashMap, HashSet};
@@ -216,6 +216,8 @@ pub(super) fn token_help(token: &str) -> SharedString {
 pub enum Conflict {
     /// `Name cannot be empty`
     Empty,
+    /// Longer than Windows lets a name be.
+    TooLong,
     /// `Cannot end with space or period`
     EndsWithSpaceOrPeriod,
     /// `Contains invalid Windows characters`
@@ -233,6 +235,7 @@ impl Conflict {
     pub fn message(self) -> SharedString {
         match self {
             Conflict::Empty => t!("Name cannot be empty"),
+            Conflict::TooLong => t!("Longer than 255 characters"),
             Conflict::EndsWithSpaceOrPeriod => t!("Cannot end with space or period"),
             Conflict::InvalidCharacters => t!("Contains invalid Windows characters"),
             Conflict::ReservedName => t!("Reserved Windows device name"),
@@ -497,6 +500,9 @@ pub(super) fn validate_target_name(name: &str) -> Option<Conflict> {
     if name.is_empty() || name == "." || name == ".." {
         return Some(Conflict::Empty);
     }
+    if name.encode_utf16().count() > MAX_NAME_UNITS {
+        return Some(Conflict::TooLong);
+    }
     if name.ends_with(' ') || name.ends_with('.') {
         return Some(Conflict::EndsWithSpaceOrPeriod);
     }
@@ -629,7 +635,9 @@ pub(super) fn simulation_of(items: &[Item], names: Vec<String>, existing: &HashS
         .zip(places)
         .map(|((item, new_name), to)| {
             let changed = new_name != item.name;
-            let conflict = validate_target_name(&new_name).or_else(|| {
+            // A name that stays is nobody's mistake here, however odd: "aux.c", or a folder's that ends in a dot.
+            let wrong = if changed { validate_target_name(&new_name) } else { None };
+            let conflict = wrong.or_else(|| {
                 if counts.get(&to.to_lowercase()).copied().unwrap_or(0) > 1 {
                     Some(Conflict::Duplicate)
                 } else if changed && existing.contains(&new_name.to_lowercase()) {

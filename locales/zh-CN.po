@@ -16261,6 +16261,10 @@ msgid "Name cannot be empty"
 msgstr "名称不能为空"
 
 #: crates/glint-views/src/dialogs/batch_rename/engine.rs
+msgid "Longer than 255 characters"
+msgstr "超过 255 个字符"
+
+#: crates/glint-views/src/dialogs/batch_rename/engine.rs
 msgid "Cannot end with space or period"
 msgstr "不能以空格或句点结尾"
 

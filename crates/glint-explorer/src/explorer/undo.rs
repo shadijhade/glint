@@ -50,7 +50,7 @@ impl UndoRunner for CoreRunner {
                 to: pair.to,
             })
             .collect();
-        let call = host::async_runtime::spawn(glint_core::batch_rename::batch_rename(pairs));
+        let call = host::async_runtime::spawn(glint_core::batch_rename::put_names_back(pairs));
         Box::pin(async move {
             call.await??;
             Ok(())

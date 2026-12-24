@@ -201,14 +201,42 @@ fn held_open(error: &io::Error) -> bool {
 ///
 /// Any error from [`execute_batch_rename`], or from the task that runs it.
 pub async fn batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, Error> {
+    rename_off_the_window(ops, Names::New).await
+}
+
+/// Gives the files of `ops` names that they had before, on a thread of the engine's. Among them may be one that nobody could
+/// type today, such as "Vol. 1." or "aux.c".
+///
+/// # Errors
+///
+/// Those of [`batch_rename`], except for a name that Windows wouldn't take.
+pub async fn put_names_back(ops: Vec<RenamePair>) -> Result<BatchRenameResult, Error> {
+    rename_off_the_window(ops, Names::Had).await
+}
+
+/// Renames on a thread of the engine's, so the window goes on.
+///
+/// # Errors
+///
+/// Those of [`batch_rename`].
+async fn rename_off_the_window(ops: Vec<RenamePair>, names: Names) -> Result<BatchRenameResult, Error> {
     spawn_blocking(move || {
         // A preview handler may hold one of them open.
         let leaving: Vec<String> = ops.iter().map(|op| op.from.clone()).collect();
         let _freed = crate::host::previews::release(&leaving);
         let _unwatched = crate::watch::let_go_below(&leaving);
-        execute_batch_rename(ops)
+        rename_all(ops, names)
     })
     .await?
+}
+
+/// Where the names of a batch are from.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Names {
+    /// Somebody's rules or fingers: each is checked.
+    New,
+    /// The disk, where the items had them before.
+    Had,
 }
 
 fn is_reserved_dos_name(stem: &str) -> bool {
@@ -294,6 +322,15 @@ fn put_back(staged: &[(PathBuf, PathBuf, PathBuf)], completed: usize) -> Left {
 /// When a source is missing, ambiguous or named twice, a destination isn't a valid name or is in another folder, a
 /// name is taken, or Windows refuses a rename.
 pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, Error> {
+    rename_all(ops, Names::New)
+}
+
+/// [`execute_batch_rename`], with `names` saying whether the new ones are to be checked.
+///
+/// # Errors
+///
+/// Its own.
+fn rename_all(ops: Vec<RenamePair>, names: Names) -> Result<BatchRenameResult, Error> {
     let started = Instant::now();
     // Only a pair that is the same byte for byte is left out: a change of case is still a rename.
     let active: Vec<RenamePair> = ops.into_iter().filter(|p| p.from != p.to).collect();
@@ -305,7 +342,7 @@ pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, E
         });
     }
     let active = resolve(active)?;
-    check(&active)?;
+    check(&active, names)?;
     let staged = stage(&active)?;
     let renamed = rename_staged(&staged)?;
     // Undo is the window's, and takes the pairs as text: undoing a path that isn't text would write a name with
@@ -374,7 +411,7 @@ fn resolve(pairs: Vec<RenamePair>) -> Result<Vec<(PathBuf, PathBuf)>, Error> {
 ///
 /// When a source is missing or named twice, a destination isn't a valid name or is in another folder, or a name is
 /// taken by an item the batch doesn't move away.
-fn check(active: &[(PathBuf, PathBuf)]) -> Result<(), Error> {
+fn check(active: &[(PathBuf, PathBuf)], names: Names) -> Result<(), Error> {
     let mut source_keys = HashSet::with_capacity(active.len());
     let mut target_keys = HashSet::with_capacity(active.len());
 
@@ -386,7 +423,9 @@ fn check(active: &[(PathBuf, PathBuf)]) -> Result<(), Error> {
             .file_name()
             .and_then(|n| n.to_str())
             .ok_or_else(|| Error::BadDestination(into_text(to_path.as_os_str())))?;
-        validate_filename(to_name)?;
+        if names == Names::New {
+            validate_filename(to_name)?;
+        }
         // A rename, not a move: every item stays in its folder.
         let folder = |p: &Path| p.parent().map(|parent| into_text(parent).to_lowercase());
         if folder(from_path).is_none() || folder(from_path) != folder(to_path) {
@@ -745,6 +784,34 @@ mod tests {
         assert_eq!(fs::read_to_string(&f2).unwrap(), "two");
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Bug: after "Vol. 1." had been tidied with others, Ctrl+Z said that a name can't end in a period, and gave none of them
+    /// its old name back.
+    #[test]
+    fn undo_gives_back_a_name_that_nobody_could_type() {
+        let scratch = crate::testing::Scratch::new("batch-rename-odd-names");
+        let at = |name: &str| into_text(scratch.path().join(name));
+        for name in ["Vol. 1.", "b.txt"] {
+            fs::write(exact_path(&scratch.path().join(name)), name).unwrap();
+        }
+        let names = || {
+            let listed = fsx::read_dir(scratch.path()).unwrap();
+            let mut names: Vec<String> = listed.into_iter().map(|entry| into_text(entry.name)).collect();
+            names.sort();
+            names
+        };
+        let pair = |from: &str, to: &str| RenamePair {
+            from: at(from),
+            to: at(to),
+        };
+        let done = execute_batch_rename(vec![pair("Vol. 1.", "Vol 1"), pair("b.txt", "c.txt")]).unwrap();
+        assert_eq!(names(), ["Vol 1", "c.txt"]);
+        // Nobody's rules may give such a name, but the item had it.
+        let refused = execute_batch_rename(done.undo_ops.clone());
+        assert!(matches!(refused, Err(Error::BadEnd(name)) if name == "Vol. 1."));
+        assert_eq!(rename_all(done.undo_ops, Names::Had).unwrap().renamed, 2);
+        assert_eq!(names(), ["Vol. 1.", "b.txt"]);
     }
 
     #[test]

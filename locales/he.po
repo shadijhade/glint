@@ -17019,6 +17019,10 @@ msgid "Name cannot be empty"
 msgstr "השם אינו יכול להיות ריק"
 
 #: crates/glint-views/src/dialogs/batch_rename/engine.rs
+msgid "Longer than 255 characters"
+msgstr "ארוך מ-255 תווים"
+
+#: crates/glint-views/src/dialogs/batch_rename/engine.rs
 msgid "Cannot end with space or period"
 msgstr "אינו יכול להסתיים ברווח או בנקודה"
 

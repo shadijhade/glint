@@ -16888,6 +16888,10 @@ msgid "Name cannot be empty"
 msgstr "O nome não pode ficar em branco"
 
 #: crates/glint-views/src/dialogs/batch_rename/engine.rs
+msgid "Longer than 255 characters"
+msgstr "Mais de 255 caracteres"
+
+#: crates/glint-views/src/dialogs/batch_rename/engine.rs
 msgid "Cannot end with space or period"
 msgstr "O nome não pode terminar com espaço ou ponto"
 
