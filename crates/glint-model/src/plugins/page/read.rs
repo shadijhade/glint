@@ -177,9 +177,18 @@ enum WrittenColumn {
     Whole {
         #[serde(default)]
         title: String,
-        #[serde(default)]
-        kind: Kind,
+        kind: Option<Kind>,
     },
+}
+
+impl WrittenColumn {
+    /// Its title, and its kind where it says one.
+    fn parts(self) -> (String, Option<Kind>) {
+        match self {
+            Self::Title(title) => (title, None),
+            Self::Whole { title, kind } => (title, kind),
+        }
+    }
 }
 
 /// Tiles as they are written.
@@ -470,7 +479,15 @@ fn table(written: WrittenTable, at: &At) -> Result<Table, Wrong> {
     if !firsts.is_sorted_by(|a, b| a < b) || firsts.last().is_some_and(|last| *last >= count) {
         return Err(at.key("groups").wrong("each has a row of its own, one after another"));
     }
-    let mut columns: Vec<Column> = written.columns.into_iter().map(Column::from).collect();
+    let (titles, mut kinds): (Vec<_>, Vec<_>) = written.columns.into_iter().map(WrittenColumn::parts).unzip();
+    let mut columns: Vec<Column> = titles
+        .into_iter()
+        .zip(&kinds)
+        .map(|(title, kind)| Column {
+            title,
+            kind: kind.unwrap_or_default(),
+        })
+        .collect();
     // What a row has past the last column isn't left out.
     let longest = written.rows.iter().map(Vec::len).max().unwrap_or_default();
     let width = columns.len().max(longest);
@@ -478,8 +495,14 @@ fn table(written: WrittenTable, at: &At) -> Result<Table, Wrong> {
         return Err(at.wrong(format_args!("{width} columns: there can be {MOST_COLUMNS}")));
     }
     columns.resize(width, Column::default());
+    kinds.resize(width, None);
+    let rows: Vec<Vec<Value>> = written.rows.iter().map(|row| values(row, &columns)).collect();
+    // Numbers are a column of numbers without its having to be said.
+    for (at, column) in columns.iter_mut().enumerate().filter(|(at, _)| kinds[*at].is_none()) {
+        column.kind = Kind::of(rows.iter().filter_map(|row| row.get(at)));
+    }
     Ok(Table {
-        rows: written.rows.iter().map(|row| values(row, &columns)).collect(),
+        rows,
         columns,
         groups: written.groups,
         total: written.total,
@@ -500,16 +523,6 @@ impl Does {
             picked.truncate(most);
         }
         self
-    }
-}
-
-impl From<WrittenColumn> for Column {
-    fn from(written: WrittenColumn) -> Self {
-        let (title, kind) = match written {
-            WrittenColumn::Title(title) => (title, Kind::default()),
-            WrittenColumn::Whole { title, kind } => (title, kind),
-        };
-        Self { title, kind }
     }
 }
 

@@ -34,6 +34,18 @@ pub enum Kind {
 }
 
 impl Kind {
+    /// What all of `values` are, but for those that are nothing. It is text where they are of several kinds.
+    #[must_use]
+    pub fn of<'a>(values: impl Iterator<Item = &'a Value>) -> Self {
+        let mut kinds = values.filter(|value| !value.is_nothing()).map(Value::kind);
+        let first = kinds.next().unwrap_or_default();
+        if kinds.all(|kind| kind == first) {
+            first
+        } else {
+            Self::Text
+        }
+    }
+
     /// Whether they are numbers of something, which stand at the end of their column.
     #[must_use]
     pub fn is_number(self) -> bool {
@@ -230,6 +242,18 @@ impl Value {
         }
     }
 
+    /// What it is by itself.
+    fn kind(&self) -> Kind {
+        match self {
+            Self::Nothing | Self::Text(_) | Self::Chip(..) | Self::File { .. } => Kind::Text,
+            Self::Number(_) => Kind::Number,
+            Self::Size(_) => Kind::Size,
+            Self::Date(_) => Kind::Date,
+            Self::Duration(_) => Kind::Duration,
+            Self::YesNo(_) => Kind::YesNo,
+        }
+    }
+
     /// Whether there is none.
     #[must_use]
     pub fn is_nothing(&self) -> bool {
@@ -293,6 +317,29 @@ mod tests {
             read(json!("2025-12-23T10:00:00Z"), Kind::Text),
             Value::Text("2025-12-23T10:00:00Z".into())
         );
+    }
+
+    #[test]
+    fn a_kind_is_what_all_values_have() {
+        let kind = |values: &[Json]| {
+            let values: Vec<_> = values.iter().map(|value| Value::read(value, Kind::Text)).collect();
+            Kind::of(values.iter())
+        };
+        assert_eq!(kind(&[json!(1), json!(null), json!(2.5)]), Kind::Number);
+        assert_eq!(kind(&[json!({"size": 1}), json!({"size": 2})]), Kind::Size);
+        assert_eq!(kind(&[json!(null), json!({"date": 5})]), Kind::Date);
+        assert_eq!(kind(&[json!({"duration": 5})]), Kind::Duration);
+        assert_eq!(kind(&[json!(true), json!(false)]), Kind::YesNo);
+        for several in [
+            &[json!(1), json!("n/a")][..],
+            &[json!("a"), json!(1)],
+            &[json!(1), json!({"size": 1})],
+            &[json!({"chip": "new"}), json!({"file": "a"})],
+            &[json!(null)],
+            &[],
+        ] {
+            assert_eq!(kind(several), Kind::Text, "{several:?}");
+        }
     }
 
     #[test]

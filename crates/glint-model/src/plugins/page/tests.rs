@@ -443,6 +443,22 @@ fn a_table_is_sorted_by_what_its_values_are() {
     assert_eq!(table.sorted(1, true), [2, 0, 3, 1]);
 }
 
+/// Most plugins say no more of a column than its title.
+#[test]
+fn a_column_is_of_the_kind_that_its_values_are() {
+    let table = block(json!({"table": {
+        "columns": ["Name", "Words", {"title": "Size"}, {"title": "Year", "kind": "text"}],
+        "rows": [["b", 230, {"size": 5}, 2026, true], ["a", null, {"size": 7}, 2025, false]]
+    }}));
+    let What::Table(table) = table else { panic!("{table:?}") };
+    let kinds: Vec<_> = table.columns.iter().map(|column| column.kind).collect();
+    assert_eq!(
+        kinds,
+        [Kind::Text, Kind::Number, Kind::Size, Kind::Text, Kind::YesNo],
+        "the plugin says what the years are, and the last column has no title"
+    );
+}
+
 #[test]
 fn rows_that_belong_together_stay_together() {
     let table = |groups: Json| {
