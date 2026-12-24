@@ -4,7 +4,7 @@
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::{self, State, Window};
 use crate::proc::Slot;
-use crate::{AppState, doctext, fsx, proc, said, spawn_named};
+use crate::{AppState, doctext, fsx, proc, said, spawn_named, textenc};
 use glint_model::cut::Cut;
 use glint_model::english;
 use glint_model::num::nearest_f64;
@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 pub struct TextMatch {
     /// The file; empty when ripgrep gave its name as bytes.
     pub path: String,
-    /// The line's text with its line end, or None when ripgrep gave it as bytes.
+    /// The line's text with its line end, or None when it can't be read as text.
     pub text: Option<String>,
     /// The line's number, from 1.
     pub line_number: Option<u64>,
@@ -273,10 +273,11 @@ struct RgData {
     elapsed_total: Option<RgElapsed>,
 }
 
-/// Text ripgrep gives as `{"text": …}`, or as `{"bytes": …}` when it isn't UTF-8 (then None).
+/// Text ripgrep gives as `{"text": …}`, or as `{"bytes": …}` in base64 when it isn't UTF-8.
 #[derive(serde::Deserialize)]
 struct RgText {
     text: Option<String>,
+    bytes: Option<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -305,16 +306,27 @@ fn rg_said(line: &str) -> Option<TextSaid> {
     match parsed.kind.as_str() {
         "match" => {
             let data = parsed.data;
+            // Offsets that don't fit are dropped, not guessed.
+            let hits: Vec<_> = data
+                .submatches
+                .iter()
+                .filter_map(|h| Some((usize::try_from(h.start).ok()?, usize::try_from(h.end).ok()?)))
+                .collect();
+            let (text, hits) = match data.lines {
+                Some(RgText {
+                    text: None,
+                    bytes: Some(bytes),
+                }) => match older_line(&bytes, &hits) {
+                    Some((text, hits)) => (Some(text), hits),
+                    None => (None, hits),
+                },
+                lines => (lines.and_then(|l| l.text), hits),
+            };
             let mut found = TextMatch {
                 path: data.path.and_then(|p| p.text).unwrap_or_default(),
-                text: data.lines.and_then(|l| l.text),
+                text,
                 line_number: data.line_number,
-                // Offsets that don't fit are dropped, not guessed.
-                hits: data
-                    .submatches
-                    .iter()
-                    .filter_map(|h| Some((usize::try_from(h.start).ok()?, usize::try_from(h.end).ok()?)))
-                    .collect(),
+                hits,
                 label: None,
             };
             cut_long(&mut found);
@@ -328,6 +340,20 @@ fn rg_said(line: &str) -> Option<TextSaid> {
         }),
         _ => None,
     }
+}
+
+/// A line of a file in an older encoding, from its `bytes` in base64: its text, and where its `hits`, which ripgrep counts
+/// in those bytes, are in that. None when it isn't text.
+fn older_line(bytes: &str, hits: &[(usize, usize)]) -> Option<(String, Vec<(usize, usize)>)> {
+    let bytes = textenc::from_base64(bytes.as_bytes())?;
+    let line = textenc::decode(&bytes, false);
+    if line.binary {
+        return None;
+    }
+    let ends = hits.iter().flat_map(|&hit| <[usize; 2]>::from(hit));
+    let ends = textenc::places_in_text(&bytes, line.encoding, ends)?;
+    let hits = ends.as_chunks::<2>().0.iter().map(|&hit| hit.into());
+    Some((line.text, hits.collect()))
 }
 
 /// ripgrep 15 writes the summary's fields in another order than the rest (`{"data":…,"type":"summary"}`).
@@ -726,11 +752,28 @@ mod tests {
                 elapsed_ms: Some(2000.)
             })
         );
-        // A line given as bytes has no text, and still counts.
+        // A line that isn't text has none, and still counts.
         let bytes = one_match(rg_said(
-            r#"{"type":"match","data":{"path":{"text":"C:\\b.bin"},"lines":{"bytes":"/w=="},"line_number":3,"submatches":[]}}"#,
+            r#"{"type":"match","data":{"path":{"text":"C:\\b.bin"},"lines":{"bytes":"/wA="},"line_number":3,"submatches":[]}}"#,
         ));
         assert_eq!((bytes.text, bytes.line_number), (None, Some(3)));
+    }
+
+    /// Such a line was listed as its number alone.
+    #[test]
+    fn a_line_in_an_older_encoding_is_read_and_its_hits_are_where_they_were() {
+        // "Größe und Maß der Straße, TODO: prüfen, TODO" in Windows-1252, whose letters are a byte each.
+        let bytes = "R3L232UgdW5kIE1h3yBkZXIgU3RyYd9lLCBUT0RPOiBwcvxmZW4sIFRPRE8=";
+        let line = format!(
+            r#"{{"type":"match","data":{{"path":{{"text":"C:\\a.c"}},"lines":{{"bytes":"{bytes}"}},"line_number":7,"submatches":[{{"start":26,"end":30}},{{"start":40,"end":44}}]}}}}"#
+        );
+        let found = one_match(rg_said(&line));
+        let text = found.text.as_deref().unwrap();
+        assert!(text.starts_with("Gr") && text.ends_with("fen, TODO"), "{text}");
+        assert!(!text.contains(char::REPLACEMENT_CHARACTER), "{text}");
+        let hits = found.hits.iter().map(|&(start, end)| text.cut(start..end));
+        assert_eq!(hits.collect::<Vec<_>>(), ["TODO", "TODO"]);
+        assert_eq!(found.line_number, Some(7));
     }
 
     #[test]

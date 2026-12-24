@@ -1,6 +1,7 @@
 //! What an EPS file says and has in it besides its program: how large the drawing is, and the small pictures of it that
 //! the program which saved it may have put in.
 
+use crate::textenc;
 use memchr::memmem;
 use std::io::{self, Read, Seek, SeekFrom};
 
@@ -119,41 +120,8 @@ pub(crate) fn jpeg(file: &mut (impl Read + Seek)) -> io::Result<Option<Vec<u8>>>
     let picture = memmem::find(&metadata, OPENS).and_then(|at| metadata.get(at + OPENS.len()..));
     Ok(picture.and_then(|picture| {
         let end = memchr::memchr(b'<', picture)?;
-        from_base64(picture.get(..end)?)
+        textenc::from_base64(picture.get(..end)?)
     }))
-}
-
-/// What is written in base64 in `text`, which is from XML: its lines end in a line break, or in one written as `&#xA;`.
-/// None when anything else is in it.
-fn from_base64(text: &[u8]) -> Option<Vec<u8>> {
-    let mut bytes = Vec::with_capacity(text.len() / 4 * 3);
-    // What was read and isn't a whole byte yet, and how many bits of it there are.
-    let (mut read, mut bits) = (0_u32, 0_u32);
-    let mut text = text.iter().copied();
-    while let Some(letter) = text.next() {
-        let value = match letter {
-            b'A'..=b'Z' => letter - b'A',
-            b'a'..=b'z' => letter - b'a' + 26,
-            b'0'..=b'9' => letter - b'0' + 52,
-            b'+' => 62,
-            b'/' => 63,
-            b'=' => break,
-            b'&' => {
-                text.by_ref().find(|letter| *letter == b';')?;
-                continue;
-            }
-            _ if letter.is_ascii_whitespace() => continue,
-            _ => return None,
-        };
-        read = (read << 6) | u32::from(value);
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            let [.., byte] = (read >> bits).to_be_bytes();
-            bytes.push(byte);
-        }
-    }
-    Some(bytes)
 }
 
 /// The boxes that a drawing says it fits in, each as where its left, its bottom, its right and its top are.

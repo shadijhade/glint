@@ -7,7 +7,7 @@ use crate::actions::{self, Job, Output, Progress, Report};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
 use crate::{fsx, said};
-use encoding_rs::{CoderResult, Encoding};
+use encoding_rs::{CoderResult, Decoder, Encoding};
 use glint_model::english;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -118,13 +118,32 @@ pub fn decode_as(bytes: &[u8], label: &str, truncated: bool) -> Option<String> {
 fn text_in(encoding: &'static Encoding, bytes: &[u8], truncated: bool) -> String {
     let mut decoder = encoding.new_decoder_without_bom_handling();
     let mut text = String::with_capacity(bytes.len());
+    // A character that isn't all there is only written, as one that couldn't be read, at the text's own end.
+    read_on(&mut decoder, bytes, !truncated, &mut text);
+    text
+}
+
+/// Where `places` are in the text that `bytes` are in the encoding `label` ([`decode`]). They are counted in the bytes
+/// and in order, and one within a character is where that begins. None when one is past the end.
+pub(crate) fn places_in_text(bytes: &[u8], label: &str, places: impl Iterator<Item = usize>) -> Option<Vec<usize>> {
+    let mut decoder = Encoding::for_label(label.as_bytes())?.new_decoder_with_bom_removal();
+    let (mut text, mut from) = (String::new(), 0);
+    let in_text = places.map(|place| {
+        read_on(&mut decoder, bytes.get(from..place)?, false, &mut text);
+        from = place;
+        Some(text.len())
+    });
+    in_text.collect()
+}
+
+/// Adds to `text` what `decoder` reads `bytes` as, which are the text's `last` ones or not.
+fn read_on(decoder: &mut Decoder, bytes: &[u8], last: bool, text: &mut String) {
     let mut rest = bytes;
     loop {
-        // A character that isn't all there is only written, as one that couldn't be read, at the text's own end.
-        let (result, read, _) = decoder.decode_to_string(rest, &mut text, !truncated);
+        let (result, read, _) = decoder.decode_to_string(rest, text, last);
         rest = &rest[read..];
         match result {
-            CoderResult::InputEmpty => return text,
+            CoderResult::InputEmpty => return,
             // The worst case is None past what memory can hold.
             CoderResult::OutputFull => text.reserve(decoder.max_utf8_buffer_length(rest.len()).unwrap_or(usize::MAX)),
         }
@@ -204,6 +223,39 @@ fn region_hint() -> Option<&'static [u8]> {
         1258 => b"vn",
         _ => return None,
     })
+}
+
+/// What is written in base64 in `text`. In XML its lines end in a line break, or in one written as `&#xA;`. None when
+/// anything else is in it.
+pub(crate) fn from_base64(text: &[u8]) -> Option<Vec<u8>> {
+    let mut bytes = Vec::with_capacity(text.len() / 4 * 3);
+    // What was read and isn't a whole byte yet, and how many bits of it there are.
+    let (mut read, mut bits) = (0_u32, 0_u32);
+    let mut text = text.iter().copied();
+    while let Some(letter) = text.next() {
+        let value = match letter {
+            b'A'..=b'Z' => letter - b'A',
+            b'a'..=b'z' => letter - b'a' + 26,
+            b'0'..=b'9' => letter - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            b'=' => break,
+            b'&' => {
+                text.by_ref().find(|letter| *letter == b';')?;
+                continue;
+            }
+            _ if letter.is_ascii_whitespace() => continue,
+            _ => return None,
+        };
+        read = (read << 6) | u32::from(value);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            let [.., byte] = (read >> bits).to_be_bytes();
+            bytes.push(byte);
+        }
+    }
+    Some(bytes)
 }
 
 /// Why a conversion to UTF-8 couldn't start.
@@ -350,6 +402,15 @@ mod tests {
         assert!(decode(&[0x4D, 0x5A, 0x90, 0, 3, 0, 0, 0, 4, 0, 0, 0, 0xFF, 0xFF, 0, 0], false).binary);
         assert_eq!(decode_as(&bytes, "windows-1256", false).unwrap(), arabic);
         assert!(decode_as(&bytes, "no-such-encoding", false).is_none());
+    }
+
+    #[test]
+    fn places_in_the_bytes_are_found_in_the_text() {
+        // Two bytes for each of the two Chinese characters, which are three in UTF-8.
+        let (bytes, _, _) = encoding_rs::GBK.encode("中a文b");
+        let places = |places: &[usize]| places_in_text(&bytes, "GBK", places.iter().copied());
+        assert_eq!(places(&[0, 1, 2, 3, 3, 4, 5, 6]), Some(vec![0, 0, 3, 4, 4, 4, 7, 8]));
+        assert_eq!(places(&[2, 7]), None, "past the end");
     }
 
     /// Characters of one to four bytes in UTF-8, the last one a pair of surrogates in UTF-16.
