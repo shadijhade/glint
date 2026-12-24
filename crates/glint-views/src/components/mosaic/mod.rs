@@ -55,7 +55,7 @@ const LIGHT_INSET: f32 = 8.;
 const THERE: f32 = 0.5;
 /// The number that what is held over the panes has meanwhile, which no pane has.
 const VISITOR: usize = usize::MAX;
-/// The spring the panes move on: the one the window's depth moves by.
+/// The spring the panes move on.
 const SPRING: SpringConfig = theme::motion::DEPTH_SPRING;
 
 /// What a person did to a mosaic, for whoever draws it to act on.

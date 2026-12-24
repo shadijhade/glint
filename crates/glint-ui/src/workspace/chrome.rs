@@ -303,18 +303,9 @@ impl Render for Workspace {
         root.child(self.bar(window, cx))
             // Under tabs in the bar, the address and what else is over all of the window.
             .children(self.rows_under_title(cx))
-            // The window's content stands back while a dialog, the palette or Quick Look is over it.
             .child({
-                let behind = window.has_active_dialog(cx);
                 let body = self.body(window, cx).into_any_element();
-                let body = self.with_docked(body, window, cx);
-                div().flex_1().min_h_0().child(body).with_spring(
-                    "workspace-depth",
-                    SpringAnimation::new(theme::motion::DEPTH_SPRING)
-                        .to(if behind { theme::motion::RECEDE } else { 1. })
-                        .with_epsilon(0.0005),
-                    |body, scale: f32| body.paint_scale(scale),
-                )
+                div().flex_1().min_h_0().child(self.with_docked(body, window, cx))
             })
             // The room of the bar that a theme is tried on with.
             .child(div().flex_none().h(self.trial_high(cx)))

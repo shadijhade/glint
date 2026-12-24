@@ -60,16 +60,13 @@ pub const MORPH: Duration = Duration::from_millis(340);
 pub const LIFT: f32 = 1.04;
 /// And while it is pressed: it gives under the finger.
 pub const PRESS: f32 = 0.97;
-/// How much smaller the window's content is drawn while a dialog, the palette or Quick Look is over it: it
-/// stands back, and what is in front is plainly in front.
-pub const RECEDE: f32 = 0.988;
 /// How much smaller something that pops in (a menu, a dialog) starts.
 pub const POP: f32 = 0.97;
 /// How much of something that arrives is there in its first frame: enough to read, so no frame is spent on
 /// nothing.
 pub const DIM: f32 = 0.35;
 
-/// The spring the window's content stands back and comes forward on: quick, and it doesn't swing.
+/// The spring that what comes toward the eye, and goes back, moves on: quick, and it doesn't swing.
 pub const DEPTH_SPRING: gpui_kit::SpringConfig = gpui_kit::SpringConfig::new(420., 38., 1.);
 
 /// The curve things arrive on: fast out of the gate, a long soft landing (`cubic-bezier(0.16, 1, 0.3, 1)`). Where the
