@@ -165,7 +165,7 @@ impl Handover {
         }
     }
 
-    /// Quick Look opened over it: what plays in it stops.
+    /// What plays in it pauses: Quick Look opened over it, or the window goes to the tray.
     pub(super) fn suspend(&self, cx: &mut App) {
         let view = self.shown.view.clone();
         view.update(cx, |view, cx| view.suspend(cx));

@@ -170,6 +170,11 @@ impl PreviewPane {
         self.stop_resolving();
         // The selection is looked at again then, even when it is the same.
         self.seen = None;
+        self.pause(cx);
+    }
+
+    /// What plays in the pane pauses.
+    pub fn pause(&self, cx: &mut App) {
         if let Some(preview) = &self.preview {
             preview.update(cx, |preview, cx| preview.suspend(cx));
         }

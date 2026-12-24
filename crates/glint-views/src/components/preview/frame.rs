@@ -410,7 +410,7 @@ impl EntryView {
         self.announced = true;
     }
 
-    /// Quick Look opened over it: what plays in it stops.
+    /// What plays in it pauses: Quick Look opened over it, or the window goes to the tray.
     pub fn suspend(&self, cx: &mut App) {
         self.built.previewer.suspend(cx);
     }

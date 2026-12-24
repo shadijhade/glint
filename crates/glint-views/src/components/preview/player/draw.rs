@@ -33,6 +33,8 @@ impl Previewer for PlayerView {
     }
 
     fn suspend(&mut self, cx: &mut Context<Self>) {
+        // One that is still being taken out of an archive stays quiet too.
+        self.plays_at_once = false;
         self.pause(cx);
     }
 

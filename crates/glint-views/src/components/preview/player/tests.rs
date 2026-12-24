@@ -829,6 +829,30 @@ fn a_video_playing_in_the_pane_stops_when_quick_look_opens_over_it(cx: &mut Test
     assert!(opening.was_sent(&Command::Pause));
 }
 
+/// Bug: a song went on after its window was closed to the tray, with nothing on screen to stop it.
+#[gpui_kit::test]
+fn what_plays_is_paused_and_kept_when_the_window_is_put_away(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = crate::components::preview::tests::setup(cx);
+    let opening = Rc::new(Opening::default());
+    let sources = fake::sources(&opening, &Rc::default());
+    env.visual.update(|_, cx| init_with(cx, sources));
+    env.select("movie.mp4");
+    opening.say(Event::Loaded(fake::film(65., 640, 360)));
+    opening.say(Event::Playing(true));
+    env.settle();
+    let pane = env.pane.clone();
+    env.visual.update(|_, cx| pane.update(cx, |pane, cx| pane.pause(cx)));
+    let pauses = || opening.sent().iter().filter(|c| **c == Command::Pause).count();
+    assert_eq!(pauses(), 1);
+    // In Quick Look, which pauses the pane's as it opens.
+    env.look();
+    assert_eq!(pauses(), 2);
+    env.visual.update(|_, cx| crate::components::preview::look::pause(cx));
+    assert_eq!(pauses(), 3);
+    assert!(!opening.is_dropped(), "it can go on");
+}
+
 #[gpui_kit::test]
 fn every_control_has_a_name_and_none_is_named_twice(cx: &mut TestAppContext) {
     let _guard = testing::lock();

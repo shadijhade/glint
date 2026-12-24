@@ -21,6 +21,7 @@ use super::frame::{EntryEvent, EntryView, HEADER, Place, Position, header_action
 use super::handover::Handover;
 use super::player::{Kind, SEEK_SMALL};
 use super::toolbar::ZoomCommand;
+use crate::kit::DialogView;
 use crate::kit::prelude::*;
 use crate::{actions, i18n, t, theme};
 use glint_model::entries::FileEntry;
@@ -218,6 +219,7 @@ impl Look {
         window: &mut Window,
         cx: &mut App,
     ) {
+        DialogView::set(look, cx);
         let focus = look.read(cx).focus.clone();
         let look = look.clone();
         // It runs again whenever the window draws, so the box goes by what is shown in it then.
@@ -246,6 +248,14 @@ impl Look {
         });
         // The dialog layer takes the focus when it opens; the box takes it from there, so its keys arrive.
         window.defer(cx, move |window, cx| window.focus(&focus, cx));
+    }
+}
+
+/// What plays in the open box pauses.
+pub fn pause(cx: &mut App) {
+    if let Some(look) = DialogView::<Look>::get(cx) {
+        let preview = look.read(cx).preview.clone();
+        preview.update(cx, |preview, cx| preview.suspend(cx));
     }
 }
 

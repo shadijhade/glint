@@ -495,6 +495,30 @@ fn an_update_waits_for_a_file_operation_to_end_and_says_so(cx: &mut TestAppConte
     assert_eq!(said, 0, "the notice is gone");
 }
 
+/// Bug: the first window closing cut short what was copied in another one.
+#[gpui_kit::test]
+fn a_window_goes_with_the_first_one_only_once_its_copy_is_done(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut paste = Paste::open(cx);
+    let went = Rc::new(std::cell::Cell::new(0));
+    let go = |cx: &mut TestAppContext| {
+        let went = went.clone();
+        cx.update(|cx| once_nothing_copies(cx, move |_| went.set(went.get() + 1)));
+        cx.run_until_parked();
+    };
+    go(cx);
+    assert_eq!(went.get(), 1, "at once, as nothing is copied");
+    let (gate, pasting) = paste.start(cx);
+    go(cx);
+    cx.executor().advance_clock(Duration::from_secs(5));
+    assert_eq!(went.get(), 1, "the copy goes on");
+    gate.close();
+    paste.window.foreground_executor().block_test(pasting);
+    cx.executor().advance_clock(COPIES_ASKED_EVERY);
+    cx.run_until_parked();
+    assert_eq!(went.get(), 2);
+}
+
 #[gpui_kit::test]
 fn restart_now_pressed_twice_during_a_file_operation_asks_once(cx: &mut TestAppContext) {
     let _guard = testing::lock();

@@ -647,6 +647,14 @@ impl Workspace {
         self.queue.read(cx).running()
     }
 
+    /// What plays in the preview pane and in Quick Look pauses: the window is put away.
+    pub(crate) fn pause_previews(&self, cx: &mut App) {
+        if let Some(preview) = &self.preview {
+            preview.update(cx, |preview, cx| preview.pause(cx));
+        }
+        preview::look::pause(cx);
+    }
+
     /// The copy queue, which tells of each job as it changes.
     pub(crate) fn copy_queue(&self) -> &Entity<CopyQueue> {
         &self.queue

@@ -40,6 +40,9 @@ const SHOWN_EMPTY_AFTER: std::time::Duration = std::time::Duration::from_millis(
 /// The engine's background work starts this long after the first folder, clear of the first frames.
 const BACKGROUND_AFTER: std::time::Duration = std::time::Duration::from_secs(1);
 
+/// A window that waits for its copies to end looks this often whether they have.
+const COPIES_ASKED_EVERY: std::time::Duration = std::time::Duration::from_millis(500);
+
 /// The main window's handle, once it exists: posted jobs and the tray's callbacks can't hold a `Window`.
 static MAIN_HWND: OnceLock<Hwnd> = OnceLock::new();
 
@@ -90,8 +93,9 @@ pub(crate) fn start(cx: &mut App, request: launch::Request) {
     let first = explorer::explorer(cx).update(cx, |explorer, cx| explorer.init_explorer(targets, cx));
     glint_core::startup::mark("first folders asked for");
     let reveal = reveal_after_a_moment(cx, secondary_window.is_none() && !request.tray);
-    // The main Glint ending ends this window (Quit; a main window hidden in the tray is still running).
-    secondary::follow_main_process(cx, |cx| cx.quit());
+    // The main Glint ending ends this window (Quit; a main window hidden in the tray is still running), once what is
+    // copied or moved here is done.
+    secondary::follow_main_process(cx, |cx| once_nothing_copies(cx, |cx| cx.quit()));
     start_after_first_folder(cx, first, reveal, services, request.tray);
 
     if request.quick_search && services.contains(&Service::QuickSearchWindow) {
@@ -476,7 +480,7 @@ pub(crate) fn reveal_main() {
 
 /// Closing the main window keeps its place, then hides it in the tray when the tray keeps Glint running, and
 /// otherwise lets it close (the last window closing quits; see `run`). Quitting asks first when it would cut a
-/// copy or move short; hidden in the tray, nothing stops.
+/// copy or move short; hidden in the tray, that goes on, and only what plays pauses.
 fn close_to_tray(window: &mut Window, cx: &mut App) {
     window.on_window_should_close(cx, |window, cx| {
         let Some(hwnd) = core_bridge::hwnd_of(window) else {
@@ -493,6 +497,10 @@ fn close_to_tray(window: &mut Window, cx: &mut App) {
             quick_search::close(cx);
             return true;
         }
+        // Nothing plays on where nobody could stop it.
+        if let Some(main) = main_workspace(cx) {
+            main.update(cx, |main, cx| main.pause_previews(cx));
+        }
         core_bridge::post_to_ui(move || hwnd.show(Show::Hidden));
         false
     });
@@ -504,6 +512,17 @@ fn copying(cx: &App) -> bool {
         || cx
             .try_global::<MainWorkspace>()
             .is_some_and(|main| main.0.read(cx).copy_queue_running(cx))
+}
+
+/// Runs `then` once no copy or move is running, here or in the copy queue.
+fn once_nothing_copies(cx: &mut App, then: impl FnOnce(&mut App) + 'static) {
+    cx.spawn(async move |cx| {
+        while cx.update(|cx| copying(cx)) {
+            cx.background_executor().timer(COPIES_ASKED_EVERY).await;
+        }
+        cx.update(then);
+    })
+    .detach();
 }
 
 /// The question before quitting while a copy is still running: the window closes (and Glint quits) only on yes. What

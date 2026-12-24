@@ -141,7 +141,7 @@ pub trait Previewer: Render {
         false
     }
 
-    /// Quick Look opened over it: stops what plays.
+    /// Pauses what plays: Quick Look opened over it, or the window goes to the tray.
     fn suspend(&mut self, _cx: &mut Context<Self>) {}
 }
 
