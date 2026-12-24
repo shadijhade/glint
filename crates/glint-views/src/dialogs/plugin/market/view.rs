@@ -23,6 +23,11 @@ use std::time::UNIX_EPOCH;
 const SIDE: f32 = 56.;
 const STRIP: f32 = 13.;
 
+/// Whether the `window` is so narrow that the names of plugins need the room of something else.
+pub(super) fn is_narrow(window: &Window, cx: &App) -> bool {
+    window.viewport_size().width < theme::rem_size(cx) * 48.
+}
+
 /// A part of the marketplace.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Place {
@@ -775,9 +780,8 @@ impl Render for MarketView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         release_returned(window);
         let t = theme::tokens(cx).clone();
-        let viewport = window.viewport_size();
-        let height = (viewport.height * 0.88).min(theme::rem_size(cx) * 48.);
-        let narrow = viewport.width < theme::rem_size(cx) * 48.;
+        let height = (window.viewport_size().height * 0.88).min(theme::rem_size(cx) * 48.);
+        let narrow = is_narrow(window, cx);
         let beside = col().flex_1().min_w_0().h_full();
         let beside = if let Some(about) = &self.about {
             let back = Button::new("market-back")

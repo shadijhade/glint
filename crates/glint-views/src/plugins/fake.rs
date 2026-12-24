@@ -12,6 +12,7 @@ use glint_core::host::ipc::Channel;
 use glint_core::plugins::{
     self as core, AskedLook, Drawn, Error, Event, Frame, News, Question, Shows, Stopped, Usable, Wish,
 };
+use glint_core::tools::ENGINE_SIZE;
 use glint_model::custom::Target;
 use glint_model::plugins::page::{Page, Progress};
 use glint_model::plugins::picture::Picture;
@@ -176,12 +177,12 @@ impl Fake {
         init_with(cx, self.clone());
     }
 
-    /// So much of what runs the code has come, of 44 MB.
+    /// So much of what runs the code has come.
     pub(crate) fn engine_comes(&self, done: u64) {
         let fetch = Fetch {
             stage: "Downloading".into(),
             done,
-            total: 44 << 20,
+            total: ENGINE_SIZE,
         };
         let engine = lock(&self.engine);
         let engine = engine.as_ref().expect("it is on its way");

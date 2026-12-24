@@ -8,7 +8,8 @@ use crate::core_bridge::CallError;
 use crate::kit::prelude::*;
 use crate::plugins::draw::warning;
 use crate::{t, theme};
-use glint_core::tools::ENGINE;
+use glint_core::tools::{ENGINE, ENGINE_SIZE};
+use glint_model::format::format_size;
 
 /// What runs the code of plugins, and how far its download is.
 #[derive(Default)]
@@ -106,8 +107,9 @@ impl Engine {
     pub(crate) fn card(&self, button: Option<Button>, cx: &App) -> impl IntoElement + Styled + use<> {
         let t = theme::tokens(cx);
         let why = t!(
-            "Plugins run in {name}: a 44 MB program from its GitHub release, which Glint downloads once and checks before it's used.",
-            name = ENGINE.name
+            "Plugins run in {name}: a {size} program from its GitHub release, which Glint downloads once and checks before it's used.",
+            name = ENGINE.name,
+            size = format_size(ENGINE_SIZE)
         );
         let (says, shown) = match &self.comes {
             Comes::Not => (None, None),

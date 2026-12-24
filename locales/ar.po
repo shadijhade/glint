@@ -8963,10 +8963,6 @@ msgstr "تغيّر {when}"
 msgid "{size} of developer junk"
 msgstr "{size} من مخلفات التطوير"
 
-#: crates/glint-views/src/components/menus/head.rs
-msgid "{w} × {h}"
-msgstr "{w} × {h}"
-
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
@@ -24126,10 +24122,10 @@ msgstr "تمت إزالة {what} من الأخيرة"
 
 #: crates/glint-views/src/plugins/engine.rs
 msgid ""
-"Plugins run in {name}: a 44 MB program from its GitHub release, which Glint "
+"Plugins run in {name}: a {size} program from its GitHub release, which Glint "
 "downloads once and checks before it's used."
 msgstr ""
-"تعمل المكونات الإضافية في {name}: برنامج حجمه 44 MB من إصداره على GitHub، "
+"تعمل المكونات الإضافية في {name}: برنامج حجمه {size} من إصداره على GitHub، "
 "ينزّله Glint مرة واحدة ويتحقق منه قبل استخدامه."
 
 #: crates/glint-views/src/plugins/making.rs
@@ -24419,6 +24415,16 @@ msgstr "السماح…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "يحتاج المكون الإضافي «{name}» إلى {engine}، الذي يشغّل شيفرته."
+
+#~ msgid "{w} × {h}"
+#~ msgstr "{w} × {h}"
+
+#~ msgid ""
+#~ "Plugins run in {name}: a 44 MB program from its GitHub release, which "
+#~ "Glint downloads once and checks before it's used."
+#~ msgstr ""
+#~ "تعمل المكونات الإضافية في {name}: برنامج حجمه 44 MB من إصداره على GitHub، "
+#~ "ينزّله Glint مرة واحدة ويتحقق منه قبل استخدامه."
 
 #~ msgid ""
 #~ "Settings, pinned folders, saved searches and connections, to bring to "

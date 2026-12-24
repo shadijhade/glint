@@ -273,7 +273,10 @@ impl About {
         let by = By::maker_of(known);
         let said = [by.map(By::words), Some(facts.clone())];
         let said: Vec<SharedString> = said.into_iter().flatten().collect();
+        // A name that is as wide as all of it has the line to itself.
         let title = align_row(2.5)
+            .flex_wrap()
+            .gap_y(space(0.5))
             .min_w_0()
             .child(
                 div()

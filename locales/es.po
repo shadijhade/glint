@@ -8749,10 +8749,6 @@ msgstr "Modificado el {when}"
 msgid "{size} of developer junk"
 msgstr "{size} de basura de desarrollo"
 
-#: crates/glint-views/src/components/menus/head.rs
-msgid "{w} × {h}"
-msgstr "{w} × {h}"
-
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
@@ -21214,10 +21210,10 @@ msgstr "Quitado de Recientes: {what}"
 
 #: crates/glint-views/src/plugins/engine.rs
 msgid ""
-"Plugins run in {name}: a 44 MB program from its GitHub release, which Glint "
+"Plugins run in {name}: a {size} program from its GitHub release, which Glint "
 "downloads once and checks before it's used."
 msgstr ""
-"Los complementos se ejecutan en {name}, un programa de 44 MB que Glint "
+"Los complementos se ejecutan en {name}, un programa de {size} que Glint "
 "descarga una sola vez de su lanzamiento oficial en GitHub y verifica antes "
 "de usarlo."
 
@@ -21440,6 +21436,17 @@ msgstr "Permitir…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "El complemento “{name}” necesita {engine} para ejecutar su código."
+
+#~ msgid "{w} × {h}"
+#~ msgstr "{w} × {h}"
+
+#~ msgid ""
+#~ "Plugins run in {name}: a 44 MB program from its GitHub release, which "
+#~ "Glint downloads once and checks before it's used."
+#~ msgstr ""
+#~ "Los complementos se ejecutan en {name}, un programa de 44 MB que Glint "
+#~ "descarga una sola vez de su lanzamiento oficial en GitHub y verifica "
+#~ "antes de usarlo."
 
 #~ msgid ""
 #~ "Settings, pinned folders, saved searches and connections, to bring to "

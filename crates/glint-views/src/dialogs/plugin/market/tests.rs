@@ -1000,7 +1000,7 @@ fn what_runs_plugins_comes_with_the_first_that_has_code(cx: &mut TestAppContext)
     there.engine_comes(22 << 20);
     visual.run_until_parked();
     let engine = by_id(&mut visual, "plugin-engine");
-    assert_eq!(engine.description(), Some("Downloading · 22 MB of 44 MB"));
+    assert_eq!(engine.description(), Some("Downloading · 22 MB of 42 MB"));
     // It is on its way, so the next has nothing to ask for.
     click(&mut visual, "market-get-data-peek");
     assert!(has_id(&mut visual, "market-question"), "it wants to read files");

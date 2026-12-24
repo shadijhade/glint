@@ -8358,10 +8358,6 @@ msgstr "更改于 {when}"
 msgid "{size} of developer junk"
 msgstr "{size} 的开发者垃圾"
 
-#: crates/glint-views/src/components/menus/head.rs
-msgid "{w} × {h}"
-msgstr "{w} × {h}"
-
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
@@ -20374,9 +20370,9 @@ msgstr "已将 {what} 从“最近”移除"
 
 #: crates/glint-views/src/plugins/engine.rs
 msgid ""
-"Plugins run in {name}: a 44 MB program from its GitHub release, which Glint "
+"Plugins run in {name}: a {size} program from its GitHub release, which Glint "
 "downloads once and checks before it's used."
-msgstr "插件在 {name} 中运行。Glint 会从其 GitHub 发布页下载这个 44 MB 的程序，只下载一次，并在使用前校验。"
+msgstr "插件在 {name} 中运行。Glint 会从其 GitHub 发布页下载这个 {size} 的程序，只下载一次，并在使用前校验。"
 
 #: crates/glint-views/src/plugins/making.rs
 msgid "Couldn't open the code"
@@ -20591,6 +20587,14 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid "{w} × {h}"
+#~ msgstr "{w} × {h}"
+
+#~ msgid ""
+#~ "Plugins run in {name}: a 44 MB program from its GitHub release, which "
+#~ "Glint downloads once and checks before it's used."
+#~ msgstr "插件在 {name} 中运行。Glint 会从其 GitHub 发布页下载这个 44 MB 的程序，只下载一次，并在使用前校验。"
 
 #~ msgid ""
 #~ "Settings, pinned folders, saved searches and connections, to bring to "

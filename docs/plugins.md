@@ -119,7 +119,7 @@ What you allowed is kept on this PC, or in the folder of a portable Glint, which
 
 For whoever works on Glint.
 
--   **The engine** is [Deno](https://deno.com), a program of 44 MB that Glint downloads with the first plugin that has code, as it does its other [tools](tools.md). Glint uses no other copy of it.
+-   **The engine** is [Deno](https://deno.com), a program of 42 MB that Glint downloads with the first plugin that has code, as it does its other [tools](tools.md). Glint uses no other copy of it.
 -   **A process for each plugin** (`crates/glint-core/src/plugins/running.rs`) is started by the first thing that somebody wants of it, and ended two minutes after the last. Deno starts without any right but to read the plugin's folder. The process is in a job that gives it 1 GB of memory and no processes of its own, and that ends it with Glint. Lines of JSON go to and fro (`talk.rs`).
 -   **The module `glint`** (`crates/glint-core/plugin-sdk`) is what a plugin imports. It takes away what is Deno's own and asks Glint for everything. Glint has it inside, and writes it to its data for Deno to read. `npm run test:plugins` runs its tests, and `glint-plugins` has a copy in `sdk/`.
 -   **Rights** are checked in Rust, beside each thing that Glint does for a plugin (`files.rs`, `net.rs`, `programs.rs`, `plans.rs`), and not in the module.

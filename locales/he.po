@@ -8639,10 +8639,6 @@ msgstr "השתנה: {when}"
 msgid "{size} of developer junk"
 msgstr "{size} של שאריות פיתוח"
 
-#: crates/glint-views/src/components/menus/head.rs
-msgid "{w} × {h}"
-msgstr "{w} × {h}"
-
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
@@ -21695,11 +21691,11 @@ msgstr "הוסרו מ\"אחרונים\": {what}"
 
 #: crates/glint-views/src/plugins/engine.rs
 msgid ""
-"Plugins run in {name}: a 44 MB program from its GitHub release, which Glint "
+"Plugins run in {name}: a {size} program from its GitHub release, which Glint "
 "downloads once and checks before it's used."
 msgstr ""
-"תוספים פועלים ב-{name}: תוכנה בגודל 44 MB מהגרסה ב-GitHub, ש-Glint מוריד פעם "
-"אחת ובודק לפני השימוש."
+"תוספים פועלים ב-{name}: תוכנה בגודל {size} מהגרסה ב-GitHub, ש-Glint מוריד "
+"פעם אחת ובודק לפני השימוש."
 
 #: crates/glint-views/src/plugins/making.rs
 msgid "Couldn't open the code"
@@ -21940,6 +21936,16 @@ msgstr "אפשר…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד שלו."
+
+#~ msgid "{w} × {h}"
+#~ msgstr "{w} × {h}"
+
+#~ msgid ""
+#~ "Plugins run in {name}: a 44 MB program from its GitHub release, which "
+#~ "Glint downloads once and checks before it's used."
+#~ msgstr ""
+#~ "תוספים פועלים ב-{name}: תוכנה בגודל 44 MB מהגרסה ב-GitHub, ש-Glint מוריד "
+#~ "פעם אחת ובודק לפני השימוש."
 
 #~ msgid ""
 #~ "Settings, pinned folders, saved searches and connections, to bring to "

@@ -8879,10 +8879,6 @@ msgstr "Изменено {when}"
 msgid "{size} of developer junk"
 msgstr "{size} мусора разработки"
 
-#: crates/glint-views/src/components/menus/head.rs
-msgid "{w} × {h}"
-msgstr "{w} × {h}"
-
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
@@ -22794,11 +22790,11 @@ msgstr "Убрано из недавних: {what}"
 
 #: crates/glint-views/src/plugins/engine.rs
 msgid ""
-"Plugins run in {name}: a 44 MB program from its GitHub release, which Glint "
+"Plugins run in {name}: a {size} program from its GitHub release, which Glint "
 "downloads once and checks before it's used."
 msgstr ""
-"Плагины работают в {name}: программа на 44 МБ из своего релиза на GitHub, "
-"которую Glint загружает один раз и проверяет перед использованием."
+"Плагины работают в {name}: программа размером {size} из своего релиза на "
+"GitHub, которую Glint загружает один раз и проверяет перед использованием."
 
 #: crates/glint-views/src/plugins/making.rs
 msgid "Couldn't open the code"
@@ -23059,6 +23055,16 @@ msgstr "Разрешить…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "Плагину «{name}» нужен {engine}: он выполняет его код."
+
+#~ msgid "{w} × {h}"
+#~ msgstr "{w} × {h}"
+
+#~ msgid ""
+#~ "Plugins run in {name}: a 44 MB program from its GitHub release, which "
+#~ "Glint downloads once and checks before it's used."
+#~ msgstr ""
+#~ "Плагины работают в {name}: программа на 44 МБ из своего релиза на GitHub, "
+#~ "которую Glint загружает один раз и проверяет перед использованием."
 
 #~ msgid ""
 #~ "Settings, pinned folders, saved searches and connections, to bring to "

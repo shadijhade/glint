@@ -374,6 +374,9 @@ pub static ENGINE: Tool = Tool {
     used_for: english!("Running the code of plugins"),
 };
 
+/// How many bytes the download of [`ENGINE`] has, which people are told before they agree to it.
+pub const ENGINE_SIZE: u64 = 44_231_544;
+
 /// The tool with this `id`: one of [`TOOLS`], or [`ENGINE`]. None when there is none.
 #[must_use]
 pub fn get(id: &str) -> Option<&'static Tool> {

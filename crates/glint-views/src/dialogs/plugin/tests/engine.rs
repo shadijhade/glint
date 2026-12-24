@@ -38,7 +38,7 @@ fn what_runs_a_plugin_comes_with_the_yes_to_it(cx: &mut TestAppContext) {
     let title = label_of(&mut visual, "plugin-question");
     assert_eq!(title.as_deref(), Some("Run the plugin “Reader”?"));
     let what = label_of(&mut visual, "plugin-engine").unwrap_or_default();
-    assert!(what.starts_with("Plugins run in Deno: a 44 MB program"), "{what}");
+    assert!(what.starts_with("Plugins run in Deno: a 42 MB program"), "{what}");
     assert_eq!(engine_says(&mut visual), None);
     assert_eq!(button(&mut visual), ("Download and run".into(), true));
 
@@ -48,7 +48,7 @@ fn what_runs_a_plugin_comes_with_the_yes_to_it(cx: &mut TestAppContext) {
     fake.engine_comes(11 << 20);
     visual.run_until_parked();
     let comes = engine_says(&mut visual);
-    assert_eq!(comes.as_deref(), Some("Downloading · 11 MB of 44 MB"));
+    assert_eq!(comes.as_deref(), Some("Downloading · 11 MB of 42 MB"));
 
     assert!(fake.engine_ends(Ok(())));
     visual.run_until_parked();

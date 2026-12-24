@@ -8864,10 +8864,6 @@ msgstr "Zmieniono {when}"
 msgid "{size} of developer junk"
 msgstr "{size} zbędnych plików deweloperskich"
 
-#: crates/glint-views/src/components/menus/head.rs
-msgid "{w} × {h}"
-msgstr "{w} × {h}"
-
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
@@ -22114,11 +22110,11 @@ msgstr "Usunięto {what} z Ostatnich"
 
 #: crates/glint-views/src/plugins/engine.rs
 msgid ""
-"Plugins run in {name}: a 44 MB program from its GitHub release, which Glint "
+"Plugins run in {name}: a {size} program from its GitHub release, which Glint "
 "downloads once and checks before it's used."
 msgstr ""
-"Wtyczki działają w {name}: to 44 MB program z wydania na GitHubie, który "
-"Glint pobiera raz i weryfikuje przed użyciem."
+"Wtyczki działają w {name}: to program o rozmiarze {size} z wydania na "
+"GitHubie, który Glint pobiera raz i weryfikuje przed użyciem."
 
 #: crates/glint-views/src/plugins/making.rs
 msgid "Couldn't open the code"
@@ -22362,6 +22358,16 @@ msgstr "Zezwól…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "Wtyczka „{name}” potrzebuje programu {engine}, który uruchamia jej kod."
+
+#~ msgid "{w} × {h}"
+#~ msgstr "{w} × {h}"
+
+#~ msgid ""
+#~ "Plugins run in {name}: a 44 MB program from its GitHub release, which "
+#~ "Glint downloads once and checks before it's used."
+#~ msgstr ""
+#~ "Wtyczki działają w {name}: to 44 MB program z wydania na GitHubie, który "
+#~ "Glint pobiera raz i weryfikuje przed użyciem."
 
 #~ msgid ""
 #~ "Settings, pinned folders, saved searches and connections, to bring to "

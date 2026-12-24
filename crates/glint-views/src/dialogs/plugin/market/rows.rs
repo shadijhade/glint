@@ -3,7 +3,7 @@
 use super::ask;
 use super::icons::{Of, icon_of};
 use super::model::{Coming, Known, Market, Work};
-use super::view::{MarketView, Place};
+use super::view::{MarketView, Place, is_narrow};
 use crate::components::settings::widgets;
 use crate::dialogs::plugin::faults;
 use crate::kit::prelude::*;
@@ -18,7 +18,7 @@ use std::ops::Range;
 /// How high a line is.
 const LINE: Rems = rems(3.875);
 
-/// How wide the end of a line is, which has what can be done with the plugin.
+/// How wide the end of a line is, which has what can be done with the plugin. In a narrow window it is as wide as that.
 const CONTROL: f32 = 28.;
 
 /// Who a plugin is from.
@@ -275,6 +275,7 @@ impl MarketView {
         let (on_cursor, focused) = (ix == self.cursor, self.focus.is_focused(window));
         let is_marked = on_cursor && focused && window.last_input_was_keyboard();
         let (over, ring) = (t.accent, t.ring);
+        let is_narrow = is_narrow(window, cx);
         let to_open = id.to_owned();
         let words = one_line(("market-says", ix), line.words.clone());
         let words = div()
@@ -319,11 +320,11 @@ impl MarketView {
                     .child(line.title(&t))
                     .child(words),
             )
-            .children(line.count.map(|count| installed(count, &t)))
+            .children(line.count.filter(|_| !is_narrow).map(|count| installed(count, &t)))
             .child(
                 align_row(2.)
                     .flex_none()
-                    .min_w(space(CONTROL))
+                    .when(!is_narrow, |end| end.min_w(space(CONTROL)))
                     .pack_end()
                     .child(self.control(id, &line.name, &known, work, &t, cx)),
             )
