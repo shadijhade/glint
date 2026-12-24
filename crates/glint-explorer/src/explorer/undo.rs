@@ -524,13 +524,13 @@ impl Needs {
 /// # Errors
 ///
 /// The first item that was changed since, or whose name another one has now. Else the first that isn't in the Recycle Bin
-/// any more, then the first item, or folder that one goes to, that isn't there any more, and else what stands where an
-/// item goes.
+/// any more, then the first item, or folder that one goes to, that isn't there any more or can't be reached, and else what
+/// stands where an item goes.
 async fn as_left(source: &dyn Source, needs: &Needs, left: &[Left]) -> Result<(), UndoError> {
     let now = source
         .fingerprints(left.iter().map(|(path, _)| path.clone()).collect())
         .await;
-    let mut there: Vec<PathBuf> = needs.folders.iter().cloned().collect();
+    let mut there = Vec::new();
     for ((path, was), now) in left.iter().zip(now) {
         match now {
             // Windows never knew of a file in an archive, which has marks all the same.
@@ -546,12 +546,21 @@ async fn as_left(source: &dyn Source, needs: &Needs, left: &[Left]) -> Result<()
             name: into_text(&item.name),
         });
     }
+    there.extend(needs.folders.iter().cloned());
     // Not all that runs would say so: a restore makes the folder again, and Glint keeps the marks of an item that is gone.
-    if let Some(gone) = source.missing(there).await.first() {
-        return Err(UndoError::Item {
-            name: name_of(gone),
-            reason: shell::Error::NotFound.to_string(),
-        });
+    let refused = |path: &Path, reason: String| {
+        let name = name_of(path);
+        Err(UndoError::Item { name, reason })
+    };
+    if let Some(gone) = source.missing(there.clone()).await.first() {
+        return refused(gone, shell::Error::NotFound.to_string());
+    }
+    if let Some(away) = there.first().cloned()
+        && !source.all_exist(there).await
+    {
+        // For translators: why something couldn't be undone: "“report.docx”: It can't be reached just now." It is on a
+        // drive that was taken out, or in a network folder that doesn't answer. Undo can be tried again.
+        return refused(&away, crate::t!("It can't be reached just now.").to_string());
     }
     match taken(source, needs).await {
         Some(name) => Err(UndoError::PlaceTaken { name }),

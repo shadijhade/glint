@@ -447,6 +447,20 @@ fn expands_variables() {
     assert_eq!(expand_vars("100% done"), "100% done");
 }
 
+/// A stick that was out made everything on it gone: the basket, and the step that Ctrl+Z takes back.
+#[test]
+fn what_is_on_a_drive_that_isnt_there_isnt_gone() {
+    let (dir, file, _) = lossy_scratch("gone");
+    let (there, deleted) = (dir.join(file), dir.join("deleted.txt"));
+    let no_drive = ('A'..='Z')
+        .map(|letter| PathBuf::from(format!(r"{letter}:\")))
+        .find(|drive| drive_type(drive) == DriveType::NoRoot)
+        .expect("a letter that no drive has");
+    let paths = vec![there, deleted.clone(), no_drive.join("a.txt"), no_drive];
+    assert_eq!(gone(paths), [deleted]);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 #[test]
 fn normalizes_paths() {
     assert_eq!(normalize("c:").unwrap(), "C:\\");

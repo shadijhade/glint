@@ -4,12 +4,12 @@ use super::STAGE_ROOT;
 use super::actions::{sizes_failure, tree_size};
 use super::archives::{archive_failure, archive_refusal, contents_of, send_progress, wait_stage};
 use super::operations::{
-    DiskError, apply, as_operation, copy_tree, entry_of, make_numbered, numbered, own_name, remove_tree, taken,
+    DiskError, apply, as_operation, copy_tree, entry_of, is_away, make_numbered, numbered, own_name, remove_tree, taken,
 };
 use super::search::walk;
 use super::{
-    BIN_STORE, FakeDisk, FindCall, Folder, OPEN_ROOT, SizeCall, StageCall, VERSION_ROOT, core_error, empty_folder,
-    failure, held_and_stopped, key,
+    BIN_STORE, FakeDisk, FindCall, Folder, OPEN_ROOT, SizeCall, StageCall, State, VERSION_ROOT, core_error,
+    empty_folder, failure, held_and_stopped, key,
 };
 use crate::explorer::actions_types::{Measured, PinState, QuarterTurn};
 use crate::explorer::archive_types::{OpenHow, ProgressSink, Promise, Skipped, StagePurpose, Staged};
@@ -692,7 +692,7 @@ impl Source for FakeDisk {
         let state = self.state.clone();
         Box::pin(async move {
             let state = state.borrow();
-            paths.iter().all(|p| entry_of(&state, p).is_some())
+            paths.iter().all(|path| is_there(&state, path))
         })
     }
 
@@ -700,8 +700,7 @@ impl Source for FakeDisk {
         let state = self.state.clone();
         Box::pin(async move {
             let state = state.borrow();
-            // No folder lists a drive, which is there.
-            let gone = |path: &PathBuf| path.parent().is_some() && entry_of(&state, path).is_none();
+            let gone = |path: &PathBuf| !is_there(&state, path) && !is_away(&state, path);
             paths.into_iter().filter(gone).collect()
         })
     }
@@ -974,6 +973,11 @@ impl Source for FakeDisk {
         let index = state.index.clone();
         Box::pin(async move { index })
     }
+}
+
+/// Whether something is at `path`. No folder lists a drive, which is there.
+fn is_there(state: &State, path: &Path) -> bool {
+    path.parent().is_none() || entry_of(state, path).is_some()
 }
 
 /// A fake operation's failure as core gives it: one that stopped partway keeps what it did.

@@ -84,6 +84,11 @@ impl FakeDisk {
         self.state.borrow_mut().answers.in_use = Some(path.into());
     }
 
+    /// What is in `folder` is on a drive that was taken out, until this is called with None.
+    pub fn set_away(&self, folder: Option<&str>) {
+        self.state.borrow_mut().answers.away = folder.map(PathBuf::from);
+    }
+
     /// The next file operation leaves these marks behind.
     pub fn leave_marks(&self, uncarried: Vec<Uncarried>) {
         self.state.borrow_mut().answers.uncarried = uncarried;
@@ -167,6 +172,9 @@ impl FakeDisk {
 
 pub(super) fn entry_of(state: &State, path: impl AsRef<Path>) -> Option<FileEntry> {
     let path = path.as_ref();
+    if is_away(state, path) {
+        return None;
+    }
     // A share is in its server, which is no folder to `Path`.
     let folder = path
         .parent()
@@ -178,6 +186,12 @@ pub(super) fn entry_of(state: &State, path: impl AsRef<Path>) -> Option<FileEntr
         .iter()
         .find(|e| same_item(&e.path, path))
         .cloned()
+}
+
+/// Whether `path` is in a folder that doesn't answer.
+pub(super) fn is_away(state: &State, path: &Path) -> bool {
+    let away = state.answers.away.as_ref();
+    away.is_some_and(|away| path.starts_with(away))
 }
 
 /// The last part of the entry's path: its name with every unit (a recycled item's path is its `$R` copy).

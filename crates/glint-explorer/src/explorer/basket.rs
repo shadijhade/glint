@@ -2,8 +2,9 @@
 //!
 //! Items are added from the keyboard (Ctrl+Shift+B), the palette or by dropping them on the dock, and stay while
 //! the person goes from folder to folder. The basket is a plain list of paths in the [`Explorer`]: it costs
-//! nothing while it is empty (no timer, no watcher, no redraw), and it is checked against the disk only when it
-//! is used, so an item moved or deleted in the meantime is dropped then ([`Explorer::prune_basket`]).
+//! nothing while it is empty (no timer, no watcher, no redraw). It goes along with what Glint renames or moves, and it is
+//! checked against the disk only when it is used, so an item that is gone by then is dropped
+//! ([`Explorer::prune_basket`]).
 
 use super::model::Explorer;
 use super::nav::same_item;
@@ -81,8 +82,9 @@ impl Explorer {
         }
     }
 
-    /// Drops what is no longer where it was (moved, renamed or deleted since it was added), looking in the
-    /// background. The task is done when the basket is as it should be.
+    /// Drops what is no longer where it was (deleted since it was added, or moved or renamed by another program), looking
+    /// in the background. What is on a drive or share that is away stays. The task is done when the basket is as it should
+    /// be.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn prune_basket(&mut self, cx: &mut Context<Self>) -> Task<()> {
         if self.ops.basket.is_empty() {

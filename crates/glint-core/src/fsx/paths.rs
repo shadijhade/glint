@@ -8,6 +8,7 @@ use crate::host::async_runtime::spawn_blocking;
 use glint_model::paths::{into_text, server_alone};
 use glint_win::text::{absolute, exact_path};
 use glint_win::volumes::NoDiskDialogs;
+use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
@@ -94,6 +95,27 @@ pub async fn peek_path(path: String) -> Option<String> {
     })
     .await
     .ok()?
+}
+
+/// Which of `paths` are gone: not there, on a drive or share that answers. One that doesn't (a stick taken out, a share
+/// that dropped) says nothing about what is on it, and neither does an item this account may not look at.
+#[must_use]
+pub fn gone<P: AsRef<Path>>(mut paths: Vec<P>) -> Vec<P> {
+    let _no_dialogs = NoDiskDialogs::on_this_thread();
+    // Each is asked once: one that dropped can take Windows half a minute.
+    let mut roots: HashMap<PathBuf, bool> = HashMap::new();
+    let is_there = |root: &Path| match std::fs::metadata(root) {
+        Ok(_) => true,
+        // A share whose top is closed to this account, but not what is in it.
+        Err(e) => e.kind() == io::ErrorKind::PermissionDenied,
+    };
+    let mut is_gone = |path: &Path| {
+        let root = path.ancestors().last().unwrap_or(path).to_path_buf();
+        *roots.entry(root).or_insert_with_key(|root| is_there(root))
+            && std::fs::symlink_metadata(exact_path(path)).is_err_and(|e| e.kind() == io::ErrorKind::NotFound)
+    };
+    paths.retain(|path| is_gone(path.as_ref()));
+    paths
 }
 
 /// [`normalize`], or [`normalize_exact`] when that is another path and something is there.

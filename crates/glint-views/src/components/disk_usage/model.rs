@@ -155,12 +155,7 @@ impl Source for CoreUsage {
     }
 
     fn missing(&self, paths: Vec<String>) -> Fut<Vec<String>> {
-        let running = glint_core::host::async_runtime::spawn_blocking(move || {
-            paths
-                .into_iter()
-                .filter(|path| std::fs::symlink_metadata(path).is_err())
-                .collect::<Vec<_>>()
-        });
+        let running = glint_core::host::async_runtime::spawn_blocking(move || glint_core::fsx::gone(paths));
         Box::pin(async move {
             match gone_of(running.await) {
                 Ok(gone) => gone,

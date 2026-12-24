@@ -69,6 +69,11 @@ impl Explorer {
         for location in closed.map(|folder| &mut folder.location).chain(homes).chain(compared) {
             go_along(location, moves);
         }
+        for held in &mut self.ops.basket {
+            if let Some(there) = moves.text(held) {
+                *held = there;
+            }
+        }
         let tabs = self.tabs.iter_mut();
         let along: Vec<TabId> = tabs.filter_map(|(id, tab)| tab.follow(moves).then_some(*id)).collect();
         for &id in &along {

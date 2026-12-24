@@ -127,6 +127,8 @@ struct OpAnswers {
     no_bin: bool,
     /// An item that another program has open.
     in_use: Option<PathBuf>,
+    /// A drive or share that doesn't answer, by a folder on it.
+    away: Option<PathBuf>,
     /// The marks that the next operation leaves behind.
     uncarried: Vec<Uncarried>,
 }

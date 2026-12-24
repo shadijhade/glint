@@ -496,6 +496,76 @@ fn the_basket_drops_what_was_moved_or_deleted_meanwhile(cx: &mut TestAppContext)
     assert_eq!(h.read(cx, |e| e.basket().to_vec()), ["C:\\a\\one.txt"]);
 }
 
+/// A look into the basket on the train emptied it of all that was on the share at work.
+#[gpui_kit::test]
+fn the_basket_keeps_what_is_on_a_drive_that_is_away(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let held = ["C:\\a\\one.txt", "C:\\b\\b1.txt"];
+    h.run(cx, |e, cx| e.add_to_basket(held.map(String::from).into(), cx));
+    h.disk.set_away(Some("C:\\b"));
+    h.task(cx, Explorer::prune_basket);
+    assert_eq!(h.read(cx, |e| e.basket().to_vec()), held);
+}
+
+/// Its own Batch rename emptied the basket.
+#[gpui_kit::test]
+fn the_basket_goes_along_with_what_is_renamed_and_comes_back_with_undo(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    let held = ["C:\\a\\one.txt", "C:\\a\\sub\\deep.txt"];
+    h.run(cx, |e, cx| e.add_to_basket(held.map(String::from).into(), cx));
+    for (item, name) in [("one.txt", "first.txt"), ("sub", "below")] {
+        h.run(cx, |e, cx| e.begin_rename(Some(&Path::new("C:\\a").join(item)), cx));
+        h.task(cx, |e, cx| e.commit_rename(name, cx));
+    }
+    let basket = |cx: &TestAppContext| h.read(cx, |e| e.basket().to_vec());
+    assert_eq!(basket(cx), ["C:\\a\\first.txt", "C:\\a\\below\\deep.txt"]);
+    h.task(cx, Explorer::prune_basket);
+    assert_eq!(basket(cx).len(), 2);
+    h.task(cx, |e, cx| e.undo(None, cx));
+    h.task(cx, |e, cx| e.undo(None, cx));
+    assert_eq!(basket(cx), held);
+}
+
+/// The step was thrown away when Ctrl+Z was pressed while the stick it was about was out.
+#[gpui_kit::test]
+fn a_step_on_a_drive_that_is_away_can_be_taken_back_once_it_is_there_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    let one = vec![PathBuf::from("C:\\a\\one.txt")];
+    h.run(cx, |_, cx| {
+        Explorer::drop_files(one, Path::new("C:\\b"), DropAction::Move, cx).detach();
+    });
+    let moved = h.next_undo(cx).expect("the move can be taken back");
+    let is_here = |cx: &TestAppContext| h.names(cx).contains(&"one.txt".to_owned());
+    h.disk.set_away(Some("C:\\b"));
+    h.task(cx, |e, cx| e.undo(None, cx));
+    let said = h.said();
+    let last = said.last();
+    assert!(
+        matches!(last, Some(OpNotice::UndoFailed { again: Some(_), .. })),
+        "{last:?}"
+    );
+    assert_eq!(h.next_undo(cx), Some(moved));
+    h.disk.set_away(None);
+    h.task(cx, |e, cx| e.undo(None, cx));
+    assert!(is_here(cx));
+
+    h.disk.set_away(Some("C:\\b"));
+    h.task(cx, Explorer::redo);
+    match h.said().last() {
+        Some(OpNotice::RedoFailed { message, .. }) => assert!(message.contains("can't be reached"), "{message}"),
+        said => panic!("{said:?}"),
+    }
+    assert!(is_here(cx));
+    h.disk.set_away(None);
+    h.task(cx, Explorer::redo);
+    assert!(!is_here(cx));
+}
+
 #[gpui_kit::test]
 fn move_here_and_copy_here_queue_the_basket_into_the_folder_shown(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -574,11 +644,15 @@ fn a_moved_item_leaves_the_basket_once_the_queue_says_it_arrived(cx: &mut TestAp
     Harness::queue_says(cx, job(JobState::Copying, Vec::new()));
     assert_eq!(h.read(cx, |e| e.basket().to_vec()), [one, two], "nothing arrived yet");
     // Cancelled once one.txt had arrived.
-    let arrived = Made {
+    let arrived = || Made {
         from: one.into(),
         to: "C:\\c\\one.txt".into(),
     };
-    Harness::queue_says(cx, job(JobState::Cancelled, vec![arrived]));
+    let mut on_the_way = job(JobState::Copying, Vec::new());
+    on_the_way[0].went = vec![arrived()];
+    Harness::queue_says(cx, on_the_way);
+    assert_eq!(h.read(cx, |e| e.basket().to_vec()), [two]);
+    Harness::queue_says(cx, job(JobState::Cancelled, vec![arrived()]));
     assert_eq!(h.read(cx, |e| e.basket().to_vec()), [two]);
 }
 

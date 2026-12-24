@@ -470,12 +470,7 @@ impl Source for CoreSource {
     }
 
     fn missing(&self, paths: Vec<PathBuf>) -> Fut<Vec<PathBuf>> {
-        let running = async_runtime::spawn_blocking(move || {
-            let gone = |path: &PathBuf| {
-                std::fs::symlink_metadata(exact_path(path)).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
-            };
-            paths.into_iter().filter(|path| gone(path)).collect::<Vec<_>>()
-        });
+        let running = async_runtime::spawn_blocking(move || glint_core::fsx::gone(paths));
         Box::pin(async move { running.await.unwrap_or_default() })
     }
 

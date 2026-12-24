@@ -53,6 +53,10 @@ impl Explorer {
         for job in jobs {
             // Not what was made: a folder that a file couldn't leave is still there, and whoever is in it stays.
             if !job.went.is_empty() {
+                if job.kind == JobKind::Move {
+                    // Before the basket goes along: it is done with what went.
+                    self.basket_moved(job.went.iter().map(|m| m.from.as_str()), cx);
+                }
                 self.take_along(&job.went.iter().map(|m| (&m.from, &m.to)).collect(), cx);
             }
             let done = job.state.finished();

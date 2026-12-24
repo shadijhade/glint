@@ -2235,6 +2235,11 @@ msgstr "图库"
 msgid "Labels"
 msgstr "颜色标签"
 
+#. why something couldn't be undone: "“report.docx”: It can't be reached just now." It is on a drive that was taken out, or in a network folder that doesn't answer. Undo can be tried again.
+#: crates/glint-explorer/src/explorer/undo.rs
+msgid "It can't be reached just now."
+msgstr "暂时无法访问它。"
+
 #: crates/glint-explorer/src/platform/dragdrop.rs
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't drag these items"

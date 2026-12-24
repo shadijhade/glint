@@ -11,12 +11,10 @@ use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::file_types::kind_of;
 use glint_model::format::{format_count, format_duration, format_size, plural};
 use glint_model::paths::{base_name, parent_path, path_key};
-use glint_win::volumes::NoDiskDialogs;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::hash::Hash;
-use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -226,42 +224,8 @@ pub(super) fn core_source(ignored: Ignored) -> Source {
         cancel: Arc::new(|lane| glint_core::cleanup::cancel_cleanup(&lane)),
         // Reading a drive that went away can take long (a share that dropped waits for Windows' timeout): it runs
         // on a thread that may block, never the runtime's.
-        missing: Arc::new(|paths| Box::pin(spawn_blocking(move || gone_paths(paths)))),
+        missing: Arc::new(|paths| Box::pin(spawn_blocking(move || glint_core::fsx::gone(paths)))),
     }
-}
-
-/// Which of `paths` are gone now: those whose root answers and that are then really not there. A root that doesn't
-/// answer (a drive taken out, a share that dropped) says nothing about the paths on it, so they are kept.
-fn gone_paths(paths: Vec<String>) -> Vec<String> {
-    // No "There is no disk in the drive" dialog for a drive that went away (as when drives are listed).
-    let _no_dialogs = NoDiskDialogs::on_this_thread();
-    // Each root is read once: a hundred paths on one drive cost one look at it.
-    let mut roots: HashMap<PathBuf, bool> = HashMap::new();
-    let mut gone = Vec::new();
-    for path in paths {
-        let root = root_of(&path);
-        let answers = *roots
-            .entry(root.to_path_buf())
-            .or_insert_with(|| std::fs::metadata(root).is_ok());
-        if !answers {
-            continue;
-        }
-        // Only a path that is really not there is gone: a permission, or a link into a share that dropped, can't be
-        // told apart from one that is there, so it stays.
-        if std::fs::symlink_metadata(&path).is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound) {
-            gone.push(path);
-        }
-    }
-    gone
-}
-
-/// The shortest ancestor of `path`: its drive ("C:\") or share ("\\server\share").
-fn root_of(path: &str) -> &Path {
-    let mut root = Path::new(path);
-    while let Some(parent) = root.parent() {
-        root = parent;
-    }
-    root
 }
 
 /// What Clean up can look for.
