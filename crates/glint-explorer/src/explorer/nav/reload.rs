@@ -53,7 +53,7 @@ impl Explorer {
             t.nav.reload_waiting = true;
             return Task::ready(());
         }
-        let (location, was_archive) = (t.location.clone(), t.archive().is_some());
+        let location = t.location.clone();
         // The re-read's own navigation number: a newer navigation that takes the tab over meanwhile wins.
         let seq = t.nav.seq + 1;
         let landing = self.navigate_landing(
@@ -102,11 +102,7 @@ impl Explorer {
                 tab: Some(id),
                 ..Default::default()
             };
-            if !was_archive {
-                navigate_in(&this, cx, location.parent(), up_options(false)).await;
-                return;
-            }
-            // A changed (or deleted) archive: the nearest folder above that's still there, in it or out of it.
+            // The folder above can be gone too: with the drive, or with the archive that both were in.
             let mut at = location.parent();
             while !at.is_this_pc() {
                 if navigate_in(&this, cx, at.clone(), up_options(true)).await != Walk::Failed {
@@ -200,12 +196,16 @@ impl Explorer {
             return;
         }
         for tab in tabs {
-            let inside = self.tabs.get(&tab).is_some_and(|t| {
-                // The folder comes as text, so the tab's location is compared as text.
-                let path = t.location.text().to_lowercase();
-                path == top || path.strip_prefix(&top).is_some_and(|rest| rest.starts_with('\\'))
-            });
-            if inside {
+            let Some(t) = self.tabs.get(&tab) else {
+                continue;
+            };
+            // The folder comes as text, so the tab's location is compared as text.
+            let path = t.location.text().to_lowercase();
+            let inside = path == top || path.strip_prefix(&top).is_some_and(|rest| rest.starts_with('\\'));
+            if inside && t.loading {
+                // On its way to another folder. Only if that doesn't open is this one read again.
+                self.reload(Some(tab), cx).detach();
+            } else if inside {
                 self.navigate(Location::Place(Place::ThisPc), NavOptions::in_tab(tab), cx);
             }
         }

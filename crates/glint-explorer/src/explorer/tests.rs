@@ -422,6 +422,25 @@ fn reloading_keeps_the_selection_and_a_vanished_folder_opens_its_parent(cx: &mut
     );
 }
 
+/// The folder above can be gone as well, as every folder is with its drive.
+#[gpui_kit::test]
+fn a_vanished_folder_opens_the_nearest_one_above_it_that_is_still_there(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    h.disk.folder("E:\\", vec![folder("E:\\", "photos")]);
+    h.disk.folder("E:\\photos", vec![]);
+    for (vanished, above, opens) in [("C:\\a\\sub", "C:\\a", "C:\\"), ("E:\\photos", "E:\\", "")] {
+        assert!(h.go(cx, vanished));
+        h.events.borrow_mut().clear();
+        h.disk.remove(vanished);
+        h.disk.remove(above);
+        h.task(cx, |e, cx| e.reload(None, cx));
+        assert_eq!(h.path(cx), opens);
+        assert_eq!(h.notices(), [Notice::NoLongerAvailable { path: vanished.into() }]);
+    }
+}
+
 #[gpui_kit::test]
 fn a_reread_that_fails_for_a_reason_other_than_a_gone_folder_stays_and_says_what_it_calls_for(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -2472,6 +2491,32 @@ fn a_tab_on_screen_leaves_a_drive_that_went_and_back_leads_to_it(cx: &mut TestAp
     h.run(cx, |e, cx| e.focus_pane(0, cx));
     h.run(cx, |e, cx| e.go_back(cx).detach());
     assert_eq!(h.path(cx), "E:\\photos");
+}
+
+/// A tab that is on its way to another drive already goes on, and leaves only if it doesn't get there.
+#[gpui_kit::test]
+fn a_tab_on_its_way_off_a_drive_that_went_is_not_taken_to_this_pc(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    for (opens, ends_at) in [(true, "C:\\a"), (false, "")] {
+        h.disk.folder("E:\\", vec![]);
+        plug_in(&h, cx, &["C:\\", "E:\\"]);
+        assert!(h.go(cx, "E:\\"));
+        if !opens {
+            h.disk.fail_listing("C:\\a", ListKind::Other, "The device is not ready");
+        }
+        let gate = h.disk.hold("C:\\a");
+        h.run(cx, |e, cx| {
+            e.navigate(Location::parse("C:\\a"), NavOptions::default(), cx);
+        });
+        h.disk.remove("E:\\");
+        plug_in(&h, cx, &["C:\\"]);
+        assert_eq!(h.path(cx), "E:\\");
+        drop(gate);
+        cx.run_until_parked();
+        assert_eq!(h.path(cx), ends_at);
+    }
 }
 
 #[gpui_kit::test]
