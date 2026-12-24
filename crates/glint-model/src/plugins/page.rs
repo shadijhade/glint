@@ -251,6 +251,8 @@ pub struct Tiles {
     pub order: Option<String>,
     /// How large they are.
     pub size: TileSize,
+    /// How wide their pictures are for their height, where the plugin knows.
+    pub ratio: Option<f32>,
 }
 
 /// How large the tiles of a block are.

@@ -72,7 +72,7 @@ fn in_words(what: &What) -> String {
                     Source::Sign(sign) => sign.motif.text(),
                     other => panic!("{other:?}"),
                 });
-            format!("small {:?}", signs.collect::<Vec<_>>())
+            format!("small {:?} {:?}", tiles.ratio, signs.collect::<Vec<_>>())
         }
         What::Tiles(tiles) => {
             let each = tiles.each.iter().map(|tile| (&*tile.title, &*tile.detail));
@@ -180,7 +180,7 @@ fn the_blocks_that_the_module_glint_makes_are_read_as_they_were_meant() {
             "wheel",
             r#"Dusk Some(true) Tiles "Dusk" ["move wheel", "draw wheel"] [("Accent", 0.5, 0.25)]"#,
         ),
-        ("signs", r#"small ["art:lighthouse"]"#),
+        ("signs", r#"small Some(1.0) ["art:lighthouse"]"#),
         ("rows", r#"Rows(["glow", "radius"])"#),
         ("section", r#"Section("weather")"#),
         ("changed", "then changed"),
@@ -392,6 +392,7 @@ fn the_fields_that_the_module_glint_makes_are_read_as_they_were_meant() {
         value: "New".into(),
         placeholder: Some("a.txt".into()),
         lines: 3,
+        is_code: true,
     };
     let password = Input::Secret {
         value: String::new(),

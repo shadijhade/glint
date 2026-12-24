@@ -51,6 +51,9 @@ pub enum Input {
         /// How many lines of it are in sight. With more than one, Enter begins the next.
         #[serde(default = "one")]
         lines: u8,
+        /// Whether it is code: then each letter is as wide as any other.
+        #[serde(default, rename = "code")]
+        is_code: bool,
     },
     /// A password or a key, which nobody can read while it is typed.
     Secret {
@@ -427,7 +430,8 @@ mod tests {
             Input::Text {
                 value: String::new(),
                 placeholder: None,
-                lines: 1
+                lines: 1,
+                is_code: false
             }
         );
         assert_eq!(

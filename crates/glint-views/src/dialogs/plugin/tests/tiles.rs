@@ -153,6 +153,25 @@ fn tiles_come_back_as_the_person_left_them(cx: &mut TestAppContext) {
     assert_eq!(heard(&code, &mut visual).row, Some(3));
 }
 
+/// A plugin that knows the shape of its pictures has no empty room over and under them.
+#[gpui_kit::test]
+fn tiles_are_as_tall_as_pictures_of_their_shape(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, code) = page(cx, &PAGES.replace(r#""pick""#, r#""ratio": 1, "pick""#));
+    let tile = |cx: &mut VisualTestContext| by_id(cx, ("plugin-tile", 0_usize)).bounds().size;
+    let square = tile(&mut visual);
+    code.shows(&PAGES.replace(r#""pick""#, r#""ratio": 4, "pick""#), &mut visual);
+    frames(&mut visual);
+    let low = tile(&mut visual);
+    let (rem, picture) = (px(16.), low.width - px(2.));
+    let less = (picture - rem * 0.75) * 0.75;
+    assert_eq!(low.width, square.width);
+    assert!(
+        (square.height - low.height - less).abs() <= px(1.),
+        "{square:?}, {low:?}"
+    );
+}
+
 /// A page that only shows them has nothing to press.
 #[gpui_kit::test]
 fn tiles_that_do_nothing_are_no_stop_for_the_keyboard(cx: &mut TestAppContext) {

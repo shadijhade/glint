@@ -817,7 +817,7 @@ export const ui: {
     /** A line of text to fill in, or several. */
     input(label: string, value?: string, options?: InputOptions): Block;
     /** A password or a key to type. Nobody can read it on the screen. */
-    secret(label: string, value?: string, options?: InputOptions): Block;
+    secret(label: string, value?: string, options?: Pick<InputOptions, "placeholder"> & FieldOptions<string>): Block;
     /** A number to type. It is `null` while nothing is in it. */
     number(label: string, value?: number | null, options?: NumberOptions): Block;
     /**
@@ -924,6 +924,11 @@ export interface TileOptions<Thing> extends ListOptions<Thing> {
     order?(things: Thing[], filled: Filled): unknown;
     /** How large they are. Without it they are as large as the photos of a folder. */
     size?: "small" | "medium" | "large";
+    /**
+     * How wide their pictures are for their height, where they are all alike: `16 / 9`. Then there is no empty room
+     * around them.
+     */
+    ratio?: number;
 }
 
 export interface PictureOptions {
@@ -1024,6 +1029,8 @@ export interface InputOptions extends FieldOptions<string> {
     placeholder?: string;
     /** How many lines of it are in sight. With more than one, Enter begins the next. */
     lines?: number;
+    /** It is code: a pattern, a query, a command. Each of its letters is as wide as any other. */
+    code?: boolean;
 }
 
 export interface NumberOptions extends FieldOptions<number | null> {

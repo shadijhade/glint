@@ -201,6 +201,7 @@ struct WrittenTiles {
     order: Option<String>,
     #[serde(default)]
     size: TileSize,
+    ratio: Option<f32>,
 }
 
 /// One of them.
@@ -370,6 +371,8 @@ impl Reading {
             total: written.total,
             order: written.order,
             size: written.size,
+            // There is room for something in each of them, whatever is said.
+            ratio: written.ratio.map(|ratio| ratio.clamp(0.25, 8.)),
         })
     }
 

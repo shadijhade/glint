@@ -102,7 +102,8 @@ export default plugin({
                     }),
                     ui.choice("Width", 640, [320, 640]),
                     ui.number("Width", null, { unit: "px", change: (to) => void (quality = to ?? 0) }),
-                    ui.input("Name", "a", { lines: 3, hint: "Of the file" }),
+                    ui.input("Name", "a", { lines: 3, hint: "Of the file", code: true }),
+                    ui.secret("Password", "", { placeholder: "Of the server", change: (to) => void (kind = to) }),
                     ui.switch("Smaller only", true),
                     [
                         ui.button("Write", async ({ fields }) => copy(fields.Name), { main: true, closes: true }),
@@ -174,6 +175,8 @@ export default plugin({
                     title: (item) => item.stem,
                     detail: (item) => format.size(item.size),
                     pick: "many",
+                    size: "large",
+                    ratio: 16 / 9,
                     order: (items) => void copies.splice(0, copies.length, ...items),
                     open: (item) => ui.picture(item),
                 }),

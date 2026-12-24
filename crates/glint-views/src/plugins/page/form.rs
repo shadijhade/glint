@@ -327,6 +327,7 @@ impl Row {
                 value,
                 placeholder,
                 lines: 1,
+                ..
             } => {
                 let input = cx.new(|cx| InputState::new(window, cx));
                 fill_line(&input, value, placeholder.as_deref(), window, cx);
@@ -343,6 +344,7 @@ impl Row {
                 value,
                 placeholder,
                 lines,
+                ..
             } => {
                 let lines = usize::from(*lines);
                 let input = cx.new(|cx| TextareaState::new(window, cx).auto_grow(lines, lines));
@@ -412,6 +414,7 @@ impl Row {
                     value,
                     placeholder,
                     lines,
+                    ..
                 },
             ) => {
                 let lines = usize::from(*lines);
@@ -685,15 +688,19 @@ impl Row {
     fn content(&self, t: &theme::Tokens, cx: &mut Context<Form>) -> AnyElement {
         let field = &self.field;
         let (id, name, is_off) = (id_of(&field.id), name_of(field), field.is_off);
+        // Code reads from the left in each language.
+        let code = matches!(field.input, Filling::Text { is_code: true, .. }).then(|| theme::mono_font(cx));
         match &self.holds {
             Holds::Line(input) | Holds::Secret(input) => Input::new(input)
                 .small()
                 .aria_label(name)
                 .disabled(is_off)
+                .when_some(code, |input, font| input.font_family(font).text_left())
                 .into_any_element(),
             Holds::Lines(input) => Textarea::new(input)
                 .aria_label(name)
                 .disabled(is_off)
+                .when_some(code, |input, font| input.font_family(font).text_left())
                 .into_any_element(),
             Holds::Number { input, .. } => {
                 let unit = match &field.input {

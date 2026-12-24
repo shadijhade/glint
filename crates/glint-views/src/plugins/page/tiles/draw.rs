@@ -16,7 +16,7 @@ use glint_model::plugins::picture::Source;
 use gpui_kit::{ObjectFit, img, uniform_list};
 use std::ops::Range;
 
-/// How wide a tile of this `size` is at least, in rems, and how tall the place of its picture is.
+/// How wide a tile of this `size` is at least, in rems, and how tall the place of its picture is, whatever its shape.
 const fn least(size: TileSize) -> (f32, f32) {
     match size {
         TileSize::Small => (3.5, 2.75),
@@ -49,14 +49,17 @@ impl Tiles {
         }
     }
 
-    /// Whether each of them has a small window of Glint for its picture. Those have all of the width, and are as tall for that
-    /// as the window is.
-    fn are_windows(&self) -> bool {
+    /// How wide each of their pictures is for its height, where that is known: then they have all of the width. The small
+    /// windows of Glint have one shape.
+    fn ratio(&self) -> Option<f32> {
         let is_window = |tile: &page::Tile| {
             let picture = tile.picture.as_ref();
             picture.is_some_and(|picture| matches!(picture.from, Source::Look(_)))
         };
-        self.block.each.iter().all(is_window)
+        let are_windows = || self.block.each.iter().all(is_window);
+        self.block
+            .ratio
+            .or_else(|| are_windows().then_some(1. / miniature::SHAPE))
     }
 
     /// Reckons how they stand in the room they had last. Before that is known, as in a dialog that is as wide as it can be.
@@ -69,10 +72,9 @@ impl Tiles {
             let count = self.block.each.len();
             Grid::within(f32::from(room), f32::from(rem * least), f32::from(tall), count)
         };
-        let picture = if self.are_windows() {
-            wide_within(px(within(rem).wide), rem) * miniature::SHAPE
-        } else {
-            rem * picture
+        let picture = match self.ratio() {
+            Some(ratio) => wide_within(px(within(rem).wide), rem) / ratio,
+            None => rem * picture,
         };
         // Its border is a part of a tile.
         let around = rem * (self.words() + 2. * (PADDING + APART)) + px(2.);

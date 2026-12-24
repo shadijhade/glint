@@ -222,6 +222,7 @@
           "hint": "Of the file",
           "placeholder": "a.txt",
           "lines": 3,
+          "code": true,
           "id": "Name",
           "label": "Name",
           "value": "New"
@@ -425,6 +426,7 @@
       "id": "signs",
       "tiles": {
         "size": "small",
+        "ratio": 1,
         "each": [
           {
             "picture": {
