@@ -9182,6 +9182,16 @@ msgstr "转到 {path}"
 msgid "Type a folder, a path or a command…"
 msgstr "输入文件夹、路径或命令…"
 
+#. beside a folder's name in Ctrl+K. Enter goes to the tab that shows this folder already.
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Open in a tab"
+msgstr "已在标签页中打开"
+
+#. beside a folder's name in Ctrl+K. Enter brings back the tab that showed this folder.
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Closed tab"
+msgstr "已关闭的标签页"
+
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Go to"
 msgstr "转到"

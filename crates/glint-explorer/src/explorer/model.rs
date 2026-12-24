@@ -106,6 +106,11 @@ impl ClosedTab {
             was,
         }
     }
+
+    /// The id it had, or with several folders the first of them: it is told from the others by that.
+    pub(super) fn id(&self) -> Option<TabId> {
+        self.folders.first().map(|folder| folder.id)
+    }
 }
 
 /// The few settings the explorer reads, taken in one go (so no code path reads a global that a test or an
@@ -286,6 +291,8 @@ pub struct Explorer {
     pub(super) flashed: Arc<HashSet<PathBuf>>,
     pub(super) flash_task: Option<Task<()>>,
     pub(super) closed_tabs: Vec<ClosedTab>,
+    /// The tabs that a person went away from to another one, the last one last ([`Explorer::other_tabs`]).
+    pub(super) left_tabs: Vec<TabId>,
     /// Background tabs opened from one tab go after each other, as in a browser: (from, last opened).
     pub(super) opened_from: Option<(TabId, TabId)>,
     pub(super) tab_seq: u32,
@@ -363,6 +370,7 @@ impl Explorer {
             flashed: Arc::new(HashSet::new()),
             flash_task: None,
             closed_tabs: Vec::new(),
+            left_tabs: Vec::new(),
             opened_from: None,
             tab_seq: 1,
             memory: Memory::new(),

@@ -9167,6 +9167,16 @@ msgstr ""
 msgid "Type a folder, a path or a command…"
 msgstr ""
 
+#. beside a folder's name in Ctrl+K. Enter goes to the tab that shows this folder already.
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Open in a tab"
+msgstr ""
+
+#. beside a folder's name in Ctrl+K. Enter brings back the tab that showed this folder.
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Closed tab"
+msgstr ""
+
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Go to"
 msgstr ""

@@ -10,6 +10,7 @@ use super::tab::Tab;
 use super::types::{ExplorerEvent, LaunchTarget, NavOptions, Pane, TabId, ViewMode};
 use glint_model::location::Location;
 use gpui_kit::{Context, Task};
+use std::cmp::Reverse;
 use std::path::Path;
 use std::time::Instant;
 
@@ -115,6 +116,26 @@ impl Explorer {
         if self.bring_forward(id) {
             self.settle(&before, cx);
         }
+    }
+
+    /// The tabs of the lists on screen but the one in front of the person, a set's as each of its folders. The one left
+    /// last comes first, and those that nobody was in come after the others.
+    #[must_use]
+    pub fn other_tabs(&self) -> Vec<TabId> {
+        let here = self.lead_of(self.active_tab_id());
+        let lists = self.lists().iter().filter_map(|&list| self.panes.get(list));
+        let leads = lists.flat_map(|pane| &pane.tabs).filter(|&&lead| lead != here);
+        let folders = |lead: &TabId| self.sets.get(lead).map_or_else(|| vec![*lead], |set| set.laid.panes());
+        let mut tabs: Vec<TabId> = leads.flat_map(folders).collect();
+        tabs.sort_by_key(|id| Reverse(self.left_tabs.iter().position(|left| left == id)));
+        tabs
+    }
+
+    /// The tab that the person was in before the one in front of them.
+    #[must_use]
+    pub fn came_from(&self) -> Option<TabId> {
+        let last = self.other_tabs().first().copied();
+        last.filter(|id| self.left_tabs.contains(id))
     }
 
     /// Ctrl+T: a new tab on the open folder (or `location`), shown at once.
@@ -379,12 +400,33 @@ impl Explorer {
         }
     }
 
-    /// Ctrl+Shift+T: brings back the last closed tab where it was (after the current tab if its list is gone), one with a
-    /// set as it was, and a folder closed out of a set in its place among the others.
+    /// The closed tabs that can come back, the one closed last first: the id [`Explorer::reopen_closed`] takes, and the
+    /// tab's folders.
+    pub fn closed_tabs(&self) -> impl Iterator<Item = (TabId, Vec<&Location>)> {
+        self.closed_tabs.iter().rev().filter_map(|closed| {
+            let folders = closed.folders.iter().map(|folder| &folder.location);
+            Some((closed.id()?, folders.collect()))
+        })
+    }
+
+    /// Ctrl+Shift+T: brings back the last closed tab.
     pub fn reopen_closed_tab(&mut self, cx: &mut Context<Self>) {
-        let Some(closed) = self.closed_tabs.pop() else {
-            return;
-        };
+        if let Some(closed) = self.closed_tabs.pop() {
+            self.bring_back(closed, cx);
+        }
+    }
+
+    /// Brings back the closed tab `id` ([`Explorer::closed_tabs`]).
+    pub fn reopen_closed(&mut self, id: TabId, cx: &mut Context<Self>) {
+        if let Some(at) = self.closed_tabs.iter().position(|closed| closed.id() == Some(id)) {
+            let closed = self.closed_tabs.remove(at);
+            self.bring_back(closed, cx);
+        }
+    }
+
+    /// Puts a closed tab where it was (after the current tab if its list is gone), one with a set as it was, and a folder
+    /// closed out of a set in its place among the others.
+    fn bring_back(&mut self, closed: ClosedTab, cx: &mut Context<Self>) {
         let before = self.before();
         if let Was::Tiled { id, laid } = &closed.was
             && let Some(folder) = closed.folders.first()
@@ -481,7 +523,9 @@ impl Explorer {
         if pane == self.active_pane || !self.is_on_screen(pane) {
             return;
         }
+        let left = self.active_tab_id();
         self.give_keyboard(pane);
+        self.note_left(left);
         self.set_quick_look(false, cx);
         self.editing_address = false;
         self.remember_current_folder(cx);

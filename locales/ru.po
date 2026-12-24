@@ -9790,6 +9790,16 @@ msgstr "Перейти к {path}"
 msgid "Type a folder, a path or a command…"
 msgstr "Введите папку, путь или команду…"
 
+#. beside a folder's name in Ctrl+K. Enter goes to the tab that shows this folder already.
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Open in a tab"
+msgstr "Открыта во вкладке"
+
+#. beside a folder's name in Ctrl+K. Enter brings back the tab that showed this folder.
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Closed tab"
+msgstr "Закрытая вкладка"
+
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Go to"
 msgstr "Перейти"

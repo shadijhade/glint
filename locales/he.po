@@ -9507,6 +9507,16 @@ msgstr "עבור אל {path}"
 msgid "Type a folder, a path or a command…"
 msgstr "הקלד תיקייה, נתיב או פקודה…"
 
+#. beside a folder's name in Ctrl+K. Enter goes to the tab that shows this folder already.
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Open in a tab"
+msgstr "פתוחה בכרטיסייה"
+
+#. beside a folder's name in Ctrl+K. Enter brings back the tab that showed this folder.
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Closed tab"
+msgstr "כרטיסייה סגורה"
+
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Go to"
 msgstr "עבור אל"

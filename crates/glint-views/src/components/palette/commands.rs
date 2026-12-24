@@ -111,6 +111,15 @@ pub enum WorkspaceDo {
 pub enum Run {
     /// Open this folder in the active tab.
     Navigate(Location),
+    /// Show this open tab.
+    Tab(TabId),
+    /// Bring this closed tab back.
+    Reopen {
+        /// The id it is known by ([`closed_tabs`](crate::explorer::Explorer::closed_tabs)).
+        id: TabId,
+        /// The folder it showed.
+        place: Location,
+    },
     /// Open what was typed (a path, "~", "%APPDATA%"…) in the active tab.
     GoTo(String),
     /// Run an action, as its key would.
@@ -370,6 +379,32 @@ impl Default for Tiles {
     }
 }
 
+/// A tab that can be gone to from the one in front.
+#[derive(Clone, Debug)]
+pub struct OtherTab {
+    /// Its id.
+    pub id: TabId,
+    /// What the tab strip calls it.
+    pub name: String,
+    /// The folder it shows, or the first of several.
+    pub place: Location,
+    /// It shows that folder and nothing else: not a search's results, nor several folders.
+    pub is_folder: bool,
+    /// Whether it is open.
+    pub is: OtherTabIs,
+}
+
+/// Whether a tab is open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OtherTabIs {
+    /// The one that the person came from.
+    CameFrom,
+    /// Another one that is open.
+    Open,
+    /// One that was closed.
+    Closed,
+}
+
 /// The state the list is built from, read once when the palette opens.
 #[derive(Clone, Debug, Default)]
 pub struct Inputs {
@@ -385,6 +420,8 @@ pub struct Inputs {
     pub tab: Option<TabId>,
     /// How many tabs the active pane has.
     pub tabs: usize,
+    /// The other tabs, the one used last first, and those that were closed.
+    pub other_tabs: Vec<OtherTab>,
     /// The panes.
     pub panes: Panes,
     /// What the tab and the window can go back to.
@@ -509,27 +546,57 @@ fn used_folders(inputs: &Inputs, scores: &UsedScores, limit: usize) -> Vec<Locat
     ranked.into_iter().take(limit).map(|(_, path)| path.clone()).collect()
 }
 
-/// The folders on offer: pinned, known, used, drives, remotes.
+/// The id of the row of the folder at `place`, which is offered once whatever the case of its text.
+fn folder_id(place: &Location) -> String {
+    format!("folder:{}", place.text().to_lowercase())
+}
+
+/// The rows of the open tabs, and those of the closed ones, over the rows of the `folders`. Tabs that have the same name
+/// and folder can't be told apart: the one used last has a row.
+fn tab_rows(inputs: &Inputs, folders: &[Command]) -> (Vec<Command>, Vec<Command>) {
+    let mut seen = HashSet::new();
+    let mut rows = |closed: bool| {
+        let tabs = inputs.other_tabs.iter();
+        let tabs = tabs.filter(|tab| (tab.is == OtherTabIs::Closed) == closed);
+        let tabs = tabs.filter(|tab| seen.insert((closed, &tab.name, folder_id(&tab.place))));
+        let row = |tab: &OtherTab| {
+            let run = if closed {
+                Run::Reopen {
+                    id: tab.id,
+                    place: tab.place.clone(),
+                }
+            } else {
+                Run::Tab(tab.id)
+            };
+            // It is called and ranked as the folder is.
+            let id = folder_id(&tab.place);
+            let folder = folders.iter().find(|folder| folder.id == id);
+            let name = folder.filter(|_| tab.is_folder).map(|folder| folder.label.clone());
+            let name = name.unwrap_or_else(|| tab.name.clone().into());
+            let mut row = Command::new(format!("tab:{}", tab.id.0), name, IconName::Folder, Kind::Folder, run);
+            row.detail = (!matches!(tab.place, Location::Place(_))).then(|| tab.place.text().into_owned().into());
+            row.weight = folder.map_or(0., |folder| folder.weight);
+            row.search_only = tab.is != OtherTabIs::CameFrom;
+            row
+        };
+        tabs.map(row).collect::<Vec<_>>()
+    };
+    (rows(false), rows(true))
+}
+
+/// The folders on offer: open tabs, pinned, known, used, drives, remotes, closed tabs.
 #[must_use]
 pub fn folders(inputs: &Inputs) -> Vec<Command> {
     let scores = UsedScores::new(inputs);
     let mut seen: HashSet<String> = HashSet::new();
     let mut out: Vec<Command> = Vec::new();
     let mut add = |place: &Location, label: SharedString, icon: IconName, weight: f64| {
-        // A folder is offered once whatever the case of its text, which also names its row and is shown under it.
-        let text = place.text();
-        let key = text.to_lowercase();
-        if !seen.insert(key.clone()) {
+        let id = folder_id(place);
+        if !seen.insert(id.clone()) {
             return;
         }
-        let mut command = Command::new(
-            format!("folder:{key}"),
-            label,
-            icon,
-            Kind::Folder,
-            Run::Navigate(place.clone()),
-        );
-        command.detail = Some(text.into_owned().into());
+        let mut command = Command::new(id, label, icon, Kind::Folder, Run::Navigate(place.clone()));
+        command.detail = Some(place.text().into_owned().into());
         command.weight = weight + (1. + scores.of(place)).log2();
         out.push(command);
     };
@@ -586,7 +653,11 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
         command.weight = 1.5;
         out.push(command);
     }
-    out
+    let (mut all, closed) = tab_rows(inputs, &out);
+    // Of rows that match as well, the first in this list is shown first: an open tab stands above its folder's row.
+    all.extend(out);
+    all.extend(closed);
+    all
 }
 
 /// [`actions_with`] without labels.
@@ -724,24 +795,22 @@ pub fn looks_like_path(text: &str) -> bool {
 /// The commands that match `query`, best first, as the list shows them (without "Go to"; see
 /// [`results`]).
 ///
-/// Nothing typed: the folders used most, then every command. Otherwise a match in the label counts more than
-/// one only in a folder's path, where the letters typed must be close together (in a long path they'd turn up
-/// anywhere). A match in the English name counts as one in the label, a little less (`name_score`): each
-/// command is listed once, for the better of its two names.
+/// Nothing typed: the folders used most, with the tab the person came from after the first, then every command.
+/// Otherwise a match in the label counts more than one only in a folder's path, where the letters typed must be close
+/// together (in a long path they'd turn up anywhere). A match in the English name counts as one in the label, a little
+/// less (`name_score`): each command is listed once, for the better of its two names.
 #[must_use]
 pub fn rank(commands: &[Command], query: &str) -> Vec<Command> {
     let q = trim(query);
     if q.is_empty() {
-        let mut folders: Vec<&Command> = commands.iter().filter(|c| c.kind == Kind::Folder).collect();
+        let of = |kind: Kind| commands.iter().filter(move |c| c.kind == kind && !c.search_only);
+        let (came_from, mut folders): (Vec<_>, Vec<_>) = of(Kind::Folder).partition(|c| matches!(c.run, Run::Tab(_)));
         folders.sort_by(|a, b| b.weight.total_cmp(&a.weight));
+        folders.truncate(FOLDERS_WHEN_EMPTY);
+        let second = folders.len().min(1);
+        folders.splice(second..second, came_from);
         // Then the actions, in the order they were declared.
-        let actions = commands.iter().filter(|c| c.kind == Kind::Action && !c.search_only);
-        return folders
-            .into_iter()
-            .take(FOLDERS_WHEN_EMPTY)
-            .chain(actions)
-            .cloned()
-            .collect();
+        return folders.into_iter().chain(of(Kind::Action)).cloned().collect();
     }
     let mut scored: Vec<(f64, &Command)> = commands
         .iter()

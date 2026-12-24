@@ -168,6 +168,7 @@ impl Explorer {
             self.set_quick_look(false, cx);
             self.editing_address = false;
         }
+        self.note_left(before.tab);
         for id in self.visible_tabs() {
             if !before.shown.contains(&id) {
                 self.show_tab(id, cx);
@@ -182,6 +183,15 @@ impl Explorer {
             cx.emit(ExplorerEvent::PaneFocused);
         }
         self.changed(cx);
+    }
+
+    /// Keeps `tab` as the one left last, if another has the keyboard now.
+    pub(super) fn note_left(&mut self, tab: TabId) {
+        if tab != self.active_tab_id() {
+            let tabs = &self.tabs;
+            self.left_tabs.retain(|left| *left != tab && tabs.contains_key(left));
+            self.left_tabs.push(tab);
+        }
     }
 
     /// Puts a pane where there is none, and gives its number.

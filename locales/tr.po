@@ -9507,6 +9507,16 @@ msgstr "{path}'a git"
 msgid "Type a folder, a path or a command…"
 msgstr "Bir klasör, yol veya komut yazın…"
 
+#. beside a folder's name in Ctrl+K. Enter goes to the tab that shows this folder already.
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Open in a tab"
+msgstr "Bir sekmede açık"
+
+#. beside a folder's name in Ctrl+K. Enter brings back the tab that showed this folder.
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Closed tab"
+msgstr "Kapatılmış sekme"
+
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Go to"
 msgstr "Git"

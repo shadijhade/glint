@@ -535,3 +535,52 @@ fn do_at_random(cx: &mut TestAppContext, mut seed: u32) {
     };
     assert_eq!(kept(&other, cx), kept(&h, cx), "{first}");
 }
+
+#[gpui_kit::test]
+fn the_tab_somebody_came_from_is_the_first_of_the_others(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx, 4);
+    let on = |ids: Vec<TabId>, cx: &TestAppContext| {
+        let letter = |id: TabId| h.read(cx, |e| e.tab(id).and_then(|tab| tab.location.text().chars().last()));
+        ids.into_iter().filter_map(letter).collect::<String>()
+    };
+    let others = |cx: &TestAppContext| on(h.read(cx, Explorer::other_tabs), cx);
+    let came_from = |cx: &TestAppContext| on(h.read(cx, Explorer::came_from).into_iter().collect(), cx);
+    for (tab, left) in [(1, "dcb"), (2, "adc"), (4, "bac")] {
+        h.act(cx, |e, cx| e.select_tab(tab, cx));
+        assert_eq!(others(cx), left);
+    }
+    // One that is closed is nowhere to go back to: the one before it is.
+    let d = h.tab_on(cx, 'd');
+    h.act(cx, |e, cx| e.close_tab(Some(d), cx));
+    assert_eq!(came_from(cx), "b");
+    // Those of a set are each found, but for the set in front.
+    h.act(cx, |e, cx| e.select_tab(1, cx));
+    h.tile(cx, 'c', &edge(Side::End));
+    assert_eq!((h.listed(cx).as_str(), others(cx).as_str()), ("[ac] b", "b"));
+    h.act(cx, |e, cx| e.select_tab(2, cx));
+    assert_eq!((others(cx).as_str(), came_from(cx).as_str()), ("ca", "c"));
+    // The other pane's tabs count while it is on screen.
+    h.act(cx, Explorer::toggle_dual);
+    h.act(cx, |e, cx| e.focus_pane(e.lists()[0], cx));
+    assert_eq!(h.read(cx, |e| e.other_tabs().len()), 3);
+    // Going to a pane leaves the tab of the other one. The second pane began on the folder of the first.
+    assert_eq!(came_from(cx), "b");
+    h.act(cx, Explorer::toggle_dual);
+    assert_eq!(h.read(cx, |e| e.other_tabs().len()), 2);
+}
+
+#[gpui_kit::test]
+fn any_closed_tab_can_come_back_and_the_newest_is_still_the_next(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx, 4);
+    for letter in ['a', 'b', 'c'] {
+        let id = h.tab_on(cx, letter);
+        h.act(cx, |e, cx| e.close_tab(Some(id), cx));
+    }
+    let oldest = h.read(cx, |e| e.closed_tabs().last().map(|(id, _)| id));
+    h.act(cx, |e, cx| e.reopen_closed(oldest.expect("three are closed"), cx));
+    assert_eq!((h.listed(cx), h.keyboard(cx)), ("a d".into(), 'a'));
+    h.act(cx, Explorer::reopen_closed_tab);
+    assert_eq!(h.keyboard(cx), 'c');
+}

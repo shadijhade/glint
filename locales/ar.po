@@ -9939,6 +9939,16 @@ msgstr "الانتقال إلى {path}"
 msgid "Type a folder, a path or a command…"
 msgstr "اكتب مجلدًا أو مسارًا أو أمرًا…"
 
+#. beside a folder's name in Ctrl+K. Enter goes to the tab that shows this folder already.
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Open in a tab"
+msgstr "مفتوح في علامة تبويب"
+
+#. beside a folder's name in Ctrl+K. Enter brings back the tab that showed this folder.
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Closed tab"
+msgstr "علامة تبويب مغلقة"
+
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Go to"
 msgstr "الانتقال إلى"

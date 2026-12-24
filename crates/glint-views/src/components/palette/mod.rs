@@ -1,7 +1,7 @@
 //! Ctrl+K: commands, and folders by frecency.
 //!
 //! Type a few letters of a folder you have been to or of a command and Enter takes you there or does it. Text that
-//! looks like a path gets a "Go to" line first. When nothing matches, the text is read as the person's other keyboards
+//! looks like a path gets a "Go to" line first. A folder that is open in another tab has a line for that tab too. When nothing matches, the text is read as the person's other keyboards
 //! type its keys (`read_as`). [`Palette`] is opened with [`open`] / [`toggle`]; `commands` holds the commands, their
 //! ranking and highlights; [`Sources`] finds the editors. It is a dialog of the kit's dialog layer; its keys are bound
 //! here, not in `actions::BINDINGS`. A command that does things to files tells the window a
@@ -16,16 +16,17 @@ mod searches;
 mod tests;
 
 use self::commands::{
-    Around, Closed, Command, History, Inputs, Kind, Listing, Look, Panes, Preview, Run, Selection, Tiles, View,
+    Around, Closed, Command, History, Inputs, Kind, Listing, Look, OtherTab, OtherTabIs, Panes, Preview, Run,
+    Selection, Tiles, View,
 };
-use self::keys::{PaletteAccept, PaletteCancel, PaletteDown, PaletteKeep, PaletteUp};
+use self::keys::{PaletteAccept, PaletteAcceptAside, PaletteCancel, PaletteDown, PaletteKeep, PaletteUp};
 use self::searches::Searches;
 use crate::aware::{self, Aware};
 use crate::components::command_bar::Facts;
 use crate::components::menus::custom;
 use crate::components::preview;
 use crate::components::read_as;
-use crate::components::tab_strip::glyph_at;
+use crate::components::tab_strip::{glyph_at, glyph_of, name_of};
 use crate::explorer::{Explorer, NavOptions, explorer};
 use crate::keep::Keep;
 use crate::kit::DialogView;
@@ -308,8 +309,9 @@ impl Palette {
         cx.notify();
     }
 
-    /// Closes the palette, then does what result `ix` says. The keyword of a search that runs only goes into the box.
-    fn choose(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+    /// Closes the palette, then does what result `ix` says, or opens its folder in a new tab for `aside`. The keyword of a
+    /// search that runs only goes into the box.
+    fn choose(&mut self, ix: usize, aside: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(command) = self.results.get(ix).cloned() else {
             return;
         };
@@ -321,7 +323,10 @@ impl Palette {
             return self.typed(cx);
         }
         window.close_dialog(cx);
-        carry_out(command.run, window, cx);
+        match command.run {
+            Run::Navigate(place) if aside => explorer(cx).update(cx, |e, cx| e.open_in_new_tab(place, cx)),
+            run => carry_out(run, window, cx),
+        }
     }
 
     /// One row of the list.
@@ -356,12 +361,15 @@ impl Palette {
             .unwrap_or(&self.query)
             .clone();
         // A place has the picture it has in the sidebar, and a command its sign.
-        let picture = match &command.run {
-            Run::Navigate(place) => {
-                let glyph = glyph_at(explorer(cx).read(cx), place);
-                glyph.picture(theme::rem_size(cx) * 1.125, true, cx).into_any_element()
-            }
-            _ => icon(command.icon)
+        let e = explorer(cx).read(cx);
+        let glyph = match &command.run {
+            Run::Navigate(place) | Run::Reopen { place, .. } => Some(glyph_at(e, place)),
+            Run::Tab(id) => Some(glyph_of(e, e.tab(*id))),
+            _ => None,
+        };
+        let picture = match glyph {
+            Some(glyph) => glyph.picture(theme::rem_size(cx) * 1.125, true, cx).into_any_element(),
+            None => icon(command.icon)
                 .size_4()
                 .text_color(t.muted_foreground)
                 .into_any_element(),
@@ -406,7 +414,7 @@ impl Palette {
                     cx.notify();
                 }
             }))
-            .on_click(cx.listener(move |this, _, window, cx| this.choose(item, window, cx)))
+            .on_click(cx.listener(move |this, _, window, cx| this.choose(item, false, window, cx)))
             // As wide for both, so that the names stand under each other.
             .child(row().flex_none().justify_center().w(space(4.5)).child(picture))
             // A long label is cut short too (not scrolled sideways), once its detail is gone.
@@ -429,17 +437,18 @@ impl Palette {
         if let Some(detail) = &command.detail {
             line = line.child(dimmed(highlight(detail, true), t));
         }
-        if let Some(description) = described(english, command.detail.as_ref()) {
+        let tab = tab_mark(&command.run);
+        if let Some(description) = described(&[english, command.detail.as_ref(), tab.as_ref()]) {
             line = line.aria_description(description);
         }
         line.child(div().flex_1())
-            .children(command.shortcut.clone().map(|shortcut| {
+            .children(tab.or_else(|| command.shortcut.clone()).map(|at_the_end| {
                 div()
                     .flex_none()
                     .ps(4.)
                     .text_size(theme::size::XS)
                     .text_color(t.muted_foreground)
-                    .child(shortcut)
+                    .child(at_the_end)
             }))
             .into_any_element()
     }
@@ -459,13 +468,25 @@ fn dimmed(text: StyledText, t: &theme::Tokens) -> Div {
         .child(text)
 }
 
-/// What a screen reader says after a line's name: the English name that found it, a folder's path, or both.
-fn described(english: Option<&SharedString>, detail: Option<&SharedString>) -> Option<SharedString> {
-    match (english, detail) {
-        (Some(english), Some(detail)) => {
-            Some(crate::i18n::join(&[english, detail], crate::i18n::Separator::Dot).into())
-        }
-        (english, detail) => english.or(detail).cloned(),
+/// What stands at the end of a tab's line.
+fn tab_mark(run: &Run) -> Option<SharedString> {
+    match run {
+        // For translators: beside a folder's name in Ctrl+K. Enter goes to the tab that shows this folder already.
+        Run::Tab(_) => Some(t!("Open in a tab")),
+        // For translators: beside a folder's name in Ctrl+K. Enter brings back the tab that showed this folder.
+        Run::Reopen { .. } => Some(t!("Closed tab")),
+        _ => None,
+    }
+}
+
+/// What a screen reader says after a line's name: those there are of the English name that found it, a folder's path and
+/// whether that is a tab's.
+fn described(texts: &[Option<&SharedString>]) -> Option<SharedString> {
+    let texts: Vec<&SharedString> = texts.iter().copied().flatten().collect();
+    match texts.as_slice() {
+        [] => None,
+        [only] => Some((*only).clone()),
+        several => Some(crate::i18n::join(several, crate::i18n::Separator::Dot).into()),
     }
 }
 
@@ -618,7 +639,11 @@ impl Render for Palette {
             .on_action(cx.listener(|this, _: &PaletteUp, _, cx| this.step(-1, cx)))
             .on_action(cx.listener(|this, _: &PaletteAccept, window, cx| {
                 let at = this.active;
-                this.choose(at, window, cx);
+                this.choose(at, false, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &PaletteAcceptAside, window, cx| {
+                let at = this.active;
+                this.choose(at, true, window, cx);
             }))
             .on_action(cx.listener(|_, _: &PaletteCancel, window, cx| window.close_dialog(cx)))
             // The box keeps the keyboard; the arrows move through the list.
@@ -648,6 +673,8 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
         Run::Navigate(path) => {
             explorer(cx).update(cx, |e, cx| e.navigate(path, NavOptions::default(), cx));
         }
+        Run::Tab(id) => explorer(cx).update(cx, |e, cx| e.activate_tab(id, cx)),
+        Run::Reopen { id, .. } => explorer(cx).update(cx, |e, cx| e.reopen_closed(id, cx)),
         Run::GoTo(text) => {
             explorer(cx).update(cx, |e, cx| e.go_to(&text, cx).detach());
         }
@@ -794,6 +821,7 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
     let kept = persistence::app(cx);
     let inputs = Inputs {
         tabs: e.panes().get(e.active_pane()).map_or(0, |pane| pane.tabs.len()),
+        other_tabs: other_tabs(e),
         panes: Panes {
             dual: e.is_dual(),
             split: e.is_split(),
@@ -853,6 +881,38 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
         Some(tab) => with_tab(inputs, e, tab, cx),
         None => inputs,
     }
+}
+
+/// The tabs that can be gone to from the one in front, and the closed ones. A window that answers a program's dialog has
+/// no other tab.
+fn other_tabs(e: &Explorer) -> Vec<OtherTab> {
+    if e.choosing().is_some() {
+        return Vec::new();
+    }
+    let came_from = e.came_from();
+    let open = e.other_tabs().into_iter().filter_map(|id| e.tab(id));
+    let open = open.map(|tab| OtherTab {
+        id: tab.id,
+        name: name_of(e, Some(tab)),
+        place: tab.location.clone(),
+        is_folder: tab.find.is_none(),
+        is: if came_from == Some(tab.id) {
+            OtherTabIs::CameFrom
+        } else {
+            OtherTabIs::Open
+        },
+    });
+    let closed = e.closed_tabs().filter_map(|(id, folders)| {
+        let names: Vec<String> = folders.iter().map(|folder| e.tab_name(folder)).collect();
+        Some(OtherTab {
+            id,
+            name: crate::i18n::list(&names),
+            place: (*folders.first()?).clone(),
+            is_folder: folders.len() == 1,
+            is: OtherTabIs::Closed,
+        })
+    });
+    open.chain(closed).collect()
 }
 
 /// The path on the clipboard, when it leads somewhere else than `shown`.
