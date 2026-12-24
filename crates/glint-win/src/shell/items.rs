@@ -1,6 +1,6 @@
 //! Several items of the shell in one array, as its handlers for more than one item take them.
 
-use super::IdList;
+use super::id_list::{IdList, InFolder};
 use super::open::folder_of;
 use crate::error::{CallError, Named};
 use std::path::PathBuf;
@@ -33,10 +33,7 @@ impl ShellItems {
     ///
     /// When the shell can't find one of the items, or can't make the array.
     pub fn from_paths(paths: &[PathBuf]) -> Result<Self, ItemsError> {
-        let id_lists = paths
-            .iter()
-            .map(|path| IdList::from_path(path).ok_or_else(|| ItemsError::NotFound(path.clone())))
-            .collect::<Result<Vec<_>, _>>()?;
+        let id_lists = id_lists(paths)?;
         let list: Vec<*const ITEMIDLIST> = id_lists.iter().map(IdList::as_ptr).collect();
         // SAFETY: valid ID lists, alive until the call returns. The array keeps copies of its own.
         let array = unsafe { SHCreateShellItemArrayFromIDLists(&list) }.named("SHCreateShellItemArrayFromIDLists")?;
@@ -67,6 +64,33 @@ impl ShellItems {
     pub(super) fn folder(&self) -> Option<&HSTRING> {
         self.folder.as_ref()
     }
+}
+
+/// The ID lists of `paths` down from their drives. The folder of items that follow each other is looked up once.
+///
+/// # Errors
+///
+/// When the shell can't find one of the items.
+fn id_lists(paths: &[PathBuf]) -> Result<Vec<IdList>, ItemsError> {
+    let mut lists: Vec<IdList> = Vec::with_capacity(paths.len());
+    let (mut folder, mut before) = (None, None);
+    for path in paths {
+        let parent = path.parent();
+        if parent.is_none() || parent != before {
+            folder = None;
+        } else if folder.is_none() {
+            folder = lists.last().and_then(InFolder::of);
+        }
+        before = parent;
+        let named = folder
+            .as_ref()
+            .zip(path.file_name())
+            .and_then(|(folder, name)| folder.item(name));
+        // What the folder doesn't find is asked for by its whole path, which has the last word.
+        let list = named.or_else(|| IdList::from_path(path));
+        lists.push(list.ok_or_else(|| ItemsError::NotFound(path.clone()))?);
+    }
+    Ok(lists)
 }
 
 /// Items of the shell that any thread may ask for.
@@ -106,6 +130,71 @@ mod tests {
         let missing = windows.join("no-such-item-here");
         let error = ShellItems::from_paths(&[windows, missing.clone()]).expect_err("one item is missing");
         assert!(matches!(error, ItemsError::NotFound(path) if path == missing));
+    }
+
+    /// The ID lists are what other apps know the items by, so however an item was looked up, it has the one that its
+    /// whole path gives.
+    #[test]
+    fn items_of_one_folder_have_the_id_lists_that_their_paths_give() {
+        let _apartment = Sta::enter().expect("the test thread enters an apartment");
+        let scratch = std::env::temp_dir().join(format!("glint-win-items-{}", std::process::id()));
+        let (one, two) = (scratch.join("one"), scratch.join("two, too"));
+        std::fs::create_dir_all(one.join("a folder")).expect("a scratch folder");
+        std::fs::create_dir_all(&two).expect("a scratch folder");
+        let names = [
+            "a.txt",
+            "with  spaces in it.txt",
+            " first",
+            "100% & more;.md",
+            "صور العائلة.jpg",
+            "写真.png",
+            "🌍",
+            "a",
+        ];
+        for path in [&one, &two]
+            .iter()
+            .flat_map(|folder| names.map(|name| folder.join(name)))
+        {
+            std::fs::write(path, "x").expect("a file");
+        }
+        // Only a path that Windows takes as it is makes these.
+        let whole = |path: &std::path::Path| PathBuf::from(format!(r"\\?\{}", path.display()));
+        let ends = ["dots...", "a space ", "a."].map(|name| two.join(name));
+        for path in &ends {
+            std::fs::write(whole(path), "x").expect("a file");
+        }
+
+        let mut paths: Vec<PathBuf> = names.iter().map(|name| one.join(name)).collect();
+        paths.push(one.join("a folder"));
+        paths.extend(names.iter().flat_map(|name| [two.join(name), one.join(name)]));
+        paths.extend([r"C:\", r"C:\"].map(PathBuf::from));
+        // The shell has two lists for the folders in the profile.
+        let profile = PathBuf::from(std::env::var_os("USERPROFILE").expect("USERPROFILE is set"));
+        let own = ["AppData", "Documents", "Downloads", "Desktop"].map(|name| profile.join(name));
+        paths.extend(own.into_iter().filter(|path| path.exists()));
+
+        let lists = id_lists(&paths);
+        let by_path: Vec<_> = paths.iter().map(|path| IdList::from_path(path)).collect();
+        let gone = one.join("gone.txt");
+        let missing = id_lists(&[one.join("a"), one.join("a.txt"), gone.clone()]).err();
+        // Windows' shell doesn't find those, or finds another item in their place: either way it is as it was.
+        let ended = ends.map(|path| {
+            let by_folder = id_lists(&[two.join("a.txt"), path.clone()]).ok();
+            match (by_folder.as_deref(), IdList::from_path(&path)) {
+                (Some([_, list]), Some(by_path)) => list.same(&by_path),
+                (list, by_path) => list.is_none() && by_path.is_none(),
+            }
+        });
+        let _ = std::fs::remove_dir_all(whole(&scratch));
+
+        let lists = lists.expect("the shell finds each");
+        assert_eq!(lists.len(), paths.len());
+        for ((path, list), by_path) in paths.iter().zip(&lists).zip(by_path) {
+            let by_path = by_path.expect("the shell finds it by its path");
+            assert!(list.same(&by_path), "{path:?}");
+        }
+        assert!(matches!(missing, Some(ItemsError::NotFound(path)) if path == gone));
+        assert_eq!(ended, [true; 3]);
     }
 
     #[test]

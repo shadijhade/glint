@@ -2,13 +2,14 @@
 
 use crate::com::CoTaskString;
 use crate::error::{CallError, Named};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::{E_POINTER, HWND};
 use windows::Win32::System::Com::{CoTaskMemFree, IBindCtx};
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
-    ILCreateFromPathW, ILIsEqual, ILIsParent, SHGetDesktopFolder, SHGetNameFromIDList, SHParseDisplayName,
-    SIGDN_FILESYSPATH,
+    ILClone, ILCombine, ILCreateFromPathW, ILIsEqual, ILIsParent, ILRemoveLastID, IShellFolder, SHBindToObject,
+    SHGetDesktopFolder, SHGetNameFromIDList, SHParseDisplayName, SIGDN_FILESYSPATH,
 };
 use windows::core::HSTRING;
 
@@ -84,12 +85,21 @@ impl IdList {
     fn parse_plain(path: &Path) -> Result<IdList, CallError> {
         // SAFETY: no arguments.
         let desktop = unsafe { SHGetDesktopFolder() }.named("SHGetDesktopFolder")?;
-        let name = HSTRING::from(path.as_os_str());
+        IdList::parse_in(&desktop, path.as_os_str())
+    }
+
+    /// The ID list down from `folder` of what `folder` calls `name`.
+    ///
+    /// # Errors
+    ///
+    /// When `folder` can't parse `name`.
+    fn parse_in(folder: &IShellFolder, name: &OsStr) -> Result<IdList, CallError> {
+        let name = HSTRING::from(name);
         let mut pidl = std::ptr::null_mut();
         // SAFETY: the name is a NUL-terminated string that outlives the call; `pidl` is a local the call fills with
         // an ID list that `IdList` frees; no window, bind context, count of parsed characters or attributes.
         unsafe {
-            desktop.ParseDisplayName(
+            folder.ParseDisplayName(
                 HWND::default(),
                 None::<&IBindCtx>,
                 &name,
@@ -120,7 +130,7 @@ impl IdList {
     }
 
     /// Whether the shell holds the two for one item, as its window list compares the folders it is asked for.
-    fn same(&self, other: &IdList) -> bool {
+    pub(super) fn same(&self, other: &IdList) -> bool {
         // SAFETY: two valid ID lists.
         unsafe { ILIsEqual(self.0, other.0) }.as_bool()
     }
@@ -145,6 +155,35 @@ impl Drop for IdList {
     fn drop(&mut self) {
         // SAFETY: allocated by the shell with CoTaskMemAlloc (or null), freed once.
         unsafe { CoTaskMemFree(Some(self.0.cast_const().cast())) };
+    }
+}
+
+/// A folder that is looked up once for many of its items: [`IdList::from_path`] goes down from the drive for each, and
+/// for hundreds of files a person waits for that.
+pub(super) struct InFolder {
+    list: IdList,
+    folder: IShellFolder,
+}
+
+impl InFolder {
+    /// The folder that `item` is in. `None` when the shell can't open it.
+    pub(super) fn of(item: &IdList) -> Option<Self> {
+        // SAFETY: a valid ID list, copied into one for the caller to free (or null).
+        let list = unsafe { IdList::from_raw(ILClone(item.0)) }?;
+        // SAFETY: the copy, which nothing else reads or writes.
+        if !unsafe { ILRemoveLastID(Some(list.0)) }.as_bool() {
+            return None;
+        }
+        // SAFETY: a valid ID list down from the desktop, which is what no folder means, and no bind context.
+        let folder = unsafe { SHBindToObject(None::<&IShellFolder>, list.0, None::<&IBindCtx>) }.ok()?;
+        Some(Self { list, folder })
+    }
+
+    /// The ID list of the item called `name` in it, down from its drive. `None` when the folder doesn't know it.
+    pub(super) fn item(&self, name: &OsStr) -> Option<IdList> {
+        let item = IdList::parse_in(&self.folder, name).ok()?;
+        // SAFETY: two valid ID lists, the second down from the first, joined in one for the caller to free (or null).
+        unsafe { IdList::from_raw(ILCombine(Some(self.list.0), Some(item.0))) }
     }
 }
 

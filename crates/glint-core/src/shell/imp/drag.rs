@@ -25,6 +25,10 @@ pub(crate) fn start_drag(owner: isize, paths: &[PathBuf], allowed: DropEffect) -
     if let Some(picture) = paths.first().and_then(|first| drag_picture(first, paths.len())) {
         data.show_picture(&picture);
     }
+    // Making the data takes its time on a slow drive, and the button may be up by now.
+    if !input::primary_button_down() {
+        return Ok(DragOutcome::Released);
+    }
     let effect = data.drag(Some(Hwnd::from_raw(owner)), allowed)?;
     Ok(if effect.contains(DropEffect::MOVE) {
         DragOutcome::Moved

@@ -576,6 +576,7 @@
         ],
         "shell32.dll": [
             "DragQueryFileW",
+            "ILClone",
             "ILCombine",
             "ILCreateFromPathW",
             "ILFindLastID",
@@ -583,8 +584,10 @@
             "ILGetSize",
             "ILIsEqual",
             "ILIsParent",
+            "ILRemoveLastID",
             "IsUserAnAdmin",
             "SHAddToRecentDocs",
+            "SHBindToObject",
             "SHChangeNotify",
             "SHCreateItemFromIDList",
             "SHCreateItemFromParsingName",
