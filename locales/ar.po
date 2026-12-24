@@ -7986,6 +7986,10 @@ msgstr ""
 "تظهر هنا الملفات والمجلدات التي تفتحها، هنا أو في أي تطبيق، الأحدث أولًا."
 
 #: crates/glint-views/src/components/file_grid/empty.rs
+msgid "Nothing in {place} matches “{filter}”."
+msgstr "لا شيء في {place} يطابق «{filter}»."
+
+#: crates/glint-views/src/components/file_grid/empty.rs
 msgid "the Recycle Bin"
 msgstr "سلة المحذوفات"
 
@@ -7994,13 +7998,23 @@ msgid "this folder"
 msgstr "هذا المجلد"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
-msgid "Nothing in {place} matches “{filter}”."
-msgstr "لا شيء في {place} يطابق «{filter}»."
-
-#: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Search subfolders too"
 msgstr "البحث في المجلدات الفرعية أيضًا"
+
+#. shown over a search's results when none of them has the words typed since.
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "Nothing here matches “{filter}”."
+msgstr "لا شيء هنا يطابق «{filter}»."
+
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/miniature/window.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Search"
+msgstr "البحث"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
@@ -9834,12 +9848,6 @@ msgstr "لا شيء في هذه القائمة يطابق"
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Open tabs"
 msgstr "علامات التبويب المفتوحة"
-
-#: crates/glint-views/src/components/miniature/window.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Search"
-msgstr "البحث"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/miniature/world.rs

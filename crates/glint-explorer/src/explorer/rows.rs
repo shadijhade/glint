@@ -13,7 +13,7 @@ use super::choose::Choosing;
 use super::types::{Hit, Hits};
 use glint_model::entries::{
     CellOf, DiffStatus, EntryTest, FactsOf, FileEntry, MarkReads, MarksOf, MediaFacts, Reads, SizeOf, Sort, SortKey,
-    TakenOf, by_name, entry_order_by, is_hidden, matcher, matcher_marks,
+    TakenOf, by_name, entry_order_by, is_filter_term, is_hidden, is_marks_term, matcher, matcher_marks, typed_without,
 };
 use glint_model::groups::{GroupBy, GroupHeader, GroupedOrder, SizeOf as GroupSizeOf, group_order_marked};
 use glint_model::natural::NameKeys;
@@ -601,17 +601,24 @@ pub(super) fn build_rows_while(
         .as_ref()
         .zip(of.as_deref())
         .map(|(m, of)| MarkReads { of, labels: &m.labels });
-    let test = match &of {
-        Some(of) => matcher_marks(&spec.filter, None, Some(&**of), now),
-        None => matcher(&spec.filter, None),
+    let test_of = |filter: &str| match &of {
+        Some(of) => matcher_marks(filter, None, Some(&**of), now),
+        None => matcher(filter, None),
+    };
+    let test = Tests {
+        by_contents: spec.inside.as_ref().and_then(|_| {
+            let filters = typed_without(&spec.filter, |t| !is_filter_term(t) && !is_marks_term(t));
+            test_of(&filters)
+        }),
+        by_name: test_of(&spec.filter),
     };
     let (mut hidden, mut other_kinds) = (0usize, 0usize);
     let diffs = spec.diffs.as_ref().map(|d| &d.comparison.diffs);
-    let narrowing = test.is_some() || !spec.show_hidden || spec.choosing.is_some() || diffs.is_some();
+    let narrowing = test.by_name.is_some() || !spec.show_hidden || spec.choosing.is_some() || diffs.is_some();
 
     let mut order: Option<Vec<u32>> = None;
     if narrowing {
-        let Some(kept) = kept_positions(entries, spec, test.as_ref(), diffs, wanted) else {
+        let Some(kept) = kept_positions(entries, spec, &test, diffs, wanted) else {
             return Rows::identity(entries.clone());
         };
         (hidden, other_kinds) = (kept.hidden, kept.other_kinds);
@@ -727,11 +734,18 @@ struct Kept {
     other_kinds: usize,
 }
 
+/// The tests that the filter box's text makes of an entry; `None` for one that keeps everything.
+struct Tests<'a> {
+    by_name: Option<EntryTest<'a>>,
+    /// For a file found by what is in it, which needn't be named so: the box's filters alone.
+    by_contents: Option<EntryTest<'a>>,
+}
+
 /// Which entries pass the hidden, comparison, filter and dialog tests of `spec`. `None` once `wanted` says no.
 fn kept_positions(
     entries: &Arc<[FileEntry]>,
     spec: &RowSpec,
-    test: Option<&EntryTest<'_>>,
+    tests: &Tests<'_>,
     diffs: Option<&HashMap<String, DiffStatus>>,
     wanted: &dyn Fn() -> bool,
 ) -> Option<Kept> {
@@ -748,10 +762,13 @@ fn kept_positions(
         if diffs.is_some_and(|d| d.get(&entry.lower) == Some(&DiffStatus::Same)) {
             continue;
         }
-        // The box's words are looked for in names here; a file found by what is in it needn't be named so
-        // (the search's filters were applied to it when it was found).
         let by_contents = spec.inside.as_ref().is_some_and(|inside| inside.found_inside(entry));
-        if !by_contents && test.is_some_and(|test| !test(entry)) {
+        let test = if by_contents {
+            &tests.by_contents
+        } else {
+            &tests.by_name
+        };
+        if test.as_ref().is_some_and(|test| !test(entry)) {
             continue;
         }
         if spec.choosing.as_ref().is_some_and(|choosing| !choosing.lists(entry)) {

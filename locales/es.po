@@ -7817,6 +7817,10 @@ msgstr ""
 "aquí, empezando por los más recientes."
 
 #: crates/glint-views/src/components/file_grid/empty.rs
+msgid "Nothing in {place} matches “{filter}”."
+msgstr "Nada en {place} coincide con “{filter}”."
+
+#: crates/glint-views/src/components/file_grid/empty.rs
 msgid "the Recycle Bin"
 msgstr "la Papelera de reciclaje"
 
@@ -7825,13 +7829,23 @@ msgid "this folder"
 msgstr "esta carpeta"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
-msgid "Nothing in {place} matches “{filter}”."
-msgstr "Nada en {place} coincide con “{filter}”."
-
-#: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Search subfolders too"
 msgstr "Buscar también en subcarpetas"
+
+#. shown over a search's results when none of them has the words typed since.
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "Nothing here matches “{filter}”."
+msgstr "Nada aquí coincide con “{filter}”."
+
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/miniature/window.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Search"
+msgstr "Búsqueda"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
@@ -9384,12 +9398,6 @@ msgstr "Nada en este menú coincide"
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Open tabs"
 msgstr "Pestañas abiertas"
-
-#: crates/glint-views/src/components/miniature/window.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Search"
-msgstr "Búsqueda"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/miniature/world.rs

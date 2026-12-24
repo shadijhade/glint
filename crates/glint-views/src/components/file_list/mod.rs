@@ -197,6 +197,8 @@ pub(crate) struct FindInfo {
     /// The flat view: every file below the folder, with no words.
     pub flat: bool,
     pub scope: Location,
+    /// The search box holds other words, which only narrow the results.
+    pub narrowed: bool,
     /// The names or the files' contents are still being searched.
     pub running: bool,
     /// Why the search failed, worded where it is shown.
@@ -870,6 +872,7 @@ impl FileList {
             query: run.query.clone(),
             flat: run.flat,
             scope: run.scope.clone(),
+            narrowed: tab.narrows_results(),
             running: run.running || run.inside.running,
             error: run.error.clone(),
             skipped: run.skipped.clone(),

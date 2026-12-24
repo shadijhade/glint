@@ -254,6 +254,8 @@ fn nothing_found_is_a_finished_search_with_no_entries_and_close_matches_say_so(c
     assert!(!run.running && run.entries.is_empty() && run.error.is_none());
     assert_eq!(r.names(cx), Vec::<String>::new());
 
+    // The box holds the words, as when they are typed.
+    r.explorer.update(cx, |e, cx| e.set_filter("repotr", None, cx));
     let live = r.disk.live_find("repotr");
     let waiting = r.start(cx, "repotr");
     live.try_send(Found::Started {
@@ -273,6 +275,18 @@ fn nothing_found_is_a_finished_search_with_no_entries_and_close_matches_say_so(c
     let run = r.run_of(cx).expect("a search is shown");
     assert!(run.caveats.fuzzy, "the index looked again with typos allowed");
     assert_eq!(r.names(cx), ["report.pdf"]);
+    // Other words narrow them, until they are searched for.
+    r.explorer.update(cx, |e, cx| e.set_filter("repotr x", None, cx));
+    assert_eq!(r.names(cx), Vec::<String>::new());
+    // A filter without its value is no other word yet, and searching again keeps what is listed until the answer.
+    r.explorer.update(cx, |e, cx| e.set_filter("repotr ext:", None, cx));
+    assert_eq!(r.names(cx), ["report.pdf"]);
+    let live = r.disk.live_find("repotr");
+    let waiting = r.start(cx, "repotr");
+    assert_eq!(r.names(cx), ["report.pdf"]);
+    drop(live);
+    cx.foreground_executor().block_test(waiting);
+    assert_eq!(r.names(cx), Vec::<String>::new());
 }
 
 #[gpui_kit::test]
@@ -858,6 +872,35 @@ fn nothing_is_searched_below_the_recycle_bin(cx: &mut TestAppContext) {
     assert_eq!(r.found_events(), [FindNotice::NothingBelowRecycleBin]);
     assert_eq!(r.disk.finds(), []);
     assert!(r.run_of(cx).is_none());
+}
+
+/// Bug: what was found went away while a filter was being typed behind the words, and the page said that nothing was named
+/// like them.
+#[gpui_kit::test]
+fn results_wait_for_a_filter_that_is_being_typed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.disk.folder(
+        "C:\\a",
+        vec![
+            file("C:\\a", "report.pdf", 5, 1),
+            file("C:\\a", "old report.txt", 50, 1),
+        ],
+    );
+    r.go(cx, "C:\\a");
+    let typed = |cx: &mut TestAppContext, text: &str| {
+        r.run(cx, |e, cx| e.set_filter(text, None, cx));
+        let mut names = r.names(cx);
+        names.sort();
+        names
+    };
+    let both = ["old report.txt", "report.pdf"];
+    r.find(cx, "report");
+    assert_eq!(typed(cx, "report"), both);
+    for unfinished in ["report size:", "report size:>", "report label:", "report dm:"] {
+        assert_eq!(typed(cx, unfinished), both, "{unfinished}");
+    }
+    assert_eq!(typed(cx, "report size:>20"), ["old report.txt"]);
 }
 
 #[gpui_kit::test]

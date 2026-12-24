@@ -22,6 +22,54 @@ fn terms_split_on_spaces_but_not_inside_quotes() {
 }
 
 #[test]
+fn a_filter_without_its_value_is_left_out_of_the_query_run_as_you_type() {
+    for unfinished in [
+        "ext:",
+        "size:>",
+        "dm:<=",
+        "PATH:",
+        "taken:",
+        "album:",
+        "label:",
+        "!label:",
+        "HAS:",
+        "cmt:",
+        "comment:",
+        "!comment:",
+    ] {
+        assert_eq!(ready_query(unfinished), "", "{unfinished}");
+        assert_eq!(ready_query(&format!("{unfinished} report")), "report");
+    }
+    // `tag:` alone stays.
+    for finished in [
+        "ext:pdf",
+        "size:>1mb",
+        "file:",
+        "folder:",
+        "report",
+        "tag:",
+        "label:red",
+        "LBL:red",
+        "!tag:old",
+        "has:comment",
+        "cmt:x",
+        "tags:a",
+    ] {
+        assert_eq!(ready_query(finished), finished);
+    }
+    assert_eq!(ready_query("ext:pdf size:>"), "ext:pdf");
+    assert_eq!(ready_query("label:red cmt: !tag:old"), "label:red !tag:old");
+}
+
+#[test]
+fn the_query_run_as_you_type_keeps_quoted_terms_whole() {
+    assert_eq!(ready_query("\"two words\" ext:"), "\"two words\"");
+    // The search splits terms on U+0085 (next line), which isn't one of the spaces the box trims.
+    let ready = ready_query("\"a\u{85}b\" c");
+    assert_eq!(terms(&ready), ["a\u{85}b", "c"]);
+}
+
+#[test]
 fn matching_mirrors_fd() {
     let listing = the_sorted_listing();
     let find = |q: &str| matches_in(&listing, q);

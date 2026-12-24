@@ -276,6 +276,23 @@ fn a_search_with_results_shows_its_tiles_and_no_message(cx: &mut TestAppContext)
 }
 
 #[gpui_kit::test]
+fn words_typed_over_results_that_match_none_of_them_can_be_searched_for(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = disk();
+    let mut ui = open(cx, &disk, "C:\\x");
+    ui.search("inner");
+    let explorer = ui.explorer.clone();
+    ui.visual
+        .update(|_, cx| explorer.update(cx, |e, cx| e.set_filter("zz", None, cx)));
+    ui.settle();
+    assert_eq!(ui.role_of("Nothing here matches “zz”."), Some(Role::Status));
+    assert!(!ui.says("Nothing named like “inner”"));
+    ui.click_id("file-grid-search-subfolders");
+    assert_eq!(last(&disk).query, "zz");
+    assert_eq!(ui.role_of("Nothing named like “zz”"), Some(Role::Status));
+}
+
+#[gpui_kit::test]
 fn the_recycle_bin_with_a_filter_still_has_no_subfolder_search(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let disk = disk();

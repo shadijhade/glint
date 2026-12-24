@@ -214,6 +214,30 @@ fn a_filter_that_hides_everything_offers_to_search_subfolders(cx: &mut TestAppCo
     assert_eq!(ui.labels(), ["inner.txt"]);
 }
 
+/// Other words over a search's results narrow them. When none has them, the page speaks of those words, not of the ones
+/// that were found, and its button searches for them.
+#[gpui_kit::test]
+fn words_typed_over_results_that_match_none_of_them_can_be_searched_for(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = small_disk();
+    let mut ui = open(cx, &disk, "C:\\x");
+    ui.search("inner");
+    assert_eq!(ui.labels(), ["inner.txt"]);
+    let explorer = ui.explorer.clone();
+    ui.visual
+        .update(|_, cx| explorer.update(cx, |e, cx| e.set_filter("beta", None, cx)));
+    ui.frame();
+    assert_eq!(ui.role_of("Nothing here matches “beta”."), Some(Role::Status));
+    assert_eq!(ui.role_of("Nothing named like “inner”"), None);
+    assert_eq!(ui.role_of("Search"), Some(Role::Button));
+    ui.click_id("file-list-search-subfolders");
+    let call = last(&disk);
+    assert_eq!(
+        (call.query.as_str(), call.roots.as_slice()),
+        ("beta", ["C:\\x".to_string()].as_slice())
+    );
+}
+
 #[gpui_kit::test]
 fn the_recycle_bin_has_nothing_below_it_to_search(cx: &mut TestAppContext) {
     let _guard = testing::lock();

@@ -584,6 +584,32 @@ fn the_filters_of_the_search_narrow_the_files_found_by_their_contents(cx: &mut T
     assert_eq!(r.run_of(cx).inside.matches, 1, "the Markdown file's line isn't counted");
 }
 
+/// Bug: a filter typed behind the words of a search that had ended left the files that were found by their contents.
+#[gpui_kit::test]
+fn a_filter_typed_over_the_results_narrows_the_files_found_by_their_contents(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.go(cx, "C:\\proj");
+    r.find(cx, "needle", &Wider::default());
+    r.say(
+        cx,
+        glint_core::TextSaid::Matches(vec![
+            inside_match("C:\\proj\\src\\main.rs", "needle\n", 1, 0, 6),
+            inside_match("C:\\proj\\readme.md", "needle\n", 2, 0, 6),
+        ]),
+    );
+    let listed = |cx: &mut TestAppContext, text: &str| -> Vec<bool> {
+        r.run(cx, |e, cx| e.set_filter(text, None, cx));
+        let names = r.names(cx);
+        let has = |name: &str| names.iter().any(|listed| listed == name);
+        vec![has("main.rs"), has("readme.md")]
+    };
+    assert_eq!(listed(cx, "needle"), [true, true]);
+    assert_eq!(listed(cx, "needle ext:rs"), [true, false]);
+    // Their names needn't have other words either.
+    assert_eq!(listed(cx, "needle other"), [true, true]);
+}
+
 /// A file the filters refused stays refused for the rest of the search: core sends one file's lines in several
 /// batches, and the file is read only for the first.
 #[gpui_kit::test]

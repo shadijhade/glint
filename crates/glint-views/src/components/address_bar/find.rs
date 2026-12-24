@@ -5,12 +5,13 @@
 
 use super::keys::{self, ListCancel, ListComplete, ListDown, ListRemove, ListUp};
 use super::look::tip;
-use super::search::{FILTERS, Offer, PROP_FILTERS, ready_query, starts_with_drive};
+use super::search::{FILTERS, Offer, PROP_FILTERS, starts_with_drive};
 use super::{AddressBar, AddressBarEvent};
 use crate::kit::prelude::*;
 use crate::notices::kept::{self, Change};
 use crate::theme::{self, Region};
 use crate::{i18n, t};
+use glint_model::entries::ready_query;
 use glint_model::location::Location;
 use glint_model::plain::plain_query_with;
 use glint_model::store::{SavedSearch, SearchOptionKey, SearchOptions};

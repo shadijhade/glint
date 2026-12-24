@@ -64,7 +64,15 @@ impl FileGrid {
                     skipped: find.skipped.clone(),
                     lines: find.inside.looked(),
                 };
-                empty::Empty::of_search(&run, tab.rows.is_empty(), state::settings(cx).show_hidden)
+                let none = tab.rows.is_empty();
+                if none && !run.running && run.error.is_none() && tab.narrows_results() {
+                    Some(empty::Empty::NoMatch {
+                        filter: tab.filter.clone(),
+                        among: empty::Narrowed::Results(run.scope),
+                    })
+                } else {
+                    empty::Empty::of_search(&run, none, state::settings(cx).show_hidden)
+                }
             }
             None => (tab.rows.is_empty() && tab.listing.is_some()).then(|| {
                 let listed = tab.entries().len();

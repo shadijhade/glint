@@ -7470,6 +7470,10 @@ msgid ""
 msgstr ""
 
 #: crates/glint-views/src/components/file_grid/empty.rs
+msgid "Nothing in {place} matches “{filter}”."
+msgstr ""
+
+#: crates/glint-views/src/components/file_grid/empty.rs
 msgid "the Recycle Bin"
 msgstr ""
 
@@ -7478,12 +7482,22 @@ msgid "this folder"
 msgstr ""
 
 #: crates/glint-views/src/components/file_grid/empty.rs
-msgid "Nothing in {place} matches “{filter}”."
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "Search subfolders too"
+msgstr ""
+
+#. shown over a search's results when none of them has the words typed since.
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "Nothing here matches “{filter}”."
 msgstr ""
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
-msgid "Search subfolders too"
+#: crates/glint-views/src/components/miniature/window.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Search"
 msgstr ""
 
 #: crates/glint-views/src/components/file_grid/empty.rs
@@ -8960,12 +8974,6 @@ msgstr ""
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Open tabs"
-msgstr ""
-
-#: crates/glint-views/src/components/miniature/window.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Search"
 msgstr ""
 
 #. a count of one: {n} is 1

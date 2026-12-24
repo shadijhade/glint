@@ -28,10 +28,14 @@ impl FileList {
             if let Some(left_out) = view.left_out {
                 return Some(Self::left_out_view(left_out, t));
             }
-            if view.rows.is_empty() {
-                return Some(Self::nothing_found(view, find, t, cx));
+            if !view.rows.is_empty() {
+                return None;
             }
-            return None;
+            return Some(if find.narrowed {
+                Self::no_match_view(view, t, cx)
+            } else {
+                Self::nothing_found(view, find, t, cx)
+            });
         }
         if let Some(no_access) = view.no_access.filter(|_| !view.listing.shown) {
             return Some(Self::no_access_view(view, no_access, t, cx));
@@ -303,14 +307,21 @@ impl FileList {
             .into_any_element()
     }
 
-    /// A filter that matches nothing here.
+    /// A filter that matches nothing here, and a button that searches for it.
     fn no_match_view(view: &TabView, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let text = if view.source.recycled() {
             t!("Nothing in the Recycle Bin matches “{filter}”.", filter = view.filter)
+        } else if view.find.is_some() {
+            // For translators: shown over a search's results when none of them has the words typed since.
+            t!("Nothing here matches “{filter}”.", filter = view.filter)
         } else {
             t!("Nothing in this folder matches “{filter}”.", filter = view.filter)
         };
         let (query, tab) = (view.filter.clone(), view.id);
+        let (search, wider) = match &view.find {
+            Some(find) => (t!("Search"), Wider::in_scope(find.scope.clone())),
+            None => (t!("Search subfolders too"), Wider::default()),
+        };
         centered(t, "file-list-no-match")
             .role(Role::Status)
             .aria_label(text.clone())
@@ -322,9 +333,9 @@ impl FileList {
                         .outline()
                         .small()
                         .icon(IconName::Search)
-                        .label(t!("Search subfolders too"))
+                        .label(search)
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.search_again(tab, &query, &Wider::default(), cx);
+                            this.search_again(tab, &query, &wider, cx);
                         })),
                 )
             })

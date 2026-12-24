@@ -22,7 +22,7 @@ use crate::core_bridge::{self, CoreEvent};
 use crate::state::UiState;
 use glint_core::shell::Mover;
 use glint_model::columns::{ColumnId, FolderKind, FolderPlace, folder_kind_of, in_order};
-use glint_model::entries::{FileEntry, Sort};
+use glint_model::entries::{FileEntry, Sort, ready_query};
 use glint_model::format::now_ms;
 use glint_model::grid::{GridRoom, TileSize};
 use glint_model::groups::GroupBy;
@@ -907,12 +907,20 @@ impl Explorer {
         let tab = self.tabs.get(&id)?;
         let held = self.held(tab);
         let (sort, group) = self.rows_order(tab);
+        let filter = match &tab.find {
+            // Close matches don't have the words as they were typed: the index chose them, and only other words narrow
+            // them.
+            Some(find) if find.caveats.fuzzy && !tab.narrows_results() => String::new(),
+            // A filter that is still being typed is none yet, as `Tab::narrows_results` reads the box.
+            Some(_) => ready_query(&tab.filter),
+            None => tab.filter.clone(),
+        };
         Some(RowSpec {
             sort,
             folders_first: held || prefs.list.folders_first,
             show_hidden: prefs.list.show_hidden,
             choosing: self.narrowed_to(),
-            filter: tab.filter.clone(),
+            filter,
             group,
             // A listing arrives sorted; a search's results are sorted here.
             presorted: tab.find.is_none(),

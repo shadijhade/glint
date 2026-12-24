@@ -1,7 +1,4 @@
-//! The search box's words and rules, without any window: which filters it offers, what counts as a finished query, and
-//! what to do with typed text.
-
-use glint_model::entries::{is_filter_term, is_marks_term, is_prop_term, terms};
+//! The search box's words and rules, without any window: which filters it offers, and what is a path typed in it.
 
 /// A filter the box offers when it is empty: what choosing one types, an example, and what it means.
 pub(super) type Offer = (&'static str, &'static str, &'static str);
@@ -66,41 +63,10 @@ pub(super) const PROP_FILTERS: [Offer; 5] = [
     ),
 ];
 
-/// A filter prefix whose value hasn't been typed yet ("ext:", "size:>"), as the search reads its keys.
-pub(super) fn is_incomplete_filter(term: &str) -> bool {
-    let Some((key, value)) = term.split_once(':') else {
-        return false;
-    };
-    // A marks key (`label:`, `!has:`…) with nothing after it matches nothing yet. `tag:` alone stays as it was.
-    if is_marks_term(term) {
-        return value.is_empty() && !key.trim_start_matches('!').eq_ignore_ascii_case("tag");
-    }
-    // A key that takes a value: `file:` and `folder:` take none, so with one they aren't filters.
-    let takes_value = is_prop_term(term) || is_filter_term(&format!("{key}:1")) || key.eq_ignore_ascii_case("path");
-    takes_value && value.chars().all(|c| matches!(c, '<' | '>' | '='))
-}
-
 /// Whether the text starts with a drive letter and a separator (`C:\`, `d:/`): a path typed in the box.
 pub(super) fn starts_with_drive(text: &str) -> bool {
     let b = text.as_bytes();
     b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/')
-}
-
-/// The query to search as you type: the finished terms, each quoted again that the search would otherwise split.
-/// Empty when none is finished yet.
-pub(super) fn ready_query(trimmed: &str) -> String {
-    terms(trimmed)
-        .into_iter()
-        .filter(|t| !is_incomplete_filter(t))
-        .map(|t| {
-            if terms(&t) == [t.as_str()] {
-                t
-            } else {
-                format!("\"{t}\"")
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
 }
 
 #[cfg(test)]
@@ -108,56 +74,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_filter_without_its_value_is_not_finished() {
-        for unfinished in ["ext:", "size:>", "dm:<=", "PATH:", "taken:", "album:"] {
-            assert!(is_incomplete_filter(unfinished), "{unfinished}");
-        }
-        for finished in ["ext:pdf", "size:>1mb", "file:", "folder:", "report", "tag:"] {
-            assert!(!is_incomplete_filter(finished), "{finished}");
-        }
-    }
-
-    #[test]
-    fn the_query_run_as_you_type_drops_unfinished_filters_and_keeps_quotes() {
-        assert_eq!(ready_query("ext: report"), "report");
-        assert_eq!(ready_query("ext:pdf size:>"), "ext:pdf");
-        assert_eq!(ready_query("\"two words\" ext:"), "\"two words\"");
-        assert_eq!(ready_query("size:>"), "");
-    }
-
-    #[test]
-    fn a_quoted_term_stays_one_term_whatever_white_space_it_holds() {
-        // The search splits terms on U+0085 (next line), which isn't one of the spaces the box trims.
-        let ready = ready_query("\"a\u{85}b\" c");
-        assert_eq!(terms(&ready), ["a\u{85}b", "c"]);
-    }
-
-    #[test]
     fn a_typed_drive_path_starts_with_a_letter_and_a_separator() {
         assert!(starts_with_drive("C:\\Users"));
         assert!(starts_with_drive("d:/x"));
         assert!(!starts_with_drive("C:"));
         assert!(!starts_with_drive("report"));
-    }
-
-    #[test]
-    fn marks_filters_are_filters_and_finished_once_they_have_a_value() {
-        for finished in [
-            "label:red",
-            "LBL:red",
-            "!tag:old",
-            "has:comment",
-            "cmt:x",
-            "tags:a",
-            "ext:pdf",
-            "report",
-        ] {
-            assert!(!is_incomplete_filter(finished), "{finished}");
-        }
-        for unfinished in ["label:", "!label:", "HAS:", "cmt:", "comment:", "!comment:"] {
-            assert!(is_incomplete_filter(unfinished), "{unfinished}");
-        }
-        assert_eq!(ready_query("label:red cmt: !tag:old"), "label:red !tag:old");
     }
 
     #[test]

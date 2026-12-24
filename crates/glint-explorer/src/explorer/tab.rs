@@ -10,7 +10,7 @@ use super::rows::{RowCells, RowFileMarks, RowFileMedia, RowSpec, Rows};
 use super::types::{FindRun, Listed, LoadState, NoAccess, TabId, ViewMode};
 use super::view_mode::Usual;
 use glint_model::columns::{ColumnId, FolderKind};
-use glint_model::entries::{FileEntry, Sort, SortKey};
+use glint_model::entries::{FileEntry, Sort, SortKey, ready_query, terms};
 use glint_model::grid::TileSize;
 use glint_model::groups::GroupBy;
 use glint_model::location::{Crumb, Location};
@@ -688,6 +688,15 @@ impl Tab {
         if self.selection.paths.loses_to(&now.paths) {
             self.lost = Some(self.selection.clone());
         }
+    }
+
+    /// Whether the search box holds other words than the search shown was asked with: they narrow its results, and nobody
+    /// has searched for them. A filter whose value isn't typed yet asks for nothing.
+    #[must_use]
+    pub fn narrows_results(&self) -> bool {
+        let words = |text: &str| terms(&ready_query(text));
+        let other = |find: &FindRun| words(&self.filter) != words(&find.query);
+        !self.filter.trim().is_empty() && self.find.as_ref().is_some_and(other)
     }
 
     /// How many items [`Explorer::reselect`](super::Explorer::reselect) selects again, when it is worth offering: two or

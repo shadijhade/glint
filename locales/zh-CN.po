@@ -7480,6 +7480,10 @@ msgid ""
 msgstr "你在此处或任何应用中打开的文件和文件夹会出现在这里，最新的在前。"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
+msgid "Nothing in {place} matches “{filter}”."
+msgstr "{place} 中没有匹配“{filter}”的内容。"
+
+#: crates/glint-views/src/components/file_grid/empty.rs
 msgid "the Recycle Bin"
 msgstr "回收站"
 
@@ -7488,13 +7492,23 @@ msgid "this folder"
 msgstr "此文件夹"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
-msgid "Nothing in {place} matches “{filter}”."
-msgstr "{place} 中没有匹配“{filter}”的内容。"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Search subfolders too"
 msgstr "也搜索子文件夹"
+
+#. shown over a search's results when none of them has the words typed since.
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "Nothing here matches “{filter}”."
+msgstr "此处没有匹配“{filter}”的内容。"
+
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/miniature/window.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Search"
+msgstr "搜索"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
@@ -8976,12 +8990,6 @@ msgstr "此菜单中无匹配项"
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Open tabs"
 msgstr "打开的标签页"
-
-#: crates/glint-views/src/components/miniature/window.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Search"
-msgstr "搜索"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/miniature/world.rs

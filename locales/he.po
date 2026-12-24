@@ -7709,6 +7709,10 @@ msgid ""
 msgstr "הקבצים והתיקיות שתפתח, כאן או בכל אפליקציה, יופיעו כאן, מהחדש לישן."
 
 #: crates/glint-views/src/components/file_grid/empty.rs
+msgid "Nothing in {place} matches “{filter}”."
+msgstr "אין פריטים בתוך {place} שתואמים ל-\"{filter}\"."
+
+#: crates/glint-views/src/components/file_grid/empty.rs
 msgid "the Recycle Bin"
 msgstr "סל המיחזור"
 
@@ -7717,13 +7721,23 @@ msgid "this folder"
 msgstr "תיקייה זו"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
-msgid "Nothing in {place} matches “{filter}”."
-msgstr "אין פריטים בתוך {place} שתואמים ל-\"{filter}\"."
-
-#: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Search subfolders too"
 msgstr "חפש גם בתת-תיקיות"
+
+#. shown over a search's results when none of them has the words typed since.
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "Nothing here matches “{filter}”."
+msgstr "אין כאן פריטים שתואמים ל-\"{filter}\"."
+
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/miniature/window.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Search"
+msgstr "חיפוש"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
@@ -9339,12 +9353,6 @@ msgstr "אין פריטים מתאימים בתפריט זה"
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Open tabs"
 msgstr "כרטיסיות פתוחות"
-
-#: crates/glint-views/src/components/miniature/window.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Search"
-msgstr "חיפוש"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/miniature/world.rs

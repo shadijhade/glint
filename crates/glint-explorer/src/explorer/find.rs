@@ -396,6 +396,8 @@ impl Explorer {
         let entries = before.map_or_else(no_entries, |f| f.entries.clone());
         // The same search again also keeps what is selected.
         let again = before.is_some_and(|f| f.query == query && f.flat == flat);
+        // Close matches stay listed as such: they don't have the words as they were typed.
+        let fuzzy = again && before.is_some_and(|f| f.caveats.fuzzy);
         let engine = t.find.as_ref().and_then(|f| f.engine);
         let kept = !entries.is_empty();
         // The folder, as it was before the search: Back from the results goes there.
@@ -421,7 +423,7 @@ impl Explorer {
                 kept,
                 running: true,
                 elapsed: Duration::ZERO,
-                caveats: Caveats::default(),
+                caveats: Caveats { limited: false, fuzzy },
                 error: None,
                 skipped,
                 inside,

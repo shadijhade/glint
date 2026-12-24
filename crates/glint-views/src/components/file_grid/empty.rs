@@ -22,6 +22,15 @@ pub(super) enum Place {
     Recent,
 }
 
+/// What the search box's text was to narrow.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Narrowed {
+    Folder,
+    RecycleBin,
+    /// The results of a search in this place.
+    Results(Location),
+}
+
 /// A search's run, as far as the grid shows it.
 #[derive(Clone, Debug)]
 pub(super) struct Search {
@@ -60,7 +69,7 @@ pub(super) enum Empty {
     /// Recent has nothing; `off` when Windows is set not to keep recently opened items.
     Recent { off: bool },
     /// The search box's text matches nothing here.
-    NoMatch { filter: String, bin: bool },
+    NoMatch { filter: String, among: Narrowed },
     /// The Recycle Bin has nothing in it.
     BinHasNothing,
     /// Compare panes shows only the differences, and there are none.
@@ -102,7 +111,7 @@ impl Empty {
         if !filter.is_empty() {
             Empty::NoMatch {
                 filter: filter.to_string(),
-                bin,
+                among: if bin { Narrowed::RecycleBin } else { Narrowed::Folder },
             }
         } else if bin && listed == 0 {
             Empty::BinHasNothing
@@ -172,7 +181,7 @@ pub(super) fn view(empty: &Empty, tab: TabId, cx: &App) -> impl IntoElement {
         Empty::LeftOut(left_out) => left_out.message(centered, t),
         Empty::Gallery => gallery_empty(centered, t, tab),
         Empty::Recent { off } => recent_empty(centered, t, *off),
-        Empty::NoMatch { filter, bin } => no_match(centered, t, tab, filter, *bin),
+        Empty::NoMatch { filter, among } => no_match(centered, t, tab, filter, among),
         Empty::BinHasNothing => centered
             .aria_label(t!("The Recycle Bin is empty"))
             .test_support()
@@ -389,38 +398,34 @@ fn recent_empty(centered: Centered, t: &theme::Tokens, off: bool) -> AnyElement 
         .into_any_element()
 }
 
-/// The search box's text matches nothing here.
-fn no_match(centered: Centered, t: &theme::Tokens, tab: TabId, filter: &str, bin: bool) -> AnyElement {
-    let place = if bin { t!("the Recycle Bin") } else { t!("this folder") };
+/// The search box's text matches nothing here, and a button that searches for it.
+fn no_match(centered: Centered, t: &theme::Tokens, tab: TabId, filter: &str, among: &Narrowed) -> AnyElement {
+    let within = |place: SharedString| t!("Nothing in {place} matches “{filter}”.", place = place, filter = filter);
+    let (heading, search) = match among {
+        Narrowed::RecycleBin => (within(t!("the Recycle Bin")), None),
+        Narrowed::Folder => (
+            within(t!("this folder")),
+            Some((t!("Search subfolders too"), Wider::default())),
+        ),
+        Narrowed::Results(scope) => (
+            t!("Nothing here matches “{filter}”.", filter = filter),
+            Some((t!("Search"), Wider::in_scope(scope.clone()))),
+        ),
+    };
     centered
-        .aria_label(t!(
-            "Nothing in {place} matches “{filter}”.",
-            place = place,
-            filter = filter
-        ))
+        .aria_label(heading.clone())
         .test_support()
         .child(faded(t, IconName::SearchX))
-        .child(strong(
-            t,
-            t!("Nothing in {place} matches “{filter}”.", place = place, filter = filter),
-        ))
-        .when(!bin, |centered| {
+        .child(strong(t, heading))
+        .children(search.map(|(label, wider)| {
             let query = filter.to_owned();
-            centered.child(
-                Button::new("file-grid-search-subfolders")
-                    .outline()
-                    .small()
-                    .icon(IconName::Search)
-                    .label(t!("Search subfolders too"))
-                    .on_click(move |_, _, cx| {
-                        if let Some(explorer) = crate::explorer::try_explorer(cx) {
-                            explorer.update(cx, |explorer, cx| {
-                                explorer.run_find_in(tab, &query, &Wider::default(), cx).detach();
-                            });
-                        }
-                    }),
-            )
-        })
+            Button::new("file-grid-search-subfolders")
+                .outline()
+                .small()
+                .icon(IconName::Search)
+                .label(label)
+                .on_click(move |_, _, cx| search_again(tab, &query, wider.clone(), cx))
+        }))
         .into_any_element()
 }
 
@@ -493,7 +498,7 @@ mod tests {
             Empty::of("zz", false, 5, false, none, Place::Plain),
             Empty::NoMatch {
                 filter: "zz".into(),
-                bin: false
+                among: Narrowed::Folder
             }
         );
         assert_eq!(Empty::of("", true, 0, false, none, Place::Plain), Empty::BinHasNothing);
@@ -514,7 +519,7 @@ mod tests {
             Empty::of("zz", false, 4, false, four, Place::Plain),
             Empty::NoMatch {
                 filter: "zz".into(),
-                bin: false
+                among: Narrowed::Folder
             }
         );
         // The Gallery and Recent have messages of their own when nothing is listed; a listing with only hidden

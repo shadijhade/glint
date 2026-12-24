@@ -56,6 +56,38 @@ pub fn has_marks_filter(query: &str) -> bool {
     terms(query).iter().any(|t| is_marks_term(t))
 }
 
+/// A filter prefix whose value hasn't been typed yet ("ext:", "size:>"), as the search reads its keys.
+fn is_incomplete_filter(term: &str) -> bool {
+    let Some((key, value)) = term.split_once(':') else {
+        return false;
+    };
+    // A marks key (`label:`, `!has:`…) with nothing after it matches nothing yet. `tag:` alone stays as it was.
+    if is_marks_term(term) {
+        return value.is_empty() && !key.trim_start_matches('!').eq_ignore_ascii_case("tag");
+    }
+    // A key that takes a value: `file:` and `folder:` take none, so with one they aren't filters.
+    let takes_value = is_prop_term(term) || is_filter_term(&format!("{key}:1")) || key.eq_ignore_ascii_case("path");
+    takes_value && value.chars().all(|c| matches!(c, '<' | '>' | '='))
+}
+
+/// The query to search as you type: the finished terms, each quoted again that the search would otherwise split.
+/// Empty when none is finished yet.
+#[must_use]
+pub fn ready_query(trimmed: &str) -> String {
+    terms(trimmed)
+        .into_iter()
+        .filter(|t| !is_incomplete_filter(t))
+        .map(|t| {
+            if terms(&t) == [t.as_str()] {
+                t
+            } else {
+                format!("\"{t}\"")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// A test of what a file says.
 pub type FactsTest = Box<dyn Fn(&MediaFacts) -> bool>;
 
