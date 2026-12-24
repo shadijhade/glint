@@ -28,7 +28,7 @@ const MOST_ASKED: u32 = 500;
 const HEADING: f32 = 2.;
 const CHANGE: f32 = 3.5;
 
-/// Where the answers come from. A test has none, unless it gives some with [`remember`].
+/// Where the answers come from. A test has none, unless it gives some with `remember`.
 fn source(cx: &App) -> Option<Source> {
     #[cfg(test)]
     if let Some(answers) = cx.try_global::<Answers>() {
