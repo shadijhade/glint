@@ -16,14 +16,8 @@ fn the_clean_up_page_is_listed_and_draws_its_rows(cx: &mut TestAppContext) {
     go_to(&mut visual, "cleanup");
     assert_eq!(view.read_with(&visual, |v, _| v.page()), Page::Cleanup);
     assert_eq!(view.read_with(&visual, |v, _| v.sections().to_vec()), ["cleanup"]);
-    assert_eq!(
-        role_of(&mut visual, "Ask before moving to the Recycle Bin"),
-        Some(Role::Switch)
-    );
-    assert_eq!(
-        role_of(&mut visual, "Look at the other kinds ahead"),
-        Some(Role::Switch)
-    );
+    assert!(has(&mut visual, "Ask before moving to the Recycle Bin"));
+    assert!(has(&mut visual, "Look at the other kinds ahead"));
     assert!(has(&mut visual, "At least"));
     assert!(has(
         &mut visual,

@@ -7582,6 +7582,7 @@ msgstr "O conteúdo de um arquivo compactado não cresce."
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/pane_bars/mod.rs
 #: crates/glint-views/src/components/settings/instant.rs
+#: crates/glint-views/src/components/settings/overview.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/dialogs/history/chrome.rs
 msgid "Windows asks for administrator approval"
@@ -13051,6 +13052,15 @@ msgstr ""
 "Salvar de outros programas e fica na área de notificação desde o início da "
 "sessão."
 
+#. “Quick search” is the page of Settings with the switches “Keep running in the tray” and “Start with Windows”, which stay on.
+#: crates/glint-views/src/components/settings/integration.rs
+msgid ""
+"Turning it off leaves Glint in the tray and starting with Windows: Quick "
+"search has the switches for that."
+msgstr ""
+"Ao desativar, o Glint continua na área de notificação e iniciando com o "
+"Windows: as opções para isso estão em Pesquisa rápida."
+
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Use Glint as the main file explorer"
@@ -13090,6 +13100,11 @@ msgid ""
 msgstr ""
 "No menu do botão direito de pastas, unidades e áreas vazias de uma pasta "
 "(Mostrar mais opções no Windows 11)"
+
+#. under “Open in Glint from File Explorer”, about the switches “Open folders in Glint by default” and “Win+E opens Glint” below it.
+#: crates/glint-views/src/components/settings/integration.rs
+msgid "The two below need it, and go off with it."
+msgstr "As duas opções abaixo precisam dela e são desativadas com ela."
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -13320,6 +13335,10 @@ msgstr "Prontas e atualizadas: {ready}"
 #: crates/glint-views/src/components/settings/overview.rs
 msgid "Update all"
 msgstr "Atualizar tudo"
+
+#: crates/glint-views/src/components/settings/overview.rs
+msgid "On {keys}, while Glint is running"
+msgstr "Com {keys}, enquanto o Glint estiver em execução"
 
 #: crates/glint-views/src/components/settings/overview.rs
 msgid "On {keys}, from any app"

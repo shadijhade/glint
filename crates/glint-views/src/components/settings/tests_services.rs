@@ -253,10 +253,26 @@ fn file_explorer_switches_change_together(cx: &mut TestAppContext) {
         fake.calls()
             .contains(&"set_explorer_integration true true Some(false)".to_string())
     });
+    // The menu's row says that the others go off with it, and they do. No switch moves away from under the pointer.
+    let flags = |visual: &mut VisualTestContext| view.read_with(visual, |view, cx| view.integration.read(cx).flags());
+    settle(&mut visual, |visual| flags(visual) == (true, true, true, false));
+    assert_hint_says(&mut visual, "settings-row-file-explorer-menu", "go off with it");
+    let by_default = testing::by_id(&mut visual, "settings-switch-file-explorer-default").bounds();
+    click(&mut visual, "settings-switch-file-explorer-menu");
+    settle(&mut visual, |visual| flags(visual) == (true, false, false, false));
+    let now = testing::by_id(&mut visual, "settings-switch-file-explorer-default").bounds();
+    assert_eq!(now, by_default);
+}
+
+/// Checks that a screen reader hears `words` in the hint of the switch in `row`.
+fn assert_hint_says(visual: &mut VisualTestContext, row: &'static str, words: &str) {
+    let row = testing::by_id(visual, row);
+    let hint = row.description().unwrap_or_default();
+    assert!(hint.contains(words), "{hint}");
 }
 
 /// One switch has Glint wherever File Explorer would be, and there from sign-in on. Turned off, File Explorer is back, and
-/// Glint stays in the tray and on File Explorer's menu.
+/// Glint stays in the tray and on File Explorer's menu. The switch stays under the pointer.
 #[gpui_kit::test]
 fn one_switch_makes_glint_the_main_explorer_and_gives_the_place_back(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -268,6 +284,8 @@ fn one_switch_makes_glint_the_main_explorer_and_gives_the_place_back(cx: &mut Te
     };
     assert!(!is_main(&mut visual));
     reveal(&mut visual, &view, "settings-switch-main-explorer");
+    assert_hint_says(&mut visual, "settings-row-main-explorer", "leaves Glint in the tray");
+    let place = testing::by_id(&mut visual, "settings-switch-main-explorer").bounds();
     click(&mut visual, "settings-switch-main-explorer");
     settle(&mut visual, |_| {
         fake.calls()
@@ -285,6 +303,8 @@ fn one_switch_makes_glint_the_main_explorer_and_gives_the_place_back(cx: &mut Te
     let now = settings(&mut visual);
     assert!(!now.file_dialogs.on);
     assert!(now.startup.keep_in_tray, "it stays in the tray");
+    let now = testing::by_id(&mut visual, "settings-switch-main-explorer").bounds();
+    assert_eq!(now, place);
 }
 
 #[gpui_kit::test]

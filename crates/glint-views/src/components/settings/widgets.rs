@@ -295,7 +295,7 @@ pub fn switch_row(
     disabled: bool,
     on_change: impl Fn(bool, &mut Window, &mut App) + 'static,
     t: &theme::Tokens,
-) -> Div {
+) -> AnyElement {
     let on_change: OnChange<bool> = Rc::new(on_change);
     let toggled = on_change.clone();
     let switch_id = id(&["settings-switch", slot]);
@@ -304,8 +304,8 @@ pub fn switch_row(
         .disabled(disabled)
         .accessibility_label(label.clone())
         .on_click(move |value, window, cx| on_change(*value, window, cx));
-    let marked_label = label.clone();
-    let text = label_block(label, hint, disabled, t)
+    let name = label.clone();
+    let text = label_block(label, hint.clone(), disabled, t)
         .id(id(&["settings-label", slot]))
         .test_support()
         .flex_1()
@@ -316,6 +316,12 @@ pub fn switch_row(
             }
         });
     let row = row_start()
+        .id(id(&["settings-row", slot]))
+        // The switch has the name already: a group around it is only there for the hint.
+        .when_some(hint, |row, hint| {
+            row.role(Role::Group).aria_label(name.clone()).aria_description(hint)
+        })
+        .test_support()
         .relative()
         .justify_between()
         .gap(space(6.))
@@ -323,9 +329,10 @@ pub fn switch_row(
         .py(space(3.))
         .min_h(ROW_MIN)
         .items_center();
-    with_mark(row, &marked_label, t)
+    with_mark(row, &name, t)
         .child(text)
         .child(div().flex_none().child(switch))
+        .into_any_element()
 }
 
 /// A small outlined button, with an icon when it has one.

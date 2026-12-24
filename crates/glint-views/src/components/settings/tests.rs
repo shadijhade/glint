@@ -723,7 +723,11 @@ fn a_switch_and_its_label_change_the_settings(cx: &mut TestAppContext) {
     go_to(&mut visual, "files");
     assert!(!settings(&mut visual).show_hidden);
     // The switch has a role and the row's name.
-    assert_eq!(role_of(&mut visual, "Show hidden items"), Some(Role::Switch));
+    let switch = testing::by_id(&mut visual, "settings-switch-show-hidden");
+    assert_eq!(
+        (switch.role(), switch.label()),
+        (Some(Role::Switch), Some("Show hidden items"))
+    );
     click(&mut visual, "settings-switch-show-hidden");
     assert!(settings(&mut visual).show_hidden);
     // The label toggles it too.

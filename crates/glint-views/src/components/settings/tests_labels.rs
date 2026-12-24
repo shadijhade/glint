@@ -306,7 +306,11 @@ fn add_a_label_adds_one_is_off_at_32_and_back_to_the_seven_colors_resets(cx: &mu
 fn the_switch_turns_following_xyplorer_on_and_off(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _, _) = open_labels(cx, None);
-    assert_eq!(role_of(&mut visual, "Keep following XYplorer"), Some(Role::Switch));
+    let switch = testing::by_id(&mut visual, "settings-switch-follow-xyplorer");
+    assert_eq!(
+        (switch.role(), switch.label()),
+        (Some(Role::Switch), Some("Keep following XYplorer"))
+    );
     assert!(!settings(&mut visual).app.follow_xyplorer);
     click(&mut visual, "settings-switch-follow-xyplorer");
     assert!(settings(&mut visual).app.follow_xyplorer);

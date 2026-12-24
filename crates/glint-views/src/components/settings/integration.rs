@@ -93,6 +93,12 @@ pub(super) fn needs_installing() -> SharedString {
     t!("Needs Glint installed with its setup program or Scoop")
 }
 
+/// `hint` with `more` on a line of its own. It is there whether the switch is on or off: a row that grew as its switch is
+/// pressed would move the switch away from under the pointer.
+fn with_line(hint: &SharedString, more: &SharedString) -> SharedString {
+    format!("{hint}\n{more}").into()
+}
+
 impl SettingsView {
     /// Whether Glint is wherever Windows and other programs would show File Explorer, and there from sign-in on, as the
     /// one switch leaves it.
@@ -107,8 +113,15 @@ impl SettingsView {
         let rows = self.integration.read(cx);
         let available = rows.flags().0;
         let hint = if available {
-            t!(
-                "Folders and Win+E open here, other programs' Open and Save dialogs show Glint, and Glint waits in the tray from when you sign in"
+            with_line(
+                &t!(
+                    "Folders and Win+E open here, other programs' Open and Save dialogs show Glint, and Glint waits in the tray from when you sign in"
+                ),
+                // For translators: “Quick search” is the page of Settings with the switches “Keep running in the tray” and
+                // “Start with Windows”, which stay on.
+                &t!(
+                    "Turning it off leaves Glint in the tray and starting with Windows: Quick search has the switches for that."
+                ),
             )
         } else {
             rows.unavailable()
@@ -123,13 +136,7 @@ impl SettingsView {
             widgets::toggler(cx, Self::take_over),
             t,
         );
-        widgets::section(
-            "main-explorer",
-            t!("In place of File Explorer"),
-            None,
-            vec![row.into_any_element()],
-            t,
-        )
+        widgets::section("main-explorer", t!("In place of File Explorer"), None, vec![row], t)
     }
 
     /// Everything the switch stands for, on or off. Turned off, Glint stays in the tray as it was, and on File Explorer's
@@ -165,12 +172,17 @@ impl Render for FileExplorerRows {
         };
         // Why they can't be changed is said once, by the switch for all of them.
         let hint = |text: SharedString| available.then_some(text);
-        let rows = [
+        let rows = vec![
             widgets::switch_row(
                 "file-explorer-menu",
                 t!("Open in Glint from File Explorer"),
-                hint(t!(
-                    "On the right-click menu of folders, drives and empty space in a folder (Show more options on Windows 11)"
+                hint(with_line(
+                    &t!(
+                        "On the right-click menu of folders, drives and empty space in a folder (Show more options on Windows 11)"
+                    ),
+                    // For translators: under “Open in Glint from File Explorer”, about the switches “Open folders in Glint
+                    // by default” and “Win+E opens Glint” below it.
+                    &t!("The two below need it, and go off with it."),
                 )),
                 menu,
                 disabled,
@@ -204,7 +216,6 @@ impl Render for FileExplorerRows {
                 &t,
             ),
         ];
-        let rows = rows.into_iter().map(IntoElement::into_any_element).collect();
         col().children(widgets::divided(rows, &t))
     }
 }

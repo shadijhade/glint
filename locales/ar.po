@@ -7754,6 +7754,7 @@ msgstr "لا شيء ينمو داخل أرشيف."
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/pane_bars/mod.rs
 #: crates/glint-views/src/components/settings/instant.rs
+#: crates/glint-views/src/components/settings/overview.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/dialogs/history/chrome.rs
 msgid "Windows asks for administrator approval"
@@ -13896,6 +13897,15 @@ msgstr ""
 "تُفتح المجلدات وWin+E هنا، ويظهر Glint مكان مربعات حوار الفتح والحفظ في "
 "البرامج الأخرى، وينتظر Glint في منطقة الإعلام منذ تسجيل دخولك"
 
+#. “Quick search” is the page of Settings with the switches “Keep running in the tray” and “Start with Windows”, which stay on.
+#: crates/glint-views/src/components/settings/integration.rs
+msgid ""
+"Turning it off leaves Glint in the tray and starting with Windows: Quick "
+"search has the switches for that."
+msgstr ""
+"إيقافه يُبقي Glint في منطقة الإعلام ويُبقي بدءه مع Windows: خيارات ذلك في "
+"«البحث السريع»."
+
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Use Glint as the main file explorer"
@@ -13935,6 +13945,11 @@ msgid ""
 msgstr ""
 "في القائمة المختصرة للمجلدات ومحركات الأقراص والمساحة الفارغة في مجلد (إظهار "
 "مزيد من الخيارات في Windows 11)"
+
+#. under “Open in Glint from File Explorer”, about the switches “Open folders in Glint by default” and “Win+E opens Glint” below it.
+#: crates/glint-views/src/components/settings/integration.rs
+msgid "The two below need it, and go off with it."
+msgstr "الخياران أدناه يحتاجان إليه، ويتوقفان معه."
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -14186,6 +14201,10 @@ msgstr "جاهزة: {ready}، وكلها محدّثة"
 #: crates/glint-views/src/components/settings/overview.rs
 msgid "Update all"
 msgstr "تحديث الكل"
+
+#: crates/glint-views/src/components/settings/overview.rs
+msgid "On {keys}, while Glint is running"
+msgstr "على {keys}، ما دام Glint قيد التشغيل"
 
 #: crates/glint-views/src/components/settings/overview.rs
 msgid "On {keys}, from any app"

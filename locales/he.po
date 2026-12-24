@@ -7506,6 +7506,7 @@ msgstr "שום דבר לא גדל בתוך ארכיון."
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/pane_bars/mod.rs
 #: crates/glint-views/src/components/settings/instant.rs
+#: crates/glint-views/src/components/settings/overview.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/dialogs/history/chrome.rs
 msgid "Windows asks for administrator approval"
@@ -13096,6 +13097,15 @@ msgstr ""
 "תיקיות ו-Win+E נפתחים כאן, תיבות הדו-שיח לפתיחה ולשמירה של תוכניות אחרות "
 "מציגות את Glint, ו-Glint ממתין במגש המערכת מרגע הכניסה לחשבון"
 
+#. “Quick search” is the page of Settings with the switches “Keep running in the tray” and “Start with Windows”, which stay on.
+#: crates/glint-views/src/components/settings/integration.rs
+msgid ""
+"Turning it off leaves Glint in the tray and starting with Windows: Quick "
+"search has the switches for that."
+msgstr ""
+"אחרי כיבוי, Glint נשאר במגש המערכת וממשיך לפעול עם הפעלת Windows: המתגים לכך "
+"נמצאים ב\"חיפוש מהיר\"."
+
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Use Glint as the main file explorer"
@@ -13134,6 +13144,11 @@ msgid ""
 msgstr ""
 "בתפריט הלחיצה הימנית של תיקיות, כוננים ושטח ריק בתיקייה (\"הצג אפשרויות "
 "נוספות\" ב-Windows 11)"
+
+#. under “Open in Glint from File Explorer”, about the switches “Open folders in Glint by default” and “Win+E opens Glint” below it.
+#: crates/glint-views/src/components/settings/integration.rs
+msgid "The two below need it, and go off with it."
+msgstr "שתי האפשרויות שמתחתיה תלויות בה, ונכבות יחד איתה."
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -13369,6 +13384,10 @@ msgstr "{ready} מוכנים, הכול מעודכן"
 #: crates/glint-views/src/components/settings/overview.rs
 msgid "Update all"
 msgstr "עדכן הכול"
+
+#: crates/glint-views/src/components/settings/overview.rs
+msgid "On {keys}, while Glint is running"
+msgstr "בלחיצה על {keys}, כל עוד Glint פועל"
 
 #: crates/glint-views/src/components/settings/overview.rs
 msgid "On {keys}, from any app"

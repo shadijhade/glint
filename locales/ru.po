@@ -7708,6 +7708,7 @@ msgstr "Внутри архива ничего не растёт."
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/pane_bars/mod.rs
 #: crates/glint-views/src/components/settings/instant.rs
+#: crates/glint-views/src/components/settings/overview.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/dialogs/history/chrome.rs
 msgid "Windows asks for administrator approval"
@@ -13553,6 +13554,15 @@ msgstr ""
 "других программ появляется Glint, и он ждёт в области уведомлений с момента "
 "входа в систему"
 
+#. “Quick search” is the page of Settings with the switches “Keep running in the tray” and “Start with Windows”, which stay on.
+#: crates/glint-views/src/components/settings/integration.rs
+msgid ""
+"Turning it off leaves Glint in the tray and starting with Windows: Quick "
+"search has the switches for that."
+msgstr ""
+"После выключения Glint остаётся в области уведомлений и запускается вместе с "
+"Windows: переключатели для этого — в разделе «Быстрый поиск»."
+
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Use Glint as the main file explorer"
@@ -13592,6 +13602,11 @@ msgid ""
 msgstr ""
 "В контекстном меню папок, дисков и пустого места в папке («Показать "
 "дополнительные параметры» в Windows 11)"
+
+#. under “Open in Glint from File Explorer”, about the switches “Open folders in Glint by default” and “Win+E opens Glint” below it.
+#: crates/glint-views/src/components/settings/integration.rs
+msgid "The two below need it, and go off with it."
+msgstr "Два параметра ниже без него не работают и выключаются вместе с ним."
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -13832,6 +13847,10 @@ msgstr "Готово: {ready}, все последних версий"
 #: crates/glint-views/src/components/settings/overview.rs
 msgid "Update all"
 msgstr "Обновить все"
+
+#: crates/glint-views/src/components/settings/overview.rs
+msgid "On {keys}, while Glint is running"
+msgstr "По {keys}, пока Glint запущен"
 
 #: crates/glint-views/src/components/settings/overview.rs
 msgid "On {keys}, from any app"

@@ -84,7 +84,8 @@ impl SettingsView {
             },
         };
         let action = offer.then(|| {
-            widgets::primary_button("overview-index", t!("Index all drives"), Some(IconName::Zap))
+            widgets::primary_button("overview-index", t!("Index all drives"), Some(IconName::ShieldCheck))
+                .tooltip(t!("Windows asks for administrator approval"))
                 .loading(working)
                 .disabled(working)
                 .on_click(cx.listener(|this, _, window, cx| {
@@ -134,8 +135,14 @@ impl SettingsView {
 
     /// Quick search: the key it is on, that another app holds that key (its page says so), or that it is off.
     fn quick_line(&self, cx: &App) -> Line {
-        let (value, tone) = match &state::settings(cx).quick_shortcut {
+        let s = state::settings(cx);
+        let (value, tone) = match &s.quick_shortcut {
             taken @ Some(_) if *taken == self.quick_taken => (t!("Needs your attention"), Tone::Wants),
+            // Closing the window ends Glint then, and the shortcut with it.
+            Some(keys) if !s.startup.keep_in_tray => (
+                t!("On {keys}, while Glint is running", keys = keys.as_str()),
+                Tone::Good,
+            ),
             Some(keys) => (t!("On {keys}, from any app", keys = keys.as_str()), Tone::Good),
             None => (t!("Off"), Tone::Plain),
         };

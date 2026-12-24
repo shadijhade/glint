@@ -7283,6 +7283,7 @@ msgstr ""
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/pane_bars/mod.rs
 #: crates/glint-views/src/components/settings/instant.rs
+#: crates/glint-views/src/components/settings/overview.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/dialogs/history/chrome.rs
 msgid "Windows asks for administrator approval"
@@ -12484,6 +12485,13 @@ msgid ""
 "Glint, and Glint waits in the tray from when you sign in"
 msgstr ""
 
+#. “Quick search” is the page of Settings with the switches “Keep running in the tray” and “Start with Windows”, which stay on.
+#: crates/glint-views/src/components/settings/integration.rs
+msgid ""
+"Turning it off leaves Glint in the tray and starting with Windows: Quick "
+"search has the switches for that."
+msgstr ""
+
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Use Glint as the main file explorer"
@@ -12515,6 +12523,11 @@ msgstr ""
 msgid ""
 "On the right-click menu of folders, drives and empty space in a folder (Show "
 "more options on Windows 11)"
+msgstr ""
+
+#. under “Open in Glint from File Explorer”, about the switches “Open folders in Glint by default” and “Win+E opens Glint” below it.
+#: crates/glint-views/src/components/settings/integration.rs
+msgid "The two below need it, and go off with it."
 msgstr ""
 
 #: crates/glint-views/src/components/settings/integration.rs
@@ -12738,6 +12751,10 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/overview.rs
 msgid "Update all"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/overview.rs
+msgid "On {keys}, while Glint is running"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/overview.rs

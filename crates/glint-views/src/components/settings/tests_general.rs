@@ -642,6 +642,12 @@ fn the_overview_says_how_glint_is_set_up(cx: &mut TestAppContext) {
         said(cx, "instant-search").as_deref() == Some("Off: names are searched drive by drive")
     });
     assert_eq!(view.read_with(&visual, |v, _| v.page()), Page::Overview);
+    // The button that brings up Windows' question says so first.
+    let index = visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.find("settings-button-overview-index").bounds().center()
+    });
+    assert!(testing::has_a_tip(&mut visual, index));
     for tile in ["instant-search", "quick-search", "tools"] {
         assert!(
             visual.update(|window, cx| {
@@ -652,7 +658,7 @@ fn the_overview_says_how_glint_is_set_up(cx: &mut TestAppContext) {
         );
     }
     // Quick search is on its key only while no other app holds that.
-    let on = Some("On Ctrl+Alt+F, from any app");
+    let on = Some("On Ctrl+Alt+F, while Glint is running");
     assert_eq!(said(&mut visual, "quick-search").as_deref(), on);
     visual.update(|_, cx| tell_quick_taken(Some("Ctrl+Alt+F".into()), cx));
     assert_eq!(
@@ -661,6 +667,12 @@ fn the_overview_says_how_glint_is_set_up(cx: &mut TestAppContext) {
     );
     visual.update(|_, cx| tell_quick_taken(None, cx));
     assert_eq!(said(&mut visual, "quick-search").as_deref(), on);
+    // In the tray Glint goes on running, and the key with it.
+    visual.update(|_, cx| state::update(cx, |s| s.startup.keep_in_tray = true));
+    assert_eq!(
+        said(&mut visual, "quick-search").as_deref(),
+        Some("On Ctrl+Alt+F, from any app")
+    );
     // The theme is chosen here too.
     click(&mut visual, "settings-choice-overview-theme-1");
     assert_eq!(settings(&mut visual).theme, glint_model::store::Theme::Dark);

@@ -7290,6 +7290,7 @@ msgstr "压缩包内不会有增长。"
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/pane_bars/mod.rs
 #: crates/glint-views/src/components/settings/instant.rs
+#: crates/glint-views/src/components/settings/overview.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/dialogs/history/chrome.rs
 msgid "Windows asks for administrator approval"
@@ -12520,6 +12521,13 @@ msgid ""
 "Glint, and Glint waits in the tray from when you sign in"
 msgstr "文件夹和 Win+E 在此打开，其他程序的打开和保存对话框显示 Glint，并且 Glint 从你登录起就在托盘中待命"
 
+#. “Quick search” is the page of Settings with the switches “Keep running in the tray” and “Start with Windows”, which stay on.
+#: crates/glint-views/src/components/settings/integration.rs
+msgid ""
+"Turning it off leaves Glint in the tray and starting with Windows: Quick "
+"search has the switches for that."
+msgstr "关闭后，Glint 仍会留在托盘中并随 Windows 启动：相关开关在“快速搜索”中。"
+
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Use Glint as the main file explorer"
@@ -12553,6 +12561,11 @@ msgid ""
 "On the right-click menu of folders, drives and empty space in a folder (Show "
 "more options on Windows 11)"
 msgstr "在文件夹、驱动器和文件夹空白处的右键菜单上（Windows 11 上为“显示更多选项”）"
+
+#. under “Open in Glint from File Explorer”, about the switches “Open folders in Glint by default” and “Win+E opens Glint” below it.
+#: crates/glint-views/src/components/settings/integration.rs
+msgid "The two below need it, and go off with it."
+msgstr "下面两项需要它，并会随它一起关闭。"
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -12776,6 +12789,10 @@ msgstr "{ready} 个就绪，全部最新"
 #: crates/glint-views/src/components/settings/overview.rs
 msgid "Update all"
 msgstr "全部更新"
+
+#: crates/glint-views/src/components/settings/overview.rs
+msgid "On {keys}, while Glint is running"
+msgstr "{keys}，在 Glint 运行时可用"
 
 #: crates/glint-views/src/components/settings/overview.rs
 msgid "On {keys}, from any app"
