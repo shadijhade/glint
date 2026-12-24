@@ -69,41 +69,42 @@ pub async fn verify_single_against_sums(file: PathBuf, sums_file: PathBuf) -> Re
 ///
 /// # Errors
 ///
-/// When `file` isn't a file, the sums file's kind is unknown or it can't be read, it has no entry for `file`, or
-/// `file` can't be read.
+/// When `file` isn't a file, the sums file's kind is unknown or it can't be read, it has no entry for `file` (one that has
+/// nothing but a checksum is taken to be for `file`, unless it is named after another one that is there), or `file`
+/// can't be read.
 pub(crate) fn verify_single_sync(file: &Path, sums_file: &Path) -> Result<SingleCheckResult, Error> {
     if !file.is_file() {
         return Err(Error::NotAFile);
     }
-    let algo = checksums::algo_of(sums_file).ok_or(Error::UnknownKind)?;
-    let bytes = std::fs::read(sums_file).map_err(Error::ReadSums)?;
-    let text = String::from_utf8_lossy(&bytes);
-    let (lines, _) = checksums::parse(&text, algo);
-    if lines.is_empty() {
-        return Err(Error::NoEntries);
-    }
+    let named = checksums::algo_of(sums_file).ok_or(Error::UnknownKind)?;
+    let checksums::Sheet { algo, lines, alone, .. } = checksums::read(sums_file, named).map_err(Error::ReadSums)?;
     let sums_dir: PathBuf = sums_file.parent().map(Path::to_path_buf).unwrap_or_default();
     // Compared with every unit, so a name with an unpaired surrogate is never the listed name with U+FFFD in its place.
     let file_name = file.file_name().map(crate::fsx::lowercase).unwrap_or_default();
     let file_lower = crate::fsx::lowercase(file.as_os_str());
 
+    let place = |line: &checksums::Line| sums_dir.join(line.name.replace('/', "\\"));
     let found = lines.iter().find(|line| {
-        let listed = sums_dir.join(line.name.replace('/', "\\"));
-        crate::fsx::lowercase(listed.as_os_str()) == file_lower || file_name == *line.name.to_lowercase()
+        crate::fsx::lowercase(place(line).as_os_str()) == file_lower || file_name == *line.name.to_lowercase()
     });
-
-    let Some(entry) = found else {
-        return Err(Error::NotListed {
-            name: file.file_name().map(ToOwned::to_owned).unwrap_or_default(),
-            algo,
-        });
+    let is_for_another = || lines.iter().any(|line| place(line).exists());
+    let hex = match (found, alone) {
+        (Some(line), _) => line.hex.clone(),
+        (None, Some(hex)) if !is_for_another() => hex,
+        (None, None) if lines.is_empty() => return Err(Error::NoEntries),
+        (None, _) => {
+            return Err(Error::NotListed {
+                name: file.file_name().map(ToOwned::to_owned).unwrap_or_default(),
+                algo,
+            });
+        }
     };
 
     let stop = AtomicBool::new(false);
     let sums = checksums::digest(file, SumsWant::of(algo), None, &stop).ok_or(Error::ReadFile)?;
     let actual = sums.get(algo).ok_or(Error::NoDigest(algo))?;
     Ok(SingleCheckResult {
-        matched: actual.eq_ignore_ascii_case(&entry.hex),
+        matched: actual.eq_ignore_ascii_case(&hex),
         algo,
     })
 }
@@ -180,6 +181,36 @@ mod tests {
         );
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Bug: a file wasn't "listed" in one that has nothing but its checksum, or that lists checksums of another length
+    /// than its name lets one think.
+    #[test]
+    fn a_checksum_alone_is_for_the_file_it_is_dropped_on() {
+        let dir = crate::testing::Scratch::new("lego-alone");
+        let put = |name: &str, text: &str| {
+            let path = dir.path().join(name);
+            std::fs::write(&path, text).unwrap();
+            path
+        };
+        let setup = put("setup.exe", "payload");
+        let sums = checksums::digest(&setup, SumsWant::of(Algo::Sha512), None, &AtomicBool::new(false)).unwrap();
+        let hex = sums.get(Algo::Sha512).unwrap().to_owned();
+        let checked = |name: &str, text: &str| verify_single_sync(&setup, &put(name, text));
+        for name in ["setup.sha512", "SHA512SUMS", "checksums.txt", "setup (1).exe.sha512"] {
+            let found = checked(name, &hex).unwrap();
+            assert_eq!((found.matched, found.algo), (true, Algo::Sha512), "{name}");
+        }
+        assert!(
+            checked("checksums.txt", &format!("{hex}  setup.exe\n"))
+                .unwrap()
+                .matched
+        );
+        // This one says that it is for another file, which is there.
+        put("other.exe", "other");
+        let other = checked("other.exe.sha512", &hex);
+        assert!(matches!(other, Err(Error::NotListed { .. })), "{other:?}");
+        assert!(matches!(checked("checksums.txt", "none"), Err(Error::NoEntries)));
     }
 
     /// Why a file couldn't be checked against its sums file is said in the interface's language; Windows' words and

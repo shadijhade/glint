@@ -14,6 +14,7 @@ use crate::components::style::is_studio_in;
 use crate::explorer::{QuarterTurn, is_disk_image};
 use crate::kit::prelude::*;
 use crate::{i18n, notices, t};
+use glint_model::aware::Algo;
 use glint_model::entries::{SortKey, is_closed};
 use glint_model::format::format_date_shared;
 use glint_model::grid::{TILE_SIZES, TileSize};
@@ -664,10 +665,7 @@ fn item_commands(inputs: &Inputs, place: &Place, push: &mut impl FnMut(bool, Com
             ),
         );
         push(
-            !one.dir
-                && !inputs.listing.in_archive
-                && !place.closed_items
-                && glint_core::checksums::is_sums_file(&one.name),
+            !one.dir && !inputs.listing.in_archive && !place.closed_items && Algo::of_sums_file(&one.name).is_some(),
             menu(
                 "check-sums",
                 t!("Check files in this folder"),

@@ -6,13 +6,14 @@
 //! crate makes, are made by Windows' own CNG (`bcrypt.dll`).
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
-use crate::said;
+use crate::{fsx, said, textenc};
 use glint_model::aware::{Algo, Sums, SumsWant};
 use glint_model::english;
 pub(crate) use glint_model::hex::to_hex as hex;
 use glint_win::security::cryptography;
 use rayon::prelude::*;
 use sha2::{Digest, Sha256, Sha512};
+use std::ffi::{OsStr, OsString};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -90,24 +91,9 @@ pub fn digest(path: &Path, want: SumsWant, most: Option<u64>, stop: &AtomicBool)
     })
 }
 
-/// The way a sums file's name says its checksums were made: by its extension. None for what can't be checked here.
-#[must_use]
-pub fn algo_of(sums_file: &Path) -> Option<Algo> {
-    let ext = sums_file.extension()?.to_str()?.to_lowercase();
-    match ext.as_str() {
-        "md5" | "md5sum" => Some(Algo::Md5),
-        "sha1" | "sha1sum" => Some(Algo::Sha1),
-        "sha256" | "sha256sum" => Some(Algo::Sha256),
-        "sha512" | "sha512sum" => Some(Algo::Sha512),
-        "b3sum" | "blake3" => Some(Algo::Blake3),
-        _ => None,
-    }
-}
-
-/// Whether Glint offers to check the files of a sums file with this name: one whose checksums it can make.
-#[must_use]
-pub fn is_sums_file(name: &str) -> bool {
-    algo_of(Path::new(name)).is_some()
+/// How the checksums in the sums file at `path` were made. None for what can't be checked here.
+pub(crate) fn algo_of(path: &Path) -> Option<Algo> {
+    Algo::of_sums_file(path.file_name()?.to_str()?)
 }
 
 /// One line of a sums file: a checksum, and the file it is for (relative to the sums file's folder).
@@ -117,6 +103,83 @@ pub struct Line {
     pub hex: String,
     /// The file's name, relative to the sums file's folder.
     pub name: String,
+}
+
+/// What a sums file has in it.
+#[derive(Debug)]
+pub(crate) struct Sheet {
+    /// How its checksums were made.
+    pub(crate) algo: Algo,
+    /// The files it lists.
+    pub(crate) lines: Vec<Line>,
+    /// How many of its lines weren't read, as [`parse`] counts them.
+    pub(crate) skipped: usize,
+    /// The checksum, where there is nothing else in it. `lines` then has the file that it is for, if the sums file's name
+    /// says it.
+    pub(crate) alone: Option<String>,
+}
+
+/// Reads the sums file at `path`. How its checksums were made is what its name says (`named`), or else what they are as
+/// long as: "checksums.txt" may list any.
+///
+/// # Errors
+///
+/// When it can't be read.
+pub(crate) fn read(path: &Path, named: Algo) -> io::Result<Sheet> {
+    // Windows PowerShell writes UTF-16. One of megabytes lists a very large folder, and that is fine too.
+    let text = textenc::decode(&std::fs::read(path)?, false).text;
+    let only = text.trim();
+    let others = [Algo::Sha256, Algo::Sha512, Algo::Sha1, Algo::Md5, Algo::Blake3];
+    let fits = |algo: &Algo| is_checksum(only, *algo) || !parse(&text, *algo).0.is_empty();
+    let algo = std::iter::once(named).chain(others).find(fits).unwrap_or(named);
+    let (mut lines, mut skipped) = parse(&text, algo);
+    let alone = is_checksum(only, algo).then(|| only.to_ascii_lowercase());
+    if let Some(hex) = &alone
+        && let Some(name) = named_after(path)
+    {
+        lines.push(Line { hex: hex.clone(), name });
+        skipped = 0;
+    }
+    Ok(Sheet {
+        algo,
+        lines,
+        skipped,
+        alone,
+    })
+}
+
+/// The file that the sums file at `path` is named after: "tool.zip" of "tool.zip.sha256", and of "setup.sha256" the one
+/// file beside it that is called "setup", such as "setup.exe". None for "SHA256SUMS" and `tool_1.2_checksums.txt`.
+fn named_after(path: &Path) -> Option<String> {
+    let path = match path.extension() {
+        Some(extension) if extension.eq_ignore_ascii_case("txt") => path.with_extension(""),
+        _ => path.to_path_buf(),
+    };
+    Algo::of_extension(path.extension()?.to_str()?)?;
+    let stem = path.file_stem()?.to_str()?;
+    if glint_model::file_types::is_known_name(stem) || path.with_extension("").is_file() {
+        return Some(stem.to_owned());
+    }
+    let is_named_so = |name: &OsString| {
+        let name = Path::new(name);
+        let called = name.file_stem().unwrap_or_default();
+        fsx::lowercase(called) == fsx::lowercase(OsStr::new(stem)) && algo_of(name).is_none()
+    };
+    let there = std::fs::read_dir(path.parent()?).ok()?.flatten();
+    let files = there.filter(|item| item.file_type().is_ok_and(|kind| kind.is_file()));
+    let mut named_so = files.map(|file| file.file_name()).filter(is_named_so);
+    let Some(first) = named_so.next() else {
+        // The end of "tool-1.2" is a number, not an extension.
+        let first = Path::new(stem).extension()?.as_encoded_bytes().first()?;
+        return first.is_ascii_alphabetic().then(|| stem.to_owned());
+    };
+    // Of several nobody knows which one it is for.
+    first.into_string().ok().filter(|_| named_so.next().is_none())
+}
+
+/// Whether `text` is a checksum as `algo` makes it.
+fn is_checksum(text: &str, algo: Algo) -> bool {
+    text.len() == algo.hex_len() && text.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 /// The lines of a sums file made with `algo`: GNU's (`<hex> <name>`, `<hex> *<name>`) and BSD's (`SHA256 (<name>) =
@@ -142,7 +205,7 @@ pub fn parse(text: &str, algo: Algo) -> (Vec<Line>, usize) {
 fn parse_gnu(line: &str, algo: Algo) -> Option<Line> {
     // sha256sum writes a backslash first when a name needs escaping; such names aren't read.
     let (hex, rest) = line.split_once(char::is_whitespace)?;
-    if hex.len() != algo.hex_len() || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+    if !is_checksum(hex, algo) {
         return None;
     }
     // One space and then a space (text) or an asterisk (binary), or a tab.
@@ -171,7 +234,7 @@ fn parse_bsd(line: &str, algo: Algo) -> Option<Line> {
         return None;
     }
     let (name, hex) = rest.rsplit_once(") = ")?;
-    if hex.len() != algo.hex_len() || !hex.bytes().all(|b| b.is_ascii_hexdigit()) || name.is_empty() {
+    if !is_checksum(hex, algo) || name.is_empty() {
         return None;
     }
     Some(Line {
@@ -249,11 +312,10 @@ pub enum Error {
 ///
 /// When the sums file's kind is unknown or it can't be read.
 pub fn check(sums_file: &Path) -> Result<Report, Error> {
-    let algo = algo_of(sums_file).ok_or(Error::UnknownKind)?;
-    let bytes = std::fs::read(sums_file).map_err(Error::Read)?;
-    // A real sums file is a few kilobytes; one of megabytes lists a very large folder, and that is fine too.
-    let text = String::from_utf8_lossy(&bytes);
-    let (lines, skipped) = parse(&text, algo);
+    let named = algo_of(sums_file).ok_or(Error::UnknownKind)?;
+    let Sheet {
+        algo, lines, skipped, ..
+    } = read(sums_file, named).map_err(Error::Read)?;
     let folder: PathBuf = sums_file.parent().map(Path::to_path_buf).unwrap_or_default();
     let want = SumsWant::of(algo);
     // Nothing stops a check: a window that closes meanwhile just stops waiting for it.
@@ -408,18 +470,66 @@ mod tests {
         assert_eq!(cng.sha1.as_deref().map(str::len), Some(40));
     }
 
+    /// Bug: one with nothing but the checksum, as many projects publish it, had "Nothing to check".
     #[test]
-    fn sums_files_are_told_by_their_extension() {
-        let algo = |name: &str| algo_of(Path::new(name));
-        assert_eq!(algo("C:\\d\\a.SHA256"), Some(Algo::Sha256));
-        assert_eq!(algo("a.sha512"), Some(Algo::Sha512));
-        assert_eq!(algo("a.b3sum"), Some(Algo::Blake3));
-        assert_eq!(algo("a.md5"), Some(Algo::Md5));
-        assert_eq!(algo("a.SHA1SUM"), Some(Algo::Sha1));
-        for no in ["a.txt", "SHA256SUMS", ""] {
-            assert_eq!(algo(no), None, "{no}");
-            assert!(!is_sums_file(no));
+    fn a_checksum_alone_is_for_the_file_that_its_own_file_is_named_after() {
+        let dir = Scratch::new();
+        dir.write("abc.txt", b"abc");
+        let checked = |name: &str, bytes: &[u8]| check(&dir.write(name, bytes)).expect("a sums file");
+        for name in ["abc.txt.sha256", "abc.txt.sha256sum.txt"] {
+            assert!(checked(name, format!("{SHA256_ABC}\n").as_bytes()).all_good(), "{name}");
         }
+        // As Windows PowerShell's `>` writes it.
+        let wide = format!("\u{feff}{}\r\n", MD5_ABC.to_uppercase());
+        let wide: Vec<u8> = wide.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        assert!(checked("abc.txt.md5", &wide).all_good());
+        assert_eq!(
+            checked("abc.txt.sha1", "0".repeat(40).as_bytes()).mismatched,
+            ["abc.txt"]
+        );
+        assert_eq!(checked("gone.zip.sha256", SHA256_ABC.as_bytes()).missing, ["gone.zip"]);
+        // Bug: this one was taken to be for a file called "setup", which then was missing.
+        dir.write("Setup.exe", b"abc");
+        assert!(checked("setup.sha256.txt", SHA256_ABC.as_bytes()).all_good());
+        dir.write("tool-1.2.zip", b"abc");
+        assert!(checked("tool-1.2.sha512", SHA512_ABC.as_bytes()).all_good());
+        // Bug: the end of this name was taken for an extension, and the file for a missing one.
+        dir.write("App.Setup.exe", b"abc");
+        assert!(checked("App.Setup.sha256", SHA256_ABC.as_bytes()).all_good());
+        dir.write("gone.zip.asc", b"signed");
+        for name in ["gone.zip", "Gone.Setup"] {
+            let report = checked(&format!("{name}.sha256"), SHA256_ABC.as_bytes());
+            assert_eq!(report.missing, [name]);
+        }
+        // These are named after no file, or after two.
+        dir.write("setup.msi", b"abc");
+        for name in ["SHA256SUMS", "tool_1.2.0_checksums.txt", "none.sha256", "setup.sha256"] {
+            let nothing = checked(name, SHA256_ABC.as_bytes());
+            assert_eq!((nothing.listed, nothing.skipped), (0, 1), "{name}");
+        }
+    }
+
+    /// Bug: one that listed SHA-512 had "Nothing to check", as its name doesn't say it.
+    #[test]
+    fn checksums_are_known_by_their_length_where_the_name_does_not_say_how_they_were_made() {
+        let dir = Scratch::new();
+        dir.write("abc.txt", b"abc");
+        for (algo, sum) in [
+            (Algo::Sha256, SHA256_ABC),
+            (Algo::Sha512, SHA512_ABC),
+            (Algo::Sha1, SHA1_ABC),
+            (Algo::Md5, MD5_ABC),
+        ] {
+            let report =
+                check(&dir.write("checksums.txt", format!("{sum}  abc.txt\n").as_bytes())).expect("a sums file");
+            assert_eq!((report.algo, report.ok, report.skipped), (Some(algo), 1, 0));
+        }
+        let tagged = format!("BLAKE3 (abc.txt) = {BLAKE3_ABC}\n");
+        assert!(
+            check(&dir.write("checksums.txt", tagged.as_bytes()))
+                .expect("a sums file")
+                .all_good()
+        );
     }
 
     #[test]

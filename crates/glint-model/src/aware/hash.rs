@@ -42,6 +42,38 @@ impl Algo {
         }
     }
 
+    /// How the checksums in a file called `name` were made, as its name says it: "tool.zip.sha256", "SHA256SUMS" and
+    /// "sha256sum.txt". `None` for any other name.
+    #[must_use]
+    pub fn of_sums_file(name: &str) -> Option<Algo> {
+        let name = name.to_lowercase();
+        let name = name.strip_suffix(".txt").unwrap_or(&name);
+        if before_sums(name).is_some_and(|name| name.ends_with("check")) {
+            // "tool_1.2_sha512_checksums.txt" says it, "checksums.txt" doesn't. Releases that have one list SHA-256.
+            let said = name.split(|c: char| !c.is_alphanumeric()).find_map(Algo::of_extension);
+            return Some(said.unwrap_or(Algo::Sha256));
+        }
+        match name.rsplit_once('.') {
+            Some((_, extension)) => Algo::of_extension(extension),
+            None => before_sums(name).and_then(Algo::of_extension),
+        }
+    }
+
+    /// How the checksums in a file with the extension `extension` were made: "sha256", "sha256sum" and "sha256sums".
+    /// `None` for any other extension.
+    #[must_use]
+    pub fn of_extension(extension: &str) -> Option<Algo> {
+        let extension = extension.to_lowercase();
+        match before_sums(&extension).unwrap_or(&extension) {
+            "md5" => Some(Algo::Md5),
+            "sha1" => Some(Algo::Sha1),
+            "sha256" => Some(Algo::Sha256),
+            "sha512" => Some(Algo::Sha512),
+            "b3" | "blake3" => Some(Algo::Blake3),
+            _ => None,
+        }
+    }
+
     /// How many hexadecimal characters its checksum has.
     #[must_use]
     pub fn hex_len(self) -> usize {
@@ -52,6 +84,11 @@ impl Algo {
             Algo::Sha512 => 128,
         }
     }
+}
+
+/// What stands before the "sum" or "sums" at the end of `text`.
+fn before_sums(text: &str) -> Option<&str> {
+    text.strip_suffix("sums").or_else(|| text.strip_suffix("sum"))
 }
 
 /// A checksum found on the clipboard.
@@ -242,6 +279,41 @@ pub fn verdict(sums: &Sums, copied: &CopiedHash) -> Option<Verdict> {
 mod tests {
     use super::*;
     use crate::cut::Cut as _;
+
+    /// Bug: "SHA256SUMS", as most releases call it, was no checksum file.
+    #[test]
+    fn a_files_name_says_how_its_checksums_were_made() {
+        for (algo, names) in [
+            (
+                Algo::Md5,
+                &["a.md5", "a.md5sum", "MD5SUMS", "md5sum.txt", "md5_checksums.txt"][..],
+            ),
+            (Algo::Sha1, &["a.sha1", "a.SHA1SUM", "SHA1SUMS", "sha1-checksums"]),
+            (
+                Algo::Sha256,
+                &[
+                    "a.zip.SHA256",
+                    "a.sha256sum",
+                    "SHA256SUMS",
+                    "sha256sums.txt",
+                    "a.sha256.txt",
+                    "a_1.2_checksums.txt",
+                ],
+            ),
+            (
+                Algo::Sha512,
+                &["a.sha512", "SHA512SUMS.txt", "a-1.2-SHA512-checksums.txt"],
+            ),
+            (Algo::Blake3, &["a.b3sum", "a.blake3", "B3SUMS", "b3_checksums.txt"]),
+        ] {
+            for name in names {
+                assert_eq!(Algo::of_sums_file(name), Some(algo), "{name}");
+            }
+        }
+        for no in ["a.txt", "sha256", "md5.exe", "sums.txt", "sum", ""] {
+            assert_eq!(Algo::of_sums_file(no), None, "{no}");
+        }
+    }
 
     const SHA256_ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
     const BLAKE3_ABC: &str = "6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85";

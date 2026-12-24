@@ -5,10 +5,12 @@
 //! comparison, or open the files in a program).
 
 use crate::archives::archive_in_path;
+use crate::aware::Algo;
 use crate::paths::{
     base_name, into_text, is_gallery, is_network_path, is_recent, is_recycle_bin, is_shadow_path, parent_path,
     same_path, split_extension,
 };
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 /// Deterministic action proposed when dropping file(s) onto another file.
@@ -53,10 +55,8 @@ fn ext_lower(path: &Path) -> String {
 }
 
 fn is_checksum(path: &Path) -> bool {
-    matches!(
-        ext_lower(path).as_str(),
-        "sha256" | "sha512" | "sha1" | "md5" | "b3sum" | "sha256sum" | "md5sum"
-    )
+    let name = path.file_name().and_then(OsStr::to_str);
+    name.is_some_and(|name| Algo::of_sums_file(name).is_some())
 }
 
 fn is_packable_archive(path: &Path) -> bool {
@@ -150,6 +150,16 @@ pub fn program_name(path: &Path) -> String {
     split_extension(base_name(&path), false).0.to_owned()
 }
 
+/// Classifies dropping `sources`, which are packed into the file at `target_path` if that is an archive. It is all that
+/// folders can do on a file.
+#[must_use]
+pub fn pack_into(sources: &[PathBuf], target_path: &Path) -> Option<LegoAction> {
+    (takes(sources, target_path) && is_packable_archive(target_path)).then(|| LegoAction::PackArchive {
+        files: sources.to_vec(),
+        target_archive: target_path.to_path_buf(),
+    })
+}
+
 /// Classifies dropping `sources` onto a non-directory item at `target_path`.
 ///
 /// Returns `None` if `target_is_dir`, `sources` is empty, `target_path` is among `sources`, or
@@ -180,11 +190,8 @@ pub fn classify_drop(sources: &[PathBuf], target_path: &Path, target_is_dir: boo
     }
 
     // 3. Drop onto `.zip` / `.7z` archive -> pack together beside it.
-    if is_packable_archive(target_path) {
-        return Some(LegoAction::PackArchive {
-            files: sources.to_vec(),
-            target_archive: target_path.to_path_buf(),
-        });
+    if let Some(packs) = pack_into(sources, target_path) {
+        return Some(packs);
     }
 
     // 4. Compare two comparable files (images or text/code).
@@ -220,6 +227,22 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(sum, LegoAction::VerifyChecksum { .. }));
+        // Bug: this one, which has no extension, was compared with what was dropped on it.
+        let (setup, list) = (r"C:\dl\setup.exe", r"C:\dl\SHA256SUMS");
+        for (dropped, on) in [(setup, list), (list, setup)] {
+            let sum = classify_drop(&sources(&[dropped]), Path::new(on), false);
+            let checked = LegoAction::VerifyChecksum {
+                file: setup.into(),
+                sums_file: list.into(),
+            };
+            assert_eq!(sum, Some(checked), "{dropped}");
+        }
+        // A folder of that name is packed, as folders always are.
+        let folder = sources(&[r"C:\a\checksums"]);
+        let on = Path::new(r"C:\a\bundle.zip");
+        let packed = pack_into(&folder, on);
+        assert!(matches!(packed, Some(LegoAction::PackArchive { .. })), "{packed:?}");
+        assert_eq!(pack_into(&folder, Path::new(r"C:\a\notes.txt")), None);
 
         let pack = classify_drop(
             &sources(&[r"C:\a\notes.txt", r"C:\a\photo.png"]),

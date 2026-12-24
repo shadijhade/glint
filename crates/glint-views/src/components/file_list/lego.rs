@@ -19,7 +19,7 @@ use crate::theme::Tokens;
 use crate::{aware, state, t, theme};
 use glint_model::aware::Kind;
 use glint_model::entries::FileEntry;
-use glint_model::file_lego::{LegoAction, classify_drop, open_in, program_name};
+use glint_model::file_lego::{LegoAction, classify_drop, open_in, pack_into, program_name};
 use glint_model::num::{nearest_f32, saturating_usize, usize_from_u64};
 use glint_model::paths::{base_name, into_text};
 use gpui_kit::AnimationExt as _;
@@ -118,7 +118,16 @@ pub(crate) fn accept(name: String, recipe: &LegoAction, cx: &App) {
 /// The File Lego recipe for dropping `dragged` on `entry`, if there is one. What a shortcut leads to is asked for, and
 /// until it is known there is none.
 pub(crate) fn recipe(dragged: &[PathBuf], entry: &FileEntry, cx: &mut App) -> Option<LegoAction> {
-    classify_drop(dragged, &entry.path, entry.dir).or_else(|| opens_in(dragged, entry, cx))
+    if entry.dir {
+        return None;
+    }
+    // A folder is no checksum file and no text, whatever it is called.
+    let made = if drops::folders(cx) == dragged {
+        pack_into(dragged, &entry.path)
+    } else {
+        classify_drop(dragged, &entry.path, false)
+    };
+    made.or_else(|| opens_in(dragged, entry, cx))
 }
 
 /// The recipe that opens `dragged` in `entry`, if that is a program or a shortcut to one: what a shortcut leads to is

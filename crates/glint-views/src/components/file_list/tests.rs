@@ -3969,6 +3969,20 @@ fn file_lego_dwell_fills_a_ring_then_arms_with_the_cue_and_names_what_it_fills(c
         },
     );
     assert_eq!(lego::SNAPS.with(Cell::get), 1);
+
+    // Bug: a folder called as many call a list of checksums was one, and the archive was to be checked against it.
+    let real = testing::Scratch::new("lego-folder");
+    let sums = real.join("checksums");
+    std::fs::create_dir(&sums).expect("a folder");
+    let sums = glint_model::paths::into_text(&sums);
+    ui.over(&answers, &[&sums], archive);
+    ui.visual.run_until_parked();
+    ui.visual.background_executor.advance_clock(Duration::from_millis(300));
+    ui.over(&answers, &[&sums], archive);
+    assert_eq!(
+        ui.frame_of().drop_pill,
+        Some((PathBuf::from(r"C:\pack\bundle.zip"), words.to_string()))
+    );
 }
 
 #[gpui_kit::test]

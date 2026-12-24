@@ -7,6 +7,7 @@ use super::{
 };
 use crate::components::menus::kinds::windows_reads;
 use crate::components::menus::{NoCleanup, why_not_clean_up};
+use glint_model::aware::Algo;
 use glint_model::location::Location;
 
 impl Facts<'_> {
@@ -219,8 +220,8 @@ impl Facts<'_> {
                     )
                     .node()
                 }),
-                // A checksum file (`.sha256`, `.sha512`, `.b3sum`): the files it lists are checked against it.
-                one.filter(|e| !e.dir && !fixed && glint_core::checksums::is_sums_file(&e.name))
+                // A checksum file (`.sha256`, `SHA256SUMS`): the files it lists are checked against it.
+                one.filter(|e| !e.dir && !fixed && Algo::of_sums_file(&e.name).is_some())
                     .map(|e| {
                         Entry::ask(
                             t!("Check files in this folder"),

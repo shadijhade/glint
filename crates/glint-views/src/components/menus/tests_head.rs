@@ -483,7 +483,8 @@ fn a_checksum_files_menu_has_check_files_in_this_folder_only_for_the_kinds_that_
     };
     assert!(has("pack.sha256") && has("PACK.SHA512") && has("sums.b3sum"));
     assert!(has("pack.md5") && has("pack.sha1") && has("pack.md5sum") && has("pack.sha1sum"));
-    assert!(!has("notes.txt") && !has("SHA256SUMS"));
+    assert!(has("SHA256SUMS") && has("tool_1.2_checksums.txt"));
+    assert!(!has("notes.txt") && !has("sums"));
 }
 
 #[test]
