@@ -7,7 +7,9 @@
 //! says. Snap layouts need nothing here, as GPUI answers `WM_NCHITTEST` with `HTMAXBUTTON` over the kit's maximize
 //! button.
 
+use crate::t;
 use glint_core::fsx::{Unreported, unreported};
+use glint_model::english;
 use glint_win::window::{Hwnd, Show};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -354,22 +356,24 @@ pub fn task_links(own_icon: &Path, system32: &Path) -> Vec<LinkSpec> {
     vec![
         LinkSpec {
             args: r#""this-pc:""#.into(),
-            title: "This PC".into(),
-            description: "Open This PC in Glint".into(),
+            title: t!("This PC").into(),
+            // For translators: what a row of the menu of Glint's taskbar button does, at the pointer.
+            description: t!("Open This PC in Glint").into(),
             icon_path: own_icon.to_path_buf(),
             icon_index: 0,
         },
         LinkSpec {
             args: "--quick-search".into(),
-            title: "Quick search".into(),
-            description: "Search every drive".into(),
+            title: t!("Quick search").into(),
+            description: t!("Search every drive").into(),
             icon_path: own_icon.to_path_buf(),
             icon_index: 0,
         },
         LinkSpec {
             args: r#""shell:RecycleBinFolder""#.into(),
-            title: "Recycle Bin".into(),
-            description: "Open the Recycle Bin in Glint".into(),
+            title: t!("Recycle Bin").into(),
+            // For translators: what a row of the menu of Glint's taskbar button does, at the pointer.
+            description: t!("Open the Recycle Bin in Glint").into(),
             icon_path: system32.join("imageres.dll"),
             icon_index: -55,
         },
@@ -437,11 +441,11 @@ pub enum ThumbButton {
 }
 
 /// The preview's buttons in order: the button, its glyph in Segoe Fluent Icons (and Segoe MDL2 Assets, Windows
-/// 10's), and its tooltip.
+/// 10's), and its tooltip in English.
 const BUTTONS: [(ThumbButton, u16, &str); 3] = [
-    (ThumbButton::Back, 0xE72B, "Back"),
-    (ThumbButton::Forward, 0xE72A, "Forward"),
-    (ThumbButton::Up, 0xE74A, "Up"),
+    (ThumbButton::Back, 0xE72B, english!("Back")),
+    (ThumbButton::Forward, 0xE72A, english!("Forward")),
+    (ThumbButton::Up, 0xE74A, english!("Up")),
 ];
 /// Their ids in the window's `WM_COMMAND`.
 const FIRST_ID: u32 = 0x4C47;
@@ -573,6 +577,7 @@ mod imp {
     };
     use crate::platform::reg_dword;
     use crate::unheard::{Unheard, unheard};
+    use crate::{i18n, t};
     use glint_win::CallError;
     use glint_win::icon::Icon;
     use glint_win::jump_list::{JumpList, Link, Links};
@@ -681,7 +686,7 @@ mod imp {
                     let _ = places.add(&link(&exe, spec));
                 }
                 if !places.is_empty() {
-                    let _ = list.add_category("Folders", &places);
+                    let _ = list.add_category(&t!("Folders"), &places);
                 }
             }
             list.commit()
@@ -807,7 +812,7 @@ mod imp {
             .map(|(i, ((&(_, _, tip), id), enabled))| ThumbBarButton {
                 id,
                 icon: icons.get(i).and_then(Option::as_deref),
-                tip,
+                tip: glint_model::i18n::translate(i18n::language(), tip),
                 enabled,
             })
             .collect();
@@ -1051,6 +1056,7 @@ mod tests {
 
     #[test]
     fn builds_the_three_tasks() {
+        let _guard = crate::testing::lock();
         let tasks = task_links(Path::new(r"C:\Glint\Glint.exe"), Path::new(r"C:\Windows\System32"));
         let titles: Vec<&str> = tasks.iter().map(|t| t.title.as_str()).collect();
         assert_eq!(titles, ["This PC", "Quick search", "Recycle Bin"]);
@@ -1060,6 +1066,27 @@ mod tests {
         assert_eq!(tasks[2].args, r#""shell:RecycleBinFolder""#);
         assert_eq!(tasks[2].icon_path, Path::new(r"C:\Windows\System32\imageres.dll"));
         assert_eq!(tasks[2].icon_index, -55);
+    }
+
+    /// Bug: the menu of the taskbar button and the buttons under its preview were in English in every language.
+    #[test]
+    fn the_tasks_are_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking, translate};
+        let _guard = crate::testing::lock();
+        let tasks = speaking(Language::De, || {
+            task_links(Path::new("Glint.exe"), Path::new("System32"))
+        });
+        let titles: Vec<&str> = tasks.iter().map(|task| task.title.as_str()).collect();
+        assert_eq!(titles, ["Dieser PC", "Schnellsuche", "Papierkorb"]);
+        for task in task_links(Path::new("Glint.exe"), Path::new("System32")) {
+            assert!(
+                tasks.iter().all(|german| german.description != task.description),
+                "{task:?}"
+            );
+        }
+        for (_, _, tip) in BUTTONS {
+            assert_ne!(translate(Language::De, tip), tip);
+        }
     }
 
     #[test]

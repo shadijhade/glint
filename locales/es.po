@@ -2315,6 +2315,7 @@ msgstr ""
 "{why}"
 
 #: crates/glint-explorer/src/explorer/types.rs
+#: crates/glint-explorer/src/platform/window_state.rs
 #: crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
@@ -2328,6 +2329,7 @@ msgid "This PC"
 msgstr "Este equipo"
 
 #: crates/glint-explorer/src/explorer/types.rs
+#: crates/glint-explorer/src/platform/window_state.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/file_grid/body.rs
@@ -2489,6 +2491,7 @@ msgid "Open Glint"
 msgstr "Abrir Glint"
 
 #: crates/glint-explorer/src/platform/tray.rs
+#: crates/glint-explorer/src/platform/window_state.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Quick search"
@@ -2497,6 +2500,52 @@ msgstr "Búsqueda rápida"
 #: crates/glint-explorer/src/platform/tray.rs
 msgid "Quit Glint"
 msgstr "Salir de Glint"
+
+#. what a row of the menu of Glint's taskbar button does, at the pointer.
+#: crates/glint-explorer/src/platform/window_state.rs
+msgid "Open This PC in Glint"
+msgstr "Abrir Este equipo en Glint"
+
+#: crates/glint-explorer/src/platform/window_state.rs
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "Search every drive"
+msgstr "Buscar en todas las unidades"
+
+#. what a row of the menu of Glint's taskbar button does, at the pointer.
+#: crates/glint-explorer/src/platform/window_state.rs
+msgid "Open the Recycle Bin in Glint"
+msgstr "Abrir la Papelera de reciclaje en Glint"
+
+#: crates/glint-explorer/src/platform/window_state.rs
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/theme_gallery/title.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Back"
+msgstr "Atrás"
+
+#: crates/glint-explorer/src/platform/window_state.rs
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Forward"
+msgstr "Adelante"
+
+#: crates/glint-explorer/src/platform/window_state.rs
+#: crates/glint-kit/src/actions.rs
+msgid "Up"
+msgstr "Subir"
+
+#: crates/glint-explorer/src/platform/window_state.rs
+#: crates/glint-model/src/groups.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-views/src/components/address_bar/field.rs
+#: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/status_bar/summary.rs
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Folders"
+msgstr "Carpetas"
 
 #: crates/glint-kit/src/actions.rs crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/answer_bar/draw.rs
@@ -2547,22 +2596,6 @@ msgstr "Escribir una ruta"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Go to copied path"
 msgstr "Ir a la ruta copiada"
-
-#: crates/glint-kit/src/actions.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-#: crates/glint-views/src/components/theme_gallery/title.rs
-#: crates/glint-views/src/dialogs/plugin/market/view.rs
-msgid "Back"
-msgstr "Atrás"
-
-#: crates/glint-kit/src/actions.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Forward"
-msgstr "Adelante"
-
-#: crates/glint-kit/src/actions.rs
-msgid "Up"
-msgstr "Subir"
 
 #: crates/glint-kit/src/actions.rs
 msgid "Back down, toward the folder you came out of"
@@ -3377,16 +3410,6 @@ msgstr "Grande (de 128 MB a 1 GB)"
 #: crates/glint-model/src/groups.rs
 msgid "Huge (over 1 GB)"
 msgstr "Enorme (más de 1 GB)"
-
-#: crates/glint-model/src/groups.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-views/src/components/address_bar/field.rs
-#: crates/glint-views/src/components/disk_usage/view.rs
-#: crates/glint-views/src/components/settings/custom_menu.rs
-#: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/status_bar/summary.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Folders"
-msgstr "Carpetas"
 
 #: crates/glint-model/src/i18n.rs
 msgid "{line}, {part}"
@@ -7728,11 +7751,6 @@ msgstr "Incluir archivos ocultos"
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Search skipped folders too"
 msgstr "Buscar también en carpetas omitidas"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Search every drive"
-msgstr "Buscar en todas las unidades"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs

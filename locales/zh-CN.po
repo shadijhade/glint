@@ -2137,6 +2137,7 @@ msgid "The marks of {n} items didn't come along. The first is “{name}”: {why
 msgstr "{n} 个项目的标记未随之带过去。第一个是“{name}”：{why}"
 
 #: crates/glint-explorer/src/explorer/types.rs
+#: crates/glint-explorer/src/platform/window_state.rs
 #: crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
@@ -2150,6 +2151,7 @@ msgid "This PC"
 msgstr "此电脑"
 
 #: crates/glint-explorer/src/explorer/types.rs
+#: crates/glint-explorer/src/platform/window_state.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/file_grid/body.rs
@@ -2299,6 +2301,7 @@ msgid "Open Glint"
 msgstr "打开 Glint"
 
 #: crates/glint-explorer/src/platform/tray.rs
+#: crates/glint-explorer/src/platform/window_state.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Quick search"
@@ -2307,6 +2310,52 @@ msgstr "快速搜索"
 #: crates/glint-explorer/src/platform/tray.rs
 msgid "Quit Glint"
 msgstr "退出 Glint"
+
+#. what a row of the menu of Glint's taskbar button does, at the pointer.
+#: crates/glint-explorer/src/platform/window_state.rs
+msgid "Open This PC in Glint"
+msgstr "在 Glint 中打开“此电脑”"
+
+#: crates/glint-explorer/src/platform/window_state.rs
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "Search every drive"
+msgstr "搜索每个驱动器"
+
+#. what a row of the menu of Glint's taskbar button does, at the pointer.
+#: crates/glint-explorer/src/platform/window_state.rs
+msgid "Open the Recycle Bin in Glint"
+msgstr "在 Glint 中打开回收站"
+
+#: crates/glint-explorer/src/platform/window_state.rs
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/theme_gallery/title.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Back"
+msgstr "后退"
+
+#: crates/glint-explorer/src/platform/window_state.rs
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Forward"
+msgstr "前进"
+
+#: crates/glint-explorer/src/platform/window_state.rs
+#: crates/glint-kit/src/actions.rs
+msgid "Up"
+msgstr "向上"
+
+#: crates/glint-explorer/src/platform/window_state.rs
+#: crates/glint-model/src/groups.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-views/src/components/address_bar/field.rs
+#: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/status_bar/summary.rs
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Folders"
+msgstr "文件夹"
 
 #: crates/glint-kit/src/actions.rs crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/answer_bar/draw.rs
@@ -2356,22 +2405,6 @@ msgstr "输入路径"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Go to copied path"
 msgstr "转到复制的路径"
-
-#: crates/glint-kit/src/actions.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-#: crates/glint-views/src/components/theme_gallery/title.rs
-#: crates/glint-views/src/dialogs/plugin/market/view.rs
-msgid "Back"
-msgstr "后退"
-
-#: crates/glint-kit/src/actions.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Forward"
-msgstr "前进"
-
-#: crates/glint-kit/src/actions.rs
-msgid "Up"
-msgstr "向上"
 
 #: crates/glint-kit/src/actions.rs
 msgid "Back down, toward the folder you came out of"
@@ -3178,16 +3211,6 @@ msgstr "大（128 MB 到 1 GB）"
 #: crates/glint-model/src/groups.rs
 msgid "Huge (over 1 GB)"
 msgstr "巨大（超过 1 GB）"
-
-#: crates/glint-model/src/groups.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-views/src/components/address_bar/field.rs
-#: crates/glint-views/src/components/disk_usage/view.rs
-#: crates/glint-views/src/components/settings/custom_menu.rs
-#: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/status_bar/summary.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Folders"
-msgstr "文件夹"
 
 #: crates/glint-model/src/i18n.rs
 msgid "{line}, {part}"
@@ -7399,11 +7422,6 @@ msgstr "包含隐藏文件"
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Search skipped folders too"
 msgstr "也搜索跳过的文件夹"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Search every drive"
-msgstr "搜索每个驱动器"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs

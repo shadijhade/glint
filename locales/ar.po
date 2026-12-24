@@ -2416,6 +2416,7 @@ msgid "The marks of {n} items didn't come along. The first is “{name}”: {why
 msgstr "لم تُنقل علامات {n} عنصرًا. أولها «{name}»: {why}"
 
 #: crates/glint-explorer/src/explorer/types.rs
+#: crates/glint-explorer/src/platform/window_state.rs
 #: crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
@@ -2429,6 +2430,7 @@ msgid "This PC"
 msgstr "هذا الكمبيوتر"
 
 #: crates/glint-explorer/src/explorer/types.rs
+#: crates/glint-explorer/src/platform/window_state.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/file_grid/body.rs
@@ -2584,6 +2586,7 @@ msgid "Open Glint"
 msgstr "فتح Glint"
 
 #: crates/glint-explorer/src/platform/tray.rs
+#: crates/glint-explorer/src/platform/window_state.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Quick search"
@@ -2592,6 +2595,52 @@ msgstr "البحث السريع"
 #: crates/glint-explorer/src/platform/tray.rs
 msgid "Quit Glint"
 msgstr "الخروج من Glint"
+
+#. what a row of the menu of Glint's taskbar button does, at the pointer.
+#: crates/glint-explorer/src/platform/window_state.rs
+msgid "Open This PC in Glint"
+msgstr "فتح «هذا الكمبيوتر» في Glint"
+
+#: crates/glint-explorer/src/platform/window_state.rs
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "Search every drive"
+msgstr "البحث في كل محركات الأقراص"
+
+#. what a row of the menu of Glint's taskbar button does, at the pointer.
+#: crates/glint-explorer/src/platform/window_state.rs
+msgid "Open the Recycle Bin in Glint"
+msgstr "فتح سلة المحذوفات في Glint"
+
+#: crates/glint-explorer/src/platform/window_state.rs
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/theme_gallery/title.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Back"
+msgstr "رجوع"
+
+#: crates/glint-explorer/src/platform/window_state.rs
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Forward"
+msgstr "تقدّم"
+
+#: crates/glint-explorer/src/platform/window_state.rs
+#: crates/glint-kit/src/actions.rs
+msgid "Up"
+msgstr "لأعلى"
+
+#: crates/glint-explorer/src/platform/window_state.rs
+#: crates/glint-model/src/groups.rs crates/glint-model/src/style/ink.rs
+#: crates/glint-views/src/components/address_bar/field.rs
+#: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/status_bar/summary.rs
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Folders"
+msgstr "المجلدات"
 
 #: crates/glint-kit/src/actions.rs crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/answer_bar/draw.rs
@@ -2641,22 +2690,6 @@ msgstr "كتابة مسار"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Go to copied path"
 msgstr "الانتقال إلى المسار المنسوخ"
-
-#: crates/glint-kit/src/actions.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-#: crates/glint-views/src/components/theme_gallery/title.rs
-#: crates/glint-views/src/dialogs/plugin/market/view.rs
-msgid "Back"
-msgstr "رجوع"
-
-#: crates/glint-kit/src/actions.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Forward"
-msgstr "تقدّم"
-
-#: crates/glint-kit/src/actions.rs
-msgid "Up"
-msgstr "لأعلى"
 
 #: crates/glint-kit/src/actions.rs
 msgid "Back down, toward the folder you came out of"
@@ -3469,16 +3502,6 @@ msgstr "كبير (من 128 MB إلى 1 GB)"
 #: crates/glint-model/src/groups.rs
 msgid "Huge (over 1 GB)"
 msgstr "ضخم (أكثر من 1 GB)"
-
-#: crates/glint-model/src/groups.rs crates/glint-model/src/style/ink.rs
-#: crates/glint-views/src/components/address_bar/field.rs
-#: crates/glint-views/src/components/disk_usage/view.rs
-#: crates/glint-views/src/components/settings/custom_menu.rs
-#: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/status_bar/summary.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Folders"
-msgstr "المجلدات"
 
 #: crates/glint-model/src/i18n.rs
 msgid "{line}, {part}"
@@ -7899,11 +7922,6 @@ msgstr "تضمين الملفات المخفية"
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Search skipped folders too"
 msgstr "البحث في المجلدات المتخطاة أيضًا"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Search every drive"
-msgstr "البحث في كل محركات الأقراص"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
