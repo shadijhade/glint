@@ -7260,14 +7260,6 @@ msgid "{what} went without marks"
 msgstr "{what} ohne Markierungen übertragen"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
-msgid "Nothing was copied to “{dest}”"
-msgstr "Nichts nach „{dest}“ kopiert"
-
-#: crates/glint-views/src/components/copy_queue/job.rs
-msgid "Nothing was moved to “{dest}”"
-msgstr "Nichts nach „{dest}“ verschoben"
-
-#: crates/glint-views/src/components/copy_queue/job.rs
 msgid "Moving “{name}” to “{dest}”"
 msgstr "„{name}“ wird nach „{dest}“ verschoben"
 
@@ -7333,6 +7325,24 @@ msgstr "{what} konnten nicht nach „{dest}“ verschoben werden"
 #: crates/glint-views/src/components/copy_queue/job.rs
 msgid "Couldn't copy {what} to “{dest}”"
 msgstr "{what} konnten nicht nach „{dest}“ kopiert werden"
+
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Nothing was copied to “{dest}”"
+msgstr "Nichts nach „{dest}“ kopiert"
+
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Nothing was moved to “{dest}”"
+msgstr "Nichts nach „{dest}“ verschoben"
+
+#. some of the items didn't go; {total} is two or more. "Copied 17 of 31 items to “Backup”".
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Copied {done} of {total} items to “{dest}”"
+msgstr "{done} von {total} Elementen nach „{dest}“ kopiert"
+
+#. some of the items didn't go; {total} is two or more. "Moved 17 of 31 items to “Backup”".
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Moved {done} of {total} items to “{dest}”"
+msgstr "{done} von {total} Elementen nach „{dest}“ verschoben"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "From {from} to {to}"

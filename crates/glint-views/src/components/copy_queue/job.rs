@@ -199,15 +199,15 @@ pub fn job_title(job: &JobView) -> String {
         "" => job.dest.as_str(),
         name => name,
     };
-    if job.state == JobState::Done && job.skipped > 0 && job.copied() == 0 && job.renamed == 0 {
-        // Every name was taken, and the answer was Skip.
-        return match job.kind {
-            JobKind::Copy => t!("Nothing was copied to “{dest}”", dest = dest),
-            JobKind::Move => t!("Nothing was moved to “{dest}”", dest = dest),
-        }
-        .to_string();
+    let reached = Reached::of(job.state);
+    let (kind, done) = match reached {
+        Reached::Done => job.outcome(),
+        _ => (job.kind, job.sources.len()),
+    };
+    if done < job.sources.len() {
+        return some_of((kind, done), job.sources.len(), dest).into();
     }
-    match (Subject::of(&job.sources), Reached::of(job.state), job.kind) {
+    match (Subject::of(&job.sources), reached, kind) {
         (Subject::One(name), Reached::Going, JobKind::Move) => {
             t!("Moving “{name}” to “{dest}”", name = name, dest = dest)
         }
@@ -251,6 +251,32 @@ pub fn job_title(job: &JobView) -> String {
         }
     }
     .to_string()
+}
+
+/// What is said of a job that copied or moved only some `of` its items: "Copied 17 of 31 items to “Backup”".
+#[must_use]
+pub fn some_of(did: (JobKind, usize), of: usize, dest: &str) -> SharedString {
+    let (kind, done) = did;
+    let (some, total) = (format_count(done), format_count(of));
+    match (done, kind) {
+        // Every name was taken, and the answer was Skip.
+        (0, JobKind::Copy) => t!("Nothing was copied to “{dest}”", dest = dest),
+        (0, JobKind::Move) => t!("Nothing was moved to “{dest}”", dest = dest),
+        // For translators: some of the items didn't go; {total} is two or more. "Copied 17 of 31 items to “Backup”".
+        (_, JobKind::Copy) => t!(
+            "Copied {done} of {total} items to “{dest}”",
+            done = some,
+            total = total,
+            dest = dest
+        ),
+        // For translators: some of the items didn't go; {total} is two or more. "Moved 17 of 31 items to “Backup”".
+        (_, JobKind::Move) => t!(
+            "Moved {done} of {total} items to “{dest}”",
+            done = some,
+            total = total,
+            dest = dest
+        ),
+    }
 }
 
 /// How far a job got, as its title says it.

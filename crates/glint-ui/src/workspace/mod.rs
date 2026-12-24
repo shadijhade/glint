@@ -52,7 +52,7 @@ use crate::components::tab_strip::{TabStrip, menu as tab_menu};
 use crate::components::theme_gallery::Presses;
 use crate::components::this_pc::ThisPc;
 use crate::components::time_machine::{self, TimeMachineView};
-use crate::explorer::{self, ArchiveNotice, BusyEvent, ExplorerEvent};
+use crate::explorer::{self, ArchiveNotice, BusyEvent, ExplorerEvent, OpNotice};
 use crate::frame::Frame;
 use crate::kit::prelude::*;
 use crate::platform::{dragdrop, drive_events};
@@ -478,6 +478,8 @@ impl Workspace {
             // A folder read ahead: the window draws again (its row, its tile, a tab's or a crumb's card), and
             // nothing else is worked out again.
             ExplorerEvent::PrefetchReady => cx.notify(),
+            // The open copy queue lists what didn't go.
+            ExplorerEvent::Operation(OpNotice::QueueErrors { .. }) if self.shows_queue(cx) => {}
             // What the file operations tell the person, and ask first.
             ExplorerEvent::Operation(notice) => notices::show(notice, window, cx),
             ExplorerEvent::Busy(busy) => {

@@ -23,6 +23,7 @@ use crate::marks::carry::Uncarried;
 use crate::remote::smb::Refusal;
 use glint_model::english;
 use glint_model::format::now_ms;
+use glint_model::natural::natural_key;
 use glint_model::num::nearest_f64;
 use glint_model::paths::base_name;
 use glint_win::power::Awake;
@@ -247,7 +248,12 @@ pub struct JobView {
     pub started: Option<i64>,
     /// When it finished, in ms since 1970. None while it runs.
     pub finished: Option<i64>,
-    /// The items that failed, and those that went without their marks.
+    /// Of `sources`, those that didn't go: there is no whole copy of them. Known once the job has ended.
+    pub left_out: usize,
+    /// Of `sources`, those that a move copied, and took nothing of away from where it was. Known once the job has ended.
+    pub stayed: usize,
+    /// The items that failed, and those that went without their marks. Once the job has ended, the ones that failed come
+    /// first, and both stand by name.
     pub errors: Vec<Failure>,
     /// The name that's taken, while it asks what to do.
     pub conflict: Option<String>,
@@ -263,6 +269,18 @@ impl JobView {
     #[must_use]
     pub fn copied(&self) -> u64 {
         self.files_done.saturating_sub(self.skipped + self.failed)
+    }
+
+    /// What the job has done once it has ended, and with how many of its items. A move that took none of its originals
+    /// away has copied them.
+    #[must_use]
+    pub fn outcome(&self) -> (JobKind, usize) {
+        let made = self.sources.len().saturating_sub(self.left_out);
+        if made > 0 && self.stayed == made {
+            (JobKind::Copy, made)
+        } else {
+            (self.kind, made.saturating_sub(self.stayed))
+        }
     }
 
     /// Takes note of a file of `size` bytes that isn't copied, with why it failed. Without that, its name was taken and
@@ -591,6 +609,8 @@ fn told(job: &Job) -> JobView {
         speed: view.speed,
         started: view.started,
         finished: view.finished,
+        left_out: view.left_out,
+        stayed: view.stayed,
         errors: view.errors.clone(),
         conflict: view.conflict.clone(),
         made,
@@ -747,6 +767,9 @@ fn finish(job: &Job, state: JobState) {
         v.current = None;
         v.conflict = None;
         v.finished = Some(now_ms());
+        // They came as each worker met them.
+        v.errors
+            .sort_by_cached_key(|e| (e.kind != FailureKind::NotDone, natural_key(&e.path.to_lowercase())));
     });
     tell(true);
 }

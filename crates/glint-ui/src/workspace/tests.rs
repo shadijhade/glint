@@ -4,6 +4,7 @@
 use super::chrome::{MarkItem, bar_start_width, dragged_preview_width};
 use super::commands::unblock_failure;
 use super::{SIDEBAR, SIDEBAR_START, Workspace};
+use crate::components::copy_queue::CopyQueue;
 use crate::components::disk_usage;
 use crate::components::file_grid::{FileGrid, FileGridEvent};
 use crate::components::hop;
@@ -16,7 +17,7 @@ use crate::components::sidebar::SidebarEvent;
 use crate::components::time_machine::{self, TimeMachineEvent};
 use crate::dialogs::plugin::market;
 use crate::dialogs::versions;
-use crate::explorer::{self, Explorer, ExplorerEvent};
+use crate::explorer::{self, Explorer, ExplorerEvent, JobKind, OpNotice};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{DragEnd, DropEffect};
 use crate::platform::pickers::{self, PickerError};
@@ -156,6 +157,38 @@ fn the_window_holds_the_views_and_the_marks_menu_opens_the_shortcuts(cx: &mut Te
     visual.simulate_click(item, Modifiers::default());
     visual.run_until_parked();
     visual.update(|window, cx| assert!(window.has_active_dialog(cx)));
+}
+
+/// The open copy queue lists what didn't go itself.
+#[gpui_kit::test]
+fn a_notice_says_what_didnt_copy_only_while_the_copy_queue_is_closed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    let say = |visual: &mut VisualTestContext, event: ExplorerEvent| {
+        visual.update(|_, cx| explorer::explorer(cx).update(cx, |_, cx| cx.emit(event)));
+        visual.run_until_parked();
+        visual.update(|window, cx| window.notifications(cx).len())
+    };
+    let failed = || {
+        ExplorerEvent::Operation(OpNotice::QueueErrors {
+            kind: JobKind::Copy,
+            not_done: 1,
+            marks_left: 0,
+            detail: "notes.txt: In use".into(),
+        })
+    };
+    let before = say(&mut visual, ExplorerEvent::QueueOpened);
+    assert_eq!(say(&mut visual, failed()), before);
+    // The gallery has the whole window, and the queue isn't in it.
+    visual.dispatch_action(actions::OpenThemes);
+    settle(&mut visual);
+    assert_eq!(say(&mut visual, failed()), before + 1);
+    visual.dispatch_action(actions::OpenThemes);
+    settle(&mut visual);
+    assert_eq!(say(&mut visual, failed()), before + 1);
+    let queue = workspace.read_with(&visual, |workspace, _| workspace.queue.clone());
+    queue.update(&mut visual, CopyQueue::hide);
+    assert_eq!(say(&mut visual, failed()), before + 2);
 }
 
 #[gpui_kit::test]
@@ -1403,7 +1436,7 @@ fn choosing_where_items_go_says_why_the_picker_failed(cx: &mut TestAppContext) {
     pickers::fake::answer_with(vec![Err(PickerError::Unanswered(RecvError))]);
     let event = MenuEvent::ChooseSendTo {
         paths: vec![PathBuf::from("C:\\Work\\scan.png")],
-        kind: explorer::JobKind::Move,
+        kind: JobKind::Move,
     };
     visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::menu_command(&event, window, cx)));
     visual.run_until_parked();

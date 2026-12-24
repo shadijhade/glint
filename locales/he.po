@@ -7106,14 +7106,6 @@ msgid "{what} went without marks"
 msgstr "עברו ללא סימונים: {what}"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
-msgid "Nothing was copied to “{dest}”"
-msgstr "דבר לא הועתק אל \"{dest}\""
-
-#: crates/glint-views/src/components/copy_queue/job.rs
-msgid "Nothing was moved to “{dest}”"
-msgstr "דבר לא הועבר אל \"{dest}\""
-
-#: crates/glint-views/src/components/copy_queue/job.rs
 msgid "Moving “{name}” to “{dest}”"
 msgstr "מעביר את \"{name}\" אל \"{dest}\""
 
@@ -7179,6 +7171,24 @@ msgstr "לא ניתן להעביר {what} אל \"{dest}\""
 #: crates/glint-views/src/components/copy_queue/job.rs
 msgid "Couldn't copy {what} to “{dest}”"
 msgstr "לא ניתן להעתיק {what} אל \"{dest}\""
+
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Nothing was copied to “{dest}”"
+msgstr "דבר לא הועתק אל \"{dest}\""
+
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Nothing was moved to “{dest}”"
+msgstr "דבר לא הועבר אל \"{dest}\""
+
+#. some of the items didn't go; {total} is two or more. "Copied 17 of 31 items to “Backup”".
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Copied {done} of {total} items to “{dest}”"
+msgstr "הועתקו אל \"{dest}\": {done} מתוך {total} פריטים"
+
+#. some of the items didn't go; {total} is two or more. "Moved 17 of 31 items to “Backup”".
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Moved {done} of {total} items to “{dest}”"
+msgstr "הועברו אל \"{dest}\": {done} מתוך {total} פריטים"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "From {from} to {to}"

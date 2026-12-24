@@ -654,6 +654,17 @@ fn a_moved_item_leaves_the_basket_once_the_queue_says_it_arrived(cx: &mut TestAp
     assert_eq!(h.read(cx, |e| e.basket().to_vec()), [two]);
     Harness::queue_says(cx, job(JobState::Cancelled, vec![arrived()]));
     assert_eq!(h.read(cx, |e| e.basket().to_vec()), [two]);
+    // The next move copies two.txt, whose original can't be deleted: it is still to be moved.
+    let copied = Made {
+        from: two.into(),
+        to: "C:\\c\\two.txt".into(),
+    };
+    for (state, made) in [(JobState::Copying, Vec::new()), (JobState::Failed, vec![copied])] {
+        let mut again = job(state, made);
+        again[0].id = 2;
+        Harness::queue_says(cx, again);
+    }
+    assert_eq!(h.read(cx, |e| e.basket().to_vec()), [two]);
 }
 
 /// The queue doesn't say what it skipped, so what it was given is looked for on disk.

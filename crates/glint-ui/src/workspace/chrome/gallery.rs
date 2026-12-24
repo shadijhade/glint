@@ -105,6 +105,11 @@ impl Workspace {
         cx.notify();
     }
 
+    /// Whether the open copy queue is on screen. The gallery takes its place, and the window of a program's dialog has none.
+    pub(in crate::workspace) fn shows_queue(&self, cx: &App) -> bool {
+        self.dialog.is_none() && self.gallery_in_front().is_none() && self.queue.read(cx).is_open()
+    }
+
     /// The gallery, while it has all of the window.
     pub(super) fn gallery_in_front(&self) -> Option<&Entity<Gallery>> {
         let open = self.gallery.as_ref().filter(|open| open.trial.is_none())?;

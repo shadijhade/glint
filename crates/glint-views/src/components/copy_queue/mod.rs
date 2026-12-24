@@ -31,7 +31,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-pub use job::{finished, job_from, job_title, status_line, taskbar};
+pub use job::{finished, job_from, job_title, some_of, status_line, taskbar};
 
 /// What the panel asks of the queue: core's `queue_*` functions, one for each button.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -111,6 +111,16 @@ struct ErrorList {
     focus: FocusHandle,
     /// The line that the keyboard is on.
     at: usize,
+}
+
+impl ErrorList {
+    fn new(cx: &mut App) -> Self {
+        ErrorList {
+            scroll: UniformListScrollHandle::new(),
+            focus: cx.focus_handle().tab_stop(true),
+            at: 0,
+        }
+    }
 }
 
 /// The copy queue: the list of jobs core runs, and the panel that shows them.
@@ -201,8 +211,8 @@ impl CopyQueue {
         self.jobs.iter().any(|job| !finished(job))
     }
 
-    /// Whether the panel is open (the pill shows while it is not and jobs run).
-    #[cfg(test)]
+    /// Whether the panel is open (the pill shows while it is not and jobs run). Then it lists what didn't go with a job
+    /// as soon as that has ended, and no notice has to.
     #[must_use]
     pub fn is_open(&self) -> bool {
         self.open
@@ -257,6 +267,13 @@ impl CopyQueue {
             }
         }
         let asks = asks_anew(&self.jobs, &jobs);
+        if self.open {
+            for job in jobs.iter().filter(|job| finished(job) && !job.errors.is_empty()) {
+                if self.jobs.iter().any(|was| was.id == job.id && !finished(was)) {
+                    self.errors_open.entry(job.id).or_insert_with(|| ErrorList::new(cx));
+                }
+            }
+        }
         self.jobs = jobs;
         // What has just been told is there to be read for the whole of its time.
         self.leaving = None;
@@ -799,12 +816,7 @@ impl CopyQueue {
                     .selected(open)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if this.errors_open.remove(&id).is_none() {
-                            let list = ErrorList {
-                                scroll: UniformListScrollHandle::new(),
-                                focus: cx.focus_handle().tab_stop(true),
-                                at: 0,
-                            };
-                            this.errors_open.insert(id, list);
+                            this.errors_open.insert(id, ErrorList::new(cx));
                         }
                         cx.notify();
                     })),

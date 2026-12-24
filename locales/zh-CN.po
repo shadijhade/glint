@@ -6900,14 +6900,6 @@ msgid "{what} went without marks"
 msgstr "{what} 未带上标记"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
-msgid "Nothing was copied to “{dest}”"
-msgstr "没有任何内容复制到“{dest}”"
-
-#: crates/glint-views/src/components/copy_queue/job.rs
-msgid "Nothing was moved to “{dest}”"
-msgstr "没有任何内容移动到“{dest}”"
-
-#: crates/glint-views/src/components/copy_queue/job.rs
 msgid "Moving “{name}” to “{dest}”"
 msgstr "正在将“{name}”移动到“{dest}”"
 
@@ -6973,6 +6965,24 @@ msgstr "无法将 {what} 移动到“{dest}”"
 #: crates/glint-views/src/components/copy_queue/job.rs
 msgid "Couldn't copy {what} to “{dest}”"
 msgstr "无法将 {what} 复制到“{dest}”"
+
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Nothing was copied to “{dest}”"
+msgstr "没有任何内容复制到“{dest}”"
+
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Nothing was moved to “{dest}”"
+msgstr "没有任何内容移动到“{dest}”"
+
+#. some of the items didn't go; {total} is two or more. "Copied 17 of 31 items to “Backup”".
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Copied {done} of {total} items to “{dest}”"
+msgstr "已将 {total} 个项目中的 {done} 个复制到“{dest}”"
+
+#. some of the items didn't go; {total} is two or more. "Moved 17 of 31 items to “Backup”".
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Moved {done} of {total} items to “{dest}”"
+msgstr "已将 {total} 个项目中的 {done} 个移动到“{dest}”"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "From {from} to {to}"

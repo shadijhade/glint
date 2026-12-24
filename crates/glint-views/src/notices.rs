@@ -11,6 +11,7 @@
 pub mod kept;
 pub mod undo;
 
+use crate::components::copy_queue::some_of;
 use crate::components::preview::quick_look;
 use crate::components::settings::{Backend as _, CoreBackend, Fut as SettingsFut, IndexInfo};
 use crate::components::status_bar::index::IndexError;
@@ -124,6 +125,15 @@ fn other_pane(why: OtherPane) -> SharedString {
     }
 }
 
+/// What is said of a queued copy of `count` items that was stopped.
+fn stopped_copying(count: usize, dest: &Path) -> SharedString {
+    t!(
+        "Stopped copying {what} to “{dest}”",
+        what = items(count),
+        dest = name_of(dest)
+    )
+}
+
 /// What a paste into several folders at once made.
 fn copied_into_each(count: usize) -> SharedString {
     // For translators: after "Paste into each selected folder": n counts the copies in all the folders together.
@@ -148,12 +158,10 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
             undo_offer(message, *undo)
         }
         OpNotice::CopyStopped { count, dest, undo } => {
-            let message = t!(
-                "Stopped copying {what} to “{dest}”",
-                what = items(*count),
-                dest = name_of(dest)
-            );
-            undo_offer(message, *undo).with_type(NotificationType::Info)
+            undo_offer(stopped_copying(*count, dest), *undo).with_type(NotificationType::Info)
+        }
+        OpNotice::Partly { did, of, dest, undo } => {
+            undo_offer(some_of(*did, *of, &name_of(dest)), *undo).with_type(NotificationType::Info)
         }
         OpNotice::Synced { count, undo } => undo_offer(t!("Synced {what}", what = items(*count)), *undo),
         OpNotice::CopiedIntoEach { count, undo } => undo_offer(copied_into_each(*count), *undo),

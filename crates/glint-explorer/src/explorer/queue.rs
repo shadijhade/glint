@@ -11,7 +11,7 @@ use super::ops::in_folder;
 use super::ops_types::{JobKind, MoveItem, OpNotice};
 use super::types::ExplorerEvent;
 use super::undo_types::{UndoAction, UndoWhat};
-use glint_core::queue::{Failure, FailureKind, JobState, JobView};
+use glint_core::queue::{Failure, FailureKind, JobState, JobView, Made};
 use glint_model::location::Location;
 use gpui_kit::{AsyncApp, Context, WeakEntity};
 use std::path::{Path, PathBuf};
@@ -71,34 +71,48 @@ impl Explorer {
     }
 
     /// A queued copy or move finished: Undo offered as for Windows' own, what didn't go said, what a move took out of
-    /// the basket and the lists, and the folder it went into read again.
+    /// the lists, and the folder it went into read again.
     fn job_finished(&mut self, job: &JobView, cx: &mut Context<Self>) {
         let moving = job.kind == JobKind::Move;
-        if moving {
-            self.basket_moved(job.made.iter().map(|m| m.from.as_str()), cx);
-        }
         let count = job.made.len();
         if count > 0 {
             // The queue reports its jobs' paths as text.
             let dest = PathBuf::from(&job.dest);
-            if moving {
-                let items = job
-                    .made
-                    .iter()
-                    .filter_map(|m| MoveItem::back(Path::new(&m.from), PathBuf::from(&m.to)))
-                    .collect();
-                let undo = self.push_undo(UndoWhat::Move(count), UndoAction::MoveBack(items), cx);
-                cx.emit(ExplorerEvent::Operation(OpNotice::Moved { count, dest, undo }));
+            let total = job.sources.len();
+            // Of a move that was stopped, what is made are the items that went, whatever it has counted.
+            let (kind, done) = if moving && job.state == JobState::Cancelled {
+                (JobKind::Move, count)
+            } else {
+                job.outcome()
+            };
+            let undo = if kind == JobKind::Move {
+                let back = |m: &Made| MoveItem::back(Path::new(&m.from), PathBuf::from(&m.to));
+                let items = job.made.iter().filter_map(back).collect();
+                self.push_undo(UndoWhat::Move(count), UndoAction::MoveBack(items), cx)
             } else {
                 let made = job.made.iter().map(|m| PathBuf::from(&m.to)).collect();
-                let undo = self.remember_undo(UndoWhat::Copy(count), UndoAction::Recycle(made), cx);
-                // Of a folder that was stopped half way the whole folder is what was made: it isn't said to be copied.
-                let notice = if job.state == JobState::Cancelled {
-                    let count = job.sources.len();
-                    OpNotice::CopyStopped { count, dest, undo }
-                } else {
-                    OpNotice::Copied { count, dest, undo }
-                };
+                self.remember_undo(UndoWhat::Copy(count), UndoAction::Recycle(made), cx)
+            };
+            // The whole folder is what was made of one that was stopped half way, or of whose files none could be copied: it
+            // isn't said to be copied.
+            let notice = match (job.state, kind) {
+                (JobState::Cancelled, JobKind::Copy) => Some(OpNotice::CopyStopped {
+                    count: total,
+                    dest,
+                    undo,
+                }),
+                (_, JobKind::Move) if done == total => Some(OpNotice::Moved { count, dest, undo }),
+                (_, JobKind::Copy) if done == total => Some(OpNotice::Copied { count, dest, undo }),
+                // What failed is said below.
+                _ if done == 0 => None,
+                _ => Some(OpNotice::Partly {
+                    did: (kind, done),
+                    of: total,
+                    dest,
+                    undo,
+                }),
+            };
+            if let Some(notice) = notice {
                 cx.emit(ExplorerEvent::Operation(notice));
             }
         }
@@ -154,7 +168,6 @@ mod tests {
     use super::super::fake::explorer_on_disk;
     use super::*;
     use crate::testing;
-    use glint_core::queue::Made;
     use glint_model::i18n::{Language, speaking};
     use gpui_kit::TestAppContext;
 
@@ -185,6 +198,103 @@ mod tests {
             matches!(said, Some(OpNotice::CopyStopped { count: 1, dest, .. }) if dest == "C:\\b"),
             "{said:?}"
         );
+    }
+
+    /// Bug: of a move that was stopped at a question, after two of its three items had gone, "Stopped copying 3 items" was
+    /// said, as if all of them were still where they had been.
+    #[gpui_kit::test]
+    fn a_move_that_was_stopped_says_what_had_gone(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        // One that was stopped while it planned has counted nothing.
+        for left_out in [1, 0] {
+            let (explorer, _disk, events) = explorer_on_disk(cx);
+            let made = |name: &str| Made {
+                from: format!("C:\\a\\{name}"),
+                to: format!("C:\\b\\{name}"),
+            };
+            let job = JobView {
+                id: 1,
+                kind: JobKind::Move,
+                sources: ["one.txt", "sub", "taken.txt"]
+                    .map(|name| format!("C:\\a\\{name}"))
+                    .into(),
+                dest: "C:\\b".into(),
+                state: JobState::Cancelled,
+                left_out,
+                made: vec![made("one.txt"), made("sub")],
+                ..JobView::default()
+            };
+            explorer.update(cx, |e, cx| e.job_finished(&job, cx));
+            let events = events.borrow();
+            let said = events.iter().find_map(|event| match event {
+                ExplorerEvent::Operation(notice) => Some(notice),
+                _ => None,
+            });
+            let did = (JobKind::Move, 2);
+            assert!(
+                matches!(said, Some(OpNotice::Partly { did: went, of: 3, .. }) if *went == did),
+                "{said:?}"
+            );
+            let undo = explorer.read_with(cx, |e, _| e.next_undo().map(|(_, what)| what.clone()));
+            assert_eq!(undo, Some(UndoWhat::Move(2)));
+        }
+    }
+
+    /// Bug: of a folder whose one file was in use, and which was made all the same, "Copied 1 item" was said.
+    #[gpui_kit::test]
+    fn what_was_left_out_is_not_said_to_be_copied(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (explorer, _disk, events) = explorer_on_disk(cx);
+        let made = |name: &str| Made {
+            from: format!("C:\\a\\{name}"),
+            to: format!("C:\\b\\{name}"),
+        };
+        let mut job = JobView {
+            id: 1,
+            kind: JobKind::Copy,
+            sources: ["C:\\a\\sub".to_owned(), "C:\\a\\one.txt".to_owned()].into(),
+            dest: "C:\\b".into(),
+            state: JobState::Done,
+            left_out: 1,
+            made: vec![made("sub"), made("one.txt")],
+            ..JobView::default()
+        };
+        let mut said = |job: &JobView| {
+            events.borrow_mut().clear();
+            explorer.update(cx, |e, cx| e.job_finished(job, cx));
+            let said = events.borrow().iter().find_map(|event| match event {
+                ExplorerEvent::Operation(notice) => Some(notice.clone()),
+                _ => None,
+            });
+            (
+                said,
+                explorer.read_with(cx, |e, _| e.next_undo().map(|(_, what)| what.clone())),
+            )
+        };
+        let (notice, undo) = said(&job);
+        assert!(
+            matches!(
+                notice,
+                Some(OpNotice::Partly {
+                    did: (JobKind::Copy, 1),
+                    of: 2,
+                    ..
+                })
+            ),
+            "{notice:?}"
+        );
+        assert_eq!(undo, Some(UndoWhat::Copy(2)));
+
+        // Nothing of either of them: only what was made for them is there to take back.
+        (job.state, job.left_out) = (JobState::Failed, 2);
+        assert_eq!(said(&job), (None, Some(UndoWhat::Copy(2))));
+
+        // A move that took nothing away has made copies, and Undo takes those back.
+        (job.state, job.left_out, job.stayed) = (JobState::Done, 0, 2);
+        job.kind = JobKind::Move;
+        let (notice, undo) = said(&job);
+        assert!(matches!(notice, Some(OpNotice::Copied { count: 2, .. })), "{notice:?}");
+        assert_eq!(undo, Some(UndoWhat::Copy(2)));
     }
 
     /// What each item failed with is one sentence of the interface's language, so the language puts its own

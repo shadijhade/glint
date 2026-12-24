@@ -654,6 +654,7 @@ fn a_file_in_use_is_reported_and_the_others_are_copied() {
     let job = job_on(JobKind::Copy, &[&small, &big, &free], &to);
     run(&job);
     drop(in_use);
+    assert_eq!(told(&job).left_out, 2);
 
     let view = job.view().clone();
     assert_eq!((view.files, view.bytes), (3, 5 + SMALL_FILE + 4));
@@ -662,7 +663,8 @@ fn a_file_in_use_is_reported_and_the_others_are_copied() {
         kind: FailureKind::NotDone,
         error: "Another app is using this file, so it can't be read right now.".into(),
     };
-    assert_eq!(view.errors, [failure(&small), failure(&big)]);
+    // By name, whichever was met first.
+    assert_eq!(view.errors, [failure(&big), failure(&small)]);
     // All three are done with, one of them is copied.
     assert_eq!((view.files_done, view.bytes_done), (3, 5 + SMALL_FILE + 4));
     assert_eq!((view.copied(), view.failed), (1, 2));
@@ -791,8 +793,17 @@ fn a_folder_that_cant_be_made_is_reported() {
         "{:?}",
         view.errors
     );
-    assert_eq!(view.state, JobState::Failed);
+    assert_eq!((view.state, view.left_out), (JobState::Failed, 1));
+
+    // Bug: a move took the folder away all the same.
+    let job = job_on(JobKind::Move, &[&from], &to);
+    *job.always.lock().unwrap() = Some(Answer::Skip);
+    run(&job);
+    let stays = from.join("empty").exists();
     let _ = std::fs::remove_dir_all(&dir);
+    let view = told(&job);
+    assert_eq!((view.state, view.outcome()), (JobState::Failed, (JobKind::Move, 0)));
+    assert!(stays);
 }
 
 #[test]
@@ -1126,6 +1137,7 @@ fn skipping_a_taken_name_keeps_the_file_there_and_counts_it_done() {
         "the skipped source counts as done"
     );
     assert_eq!((view.copied(), view.skipped, view.uncopied_bytes), (0, 1, 6));
+    assert_eq!(view.left_out, 1);
 }
 
 /// Bug: a folder copied again onto a stick that held nearly all of it was refused for want of room, before anyone was asked
@@ -1254,8 +1266,8 @@ fn a_cancelled_job_leaves_the_files_alone_that_it_never_replaced() {
 fn a_copy_that_cant_be_written_is_told_as_the_copys_failure() {
     use std::os::windows::fs::OpenOptionsExt;
     let (dir, from, to) = from_and_to("in-use-there");
-    let names = ["small.bin", "big.bin"];
-    for (name, size) in names.into_iter().zip([5, SMALL_FILE]) {
+    let names = ["big.bin", "small.bin"];
+    for (name, size) in names.into_iter().zip([SMALL_FILE, 5]) {
         std::fs::write(from.join(name), vec![7; usize_from_u64(size)]).unwrap();
         std::fs::write(to.join(name), "there").unwrap();
     }
@@ -1473,7 +1485,7 @@ fn a_move_within_its_drive_counts_the_items_it_renames() {
     let _ = std::fs::remove_dir_all(&dir);
     let view = told(&job);
     assert_eq!((view.renamed, view.files, view.files_done), (2, 0, 0));
-    assert_eq!(view.state, JobState::Done);
+    assert_eq!((view.state, view.left_out), (JobState::Done, 1));
     assert!(
         matches!(&view.errors[..], [failure] if failure.path == into_text(&gone)),
         "{:?}",
@@ -1499,6 +1511,75 @@ fn a_folder_with_one_in_it_on_screen_is_moved_by_its_name() {
     let view = told(&job);
     assert_eq!((view.renamed, view.files, view.state), (1, 0, JobState::Done));
     assert!(moved);
+}
+
+/// A file that can be read and not deleted is there twice after a move: it isn't one of those that were moved.
+#[test]
+fn a_move_leaves_out_what_is_still_where_it_was() {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    let (dir, from, to) = from_and_to("stays");
+    let [held, free] = ["held.txt", "free.txt"].map(|name| from.join(name));
+    std::fs::write(&held, "kept").unwrap();
+    std::fs::write(&free, "kept").unwrap();
+    // FILE_SHARE_READ.
+    let mut options = std::fs::OpenOptions::new();
+    let open = options.read(true).share_mode(1).open(&held).unwrap();
+    let job = job_on(JobKind::Move, &[&held, &free], &to);
+    run(&job);
+    drop(open);
+    let _ = std::fs::remove_dir_all(&dir);
+    let view = told(&job);
+    assert_eq!((view.state, view.renamed, view.copied()), (JobState::Done, 1, 1));
+    assert_eq!(
+        (view.left_out, view.stayed, view.failures(FailureKind::NotDone)),
+        (0, 1, 1)
+    );
+    assert_eq!(view.outcome(), (JobKind::Move, 1));
+}
+
+/// Bug: with an empty folder among its items and one of that name there, a job that was refused for want of room had
+/// "Copied 1 of 2 items".
+#[test]
+fn a_job_that_was_refused_has_made_nothing_of_an_empty_folder() {
+    let (dir, from, to) = from_and_to("refused");
+    for folder in [from.join("inbox"), to.join("inbox")] {
+        std::fs::create_dir(folder).unwrap();
+    }
+    let said = [false, true].map(|begun| {
+        let job = job_on(JobKind::Copy, &[&from.join("inbox")], &to);
+        let (steps, folders) = plan(&job, &job.sources, &to, &mut Vec::new());
+        let mut work = Work::new(&job, job.sources.clone(), steps, folders);
+        work.begun = begun;
+        work.count_items();
+        job.view().left_out
+    });
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(said, [1, 0]);
+}
+
+/// Bug: an album whose files could all be copied and none deleted was said to be moved, as only the files were among the
+/// failures. What stays where it was has been copied.
+#[test]
+fn a_move_that_took_nothing_away_has_copied() {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    let (dir, from, to) = from_and_to("all-stay");
+    let (album, note) = (from.join("album"), from.join("note.txt"));
+    std::fs::create_dir_all(&album).unwrap();
+    std::fs::create_dir(to.join("album")).unwrap();
+    for file in [&album.join("song"), &note, &to.join("note.txt")] {
+        std::fs::write(file, "kept").unwrap();
+    }
+    // FILE_SHARE_READ.
+    let mut options = std::fs::OpenOptions::new();
+    let open = options.read(true).share_mode(1).open(album.join("song")).unwrap();
+    let job = job_on(JobKind::Move, &[&album, &note], &to);
+    *job.always.lock().unwrap() = Some(Answer::Skip);
+    run(&job);
+    drop(open);
+    let _ = std::fs::remove_dir_all(&dir);
+    let view = told(&job);
+    assert_eq!((view.state, view.left_out, view.stayed), (JobState::Done, 1, 1));
+    assert_eq!(view.outcome(), (JobKind::Copy, 1), "the note was skipped");
 }
 
 /// Whoever follows a move goes where the item went, and stays with what couldn't go.
@@ -1528,6 +1609,7 @@ fn a_move_names_a_folder_as_gone_only_when_nothing_stayed_in_it() {
     };
     assert_eq!(view.went, [pair("album\\a"), pair("notes")]);
     assert_eq!((view.made.len(), view.failures(FailureKind::NotDone)), (3, 1));
+    assert_eq!(view.outcome(), (JobKind::Move, 2), "most of the album went");
 }
 
 #[test]

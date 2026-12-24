@@ -75,12 +75,13 @@ pub(super) fn copy(job: &Job, sources: Vec<PathBuf>, renamed_left: Vec<Uncarried
     let mut work = Work::new(job, sources, steps, folders);
     work.copies.keep_left(renamed_left);
     let Some(settled) = work.ask_names() else {
-        return work.end(JobState::Cancelled);
+        return work.end(true);
     };
     // Only now is it known what is copied. Nothing is made or changed there before.
     if !enough_room(job, &work.sources, dest, settled.room()) {
-        return work.end(ended(job));
+        return work.end(false);
     }
+    work.begun = true;
     work.look_again();
     for (from, folder) in &work.folders {
         if let Err(e) = make_folder(from, folder) {
@@ -103,16 +104,16 @@ pub(super) fn copy(job: &Job, sources: Vec<PathBuf>, renamed_left: Vec<Uncarried
         if kind == JobKind::Copy {
             work.list_made();
         }
-        return work.end(JobState::Cancelled);
+        return work.end(true);
     }
     work.list_made_and_remove_originals();
-    work.end(ended(job));
+    work.end(false);
 }
 
-/// How a job that nobody stopped has ended: done when anything was copied or moved or nothing failed, else failed.
+/// How a job that nobody stopped has ended: failed when something did and none of its items went.
 fn ended(job: &Job) -> JobState {
     let view = job.view();
-    if view.copied() > 0 || view.renamed > 0 || view.failures(FailureKind::NotDone) == 0 {
+    if view.outcome().1 > 0 || view.failures(FailureKind::NotDone) == 0 {
         JobState::Done
     } else {
         JobState::Failed
@@ -147,6 +148,10 @@ pub(super) struct Work<'a> {
     created: Vec<Vec<(PathBuf, PathBuf)>>,
     /// Those of them that are whole (and checked): a move's originals to delete.
     copied_from: Vec<Vec<(PathBuf, PathBuf)>>,
+    /// Whether a move took anything of each item away from where it was.
+    went: Vec<bool>,
+    /// Whether anything was made there: nothing is before the names are settled and there is room.
+    pub(super) begun: bool,
     copies: Copies,
     done: Arc<AtomicU64>,
 }
@@ -178,6 +183,8 @@ impl<'a> Work<'a> {
             distinct_roots,
             created: vec![Vec::new(); sources.len()],
             copied_from: vec![Vec::new(); sources.len()],
+            went: vec![false; sources.len()],
+            begun: false,
             copies: Copies::default(),
             done: Arc::new(AtomicU64::new(0)),
             dest,
@@ -187,12 +194,44 @@ impl<'a> Work<'a> {
         }
     }
 
-    /// Ends the job as `state`. Before the job says it ended, the copies get their marks, so what shows them next
-    /// shows their marks, and each item whose marks didn't come along is among its failures, once.
-    fn end(&self, state: JobState) {
+    /// Ends the job, which may have been `stopped`. Before the job says it ended, the copies get their marks, so what shows
+    /// them next shows their marks, and each item whose marks didn't come along is among its failures, once.
+    fn end(&self, stopped: bool) {
         self.copies.carry();
         tell_left(self.job, self.kind, &self.copies.take_left());
+        self.count_items();
+        let state = if stopped { JobState::Cancelled } else { ended(self.job) };
         finish(self.job, state);
+    }
+
+    /// Counts the items that no whole copy was made of, and those that a move copied and took nothing of away.
+    pub(super) fn count_items(&self) {
+        let mut has_files = vec![false; self.sources.len()];
+        for step in &self.steps {
+            has_files[step.item] = true;
+        }
+        let failed: HashSet<String> = {
+            let view = self.job.view();
+            let not_done = view.errors.iter().filter(|e| e.kind == FailureKind::NotDone);
+            not_done.map(|e| e.path.clone()).collect()
+        };
+        let (mut left_out, mut stayed) = (0, 0);
+        for (i, source) in self.sources.iter().enumerate().filter(|(i, _)| !self.went[*i]) {
+            let is_made = if has_files[i] {
+                !self.copied_from[i].is_empty()
+            } else {
+                // An empty folder. One that can't be read is made there too, and is among the failures.
+                self.begun
+                    && !failed.contains(&into_text(source))
+                    && exact_path(&item_root(&self.dest, source)).is_dir()
+            };
+            match (is_made, self.kind) {
+                (true, JobKind::Copy) => {}
+                (true, JobKind::Move) => stayed += 1,
+                (false, _) => left_out += 1,
+            }
+        }
+        self.job.set(|v| (v.left_out, v.stayed) = (left_out, stayed));
     }
 
     /// Looks once more whether each item isn't there yet. A question may have stood for an hour, and what somebody else made
@@ -509,7 +548,7 @@ impl<'a> Work<'a> {
     }
 
     /// Carries the folders' marks, lists what was made for Undo, and for a move takes the originals away.
-    fn list_made_and_remove_originals(&self) {
+    fn list_made_and_remove_originals(&mut self) {
         let (job, copies, dest) = (self.job, &self.copies, &self.dest);
         // A folder's own marks: no copy takes a folder's streams, so they are read and written (marks::carry), before
         // a move takes the originals away. Marks take a path as text.
@@ -548,7 +587,8 @@ impl<'a> Work<'a> {
                     }
                 }
                 copies.keep_left(crate::marks::carry::carry_files(&gone, Transfer::Move));
-                if is_folder {
+                // One that couldn't be made there stays, empty as it is.
+                if is_folder && exact_path(&root).is_dir() {
                     remove_empty(&exact_path(source));
                     if !exact_path(source).exists() {
                         // It stands for all that was in it, but for what has another name there.
@@ -556,6 +596,7 @@ impl<'a> Work<'a> {
                         gone.push((into_text(source), into_text(&root)));
                     }
                 }
+                self.went[i] = !gone.is_empty();
                 let went = gone.into_iter().map(|(from, to)| Made { from, to });
                 job.set(|v| v.went.extend(went));
                 // The next item can take long. A tab in this folder is not to find it gone meanwhile.

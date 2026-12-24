@@ -336,6 +336,18 @@ pub enum OpNotice {
         /// The step that takes the copies back.
         undo: UndoId,
     },
+    /// The same of a queued copy or move that didn't go for some of the items, `Copied {done} of {total} items to
+    /// “{dest name}”`.
+    Partly {
+        /// What was done, and with how many of them.
+        did: (JobKind, usize),
+        /// How many items there were.
+        of: usize,
+        /// The folder they went into.
+        dest: PathBuf,
+        /// The step that takes back what was done.
+        undo: UndoId,
+    },
     /// The same, `Synced {what}` (Sync's copies land in subfolders, out of sight).
     Synced {
         /// How many items were copied.

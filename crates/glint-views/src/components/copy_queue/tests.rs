@@ -164,6 +164,18 @@ fn how_titles_and_status_lines_read() {
     );
     assert_eq!(ended(JobState::Paused, JobKind::Move), "Moving 2 items to “Backup”");
 
+    // Bug: 31 items were said to be copied of which 14 had not gone.
+    let mut j = job(1, JobState::Done);
+    j.left_out = 1;
+    assert_eq!(job_title(&j), "Copied 1 of 2 items to “Backup”");
+    j.kind = JobKind::Move;
+    assert_eq!(job_title(&j), "Moved 1 of 2 items to “Backup”");
+    // The other one was copied, and couldn't leave where it was.
+    j.stayed = 1;
+    assert_eq!(job_title(&j), "Copied 1 of 2 items to “Backup”");
+    (j.left_out, j.stayed) = (0, 2);
+    assert_eq!(job_title(&j), "Copied 2 items to “Backup”");
+
     let j = job(1, JobState::Copying);
     assert_eq!(
         status_line(&j),
@@ -225,6 +237,7 @@ fn an_ended_job_counts_only_what_it_copied() {
         skipped,
         failed,
         uncopied_bytes: 100 * (skipped + failed),
+        left_out: usize::try_from(skipped + failed).unwrap(),
         errors: vec![failure("x", FailureKind::NotDone); usize::try_from(failed).unwrap()],
         verify: true,
         verified: copied,
@@ -262,6 +275,7 @@ fn an_ended_job_counts_only_what_it_copied() {
     // What a move renamed into place is said, and what it skipped.
     let renamed = JobView {
         renamed: 2,
+        left_out: 0,
         ..ended(0, 1, 0)
     };
     assert_eq!(status_line(&renamed), "Done: 2 items in 12 s · 1 skipped");
@@ -853,6 +867,32 @@ fn a_finished_job_shows_how_it_went_and_clear_finished_asks_core(cx: &mut TestAp
     click(&mut visual, "copy-queue-clear");
     settle(&mut visual, |_| !sent(&log).is_empty());
     assert_eq!(sent(&log), vec![Command::Clear]);
+}
+
+/// The open panel is what says that something didn't go, so it lists that as soon as the job has ended.
+#[gpui_kit::test]
+fn what_didnt_go_is_listed_as_the_job_ends_while_the_panel_is_open(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, queue, _) = open(cx, Fake::default());
+    let list = |visual: &mut VisualTestContext| testing::has_id(visual, ("copy-queue-error-list", 1_usize));
+    let ended = JobView {
+        errors: vec![failure("C:\\Photos\\a.jpg", FailureKind::NotDone)],
+        ..job(1, JobState::Done)
+    };
+    let ended = &[ended];
+    // Nobody saw it end: the closed panel leaves it folded away.
+    tell_and_draw(&mut visual, &queue, &[job(1, JobState::Copying)]);
+    tell_and_draw(&mut visual, &queue, ended);
+    queue.update(&mut visual, CopyQueue::show);
+    assert!(!list(&mut visual));
+    tell_and_draw(&mut visual, &queue, &[job(1, JobState::Copying)]);
+    assert!(!list(&mut visual));
+    tell_and_draw(&mut visual, &queue, ended);
+    assert!(list(&mut visual));
+    // Folded away by hand it stays so.
+    click(&mut visual, ("copy-queue-errors", 1_usize));
+    tell_and_draw(&mut visual, &queue, ended);
+    assert!(!list(&mut visual));
 }
 
 /// A project's thousands of folder links are all left out. The panel made a row for each in every frame.
