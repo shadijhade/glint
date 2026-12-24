@@ -6524,6 +6524,7 @@ msgstr "重命名 {items}"
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Rename"
 msgstr "重命名"
@@ -16336,8 +16337,8 @@ msgid "The find pattern isn't valid — fix it before renaming"
 msgstr "查找模式无效——请在重命名前修正"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
-msgid "Modify Find/Replace, Pattern, or Case above to preview changes"
-msgstr "修改上方的查找/替换、模式或大小写以预览更改"
+msgid "Change Find, Name or Case above to see the new names"
+msgstr "更改上方的“查找”“名称”或“大小写”以查看新名称"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "Edit an example name above to infer the rename pattern automatically"
@@ -20931,6 +20932,9 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid "Modify Find/Replace, Pattern, or Case above to preview changes"
+#~ msgstr "修改上方的查找/替换、模式或大小写以预览更改"
 
 #~ msgid "Try selecting a wider time horizon above (e.g. 24h, 7d, or 30d)."
 #~ msgstr "尝试在上方选择更宽的时间范围（如 24h、7d 或 30d）。"

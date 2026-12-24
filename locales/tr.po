@@ -6766,6 +6766,7 @@ msgstr "Yeniden adlandır: {items}"
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Rename"
 msgstr "Yeniden adlandır"
@@ -16949,10 +16950,10 @@ msgid "The find pattern isn't valid — fix it before renaming"
 msgstr "Arama deseni geçerli değil: yeniden adlandırmadan önce düzeltin"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
-msgid "Modify Find/Replace, Pattern, or Case above to preview changes"
+msgid "Change Find, Name or Case above to see the new names"
 msgstr ""
-"Değişiklikleri önizlemek için yukarıdaki Bul/Değiştir, Desen veya "
-"Büyük/küçük harf ayarını değiştirin"
+"Yeni adları görmek için yukarıdaki “Bul”, “Ad” veya “Harfler” alanını "
+"değiştirin"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "Edit an example name above to infer the rename pattern automatically"
@@ -21698,6 +21699,11 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid "Modify Find/Replace, Pattern, or Case above to preview changes"
+#~ msgstr ""
+#~ "Değişiklikleri önizlemek için yukarıdaki Bul/Değiştir, Desen veya "
+#~ "Büyük/küçük harf ayarını değiştirin"
 
 #~ msgid "Try selecting a wider time horizon above (e.g. 24h, 7d, or 30d)."
 #~ msgstr ""

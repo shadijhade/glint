@@ -6517,6 +6517,7 @@ msgstr ""
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Rename"
 msgstr ""
@@ -16289,7 +16290,7 @@ msgid "The find pattern isn't valid — fix it before renaming"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
-msgid "Modify Find/Replace, Pattern, or Case above to preview changes"
+msgid "Change Find, Name or Case above to see the new names"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs

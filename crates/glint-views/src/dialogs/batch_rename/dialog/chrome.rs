@@ -107,7 +107,11 @@ impl BatchRenameDialog {
                     .child(
                         Button::new("batch-rename-apply")
                             .primary()
-                            .label(t!("Rename {what}", what = plural(changed, "item")))
+                            .label(if changed == 0 {
+                                t!("Rename")
+                            } else {
+                                t!("Rename {what}", what = plural(changed, "item"))
+                            })
                             .loading(running)
                             .disabled(!can_apply)
                             .on_click(cx.listener(|this, _, window, cx| this.apply(window, cx))),
@@ -179,7 +183,7 @@ impl BatchRenameDialog {
                 .child(div().min_w_0().child(text))
         } else {
             let text = match mode {
-                RenameMode::Rules => t!("Modify Find/Replace, Pattern, or Case above to preview changes"),
+                RenameMode::Rules => t!("Change Find, Name or Case above to see the new names"),
                 RenameMode::ByExample => t!("Edit an example name above to infer the rename pattern automatically"),
                 RenameMode::AsText => t!("Edit the names above, or paste a list over them"),
             };

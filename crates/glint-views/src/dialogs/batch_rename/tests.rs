@@ -710,13 +710,10 @@ fn opens_with_every_current_name_and_the_cards_named(cx: &mut TestAppContext) {
         );
     }
     assert_eq!(
-        role_of(
-            &mut visual,
-            "Modify Find/Replace, Pattern, or Case above to preview changes"
-        ),
+        role_of(&mut visual, "Change Find, Name or Case above to see the new names"),
         Some(Role::Status)
     );
-    assert_eq!(role_of(&mut visual, "Rename 0 items"), Some(Role::Button));
+    assert_eq!(role_of(&mut visual, "Rename"), Some(Role::Button));
     assert!(disabled(&mut visual, "batch-rename-apply"));
     assert_eq!(role_of(&mut visual, "Reset"), Some(Role::Button));
 }

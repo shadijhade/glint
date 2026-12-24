@@ -6911,6 +6911,7 @@ msgstr "Zmień nazwy: {items}"
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Rename"
 msgstr "Zmień nazwę"
@@ -17471,10 +17472,9 @@ msgid "The find pattern isn't valid — fix it before renaming"
 msgstr "Wzorzec wyszukiwania jest nieprawidłowy — popraw go przed zmianą nazw"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
-msgid "Modify Find/Replace, Pattern, or Case above to preview changes"
+msgid "Change Find, Name or Case above to see the new names"
 msgstr ""
-"Zmień opcje Znajdź/Zamień, Wzorzec lub Wielkość liter powyżej, aby zobaczyć "
-"podgląd zmian"
+"Zmień powyżej „Znajdź”, „Nazwa” lub „Wielkość”, aby zobaczyć nowe nazwy"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "Edit an example name above to infer the rename pattern automatically"
@@ -22761,6 +22761,11 @@ msgstr "Zezwól…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "Wtyczka „{name}” potrzebuje programu {engine}, który uruchamia jej kod."
+
+#~ msgid "Modify Find/Replace, Pattern, or Case above to preview changes"
+#~ msgstr ""
+#~ "Zmień opcje Znajdź/Zamień, Wzorzec lub Wielkość liter powyżej, aby "
+#~ "zobaczyć podgląd zmian"
 
 #~ msgid "Try selecting a wider time horizon above (e.g. 24h, 7d, or 30d)."
 #~ msgstr ""
