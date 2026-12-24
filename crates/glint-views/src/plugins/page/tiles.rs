@@ -99,7 +99,7 @@ impl Tiles {
 
     /// Has `tiles` for those before. Ticks and pictures go with their tiles, and so does the keyboard, which comes into
     /// sight with its tile where the person put them into another order.
-    pub(super) fn take(&mut self, tiles: &Arc<page::Tiles>, is_late: bool, cx: &mut Context<Self>) {
+    pub(super) fn take(&mut self, tiles: &Arc<page::Tiles>, is_waited: bool, cx: &mut Context<Self>) {
         let before = std::mem::replace(&mut self.block, tiles.clone());
         let asked = self.asked.take().filter(|order| before.is_put(order, tiles));
         let was_put = asked.is_some();
@@ -110,7 +110,7 @@ impl Tiles {
             self.goes_to(self.cursor);
         }
         self.anchor = self.cursor;
-        self.ticks.take(&tiles.does, is_late, &stood);
+        self.ticks.take(&tiles.does, is_waited, &stood);
         let mut sights = std::mem::take(&mut self.sights);
         for (number, stood) in stood.into_iter().enumerate() {
             let picture = tiles.each.get(number).and_then(|tile| tile.picture.as_ref());
@@ -157,8 +157,9 @@ impl Tiles {
         &self.block
     }
 
-    /// The numbers of those that are ticked, if any can be.
-    pub(super) fn picked(&self) -> Option<Vec<usize>> {
+    /// The numbers of those that are ticked, if any can be, for the plugin to hear of now.
+    pub(super) fn tell(&mut self) -> Option<Vec<usize>> {
+        self.ticks.tell();
         let numbers = || self.ticks.numbers().iter().copied().collect();
         self.ticks.is_possible().then(numbers)
     }

@@ -145,8 +145,8 @@ impl Part {
 impl PluginPage {
     /// Has the parts of `page` for those of the page before.
     pub(super) fn take_parts(&mut self, page: &page::Page, window: &mut Window, cx: &mut Context<Self>) {
-        // What is said about a field that was changed since is too old.
-        let is_late = self.meanwhile.changed.is_some();
+        // What is said about a field that was changed since is too old, until the plugin has heard of that.
+        let is_waited = self.meanwhile.changed.is_some();
         let came = self.running.as_mut().map(|running| std::mem::take(&mut running.came));
         let mut before = std::mem::take(&mut self.parts);
         let mut keyboards = before.values().filter_map(|part| part.keyboard(cx));
@@ -156,7 +156,7 @@ impl PluginPage {
         for block in page.each_block() {
             let here = before.remove(&block.id);
             let part = self.away.goes_on(block, here, came.unwrap_or_default(), cx);
-            if let Some(part) = self.part_of(block, part, is_late, window, cx) {
+            if let Some(part) = self.part_of(block, part, is_waited, window, cx) {
                 self.parts.insert(block.id.clone(), part);
             }
         }

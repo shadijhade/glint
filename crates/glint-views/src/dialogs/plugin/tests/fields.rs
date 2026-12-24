@@ -335,6 +335,24 @@ fn while_a_change_is_looked_at_only_the_newest_waits(cx: &mut TestAppContext) {
     assert_eq!(code.pressed(), ["look", "look"]);
 }
 
+const TWO: &str = r#"[{"form": [{"id": "name", "kind": "text", "change": "look"},
+    {"id": "by", "kind": "text", "value": "me", "change": "look"}]}]"#;
+
+/// Something else than the person can change the page too, such as their agent.
+#[gpui_kit::test]
+fn while_a_change_waits_all_other_fields_are_as_the_plugin_says(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, code) = page(cx, TWO);
+    for letter in ["a", "b"] {
+        types(&mut visual, letter);
+    }
+    code.shows(&TWO.replace(r#""me""#, r#""you""#), &mut visual);
+    code.ends(Ok(()), &mut visual);
+    assert_eq!(code.pressed(), ["look", "look"]);
+    assert_eq!(held("name", &code), Held::Text("ab".into()));
+    assert_eq!(held("by", &code), Held::Text("you".into()));
+}
+
 #[gpui_kit::test]
 fn a_press_ends_what_looks_at_a_change(cx: &mut TestAppContext) {
     let _guard = testing::lock();

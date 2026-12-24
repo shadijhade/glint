@@ -10,6 +10,8 @@ pub struct Ticks {
     numbers: BTreeSet<usize>,
     /// What the plugin said last that counted. What is ticked now can be the person's.
     said: Option<BTreeSet<usize>>,
+    /// Whether the person has ticked others since the plugin has heard of them.
+    is_untold: bool,
 }
 
 impl Ticks {
@@ -21,6 +23,7 @@ impl Ticks {
             pick: does.pick,
             numbers: said.clone().unwrap_or_default(),
             said,
+            is_untold: false,
         }
     }
 
@@ -28,9 +31,10 @@ impl Ticks {
     /// before, unless it is new.
     ///
     /// A tick goes with what it is on. What the plugin says counts for what is new, and for all of them once that is
-    /// something else than it said before, unless the person has ticked others since (`is_late`). Where only one can be
-    /// ticked and the person has taken that away, it counts again too: a plugin can have it that there is always one.
-    pub fn take(&mut self, does: &Does, is_late: bool, stood: &[Option<usize>]) {
+    /// something else than it said before, unless the person has ticked others that it is yet to hear of (`is_waited`).
+    /// Where only one can be ticked and the person has taken that away, it counts again too: a plugin can have it that
+    /// there is always one.
+    pub fn take(&mut self, does: &Does, is_waited: bool, stood: &[Option<usize>]) {
         if self.pick != does.pick {
             *self = Self::new(does);
             return;
@@ -48,6 +52,7 @@ impl Ticks {
         };
         let said = self.said.as_ref().map(goes_on);
         let has_none = self.takes_one() && self.numbers.is_empty();
+        let is_late = is_waited && self.is_untold;
         if !is_late && says.is_some() && (says != said || has_none) {
             *self = Self::new(does);
             return;
@@ -58,6 +63,11 @@ impl Ticks {
         if self.pick == Pick::One && self.numbers.len() > 1 {
             self.numbers.retain(|&now| stood.get(now).copied().flatten().is_some());
         }
+    }
+
+    /// The plugin hears now of all that is ticked.
+    pub fn tell(&mut self) {
+        self.is_untold = false;
     }
 
     /// Whether any can be ticked.
@@ -101,6 +111,7 @@ impl Ticks {
             }
             self.numbers.insert(number);
         }
+        self.is_untold = true;
         true
     }
 
@@ -113,6 +124,7 @@ impl Ticks {
         };
         let is_changed = numbers != self.numbers;
         self.numbers = numbers;
+        self.is_untold |= is_changed;
         is_changed
     }
 }
@@ -213,6 +225,20 @@ mod tests {
         assert!(ticks.turn(1));
         ticks.take(&says(&[]), false, &stays(3));
         assert_eq!(numbers(&ticks), [0; 0]);
+    }
+
+    #[test]
+    fn what_the_plugin_says_is_too_old_only_for_what_it_is_yet_to_hear_of() {
+        let says = |picked| does(Pick::Many, Some(picked));
+        let mut ticks = Ticks::new(&says(&[0]));
+        ticks.take(&says(&[1]), true, &stays(3));
+        assert_eq!(numbers(&ticks), [1], "the person did something else");
+        assert!(ticks.turn(2));
+        ticks.take(&says(&[0]), true, &stays(3));
+        assert_eq!(numbers(&ticks), [1, 2]);
+        ticks.tell();
+        ticks.take(&says(&[0]), true, &stays(3));
+        assert_eq!(numbers(&ticks), [0]);
     }
 
     #[test]

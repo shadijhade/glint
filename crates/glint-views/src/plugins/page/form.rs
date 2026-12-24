@@ -68,6 +68,8 @@ struct Row {
     /// What the plugin said last that is in it. What is in it now can be the person's.
     said: Option<Held>,
     holds: Holds,
+    /// Whether the person has changed it since the plugin has heard of it.
+    is_untold: bool,
     /// Hears what is done in it, as long as this is held.
     heard: Vec<Subscription>,
 }
@@ -116,8 +118,8 @@ impl Form {
         }
     }
 
-    /// Takes `fields` for those before. While `is_waited` for the answer to a later change, what the plugin says is in
-    /// them is too old.
+    /// Takes `fields` for those before. While a change waits for the plugin to hear of it (`is_waited`), what that says is
+    /// in the field that the person has changed is too old.
     pub(super) fn take(&mut self, fields: Vec<Field>, is_waited: bool, window: &mut Window, cx: &mut Context<Self>) {
         let mut before = std::mem::take(&mut self.rows);
         for field in fields {
@@ -127,7 +129,7 @@ impl Form {
             let row = match known {
                 Some(at) => {
                     let mut row = before.swap_remove(at);
-                    row.renew(field, is_waited, window, cx);
+                    row.renew(field, is_waited && row.is_untold, window, cx);
                     row
                 }
                 None => Row::new(field, window, cx),
@@ -137,9 +139,10 @@ impl Form {
         cx.notify();
     }
 
-    /// What is in the fields, by their ids.
-    pub(super) fn values(&self, cx: &App) -> BTreeMap<String, Held> {
-        let values = self.rows.iter().filter_map(|row| {
+    /// What is in the fields, by their ids, for the plugin to hear of now.
+    pub(super) fn tell(&mut self, cx: &App) -> BTreeMap<String, Held> {
+        let values = self.rows.iter_mut().filter_map(|row| {
+            row.is_untold = false;
             let held = match &row.holds {
                 Holds::Line(input) | Holds::Secret(input) => Held::Text(input.read(cx).value().to_string()),
                 Holds::Lines(input) => Held::Text(input.read(cx).value().to_string()),
@@ -176,6 +179,7 @@ impl Form {
     /// The person changed the field `id`.
     fn changed(&mut self, id: &str, cx: &mut Context<Self>) {
         let Some(row) = self.row_mut(id) else { return };
+        row.is_untold = true;
         if let Some(function) = row.field.change.clone() {
             cx.emit(Filled::Changed(function));
         } else {
@@ -390,17 +394,19 @@ impl Row {
             said: field.input.held(),
             field,
             holds,
+            is_untold: false,
             heard,
         }
     }
 
-    /// Takes `field`, which is the same one as the plugin has it now. See [`Form::take`].
-    fn renew(&mut self, mut field: Field, is_waited: bool, window: &mut Window, cx: &mut Context<Form>) {
-        if is_waited {
+    /// Takes `field`, which is the same one as the plugin has it now. What that says is in it doesn't count if it
+    /// `is_late`: see [`Form::take`].
+    fn renew(&mut self, mut field: Field, is_late: bool, window: &mut Window, cx: &mut Context<Form>) {
+        if is_late {
             field.wrong = self.field.wrong.take();
         }
         let says = field.input.held();
-        let is_new = !is_waited && says != self.said;
+        let is_new = !is_late && says != self.said;
         match (&mut self.holds, &field.input) {
             (Holds::Line(input), Filling::Text { value, placeholder, .. })
             | (Holds::Secret(input), Filling::Secret { value, placeholder }) => {
@@ -473,7 +479,7 @@ impl Row {
             }
             _ => {}
         }
-        if !is_waited {
+        if !is_late {
             self.said = says;
         }
         self.field = field;

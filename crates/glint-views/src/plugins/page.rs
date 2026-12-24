@@ -608,8 +608,8 @@ impl PluginPage {
         }
     }
 
-    /// What the person did on the page, with what they `pressed` last.
-    fn filled(&self, pressed: Pressed, cx: &App) -> Press {
+    /// What the person did on the page, with what they `pressed` last, for the code to hear of now.
+    fn filled(&self, pressed: Pressed, cx: &mut Context<Self>) -> Press {
         let mut press = Press {
             press: pressed.function,
             version: self.page.as_ref().map_or(0, |page| page.version),
@@ -621,11 +621,11 @@ impl PluginPage {
         for (id, part) in &self.parts {
             let picked = match part {
                 Part::Form(form, _) => {
-                    press.fields.extend(form.read(cx).values(cx));
+                    press.fields.extend(form.update(cx, |form, cx| form.tell(cx)));
                     None
                 }
-                Part::Table(rows, _) => rows.read(cx).picked(cx),
-                Part::Tiles(tiles, _) => tiles.read(cx).picked(),
+                Part::Table(rows, _) => rows.update(cx, Rows::tell),
+                Part::Tiles(tiles, _) => tiles.update(cx, |tiles, _| tiles.tell()),
                 Part::Text(_) | Part::Picture(..) | Part::Compare(_) | Part::Look(_) => None,
             };
             press.picked.extend(picked.map(|picked| (id.clone(), picked)));
@@ -952,7 +952,7 @@ impl PluginPage {
         &self,
         block: &Block,
         before: Option<Part>,
-        is_late: bool,
+        is_waited: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<Part> {
@@ -963,7 +963,7 @@ impl PluginPage {
             }
             (What::Text(markdown), _) => Part::Text(cx.new(|cx| Text::new(markdown, cx))),
             (What::Table(table), Some(Part::Table(rows, heard))) => {
-                rows.update(cx, |rows, cx| rows.take(table.clone(), is_late, cx));
+                rows.update(cx, |rows, cx| rows.take(table.clone(), is_waited, cx));
                 Part::Table(rows, heard)
             }
             (What::Table(table), _) => {
@@ -975,7 +975,7 @@ impl PluginPage {
                 Part::Table(rows, heard)
             }
             (What::Tiles(each), Some(Part::Tiles(tiles, heard))) => {
-                tiles.update(cx, |tiles, cx| tiles.take(each, is_late, cx));
+                tiles.update(cx, |tiles, cx| tiles.take(each, is_waited, cx));
                 Part::Tiles(tiles, heard)
             }
             (What::Tiles(each), _) => {
@@ -985,7 +985,7 @@ impl PluginPage {
                 Part::Tiles(tiles, heard)
             }
             (What::Form(fields), Some(Part::Form(form, heard))) => {
-                form.update(cx, |form, cx| form.take(fields.clone(), is_late, window, cx));
+                form.update(cx, |form, cx| form.take(fields.clone(), is_waited, window, cx));
                 Part::Form(form, heard)
             }
             (What::Form(fields), _) => {

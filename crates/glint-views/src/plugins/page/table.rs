@@ -83,7 +83,7 @@ impl Rows {
 
     /// Has `table` for the one before. With the same columns it stays sorted and as wide, and the ticks go with their
     /// rows, as does the keyboard.
-    pub(super) fn take(&mut self, table: Arc<page::Table>, is_late: bool, cx: &mut Context<Self>) {
+    pub(super) fn take(&mut self, table: Arc<page::Table>, is_waited: bool, cx: &mut Context<Self>) {
         let rem = theme::rem_size(cx);
         self.grid.update(cx, |grid, cx| {
             if *grid.delegate().table == *table {
@@ -91,7 +91,7 @@ impl Rows {
             }
             let (widths, selected) = (widths_now(grid), grid.selected_row());
             let has_same_columns = grid.delegate().table.has_columns_of(&table);
-            let selected = grid.delegate_mut().take(table, is_late, widths, selected, rem);
+            let selected = grid.delegate_mut().take(table, is_waited, widths, selected, rem);
             grid.refresh(cx);
             if has_same_columns {
                 select(grid, selected, cx);
@@ -124,6 +124,12 @@ impl Rows {
     pub(super) fn picked(&self, cx: &App) -> Option<Vec<usize>> {
         let ticks = &self.grid.read(cx).delegate().ticks;
         ticks.is_possible().then(|| ticks.numbers().iter().copied().collect())
+    }
+
+    /// The numbers of those, for the plugin to hear of now.
+    pub(super) fn tell(&mut self, cx: &mut Context<Self>) -> Option<Vec<usize>> {
+        self.grid.update(cx, |grid, _| grid.delegate_mut().ticks.tell());
+        self.picked(cx)
     }
 
     /// Says that others are ticked than before, if that is so.
@@ -409,7 +415,7 @@ impl Grid {
     fn take(
         &mut self,
         table: Arc<page::Table>,
-        is_late: bool,
+        is_waited: bool,
         widths: Option<Vec<Pixels>>,
         selected: Option<usize>,
         rem: Pixels,
@@ -418,7 +424,7 @@ impl Grid {
         let has_same_columns = self.table.has_columns_of(&table);
         let stood = if has_same_columns {
             let stood = self.table.stood(&table);
-            self.ticks.take(&table.does, is_late, &stood);
+            self.ticks.take(&table.does, is_waited, &stood);
             stood
         } else {
             self.sort = None;
