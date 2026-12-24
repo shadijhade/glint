@@ -434,10 +434,13 @@ impl Workspace {
             cx.notify();
         }));
         // What had the keyboard is gone (the preview was hidden, or shows another view of the file): the files have it, or
-        // the bar of a theme that is tried on, or no key would do anything. A dialog's own is the dialog's to give back.
+        // the bar of a theme that is tried on, or no key would do anything. In a dialog, a button that went with its press
+        // leaves it to what is around it, at the least the dialog, or Escape wouldn't reach it.
         subscriptions.push(cx.on_focus_lost(window, |this, window, cx| {
             if !window.has_active_dialog(cx) {
                 this.take_keyboard(window, cx);
+            } else if let Some(around) = window.focus_lost_restore_target(cx) {
+                window.focus(&around, cx);
             }
         }));
         let workspace = cx.weak_entity();

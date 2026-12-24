@@ -266,7 +266,7 @@ fn the_box_starts_with_what_the_items_share_and_save_adds_and_removes(cx: &mut T
         assert_eq!(window.find("tags-save").disabled(), Some(true));
     });
     drop(reading);
-    settle(&mut visual, |cx| box_text(cx) == "Work, Old");
+    settle(&mut visual, |cx| box_text(cx) == "Work, Old, ");
     assert_eq!(role_of(&mut visual, "Tags"), Some(Role::Group));
     assert_eq!(
         role_of(&mut visual, "Tags, with commas between them"),
@@ -279,7 +279,7 @@ fn the_box_starts_with_what_the_items_share_and_save_adds_and_removes(cx: &mut T
         window.click(("tags-chip", 1usize), cx);
     });
     visual.run_until_parked();
-    assert_eq!(box_text(&mut visual), "Work, Later");
+    assert_eq!(box_text(&mut visual), "Work, Later, ");
     visual.update(|window, cx| {
         window.render_frame(cx);
         window.click("tags-save", cx);
@@ -300,6 +300,31 @@ fn the_box_starts_with_what_the_items_share_and_save_adds_and_removes(cx: &mut T
         let tags = cx.update(|_, cx| hub(cx));
         tags.read_with(cx, |t, _| t.recent().starts_with(&strings(&["Work", "Later"])))
     });
+}
+
+/// What is typed as the dialog opens is a new tag, not the end of the last one.
+#[gpui_kit::test]
+fn a_tag_is_typed_beside_those_there(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Fake::new(&[(r"C:\a\one.txt", &["Taxes"])]);
+    let mut visual = window(cx, &fake);
+    visual.update(|window, cx| open(window, cx, strings(&[r"C:\a\one.txt"])));
+    settle(&mut visual, |cx| {
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.find("tags-save").disabled() != Some(true)
+        })
+    });
+    visual.update(|window, cx| window.input("invoice", cx));
+    visual.run_until_parked();
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.press("enter", cx);
+    });
+    settle(&mut visual, |_| !fake.set_calls.lock().unwrap().is_empty());
+    let calls = fake.set_calls.lock().unwrap().clone();
+    assert_eq!(calls[0].1, ["Taxes", "invoice"]);
+    assert!(calls[0].2.is_empty(), "Taxes stays");
 }
 
 #[gpui_kit::test]
@@ -438,7 +463,7 @@ fn arabic_names_and_the_mirrored_layout_render_and_title_the_dialog(cx: &mut Tes
         "Tags of “\u{202B}تقرير.txt\u{202C}”"
     );
     open_dialog_for_test(&mut visual, strings(&["C:\\ملفات\\تقرير.txt"]));
-    settle(&mut visual, |cx| box_text(cx) == "مهم, Red");
+    settle(&mut visual, |cx| box_text(cx) == "مهم, Red, ");
     // The Arabic tag is a chip once it is recent, and the chips keep their names unisolated for readers.
     visual.update(|window, cx| {
         window.render_frame(cx);

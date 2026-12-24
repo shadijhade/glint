@@ -1,9 +1,9 @@
 //! The scrubber view: its keyboard, the playhead's drag, and what restoring, comparing and looking at an entry do.
 
 use super::{
-    App, Context, DRAG_SETTLE, FocusHandle, KeyDownEvent, Pixels, Rc, TabId, TimeEntry, TimeMachineEvent,
-    TimeMachineView, UniformListScrollHandle, Window, detent, explorer, i18n, into_text, join_path, look, rail, set,
-    shared, t,
+    App, Context, DRAG_SETTLE, FocusHandle, KeyDownEvent, Pixels, Rc, ScrollStrategy, TabId, TimeEntry,
+    TimeMachineEvent, TimeMachineView, UniformListScrollHandle, Window, detent, explorer, i18n, into_text, join_path,
+    look, rail, set, shared, t,
 };
 
 impl TimeMachineView {
@@ -95,9 +95,13 @@ impl TimeMachineView {
         }
     }
 
+    /// Moves the keyboard's row, keeping it in view.
     pub(super) fn move_row(&mut self, delta: isize, cx: &mut Context<Self>) {
-        if let Some(tab) = self.tab_id(cx) {
-            shared(cx).update(cx, |m, cx| m.move_row(tab, delta, cx));
+        let Some(tab) = self.tab_id(cx) else {
+            return;
+        };
+        if let Some(at) = shared(cx).update(cx, |m, cx| m.move_row(tab, delta, cx)) {
+            self.scroll.scroll_to_item(at, ScrollStrategy::Nearest);
         }
     }
 

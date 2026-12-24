@@ -893,6 +893,9 @@ pub fn open_with(
     let form = cx.new(|cx| Form::new(backend, editing, taken, cx));
     let view = cx.new(|cx| RemoteDialog::new(form.clone(), window, cx));
     super::show(window, cx, title, px(576.), view.clone());
+    // The name is what's typed first.
+    let name = view.read(cx).input(Field::Name).clone();
+    window.focus(&name.focus_handle(cx), cx);
     (form, view)
 }
 
@@ -1149,6 +1152,19 @@ mod tests {
             (core.id.as_str(), core.endpoint.as_str(), core.user.as_str()),
             ("nshare-2", r"\\192.168.1.6\share", r"NAS\ali")
         );
+    }
+
+    #[gpui_kit::test]
+    fn the_name_can_be_typed_as_the_dialog_opens(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut visual = window(cx, Vec::new());
+        let (_, view) = open(&mut visual, &Fake::new(), None);
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.input("NAS", cx);
+        });
+        let name = view.read_with(&visual, |view, _| view.input(Field::Name).clone());
+        assert_eq!(name.read_with(&visual, |name, _| name.value()), "NAS");
     }
 
     #[gpui_kit::test]

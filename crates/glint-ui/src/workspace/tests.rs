@@ -15,6 +15,7 @@ use crate::components::shown::{Shown, shown_in};
 use crate::components::sidebar::SidebarEvent;
 use crate::components::time_machine::{self, TimeMachineEvent};
 use crate::dialogs::plugin::market;
+use crate::dialogs::versions;
 use crate::explorer::{self, Explorer, ExplorerEvent};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{DragEnd, DropEffect};
@@ -1545,7 +1546,46 @@ fn toggle_time_machine_shows_scrubber_and_list_view_returns_to_files(cx: &mut Te
     assert!(!visual.update(|_, cx| time_machine::shows(cx, tab)));
 }
 
-/// How many items are selected in the tab shown.
+/// A dialog's button that goes away when it is pressed leaves the keyboard in the dialog, so that Escape closes it.
+#[gpui_kit::test]
+fn escape_closes_a_dialog_whose_button_went_with_its_press(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx, false);
+    let version = glint_core::versions::Version {
+        path: r"\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy1\Work\todo.txt".to_string(),
+        root: r"\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy1\".to_string(),
+        created: 1,
+        exact: true,
+        dir: false,
+        size: 1,
+        modified: 1,
+        gone: false,
+    };
+    let source = versions::Source {
+        previous: Arc::new(move |_| {
+            let found = vec![version.clone()];
+            Box::pin(async { Ok(found) })
+        }),
+        restore: Arc::new(|_, _, _| Box::pin(std::future::pending())),
+        version_copy: Arc::new(|_| Box::pin(std::future::pending())),
+        open_item: Arc::new(|_| Box::pin(std::future::pending())),
+    };
+    let path = r"C:\Work\todo.txt".to_string();
+    visual.update(|window, cx| versions::open_with(window, cx, path, source, |_, _, _| {}));
+    testing::settle(&mut visual, "the version", |cx| {
+        testing::has_id(cx, ("versions-restore", 0usize))
+    });
+    let restore = |visual: &mut VisualTestContext| {
+        testing::press(visual, "tab");
+        testing::by_id(visual, ("versions-restore", 0usize)).focused() == Some(true)
+    };
+    assert!((0..10).any(|_| restore(&mut visual)), "Tab reaches Restore");
+    testing::press(&mut visual, "enter");
+    assert!(!testing::has_id(&mut visual, ("versions-restore", 0usize)));
+    testing::press(&mut visual, "escape");
+    visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
+}
+
 /// What Time Machine restored beside what's there goes again with Ctrl+Z.
 #[gpui_kit::test]
 fn an_item_restored_in_time_machine_is_taken_back_with_ctrl_z(cx: &mut TestAppContext) {
@@ -1567,6 +1607,7 @@ fn an_item_restored_in_time_machine_is_taken_back_with_ctrl_z(cx: &mut TestAppCo
     });
 }
 
+/// How many items are selected in the tab shown.
 fn count_selected(visual: &mut VisualTestContext) -> usize {
     visual.update(|_, cx| {
         let explorer = explorer::explorer(cx).read(cx);

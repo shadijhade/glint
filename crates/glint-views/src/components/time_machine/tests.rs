@@ -233,6 +233,24 @@ fn scrubber_loads_moments_switches_filters_and_emits_restore_and_compare(cx: &mu
 }
 
 #[gpui_kit::test]
+fn the_list_follows_the_marked_row(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut source = Fake::new(vec![moment("vss", 2_000_000_000_000, MomentSource::VssShadow)]).source();
+    source.inspect = Arc::new(|_, m| {
+        let entries = (0..60).map(|n| entry_of(&m, &format!("{n:02}.txt"), EntryDelta::Deleted));
+        let entries = Ok(entries.collect());
+        Box::pin(async { entries })
+    });
+    let (_view, mut visual, tab, _) = open(cx, source);
+    assert!(!testing::has_id(&mut visual, ("tm-row", 50usize)), "not all fit");
+    for _ in 0..51 {
+        testing::press(&mut visual, "down");
+    }
+    assert_eq!(tab_state(&mut visual, tab).row, Some(50));
+    assert!(testing::by_id(&mut visual, ("tm-row", 50usize)).visible());
+}
+
+#[gpui_kit::test]
 fn the_first_stops_show_while_slower_sources_are_still_asked_and_the_selection_stays(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (open_gate, gate) = async_channel::bounded::<()>(1);

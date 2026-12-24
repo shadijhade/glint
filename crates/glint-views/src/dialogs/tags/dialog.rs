@@ -44,11 +44,16 @@ pub(super) fn split_typing(text: &str) -> (Vec<String>, &str) {
     }
 }
 
+/// Tags as the box has them: a comma after each, so that what is typed next is a tag of its own.
+fn listed(tags: &[String]) -> String {
+    tags.iter().flat_map(|tag| [tag.as_str(), ", "]).collect()
+}
+
 /// `text` with the tag being typed replaced by `tag` and a comma.
 pub(super) fn with_chosen(text: &str, tag: &str) -> String {
     let (mut done, _) = split_typing(text);
     done.push(tag.to_string());
-    format!("{}, ", done.join(", "))
+    listed(&done)
 }
 
 /// The tags of the items being edited, read from the files.
@@ -194,7 +199,7 @@ impl TagsDialog {
             return;
         }
         self.filled = true;
-        let shared = self.model.read(cx).shared().join(", ");
+        let shared = listed(self.model.read(cx).shared());
         if !shared.is_empty() && self.input.read(cx).value().is_empty() {
             self.input.update(cx, |input, cx| input.set_value(shared, window, cx));
         }
@@ -276,7 +281,7 @@ impl TagsDialog {
     }
 
     fn toggle(&mut self, tag: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let text = toggled(&self.typed(cx), tag).join(", ");
+        let text = listed(&toggled(&self.typed(cx), tag));
         self.input.update(cx, |input, cx| input.set_value(text, window, cx));
     }
 }

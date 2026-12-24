@@ -362,7 +362,8 @@ pub enum Question {
     /// is on another button.
     Plain,
     /// A question before something that can't be taken back: the main button is a danger button, and only a
-    /// deliberate click presses it (Enter does nothing; Escape still cancels).
+    /// deliberate click presses it (Enter does nothing there; it presses another button that the keyboard is on, and
+    /// Escape still cancels).
     Danger,
 }
 
@@ -427,22 +428,26 @@ pub fn choose(
     main: Choice,
     question: Question,
 ) {
+    let on_danger = cx.focus_handle();
     window.open_dialog(cx, move |dialog, _window, _cx| {
         let on_enter = main.clone();
         let main_button = match question {
             Question::Plain => main.button().primary(),
-            Question::Danger => main.button().danger(),
+            Question::Danger => main.button().danger().track_focus(&on_danger),
         };
+        let on_danger = on_danger.clone();
         dialog
             .title(title.clone())
             .right_to_left(i18n::is_rtl())
             .w(px(440.))
             // Enter is the button the keyboard is on, else the main one, unless that one destroys something that can't
-            // be taken back: then only a deliberate click does it, and Enter does nothing (Escape still cancels).
+            // be taken back: then only a deliberate click does it, and Enter does nothing there or beside the buttons
+            // (Escape still cancels).
             .on_ok(move |_, window, cx| {
                 match question {
                     Question::Plain if on_a_button(window) => cx.propagate(),
                     Question::Plain => on_enter.take(window, cx),
+                    Question::Danger if on_a_button(window) && !on_danger.is_focused(window) => cx.propagate(),
                     Question::Danger => {}
                 }
                 false
@@ -863,5 +868,25 @@ mod tests {
         visual.run_until_parked();
         assert_eq!(ran.get(), 0);
         visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
+    }
+
+    #[gpui_kit::test]
+    fn enter_presses_a_danger_questions_cancel_and_not_its_main_button(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (mut visual, ran) = ask(cx, Question::Danger);
+        let goes_to = |visual: &mut VisualTestContext, id: &'static str| {
+            let reached = (0..10).any(|_| {
+                testing::press(visual, "tab");
+                testing::by_id(visual, id).focused() == Some(true)
+            });
+            assert!(reached, "Tab reaches {id}");
+        };
+        goes_to(&mut visual, "confirm-ok");
+        testing::press(&mut visual, "enter");
+        visual.update(|window, cx| assert!(window.has_active_dialog(cx), "the red button leaves it open"));
+        goes_to(&mut visual, "confirm-cancel");
+        testing::press(&mut visual, "enter");
+        visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
+        assert_eq!(ran.get(), 0);
     }
 }

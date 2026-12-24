@@ -30,8 +30,8 @@ use glint_model::time_machine::{
 };
 use gpui_kit::{
     App, AppContext as _, Bounds, Context, Entity, EventEmitter, FocusHandle, Global, KeyDownEvent, MouseButton,
-    MouseDownEvent, MouseMoveEvent, Pixels, Render, Subscription, Task, UniformListScrollHandle, Window, canvas,
-    relative, uniform_list,
+    MouseDownEvent, MouseMoveEvent, Pixels, Render, ScrollStrategy, Subscription, Task, UniformListScrollHandle,
+    Window, canvas, relative, uniform_list,
 };
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -481,14 +481,12 @@ impl TimeMachineModel {
         }
     }
 
-    /// Moves the keyboard's row `delta` places among the rows the filter shows.
-    fn move_row(&mut self, tab: TabId, delta: isize, cx: &mut Context<Self>) {
-        let Some(state) = self.tabs.get_mut(&tab) else {
-            return;
-        };
+    /// Moves the keyboard's row `delta` places among the rows the filter shows, and says its place among them.
+    fn move_row(&mut self, tab: TabId, delta: isize, cx: &mut Context<Self>) -> Option<usize> {
+        let state = self.tabs.get_mut(&tab)?;
         let rows = state.filtered_entries();
         if rows.is_empty() {
-            return;
+            return None;
         }
         let now = state.row.and_then(|r| rows.iter().position(|&i| i == r));
         let next = match now {
@@ -500,6 +498,7 @@ impl TimeMachineModel {
             state.row = Some(rows[next]);
             cx.notify();
         }
+        Some(next)
     }
 
     fn pick_row(&mut self, tab: TabId, row: usize, cx: &mut Context<Self>) {
