@@ -148,7 +148,6 @@ impl Look {
     }
 
     /// Whether its preview is all there.
-    #[cfg(test)]
     #[must_use]
     pub fn at_rest(&self, cx: &App) -> bool {
         self.preview.read(cx).at_rest(cx)

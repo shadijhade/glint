@@ -6,6 +6,8 @@
 //! and a digit label it, and Ctrl+Z takes back the last thing done here and shows its item again. One deleted from a
 //! search's results is back in its folder then, but not in the results, so it isn't shown.
 //!
+//! While a picture is looked at, the next one is read, so that it is there when it is gone on to.
+//!
 //! The box it is in, and its keys, are [`Look`]'s, holding the same previewer the pane would show for the item.
 //!
 //! [`Explorer::quick_look`] says whether it is asked for: opening here sets it, the view clears it when it goes, and the
@@ -13,8 +15,10 @@
 
 use super::frame::{EntryView, Position};
 use super::look::{Look, LookEvent, Step};
+use super::picture::ahead;
 use crate::explorer::tags::{self, TagsChanged};
-use crate::explorer::{self, Deleting, Explorer, ExplorerEvent, OpNotice, Tab, UndoId};
+use crate::explorer::{self, Deleting, DriveKind, Explorer, ExplorerEvent, OpNotice, Tab, UndoId};
+use crate::keep::Keep;
 use crate::kit::DialogView;
 use crate::kit::prelude::*;
 use crate::state;
@@ -25,6 +29,10 @@ use std::time::{Duration, Instant};
 /// The shortest time between two items shown: a held arrow key (30 steps a second) shows an item each 70 ms,
 /// not a full picture decoded for every row it passes. A single press is still shown at once.
 const SETTLE: Duration = Duration::from_millis(70);
+/// How long an item is looked at before the picture after it is read: a held arrow key goes on sooner.
+const REST: Duration = Duration::from_millis(120);
+/// How often it is seen whether the item is all there by then, before the next one is left alone.
+const TRIES: usize = 40;
 
 /// Quick Look's dialog content.
 pub struct QuickLook {
@@ -33,6 +41,9 @@ pub struct QuickLook {
     /// When the item shown last changed (the executor's clock), and the change waiting for `SETTLE` to pass.
     shown_at: Option<Instant>,
     settling: Option<Task<()>>,
+    /// The way the person goes through the list, and the wait before the next picture that way is read.
+    way: Step,
+    ahead: Keep<Task<()>>,
     /// An item is on its way to the Recycle Bin.
     deleting: bool,
     /// An item's label is being written.
@@ -76,6 +87,13 @@ fn toward(explorer: &Explorer, step: Step) -> Option<FileEntry> {
     explorer.active_tab()?.rows.get(to).cloned()
 }
 
+/// Whether `path` is on a disk in this PC, or a stick: nothing is read ahead over a network.
+fn is_near(explorer: &Explorer, path: &Path) -> bool {
+    let here = |kind| matches!(kind, DriveKind::Fixed | DriveKind::Removable);
+    let mut drives = explorer.drives().iter();
+    drives.any(|drive| here(drive.kind) && path.starts_with(&drive.path))
+}
+
 impl QuickLook {
     fn new(entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let explorer = explorer::explorer(cx);
@@ -111,23 +129,28 @@ impl QuickLook {
         ];
         // The model's flag stays set only while this is open.
         cx.on_release(|_, cx| {
+            ahead::let_go();
             if let Some(explorer) = explorer::try_explorer(cx) {
                 explorer.update(cx, |explorer, cx| explorer.set_quick_look(false, cx));
             }
         })
         .detach();
-        QuickLook {
+        let mut this = QuickLook {
             before: explorer.read(cx).next_undo().map(|(step, _)| step),
             explorer,
             look,
             shown_at: None,
             settling: None,
+            way: Step::Next,
+            ahead: Keep::default(),
             deleting: false,
             labeling: false,
             next: None,
             back: None,
             _subscriptions: subscriptions,
-        }
+        };
+        this.look_ahead(window, cx);
+        this
     }
 
     /// The item shown.
@@ -200,6 +223,31 @@ impl QuickLook {
         self.shown_at = Some(cx.background_executor().now());
         self.look.update(cx, |look, cx| look.show(entry, window, cx));
         self.place(window, cx);
+        self.look_ahead(window, cx);
+    }
+
+    /// Reads the picture that comes next once this item is there and was looked at for a moment.
+    fn look_ahead(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let explorer = self.explorer.read(cx);
+        let next = toward(explorer, self.way).filter(|next| ahead::is_wanted(next) && is_near(explorer, &next.path));
+        let reading = next.map(|next| {
+            cx.spawn_in(window, async move |this, cx| {
+                for _ in 0..TRIES {
+                    cx.background_executor().timer(REST).await;
+                    let read = this.update_in(cx, |this, window, cx| {
+                        let is_there = this.look.read(cx).at_rest(cx);
+                        if is_there {
+                            ahead::read(&next, window, cx);
+                        }
+                        is_there
+                    });
+                    if read.unwrap_or(true) {
+                        return;
+                    }
+                }
+            })
+        });
+        self.ahead.hold(reading);
     }
 
     /// Tells the box where its item is in the list.
@@ -214,6 +262,10 @@ impl QuickLook {
             return;
         };
         (self.next, self.back) = (None, None);
+        self.way = match step {
+            Step::Next | Step::First => Step::Next,
+            Step::Previous | Step::Last => Step::Previous,
+        };
         self.explorer
             .update(cx, |explorer, cx| explorer.select_only(Some(&next.path), cx));
     }

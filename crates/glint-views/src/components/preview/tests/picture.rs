@@ -2,9 +2,10 @@
 
 use super::*;
 use crate::components::preview::MIN_WIDTH;
-use crate::components::preview::picture::stet;
+use crate::components::preview::picture::{ahead, stet};
 use crate::components::preview::trouble::Trouble;
 use crate::components::settings::tests::Fake as Installs;
+use crate::explorer::{Drive, DriveKind};
 use crate::testing::around::{Around, turn_wheel};
 use crate::testing::pictures::{png, psd};
 use glint_core::postscript;
@@ -1105,6 +1106,86 @@ fn going_back_to_a_photo_doesnt_read_it_again(cx: &mut TestAppContext) {
         "a picture read before is shown again from what was kept"
     );
     assert_eq!(env.fake.count("thumbnail"), 0, "it is not asked of Windows again");
+}
+
+/// The files in a folder on a drive in this PC, with the first of them in Quick Look.
+fn photos_in_quick_look(cx: &mut TestAppContext, names: &[&str], kind: DriveKind) -> Env {
+    let mut env = setup(cx);
+    let photo = png(40, 20, |_, _| [200, 10, 10, 255]);
+    let files = Vec::from_iter(names.iter().map(|name| (*name, photo.as_slice())));
+    env.open_files("pictures", &files);
+    let root = env.folder.get(..3).expect("a folder on a drive").to_owned();
+    env.disk.set_drives(vec![Drive {
+        path: root,
+        label: String::new(),
+        kind,
+        fs: String::new(),
+        total: 1000,
+        free: 100,
+    }]);
+    let reading = env.explorer.update(&mut env.visual, Explorer::refresh_drives);
+    env.visual.foreground_executor().block_test(reading);
+    env.select(names[0]);
+    env.look();
+    env
+}
+
+/// The next picture is there before it is gone on to, so it shows even once its file is gone.
+#[gpui_kit::test]
+fn the_next_photo_is_read_while_this_one_is_looked_at(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = photos_in_quick_look(cx, &["a.png", "b.png", "c.png", "d.gif"], DriveKind::Removable);
+    for (key, looked_at, next) in [
+        ("", "a.png", Some("b.png")),
+        ("right", "b.png", Some("c.png")),
+        // One that may move is not.
+        ("right", "c.png", None),
+        // Back, both are kept from before.
+        ("left", "b.png", None),
+    ] {
+        if !key.is_empty() {
+            std::fs::remove_file(env.path(looked_at)).ok();
+            env.press(key);
+        }
+        env.settle();
+        assert_eq!(env.looked_at().as_deref(), Some(looked_at));
+        let shown = env.looked_as::<PictureView>();
+        assert!(shown.read_with(&env.visual, |picture, _| picture.failure().is_none()));
+        env.executor.advance_clock(Duration::from_millis(300));
+        env.until("the next one is here", |_| {
+            ahead::now() == next.map(|name| (name.to_owned(), true))
+        });
+    }
+    assert_eq!(env.fake.count("thumbnail"), 0, "Windows was asked for none");
+    env.press("left");
+    env.settle();
+    env.press("right");
+    env.press("escape");
+    env.settle();
+    assert_eq!(ahead::now(), None, "nothing is held once it is closed");
+}
+
+#[gpui_kit::test]
+fn no_photo_is_read_ahead_over_a_network_or_while_an_arrow_key_is_held(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = photos_in_quick_look(cx, &["a.png", "b.png"], DriveKind::Network);
+    env.executor.advance_clock(Duration::from_secs(1));
+    env.visual.run_until_parked();
+    assert_eq!(ahead::now(), None);
+    env.press("escape");
+    drop(env);
+
+    let mut env = photos_in_quick_look(cx, &["a.png", "b.png", "c.png", "d.png", "e.png"], DriveKind::Fixed);
+    for _ in 0..3 {
+        env.press("right");
+        env.executor.advance_clock(Duration::from_millis(70));
+        env.visual.run_until_parked();
+        assert_eq!(ahead::now(), None, "at {:?}", env.looked_at());
+    }
+    env.settle();
+    env.until("the last one is read", |_| {
+        ahead::now() == Some(("e.png".to_owned(), true))
+    });
 }
 
 /// The same file listed with a newer date is another picture: what was kept of the old one is not shown.

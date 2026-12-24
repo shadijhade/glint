@@ -6,8 +6,9 @@
 //! it, where that tool is installed. Only as many of its pixels are held as it is drawn on: zoomed in past those it is
 //! read again for more, which are let go of when it is zoomed out (`PictureView::keep_sharp`). What isn't shown any more
 //! is let go of the GPU's atlas by the next frame ([`release_retired`]). A picture read before is kept (up to a budget)
-//! so going back to it is not read again.
+//! so going back to it is not read again, and the next one is read ahead for Quick Look (`ahead`).
 
+pub(super) mod ahead;
 mod decode;
 mod draw;
 mod loupe;
@@ -211,14 +212,14 @@ struct Kept {
 }
 
 impl Kept {
-    /// `reading`'s picture, as it was made.
-    fn of(reading: &Reading) -> Self {
+    /// The picture as it was made, `own` large by itself.
+    fn of(own: OwnSize, decoded: &Decoded) -> Self {
         Self {
-            image: reading.decoded.image.clone(),
-            own: reading.own,
-            pixels: pixels_of(&reading.decoded.image),
-            sharpest: reading.decoded.sharpest,
-            see_through: reading.decoded.see_through,
+            image: decoded.image.clone(),
+            own,
+            pixels: pixels_of(&decoded.image),
+            sharpest: decoded.sharpest,
+            see_through: decoded.see_through,
         }
     }
 
@@ -330,6 +331,22 @@ impl From<&NoPicture> for Trouble {
     }
 }
 
+/// The whole picture of `entry`, read from its file.
+///
+/// # Errors
+///
+/// Why it can't be shown, as the person is told it.
+fn whole_of(entry: &FileEntry, sources: &Sources, cx: &App) -> impl Future<Output = Result<Whole, Trouble>> + use<> {
+    let (entry, sources) = (entry.clone(), sources.clone());
+    let (renderer, background) = (cx.svg_renderer(), cx.background_executor().clone());
+    let permits = PERMITS.with(Clone::clone);
+    async move {
+        let path = sources.file_of(&entry).await.map_err(|error| Trouble::from(&error))?;
+        let whole = open(&path, &entry, &permits, &sources, renderer, &background).await;
+        whole.map_err(|why| Trouble::from(&why))
+    }
+}
+
 /// A picture on screen, with its tools.
 pub struct PictureView {
     entry: FileEntry,
@@ -426,7 +443,20 @@ impl PictureView {
         self.sharpening = None;
         self.zoom = Zoom::Fit;
         self.pan = Point::default();
-        if let Some(ticket) = movie::cached(&KeptKey::of(&self.entry)) {
+        let key = KeptKey::of(&self.entry);
+        if let Some(coming) = ahead::coming(&key) {
+            self.loading.hold(cx.spawn_in(window, async move |this, cx| {
+                // Nothing is sent: it closes once the picture was read, or couldn't be.
+                coming.recv().await.ok();
+                this.update_in(cx, |this, window, cx| {
+                    this.load(window, cx);
+                    cx.notify();
+                })
+                .ok();
+            }));
+            return;
+        }
+        if let Some(ticket) = movie::cached(&key) {
             let clip = &ticket.clip;
             self.load = Load::Ready(Ready {
                 own: clip.own,
@@ -454,7 +484,8 @@ impl PictureView {
                         reading.decoded.see_through = ticket.clip.transparent();
                         this.playback = Some(Playback::new(ticket));
                     } else {
-                        KEPT.with_borrow_mut(|kept| kept.remember(KeptKey::of(&this.entry), Kept::of(&reading)));
+                        let picture = Kept::of(reading.own, &reading.decoded);
+                        KEPT.with_borrow_mut(|kept| kept.remember(KeptKey::of(&this.entry), picture));
                     }
                     Load::Ready(Ready::new(reading))
                 }
@@ -537,7 +568,7 @@ impl PictureView {
         cx: &mut Context<Self>,
         done: impl FnOnce(&mut Self, Result<Reading, Trouble>, &mut Context<Self>) + 'static,
     ) -> Task<()> {
-        let whole = self.whole(cx);
+        let whole = whole_of(&self.entry, &self.sources, cx);
         cx.spawn_in(window, async move |this, cx| {
             let read = match whole.await {
                 Ok(whole) => {
@@ -584,22 +615,6 @@ impl PictureView {
         })
     }
 
-    /// The whole picture, read from its file.
-    ///
-    /// # Errors
-    ///
-    /// Why it can't be shown, as the person is told it.
-    fn whole(&self, cx: &App) -> impl Future<Output = Result<Whole, Trouble>> + use<> {
-        let (entry, sources) = (self.entry.clone(), self.sources.clone());
-        let (renderer, background) = (cx.svg_renderer(), cx.background_executor().clone());
-        let permits = PERMITS.with(Clone::clone);
-        async move {
-            let path = sources.file_of(&entry).await.map_err(|error| Trouble::from(&error))?;
-            let whole = open(&path, &entry, &permits, &sources, renderer, &background).await;
-            whole.map_err(|why| Trouble::from(&why))
-        }
-    }
-
     /// The room there is for the picture. Until it was measured that is taken to be the window's.
     fn space_for(&self, window: &Window) -> Size<Pixels> {
         let measured = self.space.get().size;
@@ -618,6 +633,10 @@ impl PictureView {
 
     /// Takes in how much room there is by now, which is another once the pane or the window was resized.
     fn follow_space(&mut self, window: &Window) {
+        let space = self.space.get().size;
+        if self.place == Place::QuickLook && !space.is_zero() {
+            ahead::measured(space);
+        }
         let Load::Ready(ready) = &self.load else { return };
         let viewport = self.viewport_of(ready.own, window);
         self.pan = viewport.held(self.pan, viewport.times(self.zoom));
@@ -932,5 +951,16 @@ mod tests {
         assert!(kept.get(&key("c")).is_none(), "c went in b's place");
         assert!(kept.get(&key("b")).is_some(), "b is drawn");
         drop(drawn);
+    }
+
+    #[test]
+    fn a_picture_read_ahead_stays_when_it_and_the_one_on_screen_are_past_the_budget() {
+        KEPT.with_borrow_mut(|kept| kept.budget = ONE_FRAME);
+        let on_screen = kept_frame();
+        let _drawn = on_screen.image.clone();
+        KEPT.with_borrow_mut(|kept| kept.remember(key("a"), on_screen));
+        ahead::set(key("b"), kept_frame());
+        assert!(ahead::coming(&key("b")).is_none(), "it is here");
+        assert!(KEPT.with_borrow_mut(|kept| kept.get(&key("b")).is_some()));
     }
 }

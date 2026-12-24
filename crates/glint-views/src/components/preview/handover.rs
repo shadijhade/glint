@@ -85,8 +85,7 @@ impl Handover {
     }
 
     /// Whether the preview is all there: none is on its way, and the one on screen has what it reads (a picture
-    /// decoded, a text read, the details), which core's threads read. Tests wait for it.
-    #[cfg(any(test, feature = "test-support"))]
+    /// decoded, a text read, the details), which core's threads read.
     #[must_use]
     pub(super) fn at_rest(&self, cx: &App) -> bool {
         self.incoming.is_none() && self.shown.view.read(cx).ready(cx)

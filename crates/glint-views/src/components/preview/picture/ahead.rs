@@ -1,0 +1,140 @@
+//! The next picture, read while the one before it is looked at, so that going on to it shows it at once.
+//!
+//! There is one at a time, made for the space that Quick Look has for them. The view that comes to show it finds it here,
+//! or waits for it where it is still being read.
+
+use super::decode::{MAX_BYTES, Whole, while_waited_for};
+use super::viewport::{Viewport, Zoom};
+use super::{KEPT, Kept, KeptKey, whole_of};
+use crate::components::menus::kinds::readable;
+use crate::components::preview::sources::sources;
+use crate::components::preview::trouble::Trouble;
+use crate::kit::prelude::*;
+use async_channel::Receiver;
+use glint_model::entries::FileEntry;
+use gpui_kit::{BackgroundExecutor, Size, Task};
+use std::cell::{Cell, RefCell};
+
+/// The pictures that are read ahead: those Glint decodes itself and that don't move.
+const EXTS: [&str; 8] = ["jpg", "jpeg", "jfif", "png", "webp", "bmp", "tif", "tiff"];
+
+thread_local! {
+    static AHEAD: RefCell<Option<Ahead>> = const { RefCell::new(None) };
+    /// The space that the picture drawn last in Quick Look had.
+    static SPACE: Cell<Option<Size<Pixels>>> = const { Cell::new(None) };
+}
+
+/// The picture read ahead.
+struct Ahead {
+    key: KeptKey,
+    picture: Coming,
+}
+
+enum Coming {
+    /// It is being read. The channel closes when that ends, however it does.
+    Reading {
+        _reading: Task<()>,
+        ended: Receiver<()>,
+    },
+    Here(Kept),
+}
+
+/// Whether `entry` is a picture to read ahead: its file is right here, and Glint shows it by itself.
+#[must_use]
+pub(in crate::components::preview) fn is_wanted(entry: &FileEntry) -> bool {
+    readable(entry) && entry.size <= MAX_BYTES && EXTS.contains(&entry.ext())
+}
+
+/// Reads the picture `next`, unless it is kept from before.
+pub(in crate::components::preview) fn read(next: &FileEntry, window: &Window, cx: &mut App) {
+    let key = KeptKey::of(next);
+    let is_kept = KEPT.with_borrow(|kept| kept.pictures.get(&key).is_some());
+    if is_kept || AHEAD.with_borrow(|ahead| ahead.as_ref().is_some_and(|ahead| ahead.key == key)) {
+        return;
+    }
+    let space = SPACE.get().unwrap_or_else(|| window.viewport_size());
+    let whole = whole_of(next, &sources(cx), cx);
+    let (reads, ended) = async_channel::bounded::<()>(1);
+    let (density, found) = (window.scale_factor(), key.clone());
+    let reading = cx.spawn(async move |cx| {
+        let made = drawn_first(whole, space, density, cx.background_executor()).await;
+        AHEAD.set(made.map(|kept| Ahead {
+            key: found,
+            picture: Coming::Here(kept),
+        }));
+        drop(reads);
+    });
+    AHEAD.set(Some(Ahead {
+        key,
+        picture: Coming::Reading {
+            _reading: reading,
+            ended,
+        },
+    }));
+}
+
+/// The picture as a view with `space` for it draws it first. None when it can't be shown, or moves.
+async fn drawn_first(
+    whole: impl Future<Output = Result<Whole, Trouble>>,
+    space: Size<Pixels>,
+    density: f32,
+    background: &BackgroundExecutor,
+) -> Option<Kept> {
+    let whole = whole.await.ok()?;
+    let own = whole.own_size();
+    let viewport = Viewport::new(space, own.on_screen(density), density);
+    let drawn = viewport.pixels(viewport.times(Zoom::Fit));
+    let made = while_waited_for(background, move |waited_for| whole.preview(drawn, waited_for)).await;
+    let (decoded, movie) = made.ok()?;
+    movie.is_none().then(|| Kept::of(own, &decoded))
+}
+
+/// What to wait for before the picture of `key` can be shown, while it is being read here. One that was read goes to those
+/// kept.
+pub(super) fn coming(key: &KeptKey) -> Option<Receiver<()>> {
+    AHEAD.with_borrow_mut(|slot| {
+        let ahead = slot.take_if(|ahead| ahead.key == *key)?;
+        match ahead.picture {
+            Coming::Here(picture) => {
+                // The view that asks takes it next. Held here too, it isn't one of those the budget lets go of.
+                let _wanted = picture.image.clone();
+                KEPT.with_borrow_mut(|kept| kept.remember(ahead.key, picture));
+                None
+            }
+            Coming::Reading { ref ended, .. } => {
+                let ended = ended.clone();
+                *slot = Some(ahead);
+                Some(ended)
+            }
+        }
+    })
+}
+
+/// Lets go of the picture read ahead: Quick Look closed.
+pub(in crate::components::preview) fn let_go() {
+    AHEAD.set(None);
+}
+
+/// Quick Look has this much space for a picture.
+pub(super) fn measured(space: Size<Pixels>) {
+    SPACE.set(Some(space));
+}
+
+/// `picture` was read ahead for `key`.
+#[cfg(test)]
+pub(super) fn set(key: KeptKey, picture: Kept) {
+    AHEAD.set(Some(Ahead {
+        key,
+        picture: Coming::Here(picture),
+    }));
+}
+
+/// The name of the picture read ahead, and whether it is here.
+#[cfg(test)]
+pub(in crate::components::preview) fn now() -> Option<(String, bool)> {
+    AHEAD.with_borrow(|ahead| {
+        let ahead = ahead.as_ref()?;
+        let name = ahead.key.path.file_name()?.to_str()?.to_owned();
+        Some((name, matches!(ahead.picture, Coming::Here(_))))
+    })
+}
