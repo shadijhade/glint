@@ -82,6 +82,13 @@ pub(crate) fn retire(image: Arc<RenderImage>) {
     RETIRED.with(|retired| retired.borrow_mut().push(image));
 }
 
+/// How large a picture that is `own` large by itself is drawn in `space`, all of it, on a screen with `density` of its
+/// own pixels to each of these.
+pub(super) fn drawn_in(own: Size<Pixels>, space: Size<Pixels>, density: f32) -> Size<Pixels> {
+    let viewport = Viewport::new(space, own, density);
+    viewport.drawn(viewport.times(Zoom::Fit))
+}
+
 /// Lets pictures that are no longer shown go of the GPU's atlas. Call once per frame from a view that has the
 /// window (the pane's render does).
 pub fn release_retired(window: &mut Window) {
@@ -665,10 +672,6 @@ impl PictureView {
 
     /// Takes in how much room there is by now, which is another once the pane or the window was resized.
     fn follow_space(&mut self, window: &Window) {
-        let space = self.space.get().size;
-        if self.place == Place::QuickLook && !space.is_zero() {
-            ahead::measured(space);
-        }
         let Load::Ready(ready) = &self.load else { return };
         let viewport = self.viewport_of(ready.own, window);
         self.pan = viewport.held(self.pan, viewport.times(self.zoom));

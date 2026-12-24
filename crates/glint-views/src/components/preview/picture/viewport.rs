@@ -140,8 +140,22 @@ impl Viewport {
     /// The size the picture is drawn at, in the screen's own pixels. It is a whole number of them, so a picture made
     /// for it is drawn pixel for pixel, and one at least, or a line far longer than its space would vanish.
     pub(super) fn pixels(self, times: f32) -> Size<f32> {
-        self.own
-            .map(|side| (f32::from(side) * times * self.density).round().max(1.))
+        let drawn = if times <= self.fitted() && self.has_its_shape() {
+            self.space
+        } else {
+            self.own.map(|side| side * times)
+        };
+        drawn.map(|side| (f32::from(side) * self.density).round().max(1.))
+    }
+
+    /// Whether the space has the picture's shape, as nearly as whole pixels come to it: the picture fills it then, and no
+    /// line of what is behind it shows at an edge.
+    fn has_its_shape(self) -> bool {
+        let across = self.space.width / self.own.width;
+        let down = self.space.height / self.own.height;
+        let off = (across - down).abs() * self.density;
+        let shorter = f32::from(self.own.width.min(self.own.height));
+        across.min(down) <= 1. && off * shorter < 1.
     }
 
     /// The size the picture is drawn at.
@@ -229,6 +243,23 @@ mod tests {
         assert_eq!(viewport.drawn(1.), size(px(200.), px(100.)));
         // 151.5 x 75.75 is 152 x 76.
         assert_eq!(viewport.pixels(viewport.times(Zoom::Fit)), size(152., 76.));
+    }
+
+    #[test]
+    fn a_picture_fills_a_space_of_its_shape_to_the_last_pixel() {
+        // Fitted to the height of 553 it is 829.5 across.
+        let fitted = |space, own| {
+            let viewport = viewport(space, own);
+            viewport.pixels(viewport.times(Zoom::Fit))
+        };
+        assert_eq!(fitted((830., 553.), (6000., 4000.)), size(830., 553.));
+        assert_eq!(fitted((829., 553.), (6000., 4000.)), size(829., 553.));
+        assert_eq!(fitted((900., 552.), (6000., 4000.)), size(828., 552.), "another shape");
+        assert_eq!(
+            fitted((600., 400.), (60., 40.)),
+            size(60., 40.),
+            "it isn't enlarged for that"
+        );
     }
 
     #[test]

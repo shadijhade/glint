@@ -306,6 +306,7 @@ fn a_photos_details_and_place_show_under_it(cx: &mut TestAppContext) {
     *env.fake.media.borrow_mut() = Some(Media {
         rows: vec![("Camera", "Canon EOS".into()), ("Place", "London".into())],
         place: Some([51.5, -0.12]),
+        ..Media::default()
     });
     env.select("photo.bmp");
     env.until("the details arrive", |env| env.has("Camera: Canon EOS"));
@@ -352,6 +353,7 @@ fn a_photos_details_are_translated_and_its_place_still_opens_the_map(cx: &mut Te
             (glint_core::media::PLACE, "London".into()),
         ],
         place: Some([51.5, -0.12]),
+        ..Media::default()
     });
     env.select("photo.bmp");
     env.until("the details arrive", |env| env.has("Camera: Canon EOS"));
@@ -539,7 +541,7 @@ fn in_a_low_pane_the_open_rows_scroll_over_the_marks_which_stay_in_sight(cx: &mu
     ];
     *env.fake.media.borrow_mut() = Some(Media {
         rows: said.iter().map(|label| (*label, "Canon EOS".into())).collect(),
-        place: None,
+        ..Media::default()
     });
     env.select("photo.bmp");
     env.until("the details arrive", |env| env.has("Camera: Canon EOS"));

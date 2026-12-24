@@ -17,6 +17,8 @@ use gpui_kit::{AvailableSpace, size};
 
 /// The room between two things in the row, in quarters of a rem.
 const GAP: f32 = 1.5;
+/// The room at each end of the row in Quick Look, where the picture goes to the edges.
+pub(super) const ENDS: f32 = 2.5;
 
 /// What can be done with the picture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,6 +90,8 @@ impl PictureView {
         let tools = self.tools_for(ready);
         // Like the overflow menu, keep playback reachable even in a narrow pane.
         let gap = space(GAP).to_pixels(window.rem_size());
+        let ends = if self.room.is_quick_looks() { ENDS * 2. } else { 0. };
+        let row_width = self.space_for(window).width - space(ends).to_pixels(window.rem_size());
         let player_width = self
             .play_button(cx)
             .map_or(px(0.), |button| width_of(button, window, cx) + gap);
@@ -101,7 +105,7 @@ impl PictureView {
             menu: width_of(self.menu_button(cx), window, cx),
             gap,
         }
-        .fit(self.space_for(window).width - player_width);
+        .fit(row_width - player_width);
         let row = row_start()
             .id("preview-picture-tools")
             .role(Role::Toolbar)

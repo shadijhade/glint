@@ -2,7 +2,7 @@
 
 use super::viewport::{Step, Viewport, Zoom};
 use super::{Load, PictureView};
-use crate::components::preview::previewer::{Copyable, Previewer, copy_color};
+use crate::components::preview::previewer::{Copyable, Framed, Previewer, copy_color};
 use crate::components::preview::toolbar::{ZoomCommand, pinch_zoom, wheel_zoom};
 use crate::kit::prelude::*;
 use gpui_kit::{Keystroke, MouseMoveEvent, PinchEvent, ScrollEvent};
@@ -24,6 +24,25 @@ pub(super) enum Drag {
 impl Previewer for PictureView {
     fn is_ready(&self, _: &App) -> bool {
         !matches!(self.load, Load::Loading)
+    }
+
+    fn framed(&self, window: &Window) -> Option<Framed> {
+        let own = match &self.load {
+            Load::Loading => None,
+            Load::Ready(ready) => Some(ready.own.on_screen(window.scale_factor())),
+            Load::Failed(_) => return None,
+        };
+        let space = self.space.get().size;
+        Some(Framed { own, space })
+    }
+
+    /// All of it shows, so a press moves nothing in it, and there is no color to copy and no word to select there.
+    fn holds_box(&self, at: Point<Pixels>) -> bool {
+        self.room.is_quick_looks()
+            && self.space.get().contains(&at)
+            && !self.colors
+            && !self.is_over_text(at)
+            && self.shows_all()
     }
 
     fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
@@ -55,8 +74,7 @@ impl Previewer for PictureView {
 
     /// All of it shows, so that no arrow moves it: a press on a word gave it the keyboard for Ctrl+C.
     fn leaves_keys(&self, window: &Window, _: &App) -> bool {
-        let all_shows = |viewport: Viewport| !viewport.can_pan(viewport.times(self.zoom));
-        self.focus.is_focused(window) && self.viewport().is_some_and(all_shows)
+        self.focus.is_focused(window) && self.shows_all()
     }
 }
 
@@ -67,6 +85,12 @@ impl PictureView {
             Load::Ready(ready) => Some(ready.viewport),
             Load::Loading | Load::Failed(_) => None,
         }
+    }
+
+    /// Whether there is a picture and all of it shows: there is nothing to move then.
+    fn shows_all(&self) -> bool {
+        let shows = |viewport: Viewport| !viewport.can_pan(viewport.times(self.zoom));
+        self.viewport().is_some_and(shows)
     }
 
     /// Zooms to what `next` makes of the zoom there is. What is at `at` in the window stays there, or what is in the

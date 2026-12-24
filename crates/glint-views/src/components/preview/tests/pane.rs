@@ -686,7 +686,7 @@ fn the_old_preview_stays_until_the_next_one_has_its_details(cx: &mut TestAppCont
     assert_eq!(env.shown_name().as_deref(), Some("notes.txt"));
     *env.fake.media.borrow_mut() = Some(Media {
         rows: vec![("Camera", "Canon EOS".into())],
-        place: None,
+        ..Media::default()
     });
     let (release, gate) = async_channel::bounded(1);
     *env.fake.media_gate.borrow_mut() = Some(gate);

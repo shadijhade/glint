@@ -335,6 +335,7 @@ mod tests {
         let media = Media {
             rows: vec![("Camera", "Canon EOS".into()), ("Taken", "Today".into())],
             place: Some([51.5, -0.12]),
+            ..Media::default()
         };
         let rows = rows(&file("C:\\x", "a.jpg", 10, 0), Some(&media), false);
         assert_eq!(rows[0].label, "Camera");
@@ -379,6 +380,7 @@ mod tests {
                 (glint_core::media::PLACE, "51.50000, -0.12000".into()),
             ],
             place: Some([51.5, -0.12]),
+            ..Media::default()
         };
         let photo = file("C:\\x", "a.jpg", 10, 0);
         let english = rows(&photo, Some(&media), false);

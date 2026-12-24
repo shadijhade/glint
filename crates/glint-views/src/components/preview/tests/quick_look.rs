@@ -1,6 +1,8 @@
 //! Quick Look: opening it, its keys and its buttons, the previewer it takes from the pane, and what is done to the item
 //! in it.
 
+mod place;
+
 use super::frame::at;
 use super::*;
 use crate::components::preview::player::fake::plays_all;

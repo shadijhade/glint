@@ -2,6 +2,7 @@
 
 use super::loupe::Loupe;
 use super::moves::Drag;
+use super::tools::ENDS;
 use super::{Backdrop, Load, PictureView, Ready, release_retired, retire};
 use crate::components::menus::OpenMenu;
 use crate::components::preview::on_page::following;
@@ -203,19 +204,27 @@ impl Render for PictureView {
         };
         let loupe = self.pointer.and_then(|at| self.loupe(at));
         let little = self.room.is_little(cx);
+        // Quick Look's box has the picture's shape: the picture goes to its edges, and the tools are alone in their row.
+        let to_the_edge = self.room.is_quick_looks();
         // As tall while the picture is read as with the tools in it, for the space to be measured once.
         let tools = if little {
             let over = tools.map(|tools| div().h(space(6.)).child(tools));
             over.map(|tools| self.room.over_the_foot(tools, window, cx).into_any_element())
         } else {
             let row = div().flex_none().w_full().h(space(6.)).children(tools);
+            let row = row.when(to_the_edge, |row| row.px(space(ENDS)).mb(space(1.5)));
             Some(row.into_any_element())
+        };
+        let (gap, padding) = match () {
+            () if to_the_edge => (1.5, 0.),
+            () if little => (2., 1.5),
+            () => (2., 4.),
         };
         Room::around(col())
             .id("preview-picture-pane")
             .size_full()
-            .gap(space(2.))
-            .p(space(if little { 1.5 } else { 4. }))
+            .gap(space(gap))
+            .p(space(padding))
             .on_key_down(cx.listener(Self::on_key_down))
             .child(div().relative().flex_1().min_h_0().w_full().child(Self::in_space(cx)))
             .children(tools)

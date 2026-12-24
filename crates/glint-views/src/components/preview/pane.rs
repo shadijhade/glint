@@ -317,7 +317,7 @@ impl PreviewPane {
                 cx.subscribe_in(&preview, window, |_, _, event, window, cx| match event {
                     // The pane has one size: larger is Quick Look.
                     EntryEvent::ToggleMaximize => quick_look::open(window, cx),
-                    EntryEvent::Close => {}
+                    EntryEvent::Close | EntryEvent::Hold(_) | EntryEvent::InStrip => {}
                 })
                 .detach();
                 self.preview = Some(preview);

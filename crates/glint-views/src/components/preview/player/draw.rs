@@ -1,21 +1,23 @@
 //! Drawing the player: the picture or the cover, the waveform, the seek bar, the time, the volume and the speed.
 
-use super::engine::{Kind, clock, speed_label};
+use super::engine::{Facts, Kind, clock, speed_label};
 use super::{
     CARD, CARD_COVER, CARD_PADDING, NARROW, Phase, Playback, PlayerView, SEEK_BIG, SEEK_SMALL, SeekBack10,
     SeekForward10, SeekLeft, SeekRight, ToEnd, ToStart, ToggleMute, TogglePlay, VOLUME_STEP, VolumeDown, VolumeLeft,
     VolumeRight, VolumeUp, wave,
 };
 use crate::components::command_bar::keyed;
+use crate::components::preview::look::ends_a_drag;
 use crate::components::preview::picture::{measuring, release_retired};
-use crate::components::preview::previewer::Previewer;
+use crate::components::preview::previewer::{Framed, Previewer};
 use crate::components::preview::room::Room;
 use crate::components::preview::states::middle;
 use crate::components::preview::trouble::{Told, cant_show};
 use crate::kit::prelude::*;
 use crate::{actions, i18n, t, theme};
 use glint_model::file_types::{kind_of, type_label};
-use gpui_kit::{ClickEvent, MouseButton, MouseMoveEvent, ObjectFit, Pixels, canvas, img};
+use glint_model::num::nearest_f32;
+use gpui_kit::{ClickEvent, MouseButton, MouseMoveEvent, ObjectFit, Pixels, canvas, img, size};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -30,6 +32,25 @@ impl Previewer for PlayerView {
             Phase::Playing => !self.cover.is_coming(),
             Phase::Cant(_) | Phase::Failed(_) => true,
         }
+    }
+
+    fn framed(&self, window: &Window) -> Option<Framed> {
+        let plays = matches!(self.phase, Phase::Playing | Phase::Extracting);
+        if self.kind != Kind::Video || !plays || (self.loaded && !self.facts.has_video) {
+            return None;
+        }
+        let Facts { width, height, .. } = self.facts;
+        let own = (width > 0 && height > 0).then(|| {
+            let density = window.scale_factor();
+            size(width, height).map(|side| px(nearest_f32(side) / density))
+        });
+        let space = self.area.get().size;
+        Some(Framed { own, space })
+    }
+
+    /// The video holds the box: only a press that didn't drag it plays or pauses.
+    fn holds_box(&self, at: Point<Pixels>) -> bool {
+        self.fills_the_box() && matches!(self.phase, Phase::Playing) && self.area.get().contains(&at)
     }
 
     fn suspend(&mut self, cx: &mut Context<Self>) {
@@ -81,15 +102,20 @@ impl Render for PlayerView {
         let little = self.room.is_little(cx);
         let on_card = self.is_on_card();
         let controls = self.controls(&t, window, cx);
+        let to_the_edge = self.fills_the_box();
         // With little room a video has all of it, and a recording is its cover and its controls.
         let controls = if little && !narrow {
             let wide = div().w(space(60.)).max_w_full().child(controls);
             self.room.over_the_foot(wide, window, cx).into_any_element()
+        } else if to_the_edge {
+            let row = div().flex_none().w_full().px(space(3.)).pb(space(2.));
+            row.child(controls).into_any_element()
         } else {
             controls
         };
         let wave = (narrow && !little).then(|| self.wave_view(&t, window, cx)).flatten();
         let padding = match (little, narrow) {
+            _ if to_the_edge => 0.,
             (true, _) => 1.5,
             _ if on_card => CARD_PADDING,
             (false, true) => 6.,
@@ -109,7 +135,7 @@ impl Render for PlayerView {
             .min_h_0()
             .items_center()
             .justify_center()
-            .gap(space(3.))
+            .gap(space(if to_the_edge { 2. } else { 3. }))
             .p(space(padding))
             .text_size(theme::size::SM)
             .text_color(t.muted_foreground)
@@ -147,6 +173,11 @@ impl Render for PlayerView {
 }
 
 impl PlayerView {
+    /// Whether it is a video in Quick Look's box, which has the video's shape: it goes to the box's edges.
+    fn fills_the_box(&self) -> bool {
+        self.kind == Kind::Video && self.room.is_quick_looks()
+    }
+
     /// Whether it is a recording on Quick Look's card, which is wide and low: what plays it is beside its cover there.
     fn is_on_card(&self) -> bool {
         self.kind == Kind::Audio && self.room.is_quick_looks()
@@ -195,16 +226,18 @@ impl PlayerView {
     fn video_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let scale = window.scale_factor();
         let measuring = measuring(self.area.clone(), cx.entity_id());
+        let to_the_edge = self.fills_the_box();
+        let beside = (to_the_edge && self.frame.is_some()).then(black);
         let stage = if let Some(frame) = self.frame.clone() {
             // One image pixel to one device pixel: the engine made it the size it is drawn at.
             let (w, h) = (
-                px(glint_model::num::nearest_f32(frame.width) / scale),
-                px(glint_model::num::nearest_f32(frame.height) / scale),
+                px(nearest_f32(frame.width) / scale),
+                px(nearest_f32(frame.height) / scale),
             );
             div()
                 .flex_none()
                 .overflow_hidden()
-                .rounded(theme::size::RADIUS_SM)
+                .when(!to_the_edge, |stage| stage.rounded(theme::size::RADIUS_SM))
                 .bg(black())
                 .child(img(frame.image).object_fit(ObjectFit::Fill).w(w).h(h))
                 .into_any_element()
@@ -227,9 +260,13 @@ impl PlayerView {
             .min_h_0()
             .w_full()
             .cursor_pointer()
-            .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                window.focus(&this.focus, cx);
-                this.toggle_play(cx);
+            .when_some(beside, Styled::bg)
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                // A drag moved the box.
+                if !to_the_edge || !ends_a_drag(event) {
+                    window.focus(&this.focus, cx);
+                    this.toggle_play(cx);
+                }
             }))
             .child(measuring)
             .child(
@@ -555,7 +592,7 @@ fn slider(
     )
     .absolute()
     .size_full();
-    let at = glint_model::num::nearest_f32(at);
+    let at = nearest_f32(at);
     let fill_color = fill_color.unwrap_or_else(|| t.foreground.opacity(0.7));
     let filled = div()
         .absolute()

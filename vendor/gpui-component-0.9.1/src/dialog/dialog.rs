@@ -221,6 +221,8 @@ pub(crate) struct DialogProps {
     dims: bool,
     /// Glint: where its foot is, from the top of the window (see [`Dialog::stands_on`]).
     stands_on: Option<Pixels>,
+    /// Glint: how far it was moved from where it is by itself (see [`Dialog::moved_by`]).
+    moved_by: gpui::Point<Pixels>,
 }
 
 impl Default for DialogProps {
@@ -240,6 +242,7 @@ impl Default for DialogProps {
             right_to_left: false,
             dims: true,
             stands_on: None,
+            moved_by: gpui::Point::default(),
         }
     }
 }
@@ -593,6 +596,13 @@ impl Dialog {
         self
     }
 
+    /// Glint: draws the dialog so far from where it is by itself, also over the window's edges: whoever moves it keeps
+    /// it within reach.
+    pub fn moved_by(mut self, by: gpui::Point<Pixels>) -> Self {
+        self.props.moved_by = by;
+        self
+    }
+
     /// How long the exit transition runs; `Duration::ZERO` closes in one frame.
     ///
     /// Mirrors the entrance: [`DialogEntrance::None`], reduced motion, and a
@@ -716,7 +726,14 @@ impl RenderOnce for Dialog {
             let y = self.props.margin_top.unwrap_or(view_size.height / 10.);
             (Anchor::TopLeft, y)
         };
-        let y = y + layer_offset;
+        // Glint: one that was moved is where it was put (see [`Dialog::moved_by`]).
+        let moved_by = self.props.moved_by;
+        let clear = if moved_by == gpui::Point::default() {
+            margin
+        } else {
+            -(view_size.width + view_size.height)
+        };
+        let y = y + layer_offset + moved_by.y;
         let entrance = self.props.entrance;
         let opens_from = self.props.opens_from;
         let motion = cx.theme().motion_tokens();
@@ -731,7 +748,7 @@ impl RenderOnce for Dialog {
             .props
             .width
             .min((view_size.width - margin * 2.).max(px(0.)));
-        let x = (view_size.width - width) / 2.;
+        let x = (view_size.width - width) / 2. + moved_by.x;
         let max_height = (view_size.height - margin * 2. - layer_offset).max(px(0.));
 
         let base_size = window.text_style().font_size;
@@ -816,7 +833,7 @@ impl RenderOnce for Dialog {
                                     anchor,
                                     point(window_paddings.left + x, window_paddings.top + y),
                                 )
-                                .margin(margin)
+                                .margin(clear)
                                 .child(
                                     v_flex()
                                         .id("surface")

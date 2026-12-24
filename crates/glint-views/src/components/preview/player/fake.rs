@@ -8,7 +8,7 @@ use crate::components::preview::sources::{ArchiveError, Fut};
 use glint_core::archive::Failure;
 use glint_win::media::engine::{EngineError, MediaError};
 use gpui_kit::{App, RenderImage};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -26,6 +26,8 @@ pub(super) struct Opening {
     pub opened: RefCell<Vec<(PathBuf, Kind)>>,
     /// Set when the view let the engine go.
     pub dropped: Mutex<bool>,
+    /// It plays and pauses when it is told to, and says so by itself.
+    pub obeys: Cell<bool>,
 }
 
 impl Opening {
@@ -71,6 +73,9 @@ struct Fake {
 
 impl Engine for Fake {
     fn send(&self, command: Command) {
+        if self.opening.obeys.get() && matches!(command, Command::Play | Command::Pause) {
+            self.opening.say(Event::Playing(command == Command::Play));
+        }
         if let Ok(mut sent) = self.opening.commands.lock() {
             sent.push(command);
         }
@@ -147,6 +152,7 @@ pub(super) struct Answers {
 /// and a waveform. What it gives stops the player that was opened last, as a file does that can't be played.
 pub(in crate::components::preview) fn plays_all(cx: &mut App) -> impl Fn() + use<> {
     let (opening, answers) = (Rc::new(Opening::default()), Answers::default());
+    opening.obeys.set(true);
     *answers.cover.borrow_mut() = Some(picture(64, 64, [1, 2, 3, 255]));
     *answers.peaks.borrow_mut() = Some(vec![0.5; 10]);
     super::sources::init_with(cx, sources(&opening, &Rc::new(answers)));

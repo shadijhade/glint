@@ -14,32 +14,31 @@
 //! item is a copy of a file as it was.
 //!
 //! A recording has little to show, and its list is what one goes on with while it plays: the box is a card over the
-//! list then, no higher than what is in it, and what is around it isn't dimmed.
+//! list then, no higher than what is in it, and what is around it isn't dimmed. A picture and a video have the box in
+//! their own shape.
+//!
+//! The box is dragged by its header, and by a picture or a video in it that has no other use for the press
+//! ([`EntryEvent::Hold`]). It stays where it was put until it closes. `look/place.rs` says where it is.
+
+mod place;
+mod shape;
 
 use super::choose::Body;
 use super::frame::{EntryEvent, EntryView, HEADER, Place, Position, header_action};
 use super::handover::Handover;
+use super::on_page::following;
 use super::player::{Kind, SEEK_SMALL};
 use super::toolbar::ZoomCommand;
 use crate::kit::DialogView;
 use crate::kit::prelude::*;
 use crate::{actions, i18n, t, theme};
 use glint_model::entries::FileEntry;
-use gpui_kit::Action;
+use gpui_kit::{Action, CursorStyle};
+pub(super) use place::ends_a_drag;
+use place::{Laid, Placement};
+pub(super) use shape::Shape;
 use std::time::{Duration, Instant};
 
-/// The most the dialog measures in the usual state, and the margin it keeps to the window's edges, in rem.
-const MAX_WIDTH: f32 = 80.;
-const MAX_HEIGHT: f32 = 56.;
-const MARGIN: f32 = 2.;
-/// The margin when it is maximized, in rem; nothing else limits it then.
-const MAXIMIZED_MARGIN: f32 = 0.625;
-/// The most a recording's card takes across, in rem, and about how high it is with its details folded.
-const CARD_WIDTH: f32 = 44.;
-const CARD_HEIGHT: f32 = 16.5;
-
-/// The width under which the header has no room for everything in one line, in rem.
-const NARROW: f32 = 40.;
 /// The width of the buttons to the items beside this one, over the start of the header, as [`space`] counts.
 pub(super) const STEPS: f32 = 16.;
 
@@ -105,10 +104,12 @@ pub struct Look {
     previous: FocusHandle,
     next: FocusHandle,
     maximized: bool,
+    /// Where it is in the window, and how large.
+    place: Placement,
     /// From when on letting go of Space closes the box (the executor's clock). None for a Space that isn't the box's: one
     /// pressed in something inside it, or with Ctrl, Shift or Alt.
     closes_from: Option<Instant>,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 3],
 }
 
 impl Look {
@@ -129,8 +130,11 @@ impl Look {
             |this, _, event: &EntryEvent, window, cx| match event {
                 EntryEvent::Close => Self::close(window, cx),
                 EntryEvent::ToggleMaximize => this.toggle_maximize(cx),
+                EntryEvent::Hold(at) => this.hold(*at),
+                EntryEvent::InStrip => this.place.keep_strip(),
             },
         );
+        let resized = cx.observe_window_bounds(window, |this, _, _| this.place.forget());
         Look {
             id,
             preview,
@@ -139,8 +143,9 @@ impl Look {
             previous: cx.focus_handle().tab_stop(true),
             next: cx.focus_handle().tab_stop(true),
             maximized: false,
+            place: Placement::new(cx),
             closes_from: Some(cx.background_executor().now() + PEEK),
-            _subscriptions: [focus_lost, header],
+            _subscriptions: [focus_lost, header, resized],
         }
     }
 
@@ -200,6 +205,7 @@ impl Look {
     fn toggle_maximize(&mut self, cx: &mut Context<Self>) {
         let maximized = !self.maximized;
         self.maximized = maximized;
+        self.place.forget();
         self.preview
             .update(cx, |preview, cx| preview.set_maximized(maximized, cx));
         cx.notify();
@@ -224,22 +230,17 @@ impl Look {
         let look = look.clone();
         // It runs again whenever the window draws, so the box goes by what is shown in it then.
         window.open_dialog(cx, move |dialog, window, cx| {
-            let (card, maximized) = {
-                let look = look.read(cx);
-                (look.is_card(cx), look.maximized)
-            };
-            let (viewport, rem) = (window.viewport_size(), f32::from(theme::rem_size(cx)));
+            let Laid { size, foot, by } = look.update(cx, |look, cx| look.lay_out(window, cx));
             let dialog = match from(window, cx) {
                 Some(from) => dialog.opens_from(from),
                 None => dialog,
             };
-            if card {
-                let (width, foot) = card_place(viewport, rem);
-                dialog.w(px(width)).stands_on(px(foot)).dims(false)
-            } else {
-                let (width, height) = extent(viewport, maximized, rem);
-                dialog.w(px(width)).h(px(height)).centered()
+            match foot {
+                Some(foot) => dialog.stands_on(foot).dims(false),
+                None => dialog.h(size.height).centered(),
             }
+            .w(size.width)
+            .moved_by(by)
             .close_button(false)
             .p_0()
             // Escape and Enter are the box's, not the dialog layer's.
@@ -257,30 +258,6 @@ pub fn pause(cx: &mut App) {
         let preview = look.read(cx).preview.clone();
         preview.update(cx, |preview, cx| preview.suspend(cx));
     }
-}
-
-/// Whether the box has too little room in `window` for a header of one line.
-pub(super) fn is_narrow(window: &Window, maximized: bool, cx: &App) -> bool {
-    let rem = f32::from(theme::rem_size(cx));
-    // A card has the room for that wherever the large box has it.
-    extent(window.viewport_size(), maximized, rem).0 < NARROW * rem
-}
-
-/// The dialog's width and height in a window of `viewport`, in pixels, with `rem` pixels to the rem.
-fn extent(viewport: Size<Pixels>, maximized: bool, rem: f32) -> (f32, f32) {
-    let margin = if maximized { MAXIMIZED_MARGIN } else { MARGIN } * rem;
-    let side = |room: Pixels, most: f32| {
-        let room = (f32::from(room) - margin * 2.).max(0.);
-        if maximized { room } else { room.min(most * rem) }
-    };
-    (side(viewport.width, MAX_WIDTH), side(viewport.height, MAX_HEIGHT))
-}
-
-/// A card's width in a window of `viewport`, and where its foot is from the top, in pixels. It is in the middle with its
-/// details folded. They open upwards over their line, which stays where it was pressed.
-fn card_place(viewport: Size<Pixels>, rem: f32) -> (f32, f32) {
-    let width = extent(viewport, false, rem).0.min(CARD_WIDTH * rem);
-    (width, f32::midpoint(f32::from(viewport.height), CARD_HEIGHT * rem))
 }
 
 /// What a key of the box's does.
@@ -321,7 +298,13 @@ impl Look {
 
     /// A key that asks for another item of the list.
     fn steps<A: Action>(step: Step, cx: &Context<Self>) -> impl Fn(&A, &mut Window, &mut App) + 'static {
-        Self::own(move |_, _, cx| cx.emit(LookEvent::Step(step)), cx)
+        Self::own(
+            move |this, _, cx| {
+                this.place.step(false);
+                cx.emit(LookEvent::Step(step));
+            },
+            cx,
+        )
     }
 
     /// Enter: opens the item, as its button does.
@@ -409,7 +392,11 @@ impl Look {
         let button = |id, glyph, name, hint, step, focus: &FocusHandle| {
             header_action(Place::QuickLook.prefix(), id, glyph, name, hint)
                 .track_focus(focus)
-                .on_click(cx.listener(move |_, _, _, cx| cx.emit(LookEvent::Step(step))))
+                .on_click(cx.listener(move |this, press: &ClickEvent, _, cx| {
+                    let under_pointer = !press.is_keyboard() && !this.maximized && !this.is_card(cx);
+                    this.place.step(under_pointer);
+                    cx.emit(LookEvent::Step(step));
+                }))
         };
         let previous = button(
             "previous",
@@ -446,6 +433,7 @@ impl Look {
 impl Render for Look {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx);
+        let dragged = self.place.is_dragged().then_some(CursorStyle::Arrow);
         let name = self.view(cx).read(cx).entry().name.clone();
         let (left, right) = if i18n::is_rtl() {
             (Step::Next, Step::Previous)
@@ -502,29 +490,7 @@ impl Render for Look {
             // into the preview.
             .child(div().size_full().tab_group().tab_index(1).child(self.preview.clone()))
             .children(self.position.map(|position| self.step_buttons(position, cx)))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use gpui_kit::size;
-
-    #[test]
-    fn the_dialog_keeps_a_margin_and_grows_with_the_text_up_to_its_most() {
-        let window = |width, height| size(px(width), px(height));
-        assert_eq!(extent(window(1000., 700.), false, 16.), (936., 636.));
-        assert_eq!(extent(window(3000., 2000.), false, 16.), (1280., 896.));
-        assert_eq!(extent(window(3000., 2000.), false, 20.), (1600., 1120.));
-        assert_eq!(extent(window(3000., 2000.), true, 16.), (2980., 1980.));
-        assert_eq!(extent(window(20., 10.), false, 16.), (0., 0.), "no room at all");
-    }
-
-    #[test]
-    fn a_card_is_in_the_middle_and_no_wider_than_the_large_box() {
-        let window = |width, height| size(px(width), px(height));
-        assert_eq!(card_place(window(3000., 2000.), 16.), (704., 1132.));
-        assert_eq!(card_place(window(3000., 2000.), 20.), (880., 1165.));
-        assert_eq!(card_place(window(500., 400.), 16.), (436., 332.));
+            .child(self.place.measured(cx.entity_id()))
+            .child(following(dragged, Self::drag, Self::let_go, cx))
     }
 }

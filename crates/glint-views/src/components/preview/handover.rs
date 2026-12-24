@@ -8,6 +8,7 @@ use super::frame::{EntryEvent, EntryView, Place, Position};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use glint_model::entries::{FileEntry, is_closed, is_locked, is_online_only};
+use gpui_kit::Size;
 use std::time::Duration;
 
 /// The longest a preview stays up for the next one to be ready; after it the next one shows as it is.
@@ -33,6 +34,8 @@ struct Preview {
 /// The next item's preview, which takes the place of the one on screen once it is ready.
 struct Incoming {
     preview: Preview,
+    /// How large it is drawn unseen meanwhile, where that isn't the size of the one on screen.
+    size: Option<Size<Pixels>>,
     _ready: Subscription,
 }
 
@@ -100,6 +103,20 @@ impl Handover {
         self.incoming.as_ref().map(|next| &next.preview.view)
     }
 
+    /// The preview on its way that is drawn unseen, as a picture's is.
+    #[must_use]
+    pub(super) fn unseen(&self, cx: &App) -> Option<&Entity<EntryView>> {
+        let view = self.incoming.as_ref().map(|next| &next.preview.view);
+        view.filter(|view| view.read(cx).body() == Body::Picture)
+    }
+
+    /// Has that one be drawn as large as it will be in Quick Look's box, which takes its shape.
+    pub(super) fn size_unseen(&mut self, size: Size<Pixels>) {
+        if let Some(next) = &mut self.incoming {
+            next.size = Some(size);
+        }
+    }
+
     /// Whether `entry` is the item asked for last: it is on screen, or on its way there.
     #[must_use]
     pub(super) fn is_showing(&self, entry: &FileEntry, cx: &App) -> bool {
@@ -137,6 +154,7 @@ impl Handover {
             });
         }
         self.incoming = Some(Incoming {
+            size: None,
             _ready: cx.observe(&preview.view, |this, view, cx| {
                 if view.read(cx).can_show(cx) {
                     this.hand_over(cx);
@@ -188,12 +206,14 @@ impl Render for Handover {
         // A picture on its way is drawn unseen, under the preview before it, so its place is measured and the picture is
         // there on the frame it takes over. The mouse doesn't reach it there. Others wait undrawn: Windows' previewers
         // would show themselves.
-        let unseen = self
-            .incoming
-            .as_ref()
-            .map(|next| &next.preview.view)
-            .filter(|view| view.read(cx).body() == Body::Picture)
-            .map(|view| div().absolute().size_full().opacity(0.).child(view.clone()));
+        let size = self.incoming.as_ref().and_then(|next| next.size);
+        let unseen = self.unseen(cx).map(|view| {
+            let place = div().absolute().opacity(0.).child(view.clone());
+            match size {
+                Some(size) => place.w(size.width).h(size.height),
+                None => place.size_full(),
+            }
+        });
         let shown = div()
             .size_full()
             .when(unseen.is_some(), InteractiveElement::occlude)

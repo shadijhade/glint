@@ -1,7 +1,7 @@
 //! The next picture, read while the one before it is looked at, so that going on to it shows it at once.
 //!
-//! There is one at a time, made for the space that Quick Look has for them. The view that comes to show it finds it here,
-//! or waits for it where it is still being read.
+//! There is one at a time, made for the most space that Quick Look has for them. The view that comes to show it finds it
+//! here, or waits for it where it is still being read.
 
 use super::decode::{MAX_BYTES, Whole, while_waited_for};
 use super::viewport::{Viewport, Zoom};
@@ -21,7 +21,7 @@ const EXTS: [&str; 8] = ["jpg", "jpeg", "jfif", "png", "webp", "bmp", "tif", "ti
 
 thread_local! {
     static AHEAD: RefCell<Option<Ahead>> = const { RefCell::new(None) };
-    /// The space that the picture drawn last in Quick Look had.
+    /// The most space that Quick Look had for a picture when it was drawn last.
     static SPACE: Cell<Option<Size<Pixels>>> = const { Cell::new(None) };
 }
 
@@ -118,8 +118,8 @@ pub(in crate::components::preview) fn let_go() {
     AHEAD.set(None);
 }
 
-/// Quick Look has this much space for a picture.
-pub(super) fn measured(space: Size<Pixels>) {
+/// Quick Look has at most this much space for a picture.
+pub(in crate::components::preview) fn measured(space: Size<Pixels>) {
     SPACE.set(Some(space));
 }
 

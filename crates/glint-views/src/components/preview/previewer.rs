@@ -22,6 +22,7 @@ use crate::clipboard::{self, NotCopied};
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::entries::FileEntry;
+use gpui_kit::Size;
 use std::rc::Rc;
 
 /// What can be copied out of a previewer, as the item's menu offers it.
@@ -61,6 +62,15 @@ pub(super) fn copy_color(hex: &SharedString, window: &mut Window, cx: &mut App) 
     window.push_notification(notice, cx);
 }
 
+/// A picture or a video in the space that a previewer has for it: Quick Look's box has its shape.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Framed {
+    /// How large it is by itself. None until its file was read.
+    pub own: Option<Size<Pixels>>,
+    /// How large its space was when it was drawn last: nothing until it was.
+    pub space: Size<Pixels>,
+}
+
 /// A view that shows one item. The answers given here are those of a card that is all there at once.
 pub trait Previewer: Render {
     /// Whether it shows the item, or why it can't: nothing it waits for is still being read. The pane and Quick Look
@@ -71,6 +81,16 @@ pub trait Previewer: Render {
 
     /// Whether Windows draws it, in a window of its own over this one: it can't wait unseen behind another preview.
     fn is_native(&self, _cx: &App) -> bool {
+        false
+    }
+
+    /// The picture or the video it shows, if it shows one.
+    fn framed(&self, _window: &Window) -> Option<Framed> {
+        None
+    }
+
+    /// Whether a press at `at` in the window does nothing in it: it holds the box that the preview is in then, to move it.
+    fn holds_box(&self, _at: Point<Pixels>) -> bool {
         false
     }
 
@@ -150,6 +170,8 @@ trait Erased {
     fn view(&self) -> AnyView;
     fn is_ready(&self, cx: &App) -> bool;
     fn is_native(&self, cx: &App) -> bool;
+    fn framed(&self, window: &Window, cx: &App) -> Option<Framed>;
+    fn holds_box(&self, at: Point<Pixels>, cx: &App) -> bool;
     fn page(&self, page: Page, cx: &mut App) -> bool;
     fn seek_by(&self, seconds: f64, cx: &mut App) -> bool;
     fn zoom_with(&self, command: ZoomCommand, cx: &mut App) -> bool;
@@ -179,6 +201,14 @@ impl<V: Previewer> Erased for Entity<V> {
 
     fn is_native(&self, cx: &App) -> bool {
         self.read(cx).is_native(cx)
+    }
+
+    fn framed(&self, window: &Window, cx: &App) -> Option<Framed> {
+        self.read(cx).framed(window)
+    }
+
+    fn holds_box(&self, at: Point<Pixels>, cx: &App) -> bool {
+        self.read(cx).holds_box(at)
     }
 
     fn page(&self, page: Page, cx: &mut App) -> bool {
@@ -308,6 +338,18 @@ impl AnyPreviewer {
     #[must_use]
     pub fn is_native(&self, cx: &App) -> bool {
         self.0.is_native(cx)
+    }
+
+    /// [`Previewer::framed`].
+    #[must_use]
+    pub fn framed(&self, window: &Window, cx: &App) -> Option<Framed> {
+        self.0.framed(window, cx)
+    }
+
+    /// [`Previewer::holds_box`].
+    #[must_use]
+    pub fn holds_box(&self, at: Point<Pixels>, cx: &App) -> bool {
+        self.0.holds_box(at, cx)
     }
 
     /// [`Previewer::page`].

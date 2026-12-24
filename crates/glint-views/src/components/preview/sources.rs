@@ -210,6 +210,8 @@ pub struct Media {
     pub rows: Vec<(&'static str, String)>,
     /// Latitude and longitude, where it was taken.
     pub place: Option<[f64; 2]>,
+    /// How many pixels a picture or a video has each way, as it shows.
+    pub pixels: Option<(u32, u32)>,
 }
 
 /// The preview host (Windows' preview handlers in an owned pop-up over the pane), as the views call it.
@@ -450,6 +452,7 @@ fn read_media(path: &Path) -> Fut<Option<Media>> {
         Some(Media {
             rows: details.rows,
             place: details.place,
+            pixels: details.width.zip(details.height),
         })
     })
 }
