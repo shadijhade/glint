@@ -17,6 +17,7 @@ use glint_core::fsx::TextPreview as TextRead;
 use glint_core::postscript;
 use glint_core::shell::QuarterTurn;
 use glint_model::entries::{FileEntry, is_archived};
+use glint_model::page_text::PageText;
 use glint_model::paths::into_text;
 use gpui_kit::{App, Bounds, Global, Pixels, Window};
 use std::future::Future;
@@ -161,7 +162,7 @@ pub enum PictureError {
     Shell(#[from] glint_core::shell::Error),
 }
 
-/// Why Windows' OCR gave no lines.
+/// Why Windows' OCR gave no text.
 #[derive(Debug, thiserror::Error)]
 pub enum OcrError {
     #[error(transparent)]
@@ -257,8 +258,8 @@ pub struct Sources {
     pub wallpaper: Ask<Result<(), PictureError>>,
     /// Puts a picture on the clipboard, as a picture.
     pub copy: Ask<Result<(), PictureError>>,
-    /// The text in a picture, read by Windows' OCR, a line each.
-    pub ocr: Ask<Result<Vec<String>, OcrError>>,
+    /// The text in a picture, read by Windows' OCR, and where it is.
+    pub ocr: Ask<Result<PageText, OcrError>>,
     /// Unblocks a file Windows' previewers refused as downloaded from the internet.
     pub unblock: UnblockFn,
     /// Windows' preview handlers.

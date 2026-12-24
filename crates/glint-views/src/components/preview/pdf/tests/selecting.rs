@@ -2,8 +2,7 @@
 
 use super::*;
 use crate::components::preview::previewer::Copyable;
-use crate::theme;
-use glint_model::num::nearest_f32;
+use crate::testing::written::{before, marked, sign};
 use gpui_kit::{Modifiers, MouseButton};
 
 /// Opened with the pointer over the pages, so that the text of the ones in view was read.
@@ -17,25 +16,6 @@ fn pointed_at(cx: &mut TestAppContext, text: FakeText) -> (Entity<PdfView>, Visu
     });
     frames(&mut visual);
     (view, visual)
-}
-
-/// The middle of sign `at` (0 is the first) of the line `line` in the window.
-fn sign(visual: &mut VisualTestContext, line: &str, at: usize) -> Point<Pixels> {
-    let bounds = visual.update(|window, _| window.find_by_label(line).bounds());
-    let width = bounds.size.width / nearest_f32(line.chars().count());
-    let before = width * (nearest_f32(at) + 0.5);
-    let x = if line.contains(is_rtl_letter) {
-        bounds.right() - before
-    } else {
-        bounds.left() + before
-    };
-    point(x, bounds.top() + bounds.size.height / 2.)
-}
-
-/// Just before sign `at`, where the text between it and the one before ends.
-fn before(visual: &mut VisualTestContext, line: &str, at: usize) -> Point<Pixels> {
-    let (here, next) = (sign(visual, line, at), sign(visual, line, at + 1));
-    here - point((next.x - here.x) * 0.4, px(0.))
 }
 
 fn down(visual: &mut VisualTestContext, at: Point<Pixels>, modifiers: Modifiers) {
@@ -60,23 +40,6 @@ fn selected(view: &Entity<PdfView>, visual: &mut VisualTestContext) -> String {
         Some(Copyable::Text(text)) => text.to_string(),
         other => panic!("{other:?}"),
     }
-}
-
-/// The marks of the selection on the pages, from the top down.
-fn marked(visual: &mut VisualTestContext) -> Vec<Bounds<Pixels>> {
-    visual.update(|window, cx| {
-        window.render_frame(cx);
-        let scale = window.scale_factor();
-        let tone = theme::tokens(cx).primary.opacity(0.3).into();
-        let mut marks: Vec<_> = window
-            .painted_quads()
-            .into_iter()
-            .filter(|quad| quad.background == tone)
-            .map(|quad| quad.bounds.map(|length| px(length.0 / scale)))
-            .collect();
-        marks.sort_by(|a, b| a.top().partial_cmp(&b.top()).expect("a place"));
-        marks
-    })
 }
 
 #[gpui_kit::test]
@@ -160,6 +123,11 @@ fn a_second_press_takes_the_word_and_a_third_the_line_and_shift_goes_on(cx: &mut
     down(&mut visual, end, Modifiers::shift());
     up(&mut visual, end);
     assert_eq!(selected(&view, &mut visual), "here\nand");
+    // After Ctrl+A, from the start of the PDF.
+    press(&mut visual, "ctrl-a");
+    down(&mut visual, end, Modifiers::shift());
+    up(&mut visual, end);
+    assert_eq!(selected(&view, &mut visual), "some words here\nand");
 }
 
 #[gpui_kit::test]

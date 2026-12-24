@@ -443,6 +443,12 @@ impl EntryView {
         self.built.previewer.zoom_with(command, cx)
     }
 
+    /// Whether the previewer has the keyboard and leaves Quick Look its keys.
+    #[must_use]
+    pub fn leaves_keys(&self, window: &Window, cx: &App) -> bool {
+        self.built.previewer.leaves_keys(window, cx)
+    }
+
     /// Builds the previewer again when something else is called for than what is on screen.
     fn rebuild(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let key = self.deciding.key(&self.entry, cx);

@@ -4,7 +4,7 @@
 pub(crate) use glint_views::testing::{
     Board, Host, Scratch, bounds_of, by_id, click, click_label, clipboard_text, element, frames, has, has_id,
     held_clipboard, notices, open_window, passes_on, press, press_at, role_of, second_click_at, set_rtl, settle,
-    settle_notifications, take_down_not_copied, until,
+    settle_notifications, take_down_not_copied, until, written::on_letter,
 };
 
 use gpui_kit::App;

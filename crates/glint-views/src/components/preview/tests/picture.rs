@@ -1,5 +1,7 @@
 //! Pictures: how sharp they are held, zooming and moving them, their tools, and the ones nobody can draw.
 
+mod words;
+
 use super::*;
 use crate::components::preview::MIN_WIDTH;
 use crate::components::preview::picture::{ahead, stet};

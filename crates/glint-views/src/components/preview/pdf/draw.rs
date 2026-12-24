@@ -6,6 +6,7 @@ use super::{PdfView, State, Zoom};
 use crate::actions::FindInPreview;
 use crate::components::preview::cards::password_card;
 use crate::components::preview::find::{FindCommand, FindStatus, Searched};
+use crate::components::preview::on_page::{following, lines_of, marked, selected_tone};
 use crate::components::preview::previewer::{Copyable, Previewer};
 use crate::components::preview::room::Room;
 use crate::components::preview::toolbar::{ZoomCommand, tool_button, zoom_level};
@@ -13,11 +14,8 @@ use crate::components::preview::trouble::{Told, cant_show};
 use crate::kit::prelude::*;
 use crate::theme::Tailwind;
 use crate::{t, theme};
-use glint_model::cut::Cut;
 use glint_model::page_text::{Area, PageText};
-use gpui_kit::{
-    Bounds, CursorStyle, DispatchPhase, Hsla, MouseButton, MouseUpEvent, ObjectFit, ScrollEvent, canvas, fill, img,
-};
+use gpui_kit::{CursorStyle, Hsla, MouseButton, ObjectFit, ScrollEvent, img};
 
 /// A page is always white: the PDF is drawn for paper, so these are not the theme's.
 const PAGE_WHITE: u32 = 0xff_ff_ff;
@@ -130,7 +128,7 @@ impl Render for PdfView {
             (None, false) => overflows.then_some(CursorStyle::OpenHand),
             (held, _) => held,
         };
-        let following = following(held, cx);
+        let following = following(held, Self::pointer_moved, Self::let_go, cx);
         let area = div()
             .id("pdf-pages")
             .role(Role::List)
@@ -204,7 +202,6 @@ impl PdfView {
         // As many of the screen's pixels as the picture has, which is drawn one for one then.
         let scale = window.scale_factor();
         let whole = |length: f32| px((length * scale).round() / scale);
-        let is_heard = window.is_a11y_active() || cfg!(any(test, feature = "test-support"));
         self.pages_in_view()
             .map(|index| {
                 let (width, height) = layout.extent(index);
@@ -238,7 +235,7 @@ impl PdfView {
                     .overflow_hidden()
                     .child(shown)
                     .children(marked(self.marks_on(index, text.as_deref(), t)))
-                    .children(text.filter(|_| is_heard).map(|text| lines_of(&text, width, height)))
+                    .children(text.and_then(|text| lines_of(&text, width, height, window)))
                     // Over the picture, which would be squeezed into what a border around it leaves.
                     .child(div().absolute().inset_0().border_1().border_color(t.border))
                     .into_any_element()
@@ -259,7 +256,7 @@ impl PdfView {
             }
         }
         if let Some(selection) = self.selected() {
-            let tone = t.primary.opacity(0.3);
+            let tone = selected_tone(t);
             match text {
                 Some(text) => {
                     let place = selection.on_page(page, text.as_str().len());
@@ -417,34 +414,6 @@ impl PdfView {
     }
 }
 
-/// Follows the pointer wherever it goes in the window while its button is `held`, which shows as that cursor.
-fn following(held: Option<CursorStyle>, cx: &mut Context<PdfView>) -> impl IntoElement + use<> {
-    let view = cx.weak_entity();
-    canvas(
-        |_, _, _| {},
-        move |_, (), window, _| {
-            if let Some(cursor) = held {
-                window.set_window_cursor_style(cursor);
-            }
-            window.on_mouse_event({
-                let view = view.clone();
-                move |event: &MouseMoveEvent, phase, _, cx| {
-                    if phase == DispatchPhase::Capture {
-                        view.update(cx, |view, cx| view.pointer_moved(event, cx)).ok();
-                    }
-                }
-            });
-            window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
-                if phase == DispatchPhase::Capture && event.button == MouseButton::Left {
-                    view.update(cx, PdfView::let_go).ok();
-                }
-            });
-        },
-    )
-    .absolute()
-    .inset_0()
-}
-
 /// What a page says in its middle, instead of its picture.
 fn in_the_middle() -> Div {
     col()
@@ -474,53 +443,6 @@ fn cant_draw(page: usize, cx: &mut Context<PdfView>) -> impl IntoElement + use<>
                 .label(t!("Try again"))
                 .on_click(cx.listener(move |this, _, _, cx| this.draw_again(page, cx))),
         )
-}
-
-/// `marks` on a page, each in its color.
-fn marked(marks: Vec<(Area, Hsla)>) -> Option<impl IntoElement> {
-    (!marks.is_empty()).then(|| {
-        canvas(
-            |_, _, _| {},
-            move |page, (), window, _| {
-                for (area, tone) in marks {
-                    let [left, top, right, bottom] = area.on_page(page.size.width.into(), page.size.height.into());
-                    let corner = |x: f32, y: f32| page.origin + point(px(x), px(y));
-                    window.paint_quad(fill(
-                        Bounds::from_corners(corner(left, top), corner(right, bottom)),
-                        tone,
-                    ));
-                }
-            },
-        )
-        .absolute()
-        .inset_0()
-    })
-}
-
-/// The lines of `text` where they stand on a page this wide and high, for a screen reader: the page is a picture.
-fn lines_of(text: &PageText, width: f32, height: f32) -> impl IntoElement + use<> {
-    let lines = text.lines().zip(text.areas_of(text.lines())).enumerate();
-    div()
-        .absolute()
-        .inset_0()
-        .children(lines.filter_map(|(n, (line, areas))| {
-            let [left, top, right, bottom] = areas
-                .into_iter()
-                .map(|area| area.on_page(width, height))
-                .reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])?;
-            Some(
-                div()
-                    .id(("pdf-line", n))
-                    .role(Role::Label)
-                    .aria_label(text.as_str().cut(line).to_owned())
-                    .test_support()
-                    .absolute()
-                    .left(px(left))
-                    .top(px(top))
-                    .w(px(right - left))
-                    .h(px(bottom - top)),
-            )
-        }))
 }
 
 /// Which page is in view, as the toolbar says it.

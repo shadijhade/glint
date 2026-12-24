@@ -248,14 +248,19 @@ fn extent(viewport: Size<Pixels>, maximized: bool, rem: f32) -> (f32, f32) {
 
 /// What a key of the box's does.
 impl Look {
-    /// Does `act` while the box itself has the keyboard. In a view or a text box inside it the key is that one's, and
-    /// goes on to it.
+    /// Whether the keys are the box's: it has the keyboard itself, or a view that leaves them to it.
+    fn has_keys(&self, window: &Window, cx: &App) -> bool {
+        self.focus.is_focused(window) || self.view(cx).read(cx).leaves_keys(window, cx)
+    }
+
+    /// Does `act` while the keys are the box's. In a view or a text box inside it the key is that one's, and goes on to
+    /// it.
     fn own<A: Action>(
         act: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
         cx: &Context<Self>,
     ) -> impl Fn(&A, &mut Window, &mut App) + 'static {
         cx.listener(move |this, _: &A, window, cx| {
-            if this.focus.is_focused(window) {
+            if this.has_keys(window, cx) {
                 act(this, window, cx);
             } else {
                 cx.propagate();
@@ -306,7 +311,7 @@ impl Look {
     /// Keys that nothing inside took. Those that a text box has a use for, such as Space and Delete, are the box's own;
     /// Page Down and Page Up scroll the preview from its buttons too.
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let own = self.focus.is_focused(window);
+        let own = self.has_keys(window, cx);
         if event.keystroke.key == "space" {
             let closes = own && !event.keystroke.modifiers.modified();
             // A repeat is no press of its own.
@@ -348,7 +353,7 @@ impl Look {
             return;
         }
         let from = self.closes_from.take();
-        if from.is_some_and(|from| from <= cx.background_executor().now()) && self.focus.is_focused(window) {
+        if from.is_some_and(|from| from <= cx.background_executor().now()) && self.has_keys(window, cx) {
             Self::close(window, cx);
         }
     }

@@ -1,15 +1,19 @@
 //! Drawing a picture: fitted, zoomed and moved about in its space, over what shows through it.
 
 use super::loupe::Loupe;
+use super::moves::Drag;
 use super::{Backdrop, Load, PictureView, Ready, release_retired, retire};
 use crate::components::menus::OpenMenu;
+use crate::components::preview::on_page::following;
 use crate::components::preview::room::Room;
 use crate::components::preview::toolbar::percent_of;
 use crate::components::preview::trouble::{Told, cant_show};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::num::{nearest_f32, saturating_i32, saturating_u8, saturating_u32};
-use gpui_kit::{MouseButton, MouseMoveEvent, ObjectFit, PinchEvent, RenderImage, ScrollEvent, canvas, fill, img, size};
+use gpui_kit::{
+    CursorStyle, MouseButton, MouseMoveEvent, ObjectFit, PinchEvent, RenderImage, ScrollEvent, canvas, fill, img, size,
+};
 use std::cell::RefCell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -34,14 +38,12 @@ impl PictureView {
         if !held.is_enough_for(self.useful(ready.own, ready.viewport)) {
             return None;
         }
-        let mut placed = ready.viewport.placed(ready.viewport.times(self.zoom), self.pan);
-        placed.origin += self.space.get().origin;
         let picture = if self.playback.is_some() && !ready.fitted.sharpest {
             &ready.sharper.as_ref()?.picture
         } else {
             self.shown_frame(ready)
         };
-        Loupe::over(picture.get()?, placed, at)
+        Loupe::over(picture.get()?, self.placed()?, at)
     }
 
     /// What is in the picture's space, made for the room that this very frame has for it: while the pane is resized, the
@@ -57,6 +59,7 @@ impl PictureView {
                     // a redraw asked for during a draw.)
                     window.on_next_frame(move |_, cx| cx.notify(id));
                 }
+                view.over_text = view.is_over_text(window.mouse_position());
                 match &view.load {
                     Load::Ready(ready) => view.stage(ready, window, cx).into_any_element(),
                     _ => view.waiting.clone().into_any_element(),
@@ -74,6 +77,11 @@ impl PictureView {
         let placed = ready.viewport.placed(times, self.pan);
         let can_move = ready.viewport.can_pan(times);
         let own = ready.own.size.map(f32::round);
+        let held = match self.drag {
+            Some(Drag::Text) => Some(CursorStyle::IBeam),
+            Some(Drag::Picture(_)) => can_move.then_some(CursorStyle::ClosedHand),
+            None => None,
+        };
         let layer = |picture: &Picture| {
             let image = picture.get()?.clone();
             Some(
@@ -114,22 +122,22 @@ impl PictureView {
             .overflow_hidden()
             .map(|stage| match () {
                 () if self.colors => stage.cursor_crosshair(),
-                () if can_move && self.drag.is_some() => stage.cursor_grabbing(),
+                () if self.over_text => stage.cursor_text(),
                 () if can_move => stage.cursor_grab(),
                 () => stage,
             })
             .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| this.on_wheel(event, cx)))
             .on_pinch(cx.listener(|this, event: &PinchEvent, _, cx| this.on_pinch(event, cx)))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_pointer_down))
-            // As for a press with the left button, the keyboard stays where it is.
+            // The keyboard stays where it is.
             .on_mouse_down(MouseButton::Right, |_, window, _| window.prevent_default())
-            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| this.on_pointer_move(event, cx)))
-            .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, cx| this.let_go(cx)))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, cx| this.let_go(cx)))
+            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| this.on_pointer_over(event, cx)))
             .on_hover(cx.listener(|this, over: &bool, _, cx| this.on_hover(*over, cx)))
             .children(behind)
             .children(under)
             .children(layer(self.shown_frame(ready)))
+            .children(self.text_layer(placed, window, t))
+            .child(following(held, Self::on_pointer_move, Self::let_go, cx))
             .children(focus_ring(&self.focus, window, cx))
     }
 }
@@ -208,7 +216,7 @@ impl Render for PictureView {
             .size_full()
             .gap(space(2.))
             .p(space(if little { 1.5 } else { 4. }))
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| this.on_key_down(event, cx)))
+            .on_key_down(cx.listener(Self::on_key_down))
             .child(div().relative().flex_1().min_h_0().w_full().child(Self::in_space(cx)))
             .children(tools)
             .children(loupe.map(|loupe| loupe.draw(cx)))

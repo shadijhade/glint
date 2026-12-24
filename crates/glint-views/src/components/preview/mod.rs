@@ -21,6 +21,7 @@ pub mod look;
 pub mod marks;
 pub mod more;
 pub mod on_core;
+mod on_page;
 pub mod pane;
 pub mod pdf;
 pub mod picture;

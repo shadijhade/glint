@@ -9,12 +9,11 @@ use super::worker::{Bitmap, PageError, readable_size};
 use super::*;
 use crate::components::preview::tests::setup as preview_setup;
 use crate::explorer::fake::file;
+use crate::testing::written::on_letter;
 use crate::testing::{self, Scratch, has};
 use glint_core::doctext::WorkerError;
 use glint_core::ocr;
-use glint_model::num::nearest_f64;
-use glint_model::page_text::{Glyph, PageText, Vector};
-use glint_model::text::is_rtl_letter;
+use glint_model::page_text::PageText;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{ScrollDelta, TestAppContext, VisualTestContext};
 use std::fmt::Write as _;
@@ -160,7 +159,7 @@ impl PdfText for FakeText {
         }
         let number = usize::from(page.bgra[0]);
         let words = self.pictures.iter().find(|(page, _)| *page == number);
-        Ok(saying(words.map_or("", |(_, words)| words)))
+        Ok(on_letter(words.map_or("", |(_, words)| words)))
     }
 }
 
@@ -173,7 +172,7 @@ impl PageReader for FakeText {
         lock(&self.read).push(page);
         match self.unread {
             Some(why) => Err(WorkerError::Unread(why.into())),
-            None => Ok(saying(self.pages.get(page).unwrap_or(&""))),
+            None => Ok(on_letter(self.pages.get(page).unwrap_or(&""))),
         }
     }
 }
@@ -184,27 +183,6 @@ fn texts(pages: &[&'static str]) -> FakeText {
         pages: pages.to_vec(),
         ..FakeText::default()
     }
-}
-
-/// `text` on a letter page: each line 20 high and 40 under the one before, its characters 10 wide, from 100 on.
-fn saying(text: &str) -> PageText {
-    let lines = text.lines().enumerate().map(|(n, line)| {
-        let mut words: Vec<&str> = line.split(' ').collect();
-        if line.contains(is_rtl_letter) {
-            words.reverse();
-        }
-        let mut x = 100.;
-        let word = |word: &str| {
-            let (at, width) = (
-                Vector::new(x, 100. + 40. * nearest_f64(n)),
-                10. * nearest_f64(word.chars().count()),
-            );
-            x += width + 10.;
-            Glyph::word(word.to_owned(), at, Vector::new(1., 0.), width, 20.)
-        };
-        words.into_iter().map(word).collect()
-    });
-    PageText::read(lines.collect::<Vec<Vec<_>>>(), Vector::new(816., 1056.))
 }
 
 fn open_named(

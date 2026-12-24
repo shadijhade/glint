@@ -303,14 +303,12 @@ impl Workspace {
     fn copy_text_in(path: &str, window: &mut Window, cx: &mut Context<Self>) {
         let reading = (preview::sources::sources(cx).ocr)(Path::new(path));
         cx.spawn_in(window, async move |_, cx| {
-            let lines = reading.await;
-            let notice = AsyncApp::update(cx, |cx| match lines {
-                Ok(lines) if lines.iter().any(|line| !line.trim().is_empty()) => {
-                    match clipboard::copy_text(cx, lines.join("\r\n")) {
-                        Ok(()) => Notification::success(t!("Copied the text in the picture")),
-                        Err(clipboard::NotCopied) => clipboard::not_copied(t!("Couldn't copy the text in the picture")),
-                    }
-                }
+            let text = reading.await;
+            let notice = AsyncApp::update(cx, |cx| match text {
+                Ok(text) if !text.is_empty() => match clipboard::copy_text(cx, text.as_str().replace('\n', "\r\n")) {
+                    Ok(()) => Notification::success(t!("Copied the text in the picture")),
+                    Err(clipboard::NotCopied) => clipboard::not_copied(t!("Couldn't copy the text in the picture")),
+                },
                 Ok(_) => Notification::info(t!("Windows found no text in the picture")),
                 Err(reason) => Notification::error(reason.to_string()).title(t!("Couldn't read the picture")),
             });

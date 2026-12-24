@@ -35,6 +35,7 @@ use crate::explorer::{self, CompressFormat, Explorer, Measured, NavOptions};
 use crate::kit::prelude::*;
 use crate::platform::preview_host::{Event, Options, PreviewError, Token};
 use crate::testing::pictures::Stet;
+use crate::testing::written::on_letter;
 use crate::testing::{self, Scratch, read_of};
 use glint_core::archive::{Failure, Unreadable};
 use glint_core::doctext::Reading;
@@ -42,6 +43,7 @@ use glint_core::fsx::TextPreview as TextRead;
 use glint_core::shell::Error as ShellError;
 use glint_model::entries::{FileEntry, attr};
 use glint_model::location::{Location, Place};
+use glint_model::page_text::PageText;
 use gpui_kit::test::{ElementSnapshot, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{BackgroundExecutor, Entity, TestAppContext, VisualTestContext};
 use std::cell::{Cell, RefCell};
@@ -288,16 +290,17 @@ impl Fake {
     }
 
     /// Windows' OCR: the lines set, once the gate (when one is set) opens.
-    fn ocr(self: &Rc<Self>) -> Ask<Result<Vec<String>, OcrError>> {
+    fn ocr(self: &Rc<Self>) -> Ask<Result<PageText, OcrError>> {
         let fake = self.clone();
-        Rc::new(move |_| {
-            let lines = fake.lines.borrow().clone();
+        Rc::new(move |path| {
+            fake.note(format!("ocr {}", path.display()));
+            let text = on_letter(&fake.lines.borrow().join("\n"));
             let gate = fake.ocr_gate.borrow_mut().take();
             Box::pin(async move {
                 if let Some(gate) = gate {
                     gate.recv().await.ok();
                 }
-                Ok(lines)
+                Ok(text)
             })
         })
     }

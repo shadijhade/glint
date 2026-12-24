@@ -17,10 +17,12 @@ mod movie;
 mod playback;
 mod reduce;
 pub(crate) mod stet;
+mod text;
 mod tools;
 mod viewport;
 
 use super::Place;
+use super::on_page::Selection;
 use super::room::Room;
 use super::sources::{Sources, sources};
 use super::states::Waiting;
@@ -39,9 +41,11 @@ use glint_core::postscript;
 use glint_model::entries::{FileEntry, is_archived};
 use glint_model::format::plural;
 use glint_model::num::saturating_u64;
+use glint_model::page_text::PageText;
 use gpui_kit::{AsyncWindowContext, EntityId, IsZero as _, RenderImage, ScrollEvent, Size, Task, WeakEntity, canvas};
+use moves::Drag;
 use playback::Playback;
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -358,8 +362,14 @@ pub struct PictureView {
     zoom: Zoom,
     /// How far the picture's middle is from its space's.
     pan: Point<Pixels>,
-    /// Where the pointer was last, while it drags the picture.
-    drag: Option<Point<Pixels>>,
+    drag: Option<Drag>,
+    /// The text in the picture, once Copy text read it. Another cell is for the picture read anew: text read for the one
+    /// before comes too late.
+    text: Rc<OnceCell<PageText>>,
+    /// What is selected of it.
+    selection: Option<Selection<usize>>,
+    /// There is a word under the pointer, as it was drawn last.
+    over_text: bool,
     backdrop: Backdrop,
     /// Whether the colors lens is on, and where the pointer is over the picture then.
     colors: bool,
@@ -398,6 +408,9 @@ impl PictureView {
             zoom: Zoom::default(),
             pan: Point::default(),
             drag: None,
+            text: Rc::default(),
+            selection: None,
+            over_text: false,
             backdrop: Backdrop::default(),
             colors: false,
             pointer: None,
@@ -441,6 +454,8 @@ impl PictureView {
     fn load(&mut self, window: &Window, cx: &mut Context<Self>) {
         self.playback = None;
         self.sharpening = None;
+        self.text = Rc::default();
+        self.selection = None;
         self.zoom = Zoom::Fit;
         self.pan = Point::default();
         let key = KeptKey::of(&self.entry);
@@ -631,6 +646,15 @@ impl PictureView {
         Viewport::new(self.space_for(window), own.on_screen(density), density)
     }
 
+    /// Where it is drawn, in the window.
+    #[must_use]
+    pub fn placed(&self) -> Option<Bounds<Pixels>> {
+        let Load::Ready(ready) = &self.load else { return None };
+        let mut placed = ready.viewport.placed(ready.viewport.times(self.zoom), self.pan);
+        placed.origin += self.space.get().origin;
+        Some(placed)
+    }
+
     /// Takes in how much room there is by now, which is another once the pane or the window was resized.
     fn follow_space(&mut self, window: &Window) {
         let space = self.space.get().size;
@@ -656,29 +680,37 @@ impl PictureView {
     }
 
     /// Copy text: the text in it, read by Windows' OCR, to the clipboard. The text goes there even if the window
-    /// closed meanwhile, as only the notice needs the window.
+    /// closed meanwhile, as only the notice needs the window. From then on the words can be selected, and are there to
+    /// be copied again.
     fn copy_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.copying.is_some() {
             return;
         }
         self.copying = Some(Tool::CopyText);
         cx.notify();
-        let running = (self.sources.ocr)(&self.entry.path);
+        let (ocr, path) = (self.sources.ocr.clone(), self.entry.path.clone());
+        let text = self.text.clone();
         cx.spawn_in(window, async move |this, cx| {
-            let lines = running.await;
-            let notice = AsyncApp::update(cx, |cx| match lines {
-                Ok(lines) if lines.is_empty() => Notification::info(t!("No text found in this picture")),
-                Ok(lines) => match clipboard::copy_text(cx, lines.join("\n")) {
-                    Ok(()) => {
-                        let title = if lines.len() == 1 {
-                            t!("Copied a line of text")
-                        } else {
-                            t!("Copied {lines} of text", lines = plural(lines.len(), "line"))
-                        };
-                        Notification::success(lines.first().cloned().unwrap_or_default()).title(title)
+            let read = match text.get() {
+                Some(read) => Ok(read),
+                None => ocr(&path).await.map(|read| text.get_or_init(|| read)),
+            };
+            let notice = AsyncApp::update(cx, |cx| match read {
+                Ok(read) if read.is_empty() => Notification::info(t!("No text found in this picture")),
+                Ok(read) => {
+                    let read = read.as_str();
+                    match clipboard::copy_text(cx, read.to_owned()) {
+                        Ok(()) => {
+                            let title = match read.lines().count() {
+                                1 => t!("Copied a line of text"),
+                                lines => t!("Copied {lines} of text", lines = plural(lines, "line")),
+                            };
+                            let first = read.lines().next().unwrap_or_default();
+                            Notification::success(first.to_owned()).title(title)
+                        }
+                        Err(clipboard::NotCopied) => clipboard::not_copied(t!("Couldn't copy the text in the picture")),
                     }
-                    Err(clipboard::NotCopied) => clipboard::not_copied(t!("Couldn't copy the text in the picture")),
-                },
+                }
                 Err(error) => Notification::error(error.to_string()).title(t!("Couldn't read the text")),
             });
             // A picture that closed meanwhile has nothing to show, and a window that closed no one to tell.
@@ -810,15 +842,6 @@ impl PictureView {
         let Load::Ready(ready) = &self.load else { return None };
         let pixels = ready.held().pixels;
         Some((pixels.width, pixels.height))
-    }
-
-    /// Where it is drawn, in the window.
-    #[must_use]
-    pub fn placed(&self) -> Option<Bounds<Pixels>> {
-        let Load::Ready(ready) = &self.load else { return None };
-        let mut placed = ready.viewport.placed(ready.viewport.times(self.zoom), self.pan);
-        placed.origin += self.space.get().origin;
-        Some(placed)
     }
 
     /// The space it is drawn in, in the window.

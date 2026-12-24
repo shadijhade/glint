@@ -80,6 +80,12 @@ pub trait Previewer: Render {
         false
     }
 
+    /// Whether it has the keyboard but no use for the keys that Quick Look goes through its list with and closes with:
+    /// they do that then.
+    fn leaves_keys(&self, _window: &Window, _cx: &App) -> bool {
+        false
+    }
+
     /// What there is to copy in it now, if it is something to copy from.
     fn copyable(&self, _window: &Window, _cx: &App) -> Option<Copyable> {
         None
@@ -135,6 +141,7 @@ trait Erased {
     fn page(&self, page: Page, cx: &mut App) -> bool;
     fn seek_by(&self, seconds: f64, cx: &mut App) -> bool;
     fn zoom_with(&self, command: ZoomCommand, cx: &mut App) -> bool;
+    fn leaves_keys(&self, window: &Window, cx: &App) -> bool;
     fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable>;
     fn copy_unread(&self, window: &mut Window, cx: &mut App);
     fn select_all(&self, window: &mut Window, cx: &mut App);
@@ -172,6 +179,10 @@ impl<V: Previewer> Erased for Entity<V> {
 
     fn zoom_with(&self, command: ZoomCommand, cx: &mut App) -> bool {
         self.update(cx, |view, cx| view.zoom_with(command, cx))
+    }
+
+    fn leaves_keys(&self, window: &Window, cx: &App) -> bool {
+        self.read(cx).leaves_keys(window, cx)
     }
 
     fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable> {
@@ -300,6 +311,12 @@ impl AnyPreviewer {
     /// [`Previewer::zoom_with`].
     pub fn zoom_with(&self, command: ZoomCommand, cx: &mut App) -> bool {
         self.0.zoom_with(command, cx)
+    }
+
+    /// [`Previewer::leaves_keys`].
+    #[must_use]
+    pub fn leaves_keys(&self, window: &Window, cx: &App) -> bool {
+        self.0.leaves_keys(window, cx)
     }
 
     /// [`Previewer::copyable`].

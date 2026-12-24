@@ -28,7 +28,7 @@ use glint_model::paths::into_text;
 use glint_model::store::{AppState, FolderViewPatch, SavedSearch, ViewMode};
 
 use crate::explorer::fake::{FakeDisk, file, file_at, folder, path_with_unit};
-use crate::testing::{self, Board, Scratch, bounds_of, role_of};
+use crate::testing::{self, Board, Scratch, bounds_of, on_letter, role_of};
 use async_channel::RecvError;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -1305,12 +1305,11 @@ fn an_unblock_whose_window_closes_before_it_ends_still_has_the_previews_asked_fo
     assert_eq!(glint_core::xray::zone_of(&file).unwrap(), None, "the mark is gone");
 }
 
-/// Makes the preview's OCR read `lines` in every picture.
-fn reads_in_pictures(visual: &mut VisualTestContext, lines: &'static [&'static str]) {
+/// Makes the preview's OCR read `text` in every picture.
+fn reads_in_pictures(visual: &mut VisualTestContext, text: &'static str) {
     visual.update(|_, cx| {
         let mut sources = preview::sources::Sources::core(cx);
-        sources.ocr =
-            std::rc::Rc::new(move |_| Box::pin(async move { Ok(lines.iter().map(ToString::to_string).collect()) }));
+        sources.ocr = std::rc::Rc::new(move |_| Box::pin(async move { Ok(on_letter(text)) }));
         preview::sources::init_with(cx, sources);
     });
 }
@@ -1319,7 +1318,7 @@ fn reads_in_pictures(visual: &mut VisualTestContext, lines: &'static [&'static s
 fn copy_the_text_in_a_picture_puts_its_lines_on_the_clipboard_or_says_why_not(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, workspace) = open_workspace(cx, false);
-    reads_in_pictures(&mut visual, &["Invoice 42", "Total 9.99"]);
+    reads_in_pictures(&mut visual, "Invoice 42\nTotal 9.99");
     let event = MenuEvent::CopyTextIn {
         path: "C:\\Work\\scan.png".to_string(),
     };
@@ -1385,7 +1384,7 @@ fn rotate_right_and_left_reach_the_disk_as_the_turns_they_name(cx: &mut TestAppC
 fn the_text_in_a_picture_reaches_the_clipboard_after_its_window_closes(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, workspace) = open_workspace(cx, false);
-    reads_in_pictures(&mut visual, &["Invoice 42"]);
+    reads_in_pictures(&mut visual, "Invoice 42");
     visual.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string("before".to_string())));
     let event = MenuEvent::CopyTextIn {
         path: "C:\\Work\\scan.png".to_string(),

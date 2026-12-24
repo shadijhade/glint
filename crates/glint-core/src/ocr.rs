@@ -47,15 +47,15 @@ pub const PICTURES: &[&str] = &[
 /// The longest side of a picture that every version of Windows reads. Newer ones take larger pictures.
 pub const LONGEST_SIDE: u32 = 2600;
 
-/// The lines of text in a picture, as Windows reads them (turned as its EXIF says, made smaller first if
+/// The text in a picture, as Windows reads it, and where it is (turned as its EXIF says, made smaller first if
 /// it's bigger than OCR takes).
 ///
 /// # Errors
 ///
 /// When the picture can't be opened or decoded, or Windows' OCR can't read it.
-pub fn lines(path: &Path) -> Result<Vec<String>, Error> {
+pub fn page(path: &Path) -> Result<PageText, Error> {
     let path = HSTRING::from(path);
-    let text = recognize(|longest_side| {
+    recognize(|longest_side| {
         let file = StorageFile::GetFileFromPathAsync(&path)?.join()?;
         let stream = file.OpenAsync(FileAccessMode::Read)?.join()?;
         let decoder = BitmapDecoder::CreateAsync(&stream)?.join()?;
@@ -75,8 +75,16 @@ pub fn lines(path: &Path) -> Result<Vec<String>, Error> {
                 ColorManagementMode::DoNotColorManage,
             )?
             .join()
-    })?;
-    Ok(text.as_str().lines().map(str::to_owned).collect())
+    })
+}
+
+/// The lines of [`page`].
+///
+/// # Errors
+///
+/// Any error from [`page`].
+pub fn lines(path: &Path) -> Result<Vec<String>, Error> {
+    Ok(page(path)?.as_str().lines().map(str::to_owned).collect())
 }
 
 /// The text in a picture of `width` by `height` pixels, and where it is. `bgra` has the four bytes of each pixel, row
@@ -148,13 +156,13 @@ fn text_of(read: &OcrResult, size: Vector) -> windows::core::Result<PageText> {
     Ok(PageText::read(lines, size))
 }
 
-/// A picture's text, a line each, for Copy text.
+/// [`page`], for Copy text.
 ///
 /// # Errors
 ///
-/// Any error from [`lines`], or from the task that runs it.
-pub async fn ocr_text(path: PathBuf) -> Result<Vec<String>, Error> {
-    spawn_blocking(move || lines(&path)).await?
+/// Any error from [`page`], or from the task that runs it.
+pub async fn ocr_text(path: PathBuf) -> Result<PageText, Error> {
+    spawn_blocking(move || page(&path)).await?
 }
 
 #[cfg(test)]
