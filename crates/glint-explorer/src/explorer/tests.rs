@@ -1230,6 +1230,33 @@ fn one_item_dropped_or_a_step_of_the_marquee_is_no_lost_selection(cx: &mut TestA
         h.run(cx, |e, cx| e.set_selection(paths, None, None, cx));
     }
     assert_eq!(offered(&h, cx), None);
+    let rows = h.read(cx, |e| e.active_tab().map(|t| t.rows.clone()).unwrap_or_default());
+    for last in [3, 0] {
+        h.run(cx, |e, cx| e.select_rows(&rows, 0, last, cx));
+    }
+    assert_eq!(offered(&h, cx), None);
+}
+
+#[gpui_kit::test]
+fn a_marquee_over_rows_selects_exactly_them_as_it_grows_and_shrinks(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = picked(cx);
+    let rows = h.read(cx, |e| e.active_tab().map(|t| t.rows.clone()).unwrap_or_default());
+    let all = ["sub", "file2.txt", "file10.txt", "notes.md"];
+    // Down from the second row, back, up past where it began, and to a row that wasn't covered.
+    for (first, last) in [(1, 1), (1, 2), (1, 3), (1, 2), (0, 2), (0, 1), (3, 3)] {
+        h.run(cx, |e, cx| e.select_rows(&rows, first, last, cx));
+        assert_eq!(h.selected(cx), all[first..=last]);
+        h.read(cx, |e| {
+            let selection = &e.active_tab().expect("a tab").selection;
+            assert_eq!(selection.anchor(), Some(in_a(all[first]).as_path()));
+            assert_eq!(selection.focus(), Some(in_a(all[last]).as_path()));
+        });
+        // The same rows once more raise nothing.
+        let events = h.events().len();
+        h.run(cx, |e, cx| e.select_rows(&rows, first, last, cx));
+        assert_eq!(h.events().len(), events);
+    }
 }
 
 #[gpui_kit::test]

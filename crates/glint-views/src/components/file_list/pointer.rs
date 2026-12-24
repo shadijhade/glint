@@ -418,22 +418,25 @@ impl FileList {
             return;
         }
         marquee.last = covered.into();
-        // Grouped, the list's lines are headers and rows: what is covered is the rows among them.
-        let hits: Vec<usize> = covered
-            .into_iter()
-            .flat_map(|(first, last)| first..=last)
-            .filter_map(|line| layout_rows::row_of_line(&rows, line))
-            .collect();
-        let (first, last) = (hits.first().copied(), hits.last().copied());
-        let path_at = |i: Option<usize>| i.and_then(|i| rows.get(i)).map(|entry| entry.path.as_path());
-        let paths = marquee
-            .base
-            .iter()
-            .map(PathBuf::as_path)
-            .chain(hits.iter().filter_map(|&i| path_at(Some(i))));
-        let (anchor, focus) = (path_at(first), path_at(last));
-        self.explorer
-            .update(cx, |explorer, cx| explorer.set_selection(paths, anchor, focus, cx));
+        // Grouped, the list's lines are headers and rows: what is covered is the run of rows among them.
+        let run = covered.and_then(|(first, last)| {
+            let row = |line| layout_rows::row_of_line(&rows, line);
+            Some(((first..=last).find_map(row)?, (first..=last).rev().find_map(row)?))
+        });
+        let base = &marquee.base;
+        self.explorer.update(cx, |explorer, cx| {
+            if let Some((first, last)) = run.filter(|_| base.is_empty()) {
+                explorer.select_rows(&rows, first, last, cx);
+                return;
+            }
+            let path_at = |i| rows.get(i).map(|entry: &FileEntry| entry.path.as_path());
+            let hits = run
+                .into_iter()
+                .flat_map(|(first, last)| first..=last)
+                .filter_map(path_at);
+            let (anchor, focus) = run.map_or((None, None), |(first, last)| (path_at(first), path_at(last)));
+            explorer.set_selection(base.iter().map(PathBuf::as_path).chain(hits), anchor, focus, cx);
+        });
     }
 
     /// The rectangle, as a box in the list's own pixels (its top is the list's scroll-less top), or None.

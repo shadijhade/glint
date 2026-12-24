@@ -2286,6 +2286,34 @@ fn a_drag_on_empty_space_selects_the_rows_it_crosses_and_ctrl_or_shift_adds(cx: 
 }
 
 #[gpui_kit::test]
+fn a_marquee_over_a_grouped_list_selects_the_rows_between_its_headers(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    ui.visual
+        .update(|_, cx| state::update(cx, |s| s.group_by = GroupBy::Kind));
+    ui.frame();
+    let rows = ui.explorer.read_with(&ui.visual, |e, _| {
+        let tab = e.active_tab().expect("a tab");
+        tab.rows.iter().map(|row| row.name.clone()).collect::<Vec<_>>()
+    });
+    let last = ui.row_at(3);
+    let below = point(last.center().x, last.bottom() + px(40.));
+    ui.down(below);
+    // Up into the header of the two text files, on to the picture above it, and back to the last file.
+    let header = point(last.center().x, ui.row_at(2).top() - px(4.));
+    ui.drag_to(header);
+    assert_eq!(ui.selected(), ["alpha.txt", "beta.md"]);
+    for first in [1, 3] {
+        let to = ui.row_at(first).center();
+        ui.drag_to(to);
+        assert_eq!(ui.selected(), rows[first..]);
+        assert_eq!(ui.anchor().as_ref(), Some(&rows[first]));
+        assert_eq!(ui.focused().as_ref(), Some(&rows[3]));
+    }
+    ui.up(below);
+}
+
+#[gpui_kit::test]
 fn a_marquee_held_beyond_the_bottom_scrolls_the_list_and_covers_what_comes_into_view(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut ui = open(cx, &big_disk(300), "C:\\big");

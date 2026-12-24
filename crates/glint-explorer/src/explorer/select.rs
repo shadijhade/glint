@@ -189,9 +189,7 @@ impl Explorer {
             paths
         } else {
             // A held Shift+Down moves an end of the run the press before made: only the rows at that end change.
-            was.paths
-                .moved(rows, first, last)
-                .unwrap_or_else(|| PathSet::of_rows(rows, first, last))
+            was.paths.run_to(rows, first, last)
         };
         let selection = Selection {
             paths: Arc::new(paths),
@@ -199,6 +197,29 @@ impl Explorer {
             focus: Some(target.path.clone()),
         };
         self.apply_selection(id, selection, cx);
+    }
+
+    /// Selects the rows from `first` to `last` and nothing else, with the anchor on the first and the focus on the last:
+    /// what [`Explorer::set_selection`] does with their paths, for the marquee over a list, which covers one run of rows.
+    /// Only the rows that come or go are added or taken away, however many it covers.
+    pub fn select_rows(&mut self, rows: &Rows, first: usize, last: usize, cx: &mut Context<Self>) {
+        let id = self.active_tab_id();
+        let (Some(tab), Some(anchor), Some(focus)) = (self.tabs.get(&id), rows.get(first), rows.get(last)) else {
+            return;
+        };
+        let was = &tab.selection;
+        if was.paths.run_in(rows) == Some((first, last))
+            && was.anchor() == Some(&anchor.path)
+            && was.focus() == Some(&focus.path)
+        {
+            return;
+        }
+        let selection = Selection {
+            paths: Arc::new(was.paths.run_to(rows, first, last)),
+            anchor: Some(anchor.path.clone()),
+            focus: Some(focus.path.clone()),
+        };
+        self.put_selection(id, selection, cx);
     }
 
     /// Ctrl+A: every row. The focus and anchor stay where they were.

@@ -107,6 +107,12 @@ impl PathSet {
         set
     }
 
+    /// The run `first..=last` of `rows`: [`PathSet::moved`] from this one where that is less work, else made anew.
+    pub(super) fn run_to(&self, rows: &Rows, first: usize, last: usize) -> PathSet {
+        self.moved(rows, first, last)
+            .unwrap_or_else(|| PathSet::of_rows(rows, first, last))
+    }
+
     /// The run `first..=last` of `rows`, made from this run of the same rows by what changed at its ends: a Shift press
     /// held down moves one end by a row or a page, and only those rows are added or taken away. The rest are shared
     /// with this set, not made again. None when this is no run of those rows, or when more changes than stays.
