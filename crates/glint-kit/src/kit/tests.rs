@@ -1267,3 +1267,52 @@ mod rows_of_text {
         }
     }
 }
+
+/// Hover styles that come and go, as those of options of which the chosen one has none.
+mod hover_styles {
+    use crate::kit::prelude::*;
+    use crate::testing;
+    use gpui_kit::TestAppContext;
+
+    /// Two options side by side. The one that isn't chosen is red under the pointer, and so is the line under its word.
+    struct Options {
+        chosen: usize,
+    }
+
+    impl Render for Options {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let option = |place: usize| {
+                let option = div().id(place).size(px(40.)).underline().child("one").test_support();
+                if place == self.chosen {
+                    option
+                } else {
+                    option.hover(|style| style.text_color(red()))
+                }
+            };
+            div().flex().child(option(0)).child(option(1))
+        }
+    }
+
+    /// The option chosen under the pointer has no hover style any more, and noted nothing when the pointer went on to
+    /// another. Once that one was chosen, it was drawn as hovered until the pointer moved again.
+    #[gpui_kit::test]
+    fn an_option_that_the_pointer_has_left_is_not_drawn_as_hovered(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let (mut visual, view) = testing::open_window(cx, |_, cx| cx.new(|_| Options { chosen: 1 }));
+        let mut hovered = Vec::new();
+        for (over, chosen) in [(0, 1), (0, 0), (1, 0), (1, 1), (0, 1)] {
+            let at = testing::by_id(&mut visual, over).bounds().center();
+            visual.simulate_mouse_move(at, None, Modifiers::default());
+            testing::frames(&mut visual);
+            view.update(&mut visual, |view, cx| {
+                view.chosen = chosen;
+                cx.notify();
+            });
+            testing::frames(&mut visual);
+            let lines = visual.update(|window, _| window.painted_underlines());
+            hovered.push(lines.iter().filter(|line| line.color == red()).count());
+        }
+        assert_eq!(hovered, [1, 0, 1, 0, 1]);
+    }
+}

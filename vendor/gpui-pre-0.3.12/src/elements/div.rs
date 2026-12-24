@@ -2486,7 +2486,12 @@ impl Interactivity {
                                 .filter(|_| window.a11y.is_active())
                                 .map(|global_id| global_id.accesskit_node_id())
                                 .filter(|node_id| window.a11y.nodes.has_node(*node_id));
+                            // And one that had a hover style, to note that the pointer has left it.
+                            let had_hover_style = element_state
+                                .as_ref()
+                                .is_some_and(|state| state.hover_state.is_some());
                             let hitbox = if node_id.is_some()
+                                || had_hover_style
                                 || self.should_insert_hitbox(&style, window, cx)
                             {
                                 Some(window.insert_hitbox(bounds, self.hitbox_behavior))
@@ -2968,17 +2973,19 @@ impl Interactivity {
             })
         }
 
+        // Glint: an element that has no hover style for now goes on to note whether the pointer is over it. It noted
+        // nothing, so one that the pointer had left meanwhile was drawn as hovered when its hover style came back.
+        let hover_state = element_state
+            .as_ref()
+            .and_then(|state| state.hover_state.as_ref())
+            .cloned();
         if self.hover_style.is_some()
+            || hover_state.is_some()
             || self.base_style.mouse_cursor.is_some()
             || cx.active_drag.is_some() && !self.drag_over_styles.is_empty()
         {
             let hitbox = hitbox.clone();
-            let hover_state = self.hover_style.as_ref().and_then(|_| {
-                element_state
-                    .as_ref()
-                    .and_then(|state| state.hover_state.as_ref())
-                    .cloned()
-            });
+            let has_hover_style = self.hover_style.is_some();
             let current_view = window.current_view();
 
             window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
@@ -2989,7 +2996,9 @@ impl Interactivity {
                 if phase == DispatchPhase::Capture && hovered != was_hovered {
                     if let Some(hover_state) = &hover_state {
                         hover_state.borrow_mut().element = hovered;
-                        cx.notify(current_view);
+                        if has_hover_style {
+                            cx.notify(current_view);
+                        }
                     }
                 }
             });
