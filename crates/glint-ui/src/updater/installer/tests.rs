@@ -2,6 +2,7 @@
 use super::*;
 use crate::updater::scoop;
 use crate::updater::tests::Scratch;
+use glint_win::sync::NamedMutex;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -52,6 +53,24 @@ fn a_process_is_matched_by_the_program_it_runs() {
     assert!(!runs(u32::MAX - 1, &exe), "no such process");
     // Nothing else runs this test program.
     assert!(!other_glints());
+}
+
+/// An agent can keep one for as long as it is open itself, and no update would ever install.
+#[test]
+fn a_glint_that_serves_an_agent_is_not_waited_for() {
+    let exe = std::env::current_exe().expect("this test's program");
+    let all = process::running().expect("a list");
+    let this = all.iter().find(|one| one.id == std::process::id());
+    let this = this.expect("it runs");
+    for me in [this.id, this.parent_id] {
+        assert!(!is_other(this, me, &exe), "itself, or one that it started");
+    }
+    let me = u32::MAX - 1;
+    assert!(is_other(this, me, &exe));
+    let mark = NamedMutex::create(&format!(r"Local\Glint agent {}", this.id)).expect("Windows has room for it");
+    assert!(!is_other(this, me, &exe));
+    drop(mark);
+    assert!(is_other(this, me, &exe));
 }
 
 #[test]

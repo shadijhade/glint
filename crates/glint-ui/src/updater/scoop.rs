@@ -2,8 +2,9 @@
 //! `scoop status`, `scoop list` and UniGetUI read, stays right. Glint never replaces files in Scoop's folder itself.
 //!
 //! Scoop refuses to update an app while it runs from its folder. A PowerShell helper ([`SCRIPT`]) therefore waits for
-//! Glint to quit, runs `scoop update` first when the bucket on this PC doesn't list the version yet, then runs
-//! `scoop update glint`, writes the outcome to a result file and starts Glint again when the job names a program.
+//! Glint to quit, ends what agents still run of it, runs `scoop update` first when the bucket on this PC doesn't list the
+//! version yet, then runs `scoop update glint`, writes the outcome to a result file and starts Glint again when the job
+//! names a program.
 //! The next start reads the outcome ([`take_outcome`]). A Scoop copy beside the setup program's copy is updated the
 //! same way after the setup program's copy updated itself ([`SIBLING_JOB`]), because Scoop would otherwise keep
 //! listing the old version as one to update.
@@ -301,6 +302,8 @@ mod tests {
     use super::*;
     use crate::updater::tests::Scratch;
     use std::os::windows::ffi::OsStringExt;
+    use std::process::{Child, Command, Stdio};
+    use std::time::{Duration, Instant};
 
     /// A Scoop root with Scoop itself and Glint at `version` from bucket `test`, whose manifest on this PC says
     /// `bucket_version`.
@@ -454,7 +457,7 @@ exit 0
         std::fs::write(dir.join(SCRIPT_NAME), SCRIPT).unwrap();
         let job_path = dir.join(job_name);
         std::fs::write(&job_path, serde_json::to_string(job).unwrap()).unwrap();
-        let status = std::process::Command::new(powershell())
+        let status = Command::new(powershell())
             .args(arguments(&dir.join(SCRIPT_NAME), &job_path))
             .current_dir(dir)
             .status()
@@ -502,6 +505,43 @@ exit 0
         assert_eq!(calls(&root).lines().collect::<Vec<_>>(), ["update glint"]);
     }
 
+    /// Starts `program` as an agent does its server, which goes on until the agent says nothing more. It is a Command
+    /// Prompt in the place of Glint.
+    fn serves(program: &Path) -> Child {
+        let system = std::env::var_os("SystemRoot")
+            .map(PathBuf::from)
+            .expect("Windows is somewhere");
+        std::fs::create_dir_all(program.parent().expect("a folder")).unwrap();
+        std::fs::copy(system.join(r"System32\cmd.exe"), program).unwrap();
+        Command::new(program)
+            .args(["agent", "studio"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("it starts")
+    }
+
+    #[test]
+    fn the_helper_ends_what_agents_run_of_the_copy_and_of_no_other() {
+        let root = root("agents", "1.0.0", "2.0.0");
+        fake_scoop(&root, "2.0.0");
+        let copy = installed_in(&root, "glint", OsStr::new("Glint.exe")).unwrap();
+        let mut ours = serves(&copy.current_exe());
+        let mut other = serves(&root.join(r"apps\glint-beside\current\Glint.exe"));
+        let began = Instant::now();
+        let outcome = run_helper(&root, &Job::new(&copy, "2.0.0", root.join(RESULT)), JOB);
+        let took = began.elapsed();
+        let still = [&mut ours, &mut other].map(|one| one.try_wait().unwrap().is_none());
+        for mut one in [ours, other] {
+            one.kill().unwrap();
+            one.wait().unwrap();
+        }
+        assert_eq!(still, [false, true]);
+        assert!(outcome.ok, "{outcome:?}");
+        assert!(took < Duration::from_mins(1), "Scoop waited for it: {took:?}");
+    }
+
     #[test]
     fn the_helper_does_nothing_for_a_copy_already_there() {
         let root = root("there", "2.0.0", "2.0.0");
@@ -518,7 +558,7 @@ exit 0
         let root = root("stale", "1.0.0", "1.0.0");
         std::fs::write(root.join(JOB), "{}").unwrap();
         assert_eq!(take_outcome(&root), None, "a fresh job may still be running");
-        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+        let old = std::time::SystemTime::now() - Duration::from_secs(3600);
         let file = std::fs::File::options().write(true).open(root.join(JOB)).unwrap();
         file.set_modified(old).unwrap();
         drop(file);

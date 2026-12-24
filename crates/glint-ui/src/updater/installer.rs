@@ -1,4 +1,5 @@
-use glint_win::process;
+use glint_core::plugins::serves_an_agent;
+use glint_win::process::{self, RunningProcess};
 use glint_win::shell::open::{self, ProgramError};
 use glint_win::system_information;
 use std::ffi::{OsStr, OsString};
@@ -171,8 +172,9 @@ impl Launcher for Windows {
 }
 
 /// Whether a process other than this one and the helpers it started (the sizing and document workers) runs this
-/// same Glint.exe. Another install's Glint.exe (a Scoop copy) doesn't count: the setup program leaves it alone. False
-/// when Windows can't list the processes or give this program's path.
+/// same Glint.exe. One that only serves an agent doesn't count, as the setup program ends it, and neither does another
+/// install's Glint.exe (a Scoop copy), which that leaves alone. False when Windows can't list the processes or give this
+/// program's path.
 fn other_glints() -> bool {
     let exe = match std::env::current_exe() {
         Ok(exe) => exe,
@@ -192,9 +194,19 @@ fn other_glints() -> bool {
         }
     };
     let me = std::process::id();
-    processes.iter().any(|process| {
-        same_name(&process.exe_file, name) && process.id != me && process.parent_id != me && runs(process.id, &exe)
-    })
+    processes
+        .iter()
+        .any(|process| same_name(&process.exe_file, name) && is_other(process, me, &exe))
+}
+
+/// Whether the `process` is a Glint that runs the program at `exe`, beside the one with the id `me` and its helpers.
+/// One that only serves an agent is none: an agent can keep it for days, and it has no window and nothing to lose.
+fn is_other(process: &RunningProcess, me: u32, exe: &Path) -> bool {
+    process.id != me
+        && process.parent_id != me
+        // Asked first: one that ends meanwhile has no mark any more, and would count then.
+        && !serves_an_agent(process.id)
+        && runs(process.id, exe)
 }
 
 /// Whether two program names are equal ignoring case, compared with `str::to_lowercase` when both are valid Unicode. A
