@@ -41,7 +41,7 @@ pub(crate) use rename::{
     step_in as step_rename_in, without_line_breaks,
 };
 pub(crate) use rename_ideas::{NameIdeas, NextIdea, PreviousIdea, Taken};
-pub(crate) use states::{no_differences_words, not_compared_note, nothing_found_hint};
+pub(crate) use states::{hidden_everywhere, no_differences_words, not_compared_note, nothing_found_hint};
 
 use crate::actions;
 use crate::components::autoscroll::{self, Autoscroll};
@@ -250,6 +250,7 @@ pub(crate) struct TabView {
     pub scope: String,
     /// Dual-pane view, and the keyboard is in the other pane.
     pub inactive: bool,
+    /// Hidden items are shown, and a search looked at them too: one that ran before they were shown didn't.
     pub show_hidden: bool,
     /// The folder has a view of its own (columns, sort, grouping) that "like other folders again" gives up.
     pub own_view: bool,
@@ -904,7 +905,7 @@ impl FileList {
             source,
             scope,
             inactive: explorer.is_split() && explorer.active_pane() != self.pane,
-            show_hidden: settings.show_hidden,
+            show_hidden: settings.show_hidden && !tab.find.as_ref().is_some_and(|run| run.caveats.no_hidden),
             own_view,
             sizes: sizes.map(|run| Sizes {
                 by_name: run.sizes.clone(),

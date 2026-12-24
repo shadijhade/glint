@@ -7476,11 +7476,6 @@ msgstr "没有名为“{query}”的内容"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
-msgid "Include hidden files"
-msgstr "包含隐藏文件"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
 msgid "Search skipped folders too"
 msgstr "也搜索跳过的文件夹"
 
@@ -8198,6 +8193,11 @@ msgstr "未搜索隐藏文件。"
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Filters work too: ext:pdf, size:>10mb, dm:7d."
 msgstr "筛选器也可用：ext:pdf、size:>10mb、dm:7d。"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "In every folder, until you turn it off again ({0})"
+msgstr "在所有文件夹中生效，直到你再次关闭（{0}）"
 
 #. one of the things a search left out, in a list such as "Skipped: node_modules, .git and what .gitignore files list."
 #: crates/glint-views/src/components/file_list/states.rs
@@ -12233,9 +12233,9 @@ msgstr "{name}，{total} 中的 {active}"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"Glob patterns every text search skips. Files ignored by .gitignore, hidden "
-"files and binary files are skipped too."
-msgstr "每次文本搜索都跳过的 Glob 模式。被 .gitignore 忽略的文件、隐藏文件和二进制文件也会被跳过。"
+"Glob patterns every text search skips. Files ignored by .gitignore and "
+"binary files are skipped too, and hidden files while they aren't shown."
+msgstr "每次文本搜索都跳过的 Glob 模式。被 .gitignore 忽略的文件和二进制文件也会被跳过；隐藏文件在未显示时同样会被跳过。"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Text search skips"
@@ -20829,6 +20829,14 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid "Include hidden files"
+#~ msgstr "包含隐藏文件"
+
+#~ msgid ""
+#~ "Glob patterns every text search skips. Files ignored by .gitignore, "
+#~ "hidden files and binary files are skipped too."
+#~ msgstr "每次文本搜索都跳过的 Glob 模式。被 .gitignore 忽略的文件、隐藏文件和二进制文件也会被跳过。"
 
 #~ msgid "A list in the sidebar, or a row over the files"
 #~ msgstr "侧边栏中的列表，或文件上方的一行"

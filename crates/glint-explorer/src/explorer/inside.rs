@@ -65,6 +65,8 @@ pub struct InsideRequest {
     pub path: String,
     pub options: SearchOptions,
     pub exclusions: Vec<String>,
+    /// Hidden files and folders too (Settings → Show hidden items), less the exclusions.
+    pub hidden: bool,
     /// Skipping nothing: hidden files, what .gitignore files list and the exclusions too.
     pub everything: bool,
     /// Stop after this many matching lines (None: all).
@@ -300,6 +302,7 @@ impl Explorer {
             } else {
                 prefs.inside_exclusions.clone()
             },
+            hidden: prefs.list.show_hidden,
             everything: wider.skip_nothing,
             max_results: if wider.unlimited {
                 None

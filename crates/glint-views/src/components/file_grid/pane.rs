@@ -71,7 +71,9 @@ impl FileGrid {
                         among: empty::Narrowed::Results(run.scope),
                     })
                 } else {
-                    empty::Empty::of_search(&run, none, state::settings(cx).show_hidden)
+                    // A search that ran before hidden items were shown didn't look at them.
+                    let hidden = state::settings(cx).show_hidden && !find.caveats.no_hidden;
+                    empty::Empty::of_search(&run, none, hidden)
                 }
             }
             None => (tab.rows.is_empty() && tab.listing.is_some()).then(|| {

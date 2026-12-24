@@ -259,6 +259,8 @@ pub struct Caveats {
     pub limited: bool,
     /// Nothing matched as typed: these are close matches.
     pub fuzzy: bool,
+    /// Hidden items weren't searched, as they weren't shown when it began.
+    pub no_hidden: bool,
 }
 
 /// A name search's run, in a tab: while it exists the tab shows its `entries` instead of the folder's listing, and

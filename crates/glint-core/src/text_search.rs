@@ -127,15 +127,15 @@ pub fn text_folder(path: &str) -> Result<String, SearchError> {
 }
 
 /// The folders that a text search of `folder` (from [`text_folder`]) reads: itself, or what a server on its own shares, less
-/// the hidden shares and the `exclusions` unless `everything` is searched.
+/// the hidden shares unless `hidden` items are searched too, and the `exclusions`, unless `everything` is searched.
 ///
 /// # Errors
 ///
 /// When Windows doesn't sign in to the server or can't list what it shares.
-fn text_roots(folder: &str, exclusions: &[String], everything: bool) -> Result<Vec<String>, SearchError> {
+fn text_roots(folder: &str, exclusions: &[String], hidden: bool, everything: bool) -> Result<Vec<String>, SearchError> {
     let exclusions = if everything { &[] } else { exclusions };
     let mut roots = Vec::new();
-    if let Some(shared) = fsx::shares_at(folder, everything, exclusions) {
+    if let Some(shared) = fsx::shares_at(folder, hidden || everything, exclusions) {
         roots.extend(shared?.iter().filter_map(|share| share.path.as_ref()).map(into_text));
     }
     // With no folder, ripgrep would read the one the app runs in. In a server that shares nothing it finds nothing.
@@ -165,6 +165,8 @@ pub struct TextSearch {
     pub matching: MatchOptions,
     /// Globs of files and folders to leave out. Ignored when `everything` is set.
     pub exclusions: Vec<String>,
+    /// Hidden files and folders too, less the exclusions.
+    pub hidden: bool,
     /// Searching again, skipping nothing: hidden files, what .gitignore files list and the exclusions too.
     pub everything: bool,
 }
@@ -206,6 +208,9 @@ pub fn rg_args(search: &TextSearch, folders: &[String]) -> Vec<String> {
     if search.everything {
         args.extend(["--hidden".into(), "--no-ignore".into()]);
     } else {
+        if search.hidden {
+            args.push("--hidden".into());
+        }
         for exclusion in &search.exclusions {
             args.extend(["--glob".into(), format!("!{exclusion}")]);
         }
@@ -234,7 +239,7 @@ pub async fn run_ripgrep_batched(
     let search = state.search.clone();
     spawn_blocking(move || {
         let folder = text_folder(&request.path)?;
-        let roots = text_roots(&folder, &request.exclusions, request.everything)?;
+        let roots = text_roots(&folder, &request.exclusions, request.hidden, request.everything)?;
         let mut command = proc::tool("rg")?;
         command
             .args(rg_args(&request, &roots))
@@ -393,7 +398,7 @@ pub fn doc_search(
     ticket: u64,
 ) -> Result<String, SearchError> {
     let folder = text_folder(&request.path)?;
-    let roots = text_roots(&folder, &request.exclusions, request.everything)?;
+    let roots = text_roots(&folder, &request.exclusions, request.hidden, request.everything)?;
     let pattern = doctext::pattern(&request)?;
     if !text_current(ticket) {
         return Err(SearchError::Cancelled);
@@ -555,6 +560,7 @@ mod tests {
             path: FOLDER.into(),
             matching: MatchOptions::default(),
             exclusions: Vec::new(),
+            hidden: false,
             everything: false,
         }
     }
@@ -633,6 +639,18 @@ mod tests {
                 FOLDER
             )
         );
+        // Hidden files are read where hidden items are shown, and what is excluded still stays out.
+        let mut hidden = asked("needle");
+        hidden.exclusions = vec![".git".into()];
+        hidden.hidden = true;
+        assert_eq!(
+            args(&hidden),
+            expected(
+                &["--smart-case", "--fixed-strings", "--hidden", "--glob", "!.git"],
+                "needle",
+                FOLDER
+            )
+        );
         let mut all = asked("needle");
         all.exclusions = vec!["*.log".into()];
         all.everything = true;
@@ -648,7 +666,7 @@ mod tests {
 
     #[test]
     fn a_server_on_its_own_is_searched_through_what_it_shares() {
-        assert_eq!(text_roots(FOLDER, &[], false).unwrap(), [FOLDER]);
+        assert_eq!(text_roots(FOLDER, &[], false, false).unwrap(), [FOLDER]);
         let several = [r"\\nas\films", r"\\nas\music"].map(String::from);
         assert!(rg_args(&asked("needle"), &several).ends_with(&[
             "needle".into(),
@@ -658,17 +676,20 @@ mod tests {
         // One that isn't there says so when it's asked what it shares.
         let missing = r"\\no such server.invalid";
         assert_eq!(text_folder(missing).unwrap(), missing);
-        assert!(matches!(text_roots(missing, &[], false), Err(SearchError::Fsx(_))));
+        assert!(matches!(
+            text_roots(missing, &[], false, false),
+            Err(SearchError::Fsx(_))
+        ));
         // This PC's own shares (where its Server service runs): the administrative ones, which are hidden.
         let local = r"\\localhost";
-        let Ok(roots) = text_roots(local, &["C$".into()], true) else {
+        let Ok(roots) = text_roots(local, &["C$".into()], false, true) else {
             return;
         };
         assert!(
             roots.iter().any(|root| root == r"\\localhost\C$"),
             "nothing is left out: {roots:?}"
         );
-        let roots = text_roots(local, &[], false).unwrap();
+        let roots = text_roots(local, &[], false, false).unwrap();
         assert!(
             !roots.iter().any(|root| root.ends_with('$')) && !roots.is_empty(),
             "{roots:?}"

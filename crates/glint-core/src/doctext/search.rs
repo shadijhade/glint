@@ -24,6 +24,8 @@ pub struct DocSearch {
     pub matching: MatchOptions,
     /// Globs of files and folders to leave out. Ignored when `everything` is set.
     pub exclusions: Vec<String>,
+    /// Hidden files and folders too, less the exclusions.
+    pub hidden: bool,
     /// Searching again without skipping anything, so hidden files, what .gitignore files list and the exclusions count
     /// too.
     pub everything: bool,

@@ -151,6 +151,7 @@ fn matches_as_ripgrep_would() {
             regex,
         },
         exclusions: vec![],
+        hidden: false,
         everything: false,
         ocr: false,
     };
@@ -217,6 +218,7 @@ fn long_lines_are_cut_and_exclusions_match_names() {
         path: String::new(),
         matching: MatchOptions::default(),
         exclusions: vec![],
+        hidden: false,
         everything: false,
         ocr: false,
     };
@@ -263,18 +265,19 @@ fn walks_to_documents_only() {
     ] {
         std::fs::write(dir.join(file), b"x").unwrap();
     }
-    let request = |everything| DocSearch {
+    let request = |hidden, everything| DocSearch {
         query: String::new(),
         path: String::new(),
         matching: MatchOptions::default(),
         exclusions: vec!["node_modules".into(), "*.pdf".into(), "skip.xlsx".into()],
+        hidden,
         everything,
         ocr: false,
     };
-    let found = |everything| {
+    let found = |hidden, everything| {
         let run = begin();
         let (tx, rx) = mpsc::sync_channel(64);
-        walk(&[into_text(&dir)], &request(everything), run, &tx);
+        walk(&[into_text(&dir)], &request(hidden, everything), run, &tx);
         drop(tx);
         let mut names: Vec<String> = rx
             .iter()
@@ -284,12 +287,17 @@ fn walks_to_documents_only() {
         names
     };
     assert_eq!(
-        found(false),
+        found(false, false),
         ["a.pdf", "sub/b.DOCX"],
         "*.pdf doesn't hide documents; the folder, the exact name and Office's owner file do"
     );
     assert_eq!(
-        found(true),
+        found(true, false),
+        [".hidden/d.pdf", "a.pdf", "sub/b.DOCX"],
+        "hidden items are shown, and the exclusions still hold"
+    );
+    assert_eq!(
+        found(false, true),
         [
             ".hidden/d.pdf",
             "a.pdf",

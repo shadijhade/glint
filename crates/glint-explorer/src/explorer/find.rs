@@ -447,7 +447,11 @@ impl Explorer {
                 kept,
                 running: true,
                 elapsed: Duration::ZERO,
-                caveats: Caveats { limited: false, fuzzy },
+                caveats: Caveats {
+                    limited: false,
+                    fuzzy,
+                    no_hidden: !options.hidden,
+                },
                 error: None,
                 skipped,
                 inside,

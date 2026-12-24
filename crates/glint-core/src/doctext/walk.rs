@@ -138,7 +138,7 @@ pub(super) fn walk(roots: &[String], search: &DocSearch, run: u64, paths: &mpsc:
                             use std::os::windows::fs::MetadataExt;
                             entry.metadata().map_or(0, |m| m.file_attributes())
                         };
-                        if (name.starts_with('.') || attributes & 0x2 != 0) && !search.everything {
+                        if (name.starts_with('.') || attributes & 0x2 != 0) && !(search.hidden || search.everything) {
                             continue;
                         }
                         if is_dir {

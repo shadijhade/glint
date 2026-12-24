@@ -83,17 +83,30 @@ fn nothing_found_offers_hidden_files_and_the_other_drives(cx: &mut TestAppContex
     assert!(ui.has("file-list-search-every-drive"));
     // Settings skip some folders by default, so the skipped folders have their button too.
     assert!(ui.has("file-list-search-skipped"));
-    assert_eq!(ui.role_of("Include hidden files"), Some(Role::Button));
+    assert_eq!(ui.role_of("Show hidden items"), Some(Role::Button));
     assert_eq!(ui.role_of("Search every drive"), Some(Role::Button));
     assert!(!last(&disk).options.hidden);
+    assert!(!disk.inside_searches().iter().any(|(_, request)| request.hidden));
     ui.click_id("file-list-search-hidden");
     let call = last(&disk);
     assert_eq!((disk.finds().len(), call.query.as_str()), (2, "zzz"));
     assert!(call.options.hidden, "Settings' Show hidden items is on now");
+    let (_, inside) = disk.inside_searches().pop().expect("the files are searched");
+    assert!(inside.hidden, "what the hidden files hold too");
     assert_eq!(call.roots, ["C:\\x"]);
     assert!(ui.visual.update(|_, cx| state::settings(cx).show_hidden));
     // Hidden files are searched: that button is gone.
     assert!(!ui.has("file-list-search-hidden"));
+    // Shown by their key on this page, they are still not searched.
+    let show_hidden = |ui: &mut Ui, show| {
+        ui.visual
+            .update(|_, cx| state::update(cx, |settings| settings.show_hidden = show));
+        ui.settle();
+    };
+    show_hidden(&mut ui, false);
+    ui.search("zzz");
+    show_hidden(&mut ui, true);
+    assert!(ui.has("file-list-search-hidden"));
 }
 
 /// It says where a file of that name went, and shows it there. The words of the page stay where they were.

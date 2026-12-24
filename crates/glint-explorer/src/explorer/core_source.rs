@@ -604,6 +604,7 @@ impl Source for CoreSource {
                         path: request.path,
                         matching: request.options.matching,
                         exclusions: request.exclusions,
+                        hidden: request.hidden,
                         everything: request.everything,
                     };
                     glint_core::run_ripgrep_batched(window, text, request.id, request.max_results, state).await
@@ -614,6 +615,7 @@ impl Source for CoreSource {
                         path: request.path,
                         matching: request.options.matching,
                         exclusions: request.exclusions,
+                        hidden: request.hidden,
                         everything: request.everything,
                         ocr: request.options.ocr,
                     };

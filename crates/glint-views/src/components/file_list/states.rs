@@ -1,11 +1,12 @@
 //! What the list says when it has no rows to draw: loading, errors, folders Windows keeps closed, empty folders.
 
 use super::{FileList, FileListEvent, FindInfo, Source, TabView};
+use crate::components::command_bar::keyed;
 use crate::dialogs::history::where_it_went::WhereItWent;
 use crate::explorer::{Alike, Explorer, FindError, LoadState, NotSearched, TabId, Wider};
 use crate::kit::prelude::*;
 use crate::theme::Tokens;
-use crate::{i18n, state, t, theme};
+use crate::{actions, i18n, state, t, theme};
 use glint_core::remote::smb::Trouble;
 use glint_model::format::{plural, plural_sentence};
 use glint_model::location::{Location, Place};
@@ -131,7 +132,8 @@ impl FileList {
                             .outline()
                             .small()
                             .icon(IconName::Eye)
-                            .label(t!("Include hidden files"))
+                            .label(t!("Show hidden items"))
+                            .tooltip(hidden_everywhere())
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 state::update(cx, |settings| settings.show_hidden = true);
                                 this.search_again(
@@ -854,6 +856,16 @@ pub(crate) fn nothing_found_hint(skipped: &[NotSearched], show_hidden: bool, fla
         hint.push(t!("Filters work too: ext:pdf, size:>10mb, dm:7d."));
     }
     i18n::join(&hint, i18n::Separator::Sentence)
+}
+
+/// What the button of a search that found nothing says of Show hidden items: it isn't for that search alone. The grid
+/// says the same.
+pub(crate) fn hidden_everywhere() -> SharedString {
+    // For translators: the tip of the button "Show hidden items". {0} is the key that turns it off, such as Ctrl+H.
+    keyed(
+        "In every folder, until you turn it off again ({0})",
+        &[&actions::ToggleHidden],
+    )
 }
 
 /// One thing a search left out, as the hint lists it: a name or a wildcard as Settings has it, or what .gitignore

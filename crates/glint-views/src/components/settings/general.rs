@@ -630,7 +630,7 @@ impl SettingsView {
                     .text_size(theme::size::XS)
                     .text_start()
                     .text_color(t.muted_foreground)
-                    .child(t!("Glob patterns every text search skips. Files ignored by .gitignore, hidden files and binary files are skipped too.")),
+                    .child(t!("Glob patterns every text search skips. Files ignored by .gitignore and binary files are skipped too, and hidden files while they aren't shown.")),
             )
             .child(row_start().flex_wrap().gap(space(2.)).children(presets))
             .child(self.exclusions.clone())

@@ -7815,11 +7815,6 @@ msgstr "No hay nada con un nombre parecido a “{query}”"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
-msgid "Include hidden files"
-msgstr "Incluir archivos ocultos"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
 msgid "Search skipped folders too"
 msgstr "Buscar también en carpetas omitidas"
 
@@ -8607,6 +8602,11 @@ msgstr "No se buscó en archivos ocultos."
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Filters work too: ext:pdf, size:>10mb, dm:7d."
 msgstr "Los filtros también funcionan: ext:pdf, size:>10mb, dm:7d."
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "In every folder, until you turn it off again ({0})"
+msgstr "En todas las carpetas, hasta que lo vuelvas a desactivar ({0})"
 
 #. one of the things a search left out, in a list such as "Skipped: node_modules, .git and what .gitignore files list."
 #: crates/glint-views/src/components/file_list/states.rs
@@ -12797,11 +12797,12 @@ msgstr "{name}, {active} de {total}"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"Glob patterns every text search skips. Files ignored by .gitignore, hidden "
-"files and binary files are skipped too."
+"Glob patterns every text search skips. Files ignored by .gitignore and "
+"binary files are skipped too, and hidden files while they aren't shown."
 msgstr ""
 "Patrones glob que omite toda búsqueda de texto. También se omiten los "
-"archivos ignorados por .gitignore, los archivos ocultos y los binarios."
+"archivos ignorados por .gitignore y los binarios, y los ocultos mientras no "
+"se muestren."
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Text search skips"
@@ -21704,6 +21705,16 @@ msgstr "Permitir…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "El complemento “{name}” necesita {engine} para ejecutar su código."
+
+#~ msgid "Include hidden files"
+#~ msgstr "Incluir archivos ocultos"
+
+#~ msgid ""
+#~ "Glob patterns every text search skips. Files ignored by .gitignore, "
+#~ "hidden files and binary files are skipped too."
+#~ msgstr ""
+#~ "Patrones glob que omite toda búsqueda de texto. También se omiten los "
+#~ "archivos ignorados por .gitignore, los archivos ocultos y los binarios."
 
 #~ msgid "A list in the sidebar, or a row over the files"
 #~ msgstr "Una lista en la barra lateral o una fila sobre los archivos"

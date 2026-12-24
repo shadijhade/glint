@@ -7743,11 +7743,6 @@ msgstr "“{query}” gibi bir isim yok"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
-msgid "Include hidden files"
-msgstr "Gizli dosyaları dahil et"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
 msgid "Search skipped folders too"
 msgstr "Atlanan klasörleri de arayın"
 
@@ -8525,6 +8520,11 @@ msgstr "Gizli dosyalar aranmadı."
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Filters work too: ext:pdf, size:>10mb, dm:7d."
 msgstr "Filtreler de işe yarar: ext:pdf, size:>10mb, dm:7d."
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "In every folder, until you turn it off again ({0})"
+msgstr "Siz yeniden kapatana kadar tüm klasörlerde ({0})"
 
 #. one of the things a search left out, in a list such as "Skipped: node_modules, .git and what .gitignore files list."
 #: crates/glint-views/src/components/file_list/states.rs
@@ -12707,11 +12707,12 @@ msgstr "{name}, {active} / {total}"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"Glob patterns every text search skips. Files ignored by .gitignore, hidden "
-"files and binary files are skipped too."
+"Glob patterns every text search skips. Files ignored by .gitignore and "
+"binary files are skipped too, and hidden files while they aren't shown."
 msgstr ""
 "Tüm metin aramalarının atladığı glob desenleri. .gitignore'un yok saydığı "
-"dosyalar, gizli dosyalar ve ikili dosyalar da atlanır."
+"dosyalar ve ikili dosyalar da atlanır; gizli dosyalar da gösterilmedikleri "
+"sürece atlanır."
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Text search skips"
@@ -21589,6 +21590,16 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid "Include hidden files"
+#~ msgstr "Gizli dosyaları dahil et"
+
+#~ msgid ""
+#~ "Glob patterns every text search skips. Files ignored by .gitignore, "
+#~ "hidden files and binary files are skipped too."
+#~ msgstr ""
+#~ "Tüm metin aramalarının atladığı glob desenleri. .gitignore'un yok saydığı "
+#~ "dosyalar, gizli dosyalar ve ikili dosyalar da atlanır."
 
 #~ msgid "A list in the sidebar, or a row over the files"
 #~ msgstr "Kenar çubuğunda bir liste ya da dosyaların üstünde bir sıra"

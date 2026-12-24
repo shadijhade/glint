@@ -6,7 +6,7 @@
 
 use crate::components::file_list::asks::add_gallery_folder;
 use crate::components::file_list::calm::{self, Bare, LeftOut};
-use crate::components::file_list::{no_differences_words, nothing_found_hint};
+use crate::components::file_list::{hidden_everywhere, no_differences_words, nothing_found_hint};
 use crate::dialogs::history::where_it_went::WhereItWent;
 use crate::explorer::{Alike, Explorer, FindError, NotSearched, TabId, Wider};
 use crate::kit::prelude::*;
@@ -298,7 +298,8 @@ fn nothing_found(centered: Centered, t: &theme::Tokens, tab: TabId, found: &Foun
             .outline()
             .small()
             .icon(IconName::Eye)
-            .label(t!("Include hidden files"))
+            .label(t!("Show hidden items"))
+            .tooltip(hidden_everywhere())
             .on_click(move |_, _, cx| {
                 state::update(cx, |settings| settings.show_hidden = true);
                 search_again(tab, &query, Wider::in_scope(scope.clone()), cx);
