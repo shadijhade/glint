@@ -36,7 +36,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Listings with more entries than this are sorted on a background thread rather than on the UI thread.
 pub(super) const ROWS_IN_BACKGROUND: usize = 5_000;
@@ -270,7 +270,7 @@ pub struct Explorer {
     pub(super) beside: Mosaic<usize>,
     pub(super) drives: Arc<[Drive]>,
     /// When the list in `drives` was asked for.
-    pub(super) drives_asked: Option<std::time::Instant>,
+    pub(super) drives_asked: Option<Instant>,
     pub(super) known: Arc<[KnownFolder]>,
     /// The plugins, for the pages that they add (`pages.rs`).
     pub(super) plugins: Arc<[Plugin]>,
@@ -613,20 +613,21 @@ impl Explorer {
         }
     }
 
-    /// What a tab showed when an operation started, to tell whether a late completion still belongs to it: the
-    /// place and the search shown, if one was.
+    /// What a tab showed when an operation started, to tell whether a late completion still belongs to it.
     pub(super) fn seen(&self, tab: TabId) -> Option<Seen> {
         let t = self.tabs.get(&tab)?;
         Some(Seen {
             location: t.location.clone(),
             find: t.find.as_ref().map(|f| f.id),
+            filter: t.filter.clone(),
+            at: Instant::now(),
         })
     }
 
     /// Whether the tab still shows what it showed when [`Explorer::seen`] was taken. A re-read of the same folder
     /// (the watcher, F5, a download being written) leaves it showing the same thing: only another place, another
     /// search, or a navigation the person started (which shows as loading) counts as moving on.
-    pub(super) fn still_shows(&self, tab: TabId, seen: Option<Seen>) -> bool {
+    pub(super) fn still_shows(&self, tab: TabId, seen: Option<&Seen>) -> bool {
         let Some(seen) = seen else {
             return false;
         };
@@ -1036,7 +1037,7 @@ impl Explorer {
         let now = now_ms();
         let heavy = source.len() > ROWS_IN_BACKGROUND && !is_plain(&spec);
         if !heavy {
-            let building = std::time::Instant::now();
+            let building = Instant::now();
             let old = std::mem::replace(&mut tab.rows, build_rows(&source, &spec, now));
             crate::perf::note("rows built", crate::perf::ms(building));
             crate::perf::say(|| {
@@ -1176,5 +1177,10 @@ pub(crate) fn let_go_any<T: Send + 'static>(value: T, cx: &App) {
 #[derive(Clone)]
 pub(super) struct Seen {
     location: Location,
+    /// The search shown, if one was.
     find: Option<u64>,
+    /// What the list was filtered by.
+    pub filter: String,
+    /// When that was.
+    pub at: Instant,
 }

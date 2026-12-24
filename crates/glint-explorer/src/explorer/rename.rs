@@ -20,6 +20,7 @@ use glint_model::text::trim;
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 /// The characters no Windows file name can contain.
 pub(super) const INVALID_NAME_CHARS: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
@@ -87,6 +88,7 @@ impl Explorer {
         self.update_tab(tab, |t| {
             t.renaming = Some(path.to_path_buf());
             t.rename_busy = false;
+            t.chosen = Some(Instant::now());
             t.selection = Selection::of([path]);
             t.selection.anchor = Some(path.to_path_buf());
             t.selection.focus = Some(path.to_path_buf());
@@ -96,16 +98,23 @@ impl Explorer {
     }
 
     /// Starts renaming `made`, an item just made and shown in `tab` selected and focused: only while it is still the
-    /// tab's focus, so a person who has moved on since gets no rename box on what they turned to.
-    pub(super) fn rename_made(&mut self, tab: TabId, made: &Path, cx: &mut Context<Self>) {
-        let focus = self.tabs.get(&tab).and_then(|t| t.selection.focus.clone());
-        if focus.as_deref().is_some_and(|focus| same_item(focus, made)) {
+    /// tab's focus, so a person who has moved on since gets no rename box on what they turned to. Answers whether it does.
+    pub(super) fn rename_made(&mut self, tab: TabId, made: &Path, cx: &mut Context<Self>) -> bool {
+        let is_on = self.is_on(tab, made);
+        if is_on {
             self.update_tab(tab, |t| {
-                t.renaming = focus;
+                t.renaming.clone_from(&t.selection.focus);
                 t.rename_busy = false;
             });
             self.tab_changed(tab, cx);
         }
+        is_on
+    }
+
+    /// Whether the keyboard is on `made` in `tab`, as it is once that is shown there, unless the person went on meanwhile.
+    pub(super) fn is_on(&self, tab: TabId, made: &Path) -> bool {
+        let focus = self.tabs.get(&tab).and_then(|t| t.selection.focus());
+        focus.is_some_and(|focus| same_item(focus, made))
     }
 
     /// F2 (or Rename in a menu): puts `path` (by default the focused item, else the first selected) in the rename box
@@ -487,7 +496,8 @@ impl Explorer {
     }
 
     /// The folder (or the search's results) shows the new name, selected, if the tab still shows what it showed
-    /// when the rename started: a person who moved on keeps their place.
+    /// when the rename started: a person who moved on keeps their place. So does one who went on to another item, which is
+    /// also how the box is left with a click.
     fn show_renamed(
         &mut self,
         tab: TabId,
@@ -497,13 +507,18 @@ impl Explorer {
         seen: Option<Seen>,
         cx: &mut Context<Self>,
     ) -> Option<Task<bool>> {
-        if !self.still_shows(tab, seen) {
-            return None;
-        }
+        let seen = seen.filter(|seen| self.still_shows(tab, Some(seen)))?;
         let t = self.tabs.get(&tab)?;
+        let is_it = |now: &Path| same_item(now, &entry.path) || same_item(now, renamed);
+        let went_on = t.selection.focus().is_some_and(|now| !is_it(now));
         let Some(find) = &t.find else {
-            let location = t.location.clone();
-            return Some(self.show_in(tab, location, Some(vec![renamed.to_path_buf()]), cx));
+            let (location, select) = (t.location.clone(), (!went_on).then(|| vec![renamed.to_path_buf()]));
+            return Some(self.show_in(tab, location, select, seen.at, cx));
+        };
+        let selection = if went_on {
+            t.selection.clone()
+        } else {
+            Selection::only(renamed)
         };
         let entries: Vec<FileEntry> = find
             .entries
@@ -528,7 +543,7 @@ impl Explorer {
                 }
             })
             .collect();
-        self.set_find_entries(tab, entries, &[renamed], cx);
+        self.set_find_entries(tab, entries, selection, cx);
         None
     }
 }

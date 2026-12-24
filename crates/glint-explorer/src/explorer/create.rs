@@ -121,7 +121,8 @@ impl Explorer {
     }
 
     /// Reads `folder` again in `tab` with what was made there selected, its search and its filter ended. A person who
-    /// moved on since `seen` keeps their place and the search they started since. Resolves whether it is shown.
+    /// moved on since `seen` keeps their place, and what they searched for, filtered by or turned to since. Resolves whether
+    /// the folder is shown.
     pub(super) fn show_made(
         &mut self,
         tab: TabId,
@@ -130,11 +131,18 @@ impl Explorer {
         made: Option<Vec<PathBuf>>,
         cx: &mut Context<Self>,
     ) -> Task<bool> {
-        if !self.still_shows(tab, seen) {
+        let Some(seen) = seen.filter(|seen| self.still_shows(tab, Some(seen))) else {
+            return Task::ready(false);
+        };
+        let filters = self.tabs.get(&tab).is_some_and(|t| t.filter != seen.filter);
+        if !filters && self.tabs.get(&tab).is_some_and(|t| !t.went_on(seen.at)) {
+            self.end_search(tab, cx);
+        }
+        // Results that somebody went on in stay, and the folder is read again when they are left.
+        if self.tabs.get(&tab).is_some_and(|t| t.find.is_some()) {
             return Task::ready(false);
         }
-        self.end_search(tab, cx);
-        self.show_in(tab, folder, made, cx)
+        self.show_in(tab, folder, made.filter(|_| !filters), seen.at, cx)
     }
 
     /// Creates "New folder" (or "New Text Document.txt") in the open folder and starts renaming it, named in the

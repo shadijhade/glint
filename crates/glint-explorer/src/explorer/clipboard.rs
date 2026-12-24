@@ -18,11 +18,13 @@ use super::source::Source;
 use super::types::{ExplorerEvent, TabId};
 use super::undo_types::{UndoAction, UndoWhat};
 use glint_core::fsx::{Unreported, unreported};
+use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text, is_folder_path, name_there};
 use gpui_kit::{AppContext as _, AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Instant;
 
 impl Explorer {
     /// Paths cut to the clipboard here, shown dimmed until pasted (`cut`).
@@ -259,7 +261,7 @@ impl Explorer {
         let Some(tab) = self.paste_target(&dest, cx) else {
             return Task::ready(());
         };
-        let reading = self.source.clipboard_get_files();
+        let (reading, began) = (self.source.clipboard_get_files(), Instant::now());
         cx.spawn(async move |this, cx| {
             let files = match reading.await {
                 Ok(files) => files.filter(|f| !f.paths.is_empty()),
@@ -277,7 +279,7 @@ impl Explorer {
                 return;
             }
             let navigation = this
-                .update(cx, |this, cx| this.show_again(tab, &dest, links, cx))
+                .update(cx, |this, cx| this.show_again(tab, &dest, links, began, cx))
                 .ok()
                 .flatten();
             if let Some(navigation) = navigation {
@@ -290,7 +292,7 @@ impl Explorer {
 /// Copies `files`, or moves them when they were cut, into `dest`, and selects them there while `tab` still shows it.
 async fn paste_files(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, files: ClipboardFiles, dest: PathBuf, tab: TabId) {
     let ClipboardFiles { paths: sources, mode } = files;
-    let count = sources.len();
+    let (count, began) = (sources.len(), Instant::now());
     let (from, to) = (sources.clone(), dest.clone());
     let (op, working) = match mode {
         ClipboardMode::Cut => (FileOp::Move { sources, dest: to }, Working::Moving(count)),
@@ -308,7 +310,7 @@ async fn paste_files(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, files: Clip
         return;
     };
     let select = placed(&done, &from, &dest);
-    let navigation = this.update(cx, |this, cx| this.show_again(tab, &dest, select, cx));
+    let navigation = this.update(cx, |this, cx| this.show_again(tab, &dest, select, began, cx));
     if let Ok(Some(navigation)) = navigation {
         navigation.await;
     }
@@ -448,6 +450,9 @@ async fn forget_cut(this: &WeakEntity<Explorer>, cx: &mut AsyncApp) {
 /// Paste with no files on the clipboard: its picture or its text as a new file in `dest` (`"Pasted image <date>.png"`,
 /// `"Pasted text <date>.txt"`, a link), selected to be named in the folder shown, and Undo recycles it.
 async fn paste_as_file(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, source: &dyn Source, dest: PathBuf, tab: TabId) {
+    let Ok(seen) = this.update(cx, |this, _| this.seen_in(tab, &dest)) else {
+        return;
+    };
     let made = match source.clipboard_paste_file(&dest).await {
         Ok(Some(made)) => made,
         Ok(None) => {
@@ -457,28 +462,23 @@ async fn paste_as_file(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, source: &
         }
         Err(error) => return notify_failed(this, cx, Failing::Paste, error),
     };
-    let navigation = this
-        .update(cx, |this, cx| {
-            this.remember_undo(
-                UndoWhat::Paste(base_name(&into_text(&made)).to_owned()),
-                UndoAction::Recycle(vec![made.clone()]),
-                cx,
-            );
-            let shown = this.show_again(tab, &dest, vec![made.clone()], cx);
-            if shown.is_none() {
-                cx.emit(ExplorerEvent::Operation(OpNotice::PastedInto {
-                    made: made.clone(),
-                    dest: dest.clone(),
-                }));
-            }
-            shown
-        })
-        .ok()
-        .flatten();
+    let showing = this.update(cx, |this, cx| {
+        this.remember_undo(
+            UndoWhat::Paste(base_name(&into_text(&made)).to_owned()),
+            UndoAction::Recycle(vec![made.clone()]),
+            cx,
+        );
+        this.show_made(tab, seen, Location::from_path(&dest), Some(vec![made.clone()]), cx)
+    });
+    let Ok(showing) = showing else {
+        return;
+    };
+    showing.await;
     // Named in place once it is shown: not if the person has moved on meanwhile.
-    if let Some(navigation) = navigation
-        && navigation.await
-    {
-        this.update(cx, |this, cx| this.rename_made(tab, &made, cx)).ok();
-    }
+    this.update(cx, |this, cx| {
+        if !this.rename_made(tab, &made, cx) {
+            cx.emit(ExplorerEvent::Operation(OpNotice::PastedInto { made, dest }));
+        }
+    })
+    .ok();
 }

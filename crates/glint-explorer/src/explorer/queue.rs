@@ -16,6 +16,7 @@ use glint_model::location::Location;
 use glint_model::paths::base_name;
 use gpui_kit::{AsyncApp, Context, WeakEntity};
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 /// Adds a copy or move to the queue and says the panel should show. A caller takes away what the job is for (the
 /// basket's items, a cut on the clipboard) only once the queue has taken it. With the window gone there is nothing to
@@ -125,7 +126,7 @@ impl Explorer {
             let taken = !shown.selection.is_empty() || shown.renaming.is_some();
             let made = job.made.iter().map(|made| PathBuf::from(&made.to));
             let made: Vec<PathBuf> = made.filter(|to| in_folder(to, folder)).collect();
-            let selected = (!taken && !made.is_empty()).then(|| self.show_again(id, folder, made, cx));
+            let selected = (!taken && !made.is_empty()).then(|| self.show_again(id, folder, made, Instant::now(), cx));
             match selected.flatten() {
                 Some(reading) => reading.detach(),
                 None => self.reload(Some(id), cx).detach(),

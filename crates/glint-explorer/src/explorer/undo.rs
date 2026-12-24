@@ -36,6 +36,7 @@ use gpui_kit::{App, AppContext as _, AsyncApp, Context, Global, Task, WeakEntity
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Instant;
 
 /// glint-core, running the steps that are not Windows' file engine.
 struct CoreRunner;
@@ -792,8 +793,7 @@ impl Explorer {
         }
         // Renamed items may be in folders that are not on screen as the active tab: each is read again.
         let folders = step.action.renamed_folders();
-        let stood = self.focused_path();
-        let newest = self.ops.undo_seq;
+        let (newest, began) = (self.ops.undo_seq, Instant::now());
         let running = Running {
             way,
             explorer: cx.weak_entity(),
@@ -828,8 +828,6 @@ impl Explorer {
             };
             this.update(cx, |this, cx| {
                 this.end_busy(busy, cx);
-                // Whoever went on to another item meanwhile stays there.
-                let went_on = this.focused_path().is_some_and(|now| Some(now) != stood);
                 for moves in &ran.moved {
                     this.take_along(moves, cx);
                 }
@@ -857,7 +855,7 @@ impl Explorer {
                         Way::Again => this.redone(step, ran, cx),
                     }
                 }
-                this.show_placed(if went_on { Vec::new() } else { here }, cx);
+                this.show_placed(here, began, cx);
                 for folder in &folders {
                     this.reload_folder(folder, cx);
                 }
@@ -868,19 +866,14 @@ impl Explorer {
         })
     }
 
-    /// The item on screen that the keyboard is on.
-    fn focused_path(&self) -> Option<PathBuf> {
-        self.active_tab()?.selection.focus().map(Path::to_path_buf)
-    }
-
-    /// Reads the folder on screen again and selects `placed` in it, which an undo or a redo put there. With none, or on the
-    /// way to another folder, it is only read again.
-    fn show_placed(&mut self, placed: Vec<PathBuf>, cx: &mut Context<Self>) {
+    /// Reads the folder on screen again and selects `placed` in it, which an undo or a redo that `began` then put there.
+    /// With none, or on the way to another folder, it is only read again.
+    fn show_placed(&mut self, placed: Vec<PathBuf>, began: Instant, cx: &mut Context<Self>) {
         let folder = placed.first().and_then(|item| item.parent());
         let tab = self.active_tab().filter(|tab| !tab.loading);
         let tab = tab.filter(|tab| folder.is_some_and(|folder| self.shows(tab.id, folder)));
         match tab.map(|tab| (tab.id, tab.location.clone())) {
-            Some((tab, shown)) => self.show_in(tab, shown, Some(placed), cx).detach(),
+            Some((tab, shown)) => self.show_in(tab, shown, Some(placed), began, cx).detach(),
             None => self.reload(None, cx).detach(),
         }
     }

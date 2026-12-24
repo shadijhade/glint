@@ -496,6 +496,9 @@ pub struct Tab {
     /// The files that changed since the folder was last open, as it was opened, until they are pointed at
     /// ([`Explorer::select_changed`](super::Explorer::select_changed)).
     pub(super) changed: Option<ChangedSince>,
+    /// When the person last chose what is selected or where the keyboard is, if they have. What an operation made that
+    /// began before that isn't selected instead ([`Tab::went_on`]).
+    pub(super) chosen: Option<Instant>,
     /// The item being renamed (`rename.rs` sets it; navigating to another folder clears it).
     pub renaming: Option<PathBuf>,
     /// A rename started with Enter or Tab is being done (the box stays open until it is known whether it worked).
@@ -584,6 +587,7 @@ impl Tab {
             lost: None,
             newest: None,
             changed: None,
+            chosen: None,
             renaming: None,
             rename_busy: false,
             view,
@@ -663,6 +667,12 @@ impl Tab {
     /// The entries that the rows are chosen from: a search's results, or else the folder's.
     pub(super) fn listed(&self) -> &[FileEntry] {
         self.find.as_ref().map_or_else(|| self.entries(), |find| &find.entries)
+    }
+
+    /// Whether the person has turned to an item here since `began`.
+    pub(super) fn went_on(&self, began: Instant) -> bool {
+        let is_on_one = !self.selection.is_empty() || self.selection.focus.is_some();
+        is_on_one && self.chosen.is_some_and(|at| at > began)
     }
 
     /// Keeps what is selected for [`Explorer::reselect`](super::Explorer::reselect) if `now`, which takes its place,

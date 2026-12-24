@@ -12,6 +12,7 @@ use glint_model::entries::{FileEntry, has_marks_filter, has_prop_filter, matcher
 use gpui_kit::Context;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Instant;
 
 /// Those of `rows` that fit `query` at `now` (ms since the epoch), told without reading a file: nothing fits a query about
 /// what files say of themselves, nor one about marks while there are none in `marks`.
@@ -28,8 +29,8 @@ pub fn matching<'a>(rows: &'a Rows, marks: Option<&RowFileMarks>, query: &str, n
 }
 
 impl Explorer {
-    /// Replaces a tab's selection with `selection` and tells everyone. What was selected can come back when two or more
-    /// items of it are dropped ([`Explorer::reselect`]).
+    /// Replaces a tab's selection with `selection`, which the person chose, and tells everyone. What was selected can come
+    /// back when two or more items of it are dropped ([`Explorer::reselect`]).
     pub(super) fn apply_selection(&mut self, id: TabId, selection: Selection, cx: &mut Context<Self>) {
         if let Some(tab) = self.tabs.get_mut(&id) {
             tab.keep_if_lost(&selection);
@@ -39,6 +40,14 @@ impl Explorer {
 
     /// [`Explorer::apply_selection`] for a change that is one step of many (the marquee's), or drops one item at most.
     pub(super) fn put_selection(&mut self, id: TabId, selection: Selection, cx: &mut Context<Self>) {
+        if let Some(tab) = self.tabs.get_mut(&id) {
+            tab.chosen = Some(Instant::now());
+        }
+        self.replace_selection(id, selection, cx);
+    }
+
+    /// [`Explorer::put_selection`] for a change that isn't the person's: some of what was selected is gone.
+    pub(super) fn replace_selection(&mut self, id: TabId, selection: Selection, cx: &mut Context<Self>) {
         // The selection already there (the second press of a double-click, a key at the end of the list): nothing
         // changed, so nothing is told and nothing is drawn again. Only small selections are compared.
         let same = self.tabs.get(&id).is_some_and(|tab| {

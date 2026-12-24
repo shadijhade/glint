@@ -31,7 +31,7 @@ use gpui_kit::{App, AsyncApp, Context, Task, WeakEntity};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Display;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Slow work shows its toast after this long, so that quick operations finish before it appears.
 const BUSY_AFTER: Duration = Duration::from_millis(500);
@@ -378,19 +378,21 @@ impl Explorer {
         cx.emit(ExplorerEvent::Operation(OpNotice::Renamed { to, undo }));
     }
 
-    /// Opens `folder` again in `tab` without a trip through history or a loading state, selecting `select` (after an
-    /// operation).
+    /// Opens `folder` again in `tab` without a trip through history or a loading state, selecting `select` after an
+    /// operation that `began` then, unless the person went on to another item since.
     pub(super) fn show_in(
         &mut self,
         tab: TabId,
         folder: Location,
         select: Option<Vec<PathBuf>>,
+        began: Instant,
         cx: &mut Context<Self>,
     ) -> Task<bool> {
         self.navigate_task(
             folder,
             NavOptions {
                 select,
+                since: Some(began),
                 no_history: true,
                 quiet: true,
                 tab: Some(tab),
@@ -414,11 +416,12 @@ impl Explorer {
         tab: TabId,
         dest: &Path,
         select: Vec<PathBuf>,
+        began: Instant,
         cx: &mut Context<Self>,
     ) -> Option<Task<bool>> {
         let stays = self.tabs.get(&tab).is_some_and(|tab| !tab.loading) && self.shows(tab, dest);
         let select = (!select.is_empty()).then_some(select);
-        stays.then(|| self.show_in(tab, Location::from_path(dest), select, cx))
+        stays.then(|| self.show_in(tab, Location::from_path(dest), select, began, cx))
     }
 
     /// The folder open in the other pane, when there is one to copy or move into: an archive isn't one, nor a
@@ -568,7 +571,7 @@ impl Explorer {
             DropAction::Link => return Self::link_dropped(sources, dest, cx),
             DropAction::Fetch => return Self::fetch_dropped(dest, cx),
         };
-        let count = sources.len();
+        let (count, began) = (sources.len(), Instant::now());
         cx.spawn(async move |this, cx| {
             let (op, working) = copy_or_move(kind, sources.clone(), dest.clone());
             match run_op_busy(&this, cx, op, working).await {
@@ -580,7 +583,7 @@ impl Explorer {
                     let shown = this
                         .update(cx, |this, cx| {
                             this.showing(&dest)
-                                .and_then(|tab| this.show_again(tab, &dest, select, cx))
+                                .and_then(|tab| this.show_again(tab, &dest, select, began, cx))
                         })
                         .ok()
                         .flatten();
@@ -642,6 +645,7 @@ impl Explorer {
     /// [`Explorer::drop_files`] with Alt or Ctrl+Shift: `sources` linked into `dest`, the links selected where a
     /// tab on screen shows it.
     fn link_dropped(sources: Vec<PathBuf>, dest: PathBuf, cx: &mut Context<Self>) -> Task<()> {
+        let began = Instant::now();
         cx.spawn(async move |this, cx| {
             let links = link_into(&this, cx, sources, &dest, |count| Failing::LinkItems { count }).await;
             if links.is_empty() {
@@ -650,7 +654,7 @@ impl Explorer {
             let shown = this
                 .update(cx, |this, cx| {
                     this.showing(&dest)
-                        .and_then(|tab| this.show_again(tab, &dest, links, cx))
+                        .and_then(|tab| this.show_again(tab, &dest, links, began, cx))
                 })
                 .ok()
                 .flatten();
@@ -737,7 +741,9 @@ impl Explorer {
             let done = run_op_busy(&this, cx, op, Working::Deleting(count)).await;
             match done {
                 Ok(Some(done)) if done.completed => {
-                    let reading = this.update(cx, |this, cx| this.after_delete(tab, seen, next.as_deref(), cx));
+                    let reading = this.update(cx, |this, cx| {
+                        this.after_delete(tab, seen.as_ref(), next.as_deref(), cx)
+                    });
                     if let Ok(Some(reading)) = reading {
                         reading.await;
                     }
@@ -757,7 +763,7 @@ impl Explorer {
     fn after_delete(
         &mut self,
         tab: TabId,
-        seen: Option<Seen>,
+        seen: Option<&Seen>,
         next: Option<&Path>,
         cx: &mut Context<Self>,
     ) -> Option<Task<()>> {
@@ -769,29 +775,24 @@ impl Explorer {
         let searched = t.find.is_some();
         // One that the filter hides may be selected still, and the next command would work on it.
         if let Some(next) = next.filter(|_| t.selected_paths().is_empty()) {
-            self.apply_selection(tab, Selection::only(next), cx);
+            self.replace_selection(tab, Selection::only(next), cx);
         }
         (!searched).then(|| self.reload(Some(tab), cx))
     }
 
-    /// Replaces a search's results and selects `select` in them.
+    /// Replaces a search's results and what is selected in them.
     pub(super) fn set_find_entries(
         &mut self,
         tab: TabId,
         entries: Vec<glint_model::entries::FileEntry>,
-        select: &[&Path],
+        selection: Selection,
         cx: &mut Context<Self>,
     ) {
         self.update_tab(tab, |t| {
             if let Some(find) = &mut t.find {
                 find.entries = entries.into();
             }
-            let first = select.first().map(|path| path.to_path_buf());
-            t.selection = Selection {
-                paths: std::sync::Arc::new(select.iter().copied().collect()),
-                anchor: first.clone(),
-                focus: first,
-            };
+            t.selection = selection;
         });
         self.rebuild_rows(tab, cx);
         cx.emit(ExplorerEvent::SelectionChanged(tab));
@@ -818,7 +819,7 @@ pub(super) async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, jo
         target_tab,
         target,
     } = job;
-    let count = sources.len();
+    let (count, began) = (sources.len(), Instant::now());
     let (op, working) = copy_or_move(kind, sources.clone(), target.clone());
     match run_op_busy(this, cx, op, working).await {
         Ok(done) => {
@@ -826,7 +827,7 @@ pub(super) async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, jo
                 return;
             };
             let select = placed(&done, &sources, &target);
-            let navigation = this.update(cx, |this, cx| this.show_again(target_tab, &target, select, cx));
+            let navigation = this.update(cx, |this, cx| this.show_again(target_tab, &target, select, began, cx));
             if let Ok(Some(navigation)) = navigation {
                 navigation.await;
             }

@@ -9,7 +9,7 @@ use glint_model::paths::{is_root, is_shadow_path, shadow_name};
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Why a search failed ([`FindRun::error`]), for the views that word it.
 pub use super::errors::FindError;
@@ -371,6 +371,9 @@ impl Inside {
 pub struct NavOptions {
     /// Paths to select once the folder is open.
     pub select: Option<Vec<PathBuf>>,
+    /// When the operation began that made what is to be selected. Whoever turned to another item in the folder since stays
+    /// there, and what was made is only pointed out.
+    pub since: Option<Instant>,
     /// Don't record in Back/Forward history.
     pub no_history: bool,
     /// Keep the current list on screen while loading, as a refresh does.

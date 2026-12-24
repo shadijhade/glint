@@ -2266,6 +2266,22 @@ fn a_new_folder_is_made_selected_and_named_in_place(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_folder_made_over_results_leaves_them_to_whoever_went_on_in_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    h.task(cx, |e, cx| e.run_find("t", &Wider::default(), cx));
+    let making = h.explorer.update(cx, |e, cx| e.new_item(NewItem::Folder, cx));
+    h.explorer
+        .update(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\sub\\deep.txt")), cx));
+    cx.foreground_executor().block_test(making);
+    cx.run_until_parked();
+    assert!(h.disk.exists("C:\\a\\New folder"));
+    assert!(h.read(cx, |e| e.active_tab().is_some_and(|tab| tab.find.is_some())));
+    assert_eq!(h.selected(cx), ["deep.txt"]);
+}
+
+#[gpui_kit::test]
 fn a_new_folder_named_with_others_in_it_gets_them(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
@@ -2413,6 +2429,110 @@ fn a_person_who_moved_on_while_the_folder_was_read_gets_no_rename_box(cx: &mut T
         h.disk.names("C:\\c"),
         ["New folder", "New folder.zip", "Pasted text 2026-11-10.txt"]
     );
+}
+
+/// Work that takes a while ends in a folder where somebody has gone on to another item since, and is naming it.
+#[gpui_kit::test]
+fn what_an_operation_made_takes_nobody_from_the_item_they_went_on_to(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.disk.set_paste_file(Some("Pasted.png"));
+    let (one, two) = (Path::new("C:\\a\\one.txt"), Path::new("C:\\a\\two.txt"));
+    assert!(h.go(cx, "C:\\a"));
+    let pdf = vec![PathBuf::from("C:\\a\\تقرير.pdf")];
+    h.task(cx, |e, cx| e.delete_paths(pdf, Deleting::ToRecycleBin, None, cx));
+    let works: [(Operation, &str); 4] = [
+        (|e, cx| e.undo(None, cx), "تقرير.pdf"),
+        (
+            |_, cx| Explorer::drop_files(vec!["C:\\b\\b1.txt".into()], Path::new("C:\\a"), DropAction::Copy, cx),
+            "b1.txt",
+        ),
+        (|e, cx| e.paste(None, cx), "Pasted.png"),
+        (
+            |e, cx| e.compress(vec!["C:\\a\\one.txt".into()], CompressFormat::Zip, None, cx),
+            "one.zip",
+        ),
+    ];
+    for (work, made) in works {
+        h.run(cx, |e, cx| e.select_only(Some(one), cx));
+        let gate = h.disk.hold("C:\\a");
+        let working = h.explorer.update(cx, work);
+        cx.run_until_parked();
+        h.run(cx, |e, cx| e.begin_rename(Some(two), cx));
+        drop(gate);
+        cx.foreground_executor().block_test(working);
+        cx.run_until_parked();
+        assert!(h.names(cx).iter().any(|name| name == made), "{made}");
+        assert_eq!(h.selected(cx), ["two.txt"], "{made}");
+        assert_eq!(h.renaming(cx).as_deref(), Some(two), "{made}");
+        h.run(cx, Explorer::cancel_rename);
+    }
+    let pasted = OpNotice::PastedInto {
+        made: "C:\\a\\Pasted.png".into(),
+        dest: "C:\\a".into(),
+    };
+    assert!(h.said().contains(&pasted), "it is told instead");
+}
+
+/// A click on another file ends a rename: that file stays selected, in a folder and among a search's results.
+#[gpui_kit::test]
+fn a_rename_that_was_left_for_another_item_leaves_that_selected(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let (one, two) = (Path::new("C:\\a\\one.txt"), Path::new("C:\\a\\two.txt"));
+    for searched in [false, true] {
+        assert!(h.go(cx, "C:\\a"));
+        if searched {
+            h.task(cx, |e, cx| e.run_find("txt", &Wider::default(), cx));
+        }
+        h.run(cx, |e, cx| e.begin_rename(Some(one), cx));
+        h.run(cx, |e, cx| e.select_only(Some(two), cx));
+        assert!(h.task(cx, |e, cx| e.leave_rename_in(e.active_tab_id(), "1.txt", cx)));
+        assert_eq!(h.selected(cx), ["two.txt"], "searched: {searched}");
+        assert!(h.names(cx).contains(&"1.txt".into()));
+        // Enter leaves the keyboard on the renamed file.
+        h.run(cx, |e, cx| e.begin_rename(Some(Path::new("C:\\a\\1.txt")), cx));
+        assert!(h.task(cx, |e, cx| e.commit_rename("one.txt", cx)));
+        assert_eq!(h.selected(cx), ["one.txt"], "searched: {searched}");
+    }
+}
+
+/// A name box opens on a row, so the filter that hides that row ends, as for a new folder. One that somebody typed meanwhile
+/// stays.
+#[gpui_kit::test]
+fn what_is_named_in_place_ends_the_filter_that_would_hide_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.disk.set_paste_file(Some("Pasted.png"));
+    let filter = |cx: &TestAppContext| h.read(cx, |e| e.active_tab().unwrap().filter.clone());
+    assert!(h.go(cx, "C:\\a"));
+    let makes: [(Operation, &str); 2] = [
+        (|e, cx| e.paste(None, cx), "Pasted.png"),
+        (
+            |e, cx| e.compress(vec!["C:\\a\\one.txt".into()], CompressFormat::Zip, None, cx),
+            "one.zip",
+        ),
+    ];
+    for (make, made) in makes {
+        h.run(cx, |e, cx| e.set_filter("two", None, cx));
+        assert_eq!(h.names(cx), ["two.txt"]);
+        h.task(cx, make);
+        assert_eq!(filter(cx), "");
+        assert_eq!(h.renaming(cx), Some(Path::new("C:\\a").join(made)));
+        h.run(cx, Explorer::cancel_rename);
+    }
+    let gate = h.disk.hold_stages();
+    let making = h.explorer.update(cx, |e, cx| {
+        e.compress(vec!["C:\\a\\two.txt".into()], CompressFormat::Zip, None, cx)
+    });
+    cx.run_until_parked();
+    h.run(cx, |e, cx| e.set_filter("sub", None, cx));
+    drop(gate);
+    cx.foreground_executor().block_test(making);
+    cx.run_until_parked();
+    assert!(h.disk.exists("C:\\a\\two.zip"));
+    assert_eq!((filter(cx).as_str(), h.renaming(cx)), ("sub", None));
+    assert_eq!(h.names(cx), ["sub"]);
 }
 
 /// New folder and New file are named in the language shown, as Windows names them there, and a new text file stays

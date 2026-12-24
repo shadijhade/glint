@@ -167,13 +167,17 @@ fn arrival_selection(
         let shown = restored_run.map_or(entries, |run| &run.entries[..]);
         return (Vec::new(), super::history::restored_selection(&visit.selection, shown));
     }
-    let (selected, paths) = match wanted_selection(state, options.select.as_ref(), same, location) {
-        Wanted::Kept => (Vec::new(), PathSet::listed_in(&state.selection.paths, entries)),
+    let (selected, stays) = match wanted_selection(state, options.select.as_ref(), same, location) {
+        Wanted::Kept => (Vec::new(), true),
         Wanted::Paths(wanted) => {
-            let selected = match_selection(entries, &wanted);
-            let paths = Arc::new(selected.iter().map(PathBuf::as_path).collect());
-            (selected, paths)
+            let went_on = same && options.since.is_some_and(|began| state.went_on(began));
+            (match_selection(entries, &wanted), went_on)
         }
+    };
+    let paths = if stays {
+        PathSet::listed_in(&state.selection.paths, entries)
+    } else {
+        Arc::new(selected.iter().map(PathBuf::as_path).collect())
     };
     let focus = state
         .selection

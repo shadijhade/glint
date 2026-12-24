@@ -211,7 +211,7 @@ impl Explorer {
 
     /// [`Explorer::seen`] if `tab` shows `folder`. Without it nothing is shown there afterwards
     /// ([`Explorer::show_made`]).
-    fn seen_in(&self, tab: TabId, folder: &Path) -> Option<Seen> {
+    pub(super) fn seen_in(&self, tab: TabId, folder: &Path) -> Option<Seen> {
         self.shows(tab, folder).then(|| self.seen(tab)).flatten()
     }
 
@@ -277,7 +277,7 @@ impl Explorer {
                 let count = back.len();
                 let undo = vec![UndoAction::RecycleIfEmpty(folder.clone()), UndoAction::MoveBack(back)];
                 let undo = UndoAction::Sequence(undo);
-                if this.still_shows(tab, seen.clone()) {
+                if this.still_shows(tab, seen.as_ref()) {
                     // The folder with its name open says it, as for New folder. A notice would offer an Undo that no
                     // longer finds the items once the folder has another name.
                     this.remember_undo(UndoWhat::Move(count), undo, cx);
