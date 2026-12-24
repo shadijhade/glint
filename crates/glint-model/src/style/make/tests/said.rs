@@ -140,7 +140,7 @@ const SAID: [&[(&str, &str)]; Tongue::ALL.len()] = [
         ("הרים", "mountain"),
         ("שקיעה בחוף הים", "sunset beach"),
         ("חתול שחור", "cat black"),
-        ("כחול כהה", "navy"),
+        ("כחול", "blue"),
         ("חלל", "space"),
         ("המחשב הישן שלי", "old computer"),
         ("לוח גיר", "chalkboard"),
