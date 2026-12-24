@@ -13,6 +13,7 @@
 //! opens its folder in a window of its own and closes, unless it is the last tab. Whatever takes a tab says so with
 //! `drop_taken`.
 
+use crate::components::cursor::{asks_for_menu, menu_under};
 use crate::components::file_grid::{SmallFolders, labeled_folder};
 use crate::components::held_files::SPRING_DELAY;
 use crate::components::menus::{Entry, Node};
@@ -707,22 +708,18 @@ impl TabStrip {
         cx.notify();
     }
 
-    /// Closes the menu and gives the keyboard back to what had it.
+    /// Closes the menu and gives the keyboard back to what had it, unless a press outside has given it to something else.
     fn close_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.popup = None;
-        if let Some(focus) = self.popup_focus.take() {
-            window.defer(cx, move |window, cx| {
-                // Only when the choice (a new tab, a dialog) didn't take the keyboard itself.
-                if window.focused(cx).is_none() {
-                    focus.focus(window, cx);
-                }
-            });
+        let had_keyboard = self.popup.take().is_some_and(|popup| popup.has_keyboard(window, cx));
+        if let Some(focus) = self.popup_focus.take().filter(|_| had_keyboard) {
+            focus.focus(window, cx);
         }
         cx.notify();
     }
 
-    /// Opens a tab's menu at the pointer.
+    /// Opens a tab's menu at the pointer, or under the tab from the keyboard.
     fn open_tab_menu(&mut self, id: TabId, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        self.peek.update(cx, PeekHost::hide);
         let nodes = tab_menu(self.explorer.read(cx), id);
         self.open_popup(nodes, t!("Tab"), at, window, cx);
     }
@@ -927,8 +924,15 @@ impl TabStrip {
         Some((list, e.panes().get(of)?.tabs.len()))
     }
 
-    /// What is dragged would land in `slot`, or nowhere in list `list`.
-    fn slot_over(&mut self, list: usize, slot: Option<Slot>, cx: &mut Context<Self>) {
+    /// The tab `dragged` would land in `slot`, or nowhere in list `list`. A list's only tab isn't taken by another one
+    /// ([`Explorer::place_tab`]), so nothing is marked for it there.
+    fn slot_over(&mut self, list: usize, slot: Option<Slot>, dragged: TabId, cx: &mut Context<Self>) {
+        let e = self.explorer.read(cx);
+        let stays = |(at, &pane): (usize, &usize)| {
+            let alone = e.panes().get(pane).is_some_and(|pane| pane.tabs == [dragged]);
+            alone && at != list
+        };
+        let slot = slot.filter(|_| !e.lists().iter().enumerate().any(stays));
         let new = slot.or_else(|| self.slot.filter(|slot| slot.list != list));
         if new != self.slot {
             self.slot = new;
@@ -966,7 +970,8 @@ impl TabStrip {
     }
 
     /// Opens tab `id`'s folder in a window of its own with its corner at `position` (in this window), then closes the
-    /// tab unless it is the last one. A window that can't start leaves the tab where it was.
+    /// tab, unless it is the last one or a group, of which a window takes the one folder. A window that can't start leaves
+    /// the tab where it was.
     fn tear_off(&mut self, id: TabId, position: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let explorer = self.explorer.clone();
         let folder = {
@@ -980,16 +985,34 @@ impl TabStrip {
         secondary::open_window(window, cx, &folder, Some(at), move |_, cx| {
             explorer.update(cx, |e, cx| {
                 let tabs: usize = e.panes().iter().map(|pane| pane.tabs.len()).sum();
-                if tabs > 1 {
+                if tabs > 1 && e.set_of(id).is_none() {
                     e.close_tab(Some(id), cx);
                 }
             });
         });
     }
 
+    /// Where the tab `id` of list `list` is in the window.
+    fn bounds_of_tab(&self, list: usize, id: TabId, cx: &App) -> Option<Bounds<Pixels>> {
+        let e = self.explorer.read(cx);
+        let tabs = &e.panes().get(*e.lists().get(list)?)?.tabs;
+        let here = tabs.iter().position(|&tab| tab == id)?;
+        let scroll = self.scrolls.get(list)?;
+        let place = scroll.bounds_for_item(child_of(self.across, here, tabs.len()))?;
+        Some(place + scroll.offset())
+    }
+
     /// A key on a focused tab: Enter and Space show it, the arrows (Home, End) move to and show the next tab
-    /// (Down and Up; Right and Left too, in the reading direction, as when the tabs were a strip), Delete closes it.
+    /// (Down and Up; Right and Left too, in the reading direction, as when the tabs were a strip), Delete closes it, and
+    /// the menu key opens its menu. All but Enter and Space, which are its own, also on its close button.
     fn key(&mut self, list: usize, id: TabId, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if asks_for_menu(&event.keystroke) {
+            if let Some(tab) = self.bounds_of_tab(list, id, cx) {
+                self.open_tab_menu(id, menu_under(tab), window, cx);
+            }
+            cx.stop_propagation();
+            return;
+        }
         if event.keystroke.modifiers.modified() {
             return;
         }
@@ -998,8 +1021,9 @@ impl TabStrip {
         let held = e.lists().get(list).and_then(|&pane| e.panes().get(pane));
         let tabs = held.map(|pane| pane.tabs.clone()).unwrap_or_default();
         let here = tabs.iter().position(|&t| t == id).unwrap_or(0);
+        let on_tab = self.focus.get(&id).is_some_and(|tab| tab.is_focused(window));
         let go_to = match event.keystroke.key.as_str() {
-            "enter" | "space" => Some(here),
+            "enter" | "space" if on_tab => Some(here),
             "down" => Some((here + 1).min(tabs.len() - 1)),
             "up" => Some(here.saturating_sub(1)),
             "right" => Some(if rtl {

@@ -8,7 +8,7 @@ use crate::components::command_bar::keyed;
 use crate::components::held_files::spring_bar;
 use crate::components::mosaic::Carried;
 use crate::components::pane_head::SheetTop;
-use crate::components::peek_card::{self, PeekHost};
+use crate::components::peek_card;
 use crate::components::slim::{self, Along};
 use crate::explorer::TabId;
 use crate::kit::prelude::*;
@@ -349,7 +349,6 @@ impl TabStrip {
             .on_mouse_up(
                 MouseButton::Right,
                 cx.listener(move |this, event: &MouseUpEvent, window, cx| {
-                    this.peek.update(cx, PeekHost::hide);
                     this.open_tab_menu(id, event.position, window, cx);
                 }),
             )
@@ -543,7 +542,8 @@ impl TabStrip {
                         list: index,
                         index: count,
                     };
-                    this.slot_over(index, Some(end), cx);
+                    let dragged = event.drag(cx).id;
+                    this.slot_over(index, Some(end), dragged, cx);
                 }
             }))
             .on_drop(cx.listener(move |this, dragged: &DraggedTab, _, cx| {
@@ -660,7 +660,8 @@ impl TabStrip {
                 list: index,
                 index: gap_at(this.across, at, count, &scroll),
             });
-            this.slot_over(index, slot, cx);
+            let dragged = event.drag(cx).id;
+            this.slot_over(index, slot, dragged, cx);
         }))
         .on_drop(cx.listener(move |this, dragged: &DraggedTab, _, cx| {
             this.drop_tab(index, count, dragged.id, cx);
@@ -785,7 +786,8 @@ impl TabStrip {
                         list: index,
                         index: count,
                     };
-                    this.slot_over(index, Some(end), cx);
+                    let dragged = event.drag(cx).id;
+                    this.slot_over(index, Some(end), dragged, cx);
                 }
             }))
             .on_drop(cx.listener(move |this, dragged: &DraggedTab, _, cx| {

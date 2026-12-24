@@ -1,9 +1,10 @@
 //! The back, forward and up buttons, the history list, and refresh.
 
 use super::{
-    AddressBar, App, Button, Context, Entity, Explorer, InteractiveElement, IntoElement, ParentElement, Place,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, flyout, t,
+    AddressBar, App, Button, Context, Entity, Explorer, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
+    Place, SharedString, StatefulInteractiveElement, Styled, Window, div, flyout, t,
 };
+use crate::components::cursor::asks_for_menu;
 
 impl AddressBar {
     pub(super) fn go_back(&mut self, cx: &mut Context<Self>) {
@@ -39,7 +40,8 @@ impl AddressBar {
         }
     }
 
-    /// Right-click on Back (or Forward): the places it can go to, nearest first; choosing one goes straight there.
+    /// Right-click on Back (or Forward), or the menu key: the places it can go to, nearest first; choosing one goes straight
+    /// there.
     pub(super) fn open_history(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
         let items = self.history_items(back, cx);
         if items.is_empty() {
@@ -70,6 +72,13 @@ impl AddressBar {
                     Self::read_ahead_history(&explorer, back, cx);
                 }
             })
+            .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+                // The open menu is in here too.
+                if asks_for_menu(&event.keystroke) && this.flyout.is_none() {
+                    this.open_history(back, window, cx);
+                    cx.stop_propagation();
+                }
+            }))
             .child(button)
             .children(self.flyout_menu(flyout::At::History(back), cx))
     }

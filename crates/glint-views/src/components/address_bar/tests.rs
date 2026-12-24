@@ -467,6 +467,31 @@ fn back_and_forward_say_where_they_go_and_right_click_lists_the_places(cx: &mut 
 }
 
 #[gpui_kit::test]
+fn the_menu_key_on_back_lists_the_places(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\");
+    rig.go("C:\\Users");
+    rig.go("C:\\Users\\me");
+    // Back is the bar's first button.
+    let bar = rig.bar.read_with(&rig.visual, |bar, _| bar.focus.clone());
+    rig.visual.update(|window, cx| window.focus(&bar, cx));
+    rig.press("tab");
+    let back = rig.visual.update(|window, cx| window.focused(cx));
+    assert_ne!(back, Some(bar));
+    for key in ["menu", "shift-f10"] {
+        rig.press(key);
+        assert_eq!(rig.roles(Role::Menu), ["Places to go back to"], "{key}");
+        rig.press("escape");
+        assert_eq!(rig.roles(Role::Menu), Vec::<String>::new());
+        assert_eq!(rig.visual.update(|window, cx| window.focused(cx)), back);
+    }
+    rig.press("menu");
+    rig.press("end");
+    rig.press("enter");
+    assert_eq!(rig.path(), "C:\\");
+}
+
+#[gpui_kit::test]
 fn a_chevron_lists_the_subfolders_in_the_background_and_a_click_opens_one(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, false, 900., "C:\\Users\\me");

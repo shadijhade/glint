@@ -225,6 +225,36 @@ fn dragging_a_tab_reorders_the_strip(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_panes_only_tab_has_no_place_marked_among_the_other_panes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut cx, strip) = open(cx, false);
+    act(&mut cx, Explorer::toggle_dual);
+    let marked = |cx: &mut VisualTestContext| {
+        let from = bounds(cx, "tab-1").center();
+        let to = bounds(cx, "tablist-1").center();
+        cx.update(|window, cx| {
+            window.pointer_down(from, MouseButton::Left, cx);
+            for at in [from + point(px(12.), px(0.)), to] {
+                window.pointer_move(at, Some(MouseButton::Left), cx);
+            }
+        });
+        let slot = strip.read_with(cx, |strip, _| strip.slot);
+        cx.update(|window, cx| window.pointer_up(to, MouseButton::Left, cx));
+        cx.run_until_parked();
+        slot.map(|slot| slot.list)
+    };
+    assert_eq!(marked(&mut cx), None);
+    assert_eq!((order(&mut cx, 0).len(), order(&mut cx, 1).len()), (1, 1));
+    act(&mut cx, |e, cx| {
+        e.focus_list(0, cx);
+        e.new_tab(None, cx);
+    });
+    assert_eq!(marked(&mut cx), Some(1));
+    assert_eq!((order(&mut cx, 0).len(), order(&mut cx, 1).len()), (1, 2));
+    testing::set_rtl(false);
+}
+
+#[gpui_kit::test]
 fn dual_pane_view_has_a_strip_for_each_pane_and_a_pane_menu(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _) = open(cx, false);
@@ -282,6 +312,51 @@ fn the_keyboard_moves_between_tabs(cx: &mut TestAppContext) {
     cx.update(|window, cx| window.press("up", cx));
     cx.run_until_parked();
     assert_eq!(active(&mut cx), TabId(2));
+    testing::set_rtl(false);
+}
+
+/// Opens tabs on `a` and `b` after the first, and gives the keyboard to the one with `id`.
+fn keyboard_on_tab(cx: &mut VisualTestContext, strip: &Entity<TabStrip>, id: TabId) -> FocusHandle {
+    act(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
+    act(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
+    cx.update(TestWindowExt::render_frame);
+    let tab = strip.read_with(cx, |s, _| s.focus[&id].clone());
+    cx.update(|window, cx| window.focus(&tab, cx));
+    tab
+}
+
+#[gpui_kit::test]
+fn the_menu_key_on_a_tab_opens_its_menu_and_escape_goes_back_to_the_tab(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut cx, strip) = open(cx, false);
+    let tab = keyboard_on_tab(&mut cx, &strip, TabId(2));
+    for key in ["menu", "shift-f10"] {
+        testing::press(&mut cx, key);
+        assert!(testing::has(&mut cx, "Close other tabs"), "{key}");
+        testing::press(&mut cx, "escape");
+        assert!(!testing::has(&mut cx, "Close other tabs"), "{key}");
+        assert!(cx.update(|window, _| tab.is_focused(window)), "{key}");
+    }
+    testing::set_rtl(false);
+}
+
+/// Enter and Space on a tab show it, and on its × they close it.
+#[gpui_kit::test]
+fn a_tabs_close_button_works_from_the_keyboard(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut cx, strip) = open(cx, false);
+    let tab = keyboard_on_tab(&mut cx, &strip, TabId(2));
+    testing::press(&mut cx, "enter");
+    assert_eq!(active(&mut cx), TabId(2));
+    assert!(cx.update(|window, _| tab.is_focused(window)));
+    testing::press(&mut cx, "tab");
+    testing::press(&mut cx, "enter");
+    assert_eq!(names(&mut cx, 0), ["This PC", "b"]);
+    let tab = strip.read_with(&cx, |s, _| s.focus[&TabId(3)].clone());
+    cx.update(|window, cx| window.focus(&tab, cx));
+    testing::press(&mut cx, "tab");
+    testing::press(&mut cx, "space");
+    assert_eq!(names(&mut cx, 0), ["This PC"]);
     testing::set_rtl(false);
 }
 
@@ -914,6 +989,25 @@ fn the_last_tab_is_torn_off_but_stays_and_a_window_that_cannot_start_keeps_its_t
     assert_eq!(failing.lock().unwrap_or_else(PoisonError::into_inner).len(), 1);
     assert_eq!(names(&mut cx, 0).len(), 2);
     testing::set_rtl(false);
+}
+
+#[gpui_kit::test]
+fn a_group_dragged_out_of_the_window_stays_whole(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut cx = over_files(cx, &["C:\\a", "C:\\b"]);
+    act(&mut cx, |e, cx| {
+        e.activate_tab(TabId(2), cx);
+        e.tile_folder(Location::parse("C:\\تقارير"), &Spot::Edge(Side::End), cx);
+    });
+    let tabs = listed(&mut cx);
+    let spawned = record_windows(&mut cx, Ok(()));
+    let from = middle(&mut cx, "tab-2");
+    drag(&mut cx, from, (-60., -30.));
+    settle(&mut cx);
+    assert_eq!(started(&spawned).len(), 1);
+    assert_eq!(listed(&mut cx), tabs);
+    act(&mut cx, |e, cx| e.activate_tab(TabId(2), cx));
+    assert_eq!(tiled(&mut cx), ["a", "تقارير"]);
 }
 
 #[gpui_kit::test]
