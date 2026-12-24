@@ -617,3 +617,27 @@ fn every_icon_a_table_draws_is_embedded() {
         assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
     }
 }
+
+// Bug: the button that shows the file's text hung out of a narrow pane, and in Russian out of an ordinary one.
+#[gpui_kit::test]
+fn in_a_narrow_pane_the_filter_gives_way_to_the_button_beside_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut file = open_files(cx);
+    let filter = |file: &mut Opened| {
+        let found = testing::element(&mut file.visual, "Filter rows…").expect("the filter is there");
+        found.bounds().size.width
+    };
+    let whole = filter(&mut file);
+    for pane in [200., 260.] {
+        file.visual.simulate_resize(size(px(pane), px(400.)));
+        frames(&mut file.visual);
+        let button = testing::bounds_of(&mut file.visual, "table-raw");
+        assert!(button.right() <= px(pane), "{button:?} in {pane}");
+        assert!(filter(&mut file) <= whole);
+    }
+    assert_eq!(
+        filter(&mut file),
+        whole,
+        "it has its width where there is room for both"
+    );
+}

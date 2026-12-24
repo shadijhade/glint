@@ -27,9 +27,9 @@ pub(in crate::components::preview) fn bar(t: &Tokens) -> Div {
         .text_size(theme::size::XS)
 }
 
-/// The end of the bar.
+/// The end of the bar: on a line of its own where it has no room beside the rest, and never wider than that line.
 pub(in crate::components::preview) fn bar_end() -> Div {
-    align_row(1.).ms(0.).flex_1().pack_end()
+    align_row(1.).ms(0.).flex_auto().min_w_0().pack_end()
 }
 
 /// Whether `table` has more rows than were read, which are all that the filter and the sorting go over.
@@ -119,18 +119,22 @@ impl Table {
         )
     }
 
-    /// The box that filters the rows.
+    /// The box that filters the rows. In a narrow pane it gives way to what is beside it.
     pub(in crate::components::preview) fn filter_box(&self, cx: &App) -> impl IntoElement + use<> {
         let magnifier = icon(IconName::Search)
             .size_3()
             .text_color(theme::tokens(cx).muted_foreground);
-        div().w(space(40.)).on_key_down(clears_on_escape(&self.filter)).child(
-            Input::new(&self.filter)
-                .small()
-                .cleanable(true)
-                .aria_label(t!("Filter rows…"))
-                .prefix(magnifier),
-        )
+        div()
+            .w(space(40.))
+            .min_w_0()
+            .on_key_down(clears_on_escape(&self.filter))
+            .child(
+                Input::new(&self.filter)
+                    .small()
+                    .cleanable(true)
+                    .aria_label(t!("Filter rows…"))
+                    .prefix(magnifier),
+            )
     }
 
     /// How much of the table is shown, and where the rest is. None when that is all of it.

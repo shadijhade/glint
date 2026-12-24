@@ -2063,6 +2063,21 @@ fn an_item_is_taken_out_by_its_button_and_clear_empties_the_basket_and_closes_th
     assert!(!rig.present("In the basket (1)"));
 }
 
+// Bug: "Hierher verschieben" and "Hierher kopieren" pushed the last button out of the drawer.
+#[gpui_kit::test]
+fn the_baskets_buttons_stay_in_its_drawer_in_german(cx: &mut TestAppContext) {
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    speaking(Language::De, || {
+        let mut rig = Rig::with_open_drawer(cx, false);
+        let [drawer, copy, zip] =
+            ["basket-drawer", "basket-copy", "basket-zip"].map(|id| testing::bounds_of(&mut rig.cx, id));
+        assert!(copy.right() < drawer.right(), "{copy:?} {drawer:?}");
+        assert!(zip.right() < drawer.right(), "{zip:?} {drawer:?}");
+        assert!(zip.bottom() < drawer.bottom(), "{zip:?} {drawer:?}");
+    });
+}
+
 #[gpui_kit::test]
 fn a_screen_reader_hears_the_basket_item_that_the_arrows_are_on(cx: &mut TestAppContext) {
     let _guard = testing::lock();

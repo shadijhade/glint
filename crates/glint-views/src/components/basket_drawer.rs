@@ -635,14 +635,8 @@ impl BasketDrawer {
         } else {
             t!("Compare needs exactly two files in the basket")
         };
-        row_start()
-            .items_center()
-            .gap(space(1.5))
-            .ps(3.)
-            .pe(1.)
-            .pt(space(2.))
-            .border_t_1()
-            .border_color(t.border)
+        let in_words = align_row(1.5)
+            .flex_wrap()
             .child(
                 here("basket-move", IconName::FolderInput, t!("Move here"))
                     .on_click(cx.listener(|this, _, _, cx| this.move_here(cx))),
@@ -650,8 +644,9 @@ impl BasketDrawer {
             .child(
                 here("basket-copy", IconName::Copy, t!("Copy here"))
                     .on_click(cx.listener(|this, _, _, cx| this.copy_here(cx))),
-            )
-            .child(div().flex_1())
+            );
+        let as_pictures = align_row(1.5)
+            .flex_none()
             .child(tool_button(
                 "basket-rename",
                 IconName::PenLine,
@@ -675,7 +670,18 @@ impl BasketDrawer {
                 t!("Zip"),
                 t!("Zip"),
                 cx.listener(|_, _, _, cx| Self::zip(cx)),
-            ))
+            ));
+        // The pictures go on a line of their own where the words are long, as in German.
+        align_row(1.5)
+            .flex_wrap()
+            .justify_between()
+            .ps(3.)
+            .pe(1.)
+            .pt(space(2.))
+            .border_t_1()
+            .border_color(t.border)
+            .child(in_words)
+            .child(as_pictures)
     }
 }
 
