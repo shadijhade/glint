@@ -3,8 +3,8 @@
 use super::{BIN_STORE, FakeDisk, State, empty_folder, key, sorted};
 use crate::explorer::nav::same_item;
 use crate::explorer::ops_types::{
-    ClipboardFiles, ClipboardMode, Confirmation, Deleting, FileOp, ItemResult, JobKind, MoveItem, NewItem, NewKind,
-    Performed, Taken,
+    ClipboardFiles, ClipboardMode, Confirmation, CopyingInto, Deleting, FileOp, ItemResult, JobKind, MoveItem, NewItem,
+    NewKind, Performed, Taken,
 };
 use glint_core::batch_rename::RenamePair;
 use glint_core::marks::carry::{NotCarried, Uncarried};
@@ -316,7 +316,7 @@ pub(super) fn apply(state: &mut State, op: &FileOp) -> Result<Performed, DiskErr
         FileOp::Rename { path, name } => rename(state, path, name)?,
         FileOp::MoveBack { items } => place_back(state, items, Placing::Move)?,
         FileOp::Restore { items, taken } => restore(state, items, *taken)?,
-        FileOp::CopyInto { items } => place_back(state, items, Placing::Copy)?,
+        FileOp::CopyInto { items, .. } => place_back(state, items, Placing::Copy)?,
         FileOp::Purge { paths } => purge(state, paths),
     };
     let for_good = matches!(
@@ -368,6 +368,7 @@ pub(super) fn as_operation(step: Step) -> (FileOp, fn(Vec<Done>) -> Change) {
         Deed::Copy(folder) => (
             FileOp::CopyInto {
                 items: vec![into(folder)],
+                by: CopyingInto::Paste,
             },
             Change::Copied,
         ),

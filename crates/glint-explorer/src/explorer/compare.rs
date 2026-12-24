@@ -45,7 +45,7 @@
 use super::Tab;
 use super::model::{Explorer, Prefs};
 use super::ops::{notify_failed, run_op_busy};
-use super::ops_types::{Failing, FileOp, JobKind, MoveItem, Working};
+use super::ops_types::{CopyingInto, Failing, FileOp, JobKind, MoveItem, Working};
 use super::source::Fut;
 use super::tab::{PathSet, Selection};
 use super::types::TabId;
@@ -886,7 +886,8 @@ impl Explorer {
         }
         let count = items.len();
         cx.spawn(async move |this, cx| {
-            if let Err(error) = run_op_busy(&this, cx, FileOp::CopyInto { items }, Working::Copying(count)).await {
+            let by = CopyingInto::Sync;
+            if let Err(error) = run_op_busy(&this, cx, FileOp::CopyInto { items, by }, Working::Copying(count)).await {
                 let what = Failing::CopyOrMove {
                     kind: JobKind::Copy,
                     count,

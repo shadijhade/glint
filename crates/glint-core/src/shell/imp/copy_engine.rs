@@ -8,13 +8,14 @@ use crate::marks::carry::Uncarried;
 use crate::recycle::in_bin;
 use crate::shell::file_op::carry_to_copies;
 use glint_model::marks::Marks;
-use glint_model::paths::{into_text, name_there, share_name};
+use glint_model::paths::{into_text, name_there, path_key, share_name};
 use glint_win::shell::ShellItem;
 use glint_win::shell::copy_engine::{self, CopyEngine, Flags};
 use glint_win::shell::recycle_bin;
 use glint_win::text::is_misread;
 use glint_win::window::{self, Hwnd};
 use std::collections::{HashMap, HashSet};
+use std::ffi::OsStr;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
@@ -114,15 +115,20 @@ fn parent_is(path: &Path, dir: &Path) -> bool {
 #[derive(Debug, Default)]
 struct Asked {
     items: HashMap<Vec<u8>, PathBuf>,
-    /// The folders that go into one of their name that is there already, by the path the shell has for them: those asked
-    /// for, and those inside them.
-    merging: HashSet<Vec<u8>>,
+    /// The folders that go into one of their name that is there already, each with that one, by the paths the shell has for
+    /// them: those asked for, and those inside them.
+    merging: HashSet<(Vec<u8>, String)>,
 }
 
 impl Asked {
     /// A path's key: the same path in any ASCII case, with or without a trailing backslash, is one key.
     fn key(path: &Path) -> Vec<u8> {
         trimmed(path).to_ascii_lowercase()
+    }
+
+    /// The key of the item at `from` that goes to `to`, which has the name that was there in any case.
+    fn pair(from: &Path, to: &Path) -> (Vec<u8>, String) {
+        (Self::key(from), path_key(&into_text(to)))
     }
 
     /// The shell item for `path`, which the operation asks for.
@@ -136,16 +142,17 @@ impl Asked {
         Ok(made)
     }
 
-    /// The shell item for `path`, which goes into the folder `dest` by the name it has.
+    /// The shell item for `path`, which goes into `folder` as `name`.
     ///
     /// # Errors
     ///
     /// `Error::Item` when Windows can't make an item of `path`.
-    fn item_into(&mut self, path: &Path, dest: &Path) -> Result<ShellItem, Error> {
+    fn item_into(&mut self, path: &Path, folder: &ShellItem, name: Option<&OsStr>) -> Result<ShellItem, Error> {
         let made = self.item(path)?;
-        if let (Some(from), Some(name)) = (made.file_system_path(), name_there(path)) {
-            let merging = merging(from, dest.join(name));
-            self.merging.extend(merging.iter().map(|folder| Self::key(folder)));
+        if let (Some(from), Some(folder), Some(name)) = (made.file_system_path(), folder.file_system_path(), name) {
+            let merging = merging(from, folder.join(name));
+            self.merging
+                .extend(merging.iter().map(|(from, to)| Self::pair(from, to)));
         }
         Ok(made)
     }
@@ -175,20 +182,25 @@ impl Asked {
         if self.merging.is_empty() {
             return None;
         }
-        let merged = |path: &Path| self.merging.contains(&Self::key(path));
+        // One folder can go into several, and only some have one of its name. A skipped one went nowhere.
+        let merged = |from: &Path, to: Option<&Path>| match to {
+            Some(to) => self.merging.contains(&Self::pair(from, to)),
+            None => self.merging.iter().any(|(folder, _)| *folder == Self::key(from)),
+        };
+        let folder = |path: &copy_engine::Done| path.to.as_deref().and_then(Path::parent).map(Path::to_path_buf);
         let (inside, others): (Vec<_>, Vec<_>) = done
             .iter()
-            .filter(|d| !merged(&d.from))
+            .filter(|d| !merged(&d.from, d.to.as_deref()))
             .cloned()
-            .partition(|d| d.from.parent().is_some_and(merged));
+            .partition(|d| d.from.parent().is_some_and(|from| merged(from, folder(d).as_deref())));
         let inside = inside.into_iter().map(|d| Done { from: d.from, to: d.to });
         Some(inside.chain(self.reported(others)).collect())
     }
 }
 
 /// The folder `from` when there is a folder at `to`, where it goes, and each folder inside it for which there is one
-/// too: Windows makes one of the two, without asking. A link to a folder goes as the link.
-fn merging(from: PathBuf, to: PathBuf) -> Vec<PathBuf> {
+/// too, with where they go: Windows makes one of the two, without asking. A link to a folder goes as the link.
+fn merging(from: PathBuf, to: PathBuf) -> Vec<(PathBuf, PathBuf)> {
     let mut found = Vec::new();
     if !from.symlink_metadata().is_ok_and(|item| item.is_dir()) {
         return found;
@@ -201,7 +213,7 @@ fn merging(from: PathBuf, to: PathBuf) -> Vec<PathBuf> {
         let inside = std::fs::read_dir(&from).into_iter().flatten().flatten();
         let folders = inside.filter(|item| item.file_type().is_ok_and(|kind| kind.is_dir()));
         left.extend(folders.map(|item| (item.path(), to.join(item.file_name()))));
-        found.push(from);
+        found.push((from, to));
     }
     found
 }
@@ -216,7 +228,7 @@ pub(crate) fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
     // Marks kept beside the files or on this PC, and not in them, go where the items went (marks::carry). An
     // item in the Recycle Bin keeps its line where it was, for when it comes back.
     let transfer = match &op {
-        FileOp::Copy { .. } | FileOp::CopyInto { .. } => Some(Transfer::Copy),
+        FileOp::Copy { .. } | FileOp::CopyInto { .. } | FileOp::Sync { .. } => Some(Transfer::Copy),
         FileOp::Move { .. } | FileOp::Rename { .. } | FileOp::MoveBack { .. } => Some(Transfer::Move),
         FileOp::Delete { .. } | FileOp::Restore { .. } | FileOp::Purge { .. } => None,
     };
@@ -372,10 +384,12 @@ fn queue(engine: &CopyEngine, op: FileOp, asked: &mut Asked) -> Result<bool, Err
                 engine.delete_item(&asked.item(path)?)?;
             }
         }
-        FileOp::CopyInto { items } => {
+        FileOp::CopyInto { items } | FileOp::Sync { items } => {
             engine.set_flags(Flags::ALLOW_UNDO | Flags::NO_CONFIRM_MKDIR)?;
             for each in &items {
-                engine.copy_item(&asked.item(&each.path)?, &item(&each.folder)?, Some(&each.name))?;
+                let folder = item(&each.folder)?;
+                let found = asked.item_into(&each.path, &folder, Some(&each.name))?;
+                engine.copy_item(&found, &folder, Some(&each.name))?;
             }
         }
         FileOp::Copy { sources, dest } => {
@@ -392,7 +406,7 @@ fn queue(engine: &CopyEngine, op: FileOp, asked: &mut Asked) -> Result<bool, Err
                 let found = if duplicate {
                     asked.item(source)?
                 } else {
-                    asked.item_into(source, &dest)?
+                    asked.item_into(source, &folder, name_there(source))?
                 };
                 // By itself, Windows would call a share's copy "photos (nas)".
                 engine.copy_item(&found, &folder, share_name(source))?;
@@ -406,7 +420,7 @@ fn queue(engine: &CopyEngine, op: FileOp, asked: &mut Asked) -> Result<bool, Err
             engine.set_flags(Flags::ALLOW_UNDO | Flags::NO_CONFIRM_MKDIR)?;
             let folder = item(&dest)?;
             for source in &sources {
-                engine.move_item(&asked.item_into(source, &dest)?, &folder, None)?;
+                engine.move_item(&asked.item_into(source, &folder, name_there(source))?, &folder, None)?;
             }
         }
         FileOp::Delete { paths, how, confirm } => {

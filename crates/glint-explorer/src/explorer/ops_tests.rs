@@ -604,6 +604,61 @@ fn the_baskets_batch_rename_opens_with_what_it_holds_and_an_empty_basket_opens_n
     ])));
 }
 
+/// Every file goes into every folder, but not into the one that it is in, nor a folder into itself.
+#[gpui_kit::test]
+fn a_paste_into_each_folder_copies_all_into_every_one_as_one_step(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    let folders = ["C:\\a\\sub", "C:\\c"].map(PathBuf::from);
+    h.task(cx, |e, cx| e.paste_into_each(&folders, cx));
+    assert_eq!(h.said(), [OpNotice::NoFilesOnClipboard]);
+
+    let cut = ["C:\\a\\one.txt", "C:\\a\\sub\\deep.txt", "C:\\c"];
+    h.disk.set_clipboard(&cut, ClipboardMode::Cut);
+    let before = ["C:\\a\\sub", "C:\\c"].map(|folder| h.disk.names(folder));
+    h.task(cx, |e, cx| e.paste_into_each(&folders, cx));
+    let mut made = before.clone();
+    made[0].extend(["one.txt", "c"].map(String::from));
+    made[1].extend(["one.txt", "deep.txt"].map(String::from));
+    let sorted = |mut names: Vec<String>| {
+        names.sort();
+        names
+    };
+    let there = || ["C:\\a\\sub", "C:\\c"].map(|folder| sorted(h.disk.names(folder)));
+    assert_eq!(there(), made.map(sorted));
+    assert!(cut.iter().all(|path| h.disk.exists(path)), "copies, though it was cut");
+    assert!(h.disk.clipboard().is_some(), "it can still be moved somewhere");
+    let Some((undo, UndoWhat::Copy(4))) = h.next_undo(cx) else {
+        panic!("{:?}", h.next_undo(cx));
+    };
+    assert!(h.said().contains(&OpNotice::CopiedIntoEach { count: 4, undo }));
+    h.task(cx, |e, cx| e.undo(None, cx));
+    assert_eq!(there(), before.map(sorted));
+}
+
+#[gpui_kit::test]
+fn a_paste_into_each_folder_takes_files_that_have_no_path_and_lets_windows_say_why_not(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    let folders = ["C:\\a\\sub", "C:\\c"].map(PathBuf::from);
+    h.disk.promise_files(&["mail.pdf"]);
+    h.task(cx, |e, cx| e.paste_into_each(&folders, cx));
+    assert!(h.disk.exists("C:\\a\\sub\\mail.pdf") && h.disk.exists("C:\\c\\mail.pdf"));
+    assert_eq!(h.disk.unstaged().len(), 1, "what they were written to first is gone");
+
+    // The folder that it is in can't go into one: Windows is asked all the same, as it says why.
+    h.disk.set_clipboard(&["C:\\a"], ClipboardMode::Copy);
+    h.disk
+        .fail_next("The destination folder is a subfolder of the source folder");
+    h.task(cx, |e, cx| e.paste_into_each(&["C:\\a\\sub".into()], cx));
+    assert!(
+        matches!(h.said().last(), Some(OpNotice::Failed { what: Failing::Paste, message })
+        if message.contains("subfolder of the source"))
+    );
+}
+
 #[gpui_kit::test]
 fn paste_as_link_links_what_is_on_the_clipboard_and_each_link_is_its_own_undo_step(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -2894,6 +2949,7 @@ fn a_file_operation_called_directly_does_what_the_operations_above_do(cx: &mut T
                     folder: "C:\\b".into(),
                     name: "synced.txt".into(),
                 }],
+                by: CopyingInto::Sync,
             },
             cx,
         )

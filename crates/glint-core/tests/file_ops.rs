@@ -443,6 +443,26 @@ fn what_goes_into_a_folder_that_was_there_is_told_one_by_one() {
     }
 }
 
+/// One folder goes into one of its name in one place and is new in another: what went in is told one by one only where
+/// taking the whole folder back would take what was there before.
+#[test]
+fn a_folder_copied_into_several_is_told_one_by_one_only_where_one_of_its_name_was() {
+    let folder = Folder::new("merge-one");
+    folder.file(r"a\PHOTOS\old.txt", "old");
+    folder.folder("b");
+    folder.file(r"photos\new.txt", "new");
+    let photos = folder.path("photos");
+    let items = [r"a\photos", r"b\photos"].map(|to| back(&photos, folder.path(to)));
+    let items = done(FileOp::CopyInto { items: items.into() });
+    let mut copies: Vec<&str> = items.iter().filter_map(|(_, to)| to.as_deref()).collect();
+    copies.sort_unstable();
+    let expected = [r"a\photos\new.txt", r"b\photos"].map(|to| folder.path(to).to_lowercase());
+    assert_eq!(copies.iter().map(|to| to.to_lowercase()).collect::<Vec<_>>(), expected);
+    done(delete(&copies));
+    assert_eq!(names(&folder.path(r"a\PHOTOS")), ["old.txt"]);
+    assert_eq!(names(&folder.path("b")), Vec::<String>::new());
+}
+
 #[test]
 fn a_move_into_the_same_folder_does_nothing() {
     let folder = Folder::new("move-nowhere");
@@ -801,6 +821,7 @@ fn changes(item: &str, file: &str, to: &str) -> Vec<(&'static str, FileOp)> {
     vec![
         ("copy in", copy(&[file], folder)),
         ("copy in under a new name", FileOp::CopyInto { items: into() }),
+        ("sync in", FileOp::Sync { items: into() }),
         ("move in", move_to(&[file], folder)),
         ("move out", move_to(&[item], to)),
         ("move back in", FileOp::MoveBack { items: into() }),

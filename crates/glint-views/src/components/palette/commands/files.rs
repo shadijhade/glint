@@ -100,6 +100,17 @@ pub(super) fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
         );
     }
     add(
+        on_disk_only && entries.len() > 1 && entries.iter().all(|e| e.dir),
+        menu(
+            "paste-into-each",
+            t!("Paste into each selected folder"),
+            I::ClipboardPaste,
+            MenuEvent::PasteIntoEach {
+                folders: entries.iter().map(|e| e.path.clone()).collect(),
+            },
+        ),
+    );
+    add(
         converts_to_utf8(entries),
         Command::new(
             "to-utf8",

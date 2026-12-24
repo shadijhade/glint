@@ -46,6 +46,16 @@ impl Facts<'_> {
                 )
                 .disabled_because(fixed, why_fixed.as_ref()),
             );
+        } else if n > 1 && targets.iter().all(|e| e.dir) {
+            let folders = targets.iter().map(|e| e.path.clone()).collect();
+            strip.push(
+                Entry::ask(
+                    t!("Paste into each selected folder"),
+                    IconName::ClipboardPaste,
+                    MenuEvent::PasteIntoEach { folders },
+                )
+                .disabled_because(fixed, why_fixed.as_ref()),
+            );
         }
         strip.push(
             if one.is_some() {

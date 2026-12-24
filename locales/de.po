@@ -8870,6 +8870,11 @@ msgid "Show more options"
 msgstr "Weitere Optionen anzeigen"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/files.rs
+msgid "Paste into each selected folder"
+msgstr "In jeden ausgewählten Ordner einfügen"
+
+#: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Copy paths"
@@ -20678,6 +20683,16 @@ msgstr ""
 #: crates/glint-views/src/notices.rs
 msgid "Open a folder in the other pane first"
 msgstr "Öffnen Sie zuerst einen Ordner im anderen Bereich"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices.rs
+msgid "Made {n} copy in the selected folders"
+msgstr "{n} Kopie in den ausgewählten Ordnern erstellt"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices.rs
+msgid "Made {n} copies in the selected folders"
+msgstr "{n} Kopien in den ausgewählten Ordnern erstellt"
 
 #. the title of a notice, once Redo (Ctrl+Y) has done again what Undo had taken back. The line under it says what that was, as in "Moved 3 items".
 #: crates/glint-views/src/notices.rs

@@ -9,8 +9,10 @@ use super::archive::{fetching, unstage};
 use super::archive_types::Promise;
 use super::model::Explorer;
 use super::nav::same_item;
-use super::ops::{listed_server, notify_failed, run_op_busy, sharing};
-use super::ops_types::{ArchiveJob, ClipboardFiles, ClipboardMode, Failing, FileOp, JobKind, OpNotice, Working};
+use super::ops::{droppable, listed_server, notify_failed, run_op_busy, sharing};
+use super::ops_types::{
+    ArchiveJob, ClipboardFiles, ClipboardMode, CopyingInto, Failing, FileOp, JobKind, MoveItem, OpNotice, Working,
+};
 use super::queue::queue_take;
 use super::source::Source;
 use super::types::{ExplorerEvent, TabId};
@@ -18,7 +20,7 @@ use super::undo_types::{UndoAction, UndoWhat};
 use glint_core::fsx::{Unreported, unreported};
 use glint_model::entries::child_path;
 use glint_model::paths::{base_name, into_text, is_folder_path, name_there};
-use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
+use gpui_kit::{AppContext as _, AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -146,6 +148,43 @@ impl Explorer {
         })
     }
 
+    /// Paste into each of `folders`: every file on the clipboard is copied into every one of them, which is one step for
+    /// Undo. What was cut is copied as well and stays cut, as it can go to one place only. What is in a folder already
+    /// isn't copied there again, and a folder goes neither into itself nor into one that is in it.
+    #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
+    pub fn paste_into_each(&mut self, folders: &[PathBuf], cx: &mut Context<Self>) -> Task<()> {
+        let server = folders.iter().find_map(|folder| listed_server(folder));
+        if !folders.iter().all(|folder| pastes_into(folder)) || Self::shared_notice(server, cx) {
+            return Task::ready(());
+        }
+        let folders = folders.to_vec();
+        let reading = self.source.clipboard_get_files();
+        cx.spawn(async move |this, cx| {
+            match reading.await {
+                Ok(Some(files)) if !files.paths.is_empty() => {
+                    return copy_into_each(&this, cx, files.paths, folders).await;
+                }
+                Ok(_) => {}
+                Err(error) => return notify_failed(&this, cx, Failing::ReadClipboard, error),
+            }
+            let Ok(source) = this.update(cx, |this, _| this.source.clone()) else {
+                return;
+            };
+            if !source.clipboard_promises() {
+                this.update(cx, |_, cx| {
+                    cx.emit(ExplorerEvent::Operation(OpNotice::NoFilesOnClipboard));
+                })
+                .ok();
+                return;
+            }
+            if let Ok(staged) = fetching(&this, cx, Promise::Copied).await {
+                let files = staged.paths.iter().map(PathBuf::from).collect();
+                copy_into_each(&this, cx, files, folders).await;
+                unstage(&*source, &staged.folder).await;
+            }
+        })
+    }
+
     /// Where a paste goes when no folder is given: the active tab's location as a path, every unit kept.
     pub(super) fn current_dest(&self) -> PathBuf {
         self.current_location().to_path_buf()
@@ -267,6 +306,41 @@ async fn paste_files(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, files: Clip
     if let Ok(Some(navigation)) = navigation {
         navigation.await;
     }
+}
+
+/// Copies each of `files` into each of `folders` ([`Explorer::paste_into_each`]).
+async fn copy_into_each(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, files: Vec<PathBuf>, folders: Vec<PathBuf>) {
+    let pairing = cx.background_spawn(async move {
+        let copies = |goes: fn(&Path, &Path) -> bool| -> Vec<MoveItem> {
+            let pairs = folders
+                .iter()
+                .flat_map(|folder| files.iter().map(move |file| (file, folder)));
+            let going = pairs.filter(|(file, folder)| goes(file, folder));
+            let copy = |(file, folder): (&PathBuf, &PathBuf)| {
+                Some(MoveItem {
+                    path: file.clone(),
+                    folder: folder.clone(),
+                    name: name_there(file)?.to_owned(),
+                })
+            };
+            going.filter_map(copy).collect()
+        };
+        let items = copies(droppable);
+        // When nothing can go anywhere, Windows says why.
+        if items.is_empty() { copies(|_, _| true) } else { items }
+    });
+    let items = pairing.await;
+    let working = Working::Copying(items.len());
+    let by = CopyingInto::Paste;
+    if let Err(error) = run_op_busy(this, cx, FileOp::CopyInto { items, by }, working).await {
+        return notify_failed(this, cx, Failing::Paste, error);
+    }
+    this.update(cx, |this, cx| {
+        for id in this.visible_tabs() {
+            this.reload(Some(id), cx).detach();
+        }
+    })
+    .ok();
 }
 
 /// Ctrl+V with no files on disk on the clipboard. Those that another program has for it are written into a folder of

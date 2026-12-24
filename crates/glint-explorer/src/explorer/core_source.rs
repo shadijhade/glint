@@ -10,7 +10,7 @@ use super::errors::{
 use super::find_types::{FindOptions, Found, SearchIndex};
 use super::inside::{InsideEngine, InsideRequest};
 use super::ops_types::{
-    ClipboardFiles, ClipboardMode, FileOp, ItemResult, JobKind, MoveItem, NewItem, NewKind, Performed,
+    ClipboardFiles, ClipboardMode, CopyingInto, FileOp, ItemResult, JobKind, MoveItem, NewItem, NewKind, Performed,
 };
 use super::source::{CompressRequest, Effect, Fut, Resolved, Source};
 use super::types::{Drive, KnownFolder, KnownId, ListError, Listed};
@@ -812,7 +812,10 @@ fn core_op(op: FileOp) -> glint_core::shell::FileOp {
             taken,
         },
         FileOp::Purge { paths } => Core::Purge { paths },
-        FileOp::CopyInto { items } => Core::CopyInto { items: back(items) },
+        FileOp::CopyInto { items, by } => match by {
+            CopyingInto::Sync => Core::Sync { items: back(items) },
+            CopyingInto::Paste => Core::CopyInto { items: back(items) },
+        },
     }
 }
 

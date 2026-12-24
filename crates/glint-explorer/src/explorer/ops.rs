@@ -15,8 +15,8 @@ use super::model::{Explorer, Prefs, Seen};
 use super::nav::same_item;
 use super::ops_state::BusyWork;
 use super::ops_types::{
-    ArchiveJob, Ask, BusyEvent, Confirmation, Deleting, Destination, DropAction, Failing, FileOp, ItemResult, JobKind,
-    MoveItem, OpNotice, OtherPane, Performed, PurgeAsk, Went, Working,
+    ArchiveJob, Ask, BusyEvent, Confirmation, CopyingInto, Deleting, Destination, DropAction, Failing, FileOp,
+    ItemResult, JobKind, MoveItem, OpNotice, OtherPane, Performed, PurgeAsk, Went, Working,
 };
 use super::source::Resolved;
 use super::tab::Selection;
@@ -284,9 +284,17 @@ impl Explorer {
                     }));
                 }
                 // Sync's copies land in subfolders, out of sight: it says so.
-                FileOp::CopyInto { .. } => {
+                FileOp::CopyInto {
+                    by: CopyingInto::Sync, ..
+                } => {
                     let undo = self.remember_undo(UndoWhat::Sync(count), back, cx);
                     cx.emit(ExplorerEvent::Operation(OpNotice::Synced { count, undo }));
+                }
+                FileOp::CopyInto {
+                    by: CopyingInto::Paste, ..
+                } => {
+                    let undo = self.remember_undo(UndoWhat::Copy(count), back, cx);
+                    cx.emit(ExplorerEvent::Operation(OpNotice::CopiedIntoEach { count, undo }));
                 }
                 FileOp::Move { dest, .. } => self.remember_moved(count, dest, back, cx),
                 FileOp::Rename { .. } => self.remember_renamed(first_from, first_to, cx),

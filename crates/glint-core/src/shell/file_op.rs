@@ -101,8 +101,14 @@ pub enum FileOp {
         /// The items to delete.
         paths: Vec<PathBuf>,
     },
-    /// Sync in compare panes: each item copied into `folder` as `name`, each to a folder of its own.
+    /// Each item copied into `folder` as `name`, each to a folder of its own.
     CopyInto {
+        /// The items to copy.
+        items: Vec<Back>,
+    },
+    /// Sync in compare panes: [`FileOp::CopyInto`], but that a copy out of a previous version takes the place of what has
+    /// its name. Windows asks about any other.
+    Sync {
         /// The items to copy.
         items: Vec<Back>,
     },
@@ -185,9 +191,10 @@ pub async fn file_op(window: Window, op: FileOp, mover: Mover) -> Result<Perform
             }
             FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.iter().map(|path| text(path)).collect(),
             FileOp::Rename { path, .. } => vec![text(path)],
-            FileOp::MoveBack { items } | FileOp::Restore { items, .. } | FileOp::CopyInto { items } => {
-                items.iter().flat_map(|b| [text(&b.path), text(&b.folder)]).collect()
-            }
+            FileOp::MoveBack { items }
+            | FileOp::Restore { items, .. }
+            | FileOp::CopyInto { items }
+            | FileOp::Sync { items } => items.iter().flat_map(|b| [text(&b.path), text(&b.folder)]).collect(),
         };
         crate::remote::smb::ensure_all(touched.iter().map(AsRef::as_ref))?;
         let inside = |path: &Path| archive::is_inside(&text(path));
@@ -198,9 +205,10 @@ pub async fn file_op(window: Window, op: FileOp, mover: Mover) -> Result<Perform
             }
             FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.iter().any(|p| inside(p)),
             FileOp::Rename { path, .. } => inside(path),
-            FileOp::MoveBack { items } | FileOp::Restore { items, .. } | FileOp::CopyInto { items } => {
-                items.iter().any(|b| inside(&b.path) || read_only(&b.folder))
-            }
+            FileOp::MoveBack { items }
+            | FileOp::Restore { items, .. }
+            | FileOp::CopyInto { items }
+            | FileOp::Sync { items } => items.iter().any(|b| inside(&b.path) || read_only(&b.folder)),
         };
         if touches_archive {
             return Err(fsx::Error::ReadOnlyArchive.into());
@@ -213,9 +221,10 @@ pub async fn file_op(window: Window, op: FileOp, mover: Mover) -> Result<Perform
             FileOp::Move { sources, dest } => shadow(dest) || sources.iter().any(|s| shadow(s)),
             FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.iter().any(|p| shadow(p)),
             FileOp::Rename { path, .. } => shadow(path),
-            FileOp::MoveBack { items } | FileOp::Restore { items, .. } | FileOp::CopyInto { items } => items
-                .iter()
-                .any(|b| shadow(&b.folder) || (!matches!(op, FileOp::CopyInto { .. }) && shadow(&b.path))),
+            FileOp::MoveBack { items } | FileOp::Restore { items, .. } => {
+                items.iter().any(|b| shadow(&b.folder) || shadow(&b.path))
+            }
+            FileOp::CopyInto { items } | FileOp::Sync { items } => items.iter().any(|b| shadow(&b.folder)),
         };
         if changes_shadow {
             return Err(Error::ReadOnlyShadowCopy);
@@ -223,9 +232,15 @@ pub async fn file_op(window: Window, op: FileOp, mover: Mover) -> Result<Perform
         if let FileOp::Copy { sources, dest } = &op
             && sources.iter().any(|s| shadow(s))
         {
-            return crate::versions::copy_out(sources, dest);
+            let named = |source: &Path| source.file_name().map(|name| dest.join(name));
+            return crate::versions::copy_out(sources.iter().map(|source| (source.as_path(), named(source))));
         }
         if let FileOp::CopyInto { items } = &op
+            && items.iter().any(|b| shadow(&b.path))
+        {
+            return crate::versions::copy_out(items.iter().map(|b| (b.path.as_path(), Some(b.place()))));
+        }
+        if let FileOp::Sync { items } = &op
             && items.iter().any(|b| shadow(&b.path))
         {
             return crate::versions::copy_into(items);
@@ -241,7 +256,7 @@ pub async fn file_op(window: Window, op: FileOp, mover: Mover) -> Result<Perform
                 items,
                 taken: Taken::Replace,
             } => items.iter().map(|b| text(&b.place())).collect(),
-            FileOp::Copy { .. } | FileOp::Restore { .. } | FileOp::CopyInto { .. } => Vec::new(),
+            FileOp::Copy { .. } | FileOp::Restore { .. } | FileOp::CopyInto { .. } | FileOp::Sync { .. } => Vec::new(),
         };
         if let Some(server) = fsx::server_that_must(&touched, &leaving) {
             return Err(fsx::Error::OnlyOnServer(server.to_owned()).into());

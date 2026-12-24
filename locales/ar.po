@@ -9082,6 +9082,11 @@ msgid "Show more options"
 msgstr "إظهار مزيد من الخيارات"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/files.rs
+msgid "Paste into each selected folder"
+msgstr "لصق في كل مجلد محدد"
+
+#: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Copy paths"
@@ -23329,6 +23334,37 @@ msgstr "يُبقي Windows مجلد الجزء الآخر مغلقًا: افتح
 #: crates/glint-views/src/notices.rs
 msgid "Open a folder in the other pane first"
 msgstr "افتح مجلدًا في الجزء الآخر أولًا"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices.rs
+msgid "Made {n} copy in the selected folders"
+msgstr "أُنشئت نسخة واحدة في المجلدات المحددة"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/notices.rs
+msgid "Made {n} copies in the selected folders"
+msgstr "أُنشئت {n} نسخة في المجلدات المحددة"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "Made {n} copies in the selected folders"
+msgstr "لم تُنشأ أي نسخة في المجلدات المحددة"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "Made {n} copies in the selected folders"
+msgstr "أُنشئت نسختان في المجلدات المحددة"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "Made {n} copies in the selected folders"
+msgstr "أُنشئت {n} نسخ في المجلدات المحددة"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "Made {n} copies in the selected folders"
+msgstr "أُنشئت {n} نسخة في المجلدات المحددة"
 
 #. the title of a notice, once Redo (Ctrl+Y) has done again what Undo had taken back. The line under it says what that was, as in "Moved 3 items".
 #: crates/glint-views/src/notices.rs

@@ -267,7 +267,10 @@ fn several_items_get_plural_labels_and_only_what_works_on_many() {
     let more = folder("C:\\x", "more");
     let menu = item_menu(&[docs, more], &ctx());
     let all = labels(&menu);
-    assert_eq!(all[0], "[Cut|Copy|Rename 2 items…|Copy paths|Delete]");
+    assert_eq!(
+        all[0],
+        "[Cut|Copy|Paste into each selected folder|Rename 2 items…|Copy paths|Delete]"
+    );
     assert!(all.contains(&"Open 2 folders in new tabs".to_string()), "{all:?}");
     assert!(find(&menu, "Quick Look").is_none() && find(&menu, "Properties").is_none());
     assert!(find(&menu, "Rename items in this folder…").is_none());

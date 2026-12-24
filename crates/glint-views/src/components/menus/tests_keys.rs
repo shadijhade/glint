@@ -100,6 +100,7 @@ fn event_key(event: &MenuEvent) -> Option<String> {
         MenuEvent::Restore { .. } => "do:restore",
         MenuEvent::EmptyRecycleBin => "do:empty-recycle-bin",
         MenuEvent::PasteInto { .. } => "do:paste-into",
+        MenuEvent::PasteIntoEach { .. } => "do:paste-into-each",
         MenuEvent::PasteQueued { .. } => "do:paste-queued",
         MenuEvent::PasteAsLink { .. } => "do:paste-as-link",
         MenuEvent::ExtractHere { .. } => "do:extract-here",

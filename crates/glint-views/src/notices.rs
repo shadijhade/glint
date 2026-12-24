@@ -107,6 +107,18 @@ fn other_pane(why: OtherPane) -> SharedString {
     }
 }
 
+/// What a paste into several folders at once made.
+fn copied_into_each(count: usize) -> SharedString {
+    // For translators: after "Paste into each selected folder": n counts the copies in all the folders together.
+    plural_sentence(
+        count,
+        "Made {n} copy in the selected folders",
+        "Made {n} copies in the selected folders",
+        &[],
+    )
+    .into()
+}
+
 /// Shows what an operation says. Call with the main window.
 pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
     let note = match notice {
@@ -119,6 +131,7 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
             undo_offer(message, *undo)
         }
         OpNotice::Synced { count, undo } => undo_offer(t!("Synced {what}", what = items(*count)), *undo),
+        OpNotice::CopiedIntoEach { count, undo } => undo_offer(copied_into_each(*count), *undo),
         OpNotice::Moved { count, dest, undo } => {
             let message = t!("Moved {what} to “{dest}”", what = items(*count), dest = name_of(dest));
             undo_offer(message, *undo)

@@ -36,6 +36,8 @@ pub enum MenuEvent {
 
     /// "Paste into folder" / "Paste" on a folder that isn't the one shown (`paste(folder)`).
     PasteInto { folder: PathBuf },
+    /// "Paste into each selected folder".
+    PasteIntoEach { folders: Vec<PathBuf> },
     /// "Paste with the copy queue".
     PasteQueued { folder: PathBuf },
     /// "Add to basket" (Ctrl+Shift+B): these items join what the basket holds.

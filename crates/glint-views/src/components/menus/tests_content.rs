@@ -441,6 +441,21 @@ fn two_files_of_one_kind_and_a_mix_show_what_applies_to_them() {
     assert!(labels(&mixed).contains(&"# Picture".to_string()) && find(&mixed, "Rotate right").is_some());
 }
 
+/// What was copied goes into every one of them.
+#[test]
+fn several_folders_are_pasted_into_from_their_strip() {
+    let _guard = english();
+    let into = |targets: &[FileEntry]| {
+        let menu = item_menu(targets, &ctx());
+        find(&menu, "Paste into each selected folder").map(|e| e.run.clone())
+    };
+    let two = ["a", "b"].map(|name| folder("C:\\x", name));
+    let folders = two.each_ref().map(|e| e.path.clone()).to_vec();
+    assert_eq!(into(&two), Some(Run::Ask(MenuEvent::PasteIntoEach { folders })));
+    assert_eq!(into(&two[..1]), None, "one has a row of its own");
+    assert_eq!(into(&[folder("C:\\x", "a"), text("b.txt")]), None);
+}
+
 #[test]
 fn in_search_results_recent_and_the_gallery_open_file_location_follows_open() {
     let _guard = english();

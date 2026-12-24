@@ -127,11 +127,22 @@ pub enum FileOp {
         /// Paths of the Recycle Bin entries (`$R` paths) to delete for good.
         paths: Vec<PathBuf>,
     },
-    /// Sync in compare panes: each item copied into its folder as its name.
+    /// Each item copied into its folder as its name.
     CopyInto {
         /// The items to copy, each with the folder and name its copy gets.
         items: Vec<MoveItem>,
+        /// What asks for it.
+        by: CopyingInto,
     },
+}
+
+/// What copies items into folders of their own ([`FileOp::CopyInto`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CopyingInto {
+    /// Sync in compare panes. What comes out of a previous version takes the place of what has its name.
+    Sync,
+    /// A paste into each of the selected folders.
+    Paste,
 }
 
 impl FileOp {
@@ -143,7 +154,7 @@ impl FileOp {
             | FileOp::Delete { paths, .. }
             | FileOp::Purge { paths } => paths.iter().map(PathBuf::as_path).collect(),
             FileOp::Rename { path, .. } => vec![path],
-            FileOp::MoveBack { items } | FileOp::Restore { items, .. } | FileOp::CopyInto { items } => {
+            FileOp::MoveBack { items } | FileOp::Restore { items, .. } | FileOp::CopyInto { items, .. } => {
                 items.iter().map(|item| item.path.as_path()).collect()
             }
         }
@@ -317,6 +328,13 @@ pub enum OpNotice {
     /// The same, `Synced {what}` (Sync's copies land in subfolders, out of sight).
     Synced {
         /// How many items were copied.
+        count: usize,
+        /// The step that takes the copies back.
+        undo: UndoId,
+    },
+    /// The same, `Made {n} copies in the selected folders` (a paste into each of them).
+    CopiedIntoEach {
+        /// How many copies were made, in all the folders together.
         count: usize,
         /// The step that takes the copies back.
         undo: UndoId,

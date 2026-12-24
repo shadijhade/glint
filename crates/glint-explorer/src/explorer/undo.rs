@@ -981,7 +981,7 @@ pub fn put_labels_back(cx: &mut App, before: &[Label], made: &[Label]) -> bool {
 mod tests {
     use super::*;
     use crate::explorer::fake::*;
-    use crate::explorer::ops_types::{Ask, BusyEvent, ItemResult};
+    use crate::explorer::ops_types::{Ask, BusyEvent, CopyingInto, ItemResult};
     use crate::explorer::types::{NavOptions, Notice};
     use crate::explorer::undo_types::FakeUndoRunner;
     use crate::{state, testing};
@@ -1802,7 +1802,13 @@ mod tests {
         };
         let ops = [
             (UndoWhat::Copy(2), copy(&["sub", "1.txt"])),
-            (UndoWhat::Sync(1), FileOp::CopyInto { items: vec![named] }),
+            (
+                UndoWhat::Sync(1),
+                FileOp::CopyInto {
+                    items: vec![named],
+                    by: CopyingInto::Sync,
+                },
+            ),
             (UndoWhat::Move(2), move_to_b(&["sub", "1.txt"])),
             (UndoWhat::Rename("new.txt".into()), rename()),
             (UndoWhat::Delete(2), recycle(&["sub", "1.txt"])),

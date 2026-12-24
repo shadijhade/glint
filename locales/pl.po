@@ -8953,6 +8953,11 @@ msgid "Show more options"
 msgstr "Pokaż więcej opcji"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/files.rs
+msgid "Paste into each selected folder"
+msgstr "Wklej do każdego zaznaczonego folderu"
+
+#: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Copy paths"
@@ -21432,6 +21437,22 @@ msgstr ""
 #: crates/glint-views/src/notices.rs
 msgid "Open a folder in the other pane first"
 msgstr "Najpierw otwórz folder w drugim panelu"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices.rs
+msgid "Made {n} copy in the selected folders"
+msgstr "Utworzono {n} kopię w zaznaczonych folderach"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 21, 25 to 31…, and the next form if left empty
+#: crates/glint-views/src/notices.rs
+msgid "Made {n} copies in the selected folders"
+msgstr "Utworzono {n} kopii w zaznaczonych folderach"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "Made {n} copies in the selected folders"
+msgstr "Utworzono {n} kopie w zaznaczonych folderach"
 
 #. the title of a notice, once Redo (Ctrl+Y) has done again what Undo had taken back. The line under it says what that was, as in "Moved 3 items".
 #: crates/glint-views/src/notices.rs

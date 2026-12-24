@@ -869,7 +869,7 @@ fn sync_deeper_copies_what_core_said_into_the_folders_it_goes_in_and_reads_both_
     assert!(h.disk.exists("C:\\right\\تقرير.txt"));
     assert!(h.disk.exists("C:\\left\\sub\\deep.txt"), "a copy, not a move");
     match h.disk.ops().last() {
-        Some(FileOp::CopyInto { items }) => assert_eq!(items.len(), 2),
+        Some(FileOp::CopyInto { items, .. }) => assert_eq!(items.len(), 2),
         other => panic!("{other:?}"),
     }
     assert!(

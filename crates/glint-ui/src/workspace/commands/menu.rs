@@ -120,6 +120,7 @@ impl Workspace {
             MenuEvent::EmptyRecycleBin => Self::confirm_empty_recycle_bin(window, cx),
             // Pasting, the basket, and sending items to another folder.
             MenuEvent::PasteInto { folder } => Self::explorer(cx, |e, cx| e.paste(Some(folder), cx).detach()),
+            MenuEvent::PasteIntoEach { folders } => Self::explorer(cx, |e, cx| e.paste_into_each(folders, cx).detach()),
             MenuEvent::PasteQueued { folder } => Self::explorer(cx, |e, cx| e.paste_queued(Some(folder), cx).detach()),
             MenuEvent::PasteAsLink { folder } => {
                 Self::explorer(cx, |e, cx| e.paste_as_links(Some(folder), cx).detach());

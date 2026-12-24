@@ -8433,6 +8433,11 @@ msgid "Show more options"
 msgstr "显示更多选项"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/files.rs
+msgid "Paste into each selected folder"
+msgstr "粘贴到每个选中的文件夹"
+
+#: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Copy paths"
@@ -19748,6 +19753,16 @@ msgstr "Windows 关闭了另一窗格的文件夹：在那里打开另一个以�
 #: crates/glint-views/src/notices.rs
 msgid "Open a folder in the other pane first"
 msgstr "先在另一窗格打开一个文件夹"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices.rs
+msgid "Made {n} copy in the selected folders"
+msgstr "已在选中的文件夹中创建 {n} 个副本"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices.rs
+msgid "Made {n} copies in the selected folders"
+msgstr "已在选中的文件夹中创建 {n} 个副本"
 
 #. the title of a notice, once Redo (Ctrl+Y) has done again what Undo had taken back. The line under it says what that was, as in "Moved 3 items".
 #: crates/glint-views/src/notices.rs

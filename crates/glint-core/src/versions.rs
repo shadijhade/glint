@@ -497,32 +497,32 @@ fn staged(text: &str, path: &Path) -> Result<PathBuf, Error> {
         .join(name))
 }
 
-/// Copy (paste, drag, the other pane) out of a shadow copy: each item into `dest`, under the next free
-/// name when the name's taken.
+/// Copy (paste, drag, the other pane) out of a shadow copy: each of `copies` to the path it goes with, or under the next
+/// free name when that is taken. An item without a name goes with none.
 ///
 /// # Errors
 ///
-/// When a source has no name or can't be copied. What was copied before that is kept in the error
+/// When an item has no name or can't be copied. What was copied before that is kept in the error
 /// ([`shell::Error::Incomplete`]).
-pub fn copy_out(sources: &[PathBuf], dest: &Path) -> Result<shell::Performed, shell::Error> {
+pub fn copy_out<'a>(
+    copies: impl IntoIterator<Item = (&'a Path, Option<PathBuf>)>,
+) -> Result<shell::Performed, shell::Error> {
     let mut items = Vec::new();
-    for source in sources {
-        let Some(name) = source.file_name() else {
+    for (source, target) in copies {
+        let Some(target) = target else {
             let error = shell::Error::NoName(source.display().to_string());
             return Err(shell::Error::incomplete(items, error));
         };
         // Under the next free name, made before the copy so nothing else can take it; a copy that fails
         // is removed rather than left part done.
-        match copy_own(source, &dest.join(name), 1) {
+        match copy_own(source, &target, 1) {
             Ok(target) => items.push(shell::Done {
-                from: source.clone(),
+                from: source.to_path_buf(),
                 to: Some(target),
             }),
             Err(error) => {
-                let error = shell::Error::CopyOut {
-                    name: name.display().to_string(),
-                    error,
-                };
+                let name = target.file_name().unwrap_or_default().display().to_string();
+                let error = shell::Error::CopyOut { name, error };
                 return Err(shell::Error::incomplete(items, error));
             }
         }
@@ -749,9 +749,10 @@ mod tests {
 
         // Neither item can be copied, so the folder isn't made.
         let dir = std::env::temp_dir().join(format!("glint-versions-none-{}", std::process::id()));
-        let copy = |source: &str| copy_out(&[PathBuf::from(source)], &dir).unwrap_err();
-        assert!(matches!(&copy(no_name), shell::Error::NoName(name) if name == no_name));
-        let missing = copy(&dir.join("missing.txt").to_string_lossy());
+        let unnamed = copy_out([(Path::new(no_name), None)]).unwrap_err();
+        assert!(matches!(&unnamed, shell::Error::NoName(name) if name == no_name));
+        let missing = dir.join("missing.txt");
+        let missing = copy_out([(missing.as_path(), Some(missing.clone()))]).unwrap_err();
         assert!(
             matches!(&missing, shell::Error::CopyOut { name, .. } if name == "missing.txt"),
             "{missing}"
@@ -853,7 +854,7 @@ mod tests {
             .open(from.join("b.txt"))
             .unwrap();
         let dest = dir.join("dest");
-        let error = copy_out(&[from], &dest).unwrap_err();
+        let error = copy_out([(from.as_path(), Some(dest.join("then")))]).unwrap_err();
         drop(held);
         assert!(matches!(error, shell::Error::CopyOut { .. }), "{error}");
         assert!(!dest.join("then").exists(), "{:?}", names(&dest));
@@ -861,7 +862,7 @@ mod tests {
     }
 
     /// A copy out that fails on a later item keeps the items it copied before: they are on disk, and the
-    /// error carries them so the window can show and undo them.
+    /// error carries them so the window can show and undo them. What had the name of one is left as it is.
     #[test]
     fn a_copy_out_that_fails_later_keeps_what_it_copied() {
         use std::os::windows::fs::OpenOptionsExt;
@@ -873,7 +874,10 @@ mod tests {
         // Held with no sharing, so two.txt can't be read.
         let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&two).unwrap();
         let dest = dir.join("dest");
-        let error = copy_out(&[one.clone(), two], &dest).unwrap_err();
+        std::fs::create_dir_all(&dest).unwrap();
+        std::fs::write(dest.join("one.txt"), "newer").unwrap();
+        let copies = [(&one, "one.txt"), (&two, "two.txt")].map(|(from, name)| (from.as_path(), Some(dest.join(name))));
+        let error = copy_out(copies).unwrap_err();
         drop(held);
         let shell::Error::Incomplete { done, error } = &error else {
             panic!("the error keeps what was copied: {error}");
@@ -881,8 +885,9 @@ mod tests {
         assert!(matches!(**error, shell::Error::CopyOut { .. }), "{error}");
         assert_eq!(done.len(), 1);
         assert_eq!(done[0].from, one);
-        assert_eq!(done[0].to.as_deref(), Some(dest.join("one.txt").as_path()));
-        assert_eq!(std::fs::read_to_string(dest.join("one.txt")).unwrap(), "one");
+        assert_eq!(done[0].to.as_deref(), Some(dest.join("one (2).txt").as_path()));
+        assert_eq!(std::fs::read_to_string(dest.join("one (2).txt")).unwrap(), "one");
+        assert_eq!(std::fs::read_to_string(dest.join("one.txt")).unwrap(), "newer");
         assert!(!dest.join("two.txt").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }

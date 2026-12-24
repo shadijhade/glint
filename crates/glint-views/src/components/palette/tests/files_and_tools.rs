@@ -181,6 +181,18 @@ fn a_servers_shares_are_offered_only_what_can_be_done_with_them() {
     assert_eq!(offered(&server, &["properties"]), [false]);
 }
 
+#[test]
+fn what_was_copied_goes_into_each_of_several_folders() {
+    let offered = |inputs: &Inputs| find(&actions(inputs), "paste-into-each").map(menu_event);
+    assert_eq!(offered(&with_selected(&["docs/"])), None);
+    assert_eq!(offered(&with_selected(&["docs/", "a.txt"])), None);
+    let mut two = with_selected(&["docs/", "src/"]);
+    let folders = ["docs", "src"].map(|name| folder(HERE, name).path).to_vec();
+    assert_eq!(offered(&two), Some(MenuEvent::PasteIntoEach { folders }));
+    two.listing.in_archive = true;
+    assert_eq!(offered(&two), None);
+}
+
 /// Both are offered where a new folder is.
 #[test]
 fn the_selection_goes_into_a_new_folder_and_everything_comes_out_of_one() {
