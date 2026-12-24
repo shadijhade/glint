@@ -225,7 +225,7 @@ fn scans_the_last_hour_in_the_background_then_lists_the_files(cx: &mut TestAppCo
 
     assert_eq!(role_of(&mut visual, "Recent changes in “Work”"), Some(Role::Group));
     assert_eq!(
-        role_of(&mut visual, "3 files touched (6.1 KB), Looked at 250 files in 12.3 ms"),
+        role_of(&mut visual, "3 files touched (6.1 KB), Looked at 250 files in 12 ms"),
         Some(Role::Group)
     );
     assert_eq!(role_of(&mut visual, "Changed files (3)"), Some(Role::RadioButton));
@@ -422,7 +422,7 @@ fn the_summary_shows_an_answer_from_the_index(cx: &mut TestAppContext) {
     assert_eq!(
         role_of(
             &mut visual,
-            "3 files touched (6.1 KB), Looked at 250 files in 12.3 ms · from the index"
+            "3 files touched (6.1 KB), Looked at 250 files in 12 ms · from the index"
         ),
         Some(Role::Group)
     );
@@ -467,7 +467,7 @@ fn the_summary_shows_an_answer_cut_short(cx: &mut TestAppContext) {
         role_of(
             &mut visual,
             concat!(
-                "3 files touched (6.1 KB), Looked at 250 files in 12.3 ms · from the index",
+                "3 files touched (6.1 KB), Looked at 250 files in 12 ms · from the index",
                 " · stopped there: the folder has more"
             )
         ),

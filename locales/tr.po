@@ -10204,8 +10204,8 @@ msgid "{values} (stopped there: there were more)"
 msgstr "{values} (orada durdu: daha fazlası vardı)"
 
 #: crates/glint-views/src/components/preview/data/draw.rs
-msgid "{how} in {ms} ms"
-msgstr "{ms} ms'de {how}"
+msgid "{how} in {time}"
+msgstr "{time} içinde {how}"
 
 #: crates/glint-views/src/components/preview/data.rs
 msgid "Copied the value"
@@ -16877,8 +16877,8 @@ msgid "Already exists in folder"
 msgstr "Klasörde zaten mevcut"
 
 #: crates/glint-views/src/dialogs/batch_rename/model.rs
-msgid "Renamed {what} in {ms} ms"
-msgstr "{what} {ms} ms'de yeniden adlandırıldı"
+msgid "Renamed {what} in {time}"
+msgstr "{what} {time} içinde yeniden adlandırıldı"
 
 #: crates/glint-views/src/dialogs/batch_rename/quick.rs
 msgid "Couldn't read the items' labels and tags: {reason}"
@@ -19491,8 +19491,8 @@ msgid "Live"
 msgstr "Canlı"
 
 #: crates/glint-views/src/dialogs/timeline/cards.rs
-msgid "Looked at {files} in {ms} ms"
-msgstr "{ms} ms içinde {files} incelendi"
+msgid "Looked at {files} in {time}"
+msgstr "{time} içinde {files} incelendi"
 
 #: crates/glint-views/src/dialogs/timeline/cards.rs
 msgid "stopped there: the folder has more"
@@ -21370,6 +21370,15 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid "{how} in {ms} ms"
+#~ msgstr "{ms} ms'de {how}"
+
+#~ msgid "Renamed {what} in {ms} ms"
+#~ msgstr "{what} {ms} ms'de yeniden adlandırıldı"
+
+#~ msgid "Looked at {files} in {ms} ms"
+#~ msgstr "{ms} ms içinde {files} incelendi"
 
 #~ msgid ""
 #~ "Turn on File History or set up backups to browse how this folder looked."

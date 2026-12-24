@@ -9841,7 +9841,7 @@ msgid "{values} (stopped there: there were more)"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/data/draw.rs
-msgid "{how} in {ms} ms"
+msgid "{how} in {time}"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/data.rs
@@ -16237,7 +16237,7 @@ msgid "Already exists in folder"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/batch_rename/model.rs
-msgid "Renamed {what} in {ms} ms"
+msgid "Renamed {what} in {time}"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/batch_rename/quick.rs
@@ -18733,7 +18733,7 @@ msgid "Live"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/timeline/cards.rs
-msgid "Looked at {files} in {ms} ms"
+msgid "Looked at {files} in {time}"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/timeline/cards.rs

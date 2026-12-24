@@ -10237,8 +10237,8 @@ msgid "{values} (stopped there: there were more)"
 msgstr "{values} (נעצר כאן: היו עוד)"
 
 #: crates/glint-views/src/components/preview/data/draw.rs
-msgid "{how} in {ms} ms"
-msgstr "{how} תוך {ms} מ\"ש"
+msgid "{how} in {time}"
+msgstr "{how} תוך {time}"
 
 #: crates/glint-views/src/components/preview/data.rs
 msgid "Copied the value"
@@ -17042,8 +17042,8 @@ msgid "Already exists in folder"
 msgstr "כבר קיים בתיקייה"
 
 #: crates/glint-views/src/dialogs/batch_rename/model.rs
-msgid "Renamed {what} in {ms} ms"
-msgstr "שונה שם של {what} תוך {ms} ms"
+msgid "Renamed {what} in {time}"
+msgstr "שונה שם של {what} תוך {time}"
 
 #: crates/glint-views/src/dialogs/batch_rename/quick.rs
 msgid "Couldn't read the items' labels and tags: {reason}"
@@ -19719,8 +19719,8 @@ msgid "Live"
 msgstr "חי"
 
 #: crates/glint-views/src/dialogs/timeline/cards.rs
-msgid "Looked at {files} in {ms} ms"
-msgstr "נסרקו {files} בתוך {ms} ms"
+msgid "Looked at {files} in {time}"
+msgstr "נסרקו {files} בתוך {time}"
 
 #: crates/glint-views/src/dialogs/timeline/cards.rs
 msgid "stopped there: the folder has more"
@@ -21982,6 +21982,15 @@ msgstr "אפשר…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד שלו."
+
+#~ msgid "{how} in {ms} ms"
+#~ msgstr "{how} תוך {ms} מ\"ש"
+
+#~ msgid "Renamed {what} in {ms} ms"
+#~ msgstr "שונה שם של {what} תוך {ms} ms"
+
+#~ msgid "Looked at {files} in {ms} ms"
+#~ msgstr "נסרקו {files} בתוך {ms} ms"
 
 #~ msgid ""
 #~ "Turn on File History or set up backups to browse how this folder looked."

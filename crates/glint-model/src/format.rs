@@ -36,7 +36,36 @@ const MAX_CACHE_SIZE: usize = 4096;
 // A value of 10 or more in its unit is rounded to a whole number: 12345678 gives "12 MB", not "11.8 MB".
 #[must_use]
 pub fn format_size(bytes: u64) -> String {
-    in_order(format_size_in(bytes, None), crate::i18n::current())
+    measured(format_size_in(bytes, None))
+}
+
+/// `text`, a number and its unit, as the interface's language writes one.
+fn measured(text: String) -> String {
+    let language = crate::i18n::current();
+    in_order(with_its_unit(text, language), language)
+}
+
+/// `text`, a number and its unit, with the unit in the letters of `language`: "1.5 KB" is "1.5 КБ" in Russian, as Windows
+/// writes it there and as the translated sentences around it do.
+fn with_its_unit(text: String, language: Language) -> String {
+    const RUSSIAN: [(&str, &str); 8] = [
+        (" B", " Б"),
+        (" KB", " КБ"),
+        (" MB", " МБ"),
+        (" GB", " ГБ"),
+        (" TB", " ТБ"),
+        (" PB", " ПБ"),
+        (" ms", " мс"),
+        (" s", " с"),
+    ];
+    if language != Language::Ru {
+        return text;
+    }
+    let own = RUSSIAN.iter().find_map(|(latin, own)| {
+        let number = text.strip_suffix(latin)?;
+        Some(format!("{number}{own}"))
+    });
+    own.unwrap_or(text)
 }
 
 /// `text`, a number and its unit or a time ("1.5 KB", "9:31 PM"), in that order in every language: in one that is written
@@ -189,7 +218,7 @@ fn plural_sentence_in(
 /// 0.42 becomes "0.4 ms", 12.3 becomes "12 ms", 1234 becomes "1.23 s".
 #[must_use]
 pub fn format_duration(ms: f64) -> String {
-    in_order(format_duration_in(ms, None), crate::i18n::current())
+    measured(format_duration_in(ms, None))
 }
 
 fn format_duration_in(ms: f64, locale: Option<&str>) -> String {

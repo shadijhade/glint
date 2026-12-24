@@ -491,7 +491,7 @@ fn pairs_are_the_changed_items_in_their_own_folders() {
 }
 
 #[test]
-fn the_success_message_counts_the_items_and_the_milliseconds() {
+fn the_success_message_counts_the_items_and_says_the_time() {
     let _guard = testing::lock();
     let applied = |renamed, elapsed_ms| Applied {
         renamed,
@@ -502,7 +502,9 @@ fn the_success_message_counts_the_items_and_the_milliseconds() {
     };
     assert_eq!(applied(2, 1.5).message(), "Renamed 2 items in 1.5 ms");
     assert_eq!(applied(1, 0.04).message(), "Renamed 1 item in 0.0 ms");
-    assert_eq!(applied(1234, 12.34).message(), "Renamed 1,234 items in 12.3 ms");
+    assert_eq!(applied(1234, 12.34).message(), "Renamed 1,234 items in 12 ms");
+    // Bug: it said "in 15234.7 ms".
+    assert_eq!(applied(4000, 15_234.7).message(), "Renamed 4,000 items in 15.23 s");
     assert_eq!(applied(3, 1.0).undo_what(), explorer::UndoWhat::BatchRename(3));
 }
 

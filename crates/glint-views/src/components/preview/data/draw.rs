@@ -8,7 +8,7 @@ use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
 use crate::kit::rtl_line;
 use crate::{t, theme};
-use glint_model::format::{format_count, format_decimal, plural};
+use glint_model::format::{format_count, format_duration, plural};
 use glint_model::json_tree::PAGE;
 use std::ops::Range;
 
@@ -273,7 +273,7 @@ impl DataTree {
                 ..
             } => {
                 let how = if self.filter == "." { t!("read") } else { t!("jaq") };
-                values_said(values.len(), *truncated, &how, &elapsed_text(*elapsed)).into()
+                values_said(values.len(), *truncated, &how, *elapsed).into()
             }
             _ if self.running => t!("Running…"),
             _ => SharedString::default(),
@@ -424,22 +424,13 @@ fn row_value(row: &Row, t: &theme::Tokens) -> AnyElement {
 
 /// What the footer says of an answer: how many values, whether there were more than it shows, and how it was made
 /// and how fast ("12 values · jaq in 3.4 ms"), set apart as the language sets apart facts on one line.
-pub(super) fn values_said(values: usize, truncated: bool, how: &str, ms: &str) -> String {
+pub(super) fn values_said(values: usize, truncated: bool, how: &str, ms: f64) -> String {
     let values = plural(values, "value");
     let counted = if truncated {
         t!("{values} (stopped there: there were more)", values = values).to_string()
     } else {
         values
     };
-    let took = t!("{how} in {ms} ms", how = how, ms = ms).to_string();
+    let took = t!("{how} in {time}", how = how, time = format_duration(ms)).to_string();
     i18n::join(&[counted, took], Separator::Dot)
-}
-
-/// "1.2" or "34": a duration in ms as the status line says it.
-fn elapsed_text(ms: f64) -> String {
-    if ms < 10. {
-        format_decimal(ms, 1)
-    } else {
-        format!("{}", ms.round())
-    }
 }

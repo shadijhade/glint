@@ -9856,8 +9856,8 @@ msgid "{values} (stopped there: there were more)"
 msgstr "{values}（到此为止：还有更多）"
 
 #: crates/glint-views/src/components/preview/data/draw.rs
-msgid "{how} in {ms} ms"
-msgstr "{how} 用时 {ms} 毫秒"
+msgid "{how} in {time}"
+msgstr "{how} 用时 {time}"
 
 #: crates/glint-views/src/components/preview/data.rs
 msgid "Copied the value"
@@ -16284,8 +16284,8 @@ msgid "Already exists in folder"
 msgstr "文件夹中已存在"
 
 #: crates/glint-views/src/dialogs/batch_rename/model.rs
-msgid "Renamed {what} in {ms} ms"
-msgstr "用时 {ms} 毫秒重命名了 {what}"
+msgid "Renamed {what} in {time}"
+msgstr "用时 {time} 重命名了 {what}"
 
 #: crates/glint-views/src/dialogs/batch_rename/quick.rs
 msgid "Couldn't read the items' labels and tags: {reason}"
@@ -18788,8 +18788,8 @@ msgid "Live"
 msgstr "实时"
 
 #: crates/glint-views/src/dialogs/timeline/cards.rs
-msgid "Looked at {files} in {ms} ms"
-msgstr "用时 {ms} 毫秒查看了 {files}"
+msgid "Looked at {files} in {time}"
+msgstr "用时 {time} 查看了 {files}"
 
 #: crates/glint-views/src/dialogs/timeline/cards.rs
 msgid "stopped there: the folder has more"
@@ -20634,6 +20634,15 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid "{how} in {ms} ms"
+#~ msgstr "{how} 用时 {ms} 毫秒"
+
+#~ msgid "Renamed {what} in {ms} ms"
+#~ msgstr "用时 {ms} 毫秒重命名了 {what}"
+
+#~ msgid "Looked at {files} in {ms} ms"
+#~ msgstr "用时 {ms} 毫秒查看了 {files}"
 
 #~ msgid ""
 #~ "Turn on File History or set up backups to browse how this folder looked."

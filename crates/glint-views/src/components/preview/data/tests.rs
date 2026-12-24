@@ -930,17 +930,17 @@ fn the_footer_counts_the_values_in_the_languages_own_forms() {
     use glint_model::format::plural;
     use glint_model::i18n::{Language, speaking};
     let _guard = testing::lock();
-    assert_eq!(draw::values_said(1, false, "read", "3"), "1 value · read in 3 ms");
+    assert_eq!(draw::values_said(1, false, "read", 3.), "1 value · read in 3.0 ms");
     assert_eq!(
-        draw::values_said(1204, true, "jaq", "12"),
-        "1,204 values (stopped there: there were more) · jaq in 12 ms"
+        draw::values_said(1204, true, "jaq", 1234.5),
+        "1,204 values (stopped there: there were more) · jaq in 1.23 s"
     );
     let (said, two) = speaking(Language::Ar, || {
-        (draw::values_said(2, false, "jaq", "3"), plural(2, "value"))
+        (draw::values_said(2, false, "jaq", 3.), plural(2, "value"))
     });
     assert!(said.contains(&two), "{said}");
     let (pseudo, values) = speaking(Language::Pseudo, || {
-        (draw::values_said(3, false, "jaq", "3"), plural(3, "value"))
+        (draw::values_said(3, false, "jaq", 3.), plural(3, "value"))
     });
     assert!(pseudo.starts_with(&format!("[{values} · ")), "{pseudo}");
 }

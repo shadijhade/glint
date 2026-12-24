@@ -10284,8 +10284,8 @@ msgid "{values} (stopped there: there were more)"
 msgstr "{values} (se detuvo ahí: había más)"
 
 #: crates/glint-views/src/components/preview/data/draw.rs
-msgid "{how} in {ms} ms"
-msgstr "{how} en {ms} ms"
+msgid "{how} in {time}"
+msgstr "{how} en {time}"
 
 #: crates/glint-views/src/components/preview/data.rs
 msgid "Copied the value"
@@ -16985,8 +16985,8 @@ msgid "Already exists in folder"
 msgstr "Ya existe en la carpeta"
 
 #: crates/glint-views/src/dialogs/batch_rename/model.rs
-msgid "Renamed {what} in {ms} ms"
-msgstr "Renombrado en {ms} ms: {what}"
+msgid "Renamed {what} in {time}"
+msgstr "Renombrado en {time}: {what}"
 
 #: crates/glint-views/src/dialogs/batch_rename/quick.rs
 msgid "Couldn't read the items' labels and tags: {reason}"
@@ -19602,8 +19602,8 @@ msgid "Live"
 msgstr "En vivo"
 
 #: crates/glint-views/src/dialogs/timeline/cards.rs
-msgid "Looked at {files} in {ms} ms"
-msgstr "Análisis de {files} en {ms} ms"
+msgid "Looked at {files} in {time}"
+msgstr "Análisis de {files} en {time}"
 
 #: crates/glint-views/src/dialogs/timeline/cards.rs
 msgid "stopped there: the folder has more"
@@ -21481,6 +21481,15 @@ msgstr "Permitir…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "El complemento “{name}” necesita {engine} para ejecutar su código."
+
+#~ msgid "{how} in {ms} ms"
+#~ msgstr "{how} en {ms} ms"
+
+#~ msgid "Renamed {what} in {ms} ms"
+#~ msgstr "Renombrado en {ms} ms: {what}"
+
+#~ msgid "Looked at {files} in {ms} ms"
+#~ msgstr "Análisis de {files} en {ms} ms"
 
 #~ msgid ""
 #~ "Turn on File History or set up backups to browse how this folder looked."

@@ -5,15 +5,15 @@ use super::model::bar_percent;
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_core::timeline::{HotSubfolder, TimelineReport};
-use glint_model::format::{format_count, format_decimal, format_size, plural};
+use glint_model::format::{format_count, format_duration, format_size, plural};
 
 /// What the banner says was looked at and how long it took, and whether the index answered or the folder had more,
 /// joined as the language joins facts on one line.
 pub(super) fn looked(report: &TimelineReport) -> String {
     let mut parts = vec![t!(
-        "Looked at {files} in {ms} ms",
+        "Looked at {files} in {time}",
         files = plural(report.files_scanned, "file"),
-        ms = format_decimal(report.elapsed_ms, 1)
+        time = format_duration(report.elapsed_ms)
     )];
     if report.from_index {
         parts.push(t!("from the index"));

@@ -12,7 +12,7 @@ use crate::{core_bridge, t};
 use glint_core::batch_rename::{BatchRenameResult, RenamePair};
 use glint_model::chardiff::{self, CharDiff};
 use glint_model::entries::FileEntry;
-use glint_model::format::{format_decimal, now_ms, plural};
+use glint_model::format::{format_duration, now_ms, plural};
 use glint_model::marks::Marks;
 use glint_model::num::usize_from_u64;
 use glint_model::paths::{base_name, parent_path};
@@ -112,9 +112,9 @@ impl Applied {
     /// What the success notification says: "Renamed 3 items in 1.2 ms".
     pub(super) fn message(&self) -> SharedString {
         t!(
-            "Renamed {what} in {ms} ms",
+            "Renamed {what} in {time}",
             what = self.what(),
-            ms = format_decimal(self.elapsed_ms, 1)
+            time = format_duration(self.elapsed_ms)
         )
     }
 

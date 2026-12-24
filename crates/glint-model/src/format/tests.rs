@@ -690,6 +690,7 @@ fn a_size_and_a_time_keep_their_unit_after_the_number_beside_arabic_words() {
         ("\u{202A}1.5 KB\u{202C}".into(), "\u{202A}72 ms\u{202C}".into())
     );
     assert_eq!(said(Language::En), ("1.5 KB".into(), "72 ms".into()));
+    assert_eq!(said(Language::De), ("1.5 KB".into(), "72 ms".into()));
     // A time too, wherever its letters are Latin ones.
     assert_eq!(in_order("9:31 PM".into(), Language::Ar), "\u{202A}9:31 PM\u{202C}");
     for as_it_is in ["21:31", "9:31 م", ""] {
@@ -699,4 +700,16 @@ fn a_size_and_a_time_keep_their_unit_after_the_number_beside_arabic_words() {
     let across = |language| speaking(language, || format_dimensions(1920, 1080));
     assert_eq!(across(Language::Ar), "\u{202A}1920 × 1080\u{202C}");
     assert_eq!(across(Language::En), "1920 × 1080");
+}
+
+/// Bug: they stood in Latin letters beside sentences that write them in Russian ones, such as "61 KB из 64 КБ".
+#[test]
+fn units_are_in_russian_letters_in_russian() {
+    let sizes = [512, 1536, 12 << 20, 3 << 30, 5 << 40, 7 << 50].map(format_size);
+    assert_eq!(sizes, ["512 B", "1.5 KB", "12 MB", "3.0 GB", "5.0 TB", "7.0 PB"]);
+    crate::i18n::speaking(Language::Ru, || {
+        let sizes = [512, 1536, 12 << 20, 3 << 30, 5 << 40, 7 << 50].map(format_size);
+        assert_eq!(sizes, ["512 Б", "1.5 КБ", "12 МБ", "3.0 ГБ", "5.0 ТБ", "7.0 ПБ"]);
+        assert_eq!([72., 1234.].map(format_duration), ["72 мс", "1.23 с"]);
+    });
 }
