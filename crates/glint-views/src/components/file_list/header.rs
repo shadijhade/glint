@@ -378,6 +378,18 @@ impl FileList {
         }
     }
 
+    /// Opens the header's menu under its start, where the right-click that opens it can't be made.
+    pub fn choose_columns(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let area = self.area.get();
+        let inset = space(6.).to_pixels(window.rem_size());
+        let start = if i18n::is_rtl() {
+            area.right() - inset
+        } else {
+            area.left() + inset
+        };
+        self.open_header_menu(point(start, area.top()), window, cx);
+    }
+
     /// A right-click on the header: its menu opens at the pointer, taking the keyboard.
     pub(super) fn open_header_menu(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         // The press that closed this menu is this click's own: it closes the menu, not opens it again.

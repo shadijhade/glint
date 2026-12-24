@@ -284,6 +284,8 @@ pub struct View {
     pub mode: ViewMode,
     /// The tab shows its disk usage map.
     pub mapped: bool,
+    /// That map, or Time Machine, is on screen in the place of the files.
+    pub covered: bool,
 }
 
 impl Default for View {
@@ -292,6 +294,7 @@ impl Default for View {
             can_flat: false,
             mode: ViewMode::List,
             mapped: false,
+            covered: false,
         }
     }
 }

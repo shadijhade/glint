@@ -1776,6 +1776,36 @@ fn keys_for(visual: &mut VisualTestContext, workspace: &Entity<Workspace>, actio
     })
 }
 
+/// Bug: only a right-click on its heading led to the list's columns. Ctrl+K's command opens the same menu, whichever part
+/// of the window has the keyboard, and gives the keyboard back.
+#[gpui_kit::test]
+fn the_lists_columns_are_chosen_with_the_keyboard(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    visual.update(|_, cx| Workspace::choose_view(ViewMode::List, cx));
+    settle(&mut visual);
+    visual.update(|window, cx| workspace.update(cx, |workspace, cx| workspace.focus_files(window, cx)));
+    settle(&mut visual);
+    let keyboard = visual.update(|window, cx| window.focused(cx));
+    assert!(!testing::has(&mut visual, "Dimensions"));
+    visual.dispatch_action(actions::ChooseColumns);
+    settle(&mut visual);
+    let ticked = |visual: &mut VisualTestContext| {
+        let column = testing::element(visual, "Dimensions").expect("the menu of the columns");
+        column.checked()
+    };
+    assert_eq!(ticked(&mut visual), Some(false));
+    testing::click_label(&mut visual, "Dimensions");
+    settle(&mut visual);
+    assert_eq!(visual.update(|window, cx| window.focused(cx)), keyboard);
+    visual.dispatch_action(actions::ChooseColumns);
+    settle(&mut visual);
+    assert_eq!(ticked(&mut visual), Some(true));
+    testing::press(&mut visual, "escape");
+    assert!(!testing::has(&mut visual, "Dimensions"));
+    assert_eq!(visual.update(|window, cx| window.focused(cx)), keyboard);
+}
+
 /// Puts the keyboard in the window, as a click on it would.
 fn focus_window(visual: &mut VisualTestContext, workspace: &Entity<Workspace>) {
     visual.update(|window, cx| {

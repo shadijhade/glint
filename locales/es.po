@@ -9601,6 +9601,10 @@ msgid "Show as a grid, with thumbnails"
 msgstr "Mostrar como cuadrícula, con miniaturas"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Choose the list's columns…"
+msgstr "Elegir las columnas de la lista…"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Show in columns"
 msgstr "Mostrar en columnas"
 

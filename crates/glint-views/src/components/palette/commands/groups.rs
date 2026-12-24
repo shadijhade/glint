@@ -107,6 +107,16 @@ pub(super) fn find_and_view(inputs: &Inputs, place: &Place, shape: Shape, push: 
             || Box::new(actions::GridView),
         ),
     );
+    push(
+        // The columns of a search and of the Recycle Bin are always the same.
+        shape == Shape::List && !inputs.view.covered && !inputs.listing.finding && !bin,
+        Command::action(
+            "choose-columns",
+            t!("Choose the list's columns…"),
+            I::Columns3Cog,
+            || Box::new(actions::ChooseColumns),
+        ),
+    );
     sort_rows(shape, push);
     push(
         on_disk && !inputs.listing.in_archive,

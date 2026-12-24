@@ -27,9 +27,8 @@ use self::select::Shown;
 use crate::aware::{self, Aware};
 use crate::components::command_bar::Facts;
 use crate::components::menus::{can_reselect, custom};
-use crate::components::preview;
-use crate::components::read_as;
 use crate::components::tab_strip::{glyph_at, glyph_of, name_of};
+use crate::components::{disk_usage, preview, read_as, time_machine};
 use crate::explorer::{Destination, Explorer, JobKind, NavOptions, explorer};
 use crate::keep::Keep;
 use crate::kit::DialogView;
@@ -1037,7 +1036,8 @@ fn with_tab(inputs: Inputs, e: &Explorer, tab: &crate::explorer::Tab, cx: &App) 
         view: View {
             can_flat: e.can_flatten(tab.id),
             mode: tab.view,
-            mapped: crate::components::disk_usage::shows(cx, tab.id),
+            mapped: disk_usage::shows(cx, tab.id),
+            covered: disk_usage::visible(cx, tab.id) || time_machine::visible(cx, tab.id),
         },
         closed: Closed {
             shut: no_access.is_some(),

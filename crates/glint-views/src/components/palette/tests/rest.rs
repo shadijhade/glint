@@ -341,6 +341,23 @@ fn extract_all_and_archive_properties_are_for_the_archive_shown() {
 }
 
 #[test]
+fn the_columns_are_chosen_where_the_list_has_its_own() {
+    let mut inputs = in_folder();
+    assert!(listed(&inputs, "choose-columns"));
+    inputs.view.mode = ViewMode::Grid;
+    assert!(!listed(&inputs, "choose-columns"), "the grid has none");
+    inputs.view.mode = ViewMode::List;
+    inputs.view.covered = true;
+    assert!(!listed(&inputs, "choose-columns"), "the disk usage map has its place");
+    inputs.view.covered = false;
+    inputs.listing.finding = true;
+    assert!(!listed(&inputs, "choose-columns"), "a search has its own");
+    inputs.listing.finding = false;
+    inputs.path = Location::parse(glint_model::paths::RECYCLE_BIN);
+    assert!(!listed(&inputs, "choose-columns"), "and so has the Recycle Bin");
+}
+
+#[test]
 fn the_columns_view_and_the_sorts_are_offered_where_a_list_is() {
     let mut inputs = in_folder();
     let Some(Run::Action(make)) = run_of(&inputs, "view-columns") else {

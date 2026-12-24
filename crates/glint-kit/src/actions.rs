@@ -93,6 +93,7 @@ mod commands {
             PutInNewFolder,
             ShowItemMenu,
             Properties,
+            ChooseColumns,
             // Marks: Alt+0 takes the label off, Alt+T and Alt+N edit the tags and the comment
             ClearLabel,
             EditTags,
