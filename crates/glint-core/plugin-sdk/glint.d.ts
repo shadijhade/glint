@@ -738,7 +738,10 @@ export const ui: {
     code(text: string, language?: string): Block;
     /** A line that stands out. Its `tone` says of what kind it is, and is "info" unless it is given. */
     note(text: string, tone?: Tone): Block;
-    /** Names with their values, one under another: `ui.facts({ Pages: 12, Changed: item.modified })`. */
+    /**
+     * Names with their values, one under another: `ui.facts({ Pages: 12, Changed: item.modified })`. One that is `null`
+     * isn't shown.
+     */
     facts(facts: Record<string, Value> | readonly (readonly [name: string, value: Value])[]): Block;
     /**
      * A table. Give it the values as they are: Glint writes them for the person, and sorts by them.

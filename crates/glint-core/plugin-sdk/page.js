@@ -218,15 +218,21 @@ export class Shown {
             gathers = one;
             if (block.field) blocks.at(-1).form.push(this.#field(block.field));
             else if (block.button) blocks.at(-1).buttons.push(this.#button(block.button));
-            else blocks.push(this.#block(block));
-            checkCount(blocks.at(-1).form?.length, MOST_FIELDS, "fields one after another");
+            else blocks.push(...this.#block(block));
+            checkCount(blocks.at(-1)?.form?.length, MOST_FIELDS, "fields one after another");
         }
         this.#count += blocks.length;
         checkCount(this.#count, MOST_BLOCKS, "blocks on a page");
         return blocks;
     }
 
+    /** The `block` as Glint reads it, unless there is nothing in it. */
     #block(block) {
+        const written = this.#written(block);
+        return written.facts?.length === 0 ? [] : [written];
+    }
+
+    #written(block) {
         if (typeof block !== "object") block = { text: String(block) };
         const kind = KINDS.find((kind) => kind in block);
         if (!kind) throw new TypeError(`This is no block of a page: ${JSON.stringify(block)}`);

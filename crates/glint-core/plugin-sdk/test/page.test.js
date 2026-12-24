@@ -155,8 +155,14 @@ test("what isn't there just now is left out", () => {
             ["Width", null],
             ["Height", 0],
         ]),
+        ui.facts({ Artist: undefined, Album: null }),
+        "Done",
     );
-    assert.deepEqual(shown, [{ id: "facts", facts: [["Height", 0]] }]);
+    assert.deepEqual(shown, [
+        { id: "facts", facts: [["Height", 0]] },
+        { id: "text", text: "Done" },
+    ]);
+    assert.deepEqual(blocks(ui.facts({})), []);
 });
 
 test("a value in a text is no Markdown", () => {
