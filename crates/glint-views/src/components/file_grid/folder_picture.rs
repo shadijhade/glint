@@ -11,7 +11,9 @@ use crate::kit::prelude::*;
 use crate::{art, state, theme};
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
-use std::path::Path;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
 /// A folder `across` wide in the color of its `label`, if it has one, with the first two of `prints` in its pocket.
 pub(crate) fn labeled_folder(label: Option<Hsla>, prints: &[Print], across: Pixels, cx: &App) -> Div {
@@ -44,12 +46,58 @@ pub(crate) fn open_folder(place: &Location, across: Pixels, cx: &mut App) -> Div
 /// The color of the label of the folder at `path`. Its marks are read for it, and until they are those of its row or tile
 /// count. Documents and the like have none: they keep their own color.
 fn label_of(path: &Path, cx: &mut App) -> Option<Hsla> {
-    let known = explorer::explorer(cx).read(cx).known_id_of(path);
-    let path = path.to_str().filter(|_| known.is_none())?;
+    let path = with_label(path, cx)?;
     let facts = row_facts::shared(cx);
     facts.update(cx, |facts, cx| facts.ask_by_itself(path, cx));
     let marks = facts.read(cx).marks_anywhere(path)?;
     label_color(&state::settings(cx).labels, marks)
+}
+
+/// `path` as text, if the folder there can be drawn in the color of a label.
+fn with_label<'a>(path: &'a Path, cx: &App) -> Option<&'a str> {
+    let known = explorer::explorer(cx).read(cx).known_id_of(path);
+    path.to_str().filter(|_| known.is_none())
+}
+
+/// The labels of the folders that a view shows as small icons, for the sidebar and the tabs. Each folder's marks are
+/// read once, and again when they change or the drives do.
+#[derive(Default)]
+pub(crate) struct SmallFolders {
+    /// What was drawn in the last frame.
+    drawn: RefCell<HashMap<PathBuf, Option<Hsla>>>,
+}
+
+impl SmallFolders {
+    /// A frame begins.
+    pub(crate) fn begin(&self) {
+        self.drawn.borrow_mut().clear();
+    }
+
+    /// The color of the label of the folder at `place`, which is being drawn.
+    pub(crate) fn label_of(&self, place: &Location, cx: &mut App) -> Option<Hsla> {
+        let Location::Disk(path) = place else {
+            return None;
+        };
+        let label = Self::read(path, cx);
+        self.drawn.borrow_mut().insert(path.clone(), label);
+        label
+    }
+
+    /// Whether a folder has another color than it was drawn in. The marks that changed are asked for.
+    pub(crate) fn changed(&self, cx: &mut App) -> bool {
+        self.drawn.borrow().iter().fold(false, |changed, (path, was)| {
+            let is = Self::read(path, cx);
+            changed || is != *was
+        })
+    }
+
+    fn read(path: &Path, cx: &mut App) -> Option<Hsla> {
+        let path = with_label(path, cx)?;
+        let facts = row_facts::shared(cx);
+        facts.update(cx, |facts, cx| facts.ask_in_passing(path, cx));
+        let marks = facts.read(cx).marks_in_passing(path)?;
+        label_color(&state::settings(cx).labels, marks)
+    }
 }
 
 /// A folder as its tile in the grid draws it: in its own color with its sign for Documents or Pictures, and otherwise in

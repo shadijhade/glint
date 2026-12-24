@@ -11,6 +11,7 @@ use crate::components::file_list::lego;
 use crate::components::menus::{Entry, Node};
 use crate::components::row_facts::on_network;
 use crate::components::tab_strip::menu as tab_menu;
+use crate::explorer::tags;
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::are_promised;
 use crate::{notices, state, t, theme};
@@ -104,13 +105,33 @@ impl Files {
 }
 
 impl Sidebar {
-    /// Reads the pinned files that have a row again. Nothing is asked over the network: this happens each time someone
-    /// comes back to the window.
+    /// Reads the pinned files that have a row again, each time someone comes back to the window.
     pub(super) fn read_files_in_sight(&mut self, cx: &mut Context<Self>) {
         let shown = self.rows.iter().filter_map(|row| row.plain().file());
-        let files = shown.map(|file| file.location.clone());
-        let files = files.filter(|file| !on_network(&file.text())).collect();
-        self.read_files(files, cx);
+        let files = shown.map(|file| file.location.clone()).collect();
+        Self::read_quick_files(files, cx);
+    }
+
+    /// Reads (again) those of these pinned `files` that are quick to ask: nobody asked for them, so nothing is asked over
+    /// the network, and no disk is woken for it.
+    pub(super) fn read_quick_files(files: Vec<Location>, cx: &mut Context<Self>) {
+        let (files, paths): (Vec<_>, Vec<_>) = files
+            .into_iter()
+            .map(|file| (file.text().into_owned(), file))
+            .filter(|(path, _)| !on_network(path))
+            .map(|(path, file)| (file, path))
+            .unzip();
+        if files.is_empty() {
+            return;
+        }
+        let asking = tags::hub(cx).read(cx).backend().are_awake(paths);
+        cx.spawn(async move |this, cx| {
+            let awake = asking.await.unwrap_or_default();
+            let files = files.into_iter().zip(awake);
+            let files = files.filter_map(|(file, awake)| awake.then_some(file)).collect();
+            this.update(cx, |this, cx| this.read_files(files, cx)).ok();
+        })
+        .detach();
     }
 
     /// Reads these pinned `files` (again).

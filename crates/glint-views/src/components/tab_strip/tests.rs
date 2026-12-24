@@ -2,13 +2,17 @@
 
 use super::draw::drop_marker;
 use super::*;
+use crate::components::file_grid::labeled_in;
 use crate::components::menus::MenuViewEvent;
 use crate::components::mosaic::{MosaicEvent, MosaicHand, TileIsland, TileZone, mosaic};
+use crate::components::row_facts::fake::{MarksBackend, Media};
 use crate::explorer::Drive;
 use crate::explorer::fake::{FakeDisk, file, folder};
+use crate::explorer::tags;
 use crate::platform::dragdrop::Answer;
 use crate::testing::{self, bounds_of as bounds, card};
 use glint_model::location::Location;
+use glint_model::marks::Marks;
 use glint_model::mosaic::Spot;
 use glint_model::paths::into_text;
 use gpui_kit::test::{ClickOptions, TestEventExt as _, TestQueryExt as _, TestWindowExt};
@@ -27,6 +31,15 @@ fn disk() -> FakeDisk {
     disk
 }
 
+/// An app whose marks are read without core: only these paths have any.
+fn init(cx: &mut App, marks: &[(&str, Marks)]) -> Arc<MarksBackend> {
+    testing::init(cx);
+    let backend = MarksBackend::with(marks);
+    tags::init_with(cx, backend.clone());
+    row_facts::init_with(cx, Media::with(vec![]));
+    backend
+}
+
 /// The strip in a window over an explorer on the fake disk, in English or Arabic.
 fn open(cx: &mut TestAppContext, rtl: bool) -> (VisualTestContext, Entity<TabStrip>) {
     let (visual, strip, _) = open_on_disk(cx, rtl);
@@ -35,7 +48,7 @@ fn open(cx: &mut TestAppContext, rtl: bool) -> (VisualTestContext, Entity<TabStr
 
 /// The same, with the fake disk, to see what was done to it.
 fn open_on_disk(cx: &mut TestAppContext, rtl: bool) -> (VisualTestContext, Entity<TabStrip>, FakeDisk) {
-    cx.update(testing::init);
+    cx.update(|cx| init(cx, &[]));
     let disk = disk();
     cx.update(|cx| explorer::init_with(cx, disk.source()));
     testing::set_rtl(rtl);
@@ -113,6 +126,30 @@ fn draws_the_tabs_named_with_roles_and_marks_the_shown_one(cx: &mut TestAppConte
     assert_eq!(snapshot(&mut cx, "Close a").unwrap().0, Some(Role::Button));
     assert!(snapshot(&mut cx, "Pane menu").is_none());
     testing::set_rtl(false);
+}
+
+#[gpui_kit::test]
+fn a_tab_on_a_folder_with_a_label_has_its_color_and_follows_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let red = Marks {
+        label: Some("Red".into()),
+        ..Marks::default()
+    };
+    let backend = cx.update(|cx| {
+        let backend = init(cx, &[("C:\\a", red)]);
+        explorer::init_with(cx, disk().source());
+        backend
+    });
+    testing::set_rtl(false);
+    let (mut cx, _strip) = testing::open_window(cx, |window, cx| cx.new(|cx| TabStrip::new(window, cx)));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
+    let is_red = |cx: &mut VisualTestContext| testing::has_id(cx, labeled_in(theme::label_tone(0x00ef_4444)));
+    testing::settle(&mut cx, "a red folder", is_red);
+    // Also while another tab is in front.
+    act(&mut cx, |e, cx| e.select_tab(1, cx));
+    testing::settle(&mut cx, "a red folder behind", is_red);
+    cx.update(|_, cx| backend.change("c:\\a", Marks::default(), cx));
+    testing::settle(&mut cx, "an ordinary folder", |cx| !is_red(cx));
 }
 
 #[gpui_kit::test]
@@ -567,7 +604,7 @@ impl Render for OverFiles {
 
 /// The strip and the panes, with tabs on `folders` after the first one on This PC, which is in front.
 fn over_files(cx: &mut TestAppContext, folders: &[&str]) -> VisualTestContext {
-    cx.update(testing::init);
+    cx.update(|cx| init(cx, &[]));
     let disk = disk();
     disk.folder(&into_text(std::env::temp_dir()), Vec::new());
     cx.update(|cx| explorer::init_with(cx, disk.source()));

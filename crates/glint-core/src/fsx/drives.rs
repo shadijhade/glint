@@ -4,6 +4,7 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::paths::into_text;
 use glint_win::network::mapped_share;
 use glint_win::volumes::{self, DriveLetters, DriveType, NoDiskDialogs};
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::atomic::AtomicU32;
 use std::time::Instant;
@@ -51,6 +52,28 @@ pub struct Drive {
 /// When the task that lists the drives fails.
 pub async fn list_drives() -> Result<Vec<Drive>, JoinError> {
     spawn_blocking(drives).await
+}
+
+/// For each of `paths`, in order, whether it can be read without starting a hard disk that stands still. A drive that
+/// can't tell counts as awake.
+///
+/// # Errors
+///
+/// When the task that asks the drives fails.
+pub async fn are_awake(paths: Vec<String>) -> Result<Vec<bool>, JoinError> {
+    spawn_blocking(move || {
+        let mut asked: HashMap<&str, bool> = HashMap::new();
+        let mut is_awake = |path| {
+            let Some(root) = <str>::get(path, ..3).filter(|root| root.ends_with(r":\")) else {
+                return true;
+            };
+            *asked
+                .entry(root)
+                .or_insert_with(|| volumes::is_awake(Path::new(root)).unwrap_or(true))
+        };
+        paths.iter().map(|path| is_awake(path.as_str())).collect()
+    })
+    .await
 }
 
 pub(crate) fn drives() -> Vec<Drive> {

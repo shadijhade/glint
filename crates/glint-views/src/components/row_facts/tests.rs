@@ -1,5 +1,5 @@
 use super::*;
-use crate::explorer::fake::{file, folder};
+use crate::explorer::fake::{FakeDisk, file, folder};
 use glint_core::media::MediaDetails;
 use glint_model::entries::attr;
 
@@ -728,6 +728,80 @@ fn a_folder_drawn_by_itself_has_the_marks_of_its_row_until_its_own_are_read(cx: 
         assert!(!f.reading(), "read once, and never over the network");
     });
     assert_eq!(backend.paths_read(), asked);
+}
+
+#[gpui_kit::test]
+fn a_folder_shown_as_a_small_icon_is_read_once_and_wakes_no_disk(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (red, blue) = (marked(Some("Red"), &[], None), marked(Some("Blue"), &[], None));
+    let (trip, old) = ("C:\\x\\trip", "E:\\old");
+    let backend = fake::MarksBackend::with(&[(trip, red.clone()), (old, blue.clone())]);
+    let facts = marks_app(cx, &backend);
+    *backend.asleep.lock().unwrap() = Some('E');
+    let ask = |cx: &mut TestAppContext| {
+        facts.update(cx, |f, cx| {
+            for folder in [trip, old, "\\\\nas\\media"] {
+                f.ask_in_passing(folder, cx);
+            }
+        });
+        fake::settle(cx, |cx| !facts.read_with(cx, |f, _| f.reading()));
+    };
+    let is = |cx: &mut TestAppContext, path: &str, wanted: Option<&Marks>| {
+        facts.read_with(cx, |f, _| f.marks_in_passing(path) == wanted)
+    };
+    for _ in 0..5 {
+        ask(cx);
+        facts.update(cx, |f, cx| f.listed_again(BY_THEMSELVES, cx));
+    }
+    assert_eq!(backend.calls(), [[trip]]);
+    assert!(is(cx, trip, Some(&red)) && is(cx, old, None));
+    // What a list has read of the others counts.
+    facts.update(cx, |f, cx| f.ask_tags_of(DIR, [old, "\\\\nas\\media"], cx));
+    fake::settle(cx, |cx| is(cx, old, Some(&blue)));
+    // A label that changes is read again.
+    let calls = backend.calls().len();
+    backend.put(trip, blue.clone());
+    changed(cx, &[trip]);
+    ask(cx);
+    assert!(is(cx, trip, Some(&blue)));
+    assert_eq!(backend.calls()[calls..], [[trip]]);
+}
+
+#[gpui_kit::test]
+fn a_small_icon_follows_what_a_list_reads_and_the_drives(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (red, blue) = (marked(Some("Red"), &[], None), marked(Some("Blue"), &[], None));
+    let trip = "E:\\trip";
+    let backend = fake::MarksBackend::with(&[]);
+    cx.update(|cx| explorer::init_with(cx, FakeDisk::new().source()));
+    let facts = marks_app(cx, &backend);
+    let ask = |cx: &mut TestAppContext| {
+        facts.update(cx, |f, cx| f.ask_in_passing(trip, cx));
+        fake::settle(cx, |cx| !facts.read_with(cx, |f, _| f.reading()));
+    };
+    let is = |cx: &mut TestAppContext, wanted: &Marks| {
+        facts.read_with(cx, |f, _| {
+            f.marks_in_passing(trip) == Some(wanted) && f.marks_anywhere(trip) == Some(wanted)
+        })
+    };
+    // The stick isn't in yet.
+    ask(cx);
+    assert!(is(cx, &Marks::default()));
+    // It is now, and a list shows what is on it.
+    backend.put(trip, red.clone());
+    facts.update(cx, |f, cx| f.ask_tags_of(DIR, ["e:\\Trip", trip], cx));
+    fake::settle(cx, |cx| is(cx, &red));
+    ask(cx);
+    assert!(is(cx, &red));
+    // With no list there the drives say so.
+    backend.put(trip, blue.clone());
+    ask(cx);
+    assert!(is(cx, &red), "it isn't read each time");
+    cx.update(|cx| {
+        explorer::explorer(cx).update(cx, |_, cx| cx.emit(ExplorerEvent::DrivesChanged));
+    });
+    ask(cx);
+    assert!(is(cx, &blue));
 }
 
 /// `count` photos of a folder, and what has no details or is not read where it is listed: a text file, a folder named

@@ -2,6 +2,7 @@
 
 use super::rows::{self, Glyph, Label, LabelRow, Line, Place, Row, Why};
 use super::{Shift, Sidebar, TREE_INDENT, TREE_STEP, TREE_TEXT, drop, ring, row_pad, shown_here};
+use crate::components::file_grid::labeled_folder;
 use crate::components::slim::{self, Along, Slim};
 use crate::dialogs::tags;
 use crate::kit::prelude::*;
@@ -511,14 +512,23 @@ impl Sidebar {
         )
     }
 
+    /// The picture of the folder at `place`, in the color of its label if it has one.
+    fn folder_art(&self, place: &Location, across: Pixels, t: &Tokens, cx: &mut App) -> Div {
+        let label = self.folders.label_of(place, cx);
+        match label {
+            Some(_) => labeled_folder(label, &[], across, cx),
+            None => crate::art::folder(across, self.folder_color(t), None, cx),
+        }
+    }
+
     /// A place's picture: a folder for a pinned folder, a file's own, else its sculpted emblem in its place color.
-    pub(super) fn glyph_art(&self, place: &Place, across: Pixels, active: bool, t: &Tokens, cx: &App) -> Div {
+    pub(super) fn glyph_art(&self, place: &Place, across: Pixels, active: bool, t: &Tokens, cx: &mut App) -> Div {
         use crate::art::{Emblem, emblem};
         use crate::explorer::DriveKind;
         use theme::Place as Tone;
         let nearly = place.capacity.is_some_and(|(total, free)| is_nearly_full(total, free));
         let (mark, tone) = match &place.glyph {
-            Glyph::Folder => return crate::art::folder(across, self.folder_color(t), None, cx),
+            Glyph::Folder => return self.folder_art(&place.location, across, t, cx),
             Glyph::File => return self.file_art(&place.location, across, cx),
             Glyph::Plugin(sign) => return crate::art::place(*sign, across, t.primary, active, cx),
             Glyph::Recent => (Emblem::Recent, theme::place_tone(Tone::Recent, cx)),
@@ -795,7 +805,7 @@ impl Sidebar {
                 cx.listener(move |this, files: &ExternalPaths, window, cx| this.drop_on(ix, files, window, cx)),
             )
             .tooltip(tip);
-        let picture = crate::art::folder(theme::rem_size(cx), self.folder_color(t), None, cx);
+        let picture = self.folder_art(&f.location, theme::rem_size(cx), t, cx);
         let name = div().flex_1().min_w_0().truncate().child(isolate(f.name.clone()));
         let button = along.lay(button, slim, picture, [name.into_any_element()], cx);
         let button = Self::hop(button, ix, f.name.clone(), cx);

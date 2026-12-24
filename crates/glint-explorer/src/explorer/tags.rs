@@ -39,6 +39,11 @@ pub trait Backend: Send + Sync {
                 .collect())
         })
     }
+    /// For each of `paths`, in order, whether it can be read without waking its disk (`fsx::are_awake`). A backend that
+    /// reads no disk answers that all of them can.
+    fn are_awake(&self, paths: Vec<String>) -> Fut<Vec<bool>> {
+        Box::pin(async move { Ok(vec![true; paths.len()]) })
+    }
     /// Changes every path's marks: each one's before and after (`marks_set`). A backend that supports only tags
     /// does a tags change through `set` and answers outcomes with nothing before and nothing after, so there is
     /// nothing to undo; any other change it does not do.
@@ -92,6 +97,10 @@ impl Backend for CoreBackend {
 
     fn read_marks(&self, paths: Vec<String>) -> Fut<Vec<Marks>> {
         Box::pin(glint_core::marks::marks_read(paths))
+    }
+
+    fn are_awake(&self, paths: Vec<String>) -> Fut<Vec<bool>> {
+        Box::pin(glint_core::fsx::are_awake(paths))
     }
 
     fn set_marks(&self, paths: Vec<String>, change: Change) -> Fut<Vec<Outcome>> {

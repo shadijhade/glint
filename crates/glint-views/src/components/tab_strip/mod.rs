@@ -13,6 +13,7 @@
 //! opens its folder in a window of its own and closes, unless it is the last tab. Whatever takes a tab says so with
 //! `drop_taken`.
 
+use crate::components::file_grid::{SmallFolders, labeled_folder};
 use crate::components::held_files::SPRING_DELAY;
 use crate::components::menus::{Entry, Node};
 use crate::components::mosaic::Carried;
@@ -21,6 +22,7 @@ use crate::components::pane_head::SheetTop;
 use crate::components::peek_card::PeekHost;
 use crate::components::places::KnownPlace;
 use crate::components::plugin_pages::{about, icon_at};
+use crate::components::row_facts;
 use crate::components::sidebar;
 use crate::components::slim::{self, SlimCell};
 use crate::components::this_pc::drive_title;
@@ -196,9 +198,10 @@ struct Group {
 }
 
 /// A tab's picture: its folders in small when it has several, else what `glyph` is.
-fn picture_of(glyph: Glyph, group: Option<&Group>, across: Pixels, active: bool, cx: &App) -> Div {
+fn picture_of(glyph: Glyph, label: Option<Hsla>, group: Option<&Group>, across: Pixels, active: bool, cx: &App) -> Div {
     match group {
         Some(group) => as_icon(&group.laid, Some(group.active), across, active, cx),
+        None if label.is_some() => labeled_folder(label, &[], across, cx),
         None => glyph.picture(across, active, cx),
     }
 }
@@ -213,6 +216,8 @@ struct TabData {
     /// The tooltip: the path, or what the special place is.
     tooltip: SharedString,
     glyph: Glyph,
+    /// The color of its folder's label.
+    label: Option<Hsla>,
     /// Its folders, when it has several.
     group: Option<Group>,
     /// A loading folder or a running search: the icon pulses.
@@ -356,6 +361,7 @@ fn group_data(explorer: &Explorer, lead: TabId, set: &TabSet, cx: &App) -> TabDa
         name: name.into(),
         tooltip: paths.join("\n").into(),
         glyph: Glyph::Folder,
+        label: None,
         group: Some(Group {
             laid: Rc::new(set.laid.clone()),
             active: set.active,
@@ -404,6 +410,7 @@ fn tab_data(explorer: &Explorer, id: TabId, cx: &App) -> TabData {
         name: name.into(),
         tooltip: tooltip.into(),
         glyph,
+        label: None,
         group: None,
         busy: tab.is_some_and(is_busy),
         drop_into: tab
@@ -436,6 +443,7 @@ pub struct DraggedTab {
     pub id: TabId,
     name: SharedString,
     glyph: Glyph,
+    label: Option<Hsla>,
     group: Option<Group>,
 }
 
@@ -443,6 +451,7 @@ pub struct DraggedTab {
 struct DragChip {
     name: SharedString,
     glyph: Glyph,
+    label: Option<Hsla>,
     group: Option<Group>,
 }
 
@@ -474,6 +483,7 @@ impl Render for DragChip {
             .shadow(theme::elevation::floating(cx))
             .child(picture_of(
                 self.glyph,
+                self.label,
                 self.group.as_ref(),
                 theme::rem_size(cx) * 1.125,
                 true,
@@ -581,6 +591,8 @@ pub struct TabStrip {
     /// The places the shown folders are in.
     places: [KnownPlace; 2],
     slim: SlimCell,
+    /// The labels of the folders its tabs are on.
+    folders: SmallFolders,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -588,7 +600,15 @@ impl TabStrip {
     /// The strip, reading the app's explorer (`explorer::explorer(cx)`, so `explorer::init` must have run).
     pub fn new(_window: &mut Window, cx: &mut Context<Self>) -> Self {
         let explorer = explorer::explorer(cx);
-        let subscriptions = vec![cx.observe(&explorer, |_, _, cx| cx.notify())];
+        let facts = row_facts::shared(cx);
+        let subscriptions = vec![
+            cx.observe(&explorer, |_, _, cx| cx.notify()),
+            cx.observe(&facts, |this: &mut Self, _, cx| {
+                if this.folders.changed(cx) {
+                    cx.notify();
+                }
+            }),
+        ];
         let peek = {
             let explorer = explorer.clone();
             cx.new(|cx| PeekHost::new(explorer, cx))
@@ -615,6 +635,7 @@ impl TabStrip {
             under: Vec::new(),
             places: Default::default(),
             slim: SlimCell::default(),
+            folders: SmallFolders::default(),
             _subscriptions: subscriptions,
         }
     }
@@ -627,7 +648,7 @@ impl TabStrip {
 
     /// What to draw, from the explorer; also makes the scroll handles and focus handles it needs.
     fn collect(&mut self, cx: &mut Context<Self>) -> Vec<ListData> {
-        let lists: Vec<ListData> = {
+        let mut lists: Vec<ListData> = {
             let e = self.explorer.read(cx);
             let current = e.list_of(e.active_pane());
             let lists = e.lists().iter().enumerate();
@@ -644,6 +665,14 @@ impl TabStrip {
             };
             lists.filter_map(list).collect()
         };
+        self.folders.begin();
+        for tab in lists.iter_mut().flat_map(|list| &mut list.tabs) {
+            if tab.glyph == Glyph::Folder
+                && let Some(place) = &tab.peek
+            {
+                tab.label = self.folders.label_of(place, cx);
+            }
+        }
         while self.scrolls.len() < lists.len() {
             self.scrolls.push(ScrollHandle::new());
             self.plus_focus.push(cx.focus_handle());

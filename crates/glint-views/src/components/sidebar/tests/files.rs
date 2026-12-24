@@ -90,7 +90,7 @@ fn a_pinned_program_has_its_own_icon_and_a_document_that_of_its_type(cx: &mut Te
 }
 
 #[gpui_kit::test]
-fn back_at_the_window_the_pinned_files_in_sight_are_read_again_and_no_share_is_asked(cx: &mut TestAppContext) {
+fn back_at_the_window_only_pinned_files_in_sight_that_are_quick_to_ask_are_read_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (setup, on_share) = (r"C:\Tools\setup.exe", r"\\nas\tools\setup.exe");
     let pictures = Rc::new(Pictures::default());
@@ -123,11 +123,61 @@ fn back_at_the_window_the_pinned_files_in_sight_are_read_again_and_no_share_is_a
         asked(setup) == 2
     });
     assert_eq!(asked(on_share), 1);
-    // In a folded section there is nothing to see of them.
-    w.cx.update(|_, cx| state::update(cx, |s| s.sidebar_folded = vec!["Pinned".into()]));
+    // Its disk stands still, and isn't started for it.
+    *w.fakes.asleep.lock().unwrap() = Some('C');
     changed_at(&mut w, 3);
     back(&mut w);
     assert_eq!(asked(setup), 2);
+    *w.fakes.asleep.lock().unwrap() = None;
+    // In a folded section there is nothing to see of them.
+    w.cx.update(|_, cx| state::update(cx, |s| s.sidebar_folded = vec!["Pinned".into()]));
+    back(&mut w);
+    assert_eq!(asked(setup), 2);
+}
+
+/// Nobody asked for what was pinned before: a share isn't asked for it, and a disk that stands still isn't started.
+#[gpui_kit::test]
+fn a_drive_that_comes_has_only_pinned_files_read_that_are_quick_to_ask(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (setup, on_share) = (r"C:\Tools\setup.exe", r"\\nas\tools\setup.exe");
+    let pictures = Rc::new(Pictures::default());
+    let source = pictures.clone();
+    let mut w = world_with(cx, |cx| {
+        thumbnail::init_with(cx, Rc::new(source));
+        let files = [setup, on_share].map(Location::from_path).to_vec();
+        persistence::update_app(cx, |app| app.pinned_files = files);
+    });
+    let asked_by = |w: &mut World, times: usize| {
+        w.settle(|w| {
+            w.frame();
+            pictures.asked.borrow().len() >= times
+        });
+        pictures.asked.borrow().clone()
+    };
+    // As the window opened its disk was awake. It changes then, and has another picture once it is read again.
+    assert_eq!(asked_by(&mut w, 1), [setup]);
+    for folder in [r"C:\Tools", r"\\nas\tools"] {
+        w.disk.folder(folder, vec![file(folder, "setup.exe", 1, 1)]);
+    }
+    let comes = |w: &mut World, letter: char| {
+        let mut drives = w.explorer.read_with(&w.cx, |e, _| e.drives().to_vec());
+        let path = format!("{letter}:\\");
+        drives.push(Drive {
+            path,
+            ..drives[1].clone()
+        });
+        w.disk.set_drives(drives);
+        let read = w.explorer.update(&mut w.cx, Explorer::refresh_drives);
+        w.cx.foreground_executor().block_test(read);
+        w.cx.run_until_parked();
+        w.frame();
+    };
+    *w.fakes.asleep.lock().unwrap() = Some('C');
+    comes(&mut w, 'F');
+    assert_eq!(asked_by(&mut w, 1), [setup]);
+    *w.fakes.asleep.lock().unwrap() = None;
+    comes(&mut w, 'G');
+    assert_eq!(asked_by(&mut w, 2), [setup, setup]);
 }
 
 #[gpui_kit::test]

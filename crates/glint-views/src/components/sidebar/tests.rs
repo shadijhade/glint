@@ -3,6 +3,7 @@
 
 use super::tree::{Subfolder, key_of};
 use super::*;
+use crate::components::file_grid::labeled_in;
 use crate::components::menus::Node;
 use crate::dialogs::action_run::CoreError;
 use crate::dialogs::tags::set_tags;
@@ -13,6 +14,7 @@ use crate::platform::file_dialog::testing::{FakeDialog, asked_with};
 use crate::testing;
 use glint_model::file_dialog::Wants;
 use glint_model::location::{Location, Place};
+use glint_model::marks::{Marks, default_labels};
 use glint_model::paths::THIS_PC;
 use glint_model::store::{AppState, RemoteConnection, Session, SessionPane};
 use gpui_kit::test::{ClickOptions, ElementSnapshot, TestQueryExt as _, TestWindowExt};
@@ -55,6 +57,10 @@ struct Fakes {
     /// While set, the `tagged` source waits until this channel is closed or sent to (a drive the index doesn't cover).
     tagged_hold: Mutex<Option<async_channel::Receiver<()>>>,
     sets: Mutex<Vec<TagsChange>>,
+    /// The marks of what has any, by its path.
+    marks_of: Mutex<HashMap<String, Marks>>,
+    /// The letter of a drive whose disk stands still.
+    asleep: Mutex<Option<char>>,
     /// The cloud drives on this PC, and how many times they were looked for.
     clouds: Mutex<Vec<CloudDrive>>,
     clouds_asked: Mutex<usize>,
@@ -76,6 +82,8 @@ impl Default for Fakes {
             tagged_asked: Mutex::default(),
             tagged_hold: Mutex::default(),
             sets: Mutex::default(),
+            marks_of: Mutex::default(),
+            asleep: Mutex::default(),
             clouds: Mutex::default(),
             clouds_asked: Mutex::default(),
             opened_in: Mutex::default(),
@@ -89,6 +97,17 @@ struct NoTags(Arc<Fakes>);
 impl tags::Backend for NoTags {
     fn read(&self, paths: Vec<String>) -> tags::Fut<Vec<Vec<String>>> {
         Box::pin(async move { Ok(paths.iter().map(|_| Vec::new()).collect()) })
+    }
+
+    fn read_marks(&self, paths: Vec<String>) -> tags::Fut<Vec<Marks>> {
+        let marks = self.0.marks_of.lock().unwrap().clone();
+        let of = move |path: &String| marks.get(path).cloned().unwrap_or_default();
+        Box::pin(async move { Ok(paths.iter().map(of).collect()) })
+    }
+
+    fn are_awake(&self, paths: Vec<String>) -> tags::Fut<Vec<bool>> {
+        let asleep = *self.0.asleep.lock().unwrap();
+        Box::pin(async move { Ok(paths.iter().map(|path| path.chars().next() != asleep).collect()) })
     }
 
     fn set(
@@ -254,6 +273,7 @@ fn world_with(cx: &mut TestAppContext, before: impl FnOnce(&mut App)) -> World {
         persistence::init_with(cx, AppState::default());
         before(cx);
         tags::init_with(cx, Arc::new(NoTags(fakes.clone())));
+        row_facts::init_with(cx, row_facts::fake::Media::with(vec![]));
         // Settings start with the seven labels, which would add a section to every list below: the tests of
         // labels set their own. And Quick access is a list here, each place with its tree, as these tests were
         // written for; the tests of tiles turn them on.
@@ -1274,7 +1294,7 @@ fn with_no_counts_known_the_labels_have_no_numbers_and_with_no_labels_there_is_n
     let _guard = testing::lock();
     let mut w = world(cx);
     // Marks can't be counted and neither can the tags: the seven of Settings are listed, each without a number.
-    w.set_labels(glint_model::marks::default_labels());
+    w.set_labels(default_labels());
     let labels = w.label_rows();
     assert_eq!(labels.len(), 7);
     assert_eq!(labels[0], ("Red".to_string(), None));
@@ -1926,6 +1946,34 @@ fn the_icons_the_sidebar_draws_are_in_the_embedded_assets(_cx: &mut TestAppConte
         let path = name.path();
         assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
     }
+}
+
+#[gpui_kit::test]
+fn a_folder_with_a_label_has_its_color_and_follows_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let red = Marks {
+        label: Some("Red".into()),
+        ..Marks::default()
+    };
+    w.fakes.marks_of.lock().unwrap().insert(r"D:\Work".into(), red.clone());
+    w.cx.update(|_, cx| state::update(cx, |s| s.labels = default_labels()));
+    w.pin(r"D:\Work");
+    let is_red = |w: &mut World| testing::has_id(&mut w.cx, labeled_in(theme::label_tone(0x00ef_4444)));
+    w.settle(is_red);
+    w.fakes.marks_of.lock().unwrap().clear();
+    w.cx.update(|_, cx| {
+        let paths = vec![r"d:\work".to_string()];
+        tags::hub(cx).update(cx, |_, cx| cx.emit(tags::TagsChanged { paths }));
+    });
+    w.settle(|w| !is_red(w));
+    // The folders of the tree have theirs as well.
+    let pictures = format!("{HOME}\\Pictures");
+    w.fakes.marks_of.lock().unwrap().insert(pictures, red);
+    w.focus();
+    w.press("right");
+    w.settle(|w| w.names().contains(&"> Pictures".to_string()));
+    w.settle(is_red);
 }
 
 mod workspace_tests {

@@ -48,6 +48,7 @@ impl TabStrip {
             .flex_shrink_0()
             .child(picture_of(
                 d.glyph,
+                d.label,
                 d.group.as_ref(),
                 theme::rem_size(cx) * 1.125,
                 active,
@@ -359,12 +360,14 @@ impl TabStrip {
             id,
             name: d.name.clone(),
             glyph: d.glyph,
+            label: d.label,
             group: d.group.clone(),
         };
         tab.on_drag(drag, |drag, _, _, cx| {
             let chip = cx.new(|_| DragChip {
                 name: drag.name.clone(),
                 glyph: drag.glyph,
+                label: drag.label,
                 group: drag.group.clone(),
             });
             cx.set_global(TabDrag(chip.downgrade()));

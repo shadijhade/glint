@@ -21,7 +21,7 @@ use crate::{archive, said};
 pub use clouds::{CloudDrive, cloud_drives};
 pub use create::{NewItem, create_entry, create_numbered};
 pub(crate) use create::{before_extension, create_numbered_in, numbered};
-pub use drives::{Drive, DriveKind, list_drives};
+pub use drives::{Drive, DriveKind, are_awake, list_drives};
 pub use folders::{DirCounts, Subfolder, count_dir, folder_modified, folder_stamp, list_subfolders};
 use glint_model::english;
 pub(crate) use glint_model::natural::natural_key;

@@ -30,7 +30,8 @@ use windows::Win32::System::Ioctl::{
     DEVICE_SEEK_PENALTY_DESCRIPTOR, IOCTL_STORAGE_QUERY_PROPERTY, PropertyStandardQuery, STORAGE_PROPERTY_QUERY,
     StorageDeviceSeekPenaltyProperty,
 };
-use windows::core::PCWSTR;
+use windows::Win32::System::Power::GetDevicePowerState;
+use windows::core::{BOOL, PCWSTR};
 
 /// The drive letters in use at one moment, as `GetLogicalDrives` gives them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -199,12 +200,12 @@ pub fn keeps_named_streams(file: &impl AsHandle) -> io::Result<bool> {
     Ok(flags & FILE_NAMED_STREAMS != 0)
 }
 
-/// Whether the drive at `root`, such as `C:\`, has to seek, as a hard disk does and an SSD doesn't.
+/// The drive at `root`, such as `C:\`, opened to ask it about itself: nothing on it can be read by the handle.
 ///
 /// # Errors
 ///
-/// When `root` is no drive letter's, or the drive can't tell, as a USB stick or a volume across several disks can't.
-pub fn seeks(root: &Path) -> io::Result<bool> {
+/// When `root` is no drive letter's, or Windows doesn't open the drive.
+fn open_drive(root: &Path) -> io::Result<OwnedHandle> {
     // Without the backslash at its end it names the volume, and with it the folder at its root.
     let root = root.as_os_str().encode_wide().filter(|unit| *unit != u16::from(b'\\'));
     let name: Vec<u16> = r"\\.\".encode_utf16().chain(root).chain([0]).collect();
@@ -221,7 +222,30 @@ pub fn seeks(root: &Path) -> io::Result<bool> {
         )
     }?;
     // SAFETY: CreateFileW just returned this handle, and nothing else owns or closes it.
-    let handle = unsafe { OwnedHandle::from_raw_handle(handle.0) };
+    Ok(unsafe { OwnedHandle::from_raw_handle(handle.0) })
+}
+
+/// Whether the disk of the drive at `root`, such as `C:\`, is awake: false for a hard disk that stands still because it
+/// wasn't used for a while. Asking doesn't start it.
+///
+/// # Errors
+///
+/// When `root` is no drive letter's, or the drive can't tell.
+pub fn is_awake(root: &Path) -> io::Result<bool> {
+    let drive = open_drive(root)?;
+    let mut on = BOOL::default();
+    // SAFETY: the handle is open through the call, and `on` is a local the call writes.
+    unsafe { GetDevicePowerState(HANDLE(drive.as_raw_handle()), &raw mut on) }.ok()?;
+    Ok(on.as_bool())
+}
+
+/// Whether the drive at `root`, such as `C:\`, has to seek, as a hard disk does and an SSD doesn't.
+///
+/// # Errors
+///
+/// When `root` is no drive letter's, or the drive can't tell, as a USB stick or a volume across several disks can't.
+pub fn seeks(root: &Path) -> io::Result<bool> {
+    let handle = open_drive(root)?;
     let query = STORAGE_PROPERTY_QUERY {
         PropertyId: StorageDeviceSeekPenaltyProperty,
         QueryType: PropertyStandardQuery,
@@ -413,6 +437,7 @@ mod tests {
         assert_eq!(drive_type(&root), DriveType::Fixed);
         let _dialogs = NoDiskDialogs::on_this_thread();
         assert!(has_volume(&root));
+        assert!(is_awake(&root).expect("the state of its disk"), "Windows runs from it");
         assert!(!volume_names(&root).expect("the names").file_system.is_empty());
         let space = space(&windows).expect("the space");
         assert!(space.total > 0 && space.available <= space.total);

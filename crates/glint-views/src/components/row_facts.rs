@@ -37,6 +37,8 @@ pub const MOST_PER_FOLDER: usize = 20_000;
 const READ_RETRIES: u8 = 2;
 /// The folders drawn by themselves are kept as those of a folder of this name, which no view has.
 const BY_THEMSELVES: &str = "by themselves";
+/// The same for the folders that views show as small icons ([`RowFacts::ask_in_passing`]).
+const IN_PASSING: &str = "in passing";
 
 /// Which files to read what they say about themselves for.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -358,6 +360,29 @@ struct Batch {
     runner: Runner,
 }
 
+impl Batch {
+    /// Takes out the folders shown as small icons whose disk stands still.
+    async fn leave_sleeping(&mut self) -> Vec<TagsAsk> {
+        let in_passing = |ask: &TagsAsk| ask.folder == IN_PASSING;
+        let paths: Vec<String> = self
+            .tags
+            .iter()
+            .filter(|ask| in_passing(ask))
+            .map(|ask| ask.path.clone())
+            .collect();
+        if paths.is_empty() {
+            return Vec::new();
+        }
+        let awake = self.runner.run(self.backend.are_awake(paths)).await;
+        let mut awake = awake.unwrap_or_default().into_iter();
+        let (read, asleep) = std::mem::take(&mut self.tags)
+            .into_iter()
+            .partition(|ask| !in_passing(ask) || awake.next().unwrap_or(false));
+        self.tags = read;
+        asleep
+    }
+}
+
 /// The tags and media facts of the rows views show. One per app ([`shared`]); see the module notes.
 pub struct RowFacts {
     source: Arc<dyn MediaSource>,
@@ -381,12 +406,20 @@ impl RowFacts {
         let mut subscriptions = Vec::new();
         if let Some(explorer) = explorer::try_explorer(cx) {
             subscriptions.push(cx.subscribe(&explorer, |this, explorer, event: &ExplorerEvent, cx| {
+                if matches!(event, ExplorerEvent::DrivesChanged) {
+                    // What wasn't there had no marks, and may be there now.
+                    this.listed_again(IN_PASSING, cx);
+                }
                 if let ExplorerEvent::ListingChanged { tab, .. } = event {
                     let key = explorer.read(cx).tab(*tab).map(Tab::view_key);
                     if let Some(key) = key {
                         this.listed_again(&key, cx);
                     }
                     this.listed_again(BY_THEMSELVES, cx);
+                    // A disk that stood still may be awake now.
+                    if let Some(store) = this.stores.get_mut(IN_PASSING) {
+                        store.tags_failed.clear();
+                    }
                 }
             }));
         }
@@ -458,6 +491,21 @@ impl RowFacts {
         }
     }
 
+    /// [`RowFacts::ask_tags_of`] for a folder that a view shows as a small icon: among the tabs, in the sidebar. It is
+    /// read once, and again after its marks or the drives change. Not over the network, and no disk is woken for it.
+    pub(crate) fn ask_in_passing(&mut self, folder: &str, cx: &mut Context<Self>) {
+        if !on_network(folder) {
+            self.ask_tags_of(IN_PASSING, [folder], cx);
+        }
+    }
+
+    /// The marks of a folder that a view shows as a small icon: its own, which are the ones that anything read last
+    /// ([`RowFacts::keep_in_passing`]), or those that something else has.
+    pub(crate) fn marks_in_passing(&self, folder: &str) -> Option<&Marks> {
+        self.marks_of(IN_PASSING, folder)
+            .or_else(|| self.marks_anywhere(folder))
+    }
+
     /// The folder's store, made if it is new, and now the most recently used; the oldest beyond [`KEEP_FOLDERS`]
     /// are let go.
     fn store_for<'s>(stores: &'s mut HashMap<String, Store>, order: &mut Vec<String>, folder: &str) -> &'s mut Store {
@@ -490,7 +538,11 @@ impl RowFacts {
                 let Ok(batch) = this.update(cx, RowFacts::take) else {
                     return;
                 };
-                let Some(batch) = batch else { return };
+                let Some(mut batch) = batch else { return };
+                let asleep = batch.leave_sleeping().await;
+                if this.update(cx, |this, _| this.lose(&asleep)).is_err() {
+                    return;
+                }
                 for part in batch.tags.chunks(TAGS_BATCH) {
                     let paths = part.iter().map(|ask| ask.path.clone()).collect();
                     let read = batch.runner.run(batch.backend.read_marks(paths)).await;
@@ -541,6 +593,19 @@ impl RowFacts {
         })
     }
 
+    /// Nothing came for these paths. They stay unread (no dots, not "no marks") and are asked again: a failure is no
+    /// answer.
+    fn lose(&mut self, asked: &[TagsAsk]) {
+        for ask in asked {
+            let Some(store) = self.stores.get_mut(&ask.folder) else {
+                continue;
+            };
+            if store.tags_inflight.get(&ask.path) == Some(&ask.ticket) {
+                store.tags_lost(&ask.path);
+            }
+        }
+    }
+
     fn tags_arrived(&mut self, asked: &[TagsAsk], read: Result<Vec<Marks>, ReadError>, cx: &mut Context<Self>) {
         if self.keep_marks(asked, read) {
             cx.notify();
@@ -580,15 +645,7 @@ impl RowFacts {
                     "couldn't read the marks of {} items: {error}",
                     asked.len()
                 ));
-                // The paths stay unread (no dots, not "no marks") and are asked again: a failure is no answer.
-                for ask in asked {
-                    let Some(store) = self.stores.get_mut(&ask.folder) else {
-                        continue;
-                    };
-                    if store.tags_inflight.get(&ask.path) == Some(&ask.ticket) {
-                        store.tags_lost(&ask.path);
-                    }
-                }
+                self.lose(asked);
                 return false;
             }
         };
@@ -613,10 +670,32 @@ impl RowFacts {
             store.trim();
             let shown = store.tags.get(&ask.path).map(|read| &read.marks);
             // (Until its own were read, a folder drawn by itself was drawn with those another store has.)
-            changed |=
-                ask.folder == BY_THEMSELVES || shown.map_or_else(|| marks != Marks::default(), |shown| *shown != marks);
+            changed |= ask.folder == BY_THEMSELVES
+                || ask.folder == IN_PASSING
+                || shown.map_or_else(|| marks != Marks::default(), |shown| *shown != marks);
             let epoch = store.epoch;
+            let read = marks.clone();
             store.keep_read(&ask.path, TagsRead { marks, epoch });
+            if ask.folder != IN_PASSING {
+                changed |= self.keep_in_passing(&ask.path, &read);
+            }
+        }
+        changed
+    }
+
+    /// The marks of `path` were read for a list or the head of a pane. A folder that is shown as a small icon too has
+    /// them from now on: it isn't read again by itself. Whether it had others.
+    fn keep_in_passing(&mut self, path: &str, marks: &Marks) -> bool {
+        let Some(store) = self.stores.get_mut(IN_PASSING) else {
+            return false;
+        };
+        let mut changed = false;
+        for spelling in store.spellings.of(path) {
+            if let Some(read) = store.tags.get_mut(spelling) {
+                changed |= read.marks != *marks;
+                read.marks = marks.clone();
+                read.epoch = store.epoch;
+            }
         }
         changed
     }
@@ -1269,6 +1348,8 @@ pub(crate) mod fake {
         pub index: Mutex<Option<Vec<glint_core::marks::MarkedIn>>>,
         /// The folders `marks_in` was asked about.
         pub index_calls: Mutex<Vec<String>>,
+        /// The letter of a drive whose disk stands still.
+        pub asleep: Mutex<Option<char>>,
     }
 
     impl MarksBackend {
@@ -1337,6 +1418,11 @@ pub(crate) mod fake {
                     .map(|p| known.get(&p.to_lowercase()).cloned().unwrap_or_default())
                     .collect())
             })
+        }
+
+        fn are_awake(&self, paths: Vec<String>) -> Fut<Vec<bool>> {
+            let asleep = self.asleep.lock().ok().and_then(|letter| *letter);
+            Box::pin(async move { Ok(paths.iter().map(|path| path.chars().next() != asleep).collect()) })
         }
 
         fn marks_in(&self, folder: String) -> Fut<Option<Vec<glint_core::marks::MarkedIn>>> {

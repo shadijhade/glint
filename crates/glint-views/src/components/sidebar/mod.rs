@@ -30,8 +30,10 @@ mod tag_dialogs;
 mod tree;
 pub mod workspaces;
 
+use crate::components::file_grid::SmallFolders;
 use crate::components::menus::SidebarSeat;
 use crate::components::plugin_pages::ways;
+use crate::components::row_facts;
 use crate::components::seen_listing::SeenListing;
 use crate::components::slim::{self, SlimCell};
 use crate::components::tab_strip::menu as tab_menu;
@@ -305,6 +307,8 @@ pub struct Sidebar {
     /// How text was drawn when the rows were measured.
     measured_at: theme::TextLook,
     folder_tone: Option<KindTone>,
+    /// The labels of the folders in sight.
+    folders: SmallFolders,
     /// The row (its [`Row::key`]) a drag of files is over and would drop into: lit while the drag is.
     drop_hover: Option<String>,
     /// The files that a drag over a title that pins has, and those among them that can be pinned.
@@ -344,6 +348,7 @@ impl Sidebar {
         let explorer = explorer(cx);
         let focus = cx.focus_handle().tab_stop(true);
         let files = files::Files::new(cx);
+        let facts = row_facts::shared(cx);
         let subscriptions = vec![
             cx.observe(&explorer, |this, _, cx| this.refresh_if_changed(cx)),
             cx.observe_global::<Persistence>(Sidebar::refresh_if_changed),
@@ -367,6 +372,11 @@ impl Sidebar {
                 }
             }),
             cx.observe(&files.thumbs, |this, _, cx| this.pictures_came(cx)),
+            cx.observe(&facts, |this, _, cx| {
+                if this.folders.changed(cx) {
+                    cx.notify();
+                }
+            }),
             cx.on_release(|this, cx| this.files.release(cx)),
         ];
         let offer = file_dialog::asked(cx).map(|asked| Offer {
@@ -408,6 +418,7 @@ impl Sidebar {
             scroll_to_current: false,
             measured_at: theme::text_look(cx),
             folder_tone: None,
+            folders: SmallFolders::default(),
             drop_hover: None,
             dragged_pins: None,
             files,
@@ -584,7 +595,12 @@ impl Sidebar {
         };
         if self.offer.is_none() && !self.seen.as_ref().is_some_and(read) {
             self.files.keep(&now.pinned_files);
-            self.read_files(now.pinned_files.clone(), cx);
+            // Somebody asks for one by pinning it, wherever it is.
+            let had = self.seen.as_ref().map(|seen| &seen.pinned_files);
+            let is_new = |file: &Location| had.is_some_and(|had| !had.contains(file));
+            let (new, others) = now.pinned_files.iter().cloned().partition(is_new);
+            self.read_files(new, cx);
+            Self::read_quick_files(others, cx);
         }
         // Hidden folders shown or hidden: what is open is read again.
         if show_hidden != self.last_hidden {
@@ -1069,6 +1085,7 @@ impl Render for Sidebar {
         let t = theme::tokens(cx).clone();
         self.prepare_frame(window, cx);
         self.show_pictures(window, cx);
+        self.folders.begin();
         let fade = self.frame.fade_below.then(|| Self::fade_below(&t, cx));
         // The edit lists the places closer together and more of them, so none stays where it was as it begins or ends.
         let switched = self.switched;
