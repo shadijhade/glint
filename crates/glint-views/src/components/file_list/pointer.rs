@@ -56,7 +56,7 @@ pub(super) struct Marquee {
     start: ContentPoint,
     /// Where the pointer is now, in window pixels.
     pointer: Point<Pixels>,
-    /// What was selected when the button went down with Ctrl held: it stays selected.
+    /// What was selected when the button went down with Ctrl or Shift held: it stays selected.
     base: Vec<PathBuf>,
     /// The pointer has moved far enough for the rectangle to show.
     drawn: bool,
@@ -312,8 +312,8 @@ impl FileList {
         .detach();
     }
 
-    /// A press on the empty part starts a marquee. Nothing shows until the pointer has moved; with Ctrl held
-    /// what was selected stays selected.
+    /// A press on the empty part starts a marquee. Nothing shows until the pointer has moved; what was selected stays
+    /// selected where it is `additive`.
     pub(super) fn begin_marquee(&mut self, at: Point<Pixels>, additive: bool, cx: &mut Context<Self>) {
         let base = match (additive, self.explorer.read(cx).pane_tab(self.pane)) {
             (true, Some(tab)) => tab.selection.iter().map(Path::to_path_buf).collect(),
@@ -382,7 +382,7 @@ impl FileList {
     }
 
     /// Selects what the rectangle covers now, if that differs from last time: the rows it crosses, added to what was
-    /// selected with Ctrl; the first of them is the anchor, the last has the focus.
+    /// selected with Ctrl or Shift; the first of them is the anchor, the last has the focus.
     fn commit_marquee(&mut self, window: &Window, cx: &mut Context<Self>) {
         let Some(marquee) = self.marquee.as_ref().filter(|marquee| marquee.drawn) else {
             return;

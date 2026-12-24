@@ -133,7 +133,7 @@ impl FileGrid {
     }
 
     /// A press on the empty part: without Ctrl or Shift it clears the selection, and dragging draws a marquee that
-    /// selects what it covers, added to what was selected with Ctrl.
+    /// selects what it covers, added to what was selected with Ctrl or Shift.
     pub(super) fn background_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         self.dragging = None;
         window.focus(&self.focus, cx);
@@ -144,14 +144,12 @@ impl FileGrid {
         if event.button != MouseButton::Left || goes_up(&self.explorer, event, window, cx) {
             return;
         }
-        if !event.modifiers.control && !event.modifiers.shift {
-            self.explorer.update(cx, |explorer, cx| explorer.select_only(None, cx));
-        }
-        let base = if event.modifiers.control {
+        let base = if event.modifiers.control || event.modifiers.shift {
             self.snapshot(cx)
                 .map(|(_, selection)| selection.iter().map(Path::to_path_buf).collect())
                 .unwrap_or_default()
         } else {
+            self.explorer.update(cx, |explorer, cx| explorer.select_only(None, cx));
             Vec::new()
         };
         self.marquee = Some(Marquee {
@@ -200,7 +198,7 @@ impl FileGrid {
     }
 
     /// Selects what the marquee covers now: the tiles under its rectangle, with what was selected at the start when
-    /// Ctrl was held. The first tile it covers is the anchor, the last the focus.
+    /// Ctrl or Shift was held. The first tile it covers is the anchor, the last the focus.
     fn marquee_apply(&mut self, cx: &mut Context<Self>) {
         let (Some(metrics), Some((rows, _))) = (self.metrics, self.snapshot(cx)) else {
             return;

@@ -1489,24 +1489,66 @@ fn toggle_time_machine_shows_scrubber_and_list_view_returns_to_files(cx: &mut Te
     assert!(!visual.update(|_, cx| time_machine::shows(cx, tab)));
 }
 
+/// How many items are selected in the tab shown.
+fn count_selected(visual: &mut VisualTestContext) -> usize {
+    visual.update(|_, cx| {
+        let explorer = explorer::explorer(cx).read(cx);
+        explorer.active_tab().map_or(0, |tab| tab.selection.len())
+    })
+}
+
 #[gpui_kit::test]
 fn a_selection_lost_to_escape_comes_back_with_a_key(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     for (view, shown) in [(ViewMode::List, Shown::List), (ViewMode::Grid, Shown::Grid)] {
         let (mut visual, _workspace, _disk) = window_on_notes(cx, view, shown);
-        let selected = |visual: &mut VisualTestContext| {
-            visual.update(|_, cx| {
-                let explorer = explorer::explorer(cx).read(cx);
-                explorer.active_tab().map(|tab| tab.selection.len())
-            })
-        };
         testing::press(&mut visual, "ctrl-a");
-        let all = selected(&mut visual);
-        assert!(all > Some(1), "{view:?}");
-        for (key, left) in [("escape", Some(0)), ("ctrl-shift-a", all), ("ctrl-shift-a", Some(0))] {
+        let all = count_selected(&mut visual);
+        assert!(all > 1, "{view:?}");
+        for (key, left) in [("escape", 0), ("ctrl-shift-a", all), ("ctrl-shift-a", 0)] {
             testing::press(&mut visual, key);
-            assert_eq!(selected(&mut visual), left, "{view:?}: {key}");
+            assert_eq!(count_selected(&mut visual), left, "{view:?}: {key}");
         }
+    }
+}
+
+/// Delete once the box has closed would take what the key selected behind it.
+#[gpui_kit::test]
+fn a_lost_selection_doesnt_come_back_while_a_name_is_typed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for (view, shown) in [(ViewMode::List, Shown::List), (ViewMode::Grid, Shown::Grid)] {
+        let (mut visual, _workspace, _disk) = window_on_notes(cx, view, shown);
+        for key in ["ctrl-a", "escape"] {
+            testing::press(&mut visual, key);
+        }
+        visual.update(|_, cx| {
+            Workspace::explorer(cx, |e, cx| e.select_only(Some(Path::new(r"C:\Work\notes.txt")), cx));
+        });
+        testing::press(&mut visual, "f2");
+        wait_for_the_rename_box(&mut visual);
+        testing::press(&mut visual, "ctrl-shift-a");
+        assert_eq!(count_selected(&mut visual), 1, "{view:?}");
+    }
+}
+
+/// An item too small for a block of its own would be selected there unseen.
+#[gpui_kit::test]
+fn no_key_selects_several_items_on_the_map(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace, _disk) = window_on_notes(cx, ViewMode::List, Shown::List);
+    for key in ["ctrl-a", "escape"] {
+        testing::press(&mut visual, key);
+    }
+    visual.dispatch_action(actions::DiskUsage);
+    settle(&mut visual);
+    assert_eq!(place_shown(&mut visual).1, Some(Shown::DiskUsage));
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        workspace.update(cx, |workspace, cx| workspace.focus_files(window, cx));
+    });
+    for key in ["ctrl-a", "ctrl-shift-a"] {
+        testing::press(&mut visual, key);
+        assert_eq!(count_selected(&mut visual), 0, "{key}");
     }
 }
 

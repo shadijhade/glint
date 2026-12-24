@@ -120,7 +120,7 @@ struct Marquee {
     start: ContentPoint,
     /// Where the pointer is now, in the window.
     pointer: Point<Pixels>,
-    /// What was selected when it began, kept with Ctrl held.
+    /// What was selected when it began, kept with Ctrl or Shift held.
     base: Vec<PathBuf>,
     /// Whether the pointer has moved far enough to draw it.
     shown: bool,

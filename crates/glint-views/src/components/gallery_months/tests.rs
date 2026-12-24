@@ -218,16 +218,24 @@ fn a_month_counts_its_items_in_the_languages_own_forms(cx: &mut TestAppContext) 
 fn a_click_selects_the_months_first_item_and_focuses_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, view, explorer) = setup(cx, arabic_gallery(), false);
+    visual.update(|_, cx| {
+        explorer.update(cx, |e, cx| {
+            let rows = e.pane_tab(0).map(|tab| tab.rows.clone()).unwrap_or_default();
+            e.select_all(&rows, cx);
+        });
+    });
     frame(&mut visual);
     // Third month: December 2025, whose first photo (newest) is "عيد.jpg".
     visual.update(|window, cx| window.click(("gallery-month", 2usize), cx));
     settle(&mut visual);
     explorer.read_with(&visual, |e, _| {
-        let selection = &e.pane_tab(0).expect("a tab").selection;
+        let tab = e.pane_tab(0).expect("a tab");
+        let selection = &tab.selection;
         assert_eq!(selection.focus(), Some(Path::new("C:\\Pics\\عيد.jpg")));
         assert_eq!(selection.anchor(), Some(Path::new("C:\\Pics\\عيد.jpg")));
         assert_eq!(selection.len(), 1);
         assert!(selection.contains(Path::new("C:\\Pics\\عيد.jpg")));
+        assert_eq!(tab.can_reselect(), Some(6), "what the click dropped can come back");
     });
     // That month is now the marked one.
     assert_eq!(visual.update(|_, cx| view.read(cx).current(cx)), Some(2));

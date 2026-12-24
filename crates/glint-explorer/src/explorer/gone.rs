@@ -200,7 +200,12 @@ impl Explorer {
                 anchor,
                 focus,
             };
-            self.apply_selection(id, selection, cx);
+            // What went is back only with Undo: it doesn't take the place of a selection lost before.
+            if self.tabs.get(&id).is_some_and(|tab| tab.lost.is_none()) {
+                self.apply_selection(id, selection, cx);
+            } else {
+                self.put_selection(id, selection, cx);
+            }
         }
 
         let has = has && !self.freezes.holds(id);

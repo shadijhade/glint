@@ -591,8 +591,12 @@ impl Explorer {
             tab.loading = false;
             tab.nav.step = None;
             tab.nav.selecting = false;
-            if same && options.select.is_some() {
-                // A folder just made, or what was pasted, takes the place of what was selected here.
+            // What was selected here gives way to a folder just made, or to what was pasted. After a deletion it is gone,
+            // and back only with Undo: then it doesn't take the place of a selection lost before.
+            if same
+                && options.select.is_some()
+                && (tab.lost.is_none() || PathSet::listed_in(&tab.selection.paths, tab.entries()).len() > 1)
+            {
                 tab.keep_if_lost(&selection);
             }
             tab.selection = selection;

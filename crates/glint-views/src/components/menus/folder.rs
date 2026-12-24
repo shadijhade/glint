@@ -12,7 +12,8 @@ use super::item::{closed_note, open_in_menu, read_only_note, shared_note};
 use super::kinds::on_a_drive;
 use super::spec::{Command, Entry, Node, Task, separator, visible_items, when};
 use super::{NoCleanup, custom, plugins, quick, why_not_clean_up};
-use crate::explorer::{NoAccess, TabId};
+use crate::components::disk_usage;
+use crate::explorer::{NoAccess, Tab, TabId};
 use crate::kit::prelude::*;
 use crate::{i18n, notices, t};
 use glint_model::custom::Menu;
@@ -345,6 +346,11 @@ fn refresh_entry() -> Entry {
 fn select_all_entry(disabled: bool) -> Entry {
     Entry::command(t!("Select all"), IconName::ListChecks, Command::SelectAll)
         .disabled_because(disabled, Some(&why_shut()))
+}
+
+/// How many items can be selected again in `tab`, for this menu and the palette. Over the disk usage map none can.
+pub(crate) fn can_reselect(tab: &Tab, cx: &App) -> Option<usize> {
+    tab.can_reselect().filter(|_| !disk_usage::visible(cx, tab.id))
 }
 
 /// The row that selects again what a click or a key dropped, while there is something to select again.

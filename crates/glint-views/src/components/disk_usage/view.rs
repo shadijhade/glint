@@ -815,8 +815,9 @@ impl Render for DiskUsage {
             .on_action(cx.listener(|this, _: &actions::OpenItem, _, cx| this.open_selected(cx)))
             .on_action(cx.listener(|this, _: &actions::PutInNewFolder, _, cx| this.put_selected_in_new_folder(cx)))
             .on_action(cx.listener(|this, _: &actions::ShowItemMenu, _, cx| this.keyboard_menu(cx)))
-            // Nothing to select all of.
+            // Nothing to select all of, or to select again: an item too small for a block would be selected unseen.
             .on_action(cx.listener(|_, _: &actions::SelectAll, _, _| {}))
+            .on_action(cx.listener(|_, _: &actions::Reselect, _, _| {}))
             .child(bar)
             .children(strip)
             .child(body)

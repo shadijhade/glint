@@ -1936,6 +1936,13 @@ fn the_folder_shown_offers_a_lost_selection_under_select_all(cx: &mut TestAppCon
     assert_eq!(all.and_then(|all| rows.get(all + 1)).map(String::as_str), Some(again));
     ui.click(again);
     assert_eq!(ui.logged(), ["Reselect"]);
+    // The map of the folder's disk usage selects one item at most.
+    ui.visual.update(|_, cx| {
+        let tab = explorer::explorer(cx).read(cx).active_tab_id();
+        crate::components::disk_usage::set(cx, tab, true);
+    });
+    ui.open_background(at(100., 10.));
+    assert!(find(&ui.nodes(), again).is_none(), "over the map");
 }
 
 #[gpui_kit::test]

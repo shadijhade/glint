@@ -1283,7 +1283,7 @@ fn a_double_click_on_the_empty_part_goes_up_once_settings_say_so(cx: &mut TestAp
 }
 
 #[gpui_kit::test]
-fn a_marquee_selects_the_tiles_it_covers_and_ctrl_adds_to_what_was_selected(cx: &mut TestAppContext) {
+fn a_marquee_selects_the_tiles_it_covers_and_ctrl_or_shift_adds_to_what_was_selected(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = env(cx, &disk(0), plain());
     // Four tiles in a row, and the empty part below them. Dragging from below the second to the third.
@@ -1340,19 +1340,21 @@ fn a_marquee_selects_the_tiles_it_covers_and_ctrl_adds_to_what_was_selected(cx: 
     );
     assert_eq!(env.selected(), ["a.jpg"], "the selection stays");
 
-    // With Ctrl, what was selected stays and the marquee adds to it.
-    env.click(0);
-    env.visual.update(|window, cx| {
-        window.change_modifiers(Modifiers::control(), cx);
-        window.pointer_down(point(fourth.x, below_second.y), MouseButton::Left, cx);
-        window.pointer_move(fourth + point(px(0.), px(-2.)), Some(MouseButton::Left), cx);
-        window.pointer_move(fourth + point(px(3.), px(-6.)), Some(MouseButton::Left), cx);
-        window.pointer_up(fourth, MouseButton::Left, cx);
-        window.change_modifiers(Modifiers::default(), cx);
-    });
-    let mut chosen = env.selected();
-    chosen.sort();
-    assert_eq!(chosen, ["docs", "تقرير الربع.pdf"]);
+    // With Ctrl or Shift, what was selected stays and the marquee adds to it.
+    for held in [Modifiers::control(), Modifiers::shift()] {
+        env.click(0);
+        env.visual.update(|window, cx| {
+            window.change_modifiers(held, cx);
+            window.pointer_down(point(fourth.x, below_second.y), MouseButton::Left, cx);
+            window.pointer_move(fourth + point(px(0.), px(-2.)), Some(MouseButton::Left), cx);
+            window.pointer_move(fourth + point(px(3.), px(-6.)), Some(MouseButton::Left), cx);
+            window.pointer_up(fourth, MouseButton::Left, cx);
+            window.change_modifiers(Modifiers::default(), cx);
+        });
+        let mut chosen = env.selected();
+        chosen.sort();
+        assert_eq!(chosen, ["docs", "تقرير الربع.pdf"]);
+    }
 }
 
 #[gpui_kit::test]

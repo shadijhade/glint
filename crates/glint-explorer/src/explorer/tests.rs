@@ -1218,6 +1218,37 @@ fn a_lost_selection_comes_back_without_what_is_gone(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn what_is_deleted_takes_the_place_of_no_lost_selection_but_can_come_back_after_undo(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let delete = |h: &Harness, cx: &mut TestAppContext, names: &[&str], next: &str| {
+        let paths = names.iter().map(|name| in_a(name)).collect();
+        h.task(cx, |e, cx| {
+            e.delete_paths(paths, Deleting::ToRecycleBin, Some(in_a(next)), cx)
+        });
+        assert_eq!(h.selected(cx), [next]);
+    };
+    let h = picked(cx);
+    h.run(cx, |e, cx| e.select_only(Some(&in_a("sub")), cx));
+    h.run(cx, |e, cx| e.toggle_selected(&in_a("file2.txt"), cx));
+    delete(&h, cx, &["sub", "file2.txt"], "file10.txt");
+    assert_eq!(offered(&h, cx), Some(2));
+    h.run(cx, Explorer::reselect);
+    assert_eq!(h.selected(cx), ["notes.md", "file10.txt"]);
+
+    let h = picked(cx);
+    delete(&h, cx, &PICKED, "sub");
+    assert_eq!(offered(&h, cx), None);
+    h.task(cx, |e, cx| e.undo(None, cx));
+    // Undo selects what it brings back.
+    let mut back = h.selected(cx);
+    back.sort();
+    assert_eq!(back, ["file10.txt", "file2.txt", "notes.md"]);
+    assert_eq!(offered(&h, cx), None);
+    h.run(cx, |e, cx| e.select_only(Some(&in_a("sub")), cx));
+    assert_eq!(offered(&h, cx), Some(3));
+}
+
+#[gpui_kit::test]
 fn a_lost_selection_waits_out_a_filter_that_hides_it_and_is_forgotten_in_another_folder(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = picked(cx);

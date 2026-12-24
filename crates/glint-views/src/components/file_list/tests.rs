@@ -697,6 +697,10 @@ fn space_in_the_rename_box_types_a_space_not_quick_look(cx: &mut TestAppContext)
         bound(&mut ui, "f7").is_empty(),
         "F7 puts nothing in a new folder while one is named"
     );
+    assert!(
+        bound(&mut ui, "ctrl-shift-a").is_empty(),
+        "nor does Ctrl+Shift+A select anything"
+    );
     // "alpha" is selected: typing replaces it, with a space in the middle.
     ui.visual.update(|window, cx| window.input("my", cx));
     ui.press("space");
@@ -1989,7 +1993,7 @@ fn pressing_one_item_of_a_selection_moves_the_focus_and_anchor_and_narrows_on_re
 }
 
 #[gpui_kit::test]
-fn a_drag_on_empty_space_selects_the_rows_it_crosses_and_ctrl_adds(cx: &mut TestAppContext) {
+fn a_drag_on_empty_space_selects_the_rows_it_crosses_and_ctrl_or_shift_adds(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut ui = open(cx, &small_disk(), "C:\\x");
     let last = ui.row_at(3);
@@ -2024,15 +2028,17 @@ fn a_drag_on_empty_space_selects_the_rows_it_crosses_and_ctrl_adds(cx: &mut Test
         "kept when the button is let go"
     );
 
-    // With Ctrl, what was selected stays.
-    ui.click(0);
-    ui.visual.update(|window, cx| window.change_modifiers(ctrl(), cx));
-    ui.down(below);
-    ui.drag_to(third);
-    ui.up(third);
-    ui.visual
-        .update(|window, cx| window.change_modifiers(Modifiers::default(), cx));
-    assert_eq!(ui.selected(), ["docs", "berry.png", "beta.md"]);
+    // With Ctrl or Shift, what was selected stays.
+    for held in [ctrl(), shift()] {
+        ui.click(0);
+        ui.visual.update(|window, cx| window.change_modifiers(held, cx));
+        ui.down(below);
+        ui.drag_to(third);
+        ui.up(third);
+        ui.visual
+            .update(|window, cx| window.change_modifiers(Modifiers::default(), cx));
+        assert_eq!(ui.selected(), ["docs", "berry.png", "beta.md"]);
+    }
     // A press on empty space that never moves just clears the selection.
     ui.down(below);
     ui.up(below);

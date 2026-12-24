@@ -26,7 +26,7 @@ use self::searches::Searches;
 use self::select::Shown;
 use crate::aware::{self, Aware};
 use crate::components::command_bar::Facts;
-use crate::components::menus::custom;
+use crate::components::menus::{can_reselect, custom};
 use crate::components::preview;
 use crate::components::read_as;
 use crate::components::tab_strip::{glyph_at, glyph_of, name_of};
@@ -1046,7 +1046,7 @@ fn with_tab(inputs: Inputs, e: &Explorer, tab: &crate::explorer::Tab, cx: &App) 
             chosen: !tab.selection.is_empty(),
             focused: tab.selection.focus().is_some(),
             groups: tab.rows.is_grouped(),
-            can_reselect: tab.can_reselect(),
+            can_reselect: can_reselect(tab, cx),
         },
         comes_apart: match chosen[..] {
             [only] if e.can_take_out(only) => Some(only.clone()),

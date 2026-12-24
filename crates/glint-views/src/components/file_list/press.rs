@@ -170,15 +170,15 @@ impl FileList {
     }
 
     /// A press on the empty part of the list: without Ctrl or Shift it clears the selection, and dragging from here
-    /// draws a rectangle that selects the rows it crosses (added to what was selected with Ctrl), the list scrolling
-    /// while the pointer is held near its top or bottom.
+    /// draws a rectangle that selects the rows it crosses (added to what was selected with Ctrl or Shift), the list
+    /// scrolling while the pointer is held near its top or bottom.
     pub(super) fn background_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         self.take_focus(window, cx);
         match event.button {
             MouseButton::Left if goes_up(&self.explorer, event, window, cx) => {}
             MouseButton::Left => {
-                let additive = event.modifiers.control || event.modifiers.platform;
-                if !additive && !event.modifiers.shift {
+                let additive = event.modifiers.control || event.modifiers.platform || event.modifiers.shift;
+                if !additive {
                     self.explorer.update(cx, |explorer, cx| explorer.select_only(None, cx));
                 }
                 self.begin_marquee(event.position, additive, cx);

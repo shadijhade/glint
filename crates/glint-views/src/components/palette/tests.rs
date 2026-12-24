@@ -601,6 +601,12 @@ fn a_lost_selection_is_offered_again_and_only_then(cx: &mut TestAppContext) {
     let (label, shortcut) = offered(&mut w).expect("the row is listed");
     assert_eq!(label, "Select 3 items again");
     assert_eq!(shortcut.as_deref(), Some("Ctrl+Shift+A"));
+    // The map of the folder's disk usage selects one item at most.
+    w.cx.update(|_, cx| {
+        let tab = explorer.read(cx).active_tab_id();
+        crate::components::disk_usage::set(cx, tab, true);
+    });
+    assert_eq!(offered(&mut w), None);
 }
 
 /// Each view leads to the other two. From the columns there was no way to the list.
