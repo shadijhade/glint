@@ -633,7 +633,7 @@ fn a_moved_item_leaves_the_basket_once_the_queue_says_it_arrived(cx: &mut TestAp
         vec![JobView {
             id: 1,
             kind: JobKind::Move,
-            sources: vec![one.into(), two.into()],
+            sources: [one.to_owned(), two.to_owned()].into(),
             dest: "C:\\c".into(),
             state,
             made,
@@ -1065,7 +1065,7 @@ fn a_finished_queue_job_counts_items_that_left_their_marks_apart(cx: &mut TestAp
         vec![JobView {
             id,
             kind: JobKind::Move,
-            sources: vec!["C:\\a\\one.txt".into(), "C:\\a\\two.txt".into()],
+            sources: ["C:\\a\\one.txt".to_owned(), "C:\\a\\two.txt".to_owned()].into(),
             dest: "C:\\b".into(),
             state,
             errors,
@@ -1126,7 +1126,7 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
         vec![JobView {
             id: 7,
             kind: JobKind::Copy,
-            sources: vec!["C:\\a\\one.txt".into(), "C:\\a\\two.txt".into()],
+            sources: ["C:\\a\\one.txt".to_owned(), "C:\\a\\two.txt".to_owned()].into(),
             dest: "C:\\b".into(),
             state,
             errors: vec![Failure {
@@ -1145,7 +1145,7 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
         vec![JobView {
             id: 8,
             kind: JobKind::Move,
-            sources: vec!["C:\\a\\two.txt".into()],
+            sources: ["C:\\a\\two.txt".to_owned()].into(),
             dest: "C:\\b".into(),
             state,
             made,

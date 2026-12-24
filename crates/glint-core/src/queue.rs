@@ -210,7 +210,8 @@ pub struct JobView {
     /// Whether the job copies or moves.
     pub kind: JobKind,
     /// The paths of the items to copy or move, as text for the window: U+FFFD stands for an unpaired surrogate.
-    pub sources: Vec<String>,
+    /// Shared, as each event tells them again.
+    pub sources: Arc<[String]>,
     /// The folder they go into, as text.
     pub dest: String,
     /// Whether the copies are read back and compared with the originals.

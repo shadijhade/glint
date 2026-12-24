@@ -18,11 +18,11 @@ use crate::i18n::{PART, put_part};
 use crate::kit::prelude::*;
 use crate::platform::window_state::{ask_for_attention, taskbar_progress};
 use crate::{core_bridge, t, theme};
-use glint_core::queue::{FailureKind, JobKind, JobState, JobView};
+use glint_core::queue::{Failure, FailureKind, JobKind, JobState, JobView};
 use glint_model::format::format_count;
 use glint_model::num::{nearest_f32, saturating_u64};
 use glint_model::paths::base_name;
-use gpui_kit::{Animation, AnimationExt as _, FocusHandle, HighlightStyle, KeyDownEvent, StyledText};
+use gpui_kit::{Animation, AnimationExt as _, FocusHandle, HighlightStyle, KeyDownEvent, ScrollStrategy, StyledText};
 use job::{failures_label, went_well};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
@@ -105,6 +105,14 @@ pub enum CopyQueueEvent {
 
 impl EventEmitter<CopyQueueEvent> for CopyQueue {}
 
+/// The open list of what didn't go with one job.
+struct ErrorList {
+    scroll: UniformListScrollHandle,
+    focus: FocusHandle,
+    /// The line that the keyboard is on.
+    at: usize,
+}
+
 /// The copy queue: the list of jobs core runs, and the panel that shows them.
 pub struct CopyQueue {
     jobs: Vec<JobView>,
@@ -117,7 +125,7 @@ pub struct CopyQueue {
     /// Jobs whose "For the rest too" box is ticked.
     all: HashSet<u64>,
     /// Jobs whose list of what didn't go is open.
-    errors_open: HashSet<u64>,
+    errors_open: HashMap<u64, ErrorList>,
     /// How far each running job's bar was and is going to, so it slides to the new number between two of core's
     /// news (150 ms apart) instead of jumping: `(from, to, version)`, the version names the slide.
     slides: HashMap<u64, (f32, f32, u32)>,
@@ -171,7 +179,7 @@ impl CopyQueue {
             taskbar,
             taskbar_shown: String::new(),
             all: HashSet::new(),
-            errors_open: HashSet::new(),
+            errors_open: HashMap::new(),
             slides: HashMap::new(),
             focus: cx.focus_handle(),
             pointed: false,
@@ -239,7 +247,7 @@ impl CopyQueue {
     fn apply(&mut self, jobs: Vec<JobView>, cx: &mut Context<Self>) {
         // Choices about a job that is gone are forgotten with it.
         self.all.retain(|id| jobs.iter().any(|j| j.id == *id));
-        self.errors_open.retain(|id| jobs.iter().any(|j| j.id == *id));
+        self.errors_open.retain(|id, _| jobs.iter().any(|j| j.id == *id));
         self.slides.retain(|id, _| jobs.iter().any(|j| j.id == *id));
         for job in &jobs {
             let to = nearest_f32(share_of(job) / 100.0);
@@ -337,6 +345,13 @@ const SLIDE: Duration = Duration::from_millis(150);
 
 /// How long the panel stays once every job has gone well: as long as a notice that asks for nothing.
 const STAYS_FOR: Duration = Duration::from_secs(5);
+
+/// How high a line of what didn't go is, and the most of them that are in sight at once (rem/4).
+const ERROR_ROW: f32 = 5.5;
+const MOST_ERRORS: f32 = 32.;
+
+/// How many whole lines that is, which Page Up and Page Down go by.
+const ERRORS_IN_SIGHT: usize = 5;
 
 /// The ids of buttons that carry a job's number.
 fn job_key(id: u64) -> usize {
@@ -567,13 +582,13 @@ impl CopyQueue {
     }
 
     /// One card for each job.
-    fn job_list(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn job_list(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let last = self.jobs.len().saturating_sub(1);
         let cards: Vec<AnyElement> = self
             .jobs
             .iter()
             .enumerate()
-            .map(|(i, job)| self.job_card(job, i == last, cx).into_any_element())
+            .map(|(i, job)| self.job_card(job, i == last, window, cx).into_any_element())
             .collect();
 
         col()
@@ -588,7 +603,7 @@ impl CopyQueue {
     }
 
     /// One job: title, status, its buttons, the bar, the file it's on, the question, the errors.
-    fn job_card(&self, job: &JobView, last: bool, cx: &mut Context<Self>) -> impl IntoElement {
+    fn job_card(&self, job: &JobView, last: bool, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
         let reduce = cx.reduce_motion();
         let id = job.id;
@@ -653,7 +668,7 @@ impl CopyQueue {
             .flatten()
             .map(|conflict| self.question(id, &conflict, &t, cx));
 
-        let errors = (!job.errors.is_empty()).then(|| self.errors(job, &t, cx));
+        let errors = (!job.errors.is_empty()).then(|| self.errors(job, &t, window, cx));
 
         col()
             .id(("copy-queue-job", key))
@@ -737,11 +752,35 @@ impl CopyQueue {
             )
     }
 
+    /// A key in the open list of what didn't go with the job `id`: the arrows, Page Up and Page Down, Home and End.
+    fn error_key(&mut self, id: u64, event: &KeyDownEvent, cx: &mut Context<Self>) {
+        let job = self.jobs.iter().find(|job| job.id == id);
+        let (Some(job), Some(list), false) = (job, self.errors_open.get_mut(&id), event.keystroke.modifiers.modified())
+        else {
+            return;
+        };
+        let end = job.errors.len().saturating_sub(1);
+        let to = match event.keystroke.key.as_str() {
+            "up" => list.at.saturating_sub(1),
+            "down" => list.at + 1,
+            "pageup" => list.at.saturating_sub(ERRORS_IN_SIGHT),
+            "pagedown" => list.at + ERRORS_IN_SIGHT,
+            "home" => 0,
+            "end" => end,
+            _ => return,
+        };
+        list.at = to.min(end);
+        list.scroll.scroll_to_item(list.at, ScrollStrategy::Nearest);
+        cx.stop_propagation();
+        cx.notify();
+    }
+
     /// "3 items didn't go" (or "1 item went without marks") and, opened, what each one's trouble was.
-    fn errors(&self, job: &JobView, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+    fn errors(&self, job: &JobView, t: &theme::Tokens, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let id = job.id;
         let key = job_key(id);
-        let open = self.errors_open.contains(&id);
+        let list = self.errors_open.get(&id);
+        let open = list.is_some();
         let label = SharedString::from(failures_label(job));
         // Only marks left behind: everything went, so a warning.
         let tone = if job.failures(FailureKind::NotDone) == 0 {
@@ -759,8 +798,13 @@ impl CopyQueue {
                     .text_color(tone)
                     .selected(open)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        if !this.errors_open.remove(&id) {
-                            this.errors_open.insert(id);
+                        if this.errors_open.remove(&id).is_none() {
+                            let list = ErrorList {
+                                scroll: UniformListScrollHandle::new(),
+                                focus: cx.focus_handle().tab_stop(true),
+                                at: 0,
+                            };
+                            this.errors_open.insert(id, list);
                         }
                         cx.notify();
                     })),
@@ -774,50 +818,87 @@ impl CopyQueue {
                 .size_3p5()
                 .text_color(tone),
             );
-        let list = open.then(|| {
-            col()
-                .id(("copy-queue-error-list", key))
-                .role(Role::List)
-                .aria_label(label)
-                .max_h(space(32.))
-                .overflow_y_scroll()
-                .gap(space(0.5))
-                .text_size(theme::size::XS)
-                .children(job.errors.iter().enumerate().map(|(i, e)| {
-                    let words = |name: Option<&str>| match name {
-                        Some(name) => failure_words(name, &e.error),
-                        None => (e.error.clone(), 0..0),
-                    };
-                    let name = job.failed_item(e);
-                    let (said, name_at) = words(name.map(|name| isolate(name.to_string())).as_deref());
-                    let detail = SharedString::from(format!("{}\n{}", e.path, e.error));
-                    row_start()
-                        .id(("copy-queue-error", key * 4096 + i))
-                        .role(Role::ListItem)
-                        .aria_label(words(name).0)
+        let count = job.errors.len();
+        let list = list.map(|ErrorList { scroll, focus, .. }| {
+            // Thousands of links are left out of one project: only the rows in sight are made.
+            let rows = uniform_list(
+                ("copy-queue-error-rows", key),
+                count,
+                cx.processor(move |this, range: Range<usize>, window, cx| {
+                    let t = theme::tokens(cx);
+                    let list = this.errors_open.get(&id);
+                    let on = list.filter(|list| list.focus.is_focused(window)).map(|list| list.at);
+                    let job = this.jobs.iter().find(|job| job.id == id);
+                    job.map_or_else(Vec::new, |job| {
+                        range
+                            .filter_map(|i| Some(Self::error_row(job, i, job.errors.get(i)?, on == Some(i), t)))
+                            .collect()
+                    })
+                }),
+            )
+            .track_scroll(scroll)
+            .size_full();
+            // The panel around it scrolls as well when there are many jobs.
+            div()
+                .relative()
+                .h(space((nearest_f32(count) * ERROR_ROW).min(MOST_ERRORS)))
+                .child(keeps_wheel(scroll))
+                .child(
+                    div()
+                        .id(("copy-queue-error-list", key))
+                        .role(Role::List)
+                        .aria_label(label)
+                        .aria_size_of_set(count)
                         .test_support()
-                        .tooltip(move |window, cx| tooltip(detail.clone(), window, cx))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .text_color(t.muted_foreground)
-                                .child(StyledText::new(said).with_highlights(vec![(
-                                    name_at,
-                                    HighlightStyle {
-                                        color: Some(t.foreground),
-                                        ..Default::default()
-                                    },
-                                )])),
-                        )
-                }))
+                        .track_focus(focus)
+                        .on_key_down(cx.listener(move |this, event, _, cx| this.error_key(id, event, cx)))
+                        .size_full()
+                        .text_size(theme::size::XS)
+                        .child(rows),
+                )
+                .children(focus_ring(focus, window, cx))
+                .vertical_scrollbar(scroll)
         });
         col()
             .gap(space(1.))
             .text_size(theme::size::XS)
             .child(toggle)
             .children(list)
+    }
+
+    /// What the trouble of one item was, the `i`th of `job`: one line, whole in the tooltip. `on`: the keyboard is on it.
+    fn error_row(job: &JobView, i: usize, e: &Failure, on: bool, t: &theme::Tokens) -> impl IntoElement + use<> {
+        let words = |name: Option<&str>| match name {
+            Some(name) => failure_words(name, &e.error),
+            None => (e.error.clone(), 0..0),
+        };
+        let name = job.failed_item(e);
+        let (said, name_at) = words(name.map(|name| isolate(name.to_string())).as_deref());
+        let detail = SharedString::from(format!("{}\n{}", e.path, e.error));
+        row_start()
+            .id(("copy-queue-error", i))
+            .role(Role::ListItem)
+            .aria_label(words(name).0)
+            .aria_position_in_set(i)
+            .when(on, |row| row.aria_active_descendant().bg(t.accent))
+            .test_support()
+            .rounded(theme::size::RADIUS_SM)
+            .h(space(ERROR_ROW))
+            .tooltip(move |window, cx| tooltip(detail.clone(), window, cx))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_color(t.muted_foreground)
+                    .child(StyledText::new(said).with_highlights(vec![(
+                        name_at,
+                        HighlightStyle {
+                            color: Some(t.foreground),
+                            ..Default::default()
+                        },
+                    )])),
+            )
     }
 }
 
@@ -855,7 +936,7 @@ impl Render for CopyQueue {
         let margin = window.rem_size() * 2.;
         let header = self.header(&running, asking, &t, cx);
 
-        let jobs = self.job_list(cx);
+        let jobs = self.job_list(window, cx);
 
         frame()
             .child(

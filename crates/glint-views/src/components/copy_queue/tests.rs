@@ -8,8 +8,8 @@ use crate::testing::allocations::allocations_of;
 use crate::testing::{self, has, role_of};
 use glint_core::queue::{Failure, FailureKind};
 use glint_model::format::plural;
-use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
+use gpui_kit::test::{TestQueryExt, TestWindowExt};
+use gpui_kit::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::{Mutex, PoisonError};
@@ -18,7 +18,7 @@ fn job(id: u64, state: JobState) -> JobView {
     JobView {
         id,
         kind: JobKind::Copy,
-        sources: vec!["C:\\Photos\\trip.jpg".into(), "C:\\Photos\\more".into()],
+        sources: ["C:\\Photos\\trip.jpg".to_owned(), "C:\\Photos\\more".to_owned()].into(),
         dest: "D:\\Backup".into(),
         state,
         files: 10,
@@ -104,7 +104,7 @@ fn a_title_quotes_its_one_item_as_it_quotes_where_it_goes() {
     for state in [JobState::Copying, JobState::Done, JobState::Cancelled, JobState::Failed] {
         for kind in [JobKind::Copy, JobKind::Move] {
             let mut j = job(1, state);
-            (j.kind, j.sources) = (kind, vec!["C:\\Photos\\trip.jpg".into()]);
+            (j.kind, j.sources) = (kind, ["C:\\Photos\\trip.jpg".to_owned()].into());
             for language in [
                 Language::En,
                 Language::De,
@@ -129,10 +129,10 @@ fn how_titles_and_status_lines_read() {
     let mut j = job(1, JobState::Copying);
     assert_eq!(job_title(&j), "Copying 2 items to “Backup”");
     assert_eq!(job_from(&j), "C:\\Photos");
-    j.sources.push("D:\\Inbox\\a.txt".into());
-    j.sources.push("C:\\Work\\b.txt".into());
+    let added = ["D:\\Inbox\\a.txt".to_owned(), "C:\\Work\\b.txt".to_owned()];
+    j.sources = j.sources.iter().cloned().chain(added).collect();
     assert_eq!(job_from(&j), "C:\\Photos, D:\\Inbox and C:\\Work");
-    j.sources = vec!["C:\\Photos\\trip.jpg".into()];
+    j.sources = ["C:\\Photos\\trip.jpg".to_owned()].into();
     j.kind = JobKind::Move;
     assert_eq!(job_title(&j), "Moving “trip.jpg” to “Backup”");
     j.dest = "E:\\".into();
@@ -719,9 +719,11 @@ fn a_card_costs_the_same_to_draw_however_many_folders_its_items_are_from(cx: &mu
     let mut cost = |folders: usize| {
         let mut j = job(1, JobState::Copying);
         j.sources = (0..5_000).map(|i| format!("C:\\f{}\\{i}.txt", i % folders)).collect();
-        queue.update(&mut visual, |queue, cx| {
-            queue.apply(vec![j], cx);
-            allocations_of(|| drop(queue.job_list(cx))).0
+        visual.update(|window, cx| {
+            queue.update(cx, |queue, cx| {
+                queue.apply(vec![j], cx);
+                allocations_of(|| drop(queue.job_list(window, cx))).0
+            })
         })
     };
     // The first card drawn fills caches.
@@ -853,6 +855,60 @@ fn a_finished_job_shows_how_it_went_and_clear_finished_asks_core(cx: &mut TestAp
     assert_eq!(sent(&log), vec![Command::Clear]);
 }
 
+/// A project's thousands of folder links are all left out. The panel made a row for each in every frame.
+#[gpui_kit::test]
+fn of_thousands_that_didnt_go_only_those_in_sight_are_drawn(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, queue, _) = open(cx, Fake::default());
+    visual.update(|_, cx| queue.update(cx, CopyQueue::show));
+    let mut over = job(2, JobState::Done);
+    let failure = |i: usize| Failure {
+        path: format!("C:\\Photos\\{i}.jpg"),
+        kind: FailureKind::NotDone,
+        error: "In use".into(),
+    };
+    over.errors = (0..5_000).map(failure).collect();
+    // So many other jobs that the panel scrolls too.
+    let others = (3..15).map(|id| job(id, JobState::Done));
+    let jobs: Vec<JobView> = std::iter::once(over).chain(others).collect();
+    tell(&mut visual, &jobs);
+    settle(&mut visual, |cx| has(cx, "Clear finished"));
+    click(&mut visual, ("copy-queue-errors", 2usize));
+    visual.run_until_parked();
+    let at = visual.update(|window, cx| {
+        window.render_frame(cx);
+        assert!((5..15).contains(&(window.find_all_by_role(Role::ListItem).len() - jobs.len())));
+        window.find(("copy-queue-error", 1usize)).bounds().center()
+    });
+    assert!(has(&mut visual, "0.jpg: In use") && !has(&mut visual, "100.jpg: In use"));
+    // The wheel brings the others, and the panel stays.
+    let row = visual.update(|window, _| space(ERROR_ROW).to_pixels(window.rem_size()));
+    visual.simulate_event(ScrollEvent {
+        position: at,
+        delta: ScrollDelta::Pixels(point(px(0.), row * -99.)),
+        ..Default::default()
+    });
+    visual.run_until_parked();
+    assert!(has(&mut visual, "100.jpg: In use") && !has(&mut visual, "0.jpg: In use"));
+
+    // Bug: the others were out of the reach of the keyboard and of a screen reader.
+    let list = queue.read_with(&visual, |queue, _| queue.errors_open[&2].focus.clone());
+    testing::tab_reaches(&mut visual, &list);
+    for (key, heard) in [
+        ("end", "4999.jpg: In use, ListItem, 5000 of 5000"),
+        ("pageup", "4994.jpg: In use, ListItem, 4995 of 5000"),
+        ("home", "0.jpg: In use, ListItem, 1 of 5000"),
+        ("up", "0.jpg: In use, ListItem, 1 of 5000"),
+        ("down", "1.jpg: In use, ListItem, 2 of 5000"),
+    ] {
+        testing::press(&mut visual, key);
+        visual.run_until_parked();
+        assert_eq!(testing::heard(&mut visual), heard, "{key}");
+    }
+    testing::press(&mut visual, "escape");
+    assert!(!queue.read_with(&visual, |queue, _| queue.open));
+}
+
 /// Each item that didn't go is said as one sentence of the interface's language, so the language puts its own
 /// punctuation between the name and why. The two were joined with an English ": ".
 #[gpui_kit::test]
@@ -921,7 +977,7 @@ fn the_arabic_ui_mirrors_and_an_arabic_file_name_is_drawn_and_named(cx: &mut Tes
     testing::set_rtl(true);
     visual.update(|_, cx| queue.update(cx, CopyQueue::show));
     let asking = JobView {
-        sources: vec!["C:\\صور\\تقرير الربع.pdf".into()],
+        sources: ["C:\\صور\\تقرير الربع.pdf".to_owned()].into(),
         dest: "D:\\نسخة احتياطية".into(),
         conflict: Some("D:\\نسخة احتياطية\\تقرير الربع.pdf".into()),
         errors: vec![Failure {

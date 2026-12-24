@@ -166,7 +166,7 @@ mod tests {
         let job = JobView {
             id: 1,
             kind: JobKind::Copy,
-            sources: vec!["C:\\a\\sub".into()],
+            sources: ["C:\\a\\sub".to_owned()].into(),
             dest: "C:\\b".into(),
             state: JobState::Cancelled,
             made: vec![Made {
@@ -196,7 +196,7 @@ mod tests {
         let job = JobView {
             id: 1,
             kind: JobKind::Copy,
-            sources: vec!["C:\\a\\one.txt".into()],
+            sources: ["C:\\a\\one.txt".to_owned()].into(),
             dest: "C:\\b".into(),
             state: JobState::Done,
             errors: vec![Failure {

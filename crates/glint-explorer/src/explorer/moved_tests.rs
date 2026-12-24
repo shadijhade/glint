@@ -170,7 +170,7 @@ fn what_left_with_the_copy_queue_is_followed_and_what_is_only_called_alike_is_no
         let job = JobView {
             id: 8,
             kind: JobKind::Move,
-            sources: vec!["C:\\a\\sub".into()],
+            sources: ["C:\\a\\sub".to_owned()].into(),
             dest: "C:\\b".into(),
             state,
             made,
