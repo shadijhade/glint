@@ -327,6 +327,15 @@ pub enum OpNotice {
         /// The step that takes the copies back.
         undo: UndoId,
     },
+    /// The same of a copy that was stopped, `Stopped copying {what} to “{dest name}”`: Undo takes back what it had made.
+    CopyStopped {
+        /// How many items were to be copied.
+        count: usize,
+        /// The folder they were copied into.
+        dest: PathBuf,
+        /// The step that takes the copies back.
+        undo: UndoId,
+    },
     /// The same, `Synced {what}` (Sync's copies land in subfolders, out of sight).
     Synced {
         /// How many items were copied.

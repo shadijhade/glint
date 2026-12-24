@@ -24,6 +24,7 @@ use crate::remote::smb::Refusal;
 use glint_model::english;
 use glint_model::format::now_ms;
 use glint_model::num::nearest_f64;
+use glint_model::paths::base_name;
 use glint_win::power::Awake;
 use run::run;
 use std::collections::VecDeque;
@@ -270,6 +271,13 @@ impl JobView {
         } else {
             self.skipped += 1;
         }
+    }
+
+    /// The name of the item that `failure` is about. None when it is about the folder that they all go into, which has no
+    /// room for them.
+    #[must_use]
+    pub fn failed_item<'a>(&self, failure: &'a Failure) -> Option<&'a str> {
+        (failure.path != self.dest).then(|| base_name(&failure.path))
     }
 
     /// How many of its failures are of `kind`.

@@ -3,7 +3,7 @@ use super::add::protected;
 use super::copy::copy_file;
 use super::names::key;
 use super::plan::{clones_blocks, item_root, plan};
-use super::run::{FORCE_WORKERS, SMALL_FILE};
+use super::run::{FORCE_WORKERS, SMALL_FILE, Work};
 use super::verify::same;
 use super::*;
 use crate::testing::icacls;
@@ -102,7 +102,7 @@ fn a_big_file_says_how_fast_it_goes_while_it_is_copied() {
     let job = quiet();
     // As if there had been 4 MB before it, in the last two seconds.
     job.pace().0 = ago(2);
-    copy_file(&from, &to, &job, &AtomicU64::new(0), 4 << 20).unwrap();
+    copy_file(&from, &to, false, &job, &AtomicU64::new(0), 4 << 20).unwrap();
     let speed = job.view().speed;
     let _ = std::fs::remove_dir_all(&dir);
     assert!(speed > 0.0 && speed <= nearest_f64(5_u32 << 20) / 2.0, "{speed}");
@@ -487,7 +487,7 @@ fn plans_copies_and_checks_them() {
         std::fs::create_dir_all(folder).unwrap();
     }
     for step in &steps {
-        copy_file(&step.from, &step.to, &job, &done, 0).unwrap();
+        copy_file(&step.from, &step.to, false, &job, &done, 0).unwrap();
         assert!(
             same(&step.from, &step.to, &job, &|_| ()).unwrap(),
             "{} reads the same",
@@ -621,7 +621,7 @@ fn a_cancelled_job_stops_a_copy_and_its_check() {
     std::fs::write(&from, vec![7; 300_000]).unwrap();
     let job = quiet();
     job.steer(|control| control.cancelled = true);
-    let copied = copy_file(&from, &to, &job, &AtomicU64::new(0), 0);
+    let copied = copy_file(&from, &to, false, &job, &AtomicU64::new(0), 0);
     assert!(matches!(copied, Err(FileError::Cancelled)), "{copied:?}");
     assert!(!to.exists());
     let checked = same(&from, &from, &job, &|_| ());
@@ -692,11 +692,11 @@ fn timed_copy(count: usize, workers: usize, verify: bool) -> (f64, JobView) {
     }
     let job = job_on(JobKind::Copy, &[&from], &to);
     job.set(|v| v.verify = verify);
-    FORCE_WORKERS.store(workers, Ordering::Relaxed);
+    FORCE_WORKERS.set(workers);
     let start = Instant::now();
     run(&job);
     let seconds = start.elapsed().as_secs_f64();
-    FORCE_WORKERS.store(0, Ordering::Relaxed);
+    FORCE_WORKERS.set(0);
     let view = job.view().clone();
     let copied = walk_count(&to.join("from"));
     assert_eq!(copied, count, "every file is there");
@@ -890,9 +890,9 @@ fn a_panicking_small_copy_worker_is_reported() {
         std::fs::write(from.join(format!("f{i}.bin")), vec![3u8; 1024]).unwrap();
     }
     let job = job_on(JobKind::Copy, &[&from], &to);
-    FORCE_WORKERS.store(2, Ordering::Relaxed);
+    FORCE_WORKERS.set(2);
     run(&job);
-    FORCE_WORKERS.store(0, Ordering::Relaxed);
+    FORCE_WORKERS.set(0);
     let view = job.view().clone();
     let _ = std::fs::remove_dir_all(&dir);
     assert!(
@@ -1090,6 +1090,126 @@ fn skipping_a_taken_name_keeps_the_file_there_and_counts_it_done() {
         "the skipped source counts as done"
     );
     assert_eq!((view.copied(), view.skipped, view.uncopied_bytes), (0, 1, 6));
+}
+
+/// Bug: a folder copied again onto a stick that held nearly all of it was refused for want of room, before anyone was asked
+/// whether to skip what is there.
+#[test]
+fn what_is_skipped_or_replaced_needs_no_room() {
+    let (dir, from, to) = from_and_to("room");
+    std::fs::write(from.join("a.txt"), vec![7; 100]).unwrap();
+    std::fs::write(to.join("a.txt"), vec![7; 40]).unwrap();
+    let needed = |answer| {
+        let job = job_on(JobKind::Copy, &[&from.join("a.txt")], &to);
+        *job.always.lock().unwrap() = Some(answer);
+        let (steps, folders) = plan(&job, &job.sources, &to, &mut Vec::new());
+        let work = Work::new(&job, job.sources.clone(), steps, folders);
+        work.ask_names().map(|settled| settled.room)
+    };
+    let needed = [Answer::Skip, Answer::Replace, Answer::Both].map(needed);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(needed, [Some(0), Some(60), Some(100)]);
+}
+
+/// Bug: a copy that was cancelled left what it had made without a way to take it back. A move lists nothing: its originals are
+/// all still there.
+#[test]
+fn a_cancelled_copy_lists_what_it_made_for_undo() {
+    // Whether the folder was there before, and what is listed.
+    let cases = [
+        (JobKind::Copy, false, &["album"][..]),
+        (JobKind::Copy, true, &["album\\a.txt", "album\\b.txt"][..]),
+        (JobKind::Move, true, &[][..]),
+    ];
+    for (kind, was_there, listed) in cases {
+        let (dir, from, to) = from_and_to("cancelled-made");
+        let album = from.join("album");
+        std::fs::create_dir_all(&album).unwrap();
+        // The third cancels the job as it is reached (run.rs).
+        let names = ["a.txt", "b.txt", "glint-test-cancel-on-purpose.bin", "h.txt"];
+        for name in names {
+            std::fs::write(album.join(name), name).unwrap();
+        }
+        if was_there {
+            std::fs::create_dir_all(to.join("album")).unwrap();
+        }
+        let job = job_on(kind, &[&album], &to);
+        run(&job);
+        let view = job.view().clone();
+        let there = [walk_count(&album), walk_count(&to)];
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            (view.state, view.copied()),
+            (JobState::Cancelled, 2),
+            "{:?}",
+            view.errors
+        );
+        let made: Vec<PathBuf> = view.made.iter().map(|made| PathBuf::from(&made.to)).collect();
+        assert_eq!(made, listed.iter().map(|name| to.join(name)).collect::<Vec<_>>());
+        assert_eq!(there, [4, 2], "what was copied stays, and so do the originals");
+    }
+}
+
+/// Bug: while a job asked about one name, somebody else could make the folder of another of its items there. Files in it were
+/// replaced without a question, and Undo sent all of it to the Recycle Bin.
+#[test]
+fn what_somebody_else_makes_there_during_a_question_is_theirs() {
+    let (dir, from, to) = from_and_to("made-meanwhile");
+    let (trip, note) = (from.join("Trip"), from.join("note.txt"));
+    std::fs::create_dir(&trip).unwrap();
+    for name in ["day 1.txt", "day 2.txt"] {
+        std::fs::write(trip.join(name), "mine").unwrap();
+    }
+    std::fs::write(&note, "mine").unwrap();
+    std::fs::write(to.join("note.txt"), "there").unwrap();
+    let job = Arc::new(job_on(JobKind::Copy, &[&trip, &note], &to));
+    let running = waiting(&job, run);
+    while job.view().state != JobState::Asking {
+        std::thread::sleep(SETTLE);
+    }
+    std::fs::create_dir(to.join("Trip")).unwrap();
+    std::fs::write(to.join("Trip").join("day 1.txt"), "theirs").unwrap();
+    job.steer(|control| control.answer = Some(Answer::Skip));
+    running.recv().unwrap();
+
+    let view = job.view().clone();
+    let theirs = std::fs::read_to_string(to.join("Trip").join("day 1.txt")).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(theirs, "theirs", "it isn't replaced unasked");
+    let failed: Vec<&str> = view.errors.iter().map(|failure| failure.path.as_str()).collect();
+    assert_eq!(failed, [into_text(to.join("Trip").join("day 1.txt"))]);
+    let made: Vec<&str> = view.made.iter().map(|made| made.to.as_str()).collect();
+    assert_eq!(
+        made,
+        [into_text(to.join("Trip").join("day 2.txt"))],
+        "only this is Undo's"
+    );
+}
+
+/// Bug: a job that was cancelled had taken the read-only and hidden marks off every file that it was to replace, also off those
+/// it never got to.
+#[test]
+fn a_cancelled_job_leaves_the_files_alone_that_it_never_replaced() {
+    let (dir, from, to) = from_and_to("cancelled-replacing");
+    // The first cancels the job as it is reached (run.rs).
+    let names = ["glint-test-cancel-on-purpose.bin", "read only.txt"];
+    let sources = names.map(|name| {
+        std::fs::write(from.join(name), "mine").unwrap();
+        std::fs::write(to.join(name), "there").unwrap();
+        from.join(name)
+    });
+    let kept = to.join(names[1]);
+    let mut permissions = std::fs::metadata(&kept).unwrap().permissions();
+    permissions.set_readonly(true);
+    std::fs::set_permissions(&kept, permissions).unwrap();
+    let job = job_on(JobKind::Copy, &sources.each_ref().map(PathBuf::as_path), &to);
+    *job.always.lock().unwrap() = Some(Answer::Replace);
+    run(&job);
+    let read_only = std::fs::metadata(&kept).unwrap().permissions().readonly();
+    clear_read_only(&kept);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(job.view().state, JobState::Cancelled);
+    assert!(read_only, "it wasn't replaced, so it is as it was");
 }
 
 /// Bug: a copy that Windows refused where it goes was told as a failure of its original, "report.docx: Another app is using this

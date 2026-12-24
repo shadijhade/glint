@@ -19,6 +19,7 @@ use crate::explorer::{
     Failing, FindNotice, JobKind, MoveItem, NewItem, OpNotice, OtherPane, PinState, Promise, SkippedVerb, Subject,
     Taken, UndoId, UndoWhat, Working,
 };
+use crate::kit::NotificationType;
 use crate::kit::prelude::*;
 use crate::platform::window_state::{self, ProgressState};
 use crate::{dialogs, i18n, t};
@@ -133,6 +134,14 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
             let message = t!("Copied {what} to “{dest}”", what = items(*count), dest = name_of(dest));
             undo_offer(message, *undo)
         }
+        OpNotice::CopyStopped { count, dest, undo } => {
+            let message = t!(
+                "Stopped copying {what} to “{dest}”",
+                what = items(*count),
+                dest = name_of(dest)
+            );
+            undo_offer(message, *undo).with_type(NotificationType::Info)
+        }
         OpNotice::Synced { count, undo } => undo_offer(t!("Synced {what}", what = items(*count)), *undo),
         OpNotice::CopiedIntoEach { count, undo } => undo_offer(copied_into_each(*count), *undo),
         OpNotice::Moved { count, dest, undo } => {
@@ -154,10 +163,7 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
                 offer
             }
         }
-        OpNotice::Restored { count, undo } => {
-            let message = t!("Restored {what}", what = items(*count));
-            undo_offer(message, *undo)
-        }
+        OpNotice::Restored { count, undo } => undo_offer(t!("Restored {what}", what = items(*count)), *undo),
         OpNotice::Undid { what } => Notification::success(undo::undid(what)).id::<UndoneToast>(),
         OpNotice::UndoFailed { what, message, again } => undo_failed(what, message.clone(), *again),
         OpNotice::NothingToUndo => Notification::info(t!("Nothing to undo")).id::<UndoneToast>(),

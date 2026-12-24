@@ -11,9 +11,8 @@ use super::ops::in_folder;
 use super::ops_types::{JobKind, MoveItem, OpNotice};
 use super::types::ExplorerEvent;
 use super::undo_types::{UndoAction, UndoWhat};
-use glint_core::queue::{Failure, FailureKind, JobView};
+use glint_core::queue::{Failure, FailureKind, JobState, JobView};
 use glint_model::location::Location;
-use glint_model::paths::base_name;
 use gpui_kit::{AsyncApp, Context, WeakEntity};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -89,7 +88,14 @@ impl Explorer {
             } else {
                 let made = job.made.iter().map(|m| PathBuf::from(&m.to)).collect();
                 let undo = self.remember_undo(UndoWhat::Copy(count), UndoAction::Recycle(made), cx);
-                cx.emit(ExplorerEvent::Operation(OpNotice::Copied { count, dest, undo }));
+                // Of a folder that was stopped half way the whole folder is what was made: it isn't said to be copied.
+                let notice = if job.state == JobState::Cancelled {
+                    let count = job.sources.len();
+                    OpNotice::CopyStopped { count, dest, undo }
+                } else {
+                    OpNotice::Copied { count, dest, undo }
+                };
+                cx.emit(ExplorerEvent::Operation(notice));
             }
         }
         if !job.errors.is_empty() {
@@ -99,9 +105,12 @@ impl Explorer {
             let detail = failures
                 .iter()
                 .take(3)
-                // For translators: an item a copy or move left out, then why, in Windows' words or Glint's: "a.jpg:
-                // Access is denied".
-                .map(|e| crate::t!("{name}: {reason}", name = base_name(&e.path), reason = &e.error))
+                .map(|e| match job.failed_item(e) {
+                    // For translators: an item a copy or move left out, then why, in Windows' words or Glint's: "a.jpg:
+                    // Access is denied".
+                    Some(name) => crate::t!("{name}: {reason}", name = name, reason = &e.error),
+                    None => e.error.clone().into(),
+                })
                 .collect::<Vec<_>>()
                 .join("\n");
             cx.emit(ExplorerEvent::Operation(OpNotice::QueueErrors {
@@ -141,9 +150,38 @@ mod tests {
     use super::super::fake::explorer_on_disk;
     use super::*;
     use crate::testing;
-    use glint_core::queue::JobState;
+    use glint_core::queue::Made;
     use glint_model::i18n::{Language, speaking};
     use gpui_kit::TestAppContext;
+
+    /// Bug: a folder of 10,000 files, stopped after 200, was said to be copied.
+    #[gpui_kit::test]
+    fn a_copy_that_was_stopped_is_not_said_to_be_done(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (explorer, _disk, events) = explorer_on_disk(cx);
+        let job = JobView {
+            id: 1,
+            kind: JobKind::Copy,
+            sources: vec!["C:\\a\\sub".into()],
+            dest: "C:\\b".into(),
+            state: JobState::Cancelled,
+            made: vec![Made {
+                from: "C:\\a\\sub".into(),
+                to: "C:\\b\\sub".into(),
+            }],
+            ..JobView::default()
+        };
+        explorer.update(cx, |e, cx| e.job_finished(&job, cx));
+        let events = events.borrow();
+        let said = events.iter().find_map(|event| match event {
+            ExplorerEvent::Operation(notice) => Some(notice),
+            _ => None,
+        });
+        assert!(
+            matches!(said, Some(OpNotice::CopyStopped { count: 1, dest, .. }) if dest == "C:\\b"),
+            "{said:?}"
+        );
+    }
 
     /// What each item failed with is one sentence of the interface's language, so the language puts its own
     /// punctuation between the name and why. The two were joined with an English ": ".
@@ -170,5 +208,13 @@ mod tests {
             _ => None,
         });
         assert_eq!(detail.as_deref(), Some("[one.txt: Access is denied ·]"));
+        // What is said of the folder that they go into is no item's.
+        let no_room = Failure {
+            path: "C:\\b".into(),
+            kind: FailureKind::NotDone,
+            error: "Not enough space there".into(),
+        };
+        assert_eq!(job.failed_item(&no_room), None);
+        assert_eq!(job.failed_item(&job.errors[0]), Some("one.txt"));
     }
 }

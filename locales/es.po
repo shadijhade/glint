@@ -7140,6 +7140,7 @@ msgid "Stopped moving {what} to “{dest}”"
 msgstr "Se detuvo el movimiento de {what} a “{dest}”"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/notices.rs
 msgid "Stopped copying {what} to “{dest}”"
 msgstr "Se detuvo la copia de {what} a “{dest}”"
 

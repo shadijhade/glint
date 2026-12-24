@@ -7035,6 +7035,7 @@ msgid "Stopped moving {what} to “{dest}”"
 msgstr "העברת {what} אל \"{dest}\" הופסקה"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/notices.rs
 msgid "Stopped copying {what} to “{dest}”"
 msgstr "העתקת {what} אל \"{dest}\" הופסקה"
 

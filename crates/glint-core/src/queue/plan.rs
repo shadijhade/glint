@@ -168,8 +168,8 @@ pub(super) fn enough_room(job: &Job, sources: &[PathBuf], dest: &Path, total: u6
 }
 
 /// Whether every source is on `dest`'s volume and that volume clones blocks (ReFS, a Dev Drive). `CopyFileEx`
-/// clones inside Windows itself there on current Windows 11 (the queue passes no flag but `COPY_FILE_COPY_SYMLINK`,
-/// so nothing turns that off), and a clone shares the original's space.
+/// clones inside Windows itself there on current Windows 11 (the queue passes no flag that turns that off), and a clone
+/// shares the original's space.
 pub(super) fn clones_blocks(sources: &[PathBuf], dest: &Path) -> bool {
     !sources.is_empty()
         && sources.iter().all(|s| {

@@ -21,6 +21,7 @@ use crate::{core_bridge, t, theme};
 use glint_core::queue::{FailureKind, JobKind, JobState, JobView};
 use glint_model::format::format_count;
 use glint_model::num::{nearest_f32, saturating_u64};
+use glint_model::paths::base_name;
 use gpui_kit::{Animation, AnimationExt as _, FocusHandle, HighlightStyle, KeyDownEvent, StyledText};
 use job::{failures_label, went_well};
 use std::collections::{HashMap, HashSet};
@@ -314,11 +315,6 @@ const STAYS_FOR: Duration = Duration::from_secs(5);
 /// The ids of buttons that carry a job's number.
 fn job_key(id: u64) -> usize {
     usize::try_from(id).unwrap_or(usize::MAX)
-}
-
-/// The last name of a path, whichever slash it uses (`path.split(/[\\/]/).pop()`).
-fn last_name(path: &str) -> &str {
-    path.rsplit(['\\', '/']).next().unwrap_or(path)
 }
 
 /// The question of a name that is taken as one sentence, with the name where the language puts it, and the name's
@@ -653,7 +649,7 @@ impl CopyQueue {
     fn question(&self, id: u64, conflict: &str, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let key = job_key(id);
         let all = self.all.contains(&id);
-        let name = last_name(conflict);
+        let name = base_name(conflict);
         let (said, bold) = question_words(&isolate(name.to_string()));
         col()
             .id(("copy-queue-question", key))
@@ -762,13 +758,17 @@ impl CopyQueue {
                 .gap(space(0.5))
                 .text_size(theme::size::XS)
                 .children(job.errors.iter().enumerate().map(|(i, e)| {
-                    let name = last_name(&e.path);
-                    let (said, name_at) = failure_words(&isolate(name.to_string()), &e.error);
+                    let words = |name: Option<&str>| match name {
+                        Some(name) => failure_words(name, &e.error),
+                        None => (e.error.clone(), 0..0),
+                    };
+                    let name = job.failed_item(e);
+                    let (said, name_at) = words(name.map(|name| isolate(name.to_string())).as_deref());
                     let detail = SharedString::from(format!("{}\n{}", e.path, e.error));
                     row_start()
                         .id(("copy-queue-error", key * 4096 + i))
                         .role(Role::ListItem)
-                        .aria_label(failure_words(name, &e.error).0)
+                        .aria_label(words(name).0)
                         .test_support()
                         .tooltip(move |window, cx| tooltip(detail.clone(), window, cx))
                         .child(

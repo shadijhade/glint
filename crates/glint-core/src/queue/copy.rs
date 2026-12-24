@@ -1,6 +1,7 @@
 //! One file copied with Windows' `CopyFileEx`, without progress for a small file and with it for a big one, and the
 //! folder a copy goes into.
 
+use super::names::clear_for_replacing;
 use super::{Failure, FileError, Job};
 use crate::said;
 use glint_model::english;
@@ -101,31 +102,47 @@ fn no_folder(error: &io::Error) -> bool {
 }
 
 /// Copies one small file with Windows' `CopyFileEx`, without progress (its streams, attributes and dates
-/// go too; a link is copied as the link).
+/// go too; a link is copied as the link). It goes over a file that is there only with `replace`.
 ///
 /// # Errors
 ///
 /// When Windows can't copy the file.
-pub(super) fn copy_plain(from: &Path, to: &Path) -> io::Result<()> {
-    match files::copy(from, to) {
+pub(super) fn copy_plain(from: &Path, to: &Path, replace: bool) -> io::Result<()> {
+    let copy: fn(&Path, &Path) -> io::Result<()> = if replace {
+        clear_for_replacing(to);
+        files::copy
+    } else {
+        files::copy_new
+    };
+    match copy(from, to) {
         Err(e) if no_folder(&e) => {
             if let Some(parent) = to.parent() {
                 std::fs::create_dir_all(parent)?;
             }
-            files::copy(from, to)
+            copy(from, to)
         }
         result => result,
     }
 }
 
 /// Copies one file with Windows' `CopyFileEx` (its streams, attributes and dates go too; a link is copied
-/// as the link). As it goes, the job hears how far it is, the copy waits while the job is paused, and it stops when
-/// the job is cancelled.
+/// as the link). It goes over a file that is there only with `replace`. As it goes, the job hears how far it is, the copy
+/// waits while the job is paused, and it stops when the job is cancelled.
 ///
 /// # Errors
 ///
 /// [`FileError::Cancelled`] when the job was stopped; [`FileError::Copy`] when Windows can't copy the file.
-pub(super) fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, base: u64) -> Result<(), FileError> {
+pub(super) fn copy_file(
+    from: &Path,
+    to: &Path,
+    replace: bool,
+    job: &Job,
+    done: &AtomicU64,
+    base: u64,
+) -> Result<(), FileError> {
+    if replace {
+        clear_for_replacing(to);
+    }
     let progress = |transferred: u64| {
         let now = base + transferred;
         done.store(now, Ordering::Relaxed);
@@ -142,7 +159,7 @@ pub(super) fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, bas
             ControlFlow::Break(())
         }
     };
-    let mut result = files::copy_reporting(from, to, &progress);
+    let mut result = files::copy_reporting(from, to, replace, &progress);
     if let Err(ref e) = result
         && !job.stop()
         && no_folder(e)
@@ -150,7 +167,7 @@ pub(super) fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, bas
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent).map_err(FileError::Copy)?;
         }
-        result = files::copy_reporting(from, to, &progress);
+        result = files::copy_reporting(from, to, replace, &progress);
     }
     match result {
         Ok(()) => Ok(()),

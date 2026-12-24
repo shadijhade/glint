@@ -44,13 +44,23 @@ fn copy_with(from: &Path, to: &Path, flags: COPYFILE_FLAGS) -> io::Result<()> {
     Ok(())
 }
 
-/// [`copy`], which calls `progress` with the bytes copied so far as it goes, and stops when `progress` breaks.
+/// [`copy`] with `replace`, else [`copy_new`], which calls `progress` with the bytes copied so far as it goes, and stops when
+/// `progress` breaks.
 ///
 /// # Errors
 ///
-/// As [`copy`]. A copy that `progress` stopped fails with `ERROR_REQUEST_ABORTED`.
-pub fn copy_reporting(from: &Path, to: &Path, progress: &dyn Fn(u64) -> ControlFlow<()>) -> io::Result<()> {
+/// As those. A copy that `progress` stopped fails with `ERROR_REQUEST_ABORTED`.
+pub fn copy_reporting(
+    from: &Path,
+    to: &Path,
+    replace: bool,
+    progress: &dyn Fn(u64) -> ControlFlow<()>,
+) -> io::Result<()> {
     let (from, to) = (wide_path(from), wide_path(to));
+    let mut flags = COPY_FILE_COPY_SYMLINK;
+    if !replace {
+        flags |= COPY_FILE_FAIL_IF_EXISTS;
+    }
     // SAFETY: both paths end in a zero and outlive the call. `CopyFileExW` calls `report` only during the call, on this
     // thread, with the pointer to `progress`, which outlives the call too.
     unsafe {
@@ -60,7 +70,7 @@ pub fn copy_reporting(from: &Path, to: &Path, progress: &dyn Fn(u64) -> ControlF
             Some(report),
             Some((&raw const progress).cast()),
             None,
-            COPY_FILE_COPY_SYMLINK,
+            flags,
         )
     }?;
     Ok(())
@@ -165,13 +175,21 @@ mod tests {
         copy(&from, &to).expect("a copy");
         assert_eq!(std::fs::read(&to).expect("the copy").len(), 100_000);
         let last = Cell::new(0);
-        let copied = copy_reporting(&from, &dir.join("reported.bin"), &|bytes| {
-            last.set(bytes);
-            ControlFlow::Continue(())
-        });
-        assert!(copied.is_ok());
+        let reported = |replace| {
+            copy_reporting(&from, &dir.join("reported.bin"), replace, &|bytes| {
+                last.set(bytes);
+                ControlFlow::Continue(())
+            })
+        };
+        assert!(reported(false).is_ok());
         assert_eq!(last.get(), 100_000);
-        let stopped = copy_reporting(&from, &dir.join("stopped.bin"), &|_| ControlFlow::Break(()));
+        assert_eq!(
+            reported(false).map_err(|e| e.kind()),
+            Err(io::ErrorKind::AlreadyExists),
+            "it is there now"
+        );
+        assert!(reported(true).is_ok());
+        let stopped = copy_reporting(&from, &dir.join("stopped.bin"), false, &|_| ControlFlow::Break(()));
         // ERROR_REQUEST_ABORTED.
         assert_eq!(stopped.map_err(|e| e.raw_os_error()), Err(Some(1235)));
         let _ = std::fs::remove_dir_all(&dir);
