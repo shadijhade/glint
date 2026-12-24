@@ -98,8 +98,18 @@ impl Memory {
         true
     }
 
+    /// When `folder` was last open, in Unix milliseconds.
+    pub(super) fn last_open(&self, folder: &Location) -> Option<i64> {
+        self.app.visit(folder).map(|visit| visit.last)
+    }
+
     pub(super) fn record_visit(&mut self, folder: &Location, now: i64) {
         self.app.record_visit(folder, now);
+        self.visits_version = next_visits_version();
+    }
+
+    pub(super) fn end_visit(&mut self, folder: &Location, now: i64) {
+        self.app.end_visit(folder, now);
         self.visits_version = next_visits_version();
     }
 
@@ -119,6 +129,18 @@ mod tests {
     /// The visit kept for `folder`, if any.
     fn visit_of(memory: &Memory, folder: &Location) -> Option<Visit> {
         memory.visits().find(|(at, _)| at == folder).map(|(_, visit)| *visit)
+    }
+
+    #[test]
+    fn a_folder_was_last_open_when_it_was_left() {
+        let mut memory = Memory::new();
+        let a = Location::parse("C:\\a");
+        memory.end_visit(&a, 500);
+        assert_eq!(memory.last_open(&a), None, "it was never opened");
+        memory.record_visit(&a, 1000);
+        memory.end_visit(&a, 3000);
+        assert_eq!(visit_of(&memory, &a), Some(Visit { count: 1, last: 3000 }));
+        assert_eq!(memory.last_open(&a), Some(3000));
     }
 
     #[test]

@@ -9,7 +9,7 @@ use super::rows::Rows;
 use super::tab::{PathSet, Selection};
 use super::types::{ExplorerEvent, TabId};
 use gpui_kit::Context;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 impl Explorer {
@@ -68,6 +68,35 @@ impl Explorer {
         let again = restored_selection(lost, tab.listed());
         tab.lost = Some(tab.selection.clone());
         self.put_selection(id, again, cx);
+    }
+
+    /// Selects the files that changed since the folder was last open, the first of them focused. They have been pointed at
+    /// then ([`Tab::changed_since`](super::tab::Tab::changed_since)).
+    pub fn select_changed(&mut self, cx: &mut Context<Self>) {
+        let id = self.active_tab_id();
+        let Some(tab) = self.tabs.get_mut(&id) else {
+            return;
+        };
+        let Some(changed) = tab.changed.take() else {
+            return;
+        };
+        // What is gone since, or filtered out, isn't in the rows.
+        let rows = changed.files.iter().filter_map(|path| tab.rows.position_of(path));
+        let first = rows
+            .min()
+            .and_then(|first| tab.rows.get(first))
+            .map(|entry| entry.path.clone());
+        if first.is_some() {
+            let there = |path: &&PathBuf| tab.rows.position_of(path).is_some();
+            let paths: PathSet = changed.files.iter().filter(there).map(PathBuf::as_path).collect();
+            let selection = Selection {
+                paths: Arc::new(paths),
+                anchor: first.clone(),
+                focus: first,
+            };
+            self.apply_selection(id, selection, cx);
+        }
+        cx.notify();
     }
 
     /// Selects the item that changed last, however the rows are sorted. Again, while that one is still what is selected,

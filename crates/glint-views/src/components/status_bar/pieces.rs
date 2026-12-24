@@ -13,6 +13,7 @@ use super::{
 use crate::components::viz;
 use crate::kit::prelude::*;
 use crate::{explorer, i18n, t, theme};
+use glint_model::format::{now_ms, plural};
 
 impl StatusBar {
     /// What is known about the selected entries, from what Aware has found out (nothing without it). Looks up at
@@ -28,12 +29,12 @@ impl StatusBar {
     /// What the dock's end has to say about the folder shown, if anything.
     pub(super) fn insight(&self, cx: &App) -> Option<Insight> {
         let aware = crate::aware::try_shared(cx)?.read(cx);
-        let folder = self.folder.as_str();
+        let (folder, explorer) = (self.folder.as_str(), self.explorer.read(cx));
         chips::insight(
             folder,
-            aware.changing(folder),
-            aware.pulse(folder),
-            self.explorer.read(cx).drives(),
+            aware.pulse(folder).filter(|_| aware.changing(folder)),
+            explorer.active_tab().and_then(explorer::Tab::changed_since),
+            explorer.drives(),
         )
     }
 
@@ -326,6 +327,7 @@ impl StatusBar {
         let tight = room != ChipRoom::Whole;
         let short = match insight {
             Insight::Changing(_) => t!("Changing"),
+            Insight::Since { files, .. } => plural(*files, "file").into(),
             Insight::NearlyFull(drive) => t!("{drive} nearly full", drive = drive),
         };
         let (words, tip, color, fill, hover, mark) = match insight {
@@ -339,6 +341,14 @@ impl StatusBar {
                     .flex_none()
                     .when(tight, |spark| spark.w(px(28.)))
                     .into_any_element(),
+            ),
+            Insight::Since { files, last } => (
+                chips::since_words(*files, *last, now_ms()).into(),
+                t!("Written to since you last had this folder open. Press to select them."),
+                t.foreground,
+                t.accent,
+                t.pressed,
+                icon(IconName::ClockArrowLeft).size_3().flex_none().into_any_element(),
             ),
             Insight::NearlyFull(drive) => (
                 t!("{drive} is nearly full", drive = drive),

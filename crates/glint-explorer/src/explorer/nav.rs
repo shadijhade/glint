@@ -11,7 +11,10 @@ use super::tab::{PathSet, Step};
 use super::types::{
     Engine, ExplorerEvent, FindRun, ListError, ListKind, Listed, LoadState, Loaded, NavOptions, NoAccess, Notice, TabId,
 };
+use glint_model::entries::is_hidden;
+use glint_model::format::now_ms;
 use glint_model::location::Location;
+use glint_model::since::changed_since;
 use gpui_kit::{Context, Task};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -574,6 +577,11 @@ impl Explorer {
         } = arrival;
         let check_restored = restored_run.is_some() && rerun.is_none();
         let restore = options.restore.as_deref();
+        let before = self
+            .tabs
+            .get(&id)
+            .filter(|tab| tab.ready)
+            .map(|tab| tab.location.clone());
         self.update_tab(id, |tab| {
             tab.ready = true;
             tab.location = location.clone();
@@ -621,7 +629,8 @@ impl Explorer {
             self.flash_paths(selected, cx);
         }
         if !same {
-            self.remember_arrival(id, &location, cx);
+            let last = self.remember_arrival(id, &location, before.as_ref(), cx);
+            self.tell_changed(id, last, cx);
         }
         // The kind of folder decides its default columns. Whether it is a list or a grid is asked only as the place
         // opens: a re-read leaves the view on screen alone.
@@ -646,8 +655,15 @@ impl Explorer {
         }
     }
 
-    /// A new folder is shown in `id`: remembered as the last folder and a visit, and the watches follow it.
-    fn remember_arrival(&mut self, id: TabId, location: &Location, cx: &mut Context<Self>) {
+    /// A new folder is shown in `id`, which leaves the one `before`: remembered as the last folder and a visit, and the
+    /// watches follow it. Returns when it was last open, in Unix milliseconds.
+    fn remember_arrival(
+        &mut self,
+        id: TabId,
+        location: &Location,
+        before: Option<&Location>,
+        cx: &mut Context<Self>,
+    ) -> Option<i64> {
         // The last folder and the visit are told together: each MemoryChanged copies the explorer's part of the
         // saved state into the app's and wakes everything that shows it.
         let mut remembered = if id == self.active_tab_id() {
@@ -657,8 +673,13 @@ impl Explorer {
             false
         };
         self.sync_watches();
+        let (now, last) = (now_ms(), self.memory.last_open(location));
+        if let Some(before) = before.filter(|before| before.is_folder_path()) {
+            self.memory.end_visit(before, now);
+            remembered = true;
+        }
         if location.is_folder_path() {
-            self.memory.record_visit(location, glint_model::format::now_ms());
+            self.memory.record_visit(location, now);
             remembered = true;
         }
         if remembered {
@@ -667,6 +688,18 @@ impl Explorer {
         if location.is_this_pc() {
             self.refresh_drives(cx).detach();
         }
+        last
+    }
+
+    /// Keeps which of the files that `id` shows changed since its folder was `last` open. A folder on disk only: nothing
+    /// writes into an archive while nobody looks.
+    fn tell_changed(&mut self, id: TabId, last: Option<i64>, cx: &Context<Self>) {
+        let hidden = crate::state::settings(cx).show_hidden;
+        self.update_tab(id, |tab| {
+            let last = last.filter(|_| matches!(tab.location, Location::Disk(_)));
+            let shown = tab.entries().iter().filter(|entry| hidden || !is_hidden(entry));
+            tab.changed = last.and_then(|last| changed_since(shown, last, now_ms()));
+        });
     }
 
     /// A navigation has landed: the read that waited for it ([`Explorer::reload`]) is done now if the tab still

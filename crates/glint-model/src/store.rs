@@ -557,6 +557,20 @@ impl AppState {
         }
     }
 
+    /// The visits to a folder, if there were any.
+    #[must_use]
+    pub fn visit(&self, folder: &Location) -> Option<Visit> {
+        self.visits.get(&folder.map_key()).copied()
+    }
+
+    /// The visit to a folder ends at `now`, in Unix milliseconds. It counts no more for that.
+    pub fn end_visit(&mut self, folder: &Location, now: i64) {
+        if let Some(visit) = self.visit(folder) {
+            let ended = Visit { last: now, ..visit };
+            self.visits.insert(folder.map_key().into_owned(), ended);
+        }
+    }
+
     /// Counts a visit to a folder. Past [`MAX_VISITS`], the least used are forgotten, as zoxide ages its
     /// database. `now` is Unix milliseconds.
     pub fn record_visit(&mut self, folder: &Location, now: i64) {

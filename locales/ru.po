@@ -3487,6 +3487,7 @@ msgstr "Рабочий стол"
 #: crates/glint-model/src/style/parts.rs
 #: crates/glint-views/src/components/file_grid/body.rs
 #: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/preview/inside.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/knobs.rs
@@ -5405,6 +5406,7 @@ msgstr "{name} не соответствует своей контрольной
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
@@ -5430,6 +5432,7 @@ msgstr "{n} файл"
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
@@ -6661,6 +6664,7 @@ msgid "Share the selection…"
 msgstr "Поделиться выделенным…"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/preview/inside.rs
 msgid "and {n} more"
 msgstr "и ещё {n}"
 
@@ -14942,6 +14946,48 @@ msgstr "Держать каждый файл на месте, пока папк�
 msgid "and {count} more"
 msgstr "и ещё {count}"
 
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/status_bar/chips.rs
+msgid "{n} file changed since yesterday {when}"
+msgstr "{n} файл изменён со вчерашних {when}"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/components/status_bar/chips.rs
+msgid "{n} files changed since yesterday {when}"
+msgstr "{n} файлов изменено со вчерашних {when}"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "{n} files changed since yesterday {when}"
+msgstr "{n} файл изменён со вчерашних {when}"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "{n} files changed since yesterday {when}"
+msgstr "{n} файла изменено со вчерашних {when}"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/status_bar/chips.rs
+msgid "{n} file changed since {when}"
+msgstr "{n} файл изменён с {when}"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/components/status_bar/chips.rs
+msgid "{n} files changed since {when}"
+msgstr "{n} файлов изменено с {when}"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "{n} files changed since {when}"
+msgstr "{n} файл изменён с {when}"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "{n} files changed since {when}"
+msgstr "{n} файла изменено с {when}"
+
 #: crates/glint-views/src/components/status_bar/index.rs
 msgid "Instant search isn't available here"
 msgstr "Мгновенный поиск здесь недоступен"
@@ -14999,6 +15045,12 @@ msgstr "{drive} почти заполнен"
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Files in this folder are changing. Press to see what."
 msgstr "Файлы в этой папке меняются. Нажмите, чтобы увидеть, какие."
+
+#: crates/glint-views/src/components/status_bar/pieces.rs
+msgid "Written to since you last had this folder open. Press to select them."
+msgstr ""
+"Изменены с тех пор, как эта папка была открыта в последний раз. Нажмите, "
+"чтобы выделить их."
 
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "{drive} is nearly full"

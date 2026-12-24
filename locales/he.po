@@ -3367,6 +3367,7 @@ msgstr "שולחן העבודה"
 #: crates/glint-model/src/style/parts.rs
 #: crates/glint-views/src/components/file_grid/body.rs
 #: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/preview/inside.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/knobs.rs
@@ -5245,6 +5246,7 @@ msgstr "{name} אינו תואם לסכום הביקורת ({algo}) שלו"
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
@@ -5270,6 +5272,7 @@ msgstr "קובץ אחד"
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
@@ -6482,6 +6485,7 @@ msgid "Share the selection…"
 msgstr "שתף את הבחירה…"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/preview/inside.rs
 msgid "and {n} more"
 msgstr "ו-{n} נוספים"
 
@@ -14455,6 +14459,38 @@ msgstr "שמור על כל קובץ במקומו בזמן שהתיקייה מש�
 msgid "and {count} more"
 msgstr "ועוד {count}"
 
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/status_bar/chips.rs
+msgid "{n} file changed since yesterday {when}"
+msgstr "קובץ אחד השתנה מאז אתמול ב-{when}"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-views/src/components/status_bar/chips.rs
+msgid "{n} files changed since yesterday {when}"
+msgstr "{n} קבצים השתנו מאז אתמול ב-{when}"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} files changed since yesterday {when}"
+msgstr "שני קבצים השתנו מאז אתמול ב-{when}"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/status_bar/chips.rs
+msgid "{n} file changed since {when}"
+msgstr "קובץ אחד השתנה מאז {when}"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-views/src/components/status_bar/chips.rs
+msgid "{n} files changed since {when}"
+msgstr "{n} קבצים השתנו מאז {when}"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} files changed since {when}"
+msgstr "שני קבצים השתנו מאז {when}"
+
 #: crates/glint-views/src/components/status_bar/index.rs
 msgid "Instant search isn't available here"
 msgstr "חיפוש מיידי אינו זמין כאן"
@@ -14512,6 +14548,10 @@ msgstr "{drive} כמעט מלא"
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Files in this folder are changing. Press to see what."
 msgstr "קבצים בתיקייה זו משתנים. לחץ כדי לראות מה משתנה."
+
+#: crates/glint-views/src/components/status_bar/pieces.rs
+msgid "Written to since you last had this folder open. Press to select them."
+msgstr "נכתבו מאז שהתיקייה הזו הייתה פתוחה לאחרונה. לחץ כדי לבחור אותם."
 
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "{drive} is nearly full"

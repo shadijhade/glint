@@ -77,6 +77,11 @@ impl Workspace {
                     dialogs::timeline::open(window, cx, folder);
                 }
             }
+            // The files that changed since the folder was last open: they are selected.
+            StatusBarEvent::Insight(Insight::Since { .. }) => {
+                Self::explorer(cx, Explorer::select_changed);
+                self.focus_files(window, cx);
+            }
             // What fills the drive: the folder's disk usage map, as the island's button shows it.
             StatusBarEvent::Insight(Insight::NearlyFull(_)) => {
                 self.command_bar

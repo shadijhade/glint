@@ -14,6 +14,7 @@ use glint_model::entries::{FileEntry, Sort, SortKey};
 use glint_model::grid::TileSize;
 use glint_model::groups::GroupBy;
 use glint_model::location::Location;
+use glint_model::since::ChangedSince;
 use glint_model::store::Settings;
 use std::collections::HashSet;
 use std::ffi::OsStr;
@@ -463,6 +464,9 @@ pub struct Tab {
     pub(super) lost: Option<Selection>,
     /// What [`Explorer::select_newest`](super::Explorer::select_newest) selected last.
     pub(super) newest: Option<PathBuf>,
+    /// The files that changed since the folder was last open, as it was opened, until they are pointed at
+    /// ([`Explorer::select_changed`](super::Explorer::select_changed)).
+    pub(super) changed: Option<ChangedSince>,
     /// The item being renamed (`rename.rs` sets it; navigating to another folder clears it).
     pub renaming: Option<PathBuf>,
     /// A rename started with Enter or Tab is being done (the box stays open until it is known whether it worked).
@@ -512,6 +516,12 @@ pub struct Tab {
 }
 
 impl Tab {
+    /// The files of the folder it shows that changed since that was last open.
+    #[must_use]
+    pub fn changed_since(&self) -> Option<&ChangedSince> {
+        self.changed.as_ref().filter(|_| self.find.is_none())
+    }
+
     /// Whether it shows a real folder: not This PC, the Recycle Bin, Recent, a server's list of shares, or a search's
     /// results.
     pub fn shows_a_folder(&self) -> bool {
@@ -541,6 +551,7 @@ impl Tab {
             },
             lost: None,
             newest: None,
+            changed: None,
             renaming: None,
             rename_busy: false,
             view,

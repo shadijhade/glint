@@ -13,7 +13,7 @@ use crate::text::is_space;
 pub struct Visit {
     /// How many times it was opened.
     pub count: u64,
-    /// When it was last opened, in Unix milliseconds.
+    /// When it was last open, in Unix milliseconds: as it was left, or as it was opened while it still is.
     pub last: i64,
 }
 

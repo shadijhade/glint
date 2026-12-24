@@ -54,6 +54,7 @@ pub mod po;
 mod proptests;
 pub mod rank;
 pub mod sidebar;
+pub mod since;
 pub mod store;
 pub mod style;
 pub mod text;

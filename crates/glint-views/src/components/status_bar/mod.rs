@@ -53,7 +53,7 @@ pub use chips::Insight;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StatusBarEvent {
     /// The chip at the dock's end was pressed: the window shows what it points at (Recent changes for
-    /// `Changing`, Disk usage for `NearlyFull`).
+    /// `Changing`, the files themselves for `Since`, Disk usage for `NearlyFull`).
     Insight(Insight),
 }
 

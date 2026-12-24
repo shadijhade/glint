@@ -3238,6 +3238,7 @@ msgstr "桌面"
 #: crates/glint-model/src/style/parts.rs
 #: crates/glint-views/src/components/file_grid/body.rs
 #: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/preview/inside.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/knobs.rs
@@ -5087,6 +5088,7 @@ msgstr "{name} 与其 {algo} 校验和不匹配"
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
@@ -5111,6 +5113,7 @@ msgstr "{n} 个文件"
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
@@ -6296,6 +6299,7 @@ msgid "Share the selection…"
 msgstr "分享选中项…"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/preview/inside.rs
 msgid "and {n} more"
 msgstr "以及另外 {n} 个"
 
@@ -13864,6 +13868,26 @@ msgstr "文件夹变化时保持每个文件在原位"
 msgid "and {count} more"
 msgstr "以及另外 {count} 个"
 
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/status_bar/chips.rs
+msgid "{n} file changed since yesterday {when}"
+msgstr "自昨天 {when} 起有 {n} 个文件更改"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/status_bar/chips.rs
+msgid "{n} files changed since yesterday {when}"
+msgstr "自昨天 {when} 起有 {n} 个文件更改"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/status_bar/chips.rs
+msgid "{n} file changed since {when}"
+msgstr "自 {when} 起有 {n} 个文件更改"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/status_bar/chips.rs
+msgid "{n} files changed since {when}"
+msgstr "自 {when} 起有 {n} 个文件更改"
+
 #: crates/glint-views/src/components/status_bar/index.rs
 msgid "Instant search isn't available here"
 msgstr "此处即时搜索不可用"
@@ -13921,6 +13945,10 @@ msgstr "{drive} 即将写满"
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Files in this folder are changing. Press to see what."
 msgstr "此文件夹中的文件正在变化。按下查看详情。"
+
+#: crates/glint-views/src/components/status_bar/pieces.rs
+msgid "Written to since you last had this folder open. Press to select them."
+msgstr "自上次打开此文件夹以来写入过。按下即可选中它们。"
 
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "{drive} is nearly full"

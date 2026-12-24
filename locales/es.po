@@ -3439,6 +3439,7 @@ msgstr "Escritorio"
 #: crates/glint-model/src/style/parts.rs
 #: crates/glint-views/src/components/file_grid/body.rs
 #: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/preview/inside.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/studio/knobs.rs
@@ -5349,6 +5350,7 @@ msgstr "{name} no coincide con su suma de comprobación {algo}"
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
@@ -5373,6 +5375,7 @@ msgstr "{n} archivo"
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
@@ -6595,6 +6598,7 @@ msgid "Share the selection…"
 msgstr "Compartir la selección…"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/preview/inside.rs
 msgid "and {n} more"
 msgstr "y {n} más"
 
@@ -14503,6 +14507,26 @@ msgstr "Mantiene cada archivo en su sitio mientras la carpeta cambia"
 msgid "and {count} more"
 msgstr "y {count} más"
 
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/status_bar/chips.rs
+msgid "{n} file changed since yesterday {when}"
+msgstr "{n} archivo modificado desde ayer a las {when}"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/status_bar/chips.rs
+msgid "{n} files changed since yesterday {when}"
+msgstr "{n} archivos modificados desde ayer a las {when}"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/status_bar/chips.rs
+msgid "{n} file changed since {when}"
+msgstr "{n} archivo modificado desde {when}"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/status_bar/chips.rs
+msgid "{n} files changed since {when}"
+msgstr "{n} archivos modificados desde {when}"
+
 #: crates/glint-views/src/components/status_bar/index.rs
 msgid "Instant search isn't available here"
 msgstr "La búsqueda instantánea no está disponible aquí"
@@ -14561,6 +14585,12 @@ msgstr "{drive} casi llena"
 msgid "Files in this folder are changing. Press to see what."
 msgstr ""
 "Los archivos de esta carpeta están cambiando. Presiona para ver cuáles."
+
+#: crates/glint-views/src/components/status_bar/pieces.rs
+msgid "Written to since you last had this folder open. Press to select them."
+msgstr ""
+"Se escribió en ellos desde la última vez que esta carpeta estuvo abierta. "
+"Presiona para seleccionarlos."
 
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "{drive} is nearly full"

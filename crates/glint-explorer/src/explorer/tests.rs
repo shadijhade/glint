@@ -6,7 +6,7 @@ use super::tab::Rereading;
 use super::*;
 use crate::{aware, testing};
 use glint_model::aware::Clip;
-use glint_model::entries::{Sort, SortKey};
+use glint_model::entries::{Sort, SortKey, attr};
 use glint_model::grid::TileSize;
 use glint_model::groups::GroupBy;
 use glint_model::location::Location;
@@ -1874,6 +1874,51 @@ fn starting_opens_the_start_folder_and_saves_the_session_only_once_restored(cx: 
     });
     assert!(h.events.borrow().contains(&ExplorerEvent::DrivesChanged));
     assert!(h.events.borrow().contains(&ExplorerEvent::KnownFoldersChanged));
+}
+
+#[gpui_kit::test]
+fn the_files_that_changed_since_a_folder_was_last_open_are_told_of_until_they_are_selected(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let (now, hour) = (glint_model::format::now_ms(), 60 * 60 * 1000);
+    let mut hidden = file("C:\\in", "hidden.txt", 1, now - hour);
+    hidden.attrs |= attr::HIDDEN;
+    let files = [
+        file("C:\\in", "a new one.txt", 1, now - hour),
+        hidden,
+        file("C:\\in", "newer.txt", 1, now - 1),
+        file("C:\\in", "old.txt", 1, now - 3 * hour),
+    ];
+    h.disk.folder("C:\\in", files.to_vec());
+    h.disk.folder("C:\\out", vec![]);
+    let place = Location::parse("C:\\in");
+    h.run(cx, |e, cx| {
+        let mut app = glint_model::store::AppState::default();
+        app.record_visit(&place, now - 2 * hour);
+        e.set_memory(Memory::from_app_state(app), cx);
+    });
+    let told = |cx: &mut TestAppContext| {
+        h.read(cx, |e| {
+            let changed = e.active_tab().and_then(Tab::changed_since);
+            changed.map(|changed| (changed.last, changed.files.len()))
+        })
+    };
+    h.go(cx, "C:\\in");
+    assert_eq!(told(cx), Some((now - 2 * hour, 2)));
+    h.run(cx, Explorer::select_changed);
+    assert_eq!(h.selected(cx), ["a new one.txt", "newer.txt"]);
+    assert_eq!(told(cx), None, "they were pointed at");
+
+    // It was open until it was left, a moment ago.
+    h.go(cx, "C:\\out");
+    let visits = |e: &Explorer| {
+        let mut visits = e.memory().visits();
+        visits.find(|(folder, _)| *folder == place).map(|(_, visit)| *visit)
+    };
+    let visit = h.read(cx, visits).expect("it was visited");
+    assert!(visit.count == 2 && visit.last >= now, "{visit:?}");
+    h.go(cx, "C:\\in");
+    assert_eq!(told(cx), None);
 }
 
 #[gpui_kit::test]
