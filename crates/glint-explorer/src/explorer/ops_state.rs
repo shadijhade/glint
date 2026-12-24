@@ -22,6 +22,8 @@ pub(super) struct UndoStep {
     /// The items that doing the step again moves, renames, recycles or marks, each as the undo left it. Empty for a
     /// step to take back.
     pub left: Vec<Left>,
+    /// How often it failed, with nothing done.
+    pub failed: u8,
 }
 
 /// An item's path, and what was there then.

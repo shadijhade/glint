@@ -2517,7 +2517,7 @@ fn undo_takes_back_the_newest_step_first_and_remembers_only_the_newest_fifty(cx:
 }
 
 #[gpui_kit::test]
-fn a_failed_undo_is_told_and_the_step_is_not_kept(cx: &mut TestAppContext) {
+fn a_failed_undo_is_told_and_can_be_tried_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\b"));
@@ -2525,12 +2525,17 @@ fn a_failed_undo_is_told_and_the_step_is_not_kept(cx: &mut TestAppContext) {
     h.task(cx, |e, cx| e.paste(None, cx));
     h.disk.fail_next("The file is in use");
     h.task(cx, |e, cx| e.undo(None, cx));
+    let step = h.next_undo(cx).map(|(id, _)| id);
+    assert!(step.is_some());
     assert!(h.said().contains(&OpNotice::UndoFailed {
         what: UndoWhat::Copy(1),
-        message: "The file is in use".into()
+        message: "The file is in use".into(),
+        again: step,
     }));
-    assert_eq!(h.next_undo(cx), None);
     assert!(h.disk.exists("C:\\b\\one.txt"));
+    h.task(cx, |e, cx| e.undo(step, cx));
+    assert_eq!(h.next_undo(cx), None);
+    assert!(!h.disk.exists("C:\\b\\one.txt"));
 }
 
 #[gpui_kit::test]

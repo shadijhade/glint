@@ -363,12 +363,14 @@ pub enum OpNotice {
         /// What the step was.
         what: UndoWhat,
     },
-    /// Error, id "undone", with `message` as the description: `Couldn't undo the move of 3 items`.
+    /// Error, id "undone", with `message` as the description: `Couldn't undo the move of 3 items`, and Try again.
     UndoFailed {
         /// What the step was.
         what: UndoWhat,
         /// Why it failed, as the description.
         message: String,
+        /// The step, while it can be tried again.
+        again: Option<UndoId>,
     },
     /// Info, id "undone": `Nothing to undo`.
     NothingToUndo,

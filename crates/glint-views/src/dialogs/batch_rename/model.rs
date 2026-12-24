@@ -729,7 +729,7 @@ pub(super) fn renamed(mut applied: Applied, window: &mut Window, cx: &mut App) {
 }
 
 /// Puts the names of a batch back, as Ctrl+Z would: the explorer runs the step, says how it went and reads the folders
-/// again. The batch is used up whatever comes of it.
+/// again. If it fails, the explorer's own notice offers to try again.
 pub(super) fn undo_batch(step: UndoId, cx: &mut App) {
     cx.set_global(LastBatch(None));
     if let Some(explorer) = try_explorer(cx) {

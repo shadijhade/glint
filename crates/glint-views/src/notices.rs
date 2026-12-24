@@ -17,7 +17,7 @@ use crate::components::status_bar::index::IndexError;
 use crate::explorer::{
     self, ActionFailure, ActionNotice, ArchiveFailure, ArchiveNotice, Ask, BusyEvent, ClipboardMode, Doing, Explorer,
     Failing, FindNotice, JobKind, MoveItem, NewItem, OpNotice, OtherPane, PinState, SkippedVerb, Subject, Taken,
-    UndoId, Working,
+    UndoId, UndoWhat, Working,
 };
 use crate::kit::prelude::*;
 use crate::platform::window_state::{self, ProgressState};
@@ -67,6 +67,24 @@ fn undo_offer(message: SharedString, undo: UndoId) -> Notification {
             })
         })
         .hide_after(OFFER_FOR)
+}
+
+/// The notification that the step `what` wasn't taken back. While the step can be tried `again`, a button does that.
+fn undo_failed(what: &UndoWhat, message: String, again: Option<UndoId>) -> Notification {
+    let failed = Notification::error(message)
+        .title(undo::failed(what))
+        .id::<UndoneToast>();
+    let Some(step) = again else {
+        return failed;
+    };
+    failed.action(move |_, _, _| {
+        Button::new("undo-again")
+            .label(t!("Try again"))
+            .on_click(move |_, window, cx| {
+                window.remove_notification::<UndoneToast>(cx);
+                explorer::explorer(cx).update(cx, |e, cx| e.undo(Some(step), cx).detach());
+            })
+    })
 }
 
 /// Why a shared folder isn't renamed, moved or deleted here, and nothing is put beside it: `server` does that itself.
@@ -125,9 +143,7 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
             undo_offer(message, *undo)
         }
         OpNotice::Undid { what } => Notification::success(undo::undid(what)).id::<UndoneToast>(),
-        OpNotice::UndoFailed { what, message } => Notification::error(message.clone())
-            .title(undo::failed(what))
-            .id::<UndoneToast>(),
+        OpNotice::UndoFailed { what, message, again } => undo_failed(what, message.clone(), *again),
         OpNotice::NothingToUndo => Notification::info(t!("Nothing to undo")).id::<UndoneToast>(),
         OpNotice::Redid { what, undo } => {
             // It may still say that the step was undone.
@@ -1429,7 +1445,13 @@ mod tests {
         let failed = OpNotice::RedoFailed {
             message: "In use".into(),
         };
+        let again = OpNotice::UndoFailed {
+            what: what.clone(),
+            message: "In use".into(),
+            again: Some(undo),
+        };
         for (notice, offers) in [
+            (again, true),
             (OpNotice::NothingToRedo, false),
             (failed, false),
             (OpNotice::Undid { what: what.clone() }, false),
@@ -1437,7 +1459,12 @@ mod tests {
         ] {
             visual.update(|window, cx| show(&notice, window, cx));
             testing::settle_notifications(&mut visual);
-            let there = (testing::notices(&mut visual), testing::has(&mut visual, "Undo"));
+            let offer = if matches!(notice, OpNotice::UndoFailed { .. }) {
+                "Try again"
+            } else {
+                "Undo"
+            };
+            let there = (testing::notices(&mut visual), testing::has(&mut visual, offer));
             assert_eq!(there, (1, offers), "{notice:?}");
         }
         testing::click_label(&mut visual, "Undo");

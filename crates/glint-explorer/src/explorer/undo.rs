@@ -105,6 +105,9 @@ fn import_undone(taken: &TakenBack) -> Result<(), UndoError> {
     }
 }
 
+/// How often a step may fail, with nothing done, until it is given up.
+const TRIES: u8 = 3;
+
 /// The runner a test installed (the app has none: it uses [`CoreRunner`]).
 struct RunnerOverride(Arc<dyn UndoRunner>);
 
@@ -194,6 +197,24 @@ impl Running {
             _ => Some(UndoAction::Sequence(backs)),
         };
         ran
+    }
+
+    /// Whether the step that came to `ran` can be tried again: none of it was done, and the items it `needs` are all
+    /// there. A file in use is let go of some time, and one that is gone stays gone.
+    async fn can_try_again(&self, ran: &Ran, needs: &Needs) -> bool {
+        if ran.did || ran.asked {
+            return false;
+        }
+        match &ran.error {
+            // The person cancelled it.
+            None => return true,
+            // It stays another one than the undo left.
+            Some(UndoError::Changed { .. }) => return false,
+            Some(_) => {}
+        }
+        let recycled = needs.recycled.iter().map(|item| &item.path);
+        let items: Vec<PathBuf> = needs.items.iter().chain(recycled).cloned().collect();
+        !items.is_empty() && self.source.missing(items).await.is_empty()
     }
 
     async fn run(&self, run: UndoRun, cx: &mut AsyncApp) -> Ran {
@@ -503,6 +524,7 @@ impl Explorer {
             what,
             action,
             left: Vec::new(),
+            failed: 0,
         };
         self.keep_undo(step, cx);
         id
@@ -670,6 +692,7 @@ impl Explorer {
             };
             let (needs, runs, step) = cx.background_spawn(parts).await;
             let mut ran = running.step(runs, &needs, &step.left, cx).await;
+            let again = running.can_try_again(&ran, &needs).await;
             // Where the items are now.
             let placed = match ran.back.clone() {
                 Some(back) => cx.background_spawn(async move { Needs::of(&back.runs()).items }).await,
@@ -685,7 +708,9 @@ impl Explorer {
             this.update(cx, |this, cx| {
                 this.end_busy(busy, cx);
                 let changed = this.ops.undo_seq != newest;
-                if ran.did || ran.asked || ran.error.is_some() {
+                if again && !changed {
+                    this.put_back(way, at, step, ran.error, cx);
+                } else if ran.did || ran.asked || ran.error.is_some() {
                     match way {
                         Way::Back => {
                             if changed {
@@ -696,10 +721,6 @@ impl Explorer {
                         }
                         Way::Again => this.redone(step, ran, cx),
                     }
-                } else if !changed {
-                    // The person cancelled it before anything was done: the next press is for it again.
-                    this.steps(way).insert(at, step);
-                    cx.emit(ExplorerEvent::UndoChanged);
                 }
                 this.reload(None, cx).detach();
                 for folder in &folders {
@@ -712,18 +733,47 @@ impl Explorer {
         })
     }
 
+    /// Puts `step` back in its place, the one before `at`: nothing of it was done, and the next press is for it again. The
+    /// person cancelled it, or it failed with `error`. One that keeps failing is given up, or none before it could be
+    /// reached any more.
+    fn put_back(&mut self, way: Way, at: usize, mut step: UndoStep, error: Option<UndoError>, cx: &mut Context<Self>) {
+        step.failed += u8::from(error.is_some());
+        let again = step.failed < TRIES;
+        if let Some(message) = error.map(|error| error.to_string()) {
+            cx.emit(ExplorerEvent::Operation(match way {
+                Way::Back => OpNotice::UndoFailed {
+                    what: step.what.clone(),
+                    message,
+                    again: again.then_some(step.id),
+                },
+                Way::Again => OpNotice::RedoFailed { message },
+            }));
+        }
+        if again {
+            self.steps(way).insert(at, step);
+            cx.emit(ExplorerEvent::UndoChanged);
+        }
+    }
+
     /// Says how the undo of `step` ended, and keeps what does the step again. `left` is how it left the items.
     fn undone(&mut self, step: UndoStep, ran: Ran, left: Vec<Left>, cx: &mut Context<Self>) {
         let UndoStep { id, what, .. } = step;
         if let Some(action) = ran.back {
-            let what = what.clone();
-            self.ops.redo.push(UndoStep { id, what, action, left });
+            let (what, failed) = (what.clone(), 0);
+            self.ops.redo.push(UndoStep {
+                id,
+                what,
+                action,
+                left,
+                failed,
+            });
         }
         let told = match ran.error {
             // The notices carry words: an error becomes them here, where it is told.
             Some(error) => OpNotice::UndoFailed {
                 what,
                 message: error.to_string(),
+                again: None,
             },
             None if ran.asked => return,
             None => OpNotice::Undid {
@@ -742,6 +792,7 @@ impl Explorer {
                 what: what.clone(),
                 action,
                 left: Vec::new(),
+                failed: 0,
             };
             self.keep_undo(step, cx);
             cx.emit(ExplorerEvent::Operation(OpNotice::Redid { what, undo }));
@@ -922,7 +973,8 @@ mod tests {
         assert!(matches!(ran[0], FileOp::Delete { .. }));
         assert!(told.borrow().contains(&OpNotice::UndoFailed {
             what: UndoWhat::ConvertToUtf8(1),
-            message: "In use".into()
+            message: "In use".into(),
+            again: None,
         }));
     }
 
@@ -1115,19 +1167,54 @@ mod tests {
         assert!(explorer.read_with(cx, |e, _| e.has_undo(second) && !e.has_undo(first)));
     }
 
+    /// The rename of hundreds of files isn't lost because one of them was in use for a second.
     #[gpui_kit::test]
-    fn a_batch_that_cannot_be_renamed_back_is_told_and_used_up(cx: &mut TestAppContext) {
+    fn a_batch_that_cannot_be_renamed_back_is_told_and_can_be_tried_again(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let (_disk, explorer, runner) = explorer_in_a(cx);
         let told = told_by(cx, &explorer);
-        explorer.update(cx, |e, cx| e.remember_undo(UndoWhat::BatchRename(2), batch(), cx));
+        let id = explorer.update(cx, |e, cx| {
+            e.remember_undo(UndoWhat::Label(2), marks_step(), cx);
+            e.remember_undo(UndoWhat::BatchRename(2), batch(), cx)
+        });
         *runner.fail.lock().unwrap() = Some(UndoError::Rename(batch_rename::Error::NameTaken("one.txt".into())));
         undo_now(cx, &explorer, None);
         assert!(told.borrow().contains(&OpNotice::UndoFailed {
             what: UndoWhat::BatchRename(2),
-            message: "“one.txt” already exists in this folder.".into()
+            message: "“one.txt” already exists in this folder.".into(),
+            again: Some(id),
         }));
-        assert!(explorer.read_with(cx, |e, _| e.next_undo().is_none()));
+        let next = |cx: &TestAppContext| explorer.read_with(cx, |e, _| e.next_undo().map(|(_, what)| what.clone()));
+        assert_eq!(next(cx), Some(UndoWhat::BatchRename(2)));
+        undo_now(cx, &explorer, None);
+        assert_eq!(runner.renamed().len(), 2);
+        assert_eq!(next(cx), Some(UndoWhat::Label(2)));
+    }
+
+    /// What can never work doesn't stand in the way of the steps before it.
+    #[gpui_kit::test]
+    fn a_step_that_keeps_failing_or_whose_item_is_gone_is_given_up(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (disk, explorer, runner) = explorer_in_a(cx);
+        let told = told_by(cx, &explorer);
+        let id = explorer.update(cx, |e, cx| e.remember_undo(UndoWhat::BatchRename(2), batch(), cx));
+        let fail = |cx: &mut TestAppContext| {
+            *runner.fail.lock().unwrap() = Some(UndoError::Rename(batch_rename::Error::NameTaken("one.txt".into())));
+            undo_now(cx, &explorer, None);
+            match told.borrow().last() {
+                Some(OpNotice::UndoFailed { again, .. }) => (*again, explorer.read_with(cx, |e, _| e.has_undo(id))),
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(
+            [fail(cx), fail(cx), fail(cx)],
+            [(Some(id), true), (Some(id), true), (None, false)]
+        );
+        let id = explorer.update(cx, |e, cx| e.remember_undo(UndoWhat::BatchRename(2), batch(), cx));
+        disk.folder("C:\\a", vec![file("C:\\a", "1.txt", 1, 1)]);
+        *runner.fail.lock().unwrap() = Some(UndoError::Rename(batch_rename::Error::NameTaken("one.txt".into())));
+        undo_now(cx, &explorer, None);
+        assert!(explorer.read_with(cx, |e, _| !e.has_undo(id)));
     }
 
     fn marks_step() -> UndoAction {
@@ -1160,7 +1247,7 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn a_marks_step_the_runner_cannot_put_back_is_told_and_used_up(cx: &mut TestAppContext) {
+    fn a_marks_step_the_runner_cannot_put_back_is_told_and_can_be_tried_again(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let (_disk, explorer, runner) = explorer_in_a(cx);
         let told = told_by(cx, &explorer);
@@ -1172,8 +1259,10 @@ mod tests {
         undo_now(cx, &explorer, None);
         assert!(told.borrow().contains(&OpNotice::UndoFailed {
             what: UndoWhat::Label(2),
-            message: "1.txt: read-only".into()
+            message: "1.txt: read-only".into(),
+            again: Some(id),
         }));
+        undo_now(cx, &explorer, None);
         assert!(explorer.read_with(cx, |e, _| e.next_undo().is_none() && !e.has_undo(id)));
     }
 
@@ -1352,6 +1441,7 @@ mod tests {
         let failed = |message: &str| OpNotice::UndoFailed {
             what: UndoWhat::Import(3),
             message: message.into(),
+            again: None,
         };
         let mut take_back = |taken: TakenBack| {
             *runner.taken_back.lock().unwrap() = taken;
