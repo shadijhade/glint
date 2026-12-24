@@ -4,7 +4,8 @@
 
 use crate::kit::prelude::*;
 use glint_model::cut::Cut as _;
-use glint_model::text::shared_beginning;
+use glint_model::text::own_part;
+use gpui_kit::{GlobalElementId, InspectorElementId, LayoutId, TextLayout};
 
 /// The rows whose names a name is told apart from, counted from its own. The next two alone would hide too much: a photo
 /// between its raw file and its settings differs from them in its ending only, and from the next photo in its number.
@@ -14,43 +15,119 @@ const NEAR: [isize; 6] = [-3, -2, -1, 1, 2, 3];
 const LEAST_BEGINNING: f32 = 3.;
 
 /// A line with `name`. `beside` gives the name that many rows further down, or further up for a negative number.
-pub(crate) fn name_line<'a>(name: SharedString, beside: impl Fn(isize) -> Option<&'a str>) -> Div {
-    let line = div().min_w_0().truncate();
-    let Some(own) = shared_beginning(&name, NEAR.into_iter().filter_map(beside)) else {
-        return line.child(isolate(name));
-    };
-    // The whole name, unseen, makes the line as wide as it makes any other. What is seen is made for the room this got.
-    let whole = div().invisible().child(isolate(name.clone()));
-    let seen = fitted(move |line, window, cx| {
-        let text = cut(&name, own, line.size.width, window, cx);
-        // Its id is how the tests read it.
-        let seen = div().id(text.clone()).test_support().size_full();
-        seen.child(isolate(text)).into_any_element()
-    });
-    line.relative().child(whole).child(seen.absolute().inset_0())
+pub(crate) fn name_line(
+    name: SharedString,
+    beside: impl for<'a> Fn(&'a App, isize) -> Option<&'a str> + 'static,
+) -> Div {
+    let text = isolate(name.clone());
+    div().min_w_0().truncate().child(NameLine { name, text, beside })
 }
 
-/// `name` for a line with this much `room`: whole, or with its beginning cut short before the part from `own` on. That
-/// part is cut too, by the line, where even that is too long.
-pub(super) fn cut(name: &SharedString, own: usize, room: Pixels, window: &Window, cx: &App) -> SharedString {
+/// The text of a name. The names near it are looked at only where the line had no room for it: most rows cost what they
+/// would without.
+struct NameLine<F> {
+    name: SharedString,
+    text: SharedString,
+    beside: F,
+}
+
+impl<F: for<'a> Fn(&'a App, isize) -> Option<&'a str> + 'static> IntoElement for NameLine<F> {
+    type Element = Self;
+
+    fn into_element(self) -> Self::Element {
+        self
+    }
+}
+
+impl<F: for<'a> Fn(&'a App, isize) -> Option<&'a str> + 'static> Element for NameLine<F> {
+    type RequestLayoutState = TextLayout;
+    /// The name as it is made for its room.
+    type PrepaintState = Option<AnyElement>;
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        inspector: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, TextLayout) {
+        self.text.request_layout(id, inspector, window, cx)
+    }
+
+    fn prepaint(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        inspector: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        line: &mut TextLayout,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<AnyElement> {
+        self.text.prepaint(id, inspector, bounds, line, window, cx);
+        if line.text() == self.text.as_ref() {
+            return None;
+        }
+        let beside = NEAR.into_iter().filter_map(|away| (self.beside)(cx, away));
+        let made = cut(&self.name, beside, bounds.size.width, window, cx)?;
+        // Its id is how the tests read it.
+        let line = div().id(made.clone()).test_support().size_full();
+        let mut made = line.child(isolate(made)).into_any_element();
+        made.prepaint_as_root(bounds.origin, bounds.size.into(), window, cx);
+        Some(made)
+    }
+
+    fn paint(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        inspector: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        line: &mut TextLayout,
+        made: &mut Option<AnyElement>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        match made {
+            Some(made) => made.paint(window, cx),
+            None => self.text.paint(id, inspector, bounds, line, &mut (), window, cx),
+        }
+    }
+}
+
+/// `name`, which a line with this much `room` has no room for, with its beginning cut short before the part that tells it
+/// apart from the names `beside` it. That part is cut too, by the line, where even that is too long. `None` where none of
+/// them is alike.
+pub(super) fn cut<'a>(
+    name: &str,
+    beside: impl IntoIterator<Item = &'a str>,
+    room: Pixels,
+    window: &Window,
+    cx: &App,
+) -> Option<SharedString> {
     let (style, rem) = (window.text_style(), window.rem_size());
     let size = style.font_size.to_pixels(rem);
-    let width = |text: &str| {
-        let runs = [style.to_run(text.len())];
-        window.text_system().layout_line(text, size, &runs, None).width
-    };
-    if width(name) <= room {
-        return name.clone();
-    }
-    let (beginning, end) = (name.cut(..own), name.cut(own..));
+    let least = rems(LEAST_BEGINNING).to_pixels(rem);
     // A pixel less than there is: what is only that much too long is left whole, and the line would cut the end.
-    let left = (room - width(end) - px(1.)).max(rems(LEAST_BEGINNING).to_pixels(rem));
+    let left = |own: usize| {
+        let end = name.cut(own..);
+        let runs = [style.to_run(end.len())];
+        room - window.text_system().layout_line(end, size, &runs, None).width - px(1.)
+    };
+    let own = own_part(name, beside, |own| left(own) >= least)?;
+    let beginning = SharedString::new(name.cut(..own));
     let mut wrapper = cx.text_system().line_wrapper(style.font(), size);
-    let (beginning, _) = wrapper.truncate_line(SharedString::new(beginning), left, "…", &[], TruncateFrom::End);
-    format!("{beginning}{end}").into()
+    let (beginning, _) = wrapper.truncate_line(beginning, left(own).max(least), "…", &[], TruncateFrom::End);
+    Some(format!("{beginning}{}", name.cut(own..)).into())
 }
 
-/// The name in the row `row` as it was made for its room, `None` where it is like none near it.
+/// The name in the row `row` as it was made for its room: `None` where it has enough, or is like none near it.
 #[cfg(test)]
 pub(crate) fn made_name(visual: &mut VisualTestContext, row: impl Into<ElementId>) -> Option<String> {
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};

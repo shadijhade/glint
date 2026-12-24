@@ -169,6 +169,7 @@ impl Inside {
         };
         let date = dated.map(|now| format_date_shared(item.modified, now, i18n::language()));
         let size = (!item.dir).then(|| format_size(item.size));
+        let view = cx.entity();
         line.role(Role::ListBoxOption)
             .aria_label(item.name.clone())
             .rounded(theme::size::RADIUS_SM)
@@ -178,8 +179,9 @@ impl Inside {
             .on_click(cx.listener(move |this, _, window, cx| this.open(row, window, cx)))
             .child(picture)
             .child(
-                name_line(item.name.clone().into(), |away| {
-                    Some(self.items.get(row.checked_add_signed(away)?)?.name.as_str())
+                name_line(item.name.clone().into(), move |cx, away| {
+                    let items = &view.read(cx).items;
+                    Some(items.get(row.checked_add_signed(away)?)?.name.as_str())
                 })
                 .flex_1()
                 .when_some(theme::name_tone(kind, cx), Styled::text_color),

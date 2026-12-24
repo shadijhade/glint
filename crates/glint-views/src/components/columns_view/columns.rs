@@ -74,6 +74,7 @@ impl ColumnsView {
         let kind = glint_model::file_types::kind_of(entry);
         let glyph = crate::art::kind(kind, art_px, cx);
         let here = theme::selected_mark(false, cx);
+        let view = cx.entity();
         let (accent, ring, primary, muted) = (t.accent, t.ring, t.primary, t.muted_foreground);
         row_start()
             .id(id)
@@ -133,8 +134,9 @@ impl ColumnsView {
             }))
             .child(glyph)
             .child(
-                name_line(name.into(), |away| {
-                    Some(self.side(which).entry(index.checked_add_signed(away)?)?.name.as_str())
+                name_line(name.into(), move |cx, away| {
+                    let side = view.read(cx).side(which);
+                    Some(side.entry(index.checked_add_signed(away)?)?.name.as_str())
                 })
                 .flex_1(),
             )

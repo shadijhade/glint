@@ -612,6 +612,7 @@ impl FileList {
             Some((from, along)) => crate::stage::flown(mark, from, None, along).into_any_element(),
             None => mark,
         };
+        let list = cx.entity();
         // One string serves the name and its tooltip.
         let name = SharedString::from(entry.name.clone());
         let name_tip = isolate(name.clone());
@@ -628,8 +629,9 @@ impl FileList {
         name_cell = match self.rename.as_ref().filter(|_| renaming) {
             Some(rename) => name_cell.child(Self::rename_input(rename, cx)),
             None => name_cell.child(
-                name_line(name, |away| {
-                    Some(frame.rows.get(i.checked_add_signed(away)?)?.name.as_str())
+                name_line(name, move |cx, away| {
+                    let rows = &list.read(cx).frame.rows;
+                    Some(rows.get(i.checked_add_signed(away)?)?.name.as_str())
                 })
                 .when_some(theme::name_tone(kind, cx), Styled::text_color)
                 .when(row.alone(), |name| NameClick::on(&self.name_click, &entry.path, name)),

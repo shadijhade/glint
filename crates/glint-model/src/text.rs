@@ -70,15 +70,32 @@ const WORTH_LEAVING_OUT: usize = 12;
 
 /// Where in `name` the part begins that tells it apart from the names `beside` it: in "Report 2026-03 final.pdf" beside
 /// "Report 2026-02 final.pdf" that is "03 final.pdf", and a line with no room for all of it can leave out some of what
-/// is before. The part begins with a word or a number, whole in both names, and tells `name` apart from every name that
-/// is alike. `None` when none is: they share fewer than twelve characters, in any case, or are the same.
+/// is before. The part begins with a word or a number, whole in both names. `None` when none of them is alike: they share
+/// fewer than twelve characters, in any case, or are the same.
+///
+/// It can be another part beside each of them, as where the reports of the next customer begin. Then it is the one that
+/// tells `name` apart from the most of them: `fits` says whether there is room for all of the name from a place on, and
+/// where there isn't, a part that begins later is out of sight.
 #[must_use]
-pub fn shared_beginning<'a>(name: &str, beside: impl IntoIterator<Item = &'a str>) -> Option<usize> {
-    beside.into_iter().filter_map(|other| shared_with(name, other)).min()
+pub fn own_part<'a>(
+    name: &str,
+    beside: impl IntoIterator<Item = &'a str>,
+    fits: impl Fn(usize) -> bool,
+) -> Option<usize> {
+    let parts: Vec<usize> = beside
+        .into_iter()
+        .filter_map(|other| differs_from(name, other))
+        .collect();
+    parts.iter().copied().max_by_key(|&own| {
+        let whole = fits(own);
+        let told_apart = parts.iter().filter(|&&part| part == own || (whole && part > own));
+        // Of two as good, the later one: it leaves more room for the beginning.
+        (told_apart.count(), own)
+    })
 }
 
-/// [`shared_beginning`] with one name beside it.
-fn shared_with(name: &str, other: &str) -> Option<usize> {
+/// [`own_part`] with one name beside it.
+fn differs_from(name: &str, other: &str) -> Option<usize> {
     let mut others = other.chars();
     let (mut before, mut shared, mut own) = (' ', 0, None);
     for (at, c) in name.char_indices() {
@@ -103,12 +120,12 @@ fn begins(before: char, c: char) -> bool {
     let between = |c: char| c.is_whitespace() || c.is_ascii_punctuation();
     // Chinese and Japanese are written without blanks: each of their characters counts as a word.
     let a_word = |c: char| matches!(c, '\u{2E80}'..='\u{9FFF}' | '\u{F900}'..='\u{FAFF}' | '\u{20000}'..='\u{3FFFF}');
-    !sticks(c)
-        && (between(before)
-            || between(c)
-            || before.is_numeric() != c.is_numeric()
-            || (before.is_lowercase() && c.is_uppercase())
-            || a_word(c))
+    let first = between(before)
+        || between(c)
+        || before.is_numeric() != c.is_numeric()
+        || (before.is_lowercase() && c.is_uppercase())
+        || a_word(c);
+    first && !sticks(c)
 }
 
 /// Whether `c` ends a line.
@@ -555,9 +572,15 @@ mod tests {
         }
     }
 
-    /// The part of `name` that tells it apart from the names `beside` it.
+    /// The part of `name` that tells it apart from the names `beside` it, in a line with room for `most` of its bytes.
+    fn own_in<'a>(name: &'a str, beside: &[&str], most: usize) -> Option<&'a str> {
+        let own = own_part(name, beside.iter().copied(), |at| name.len() - at <= most);
+        own.map(|at| name.cut(at..))
+    }
+
+    /// [`own_in`] with room for all of it.
     fn own<'a>(name: &'a str, beside: &[&str]) -> Option<&'a str> {
-        shared_beginning(name, beside.iter().copied()).map(|at| name.cut(at..))
+        own_in(name, beside, name.len())
     }
 
     #[test]
@@ -622,6 +645,32 @@ mod tests {
         assert_eq!(own(photo, &[raw, next]), Some("142233.jpg"));
         assert_eq!(own(photo, &[next, raw]), Some("142233.jpg"));
         assert_eq!(own(photo, &["Holiday in Rome 9.jpg", next]), Some("142233.jpg"));
+    }
+
+    #[test]
+    fn with_no_room_for_every_part_a_name_is_told_apart_from_the_most_of_those_beside_it() {
+        // Where one customer's reports end, the month tells apart as many as the name of the next one does.
+        let report = "Quarterly report Acme Corporation 2026-05 final.pdf";
+        let beside = [
+            "Quarterly report Acme Corporation 2026-03 final.pdf",
+            "Quarterly report Acme Corporation 2026-04 final.pdf",
+            "Quarterly report Globex Industries 2026-01 final.pdf",
+            "Quarterly report Globex Industries 2026-02 final.pdf",
+        ];
+        let customer = "Acme Corporation 2026-05 final.pdf";
+        assert_eq!(own_in(report, &beside, 34), Some(customer));
+        assert_eq!(own_in(report, &beside, 33), Some("05 final.pdf"));
+        // A line without room for the month either cuts that.
+        assert_eq!(own_in(report, &beside, 0), Some("05 final.pdf"));
+        // An episode and its subtitles are two of many: the episode's number comes first.
+        let episode = "The Northern Line S01E02 The long way home.mkv";
+        let beside = [
+            "The Northern Line S01E01 Departures.srt",
+            "The Northern Line S01E02 The long way home.srt",
+            "The Northern Line S01E03 Snow.mkv",
+        ];
+        assert_eq!(own_in(episode, &beside, 20), Some("02 The long way home.mkv"));
+        assert_eq!(own_in(episode, &beside[1..2], 20), Some("mkv"));
     }
 
     #[test]

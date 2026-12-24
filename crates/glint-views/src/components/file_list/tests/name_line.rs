@@ -1,7 +1,9 @@
 //! Long names that are alike, in a list with no room for all of them: what tells each apart stays in sight.
 
 use super::*;
-use crate::components::file_list::name_line::{cut, made_name};
+use crate::components::file_list::name_line::{cut, made_name, name_line};
+use std::cell::Cell;
+use std::rc::Rc;
 
 /// Reports that differ in their month, and a name that is like none of them.
 const REPORTS: [&str; 4] = [
@@ -32,7 +34,7 @@ fn names_that_are_alike_keep_what_tells_them_apart_in_a_narrow_list(cx: &mut Tes
     let _guard = testing::lock();
     let mut ui = listed(cx, &REPORTS);
     for (i, end) in ["03 final.pdf", "04 final.pdf", "05 final.pdf"].into_iter().enumerate() {
-        assert_eq!(ui.made(i, 1000.).as_deref(), Some(REPORTS[i]), "there is room for it");
+        assert_eq!(ui.made(i, 1000.), None, "there is room for it");
         // What is left out comes back as the list gets wider.
         let mut least = 0;
         for width in [400., 450.] {
@@ -45,6 +47,26 @@ fn names_that_are_alike_keep_what_tells_them_apart_in_a_narrow_list(cx: &mut Tes
     }
     assert_eq!(ui.made(3, 400.), None, "it is cut at its end, as ever");
     assert_eq!(ui.labels(), REPORTS, "a screen reader has the whole names");
+}
+
+/// Around the border between two customers there is no room for what tells a report apart from all of them: for the
+/// customer and the month.
+#[gpui_kit::test]
+fn names_keep_what_tells_them_apart_from_the_most_near_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let of = |customer: &str, months: usize| -> Vec<String> {
+        let name = |month| format!("Quarterly report {customer} 2026-{month:02} final.pdf");
+        (1..=months).map(name).collect()
+    };
+    let names = [of("Acme Corporation", 5), of("Globex Industries", 4)].concat();
+    let mut ui = listed(cx, &names.iter().map(String::as_str).collect::<Vec<_>>());
+    for width in [400., 450., 500., 550.] {
+        for (i, name) in names.iter().enumerate() {
+            let made = ui.made(i, width).expect("there is no room for it");
+            let (_, own) = made.split_once('…').expect("its beginning is cut short");
+            assert_eq!(Some(own), name.get(name.len() - "01 final.pdf".len()..), "{made}");
+        }
+    }
 }
 
 /// Beside its raw file and its settings alone only "jpg" would be its own.
@@ -76,27 +98,45 @@ fn an_arabic_name_keeps_what_tells_it_apart(cx: &mut TestAppContext) {
     assert!(made.starts_with("تقرير") && made.ends_with("…03.pdf"), "{made}");
 }
 
+/// The rows of a folder whose names all fit cost what they would without.
+#[gpui_kit::test]
+fn the_names_near_a_name_are_looked_at_only_where_it_has_no_room(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = testing::window(cx);
+    let looked = Rc::new(Cell::new(false));
+    for (width, is_cut) in [(1000., false), (200., true)] {
+        let seen = looked.clone();
+        let line = name_line(REPORTS[0].into(), move |_, _| {
+            seen.set(true);
+            None
+        });
+        visual.draw(Point::default(), size(px(width), px(20.)), |_, _| line);
+        assert_eq!(looked.get(), is_cut, "{width}");
+    }
+}
+
 #[gpui_kit::test]
 fn a_name_made_for_any_room_fits_it_and_keeps_its_end(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = testing::window(cx);
-    let name = SharedString::from(REPORTS[0]);
-    let own = REPORTS[0].find("03 final").expect("its month");
+    let made = |room: f32, window: &Window, cx: &App| {
+        let made = cut(REPORTS[0], [REPORTS[1]], px(room), window, cx);
+        made.expect("the other one is alike")
+    };
     // In a test each letter is 0.6 of the text's size wide.
     let wide = |text: &str| 9.6 * f32::from(u16::try_from(text.chars().count()).unwrap());
     visual.update(|window, cx| {
         let mut room = 165.;
-        while room < 390. {
-            let made = cut(&name, own, px(room), window, cx);
-            assert_eq!(made == name, wide(&name) <= room, "{made} in {room}");
+        while room < wide(REPORTS[0]) {
+            let made = made(room, window, cx);
             assert!(
-                wide(&made) <= room && made.ends_with("03 final.pdf"),
+                wide(&made) <= room && made.ends_with("…03 final.pdf"),
                 "{made} in {room}"
             );
             room += 0.3;
         }
         // However little there is, the beginning keeps some of it.
-        let made = cut(&name, own, px(20.), window, cx);
-        assert_eq!(made, "Qua…03 final.pdf");
+        assert_eq!(made(20., window, cx), "Qua…03 final.pdf");
+        assert_eq!(cut(REPORTS[0], [REPORTS[3]], px(20.), window, cx), None);
     });
 }
