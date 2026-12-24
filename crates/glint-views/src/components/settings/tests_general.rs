@@ -146,6 +146,24 @@ fn the_sidebars_row_closes_settings_and_asks_for_the_edit(cx: &mut TestAppContex
 }
 
 #[gpui_kit::test]
+fn the_row_of_file_explorers_pins_closes_settings_and_asks_for_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    let asked = std::rc::Rc::new(std::cell::Cell::new(false));
+    let hears = asked.clone();
+    visual.update(|_, cx| {
+        cx.on_action(move |_: &crate::actions::AddExplorersPins, _| hears.set(true));
+    });
+    go_to(&mut visual, "files");
+    reveal(&mut visual, &view, "settings-button-explorers-pins");
+    click(&mut visual, "settings-button-explorers-pins");
+    assert!(asked.get());
+    testing::settle_notifications(&mut visual);
+    assert!(!has(&mut visual, "Settings sections"), "the dialog has closed");
+}
+
+#[gpui_kit::test]
 fn the_interfaces_size_is_the_windows_at_once_and_settings_can_still_set_it_back(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let fake = Arc::new(Fake::new());

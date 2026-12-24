@@ -2525,6 +2525,7 @@ msgstr "מחיקה לצמיתות"
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
+#: crates/glint-views/src/components/sidebar/pins.rs
 #: crates/glint-views/src/components/wallpaper/set.rs
 #: crates/glint-views/src/dialogs/action_run.rs
 #: crates/glint-views/src/dialogs/batch_rename/model.rs
@@ -9522,6 +9523,11 @@ msgid "Edit sidebar"
 msgstr "ערוך את סרגל הצד"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Add File Explorer's pins"
+msgstr "הוסף את המוצמדים מסייר הקבצים"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/plugin_pages.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/plugins.rs
@@ -12089,6 +12095,19 @@ msgid "Hide sections and places, or put them in another order"
 msgstr "הסתר מקטעים ומיקומים, או סדר אותם מחדש"
 
 #: crates/glint-views/src/components/settings/files.rs
+msgid "Add them"
+msgstr "הוסף אותן"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders pinned in File Explorer"
+msgstr "תיקיות שמוצמדות בסייר הקבצים"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Pins them in the sidebar as well, after your own"
+msgstr "מצמיד אותן גם לסרגל הצד, אחרי אלה שלך"
+
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "A path over each pane"
 msgstr "נתיב מעל כל חלונית"
@@ -14440,6 +14459,30 @@ msgstr "העבר למוצמדים"
 #: crates/glint-views/src/components/sidebar/pins.rs
 msgid "Move to Network"
 msgstr "העבר לרשת"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Couldn't read what is pinned in File Explorer"
+msgstr "לא ניתן לקרוא מה מוצמד בסייר הקבצים"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Every folder pinned in File Explorer is in the sidebar already."
+msgstr "כל התיקיות שמוצמדות בסייר הקבצים כבר נמצאות בסרגל הצד."
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "{n} folder from File Explorer is pinned now"
+msgstr "הוצמדה תיקייה אחת מסייר הקבצים"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "{n} folders from File Explorer are pinned now"
+msgstr "הוצמדו {n} תיקיות מסייר הקבצים"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} folders from File Explorer are pinned now"
+msgstr "הוצמדו שתי תיקיות מסייר הקבצים"
 
 #: crates/glint-views/src/components/sidebar/pins.rs
 msgid "Rename in sidebar"

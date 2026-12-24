@@ -1014,6 +1014,12 @@ pub(super) fn app_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)
     );
     push(
         true,
+        Command::action("explorers-pins", t!("Add File Explorer's pins"), I::Pin, || {
+            Box::new(actions::AddExplorersPins)
+        }),
+    );
+    push(
+        true,
         Command::action("shortcuts", t!("Keyboard shortcuts"), I::Keyboard, || {
             Box::new(actions::ShowShortcuts)
         }),

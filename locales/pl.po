@@ -2641,6 +2641,7 @@ msgstr "Usuń trwale"
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
+#: crates/glint-views/src/components/sidebar/pins.rs
 #: crates/glint-views/src/components/wallpaper/set.rs
 #: crates/glint-views/src/dialogs/action_run.rs
 #: crates/glint-views/src/dialogs/batch_rename/model.rs
@@ -9757,6 +9758,11 @@ msgid "Edit sidebar"
 msgstr "Edytuj pasek boczny"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Add File Explorer's pins"
+msgstr "Dodaj przypięte z Eksploratora plików"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/plugin_pages.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/plugins.rs
@@ -12363,6 +12369,19 @@ msgid "Hide sections and places, or put them in another order"
 msgstr "Ukryj sekcje i miejsca lub zmień ich kolejność"
 
 #: crates/glint-views/src/components/settings/files.rs
+msgid "Add them"
+msgstr "Dodaj je"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders pinned in File Explorer"
+msgstr "Foldery przypięte w Eksploratorze plików"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Pins them in the sidebar as well, after your own"
+msgstr "Przypina je także do paska bocznego, za Twoimi"
+
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "A path over each pane"
 msgstr "Ścieżka nad każdym panelem"
@@ -14763,6 +14782,31 @@ msgstr "Przenieś do „Przypięte”"
 #: crates/glint-views/src/components/sidebar/pins.rs
 msgid "Move to Network"
 msgstr "Przenieś do „Sieć”"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Couldn't read what is pinned in File Explorer"
+msgstr "Nie udało się odczytać, co jest przypięte w Eksploratorze plików"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Every folder pinned in File Explorer is in the sidebar already."
+msgstr ""
+"Każdy folder przypięty w Eksploratorze plików jest już na pasku bocznym."
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "{n} folder from File Explorer is pinned now"
+msgstr "Przypięto {n} folder z Eksploratora plików"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 21, 25 to 31…, and the next form if left empty
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "{n} folders from File Explorer are pinned now"
+msgstr "Przypięto {n} folderów z Eksploratora plików"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "{n} folders from File Explorer are pinned now"
+msgstr "Przypięto {n} foldery z Eksploratora plików"
 
 #: crates/glint-views/src/components/sidebar/pins.rs
 msgid "Rename in sidebar"

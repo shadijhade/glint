@@ -192,6 +192,11 @@ impl Workspace {
                     this.close_gallery(window, cx);
                     this.sidebar.update(cx, |sidebar, cx| sidebar.edit(window, cx));
                 }))
+                .on_action(cx.listener(|this, _: &actions::AddExplorersPins, window, cx| {
+                    this.close_gallery(window, cx);
+                    this.sidebar
+                        .update(cx, |sidebar, cx| sidebar.add_explorers_pins(window, cx));
+                }))
                 .child(view)
                 .into_any_element(),
         )

@@ -43,6 +43,8 @@ enum SidebarChoice {
     Edit,
     /// Puts the preview pane at the sidebar's foot, or back beside the files.
     MovePreview,
+    /// Pins what is pinned in File Explorer.
+    ExplorersPins,
     AddConnection,
 }
 
@@ -243,6 +245,10 @@ impl Sidebar {
         .collect();
         if !self.editing {
             nodes.extend([Node::Separator, Self::edit_row()]);
+            // Where pins are is where they are looked for.
+            if let Movable::Section(SidebarSection::QuickAccess | SidebarSection::Pinned) = section {
+                nodes.push(Self::explorers_pins_row());
+            }
         }
         self.show_own_menu(nodes, label.into(), at, window, cx);
     }
@@ -264,9 +270,19 @@ impl Sidebar {
         }
         rows.extend([
             Node::Separator,
+            Self::explorers_pins_row(),
             Entry::pick(t!("Add a connection"), IconName::Plus, SidebarChoice::AddConnection).node(),
         ]);
         self.show_own_menu(rows, t!("Places"), at, window, cx);
+    }
+
+    fn explorers_pins_row() -> Node {
+        Entry::pick(
+            t!("Add File Explorer's pins"),
+            IconName::Pin,
+            SidebarChoice::ExplorersPins,
+        )
+        .node()
     }
 
     fn edit_row() -> Node {
@@ -291,6 +307,7 @@ impl Sidebar {
                 Some(SidebarChoice::Hide(part)) => hidden::hide(part, window, cx),
                 Some(SidebarChoice::Edit) => this.edit(window, cx),
                 Some(SidebarChoice::MovePreview) => window.dispatch_action(actions::MovePreview.boxed_clone(), cx),
+                Some(SidebarChoice::ExplorersPins) => this.add_explorers_pins(window, cx),
                 Some(SidebarChoice::AddConnection) => cx.emit(SidebarEvent::AddConnection),
                 None => {}
             }

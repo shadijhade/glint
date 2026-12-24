@@ -2533,6 +2533,7 @@ msgstr "Kalıcı olarak sil"
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
+#: crates/glint-views/src/components/sidebar/pins.rs
 #: crates/glint-views/src/components/wallpaper/set.rs
 #: crates/glint-views/src/dialogs/action_run.rs
 #: crates/glint-views/src/dialogs/batch_rename/model.rs
@@ -9522,6 +9523,11 @@ msgid "Edit sidebar"
 msgstr "Kenar çubuğunu düzenle"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Add File Explorer's pins"
+msgstr "Dosya Gezgini'nde sabitlenenleri ekle"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/plugin_pages.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/plugins.rs
@@ -12037,6 +12043,19 @@ msgid "Hide sections and places, or put them in another order"
 msgstr "Bölümleri ve konumları gizleyin veya sıralarını değiştirin"
 
 #: crates/glint-views/src/components/settings/files.rs
+msgid "Add them"
+msgstr "Ekle"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders pinned in File Explorer"
+msgstr "Dosya Gezgini'nde sabitlenen klasörler"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Pins them in the sidebar as well, after your own"
+msgstr "Onları kenar çubuğuna da, sizinkilerden sonra sabitler"
+
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "A path over each pane"
 msgstr "Her bölmenin üstünde yol"
@@ -14370,6 +14389,24 @@ msgstr "“Sabitlenenler” bölümüne taşı"
 #: crates/glint-views/src/components/sidebar/pins.rs
 msgid "Move to Network"
 msgstr "“Ağ” bölümüne taşı"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Couldn't read what is pinned in File Explorer"
+msgstr "Dosya Gezgini'nde nelerin sabitlendiği okunamadı"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Every folder pinned in File Explorer is in the sidebar already."
+msgstr "Dosya Gezgini'nde sabitlenen her klasör zaten kenar çubuğunda."
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "{n} folder from File Explorer is pinned now"
+msgstr "Dosya Gezgini'nden {n} klasör sabitlendi"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "{n} folders from File Explorer are pinned now"
+msgstr "Dosya Gezgini'nden {n} klasör sabitlendi"
 
 #: crates/glint-views/src/components/sidebar/pins.rs
 msgid "Rename in sidebar"

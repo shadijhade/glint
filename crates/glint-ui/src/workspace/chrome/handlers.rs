@@ -224,6 +224,10 @@ impl Workspace {
         root.on_action(cx.listener(|this, _: &actions::EditSidebar, window, cx| {
             this.sidebar.update(cx, |sidebar, cx| sidebar.edit(window, cx));
         }))
+        .on_action(cx.listener(|this, _: &actions::AddExplorersPins, window, cx| {
+            this.sidebar
+                .update(cx, |sidebar, cx| sidebar.add_explorers_pins(window, cx));
+        }))
         .on_action(cx.listener(|_, _: &actions::CompareFiles, window, cx| Self::compare_selected(window, cx)))
         .on_action(cx.listener(|_, _: &actions::DiskUsage, _, cx| Self::toggle_disk_usage(cx)))
         .on_action(cx.listener(|_, _: &actions::ToggleTimeMachine, _, cx| Self::toggle_time_machine(cx)))

@@ -97,8 +97,9 @@ mod commands {
             ClearLabel,
             EditTags,
             EditComment,
-            // The sidebar, edited where it stands
+            // The sidebar, edited where it stands, and given what is pinned in File Explorer
             EditSidebar,
+            AddExplorersPins,
             // Windows and dialogs
             OpenSettings,
             OpenThemes,

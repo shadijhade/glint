@@ -2401,6 +2401,7 @@ msgstr "彻底删除"
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
+#: crates/glint-views/src/components/sidebar/pins.rs
 #: crates/glint-views/src/components/wallpaper/set.rs
 #: crates/glint-views/src/dialogs/action_run.rs
 #: crates/glint-views/src/dialogs/batch_rename/model.rs
@@ -9195,6 +9196,11 @@ msgid "Edit sidebar"
 msgstr "编辑侧边栏"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Add File Explorer's pins"
+msgstr "添加文件资源管理器中固定的文件夹"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/plugin_pages.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/plugins.rs
@@ -11617,6 +11623,19 @@ msgid "Hide sections and places, or put them in another order"
 msgstr "隐藏分区和位置，或调整它们的顺序"
 
 #: crates/glint-views/src/components/settings/files.rs
+msgid "Add them"
+msgstr "添加"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders pinned in File Explorer"
+msgstr "文件资源管理器中固定的文件夹"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Pins them in the sidebar as well, after your own"
+msgstr "也固定到侧边栏，排在你自己固定的之后"
+
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "A path over each pane"
 msgstr "每个窗格上方显示路径"
@@ -13837,6 +13856,24 @@ msgstr "移到“固定”"
 #: crates/glint-views/src/components/sidebar/pins.rs
 msgid "Move to Network"
 msgstr "移到“网络”"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Couldn't read what is pinned in File Explorer"
+msgstr "无法读取文件资源管理器中固定的内容"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Every folder pinned in File Explorer is in the sidebar already."
+msgstr "文件资源管理器中固定的文件夹都已在侧边栏中。"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "{n} folder from File Explorer is pinned now"
+msgstr "已固定文件资源管理器中的 {n} 个文件夹"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "{n} folders from File Explorer are pinned now"
+msgstr "已固定文件资源管理器中的 {n} 个文件夹"
 
 #: crates/glint-views/src/components/sidebar/pins.rs
 msgid "Rename in sidebar"

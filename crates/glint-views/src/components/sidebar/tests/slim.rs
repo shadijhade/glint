@@ -188,5 +188,5 @@ fn the_preview_has_one_place_to_be_while_the_sidebar_opens_on_hover(cx: &mut Tes
     w.cx.simulate_mouse_up(below, MouseButton::Right, Modifiers::default());
     w.frame();
     let names: Vec<String> = w.title_rows().into_iter().map(|(_, name, _)| name).collect();
-    assert_eq!(names, ["Edit sidebar", "Add a connection"]);
+    assert_eq!(names, ["Edit sidebar", "Add File Explorer's pins", "Add a connection"]);
 }

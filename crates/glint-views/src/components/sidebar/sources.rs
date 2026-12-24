@@ -46,6 +46,9 @@ pub(super) type CloudsSource =
 /// Opens files in a program, or in the one that a shortcut leads to, as a drop of them on it does.
 pub(super) type OpenInSource =
     Arc<dyn Fn(PathBuf, Vec<PathBuf>) -> Pin<Box<dyn Future<Output = Result<(), CoreError>> + Send>> + Send + Sync>;
+/// The folders pinned in File Explorer, in its order.
+pub(super) type ExplorersPinsSource =
+    Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Result<Vec<PathBuf>, CoreError>> + Send>> + Send + Sync>;
 
 /// The most paths a tag's menu works on.
 pub(super) const MOST_TAGGED: usize = 100_000;
@@ -67,6 +70,8 @@ pub struct Sources {
     pub clouds: CloudsSource,
     /// Opens the files that are dropped on a pinned program in it.
     pub open_in: OpenInSource,
+    /// What File Explorer has pinned, asked for only when somebody wants it here.
+    pub explorers_pins: ExplorersPinsSource,
 }
 
 impl Sources {
@@ -108,6 +113,13 @@ impl Sources {
                 Box::pin(async move {
                     let opened = glint_core::shell::drop_on(program, files).await;
                     opened.map_err(CoreError::failed)
+                })
+            }),
+            explorers_pins: Arc::new(|| {
+                Box::pin(async {
+                    glint_core::quick_access::pinned_folders()
+                        .await
+                        .map_err(CoreError::failed)
                 })
             }),
         }

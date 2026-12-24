@@ -163,6 +163,7 @@ impl SettingsView {
     pub(super) fn sidebar(s: &Settings, t: &theme::Tokens) -> AnyElement {
         let rows = vec![
             Self::edit_sidebar(t),
+            Self::explorers_pins(t),
             Self::flag(
                 "sidebar-opens-on-hover",
                 t!("Expand the sidebar on hover"),
@@ -242,6 +243,19 @@ impl SettingsView {
             t!("What the sidebar shows"),
             Some(t!("Hide sections and places, or put them in another order")),
             vec![edit.into_any_element()],
+            t,
+        )
+    }
+
+    /// The way to have what is pinned in File Explorer here too, which happens in the sidebar itself.
+    fn explorers_pins(t: &theme::Tokens) -> AnyElement {
+        let add = widgets::button("explorers-pins", t!("Add them"), Some(IconName::Pin)).on_click(|_, window, cx| {
+            crate::dialogs::hand_over(Box::new(actions::AddExplorersPins), window, cx);
+        });
+        setting_row(
+            t!("Folders pinned in File Explorer"),
+            Some(t!("Pins them in the sidebar as well, after your own")),
+            vec![add.into_any_element()],
             t,
         )
     }

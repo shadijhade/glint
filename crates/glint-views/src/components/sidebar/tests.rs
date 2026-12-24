@@ -66,6 +66,8 @@ struct Fakes {
     clouds_asked: Mutex<usize>,
     /// The programs that files were dropped on, with those files.
     opened_in: Mutex<Vec<(PathBuf, Vec<PathBuf>)>>,
+    /// What File Explorer has pinned.
+    explorers_pins: Mutex<Result<Vec<PathBuf>, CoreError>>,
 }
 
 impl Default for Fakes {
@@ -87,6 +89,7 @@ impl Default for Fakes {
             clouds: Mutex::default(),
             clouds_asked: Mutex::default(),
             opened_in: Mutex::default(),
+            explorers_pins: Mutex::new(Ok(Vec::new())),
         }
     }
 }
@@ -125,7 +128,7 @@ impl Fakes {
     fn sources(self: &Arc<Self>) -> Sources {
         let (for_folders, for_counts, for_tags) = (self.clone(), self.clone(), self.clone());
         let (for_marks, for_tagged, for_clouds) = (self.clone(), self.clone(), self.clone());
-        let for_programs = self.clone();
+        let (for_programs, for_pins) = (self.clone(), self.clone());
         Sources {
             subfolders: Arc::new(move |path, hidden| {
                 let folders = for_folders.clone();
@@ -176,6 +179,10 @@ impl Fakes {
             open_in: Arc::new(move |program, files| {
                 for_programs.opened_in.lock().unwrap().push((program, files));
                 Box::pin(async { Ok(()) })
+            }),
+            explorers_pins: Arc::new(move || {
+                let pins = for_pins.clone();
+                Box::pin(async move { pins.explorers_pins.lock().unwrap().clone() })
             }),
         }
     }
@@ -2609,6 +2616,51 @@ impl World {
             window.click(id, cx);
         });
         self.frame();
+    }
+}
+
+/// Issue #97.
+#[gpui_kit::test]
+fn what_file_explorer_has_pinned_is_pinned_here_too_from_a_titles_menu(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    w.pin("D:\\Work");
+    // Documents is here already, and so is the pinned folder, whichever way its path is written.
+    let there = [DOCS, "D:\\Photos", "d:\\work", r"\\nas\media"].map(PathBuf::from);
+    *w.fakes.explorers_pins.lock().unwrap() = Ok(there.into());
+    let pinned = |w: &mut World| {
+        let pinned = |cx: &App| persistence::app(cx).expect("a saved state").pinned.clone();
+        let pinned = w.cx.update(|_, cx| pinned(cx));
+        pinned.iter().map(|place| place.text().into_owned()).collect::<Vec<_>>()
+    };
+    let add = |w: &mut World| {
+        let (title, before) = (w.row_of("h:Quick access"), w.notices());
+        w.right_click(("heading", title));
+        w.choose("Add File Explorer's pins");
+        w.settle(|w| w.notices() > before);
+    };
+    add(&mut w);
+    assert_eq!(pinned(&mut w), ["D:\\Work", "D:\\Photos", r"\\nas\media"]);
+    let names = w.names();
+    let after = |title: &str| {
+        names
+            .iter()
+            .position(|name| name == title)
+            .map(|at| names[at + 1].clone())
+    };
+    assert_eq!(after("# Network").as_deref(), Some(r"media (\\nas)"), "{names:?}");
+
+    // Those go again, and only those.
+    let undo = w.bounds_of("undo-explorers-pins").center();
+    testing::press_at(&mut w.cx, undo, 1);
+    testing::settle_notifications(&mut w.cx);
+    assert_eq!(pinned(&mut w), ["D:\\Work"]);
+    // With nothing to add a notice says so, and so it does where they can't be read.
+    for answer in [Ok(vec![DOCS.into()]), Err(CoreError::failed("The shell didn't answer"))] {
+        *w.fakes.explorers_pins.lock().unwrap() = answer;
+        add(&mut w);
+        assert_eq!(pinned(&mut w), ["D:\\Work"]);
+        assert!(!testing::has_id(&mut w.cx, "undo-explorers-pins"));
     }
 }
 

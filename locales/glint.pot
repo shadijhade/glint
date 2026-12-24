@@ -2396,6 +2396,7 @@ msgstr ""
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
+#: crates/glint-views/src/components/sidebar/pins.rs
 #: crates/glint-views/src/components/wallpaper/set.rs
 #: crates/glint-views/src/dialogs/action_run.rs
 #: crates/glint-views/src/dialogs/batch_rename/model.rs
@@ -9180,6 +9181,11 @@ msgid "Edit sidebar"
 msgstr ""
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Add File Explorer's pins"
+msgstr ""
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/plugin_pages.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/plugins.rs
@@ -11593,6 +11599,19 @@ msgid "Hide sections and places, or put them in another order"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
+msgid "Add them"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders pinned in File Explorer"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Pins them in the sidebar as well, after your own"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "A path over each pane"
 msgstr ""
@@ -13795,6 +13814,24 @@ msgstr ""
 
 #: crates/glint-views/src/components/sidebar/pins.rs
 msgid "Move to Network"
+msgstr ""
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Couldn't read what is pinned in File Explorer"
+msgstr ""
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Every folder pinned in File Explorer is in the sidebar already."
+msgstr ""
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "{n} folder from File Explorer is pinned now"
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "{n} folders from File Explorer are pinned now"
 msgstr ""
 
 #: crates/glint-views/src/components/sidebar/pins.rs

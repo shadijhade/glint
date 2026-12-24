@@ -48,6 +48,7 @@ pub mod proc;
 mod proptests;
 pub mod psd;
 pub mod queue;
+pub mod quick_access;
 pub mod recent;
 pub mod recycle;
 pub mod remote;

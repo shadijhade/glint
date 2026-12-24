@@ -2640,6 +2640,7 @@ msgstr "Удалить навсегда"
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
+#: crates/glint-views/src/components/sidebar/pins.rs
 #: crates/glint-views/src/components/wallpaper/set.rs
 #: crates/glint-views/src/dialogs/action_run.rs
 #: crates/glint-views/src/dialogs/batch_rename/model.rs
@@ -9805,6 +9806,11 @@ msgid "Edit sidebar"
 msgstr "Настроить боковую панель"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Add File Explorer's pins"
+msgstr "Добавить закреплённое в Проводнике"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/plugin_pages.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/plugins.rs
@@ -12481,6 +12487,19 @@ msgid "Hide sections and places, or put them in another order"
 msgstr "Скройте разделы и места или расставьте их в другом порядке"
 
 #: crates/glint-views/src/components/settings/files.rs
+msgid "Add them"
+msgstr "Добавить их"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders pinned in File Explorer"
+msgstr "Папки, закреплённые в Проводнике"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Pins them in the sidebar as well, after your own"
+msgstr "Закрепляет их и на боковой панели, после ваших"
+
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "A path over each pane"
 msgstr "Путь над каждой панелью"
@@ -14931,6 +14950,35 @@ msgstr "Переместить в «Закреплённое»"
 #: crates/glint-views/src/components/sidebar/pins.rs
 msgid "Move to Network"
 msgstr "Переместить в «Сеть»"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Couldn't read what is pinned in File Explorer"
+msgstr "Не удалось прочитать, что закреплено в Проводнике"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Every folder pinned in File Explorer is in the sidebar already."
+msgstr "Все папки, закреплённые в Проводнике, уже есть на боковой панели."
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "{n} folder from File Explorer is pinned now"
+msgstr "Закреплена {n} папка из Проводника"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "{n} folders from File Explorer are pinned now"
+msgstr "Закреплено {n} папок из Проводника"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "{n} folders from File Explorer are pinned now"
+msgstr "Закреплена {n} папка из Проводника"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "{n} folders from File Explorer are pinned now"
+msgstr "Закреплены {n} папки из Проводника"
 
 #: crates/glint-views/src/components/sidebar/pins.rs
 msgid "Rename in sidebar"

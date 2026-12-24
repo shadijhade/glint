@@ -11,18 +11,25 @@
 //! ([#49](https://github.com/shadijhade/glint/issues/49)): from its menu ([`Task::PutPin`]), by a drag
 //! (`sidebar::order`), or by a drop of the folder itself on that section's title.
 //!
+//! What is pinned in File Explorer comes here when somebody asks for it
+//! ([#97](https://github.com/shadijhade/glint/issues/97), [`Sidebar::add_explorers_pins`]).
+//!
 //! [`Task::NamePin`]: crate::components::menus::Task::NamePin
 //! [`Task::PinItems`]: crate::components::menus::Task::PinItems
 //! [`Task::PutPin`]: crate::components::menus::Task::PutPin
 
-use super::{groups, hidden, rows};
+use super::{Sidebar, groups, hidden, rows};
 use crate::dialogs::{cancel_button, last_line};
+use crate::explorer::try_explorer;
 use crate::kit::prelude::*;
+use crate::notices::OFFER_FOR;
 use crate::notices::kept::{self, Change};
-use crate::{persistence, t, theme};
+use crate::{core_bridge, persistence, t, theme};
+use glint_model::format::plural_sentence;
 use glint_model::location::Location;
 use glint_model::sidebar::SidebarSection;
 use glint_model::store::PinKind;
+use std::path::PathBuf;
 
 /// The most items that can be pinned in one go. A whole folder of files selected by mistake doesn't fill the sidebar.
 pub const MOST_AT_ONCE: usize = 100;
@@ -98,6 +105,72 @@ pub(in crate::components) fn moves_to(section: SidebarSection) -> Option<SharedS
         SidebarSection::Network => t!("Move to Network"),
         _ => return None,
     })
+}
+
+impl Sidebar {
+    /// Pins the folders pinned in File Explorer that aren't in the sidebar yet: from the sidebar's own menu, Settings →
+    /// Files and the palette. What is pinned there later isn't followed.
+    pub fn add_explorers_pins(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let reading = (self.sources.explorers_pins)();
+        cx.spawn_in(window, async move |_, cx| {
+            let found = core_bridge::call(reading).await;
+            cx.update(|window, cx| match found {
+                Ok(folders) => add_all(folders, window, cx),
+                Err(error) => window.push_notification(
+                    Notification::error(error.to_string()).title(t!("Couldn't read what is pinned in File Explorer")),
+                    cx,
+                ),
+            })
+            .ok();
+        })
+        .detach();
+    }
+}
+
+/// Pins `folders`, which File Explorer has pinned, after the pins that are here, and says so in `window` with Undo. The
+/// sidebar has Documents, Downloads and the like by itself, so those are left out, also where they are hidden.
+fn add_all(folders: Vec<PathBuf>, window: &mut Window, cx: &mut App) {
+    let known = try_explorer(cx).map(|explorer| explorer.read(cx).known_folders().clone());
+    let is_known = |place: &Location| {
+        let mut known = known.iter().flat_map(|known| known.iter());
+        known.any(|folder| Location::from_path(&folder.path).same(place))
+    };
+    let wanted = folders
+        .into_iter()
+        .map(Location::from_path)
+        .filter(|place| !is_known(place));
+    let mut added = Vec::new();
+    if !kept::make(Change::Pin, window, cx, |app| added = app.pin_new(wanted)) {
+        return;
+    }
+    if added.is_empty() {
+        let nothing = Notification::info(t!("Every folder pinned in File Explorer is in the sidebar already."));
+        window.push_notification(nothing, cx);
+        return;
+    }
+    for place in &added {
+        hidden::show_section(SidebarSection::home_of_pin(place), cx);
+    }
+    let words = plural_sentence(
+        added.len(),
+        "{n} folder from File Explorer is pinned now",
+        "{n} folders from File Explorer are pinned now",
+        &[],
+    );
+    let notice = Notification::success(words).action(move |_, _, cx| {
+        let added = added.clone();
+        Button::new("undo-explorers-pins")
+            .label(t!("Undo"))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                persistence::update_app(cx, |app| {
+                    for place in &added {
+                        app.unpin(place);
+                    }
+                });
+                this.dismiss(window, cx);
+            }))
+    });
+    window.push_notification(notice.hide_after(OFFER_FOR), cx);
 }
 
 /// Puts the pinned place `pin` where `target` is among them, which makes room. `window` says so when that wasn't done.

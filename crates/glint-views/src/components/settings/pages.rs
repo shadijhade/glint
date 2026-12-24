@@ -875,6 +875,11 @@ pub const SEARCH: &[Entry] = &[
         "hide show remove order reorder move edit customize sections quick access places recent gallery home desktop documents downloads pictures music videos drives network linux wsl recycle bin labels tags searches navigation pane",
     ),
     entry(
+        Page::Files,
+        glint_model::english!("Folders pinned in File Explorer"),
+        "sidebar pins quick access import take over add windows explorer favorites places",
+    ),
+    entry(
         Page::Copying,
         glint_model::english!("Copy and move with Glint's queue"),
         "copy queue transfers paste",

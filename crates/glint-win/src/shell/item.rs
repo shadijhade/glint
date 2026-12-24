@@ -49,7 +49,7 @@ impl ShellItem {
     /// 8.3 names. `None` for an item outside the file system.
     #[must_use]
     pub fn file_system_path(&self) -> Option<PathBuf> {
-        display_name(&self.0, SIGDN_FILESYSPATH).map(PathBuf::from)
+        path_of(&self.0)
     }
 
     /// What File Explorer calls the item, in Windows' language, such as Documents.
@@ -110,28 +110,40 @@ pub(crate) fn display_name(item: &IShellItem, kind: SIGDN) -> Option<OsString> {
     Some(name.to_os_string())
 }
 
+/// The path that `item` has in the file system, if it has one.
+pub(crate) fn path_of(item: &IShellItem) -> Option<PathBuf> {
+    display_name(item, SIGDN_FILESYSPATH).map(PathBuf::from)
+}
+
+/// The items in `folder`, as the shell lists them.
+///
+/// # Errors
+///
+/// When the shell can't list the folder.
+pub(crate) fn items_in(folder: &IShellItem) -> Result<Vec<IShellItem>, CallError> {
+    // SAFETY: a method of the item, with no bind context and the handler's ID by reference.
+    let listing: IEnumShellItems =
+        unsafe { folder.BindToHandler(None::<&IBindCtx>, &BHID_EnumItems) }.named("IShellItem::BindToHandler")?;
+    let mut items = Vec::new();
+    loop {
+        let mut batch: [Option<IShellItem>; 32] = Default::default();
+        let mut fetched = 0u32;
+        // SAFETY: `batch` goes as a slice, so `Next` fills no more than it holds, and `fetched` is a local it writes.
+        unsafe { listing.Next(&mut batch, Some(&raw mut fetched)) }.named("IEnumShellItems::Next")?;
+        if fetched == 0 {
+            return Ok(items);
+        }
+        items.extend(batch.into_iter().take(fetched as usize).flatten());
+    }
+}
+
 /// The path of each item in `folder`, as the shell lists them. An item without a path in the file system is left out.
 ///
 /// # Errors
 ///
 /// When the shell can't list the folder.
 pub(crate) fn paths_in(folder: &IShellItem) -> Result<Vec<PathBuf>, CallError> {
-    // SAFETY: a method of the item, with no bind context and the handler's ID by reference.
-    let items: IEnumShellItems =
-        unsafe { folder.BindToHandler(None::<&IBindCtx>, &BHID_EnumItems) }.named("IShellItem::BindToHandler")?;
-    let mut paths = Vec::new();
-    loop {
-        let mut batch: [Option<IShellItem>; 32] = Default::default();
-        let mut fetched = 0u32;
-        // SAFETY: `batch` goes as a slice, so `Next` fills no more than it holds, and `fetched` is a local it writes.
-        unsafe { items.Next(&mut batch, Some(&raw mut fetched)) }.named("IEnumShellItems::Next")?;
-        if fetched == 0 {
-            break;
-        }
-        let found = batch.iter().take(fetched as usize).flatten();
-        paths.extend(found.filter_map(|item| display_name(item, SIGDN_FILESYSPATH).map(PathBuf::from)));
-    }
-    Ok(paths)
+    Ok(items_in(folder)?.iter().filter_map(path_of).collect())
 }
 
 #[cfg(test)]

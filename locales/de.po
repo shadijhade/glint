@@ -2612,6 +2612,7 @@ msgstr "Endgültig löschen"
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
+#: crates/glint-views/src/components/sidebar/pins.rs
 #: crates/glint-views/src/components/wallpaper/set.rs
 #: crates/glint-views/src/dialogs/action_run.rs
 #: crates/glint-views/src/dialogs/batch_rename/model.rs
@@ -9645,6 +9646,11 @@ msgid "Edit sidebar"
 msgstr "Seitenleiste bearbeiten"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Add File Explorer's pins"
+msgstr "Angeheftetes aus dem Datei-Explorer hinzufügen"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/plugin_pages.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/plugins.rs
@@ -12175,6 +12181,19 @@ msgid "Hide sections and places, or put them in another order"
 msgstr "Abschnitte und Orte ausblenden oder anders anordnen"
 
 #: crates/glint-views/src/components/settings/files.rs
+msgid "Add them"
+msgstr "Hinzufügen"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders pinned in File Explorer"
+msgstr "Im Datei-Explorer angeheftete Ordner"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Pins them in the sidebar as well, after your own"
+msgstr "Heftet sie auch an die Seitenleiste an, hinter die eigenen"
+
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "A path over each pane"
 msgstr "Ein Pfad über jedem Bereich"
@@ -14535,6 +14554,25 @@ msgstr "Nach „Angeheftet“ verschieben"
 #: crates/glint-views/src/components/sidebar/pins.rs
 msgid "Move to Network"
 msgstr "Nach „Netzwerk“ verschieben"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Couldn't read what is pinned in File Explorer"
+msgstr "Was im Datei-Explorer angeheftet ist, konnte nicht gelesen werden"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Every folder pinned in File Explorer is in the sidebar already."
+msgstr ""
+"Jeder im Datei-Explorer angeheftete Ordner ist schon in der Seitenleiste."
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "{n} folder from File Explorer is pinned now"
+msgstr "{n} Ordner aus dem Datei-Explorer ist jetzt angeheftet"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "{n} folders from File Explorer are pinned now"
+msgstr "{n} Ordner aus dem Datei-Explorer sind jetzt angeheftet"
 
 #: crates/glint-views/src/components/sidebar/pins.rs
 msgid "Rename in sidebar"

@@ -681,6 +681,24 @@ fn a_pinned_share_takes_a_name_of_its_own_which_is_kept_and_goes_with_its_pin() 
 }
 
 #[test]
+fn pins_that_come_together_are_added_once_each_and_go_together() {
+    let mut s = AppState::default();
+    let [work, photos, media] = ["D:\\Work", "D:\\Photos", r"\\nas\media"].map(place);
+    s.toggle_pin(&work);
+    // One that is pinned already is left as it is, also where its path is written another way, and so is a second one.
+    let added = s.pin_new([photos.clone(), place("d:\\work"), media.clone(), place("D:\\PHOTOS")]);
+    assert_eq!(added, [photos.clone(), media.clone()]);
+    assert_eq!(s.pinned, [work.clone(), photos.clone(), media]);
+    assert_eq!(s.pin_new([photos.clone()]), []);
+    // One that was unpinned since isn't pinned again.
+    s.toggle_pin(&photos);
+    for place in &added {
+        s.unpin(place);
+    }
+    assert_eq!(s.pinned, [work]);
+}
+
+#[test]
 fn pins_saved_searches_and_remotes_toggle_and_replace() {
     let mut s = AppState::default();
     s.toggle_pin(&place("C:\\a"));

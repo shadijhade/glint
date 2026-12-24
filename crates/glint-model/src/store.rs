@@ -363,6 +363,18 @@ impl AppState {
         }
     }
 
+    /// Pins each of `folders` that isn't pinned yet, however its path is written, after those that are. Gives the ones it
+    /// pinned.
+    pub fn pin_new(&mut self, folders: impl IntoIterator<Item = Location>) -> Vec<Location> {
+        let before = self.pinned.len();
+        for place in folders {
+            if !self.pinned.iter().any(|pinned| pinned.same(&place)) {
+                self.pinned.push(place);
+            }
+        }
+        self.pinned[before..].to_vec()
+    }
+
     /// Moves a pinned place to where `target` is among those of its kind, which makes room towards where it was. Does
     /// nothing when either isn't pinned, or one is a folder and the other a file.
     pub fn move_pin(&mut self, pin: &Location, target: &Location) {
