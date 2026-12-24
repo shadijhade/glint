@@ -25,7 +25,8 @@ impl Explorer {
         }
         let closed = self.closed_tabs.iter_mut().flat_map(|closed| &mut closed.folders);
         let homes = self.sets.values_mut().flat_map(|set| set.homes.values_mut());
-        for location in closed.map(|folder| &mut folder.location).chain(homes) {
+        let compared = self.compare.pair.iter_mut().flatten();
+        for location in closed.map(|folder| &mut folder.location).chain(homes).chain(compared) {
             go_along(location, moves);
         }
         let tabs = self.tabs.iter_mut();

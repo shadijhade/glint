@@ -9,7 +9,7 @@ use super::*;
 use crate::core_bridge::CallError;
 use crate::testing;
 use glint_model::entries::DiffStatus;
-use glint_model::location::Location;
+use glint_model::location::{Location, Moves};
 use gpui_kit::TestAppContext;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -702,6 +702,70 @@ fn sync_without_a_deeper_answer_copies_the_unique_and_newer_items_to_the_other_p
         0,
         "the pane that was asked has the keyboard"
     );
+}
+
+/// A person goes through two trees one side after the other. Between two steps, Sync would copy what is in a folder to the
+/// other one's parent.
+#[gpui_kit::test]
+fn sync_waits_while_only_one_pane_went_into_a_folder_that_both_have(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    quiet_gallery(&h, cx);
+    for side in [L, R] {
+        h.disk
+            .folder(side, vec![folder(side, "Src"), folder(side, side.split_at(3).1)]);
+        let src = format!("{side}\\Src");
+        h.disk
+            .folder(&src, vec![folder(&src, "deep"), file(&src, "main.rs", 1, 1)]);
+        for sub in [
+            format!("{src}\\deep"),
+            format!("{side}\\left"),
+            format!("{side}\\right"),
+        ] {
+            h.disk.folder(&sub, vec![file(&sub, "a.txt", 1, 1)]);
+        }
+    }
+    h.disk
+        .folder("C:\\", vec![folder("C:\\", "left"), folder("C:\\", "right")]);
+    // Where the pane `pane` goes, and which folder Sync waits for then.
+    let goes = |cx: &mut TestAppContext, pane: usize, to: &str| {
+        h.run(cx, |e, cx| e.focus_pane(pane, cx));
+        assert!(h.go(cx, to), "{to}");
+        h.read(cx, |e| e.sync_waits_for().map(str::to_owned))
+    };
+    let src = Some("Src".to_owned());
+    assert!(h.go(cx, L));
+    // The second pane opens on the same folder, and goes from there to the one to compare with.
+    h.run(cx, Explorer::toggle_compare_panes);
+    assert_eq!(goes(cx, 1, "C:\\"), None);
+    assert_eq!(goes(cx, 1, R), None);
+    assert_eq!(goes(cx, 1, "C:\\right\\src"), src);
+    let ops = h.disk.ops();
+    h.task(cx, |e, cx| e.sync_pane(1, cx));
+    assert_eq!(h.disk.ops(), ops);
+    assert_eq!(goes(cx, 1, "C:\\right\\src\\deep"), src);
+    assert_eq!(goes(cx, 0, "C:\\left\\src"), Some("deep".to_owned()));
+    assert_eq!(goes(cx, 0, "C:\\left\\src\\deep"), None);
+    // The same on the way up, and only until both are there.
+    assert_eq!(goes(cx, 0, L), src);
+    assert_eq!(goes(cx, 1, R), None);
+    // A folder that the other side doesn't have, or one elsewhere, is another one to compare with.
+    assert_eq!(goes(cx, 0, "C:\\left\\left"), None);
+    assert_eq!(goes(cx, 0, "C:\\a"), None);
+    // Compared anew, any two are what the person means.
+    assert_eq!(goes(cx, 0, L), None);
+    assert_eq!(goes(cx, 0, "C:\\left\\src"), src);
+    // One of the two folders gets another name.
+    h.disk.folder("C:\\new", vec![folder("C:\\new", "Src")]);
+    h.disk
+        .folder("C:\\new\\Src", vec![file("C:\\new\\Src", "main.rs", 1, 1)]);
+    h.run(cx, |e, cx| e.take_along(&Moves::from_iter([(L, "C:\\new")]), cx));
+    cx.run_until_parked();
+    assert_eq!(h.path(cx).to_lowercase(), "c:\\new\\src");
+    assert_eq!(h.read(cx, |e| e.sync_waits_for().map(str::to_owned)), src);
+    h.run(cx, Explorer::toggle_compare_panes);
+    h.run(cx, Explorer::toggle_compare_panes);
+    assert_eq!(h.read(cx, |e| e.sync_waits_for().map(str::to_owned)), None);
 }
 
 /// A folder of [`big_folder`]'s.

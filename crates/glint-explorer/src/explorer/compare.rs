@@ -52,6 +52,7 @@ use super::types::TabId;
 use crate::core_bridge::CallError;
 use glint_model::entries::{DiffStatus, FileEntry, compare_entries, is_hidden};
 use glint_model::location::Location;
+use glint_model::paths::path_key;
 use gpui_kit::{AppContext as _, Context, Task};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -237,6 +238,34 @@ struct Key {
     deep: (u64, bool, bool),
 }
 
+/// The folder that one of the two panes is in and the other isn't, although it has it too, when a person goes through two
+/// trees side by side and has taken only the first of two steps: what the two sides show has nothing to do with each other
+/// then. `pair` are the folders that last belonged together, `now` those shown, with what is in them. `None` for any other
+/// two, which are meant to be compared.
+fn step_ahead(pair: &[Location; 2], now: &[Location; 2], listed: [&[FileEntry]; 2]) -> Option<String> {
+    let names = |at: &Location| -> Vec<String> { path_key(&at.text()).split(['\\', '/']).map(str::to_owned).collect() };
+    let (mut pair, now) = (pair.each_ref().map(names), now.each_ref().map(names));
+    // Compared with itself, or with one in it, a folder is where a person sets out to find the other one.
+    if pair[0].starts_with(&pair[1]) || pair[1].starts_with(&pair[0]) {
+        return None;
+    }
+    loop {
+        if let [Some(one), Some(other)] = [0, 1].map(|side| now[side].strip_prefix(pair[side].as_slice())) {
+            let next = |ahead: &[String], behind: &[String], there: &[FileEntry]| {
+                let next = ahead.strip_prefix(behind)?.first()?;
+                let folder = there.iter().find(|entry| entry.dir && entry.lower == *next)?;
+                Some(folder.name.clone())
+            };
+            return next(one, other, listed[1]).or_else(|| next(other, one, listed[0]));
+        }
+        // Up from folders of one name: those above belong together too.
+        let [one, other] = pair.each_mut().map(Vec::pop);
+        if one.is_none() || one != other {
+            return None;
+        }
+    }
+}
+
 /// The explorer's comparison state (a field of [`Explorer`]).
 #[derive(Default)]
 pub(super) struct CompareState {
@@ -244,6 +273,10 @@ pub(super) struct CompareState {
     sides: Option<[usize; 2]>,
     /// The answer for each of the two.
     panes: [Option<Compared>; 2],
+    /// The two folders shown that last belonged together.
+    pub(super) pair: Option<[Location; 2]>,
+    /// The folder only one of the panes went into from there ([`step_ahead`]).
+    ahead: Option<String>,
     key: Option<Key>,
     /// Numbers the refreshes, so a background answer to an older one is dropped.
     seq: u64,
@@ -300,6 +333,8 @@ impl Explorer {
         self.dual_view.compare = !self.dual_view.compare;
         if self.dual_view.compare {
             self.compare.sides = self.pair();
+            self.compare.pair = None;
+            self.compare.ahead = None;
         }
         self.dual_view.diff_only = false;
         self.settle_comparison(cx);
@@ -448,6 +483,14 @@ impl Explorer {
         self.compare.key = Some(key);
         self.compare.seq += 1;
         let seq = self.compare.seq;
+        if let [Some(one), Some(other)] = [&sides[0].listed, &sides[1].listed] {
+            let now = [sides[0].location.clone(), sides[1].location.clone()];
+            let pair = self.compare.pair.as_ref();
+            self.compare.ahead = pair.and_then(|pair| step_ahead(pair, &now, [one, other]));
+            if self.compare.ahead.is_none() {
+                self.compare.pair = Some(now);
+            }
+        }
 
         // Each pane's job: its entries, the other pane's listing, and both folders' sizes.
         let mut jobs: Vec<Option<Job>> = Vec::new();
@@ -804,12 +847,22 @@ impl Explorer {
         self.apply_selection(tab, selection, cx);
     }
 
+    /// The folder that only one of the two compared panes is in, though the other one has it too: Sync waits until that one
+    /// opens it, as it would copy into the wrong folder.
+    #[must_use]
+    pub fn sync_waits_for(&self) -> Option<&str> {
+        self.compare.ahead.as_deref()
+    }
+
     /// The compare bar's Sync in `pane`: copies to the other pane what is only here and what is newer here. Deeper
     /// (Subfolders or Contents on) it is what core said, into the folders it goes in, subfolders too; otherwise the
-    /// top level's unique and newer items go to the other pane's folder.
+    /// top level's unique and newer items go to the other pane's folder. Nothing while it waits ([`Self::sync_waits_for`]).
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn sync_pane(&mut self, pane: usize, cx: &mut Context<Self>) -> Task<()> {
         self.focus_pane(pane, cx);
+        if self.sync_waits_for().is_some() {
+            return Task::ready(());
+        }
         if let Some(items) = self.deep_sync_items(pane) {
             return Self::sync_into(items.to_vec(), cx);
         }

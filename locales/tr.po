@@ -6799,6 +6799,15 @@ msgstr "Farkları seç ({n})"
 msgid "Select all items that differ in this pane"
 msgstr "Bu bölmede farklı olan tüm öğeleri seçin"
 
+#. why Sync is off while two folders are compared: the folder of this name is in both of them, and the person has opened it on one side only.
+#: crates/glint-views/src/components/compare_bar/mod.rs
+msgid ""
+"“{name}” is open in one pane only. Open it in the other one too, or this "
+"would copy to the wrong folder."
+msgstr ""
+"“{name}” yalnızca bir bölmede açık. Diğer bölmede de açın, yoksa yanlış "
+"klasöre kopyalanır."
+
 #: crates/glint-views/src/components/compare_bar/mod.rs
 msgid "Copy what's missing or newer here, in subfolders too, to the other pane"
 msgstr ""

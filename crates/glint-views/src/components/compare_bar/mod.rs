@@ -14,6 +14,7 @@ use crate::components::command_bar::keyed;
 use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Opens, on_disk};
 use crate::components::pane_bars::end_group;
 use crate::explorer::{Comparison, Explorer, explorer, same_item};
+use crate::kit::isolate_name;
 use crate::kit::prelude::*;
 use crate::state::UiState;
 use crate::theme::Tone;
@@ -73,7 +74,7 @@ pub struct Deeper {
 }
 
 /// What Sync would do.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct SyncPlan {
     /// How many items it would copy.
     pub count: usize,
@@ -81,6 +82,8 @@ pub struct SyncPlan {
     pub deep: bool,
     /// The other pane shows a folder Sync can copy into.
     pub other_writable: bool,
+    /// The folder it waits for ([`Explorer::sync_waits_for`]).
+    pub waits_for: Option<String>,
 }
 
 /// The bar over a pane.
@@ -195,6 +198,7 @@ pub fn bar_of(explorer: &Explorer, pane: usize) -> Bar {
             count: sync_count,
             deep: deep.is_some(),
             other_writable,
+            waits_for: explorer.sync_waits_for().map(str::to_owned),
         },
         diff_only: explorer.dual_view.diff_only,
     })
@@ -803,12 +807,19 @@ impl CompareBar {
         let sync_label = self.sync_label(info.sync.count, cx);
         let sync = pill(cx, &t, ("compare-sync", pane), true)
             .label(sync_label)
-            .tooltip(if info.sync.deep {
+            .tooltip(if let Some(name) = &info.sync.waits_for {
+                // For translators: why Sync is off while two folders are compared: the folder of this name is in both of
+                // them, and the person has opened it on one side only.
+                t!(
+                    "“{name}” is open in one pane only. Open it in the other one too, or this would copy to the wrong folder.",
+                    name = isolate_name(name.clone())
+                )
+            } else if info.sync.deep {
                 t!("Copy what's missing or newer here, in subfolders too, to the other pane")
             } else {
                 t!("Copy unique and newer items from this pane to the other pane")
             })
-            .disabled(!info.sync.other_writable || info.sync.count == 0)
+            .disabled(!info.sync.other_writable || info.sync.waits_for.is_some() || info.sync.count == 0)
             .on_click(cx.listener(|this, _, _, cx| this.sync(cx)));
 
         let end = end_group()

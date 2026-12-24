@@ -6822,6 +6822,15 @@ msgstr "Selecionar diferenças ({n})"
 msgid "Select all items that differ in this pane"
 msgstr "Selecionar todos os itens diferentes neste painel"
 
+#. why Sync is off while two folders are compared: the folder of this name is in both of them, and the person has opened it on one side only.
+#: crates/glint-views/src/components/compare_bar/mod.rs
+msgid ""
+"“{name}” is open in one pane only. Open it in the other one too, or this "
+"would copy to the wrong folder."
+msgstr ""
+"A pasta “{name}” está aberta em um só painel. Abra-a também no outro painel; "
+"do contrário, a cópia iria para a pasta errada."
+
 #: crates/glint-views/src/components/compare_bar/mod.rs
 msgid "Copy what's missing or newer here, in subfolders too, to the other pane"
 msgstr ""
