@@ -2,7 +2,7 @@
 //! or the folders the "…" stands for.
 
 use super::completion::{Look, Suggestion};
-use super::keys::{self, ListAccept, ListCancel, ListDown, ListFirst, ListLast, ListUp};
+use super::keys::{self, ListAccept, ListAcceptSame, ListCancel, ListDown, ListFirst, ListLast, ListUp};
 use super::look::{look_icon, suggestion_name, tip};
 use super::roots::{RootKind, roots};
 use super::{AddressBar, CrumbView};
@@ -15,7 +15,10 @@ use crate::{i18n, state, t};
 use glint_model::entries::{FileEntry, is_archive_file, is_hidden};
 use glint_model::location::{Location, Place};
 use glint_model::num::saturating_usize;
+use glint_model::paths::into_text;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
+use std::path::PathBuf;
 
 /// A menu with more items than this has a box to filter them.
 const FILTER_FROM: usize = 8;
@@ -60,6 +63,27 @@ pub(super) struct Chevron {
 /// The most places Back's and Forward's menus list.
 const HISTORY_SHOWN: usize = 20;
 
+/// The most folders of a menu that are asked for the rest of the path.
+const MOST_ASKED: usize = 500;
+
+/// The rest of the path below the folder along it that a menu marks, and which other folders of the menu have it too:
+/// with `D:\Projects\2025\Acme` open, `D:\Projects\2026` may have an `Acme` as well.
+pub(super) struct SamePlaces {
+    /// The rest as the rows show it.
+    rest: SharedString,
+    /// The folders found, by the item each is in: its index in the menu's items.
+    found: HashMap<usize, Location>,
+    /// The question to the disk, which goes with the menu.
+    _asking: Task<()>,
+}
+
+/// What the end of a row does whose folder, called `name`, has the rest of the path in it too.
+fn same_place_in(name: &str) -> SharedString {
+    // For translators: {name} is a folder or a drive. It has the same folders in it as the path that is open now, and
+    // pressing this goes to the last of them: from D:\Projects\2025\Acme to D:\Projects\2026\Acme.
+    t!("Same place in “{name}” (Shift+Enter)", name = name)
+}
+
 /// The menu that is open.
 pub(super) struct Flyout {
     pub at: At,
@@ -78,6 +102,8 @@ pub(super) struct Flyout {
     /// Where the keyboard was before the menu took it.
     pub prior: Option<FocusHandle>,
     pub task: Option<Task<()>>,
+    /// Where the path goes on as it does now, in other folders of the menu.
+    pub same: Option<SamePlaces>,
     _filter: Subscription,
 }
 
@@ -253,6 +279,7 @@ impl AddressBar {
             scroll: UniformListScrollHandle::new(),
             prior,
             task: None,
+            same: None,
             _filter: subscription,
         });
         if let Some(reading) = reading {
@@ -271,6 +298,7 @@ impl AddressBar {
                         flyout.loading = false;
                         flyout.task = None;
                     }
+                    this.look_for_same_places(cx);
                     this.focus_flyout(window, cx);
                     cx.notify();
                 })
@@ -279,9 +307,77 @@ impl AddressBar {
             if let Some(flyout) = self.flyout.as_mut() {
                 flyout.task = Some(task);
             }
+        } else {
+            self.look_for_same_places(cx);
         }
         self.focus_flyout(window, cx);
         cx.notify();
+    }
+
+    /// The rest of the path below `marked`, the folder along it that the menu at `at` marks. None where nothing is left
+    /// of it, or the menu's folders aren't on a disk of this PC.
+    fn rest_below(&self, at: At, marked: &Location) -> Option<PathBuf> {
+        let (Location::Disk(here), Location::Disk(marked)) = (&self.seen.location, marked) else {
+            return None;
+        };
+        let drive = explorer::drive_at(&self.seen.drives, &Location::from_path(here.ancestors().last()?))?;
+        let rest = here.strip_prefix(marked).ok()?;
+        // Among the drives themselves, each is asked by its own kind.
+        let is_near = at == At::Roots || drive.kind == explorer::DriveKind::Fixed;
+        (is_near && !rest.as_os_str().is_empty()).then(|| rest.to_path_buf())
+    }
+
+    /// Asks the disk which other folders of the open menu have the rest of the path in them too. The menu is there
+    /// meanwhile, and shows them once the answer is in.
+    fn look_for_same_places(&mut self, cx: &mut Context<Self>) {
+        let Some(flyout) = self.flyout.as_ref() else {
+            return;
+        };
+        let Some(marked) = flyout.active_child.as_ref() else {
+            return;
+        };
+        let Some(rest) = self.rest_below(flyout.at, marked) else {
+            return;
+        };
+        let places: Vec<(usize, PathBuf)> = flyout
+            .items
+            .iter()
+            .enumerate()
+            .filter(|(_, item)| matches!(item.look, Look::Folder | Look::Drive(explorer::DriveKind::Fixed)))
+            .filter_map(|(index, item)| match &item.location {
+                Location::Disk(folder) if !item.location.same(marked) => Some((index, folder.join(&rest))),
+                _ => None,
+            })
+            .take(MOST_ASKED)
+            .collect();
+        if places.is_empty() {
+            return;
+        }
+        let looking = self
+            .source
+            .folders_among(places.iter().map(|(_, place)| place.clone()).collect());
+        let asking = cx.spawn(async move |this, cx| {
+            let there: HashSet<PathBuf> = looking.await.into_iter().collect();
+            let found = places.into_iter().filter(|(_, place)| there.contains(place));
+            let found = found
+                .map(|(index, place)| (index, Location::from_path(place)))
+                .collect();
+            this.update(cx, |this, cx| {
+                if let Some(same) = this.flyout.as_mut().and_then(|flyout| flyout.same.as_mut()) {
+                    same.found = found;
+                    cx.notify();
+                }
+            })
+            .ok();
+        });
+        let names: Vec<_> = rest.iter().map(into_text).collect();
+        if let Some(flyout) = self.flyout.as_mut() {
+            flyout.same = Some(SamePlaces {
+                rest: isolate(names.join(" › ")),
+                found: HashMap::new(),
+                _asking: asking,
+            });
+        }
     }
 
     /// The keyboard goes into the menu: its filter box when it has one, else the menu itself.
@@ -365,6 +461,18 @@ impl AddressBar {
         };
         let at = flyout.cursor.unwrap_or(0);
         self.flyout_open_item(at, window, cx);
+    }
+
+    /// Shift+Enter: opens the same place as now in the item that Enter opens, if it is there.
+    fn flyout_accept_same(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let place = self.flyout.as_ref().and_then(|flyout| {
+            let index = flyout.shown.get(flyout.cursor.unwrap_or(0))?;
+            flyout.same.as_ref()?.found.get(index).cloned()
+        });
+        if let Some(place) = place {
+            self.close_flyout(false, window, cx);
+            self.open(place, window, cx);
+        }
     }
 
     /// Opens the item at this position in the shown items, and closes the menu.
@@ -576,6 +684,7 @@ impl AddressBar {
             .on_action(cx.listener(|this, _: &ListFirst, _, cx| this.flyout_move(FlyoutMove::First, cx)))
             .on_action(cx.listener(|this, _: &ListLast, _, cx| this.flyout_move(FlyoutMove::Last, cx)))
             .on_action(cx.listener(|this, _: &ListAccept, window, cx| this.flyout_accept(window, cx)))
+            .on_action(cx.listener(|this, _: &ListAcceptSame, window, cx| this.flyout_accept_same(window, cx)))
             .on_action(cx.listener(|this, _: &ListCancel, window, cx| this.close_flyout(true, window, cx)))
             .when(filtering, |menu| {
                 menu.child(
@@ -612,6 +721,55 @@ impl AddressBar {
         )
     }
 
+    /// The end of a row whose folder, called `name`, has the rest of the path in it too: pressing it goes to `place`
+    /// there.
+    fn same_place(
+        pos: usize,
+        name: &str,
+        rest: SharedString,
+        place: Location,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let middle = place.clone();
+        let button = div()
+            .id(("address-flyout-same", pos))
+            .role(Role::Button)
+            .aria_label(same_place_in(name))
+            .test_support()
+            .min_w_0()
+            .px(space(1.))
+            .py(space(0.5))
+            .rounded(theme::size::RADIUS_SM)
+            .overflow_hidden()
+            .whitespace_nowrap()
+            // The last folder tells where it leads: what doesn't fit is cut at the start.
+            .text_ellipsis_start()
+            .text_size(theme::size::XXS)
+            .text_color(t.muted_foreground)
+            .hover(|s| s.bg(t.pressed).text_color(t.foreground))
+            .tooltip(tip(same_place_in(&isolate(name.to_string()))))
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+            .on_mouse_down(
+                MouseButton::Middle,
+                cx.listener(move |this, _, window, cx| {
+                    window.prevent_default();
+                    // The row under it opens its folder.
+                    cx.stop_propagation();
+                    this.open_in_new_tab(middle.clone(), cx);
+                }),
+            )
+            .on_click(cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                this.close_flyout(false, window, cx);
+                this.open(place.clone(), window, cx);
+            }))
+            .child(rest);
+        // The row's name comes first, up to a room that is left for this.
+        let room = row_start().flex_1().min_w(space(16.));
+        room.child(div().flex_1()).child(button)
+    }
+
     /// The rows of the menu in view.
     fn flyout_rows(&mut self, range: Range<usize>, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let t = theme::tokens(cx).clone();
@@ -626,15 +784,20 @@ impl AddressBar {
                     .active_child
                     .as_ref()
                     .is_some_and(|child| item.location.same(child));
-                Some((pos, index, item.clone(), active, flyout.cursor == Some(pos)))
+                let same = flyout.same.as_ref();
+                let same = same.and_then(|same| Some((same.found.get(&index)?.clone(), same.rest.clone())));
+                Some((pos, index, item.clone(), active, flyout.cursor == Some(pos), same))
             })
-            .map(|(pos, index, item, active, on_it)| {
+            .map(|(pos, index, item, active, on_it, same)| {
                 let name = suggestion_name(&item);
+                let says = same.is_some().then(|| same_place_in(&name));
+                let same = same.map(|(place, rest)| Self::same_place(pos, &name, rest, place, &t, cx));
                 let middle = item.location.clone();
                 align_row(2.)
                     .id(("address-flyout-item", pos))
                     .role(Role::MenuItem)
                     .aria_label(name.clone())
+                    .when_some(says, StatefulInteractiveElement::aria_description)
                     .aria_selected(on_it)
                     .test_support()
                     .h(space(7.))
@@ -664,13 +827,20 @@ impl AddressBar {
                     )
                     .on_click(cx.listener(move |this, _, window, cx| this.flyout_choose(index, window, cx)))
                     .child(look_icon(item.look, theme::rem_size(cx), cx))
-                    .child(div().flex_1().min_w_0().truncate().child(isolate(name)))
+                    .child(
+                        div()
+                            .when(same.is_none(), Styled::flex_1)
+                            .min_w_0()
+                            .truncate()
+                            .child(isolate(name)),
+                    )
                     .children(item.detail.as_ref().map(|detail| {
                         div()
                             .text_size(theme::size::XXS)
                             .text_color(t.muted_foreground)
                             .child(detail.clone())
                     }))
+                    .children(same)
                     .children(active.then(|| icon(IconName::Check).size_3p5().flex_none().text_color(t.primary)))
                     .into_any_element()
             })

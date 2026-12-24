@@ -187,6 +187,9 @@ pub trait Source {
     fn missing(&self, paths: Vec<PathBuf>) -> Fut<Vec<PathBuf>>;
     /// Where what was at `path` is, when it, or a folder it was in, isn't there any more and instant search knows.
     fn elsewhere(&self, path: PathBuf) -> Fut<Option<Elsewhere>>;
+    /// Which of these are folders on disk. Only a sure answer counts: a path Windows won't say anything about is left
+    /// out, and so is one on a hard disk that stands still, which isn't started for this.
+    fn folders_among(&self, paths: Vec<PathBuf>) -> Fut<Vec<PathBuf>>;
     /// The [`Fingerprint`] of what is at each of these paths now; `None` where nothing is, or Windows won't say.
     fn fingerprints(&self, paths: Vec<PathBuf>) -> Fut<Vec<Option<Fingerprint>>>;
 

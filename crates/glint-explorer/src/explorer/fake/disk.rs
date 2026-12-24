@@ -155,7 +155,8 @@ impl FakeDisk {
         gate
     }
 
-    /// Holds reads of `path` as a row ([`Source::entries_of`]) back until the returned sender sends (or is dropped).
+    /// Holds reads of `path` as a row ([`Source::entries_of`]), and the question whether it is a folder, back until the
+    /// returned sender sends (or is dropped).
     #[must_use]
     pub fn hold_row(&self, path: &str) -> async_channel::Sender<()> {
         let (gate, wait) = async_channel::bounded(1);

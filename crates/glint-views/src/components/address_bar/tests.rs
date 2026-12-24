@@ -503,6 +503,184 @@ fn the_menu_after_this_pc_lists_drives_and_places_and_works_from_the_keyboard(cx
     assert_eq!(rig.roles(Role::MenuItem), Vec::<String>::new());
 }
 
+/// `D:\Projects\2025\Acme\Invoices` open, with the same folders in 2026 and in part in 2024, on two disks, a stick and
+/// a network drive.
+fn projects(cx: &mut TestAppContext, rtl: bool) -> Rig {
+    let mut rig = rig(cx, rtl, 900., "C:\\");
+    let drive = |letter: char, kind: DriveKind| Drive {
+        path: format!("{letter}:\\"),
+        label: String::new(),
+        kind,
+        fs: "NTFS".into(),
+        total: 1000,
+        free: 400,
+    };
+    rig.disk.set_drives(vec![
+        drive('C', DriveKind::Fixed),
+        drive('D', DriveKind::Fixed),
+        drive('E', DriveKind::Removable),
+        drive('F', DriveKind::Fixed),
+        drive('N', DriveKind::Network),
+    ]);
+    for root in ["D:", "E:", "F:", "N:"] {
+        let mut path = format!("{root}\\");
+        for name in ["Projects", "2025", "Acme", "Invoices"] {
+            rig.disk.folder(&path, vec![folder(&path, name)]);
+            path = format!("{}\\{name}", path.trim_end_matches('\\'));
+        }
+        rig.disk.folder(&path, vec![]);
+    }
+    let years = ["2024", "2025", "2026"].map(|year| folder("D:\\Projects", year));
+    rig.disk.folder("D:\\Projects", years.to_vec());
+    rig.disk
+        .folder("D:\\Projects\\2024", vec![folder("D:\\Projects\\2024", "Acme")]);
+    rig.disk.folder(
+        "D:\\Projects\\2024\\Acme",
+        vec![file("D:\\Projects\\2024\\Acme", "Invoices", 1, 1)],
+    );
+    rig.disk
+        .folder("D:\\Projects\\2026", vec![folder("D:\\Projects\\2026", "Acme")]);
+    rig.disk.folder(
+        "D:\\Projects\\2026\\Acme",
+        vec![folder("D:\\Projects\\2026\\Acme", "Invoices")],
+    );
+    rig.disk.folder("D:\\Projects\\2026\\Acme\\Invoices", vec![]);
+    rig.visual.update(|_, cx| {
+        rig.explorer.update(cx, |e, cx| e.refresh_drives(cx).detach());
+    });
+    rig.go("D:\\Projects\\2025\\Acme\\Invoices");
+    rig
+}
+
+/// How wide `text` is in a menu.
+fn width_of(rig: &mut Rig, text: &str) -> Pixels {
+    rig.visual.update(|window, cx| {
+        let size = theme::size::SM.to_pixels(theme::rem_size(cx));
+        let run = window.text_style().to_run(text.len());
+        let text = SharedString::from(text.to_string());
+        window.text_system().shape_line(text, size, &[run], None).width
+    })
+}
+
+impl Rig {
+    /// The rows of the open menu, by their names, that lead to the same place in their folder.
+    fn same_places(&mut self) -> Vec<String> {
+        self.settle();
+        let ends = self.roles(Role::Button).into_iter();
+        ends.filter(|name| name.starts_with("Same place in")).collect()
+    }
+}
+
+#[gpui_kit::test]
+fn a_folder_with_the_same_folders_in_it_leads_to_the_same_place_there(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = projects(cx, false);
+    let here = "D:\\Projects\\2025\\Acme\\Invoices";
+    let there = "D:\\Projects\\2026\\Acme\\Invoices";
+    // The menu after Projects: 2024 has a file of that name, and 2025 is where you are.
+    rig.click(("address-chevron", 1usize));
+    assert_eq!(rig.roles(Role::MenuItem), ["2024", "2025", "2026"]);
+    assert_eq!(rig.same_places(), ["Same place in “2026” (Shift+Enter)"]);
+    rig.click(("address-flyout-same", 2usize));
+    assert_eq!(rig.path(), there);
+    assert_eq!(rig.roles(Role::MenuItem), Vec::<String>::new());
+
+    // The name opens the folder itself.
+    rig.go(here);
+    rig.click(("address-chevron", 1usize));
+    rig.click(("address-flyout-item", 2usize));
+    assert_eq!(rig.path(), "D:\\Projects\\2026");
+
+    // The keyboard: nothing on a row without the end, and the menu stays.
+    rig.go(here);
+    rig.click(("address-chevron", 1usize));
+    rig.press("down");
+    rig.press("shift-enter");
+    assert_eq!((rig.path().as_str(), rig.roles(Role::MenuItem).len()), (here, 3));
+    rig.press("end");
+    rig.press("shift-enter");
+    assert_eq!(rig.path(), there);
+
+    // The middle button: in a tab of its own, once.
+    rig.go(here);
+    rig.click(("address-chevron", 1usize));
+    rig.visual.update(|window, cx| {
+        window.render_frame(cx);
+        let at = window.find(("address-flyout-same", 2usize)).bounds().center();
+        window.pointer_down(at, MouseButton::Middle, cx);
+        window.pointer_up(at, MouseButton::Middle, cx);
+    });
+    rig.settle();
+    let mut tabs = rig.explorer.read_with(&rig.visual, |e, _| {
+        e.tabs().map(|tab| tab.location.text().into_owned()).collect::<Vec<_>>()
+    });
+    tabs.sort();
+    assert_eq!(
+        (tabs, rig.path()),
+        (vec![here.to_string(), there.to_string()], here.to_string())
+    );
+
+    // Nothing is left of the path after the folder that is open.
+    rig.go("D:\\Projects\\2025");
+    rig.click(("address-chevron", 1usize));
+    assert_eq!(rig.same_places(), [""; 0]);
+}
+
+#[gpui_kit::test]
+fn the_menu_of_drives_leads_to_the_same_place_on_another_disk_of_this_pc(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = projects(cx, false);
+    rig.click("address-roots");
+    assert_eq!(rig.same_places(), ["Same place in “Local Disk (F:)” (Shift+Enter)"]);
+    // The letter at the end of the drive's name stays in sight.
+    let name = width_of(&mut rig, "Local Disk (F:)");
+    let [row, end] = [("address-flyout-item", 3usize), ("address-flyout-same", 3)]
+        .map(|id| rig.visual.update(|window, _| window.find(id).bounds()));
+    let before_it = px(8. + 18. + 8.);
+    assert!(end.left() - row.left() > before_it + name, "{row:?} {end:?} {name:?}");
+    assert!(end.size.width > px(40.) && end.right() < row.right());
+    rig.click(("address-flyout-same", 3usize));
+    assert_eq!(rig.path(), "F:\\Projects\\2025\\Acme\\Invoices");
+    // On a network drive nothing is asked of the folders beside.
+    rig.disk.folder(
+        "N:\\Projects",
+        ["2025", "2026"].map(|year| folder("N:\\Projects", year)).to_vec(),
+    );
+    rig.disk
+        .folder("N:\\Projects\\2026", vec![folder("N:\\Projects\\2026", "Acme")]);
+    rig.go("N:\\Projects\\2025\\Acme");
+    rig.click(("address-chevron", 1usize));
+    assert_eq!(rig.roles(Role::MenuItem), ["2025", "2026"]);
+    assert_eq!(rig.same_places(), [""; 0]);
+}
+
+#[gpui_kit::test]
+fn the_same_places_come_in_without_moving_the_menu_and_not_into_another_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = projects(cx, true);
+    let gate = rig.disk.hold_row("D:\\Projects\\2026\\Acme\\Invoices");
+    rig.click(("address-chevron", 1usize));
+    let row = |rig: &mut Rig| rig.element("2026").expect("the row").bounds();
+    let before = row(&mut rig);
+    assert_eq!(rig.same_places(), [""; 0], "not before the disk has said so");
+    // Another menu is open by the time that the answer comes.
+    rig.press("escape");
+    rig.click(("address-chevron", 3usize));
+    drop(gate);
+    assert_eq!(rig.same_places(), [""; 0]);
+    rig.press("escape");
+    rig.click(("address-chevron", 1usize));
+    assert_eq!(rig.same_places().len(), 1);
+    assert_eq!(row(&mut rig), before);
+    // From right to left, the end of a row is at its left.
+    let end = rig
+        .visual
+        .update(|window, _| window.find(("address-flyout-same", 2usize)).bounds());
+    assert!(end.left() - before.left() < px(20.) && end.right() < before.center().x);
+    assert!(end.size.height < before.size.height);
+    testing::set_rtl(false);
+}
+
 #[gpui_kit::test]
 fn a_plugins_page_is_one_crumb_by_its_name_and_stands_among_the_places(cx: &mut TestAppContext) {
     let _guard = testing::lock();

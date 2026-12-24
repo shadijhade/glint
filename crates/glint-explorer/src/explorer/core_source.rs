@@ -472,6 +472,19 @@ impl Source for CoreSource {
         Box::pin(async move { running.await.ok().flatten() })
     }
 
+    fn folders_among(&self, paths: Vec<PathBuf>) -> Fut<Vec<PathBuf>> {
+        let running = async_runtime::spawn(async move {
+            let texts = paths.iter().map(into_text).collect();
+            let awake = glint_core::fsx::are_awake(texts).await.unwrap_or_default();
+            let awake = paths.into_iter().zip(awake);
+            let awake: Vec<_> = awake.filter_map(|(path, awake)| awake.then_some(path)).collect();
+            let is_folder = |path: &PathBuf| std::fs::metadata(exact_path(path)).is_ok_and(|found| found.is_dir());
+            let looking = async_runtime::spawn_blocking(move || awake.into_iter().filter(is_folder).collect());
+            looking.await.unwrap_or_default()
+        });
+        Box::pin(async move { running.await.unwrap_or_default() })
+    }
+
     fn fingerprints(&self, paths: Vec<PathBuf>) -> Fut<Vec<Option<Fingerprint>>> {
         let running = async_runtime::spawn_blocking(move || paths.iter().map(|path| fingerprint(path)).collect());
         Box::pin(async move { running.await.unwrap_or_default() })

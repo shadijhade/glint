@@ -5454,6 +5454,11 @@ msgstr ""
 msgid "Remove from the recent searches (Del)"
 msgstr ""
 
+#. {name} is a folder or a drive. It has the same folders in it as the path that is open now, and pressing this goes to the last of them: from D:\Projects\2025\Acme to D:\Projects\2026\Acme.
+#: crates/glint-views/src/components/address_bar/flyout.rs
+msgid "Same place in “{name}” (Shift+Enter)"
+msgstr ""
+
 #: crates/glint-views/src/components/address_bar/flyout.rs
 msgid "Every file in {place}"
 msgstr ""

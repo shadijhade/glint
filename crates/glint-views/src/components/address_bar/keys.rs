@@ -24,6 +24,8 @@ actions!(
         ListComplete,
         /// Enter in a menu: open the highlighted item.
         ListAccept,
+        /// Shift+Enter in a menu: open the same place as now in the highlighted folder.
+        ListAcceptSame,
         /// Escape: give up what was typed, or close the menu.
         ListCancel,
         /// Delete on a recent search the arrows have stepped to: forget it.
@@ -59,11 +61,13 @@ pub(super) fn ensure_bound(cx: &mut App) {
         KeyBinding::new("home", ListFirst, Some("AddressFlyout")),
         KeyBinding::new("end", ListLast, Some("AddressFlyout")),
         KeyBinding::new("enter", ListAccept, Some("AddressFlyout")),
+        KeyBinding::new("shift-enter", ListAcceptSame, Some("AddressFlyout")),
         KeyBinding::new("escape", ListCancel, Some("AddressFlyout")),
         // The menu's filter box: the arrows and Enter still drive the list under it.
         KeyBinding::new("up", ListUp, Some("AddressFlyout > Input")),
         KeyBinding::new("down", ListDown, Some("AddressFlyout > Input")),
         KeyBinding::new("enter", ListAccept, Some("AddressFlyout > Input")),
+        KeyBinding::new("shift-enter", ListAcceptSame, Some("AddressFlyout > Input")),
         KeyBinding::new("escape", ListCancel, Some("AddressFlyout > Input")),
         // The search box: Tab takes the filters it read from plain words, Down goes to the list, Escape
         // clears the search, or leaves a box nothing was typed in.

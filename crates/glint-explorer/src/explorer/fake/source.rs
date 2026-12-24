@@ -711,6 +711,23 @@ impl Source for FakeDisk {
         Box::pin(async move { known.filter(|known| path.starts_with(&known.item)) })
     }
 
+    fn folders_among(&self, paths: Vec<PathBuf>) -> Fut<Vec<PathBuf>> {
+        let state = self.state.clone();
+        Box::pin(async move {
+            let gates: Vec<_> = {
+                let state = state.borrow();
+                let gate = |path: &PathBuf| state.row_gates.get(&key(path)).cloned();
+                paths.iter().filter_map(gate).collect()
+            };
+            for gate in gates {
+                let _ = gate.recv().await;
+            }
+            let state = state.borrow();
+            let is_folder = |path: &PathBuf| entry_of(&state, path).is_some_and(|entry| entry.dir);
+            paths.into_iter().filter(is_folder).collect()
+        })
+    }
+
     fn fingerprints(&self, paths: Vec<PathBuf>) -> Fut<Vec<Option<Fingerprint>>> {
         let state = self.state.clone();
         Box::pin(async move {
