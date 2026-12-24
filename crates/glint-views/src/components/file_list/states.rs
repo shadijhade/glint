@@ -309,36 +309,37 @@ impl FileList {
 
     /// A filter that matches nothing here, and a button that searches for it.
     fn no_match_view(view: &TabView, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let text = if view.source.recycled() {
-            t!("Nothing in the Recycle Bin matches “{filter}”.", filter = view.filter)
-        } else if view.find.is_some() {
-            // For translators: shown over a search's results when none of them has the words typed since.
-            t!("Nothing here matches “{filter}”.", filter = view.filter)
-        } else {
-            t!("Nothing in this folder matches “{filter}”.", filter = view.filter)
+        // For translators: said of a search's results, the Gallery and the recently opened files, when none of them has the
+        // words typed.
+        let here = || t!("Nothing here matches “{filter}”.", filter = view.filter);
+        let (text, search) = match (&view.find, view.source) {
+            (Some(find), _) => (here(), Some((t!("Search"), Wider::in_scope(find.scope.clone())))),
+            (None, Source::Folder) => (
+                t!("Nothing in this folder matches “{filter}”.", filter = view.filter),
+                Some((t!("Search subfolders too"), Wider::default())),
+            ),
+            (None, Source::RecycleBin) => (
+                t!("Nothing in the Recycle Bin matches “{filter}”.", filter = view.filter),
+                None,
+            ),
+            (None, _) => (here(), None),
         };
         let (query, tab) = (view.filter.clone(), view.id);
-        let (search, wider) = match &view.find {
-            Some(find) => (t!("Search"), Wider::in_scope(find.scope.clone())),
-            None => (t!("Search subfolders too"), Wider::default()),
-        };
         centered(t, "file-list-no-match")
             .role(Role::Status)
             .aria_label(text.clone())
             .child(faded(t, IconName::SearchX))
             .child(title(t, text))
-            .when(!view.source.recycled(), |this| {
-                this.child(
-                    Button::new("file-list-search-subfolders")
-                        .outline()
-                        .small()
-                        .icon(IconName::Search)
-                        .label(search)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.search_again(tab, &query, &wider, cx);
-                        })),
-                )
-            })
+            .children(search.map(|(label, wider)| {
+                Button::new("file-list-search-subfolders")
+                    .outline()
+                    .small()
+                    .icon(IconName::Search)
+                    .label(label)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.search_again(tab, &query, &wider, cx);
+                    }))
+            }))
             .test_support()
             .into_any_element()
     }

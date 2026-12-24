@@ -351,14 +351,15 @@ fn it_is_for_recent_without_a_search(cx: &mut TestAppContext) {
     });
     visual.update(|_, cx| {
         explorer.update(cx, |e, cx| {
-            e.run_find("report", &Wider::default(), cx).detach();
+            // Recent itself has no folders to search: this is a search of the drive.
+            e.run_find("report D:\\", &Wider::default(), cx).detach();
         });
     });
     settle(&mut visual);
     explorer.read_with(&visual, |e, _| {
         let tab = e.pane_tab(0).expect("a tab");
-        assert!(tab.find.is_some(), "a search runs in Recent");
-        assert!(!shown_for(tab), "a search in Recent does not get them");
+        assert!(tab.find.is_some(), "a search runs");
+        assert!(!shown_for(tab), "its results do not get them");
     });
     visual.update(|_, cx| {
         explorer.update(cx, |e, cx| {

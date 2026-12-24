@@ -181,7 +181,7 @@ impl AddressBar {
                     }
                     Some(query) => Suggestion {
                         detail: Some(t!("in {place}", place = name).to_string()),
-                        ..Suggestion::opening(format!("“{query}”"), location, Look::Search)
+                        ..Suggestion::opening(i18n::quoted(query), location, Look::Search)
                     },
                     None => {
                         let look = self.look_of(&location, explorer);

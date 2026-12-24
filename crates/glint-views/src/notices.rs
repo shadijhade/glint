@@ -820,7 +820,7 @@ fn skipped_words(names: &[String], more: usize, reason: &str) -> SharedString {
 
 /// The first names and how many others there are, as one list in the interface's language.
 fn listed(names: &[String], more: usize) -> String {
-    let mut listed: Vec<String> = names.iter().map(|name| format!("“{name}”")).collect();
+    let mut listed: Vec<String> = names.iter().map(|name| i18n::quoted(name)).collect();
     if more > 0 {
         listed.push(plural(more, "other"));
     }

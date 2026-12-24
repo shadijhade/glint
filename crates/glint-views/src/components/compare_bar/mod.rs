@@ -629,7 +629,7 @@ impl CompareBar {
                 .truncate()
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(t.foreground)
-                .child(isolate(format!("“{text}”")))
+                .child(isolate(i18n::quoted(text)))
         };
         let words = row_start()
             .min_w_0()

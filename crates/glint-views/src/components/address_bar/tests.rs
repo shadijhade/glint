@@ -1127,6 +1127,28 @@ fn escape_clears_results_shown_with_nothing_in_the_box(cx: &mut TestAppContext) 
 }
 
 #[gpui_kit::test]
+fn erasing_what_narrowed_the_flat_view_keeps_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users");
+    rig.visual
+        .update(|_, cx| rig.explorer.update(cx, |e, cx| e.toggle_flat_view(cx).detach()));
+    rig.settle();
+    rig.focus_search();
+    rig.type_text("zip");
+    let shown = |rig: &Rig| {
+        rig.explorer
+            .read_with(&rig.visual, |e, _| e.active_tab().map(|tab| tab.rows.len()))
+    };
+    assert_eq!(shown(&rig), Some(1));
+    for _ in 0..3 {
+        rig.press("backspace");
+    }
+    assert_eq!(rig.search_text(), "");
+    assert_eq!(rig.events(), []);
+    assert_eq!(shown(&rig), Some(3), "every file below the folder");
+}
+
+#[gpui_kit::test]
 fn escape_never_leaves_the_box_while_an_input_method_composes(cx: &mut TestAppContext) {
     use gpui_kit::EntityInputHandler as _;
     let _guard = testing::lock();

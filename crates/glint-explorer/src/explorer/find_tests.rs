@@ -874,6 +874,30 @@ fn nothing_is_searched_below_the_recycle_bin(cx: &mut TestAppContext) {
     assert!(r.run_of(cx).is_none());
 }
 
+/// They list files of many folders, and have none below them. Enter only keeps them narrowed.
+#[gpui_kit::test]
+fn nothing_is_searched_below_the_gallery_and_recent(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    for place in [glint_model::paths::GALLERY, glint_model::paths::RECENT] {
+        r.disk.folder(place, vec![file("C:\\a", "beach.jpg", 1, 1)]);
+        r.go(cx, place);
+        r.run(cx, |e, cx| e.set_filter("zzz", None, cx));
+        r.find(cx, "zzz");
+        assert_eq!(r.disk.finds(), [], "{place}");
+        assert!(r.run_of(cx).is_none(), "{place}");
+        assert_eq!(r.names(cx), Vec::<String>::new(), "{place}");
+    }
+    // A drive typed there is searched as from anywhere else.
+    r.find(cx, "report D:\\");
+    assert_eq!(r.run_of(cx).expect("a search").scope, Location::parse("D:\\"));
+    // Bug: these results stayed for other words, though nothing was searched for them.
+    r.run(cx, |e, cx| e.set_filter("beach", None, cx));
+    r.find(cx, "beach");
+    assert!(r.run_of(cx).is_none());
+    assert_eq!(r.names(cx), ["beach.jpg"]);
+}
+
 /// Bug: what was found went away while a filter was being typed behind the words, and the page said that nothing was named
 /// like them.
 #[gpui_kit::test]

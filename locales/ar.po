@@ -3092,6 +3092,11 @@ msgstr "التغيير التالي"
 msgid "Find text in both"
 msgstr "البحث عن نص في كليهما"
 
+#. a name, or the words of a search, by itself between your language's quotation marks.
+#: crates/glint-kit/src/i18n.rs
+msgid "“{name}”"
+msgstr "«{name}»"
+
 #: crates/glint-kit/src/kit.rs
 #: crates/glint-views/src/components/pane_bars/mod.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
@@ -7989,6 +7994,12 @@ msgstr ""
 msgid "Nothing in {place} matches “{filter}”."
 msgstr "لا شيء في {place} يطابق «{filter}»."
 
+#. said of a search's results, the Gallery and the recently opened files, when none of them has the words typed.
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "Nothing here matches “{filter}”."
+msgstr "لا شيء هنا يطابق «{filter}»."
+
 #: crates/glint-views/src/components/file_grid/empty.rs
 msgid "the Recycle Bin"
 msgstr "سلة المحذوفات"
@@ -8001,12 +8012,6 @@ msgstr "هذا المجلد"
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Search subfolders too"
 msgstr "البحث في المجلدات الفرعية أيضًا"
-
-#. shown over a search's results when none of them has the words typed since.
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Nothing here matches “{filter}”."
-msgstr "لا شيء هنا يطابق «{filter}»."
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
@@ -8397,12 +8402,12 @@ msgid "With today's date"
 msgstr "مع تاريخ اليوم"
 
 #: crates/glint-views/src/components/file_list/states.rs
-msgid "Nothing in the Recycle Bin matches “{filter}”."
-msgstr "لا شيء في سلة المحذوفات يطابق «{filter}»."
-
-#: crates/glint-views/src/components/file_list/states.rs
 msgid "Nothing in this folder matches “{filter}”."
 msgstr "لا شيء في هذا المجلد يطابق «{filter}»."
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "Nothing in the Recycle Bin matches “{filter}”."
+msgstr "لا شيء في سلة المحذوفات يطابق «{filter}»."
 
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/menus/folder.rs

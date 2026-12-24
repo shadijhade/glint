@@ -254,6 +254,20 @@ fn the_recycle_bin_has_nothing_below_it_to_search(cx: &mut TestAppContext) {
     assert!(!ui.has("file-list-search-subfolders"));
 }
 
+#[gpui_kit::test]
+fn the_gallery_has_no_subfolders_to_search(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = small_disk();
+    disk.folder(GALLERY, vec![file("C:\\x", "beach.jpg", 1, 0)]);
+    let mut ui = open(cx, &disk, GALLERY);
+    let explorer = ui.explorer.clone();
+    ui.visual
+        .update(|_, cx| explorer.update(cx, |e, cx| e.set_filter("zz", None, cx)));
+    ui.frame();
+    assert_eq!(ui.role_of("Nothing here matches “zz”."), Some(Role::Status));
+    assert!(!ui.has("file-list-search-subfolders"));
+}
+
 /// The Gallery with nothing in it, which asks `pick_folder` for a folder to add.
 fn empty_gallery(
     cx: &mut TestAppContext,

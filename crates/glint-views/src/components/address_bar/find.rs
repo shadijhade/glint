@@ -176,7 +176,8 @@ impl AddressBar {
             .update(cx, |explorer, cx| explorer.set_filter(&value, None, cx));
         let trimmed = trim(&value);
         if trimmed.is_empty() {
-            if self.seen.tab_state.has_find {
+            // The flat view has no words to lose: with the box empty it shows all its files again.
+            if self.seen.tab_state.has_find && !self.explorer.read(cx).is_flat(self.seen.tab) {
                 cx.emit(AddressBarEvent::LeaveFind);
             }
             cx.notify();

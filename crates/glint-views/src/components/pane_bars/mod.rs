@@ -172,7 +172,7 @@ pub fn search_words(info: &SearchInfo, display: bool) -> (String, Range<usize>) 
         let name = if display { isolate(name).to_string() } else { name };
         return put_part(&t!("Every file in {scope} and its subfolders", scope = PART), &name);
     }
-    let quoted = format!("“{}”", info.query);
+    let quoted = i18n::quoted(&info.query);
     let scope = info.scope_name();
     let scope = if display { isolate(scope).to_string() } else { scope };
     let all = info.scope.is_this_pc();

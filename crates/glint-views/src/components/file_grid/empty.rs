@@ -27,6 +27,8 @@ pub(super) enum Place {
 pub(super) enum Narrowed {
     Folder,
     RecycleBin,
+    /// The Gallery or Recent, which have files of many folders.
+    ManyFolders,
     /// The results of a search in this place.
     Results(Location),
 }
@@ -111,7 +113,11 @@ impl Empty {
         if !filter.is_empty() {
             Empty::NoMatch {
                 filter: filter.to_string(),
-                among: if bin { Narrowed::RecycleBin } else { Narrowed::Folder },
+                among: match place {
+                    _ if bin => Narrowed::RecycleBin,
+                    Place::Plain => Narrowed::Folder,
+                    Place::Gallery | Place::Recent => Narrowed::ManyFolders,
+                },
             }
         } else if bin && listed == 0 {
             Empty::BinHasNothing
@@ -401,16 +407,15 @@ fn recent_empty(centered: Centered, t: &theme::Tokens, off: bool) -> AnyElement 
 /// The search box's text matches nothing here, and a button that searches for it.
 fn no_match(centered: Centered, t: &theme::Tokens, tab: TabId, filter: &str, among: &Narrowed) -> AnyElement {
     let within = |place: SharedString| t!("Nothing in {place} matches “{filter}”.", place = place, filter = filter);
+    let here = || t!("Nothing here matches “{filter}”.", filter = filter);
     let (heading, search) = match among {
         Narrowed::RecycleBin => (within(t!("the Recycle Bin")), None),
         Narrowed::Folder => (
             within(t!("this folder")),
             Some((t!("Search subfolders too"), Wider::default())),
         ),
-        Narrowed::Results(scope) => (
-            t!("Nothing here matches “{filter}”.", filter = filter),
-            Some((t!("Search"), Wider::in_scope(scope.clone()))),
-        ),
+        Narrowed::ManyFolders => (here(), None),
+        Narrowed::Results(scope) => (here(), Some((t!("Search"), Wider::in_scope(scope.clone())))),
     };
     centered
         .aria_label(heading.clone())

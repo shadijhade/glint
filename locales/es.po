@@ -3000,6 +3000,11 @@ msgstr "El cambio siguiente"
 msgid "Find text in both"
 msgstr "Buscar texto en ambos"
 
+#. a name, or the words of a search, by itself between your language's quotation marks.
+#: crates/glint-kit/src/i18n.rs
+msgid "“{name}”"
+msgstr "“{name}”"
+
 #: crates/glint-kit/src/kit.rs
 #: crates/glint-views/src/components/pane_bars/mod.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
@@ -7820,6 +7825,12 @@ msgstr ""
 msgid "Nothing in {place} matches “{filter}”."
 msgstr "Nada en {place} coincide con “{filter}”."
 
+#. said of a search's results, the Gallery and the recently opened files, when none of them has the words typed.
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "Nothing here matches “{filter}”."
+msgstr "Nada aquí coincide con “{filter}”."
+
 #: crates/glint-views/src/components/file_grid/empty.rs
 msgid "the Recycle Bin"
 msgstr "la Papelera de reciclaje"
@@ -7832,12 +7843,6 @@ msgstr "esta carpeta"
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Search subfolders too"
 msgstr "Buscar también en subcarpetas"
-
-#. shown over a search's results when none of them has the words typed since.
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Nothing here matches “{filter}”."
-msgstr "Nada aquí coincide con “{filter}”."
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
@@ -8188,12 +8193,12 @@ msgid "With today's date"
 msgstr "Con la fecha de hoy"
 
 #: crates/glint-views/src/components/file_list/states.rs
-msgid "Nothing in the Recycle Bin matches “{filter}”."
-msgstr "Nada en la Papelera de reciclaje coincide con “{filter}”."
-
-#: crates/glint-views/src/components/file_list/states.rs
 msgid "Nothing in this folder matches “{filter}”."
 msgstr "Nada en esta carpeta coincide con “{filter}”."
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "Nothing in the Recycle Bin matches “{filter}”."
+msgstr "Nada en la Papelera de reciclaje coincide con “{filter}”."
 
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/menus/folder.rs

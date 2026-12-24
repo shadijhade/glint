@@ -308,6 +308,34 @@ fn the_recycle_bin_with_a_filter_still_has_no_subfolder_search(cx: &mut TestAppC
     assert!(!ui.has("file-grid-search-subfolders"));
 }
 
+#[gpui_kit::test]
+fn the_gallery_and_recent_have_no_subfolders_to_search(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = disk();
+    for place in [GALLERY, RECENT] {
+        disk.folder(place, vec![file("C:\\x", "a.jpg", 2_000, 1)]);
+    }
+    let mut ui = open(cx, &disk, GALLERY);
+    for place in [GALLERY, RECENT] {
+        let explorer = ui.explorer.clone();
+        ui.visual.update(|_, cx| {
+            explorer.update(cx, |e, cx| {
+                e.navigate(Location::parse(place), NavOptions::default(), cx);
+            });
+        });
+        ui.settle();
+        ui.visual.update(|_, cx| {
+            explorer.update(cx, |e, cx| {
+                e.set_view(ViewMode::Grid, None, cx);
+                e.set_filter("zz", None, cx);
+            });
+        });
+        ui.settle();
+        assert_eq!(ui.role_of("Nothing here matches “zz”."), Some(Role::Status), "{place}");
+        assert!(!ui.has("file-grid-search-subfolders"), "{place}");
+    }
+}
+
 fn empty_gallery(cx: &mut TestAppContext, pick: Option<&'static str>) -> Ui {
     let disk = FakeDisk::new();
     disk.folder(GALLERY, vec![]);

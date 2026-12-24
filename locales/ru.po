@@ -3048,6 +3048,11 @@ msgstr "Следующее изменение"
 msgid "Find text in both"
 msgstr "Найти текст в обоих"
 
+#. a name, or the words of a search, by itself between your language's quotation marks.
+#: crates/glint-kit/src/i18n.rs
+msgid "“{name}”"
+msgstr "«{name}»"
+
 #: crates/glint-kit/src/kit.rs
 #: crates/glint-views/src/components/pane_bars/mod.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
@@ -7926,6 +7931,12 @@ msgstr ""
 msgid "Nothing in {place} matches “{filter}”."
 msgstr "В {place} ничего не подходит под «{filter}»."
 
+#. said of a search's results, the Gallery and the recently opened files, when none of them has the words typed.
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "Nothing here matches “{filter}”."
+msgstr "Здесь ничего не подходит под «{filter}»."
+
 #: crates/glint-views/src/components/file_grid/empty.rs
 msgid "the Recycle Bin"
 msgstr "Корзине"
@@ -7938,12 +7949,6 @@ msgstr "этой папке"
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Search subfolders too"
 msgstr "Искать и в подпапках"
-
-#. shown over a search's results when none of them has the words typed since.
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Nothing here matches “{filter}”."
-msgstr "Здесь ничего не подходит под «{filter}»."
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
@@ -8314,12 +8319,12 @@ msgid "With today's date"
 msgstr "С сегодняшней датой"
 
 #: crates/glint-views/src/components/file_list/states.rs
-msgid "Nothing in the Recycle Bin matches “{filter}”."
-msgstr "В Корзине ничего не подходит под «{filter}»."
-
-#: crates/glint-views/src/components/file_list/states.rs
 msgid "Nothing in this folder matches “{filter}”."
 msgstr "В этой папке ничего не подходит под «{filter}»."
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "Nothing in the Recycle Bin matches “{filter}”."
+msgstr "В Корзине ничего не подходит под «{filter}»."
 
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/menus/folder.rs

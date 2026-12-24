@@ -97,6 +97,13 @@ pub fn translate_with(text: &'static str, vars: &[(&str, String)]) -> SharedStri
     model::t(language(), text, &vars).into_owned().into()
 }
 
+/// `name` between the language's own quotation marks.
+#[must_use]
+pub fn quoted(name: &str) -> String {
+    // For translators: a name, or the words of a search, by itself between your language's quotation marks.
+    crate::t!("“{name}”", name = name).to_string()
+}
+
 /// Windows' words for the call that failed under `error`, which come in Windows' display language; none when no
 /// Windows call failed.
 #[must_use]

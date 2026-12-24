@@ -2929,6 +2929,11 @@ msgstr "השינוי הבא"
 msgid "Find text in both"
 msgstr "חיפוש טקסט בשניהם"
 
+#. a name, or the words of a search, by itself between your language's quotation marks.
+#: crates/glint-kit/src/i18n.rs
+msgid "“{name}”"
+msgstr "\"{name}\""
+
 #: crates/glint-kit/src/kit.rs
 #: crates/glint-views/src/components/pane_bars/mod.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
@@ -7712,6 +7717,12 @@ msgstr "הקבצים והתיקיות שתפתח, כאן או בכל אפליק�
 msgid "Nothing in {place} matches “{filter}”."
 msgstr "אין פריטים בתוך {place} שתואמים ל-\"{filter}\"."
 
+#. said of a search's results, the Gallery and the recently opened files, when none of them has the words typed.
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "Nothing here matches “{filter}”."
+msgstr "אין כאן פריטים שתואמים ל-\"{filter}\"."
+
 #: crates/glint-views/src/components/file_grid/empty.rs
 msgid "the Recycle Bin"
 msgstr "סל המיחזור"
@@ -7724,12 +7735,6 @@ msgstr "תיקייה זו"
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Search subfolders too"
 msgstr "חפש גם בתת-תיקיות"
-
-#. shown over a search's results when none of them has the words typed since.
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Nothing here matches “{filter}”."
-msgstr "אין כאן פריטים שתואמים ל-\"{filter}\"."
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
@@ -8090,12 +8095,12 @@ msgid "With today's date"
 msgstr "עם התאריך של היום"
 
 #: crates/glint-views/src/components/file_list/states.rs
-msgid "Nothing in the Recycle Bin matches “{filter}”."
-msgstr "אין פריטים בסל המיחזור שתואמים ל-\"{filter}\"."
-
-#: crates/glint-views/src/components/file_list/states.rs
 msgid "Nothing in this folder matches “{filter}”."
 msgstr "אין פריטים בתיקייה זו שתואמים ל-\"{filter}\"."
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "Nothing in the Recycle Bin matches “{filter}”."
+msgstr "אין פריטים בסל המיחזור שתואמים ל-\"{filter}\"."
 
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/menus/folder.rs

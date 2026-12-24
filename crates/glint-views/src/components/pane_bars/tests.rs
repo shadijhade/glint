@@ -10,6 +10,7 @@ use crate::explorer::{FindEngine, Found, Listed, LoadState, NavOptions, NoAccess
 use crate::state;
 use crate::testing;
 use glint_model::cut::Cut;
+use glint_model::i18n::{Language, speaking};
 use glint_model::location::{Location, Place};
 use glint_model::store::{AppState, ViewMode};
 use gpui_kit::test::TestWindowExt as _;
@@ -808,7 +809,7 @@ fn the_search_bar_mirrors_in_arabic_and_names_an_arabic_query(cx: &mut TestAppCo
         "in Arabic the bar runs from the right: Close ends it on the left"
     );
     let label = rig.label_of(("pane-search-text", 0)).unwrap_or_default();
-    assert!(label.contains("“تقرير”"), "{label}");
+    assert!(label.contains(&i18n::quoted("تقرير")), "{label}");
 }
 
 #[gpui_kit::test]
@@ -865,6 +866,17 @@ fn the_sentence_marks_the_query_in_bold_and_knows_every_wording() {
     let (text, bold) = search_words(&arabic, true);
     assert!(text.is_char_boundary(bold.start) && text.is_char_boundary(bold.end));
     assert!(text.cut(bold).contains("تقرير"));
+}
+
+/// The words stand between the marks that the language's own texts have, not the English ones.
+#[test]
+fn the_words_of_a_search_have_the_languages_quotation_marks() {
+    let _guard = testing::lock();
+    let (said, quoted) = speaking(Language::Pseudo, || {
+        (search_words(&info(), false).0, t!("“{name}”", name = "report"))
+    });
+    assert_ne!(quoted, "“report”");
+    assert!(said.contains(quoted.as_ref()), "{said}");
 }
 
 #[test]
