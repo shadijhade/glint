@@ -9643,6 +9643,31 @@ msgstr "Resultados"
 msgid "Enter moves them, Ctrl+Enter copies them"
 msgstr "Enter los mueve, Ctrl+Enter los copia"
 
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Select {n} item"
+msgstr "Seleccionar {n} elemento"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Select {n} items"
+msgstr "Seleccionar {n} elementos"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Add {n} item to the selection"
+msgstr "Agregar {n} elemento a la selección"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Add {n} items to the selection"
+msgstr "Agregar {n} elementos a la selección"
+
+#: crates/glint-views/src/components/palette/select.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Select"
+msgstr "Seleccionar"
+
 #: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "all drives"
 msgstr "todas las unidades"
@@ -17044,10 +17069,6 @@ msgstr "Limpiar “{folder}”"
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Deselect"
 msgstr "Deseleccionar"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog.rs
-msgid "Select"
-msgstr "Seleccionar"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Actions"

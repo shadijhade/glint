@@ -562,7 +562,7 @@ pub(super) fn reads_cells(sort: Sort) -> Option<OfPlugin> {
 }
 
 /// An entry's marks out of the map handed in (by its path); one not in it has none known.
-fn marks_reader(map: &HashMap<PathBuf, glint_model::marks::Marks>) -> Box<MarksOf<'_>> {
+pub(super) fn marks_reader(map: &HashMap<PathBuf, glint_model::marks::Marks>) -> Box<MarksOf<'_>> {
     Box::new(move |entry| map.get(&entry.path))
 }
 

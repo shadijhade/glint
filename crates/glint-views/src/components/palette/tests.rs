@@ -631,6 +631,7 @@ impl Render for Host {
 
 struct World {
     cx: VisualTestContext,
+    disk: FakeDisk,
     explorer: Entity<Explorer>,
     got: Rc<RefCell<Vec<&'static str>>>,
 }
@@ -700,6 +701,7 @@ fn world(cx: &mut TestAppContext) -> World {
     visual.foreground_executor().block_test(task);
     let mut world = World {
         cx: visual,
+        disk,
         explorer,
         got,
     };
@@ -1211,5 +1213,6 @@ mod marks;
 mod read_as;
 mod rest;
 mod searches;
+mod select;
 mod send_to;
 mod tabs;

@@ -5,12 +5,27 @@
 
 use super::history::restored_selection;
 use super::model::Explorer;
-use super::rows::Rows;
+use super::rows::{RowFileMarks, Rows, marks_reader};
 use super::tab::{PathSet, Selection};
 use super::types::{ExplorerEvent, TabId};
+use glint_model::entries::{FileEntry, has_marks_filter, has_prop_filter, matcher_marks};
 use gpui_kit::Context;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
+/// Those of `rows` that fit `query` at `now` (ms since the epoch), told without reading a file: nothing fits a query about
+/// what files say of themselves, nor one about marks while there are none in `marks`.
+#[must_use]
+pub fn matching<'a>(rows: &'a Rows, marks: Option<&RowFileMarks>, query: &str, now: i64) -> Vec<&'a FileEntry> {
+    if has_prop_filter(query) || (marks.is_none() && has_marks_filter(query)) {
+        return Vec::new();
+    }
+    let of = marks.map(|marks| marks_reader(&marks.marks));
+    let Some(fits) = matcher_marks(query, None, of.as_deref(), now) else {
+        return Vec::new();
+    };
+    rows.iter().filter(|row| fits(row)).collect()
+}
 
 impl Explorer {
     /// Replaces a tab's selection with `selection` and tells everyone. What was selected can come back when two or more
@@ -211,6 +226,34 @@ impl Explorer {
         let rows = tab.rows.clone();
         let focused = tab.selection.focus().and_then(|focus| rows.position_of(focus));
         self.select_group(&rows, focused.unwrap_or(0), false, cx);
+    }
+
+    /// Selects the rows that fit `query` at `now` ([`matching`]), beside what is selected already with `add`. The focus and
+    /// the anchor go to the first of them. This is done at once however many rows there are, as Select all is: the next
+    /// key (Delete, say) has to find these selected.
+    pub fn select_matching(&mut self, query: &str, now: i64, add: bool, cx: &mut Context<Self>) {
+        let id = self.active_tab_id();
+        let Some(tab) = self.tabs.get(&id) else {
+            return;
+        };
+        let found = matching(&tab.rows, tab.row_marks(), query, now);
+        let Some(first) = found.first().map(|row| row.path.clone()) else {
+            return;
+        };
+        let mut paths = if add {
+            PathSet::clone(&tab.selection.paths)
+        } else {
+            PathSet::default()
+        };
+        for row in found {
+            paths.insert(&row.path);
+        }
+        let selection = Selection {
+            paths: Arc::new(paths),
+            anchor: Some(first.clone()),
+            focus: Some(first),
+        };
+        self.apply_selection(id, selection, cx);
     }
 
     /// What isn't selected, and only that, of `rows` (File Explorer's Invert selection).

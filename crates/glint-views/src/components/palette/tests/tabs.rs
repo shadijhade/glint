@@ -70,7 +70,7 @@ impl World {
     }
 
     /// The description of the first row, as a screen reader says it.
-    fn first_is(&mut self) -> Option<String> {
+    pub(super) fn first_is(&mut self) -> Option<String> {
         self.cx.update(|window, cx| {
             window.render_frame(cx);
             let row = window.find(("palette-item", 0usize));

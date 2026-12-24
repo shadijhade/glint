@@ -9577,6 +9577,43 @@ msgstr "תוצאות"
 msgid "Enter moves them, Ctrl+Enter copies them"
 msgstr "Enter מעביר, Ctrl+Enter מעתיק"
 
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Select {n} item"
+msgstr "בחירת פריט אחד"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Select {n} items"
+msgstr "בחירת {n} פריטים"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "Select {n} items"
+msgstr "בחירת שני פריטים"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Add {n} item to the selection"
+msgstr "הוספת פריט אחד לבחירה"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 3 and up, and the next form if left empty
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Add {n} items to the selection"
+msgstr "הוספת {n} פריטים לבחירה"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "Add {n} items to the selection"
+msgstr "הוספת שני פריטים לבחירה"
+
+#: crates/glint-views/src/components/palette/select.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Select"
+msgstr "בחר"
+
 #: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "all drives"
 msgstr "כל הכוננים"
@@ -17101,10 +17138,6 @@ msgstr "ניקוי \"{folder}\""
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Deselect"
 msgstr "בטל בחירה"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog.rs
-msgid "Select"
-msgstr "בחר"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Actions"

@@ -9240,6 +9240,31 @@ msgstr "结果"
 msgid "Enter moves them, Ctrl+Enter copies them"
 msgstr "按 Enter 移动，按 Ctrl+Enter 复制"
 
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Select {n} item"
+msgstr "选择 {n} 个项目"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Select {n} items"
+msgstr "选择 {n} 个项目"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Add {n} item to the selection"
+msgstr "将 {n} 个项目添加到所选内容"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Add {n} items to the selection"
+msgstr "将 {n} 个项目添加到所选内容"
+
+#: crates/glint-views/src/components/palette/select.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Select"
+msgstr "选择"
+
 #: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "all drives"
 msgstr "所有驱动器"
@@ -16342,10 +16367,6 @@ msgstr "清理“{folder}”"
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Deselect"
 msgstr "取消选择"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog.rs
-msgid "Select"
-msgstr "选择"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Actions"

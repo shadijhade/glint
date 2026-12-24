@@ -9870,6 +9870,53 @@ msgstr "Результаты"
 msgid "Enter moves them, Ctrl+Enter copies them"
 msgstr "Enter — переместить, Ctrl+Enter — копировать"
 
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Select {n} item"
+msgstr "Выделить {n} элемент"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Select {n} items"
+msgstr "Выделить {n} элементов"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "Select {n} items"
+msgstr "Выделить {n} элемент"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "Select {n} items"
+msgstr "Выделить {n} элемента"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Add {n} item to the selection"
+msgstr "Добавить {n} элемент к выделению"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Add {n} items to the selection"
+msgstr "Добавить {n} элементов к выделению"
+
+#. the count is 21, 31, 101…: past 1, it ends in 1, but not in 11
+msgctxt "one"
+msgid "Add {n} items to the selection"
+msgstr "Добавить {n} элемент к выделению"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "Add {n} items to the selection"
+msgstr "Добавить {n} элемента к выделению"
+
+#: crates/glint-views/src/components/palette/select.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Select"
+msgstr "Выбрать"
+
 #: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "all drives"
 msgstr "все диски"
@@ -17721,10 +17768,6 @@ msgstr "Очистка «{folder}»"
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Deselect"
 msgstr "Снять выбор"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog.rs
-msgid "Select"
-msgstr "Выбрать"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Actions"

@@ -2717,3 +2717,33 @@ fn a_big_listing_is_let_go_of_a_moment_later_and_a_small_one_at_once(cx: &mut Te
     cx.run_until_parked();
     assert_eq!(Arc::strong_count(&big), 1);
 }
+
+#[gpui_kit::test]
+fn what_fits_a_query_is_selected_alone_or_beside_the_rest(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let now = 100 * 86_400_000;
+    let entries = vec![
+        folder("C:\\a", "sub"),
+        file("C:\\a", "a.pdf", 1, now - 1000),
+        file("C:\\a", "b.txt", 1, now),
+        file("C:\\a", "old.pdf", 1, 0),
+    ];
+    h.disk.folder("C:\\a", entries);
+    assert!(h.go(cx, "C:\\a"));
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\b.txt")), cx));
+    h.run(cx, |e, cx| e.select_matching("*.pdf", now, true, cx));
+    assert_eq!(h.selected(cx), ["b.txt", "a.pdf", "old.pdf"]);
+    h.run(cx, |e, cx| e.select_matching("ext:pdf dm:7d", now, false, cx));
+    assert_eq!(h.selected(cx), ["a.pdf"]);
+    h.run(cx, |e, cx| e.select_matching("*.pdf", now, false, cx));
+    h.read(cx, |e| {
+        let selection = &e.active_tab().expect("a tab").selection;
+        assert_eq!(selection.focus(), Some(Path::new("C:\\a\\a.pdf")));
+    });
+    // What the files or their marks would have to be read for changes nothing.
+    for query in ["width:>1", "label:red", "!tag:x", "nothing"] {
+        h.run(cx, |e, cx| e.select_matching(query, now, false, cx));
+        assert_eq!(h.selected(cx).len(), 2, "{query}");
+    }
+}

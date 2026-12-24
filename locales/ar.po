@@ -10039,6 +10039,73 @@ msgstr "النتائج"
 msgid "Enter moves them, Ctrl+Enter copies them"
 msgstr "Enter للنقل، وCtrl+Enter للنسخ"
 
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Select {n} item"
+msgstr "تحديد عنصر واحد"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Select {n} items"
+msgstr "تحديد {n} عنصر"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "Select {n} items"
+msgstr "عدم تحديد أي عنصر"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "Select {n} items"
+msgstr "تحديد عنصرين"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "Select {n} items"
+msgstr "تحديد {n} عناصر"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "Select {n} items"
+msgstr "تحديد {n} عنصرًا"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Add {n} item to the selection"
+msgstr "إضافة عنصر واحد إلى التحديد"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Add {n} items to the selection"
+msgstr "إضافة {n} عنصر إلى التحديد"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "Add {n} items to the selection"
+msgstr "عدم إضافة أي عنصر إلى التحديد"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "Add {n} items to the selection"
+msgstr "إضافة عنصرين إلى التحديد"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "Add {n} items to the selection"
+msgstr "إضافة {n} عناصر إلى التحديد"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "Add {n} items to the selection"
+msgstr "إضافة {n} عنصرًا إلى التحديد"
+
+#: crates/glint-views/src/components/palette/select.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Select"
+msgstr "تحديد"
+
 #: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "all drives"
 msgstr "كل محركات الأقراص"
@@ -18249,10 +18316,6 @@ msgstr "تنظيف «{folder}»"
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Deselect"
 msgstr "إلغاء التحديد"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog.rs
-msgid "Select"
-msgstr "تحديد"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Actions"

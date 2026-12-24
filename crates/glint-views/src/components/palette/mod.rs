@@ -12,6 +12,7 @@
 pub mod commands;
 mod keys;
 mod searches;
+mod select;
 
 #[cfg(test)]
 mod tests;
@@ -22,6 +23,7 @@ use self::commands::{
 };
 use self::keys::{PaletteAccept, PaletteAcceptAside, PaletteCancel, PaletteDown, PaletteKeep, PaletteUp};
 use self::searches::Searches;
+use self::select::Shown;
 use crate::aware::{self, Aware};
 use crate::components::command_bar::Facts;
 use crate::components::menus::custom;
@@ -119,6 +121,10 @@ pub struct Palette {
     /// What the box held when the results were last made.
     query: SharedString,
     searches: Searches,
+    /// The lines that select what the text asks for.
+    selects: Vec<Command>,
+    /// What counts the rows for them, while it does.
+    looks_for_rows: Option<Task<()>>,
     /// What they were made for instead, when nothing matched that: how it reads on another of the person's keyboards.
     read_as: Option<SharedString>,
     results: Vec<Command>,
@@ -165,6 +171,8 @@ impl Palette {
             input: input.clone(),
             query: SharedString::default(),
             searches: Searches::default(),
+            selects: Vec::new(),
+            looks_for_rows: None,
             read_as: None,
             results: Vec::new(),
             rows: Vec::new(),
@@ -259,6 +267,7 @@ impl Palette {
         });
         self.query = SharedString::default();
         self.searches = Searches::default();
+        self.look_for_rows(cx);
         self.results.clear();
         self.active = 0;
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
@@ -306,6 +315,7 @@ impl Palette {
         self.query = text;
         self.active = 0;
         self.ask_searches(cx);
+        self.look_for_rows(cx);
         self.remake_results();
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
         cx.notify();
@@ -315,7 +325,7 @@ impl Palette {
     fn remake_results(&mut self) {
         let mut results = match &self.sending {
             Some(sending) => sending.results(&self.all, &self.query),
-            None => commands::results(&self.all, &self.query),
+            None => self.with_selects(commands::results(&self.all, &self.query)),
         };
         self.read_as = None;
         if results.is_empty() && !self.searches.have_keyword() {
@@ -428,7 +438,9 @@ impl Palette {
                 .into_any_element(),
         };
         let highlight = |text: &SharedString, tight: bool| {
-            let ranges: Vec<(Range<usize>, HighlightStyle)> = if command.id == "go" {
+            // These say something about the text, and weren't found by it.
+            let is_about_it = command.id == "go" || matches!(command.run, Run::Select { .. });
+            let ranges: Vec<(Range<usize>, HighlightStyle)> = if is_about_it {
                 Vec::new()
             } else {
                 commands::highlight_ranges(text, &typed, tight)
@@ -605,7 +617,7 @@ impl Palette {
             (row * glint_model::num::nearest_f32(rows.min(MOST_ROWS))).min(cap)
         };
         if self.results.is_empty() {
-            let said = if self.searches.are_asked() {
+            let said = if self.searches.are_asked() || self.looks_for_rows.is_some() {
                 t!("Searching…")
             } else {
                 t!("Nothing matches “{query}”", query = self.query.trim())
@@ -763,6 +775,9 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
         Run::Change(change) => apply(change, window, cx),
         // What a menu item does, told to the window once the palette's layer is gone (a dialog opens over the window).
         Run::Menu(event) => crate::components::menus::run(event, cx),
+        Run::Select { query, now, add } => {
+            explorer(cx).update(cx, |e, cx| e.select_matching(&query, now, add, cx));
+        }
         Run::Saved(saved) => {
             explorer(cx).update(cx, |e, cx| e.run_saved_search(saved, cx).detach());
         }
@@ -1039,6 +1054,11 @@ fn with_tab(inputs: Inputs, e: &Explorer, tab: &crate::explorer::Tab, cx: &App) 
         },
         chosen_entries: chosen.into_iter().cloned().collect(),
         selected: tab.selection.iter().map(std::path::Path::to_path_buf).collect(),
+        shown: Shown {
+            rows: tab.rows.clone(),
+            marks: tab.row_marks().cloned(),
+            selection: tab.selection.clone(),
+        },
         // The commands' events carry the focused item's path as text.
         focus_path: tab.selection.focus().map(into_text),
         archive_outer: archive.map(|a| a.outer.clone()),

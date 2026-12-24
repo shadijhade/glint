@@ -6,6 +6,7 @@
 mod files;
 mod groups;
 
+use super::select::Shown;
 use crate::actions::{self, Binding};
 use crate::components::menus::{MenuEvent, key_text};
 use crate::explorer::{Drive, EarlierStep, JobKind, KnownId, TabId, UndoId, UndoWhat, droppable};
@@ -130,6 +131,16 @@ pub enum Run {
     Change(Change),
     /// What a menu item does, told to the window as if it were chosen from a menu ([`crate::components::menus::run`]).
     Menu(MenuEvent),
+    /// Select the items of the folder shown that fit this
+    /// ([`select_matching`](crate::explorer::Explorer::select_matching)).
+    Select {
+        /// What they fit.
+        query: String,
+        /// The time they were counted at.
+        now: i64,
+        /// Those that are selected already stay selected.
+        add: bool,
+    },
     /// A saved search: its folder opens in the active tab with its query searched.
     Saved(SavedSearch),
     /// A folder opened in an editor or a terminal found on this PC.
@@ -451,6 +462,8 @@ pub struct Inputs {
     /// The one selected item, when it is a folder that everything can be taken out of
     /// ([`Explorer::can_take_out`](crate::explorer::Explorer::can_take_out)).
     pub comes_apart: Option<FileEntry>,
+    /// The rows of the tab, which words can select.
+    pub shown: Shown,
     /// The selected paths, in the order they were selected.
     pub selected: Vec<PathBuf>,
     /// The item the keyboard is on, as text.

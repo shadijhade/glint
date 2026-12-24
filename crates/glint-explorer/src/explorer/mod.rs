@@ -220,6 +220,7 @@ pub use ops_types::*;
 pub use plan::{Plan, PlanDone};
 pub use rows::{HitLine, Line, RowCells, RowFileMarks, RowFileMedia, Rows};
 pub use rows::{RowSpec, build_rows};
+pub use select::matching;
 pub use sets::TabSet;
 pub use source::{Fut, Source};
 pub use tab::{Selection, Tab};

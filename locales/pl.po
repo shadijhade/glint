@@ -9812,6 +9812,43 @@ msgstr "Wyniki"
 msgid "Enter moves them, Ctrl+Enter copies them"
 msgstr "Enter przenosi, Ctrl+Enter kopiuje"
 
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Select {n} item"
+msgstr "Zaznacz {n} element"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 21, 25 to 31…, and the next form if left empty
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Select {n} items"
+msgstr "Zaznacz {n} elementów"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "Select {n} items"
+msgstr "Zaznacz {n} elementy"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Add {n} item to the selection"
+msgstr "Dodaj {n} element do zaznaczenia"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 21, 25 to 31…, and the next form if left empty
+#: crates/glint-views/src/components/palette/select.rs
+msgid "Add {n} items to the selection"
+msgstr "Dodaj {n} elementów do zaznaczenia"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "Add {n} items to the selection"
+msgstr "Dodaj {n} elementy do zaznaczenia"
+
+#: crates/glint-views/src/components/palette/select.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Select"
+msgstr "Zaznacz"
+
 #: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "all drives"
 msgstr "wszystkie dyski"
@@ -17450,10 +17487,6 @@ msgstr "Oczyść „{folder}”"
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Deselect"
 msgstr "Odznacz"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog.rs
-msgid "Select"
-msgstr "Zaznacz"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Actions"
