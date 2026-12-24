@@ -61,6 +61,7 @@ pub(crate) use widgets::side_names;
 
 use crate::components::style::rows::Knobs;
 use crate::kit::prelude::*;
+use crate::notices::OFFER_FOR;
 use crate::theme::{Region, region};
 use crate::{core_bridge, dialogs, persistence, state, t, theme};
 use glint_core::openers::Opener;
@@ -113,6 +114,38 @@ pub(crate) fn update_kept(cx: &mut App, change: impl FnOnce(&mut AppState)) {
     let tags_before = persistence::recent_tags(cx);
     persistence::update_app(cx, change);
     persistence::hand_to_keepers(cx, &tags_before);
+}
+
+/// Puts `after` in the place of a part of the settings, the one that `part` finds, and says `said` with an Undo, the
+/// button `id`. What that gives back is what `back` makes of the part as it was put, as it was before and as it is then.
+pub fn change_with_undo<T: Clone + Default + 'static>(
+    id: &'static str,
+    said: SharedString,
+    part: fn(&mut Settings) -> &mut T,
+    after: T,
+    back: fn(&T, &T, &T) -> T,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let (put, mut before) = (after.clone(), T::default());
+    state::update(cx, |settings| before = std::mem::replace(part(settings), after));
+    window.push_notification(
+        Notification::success(said)
+            .action(move |_, _, cx| {
+                let (put, before) = (put.clone(), before.clone());
+                Button::new(id)
+                    .label(t!("Undo"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        state::update(cx, |settings| {
+                            let part = part(settings);
+                            *part = back(&put, &before, part);
+                        });
+                        this.dismiss(window, cx);
+                    }))
+            })
+            .hide_after(OFFER_FOR),
+        cx,
+    );
 }
 
 /// Settings: the side list, and the page shown.

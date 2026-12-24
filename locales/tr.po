@@ -2629,7 +2629,6 @@ msgstr "Kalıcı olarak sil"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/mod.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
 #: crates/glint-views/src/components/sidebar/pins.rs
@@ -4864,12 +4863,17 @@ msgid "Settings folder"
 msgstr "Ayarlar klasörü"
 
 #: crates/glint-ui/src/about.rs
+msgid "Settings reset"
+msgstr "Ayarlar sıfırlandı"
+
+#: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Reset settings"
 msgstr "Ayarları sıfırla"
 
 #: crates/glint-ui/src/about.rs
-msgid "Restore every option above to its default"
-msgstr "Yukarıdaki her seçeneği varsayılana geri yükleyin"
+msgid "Puts everything in Settings back to its default"
+msgstr "Ayarlardaki her şeyi varsayılana döndürür"
 
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/settings/text.rs
@@ -4880,10 +4884,16 @@ msgstr "Yukarıdaki her seçeneği varsayılana geri yükleyin"
 msgid "Reset"
 msgstr "Sıfırla"
 
+#. “Labels” are the colored ones that files can carry. The last sentence is about File Explorer's right-click menu, folders and Win+E.
 #: crates/glint-ui/src/about.rs
-msgid "Reset all settings to their defaults? Your search history is kept."
+msgid ""
+"Reset all settings to their defaults? Themes, labels, right-click commands "
+"and lists you made go too. Your search history and what File Explorer opens "
+"in Glint stay."
 msgstr ""
-"Tüm ayarlar varsayılan değerlerine sıfırlansın mı? Arama geçmişiniz tutulur."
+"Tüm ayarlar varsayılan değerlerine sıfırlansın mı? Oluşturduğunuz temalar, "
+"renk etiketleri, sağ tıklama komutları ve listeler de silinir. Arama "
+"geçmişiniz ve Dosya Gezgini'nin Glint'te açtıkları kalır."
 
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -21649,6 +21659,14 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid "Restore every option above to its default"
+#~ msgstr "Yukarıdaki her seçeneği varsayılana geri yükleyin"
+
+#~ msgid "Reset all settings to their defaults? Your search history is kept."
+#~ msgstr ""
+#~ "Tüm ayarlar varsayılan değerlerine sıfırlansın mı? Arama geçmişiniz "
+#~ "tutulur."
 
 #~ msgid ""
 #~ "The files and folders you open, here or in any app, come here, newest "

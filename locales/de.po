@@ -2712,7 +2712,6 @@ msgstr "Endgültig löschen"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/mod.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
 #: crates/glint-views/src/components/sidebar/pins.rs
@@ -4949,12 +4948,17 @@ msgid "Settings folder"
 msgstr "Einstellungsordner"
 
 #: crates/glint-ui/src/about.rs
+msgid "Settings reset"
+msgstr "Einstellungen zurückgesetzt"
+
+#: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Reset settings"
 msgstr "Einstellungen zurücksetzen"
 
 #: crates/glint-ui/src/about.rs
-msgid "Restore every option above to its default"
-msgstr "Alle Optionen oben auf ihren Standard zurücksetzen"
+msgid "Puts everything in Settings back to its default"
+msgstr "Setzt alles in den Einstellungen auf den Standard zurück"
 
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/settings/text.rs
@@ -4965,11 +4969,17 @@ msgstr "Alle Optionen oben auf ihren Standard zurücksetzen"
 msgid "Reset"
 msgstr "Zurücksetzen"
 
+#. “Labels” are the colored ones that files can carry. The last sentence is about File Explorer's right-click menu, folders and Win+E.
 #: crates/glint-ui/src/about.rs
-msgid "Reset all settings to their defaults? Your search history is kept."
+msgid ""
+"Reset all settings to their defaults? Themes, labels, right-click commands "
+"and lists you made go too. Your search history and what File Explorer opens "
+"in Glint stay."
 msgstr ""
-"Alle Einstellungen auf die Standardwerte zurücksetzen? Ihr Suchverlauf "
-"bleibt erhalten."
+"Alle Einstellungen auf die Standardwerte zurücksetzen? Designs, Labels, "
+"Kontextmenübefehle und Listen, die Sie erstellt haben, werden ebenfalls "
+"entfernt. Ihr Suchverlauf und was der Explorer in Glint öffnet, bleiben "
+"erhalten."
 
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -21872,6 +21882,14 @@ msgstr "Zulassen…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "Das Plugin „{name}“ braucht {engine}, das seinen Code ausführt."
+
+#~ msgid "Restore every option above to its default"
+#~ msgstr "Alle Optionen oben auf ihren Standard zurücksetzen"
+
+#~ msgid "Reset all settings to their defaults? Your search history is kept."
+#~ msgstr ""
+#~ "Alle Einstellungen auf die Standardwerte zurücksetzen? Ihr Suchverlauf "
+#~ "bleibt erhalten."
 
 #~ msgid ""
 #~ "The files and folders you open, here or in any app, come here, newest "

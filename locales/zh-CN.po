@@ -2488,7 +2488,6 @@ msgstr "彻底删除"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/mod.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
 #: crates/glint-views/src/components/sidebar/pins.rs
@@ -4688,12 +4687,17 @@ msgid "Settings folder"
 msgstr "设置文件夹"
 
 #: crates/glint-ui/src/about.rs
+msgid "Settings reset"
+msgstr "设置已重置"
+
+#: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Reset settings"
 msgstr "重置设置"
 
 #: crates/glint-ui/src/about.rs
-msgid "Restore every option above to its default"
-msgstr "将上方每个选项恢复为默认值"
+msgid "Puts everything in Settings back to its default"
+msgstr "将设置中的所有内容恢复为默认值"
 
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/settings/text.rs
@@ -4704,9 +4708,13 @@ msgstr "将上方每个选项恢复为默认值"
 msgid "Reset"
 msgstr "重置"
 
+#. “Labels” are the colored ones that files can carry. The last sentence is about File Explorer's right-click menu, folders and Win+E.
 #: crates/glint-ui/src/about.rs
-msgid "Reset all settings to their defaults? Your search history is kept."
-msgstr "将所有设置重置为默认值？你的搜索历史会保留。"
+msgid ""
+"Reset all settings to their defaults? Themes, labels, right-click commands "
+"and lists you made go too. Your search history and what File Explorer opens "
+"in Glint stay."
+msgstr "将所有设置重置为默认值？你创建的主题、颜色标签、右键命令和列表也会被移除。你的搜索历史以及文件资源管理器在 Glint 中打开的内容会保留。"
 
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -20885,6 +20893,12 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid "Restore every option above to its default"
+#~ msgstr "将上方每个选项恢复为默认值"
+
+#~ msgid "Reset all settings to their defaults? Your search history is kept."
+#~ msgstr "将所有设置重置为默认值？你的搜索历史会保留。"
 
 #~ msgid ""
 #~ "The files and folders you open, here or in any app, come here, newest "

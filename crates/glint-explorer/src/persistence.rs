@@ -475,6 +475,13 @@ fn followed_settings(base: &Settings, mine: &Settings, theirs: &Settings) -> Res
     serde_json::from_value(serde_json::Value::Object(merged)).map_err(SettingsPartError::Decode)
 }
 
+/// The settings that taking `put` back gives: those of `before`, but for each one that was changed since, which stays as
+/// it is in `live`.
+#[must_use]
+pub fn settings_taken_back(put: &Settings, before: &Settings, live: &Settings) -> Settings {
+    followed_settings(put, before, live).unwrap_or_else(|_| before.clone())
+}
+
 /// The look that is saved while another is only tried on ([`hold_look`]).
 #[derive(Default)]
 pub struct HeldLook(Option<ThemeFile>);

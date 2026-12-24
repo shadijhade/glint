@@ -2689,7 +2689,6 @@ msgstr "Eliminar permanentemente"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/mod.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
 #: crates/glint-views/src/components/sidebar/pins.rs
@@ -4920,12 +4919,18 @@ msgid "Settings folder"
 msgstr "Carpeta de configuración"
 
 #: crates/glint-ui/src/about.rs
+msgid "Settings reset"
+msgstr "Configuración restablecida"
+
+#: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Reset settings"
 msgstr "Restablecer configuración"
 
 #: crates/glint-ui/src/about.rs
-msgid "Restore every option above to its default"
-msgstr "Restaura todas las opciones anteriores a sus valores predeterminados"
+msgid "Puts everything in Settings back to its default"
+msgstr ""
+"Devuelve todo lo que hay en Configuración a sus valores predeterminados"
 
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/settings/text.rs
@@ -4936,11 +4941,17 @@ msgstr "Restaura todas las opciones anteriores a sus valores predeterminados"
 msgid "Reset"
 msgstr "Restablecer"
 
+#. “Labels” are the colored ones that files can carry. The last sentence is about File Explorer's right-click menu, folders and Win+E.
 #: crates/glint-ui/src/about.rs
-msgid "Reset all settings to their defaults? Your search history is kept."
+msgid ""
+"Reset all settings to their defaults? Themes, labels, right-click commands "
+"and lists you made go too. Your search history and what File Explorer opens "
+"in Glint stay."
 msgstr ""
-"¿Restablecer toda la configuración a sus valores predeterminados? Se "
-"conservará tu historial de búsqueda."
+"¿Restablecer toda la configuración a sus valores predeterminados? También se "
+"quitan los temas, los rótulos, los comandos del menú contextual y las listas "
+"que hayas creado. Se conservan tu historial de búsqueda y lo que el "
+"Explorador de archivos abre en Glint."
 
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -21763,6 +21774,15 @@ msgstr "Permitir…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "El complemento “{name}” necesita {engine} para ejecutar su código."
+
+#~ msgid "Restore every option above to its default"
+#~ msgstr ""
+#~ "Restaura todas las opciones anteriores a sus valores predeterminados"
+
+#~ msgid "Reset all settings to their defaults? Your search history is kept."
+#~ msgstr ""
+#~ "¿Restablecer toda la configuración a sus valores predeterminados? Se "
+#~ "conservará tu historial de búsqueda."
 
 #~ msgid ""
 #~ "The files and folders you open, here or in any app, come here, newest "

@@ -2483,7 +2483,6 @@ msgstr ""
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/mod.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
 #: crates/glint-views/src/components/sidebar/pins.rs
@@ -4682,11 +4681,16 @@ msgid "Settings folder"
 msgstr ""
 
 #: crates/glint-ui/src/about.rs
+msgid "Settings reset"
+msgstr ""
+
+#: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Reset settings"
 msgstr ""
 
 #: crates/glint-ui/src/about.rs
-msgid "Restore every option above to its default"
+msgid "Puts everything in Settings back to its default"
 msgstr ""
 
 #: crates/glint-ui/src/about.rs
@@ -4698,8 +4702,12 @@ msgstr ""
 msgid "Reset"
 msgstr ""
 
+#. “Labels” are the colored ones that files can carry. The last sentence is about File Explorer's right-click menu, folders and Win+E.
 #: crates/glint-ui/src/about.rs
-msgid "Reset all settings to their defaults? Your search history is kept."
+msgid ""
+"Reset all settings to their defaults? Themes, labels, right-click commands "
+"and lists you made go too. Your search history and what File Explorer opens "
+"in Glint stay."
 msgstr ""
 
 #: crates/glint-ui/src/about.rs

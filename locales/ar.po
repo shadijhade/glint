@@ -2781,7 +2781,6 @@ msgstr "حذف نهائي"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/mod.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
 #: crates/glint-views/src/components/sidebar/pins.rs
@@ -4997,12 +4996,17 @@ msgid "Settings folder"
 msgstr "مجلد الإعدادات"
 
 #: crates/glint-ui/src/about.rs
+msgid "Settings reset"
+msgstr "أُعيد تعيين الإعدادات"
+
+#: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Reset settings"
 msgstr "إعادة تعيين الإعدادات"
 
 #: crates/glint-ui/src/about.rs
-msgid "Restore every option above to its default"
-msgstr "إرجاع كل الخيارات أعلاه إلى قيمها الافتراضية"
+msgid "Puts everything in Settings back to its default"
+msgstr "إرجاع كل ما في الإعدادات إلى قيمه الافتراضية"
 
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/settings/text.rs
@@ -5013,10 +5017,16 @@ msgstr "إرجاع كل الخيارات أعلاه إلى قيمها الافت
 msgid "Reset"
 msgstr "إعادة تعيين"
 
+#. “Labels” are the colored ones that files can carry. The last sentence is about File Explorer's right-click menu, folders and Win+E.
 #: crates/glint-ui/src/about.rs
-msgid "Reset all settings to their defaults? Your search history is kept."
+msgid ""
+"Reset all settings to their defaults? Themes, labels, right-click commands "
+"and lists you made go too. Your search history and what File Explorer opens "
+"in Glint stay."
 msgstr ""
-"هل تريد إعادة تعيين كل الإعدادات إلى قيمها الافتراضية؟ يُحتفظ بسجل البحث."
+"هل تريد إعادة تعيين كل الإعدادات إلى قيمها الافتراضية؟ ستُزال أيضًا السمات "
+"والتصنيفات وأوامر القائمة المختصرة والقوائم التي أنشأتها. ويبقى سجل البحث "
+"وما يفتحه مستكشف الملفات في Glint."
 
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -24847,6 +24857,13 @@ msgstr "السماح…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "يحتاج المكون الإضافي «{name}» إلى {engine}، الذي يشغّل شيفرته."
+
+#~ msgid "Restore every option above to its default"
+#~ msgstr "إرجاع كل الخيارات أعلاه إلى قيمها الافتراضية"
+
+#~ msgid "Reset all settings to their defaults? Your search history is kept."
+#~ msgstr ""
+#~ "هل تريد إعادة تعيين كل الإعدادات إلى قيمها الافتراضية؟ يُحتفظ بسجل البحث."
 
 #~ msgid ""
 #~ "The files and folders you open, here or in any app, come here, newest "

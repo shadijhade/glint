@@ -11,7 +11,6 @@ use super::widgets;
 use crate::explorer::tags::{self, TagsChanged};
 use crate::explorer::{ExplorerEvent, OpNotice, UndoWhat};
 use crate::kit::prelude::*;
-use crate::notices::OFFER_FOR;
 use crate::{i18n, state, t, theme};
 use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::marks::LastImport;
@@ -268,26 +267,16 @@ pub(super) fn open_panels(cx: &App) -> Option<(Entity<LabelRows>, Entity<MarksRo
     cx.try_global::<Panels>()?.0.values().next().cloned()
 }
 
-/// Puts the labels back as they were (what Undo does).
-pub(super) fn restore(cx: &mut App, before: Vec<Label>) {
-    state::update(cx, move |s| s.labels = before);
-}
-
-/// Changes the labels, and says so with Undo (as Settings' Clear history does).
-fn apply(window: &mut Window, cx: &mut App, before: Vec<Label>, after: Vec<Label>) {
-    state::update(cx, |s| s.labels = after);
-    window.push_notification(
-        Notification::success(t!("Labels changed"))
-            .action(move |_, _, cx| {
-                let before = before.clone();
-                Button::new("settings-undo-labels")
-                    .label(t!("Undo"))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        restore(cx, before.clone());
-                        this.dismiss(window, cx);
-                    }))
-            })
-            .hide_after(OFFER_FOR),
+/// Changes the labels, and says so with Undo.
+fn apply(window: &mut Window, cx: &mut App, after: Vec<Label>) {
+    let (id, said) = ("settings-undo-labels", t!("Labels changed"));
+    super::change_with_undo(
+        id,
+        said,
+        |s| &mut s.labels,
+        after,
+        |_, before, _| before.clone(),
+        window,
         cx,
     );
 }
@@ -364,7 +353,7 @@ impl LabelRows {
                     slot.2 = typed;
                 }
                 if after != before {
-                    apply(window, cx, before, after);
+                    apply(window, cx, after);
                 }
             }
             Err(words) => self.error = Some((at, words)),
@@ -404,7 +393,7 @@ impl LabelRows {
         self.error = None;
         self.picking = None;
         if after != before {
-            apply(window, cx, before, after);
+            apply(window, cx, after);
         }
         cx.notify();
     }

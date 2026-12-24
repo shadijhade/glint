@@ -477,11 +477,30 @@ impl About {
         }
     }
 
+    /// Puts every setting back to its default, and says so with an Undo.
+    fn reset(window: &mut Window, cx: &mut App) {
+        let mut first = persistence::first_settings();
+        // More searches than are kept by default stay only while the limit is as high as it was.
+        let searches = persistence::app(cx).map_or(0, |app| app.history.len());
+        if u32::try_from(searches).unwrap_or(u32::MAX) > first.max_history_items {
+            first.max_history_items = first.max_history_items.max(state::settings(cx).max_history_items);
+        }
+        crate::components::settings::change_with_undo(
+            "settings-undo-reset",
+            t!("Settings reset"),
+            |settings| settings,
+            first,
+            persistence::settings_taken_back,
+            window,
+            cx,
+        );
+    }
+
     /// The row that puts every setting back to its default.
     fn reset_row(t: &theme::Tokens) -> AnyElement {
         widgets::setting_row(
             t!("Reset settings"),
-            Some(t!("Restore every option above to its default")),
+            Some(t!("Puts everything in Settings back to its default")),
             vec![
                 widgets::button("about-reset", t!("Reset"), Some(IconName::RotateCcw))
                     .on_click(|_, window, cx| {
@@ -489,10 +508,14 @@ impl About {
                             window,
                             cx,
                             t!("Reset settings"),
-                            t!("Reset all settings to their defaults? Your search history is kept."),
+                            // For translators: “Labels” are the colored ones that files can carry. The last sentence is
+                            // about File Explorer's right-click menu, folders and Win+E.
+                            t!(
+                                "Reset all settings to their defaults? Themes, labels, right-click commands and lists you made go too. Your search history and what File Explorer opens in Glint stay."
+                            ),
                             t!("Reset"),
                             crate::dialogs::Question::Plain,
-                            |_, cx| state::update(cx, |settings| *settings = persistence::first_settings()),
+                            Self::reset,
                         );
                     })
                     .into_any_element(),

@@ -2616,7 +2616,6 @@ msgstr "מחיקה לצמיתות"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/mod.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
 #: crates/glint-views/src/components/sidebar/pins.rs
@@ -4831,12 +4830,17 @@ msgid "Settings folder"
 msgstr "תיקיית ההגדרות"
 
 #: crates/glint-ui/src/about.rs
+msgid "Settings reset"
+msgstr "ההגדרות אופסו"
+
+#: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Reset settings"
 msgstr "איפוס הגדרות"
 
 #: crates/glint-ui/src/about.rs
-msgid "Restore every option above to its default"
-msgstr "שחזור כל האפשרויות שלמעלה לברירת המחדל"
+msgid "Puts everything in Settings back to its default"
+msgstr "מחזיר את כל מה שבהגדרות לברירת המחדל"
 
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/settings/text.rs
@@ -4847,9 +4851,16 @@ msgstr "שחזור כל האפשרויות שלמעלה לברירת המחדל"
 msgid "Reset"
 msgstr "איפוס"
 
+#. “Labels” are the colored ones that files can carry. The last sentence is about File Explorer's right-click menu, folders and Win+E.
 #: crates/glint-ui/src/about.rs
-msgid "Reset all settings to their defaults? Your search history is kept."
-msgstr "לאפס את כל ההגדרות לברירת המחדל? היסטוריית החיפוש תישמר."
+msgid ""
+"Reset all settings to their defaults? Themes, labels, right-click commands "
+"and lists you made go too. Your search history and what File Explorer opens "
+"in Glint stay."
+msgstr ""
+"לאפס את כל ההגדרות לברירת המחדל? גם ערכות נושא, תוויות, פקודות לתפריט הלחיצה "
+"הימנית ורשימות שיצרת יוסרו. היסטוריית החיפוש ומה שסייר הקבצים פותח ב-Glint "
+"יישארו."
 
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -22282,6 +22293,12 @@ msgstr "אפשר…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד שלו."
+
+#~ msgid "Restore every option above to its default"
+#~ msgstr "שחזור כל האפשרויות שלמעלה לברירת המחדל"
+
+#~ msgid "Reset all settings to their defaults? Your search history is kept."
+#~ msgstr "לאפס את כל ההגדרות לברירת המחדל? היסטוריית החיפוש תישמר."
 
 #~ msgid ""
 #~ "The files and folders you open, here or in any app, come here, newest "

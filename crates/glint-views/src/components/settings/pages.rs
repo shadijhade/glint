@@ -1131,6 +1131,11 @@ pub const SEARCH: &[Entry] = &[
         SETTINGS_FOLDER,
         "portable data configuration config backup back up state.json appdata location path move another pc",
     ),
+    entry(
+        Page::About,
+        glint_model::english!("Reset settings"),
+        "defaults restore factory original",
+    ),
 ];
 
 /// What search found: each entry whose name or words have every word typed at the start of one of theirs, the
