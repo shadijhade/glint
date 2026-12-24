@@ -25,9 +25,11 @@ use super::marks::MarksBlock;
 use super::picture::release_retired;
 use super::quick_look;
 use super::states::{Middle, middle};
+use crate::components::file_grid::open_folder;
 use crate::components::file_grid::thumbnail::{self, Thumbnails, Want};
 use crate::components::menus::OpenMenu;
 use crate::components::plugin_pages;
+use crate::components::row_facts;
 use crate::components::seen_listing::SeenListing;
 use crate::components::slim;
 use crate::explorer::{self, Explorer, ExplorerEvent, Rows, Selection};
@@ -97,6 +99,9 @@ impl PreviewPane {
                 _ => {}
             },
         )];
+        // The folder on the card is in the color of its label.
+        let facts = row_facts::shared(cx);
+        subscriptions.push(cx.observe(&facts, |_, _, cx| cx.notify()));
         // Dropping the pane lets go of the deck's thumbnails, as the grid and the list do.
         let (viewer, service) = (cx.entity_id(), thumbs.clone());
         subscriptions.push(cx.on_release(move |_, cx| {
@@ -356,7 +361,7 @@ impl PreviewPane {
             let mark = crate::art::emblem(crate::art::Emblem::ThisPc, px(56.), t.primary, true, cx);
             (t!("This PC"), mark)
         } else {
-            let folder = crate::art::folder(px(56.), theme::folder_tone(cx), None, cx);
+            let folder = open_folder(&Location::parse(&summary.path), px(56.), cx);
             (base_name(&summary.path).to_string().into(), folder)
         };
         folder_card("preview-nothing", t!("Select a file to preview it"), cx)

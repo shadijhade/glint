@@ -45,6 +45,11 @@ fn asked(fake: &Fake) -> Vec<String> {
     fake.asked.borrow().iter().map(|ask| ask.path.clone()).collect()
 }
 
+/// Whether a folder in the window is drawn in the color of the label Red.
+fn has_a_red_folder(visual: &mut VisualTestContext) -> bool {
+    testing::has_id(visual, labeled_in(theme::label_tone(0x00ef_4444)))
+}
+
 impl Env {
     /// How many pictures stand in the folder on tile `i`.
     fn prints(&mut self, i: usize) -> usize {
@@ -70,11 +75,6 @@ impl Env {
             window.render_frame(cx);
             window.try_find(("file-grid-prints", i)).is_some()
         })
-    }
-
-    /// Whether the folder on tile `i` is drawn in the color of a label.
-    fn is_labeled(&mut self, i: usize) -> bool {
-        testing::has_id(&mut self.visual, ("file-grid-labeled", i))
     }
 
     fn rest(&mut self) {
@@ -103,24 +103,28 @@ fn the_first_pictures_in_a_folder_stand_in_it(cx: &mut TestAppContext) {
 fn a_labeled_folder_with_pictures_in_it_is_open_in_its_labels_color_also_in_the_preview(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let red = marks(Some("Red"), &[], None);
-    let backend = MarksBackend::with(&[("C:\\x\\trip", red)]);
+    let backend = MarksBackend::with(&[("C:\\x\\trip", red.clone())]);
     marked_tiles::read_from(cx, &backend);
     let mut env = env(cx, &disk(), pictures(&IN_TRIP));
-    env.settle(|env| env.is_open(1) && env.is_labeled(1));
-    assert!(!env.is_labeled(0));
-    let previewed = |env: &mut Env, name: &str| {
-        env.visual
-            .update(|_, cx| cx.new(|cx| FolderPicture::new(folder("C:\\x", name), rems(8.), cx)))
-    };
-    let (trip, notes) = (previewed(&mut env, "trip"), previewed(&mut env, "notes"));
-    let color = |env: &mut Env, of: &Entity<FolderPicture>| env.visual.update(|_, cx| of.read(cx).color(cx));
-    let ordinary = env.visual.update(|_, cx| theme::folder_tone(cx));
-    assert_eq!(color(&mut env, &trip), theme::label_tone(0x00ef_4444));
-    assert_eq!(color(&mut env, &notes), ordinary);
+    let trip = folder("C:\\x", "trip");
+    let (mut preview, _) = testing::open_window(&mut env.visual, |_, cx| {
+        cx.new(|cx| FolderPicture::new(trip, rems(8.), cx))
+    });
+    // A search found it before: its row there isn't on screen, and keeps the marks it was drawn with.
+    env.visual.update(|_, cx| {
+        let facts = row_facts::shared(cx);
+        facts.update(cx, |facts, cx| facts.ask_tags_of("find:0", ["C:\\x\\trip"], cx));
+    });
+    env.settle(|env| env.is_open(1) && has_a_red_folder(&mut env.visual) && has_a_red_folder(&mut preview));
     env.visual
         .update(|_, cx| backend.change("C:\\x\\trip", Marks::default(), cx));
-    env.settle(|env| env.is_open(1) && !env.is_labeled(1));
-    assert_eq!(color(&mut env, &trip), ordinary);
+    env.settle(|env| env.is_open(1) && !has_a_red_folder(&mut env.visual) && !has_a_red_folder(&mut preview));
+    // Another program labels it: the folder is listed again, and nothing says what changed.
+    backend.put("C:\\x\\trip", red);
+    env.explorer
+        .update(&mut env.visual, |e, cx| e.reload(None, cx))
+        .detach();
+    env.settle(|env| has_a_red_folder(&mut env.visual) && has_a_red_folder(&mut preview));
 }
 
 #[gpui_kit::test]
@@ -199,7 +203,7 @@ fn a_known_folder_keeps_its_own_picture(cx: &mut TestAppContext) {
     env.go("C:\\x");
     env.rest();
     assert_eq!(env.tile_names(), ["notes", "trip, label Red", "own.jpg"]);
-    assert!(!env.is_open(1) && !env.is_labeled(1));
+    assert!(!env.is_open(1) && !has_a_red_folder(&mut env.visual));
 }
 
 #[gpui_kit::test]

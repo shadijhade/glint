@@ -30,11 +30,18 @@ fn disk() -> FakeDisk {
     disk
 }
 
+/// An app whose marks are read without core: nothing has any.
+fn init(cx: &mut App) {
+    testing::init(cx);
+    tags_hub::init_with(cx, facts_fake::MarksBackend::with(&[]));
+    row_facts::init_with(cx, facts_fake::Media::with(vec![]));
+}
+
 /// A window holding the head of pane 0, with `C:\Work` open.
 fn open(cx: &mut TestAppContext) -> (Entity<PaneHead>, VisualTestContext) {
     let disk = disk();
     cx.update(|cx| {
-        testing::init(cx);
+        init(cx);
         explorer::init_with(cx, disk.source());
     });
     let (head, visual) = cx.add_window_view(|window, cx| PaneHead::new(0, window, cx));
@@ -96,7 +103,7 @@ fn hidden_items_the_list_leaves_out_are_not_counted(cx: &mut TestAppContext) {
         ],
     );
     cx.update(|cx| {
-        testing::init(cx);
+        init(cx);
         explorer::init_with(cx, disk.source());
     });
     let (head, visual) = cx.add_window_view(|window, cx| PaneHead::new(0, window, cx));
@@ -229,7 +236,7 @@ fn open_every_kind(cx: &mut TestAppContext) -> (Entity<PaneHead>, VisualTestCont
     disk.folder("C:\\Work", vec![file("C:\\Work", "notes.txt", 24, 0)]);
     disk.folder("C:\\Empty", Vec::new());
     cx.update(|cx| {
-        testing::init(cx);
+        init(cx);
         // The line grows to its width as a folder opens: here it has it at once.
         cx.set_reduce_motion(true);
         explorer::init_with(cx, disk.source());
@@ -499,7 +506,7 @@ fn answer(asked: &Asked) -> Probes {
 fn open_photos(cx: &mut TestAppContext) -> (Entity<PaneHead>, VisualTestContext, Asked) {
     let disk = photo_disk();
     cx.update(|cx| {
-        testing::init(cx);
+        init(cx);
         explorer::init_with(cx, disk.source());
     });
     let (head, visual) = cx.add_window_view(|window, cx| PaneHead::new(0, window, cx));
@@ -796,6 +803,7 @@ fn the_chips_are_there_on_the_first_frame_and_the_buttons_are_mirrored(cx: &mut 
     );
 }
 
+use crate::components::file_grid::labeled_in;
 use crate::components::row_facts::{self, fake as facts_fake};
 use crate::explorer::tags::{self as tags_hub, TagsChanged};
 use glint_core::marks::MarkedIn;
@@ -839,22 +847,13 @@ struct World {
     beside_asks: Arc<AtomicUsize>,
     moved: Arc<AtomicUsize>,
     changed: Arc<AtomicUsize>,
-    /// The marks every folder has itself, and the folders asked for theirs.
-    own: Arc<Mutex<Marks>>,
-    own_asks: Arc<Mutex<Vec<String>>>,
 }
 
 impl World {
     fn probes(&self) -> Probes {
         let (index, asks, silent) = (self.index.clone(), self.index_asks.clone(), self.silent.clone());
         let (beside, beside_asks, moved) = (self.beside.clone(), self.beside_asks.clone(), self.moved.clone());
-        let (own, own_asks) = (self.own.clone(), self.own_asks.clone());
         Probes {
-            own: Arc::new(move |folder| {
-                own_asks.lock().unwrap().push(folder.text().into_owned());
-                let marks = own.lock().unwrap().clone();
-                Box::pin(async move { Ok(marks) })
-            }),
             marks_in: Arc::new(move |_| {
                 asks.fetch_add(1, Ordering::SeqCst);
                 let (answer, silent) = (
@@ -882,8 +881,8 @@ impl World {
     }
 }
 
-/// `C:\Work` with `n` files named f0000.txt.., the marks backend knowing `marks`, and a head on the fake index. There are
-/// two empty folders to go to, one of them on another computer.
+/// `C:\Work` with `n` files named f0000.txt.., the marks backend knowing `marks`, and a head on the fake index. There is
+/// an empty folder on another computer to go to.
 fn open_marks(
     cx: &mut TestAppContext,
     n: usize,
@@ -897,7 +896,6 @@ fn open_marks(
             .map(|i| file("C:\\Work", &format!("f{i:04}.txt"), 10, 0))
             .collect(),
     );
-    disk.folder("C:\\Other", Vec::new());
     disk.folder("\\\\nas\\media", Vec::new());
     let backend = facts_fake::MarksBackend::with(marks);
     cx.executor().allow_parking();
@@ -937,6 +935,12 @@ fn set_labels(visual: &mut VisualTestContext, labels: Vec<Label>) {
     visual.update(|_, cx| state::update(cx, |s| s.labels = labels));
 }
 
+/// How many marks were read from files in `C:\Work`, without those of the folder itself.
+fn rows_read(backend: &facts_fake::MarksBackend) -> usize {
+    let read = backend.calls().concat();
+    read.iter().filter(|path| path.starts_with("C:\\Work\\")).count()
+}
+
 fn quiet_for(visual: &mut VisualTestContext) {
     visual.run_until_parked();
     std::thread::sleep(Duration::from_millis(30));
@@ -971,7 +975,7 @@ fn the_index_s_answer_gives_a_chip_a_label_in_the_settings_order_after_the_kinds
     });
     assert_eq!(said.as_deref(), Some("Label Pending: 2"));
     assert!(label0.center().x > kind0.center().x, "labels come after the kinds");
-    assert_eq!(backend.paths_read(), 0, "ask_all is never asked");
+    assert_eq!(rows_read(&backend), 0, "ask_all is never asked");
 }
 
 #[gpui_kit::test]
@@ -990,12 +994,12 @@ fn without_the_index_a_small_folder_is_counted_from_its_rows_and_a_big_one_is_no
         &world,
     );
     wait_for_chips(&head, &mut visual, &[("Red", 2), ("Blue", 1)]);
-    assert!(backend.paths_read() >= 100);
+    assert!(rows_read(&backend) >= 100);
     // Over 5,000 items: nothing is asked and nothing is drawn.
     let world = World::default();
     let (head, mut visual, backend) = open_marks(cx, 5_001, &[("C:\\Work\\f0001.txt", red)], &world);
     quiet_for(&mut visual);
-    assert_eq!(backend.paths_read(), 0);
+    assert_eq!(rows_read(&backend), 0);
     assert_eq!(chips_of(&head, &mut visual), Vec::<(String, usize)>::new());
     assert!(!visual.update(|window, cx| {
         window.render_frame(cx);
@@ -1016,7 +1020,7 @@ fn until_an_answer_is_in_no_label_chip_is_drawn(cx: &mut TestAppContext) {
         window.render_frame(cx);
         window.try_find(("pane-head-label", 0usize)).is_some()
     }));
-    assert_eq!(backend.paths_read(), 0, "the rows wait for the index's answer");
+    assert_eq!(rows_read(&backend), 0, "the rows wait for the index's answer");
 }
 
 #[test]
@@ -1106,75 +1110,21 @@ fn marks_changed_in_the_folder_ask_again_and_the_count_changes(cx: &mut TestAppC
     assert_eq!(world.index_asks.load(Ordering::SeqCst), before + 1);
 }
 
-/// The color the folder in the head is drawn in, which is the one at `path`.
-fn folder_color(head: &Entity<PaneHead>, path: &str, visual: &mut VisualTestContext) -> Hsla {
-    visual.update(|window, cx| {
-        window.render_frame(cx);
-        let head = head.read(cx);
-        let at = &head.head.as_ref().expect("a folder is open").location;
-        assert_eq!(at.text(), path);
-        head.folder_color(at, cx)
-    })
-}
-
 #[gpui_kit::test]
 fn the_folder_in_the_head_is_in_the_color_of_its_label_and_follows_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let world = World::default();
-    *world.own.lock().unwrap() = marked(Some("Red"), &[]);
-    let (head, mut visual, _) = open_marks(cx, 3, &[], &world);
-    let red = theme::label_tone(0x00ef_4444);
-    testing::settle(&mut visual, "a red folder", |visual| {
-        folder_color(&head, "C:\\Work", visual) == red
-    });
-    let hub = visual.update(|_, cx| tags_hub::hub(cx));
-    let changed = |visual: &mut VisualTestContext, path: &str| {
-        let paths = vec![path.to_string()];
-        hub.update(visual, |_, cx| cx.emit(TagsChanged { paths }));
-    };
-    *world.own.lock().unwrap() = Marks::default();
-    changed(&mut visual, "C:\\Work\\f0001.txt");
-    quiet_for(&mut visual);
-    assert_eq!(
-        folder_color(&head, "C:\\Work", &mut visual),
-        red,
-        "that was a file in it"
-    );
-    changed(&mut visual, "c:\\work");
-    let ordinary = visual.update(|_, cx| theme::folder_tone(cx));
-    testing::settle(&mut visual, "an ordinary folder", |visual| {
-        folder_color(&head, "C:\\Work", visual) == ordinary
-    });
-    assert_eq!(*world.own_asks.lock().unwrap(), ["C:\\Work"; 2]);
+    let red = marked(Some("Red"), &[]);
+    let marks = [("C:\\Work", red.clone()), ("\\\\nas\\media", red)];
+    let (_, mut visual, backend) = open_marks(cx, 3, &marks, &World::default());
+    let is_red = |visual: &mut VisualTestContext| testing::has_id(visual, labeled_in(theme::label_tone(0x00ef_4444)));
+    testing::settle(&mut visual, "a red folder", is_red);
+    visual.update(|_, cx| backend.change("c:\\work", Marks::default(), cx));
+    testing::settle(&mut visual, "an ordinary folder", |visual| !is_red(visual));
+    let calls = backend.calls();
     go(&mut visual, "\\\\nas\\media");
     quiet_for(&mut visual);
-    assert_eq!(folder_color(&head, "\\\\nas\\media", &mut visual), ordinary);
-    assert_eq!(
-        world.own_asks.lock().unwrap().len(),
-        2,
-        "nothing is asked over the network"
-    );
-}
-
-#[gpui_kit::test]
-fn until_its_marks_are_read_the_folder_in_the_head_has_the_color_its_row_had(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let red = marked(Some("Red"), &[]);
-    let (head, mut visual, _) = open_marks(cx, 3, &[("C:\\Other", red)], &World::default());
-    let facts = visual.update(|_, cx| row_facts::shared(cx));
-    facts.update(&mut visual, |facts, cx| {
-        facts.ask_tags_of("dir:c:\\", ["C:\\Other"], cx);
-    });
-    quiet_for(&mut visual);
-    let slow = |head: &mut PaneHead, _: &mut Context<PaneHead>| {
-        head.probes.own = Arc::new(|_| Box::pin(std::future::pending()));
-    };
-    head.update(&mut visual, slow);
-    let ordinary = visual.update(|_, cx| theme::folder_tone(cx));
-    assert_eq!(folder_color(&head, "C:\\Work", &mut visual), ordinary);
-    go(&mut visual, "C:\\Other");
-    let red = theme::label_tone(0x00ef_4444);
-    assert_eq!(folder_color(&head, "C:\\Other", &mut visual), red);
+    assert!(!is_red(&mut visual));
+    assert_eq!(backend.calls(), calls, "nothing is asked over the network");
 }
 
 #[test]

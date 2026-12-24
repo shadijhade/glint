@@ -35,6 +35,8 @@ const KEEP_FOLDERS: usize = 8;
 pub const MOST_PER_FOLDER: usize = 20_000;
 /// How many times a read that failed is asked again before the folder is listed again.
 const READ_RETRIES: u8 = 2;
+/// The folders drawn by themselves are kept as those of a folder of this name, which no view has.
+const BY_THEMSELVES: &str = "by themselves";
 
 /// Which files to read what they say about themselves for.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -384,6 +386,7 @@ impl RowFacts {
                     if let Some(key) = key {
                         this.listed_again(&key, cx);
                     }
+                    this.listed_again(BY_THEMSELVES, cx);
                 }
             }));
         }
@@ -445,6 +448,14 @@ impl RowFacts {
             ask_tags(store, folder, path, ticket, &mut tags);
         }
         self.queue(tags, Vec::new(), Vec::new(), cx);
+    }
+
+    /// [`RowFacts::ask_tags_of`] for a folder that a view draws by itself (at the head of its pane, in its preview): the
+    /// rows on screen needn't have it. Not over the network, where the rows' aren't read either.
+    pub(crate) fn ask_by_itself(&mut self, folder: &str, cx: &mut Context<Self>) {
+        if !on_network(folder) {
+            self.ask_tags_of(BY_THEMSELVES, [folder], cx);
+        }
     }
 
     /// The folder's store, made if it is new, and now the most recently used; the oldest beyond [`KEEP_FOLDERS`]
@@ -601,7 +612,9 @@ impl RowFacts {
             store.tags_failed.remove(&ask.path);
             store.trim();
             let shown = store.tags.get(&ask.path).map(|read| &read.marks);
-            changed |= shown.map_or_else(|| marks != Marks::default(), |shown| *shown != marks);
+            // (Until its own were read, a folder drawn by itself was drawn with those another store has.)
+            changed |=
+                ask.folder == BY_THEMSELVES || shown.map_or_else(|| marks != Marks::default(), |shown| *shown != marks);
             let epoch = store.epoch;
             store.keep_read(&ask.path, TagsRead { marks, epoch });
         }
@@ -873,18 +886,24 @@ impl RowFacts {
             .collect()
     }
 
-    /// The marks read for `path` in any folder, or None while they are unread.
+    /// The marks read for `path` in any folder, or None while they are unread. Several folders can have it, such as a
+    /// search it was found by, and one that isn't on screen isn't read again after a change: those read since count, of
+    /// them the ones of the folder asked about last.
     #[must_use]
     pub fn marks_anywhere(&self, path: &str) -> Option<&Marks> {
-        // In any case: the store keeps the spelling the listing gave.
-        let read = self.stores.values().find_map(|store| {
-            store
-                .spellings
-                .of(path)
-                .iter()
-                .find_map(|spelling| store.tags.get(spelling))
-        });
-        read.map(|read| &read.marks)
+        let mut old = None;
+        for store in self.order.iter().rev().filter_map(|folder| self.stores.get(folder)) {
+            // In any case: the store keeps the spelling the listing gave.
+            let mut spellings = store.spellings.of(path).iter();
+            let Some(read) = spellings.find_map(|spelling| store.tags.get(spelling)) else {
+                continue;
+            };
+            if read.epoch == store.epoch {
+                return Some(&read.marks);
+            }
+            old = old.or(Some(&read.marks));
+        }
+        old
     }
 
     /// The marks read for these paths in any folder, by path in lower case. Paths not read are left out.

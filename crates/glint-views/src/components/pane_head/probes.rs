@@ -3,7 +3,6 @@
 use crate::kit::prelude::*;
 use glint_core::marks::MarkedIn;
 use glint_model::location::Location;
-use glint_model::marks::Marks;
 
 use std::future::Future;
 use std::pin::Pin;
@@ -42,8 +41,6 @@ pub(super) type Call<T> =
 pub struct Probes {
     /// The marked items right inside a folder, from the index's memory; None where the index doesn't know it.
     pub marks_in: Call<Option<Vec<MarkedIn>>>,
-    /// The marks of a folder itself.
-    pub own: Call<Marks>,
     /// How many items of a folder have their marks beside them.
     pub beside: Call<u64>,
     /// Moves the marks beside the files of a folder into the files; how many moved.
@@ -59,24 +56,17 @@ impl Probes {
         use glint_core::marks;
         Probes {
             marks_in: Arc::new(|folder| Box::pin(through_core(marks::marks_in(folder.text().into_owned())))),
-            own: Arc::new(|folder| {
-                let read = marks::marks_read(vec![folder.text().into_owned()]);
-                Box::pin(through_core(async {
-                    read.await.map(|mut read| read.pop().unwrap_or_default())
-                }))
-            }),
             beside: Arc::new(|folder| Box::pin(through_core(marks::marks_beside(folder.text().into_owned())))),
             move_in: Arc::new(|folder| Box::pin(through_core(marks::marks_move_in(folder.text().into_owned())))),
             history: Arc::new(|folder| glint_core::lens::has_history(&folder.text())),
         }
     }
 
-    /// Answers that need no core: the index knows the folder, nothing in it is marked nor is it, nothing is beside.
+    /// Answers that need no core: the index knows the folder and nothing in it is marked, nothing is beside.
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn quiet() -> Self {
         Probes {
             marks_in: Arc::new(|_| Box::pin(async { Ok(Some(Vec::new())) })),
-            own: Arc::new(|_| Box::pin(async { Ok(Marks::default()) })),
             beside: Arc::new(|_| Box::pin(async { Ok(0) })),
             move_in: Arc::new(|_| Box::pin(async { Ok(0) })),
             history: Arc::new(|_| false),

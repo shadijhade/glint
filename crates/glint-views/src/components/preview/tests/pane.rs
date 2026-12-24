@@ -1,9 +1,12 @@
 //! The pane: what it shows for nothing, one item and several, how long the old preview stays, and its width.
 
 use super::*;
+use crate::components::file_grid::labeled_in;
 use crate::components::preview::{pane_width, quick_look, should_show, toggle_pane};
-use crate::explorer::FileOp;
-use crate::t;
+use crate::components::row_facts::fake;
+use crate::explorer::{FileOp, tags};
+use crate::{t, theme};
+use glint_model::marks::Marks;
 use gpui_kit::{ScrollDelta, size};
 
 #[gpui_kit::test]
@@ -16,6 +19,26 @@ fn nothing_selected_shows_the_folders_card(cx: &mut TestAppContext) {
     assert!(env.entry_view().is_none());
     // The pane is a named region.
     assert!(env.has("Preview pane"));
+}
+
+#[gpui_kit::test]
+fn the_folder_on_the_card_is_in_the_color_of_its_label_and_follows_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let backend = fake::MarksBackend::with(&[]);
+    let hub: Arc<dyn tags::Backend> = backend.clone();
+    cx.update(|cx| {
+        tags::init_with(cx, hub);
+        row_facts::init_with(cx, fake::Media::with(vec![]));
+    });
+    let mut env = setup(cx);
+    let is_red = |env: &mut Env| testing::has_id(&mut env.visual, labeled_in(theme::label_tone(0x00ef_4444)));
+    assert!(!is_red(&mut env));
+    let red = testing::marks(Some("Red"), &[], None);
+    let folder = env.folder.clone();
+    env.visual.update(|_, cx| backend.change(&folder, red, cx));
+    env.until("a red folder", is_red);
+    env.visual.update(|_, cx| backend.change(&folder, Marks::default(), cx));
+    env.until("an ordinary folder", |env| !is_red(env));
 }
 
 /// The card counts the items of a folder that has been read. Of one whose first listing is on its way it says the

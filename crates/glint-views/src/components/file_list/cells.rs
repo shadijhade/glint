@@ -4,6 +4,7 @@
 use super::layout::Dates;
 use super::name_line::name_line;
 use super::{Added, FileList, Frame, InsideInfo, NameClick, Track};
+use crate::components::file_grid::labeled_folder;
 use crate::components::file_grid::thumbnail::thumbnail_square;
 use crate::components::menus::{on_disk, tooltip_under};
 use crate::components::row_facts::{Media, MediaCells, media_cells};
@@ -591,17 +592,17 @@ impl FileList {
             .dir
             .then(|| self.explorer.read(cx).known_id_of(&entry.path))
             .flatten();
-        let label = read.marked.as_ref().and_then(|marked| marked.label.as_ref());
-        let mark = match (self.look_of(frame, entry, cx), known, label) {
-            (Some(look), ..) => thumbnail_square(&look, kind, frame.box_px, frame.box_px, false, cx).into_any_element(),
-            (None, Some(known), _) => crate::art::known_folder(known, px(frame.box_px), cx).into_any_element(),
+        let mark = match (self.look_of(frame, entry, cx), known) {
+            (Some(look), _) => thumbnail_square(&look, kind, frame.box_px, frame.box_px, false, cx),
+            (None, Some(known)) => crate::art::known_folder(known, px(frame.box_px), cx),
             // A folder is in the color of its label.
-            (None, None, Some(label)) if entry.dir => crate::art::folder(px(frame.box_px), label.tone, None, cx)
-                .id(("file-list-labeled", i))
-                .test_support()
-                .into_any_element(),
-            (None, None, _) => crate::art::kind(kind, px(frame.box_px), cx).into_any_element(),
-        };
+            (None, None) if entry.dir => {
+                let label = read.marked.as_ref().and_then(|marked| marked.label.as_ref());
+                labeled_folder(label.map(|label| label.tone), &[], px(frame.box_px), cx)
+            }
+            (None, None) => crate::art::kind(kind, px(frame.box_px), cx),
+        }
+        .into_any_element();
         // The grid has just given way to the list: the picture is on its way from its tile.
         let flying = frame
             .morph

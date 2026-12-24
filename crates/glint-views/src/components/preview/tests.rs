@@ -29,6 +29,7 @@ use super::sources::{
     ThumbnailError, UnblockFn, Unread,
 };
 use crate::components::file_grid::thumbnail::{self, NoThumbs};
+use crate::components::row_facts;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, CompressFormat, Explorer, Measured, NavOptions};
 use crate::kit::prelude::*;
@@ -427,12 +428,14 @@ impl Env {
 
     /// Lets the pane settle, and Quick Look when it is open: the clock moves on (the selection rests, the old preview
     /// holds for the next) until the preview shown is all there, its picture decoded or its text read on core's
-    /// threads.
+    /// threads, as are the marks of a folder.
     pub(super) fn settle(&mut self) {
         self.until("the preview is all there", |env| {
             let pane = env.pane.clone();
             env.visual.update(|_, cx| {
-                pane.read(cx).at_rest(cx) && open_quick_look(cx).is_none_or(|look| look.read(cx).at_rest(cx))
+                pane.read(cx).at_rest(cx)
+                    && open_quick_look(cx).is_none_or(|look| look.read(cx).at_rest(cx))
+                    && !row_facts::shared(cx).read(cx).reading()
             })
         });
     }

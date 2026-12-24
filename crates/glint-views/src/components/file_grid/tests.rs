@@ -2352,15 +2352,15 @@ mod marked_tiles {
         read_from(cx, &backend);
         let disk = disk(0);
         let mut env = env(cx, &disk, plain());
-        let is_red = |env: &mut Env, tile: usize| testing::has_id(&mut env.visual, ("file-grid-labeled", tile));
+        let is_red = |env: &mut Env| testing::has_id(&mut env.visual, labeled_in(theme::label_tone(0x00ef_4444)));
         env.settle(|env| pill_of(env, 1).is_some());
-        assert!(!is_red(&mut env, 0) && !is_red(&mut env, 1), "no folder has a label");
+        assert!(!is_red(&mut env), "no folder has a label");
         let listed = disk.listed();
         env.visual.update(|_, cx| backend.change("C:\\x\\docs", red, cx));
-        env.settle(|env| is_red(env, 0) && pill_of(env, 0).is_some());
+        env.settle(|env| is_red(env) && pill_of(env, 0).is_some());
         env.visual
             .update(|_, cx| backend.change("C:\\x\\docs", Marks::default(), cx));
-        env.settle(|env| !is_red(env, 0) && pill_of(env, 0).is_none());
+        env.settle(|env| !is_red(env) && pill_of(env, 0).is_none());
         assert_eq!(disk.listed(), listed, "nothing was listed again for it");
     }
 

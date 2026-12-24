@@ -27,6 +27,9 @@ mod tile;
 pub mod thumbnail;
 
 pub use folder_picture::FolderPicture;
+#[cfg(test)]
+pub(crate) use folder_picture::labeled_in;
+pub(crate) use folder_picture::{labeled_folder, open_folder};
 
 #[cfg(test)]
 mod tests;

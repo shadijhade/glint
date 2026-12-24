@@ -2,6 +2,7 @@
 
 use super::super::cells::{chips_fit, describe_marked, first_line, row_marks};
 use super::*;
+use crate::components::file_grid::labeled_in;
 use crate::components::row_facts::{self, MediaCells, fake};
 use crate::explorer::tags;
 use crate::testing::marks;
@@ -85,6 +86,11 @@ fn has(ui: &mut Ui, id: (&'static str, usize)) -> bool {
     })
 }
 
+/// Whether the list draws a folder in the color of the label Red.
+fn has_a_red_folder(ui: &mut Ui) -> bool {
+    testing::has_id(&mut ui.visual, labeled_in(theme::label_tone(0x00ef_4444)))
+}
+
 /// Row 1 of [`small_disk`] is alpha.txt, 2 is berry.png, 3 is beta.md (by name); row 0 is the folder.
 const DOCS: &str = "C:\\x\\docs";
 const ALPHA: &str = "C:\\x\\alpha.txt";
@@ -125,17 +131,12 @@ fn a_labeled_folder_is_in_its_labels_color_until_the_label_is_taken_off(cx: &mut
     let disk = small_disk();
     let mut ui = open(cx, &disk, "C:\\x");
     until(&mut ui, "the marks", |ui| has(ui, ("file-row-wash", 1usize)));
-    assert!(
-        (0..4).all(|i| !has(&mut ui, ("file-list-labeled", i))),
-        "a file keeps its kind's color"
-    );
+    assert!(!has_a_red_folder(&mut ui), "a file keeps its kind's color");
     let listed = disk.listed();
     ui.visual.update(|_, cx| backend.change(DOCS, red, cx));
-    until(&mut ui, "a red folder", |ui| has(ui, ("file-list-labeled", 0usize)));
+    until(&mut ui, "a red folder", has_a_red_folder);
     ui.visual.update(|_, cx| backend.change(DOCS, Marks::default(), cx));
-    until(&mut ui, "an ordinary folder", |ui| {
-        !has(ui, ("file-list-labeled", 0usize))
-    });
+    until(&mut ui, "an ordinary folder", |ui| !has_a_red_folder(ui));
     assert_eq!(disk.listed(), listed, "nothing was listed again for it");
 }
 
@@ -161,7 +162,7 @@ fn a_known_folder_keeps_its_own_picture_with_a_label(cx: &mut TestAppContext) {
     });
     gate.open();
     until(&mut ui, "its wash", |ui| has(ui, ("file-row-wash", 0usize)));
-    assert!(!has(&mut ui, ("file-list-labeled", 0usize)));
+    assert!(!has_a_red_folder(&mut ui));
 }
 
 /// Yellow on its own light wash is the weakest. The folder without a label is at 2.1 on the light sheet.

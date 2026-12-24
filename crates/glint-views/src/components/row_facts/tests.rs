@@ -674,6 +674,62 @@ fn marks_among_gives_the_marks_read_by_path_in_lower_case_and_leaves_out_the_unr
     assert_eq!(got.get("c:\\x\\f0001.jpg"), Some(&red));
 }
 
+/// Whether the marks read for `path` in any folder are `wanted`.
+fn marks_anywhere_are(facts: &Entity<RowFacts>, cx: &mut TestAppContext, path: &str, wanted: &Marks) -> bool {
+    facts.read_with(cx, |f, _| f.marks_anywhere(path) == Some(wanted))
+}
+
+#[gpui_kit::test]
+fn of_what_several_folders_have_of_an_item_what_was_read_since_it_changed_counts(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (red, blue) = (marked(Some("Red"), &[], None), marked(Some("Blue"), &[], None));
+    let trip = "C:\\x\\trip";
+    let backend = fake::MarksBackend::with(&[(trip, red.clone())]);
+    let facts = marks_app(cx, &backend);
+    // Six searches found it.
+    let searches: Vec<String> = (0..6).map(|i| format!("find:{i}")).collect();
+    for search in &searches {
+        facts.update(cx, |f, cx| f.ask_tags_of(search, [trip], cx));
+    }
+    fake::settle(cx, |cx| {
+        facts.read_with(cx, |f, _| {
+            searches.iter().all(|search| f.marks_of(search, trip) == Some(&red))
+        })
+    });
+    backend.put(trip, blue.clone());
+    changed(cx, &["c:\\X\\Trip"]);
+    assert!(marks_anywhere_are(&facts, cx, trip, &red), "no blink");
+    // One of them is on screen, and then another that has no row of it there.
+    facts.update(cx, |f, cx| f.ask_tags_of("find:2", [trip], cx));
+    fake::settle(cx, |cx| marks_anywhere_are(&facts, cx, trip, &blue));
+    facts.update(cx, |f, cx| f.ask_tags_of("find:4", ["C:\\x\\notes"], cx));
+    fake::settle(cx, |cx| !facts.read_with(cx, |f, _| f.reading()));
+    assert!(marks_anywhere_are(&facts, cx, trip, &blue));
+}
+
+#[gpui_kit::test]
+fn a_folder_drawn_by_itself_has_the_marks_of_its_row_until_its_own_are_read(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (red, blue) = (marked(Some("Red"), &[], None), marked(Some("Blue"), &[], None));
+    let trip = "C:\\x\\trip";
+    let backend = fake::MarksBackend::with(&[(trip, red.clone())]);
+    let facts = marks_app(cx, &backend);
+    facts.update(cx, |f, cx| f.ask_tags_of(DIR, [trip], cx));
+    fake::settle(cx, |cx| marks_anywhere_are(&facts, cx, trip, &red));
+    // Another program changed them, and the folder it is in wasn't listed again.
+    backend.put(trip, blue.clone());
+    facts.update(cx, |f, cx| f.ask_by_itself(trip, cx));
+    assert!(marks_anywhere_are(&facts, cx, trip, &red));
+    fake::settle(cx, |cx| marks_anywhere_are(&facts, cx, trip, &blue));
+    let asked = backend.paths_read();
+    facts.update(cx, |f, cx| {
+        f.ask_by_itself(trip, cx);
+        f.ask_by_itself("\\\\nas\\media", cx);
+        assert!(!f.reading(), "read once, and never over the network");
+    });
+    assert_eq!(backend.paths_read(), asked);
+}
+
 /// `count` photos of a folder, and what has no details or is not read where it is listed: a text file, a folder named
 /// like a photo, a photo inside an archive and one in the Recycle Bin.
 fn photos_and_others(count: usize) -> Vec<FileEntry> {

@@ -4,6 +4,7 @@ use super::band::{Pointed, tone};
 use super::head::{Head, LabelChip, label_query};
 use super::lenses::Lens;
 use super::{CHIPS, PaneHead, cover};
+use crate::components::file_grid::open_folder;
 use crate::components::menus::{MenuViewEvent, Opens};
 use crate::components::places;
 use crate::components::status_bar::summary::{Category, chip_active, chip_title};
@@ -412,7 +413,10 @@ impl PaneHead {
                 row_start()
                     .items_center()
                     .gap(space(0.5))
-                    .child(self.picture(head, across, cx))
+                    .child(match head.glyph {
+                        Glyph::Folder => open_folder(&head.location, across, cx),
+                        glyph => glyph.picture(across, true, cx),
+                    })
                     .child(
                         icon(IconName::ChevronDown)
                             .size_3()
@@ -427,14 +431,6 @@ impl PaneHead {
             place.ml(-px(2.))
         };
         place.child(button).child(self.places.place())
-    }
-
-    /// The picture of the place. A folder is in the color of its label.
-    fn picture(&self, head: &Head, across: Pixels, cx: &App) -> Div {
-        match head.glyph {
-            Glyph::Folder => crate::art::folder(across, self.folder_color(&head.location, cx), None, cx),
-            glyph => glyph.picture(across, true, cx),
-        }
     }
 
     fn open_places(&mut self, window: &mut Window, cx: &mut Context<Self>) {

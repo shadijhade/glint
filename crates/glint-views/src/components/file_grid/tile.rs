@@ -2,6 +2,7 @@
 //! gathered once in a [`Frame`] when the grid renders, so the list callback that draws the visible rows only reads it.
 
 use super::covers::{FolderCovers, PrintSize};
+use super::labeled_folder;
 use super::thumbnail::{Corners, Look, Thumbnails, Want, corners, icon_across, lowered, thumbnail_square};
 use crate::art::Print;
 use crate::components::file_list::diff;
@@ -632,7 +633,6 @@ fn picture_square(
         .marks_of(&frame.facts_key, &entry.path)
         .filter(|_| entry.dir && known.is_none())
         .and_then(|marks| label_color(&crate::state::settings(cx).labels, marks));
-    let color = label.unwrap_or_else(|| theme::kind_tone(kind, cx).color);
     let framed = |picture: Div| {
         div()
             .relative()
@@ -647,18 +647,15 @@ fn picture_square(
         // Documents, Pictures…: the folder in the place's own color, its sign on it.
         (Some(known), _) => framed(crate::art::known_folder(known, px(icon_px), cx)),
         // A folder with pictures in it: the first of them stand in its pocket.
-        (None, [front, behind @ ..]) => {
-            let open = crate::art::folder_holding(px(icon_px), color, front, behind.first(), cx);
+        (None, prints @ [_, ..]) => {
+            let open = labeled_folder(label, prints, px(icon_px), cx);
             framed(open).child(div().id(("file-grid-prints", i)).test_support().absolute().inset_0())
         }
-        (None, []) if entry.dir => framed(crate::art::folder(px(icon_px), color, None, cx)),
+        (None, []) if entry.dir => framed(labeled_folder(label, &[], px(icon_px), cx)),
         // A frame of the video stands in the picture's place while the pointer is on it: one of the two, never both.
         (None, []) if frame.scrubs(entry, cx) => framed(div()),
         (None, []) => thumbnail_square(&look, kind, thumb, icon_px, true, cx),
     };
-    if label.is_some() {
-        square = square.child(div().id(("file-grid-labeled", i)).test_support().absolute());
-    }
     // How it differs from the other pane, over the thumbnail.
     let status = frame.diffs.as_ref().and_then(|diffs| diffs.status(entry));
     let badge = status

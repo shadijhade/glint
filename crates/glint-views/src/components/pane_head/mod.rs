@@ -11,9 +11,8 @@
 
 use crate::components::menus::Dropdown;
 use crate::components::places::KnownPlace;
-use crate::components::row_facts::{self, RowFacts, on_network};
+use crate::components::row_facts::{self, RowFacts};
 use crate::components::shown::{Shown, shown_in};
-use crate::dialogs::tags::label_color;
 use crate::explorer::tags::{self, TagsChanged};
 use crate::explorer::{self, Explorer, Tab, TabId};
 use crate::kit::prelude::*;
@@ -124,8 +123,6 @@ pub struct PaneHead {
     asked: Option<(TabId, Location)>,
     /// What the index said of the head's folder: Some(None) is "it doesn't know", no answer is None.
     index: Option<(Location, Option<Vec<MarkedIn>>)>,
-    /// The marks of the head's folder itself, once they are read.
-    own: Option<Marks>,
     /// How many marks are beside the files, by folder.
     beside: HashMap<Location, u64>,
     /// "Move them into the files" is running.
@@ -154,13 +151,14 @@ impl PaneHead {
                 this.ask(cx);
                 cx.notify();
             }),
-            // Marks read for the rows (the list asks too) change the counts, when they are what the chips count.
+            // Marks read for the rows (the list asks too) change the counts, when they are what the chips count. The
+            // folder's own give its picture its color.
             cx.observe(&facts, |this: &mut Self, _, cx| {
                 if matches!(this.index, Some((_, None))) {
                     this.stale.labels = true;
                     this.ask_rows(cx);
-                    cx.notify();
                 }
+                cx.notify();
             }),
             cx.observe(&marks, |this: &mut Self, _, cx| {
                 this.stale.head = true;
@@ -177,7 +175,6 @@ impl PaneHead {
             let quiet = Probes::quiet();
             Probes {
                 marks_in: quiet.marks_in,
-                own: quiet.own,
                 beside: quiet.beside,
                 move_in: quiet.move_in,
                 ..probes
@@ -205,7 +202,6 @@ impl PaneHead {
             marks,
             asked: None,
             index: None,
-            own: None,
             beside: HashMap::new(),
             moving: false,
             labels_seen: Vec::new(),
@@ -248,7 +244,6 @@ impl PaneHead {
                     if self.last_place.as_ref().is_none_or(|(_, folder)| *folder != place.1) {
                         self.arrivals += 1;
                         self.index = None;
-                        self.own = None;
                     }
                     self.fresh.clear();
                     // What the pointer was on, and the menu, were the last place's.
@@ -378,36 +373,6 @@ impl PaneHead {
         .detach();
     }
 
-    /// Reads the marks of `folder` itself. Not over the network, where the rows' aren't read either.
-    fn ask_own(&mut self, folder: Location, cx: &mut Context<Self>) {
-        if on_network(&folder.text()) {
-            return;
-        }
-        let probe = self.probes.own.clone();
-        cx.spawn(async move |this, cx| {
-            let Ok(marks) = probe(folder.clone()).await else {
-                return;
-            };
-            this.update(cx, |this, cx| {
-                if this.head.as_ref().is_some_and(|head| head.location == folder) {
-                    this.own = Some(marks);
-                    cx.notify();
-                }
-            })
-            .ok();
-        })
-        .detach();
-    }
-
-    /// The color of the folder itself: its label's. The row it was opened from knows it before it is read here.
-    fn folder_color(&self, folder: &Location, cx: &App) -> Hsla {
-        let of_its_row = || self.facts.read(cx).marks_anywhere(&folder.text());
-        let marks = self.own.as_ref().or_else(of_its_row);
-        marks
-            .and_then(|marks| label_color(&self.labels_seen, marks))
-            .unwrap_or_else(|| theme::folder_tone(cx))
-    }
-
     /// Asks how many marks of `folder` are beside the files.
     fn ask_beside(&mut self, folder: Location, cx: &mut Context<Self>) {
         let probe = self.probes.beside.clone();
@@ -422,8 +387,7 @@ impl PaneHead {
         .detach();
     }
 
-    /// Marks changed on some items: when they are in the head's folder, its counts are asked again, and its own marks
-    /// when it is one of them.
+    /// Marks changed on some items: when they are in the head's folder, its counts are asked again.
     fn tags_changed(&mut self, paths: &[String], cx: &mut Context<Self>) {
         let Some(head) = self.head.as_ref().filter(|head| head.real) else {
             return;
@@ -431,11 +395,8 @@ impl PaneHead {
         // Marks name their items by text.
         let key = path_key(&head.location.text());
         let inside = paths.iter().any(|path| path_key(&parent_path(path)) == key);
-        let folder = head.location.clone();
-        if paths.iter().any(|path| path_key(path) == key) {
-            self.ask_own(folder.clone(), cx);
-        }
         if inside {
+            let folder = head.location.clone();
             self.ask_marks(folder.clone(), cx);
             self.ask_beside(folder, cx);
         }
@@ -497,7 +458,6 @@ impl PaneHead {
         if head.real && self.asked.as_ref() != Some(&(head.tab, head.location.clone())) {
             self.asked = Some((head.tab, head.location.clone()));
             let folder = head.location.clone();
-            self.ask_own(folder.clone(), cx);
             self.ask_marks(folder.clone(), cx);
             self.ask_beside(folder, cx);
         }
