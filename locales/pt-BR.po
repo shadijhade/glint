@@ -6992,6 +6992,20 @@ msgid "{n} checked"
 msgstr "verificados: {n}"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/disk_usage/words.rs
+#: crates/glint-views/src/components/preview/player/draw.rs
+#: crates/glint-views/src/components/preview/toolbar.rs
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/level.rs
+#: crates/glint-views/src/components/this_pc/mod.rs
+#: crates/glint-views/src/components/this_pc/tiles.rs
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
+#: crates/glint-views/src/plugins/page/compare.rs
+#: crates/glint-views/src/plugins/page/form.rs
+msgid "{n}%"
+msgstr "{n}%"
+
+#: crates/glint-views/src/components/copy_queue/job.rs
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "{done} of {total}"
 msgstr "{done} de {total}"
@@ -7449,19 +7463,6 @@ msgstr ""
 #: crates/glint-views/src/components/disk_usage/words.rs
 msgid "0%"
 msgstr "0%"
-
-#: crates/glint-views/src/components/disk_usage/words.rs
-#: crates/glint-views/src/components/preview/player/draw.rs
-#: crates/glint-views/src/components/preview/toolbar.rs
-#: crates/glint-views/src/components/settings/appearance.rs
-#: crates/glint-views/src/components/settings/level.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-#: crates/glint-views/src/components/this_pc/tiles.rs
-#: crates/glint-views/src/dialogs/compare_files/pictures.rs
-#: crates/glint-views/src/plugins/page/compare.rs
-#: crates/glint-views/src/plugins/page/form.rs
-msgid "{n}%"
-msgstr "{n}%"
 
 #: crates/glint-views/src/components/disk_usage/words.rs
 msgid "<{n}%"

@@ -1,7 +1,7 @@
 //! One file copied with Windows' `CopyFileEx`, without progress for a small file and with it for a big one, and the
 //! folder a copy goes into.
 
-use super::{FileError, Job, JobState};
+use super::{FileError, Job};
 use glint_model::entries::attr::{HIDDEN, READONLY, SYSTEM};
 use glint_win::files;
 use std::io;
@@ -79,19 +79,15 @@ pub(super) fn copy_plain(from: &Path, to: &Path) -> io::Result<()> {
 /// [`FileError::Cancelled`] when the job was stopped; [`FileError::Copy`] when Windows can't copy the file.
 pub(super) fn copy_file(from: &Path, to: &Path, job: &Job, done: &AtomicU64, base: u64) -> Result<(), FileError> {
     let progress = |transferred: u64| {
-        done.store(base + transferred, Ordering::Relaxed);
-        job.set(|v| v.bytes_done = done.load(Ordering::Relaxed));
+        let now = base + transferred;
+        done.store(now, Ordering::Relaxed);
+        job.set(|v| v.bytes_done = now);
+        job.keep_pace(now);
         // Paused: the copy waits here, its files open, until it's resumed.
-        if job.paused() {
-            job.set(|v| v.state = JobState::Paused);
-            if job.hold() {
-                job.set(|v| v.state = JobState::Copying);
-            }
-        }
-        if job.stop() {
-            ControlFlow::Break(())
-        } else {
+        if job.hold() {
             ControlFlow::Continue(())
+        } else {
+            ControlFlow::Break(())
         }
     };
     let mut result = files::copy_reporting(from, to, &progress);

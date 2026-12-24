@@ -63,6 +63,79 @@ fn a_resume_or_a_cancel_reaches_a_held_job_at_once() {
     assert_eq!(held.recv_timeout(AT_ONCE), Ok(false));
 }
 
+/// Bug: a pause during the counting or a check changed nothing on screen, and then left a job that said "Copying" and stood
+/// still. The time it waited is no slow copying either.
+#[test]
+fn a_paused_job_says_so_whatever_it_was_at_and_goes_on_with_that() {
+    for state in [JobState::Planning, JobState::Copying, JobState::Checking] {
+        let job = Arc::new(quiet());
+        job.set(|v| v.state = state);
+        job.pace().0 = ago(30);
+        job.steer(|control| control.paused = true);
+        let held = waiting(&job, Job::hold);
+        let says_so = (0..2000).any(|_| {
+            std::thread::sleep(SETTLE);
+            job.view().state == JobState::Paused
+        });
+        assert!(says_so, "{state:?}");
+        job.steer(|control| control.paused = false);
+        assert_eq!(held.recv_timeout(Duration::from_secs(10)), Ok(true));
+        assert_eq!(job.view().state, state);
+        assert!(job.pace().0.elapsed() < Duration::from_secs(20));
+    }
+}
+
+/// So many seconds ago.
+fn ago(seconds: u64) -> Instant {
+    Instant::now()
+        .checked_sub(Duration::from_secs(seconds))
+        .expect("the PC has been on for longer")
+}
+
+/// Bug: the speed was worked out once a file was copied. One big file said neither how fast it went nor how long it would
+/// still take.
+#[test]
+fn a_big_file_says_how_fast_it_goes_while_it_is_copied() {
+    let (dir, from, to) = from_and_to("speed");
+    let (from, to) = (from.join("a.bin"), to.join("a.bin"));
+    std::fs::write(&from, vec![7; 300_000]).unwrap();
+    let job = quiet();
+    // As if there had been 4 MB before it, in the last two seconds.
+    job.pace().0 = ago(2);
+    copy_file(&from, &to, &job, &AtomicU64::new(0), 4 << 20).unwrap();
+    let speed = job.view().speed;
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(speed > 0.0 && speed <= nearest_f64(5_u32 << 20) / 2.0, "{speed}");
+}
+
+/// The check of a big file says how far it is: it reads the file, and then the copy.
+#[test]
+fn the_check_of_a_big_file_says_how_much_it_has_read() {
+    let (dir, from, to) = from_and_to("check-says");
+    let file = from.join("a.bin");
+    std::fs::write(&file, vec![7; usize_from_u64(SMALL_FILE)]).unwrap();
+    let job = job_on(JobKind::Copy, &[&file], &to);
+    job.set(|v| v.verify = true);
+    run(&job);
+    let view = job.view().clone();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!((view.state, view.verified), (JobState::Done, 1), "{:?}", view.errors);
+    assert_eq!(view.checking, (2 * SMALL_FILE, 2 * SMALL_FILE));
+}
+
+/// Bug: a job that was cancelled while it counted what's to copy counted on to the end.
+#[test]
+fn a_cancelled_job_counts_no_further() {
+    let (dir, from, to) = from_and_to("counts-no-further");
+    std::fs::write(from.join("a.txt"), "a").unwrap();
+    let job = quiet();
+    job.steer(|control| control.cancelled = true);
+    let mut failures = Vec::new();
+    let (steps, folders) = plan(&job, std::slice::from_ref(&from), &to, &mut failures);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!((steps.len(), folders.len(), failures.len()), (0, 0, 0));
+}
+
 #[test]
 fn a_resume_cant_fall_between_a_held_jobs_look_and_its_wait() {
     let job = Arc::new(quiet());
@@ -403,7 +476,7 @@ fn plans_copies_and_checks_them() {
     std::fs::write(dir.join("one.txt"), "one").unwrap();
     let mut failures = Vec::new();
     let sources = [dir.join("from"), dir.join("one.txt")];
-    let (steps, folders) = plan(&sources, &dir.join("to"), &mut failures);
+    let (steps, folders) = plan(&quiet(), &sources, &dir.join("to"), &mut failures);
     assert_eq!(failures, Vec::<Failure>::new());
     assert_eq!(steps.len(), 3);
     assert_eq!(steps.iter().map(|s| s.size).sum::<u64>(), 5 + 300_000 + 3);
@@ -416,13 +489,13 @@ fn plans_copies_and_checks_them() {
     for step in &steps {
         copy_file(&step.from, &step.to, &job, &done, 0).unwrap();
         assert!(
-            same(&step.from, &step.to, &job).unwrap(),
+            same(&step.from, &step.to, &job, &|_| ()).unwrap(),
             "{} reads the same",
             step.to.display()
         );
     }
     std::fs::write(dir.join("to").join("one.txt"), "changed").unwrap();
-    assert!(!same(&dir.join("one.txt"), &dir.join("to").join("one.txt"), &job).unwrap());
+    assert!(!same(&dir.join("one.txt"), &dir.join("to").join("one.txt"), &job, &|_| ()).unwrap());
     let taken = dir.join("to").join("one.txt");
     assert_eq!(
         free_name(&taken, &HashSet::new()),
@@ -551,7 +624,7 @@ fn a_cancelled_job_stops_a_copy_and_its_check() {
     let copied = copy_file(&from, &to, &job, &AtomicU64::new(0), 0);
     assert!(matches!(copied, Err(FileError::Cancelled)), "{copied:?}");
     assert!(!to.exists());
-    let checked = same(&from, &from, &job);
+    let checked = same(&from, &from, &job, &|_| ());
     assert!(matches!(checked, Err(FileError::Cancelled)), "{checked:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -744,7 +817,7 @@ fn what_the_queue_couldnt_do_is_said_in_the_interfaces_language() {
     let gone = std::env::temp_dir().join(format!("glint-queue-said-{}", std::process::id()));
     let mut failures = Vec::new();
     let said = speaking(Language::Pseudo, || {
-        plan(&[gone.join("a.txt")], &gone, &mut failures);
+        plan(&quiet(), &[gone.join("a.txt")], &gone, &mut failures);
         let errors = [
             Error::NotAFolder(r"C:\a.txt".into()),
             Error::IntoItself(r"C:\a".into()),
@@ -849,7 +922,7 @@ fn a_link_to_another_folder_is_left_out_in_the_interfaces_language() {
     let mut failures = Vec::new();
     if made {
         speaking(Language::Pseudo, || {
-            plan(std::slice::from_ref(&item), &dir.join("to"), &mut failures)
+            plan(&quiet(), std::slice::from_ref(&item), &dir.join("to"), &mut failures)
         });
         let _ = std::fs::remove_dir(&link);
     }
@@ -886,7 +959,12 @@ fn a_cancelled_move_leaves_the_rest() {
 #[test]
 fn a_drive_root_source_is_reported() {
     let mut failures = Vec::new();
-    let (steps, folders) = plan(&[PathBuf::from(r"C:\")], Path::new(r"D:\not-there"), &mut failures);
+    let (steps, folders) = plan(
+        &quiet(),
+        &[PathBuf::from(r"C:\")],
+        Path::new(r"D:\not-there"),
+        &mut failures,
+    );
     assert!(steps.is_empty() && folders.is_empty());
     assert!(
         matches!(&failures[..], [failure] if failure.path == r"C:\" && failure.kind == FailureKind::NotDone),

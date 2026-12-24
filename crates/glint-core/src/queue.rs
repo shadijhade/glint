@@ -23,6 +23,7 @@ use crate::marks::carry::Uncarried;
 use crate::remote::smb::Refusal;
 use glint_model::english;
 use glint_model::format::now_ms;
+use glint_model::num::nearest_f64;
 use glint_win::power::Awake;
 use run::run;
 use std::collections::VecDeque;
@@ -220,6 +221,8 @@ pub struct JobView {
     pub bytes: u64,
     /// The bytes processed so far.
     pub bytes_done: u64,
+    /// While a big file is checked: the bytes read of it and of its copy so far, and how many there are.
+    pub checking: (u64, u64),
     /// Files read back and found the same as their originals.
     pub verified: u64,
     /// The items a move has renamed into place, within a drive. None of their files was copied, so they are in no
@@ -290,6 +293,8 @@ struct Job {
     wake: Condvar,
     /// Held while it works, so that the PC doesn't go to sleep in the middle of a copy.
     awake: Mutex<Option<Awake>>,
+    /// Since when, and from how many bytes on, the speed is counted.
+    pace: Mutex<(Instant, u64)>,
 }
 
 impl Job {
@@ -305,6 +310,7 @@ impl Job {
             always: Mutex::new(None),
             wake: Condvar::new(),
             awake: Mutex::new(None),
+            pace: Mutex::new((Instant::now(), 0)),
         }
     }
 
@@ -331,16 +337,32 @@ impl Job {
         self.wake.notify_all();
     }
 
-    /// Waits while it's paused (false once it's cancelled).
+    /// Waits while it's paused, and says that it is (false once it's cancelled).
     fn hold(&self) -> bool {
         // Neither paused nor cancelled, nearly always: no lock to take. A pause or a cancel that lands after this look
         // is seen at the next one. Only a look under the lock leads to a wait, so no wake-up is missed.
         if !self.interrupted.load(Ordering::SeqCst) {
             return true;
         }
-        !self
+        let was = {
+            // Under the lock that a resume needs, so that what the resume says of the state comes after this.
+            let control = self.control();
+            (control.paused && !control.cancelled)
+                .then(|| std::mem::replace(&mut self.view().state, JobState::Paused))
+                .filter(|was| *was != JobState::Paused)
+        };
+        if was.is_some() {
+            tell(true);
+        }
+        let goes_on = !self
             .wait_while(|control| control.paused && !control.cancelled)
-            .cancelled
+            .cancelled;
+        // A resume says of every job that it copies: this one may have been counting or checking.
+        if let Some(was) = was.filter(|_| goes_on) {
+            self.view().state = was;
+            tell(true);
+        }
+        goes_on
     }
 
     /// Waits for the answer about the name taken that it asks about (None once it's cancelled).
@@ -357,7 +379,44 @@ impl Job {
             .wait_while(self.control(), |control| waits(control))
             .unwrap_or_else(PoisonError::into_inner);
         self.keep_awake(true);
+        let done = self.view().bytes_done;
+        self.pace_from(done);
         control
+    }
+
+    fn pace(&self) -> MutexGuard<'_, (Instant, u64)> {
+        self.pace.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Counts the speed from `bytes` on, and from now: what was skipped, and the time the job waited, are no copying.
+    fn pace_from(&self, bytes: u64) {
+        *self.pace() = (Instant::now(), bytes);
+    }
+
+    /// Takes `time`, in which nothing was copied, out of what the speed is counted over.
+    fn pace_without(&self, time: Duration) {
+        let mut pace = self.pace();
+        pace.0 = (pace.0 + time).min(Instant::now());
+    }
+
+    /// Says how fast it goes, once a second, now that `bytes` are done.
+    fn keep_pace(&self, bytes: u64) {
+        let mut pace = self.pace();
+        let seconds = pace.0.elapsed().as_secs_f64();
+        if seconds < 1.0 {
+            return;
+        }
+        let speed = nearest_f64(bytes.saturating_sub(pace.1)) / seconds;
+        *pace = (Instant::now(), bytes);
+        drop(pace);
+        // The second before counts too, so that the time left doesn't jump about.
+        self.set(|v| {
+            v.speed = if v.speed > 0.0 {
+                f64::midpoint(v.speed, speed)
+            } else {
+                speed
+            }
+        });
     }
 
     /// Keeps the PC awake for this job, or lets it sleep again. Where Windows refuses, the copy goes on after the
@@ -371,10 +430,6 @@ impl Job {
                 None
             };
         }
-    }
-
-    fn paused(&self) -> bool {
-        self.interrupted.load(Ordering::SeqCst) && self.control().paused
     }
 
     fn stop(&self) -> bool {
@@ -490,6 +545,7 @@ fn told(job: &Job) -> JobView {
         files_done: view.files_done,
         bytes: view.bytes,
         bytes_done: view.bytes_done,
+        checking: view.checking,
         verified: view.verified,
         renamed: view.renamed,
         current: view.current.clone(),

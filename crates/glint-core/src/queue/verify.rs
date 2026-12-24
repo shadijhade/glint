@@ -41,23 +41,23 @@ thread_local! {
 }
 
 /// Whether a copy reads the same as its original: the copy read from the disk itself (past Windows'
-/// cache, which would answer with what was written), both by BLAKE3.
+/// cache, which would answer with what was written), both by BLAKE3. `read` hears of the bytes read, as they come.
 ///
 /// # Errors
 ///
 /// When either file can't be read, or the job is stopped.
-pub(super) fn same(original: &Path, copy: &Path, job: &Job) -> Result<bool, FileError> {
-    let a = hash(original, false, job)?;
-    let b = hash(copy, true, job)?;
+pub(super) fn same(original: &Path, copy: &Path, job: &Job, read: &dyn Fn(usize)) -> Result<bool, FileError> {
+    let a = hash(original, false, job, read)?;
+    let b = hash(copy, true, job, read)?;
     Ok(a == b)
 }
 
-/// BLAKE3 of the file, read from the disk past Windows' cache when `from_disk` is set.
+/// BLAKE3 of the file, read from the disk past Windows' cache when `from_disk` is set. It waits while the job is paused.
 ///
 /// # Errors
 ///
 /// When the file can't be opened or read, memory for the buffer runs out, or the job is stopped.
-fn hash(path: &Path, from_disk: bool, job: &Job) -> Result<blake3::Hash, FileError> {
+fn hash(path: &Path, from_disk: bool, job: &Job, read: &dyn Fn(usize)) -> Result<blake3::Hash, FileError> {
     let mut options = std::fs::OpenOptions::new();
     options.read(true);
     // FILE_FLAG_NO_BUFFERING reads whole sectors into a buffer aligned to them: a page-aligned one, in
@@ -76,13 +76,16 @@ fn hash(path: &Path, from_disk: bool, job: &Job) -> Result<blake3::Hash, FileErr
         .as_mut_slice();
         let mut hasher = blake3::Hasher::new();
         loop {
-            if job.stop() {
+            if !job.hold() {
                 return Err(FileError::Cancelled);
             }
             match file.read(buffer)? {
                 0 => return Ok(hasher.finalize()),
-                n => hasher.update(&buffer[..n]),
-            };
+                n => {
+                    hasher.update(&buffer[..n]);
+                    read(n);
+                }
+            }
         }
     })
 }

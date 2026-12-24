@@ -13,7 +13,6 @@ use crate::marks::carry::Uncarried;
 use crate::said;
 use glint_model::english;
 use glint_model::format::now_ms;
-use glint_model::num::nearest_f64;
 use glint_model::paths::{base_name, into_text};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -43,7 +42,11 @@ pub(super) fn run(job: &Job) {
         (sources, Vec::new())
     };
     let mut failures = Vec::new();
-    let (steps, folders) = plan(&sources, &dest, &mut failures);
+    let (steps, folders) = plan(job, &sources, &dest, &mut failures);
+    if job.stop() {
+        tell_left(job, kind, &renamed_left);
+        return finish(job, JobState::Cancelled);
+    }
     let total: u64 = steps.iter().map(|s| s.size).sum();
     job.set(|v| {
         v.files = steps.len() as u64;
@@ -283,7 +286,7 @@ impl Work<'_> {
                 Ok(()) => {
                     copies.add(&step.from, to);
                     let good = !verify
-                        || match same(&step.from, to, job) {
+                        || match same(&step.from, to, job, &|_| ()) {
                             Ok(true) => {
                                 progress.checked.fetch_add(1, Ordering::Relaxed);
                                 true
@@ -318,7 +321,6 @@ impl Work<'_> {
     fn copy_large(&mut self, large: &[(usize, PathBuf)]) -> bool {
         let (job, verify) = (self.job, self.verify);
         let (steps, copies, done) = (&self.steps, &self.copies, &self.done);
-        let mut window = (Instant::now(), done.load(Ordering::Relaxed));
         for (index, to) in large {
             let step = &steps[*index];
             let to = to.clone();
@@ -333,8 +335,15 @@ impl Work<'_> {
                     copies.add(&step.from, &to);
                     self.created[step.item].push((step.from.clone(), to.clone()));
                     let good = if verify {
-                        job.set(|v| v.state = JobState::Checking);
-                        let checked = same(&step.from, &to, job);
+                        job.set(|v| {
+                            v.state = JobState::Checking;
+                            v.checking = (0, step.size.saturating_mul(2));
+                        });
+                        let began = Instant::now();
+                        let checked = same(&step.from, &to, job, &|read| {
+                            job.set(|v| v.checking.0 += read as u64);
+                        });
+                        job.pace_without(began.elapsed());
                         job.set(|v| {
                             if v.state == JobState::Checking {
                                 v.state = JobState::Copying;
@@ -366,17 +375,12 @@ impl Work<'_> {
                 Err(FileError::Cancelled) => return false,
                 Err(e) => {
                     done.store(base + step.size, Ordering::Relaxed);
+                    job.pace_from(base + step.size);
                     job.set(|v| v.errors.push(Failure::not_done(into_text(&step.from), e.to_string())));
                 }
             }
-            // Speed over the last few seconds.
             let now = done.load(Ordering::Relaxed);
-            let elapsed = window.0.elapsed().as_secs_f64();
-            if elapsed >= 1.0 {
-                let speed = nearest_f64(now - window.1) / elapsed;
-                window = (Instant::now(), now);
-                job.set(|v| v.speed = speed);
-            }
+            job.keep_pace(now);
             job.set(|v| {
                 v.files_done += 1;
                 v.bytes_done = now;
@@ -473,6 +477,7 @@ struct SmallProgress<'a> {
 
 impl<'a> SmallProgress<'a> {
     fn new(job: &'a Job, done: &'a AtomicU64) -> Self {
+        job.pace_from(done.load(Ordering::Relaxed));
         SmallProgress {
             job,
             done,
@@ -491,16 +496,15 @@ impl<'a> SmallProgress<'a> {
         let (new_files, new_checked) = (files - reported.0, checked - reported.1);
         *reported = (files, checked);
         let bytes = self.done.load(Ordering::Relaxed);
-        let speed = nearest_f64(bytes) / self.started.elapsed().as_secs_f64().max(0.001);
         self.job.set(|v| {
             v.files_done += new_files;
             v.verified += new_checked;
             v.bytes_done = bytes;
-            v.speed = speed;
             if let Some(current) = current {
                 v.current = Some(into_text(current));
             }
         });
+        self.job.keep_pace(bytes);
     }
 
     /// Counts the file copied from `from` as done, and tells the job's view when it's time.

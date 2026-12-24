@@ -169,6 +169,14 @@ fn how_titles_and_status_lines_read() {
         status_line(&j),
         "Copying · 4 of 10 files · 400 B of 1000 B · 100 B/s · 6 s left"
     );
+    // The bar is full while a big file is checked, so the line says how far that is.
+    assert_eq!(
+        status_line(&JobView {
+            checking: (376, 1000),
+            ..job(1, JobState::Checking)
+        }),
+        "Checking the copy · 37% · 4 of 10 files · 400 B of 1000 B"
+    );
     // Paused or waiting: no speed part.
     assert_eq!(
         status_line(&job(1, JobState::Paused)),

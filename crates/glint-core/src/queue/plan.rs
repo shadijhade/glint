@@ -13,8 +13,9 @@ use glint_win::security::inheritance::{FolderRights, inherit};
 use std::path::{Path, PathBuf};
 
 /// What's in the items to copy: their files (and the folders to make, each with the one it is a copy of), under
-/// `dest`.
+/// `dest`. It waits while the job is paused, and is left unfinished when the job is cancelled.
 pub(super) fn plan(
+    job: &Job,
     sources: &[PathBuf],
     dest: &Path,
     failures: &mut Vec<Failure>,
@@ -22,6 +23,9 @@ pub(super) fn plan(
     let mut steps = Vec::new();
     let mut folders = Vec::new();
     for (item, source) in sources.iter().enumerate() {
+        if !job.hold() {
+            break;
+        }
         let from = source.clone();
         let Some(name) = name_there(&from) else {
             failures.push(Failure::not_done(
@@ -38,7 +42,7 @@ pub(super) fn plan(
             Some(e) if e.dir => {
                 folders.push((from.clone(), to.clone()));
                 let mut stack = vec![(from, to)];
-                while let Some((dir, into)) = stack.pop() {
+                while let Some((dir, into)) = stack.pop().filter(|_| job.hold()) {
                     match crate::fsx::read_dir(&dir) {
                         Ok(entries) => {
                             for e in entries {

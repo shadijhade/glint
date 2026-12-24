@@ -131,6 +131,11 @@ pub fn status_line(job: &JobView) -> String {
         return line;
     }
     let mut parts: Vec<String> = vec![state.to_string()];
+    // The bar is full by then, and the check of a big file takes as long as its copy.
+    if job.state == JobState::Checking && job.checking.1 > 0 {
+        let share = glint_model::num::nearest_f64(job.checking.0) / glint_model::num::nearest_f64(job.checking.1);
+        parts.push(t!("{n}%", n = saturating_u64((share * 100.0).min(100.0))).to_string());
+    }
     if job.files > 0 {
         parts.push(
             t!(
