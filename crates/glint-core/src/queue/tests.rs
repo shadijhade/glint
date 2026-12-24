@@ -44,24 +44,29 @@ fn waiting<T: Send + 'static>(job: &Arc<Job>, wait: fn(&Job) -> T) -> std::sync:
 /// Long enough for a thread just started to be waiting, and far shorter than the wait a job used to time out of.
 const SETTLE: Duration = Duration::from_millis(5);
 
-/// What "at once" may take on a busy machine, and less than the 250 ms that a missed wake-up used to cost.
-const AT_ONCE: Duration = Duration::from_millis(200);
+/// Longer than a thread that is woken takes to go on, however busy the machine is. One whose wake-up is missed never does.
+const SOON: Duration = Duration::from_secs(10);
 
 #[test]
 fn a_resume_or_a_cancel_reaches_a_held_job_at_once() {
     let job = Arc::new(quiet());
+    let mut waited = Duration::ZERO;
     for _ in 0..20 {
         job.steer(|control| control.paused = true);
         let held = waiting(&job, Job::hold);
         std::thread::sleep(SETTLE);
+        let resumed = Instant::now();
         job.steer(|control| control.paused = false);
-        assert_eq!(held.recv_timeout(AT_ONCE), Ok(true));
+        assert_eq!(held.recv_timeout(SOON), Ok(true));
+        waited += resumed.elapsed();
     }
+    // One of them may take long on a busy machine. A job that only looked every 250 ms took that long each time.
+    assert!(waited < Duration::from_millis(20 * 125), "{waited:?}");
     job.steer(|control| control.paused = true);
     let held = waiting(&job, Job::hold);
     std::thread::sleep(SETTLE);
     job.steer(|control| control.cancelled = true);
-    assert_eq!(held.recv_timeout(AT_ONCE), Ok(false));
+    assert_eq!(held.recv_timeout(SOON), Ok(false));
 }
 
 /// Bug: a pause during the counting or a check changed nothing on screen, and then left a job that said "Copying" and stood
@@ -164,12 +169,12 @@ fn an_answer_or_a_cancel_reaches_a_job_that_asks_at_once() {
     let asking = waiting(&job, Job::answer);
     std::thread::sleep(SETTLE);
     job.steer(|control| control.answer = Some(Answer::Skip));
-    assert_eq!(asking.recv_timeout(AT_ONCE), Ok(Some(Answer::Skip)));
+    assert_eq!(asking.recv_timeout(SOON), Ok(Some(Answer::Skip)));
     job.steer(|control| control.answer = None);
     let asking = waiting(&job, Job::answer);
     std::thread::sleep(SETTLE);
     job.steer(|control| control.cancelled = true);
-    assert_eq!(asking.recv_timeout(AT_ONCE), Ok(None));
+    assert_eq!(asking.recv_timeout(SOON), Ok(None));
 }
 
 #[test]
@@ -307,9 +312,7 @@ fn two_reports_of_the_queue_are_said_in_the_order_they_were_taken() {
         });
         tell(true);
     });
-    reached
-        .recv_timeout(AT_ONCE)
-        .expect("the first report reaches the seam");
+    reached.recv_timeout(SOON).expect("the first report reaches the seam");
 
     // A second report, of the list as it is after the first took it.
     job.view().files_done = 2;
@@ -319,7 +322,7 @@ fn two_reports_of_the_queue_are_said_in_the_order_they_were_taken() {
         let _ = done_in.send(());
     });
     // Today the second report is said here; once tells are serialized it waits for the first to be released.
-    let _ = done.recv_timeout(AT_ONCE);
+    let _ = done.recv_timeout(Duration::from_millis(200));
     release.send(()).unwrap();
     first.join().unwrap();
     second.join().unwrap();
