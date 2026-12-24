@@ -4,6 +4,7 @@ import { app } from "./now.js";
 import { apart, filled, fromItsSide, inOrder } from "./sides.js";
 
 const UNITS = ["B", "KB", "MB", "GB", "TB", "PB", "EB"];
+const RUSSIAN_UNITS = ["Б", "КБ", "МБ", "ГБ", "ТБ", "ПБ", "ЭБ"];
 
 /** What stands between two facts in a language that has a comma of its own. `Intl` knows none for some of them. */
 const COMMAS = { ar: "، ", zh: "，" };
@@ -33,7 +34,7 @@ export const format = {
         }
         const isExact = unit === 0 || bytes >= 10;
         const number = isExact ? format.number(Math.round(bytes)) : tenths(bytes);
-        return `${number} ${UNITS[unit]}`;
+        return `${number} ${(app.language === "ru" ? RUSSIAN_UNITS : UNITS)[unit]}`;
     },
     date(date, { time = true, seconds = false } = {}) {
         const timeStyle = seconds ? "medium" : "short";

@@ -28,6 +28,8 @@ test("a size has the unit in which it is short", () => {
     assert.deepEqual(sizes.map(format.size), written);
     Object.assign(app, GERMAN);
     assert.deepEqual([1023, 1536].map(format.size), ["1.023 B", "1,5 KB"]);
+    Object.assign(app, ENGLISH, { language: "ru" });
+    assert.deepEqual([512, 1536, 12 * 2 ** 20].map(format.size), ["512 Б", "1.5 КБ", "12 МБ"]);
 });
 
 test("a number has the marks of the region", () => {
