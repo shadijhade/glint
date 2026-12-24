@@ -19192,6 +19192,20 @@ msgstr "Comparar dois arquivos"
 msgid "The next name starting with what's typed"
 msgstr "Ir ao próximo nome que começa com o texto digitado"
 
+#. beside the keys Shift+↑ and Shift+↓, in the list of keyboard shortcuts: in a folder, they select the items passed as well.
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Extend the selection"
+msgstr "Estender a seleção"
+
+#. beside the keys Ctrl+↑ and Ctrl+↓, in the list of keyboard shortcuts: in a folder, they go to another item and leave the selection as it is.
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Move without selecting"
+msgstr "Mover sem selecionar"
+
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Select the item, or take it out of the selection"
+msgstr "Selecionar o item ou tirá-lo da seleção"
+
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Move a section or a pin of the sidebar"
 msgstr "Mover uma seção ou um item fixado na barra lateral"

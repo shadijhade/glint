@@ -18469,6 +18469,20 @@ msgstr "比较两个文件"
 msgid "The next name starting with what's typed"
 msgstr "以输入内容开头的下一个名称"
 
+#. beside the keys Shift+↑ and Shift+↓, in the list of keyboard shortcuts: in a folder, they select the items passed as well.
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Extend the selection"
+msgstr "扩展选择范围"
+
+#. beside the keys Ctrl+↑ and Ctrl+↓, in the list of keyboard shortcuts: in a folder, they go to another item and leave the selection as it is.
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Move without selecting"
+msgstr "移动但不选择"
+
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Select the item, or take it out of the selection"
+msgstr "选中该项目，或取消选中"
+
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Move a section or a pin of the sidebar"
 msgstr "移动侧边栏中的分区或固定项"

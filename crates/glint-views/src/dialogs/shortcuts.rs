@@ -119,6 +119,28 @@ const DOCUMENTED: &[(Group, &[&str], &str, &str)] = &[
     ),
     (
         Group::Files,
+        &["Shift+↑", "Shift+↓"],
+        // For translators: beside the keys Shift+↑ and Shift+↓, in the list of keyboard shortcuts: in a folder, they
+        // select the items passed as well.
+        glint_model::english!("Extend the selection"),
+        "Select all",
+    ),
+    (
+        Group::Files,
+        &["Ctrl+↑", "Ctrl+↓"],
+        // For translators: beside the keys Ctrl+↑ and Ctrl+↓, in the list of keyboard shortcuts: in a folder, they go to
+        // another item and leave the selection as it is.
+        glint_model::english!("Move without selecting"),
+        "Select all",
+    ),
+    (
+        Group::Files,
+        &["Ctrl+Space"],
+        glint_model::english!("Select the item, or take it out of the selection"),
+        "Select all",
+    ),
+    (
+        Group::Files,
         &["Shift+Alt+↑", "Shift+Alt+↓"],
         glint_model::english!("Move a section or a pin of the sidebar"),
         "",
@@ -930,6 +952,25 @@ mod tests {
         visual.run_until_parked();
         assert!(has(&mut visual, back), "Escape clears the box first");
         visual.update(|window, cx| assert!(window.has_active_dialog(cx)));
+    }
+
+    #[gpui_kit::test]
+    fn the_keys_that_select_are_found_by_that_word(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut visual = window(cx);
+        testing::set_rtl(false);
+        visual.update(open);
+        visual.run_until_parked();
+        visual.simulate_input("select");
+        visual.run_until_parked();
+        for row in [
+            "Shift+↑ / Shift+↓: Extend the selection",
+            "Ctrl+↑ / Ctrl+↓: Move without selecting",
+            "Ctrl+Space: Select the item, or take it out of the selection",
+            "Ctrl+A: Select all",
+        ] {
+            assert!(has(&mut visual, row), "{row}");
+        }
     }
 
     #[gpui_kit::test]
