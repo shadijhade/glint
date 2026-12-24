@@ -75,6 +75,7 @@ fn tiles_are_ticked_and_opened_by_mouse_and_by_keys(cx: &mut TestAppContext) {
     assert_eq!(ticked(&mut visual), [0, 1, 2, 3]);
     let opened = heard(&code, &mut visual);
     assert_eq!((opened.press.as_str(), opened.row), ("look", Some(3)));
+    assert!(!opened.in_passing);
 }
 
 /// `PAGES` in the order that the plugin was asked for.
@@ -126,6 +127,7 @@ fn tiles_are_dragged_to_where_they_are_to_be(cx: &mut TestAppContext) {
         (order.press.as_str(), order.order.as_deref()),
         ("order", Some(&[0, 3, 1, 2][..]))
     );
+    assert!(order.in_passing, "nobody pressed anything for it");
 }
 
 #[gpui_kit::test]

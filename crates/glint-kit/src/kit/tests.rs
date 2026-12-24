@@ -132,6 +132,7 @@ const ICONS_THE_SKELETON_DRAWS: &[IconName] = &[
     IconName::BookOpen,
     IconName::Bookmark,
     IconName::BookmarkCheck,
+    IconName::Bot,
     IconName::Box,
     IconName::Braces,
     IconName::BringToFront,

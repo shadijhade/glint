@@ -25,10 +25,12 @@ A plugin of your own is a folder in Glint's plugins folder: **Open its folder** 
 The code of a plugin runs in a process of its own, which can reach no file, no program and no server. It asks Glint for each thing, and Glint gives what the plugin's rights allow. `plugin.json` names them, each with a reason, and you see them before you agree:
 
 -   **Files**: those that you choose the plugin for, those in the folders that you open, those that you pick for it, or a place that it names. Glint opens a file first and then looks where it is, so that no link leads out of what is allowed. Glint's own data is never within it.
--   **What it writes** is a new file beside what you chose, or one that you gave it. It writes no programs, libraries or shortcuts, and a script gets Windows' mark for what came from the internet.
+-   **What it writes** is a new file beside what you chose, or one that you gave it. It writes no programs, libraries or shortcuts, nor what an agent such as Claude Code reads by itself in every folder below, such as `.env` or `opencode.json`. A script gets Windows' mark for what came from the internet.
 -   **Moving, renaming and recycling** are only suggested. Glint shows each step, you agree, and `Ctrl+Z` takes it back.
 -   **Servers**: those that it names, by HTTPS, those that you add, or the devices in your network, such as a phone or a printer.
 -   **Programs**: those that it names. **A program can do whatever you can**, so nothing holds back a plugin that starts any, and Glint says so. Allow such a one only when you trust who made it.
+-   **How Glint looks**: it can change that, and save themes.
+-   **Your own agent**: Claude Code, Gemini CLI or opencode can work on the plugin's page. That uses your account, and costs what it costs there. Glint starts an agent only after you have pressed something on the page, ten times at most for one press. The agent gets the tools of the page and none of its own: no files, no programs, nothing from the web. The plugin reads what it answers. An agent that you connect to the page yourself keeps its own tools.
 
 What you agreed to is kept on this PC, or in the folder of a portable Glint. It isn't in the settings you export. When a plugin wants more later, Glint asks again. Passwords that a plugin keeps are in Windows Credential Manager, locked with your sign-in to Windows. Plugins don't run while Glint runs as administrator.
 
@@ -124,6 +126,7 @@ For whoever works on Glint.
 -   **The module `glint`** (`crates/glint-core/plugin-sdk`) is what a plugin imports. It takes away what is Deno's own and asks Glint for everything. Glint has it inside, and writes it to its data for Deno to read. `npm run test:plugins` runs its tests, and `glint-plugins` has a copy in `sdk/`.
 -   **Rights** are checked in Rust, beside each thing that Glint does for a plugin (`files.rs`, `net.rs`, `programs.rs`, `plans.rs`), and not in the module.
 -   **A page** comes as data (`crates/glint-model/src/plugins/page.rs`), and Glint draws it (`crates/glint-views/src/plugins/page.rs`). So it looks like Glint, works with the keyboard and a screen reader, and turns about in Arabic.
+-   **Your own agents**, such as Claude Code, work on a page that has tools for them (`crates/glint-core/src/plugins/agents.rs`). An agent runs `Glint.exe agent <the plugin's id>` as its MCP server, which finds its way to Glint over a named pipe that only you can open. `agents/table.rs` has the agents that Glint starts itself. Each of them gets the tools of the page and none of its own. Claude Code and opencode don't read your settings then: Glint gives them what those say of the model, the account, the way out through a company's network and what others may hear of you, and nothing else. Gemini CLI does read yours, and it is told that the instructions in your `GEMINI.md` are for other work.
 -   **`plugin.json`** is read by `crates/glint-model/src/plugins.rs`, and also by the module when it checks a plugin (`plugin-sdk/check/manifest.js`). `plugin-sdk/test/manifests.json` has examples that both have to judge alike.
 -   **The marketplace** is `crates/glint-core/src/plugins/market.rs` and `crates/glint-views/src/dialogs/plugin/market.rs`.
 

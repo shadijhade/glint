@@ -1,7 +1,7 @@
 //! What a plugin's code wants done with files: whether it may have that, before the person is asked, and doing it once they
 //! agreed.
 
-use super::files::{Files, is_loaded, is_run};
+use super::files::{Files, is_for_agents, is_loaded, is_run};
 use super::wish::{Deed, Step};
 use glint_model::file_dialog::can_name_a_file;
 use glint_model::plugins::ask::Step as Asked;
@@ -77,6 +77,10 @@ fn step<'a>(files: &Files, asked: &'a Asked, folders: &mut HashMap<&'a str, Path
             }
             if !item.is_folder && becomes_a_program(&item.name, to) {
                 let why = "no plugin makes a program of something else";
+                return Err(Failure::Refused(format!("{to}: {why}")));
+            }
+            if is_for_agents(to) && !is_for_agents(&item.name) {
+                let why = "no plugin makes something of it that agents read by themselves";
                 return Err(Failure::Refused(format!("{to}: {why}")));
             }
             Deed::Rename(to.clone())
@@ -172,6 +176,7 @@ mod tests {
         assert!(refused(shift(r"in\a.txt", r"out\new")));
         assert!(refused(shift(r"in\a.txt", r"in\..\out")));
         assert!(refused(rename(r"in\a.txt", "a.exe")));
+        assert!(refused(rename(r"in\a.txt", "opencode.json")));
         assert!(refused(rename(r"in\a.txt", "a.lnk")));
         assert!(refused(rename(r"in\a.txt", "desktop.ini")));
         for no_name in ["", "a?", r"..\b.txt", "a.", "nul"] {

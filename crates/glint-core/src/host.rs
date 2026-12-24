@@ -584,6 +584,14 @@ pub mod async_runtime {
     #[derive(Debug)]
     pub struct Wanted<T>(JoinHandle<T>);
 
+    impl<T> Wanted<T> {
+        /// Whether the task has ended, whoever has heard its answer.
+        #[must_use]
+        pub fn is_over(&self) -> bool {
+            self.0.task.is_finished()
+        }
+    }
+
     impl<T> Future for Wanted<T> {
         type Output = Result<T, JoinError>;
 

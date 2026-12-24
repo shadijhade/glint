@@ -1,4 +1,5 @@
 import {
+    agents,
     app,
     Exited,
     fetch,
@@ -20,7 +21,7 @@ import {
     ui,
     words,
 } from "glint";
-import type { Item, LookOption, Marks, Pixels, Theme, Value } from "glint";
+import type { Agent, AgentTool, Door, Item, LookOption, Marks, Pixels, Said, Theme, Value } from "glint";
 import { startGlint } from "glint/test";
 
 const say = words({
@@ -245,6 +246,44 @@ export default plugin({
             // @ts-expect-error: what Glint draws can only be shown
             pictureOf(looks.picture(theme));
         },
+        agent: async ({ show }) => {
+            let accent = "";
+            const tools: AgentTool[] = [
+                {
+                    name: "set_accent",
+                    about: "Sets the accent",
+                    takes: { type: "object", properties: { color: { type: "string" } } },
+                    does: ({ color }, { agent, signal }) => (signal.aborted ? agent : (accent = color)),
+                },
+                {
+                    name: "see",
+                    about: "Shows it",
+                    reads: true,
+                    does: async () => ({ text: accent, pictures: [new Uint8Array()] }),
+                },
+                // @ts-expect-error: an agent gets a text
+                { name: "wrong", about: "Gives a number", does: () => 5 },
+            ];
+            const about = "A page that makes themes";
+            const { command, args }: Door = await agents.offer({
+                about,
+                tools,
+                changes: (here) => console.log(here[0]),
+            });
+            const [first]: Agent[] = await agents.found();
+            let last: string | undefined;
+            const asks = async () => {
+                const asked = agents.ask(first?.id ?? "claude", "Make it warmer", { goesOn: last });
+                const said: Said[] = [];
+                for await (const one of asked) said.push(one);
+                for (const { says, does, input } of said as any[]) console.log(says, does, input);
+                asked.stop();
+                const { id, text }: { id: string; text: string } = await asked;
+                last = id;
+                show([text, command, ...args]);
+            };
+            show(() => ui.button("Ask", asks));
+        },
     },
     columns: {
         lines: async (item, { signal }) => (signal.aborted ? null : (await item.text()).split("\n").length),
@@ -327,6 +366,17 @@ console.log(page.rows[0]?.[0], page.facts.Pages, glint.text("C:\\a.txt"), glint.
 const more = await startGlint({
     plugin: plugin({}),
     look: { isDark: true, wallpaper: ["#1d4ed8"], points: [null] },
+    agents: {
+        claude: {
+            name: "Claude Code",
+            async *does(wish, { call, goesOn }) {
+                yield { says: goesOn ?? wish };
+                const { text, pictures } = await call("set_accent", { color: "#ff8800" });
+                return `${text} ${pictures.length}`;
+            },
+        },
+        codex: { name: "Codex", does: async (wish) => wish },
+    },
     manifest: {
         columns: [{ label: "Lines", call: "lines", types: ["txt"] }],
         marks: [{ call: "state" }],
@@ -359,6 +409,9 @@ await looked.move(0, 0.5, 0.5);
 await looked.pan(0.5);
 await looked.zoom(2, { across: 0.25 });
 await looked.draw([[0, 0.5]], { ends: false });
+const { text, pictures } = await more.agents.call("see", {}, { agent: "Cursor" });
+await more.agents.goes("Cursor");
+console.log(text, pictures[0]?.length, more.agents.tools.see?.about, more.agents.asked[0]?.goesOn);
 await (await more.place("Mine")).open(0);
 console.log(
     found?.open,

@@ -26,7 +26,7 @@ test("the types name what the modules export", () => {
     const exported = /^export (?:const|function|class) (\w+)/gm;
     assert.deepEqual(found(glintTypes, exported), Object.keys(glint).sort());
     assert.deepEqual(found(testTypes, exported), Object.keys(glintTest).sort());
-    for (const name of ["app", "files", "folders", "format", "looks", "secrets", "servers", "store", "ui"]) {
+    for (const name of ["agents", "app", "files", "folders", "format", "looks", "secrets", "servers", "store", "ui"]) {
         assert.deepEqual(membersOf(glintTypes, `const ${name}`), Object.keys(glint[name]).sort(), name);
     }
 });

@@ -27,6 +27,7 @@ use std::os::windows::fs::{FileTypeExt as _, MetadataExt as _};
 use std::path::{Component, Path, PathBuf, Prefix};
 use windows::Win32::Foundation::{ERROR_CANT_ACCESS_FILE, ERROR_CANT_RESOLVE_FILENAME};
 
+mod agents;
 mod around;
 mod begun;
 mod calls;
@@ -52,6 +53,8 @@ mod walk;
 mod watch;
 mod wish;
 
+pub use agents::serves_an_agent;
+pub(crate) use agents::worker;
 pub use around::around;
 pub use calls::{Answer, Leads, columns, given, marks, open, question, search, take_back};
 pub use check::check;

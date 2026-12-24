@@ -329,6 +329,18 @@
             "looks": { "const": true, "description": "Change what Glint looks like, and keep themes." },
             "why": { "$ref": "#/$defs/why" }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["agents", "why"],
+          "properties": {
+            "agents": {
+              "const": true,
+              "description": "Let the person's own agent, such as Claude Code, work on the plugin's pages. It gets only what a page offers it."
+            },
+            "why": { "$ref": "#/$defs/why" }
+          }
         }
       ]
     }

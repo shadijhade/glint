@@ -7,6 +7,7 @@ use glint_model::plugins::ask::{Ask, Word};
 use glint_model::plugins::wire::{Failure, Message, NoMessage, Said};
 use serde_json::{Value as Json, json};
 use std::collections::HashMap;
+use std::fmt::Display;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -46,6 +47,32 @@ impl Doing {
     pub(super) fn done(answer: Result<Answer, Failure>) -> Self {
         Self::wait(async { answer })
     }
+}
+
+/// An answer without bytes.
+pub(super) fn just(json: Json) -> Answer {
+    (json, Arc::from([]))
+}
+
+/// The answer when there is nothing to say.
+pub(super) fn nothing() -> Answer {
+    just(Json::Null)
+}
+
+/// That something went wrong in Glint itself.
+pub(super) fn broken(error: impl Display) -> Failure {
+    Failure::Broken(error.to_string())
+}
+
+/// What comes of `work`, which takes its time, on a thread for that.
+///
+/// # Errors
+///
+/// Its own, or when it panics.
+pub(super) async fn worked<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, Failure> + Send + 'static,
+) -> Result<T, Failure> {
+    spawn_blocking(work).await.map_err(broken)?
 }
 
 /// Why the code gave no answer.

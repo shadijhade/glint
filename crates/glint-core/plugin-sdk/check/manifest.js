@@ -61,6 +61,7 @@ export const RIGHTS = {
     reach: { words: ["added", "nearby"], isName: isHost, names: "hosts, such as api.github.com" },
     run: { words: [], isName: isProgram, names: "names of programs, such as git" },
     looks: { words: [true] },
+    agents: { words: [true] },
 };
 
 const KEYS = new Set([

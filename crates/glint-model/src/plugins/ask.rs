@@ -3,6 +3,7 @@
 //!
 //! Whether the plugin may have it is for `glint_core::plugins` to say.
 
+use super::agents::AgentAsk;
 use super::look::LookAsk;
 use super::page::Progress;
 use super::picture::Written as Picture;
@@ -58,6 +59,8 @@ pub enum Ask {
     Server(ServerAsk),
     /// What Glint looks like.
     Look(LookAsk),
+    /// The person's own agents.
+    Agent(AgentAsk),
     /// Something of the window that shows its page.
     Window(WindowAsk),
 }
@@ -80,6 +83,7 @@ impl Ask {
             Some("folders" | "files") => Self::Picked(meant(method, params)?),
             Some("servers") => Self::Server(meant(method, params)?),
             Some("look") => Self::Look(meant(method, params)?),
+            Some("agents") => Self::Agent(meant(method, params)?),
             _ => Self::Window(meant(method, params)?),
         })
     }

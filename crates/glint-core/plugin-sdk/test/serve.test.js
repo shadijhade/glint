@@ -384,6 +384,55 @@ test("a field takes what the plugin makes of what was typed", async () => {
     assert.deepEqual(page.fields, { Code: "AB" });
 });
 
+test("while a change waits, all that the person hasn't changed is as the plugin says", async () => {
+    const [begun, over] = [Promise.withResolvers(), Promise.withResolvers()];
+    const rows = [["a"], ["b"]];
+    let [accent, radius, row] = ["blue", 4, rows[0]];
+    const page = await pageOf(({ show }) => {
+        const draws = () => [
+            ui.input("Accent", accent, { change: (value) => void (accent = value) }),
+            ui.slider("Radius", radius, { min: 0, max: 20, change: (value) => void (radius = value) }),
+            ui.table(["Row"], rows, {
+                id: "rows",
+                pick: "one",
+                picked: [row],
+                change: ([one]) => void (row = one),
+            }),
+            ui.button("Ask", async () => {
+                await begun.promise;
+                // As a tool does that an agent uses meanwhile.
+                [accent, radius, row] = ["red", 9, rows[1]];
+                show(draws);
+                await over.promise;
+            }),
+        ];
+        show(draws);
+    });
+    const all = [page.press("Ask"), page.fill("Radius", 12), page.fill("Radius", 14)];
+    begun.resolve();
+    await page.until(({ fields }) => fields.Accent === "red");
+    assert.deepEqual([page.fields, page.ticked], [{ Accent: "red", Radius: 14 }, { rows: [1] }]);
+    over.resolve();
+    await Promise.all(all);
+    assert.deepEqual([accent, radius, row], ["red", 14, rows[1]]);
+    assert.deepEqual([page.fields, page.ticked], [{ Accent: "red", Radius: 14 }, { rows: [1] }]);
+});
+
+test("the person stops what they have pressed, also when a change waits behind it", async () => {
+    let name = "old";
+    const page = await pageOf(({ show }) => {
+        show(() => [
+            ui.input("Name", name, { change: (value) => void (name = value) }),
+            ui.button("Wait", ({ signal }) => sleep(60_000, undefined, { signal })),
+        ]);
+    });
+    const all = [page.press("Wait"), page.fill("Name", "new")];
+    await sleep(1);
+    page.stop();
+    await Promise.all(all);
+    assert.equal(name, "new");
+});
+
 test("a press means what was on the page that the person saw", async () => {
     let rows = ["a", "b"];
     const opened = [];

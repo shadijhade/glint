@@ -1418,6 +1418,45 @@ msgstr "لا يعرف Glint هذا البرنامج."
 msgid "{name} isn't installed anymore."
 msgstr "لم يعد {name} مثبتًا."
 
+#: crates/glint-core/src/plugins/agents/work.rs
+#: crates/glint-core/src/plugins/programs.rs
+msgid "{name} isn't on this PC."
+msgstr "{name} غير موجود على هذا الكمبيوتر."
+
+#: crates/glint-core/src/plugins/agents/work.rs
+msgid ""
+"Glint didn't start {name}: its settings in “{file}” can't be read, and "
+"without them it could use another model or account."
+msgstr ""
+"لم يشغّل Glint البرنامج {name}: تعذرت قراءة إعداداته في «{file}»، ومن دونها "
+"قد يستخدم نموذجًا أو حسابًا آخر."
+
+#: crates/glint-core/src/plugins/agents/work.rs
+msgid ""
+"Glint stopped {name}, as it wanted to do more than work on the page: {tool}"
+msgstr ""
+"أوقف Glint البرنامج {name}، لأنه أراد أن يفعل أكثر من العمل على الصفحة: "
+"{tool}"
+
+#: crates/glint-core/src/plugins/agents/work.rs
+msgid "{name} can't go on: {error}"
+msgstr "لا يستطيع {name} المتابعة: {error}"
+
+#: crates/glint-core/src/plugins/agents/work.rs
+msgid "{name} gave no answer."
+msgstr "لم يُجب {name}."
+
+#: crates/glint-core/src/plugins/agents/work.rs
+msgid "{name} isn't signed in. Open it once in a terminal and sign in."
+msgstr ""
+"لم يتم تسجيل الدخول في {name}. افتحه مرة واحدة في الطرفية وسجّل الدخول."
+
+#: crates/glint-core/src/plugins/agents/work.rs
+msgid ""
+"Glint can't work with this version of {name}. Update both and try again."
+msgstr ""
+"لا يستطيع Glint العمل مع هذا الإصدار من {name}. حدّث كليهما ثم حاول مجددًا."
+
 #: crates/glint-core/src/plugins/market.rs crates/glint-ui/src/updater/words.rs
 msgid "Couldn't reach the server. Are you online?"
 msgstr "تعذر الوصول إلى الخادم. هل أنت متصل بالإنترنت؟"
@@ -1518,10 +1557,6 @@ msgstr "لم يعد موجودًا."
 #: crates/glint-core/src/plugins/plans/doing.rs crates/glint-core/src/queue.rs
 msgid "“{path}” can't go into itself"
 msgstr "لا يمكن وضع «{path}» داخل نفسه"
-
-#: crates/glint-core/src/plugins/programs.rs
-msgid "{name} isn't on this PC."
-msgstr "{name} غير موجود على هذا الكمبيوتر."
 
 #: crates/glint-core/src/plugins/running.rs
 msgid "There is a fault in the plugin: {error}"
@@ -20276,6 +20311,16 @@ msgstr "تبادل البيانات مع الأجهزة في شبكتك"
 #: crates/glint-views/src/dialogs/plugin/grants.rs
 msgid "Change how Glint looks, and save themes"
 msgstr "تغيير مظهر Glint وحفظ السمات"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid ""
+"Let your own agent, such as Claude Code, work on its pages. The agent uses "
+"your account and gets only what the plugin offers. The plugin reads what the "
+"agent answers"
+msgstr ""
+"السماح لوكيل الذكاء الاصطناعي الخاص بك، مثل Claude Code، بالعمل على صفحات "
+"المكون الإضافي. يستخدم الوكيل حسابك ولا يحصل إلا على ما يوفره المكون "
+"الإضافي. ويقرأ المكون الإضافي ما يجيب به الوكيل"
 
 #: crates/glint-views/src/dialogs/plugin/grants.rs
 msgid "Start {program}"

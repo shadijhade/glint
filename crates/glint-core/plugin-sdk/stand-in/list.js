@@ -104,7 +104,8 @@ export class List {
             throw new Error(`Each of the ${length} tiles has to have a place`);
         }
         this.#asked = places;
-        await this.#press(this.#about.order, { order: places });
+        // Nobody pressed anything for it, as with what is moved in a picture.
+        await this.#press(this.#about.order, { order: places }, "move");
     }
 
     get #each() {

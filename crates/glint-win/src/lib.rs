@@ -32,6 +32,7 @@ pub mod menu;
 pub mod message;
 pub mod network;
 pub mod pdf;
+pub mod pipes;
 pub mod popup;
 pub mod power;
 pub mod preview;

@@ -1,13 +1,15 @@
 // Runs the functions of a plugin for Glint, and keeps the pages that they show.
 
 import * as timers from "node:timers/promises";
+import { use } from "./agents.js";
 import { Item } from "./files.js";
 import { TIDIES, app, calls, connect } from "./now.js";
 import { Shown, cell, howFar } from "./page.js";
 import { Talk } from "./talk.js";
 
-/** What Glint calls that shows a page. */
+/** What Glint calls that shows a page, and what is for one that is there. */
 const SHOW = ["command", "preview", "place", "found"];
+const ON_PAGE = ["press", "tool", "agents"];
 
 /** How many states of a page are kept, for a press that was on its way while the page changed. As many searches are. */
 const KEPT = 16;
@@ -42,6 +44,8 @@ export class Served {
     #pages = new Map();
     /** What each of the last searches found that does something when it is chosen, by the searches' numbers. */
     #found = new Map();
+    /** What the pages offer to agents, by the pages' numbers: the tools, and the function for who is here. */
+    #offers = new Map();
 
     /**
      * @param {(pieces: Uint8Array[]) => void} write Sends bytes to Glint.
@@ -63,13 +67,22 @@ export class Served {
     }
 
     asked(method, params, { id, stop }) {
-        const page = method === "press" ? params.page : SHOW.includes(method) ? id : undefined;
-        const call = { talk: this.#talk, signal: stop.signal, owner: page ?? id, page, tidies: new Set() };
+        const page = ON_PAGE.includes(method) ? params.page : SHOW.includes(method) ? id : undefined;
+        const { signal } = stop;
+        const call = {
+            talk: this.#talk,
+            signal,
+            owner: page ?? id,
+            page,
+            isPress: method === "press",
+            tidies: new Set(),
+            offers: this.#offers,
+        };
         return calls.run(call, async () => {
             try {
                 return await this.#does(method, params, id, stop);
             } catch (error) {
-                if (!stop.signal.aborted && error?.name !== "AbortError") this.#notes(error);
+                if (!signal.aborted && error?.name !== "AbortError") this.#notes(error);
                 throw error;
             }
         });
@@ -101,6 +114,10 @@ export class Served {
                 return this.#shows(this.#foundBy(params), method, params, id, stop);
             case "press":
                 return this.#pages.get(params.page)?.press(params, stop);
+            case "tool":
+                return this.#uses(params, stop);
+            case "agents":
+                return this.#hears(params, stop);
             case "closed":
                 return this.#closes(params.page);
             case "columns":
@@ -160,7 +177,23 @@ export class Served {
     async #closes(number) {
         const page = this.#pages.get(number);
         this.#pages.delete(number);
+        this.#offers.delete(number);
         await page?.ends();
+    }
+
+    /** Has a tool that a page offers do what an agent wants. */
+    async #uses(params, stop) {
+        const page = this.#pages.get(params.page);
+        if (!page) throw new Error("The page is closed");
+        return page.tool(() => use(this.#offers.get(params.page), params, stop.signal), stop);
+    }
+
+    /** Tells a page which agents are `here` now. */
+    async #hears({ page, here }, stop) {
+        const offer = this.#offers.get(page);
+        if (!offer) return;
+        offer.here = here;
+        if (offer.changes) await this.#pages.get(page)?.aside(() => offer.changes(here), stop);
     }
 
     /** What the columns with these `names` have for each of the `items`: a list for each item. */
@@ -254,8 +287,9 @@ class Page {
     #lists = new Map();
     /** The ends of the functions that run. */
     #running = new Set();
-    /** Is there once nothing runs any more that was called before. */
+    /** Is there once nothing runs any more that was called before, and the same of what agents have called. */
     #before = Promise.resolve();
+    #tool = Promise.resolve();
     /**
      * When `progress` last let in what Glint has to say, and for how long a function calculates before it does again.
      */
@@ -336,6 +370,36 @@ class Page {
         }
     }
 
+    /**
+     * Has a tool do something for an agent, one after another. It doesn't wait for what the person has pressed: that can
+     * be what waits for the agent.
+     */
+    async tool(does, stop) {
+        const before = this.#tool;
+        const { promise, resolve } = Promise.withResolvers();
+        this.#tool = before.then(() => promise);
+        const inTurn = async () => {
+            await before;
+            stop.signal.throwIfAborted();
+            return does();
+        };
+        try {
+            return await this.aside(inTurn, stop);
+        } finally {
+            resolve();
+        }
+    }
+
+    /** Does something beside what the person has pressed, and shows what has come of it. */
+    async aside(does, stop) {
+        this.#stops.push(stop);
+        try {
+            return await this.runs(does, stop.signal);
+        } finally {
+            this.#draws.asks();
+        }
+    }
+
     /** Draws the page as it stays, once the person hasn't moved anything for a moment. */
     #rest() {
         const rests = () => {
@@ -351,7 +415,7 @@ class Page {
         const end = endOf(does(), signal);
         this.#running.add(end);
         try {
-            await end;
+            return await end;
         } finally {
             this.#running.delete(end);
         }
@@ -519,7 +583,7 @@ async function endOf(work, signal) {
     };
     signal.addEventListener("abort", stops, { once: true });
     try {
-        await Promise.race([work, late]);
+        return await Promise.race([work, late]);
     } finally {
         signal.removeEventListener("abort", stops);
     }

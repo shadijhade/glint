@@ -93,7 +93,7 @@ test("the schema knows the same categories, licenses, rights and things to add",
     assert.deepEqual(properties.license.enum, LICENSES);
     assert.deepEqual(
         $defs.right.oneOf.map(({ required }) => required[0]),
-        ["read", "write", "plan", "reach", "run", "looks"],
+        ["read", "write", "plan", "reach", "run", "looks", "agents"],
     );
     assert.deepEqual(schema.required, ["name", "version", "description", "author", "license", "categories", "main"]);
     const adds = Object.keys(PART_KEYS);

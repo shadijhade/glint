@@ -58,15 +58,33 @@ impl<T> Begun<T> {
     /// When there are too many.
     pub(super) fn add(&self, call: Option<u64>, it: T) -> Result<u64, Failure> {
         let mut now = self.now();
-        if now.by_number.len() >= self.most {
-            let Self { kind, most, .. } = self;
-            return Err(Failure::Broken(format!("over {most} of these at once: a {kind}")));
-        }
+        self.has_room(&now)?;
         now.last += 1;
         let number = now.last;
         let over = Semaphore::new(0);
         now.by_number.insert(number, Arc::new(One { it, call, over }));
         Ok(number)
+    }
+
+    /// Checks that there is room for one more, for whoever would begin it before it is [added](Self::add).
+    ///
+    /// # Errors
+    ///
+    /// As [`add`](Self::add).
+    pub(super) fn takes_more(&self) -> Result<(), Failure> {
+        self.has_room(&self.now())
+    }
+
+    /// Checks that there is room for one more as things stand `now`.
+    ///
+    /// # Errors
+    ///
+    /// As [`add`](Self::add).
+    fn has_room(&self, now: &Now<T>) -> Result<(), Failure> {
+        let Self { kind, most, .. } = self;
+        let is_full = now.by_number.len() >= *most;
+        let too_many = || Failure::Broken(format!("over {most} of these at once: a {kind}"));
+        if is_full { Err(too_many()) } else { Ok(()) }
     }
 
     /// The one with this `number`.
@@ -90,6 +108,11 @@ impl<T> Begun<T> {
     /// Ends those that are for the call `call`, and with the `last` of the calls those that are for none in particular.
     pub(super) fn over(&self, call: u64, last: bool) {
         self.end_those(|one| one.call == Some(call) || last && one.call.is_none());
+    }
+
+    /// Ends those that are over for another reason.
+    pub(super) fn end_if(&self, is_over: impl Fn(&T) -> bool) {
+        self.end_those(|one| is_over(&one.it));
     }
 
     /// Ends all there are.
@@ -146,9 +169,11 @@ mod tests {
         assert_eq!(begun.add(Some(8), "b"), Ok(2));
         assert_eq!(begun.add(None, "c"), Ok(3));
         assert!(matches!(begun.add(None, "d"), Err(Failure::Broken(_))), "there are 3");
+        assert!(begun.takes_more().is_err());
         assert_eq!(begun.get(2).map(|one| one.it), Ok("b"));
         begun.over(7, false);
         assert!(begun.get(1).is_err());
+        assert_eq!(begun.takes_more(), Ok(()));
         assert!(begun.get(2).is_ok() && begun.get(3).is_ok());
         begun.end(2);
         assert!(begun.get(2).is_err());
@@ -156,8 +181,11 @@ mod tests {
         // What is for no call in particular ends with the last. Another one can have begun meanwhile.
         begun.over(10, true);
         assert!(begun.get(3).is_err() && begun.get(4).is_ok());
+        assert_eq!(begun.add(None, "f"), Ok(5));
+        begun.end_if(|it| *it == "e");
+        assert!(begun.get(4).is_err() && begun.get(5).is_ok());
         begun.end_all();
-        assert!(begun.get(4).is_err());
+        assert!(begun.get(5).is_err());
     }
 
     #[test]

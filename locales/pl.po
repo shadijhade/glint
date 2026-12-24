@@ -1371,6 +1371,46 @@ msgstr "Glint nie zna tego programu."
 msgid "{name} isn't installed anymore."
 msgstr "Program {name} nie jest już zainstalowany."
 
+#: crates/glint-core/src/plugins/agents/work.rs
+#: crates/glint-core/src/plugins/programs.rs
+msgid "{name} isn't on this PC."
+msgstr "Na tym komputerze nie ma programu {name}."
+
+#: crates/glint-core/src/plugins/agents/work.rs
+msgid ""
+"Glint didn't start {name}: its settings in “{file}” can't be read, and "
+"without them it could use another model or account."
+msgstr ""
+"Glint nie uruchomił programu {name}: nie można odczytać jego ustawień w "
+"„{file}”, a bez nich mógłby on użyć innego modelu lub konta."
+
+#: crates/glint-core/src/plugins/agents/work.rs
+msgid ""
+"Glint stopped {name}, as it wanted to do more than work on the page: {tool}"
+msgstr ""
+"Glint zatrzymał program {name}, bo chciał on zrobić więcej, niż tylko "
+"pracować na stronie: {tool}"
+
+#: crates/glint-core/src/plugins/agents/work.rs
+msgid "{name} can't go on: {error}"
+msgstr "{name} nie może kontynuować: {error}"
+
+#: crates/glint-core/src/plugins/agents/work.rs
+msgid "{name} gave no answer."
+msgstr "Program {name} nie udzielił odpowiedzi."
+
+#: crates/glint-core/src/plugins/agents/work.rs
+msgid "{name} isn't signed in. Open it once in a terminal and sign in."
+msgstr ""
+"Program {name} nie jest zalogowany. Otwórz go raz w terminalu i zaloguj się."
+
+#: crates/glint-core/src/plugins/agents/work.rs
+msgid ""
+"Glint can't work with this version of {name}. Update both and try again."
+msgstr ""
+"Glint nie działa z tą wersją programu {name}. Zaktualizuj oba i spróbuj "
+"ponownie."
+
 #: crates/glint-core/src/plugins/market.rs crates/glint-ui/src/updater/words.rs
 msgid "Couldn't reach the server. Are you online?"
 msgstr "Nie udało się połączyć z serwerem. Czy masz połączenie z internetem?"
@@ -1473,10 +1513,6 @@ msgstr "Element już nie istnieje."
 #: crates/glint-core/src/plugins/plans/doing.rs crates/glint-core/src/queue.rs
 msgid "“{path}” can't go into itself"
 msgstr "Nie można umieścić „{path}” w samym sobie"
-
-#: crates/glint-core/src/plugins/programs.rs
-msgid "{name} isn't on this PC."
-msgstr "Na tym komputerze nie ma programu {name}."
 
 #: crates/glint-core/src/plugins/running.rs
 msgid "There is a fault in the plugin: {error}"
@@ -19221,6 +19257,16 @@ msgstr "Wymieniać dane z urządzeniami w Twojej sieci"
 #: crates/glint-views/src/dialogs/plugin/grants.rs
 msgid "Change how Glint looks, and save themes"
 msgstr "Zmieniać wygląd programu Glint i zapisywać motywy"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid ""
+"Let your own agent, such as Claude Code, work on its pages. The agent uses "
+"your account and gets only what the plugin offers. The plugin reads what the "
+"agent answers"
+msgstr ""
+"Pozwalać Twojemu własnemu agentowi AI, takiemu jak Claude Code, pracować na "
+"jej stronach. Agent korzysta z Twojego konta i dostaje tylko to, co "
+"udostępnia wtyczka. Wtyczka czyta odpowiedzi agenta"
 
 #: crates/glint-views/src/dialogs/plugin/grants.rs
 msgid "Start {program}"

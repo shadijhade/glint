@@ -9,6 +9,26 @@ const MOST_ACTS = 10;
 /** What Glint presses when the person has filled in or ticked something. */
 const CHANGE = "change";
 
+/** What stands for the presses that there are none of: a tile or a picture is moved, or another look is there. */
+const MOVE = "move";
+const LOOK = "look";
+
+/** What none of the person's presses is. */
+const IN_PASSING = new Set([CHANGE, MOVE, LOOK]);
+
+/** Waits until all has come that is on its way. It takes no timer, as a test can have those in its own hands. */
+function settled() {
+    return new Promise((ends) => {
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = () => {
+            port1.close();
+            port2.close();
+            ends();
+        };
+        port2.postMessage(null);
+    });
+}
+
 export class Page {
     title;
     blocks = [];
@@ -24,11 +44,15 @@ export class Page {
     /** What to do once the page is closed, and the end of that. */
     #closes;
     #closed;
+    /** What to do when one of its functions has failed. It gets the number of the call. */
+    #fails;
     #version;
     /** What the page began with: "command", or what else plugin.json has. */
     #kind;
     /** The calls that haven't ended yet, by their numbers, with what was pressed. The page's own function has none. */
     #running = new Map();
+    /** How many agents are at work beside these. */
+    #beside = 0;
     /** How often the plugin has done something in the window since the last press. */
     #acts = 0;
     /** What went wrong last. */
@@ -40,14 +64,17 @@ export class Page {
     /** What is in the fields, and what the plugin said last that is there, by the fields' ids. */
     #held = new Map();
     #said = new Map();
+    /** The numbers of the calls that tell of what the person has changed last in each field and list, by their ids. */
+    #changed = new Map();
     /** Its tables and tiles, by their ids. */
     #lists = new Map();
 
-    constructor(talk, number, gives, closes) {
+    constructor(talk, number, { gives, closes, fails }) {
         this.#talk = talk;
         this.#number = number;
         this.#gives = gives;
         this.#closes = closes;
+        this.#fails = fails;
     }
 
     /** Calls the function that shows the page: `about` says which. */
@@ -85,15 +112,31 @@ export class Page {
         this.stop();
     }
 
-    /** The plugin does something in the window, or asks the person. It is let only for what somebody waits for. */
-    acts() {
-        const isPressed = [...this.#running.values()].some(Boolean);
-        const isAwaited = isPressed || (this.#running.size > 0 && this.#kind !== "preview");
+    /**
+     * The plugin does something in the window, or asks the person. It is let only for what somebody waits for. What
+     * costs the person something (`isCostly`) is let only for what they have pressed. Gives the number of that call.
+     */
+    acts(isCostly = false) {
+        const pressed = [...this.#running].filter(([, press]) => press && !(isCostly && IN_PASSING.has(press)));
+        const isShowing = this.#running.size > 0 && this.#kind !== "preview" && !isCostly;
         this.#acts += 1;
-        if (!isAwaited || this.#acts > MOST_ACTS) {
-            throw new Refused(
-                `that is for a function that somebody waits for, as after a press on a button, and ${MOST_ACTS} times at most`,
-            );
+        if ((!pressed.length && !isShowing) || this.#acts > MOST_ACTS) {
+            const what = isCostly
+                ? "after a press on a button"
+                : "that somebody waits for, as after a press on a button";
+            throw new Refused(`that is for a function ${what}, and ${MOST_ACTS} times at most`);
+        }
+        return pressed.at(-1)?.[0];
+    }
+
+    /** An agent is at work for the page until `work` is done. */
+    async beside(work) {
+        this.#beside += 1;
+        try {
+            await work;
+        } finally {
+            this.#beside -= 1;
+            this.#changes();
         }
     }
 
@@ -164,7 +207,7 @@ export class Page {
         const { min = -Infinity, max = Infinity } = field;
         const held = typeof value === "number" ? Math.min(Math.max(value, min), max) : value;
         this.#held.set(field.id, chosen ? chosen.value : held);
-        if (field.change) await this.#press(field.change);
+        if (field.change) await this.#change(field.id, field.change);
     }
 
     async tick(...rows) {
@@ -184,23 +227,23 @@ export class Page {
     }
 
     async drag(across, down = 0) {
-        await this.#press(this.#moves("drag"), { by: [across, down] });
+        await this.#moved("drag", [across, down]);
     }
 
     async pan(across, down = 0) {
-        await this.#press(this.#moves("pan"), { by: [across, down] });
+        await this.#moved("pan", [across, down]);
     }
 
     async zoom(times, { across = 0.5, down = 0.5 } = {}) {
-        await this.#press(this.#moves("zoom"), { by: { times, across, down } });
+        await this.#moved("zoom", { times, across, down });
     }
 
     async move(handle, across, down) {
-        await this.#press(this.#moves("move"), { by: { handle, across, down } });
+        await this.#moved("move", { handle, across, down });
     }
 
     async draw(line, { begins = true, ends = true } = {}) {
-        await this.#press(this.#moves("draw"), { by: { line, begins, ends } });
+        await this.#moved("draw", { line, begins, ends });
     }
 
     async drop(...paths) {
@@ -215,12 +258,16 @@ export class Page {
 
     /** Another look is there that the plugin didn't put on. */
     async looksChange() {
-        for (const { changed } of this.#each()) if (changed) await this.#press(changed);
+        for (const { changed } of this.#each()) if (changed) await this.#press(changed, {}, LOOK);
     }
 
     async until(is) {
         while (!is(this)) {
-            if (!this.#running.size) {
+            if (!this.#running.size && !this.#beside) {
+                // The plugin may have heard only now that an agent has ended, and has yet to show what comes of it.
+                await settled();
+                if (is(this)) return;
+                if (this.#running.size || this.#beside) continue;
                 throw this.#failure ?? new Error("That won't come any more: no function of the page runs");
             }
             await new Promise((hears) => this.#waiting.push(hears));
@@ -232,9 +279,11 @@ export class Page {
             this.#stopsAt = at;
             return;
         }
-        // The person stops what they pressed, if that runs, or else the function that shows the page.
-        const number = [...this.#running.keys()].at(-1);
-        if (number !== undefined) this.#talk.tell("cancel", { id: number });
+        // The person stops what they pressed, if that runs, or else what runs for something that they changed, or the
+        // function that shows the page.
+        const all = [...this.#running];
+        const last = all.findLast(([, press]) => press && !IN_PASSING.has(press)) ?? all.at(-1);
+        if (last) this.#talk.tell("cancel", { id: last[0] });
     }
 
     async close() {
@@ -252,10 +301,10 @@ export class Page {
         this.title = shown.title;
         this.blocks = shown.blocks;
         this.pictures = bytes;
-        // While the person has changed more than what is told just now, the plugin doesn't know what is there.
-        const isLate = [...this.#running.values()].filter((press) => press === CHANGE).length > 1;
+        const untold = this.#untold();
         const fields = this.#fields();
         for (const { id, value, of } of fields) {
+            const isLate = untold.has(id);
             const isThere = this.#held.has(id) && (!of || of.some((choice) => choice.value === this.#held.get(id)));
             if (!isThere || (!isLate && this.#said.get(id) !== value)) this.#held.set(id, value);
             if (!isLate) this.#said.set(id, value);
@@ -263,18 +312,37 @@ export class Page {
         const lists = this.#each().flatMap(({ id, table, tiles }) => (table || tiles ? [[id, table ?? tiles]] : []));
         this.#lists = new Map(
             lists.map(([id, about]) => {
-                const list = this.#lists.get(id) ?? new List(id, (...what) => this.#press(...what));
-                list.takes(about, isLate);
+                const press = (does, ...more) =>
+                    does === CHANGE ? this.#change(id, does) : this.#press(does, ...more);
+                const list = this.#lists.get(id) ?? new List(id, press);
+                list.takes(about, untold.has(id));
                 return [id, list];
             }),
         );
     }
 
-    async #press(press, more) {
+    async #press(press, more, isFor = press, number = this.#talk.number()) {
         if (!this.isOpen) throw new Error("The page is closed");
         this.#acts = 0;
         const about = { page: this.#number, version: this.#version, press, ...more };
-        await this.#ask("press", { ...about, fields: this.fields, picked: this.ticked }, this.#talk.number(), press);
+        await this.#ask("press", { ...about, fields: this.fields, picked: this.ticked }, number, isFor);
+    }
+
+    /** The person has changed what is in a field, or what is ticked in a list. */
+    async #change(id, change) {
+        const number = this.#talk.number();
+        this.#changed.set(id, number);
+        await this.#press(change, {}, change, number);
+    }
+
+    /**
+     * The ids of the fields and lists that the person has changed without the plugin having heard of it: it hears of one
+     * thing after another. What it says of those is too old.
+     */
+    #untold() {
+        const presses = [...this.#running].filter(([, press]) => press);
+        const waiting = new Set(presses.slice(1).map(([number]) => number));
+        return new Set([...this.#changed].filter(([, number]) => waiting.has(number)).map(([id]) => id));
     }
 
     async #ask(method, params, id, press) {
@@ -282,6 +350,7 @@ export class Page {
         try {
             await this.#talk.ask(method, params, { id });
         } catch (error) {
+            this.#fails(id);
             // It was stopped, and whoever did that knows it.
             if (error.name === "AbortError") return;
             this.#failure = error;
@@ -304,11 +373,11 @@ export class Page {
         return list;
     }
 
-    /** What the first picture calls with which the person can do this. */
-    #moves(what) {
+    /** The person moves what is in the first picture with which they can do this. */
+    async #moved(what, by) {
         const picture = this.#each().find(({ picture }) => picture?.[what]);
         if (!picture) throw new Error(`There is no picture to ${what} on the page`);
-        return picture.picture[what];
+        await this.#press(picture.picture[what], { by }, MOVE);
     }
 
     /** Its blocks, those in columns too. */

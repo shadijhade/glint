@@ -704,6 +704,128 @@ export interface Drawn {
     readonly [made]: "drawn";
 }
 
+// ----------------------------------------------------------------------------------------------- The person's agents
+
+/**
+ * Lets the person's own agent work on a page, such as Claude Code or Codex, for a plugin with `{ "agents": true }` in its
+ * `"may"`. An agent gets there what the page offers and nothing else: no file, no program, nothing from the web.
+ *
+ *     let [accent, last] = ["#1d4ed8", undefined];
+ *     await agents.offer({
+ *         about: "A page on which a theme for a file explorer is made. Look at it with `see` after each change.",
+ *         tools: [
+ *             {
+ *                 name: "set_accent",
+ *                 about: "Sets the color of all that stands out, such as buttons.",
+ *                 takes: { type: "object", properties: { color: { type: "string" } }, required: ["color"] },
+ *                 does: ({ color }) => `It is ${(accent = color)} now`,
+ *             },
+ *         ],
+ *     });
+ *     const warmer = async () => void ({ id: last } = await agents.ask("claude", "Make it warmer", { goesOn: last }));
+ *     show(() => ui.button("Make it warmer", warmer));
+ */
+export const agents: {
+    /**
+     * Offers what an agent can do on the page that is shown, for as long as that is open. A second offer takes the place
+     * of the first. Besides those that {@link agents.ask} starts, any agent can come that the person has connected by
+     * what {@link Door} says. With the page open in two windows, such an agent stays with the window that offered first,
+     * until the page is closed there.
+     */
+    offer(offer: Offer): Promise<Door>;
+    /** The agents on this PC that Glint knows how to start, the one that was asked last first. */
+    found(): Promise<Agent[]>;
+    /**
+     * Has one of them do something with the tools that the page offers. An agent costs the person money, or a part of
+     * what they have paid for, so this works only in a function of a button or another block that they pressed, and in
+     * none that hears of what they write, tick or move. A tool can't ask one either. The agent ends when they stop that
+     * function or that fails, and when the page is closed.
+     *
+     *     const asked = agents.ask("claude", wish, { goesOn: last });
+     *     for await (const { says, does } of asked) show([says ?? `It uses ${does}`]);
+     *     const { id, text } = await asked;
+     *
+     * With `goesOn`, the `id` that an earlier one ended with, the agent goes on with the same conversation. When it isn't
+     * signed in, has reached its limit or can't go on, this throws an error that says so in words for the person.
+     */
+    ask(agent: string, wish: string, options?: { goesOn?: string }): Asked;
+};
+
+/** What a page has for agents. */
+export interface Offer {
+    /**
+     * What an agent has to know before it begins, in English: what the page is for, and how to go about it. What counts
+     * most stands at the beginning, as some agents read only the first 2,000 characters.
+     */
+    about: string;
+    /** What it can do: up to 32 tools, with 100 KB of texts and schemas in all. */
+    tools: readonly AgentTool[];
+    /** Is called when an agent comes or goes, with the names of those that are here: `["Claude Code"]`. */
+    changes?(here: readonly string[]): unknown;
+}
+
+/** Something that an agent can do on a page. */
+export interface AgentTool {
+    /** What it is called: small letters, digits and `_`, up to 48. */
+    name: string;
+    /**
+     * For the agent, in English: what it does, when to use it, and what comes back. What counts most comes first here
+     * too.
+     */
+    about: string;
+    /**
+     * A JSON schema of the object that it takes, if it takes something. What an agent gives is held against it before
+     * `does` hears of that. It can have `type`, `enum`, `const`, `properties`, `required`, `additionalProperties`,
+     * `items`, `anyOf`, `oneOf`, `allOf`, `$ref` to its own `$defs`, `minimum` and `maximum`, `exclusiveMinimum` and
+     * `exclusiveMaximum`, `minLength` and `maxLength`, `minItems` and `maxItems`, `pattern`, and for the agent alone
+     * `title`, `description`, `default`, `examples` and `format`. The names in its `properties` have up to 64 letters of
+     * a to z, digits, `_`, `.` and `-`.
+     */
+    takes?: Record<string, unknown>;
+    /** Whether it changes nothing. Some agents ask the person before they use any other. */
+    reads?: boolean;
+    /**
+     * Does it, and says for the agent what has come of that. One tool runs after another, beside what the person has
+     * pressed, and the page is shown anew after each. An agent waits ten minutes for it, with the tools before it in that.
+     */
+    does(input: any, call: { agent: string; signal: AbortSignal }): ToolAnswer | Promise<ToolAnswer>;
+}
+
+/**
+ * What a tool tells the agent: a text, or a text with pictures to look at, as PNG, JPEG or WebP and 5 MB in all. The text
+ * has up to 60,000 bytes. A longer one is an error, as an agent would get only a part of it: a tool that has more to say
+ * gives it out in parts. What the tool throws is told to the agent too: it can do it better then.
+ */
+export type ToolAnswer = string | { text: string; pictures?: readonly Uint8Array[] };
+
+/** What the person enters in an agent that Glint doesn't start, as an MCP server that is a program. */
+export interface Door {
+    command: string;
+    args: readonly string[];
+    /** The names of the agents that are here already. */
+    here: readonly string[];
+}
+
+/** An agent on this PC. */
+export interface Agent {
+    /** What {@link agents.ask} calls it: "claude". */
+    id: string;
+    /** What the person calls it: "Claude Code". */
+    name: string;
+}
+
+/**
+ * An agent at work. Awaited, it is what the agent ended with: the last that it said, and the `id` of the conversation.
+ * Read with `for await`, it is all that the agent says and does, from the beginning on.
+ */
+export interface Asked extends AsyncIterable<Said>, PromiseLike<{ id: string; text: string }> {
+    /** Stops the agent. What waits for it throws an `AbortError` then, as {@link Showing.signal} has it. */
+    stop(): void;
+}
+
+/** Something that an agent says, in Markdown, or the name of a tool that it uses, and with what. */
+export type Said = { says: string; does?: undefined } | { does: string; input: unknown; says?: undefined };
+
 // ------------------------------------------------------------------------------------------------------------- Pages
 
 /** What is shown, or a function that says how that looks now ({@link Showing.show}). */

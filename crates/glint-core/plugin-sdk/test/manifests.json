@@ -297,7 +297,8 @@
           { "reach": "nearby", "why": "Ten" },
           { "reach": ["api.github.com", "xn--bcher-kva.example"], "why": "Eleven" },
           { "run": ["git", "ffmpeg", "7z"], "why": "Twelve" },
-          { "looks": true, "why": "Thirteen" }
+          { "looks": true, "why": "Thirteen" },
+          { "agents": true, "why": "Fourteen" }
         ]
       }
     },
@@ -328,6 +329,7 @@
     { "name": "reading all of a place", "glint": false, "market": false, "set": { "may": [{ "read": ["%APPDATA%"], "why": "To look" }] } },
     { "name": "a plan that is a word", "glint": false, "market": false, "set": { "may": [{ "plan": "yes", "why": "To tidy" }] } },
     { "name": "a look that is a word", "glint": false, "market": false, "set": { "may": [{ "looks": "dark", "why": "To paint" }] } },
+    { "name": "agents that are a word", "glint": false, "market": false, "set": { "may": [{ "agents": "claude", "why": "To ask" }] } },
     { "name": "no plan", "glint": false, "market": false, "set": { "may": [{ "plan": false, "why": "To tidy" }] } },
     { "name": "a host with its scheme", "glint": false, "market": false, "set": { "may": [{ "reach": ["https://a.example"], "why": "To ask" }] } },
     { "name": "a host with a port", "glint": false, "market": false, "set": { "may": [{ "reach": ["a.example:80"], "why": "To ask" }] } },

@@ -104,6 +104,8 @@ pub enum Grant {
     Run(String),
     /// Change what Glint looks like, and keep themes.
     Looks,
+    /// Have the person's own agent work on its pages.
+    Agents,
 }
 
 /// Which files a plugin may read.
@@ -144,7 +146,7 @@ pub enum Reach {
     Nearby,
 }
 
-/// An entry as it is written: one of the first six, and why.
+/// An entry as it is written: one of the first seven, and why.
 #[derive(Deserialize)]
 pub(super) struct Written {
     read: Option<Names>,
@@ -153,6 +155,7 @@ pub(super) struct Written {
     reach: Option<Names>,
     run: Option<Names>,
     looks: Option<bool>,
+    agents: Option<bool>,
     #[serde(default)]
     why: String,
 }
@@ -178,6 +181,7 @@ impl Written {
             self.write.map(|word| for_write(&word)),
             is_asked(self.plan, Grant::Plan),
             is_asked(self.looks, Grant::Looks),
+            is_asked(self.agents, Grant::Agents),
             self.reach.map(Names::for_reach),
             self.run.map(Names::for_run),
         ];
@@ -350,6 +354,7 @@ impl fmt::Display for Grant {
             Self::Reach(Reach::Nearby) => f.write_str("reach:nearby"),
             Self::Run(program) => write!(f, "run:{program}"),
             Self::Looks => f.write_str("looks"),
+            Self::Agents => f.write_str("agents"),
         }
     }
 }
@@ -391,6 +396,7 @@ mod tests {
             (r#""write": "picked""#, Grant::Write(Write::Picked)),
             (r#""plan": true"#, Grant::Plan),
             (r#""looks": true"#, Grant::Looks),
+            (r#""agents": true"#, Grant::Agents),
             (r#""reach": "added""#, Grant::Reach(Reach::Added)),
             (r#""reach": "nearby""#, Grant::Reach(Reach::Nearby)),
         ] {
@@ -400,6 +406,7 @@ mod tests {
             "",
             r#""plan": false,"#,
             r#""plan": true, "looks": true,"#,
+            r#""looks": true, "agents": true,"#,
             r#""read": "chosen", "write": "chosen","#,
             r#""read": [],"#,
             r#""later": true,"#,

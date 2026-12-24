@@ -102,6 +102,13 @@ impl Scratch {
 
 impl Drop for Scratch {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        // A program that the test has ended, or a thread that tidies up behind it, can still have something open there.
+        for wait in [0, 20, 100, 500] {
+            std::thread::sleep(std::time::Duration::from_millis(wait));
+            let _ = std::fs::remove_dir_all(&self.0);
+            if !self.0.exists() {
+                return;
+            }
+        }
     }
 }

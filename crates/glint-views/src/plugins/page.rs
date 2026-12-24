@@ -195,6 +195,8 @@ struct Pressed {
     closes: bool,
     /// Whether it opened that row, and the page that comes is of what is behind it.
     opens: bool,
+    /// Whether it is none, but something that they did beside that, or that the window looks different now.
+    in_passing: bool,
 }
 
 /// What the person did while a function ran, for those to be called after it.
@@ -231,6 +233,7 @@ impl Meanwhile {
         Some(Pressed {
             function,
             by,
+            in_passing: true,
             ..Pressed::default()
         })
     }
@@ -616,6 +619,7 @@ impl PluginPage {
             row: pressed.row,
             order: pressed.order,
             by: pressed.by,
+            in_passing: pressed.in_passing,
             ..Press::default()
         };
         for (id, part) in &self.parts {
@@ -789,6 +793,7 @@ impl PluginPage {
             Did::Moved(function, order) => Pressed {
                 function,
                 order: Some(order),
+                in_passing: true,
                 ..Pressed::default()
             },
         };

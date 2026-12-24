@@ -345,6 +345,10 @@ pub struct Press {
     /// How what is in a picture was moved, if that is what was done.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub by: Option<By>,
+    /// Whether the person pressed nothing for it: they wrote, ticked or moved something, or the window looks different
+    /// now. That is for Glint to know, which lets such a function do less.
+    #[serde(skip)]
+    pub in_passing: bool,
 }
 
 #[cfg(test)]

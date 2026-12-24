@@ -1,6 +1,6 @@
-//! Security: the user this process runs as and a file's owner, this process's integrity level, which decides where
-//! Windows lets it write, the rights a folder gives its items, CNG's hashes, the credentials Credential Manager
-//! keeps, and Authenticode signatures.
+//! Security: the user this process runs as and a file's or a pipe's owner, the integrity level of a pipe and of this
+//! process, which decides where Windows lets it write, the rights a folder gives its items, CNG's hashes, the
+//! credentials Credential Manager keeps, and Authenticode signatures.
 
 pub mod credentials;
 pub mod cryptography;
@@ -10,16 +10,22 @@ pub mod trust;
 use crate::error::{CallError, Named};
 use crate::text::wide_path;
 use glint_num::size_u32;
-use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+use std::os::windows::io::{AsHandle, AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::Path;
 use windows::Win32::Foundation::{HANDLE, HLOCAL};
-use windows::Win32::Security::Authorization::{ConvertSidToStringSidW, GetNamedSecurityInfoW, SE_FILE_OBJECT};
-use windows::Win32::Security::{
-    GetTokenInformation, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, SECURITY_MANDATORY_LABEL_AUTHORITY,
-    SECURITY_MAX_SID_SIZE, SID, SID_AND_ATTRIBUTES, SetTokenInformation, TOKEN_ACCESS_MASK, TOKEN_ADJUST_DEFAULT,
-    TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TOKEN_USER, TokenIntegrityLevel, TokenUser,
+use windows::Win32::Security::Authorization::{
+    ConvertSidToStringSidW, GetNamedSecurityInfoW, GetSecurityInfo, SE_FILE_OBJECT, SE_KERNEL_OBJECT,
 };
-use windows::Win32::System::SystemServices::{SE_GROUP_INTEGRITY, SECURITY_MANDATORY_LOW_RID, SID_REVISION};
+use windows::Win32::Security::{
+    ACL, GetAce, GetTokenInformation, LABEL_SECURITY_INFORMATION, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR,
+    PSID, SECURITY_MANDATORY_LABEL_AUTHORITY, SECURITY_MAX_SID_SIZE, SID, SID_AND_ATTRIBUTES,
+    SYSTEM_MANDATORY_LABEL_ACE, SetTokenInformation, TOKEN_ACCESS_MASK, TOKEN_ADJUST_DEFAULT, TOKEN_MANDATORY_LABEL,
+    TOKEN_QUERY, TOKEN_USER, TokenIntegrityLevel, TokenUser,
+};
+use windows::Win32::System::SystemServices::{
+    SE_GROUP_INTEGRITY, SECURITY_MANDATORY_LOW_RID, SECURITY_MANDATORY_MEDIUM_RID, SID_REVISION,
+    SYSTEM_MANDATORY_LABEL_ACE_TYPE,
+};
 use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 use windows::core::{Owned, PCWSTR, PWSTR};
 
@@ -117,6 +123,82 @@ pub fn owner_sid(path: &Path) -> Result<String, CallError> {
     let _memory = unsafe { Owned::new(HLOCAL(descriptor.0)) };
     // SAFETY: the call succeeded, so `owner` points to a valid SID in the descriptor, which `_memory` frees after this.
     unsafe { sid_text(owner) }
+}
+
+/// The SID of the owner of a pipe that is open.
+///
+/// # Errors
+///
+/// When it was opened without the right to ask, or Windows won't say whose it is.
+pub fn owner_of(pipe: impl AsHandle) -> Result<String, CallError> {
+    let pipe = pipe.as_handle();
+    let (mut owner, mut descriptor) = (PSID::default(), PSECURITY_DESCRIPTOR::default());
+    // SAFETY: the pipe is open as long as its borrow. `owner` and `descriptor` are live locals that the call fills in.
+    unsafe {
+        GetSecurityInfo(
+            HANDLE(pipe.as_raw_handle()),
+            SE_KERNEL_OBJECT,
+            OWNER_SECURITY_INFORMATION,
+            Some(&raw mut owner),
+            None,
+            None,
+            None,
+            Some(&raw mut descriptor),
+        )
+    }
+    .ok()
+    .named("GetSecurityInfo")?;
+    // SAFETY: the call allocated the descriptor with `LocalAlloc`, and nothing else frees it.
+    let _memory = unsafe { Owned::new(HLOCAL(descriptor.0)) };
+    // SAFETY: the call succeeded, so `owner` points to a valid SID in the descriptor, which `_memory` frees after this.
+    unsafe { sid_text(owner) }
+}
+
+/// Whether a pipe that is open has medium integrity or more, as what the person's own programs make has. A pipe of a
+/// program with less, such as one that was lowered because it reads what others wrote, belongs to the same user, but
+/// Windows writes the lower level on it. On all others it writes none, and that counts as medium.
+///
+/// # Errors
+///
+/// When it was opened without the right to ask, or Windows won't say its level.
+pub fn has_medium_integrity(pipe: impl AsHandle) -> Result<bool, CallError> {
+    let pipe = pipe.as_handle();
+    let (mut labels, mut descriptor) = (std::ptr::null_mut::<ACL>(), PSECURITY_DESCRIPTOR::default());
+    // SAFETY: the pipe is open as long as its borrow. `labels` and `descriptor` are live locals that the call fills in.
+    unsafe {
+        GetSecurityInfo(
+            HANDLE(pipe.as_raw_handle()),
+            SE_KERNEL_OBJECT,
+            LABEL_SECURITY_INFORMATION,
+            None,
+            None,
+            None,
+            Some(&raw mut labels),
+            Some(&raw mut descriptor),
+        )
+    }
+    .ok()
+    .named("GetSecurityInfo")?;
+    // SAFETY: the call allocated the descriptor with `LocalAlloc`, and nothing else frees it.
+    let _memory = unsafe { Owned::new(HLOCAL(descriptor.0)) };
+    // SAFETY: the call succeeded, so `labels` points to a list in the descriptor, or to nothing where there is none.
+    let count = unsafe { labels.as_ref() }.map_or(0, |list| u32::from(list.AceCount));
+    for index in 0..count {
+        let mut label = std::ptr::null_mut();
+        // SAFETY: the list is a valid one with more than `index` entries, and `label` is a live local that the call
+        // fills in.
+        unsafe { GetAce(labels, index, &raw mut label) }.named("GetAce")?;
+        let label = label.cast::<SYSTEM_MANDATORY_LABEL_ACE>();
+        // SAFETY: the call succeeded, so `label` points to an entry of the list, and each begins with this header.
+        if u32::from(unsafe { (*label).Header.AceType }) != SYSTEM_MANDATORY_LABEL_ACE_TYPE {
+            continue;
+        }
+        // SAFETY: from there on an entry of this kind holds a valid SID, which `_memory` frees after this.
+        let sid = unsafe { sid_text(PSID((&raw mut (*label).SidStart).cast())) }?;
+        let level = sid.strip_prefix("S-1-16-").and_then(|level| level.parse::<u32>().ok());
+        return Ok(level.is_some_and(|level| level >= SECURITY_MANDATORY_MEDIUM_RID.cast_unsigned()));
+    }
+    Ok(true)
 }
 
 /// Lowers this process to low integrity, for good. Windows still lets it read what the person's programs can, but lets

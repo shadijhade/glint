@@ -20,6 +20,10 @@ pub(super) fn words(grant: &Grant) -> SharedString {
         Grant::Reach(Reach::Added) => t!("Exchange data with the servers you let it reach"),
         Grant::Reach(Reach::Nearby) => t!("Exchange data with devices in your network"),
         Grant::Looks => t!("Change how Glint looks, and save themes"),
+        Grant::Agents => t!(
+            "Let your own agent, such as Claude Code, work on its pages. The agent uses your account and gets only what the \
+             plugin offers. The plugin reads what the agent answers"
+        ),
         Grant::Run(program) => t!("Start {program}", program = isolate(program.clone())),
     }
 }
@@ -32,6 +36,7 @@ pub(super) fn sign(grant: &Grant) -> IconName {
         Grant::Plan => IconName::ListChecks,
         Grant::Reach(_) => IconName::Globe,
         Grant::Looks => IconName::Palette,
+        Grant::Agents => IconName::Bot,
         Grant::Run(_) => IconName::Terminal,
     }
 }

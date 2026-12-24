@@ -3,7 +3,7 @@
 
 use super::given::{Given, Kind, Record};
 use super::running::{self, Call, Event, Function, Shows, Stopped};
-use super::{Error, Outcome, Question, Ready, engine, folder, passwords, ready};
+use super::{Error, Outcome, Question, Ready, agents, engine, folder, passwords, ready};
 use crate::fsx::tidy;
 use crate::host::async_runtime::spawn_blocking;
 use crate::host::ipc::Channel;
@@ -283,6 +283,8 @@ pub(super) fn forget(id: &str) -> Result<(), host::Error> {
     }
     tidy(fs::remove_file(given));
     tidy(fs::remove_dir_all(kept_by(id)?));
+    tidy(fs::remove_file(offered_by(id)?));
+    tidy(fs::remove_dir_all(agents_of(id)?));
     Ok(())
 }
 
@@ -313,6 +315,24 @@ fn given_to(id: &str) -> Result<PathBuf, host::Error> {
     Ok(kept()?.join(".given").join(format!("{id}.json")))
 }
 
+/// The file with what it had last for the person's own agents.
+///
+/// # Errors
+///
+/// As [`kept`].
+pub(super) fn offered_by(id: &str) -> Result<PathBuf, host::Error> {
+    Ok(kept()?.join(".agents").join(format!("{id}.json")))
+}
+
+/// The folder for the files of the agents that Glint starts for it.
+///
+/// # Errors
+///
+/// As [`kept`].
+fn agents_of(id: &str) -> Result<PathBuf, host::Error> {
+    Ok(PathResolver.app_local_data_dir()?.join("plugin-agents").join(id))
+}
+
 /// What `find` finds in the plugin in the folder called `id`, once it is certain that it may run, and that there is what
 /// runs it if it `is_code`.
 ///
@@ -340,6 +360,12 @@ fn code_of<T>(id: String, ready: &Ready<T>) -> Result<(running::Engine, running:
     let main = ready.plugin.main.as_deref().ok_or(Error::NotRead)?;
     let engine = engine::for_code(&id, &ready.folder, main)?;
     let own = vec![PathResolver.app_data_dir()?, PathResolver.app_local_data_dir()?];
+    let agents = agents::About {
+        name: ready.plugin.name.clone(),
+        kept: offered_by(&id)?,
+        folder: agents_of(&id)?,
+        known: &agents::AGENTS,
+    };
     let code = running::Code {
         kept: kept_by(&id)?,
         given: given_to(&id)?,
@@ -347,6 +373,7 @@ fn code_of<T>(id: String, ready: &Ready<T>) -> Result<(running::Engine, running:
         parts: ready.parts.clone(),
         may: ready.plugin.may.clone(),
         own,
+        agents,
     };
     Ok((engine, code))
 }

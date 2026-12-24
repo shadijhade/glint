@@ -26,6 +26,15 @@ const PLACES = {
 /** Some of what no plugin can write, whatever it may do. */
 const PROGRAMS = /\.(exe|dll|com|scr|cpl|pif|lnk|url|sys)$/i;
 
+/** What Windows reads by itself in any folder, or an agent. */
+const READ = /(^|\\)(autorun\.inf|desktop\.ini|\.claude|\.env|\.gemini|\.mcp\.json|\.opencode|opencode\.jsonc?)$/i;
+
+/** Refuses what no plugin can write. */
+function checkName(path) {
+    if (PROGRAMS.test(path)) throw new Refused(`${path}: no plugin writes programs or shortcuts`);
+    if (READ.test(path)) throw new Refused(`${path}: no plugin writes what Windows and agents read by themselves`);
+}
+
 /** Some of what runs once somebody opens it. */
 const RUN = /\.(bat|chm|cmd|hta|jar|js|msc|msi|msix|ps1|reg|vbs|wsf)$/i;
 
@@ -254,7 +263,7 @@ export class Files {
 
     create({ path, over, byProgram, modified = MODIFIED, downloaded }) {
         path = plain(path);
-        if (PROGRAMS.test(path)) throw new Refused(`${path}: no plugin writes programs or shortcuts`);
+        checkName(path);
         const found = over && this.#at(path);
         if (found && !(found.bytes && this.#lets(path, "write"))) throw refused(path, "write it");
         if (!found && !this.#lets(folderOf(path), "add")) throw refused(path, "add anything there");
@@ -298,6 +307,7 @@ export class Files {
 
     make({ path }) {
         path = plain(path);
+        checkName(path);
         if (!this.#lets(folderOf(path), "add")) throw refused(path, "add anything there");
         return this.#makes(this.#free(path, END));
     }
@@ -362,6 +372,9 @@ export class Files {
         const was = nameOf(path);
         if (bytes && isOne(name) && !(isOne(was) && typeOf(was) === typeOf(name))) {
             throw new Refused(`${name}: no plugin makes a program of something else`);
+        }
+        if (READ.test(name) && !READ.test(was)) {
+            throw new Refused(`${name}: no plugin makes something of it that agents read by themselves`);
         }
     }
 

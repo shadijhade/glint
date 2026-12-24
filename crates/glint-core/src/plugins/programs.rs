@@ -53,8 +53,8 @@ pub(super) struct Programs {
     pub(super) begun: Begun<Program>,
 }
 
-/// What to start.
-#[derive(Debug, Default)]
+/// What to start. It can't be printed: there can be a key in its environment.
+#[derive(Default)]
 pub(super) struct About {
     pub(super) program: PathBuf,
     pub(super) args: Vec<String>,
@@ -62,6 +62,8 @@ pub(super) struct About {
     pub(super) folder: PathBuf,
     /// What it finds in its environment beside what Glint has there.
     pub(super) env: BTreeMap<String, String>,
+    /// What it doesn't find there, though Glint may have it.
+    pub(super) without: Vec<&'static str>,
     /// Whether it gets something to read.
     pub(super) reads: bool,
     /// Whether it goes on to its end, whoever waits for that.
@@ -221,7 +223,11 @@ impl Program {
     /// When Windows can't start it, or can't hold it.
     pub(super) fn start(about: About, turn: Option<OwnedSemaphorePermit>) -> Result<Self, Failure> {
         let failed = |error: io::Error| Failure::Said(file_error(&error));
-        let mut child = Command::new(about.program)
+        let mut command = Command::new(about.program);
+        for name in about.without {
+            command.env_remove(name);
+        }
+        let mut child = command
             .args(about.args)
             .envs(about.env)
             .current_dir(about.folder)
@@ -276,10 +282,17 @@ impl Program {
     /// What it has said since this was last asked, once there is something, and then what it ended with. Whether that was
     /// all comes with it.
     pub(super) async fn read(&self) -> (Answer, bool) {
+        let (out, errors, code) = self.hears().await;
+        let answer = json!({ "out": out.len(), "code": code });
+        ((answer, [out, errors].concat().into()), code.is_some())
+    }
+
+    /// What it has said since this was last asked, once there is something: its output, and its errors. Then there is what
+    /// it ended with, and nothing more comes.
+    pub(super) async fn hears(&self) -> (Vec<u8>, Vec<u8>, Option<i32>) {
         loop {
-            if let Some((out, errors, code)) = self.said.take() {
-                let answer = json!({ "out": out.len(), "code": code });
-                return ((answer, [out, errors].concat().into()), code.is_some());
+            if let Some(said) = self.said.take() {
+                return said;
             }
             self.said.news.notified().await;
         }
@@ -440,6 +453,11 @@ mod tests {
         about.folder = PathBuf::from(r"C:\Windows");
         let program = Program::start(about, None).expect("it starts");
         assert_eq!(all(&program).0, "a b\r\nC:\\Windows\r\n");
+        // Command Prompt leaves the name as it stands when there is no such thing.
+        let mut about = prompt("echo %SystemDrive%");
+        about.without = vec!["SystemDrive"];
+        let program = Program::start(about, None).expect("it starts");
+        assert_eq!(all(&program).0, "%SystemDrive%\r\n");
     }
 
     #[test]

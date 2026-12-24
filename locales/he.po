@@ -1315,6 +1315,41 @@ msgstr "Glint אינו מכיר תוכנה זו."
 msgid "{name} isn't installed anymore."
 msgstr "{name} אינו מותקן יותר."
 
+#: crates/glint-core/src/plugins/agents/work.rs
+#: crates/glint-core/src/plugins/programs.rs
+msgid "{name} isn't on this PC."
+msgstr "{name} לא נמצא במחשב זה."
+
+#: crates/glint-core/src/plugins/agents/work.rs
+msgid ""
+"Glint didn't start {name}: its settings in “{file}” can't be read, and "
+"without them it could use another model or account."
+msgstr ""
+"Glint לא הפעיל את {name}: לא ניתן לקרוא את ההגדרות שלו ב-\"{file}\", "
+"ובלעדיהן הוא עלול להשתמש במודל או בחשבון אחר."
+
+#: crates/glint-core/src/plugins/agents/work.rs
+msgid ""
+"Glint stopped {name}, as it wanted to do more than work on the page: {tool}"
+msgstr "Glint עצר את {name}, כי הוא רצה לעשות יותר מאשר לעבוד על הדף: {tool}"
+
+#: crates/glint-core/src/plugins/agents/work.rs
+msgid "{name} can't go on: {error}"
+msgstr "{name} לא יכול להמשיך: {error}"
+
+#: crates/glint-core/src/plugins/agents/work.rs
+msgid "{name} gave no answer."
+msgstr "{name} לא השיב."
+
+#: crates/glint-core/src/plugins/agents/work.rs
+msgid "{name} isn't signed in. Open it once in a terminal and sign in."
+msgstr "{name} לא מחובר לחשבון. פתח אותו פעם אחת במסוף והתחבר."
+
+#: crates/glint-core/src/plugins/agents/work.rs
+msgid ""
+"Glint can't work with this version of {name}. Update both and try again."
+msgstr "Glint לא יכול לעבוד עם גרסה זו של {name}. עדכן את שניהם ונסה שוב."
+
 #: crates/glint-core/src/plugins/market.rs crates/glint-ui/src/updater/words.rs
 msgid "Couldn't reach the server. Are you online?"
 msgstr "לא ניתן להגיע אל השרת. האם יש חיבור לאינטרנט?"
@@ -1414,10 +1449,6 @@ msgstr "הוא אינו שם יותר."
 #: crates/glint-core/src/plugins/plans/doing.rs crates/glint-core/src/queue.rs
 msgid "“{path}” can't go into itself"
 msgstr "\"{path}\" לא יכול להיכנס לתוך עצמו"
-
-#: crates/glint-core/src/plugins/programs.rs
-msgid "{name} isn't on this PC."
-msgstr "{name} לא נמצא במחשב זה."
 
 #: crates/glint-core/src/plugins/running.rs
 msgid "There is a fault in the plugin: {error}"
@@ -18840,6 +18871,15 @@ msgstr "להחליף נתונים עם התקנים ברשת שלך"
 #: crates/glint-views/src/dialogs/plugin/grants.rs
 msgid "Change how Glint looks, and save themes"
 msgstr "לשנות את המראה של Glint ולשמור ערכות נושא"
+
+#: crates/glint-views/src/dialogs/plugin/grants.rs
+msgid ""
+"Let your own agent, such as Claude Code, work on its pages. The agent uses "
+"your account and gets only what the plugin offers. The plugin reads what the "
+"agent answers"
+msgstr ""
+"לאפשר לסוכן ה-AI שלך, כמו Claude Code, לעבוד על הדפים של התוסף. הסוכן משתמש "
+"בחשבון שלך ומקבל רק את מה שהתוסף מציע. התוסף קורא את מה שהסוכן משיב"
 
 #: crates/glint-views/src/dialogs/plugin/grants.rs
 msgid "Start {program}"

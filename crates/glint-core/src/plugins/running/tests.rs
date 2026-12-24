@@ -1,3 +1,4 @@
+mod agents;
 mod asks;
 mod deno;
 
@@ -56,6 +57,10 @@ fn code_process() {
                 }
                 "found" => Ok(json!(format!("found by {} at {}", params["search"], params["at"]))),
                 "columns" | "marks" | "search" => code.lists(&method, &params),
+                "tool" | "agents" => {
+                    code.serves(id, &method, &params);
+                    continue;
+                }
                 _ => panic!("no such method: {method}"),
             };
             if let Some(answer) = answer.transpose_none() {
@@ -196,6 +201,13 @@ impl Code {
                 Ok(json!(count.to_string()))
             }
             "process" => Ok(json!(std::process::id().to_string())),
+            "offers" => self.offers(page),
+            "asks at once" => {
+                self.offers(page)?;
+                let ask = json!({"page": page, "agent": "stand-in", "wish": "ends Done"});
+                let asked = self.ask("agents.ask", ask);
+                Ok(json!(format!("{asked:?}")))
+            }
             other => self.asks(page, other, &item),
         }
     }
@@ -237,6 +249,8 @@ impl Code {
                 }
                 Ok(json!(null))
             }
+            "asks an agent" => self.asks_agent(params),
+            "asks an agent and fails" => self.asks_and_fails(params),
             "says" => Err(Failure::Said("Not now".into())),
             "exits" => std::process::exit(3),
             other => panic!("no such function: {other}"),
@@ -253,6 +267,13 @@ struct Played {
     id: String,
     /// What in its folder all is done with.
     chosen: &'static str,
+}
+
+impl Drop for Played {
+    fn drop(&mut self) {
+        // When nothing is left to do, its process rests for a while, and has files of `scratch` open.
+        end_all(&self.id);
+    }
 }
 
 /// A command that was begun.
@@ -296,6 +317,12 @@ impl Played {
             own: Vec::new(),
             kept: self.scratch.path().join("kept"),
             given: self.scratch.path().join("given.json"),
+            agents: crate::plugins::agents::About {
+                name: "Studio".into(),
+                kept: self.scratch.path().join("agents.json"),
+                folder: self.scratch.path().join("agents"),
+                known: &crate::plugins::agents::stand_in::AGENTS,
+            },
         }
     }
 
@@ -409,7 +436,7 @@ impl Begun {
 
 /// Waits until `is_so`, which it soon is.
 #[track_caller]
-fn until(is_so: impl Fn() -> bool) {
+fn until(mut is_so: impl FnMut() -> bool) {
     let began = Instant::now();
     while !is_so() {
         assert!(began.elapsed() < Duration::from_secs(60), "it never came to that");

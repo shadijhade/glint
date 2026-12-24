@@ -29,7 +29,7 @@ use glint_model::plugins::{Grant, Permission, Read, Write};
 use glint_win::files::{final_path, identity, is_on_disk, links, long_identity};
 pub(super) use items::{folder_at, listed};
 use items::{item, items};
-pub(super) use kinds::{is_loaded, is_run};
+pub(super) use kinds::{is_for_agents, is_loaded, is_run};
 use paths::{at, is_at, options, plain, really_at};
 pub(super) use paths::{in_lower_case, matches, verbatim};
 use places::{Place, Places};
@@ -643,8 +643,8 @@ impl Files {
         if !can_name_a_file(name) || name.ends_with(['.', ' ']) {
             return Err(Failure::Broken(format!("{path}: no file can have this name")));
         }
-        if is_loaded(name) {
-            let why = "no plugin writes programs, shortcuts or what Windows reads by itself";
+        if is_loaded(name) || is_for_agents(name) {
+            let why = "no plugin writes programs, shortcuts or what Windows and agents read by themselves";
             return Err(Failure::Refused(format!("{path}: {why}")));
         }
         let way = if over { Way::Replace } else { Way::Add };

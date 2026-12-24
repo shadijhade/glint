@@ -40,6 +40,7 @@ pub mod json_tree;
 pub mod keyboard;
 pub mod lines;
 pub mod location;
+pub mod loose_json;
 pub mod markdown;
 pub mod marks;
 pub mod mosaic;

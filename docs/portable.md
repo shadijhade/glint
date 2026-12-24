@@ -23,7 +23,7 @@ Download `Glint-portable.zip` from the [latest release](https://github.com/shadi
 | `plugin-data\` | what plugins keep, such as the folders you picked for them |
 | `imports\` | what taking back an import from XYplorer needs |
 | `window.json`, `startup.json`, `updater.json` | where the window was, and other small things Glint remembers |
-| `gallery-meta.bin`, `shares.json`, `plugin-market\`, `plugin-engine\` | caches, made again when they are gone: the last two have the plugin marketplace as it was seen last, and what Glint writes for the program that runs plugins |
+| `gallery-meta.bin`, `shares.json`, `plugin-market\`, `plugin-engine\`, `plugin-agents\` | caches, made again when they are gone: the last three have the plugin marketplace as it was seen last, what Glint writes for the program that runs plugins, and the folders in which your own agents work for plugins |
 | `panics.log` | the crash log |
 | `glint.lock` | nothing: the Glint that saves here holds it open |
 

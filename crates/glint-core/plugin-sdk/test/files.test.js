@@ -30,7 +30,7 @@ async function has(may, paths, run, files = FILES) {
 }
 
 /** Awaits that `run` is refused, in the plugin or as the test of a plugin sees it. */
-const refused = (run) => assert.rejects(run, /nothing in "may" lets|no plugin writes programs/);
+const refused = (run) => assert.rejects(run, /nothing in "may" lets|no plugin writes (programs|what Windows)/);
 
 test("an item has its name, its type and what is in it", async () => {
     const { made } = await has(
@@ -433,6 +433,8 @@ test("what no permission lets through is refused", async () => {
     await refused(has([READS, ADDS], at, (item) => item.beside("b.json").write("", { over: true })));
     await refused(has([READS, WRITES], at, (item) => item.beside("new.txt").write("")));
     await refused(has([READS, ADDS], at, (item) => item.beside("new.exe").write("")));
+    await refused(has([READS, ADDS], at, (item) => item.beside("opencode.json").write("{}")));
+    await refused(has([READS, ADDS], at, (item) => item.beside(".env").makeFolder()));
     const { glint } = await has([READS, WRITES], [...at, "D:\\Work\\Photos"], async (item, folder) => {
         await item.replace("Bye");
         await folder.inside("new.txt").write("in the chosen folder");

@@ -7,11 +7,12 @@ use super::super::net::{address, server};
 use super::super::pictures::{self, Rest, in_turn};
 use super::super::plans;
 use super::super::programs::{About, Program, open_with};
-use super::super::talk::{Doing, Hears};
+use super::super::talk::{Doing, Hears, broken, just, nothing, worked};
 use super::super::wish::{AskedLook, Picks, Reply};
 use super::super::{Error, passwords};
 use super::*;
 use glint_model::paths::into_text;
+use glint_model::plugins::agents::AgentAsk;
 use glint_model::plugins::ask::{
     Ask, FileAsk, FindAsk, KeptAsk, NetAsk, PickedAsk, PictureAsk, RunAsk, SecretAsk, ServerAsk, Step, WindowAsk, Word,
 };
@@ -20,32 +21,7 @@ use glint_model::plugins::look::LookAsk;
 use glint_model::plugins::picture::{Size, Written as Recipe};
 use glint_model::plugins::wire::NoMessage;
 use glint_win::locale::from_oem;
-use std::fmt::Display;
 use std::path::Path;
-
-/// An answer without bytes.
-fn just(json: Json) -> Answer {
-    (json, Arc::from([]))
-}
-
-/// The answer when there is nothing to say.
-fn nothing() -> Answer {
-    just(Json::Null)
-}
-
-/// That something went wrong in Glint itself.
-fn broken(error: impl Display) -> Failure {
-    Failure::Broken(error.to_string())
-}
-
-/// What comes of `work`, which takes its time, on a thread for that.
-///
-/// # Errors
-///
-/// Its own, or when it panics.
-async fn worked<T: Send + 'static>(work: impl FnOnce() -> Result<T, Failure> + Send + 'static) -> Result<T, Failure> {
-    spawn_blocking(work).await.map_err(broken)?
-}
 
 /// Where a program runs: in the `folder` that the code names, or in Windows' own.
 ///
@@ -68,6 +44,7 @@ fn acts(ask: &Ask) -> bool {
         Ask::Net(NetAsk::Begin { request, .. }) => !matches!(request.method.as_str(), "GET" | "HEAD"),
         Ask::Window(_) => true,
         Ask::Look(ask) => ask.acts() || matches!(ask, LookAsk::Save { .. }),
+        Ask::Agent(ask) => matches!(ask, AgentAsk::Ask { .. }),
         Ask::Net(_)
         | Ask::Find(_)
         | Ask::Picture(_)
@@ -103,6 +80,7 @@ impl Hears for Process {
             Ask::Server(ask) => self.server(ask),
             Ask::Window(ask) => self.window(ask),
             Ask::Look(ask) => Doing::wait(self.look(ask)),
+            Ask::Agent(ask) => self.agent(ask),
         }
     }
 
@@ -120,6 +98,7 @@ impl Hears for Process {
                     running.is_over = true;
                     let _ = running.events.send(Event::Over(Ok(())));
                 });
+                self.agents.closes(page);
             }
         }
     }
@@ -162,6 +141,7 @@ impl Hears for Process {
         self.pictures.rests.end_all();
         self.programs.begun.end_all();
         self.net.begun.end_all();
+        self.agents.end_all();
         self.files.end();
     }
 }
@@ -323,6 +303,7 @@ impl Process {
                         args,
                         folder: runs_in(folder.as_deref())?,
                         env: env.unwrap_or_default(),
+                        without: Vec::new(),
                         reads: input,
                         to_end,
                     })
@@ -595,7 +576,7 @@ impl Process {
         } else {
             // Nobody who looks at a file wants another look for that.
             let is_asked = self.with(page, |running| {
-                let may = !changes || !running.is_unasked || running.pressed > 0;
+                let may = !changes || !running.is_unasked || !running.pressed.is_empty();
                 may.then(|| running.looks(asked)).is_some()
             });
             match is_asked {
@@ -607,6 +588,64 @@ impl Process {
         let answer = answer.await.ok_or(Failure::Cancelled)?;
         let answer = answer.and_then(|answer| serde_json::to_value(answer).map_err(|error| error.to_string()));
         answer.map(just).map_err(Failure::Said)
+    }
+
+    /// Does what the code wants of the person's own agents.
+    fn agent(self: Arc<Self>, ask: AgentAsk) -> Doing {
+        if let Err(refused) = self.agents.allows() {
+            return Doing::done(Err(refused));
+        }
+        match ask {
+            AgentAsk::Offer { page, offer } => {
+                let here = self.agents.offers(page, offer);
+                // Whoever closed the page meanwhile didn't find this.
+                if !self.has_page(page) {
+                    self.agents.closes(page);
+                    return Doing::done(Err(Failure::Cancelled));
+                }
+                match here {
+                    // Who is here is looked up again then, as one can have come meanwhile.
+                    Ok(_) => Doing::work(move || Ok(just(json!(self.agents.door(page)?)))),
+                    Err(failure) => Doing::done(Err(failure)),
+                }
+            }
+            AgentAsk::Found {} => Doing::work(move || Ok(just(json!(self.agents.found())))),
+            AgentAsk::Ask {
+                page,
+                agent,
+                wish,
+                goes_on,
+            } => match self.asks_agent(page, &agent, wish, goes_on) {
+                Ok(work) => Doing::work(move || {
+                    self.agents.has_asked(agent);
+                    Ok(just(json!(work)))
+                }),
+                Err(failure) => Doing::done(Err(failure)),
+            },
+            AgentAsk::Read { work } => Doing::wait(async move { Ok(just(json!(self.agents.heard(work).await?))) }),
+            AgentAsk::Stop { work } => {
+                self.agents.stops(work);
+                Doing::done(Ok(nothing()))
+            }
+        }
+    }
+
+    /// Has the `agent` do what `wish` says for the page `page`. Gives its number.
+    ///
+    /// # Errors
+    ///
+    /// When the page has nothing for it, the person has pressed nothing there, or that agent can't.
+    fn asks_agent(&self, page: u64, agent: &str, wish: String, goes_on: Option<String>) -> Result<u64, Failure> {
+        self.agents.has_offer(page)?;
+        let press = self.pressed_for_agent(page)?;
+        let work = self.agents.asks((page, press), agent, wish, goes_on)?;
+        // Whoever stopped the function meanwhile didn't find this.
+        let goes_on = self.with(page, |running| running.pressed.iter().any(|(one, _)| *one == press));
+        if goes_on == Some(true) {
+            return Ok(work);
+        }
+        self.agents.stops(work);
+        Err(Failure::Cancelled)
     }
 
     /// What the person says when they are asked for what `wish` makes, in the window of the page `page`. When they say

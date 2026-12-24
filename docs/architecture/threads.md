@@ -69,6 +69,7 @@ The UI thread draws and takes input, and never waits. Everything that can wait (
 | `plugin-program`, `plugin-output`, `plugin-input` | A program that a plugin started: waits for its end, reads what it says and what it reports as errors, and hands it what it is to read. |
 | `plugin-walk`, `plugin-find` | A plugin's walk through a folder, a few folders ahead of what it has read; its search in one. |
 | `plugin-picture` | Draws the pictures of plugins, one after another for each plugin, on a stack of its own: a drawing (SVG) is read recursively. |
+| `agent-reader` | In the process that an agent starts as its MCP server: reads what the agent writes. |
 | `marks-open`, `marks-wake`, `marks-roots` | The ledger's first read; waiting marks given back to a folder's items; which of an import's roots can be reached. |
 | `warm-folders`, `thumbs-warm-up` | At start: reads the last session's folders ahead, and starts the thumbnail workers. |
 | `glint-background`, `glint-verbs`, `glint-archive-sweep` | Soon after start: removes what retired features, tool installs and old extractions left, and repairs the shell's entries (release builds only). |

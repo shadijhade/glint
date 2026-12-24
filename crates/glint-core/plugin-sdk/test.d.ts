@@ -8,7 +8,7 @@
 //     const page = await glint.run("Show as a table", "C:\\a.csv");
 //     assert.deepEqual(page.rows, [["1", "2"]]);
 
-import type { Bytes, Item, LookOption, Plugin, Theme, Tone } from "./glint.js";
+import type { AgentTool, Bytes, Item, LookOption, Plugin, Said, Theme, Tone } from "./glint.js";
 
 /**
  * Starts a plugin as Glint would, with files that are made up. The plugin may do there what its plugin.json says, as on
@@ -62,6 +62,22 @@ export function startGlint(options: {
     network?(request: Request): Response | Promise<Response>;
     /** The addresses of the devices in the person's network, such as "192.168.1.7". They answer at every port. */
     nearby?: readonly string[];
+    /**
+     * The person's agents on this PC, by their ids, for a plugin that asks them. No agent runs in a test: a function
+     * does what it would.
+     *
+     *     agents: {
+     *         claude: {
+     *             name: "Claude Code",
+     *             async *does(wish, { call }) {
+     *                 yield { says: "I begin." };
+     *                 await call("set_accent", { color: "#ff8800" });
+     *                 return "It is warmer now.";
+     *             },
+     *         },
+     *     }
+     */
+    agents?: Record<string, StandIn>;
     /** What Glint looks like, for a plugin that has to do with that. */
     look?: {
         /** What it looks like as the plugin starts. */
@@ -158,6 +174,22 @@ export type Written =
 /** One that writes it bit by bit. */
 export type Says = Generator<Written, Written, undefined> | AsyncGenerator<Written, Written, undefined>;
 
+/** What stands in for an agent. */
+export interface StandIn {
+    name: string;
+    /**
+     * Does what the plugin has asked it for. What it yields it says, and what it returns is the last of that. What it
+     * throws is why the agent fails: "Claude Code isn't signed in".
+     */
+    does(wish: string, about: { call: UsesTool; goesOn?: string }): Speaks | string | void | Promise<string | void>;
+}
+
+/** One that says something bit by bit. */
+export type Speaks = Generator<Said, string | void, undefined> | AsyncGenerator<Said, string | void, undefined>;
+
+/** Uses a tool of the page as an agent does. It gives what the tool says, and throws what the tool throws. */
+export type UsesTool = (tool: string, input?: object) => Promise<{ text: string; pictures: Uint8Array[] }>;
+
 /** What the plugin finds in Ctrl+K. What `runs` shows a page of the plugin's when it is chosen. */
 export interface FoundThing {
     title: string;
@@ -239,6 +271,19 @@ export interface Glint {
     };
     /** Has Glint look like this, as the person does in its settings or in the gallery. */
     wear(theme: Theme, isDark?: boolean): Promise<void>;
+
+    /** What the plugin has to do with agents. */
+    readonly agents: {
+        /** What the open page offers them, by the names of the tools. */
+        readonly tools: Record<string, Pick<AgentTool, "about" | "takes" | "reads">>;
+        /** What the plugin has asked them for. */
+        readonly asked: { agent: string; wish: string; goesOn: string | undefined }[];
+        /** Uses a tool of the open page, as an agent does that the person has connected. */
+        call(tool: string, input?: object, as?: { agent?: string }): ReturnType<UsesTool>;
+        /** Has an agent come that the person has connected, or go. */
+        comes(agent: string): Promise<void>;
+        goes(agent: string): Promise<void>;
+    };
 
     /** The paths and the web addresses that the plugin has opened for the person. */
     readonly opened: string[];

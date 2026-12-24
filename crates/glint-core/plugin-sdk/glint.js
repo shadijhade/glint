@@ -4,6 +4,7 @@
 
 import { ask } from "./now.js";
 
+export { agents } from "./agents.js";
 export { find, itemAt, itemsAt, temporaryFolder } from "./files.js";
 export { inflate } from "./inflate.js";
 export { looks } from "./looks.js";

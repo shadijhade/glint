@@ -138,6 +138,93 @@ fn there_is_no_way_past_glint() {
 
 #[test]
 #[ignore = "needs Deno: GLINT_PLUGIN_ENGINE says where it is"]
+fn an_agent_works_with_the_tools_of_a_page() {
+    let mut played = plugin(
+        "deno-agents",
+        r#"import { agents, plugin, ui, type Asked, type Call } from "glint";
+        let color = "red";
+        const said: string[] = [];
+        const png = Uint8Array.of(0x89, 0x50, 0x4e, 0x47);
+        const wish = 'tools\nuses set {"color":5}\nuses set {"color":"blue"}\nuses see\nends Done';
+        async function follows(asked: Asked, show: () => void) {
+            for await (const { says, does } of asked) said.push(says ?? `It uses ${does}`);
+            const { id, text } = await asked;
+            said.push(`${id}: ${text}`);
+            show();
+        }
+        export default plugin({
+            commands: {
+                async studio({ show }: Call) {
+                    const takes = { type: "object", properties: { color: { type: "string" } }, required: ["color"] };
+                    const door = await agents.offer({
+                        about: "It has a color.",
+                        tools: [
+                            {
+                                name: "set",
+                                about: "Sets the color.",
+                                takes,
+                                does: ({ color: to }, { agent }) => `${agent} made ${color} ${(color = to)}`,
+                            },
+                            { name: "see", about: "Shows it.", does: () => ({ text: color, pictures: [png, png] }) },
+                        ],
+                        changes: (here) => said.push(`Here: ${here.join()}`),
+                    });
+                    const [first] = await agents.found();
+                    said.push(`${door.args[0]} ${door.here.length} ${first.name}`);
+                    // The agent goes on once the function of the button is over.
+                    const paint = () => void follows(agents.ask("stand-in", wish), show);
+                    show(() => [said.join("\n"), ui.button("Paint", paint)]);
+                },
+            },
+        });"#,
+    );
+    played.may.push(Grant::Agents);
+    let begun = played.run("studio");
+    while begun.next() != Event::Done {}
+    let page = begun.session.news().page.expect("a page");
+    let [text, buttons] = &page.blocks[..] else {
+        panic!("{page:?}");
+    };
+    assert_eq!(text.what, What::Text("agent 0 Stand-in".into()));
+    let What::Buttons(buttons) = &buttons.what else {
+        panic!("{buttons:?}");
+    };
+    let press = Press {
+        press: buttons[0].press.clone().expect("a function"),
+        version: page.version,
+        ..Press::default()
+    };
+    assert_eq!(block_on(begun.session.press(press)), Ok(()));
+    let mut lines = Vec::new();
+    // That it is gone comes by itself, before its last word or after that.
+    until(|| {
+        if let Some(page) = begun.session.news().page
+            && let What::Text(text) = &page.blocks[0].what
+        {
+            lines = text.lines().map(str::to_owned).collect();
+        }
+        ["Here: ", "first: Done"]
+            .iter()
+            .all(|last| lines.iter().any(|line| line == last))
+    });
+    lines.retain(|line| line != "Here: ");
+    let said = [
+        "agent 0 Stand-in",
+        "Here: Stand-in",
+        "set see",
+        "It uses set",
+        "color: 5 is no string, 0 pictures, true",
+        "It uses set",
+        "Stand-in made red blue, 0 pictures, false",
+        "It uses see",
+        "blue, 2 pictures, false",
+        "first: Done",
+    ];
+    assert_eq!(lines, said);
+}
+
+#[test]
+#[ignore = "needs Deno: GLINT_PLUGIN_ENGINE says where it is"]
 fn code_that_takes_too_much_memory_is_over() {
     let played = plugin(
         "deno-fills",

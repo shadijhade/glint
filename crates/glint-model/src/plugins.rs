@@ -25,6 +25,7 @@ pub use of::OfPlugin;
 pub use permission::{Agreed, Grant, MOST_PERMISSIONS, Permission, Reach, Read, Write};
 pub use version::Version;
 
+pub mod agents;
 pub mod answer;
 pub mod ask;
 pub mod check;

@@ -7,6 +7,7 @@
 
 mod asks;
 
+use super::agents::{self, Agents};
 use super::begun::Begun;
 use super::files::{Files, How};
 use super::finds::Find;
@@ -137,6 +138,8 @@ pub(super) struct Code {
     pub(super) kept: PathBuf,
     /// The file that says what the person gave the plugin while it ran.
     pub(super) given: PathBuf,
+    /// What there is of it for the person's own agents.
+    pub(super) agents: agents::About,
 }
 
 /// What of a plugin's code has a page.
@@ -273,6 +276,7 @@ struct Process {
     pictures: Pictures,
     programs: Programs,
     net: Arc<Net>,
+    agents: Arc<Agents>,
     /// Whether it may have to do with the look.
     has_looks: bool,
     log: Arc<Mutex<Log>>,
@@ -353,10 +357,13 @@ struct Running {
     is_unasked: bool,
     has_page: bool,
     beginning: Beginning,
-    /// How many functions are running of what was pressed on its page.
-    pressed: usize,
+    /// The functions that are running of what was pressed on its page, by the numbers of their calls, with whether it was
+    /// a press at all. The last one began last.
+    pressed: Vec<(u64, bool)>,
     /// How much they opened and asked since the last of them began.
     opened: usize,
+    /// How often the code asked an agent since the last press.
+    asked: usize,
     is_over: bool,
 }
 
@@ -720,8 +727,10 @@ impl Process {
             coming: 1,
             ..Now::default()
         };
+        let talk = Talk::to(stdin);
         let process = Arc::new(Self {
-            talk: Talk::to(stdin),
+            agents: Agents::new(&code.id, &code.may, code.agents, talk.clone()),
+            talk,
             files: Files::new(&code.may, &code.own, given.picked()),
             stored: Stored::new(code.kept),
             finds: Begun::new("search", MOST_FINDS),
@@ -844,8 +853,9 @@ impl Process {
             is_unasked: beginning == Beginning::Unasked,
             has_page: false,
             beginning,
-            pressed: 0,
+            pressed: Vec::new(),
             opened: 0,
+            asked: 0,
             is_over: false,
         };
         let (page, items) = self.begins(How::Chosen, targets, |now, page| {
@@ -884,6 +894,9 @@ impl Process {
                 let _ = running.events.send(Event::Over(how));
             }
         });
+        if !self.has_page(page) {
+            self.agents.closes(page);
+        }
     }
 
     /// Has the code do what `press` says on the page `page`.
@@ -896,15 +909,25 @@ impl Process {
         if !dropped.is_empty() {
             params = and(params, "items", json!(dropped));
         }
+        let number = self.talk.number();
         let begun = self.with(page, |running| {
-            running.pressed += 1;
+            running.pressed.push((number, !press.in_passing));
             running.opened = 0;
+            if !press.in_passing {
+                running.asked = 0;
+            }
         });
         if begun.is_none() {
             return Ok(());
         }
-        let pressed = Pressed { process: self, page };
-        let answer = self.talk.call(self.talk.number(), "press", params).await;
+        let mut pressed = Pressed {
+            process: self,
+            page,
+            number,
+            is_answered: false,
+        };
+        let answer = self.talk.call(number, "press", params).await;
+        pressed.is_answered = answer.is_ok();
         drop(pressed);
         match answer {
             Ok(_) => Ok(()),
@@ -943,7 +966,7 @@ impl Process {
     fn in_window(&self, page: u64, act: impl FnOnce(&mut Running)) -> Result<(), Failure> {
         let done = self.with(page, |running| {
             running.opened += 1;
-            let is_waited_for = running.pressed > 0 || running.beginning == Beginning::Awaited;
+            let is_waited_for = !running.pressed.is_empty() || running.beginning == Beginning::Awaited;
             (is_waited_for && running.opened <= MOST_OPENED).then(|| act(running))
         });
         done.flatten().ok_or_else(|| {
@@ -952,6 +975,31 @@ impl Process {
                  most"
             ))
         })
+    }
+
+    /// The press for whose function an agent is asked on the page `page`. As that costs the person something, it has to be
+    /// one: no page asks an agent as it is shown, or while they write in a field.
+    ///
+    /// # Errors
+    ///
+    /// When there is none, or this is too much.
+    fn pressed_for_agent(&self, page: u64) -> Result<u64, Failure> {
+        let press = self.with(page, |running| {
+            running.asked += 1;
+            let mut pressed = running.pressed.iter().rev();
+            let (press, _) = pressed.find(|(_, is_one)| *is_one)?;
+            (running.asked <= MOST_OPENED).then_some(*press)
+        });
+        press.flatten().ok_or_else(|| {
+            Failure::Refused(format!(
+                "that is for a function after a press on a button, and {MOST_OPENED} times at most"
+            ))
+        })
+    }
+
+    /// Whether the page `page` is there and not over.
+    fn has_page(&self, page: u64) -> bool {
+        self.with(page, |_| ()).is_some()
     }
 
     /// What `act` makes of what goes on for the page `page`, unless that is over.
@@ -968,6 +1016,7 @@ impl Process {
         now.pages.remove(&page);
         now.closing.insert(page);
         drop(now);
+        self.agents.closes(page);
         self.talk.take_back(page);
         let this = self.clone();
         drop(spawn(async move {
@@ -1191,11 +1240,21 @@ impl Running {
 struct Pressed<'a> {
     process: &'a Process,
     page: u64,
+    /// The number of its call.
+    number: u64,
+    /// Whether it has ended well. Otherwise nobody hears any more what an agent does that it has asked.
+    is_answered: bool,
 }
 
 impl Drop for Pressed<'_> {
     fn drop(&mut self) {
-        self.process.with(self.page, |running| running.pressed -= 1);
+        let Self { process, number, .. } = *self;
+        process.with(self.page, |running| {
+            running.pressed.retain(|(press, _)| *press != number);
+        });
+        if !self.is_answered {
+            process.agents.is_over(number);
+        }
     }
 }
 

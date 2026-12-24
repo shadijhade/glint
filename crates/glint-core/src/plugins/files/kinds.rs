@@ -35,6 +35,18 @@ const LOADED: [&str; 24] = [
 /// The files that Windows reads in any folder.
 const READ_BY_NAME: [&str; 2] = ["autorun.inf", "desktop.ini"];
 
+/// The files and folders that agents such as Claude Code read in any folder, also when they work in one far below it. What
+/// is in them can run there, or say where the person's key is sent to.
+const READ_BY_AGENTS: [&str; 7] = [
+    ".claude",
+    ".env",
+    ".gemini",
+    ".mcp.json",
+    ".opencode",
+    "opencode.json",
+    "opencode.jsonc",
+];
+
 /// The extensions of what a program reads that lies beside it under its own name: `setup.exe.config`.
 const FOR_PROGRAMS: [&str; 3] = ["config", "local", "manifest"];
 
@@ -73,9 +85,12 @@ pub(in crate::plugins) fn is_loaded(name: &str) -> bool {
         let program = Path::new(name).file_stem().and_then(OsStr::to_str).unwrap_or_default();
         has_extension(name, &FOR_PROGRAMS) && has_extension(program, &LOADED)
     };
-    has_extension(name, &LOADED)
-        || READ_BY_NAME.iter().any(|read| read.eq_ignore_ascii_case(name))
-        || is_for_a_program()
+    has_extension(name, &LOADED) || is_one_of(name, &READ_BY_NAME) || is_for_a_program()
+}
+
+/// Whether agents read what has this `name` without anybody meaning them to.
+pub(in crate::plugins) fn is_for_agents(name: &str) -> bool {
+    is_one_of(name, &READ_BY_AGENTS)
 }
 
 /// Whether a file with this `name` runs once somebody opens it.
@@ -85,5 +100,9 @@ pub(in crate::plugins) fn is_run(name: &str) -> bool {
 
 fn has_extension(name: &str, extensions: &[&str]) -> bool {
     let extension = Path::new(name).extension().and_then(OsStr::to_str);
-    extension.is_some_and(|extension| extensions.iter().any(|one| one.eq_ignore_ascii_case(extension)))
+    extension.is_some_and(|extension| is_one_of(extension, extensions))
+}
+
+fn is_one_of(name: &str, names: &[&str]) -> bool {
+    names.iter().any(|one| one.eq_ignore_ascii_case(name))
 }

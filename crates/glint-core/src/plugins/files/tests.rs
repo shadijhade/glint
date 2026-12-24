@@ -419,6 +419,9 @@ fn no_plugin_writes_what_runs_by_itself() {
         "a.b.scr",
         "Desktop.ini",
         "autorun.inf",
+        ".env",
+        ".Gemini",
+        "opencode.json",
         "setup.exe.config",
         "chosen/old.exe",
     ];

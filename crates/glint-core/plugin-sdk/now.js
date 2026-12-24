@@ -24,9 +24,11 @@ export const app = {
  * The call of Glint's that the code which runs is for. It follows through each `await`.
  *
  * @type {AsyncLocalStorage<{
- *     talk: Talk, signal: AbortSignal, owner: number, page?: number, tidies: Set<Promise<any>>,
+ *     talk: Talk, signal: AbortSignal, owner: number, page?: number, isPress: boolean, tidies: Set<Promise<any>>,
+ *     offers: Map<number, any>,
  * }>} `owner` is the number of the call whose end is that of all it began, and `page` that of the page that somebody
- *     looks at, if they do. `tidies` is what the call can't end before.
+ *     looks at, if they do. `isPress` says whether it is for something that they did there. `tidies` is what the call
+ *     can't end before, and `offers` what each page offers to agents.
  */
 export const calls = new AsyncLocalStorage();
 

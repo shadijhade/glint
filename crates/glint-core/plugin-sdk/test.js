@@ -4,6 +4,7 @@
 
 import { Item } from "./files.js";
 import { Served } from "./serve.js";
+import { Agents } from "./stand-in/agents.js";
 import { Files, Finds } from "./stand-in/files.js";
 import { Looks } from "./stand-in/looks.js";
 import { Net } from "./stand-in/net.js";
@@ -41,6 +42,7 @@ class Glint {
     #servers;
     #person;
     #looks;
+    #agents;
     /** What does what the plugin asks for: `fs.list` is `list` of the part `fs`. */
     #parts;
     #talk;
@@ -50,7 +52,7 @@ class Glint {
     #found = new WeakMap();
 
     constructor({ plugin, manifest, network = nobody, programs = {}, agrees = () => true, ...others }) {
-        const { files = {}, picked = [], picks = [], stored = {}, secrets = {}, servers = [] } = others;
+        const { files = {}, picked = [], picks = [], stored = {}, secrets = {}, servers = [], agents = {} } = others;
         const may = manifest.may ?? [];
         this.#manifest = manifest;
         this.#files = new Files(files, may, others.partSize);
@@ -62,11 +64,18 @@ class Glint {
         const net = new Net(network, may, this.#servers.list, others.nearby);
         this.#person = new Person(this.#files, running, net, may, agrees);
         this.#looks = new Looks(may, others.look);
+        this.#agents = new Agents(
+            agents,
+            may,
+            () => this.#talk,
+            (number) => this.#pages.get(number),
+        );
         const next = [...picks];
         this.#parts = {
             fs: this.#files,
             find: new Finds(this.#files),
             look: this.#looks,
+            agents: this.#agents,
             picture: new Pictures(this.#files, others.encodes),
             run: running,
             net,
@@ -214,6 +223,10 @@ class Glint {
         return this.#looks.look;
     }
 
+    get agents() {
+        return this.#agents;
+    }
+
     get stored() {
         return this.#kept.values;
     }
@@ -246,7 +259,7 @@ class Glint {
         const [part, what = part] = method.split(".");
         const does = this.#parts[part];
         if (!does?.[what]) throw new TypeError(`There is no "${method}" in a test`);
-        return does[what](params, bytes, () => this.#pages.get(params.page)?.acts());
+        return does[what](params, bytes, (isCostly) => this.#pages.get(params.page)?.acts(isCostly));
     }
 
     told(method, { page, ...params }, bytes) {
@@ -293,10 +306,14 @@ class Glint {
     /** Has the plugin show what it has for the items at `paths`. `about` says which of its functions does that. */
     #opens(kind, about, paths) {
         const number = this.#talk.number();
-        const gives = (dropped) => this.#files.giveMore(number, dropped);
-        const page = new Page(this.#talk, number, gives, () => {
-            this.#files.takeBack(number);
-            this.#pages.delete(number);
+        const page = new Page(this.#talk, number, {
+            gives: (dropped) => this.#files.giveMore(number, dropped),
+            closes: () => {
+                this.#files.takeBack(number);
+                this.#agents.closes(number);
+                this.#pages.delete(number);
+            },
+            fails: (call) => this.#agents.fails(call),
         });
         const items = this.#files.give(number, paths);
         this.#pages.set(number, page);
