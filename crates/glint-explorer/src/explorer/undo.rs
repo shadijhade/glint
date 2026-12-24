@@ -19,7 +19,7 @@ use super::ops_types::{Confirmation, Deleting, FileOp, MoveItem, OpNotice, Perfo
 use super::source::Source;
 use super::tags::{self, TagsChanged};
 use super::types::ExplorerEvent;
-use super::undo_types::{BatchPair, UndoAction, UndoFut, UndoId, UndoRun, UndoRunner, UndoWhat};
+use super::undo_types::{BatchPair, EarlierStep, UndoAction, UndoFut, UndoId, UndoRun, UndoRunner, UndoWhat};
 use crate::state;
 use glint_core::batch_rename::RenamePair;
 use glint_core::fsx::Fingerprint;
@@ -27,6 +27,7 @@ use glint_core::host;
 use glint_core::marks::apply::TakenBack;
 use glint_core::shell::{self, Mover};
 use glint_model::entries::child_path;
+use glint_model::format::now_ms;
 use glint_model::marks::{Label, Marks, NotMarked, Outcome};
 use glint_model::paths::{base_name, into_text, path_key};
 use gpui_kit::{App, AppContext as _, AsyncApp, Context, Global, Task, WeakEntity};
@@ -403,6 +404,30 @@ fn key(path: &Path) -> String {
     path_key(&into_text(path))
 }
 
+/// The paths that some steps have to do with.
+#[derive(Default)]
+struct Touched {
+    paths: HashSet<String>,
+    /// Those and the folders that they are in.
+    with_folders: HashSet<String>,
+}
+
+impl Touched {
+    fn add(&mut self, path: &Path) {
+        self.paths.insert(key(path));
+        for above in path.ancestors() {
+            if !self.with_folders.insert(key(above)) {
+                break;
+            }
+        }
+    }
+
+    /// Whether the steps have to do with `path`, with something in it or with a folder it is in.
+    fn has(&self, path: &Path) -> bool {
+        self.with_folders.contains(&key(path)) || path.ancestors().any(|above| self.paths.contains(&key(above)))
+    }
+}
+
 /// What the runs of an action find, and where they put it.
 #[derive(Default)]
 struct Needs {
@@ -546,6 +571,7 @@ impl Explorer {
         let step = UndoStep {
             id,
             what,
+            at: now_ms(),
             action,
             left: Vec::new(),
             failed: 0,
@@ -567,6 +593,35 @@ impl Explorer {
     #[must_use]
     pub fn next_undo(&self) -> Option<(UndoId, &UndoWhat)> {
         self.ops.undo.last().map(|s| (s.id, &s.what))
+    }
+
+    /// The steps before the one that Ctrl+Z takes back next that can be taken back by themselves, as no later one has to do
+    /// with the same items: the newest ten, the newest first.
+    #[must_use]
+    pub fn earlier_steps(&self) -> Vec<EarlierStep> {
+        const MOST: usize = 10;
+        // The window waits for it, and a step can have thousands.
+        const MOST_ITEMS: usize = 1_000;
+        let (mut later, mut found, mut items) = (Touched::default(), Vec::new(), 0);
+        for (nth, step) in self.ops.undo.iter().rev().enumerate() {
+            items += step.what.items();
+            if items > MOST_ITEMS || found.len() == MOST {
+                break;
+            }
+            let paths = step.action.paths();
+            if nth > 0 && !paths.iter().any(|path| later.has(path)) {
+                found.push(EarlierStep {
+                    id: step.id,
+                    what: step.what.clone(),
+                    at: step.at,
+                    first: paths.first().map(|path| name_of(path)),
+                });
+            }
+            for path in &paths {
+                later.add(path);
+            }
+        }
+        found
     }
 
     /// The newest step after `since` that takes back a change of one item (its deletion, its marks), and where that item
@@ -797,12 +852,13 @@ impl Explorer {
 
     /// Says how the undo of `step` ended, and keeps what does the step again. `left` is how it left the items.
     fn undone(&mut self, step: UndoStep, ran: Ran, left: Vec<Left>, cx: &mut Context<Self>) {
-        let UndoStep { id, what, .. } = step;
+        let UndoStep { id, what, at, .. } = step;
         if let Some(action) = ran.back {
             let (what, failed) = (what.clone(), 0);
             self.ops.redo.push(UndoStep {
                 id,
                 what,
+                at,
                 action,
                 left,
                 failed,
@@ -830,6 +886,7 @@ impl Explorer {
             let step = UndoStep {
                 id: undo,
                 what: what.clone(),
+                at: now_ms(),
                 action,
                 left: Vec::new(),
                 failed: 0,
@@ -1714,6 +1771,50 @@ mod tests {
                 assert_eq!(there(&disk), undone, "{what:?}");
             }
         }
+    }
+
+    #[gpui_kit::test]
+    fn an_earlier_step_is_offered_while_no_later_one_has_to_do_with_its_items(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (disk, explorer, _runner) = explorer_with_b(cx);
+        let offered = |cx: &TestAppContext| {
+            let steps = explorer.read_with(cx, |e, _| e.earlier_steps());
+            let about = |step: EarlierStep| (step.what, step.first.expect("it is about a file"));
+            steps.into_iter().map(about).collect::<Vec<_>>()
+        };
+        let copied = (UndoWhat::Copy(1), "2.txt".to_owned());
+        let renamed = (UndoWhat::Rename("new.txt".into()), "new.txt".to_owned());
+        let moved = (UndoWhat::Move(1), "sub".to_owned());
+        change(
+            cx,
+            &explorer,
+            FileOp::Copy {
+                sources: in_a(&["2.txt"]),
+                dest: "C:\\a\\sub".into(),
+            },
+        );
+        assert_eq!(offered(cx), Vec::new(), "it is the one that Ctrl+Z takes back");
+        let rename = change(cx, &explorer, rename());
+        assert_eq!(offered(cx), [copied]);
+        change(cx, &explorer, move_to_b(&["sub"]));
+        assert_eq!(
+            offered(cx),
+            std::slice::from_ref(&renamed),
+            "the copy went elsewhere with its folder"
+        );
+        change(cx, &explorer, recycle(&["2.txt"]));
+        assert_eq!(offered(cx), [moved.clone(), renamed]);
+
+        // It is taken back alone.
+        undo_now(cx, &explorer, Some(rename));
+        assert_eq!(disk.names("C:\\a"), ["1.txt"]);
+        assert_eq!(offered(cx), [moved]);
+
+        // It isn't known what is among so many.
+        explorer.update(cx, |e, cx| {
+            e.remember_undo(UndoWhat::Copy(5_000), UndoAction::Recycle(Vec::new()), cx)
+        });
+        assert_eq!(offered(cx), Vec::new());
     }
 
     #[gpui_kit::test]

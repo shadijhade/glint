@@ -681,6 +681,7 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
         }
         Run::Properties(path) => crate::components::menus::show_properties(&path, window, cx),
         Run::AddRemote => window.defer(cx, crate::dialogs::remote::open_add),
+        Run::Undo(step) => explorer(cx).update(cx, |e, cx| e.undo(Some(step), cx).detach()),
         Run::Workspace(what) => window.defer(cx, move |window, cx| {
             use crate::components::sidebar::workspaces as ws;
             match what {
@@ -808,6 +809,7 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
         drives: e.drives().to_vec(),
         other_pane: e.other_pane_folder().map(|(_, folder)| Location::from_path(folder)),
         undo: e.next_undo().map(|(_, what)| what.clone()),
+        undo_earlier: e.earlier_steps(),
         redo: e.next_redo().cloned(),
         pair: Facts::read(e, false, settings)
             .pair

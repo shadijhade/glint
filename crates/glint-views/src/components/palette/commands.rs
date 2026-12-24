@@ -8,7 +8,7 @@ mod groups;
 
 use crate::actions::{self, Binding};
 use crate::components::menus::{MenuEvent, key_text};
-use crate::explorer::{Drive, KnownId, TabId, UndoWhat};
+use crate::explorer::{Drive, EarlierStep, KnownId, TabId, UndoId, UndoWhat};
 use crate::kit::prelude::*;
 use crate::plugins::Opens;
 use crate::{i18n, t};
@@ -136,6 +136,8 @@ pub enum Run {
     FileExplorer(Location),
     /// The dialog that adds a remote connection.
     AddRemote,
+    /// One of the last things done, taken back by itself.
+    Undo(UndoId),
     /// Named workspaces: saving the layout, switching to one, renaming, deleting (`sidebar::workspaces`).
     Workspace(WorkspaceDo),
     /// Windows' own Properties dialog for this path (`properties`).
@@ -415,6 +417,8 @@ pub struct Inputs {
     pub other_pane: Option<Location>,
     /// What Undo would take back.
     pub undo: Option<UndoWhat>,
+    /// The steps before that one which can be taken back by themselves, the newest first.
+    pub undo_earlier: Vec<EarlierStep>,
     /// What Redo would do again.
     pub redo: Option<UndoWhat>,
     /// Files or folders are on the clipboard: Paste as link is offered.

@@ -4,6 +4,7 @@
 use super::errors::UndoError;
 use super::ops_types::{Confirmation, Deleting, FileOp, MoveItem, Taken};
 use glint_core::marks::apply::TakenBack;
+use glint_model::entries::child_path;
 use glint_model::marks::{Label, Marks, Outcome};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -65,7 +66,40 @@ pub enum UndoWhat {
     },
 }
 
+/// A step before the one that Ctrl+Z takes back next ([`Explorer::earlier_steps`](super::Explorer::earlier_steps)).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EarlierStep {
+    /// What [`Explorer::undo`](super::Explorer::undo) knows it by.
+    pub id: UndoId,
+    /// What it did.
+    pub what: UndoWhat,
+    /// When, in Unix milliseconds.
+    pub at: i64,
+    /// The name of its first item. None for one that isn't about files.
+    pub first: Option<String>,
+}
+
 impl UndoWhat {
+    /// How many items it is about.
+    pub(super) fn items(&self) -> usize {
+        match self {
+            UndoWhat::Copy(count)
+            | UndoWhat::Move(count)
+            | UndoWhat::Sync(count)
+            | UndoWhat::Restore(count)
+            | UndoWhat::Delete(count)
+            | UndoWhat::ConvertToUtf8(count)
+            | UndoWhat::BatchRename(count)
+            | UndoWhat::Label(count)
+            | UndoWhat::Tags(count)
+            | UndoWhat::Comment(count)
+            | UndoWhat::Marks(count)
+            | UndoWhat::Import(count)
+            | UndoWhat::Plugin { count, .. } => *count,
+            _ => 1,
+        }
+    }
+
     /// The same for `left` items fewer, which stayed as they were.
     pub(super) fn without(mut self, left: usize) -> Self {
         match &mut self {
@@ -231,6 +265,27 @@ impl UndoAction {
                 path: path.clone(),
                 name: name.clone(),
             }),
+        }
+    }
+
+    /// The paths that it has to do with: where its items are, and where they go.
+    pub(super) fn paths(&self) -> Vec<PathBuf> {
+        let place = |item: &MoveItem| child_path(&item.folder, &item.name);
+        match self {
+            UndoAction::Recycle(paths) | UndoAction::RemoveLinks(paths) | UndoAction::RemoveFolders(paths) => {
+                paths.clone()
+            }
+            UndoAction::MoveBack(items) => items.iter().flat_map(|item| [item.path.clone(), place(item)]).collect(),
+            // No other step has to do with an item in the Recycle Bin.
+            UndoAction::Restore(items) => items.iter().map(place).collect(),
+            UndoAction::Rename { path, name } => vec![path.clone(), path.with_file_name(name)],
+            UndoAction::RenameBatch(pairs) => {
+                let both = |pair: &BatchPair| [PathBuf::from(&pair.from), PathBuf::from(&pair.to)];
+                pairs.iter().flat_map(both).collect()
+            }
+            UndoAction::Marks(items) => items.iter().map(|(path, _)| PathBuf::from(path)).collect(),
+            UndoAction::Sequence(actions) => actions.iter().flat_map(UndoAction::paths).collect(),
+            UndoAction::Import(_) | UndoAction::Labels { .. } => Vec::new(),
         }
     }
 

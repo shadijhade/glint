@@ -958,6 +958,45 @@ fn redo_is_a_command_while_there_is_something_to_do_again(cx: &mut TestAppContex
 }
 
 #[gpui_kit::test]
+fn any_of_the_last_things_done_can_be_taken_back_by_itself(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let steps = [
+        ("readme.txt", UndoWhat::Copy(1)),
+        ("Downloads", UndoWhat::NewFolder("Downloads".into())),
+        ("Documents", UndoWhat::NewFolder("Documents".into())),
+    ];
+    let steps = steps.map(|(name, what)| {
+        let made = UndoAction::Recycle(vec![std::path::Path::new(HOME).join(name)]);
+        w.explorer.update(&mut w.cx, |e, cx| e.remember_undo(what, made, cx))
+    });
+    let undos = |w: &mut World| {
+        let mut results = w.results();
+        results.retain(|label| label.starts_with("Undo"));
+        results
+    };
+    w.open();
+    let last = "Undo the new folder “Documents”";
+    assert_eq!(undos(&mut w), [last]);
+    w.type_text("undo");
+    let all = [last, "Undo the new folder “Downloads”", "Undo the copy of 1 item"];
+    assert_eq!(undos(&mut w), all);
+    // Which file it was is said where the name isn't, and when.
+    let details = steps.map(|step| w.detail_of(&format!("undo-{}", step.0)));
+    let [Some(copied), Some(made), None] = details else {
+        panic!("{details:?}")
+    };
+    assert!(copied.starts_with("readme.txt · "), "{copied}");
+    assert!(!made.contains("Downloads") && !made.contains('·'), "{made}");
+    w.press("down");
+    w.press("down");
+    w.press("enter");
+    w.settle(|w| w.explorer.read_with(&w.cx, |e, _| !e.has_undo(steps[0])));
+    let left = |step| w.explorer.read_with(&w.cx, |e, _| e.has_undo(step));
+    assert!(left(steps[1]) && left(steps[2]));
+}
+
+#[gpui_kit::test]
 fn the_highlight_stays_on_its_command_when_a_path_is_copied_meanwhile(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx);

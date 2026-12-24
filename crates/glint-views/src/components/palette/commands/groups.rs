@@ -13,9 +13,11 @@ use crate::explorer::{QuarterTurn, is_disk_image};
 use crate::kit::prelude::*;
 use crate::{i18n, notices, t};
 use glint_model::entries::{SortKey, is_closed};
+use glint_model::format::format_date_shared;
 use glint_model::grid::{TILE_SIZES, TileSize};
 use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::location::{self, Location};
+use glint_model::num::nearest_f64;
 use glint_model::paths::into_text;
 use glint_model::store::{PreviewPlace, Theme};
 use std::path::PathBuf;
@@ -962,6 +964,18 @@ pub(super) fn app_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)
                 Box::new(actions::Undo)
             }),
         );
+    }
+    for (nth, step) in inputs.undo_earlier.iter().enumerate() {
+        let label = notices::undo::command(&step.what);
+        let when = format_date_shared(step.at, inputs.now, i18n::language());
+        let item = step.first.as_deref().filter(|&name| !label.contains(name));
+        let run = Run::Undo(step.id);
+        let mut undo = Command::new(format!("undo-{}", step.id.0), label, I::Undo2, Kind::Action, run);
+        undo.detail = Some(i18n::join(&[item.unwrap_or_default(), &when], i18n::Separator::Dot).into());
+        // They stay in this order, behind the one that Ctrl+Z takes back.
+        undo.weight = -nearest_f64(nth + 1);
+        undo.search_only = true;
+        push(true, undo);
     }
     if let Some(what) = &inputs.redo {
         let mut redo = Command::action("redo", t!("Redo"), I::Redo2, || Box::new(actions::Redo));

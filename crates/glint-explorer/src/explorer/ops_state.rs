@@ -17,6 +17,8 @@ pub(super) const UNDO_MOST: usize = 50;
 pub(super) struct UndoStep {
     pub id: UndoId,
     pub what: UndoWhat,
+    /// When it was done, in Unix milliseconds.
+    pub at: i64,
     /// What takes it back, or does it again.
     pub action: UndoAction,
     /// The items that doing the step again moves, renames, recycles or marks, each as the undo left it. Empty for a
