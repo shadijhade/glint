@@ -5847,6 +5847,7 @@ msgid "No matching folders"
 msgstr "Нет подходящих папок"
 
 #: crates/glint-views/src/components/address_bar/mod.rs
+#: crates/glint-views/src/components/pane_head/tiled.rs
 msgid "Up (Alt+Up, Ctrl+Backspace)"
 msgstr "Вверх (Alt+Up, Ctrl+Backspace)"
 

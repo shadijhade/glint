@@ -2599,6 +2599,7 @@ msgstr "الخروج من Glint"
 #: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
 #: crates/glint-views/src/dialogs/password.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/text.rs
 #: crates/glint-views/src/plugins/page/wishes/address.rs
@@ -5881,6 +5882,7 @@ msgid "No matching folders"
 msgstr "لا مجلدات مطابقة"
 
 #: crates/glint-views/src/components/address_bar/mod.rs
+#: crates/glint-views/src/components/pane_head/tiled.rs
 msgid "Up (Alt+Up, Ctrl+Backspace)"
 msgstr "لأعلى (Alt+Up، Ctrl+Backspace)"
 

@@ -458,9 +458,18 @@ impl PaneHead {
         cx: &mut Context<Self>,
     ) -> Div {
         let across = (theme::rem_size(cx) * looks.picture).round();
+        let up = self.up_button(cx).map(|up| cover::grounded(up, cx));
         let picture = theme::head(cx)
             .picture
-            .then(|| self.picture_button(head, across, t, cx));
+            .then(|| self.picture_button(head, across, t, cx).into_any_element());
+        let start = (up.is_some() || picture.is_some()).then(|| {
+            row_start()
+                .flex_none()
+                .items_center()
+                .gap(space(1.5))
+                .children(up)
+                .children(picture)
+        });
         let name = Self::name_block(head, looks, false, t, cx);
         // In a narrow pane it has all the room. In the middle of one it is only as wide as it is.
         let name = match (narrow, middle) {
@@ -475,7 +484,7 @@ impl PaneHead {
             .items_center()
             .gap(space(if narrow { 2. } else { 3. }))
             .when(middle, |row| row.child(div().flex_1().min_w_0()))
-            .children(picture)
+            .children(start)
             .child(self.zooms(name, cx))
             .when(middle && narrow, |row| row.child(div().flex_1().min_w_0()))
             .children(end)
@@ -524,6 +533,14 @@ impl PaneHead {
         } else {
             corner.right_0()
         };
+        let up = self.up_button(cx).map(|up| {
+            let place = div().absolute().top_0().child(cover::grounded(up, cx));
+            if crate::i18n::is_rtl() {
+                place.right_0()
+            } else {
+                place.left_0()
+            }
+        });
         col()
             .relative()
             .w_full()
@@ -534,6 +551,7 @@ impl PaneHead {
             .when(style.chips, |all| {
                 all.child(div().w_full().pt(space(1.)).flex().child(Self::end_block(true, cx)))
             })
+            .children(up)
             .child(corner)
     }
 

@@ -1,7 +1,7 @@
 //! Tests of what a pane keeps for as long as its views live.
 
 use super::Workspace;
-use crate::explorer::fake::{FakeDisk, file};
+use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, Explorer};
 use crate::kit::prelude::*;
 use crate::testing;
@@ -12,6 +12,7 @@ use gpui_kit::test::TestWindowExt as _;
 /// A window on one folder of a fake disk.
 pub(super) fn open_workspace(cx: &mut TestAppContext) -> (VisualTestContext, Entity<Workspace>) {
     let disk = FakeDisk::new();
+    disk.folder("C:\\", vec![folder("C:\\", "Work")]);
     disk.folder("C:\\Work", vec![file("C:\\Work", "notes.txt", 120, 0)]);
     cx.update(|cx| {
         testing::init(cx);
@@ -214,6 +215,41 @@ fn the_heads_buttons_zoom_and_close_a_pane(cx: &mut TestAppContext) {
     visual.run_until_parked();
     assert_eq!(with_views(&visual, &workspace), [0]);
     assert_eq!(pane_at(&mut visual, "pane", 0).size.width, whole);
+}
+
+/// The arrow in the title bar goes up in the pane with the keyboard. With several panes, each has one for itself (issue
+/// #106).
+#[gpui_kit::test]
+fn the_arrow_in_a_panes_head_goes_up_in_that_pane(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace) = open_workspace(cx);
+    assert!(!testing::has_id(&mut visual, ("pane-up", 0usize)));
+    act(&mut visual, |e, cx| {
+        e.tile_folder(Location::from_path("C:\\Work"), &Spot::Edge(Side::End), cx);
+    });
+    let shown = |visual: &VisualTestContext| {
+        visual.read(|cx| {
+            let e = explorer::explorer(cx).read(cx);
+            let shown = [0, 1].map(|pane| e.pane_tab(pane).expect("a tab").location.text().into_owned());
+            (e.active_pane(), shown)
+        })
+    };
+    let work = "C:\\Work".to_owned();
+    assert_eq!(shown(&visual), (1, [work.clone(), work.clone()]));
+    let arrow = pane_at(&mut visual, "pane-up", 0).center();
+    testing::click(&mut visual, ("pane-up", 0usize));
+    visual.run_until_parked();
+    assert_eq!(shown(&visual), (0, ["C:\\".to_owned(), work.clone()]));
+    // It stays under the pointer as far as This PC, and there is nothing over that.
+    testing::press_at(&mut visual, arrow, 1);
+    visual.run_until_parked();
+    assert_eq!(shown(&visual), (0, [Location::default().text().into_owned(), work]));
+    let there = pane_at(&mut visual, "pane-up", 0);
+    assert!((there.center().x - arrow.x).abs() < px(2.), "{there:?} under {arrow:?}");
+    assert_eq!(
+        visual.update(|window, _| window.find(("pane-up", 0usize)).disabled()),
+        Some(true)
+    );
 }
 
 #[gpui_kit::test]

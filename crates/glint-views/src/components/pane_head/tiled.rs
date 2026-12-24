@@ -1,5 +1,5 @@
-//! What a pane's head has while there are several panes: the buttons that give the pane the whole room and close it, and
-//! a line to carry it by where it has no head of its own.
+//! What a pane's head has while there are several panes: the arrow that goes up in the pane, the buttons that give it the
+//! whole room and close it, and a line to carry it by where it has no head of its own.
 
 use super::{PaneHead, SHORT_WINDOW};
 use crate::actions::ZoomPane;
@@ -55,6 +55,31 @@ impl PaneHead {
                 }
             }))
             .into_any_element()
+    }
+
+    /// While there are several panes, the arrow at the head's start. It goes up in this pane, which takes the keyboard; the
+    /// one in the title bar goes up in the pane that has it.
+    pub(super) fn up_button(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let pane = self.pane;
+        let explorer = self.explorer.read(cx);
+        let tab = explorer.pane_tab(pane).filter(|_| explorer.is_split())?;
+        // Up from a search's results is the place that was searched.
+        let at_the_top = tab.find.is_none() && tab.location.is_this_pc();
+        let words = t!("Up (Alt+Up, Ctrl+Backspace)");
+        let button = Button::new(("pane-up", pane))
+            .ghost()
+            .xsmall()
+            .icon(IconName::ArrowUp)
+            .disabled(at_the_top)
+            .accessibility_label(words.clone())
+            .tooltip(words)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.explorer.update(cx, |explorer, cx| {
+                    explorer.focus_pane(pane, cx);
+                    explorer.go_up(cx).detach();
+                });
+            }));
+        Some(div().flex_none().child(button).into_any_element())
     }
 
     /// While there are several panes, the buttons at the head's end: always there on the pane with the keyboard, and on
@@ -125,6 +150,7 @@ impl PaneHead {
     /// None for the only pane.
     pub(super) fn line(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let buttons = self.tile_buttons(false, cx)?;
+        let up = self.up_button(cx);
         let t = theme::tokens(cx);
         let explorer = self.explorer.read(cx);
         let tab = explorer.pane_tab(self.pane);
@@ -139,11 +165,12 @@ impl PaneHead {
             .test_support()
             .w_full()
             .h(space(9.))
-            .ps(5.)
-            .pe(3.)
+            // As far in as in a head: the arrow stays under a pointer that goes up with it as far as This PC.
+            .px(space(3.))
             .gap(space(2.))
             .text_size(theme::size::SM)
             .text_color(if active { t.foreground } else { t.muted_foreground })
+            .children(up)
             .child(glyph_of(explorer, tab).picture(theme::rem_size(cx) * 1.125, active, cx))
             .child(
                 self.zooms(
