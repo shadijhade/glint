@@ -160,6 +160,28 @@ impl Facts<'_> {
                 .node(),
             ));
         }
+        if archived.is_none() {
+            more.push(Some(self.slashed_paths_row()));
+        }
+    }
+
+    /// Copies the paths as Git, a source file and most settings files want them.
+    fn slashed_paths_row(&self) -> Node {
+        let paths: Vec<String> = self
+            .targets
+            .iter()
+            .map(|entry| path_text(entry).replace('\\', "/"))
+            .collect();
+        let label = if paths.len() == 1 {
+            t!("Copy path with forward slashes")
+        } else {
+            t!("Copy paths with forward slashes")
+        };
+        let task = Task::CopyText {
+            paths: paths.len(),
+            text: paths.join("\r\n"),
+        };
+        Entry::task(label, IconName::ClipboardCopy, task).node()
     }
 
     /// The rest of More: open in, marks, rename, search and the inspect tools.

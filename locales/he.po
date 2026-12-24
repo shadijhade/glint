@@ -9050,6 +9050,14 @@ msgid "Previous versions…"
 msgstr "גרסאות קודמות…"
 
 #: crates/glint-views/src/components/menus/item/more.rs
+msgid "Copy path with forward slashes"
+msgstr "העתק נתיב עם לוכסנים רגילים (/)"
+
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Copy paths with forward slashes"
+msgstr "העתק נתיבים עם לוכסנים רגילים (/)"
+
+#: crates/glint-views/src/components/menus/item/more.rs
 msgid "Rename items in this folder…"
 msgstr "שנה שם לפריטים בתיקייה זו…"
 

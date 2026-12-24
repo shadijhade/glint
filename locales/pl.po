@@ -9281,6 +9281,14 @@ msgid "Previous versions…"
 msgstr "Poprzednie wersje…"
 
 #: crates/glint-views/src/components/menus/item/more.rs
+msgid "Copy path with forward slashes"
+msgstr "Kopiuj ścieżkę z ukośnikami (/)"
+
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Copy paths with forward slashes"
+msgstr "Kopiuj ścieżki z ukośnikami (/)"
+
+#: crates/glint-views/src/components/menus/item/more.rs
 msgid "Rename items in this folder…"
 msgstr "Zmień nazwy elementów w tym folderze…"
 

@@ -194,6 +194,7 @@ fn a_file_gets_its_items_in_order() {
         [
             "Show in File Explorer",
             "Previous versions…",
+            "Copy path with forward slashes",
             "-",
             "Marks>",
             "Rename items in this folder…",

@@ -8709,6 +8709,14 @@ msgid "Previous versions…"
 msgstr "早期版本…"
 
 #: crates/glint-views/src/components/menus/item/more.rs
+msgid "Copy path with forward slashes"
+msgstr "复制使用正斜杠的路径"
+
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Copy paths with forward slashes"
+msgstr "复制使用正斜杠的路径"
+
+#: crates/glint-views/src/components/menus/item/more.rs
 msgid "Rename items in this folder…"
 msgstr "重命名此文件夹中的项目…"
 
