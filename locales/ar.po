@@ -5441,7 +5441,6 @@ msgstr "لا يطابق {name} مجموعه الاختباري {algo}"
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
-#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
@@ -5467,7 +5466,6 @@ msgstr "ملف واحد"
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
-#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
@@ -15403,6 +15401,11 @@ msgstr "ضغط العناصر المحددة في أرشيف .zip"
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Changing"
 msgstr "قيد التغيير"
+
+#. how many files changed, on a small button.
+#: crates/glint-views/src/components/status_bar/pieces.rs
+msgid "{n} changed"
+msgstr "تغيّرت: {n}"
 
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "{drive} nearly full"

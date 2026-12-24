@@ -5405,7 +5405,6 @@ msgstr "{name} stimmt nicht mit seiner {algo}-Prüfsumme überein"
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
-#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
@@ -5430,7 +5429,6 @@ msgstr "{n} Datei"
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
-#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
@@ -14665,6 +14663,11 @@ msgstr "Ausgewählte Elemente in ein ZIP-Archiv komprimieren"
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Changing"
 msgstr "Ändert sich"
+
+#. how many files changed, on a small button.
+#: crates/glint-views/src/components/status_bar/pieces.rs
+msgid "{n} changed"
+msgstr "{n} geändert"
 
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "{drive} nearly full"

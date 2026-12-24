@@ -5302,7 +5302,6 @@ msgstr "{name}, {algo} sağlama toplamıyla eşleşmiyor"
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
-#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
@@ -5327,7 +5326,6 @@ msgstr "{n} dosya"
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
-#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
@@ -14497,6 +14495,11 @@ msgstr "Seçilen öğeleri bir .zip arşivine sıkıştırın"
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Changing"
 msgstr "Değişiyor"
+
+#. how many files changed, on a small button.
+#: crates/glint-views/src/components/status_bar/pieces.rs
+msgid "{n} changed"
+msgstr "{n} değişti"
 
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "{drive} nearly full"

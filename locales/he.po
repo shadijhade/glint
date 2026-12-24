@@ -5262,7 +5262,6 @@ msgstr "{name} אינו תואם לסכום הביקורת ({algo}) שלו"
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
-#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
@@ -5288,7 +5287,6 @@ msgstr "קובץ אחד"
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
-#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
@@ -14563,6 +14561,11 @@ msgstr "דחס את הפריטים הנבחרים לארכיון .zip"
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Changing"
 msgstr "משתנה"
+
+#. how many files changed, on a small button.
+#: crates/glint-views/src/components/status_bar/pieces.rs
+msgid "{n} changed"
+msgstr "{n} השתנו"
 
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "{drive} nearly full"

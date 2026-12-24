@@ -5104,7 +5104,6 @@ msgstr "{name} 与其 {algo} 校验和不匹配"
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
-#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
@@ -5129,7 +5128,6 @@ msgstr "{n} 个文件"
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
-#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
@@ -13960,6 +13958,11 @@ msgstr "将选中项压缩为 .zip 压缩包"
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Changing"
 msgstr "正在更改"
+
+#. how many files changed, on a small button.
+#: crates/glint-views/src/components/status_bar/pieces.rs
+msgid "{n} changed"
+msgstr "{n} 个已更改"
 
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "{drive} nearly full"

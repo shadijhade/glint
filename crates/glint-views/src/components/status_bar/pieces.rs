@@ -13,7 +13,7 @@ use super::{
 use crate::components::viz;
 use crate::kit::prelude::*;
 use crate::{explorer, i18n, t, theme};
-use glint_model::format::{now_ms, plural};
+use glint_model::format::{format_count, now_ms};
 
 impl StatusBar {
     /// What is known about the selected entries, from what Aware has found out (nothing without it). Looks up at
@@ -327,7 +327,8 @@ impl StatusBar {
         let tight = room != ChipRoom::Whole;
         let short = match insight {
             Insight::Changing(_) => t!("Changing"),
-            Insight::Since { files, .. } => plural(*files, "file").into(),
+            // For translators: how many files changed, on a small button.
+            Insight::Since { files, .. } => t!("{n} changed", n = format_count(*files)),
             Insight::NearlyFull(drive) => t!("{drive} nearly full", drive = drive),
         };
         let (words, tip, color, fill, hover, mark) = match insight {
@@ -342,14 +343,18 @@ impl StatusBar {
                     .when(tight, |spark| spark.w(px(28.)))
                     .into_any_element(),
             ),
-            Insight::Since { files, last } => (
-                chips::since_words(*files, *last, now_ms()).into(),
-                t!("Written to since you last had this folder open. Press to select them."),
-                t.foreground,
-                t.accent,
-                t.pressed,
-                icon(IconName::ClockArrowLeft).size_3().flex_none().into_any_element(),
-            ),
+            Insight::Since { files, last } => {
+                let words: SharedString = chips::since_words(*files, *last, now_ms()).into();
+                let tip = t!("Written to since you last had this folder open. Press to select them.");
+                (
+                    words.clone(),
+                    if tight { format!("{words}\n{tip}").into() } else { tip },
+                    t.foreground,
+                    t.accent,
+                    t.pressed,
+                    icon(IconName::ClockArrowLeft).size_3().flex_none().into_any_element(),
+                )
+            }
             Insight::NearlyFull(drive) => (
                 t!("{drive} is nearly full", drive = drive),
                 t!("See what takes the space"),
@@ -848,11 +853,7 @@ impl StatusBar {
                     .text_size(theme::size::XXS)
                     .child(div().size_2().flex_none().rounded_full().bg(color))
                     .child(t!(category.group.name))
-                    .child(
-                        div()
-                            .opacity(0.75)
-                            .child(glint_model::format::format_count(category.count)),
-                    ),
+                    .child(div().opacity(0.75).child(format_count(category.count))),
             )
             .into_any_element()
     }
