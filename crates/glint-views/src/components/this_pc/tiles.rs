@@ -36,7 +36,7 @@ impl ThisPc {
             .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
             .test_support()
             .track_focus(&tile.focus)
-            .focus(|style| style.border_color(ring))
+            .focus_visible(|style| style.border_color(ring))
             .flex()
             .items_center()
             .map(|tile| match cards {
@@ -298,7 +298,7 @@ impl ThisPc {
             .aria_description(tile.subtitle.clone())
             .test_support()
             .track_focus(&tile.focus)
-            .focus(|style| style.border_color(ring))
+            .focus_visible(|style| style.border_color(ring))
             .flex()
             .items_start()
             .gap(space(3.))

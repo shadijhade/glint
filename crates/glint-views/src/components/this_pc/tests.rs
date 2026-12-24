@@ -320,6 +320,25 @@ fn the_first_tab_stop_is_the_first_folder_and_arrows_move_between_tiles(cx: &mut
 }
 
 #[gpui_kit::test]
+fn with_the_keyboard_on_no_tile_an_arrow_goes_to_the_first_and_end_to_the_last(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, view, explorer, _disk) = setup(cx, standard_drives(), false);
+    let page =
+        |visual: &mut VisualTestContext| visual.update(|window, cx| view.update(cx, |page, cx| page.focus(window, cx)));
+    let tile = |visual: &mut VisualTestContext| visual.update(|window, cx| view.read(cx).focused_tile(window));
+    page(&mut visual);
+    press(&mut visual, "enter");
+    assert_eq!((path(&mut visual, &explorer).as_str(), tile(&mut visual)), ("", None));
+    press(&mut visual, "end");
+    assert_eq!(tile(&mut visual), Some(4));
+    page(&mut visual);
+    press(&mut visual, "down");
+    assert_eq!(tile(&mut visual), Some(0));
+    press(&mut visual, "enter");
+    assert_eq!(path(&mut visual, &explorer), HOME);
+}
+
+#[gpui_kit::test]
 fn down_from_the_folders_lands_in_the_drives_and_space_opens_them(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _view, explorer, _disk) = setup(cx, standard_drives(), false);

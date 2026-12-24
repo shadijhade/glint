@@ -3,8 +3,22 @@
 
 use super::Sidebar;
 use super::rows::Row;
+use crate::actions;
 use crate::components::cursor::asks_for_menu;
 use crate::kit::prelude::*;
+
+/// The files' action that `key` has on the sidebar's rows too, as in File Explorer.
+fn for_the_folder_shown(key: &Keystroke) -> Option<Box<dyn Action>> {
+    let held = key.modifiers;
+    match key.key.as_str() {
+        "backspace" if !held.modified() => Some(Box::new(actions::BackOrUp)),
+        "v" if held == Modifiers::control() => Some(Box::new(actions::Paste)),
+        "z" if held == Modifiers::control() => Some(Box::new(actions::Undo)),
+        "y" if held == Modifiers::control() => Some(Box::new(actions::Redo)),
+        "z" if held == Modifiers::control_shift() => Some(Box::new(actions::Redo)),
+        _ => None,
+    }
+}
 
 impl Sidebar {
     /// The sidebar's keys for its places and the tree's folders: Up and Down move between rows, the key toward the end
@@ -12,8 +26,9 @@ impl Sidebar {
     /// In the mirrored (Arabic) interface those two swap, as in any mirrored tree. The arrows also reach saved
     /// searches, the add button and the This PC title, Home and End jump, Enter and Space do what a click does, Ctrl+Enter
     /// opens a place in a new tab, and Delete takes a saved search out. With Alt+Shift, Up and Down put a section or a
-    /// pinned place elsewhere. Escape ends editing the sidebar. What is done to the row the keyboard is on is not done from
-    /// a button beside the rows, which has Enter and Space for itself: Up, Down, Home and End lead from it back to the rows.
+    /// pinned place elsewhere. Escape ends editing the sidebar. Backspace, Paste, Undo and Redo act on the folder shown. What
+    /// is done to the row the keyboard is on is not done from a button beside the rows, which has Enter and Space for itself:
+    /// Up, Down, Home and End lead from it back to the rows.
     pub(super) fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let m = event.keystroke.modifiers;
         let on_rows = self.focus.is_focused(window);
@@ -32,6 +47,12 @@ impl Sidebar {
             if let Some(ix) = self.cursor {
                 self.open_in_new_tab(ix, cx);
             }
+            cx.stop_propagation();
+            return;
+        }
+        // Not in the binding table: a text box in the sidebar has its own use for these keys.
+        if let Some(action) = for_the_folder_shown(&event.keystroke).filter(|_| on_rows) {
+            window.dispatch_action(action, cx);
             cx.stop_propagation();
             return;
         }

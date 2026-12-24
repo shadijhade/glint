@@ -741,8 +741,8 @@ impl Workspace {
         }
     }
 
-    /// Whether pane `pane`'s view `shown` has the keyboard. The window keeps it for This PC, and for a pane that has
-    /// shown nothing yet (see `focus_files`).
+    /// Whether pane `pane`'s view `shown` has the keyboard. The window keeps it for a pane that has shown nothing yet
+    /// (see `focus_files`).
     fn view_focused(&self, pane: usize, shown: Option<Shown>, window: &Window, cx: &App) -> bool {
         let Some(views) = self.views(pane) else {
             return false;
@@ -816,8 +816,8 @@ impl Workspace {
         }
     }
 
-    /// Gives the keyboard to the active pane's file view (the list, the grid, the map, or This PC's first tile), or to the
-    /// plugin's page there. The gallery of themes has it instead while it has all of the window.
+    /// Gives the keyboard to the active pane's file view (the list, the grid, the map, or This PC), or to the plugin's
+    /// page there. The gallery of themes has it instead while it has all of the window.
     pub(crate) fn focus_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.focus_gallery(window, cx) {
             return;
@@ -845,8 +845,8 @@ impl Workspace {
                     window.focus(&self.focus, cx);
                 }
             }
-            // This PC's tiles take the keyboard when clicked or tabbed to; the window keeps it meanwhile.
-            Some(Shown::ThisPc) | None => window.focus(&self.focus, cx),
+            Some(Shown::ThisPc) => views.this_pc.update(cx, |page, cx| page.focus(window, cx)),
+            None => window.focus(&self.focus, cx),
         }
     }
 

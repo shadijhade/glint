@@ -502,10 +502,11 @@ impl AddressBar {
         self.close_flyout(false, window, cx);
         match at {
             At::History(back) => {
-                self.explorer.update(cx, |explorer, cx| {
-                    explorer.go_through_history(back, index + 1, cx).detach();
-                });
+                let opening = self
+                    .explorer
+                    .update(cx, |explorer, cx| explorer.go_through_history(back, index + 1, cx));
                 window.focus(&self.focus, cx);
+                Self::close_once_open(opening, window, cx);
             }
             _ => self.open(location, window, cx),
         }

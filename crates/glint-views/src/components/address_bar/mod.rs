@@ -571,11 +571,13 @@ impl AddressBar {
         }
     }
 
-    /// A crumb or menu item: opens the folder here; the keyboard stays in the bar.
+    /// A crumb or menu item: opens the folder here. The keyboard is in the bar until it has opened.
     fn open(&mut self, target: Location, window: &mut Window, cx: &mut Context<Self>) {
-        self.explorer
-            .update(cx, |explorer, cx| explorer.navigate(target, NavOptions::default(), cx));
+        let opening = self.explorer.update(cx, |explorer, cx| {
+            explorer.navigate_task(target, NavOptions::default(), cx)
+        });
         window.focus(&self.focus, cx);
+        Self::close_once_open(opening, window, cx);
     }
 
     /// Middle click: the folder in a new tab, and you stay where you are.

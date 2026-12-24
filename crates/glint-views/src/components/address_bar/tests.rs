@@ -770,6 +770,41 @@ fn a_long_menu_has_a_filter_box_that_narrows_it(cx: &mut TestAppContext) {
     assert!(rig.has("No matching folders"));
 }
 
+/// The keyboard goes to the files as after a path that was typed, or their keys would do nothing.
+#[gpui_kit::test]
+fn the_files_have_the_keyboard_once_a_folder_opened_from_the_bar(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users\\me\\Documents");
+    let gone_to_files = |rig: &mut Rig| {
+        let to_files = AddressBarEvent::FocusFiles { first: false };
+        rig.events.take().contains(&to_files)
+    };
+    rig.click(("address-crumb", 2usize));
+    assert_eq!((rig.path().as_str(), gone_to_files(&mut rig)), ("C:\\Users\\me", true));
+    rig.click(("address-chevron", 1usize));
+    rig.click(("address-flyout-item", 1usize));
+    assert_eq!(
+        (rig.path().as_str(), gone_to_files(&mut rig)),
+        ("C:\\Users\\other", true)
+    );
+    rig.visual.update(|window, cx| {
+        let back = window.find("address-back").bounds().center();
+        window.pointer_down(back, MouseButton::Right, cx);
+        window.pointer_up(back, MouseButton::Right, cx);
+    });
+    rig.settle();
+    rig.click(("address-flyout-item", 0usize));
+    assert_eq!((rig.path().as_str(), gone_to_files(&mut rig)), ("C:\\Users\\me", true));
+
+    // Not out of the search box, when the folder was slow and somebody went on there.
+    let gate = rig.disk.hold("C:\\Users");
+    rig.click(("address-crumb", 1usize));
+    rig.focus_search();
+    drop(gate);
+    rig.settle();
+    assert_eq!((rig.path().as_str(), gone_to_files(&mut rig)), ("C:\\Users", false));
+}
+
 #[gpui_kit::test]
 fn typing_a_path_offers_folders_and_tab_completes_one(cx: &mut TestAppContext) {
     let _guard = testing::lock();

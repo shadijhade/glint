@@ -2098,6 +2098,66 @@ fn ctrl_backspace_in_the_files_goes_up_a_folder_a_press_until_this_pc(cx: &mut T
     }
 }
 
+/// `C:\\Downloads` is a place in the sidebar, and what it holds is told by the disk.
+fn window_with_downloads(cx: &mut TestAppContext) -> (VisualTestContext, FakeDisk) {
+    let mut kept = None;
+    let (visual, _workspace) = open_workspace_on(cx, false, |disk| {
+        disk.folder("C:\\", vec![folder("C:\\", "Downloads"), folder("C:\\", "Work")]);
+        disk.folder("C:\\Downloads", Vec::new());
+        disk.set_known(vec![explorer::KnownFolder {
+            id: explorer::KnownId::Downloads,
+            name: "Downloads",
+            path: "C:\\Downloads".into(),
+        }]);
+        kept = Some(disk.clone());
+    });
+    (visual, kept.expect("the window's disk"))
+}
+
+#[gpui_kit::test]
+fn after_a_click_in_the_sidebar_the_keys_act_on_the_folder_it_opened(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, disk) = window_with_downloads(cx);
+    disk.set_clipboard(&["C:\\Work\\notes.txt"], explorer::ClipboardMode::Copy);
+    testing::click_label(&mut visual, "Downloads");
+    settle(&mut visual);
+    assert_eq!(place_shown(&mut visual).0, "C:\\Downloads");
+    for (key, there) in [
+        ("ctrl-v", &["notes.txt"][..]),
+        ("ctrl-z", &[]),
+        ("ctrl-y", &["notes.txt"]),
+    ] {
+        testing::press(&mut visual, key);
+        settle(&mut visual);
+        assert_eq!(disk.names("C:\\Downloads"), there, "{key}");
+    }
+    testing::press(&mut visual, "backspace");
+    settle(&mut visual);
+    assert_eq!(place_shown(&mut visual).0, "C:\\Work");
+}
+
+#[gpui_kit::test]
+fn this_pc_has_the_keyboard_without_a_click(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _disk) = window_with_downloads(cx);
+    let this_pc = |visual: &mut VisualTestContext| {
+        visual.update(|_, cx| {
+            Workspace::explorer(cx, |e, cx| {
+                e.navigate(Location::Place(Place::ThisPc), explorer::NavOptions::default(), cx);
+            });
+        });
+        settle(visual);
+        assert_eq!(place_shown(visual).1, Some(Shown::ThisPc));
+    };
+    this_pc(&mut visual);
+    testing::press(&mut visual, "backspace");
+    assert_eq!(place_shown(&mut visual).0, "C:\\Work");
+    this_pc(&mut visual);
+    testing::press(&mut visual, "down");
+    testing::press(&mut visual, "enter");
+    assert_eq!(place_shown(&mut visual).0, "C:\\Downloads");
+}
+
 #[gpui_kit::test]
 fn ctrl_backspace_on_the_map_goes_up_to_the_map_of_the_folder_above(cx: &mut TestAppContext) {
     let _guard = testing::lock();

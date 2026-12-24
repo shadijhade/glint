@@ -18,7 +18,7 @@ use crate::components::status_bar::index::{self, IndexModel, shared_model};
 use crate::explorer::{Drive, DriveKind, Explorer, ExplorerEvent, KnownId, NavOptions, Tab, TabId};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::Answer;
-use crate::{drops, i18n, t, theme};
+use crate::{actions, drops, i18n, t, theme};
 use glint_model::format::format_size;
 use glint_model::location::Location;
 pub(crate) use model::is_ejectable;
@@ -98,6 +98,8 @@ impl DriveTile {
 pub struct ThisPc {
     /// The pane (0 or 1) this view is in: its tab is where clicks navigate.
     pane: usize,
+    /// Has the keyboard while no tile does.
+    focus: FocusHandle,
     known: Vec<KnownTile>,
     drives: Vec<DriveTile>,
     totals: Option<model::Totals>,
@@ -142,6 +144,7 @@ impl ThisPc {
         ];
         let mut this = ThisPc {
             pane,
+            focus: cx.focus_handle(),
             known: Vec::new(),
             drives: Vec::new(),
             totals: None,
@@ -199,10 +202,16 @@ impl ThisPc {
         cx.notify();
     }
 
-    /// Whether one of the tiles has the keyboard (the workspace moves it on when This PC gives way to a folder).
+    /// Gives the page the keyboard, on no tile yet: an arrow goes to the first.
+    pub fn focus(&self, window: &mut Window, cx: &mut App) {
+        window.focus(&self.focus, cx);
+    }
+
+    /// Whether the page or one of its tiles has the keyboard (the workspace moves it on when This PC gives way to a
+    /// folder).
     #[must_use]
     pub fn has_focus(&self, window: &Window) -> bool {
-        self.focus_handles().any(|focus| focus.is_focused(window))
+        self.focus.is_focused(window) || self.focused_tile(window).is_some()
     }
 
     /// Every tile's focus handle, folders first.
@@ -454,10 +463,36 @@ impl ThisPc {
         explorer.update(cx, |_, cx| Explorer::drop_files(paths, &dest, action, cx).detach());
     }
 
+    /// Puts the keyboard on the tile at `index` (folders first), and the tile in view.
+    fn go_to_tile(&self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(focus) = self.focus_at(index) {
+            focus.focus(window, cx);
+        }
+        self.reveal(index);
+        cx.notify();
+        cx.stop_propagation();
+    }
+
     /// Keys on the tiles: the arrows move, Home and End jump, Enter and Space open the tile under the focus, and the menu
-    /// key its menu. Other keys with a modifier are the shortcuts' (Ctrl+T and the like), so they pass by.
+    /// key its menu. While no tile has the focus, an arrow goes to the first. Backspace goes back. Other keys with a
+    /// modifier are the shortcuts' (Ctrl+T and the like), so they pass by.
     fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.has_focus(window) {
+            return;
+        }
+        if event.keystroke.key == "backspace" && !event.keystroke.modifiers.modified() {
+            window.dispatch_action(Box::new(actions::BackOrUp), cx);
+            cx.stop_propagation();
+            return;
+        }
         let Some(current) = self.focused_tile(window) else {
+            let last = (self.known.len() + self.drives.len()).saturating_sub(1);
+            match event.keystroke.key.as_str() {
+                _ if event.keystroke.modifiers.modified() => {}
+                "up" | "down" | "left" | "right" | "home" => self.go_to_tile(0, window, cx),
+                "end" => self.go_to_tile(last, window, cx),
+                _ => {}
+            }
             return;
         };
         if asks_for_menu(&event.keystroke) {
@@ -503,12 +538,7 @@ impl ThisPc {
             columns_drives,
         );
         if let Some(target) = target {
-            if let Some(focus) = self.focus_at(target) {
-                focus.focus(window, cx);
-            }
-            self.reveal(target);
-            cx.notify();
-            cx.stop_propagation();
+            self.go_to_tile(target, window, cx);
         }
     }
 }
@@ -612,6 +642,7 @@ impl Render for ThisPc {
             .role(Role::Group)
             .aria_label(t!("This PC"))
             .test_support()
+            .track_focus(&self.focus)
             .size_full()
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
