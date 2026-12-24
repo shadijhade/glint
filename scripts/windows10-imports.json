@@ -523,6 +523,7 @@
             "NtOpenDirectoryObject",
             "NtOpenFile",
             "NtQueryDirectoryObject",
+            "NtQueryVolumeInformationFile",
             "NtReadFile",
             "NtWriteFile",
             "RtlCaptureContext",

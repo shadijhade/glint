@@ -206,6 +206,7 @@ mod tests {
     use glint_model::plugins::make::{Ground, icon};
     use glint_model::plugins::market::Origin;
     use std::collections::BTreeSet;
+    use std::os::windows::process::CommandExt as _;
     use std::process::Command;
 
     /// A plugin called `name`, which begins with `begins`.
@@ -317,7 +318,9 @@ mod tests {
         };
         let check = ours.join(CHECK);
         fs::write(&check, script(&engine)).unwrap();
-        let ran = Command::new(&check).arg("code,types").output().unwrap();
+        // As a prompt starts it: std starts no script with a `%` in its path.
+        let line = format!(r#"/d /s /c ""{}" "code,types"""#, into_text(&check));
+        let ran = Command::new("cmd.exe").raw_arg(line).output().unwrap();
         let said = String::from_utf8(ran.stdout).unwrap();
         let lines: Vec<_> = said.lines().collect();
         assert_eq!(lines[0], scratch.path().join("cache").to_str().unwrap(), "{said}");
