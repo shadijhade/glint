@@ -30,7 +30,7 @@ use super::types::{ExplorerEvent, FindRun, NavOptions, Notice, TabId, ViewMode};
 use glint_model::entries::FileEntry;
 use glint_model::groups::GroupBy;
 use glint_model::location::Location;
-use gpui_kit::{Context, Task};
+use gpui_kit::{AppContext as _, Context, Task};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -568,18 +568,15 @@ impl Explorer {
         let Some(find) = self.tabs.get(&id).and_then(|t| t.find.as_ref()) else {
             return;
         };
-        let paths: Vec<PathBuf> = find
-            .entries
-            .iter()
-            .filter(|entry| checkable(&Location::from_path(entry.path.as_path())).is_some())
-            .map(|entry| entry.path.clone())
-            .collect();
-        if paths.is_empty() {
-            return;
-        }
-        let asking = self.source.missing(paths);
+        let (entries, source) = (find.entries.clone(), self.source.clone());
+        // There can be hundreds of thousands, so they are gone through in the background too.
+        let looked_for = cx.background_spawn(async move {
+            let on_disk = |entry: &&FileEntry| checkable(&Location::from_path(entry.path.as_path())).is_some();
+            let paths = entries.iter().filter(on_disk).map(|entry| entry.path.clone());
+            paths.collect::<Vec<PathBuf>>()
+        });
         cx.spawn(async move |this, cx| {
-            let gone = asking.await;
+            let gone = source.missing(looked_for.await).await;
             this.update(cx, |this, cx| this.drop_gone(&gone, cx)).ok();
         })
         .detach();
