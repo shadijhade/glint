@@ -657,7 +657,6 @@ impl DiskUsage {
     fn map_frame(
         &self,
         label: SharedString,
-        t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> impl ParentElement + Styled + IntoElement + use<> {
         div()
@@ -669,7 +668,6 @@ impl DiskUsage {
             .flex_1()
             .min_h_0()
             .overflow_hidden()
-            .bg(t.background)
             .cursor_default()
             .track_focus(&self.focus)
             .on_mouse_down(
@@ -800,7 +798,9 @@ impl Render for DiskUsage {
         let dimmed = !live && state.is_none() && self.drawn.is_some();
         let map_label = words::map_label(&title, current.as_ref().map(|s| &s.map));
         let body = self
-            .map_frame(map_label, &t, cx)
+            .map_frame(map_label, cx)
+            // The gaps in the map. A message lies on the sheet, as those of the lists do.
+            .when(state.is_none(), |frame| frame.bg(t.background))
             // While the next map comes, the last one stays, dimmed.
             .child(
                 div()
@@ -809,7 +809,7 @@ impl Render for DiskUsage {
                     .when(dimmed, |this| this.opacity(0.4))
                     .child(surface),
             )
-            .children(state.map(|state| div().absolute().inset_0().bg(t.background).child(state)))
+            .children(state.map(|state| div().absolute().inset_0().child(state)))
             .children(self.drop_over.then(|| {
                 div()
                     .id("disk-usage-drop")
@@ -831,7 +831,6 @@ impl Render for DiskUsage {
             .key_context("FileList")
             .size_full()
             .min_h_0()
-            .bg(t.background)
             .text_start()
             .on_key_down(cx.listener(DiskUsage::key_down))
             .on_action(cx.listener(|this, _: &actions::OpenItem, _, cx| this.open_selected(cx)))

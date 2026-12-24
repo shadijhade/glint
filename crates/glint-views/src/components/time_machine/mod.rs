@@ -766,7 +766,6 @@ impl Render for TimeMachineView {
             .track_focus(&self.focus_handle)
             .on_key_down(cx.listener(Self::on_key_down))
             .size_full()
-            .bg(t.background)
             .child(header)
             .child(scrubber)
             .child(body)
