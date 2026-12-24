@@ -154,21 +154,26 @@ impl Sheet {
     }
 }
 
-/// How far glass goes on past the edges of the window, where it would have an edge of its own else.
-const PAST_THE_WINDOW: Pixels = px(48.);
+/// How far glass goes on past the sheet's end and foot, where it would have an edge of its own else, and how far beside it
+/// its shadow is seen.
+const PAST_THE_SHEET: Pixels = px(48.);
 
 /// The glass that a sheet is made of which goes to the window's end and foot, with the rail at its `left` or at its right.
 fn joined_glass(left: bool, cx: &App) -> Div {
-    let glass = div()
-        .absolute()
-        .top_0()
-        .bottom(-PAST_THE_WINDOW)
-        .pane(Pane::Sheet, Ground::plain(sheet_fill(cx)), cx);
+    let glass = div().absolute().top(PAST_THE_SHEET).bottom(-PAST_THE_SHEET).pane(
+        Pane::Sheet,
+        Ground::plain(sheet_fill(cx)),
+        cx,
+    );
+    // It is cut off at the end and the foot: a panel can stand beside the sheet there.
+    let cut = div().absolute().top(-PAST_THE_SHEET).bottom_0().overflow_hidden();
     let round = theme::size::RADIUS_SHEET;
     if left {
-        glass.left_0().right(-PAST_THE_WINDOW).rounded_tl(round)
+        let glass = glass.left(PAST_THE_SHEET).right(-PAST_THE_SHEET).rounded_tl(round);
+        cut.left(-PAST_THE_SHEET).right_0().child(glass)
     } else {
-        glass.right_0().left(-PAST_THE_WINDOW).rounded_tr(round)
+        let glass = glass.right(PAST_THE_SHEET).left(-PAST_THE_SHEET).rounded_tr(round);
+        cut.right(-PAST_THE_SHEET).left_0().child(glass)
     }
 }
 
