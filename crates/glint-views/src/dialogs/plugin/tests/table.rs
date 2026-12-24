@@ -153,6 +153,33 @@ fn what_room_is_left_is_for_the_longest_texts(cx: &mut TestAppContext) {
     assert!(about > name * 4., "{about:?} beside {name:?}");
 }
 
+/// Each letter is 7.2 px wide in tests. A pill has 28 px at its ends and for its dot, and a file 20 px for its sign.
+#[gpui_kit::test]
+fn a_column_has_room_for_what_is_in_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, code) = page(cx, "[]");
+    for (value, beside, letters) in [
+        (r#""a few words""#, 0., 11.),
+        (r#"{"file": "one.png"}"#, 20., 7.),
+        (r#"{"chip": "New", "tone": "good"}"#, 28., 3.),
+        (r#"{"chip": "השמטה", "tone": "warn"}"#, 28., 5.),
+        (r#"{"code": "\tif (isMore) return;"}"#, 0., 23.),
+    ] {
+        // Each is a table of its own, as one keeps its widths when other rows are in it.
+        let rows = format!(
+            r#"[{{"id": "with {letters}", "table": {{"columns": ["Name", "Is"], "rows": [["a.txt", {value}]]}}}}]"#
+        );
+        code.shows(&rows, &mut visual);
+        let room = element(&mut visual, "Sort by is")
+            .expect("it is there")
+            .bounds()
+            .size
+            .width;
+        let need = px(beside + letters * 7.2);
+        assert!(room >= need, "{value} has {room:?} of {need:?}");
+    }
+}
+
 #[gpui_kit::test]
 fn a_row_is_opened_by_a_double_click_or_enter(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -380,11 +407,11 @@ fn rows_that_belong_together_stay_under_their_head(cx: &mut TestAppContext) {
 fn a_cell_with_a_sign_or_a_color_has_words_too(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let rows = r#"[{"table": {
-        "columns": ["Name", "State", "Kept"],
-        "rows": [[{"file": "a.png"}, {"chip": "New", "tone": "good"}, true]]
+        "columns": ["Name", "State", "Kept", {"title": "Made by", "kind": "code"}],
+        "rows": [[{"file": "a.png"}, {"chip": "New", "tone": "good"}, true, "make -B"]]
     }}]"#;
     let (mut visual, _) = page(cx, rows);
-    let row = element(&mut visual, "a.png, New, Yes");
+    let row = element(&mut visual, "a.png, New, Yes, make -B");
     assert_eq!(row.and_then(|row| row.role()), Some(Role::Row));
 }
 

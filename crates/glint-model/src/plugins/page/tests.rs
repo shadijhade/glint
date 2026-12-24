@@ -137,7 +137,7 @@ fn the_blocks_that_the_module_glint_makes_are_read_as_they_were_meant() {
         ("note", "Good Nothing was changed"),
         (
             "facts",
-            r#"[("Name", Text("a.txt")), ("Size", Size(1536)), ("Changed", Date(1700000000000)), ("Long", Duration(90.0))]"#,
+            r#"[("Name", Text("a.txt")), ("Size", Size(1536)), ("Changed", Date(1700000000000)), ("Long", Duration(90.0)), ("Made by", Code("make  -B"))]"#,
         ),
         (
             "table",

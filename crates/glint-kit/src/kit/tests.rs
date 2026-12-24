@@ -430,6 +430,15 @@ fn rtl_line_sets_a_line_of_counts_from_the_right_when_its_words_are_arabic() {
 }
 
 #[test]
+fn code_is_drawn_from_the_left_with_blanks_for_its_tabs() {
+    assert_eq!(as_code("\tlet a;"), "    let a;");
+    assert_eq!(as_code("// שלום"), "\u{202A}// שלום\u{202C}");
+    // Each line has a direction of its own.
+    assert_eq!(as_code("a\n# مرحبا"), "\u{202A}a\u{202C}\n\u{202A}# مرحبا\u{202C}");
+    assert_eq!(spoken(as_code("// שלום")), "// שלום");
+}
+
+#[test]
 fn spoken_text_has_no_direction_controls() {
     // What isolate, rtl_line and ltr_unit add comes out; the words stay in their logical order.
     assert_eq!(spoken("\u{2067}تقرير.pdf\u{2069}"), "تقرير.pdf");

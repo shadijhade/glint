@@ -30,7 +30,7 @@ pub(super) fn default_rems(width: Column) -> f32 {
 /// for its name.
 pub(super) fn added_rems(name: &str, kind: Kind) -> f32 {
     let values = match kind {
-        Kind::Text => 9.,
+        Kind::Text | Kind::Code => 9.,
         Kind::Number | Kind::Size => 5.5,
         Kind::Date => 9.5,
         Kind::Duration => 4.5,

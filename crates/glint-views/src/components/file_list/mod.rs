@@ -61,6 +61,7 @@ use crate::explorer::{
 use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
 use crate::kit::rtl_line;
+use crate::plugins::draw::is_at_its_end;
 use crate::plugins::{self, Columns, PluginMarks, Signs};
 use crate::theme::{self, Tokens};
 use crate::{state, t};
@@ -1132,7 +1133,7 @@ impl FileList {
         let columns: Vec<ColumnId> = view.columns.iter().copied().filter(is_there).collect();
         let (tracks, dates) = layout::fit(&columns, view.source.located(), rems_wide, |id| width_of(id) / rem);
         let is_at_the_end = |id: ColumnId| match id {
-            ColumnId::Plugin(of) => known.about(of).1.is_number(),
+            ColumnId::Plugin(of) => is_at_its_end(known.about(of).1),
             _ => id.def().end,
         };
         let mut before_is = false;

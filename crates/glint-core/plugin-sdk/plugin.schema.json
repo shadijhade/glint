@@ -116,7 +116,7 @@
         "properties": {
           "label": { "$ref": "#/$defs/label", "description": "What stands above it." },
           "kind": {
-            "enum": ["text", "number", "size", "date", "duration", "yesno"],
+            "enum": ["text", "number", "size", "date", "duration", "yesno", "code"],
             "default": "text",
             "description": "What its values are. Glint writes and sorts them by it."
           },

@@ -31,6 +31,8 @@ pub enum Kind {
     Duration,
     /// Yes or no.
     YesNo,
+    /// Lines of code, and what else is read letter by letter.
+    Code,
 }
 
 impl Kind {
@@ -92,6 +94,8 @@ pub enum Value {
     Duration(f64),
     /// Yes or no.
     YesNo(bool),
+    /// A line of code, or what else is read letter by letter, as a command or a checksum.
+    Code(String),
     /// A word or two that stand out.
     Chip(String, Option<Tone>),
     /// What a file or a folder is called.
@@ -111,7 +115,7 @@ impl Hash for Value {
         discriminant(self).hash(state);
         match self {
             Self::Nothing => {}
-            Self::Text(text) => text.hash(state),
+            Self::Text(text) | Self::Code(text) => text.hash(state),
             // Zero is the same with a minus before it.
             Self::Number(number) | Self::Duration(number) => (number + 0.).to_bits().hash(state),
             Self::Size(bytes) => bytes.hash(state),
@@ -147,6 +151,7 @@ impl Value {
             Kind::Size => Self::Size(saturating_u64(number)),
             Kind::Date => Self::Date(saturating_i64(number)),
             Kind::Duration => Self::Duration(number),
+            Kind::Code => Self::Code(format_number(number)),
         }
     }
 
@@ -154,6 +159,7 @@ impl Value {
         let date = (kind == Kind::Date).then(|| DateTime::parse_from_rfc3339(text));
         match date {
             Some(Ok(date)) => Self::Date(date.timestamp_millis()),
+            _ if kind == Kind::Code => Self::Code(text.to_owned()),
             _ => Self::Text(text.to_owned()),
         }
     }
@@ -174,6 +180,7 @@ impl Value {
             ("size", Kind::Size),
             ("date", Kind::Date),
             ("duration", Kind::Duration),
+            ("code", Kind::Code),
             ("text", Kind::Text),
         ];
         let said = kinds.iter().find_map(|(key, kind)| Some((object.get(*key)?, *kind)));
@@ -192,7 +199,7 @@ impl Value {
     fn words_in(&self, language: Language) -> String {
         match self {
             Self::Nothing => String::new(),
-            Self::Text(text) | Self::Chip(text, _) | Self::File { name: text, .. } => text.clone(),
+            Self::Text(text) | Self::Code(text) | Self::Chip(text, _) | Self::File { name: text, .. } => text.clone(),
             Self::Number(number) => grouped(*number),
             Self::Size(bytes) => format_size(*bytes),
             Self::Date(ms) => format_date(*ms, None, language),
@@ -224,7 +231,7 @@ impl Value {
     /// The text it is, if it is one.
     pub(crate) fn text(&self) -> Option<&str> {
         match self {
-            Self::Text(text) | Self::Chip(text, _) | Self::File { name: text, .. } => Some(text),
+            Self::Text(text) | Self::Code(text) | Self::Chip(text, _) | Self::File { name: text, .. } => Some(text),
             _ => None,
         }
     }
@@ -237,7 +244,7 @@ impl Value {
             Self::Date(_) => 2,
             Self::Duration(_) => 3,
             Self::YesNo(_) => 4,
-            Self::Text(_) | Self::Chip(..) | Self::File { .. } => 5,
+            Self::Text(_) | Self::Code(_) | Self::Chip(..) | Self::File { .. } => 5,
             Self::Nothing => 6,
         }
     }
@@ -251,6 +258,7 @@ impl Value {
             Self::Date(_) => Kind::Date,
             Self::Duration(_) => Kind::Duration,
             Self::YesNo(_) => Kind::YesNo,
+            Self::Code(_) => Kind::Code,
         }
     }
 
@@ -317,6 +325,9 @@ mod tests {
             read(json!("2025-12-23T10:00:00Z"), Kind::Text),
             Value::Text("2025-12-23T10:00:00Z".into())
         );
+        assert_eq!(read(json!("  let a;"), Kind::Code), Value::Code("  let a;".into()));
+        // Its digits aren't in groups there.
+        assert_eq!(read(json!(8080), Kind::Code), Value::Code("8080".into()));
     }
 
     #[test]
@@ -330,11 +341,13 @@ mod tests {
         assert_eq!(kind(&[json!(null), json!({"date": 5})]), Kind::Date);
         assert_eq!(kind(&[json!({"duration": 5})]), Kind::Duration);
         assert_eq!(kind(&[json!(true), json!(false)]), Kind::YesNo);
+        assert_eq!(kind(&[json!({"code": "a"}), json!({"code": ""})]), Kind::Code);
         for several in [
             &[json!(1), json!("n/a")][..],
             &[json!("a"), json!(1)],
             &[json!(1), json!({"size": 1})],
             &[json!({"chip": "new"}), json!({"file": "a"})],
+            &[json!({"code": "a"}), json!("a")],
             &[json!(null)],
             &[],
         ] {
@@ -352,6 +365,7 @@ mod tests {
         );
         assert_eq!(read(json!({"duration": 185})), Value::Duration(185.0));
         assert_eq!(read(json!({"number": 5})), Value::Number(5.0));
+        assert_eq!(read(json!({"code": "a = 5"})), Value::Code("a = 5".into()));
         // One of a later version, and what it says of it.
         assert_eq!(read(json!({"money": 5, "text": "5 €"})), Value::Text("5 €".into()));
         assert_eq!(read(json!({"money": 5})), Value::Nothing);
@@ -403,6 +417,7 @@ mod tests {
             },
             Value::Text("File 9".into()),
             Value::Chip("file 2".into(), None),
+            Value::Code("file 3".into()),
             Value::Number(9.0),
             Value::YesNo(false),
             Value::YesNo(true),
@@ -416,6 +431,7 @@ mod tests {
                 Value::YesNo(true),
                 Value::YesNo(false),
                 Value::Chip("file 2".into(), None),
+                Value::Code("file 3".into()),
                 Value::Text("File 9".into()),
                 Value::Text("file 10".into()),
                 Value::File {

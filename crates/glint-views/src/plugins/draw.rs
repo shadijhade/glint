@@ -1,11 +1,11 @@
 //! What the pages of plugins, the dialogs and questions about them, and the lists draw alike.
 
 use crate::kit::prelude::*;
-use crate::kit::{one_line, spoken};
+use crate::kit::{as_code, one_line, spoken};
 use crate::{i18n, theme};
 use glint_model::file_types::{folder_kind, kind_of_name};
 use glint_model::plugins::Mark;
-use glint_model::plugins::value::{Tone, Value};
+use glint_model::plugins::value::{Kind, Tone, Value};
 
 /// What a person should mind: a sign and `words`.
 pub(crate) fn warning(id: &'static str, words: SharedString, t: &theme::Tokens) -> impl IntoElement + use<> {
@@ -35,7 +35,14 @@ pub(crate) fn color_of(tone: Tone, t: &theme::Tokens) -> Hsla {
     }
 }
 
-/// `value` on a line of its own: what stands out as a pill, a file with the sign of its kind, and anything else in words.
+/// Whether the values of a column of `kind` stand at its end: numbers, whose digits are under one another there, and in an
+/// interface that reads from the right also code, which begins at the left in all languages.
+pub(crate) fn is_at_its_end(kind: Kind) -> bool {
+    kind.is_number() || (kind == Kind::Code && i18n::is_rtl())
+}
+
+/// `value` on a line of its own: what stands out as a pill, a file with the sign of its kind, a line of code from the left
+/// in all languages, and anything else in words.
 pub(crate) fn on_a_line(value: &Value, t: &theme::Tokens, cx: &App) -> AnyElement {
     let words = isolate(value.words());
     match value {
@@ -65,6 +72,13 @@ pub(crate) fn on_a_line(value: &Value, t: &theme::Tokens, cx: &App) -> AnyElemen
                 .child(div().min_w_0().child(one_line("file", words)))
                 .into_any_element()
         }
+        Value::Code(code) => div()
+            .w_full()
+            .min_w_0()
+            .text_left()
+            .font_family(theme::mono_font(cx))
+            .child(one_line("code", as_code(code)))
+            .into_any_element(),
         _ => div()
             .min_w_0()
             .max_w_full()

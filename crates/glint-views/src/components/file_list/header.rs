@@ -6,6 +6,7 @@ use crate::components::menus::{Entry, Glyph, MenuViewEvent, Node, OpenMenu, Open
 use crate::dialogs::plugin::allow;
 use crate::kit::prelude::*;
 use crate::plugins::Stands;
+use crate::plugins::draw::is_at_its_end;
 use crate::plugins::showing::waits_for_engine;
 use crate::theme::{self, Tokens};
 use crate::{i18n, state, t};
@@ -88,7 +89,10 @@ impl FileList {
                     cells.push(
                         cell.w(width)
                             .flex_none()
-                            .when(added.map_or(def.end, |added| added.kind.is_number()), Logical::pack_end)
+                            .when(
+                                added.map_or(def.end, |added| is_at_its_end(added.kind)),
+                                Logical::pack_end,
+                            )
                             .child(edge)
                             .test_support()
                             .into_any_element(),

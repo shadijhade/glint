@@ -128,6 +128,31 @@ fn begins(before: char, c: char) -> bool {
     first && !sticks(c)
 }
 
+/// How far the stops of tabs are apart, in letters.
+const TAB: usize = 4;
+
+/// `code` with blanks for its tabs, as many as there are to the next stop. In a font that has all letters as wide its
+/// lines stand under one another as in an editor.
+#[must_use]
+pub fn without_tabs(code: &str) -> Cow<'_, str> {
+    if !code.contains('\t') {
+        return code.into();
+    }
+    let mut spread = String::with_capacity(code.len() + TAB);
+    let mut column = 0;
+    for c in code.chars() {
+        if c == '\t' {
+            let blanks = TAB - column % TAB;
+            spread.extend(std::iter::repeat_n(' ', blanks));
+            column += blanks;
+        } else {
+            spread.push(c);
+            column = if is_line_break(c) { 0 } else { column + 1 };
+        }
+    }
+    spread.into()
+}
+
 /// Whether `c` ends a line.
 #[must_use]
 pub fn is_line_break(c: char) -> bool {
@@ -717,6 +742,15 @@ mod tests {
         assert_eq!(first("one\n\nthree", 2), ["one", "…"]);
         assert_eq!(first("one", 2), ["one"]);
         assert_eq!(first("", 2), [""]);
+    }
+
+    #[test]
+    fn a_tab_goes_on_to_the_next_stop() {
+        assert_eq!(without_tabs("\tlet a;"), "    let a;");
+        assert_eq!(without_tabs("a\tb\t\tc"), "a   b       c");
+        assert_eq!(without_tabs("four\tmore"), "four    more");
+        assert_eq!(without_tabs("one\n\ttwo"), "one\n    two");
+        assert!(matches!(without_tabs("  none"), Cow::Borrowed("  none")));
     }
 
     #[test]

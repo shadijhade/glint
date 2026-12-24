@@ -4,7 +4,7 @@ use super::{Code, PageEvent, Part, PluginPage, Room};
 use crate::clipboard::CopyButton;
 use crate::components::menus::plugins::icon_named;
 use crate::kit::prelude::*;
-use crate::kit::{label_and_value, spoken};
+use crate::kit::{as_code, label_and_value, spoken};
 use crate::plugins::draw::{color_of, on_a_line};
 use crate::plugins::settles::is_meant;
 use crate::{i18n, t, theme};
@@ -577,6 +577,7 @@ fn fact(block: &str, at: usize, name: &str, value: &Value, t: &theme::Tokens, cx
     let shown = match value {
         Value::Chip(..) | Value::File { .. } => row_start().child(on_a_line(value, t, cx)),
         // A long text goes on in the next line, which it does in no row of its own.
+        Value::Code(code) => div().font_family(theme::mono_font(cx)).child(as_code(code)),
         _ => div().child(isolate(words.clone())),
     };
     row_start()

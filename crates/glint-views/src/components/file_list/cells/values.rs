@@ -8,7 +8,7 @@ use super::{
     relative, rems, row_start, space, t, theme, tooltip_if_cut, tooltip_under,
 };
 use crate::i18n::Separator;
-use crate::plugins::draw::on_a_line;
+use crate::plugins::draw::{is_at_its_end, on_a_line};
 use glint_model::num::usize_from_u64;
 
 /// The date's title: the full date and time ("Deleted …" in the Recycle Bin).
@@ -182,7 +182,7 @@ pub(super) fn added_cell(
     t: &Tokens,
     cx: &App,
 ) -> AnyElement {
-    let is_end = added.kind.is_number();
+    let is_end = is_at_its_end(added.kind);
     let cell = row_start()
         .id((added.of.text(), i))
         .w(width)
@@ -206,7 +206,7 @@ pub(super) fn added_cell(
             let date = format_date_shared(*ms, now, i18n::language());
             (line(date.into()), Some(format_full_date(*ms).into()))
         }
-        Value::Chip(..) | Value::File { .. } => (on_a_line(value, t, cx), Some(value.words().into())),
+        Value::Chip(..) | Value::File { .. } | Value::Code(_) => (on_a_line(value, t, cx), Some(value.words().into())),
         _ => {
             let words = SharedString::from(value.words());
             (line(words.clone()), Some(words))

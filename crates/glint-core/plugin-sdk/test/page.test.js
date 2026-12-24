@@ -49,6 +49,7 @@ test("a page with each block is as Glint reads it", async () => {
                 Size: { size: 1536 },
                 Changed: new Date(1_700_000_000_000),
                 Long: { duration: 90 },
+                "Made by": { code: "make  -B" },
             }),
             ui.table(["Name", { title: "Size", kind: "size" }], [["a.txt", 10], ["b"]]),
             ui.table(

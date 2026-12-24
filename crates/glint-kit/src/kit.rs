@@ -688,6 +688,18 @@ pub fn ltr_unit(text: impl Into<SharedString>) -> SharedString {
     }
 }
 
+/// `code` as it is drawn: with blanks for its tabs, and each line from the left, whatever letters it begins with. An
+/// embedding keeps it so, as in [`ltr_unit`]. Visual text only, as with [`isolate`].
+#[must_use]
+pub fn as_code(code: &str) -> SharedString {
+    let code = text::without_tabs(code);
+    if !code.chars().any(is_rtl_letter) {
+        return code.into_owned().into();
+    }
+    let lines: Vec<String> = code.split('\n').map(|line| format!("\u{202A}{line}\u{202C}")).collect();
+    lines.join("\n").into()
+}
+
 /// `text` without the direction controls [`isolate`], [`rtl_line`] and [`ltr_unit`] put in and the marks of an Arabic
 /// line ([`glint_model::i18n::from_its_side`], [`glint_model::i18n::put`]), for an accessibility label made of drawn
 /// text. A screen reader reads text in its logical order, which needs none of them, and NVDA passes invisible direction

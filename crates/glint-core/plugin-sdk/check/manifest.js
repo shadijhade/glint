@@ -47,7 +47,7 @@ const MOST_ITEMS = 1000;
 const MOST = { commands: 50, previews: 20, columns: 20, marks: 5, search: 5, places: 10 };
 
 /** What the values of a column can be. */
-export const COLUMN_KINDS = ["text", "number", "size", "date", "duration", "yesno"];
+export const COLUMN_KINDS = ["text", "number", "size", "date", "duration", "yesno", "code"];
 
 /** The rights that an entry of `may` can have, each with its words. A list is for names of its kind. */
 export const RIGHTS = {

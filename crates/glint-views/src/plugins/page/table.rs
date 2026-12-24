@@ -5,12 +5,13 @@ use super::Did;
 use crate::components::letters::{letters, name_rems};
 use crate::kit::prelude::*;
 use crate::kit::{one_line, page_scroll, spoken};
-use crate::plugins::draw::on_a_line;
+use crate::plugins::draw::{is_at_its_end, on_a_line};
 use crate::{i18n, t, theme};
 use glint_model::format::format_count;
 use glint_model::num::{nearest_f32, usize_from_u64};
 use glint_model::plugins::page::{self, Line, Need, Ticks, follows, shared};
 use glint_model::plugins::value::{Kind, Value};
+use glint_model::text::without_tabs;
 use gpui_kit::base::actions::Cancel;
 use gpui_kit::component::table::TableEvent;
 use std::sync::Arc;
@@ -595,23 +596,27 @@ fn needs_of(table: &page::Table, rem: Pixels) -> Vec<Need> {
     let ticks = Ticks::new(&table.does).takes_many().then(|| need(BOXES, false));
     let columns = table.columns.iter().enumerate().map(|(at, column)| {
         let values = table.rows.iter().take(LOOKED_AT).filter_map(|row| row.get(at));
-        let widest = values.map(|value| {
-            // A pill has room at its ends, and a file its sign.
-            let more = if matches!(value, Value::Chip(..) | Value::File { .. }) {
-                3
-            } else {
-                0
-            };
-            letters(&value.words(), LONGEST) + more
-        });
-        let widest = widest.max();
-        // A letter of a cell is 0.42 rem wide.
-        let cell = nearest_f32(widest.unwrap_or_default()) * 0.42 + 1.25;
+        let cell = values.map(rems_of).fold(0., f32::max) + 1.25;
         // A name is as large as they are, and has an arrow beside it.
         let name = name_rems(&column.title, MOST_LETTERS) * 0.75 + 2.5;
-        need(cell.max(name).max(NARROWEST), column.kind == Kind::Text)
+        let has_words = matches!(column.kind, Kind::Text | Kind::Code);
+        need(cell.max(name).max(NARROWEST), has_words)
     });
     ticks.into_iter().chain(columns).collect()
+}
+
+/// About how many rems wide `value` is in a cell.
+fn rems_of(value: &Value) -> f32 {
+    let of = |text: &str, more: usize| nearest_f32(letters(text, LONGEST) + more);
+    match value {
+        // All its letters are as wide.
+        Value::Code(code) => of(&without_tabs(code), 0) * 0.44,
+        // A pill has room at its ends and a dot. It is only a word or two, which can have no narrow letter to make up for
+        // the wide ones.
+        Value::Chip(text, _) => of(text, 5) * 0.42,
+        Value::File { name, .. } => of(name, 3) * 0.42,
+        _ => of(&value.words(), 0) * 0.42,
+    }
 }
 
 impl TableDelegate for Grid {
@@ -662,6 +667,7 @@ impl TableDelegate for Grid {
                 (IconName::ChevronUp, t!("Ascending"))
             }
         });
+        let is_end = is_at_its_end(column.kind);
         row_start()
             .id(("plugin-sort", ix))
             .role(Role::Button)
@@ -671,7 +677,7 @@ impl TableDelegate for Grid {
             .size_full()
             .min_w_0()
             .gap(space(1.))
-            .when(self.has_numbers(ix), |head| head.pack_end().text_end())
+            .when(is_end, |head| head.pack_end().text_end())
             .cursor_pointer()
             .text_size(theme::size::XS)
             .font_weight(FontWeight::SEMIBOLD)
@@ -742,7 +748,7 @@ impl TableDelegate for Grid {
         let sign = match self.value(row, at) {
             Some(Value::YesNo(true)) => icon(IconName::Check).size_3p5(),
             Some(Value::YesNo(false)) => icon(IconName::Minus).size_3p5().text_color(muted),
-            Some(value @ (Value::Chip(..) | Value::File { .. })) => {
+            Some(value @ (Value::Chip(..) | Value::File { .. } | Value::Code(_))) => {
                 let value = on_a_line(value, theme::tokens(cx), cx);
                 return row_start()
                     .size_full()

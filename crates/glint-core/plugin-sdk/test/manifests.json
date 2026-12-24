@@ -182,7 +182,8 @@
           { "label": "Zipped", "call": "zipped", "kind": "size" },
           { "label": "Made", "call": "made", "kind": "date" },
           { "label": "Length", "call": "length", "kind": "duration" },
-          { "label": "Valid", "call": "valid", "kind": "yesno" }
+          { "label": "Valid", "call": "valid", "kind": "yesno" },
+          { "label": "Checksum", "call": "checksum", "kind": "code" }
         ],
         "marks": [{ "call": "marks" }],
         "search": [{ "label": "Tables", "call": "tables" }, { "label": "Columns", "call": "columns", "keyword": "col" }],

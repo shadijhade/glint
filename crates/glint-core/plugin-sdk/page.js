@@ -46,7 +46,7 @@ const KINDS = [
 ];
 
 /** What a cell can have in it, by the key that says so. */
-const VALUES = ["size", "date", "duration", "number", "text", "chip", "file"];
+const VALUES = ["size", "date", "duration", "number", "code", "text", "chip", "file"];
 
 const field = (kind, label, value, more) => ({ field: { kind, label, value, ...more } });
 

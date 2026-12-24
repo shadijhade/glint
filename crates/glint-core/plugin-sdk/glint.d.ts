@@ -855,6 +855,8 @@ export interface Filled {
  * A value in a table, among facts or in a column. Glint writes numbers and dates as Windows' region has them, and an
  * {@link Item} by its name and its icon. An object says what its value is: `{ size: 1536 }` is "1.5 KB", `{ duration:
  * 90 }` is "1:30", a `chip` a word that stands out, and `file` or `folder` the name of one that isn't on this PC.
+ * `code` is a line of code, or what else is read letter by letter, such as a command or a checksum: its letters are all
+ * as wide, its blanks stay, and it is read from the left in all languages.
  *
  * A number that is a name of something, as a year or an id, is a text: 2026 would be "2,026".
  */
@@ -869,6 +871,7 @@ export type Value =
     | { date: Date | number | string }
     | { duration: number }
     | { number: number }
+    | { code: string }
     | { text: string }
     | { chip: string; tone?: Tone }
     | { file: string }
@@ -880,10 +883,10 @@ export type Value =
 export interface Column<Row> {
     title: string;
     /**
-     * What its values are: bytes, moments (milliseconds since 1970, or a `Date`), seconds. Each one says it itself
-     * without this.
+     * What its values are: bytes, moments (milliseconds since 1970, or a `Date`), seconds, lines of code. Each one says
+     * it itself without this.
      */
-    kind?: "text" | "number" | "size" | "date" | "duration" | "yesno";
+    kind?: "text" | "number" | "size" | "date" | "duration" | "yesno" | "code";
     /** What a row has here: the name of a key, or a function. It isn't needed where the rows are lists. */
     value?: (keyof Row & string) | ((row: Row) => Value);
 }

@@ -62,6 +62,7 @@ export default plugin({
                     found.length > 1 && ui.note("Several", "warn"),
                     ui.text`**${first.name}** of ${items.length}`,
                     ui.facts({ Pages: head.getUint32(28), Changed: first.modified, Size: { size: first.size } }),
+                    ui.facts([["Made by", { code: "zip -9" }]]),
                     ui.facts([
                         ["Name", first],
                         ["Long", { duration: 90 }],
@@ -77,6 +78,7 @@ export default plugin({
                         [
                             { title: "Name", value: "name" },
                             { title: "Size", value: (row) => ({ size: row.size }) },
+                            { title: "Path", kind: "code", value: ({ item }) => item.path },
                         ],
                         found,
                         {
