@@ -146,7 +146,9 @@ impl MarkdownPreview {
                 this.open_outline(more::below(event), window, cx);
             }));
         let tools = corner_tools("markdown-toolbar", cx).child(outline);
-        self.shown.has_outline().then(|| in_corner(tools))
+        self.shown
+            .has_outline()
+            .then(|| in_corner(tools, self.shown.starts_at_the_right()))
     }
 
     /// The text as the view draws it, once it has been parsed.

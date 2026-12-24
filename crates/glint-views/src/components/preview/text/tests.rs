@@ -162,14 +162,9 @@ fn arabic_text_shows_in_the_arabic_interface(cx: &mut TestAppContext) {
     testing::set_rtl(true);
     frames(&mut visual);
     let named = has(&mut visual, "ملاحظات.md");
-    let tools = testing::by_id(&mut visual, "text-wrap").bounds();
     testing::set_rtl(false);
     assert!(named);
     assert_eq!(view.read_with(&visual, TextPreview::shown_text), arabic);
-    assert!(
-        tools.right() < px(200.),
-        "the toolbar is at the end, which is the left: {tools:?}"
-    );
 }
 
 /// A preview is for reading: there is nothing to type on a line after the last one.
@@ -230,6 +225,21 @@ fn copy_has_all_that_was_read_and_says_when_that_is_only_the_beginning(cx: &mut 
 
     let (_view, mut visual) = preview(cx, "C:\\logs\\big.log", first(&text, 1000));
     assert!(has(&mut visual, "Copy the beginning of the text to clipboard"));
+}
+
+/// Bug: in an Arabic window they lay over the first words, as the lines start at the left there too.
+#[gpui_kit::test]
+fn the_buttons_are_at_the_end_of_the_first_line_in_every_language(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (view, mut visual) = preview(cx, "C:\\logs\\a.log", read_of("one\ntwo"));
+    for rtl in [false, true] {
+        testing::set_rtl(rtl);
+        view.update(&mut visual, |_, cx| cx.notify());
+        let tools = testing::bounds_of(&mut visual, "text-toolbar");
+        let view = testing::bounds_of(&mut visual, "text-preview");
+        assert!(tools.left() > view.center().x, "{tools:?} in {view:?}, mirrored: {rtl}");
+    }
+    testing::set_rtl(false);
 }
 
 #[test]

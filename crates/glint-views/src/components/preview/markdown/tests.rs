@@ -277,17 +277,12 @@ fn a_heading_chosen_in_the_outline_is_scrolled_to_the_top(cx: &mut TestAppContex
 }
 
 #[gpui_kit::test]
-fn the_outline_is_offered_at_the_reading_end_where_there_are_headings_to_go_to(cx: &mut TestAppContext) {
+fn the_outline_is_offered_where_there_are_headings_to_go_to(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (_, mut visual) = open(cx, "C:\\docs\\a.md", "# Only a title\n\nText\n");
     assert!(!testing::has_id(&mut visual, "markdown-outline"));
     let (_, mut visual) = open(cx, "C:\\docs\\b.md", "# One\n\n# Two\n");
     assert!(testing::by_id(&mut visual, "markdown-outline").bounds().left() > px(900.));
-    testing::set_rtl(true);
-    visual.update(|window, _| window.refresh());
-    let left = testing::by_id(&mut visual, "markdown-outline").bounds().left();
-    testing::set_rtl(false);
-    assert!(left < px(100.), "{left:?}");
     speaking(Language::Pseudo, || {
         visual.update(|window, _| window.refresh());
         assert!(has(&mut visual, &t!("Outline")));

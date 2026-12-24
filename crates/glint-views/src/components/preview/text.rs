@@ -336,7 +336,8 @@ fn marked(place: &Range<usize>, tone: Hsla) -> RangeDecoration {
 impl Render for TextPreview {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let little = self.room.is_little(cx);
-        let tools = in_corner(self.tools(cx));
+        // The lines start at the left whatever the window's language is.
+        let tools = in_corner(self.tools(cx), false);
         let tools = if little {
             self.room.with_the_pointer(tools, window, cx).into_any_element()
         } else {

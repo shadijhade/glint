@@ -9,11 +9,12 @@ use crate::components::menus::Node;
 use crate::components::preview::find::Matches;
 use crate::kit::prelude::*;
 use crate::kit::{MarkdownExtensions, RangeHighlight, RenderedText, TextView, TextViewState};
-use crate::theme;
+use crate::{i18n, theme};
 use glint_core::doctext::Reading;
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::entries::FileEntry;
 use glint_model::paths::{into_text, parent_path, volume_of};
+use glint_model::text::is_rtl_letter;
 use gpui_kit::{ListOffset, WeakEntity};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -270,6 +271,15 @@ impl Opened {
     /// Whether there is more than a title to go to.
     pub(super) fn has_outline(&self) -> bool {
         self.links.headings.len() > 1
+    }
+
+    /// Whether its lines start at the right, as its title does: a line starts where its own letters do, in a window of
+    /// any language.
+    pub(super) fn starts_at_the_right(&self) -> bool {
+        let mut letters = self.links.headings.iter().flat_map(|heading| heading.slug.chars());
+        letters
+            .find(|c| c.is_alphabetic())
+            .map_or_else(i18n::is_rtl, is_rtl_letter)
     }
 }
 

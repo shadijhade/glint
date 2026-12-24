@@ -152,6 +152,23 @@ fn an_english_paragraph_starts_at_the_left_edge_in_an_arabic_window(cx: &mut Tes
     testing::set_rtl(false);
 }
 
+/// Bug: over an English document in an Arabic window it covered the title.
+#[gpui_kit::test]
+fn the_outlines_button_is_at_the_end_of_the_title(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for rtl in [false, true] {
+        for (text, from_the_right) in [("# Title\n\n## Two\n", false), ("# العنوان\n\n## الثاني\n", true)]
+        {
+            let (_view, mut visual) = show(cx, text, rtl);
+            let area = area(&mut visual);
+            let button = testing::bounds_of(&mut visual, "markdown-toolbar");
+            let is_at_the_left = button.center().x < area.center().x;
+            assert_eq!(is_at_the_left, from_the_right, "{text}, mirrored: {rtl}");
+        }
+    }
+    testing::set_rtl(false);
+}
+
 #[gpui_kit::test]
 fn english_in_an_english_window_is_laid_out_as_it_was(cx: &mut TestAppContext) {
     let _guard = testing::lock();

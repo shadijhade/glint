@@ -3,7 +3,7 @@
 
 use crate::kit::prelude::*;
 use crate::stage::{NOTCH, Notches};
-use crate::{i18n, t, theme};
+use crate::{t, theme};
 use gpui_kit::{ElementId, Keystroke, PinchEvent, ScrollDelta};
 
 /// How much larger a notch of the wheel makes what is zoomed.
@@ -78,10 +78,11 @@ pub(super) fn corner_tools(id: &'static str, cx: &App) -> impl IntoElement + Par
         .bg(t.card.alpha(1.))
 }
 
-/// Places `tools` over the corner of their parent that its first line ends in.
-pub(super) fn in_corner(tools: impl IntoElement) -> Div {
+/// Places `tools` over the corner of their parent that its first line ends in: the left one where `rtl`, for a line that
+/// starts at the right.
+pub(super) fn in_corner(tools: impl IntoElement, rtl: bool) -> Div {
     let corner = div().absolute().top(space(2.)).child(tools);
-    if i18n::is_rtl() {
+    if rtl {
         corner.left(space(3.))
     } else {
         corner.right(space(3.))
