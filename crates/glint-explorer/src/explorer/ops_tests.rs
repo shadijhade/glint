@@ -1747,6 +1747,9 @@ fn a_drop_does_something_only_outside_the_items_folder_and_above_its_destination
     assert!(!drops("C:\\a", "C:\\a\\sub"));
     assert!(drops("C:\\ab", "C:\\a\\sub"));
     assert!(drops("D:\\photos", "C:\\"));
+    // The top of a drive, and what is further down in the destination.
+    assert!(!drops("C:\\x.txt", "C:\\"));
+    assert!(drops("C:\\a\\sub\\x.txt", "C:\\a") && drops("C:\\a\\sub\\x.txt", "C:\\"));
     // Into a share, and not in among them.
     assert!(drops("C:\\a\\x.txt", "\\\\nas\\photos") && !drops("C:\\a\\x.txt", "\\\\nas"));
     // A name with an unpaired surrogate is compared unit for unit.

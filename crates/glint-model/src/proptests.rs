@@ -205,6 +205,17 @@ proptest! {
         let _ = droppable(&[path, other.clone()], &other);
     }
 
+    /// The letters are those whose lower case isn't ASCII's, or that are ASCII only in lower case (the Kelvin sign).
+    #[test]
+    fn two_paths_are_the_same_when_they_are_filed_under_the_same(
+        path in "[aAkKiI\u{212a}\u{130}\u{131}ßẞÄäÉéعب/\\\\]{0,3}",
+        other in "[aAkKiI\u{212a}\u{130}\u{131}ßẞÄäÉéعب/\\\\]{0,3}",
+    ) {
+        for (a, b) in [(&path, &other), (&path, &path.to_uppercase()), (&path, &format!("{path}\\"))] {
+            prop_assert_eq!(same_path(a, b), path_key(a) == path_key(b), "{} and {}", a, b);
+        }
+    }
+
     #[test]
     fn a_path_is_its_folder_and_its_name(folders in prop::collection::vec(any_name(), 0..4), name in any_name()) {
         let folder = folders.iter().fold(r"C:\".to_string(), |path, name| join_path(&path, name));

@@ -852,7 +852,23 @@ fn copy_or_move(kind: JobKind, sources: Vec<PathBuf>, dest: PathBuf) -> (FileOp,
 /// `dest` nor a folder above it, and `dest` is no server's list of shares.
 #[must_use]
 pub fn droppable(path: &Path, dest: &Path) -> bool {
-    listed_server(dest).is_none() && !in_folder(path, dest) && !dest.ancestors().any(|above| same_item(above, path))
+    !spelled_in(path, dest)
+        && listed_server(dest).is_none()
+        && !in_folder(path, dest)
+        && !dest.ancestors().any(|above| same_item(above, path))
+}
+
+/// Whether `path` is right in `folder`, told by how both are spelled alone. Items dragged over the folder they come from
+/// all are, and each of them is asked at every move of the pointer: [`in_folder`], which takes the paths apart, is slower.
+fn spelled_in(path: &Path, folder: &Path) -> bool {
+    let (path, folder) = (
+        path.as_os_str().as_encoded_bytes(),
+        folder.as_os_str().as_encoded_bytes(),
+    );
+    let name = path
+        .strip_prefix(folder.strip_suffix(b"\\").unwrap_or(folder))
+        .and_then(|rest| rest.strip_prefix(b"\\"));
+    name.is_some_and(|name| !name.is_empty() && !name.iter().any(|unit| matches!(unit, b'\\' | b'/')))
 }
 
 /// The server that shares one of `paths`, and so alone renames, moves and deletes it.

@@ -374,7 +374,13 @@ pub fn path_key(path: &str) -> String {
 /// Same location, ignoring case and a trailing separator (Windows paths are case-insensitive).
 #[must_use]
 pub fn same_path(a: &str, b: &str) -> bool {
-    path_key(a) == path_key(b)
+    let (a, b) = (trim_separators(a), trim_separators(b));
+    // Told without making new text for nearly all paths: a drop asks this of each item, for the folder it lands in.
+    if a.is_ascii() && b.is_ascii() {
+        a.eq_ignore_ascii_case(b)
+    } else {
+        a == b || a.to_lowercase() == b.to_lowercase()
+    }
 }
 
 /// Where a folder is below the folder that was searched: the base is worked out once, in [`RelativeTo::new`], and
