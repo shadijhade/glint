@@ -447,6 +447,25 @@ fn this_pc_draws_nothing_while_the_pane_shows_a_folder(cx: &mut TestAppContext) 
     assert!(!has(&mut visual, "Windows (C:)"));
 }
 
+/// Issue #113.
+#[gpui_kit::test]
+fn without_the_folders_there_are_the_drives_and_the_keys_go_by_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _view, explorer, _disk) = setup(cx, standard_drives(), false);
+    let show = |visual: &mut VisualTestContext, folders: bool| {
+        visual.update(|_, cx| state::update(cx, |s| s.this_pc.folders = folders));
+        settle(visual);
+    };
+    show(&mut visual, false);
+    assert!(!has(&mut visual, "Folders") && !has(&mut visual, "Home"));
+    focus_first_tile(&mut visual);
+    press(&mut visual, "enter");
+    assert_eq!(path(&mut visual, &explorer), "C:\\");
+    navigate(&mut visual, &explorer, THIS_PC);
+    show(&mut visual, true);
+    assert!(has(&mut visual, "Folders") && has(&mut visual, "Home"));
+}
+
 #[gpui_kit::test]
 fn an_arabic_drive_name_is_drawn_and_the_arrows_mirror(cx: &mut TestAppContext) {
     let _guard = testing::lock();

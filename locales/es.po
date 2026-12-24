@@ -12466,6 +12466,15 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders in This PC"
+msgstr "Carpetas en Este equipo"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Home, Desktop, Documents and the others, over the drives"
+msgstr "Inicio, Escritorio, Documentos y las demás, encima de las unidades"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Gallery folders"
 msgstr "Carpetas de la galería"
 

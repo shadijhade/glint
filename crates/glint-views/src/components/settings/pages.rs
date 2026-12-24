@@ -218,7 +218,7 @@ impl Page {
             ],
             Page::Scenery => &["scene", "pattern", "weather", "glow"],
             Page::Wallpaper => &["wallpaper"],
-            Page::Files => &["files", "listing", "grid", "sidebar", "panes", "gallery"],
+            Page::Files => &["files", "listing", "grid", "sidebar", "panes", "this-pc", "gallery"],
             Page::Preview => &["preview", "quick-look"],
             Page::Copying => &["copying", "deleting"],
             Page::Labels => &["labels", "marks"],
@@ -843,6 +843,11 @@ pub const SEARCH: &[Entry] = &[
         Page::Files,
         glint_model::english!("A path over each pane"),
         "dual two panes side by side breadcrumbs address bar folders split",
+    ),
+    entry(
+        Page::Files,
+        glint_model::english!("Folders in This PC"),
+        "hide show my computer home desktop documents downloads pictures music videos only drives disks tiles",
     ),
     entry(
         Page::Files,

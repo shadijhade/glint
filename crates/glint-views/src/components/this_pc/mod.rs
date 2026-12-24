@@ -1,4 +1,4 @@
-//! This PC: the known folders, then every drive with its space and quick actions.
+//! This PC: the known folders, unless the settings leave them out, then every drive with its space and quick actions.
 //!
 //! [`ThisPc`] is shown while the pane's tab is This PC. The drives and known folders are the explorer model's; tiles
 //! are `KnownTile` and `DriveTile` (titles in [`drive_title`]). Every tile is a tab stop; the arrows move by tile
@@ -18,7 +18,8 @@ use crate::components::status_bar::index::{self, IndexModel, shared_model};
 use crate::explorer::{Drive, DriveKind, Explorer, ExplorerEvent, KnownId, NavOptions, Tab, TabId};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::Answer;
-use crate::{actions, drops, i18n, t, theme};
+use crate::state::UiState;
+use crate::{actions, drops, i18n, state, t, theme};
 use glint_model::format::format_size;
 use glint_model::location::Location;
 pub(crate) use model::is_ejectable;
@@ -26,6 +27,7 @@ use model::{FolderCards, Step, card_width};
 use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// What This PC asks the window to do: the menus and windows that belong to other parts of the app.
 #[derive(Clone, Debug)]
@@ -100,6 +102,9 @@ pub struct ThisPc {
     pane: usize,
     /// Has the keyboard while no tile does.
     focus: FocusHandle,
+    /// Whether the known folders are shown (the settings).
+    shows_folders: bool,
+    /// Their tiles, none where they aren't shown.
     known: Vec<KnownTile>,
     drives: Vec<DriveTile>,
     totals: Option<model::Totals>,
@@ -136,6 +141,11 @@ impl ThisPc {
         let subscriptions = vec![
             cx.observe(&index, |_, _, cx| cx.notify()),
             cx.observe(&explorer, |_, _, cx| cx.notify()),
+            cx.observe_global::<UiState>(|this, cx| {
+                if this.shows_folders != state::settings(cx).this_pc.folders {
+                    this.rebuild(cx);
+                }
+            }),
             cx.subscribe(&explorer, |this, _, event: &ExplorerEvent, cx| {
                 if matches!(event, ExplorerEvent::DrivesChanged | ExplorerEvent::KnownFoldersChanged) {
                     this.rebuild(cx);
@@ -145,6 +155,7 @@ impl ThisPc {
         let mut this = ThisPc {
             pane,
             focus: cx.focus_handle(),
+            shows_folders: true,
             known: Vec::new(),
             drives: Vec::new(),
             totals: None,
@@ -164,10 +175,16 @@ impl ThisPc {
     /// Makes the tiles from the explorer's folders and drives. Tiles keep their focus handles across a rebuild, so
     /// the keyboard stays where it was.
     fn rebuild(&mut self, cx: &mut Context<Self>) {
+        self.shows_folders = state::settings(cx).this_pc.folders;
         let (known, drives) = {
             let explorer = crate::explorer::explorer(cx);
             let explorer = explorer.read(cx);
-            (explorer.known_folders().clone(), explorer.drives().clone())
+            let known = if self.shows_folders {
+                explorer.known_folders().clone()
+            } else {
+                Arc::default()
+            };
+            (known, explorer.drives().clone())
         };
         let old_known: Vec<FocusHandle> = self.known.iter().map(|k| k.focus.clone()).collect();
         let known_tiles: Vec<KnownTile> = known
@@ -384,7 +401,6 @@ impl ThisPc {
                 .role(Role::Status)
                 .aria_label(text.clone())
                 .test_support()
-                .mt(space(8.))
                 .items_center()
                 .gap(space(3.))
                 .rounded(theme::size::RADIUS_LG)
@@ -597,8 +613,14 @@ impl Render for ThisPc {
             .flex_wrap()
             .gap(space(model::FOLDER_GAP_REM / 0.25))
             .children(folders);
-
-        let devices_header = devices_header(self.totals, &t);
+        let folders_header = div()
+            .mb(space(2.5))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_size(theme::size::SM)
+            .child(t!("Folders"));
+        let folders = self
+            .shows_folders
+            .then(|| div().child(folders_header).child(folder_grid));
 
         let drive_places = Rc::clone(&self.drive_bounds);
         let known = self.known.len();
@@ -619,23 +641,16 @@ impl Render for ThisPc {
             .gap(space(3.))
             .children(drives);
 
-        let index_card = self.render_index_card(&t, cx);
-        let body = col()
-            .w_full()
-            .px(space(6.))
-            .py(space(5.))
-            .child(measure)
-            .child(
-                div()
-                    .mb(space(2.5))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_size(theme::size::SM)
-                    .child(t!("Folders")),
-            )
-            .child(folder_grid)
-            .children(index_card)
-            .child(devices_header)
-            .child(drive_grid);
+        let drives = div().child(devices_header(self.totals, &t)).child(drive_grid);
+
+        let body = col().w_full().px(space(6.)).py(space(5.)).child(measure).child(
+            col()
+                .w_full()
+                .gap(space(8.))
+                .children(folders)
+                .children(self.render_index_card(&t, cx))
+                .child(drives),
+        );
 
         div()
             .id("this-pc")
@@ -707,7 +722,6 @@ fn devices_header(totals: Option<model::Totals>, t: &theme::Tokens) -> Div {
         .justify_between()
         .items_center()
         .gap(space(2.))
-        .mt(space(8.))
         .mb(space(3.))
         .child(
             div()

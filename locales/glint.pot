@@ -11913,6 +11913,15 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders in This PC"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Home, Desktop, Documents and the others, over the drives"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Gallery folders"
 msgstr ""
 

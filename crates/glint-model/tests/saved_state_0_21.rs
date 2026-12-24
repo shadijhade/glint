@@ -17,7 +17,7 @@ use glint_model::store::{
     ListSettings, MatchOptions, Mode, OrderedMap, PanesSettings, PinnedSettings, PreviewPlace, PreviewSettings,
     QuickLookSettings, RailSettings, RemoteConnection, SavedSearch, SearchOptions, Session, SessionPane, Settings,
     SidebarSettings, StartFolder, StartupSettings, StripSettings, TabScroll, TextSearchSettings, TextWeight, Theme,
-    TransferSettings, TraySettings, ViewMode, Workspace, parse_persisted, persisted_json,
+    ThisPcSettings, TransferSettings, TraySettings, ViewMode, Workspace, parse_persisted, persisted_json,
 };
 use glint_model::{Location, Place};
 use serde::{Deserialize, Serialize};
@@ -199,6 +199,7 @@ fn expected() -> AppState {
             list: ListSettings::default(),
             quick_look: QuickLookSettings { plays: true },
             panes: PanesSettings::default(),
+            this_pc: ThisPcSettings { folders: true },
             folder: FolderSettings {
                 per_folder_views: false,
                 show_readme: false,

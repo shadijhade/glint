@@ -11937,6 +11937,15 @@ msgstr "文件夹并排时，每个窗格都有自己的一行文件夹可供点
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders in This PC"
+msgstr "“此电脑”中的文件夹"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Home, Desktop, Documents and the others, over the drives"
+msgstr "主页、桌面、文档等，位于驱动器上方"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Gallery folders"
 msgstr "图库文件夹"
 

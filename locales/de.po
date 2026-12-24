@@ -12523,6 +12523,16 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders in This PC"
+msgstr "Ordner in „Dieser PC“"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Home, Desktop, Documents and the others, over the drives"
+msgstr ""
+"Benutzerordner, Desktop, Dokumente und die anderen, über den Laufwerken"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Gallery folders"
 msgstr "Katalogordner"
 

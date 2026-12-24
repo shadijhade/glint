@@ -40,7 +40,7 @@ pub use settings::{
     FileOpSettings, FolderSettings, FontSize, ForGoodSettings, GridSettings, InterfaceSize, ListSettings,
     PanesSettings, PinnedSettings, PreviewPlace, PreviewSettings, QuickLookSettings, RailSettings, Settings,
     SidebarSettings, StartFolder, StartupSettings, StripSettings, TextSearchSettings, TextWeight, Theme,
-    TransferSettings, TraySettings,
+    ThisPcSettings, TransferSettings, TraySettings,
 };
 pub use theme_memory::{Brought, ThemeMemory, Worn};
 pub use travel::{Anchors, Travel, Volume};

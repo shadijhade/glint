@@ -12465,6 +12465,15 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Folders in This PC"
+msgstr "תיקיות במחשב זה"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Home, Desktop, Documents and the others, over the drives"
+msgstr "בית, שולחן העבודה, מסמכים והשאר, מעל הכוננים"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Gallery folders"
 msgstr "תיקיות גלריה"
 

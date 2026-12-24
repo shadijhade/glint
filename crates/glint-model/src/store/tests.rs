@@ -251,17 +251,24 @@ fn deleting_for_good_asks_and_is_saved_once_it_doesnt() {
 }
 
 #[test]
-fn what_the_list_the_tiles_quick_look_and_the_panes_show_is_kept_once_it_was_chosen() {
+fn what_the_list_the_tiles_quick_look_the_panes_and_this_pc_show_is_kept_once_it_was_chosen() {
     let mut state = AppState::default();
     let json = persisted_json(&state).unwrap();
-    for key in ["tileNames", "listStripes", "quickLookPlays", "panePaths"] {
+    for key in [
+        "tileNames",
+        "listStripes",
+        "quickLookPlays",
+        "panePaths",
+        "thisPcFolders",
+    ] {
         assert!(!json.contains(key), "{key} in {json}");
     }
     let settings = &mut state.settings;
     (settings.grid.names, settings.list.stripes) = (false, true);
     (settings.quick_look.plays, settings.panes.paths) = (false, true);
+    settings.this_pc.folders = false;
     let json = persisted_json(&state).unwrap();
-    let kept = r#""tileNames":false,"listStripes":true,"quickLookPlays":false,"panePaths":true,"#;
+    let kept = r#""tileNames":false,"listStripes":true,"quickLookPlays":false,"panePaths":true,"thisPcFolders":false,"#;
     assert!(json.contains(kept), "{json}");
     assert_eq!(load_persisted(&json), state);
 }

@@ -275,6 +275,19 @@ impl SettingsView {
         widgets::section("panes", t!("Panes"), None, rows, t)
     }
 
+    /// What is over the drives.
+    pub(super) fn this_pc(s: &Settings, t: &theme::Tokens) -> AnyElement {
+        let rows = vec![Self::flag(
+            "this-pc-folders",
+            t!("Folders in This PC"),
+            Some(t!("Home, Desktop, Documents and the others, over the drives")),
+            s.this_pc.folders,
+            |s, v| s.this_pc.folders = v,
+            t,
+        )];
+        widgets::section("this-pc", t!("This PC"), None, rows, t)
+    }
+
     /// The gallery's folders besides Pictures and Videos.
     pub(super) fn gallery(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         widgets::section("gallery", t!("Gallery"), None, Self::gallery_folders(s, t, cx), t)

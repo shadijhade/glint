@@ -328,6 +328,8 @@ pub struct Settings {
     pub quick_look: QuickLookSettings,
     /// How the two panes look side by side.
     pub panes: PanesSettings,
+    /// What This PC shows.
+    pub this_pc: ThisPcSettings,
     /// How Glint starts and stays.
     pub startup: StartupSettings,
     /// Glint's icon in the tray.
@@ -438,6 +440,13 @@ pub struct QuickLookSettings {
 pub struct PanesSettings {
     /// Whether each pane has its folder's path over its files, off by default.
     pub paths: bool,
+}
+
+/// What This PC shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ThisPcSettings {
+    /// Whether Home, Desktop, Documents and the others are over the drives, on by default.
+    pub folders: bool,
 }
 
 /// How Glint starts and stays.
@@ -721,6 +730,7 @@ impl Default for Settings {
             list: ListSettings::default(),
             quick_look: QuickLookSettings { plays: true },
             panes: PanesSettings::default(),
+            this_pc: ThisPcSettings { folders: true },
             startup: StartupSettings {
                 restore_tabs: true,
                 keep_in_tray: false,
@@ -812,6 +822,7 @@ impl Settings {
             self.list.stripes,
             !self.quick_look.plays,
             self.panes.paths,
+            !self.this_pc.folders,
             !self.for_good.confirm,
             self.list.double_click_up,
             self.tray.hide_icon,
@@ -865,6 +876,7 @@ impl Serialize for Settings {
         write_chosen(&mut out, "listStripes", &self.list.stripes)?;
         write_switched_off(&mut out, "quickLookPlays", self.quick_look.plays)?;
         write_chosen(&mut out, "panePaths", &self.panes.paths)?;
+        write_switched_off(&mut out, "thisPcFolders", self.this_pc.folders)?;
         out.serialize_field("confirmDelete", &self.file_ops.confirm_delete)?;
         write_switched_off(&mut out, "confirmDeleteForGood", self.for_good.confirm)?;
         write_chosen(&mut out, "cleanup", &self.cleanup)?;
@@ -971,6 +983,7 @@ lenient_deserialize!(Settings {
     "listStripes" => list.stripes,
     "quickLookPlays" => quick_look.plays,
     "panePaths" => panes.paths,
+    "thisPcFolders" => this_pc.folders,
     "confirmDelete" => file_ops.confirm_delete,
     "confirmDeleteForGood" => for_good.confirm,
     "cleanup" => cleanup,

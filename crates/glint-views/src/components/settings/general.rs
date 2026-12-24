@@ -265,6 +265,7 @@ impl SettingsView {
             "grid" => Self::grid(&s, t, cx),
             "sidebar" => Self::sidebar(&s, t),
             "panes" => Self::panes(&s, t),
+            "this-pc" => Self::this_pc(&s, t),
             "gallery" => Self::gallery(&s, t, cx),
             "preview" => Self::preview(&s, t, cx),
             "quick-look" => Self::quick_look(&s, t),
