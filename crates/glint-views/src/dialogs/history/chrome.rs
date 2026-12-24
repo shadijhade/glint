@@ -8,7 +8,7 @@ use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_core::index::{HistoryAnswer, ONLY_ASKS, can_change};
-use glint_model::format::{format_duration, format_full_date, plural};
+use glint_model::format::{format_date, format_duration, plural};
 
 impl HistoryDialog {
     /// The search box, which most come here for.
@@ -163,7 +163,9 @@ impl HistoryDialog {
             changes
         }];
         if answer.oldest != 0 {
-            parts.push(t!("kept since {date}", date = format_full_date(answer.oldest)).to_string());
+            // Judged from long before, it is a date, and never "Today" in the middle of the line.
+            let date = format_date(answer.oldest, Some(0), i18n::language());
+            parts.push(t!("kept since {date}", date = date).to_string());
         }
         parts.push(format_duration(answer.elapsed));
         i18n::join(&parts, Separator::Dot).into()

@@ -18,14 +18,17 @@ pub(super) const HOUR: i64 = 60 * MINUTE;
 const DAY: i64 = 24 * HOUR;
 
 /// The time horizons offered: short label, long name, milliseconds.
-pub(super) fn windows() -> [(&'static str, SharedString, i64); 6] {
+pub(super) fn windows() -> [(SharedString, SharedString, i64); 6] {
     [
-        ("15m", t!("Last 15 minutes"), 15 * MINUTE),
-        ("1h", t!("Last hour"), HOUR),
-        ("6h", t!("Last 6 hours"), 6 * HOUR),
-        ("24h", t!("Last 24 hours"), DAY),
-        ("7d", t!("Last 7 days"), 7 * DAY),
-        ("30d", t!("Last 30 days"), 30 * DAY),
+        // For translators: the last 15 minutes, in short, on a small button.
+        (t!("15m"), t!("Last 15 minutes"), 15 * MINUTE),
+        // For translators: the last hour, in short, on a small button.
+        (t!("1h"), t!("Last hour"), HOUR),
+        // For translators: the last 6 hours, in short, on a small button.
+        (t!("6h"), t!("Last 6 hours"), 6 * HOUR),
+        (t!("24h"), t!("Last 24 hours"), DAY),
+        (t!("7d"), t!("Last 7 days"), 7 * DAY),
+        (t!("30d"), t!("Last 30 days"), 30 * DAY),
     ]
 }
 

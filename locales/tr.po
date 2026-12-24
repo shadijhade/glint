@@ -18182,6 +18182,24 @@ msgstr "Geri yüklendi"
 msgid "Emptied"
 msgstr "Boşaltıldı"
 
+#. the last 24 hours, in short, on a small button.
+#: crates/glint-views/src/dialogs/history/model.rs
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "24h"
+msgstr "24 saat"
+
+#. the last 7 days, in short, on a small button.
+#: crates/glint-views/src/dialogs/history/model.rs
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "7d"
+msgstr "7 gün"
+
+#. the last 30 days, in short, on a small button.
+#: crates/glint-views/src/dialogs/history/model.rs
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "30d"
+msgstr "30 gün"
+
 #: crates/glint-views/src/dialogs/history/model.rs
 msgid "The last 24 hours"
 msgstr "Son 24 saat"
@@ -19872,13 +19890,28 @@ msgstr "Klasör zaman çizelgesi taranamadı"
 msgid "Filter files by name or path…"
 msgstr "Dosyaları ada veya yola göre filtreleyin…"
 
+#. the last 15 minutes, in short, on a small button.
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "15m"
+msgstr "15 dk"
+
 #: crates/glint-views/src/dialogs/timeline/model.rs
 msgid "Last 15 minutes"
 msgstr "Son 15 dakika"
 
+#. the last hour, in short, on a small button.
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "1h"
+msgstr "1 saat"
+
 #: crates/glint-views/src/dialogs/timeline/model.rs
 msgid "Last hour"
 msgstr "Son saat"
+
+#. the last 6 hours, in short, on a small button.
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "6h"
+msgstr "6 saat"
 
 #: crates/glint-views/src/dialogs/timeline/model.rs
 msgid "Last 6 hours"

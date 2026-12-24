@@ -120,7 +120,10 @@ fn the_summary_counts_in_the_languages_form_and_joins_its_parts_as_it_does() {
     let mut kept = answer(Vec::new());
     kept.oldest = 1_700_000_000_000;
     let english = speaking(Language::En, || super::HistoryDialog::summary(&kept, 1)).to_string();
-    assert!(english.starts_with("1 change · kept since "), "{english}");
+    assert!(english.starts_with("1 change · kept since Nov 1"), "{english}");
+    kept.oldest = now_ms();
+    let today = speaking(Language::En, || super::HistoryDialog::summary(&kept, 1)).to_string();
+    assert!(!today.contains("Today"), "{today}");
     let pseudo = speaking(Language::Pseudo, || super::HistoryDialog::summary(&kept, 4)).to_string();
     assert!(pseudo.contains("[4 "), "{pseudo}");
     assert_eq!(pseudo.matches('[').count(), 4, "{pseudo}");

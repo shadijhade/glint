@@ -18377,6 +18377,24 @@ msgstr "Wiederhergestellt"
 msgid "Emptied"
 msgstr "Geleert"
 
+#. the last 24 hours, in short, on a small button.
+#: crates/glint-views/src/dialogs/history/model.rs
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "24h"
+msgstr "24 Std."
+
+#. the last 7 days, in short, on a small button.
+#: crates/glint-views/src/dialogs/history/model.rs
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "7d"
+msgstr "7 Tage"
+
+#. the last 30 days, in short, on a small button.
+#: crates/glint-views/src/dialogs/history/model.rs
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "30d"
+msgstr "30 Tage"
+
 #: crates/glint-views/src/dialogs/history/model.rs
 msgid "The last 24 hours"
 msgstr "Die letzten 24 Stunden"
@@ -20088,13 +20106,28 @@ msgstr "Der Zeitverlauf des Ordners konnte nicht durchsucht werden"
 msgid "Filter files by name or path…"
 msgstr "Dateien nach Name oder Pfad filtern…"
 
+#. the last 15 minutes, in short, on a small button.
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "15m"
+msgstr "15 Min."
+
 #: crates/glint-views/src/dialogs/timeline/model.rs
 msgid "Last 15 minutes"
 msgstr "Letzte 15 Minuten"
 
+#. the last hour, in short, on a small button.
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "1h"
+msgstr "1 Std."
+
 #: crates/glint-views/src/dialogs/timeline/model.rs
 msgid "Last hour"
 msgstr "Letzte Stunde"
+
+#. the last 6 hours, in short, on a small button.
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "6h"
+msgstr "6 Std."
 
 #: crates/glint-views/src/dialogs/timeline/model.rs
 msgid "Last 6 hours"

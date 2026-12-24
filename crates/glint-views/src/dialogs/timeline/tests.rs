@@ -153,13 +153,17 @@ fn click(visual: &mut VisualTestContext, id: impl Into<ElementId> + Clone) {
 
 #[test]
 fn the_six_time_windows() {
+    use glint_model::i18n::{Language, speaking};
     let _guard = testing::lock();
     let all = windows();
-    let shorts: Vec<_> = all.iter().map(|w| w.0).collect();
+    let shorts: Vec<_> = all.iter().map(|w| w.0.clone()).collect();
     assert_eq!(shorts, ["15m", "1h", "6h", "24h", "7d", "30d"]);
     assert_eq!(all[1].2, DEFAULT_WINDOW_MS);
     assert_eq!(all[5].2, 30 * 24 * 60 * 60 * 1000);
     assert_eq!(all[2].1, "Last 6 hours");
+    // They stayed "15m" and "24h" in every language.
+    let german = speaking(Language::De, windows).map(|(short, ..)| short);
+    assert_eq!(german, ["15 Min.", "1 Std.", "6 Std.", "24 Std.", "7 Tage", "30 Tage"]);
 }
 
 /// The note over a list cut short counts the files in the forms the interface's language has for a count, such as

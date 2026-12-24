@@ -18405,6 +18405,24 @@ msgstr "שוחזר"
 msgid "Emptied"
 msgstr "רוקן"
 
+#. the last 24 hours, in short, on a small button.
+#: crates/glint-views/src/dialogs/history/model.rs
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "24h"
+msgstr "24 שע'"
+
+#. the last 7 days, in short, on a small button.
+#: crates/glint-views/src/dialogs/history/model.rs
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "7d"
+msgstr "7 ימים"
+
+#. the last 30 days, in short, on a small button.
+#: crates/glint-views/src/dialogs/history/model.rs
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "30d"
+msgstr "30 יום"
+
 #: crates/glint-views/src/dialogs/history/model.rs
 msgid "The last 24 hours"
 msgstr "24 השעות האחרונות"
@@ -20123,13 +20141,28 @@ msgstr "לא ניתן לסרוק את ציר הזמן של התיקייה"
 msgid "Filter files by name or path…"
 msgstr "סנן קבצים לפי שם או נתיב…"
 
+#. the last 15 minutes, in short, on a small button.
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "15m"
+msgstr "15 דק'"
+
 #: crates/glint-views/src/dialogs/timeline/model.rs
 msgid "Last 15 minutes"
 msgstr "15 הדקות האחרונות"
 
+#. the last hour, in short, on a small button.
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "1h"
+msgstr "שעה"
+
 #: crates/glint-views/src/dialogs/timeline/model.rs
 msgid "Last hour"
 msgstr "השעה האחרונה"
+
+#. the last 6 hours, in short, on a small button.
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "6h"
+msgstr "6 שע'"
 
 #: crates/glint-views/src/dialogs/timeline/model.rs
 msgid "Last 6 hours"

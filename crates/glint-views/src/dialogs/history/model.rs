@@ -32,11 +32,14 @@ impl Span {
         }
     }
 
-    pub(super) fn label(self) -> &'static str {
+    pub(super) fn label(self) -> SharedString {
         match self {
-            Self::Day => "24h",
-            Self::Week => "7d",
-            Self::Month => "30d",
+            // For translators: the last 24 hours, in short, on a small button.
+            Self::Day => t!("24h"),
+            // For translators: the last 7 days, in short, on a small button.
+            Self::Week => t!("7d"),
+            // For translators: the last 30 days, in short, on a small button.
+            Self::Month => t!("30d"),
         }
     }
 

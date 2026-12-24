@@ -17479,6 +17479,24 @@ msgstr ""
 msgid "Emptied"
 msgstr ""
 
+#. the last 24 hours, in short, on a small button.
+#: crates/glint-views/src/dialogs/history/model.rs
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "24h"
+msgstr ""
+
+#. the last 7 days, in short, on a small button.
+#: crates/glint-views/src/dialogs/history/model.rs
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "7d"
+msgstr ""
+
+#. the last 30 days, in short, on a small button.
+#: crates/glint-views/src/dialogs/history/model.rs
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "30d"
+msgstr ""
+
 #: crates/glint-views/src/dialogs/history/model.rs
 msgid "The last 24 hours"
 msgstr ""
@@ -19082,12 +19100,27 @@ msgstr ""
 msgid "Filter files by name or path…"
 msgstr ""
 
+#. the last 15 minutes, in short, on a small button.
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "15m"
+msgstr ""
+
 #: crates/glint-views/src/dialogs/timeline/model.rs
 msgid "Last 15 minutes"
 msgstr ""
 
+#. the last hour, in short, on a small button.
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "1h"
+msgstr ""
+
 #: crates/glint-views/src/dialogs/timeline/model.rs
 msgid "Last hour"
+msgstr ""
+
+#. the last 6 hours, in short, on a small button.
+#: crates/glint-views/src/dialogs/timeline/model.rs
+msgid "6h"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/timeline/model.rs
