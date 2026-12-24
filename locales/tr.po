@@ -3776,6 +3776,12 @@ msgstr "Dosyaların altında"
 msgid "Folder header"
 msgstr "Klasör başlığı"
 
+#: crates/glint-model/src/style/sticker.rs
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Sidebar"
+msgstr "Kenar çubuğu"
+
 #: crates/glint-model/src/style/sticker.rs crates/glint-model/src/style.rs
 msgid "On top"
 msgstr "Üstte"
@@ -12078,11 +12084,6 @@ msgstr ""
 "iCloud Drive, Google Drive ve diğerlerinin bu bilgisayardaki klasörleri, Bu "
 "bilgisayar altında. Yansıtılan Google Drive yalnızca kullanıcı klasörünüzde "
 "aranır"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Sidebar"
-msgstr "Kenar çubuğu"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

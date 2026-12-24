@@ -3,6 +3,7 @@
 
 use super::PaneHead;
 use super::head::Head;
+use crate::art::Lettering;
 use crate::components::places::KnownPlace;
 use crate::kit::joined::{bar_fill, sheet_fill};
 use crate::kit::prelude::*;
@@ -121,10 +122,12 @@ impl SheetTop {
     }
 }
 
-/// The part of the window whose colors a head with this `cover` has.
-pub(crate) const fn region(cover: HeadCover) -> Region {
+/// The part of the window whose colors a head with this `cover` has. On a picture, where the theme `has_banner`, they are those
+/// that go with the head's own color, where it has one: what can be read there is for the theme to say.
+pub(crate) const fn region(cover: HeadCover, has_banner: bool) -> Region {
     match cover {
         HeadCover::Block | HeadCover::Card => Region::Cover,
+        HeadCover::Scene if has_banner => Region::Cover,
         HeadCover::None | HeadCover::Wash | HeadCover::Scene => Region::Sheet,
     }
 }
@@ -137,10 +140,15 @@ pub(crate) fn washed(color: Hsla, t: &Tokens) -> Hsla {
     color.opacity(nearest_f32(share[0].min(share[1])))
 }
 
+/// Whether there is a picture behind the head, which its words are written on.
+pub(super) fn is_over_picture(cx: &App) -> bool {
+    theme::head_cover(cx) == HeadCover::Scene && crate::art::has_banner(cx)
+}
+
 /// `chip`, or anything else at the end of a head, on the sheet's own color where a picture is behind the head: there it is as
 /// plain as it was drawn.
 pub(super) fn grounded(chip: impl IntoElement, cx: &App) -> AnyElement {
-    if theme::head_cover(cx) != HeadCover::Scene || !crate::art::has_banner(cx) {
+    if !is_over_picture(cx) {
         return chip.into_any_element();
     }
     div()
@@ -165,12 +173,12 @@ impl PaneHead {
     }
 
     /// `front`, the box of the head, on its `cover`. What is behind it is its first child, so this comes before the others. A
-    /// head on `one_line` has words from its one end to the other.
+    /// picture is there once it is known where its `words` are.
     pub(super) fn on_cover<E: Styled + ParentElement>(
         &mut self,
         front: E,
         head: &Head,
-        (cover, one_line): (HeadCover, bool),
+        (cover, words): (HeadCover, Option<Lettering>),
         cx: &mut Context<Self>,
     ) -> E {
         let round = self.told.round.get();
@@ -191,8 +199,8 @@ impl PaneHead {
                 .shadow(theme::elevation::raised(cx)),
             HeadCover::Scene if crate::art::has_banner(cx) => {
                 let (chosen, second) = (theme::scene(cx), theme::second(cx));
-                let words = (!one_line).then_some(theme::head(cx).align);
-                front.children(crate::art::banner(chosen, words, theme::settled(cx), second, round, cx))
+                let t = theme::settled(cx);
+                front.children(words.and_then(|words| crate::art::banner(chosen, words, t, second, round, cx)))
             }
             HeadCover::Wash | HeadCover::Scene => {
                 let top = washed(self.tone(head, cx), theme::tokens(cx));

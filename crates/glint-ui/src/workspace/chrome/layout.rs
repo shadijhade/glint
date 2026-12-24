@@ -1,7 +1,7 @@
 //! The window's parts below the bar: a pane, the sheet, the rail, the dock and the sidebar's handle.
 
 use super::dragged_preview_width;
-use super::sheet::{CARD_GAP, Sheet, card};
+use super::sheet::{CARD_GAP, Sheet, card, stuck};
 use crate::components::command_bar::ISLAND_EDGE;
 use crate::components::menus::tooltip_under;
 use crate::components::mosaic::{MosaicEvent, TileIsland, TileZone, mosaic, shuts};
@@ -18,7 +18,7 @@ use crate::workspace::{
     TITLE_BAR_HEIGHT, Workspace,
 };
 use glint_model::mosaic::{Mosaic, Rect, Room, Side};
-use glint_model::style::{BarAlign, BarEdge, BarShape, SheetShape, SidebarAt, TabsAt};
+use glint_model::style::{BarAlign, BarEdge, BarShape, SheetShape, SidebarAt, StickOn, TabsAt};
 
 /// The copy queue's panel stands 40 px above the foot of what holds it: the window, over the dock. In a window that
 /// answers a dialog the files hold it, in room that reaches this far below them, so that it ends 8 px above the strip.
@@ -543,7 +543,8 @@ impl Workspace {
                 Some(true) => room.pr(CARD_GAP / 2.),
                 Some(false) => room.pl(CARD_GAP / 2.),
             };
-            room.child(card(content, tabs.cloned(), files, cx)).into_any_element()
+            let on = files.then_some(StickOn::Files);
+            room.child(card(content, tabs.cloned(), on, cx)).into_any_element()
         };
         match self.preview_beside(cx) {
             None => {
@@ -632,13 +633,13 @@ impl Workspace {
             };
             let slim = self.slim_now();
             let rail = region::on(Region::Rail, || {
-                let rail = self.rail_itself(window, cx).pt(space(1.5));
+                let rail = self.rail_itself(None, window, cx).pt(space(1.5));
                 let rail = rail.text_color(theme::tokens(cx).foreground);
                 let rail = match slim {
                     Some(drawn) => slim::uncovered(drawn.slim, rail).into_any_element(),
                     None => rail.w_full().into_any_element(),
                 };
-                card(rail, None, false, cx)
+                card(rail, None, Some(StickOn::Sidebar), cx)
             });
             return div()
                 .flex_none()
@@ -658,7 +659,7 @@ impl Workspace {
         region::on(Region::Rail, || {
             let t = theme::tokens(cx);
             let rail = self
-                .rail_itself(window, cx)
+                .rail_itself(stuck(StickOn::Sidebar, Corners::default(), cx), window, cx)
                 .when(aside, |rail| rail.bg(t.ground))
                 .text_color(t.foreground);
             match self.slim_now() {
@@ -669,9 +670,9 @@ impl Workspace {
         .into_any_element()
     }
 
-    /// What is in the rail: the open tabs, then the places under them, and the preview at its foot when Settings puts it
-    /// there.
-    fn rail_itself(&self, window: &Window, cx: &App) -> impl IntoElement + Styled + use<> {
+    /// What is in the rail, over what is `stuck` there: the open tabs, then the places under them, and the preview at its foot
+    /// when Settings puts it there.
+    fn rail_itself(&self, stuck: Option<AnyElement>, window: &Window, cx: &App) -> impl IntoElement + Styled + use<> {
         let places = div().size_full().min_h_0().child(self.sidebar.clone());
         let preview = self.preview.as_ref().filter(|_| preview::is_in_sidebar(cx));
         let places = match preview {
@@ -689,6 +690,7 @@ impl Workspace {
             .relative()
             .flex_none()
             .h_full()
+            .children(stuck)
             .child(probe(Part::Sidebar))
             .pb(RAIL_FOOT)
             // A window that answers a dialog has one tab, which its address names.

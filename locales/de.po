@@ -3858,6 +3858,12 @@ msgstr "Unter den Dateien"
 msgid "Folder header"
 msgstr "Ordnerkopf"
 
+#: crates/glint-model/src/style/sticker.rs
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Sidebar"
+msgstr "Seitenleiste"
+
 #: crates/glint-model/src/style/sticker.rs crates/glint-model/src/style.rs
 msgid "On top"
 msgstr "Darüber"
@@ -12216,11 +12222,6 @@ msgstr ""
 "Die Ordner von iCloud Drive, Google Drive und anderen auf diesem PC, unter "
 "„Dieser PC“. Ein gespiegeltes Google Drive wird nur in Ihrem Benutzerordner "
 "gesucht"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Sidebar"
-msgstr "Seitenleiste"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

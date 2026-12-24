@@ -5,6 +5,7 @@ use super::Look;
 use super::brush::{Area, Brush, To, Words};
 use super::window::stuck;
 use super::world::World;
+use crate::art::Lettering;
 use crate::components::pane_head::CHIPS;
 use crate::components::pane_head::band::{shares, tone};
 use crate::components::pane_head::cover::{region, washed};
@@ -74,7 +75,7 @@ pub(super) fn head(brush: &mut Brush<'_>, room: Area, round: Corners<Pixels>, lo
         return room.y;
     }
     let cover = theme::head_cover(brush.cx);
-    region(cover).within(|| {
+    region(cover, art::has_banner(brush.cx)).within(|| {
         let looks = Looks::of(style.size, style.size == HeadSize::Small);
         let looks = looks.with_room_for(&look.folder(), room.wide(), brush.window, brush.cx);
         let head = Head {
@@ -132,13 +133,13 @@ impl Head {
             room.right - aside,
             top + self.high() + band + under,
         );
-        self.behind(brush, area, round);
+        let world = World::now();
+        self.behind(brush, area, round, world.facts.clone());
         // One line has no room for what is stuck on it.
         if !self.one_line {
             stuck(brush, area, StickOn::Head, round);
         }
         let (from, to) = (area.x + PAD, area.right - PAD);
-        let world = World::now();
         if self.is_stacked() {
             self.stacked(brush, (from, to), top, &world);
         } else {
@@ -150,8 +151,32 @@ impl Head {
         area.bottom + below
     }
 
-    /// What is behind it, over all of its `area`.
-    fn behind(&self, brush: &mut Brush<'_>, area: Area, round: Corners<Pixels>) {
+    /// How wide its name is and the `facts` under it, and what stands before them.
+    fn taken(&self, brush: &Brush<'_>, facts: SharedString) -> (f32, f32) {
+        let before = if self.style.picture {
+            self.sizes.picture + 27.
+        } else {
+            0.
+        };
+        let name = brush.measured(self.name.clone(), &self.title(brush));
+        (before, name.max(brush.measured(facts, &self.facts())))
+    }
+
+    /// Where its words are in an `area`, with the `facts` under its name.
+    fn lettering(&self, brush: &Brush<'_>, area: Area, facts: SharedString) -> Lettering {
+        if self.one_line {
+            return Lettering::EVERYWHERE;
+        }
+        let (before, words) = self.taken(brush, facts);
+        let far = match self.style.align {
+            HeadAlign::Start => PAD + before + words,
+            HeadAlign::Center => words / 2.,
+        };
+        Lettering::over(self.style.align, far / area.wide().max(1.))
+    }
+
+    /// What is behind it and the `facts` under its name, over all of its `area`.
+    fn behind(&self, brush: &mut Brush<'_>, area: Area, round: Corners<Pixels>, facts: SharedString) {
         let ground = self.t.ground.paint();
         match self.cover {
             HeadCover::None => {}
@@ -162,7 +187,7 @@ impl Head {
             }
             HeadCover::Scene if art::has_banner(brush.cx) => {
                 let (chosen, second) = (theme::scene(brush.cx), theme::second(brush.cx));
-                let words = (!self.one_line).then_some(self.style.align);
+                let words = self.lettering(brush, area, facts);
                 let settled = theme::settled(brush.cx).clone();
                 let corners = brush.turned(round);
                 if let Some(banner) = art::banner(chosen, words, &settled, second, corners, brush.cx) {

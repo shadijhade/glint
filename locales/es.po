@@ -3834,6 +3834,12 @@ msgstr "Bajo los archivos"
 msgid "Folder header"
 msgstr "Encabezado de carpeta"
 
+#: crates/glint-model/src/style/sticker.rs
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Sidebar"
+msgstr "Barra lateral"
+
 #: crates/glint-model/src/style/sticker.rs crates/glint-model/src/style.rs
 msgid "On top"
 msgstr "Encima"
@@ -12162,11 +12168,6 @@ msgid ""
 msgstr ""
 "Las carpetas de iCloud Drive, Google Drive y otros en este equipo, dentro de "
 "Este equipo. Un Google Drive duplicado solo se busca en tu carpeta de usuario"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Sidebar"
-msgstr "Barra lateral"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

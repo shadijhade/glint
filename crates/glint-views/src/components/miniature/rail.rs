@@ -2,13 +2,13 @@
 
 use super::Look;
 use super::brush::{Area, Brush, To, Words};
-use super::window::{Plan, TITLE, card, marked, on_icon, row_of};
+use super::window::{Plan, TITLE, at_the_corners, card, marked, on_icon, row_of, stuck};
 use super::world::{Drive, TAGS, World};
 use crate::kit::prelude::*;
 use crate::theme::{self, Place, Region, Tokens};
 use crate::{art, t};
 use glint_model::paths::KnownId;
-use glint_model::style::{SheetShape, TabsAt};
+use glint_model::style::{SheetShape, StickOn, TabsAt};
 
 /// The room round the sidebar's own card.
 const GAP: f32 = 8.;
@@ -94,6 +94,12 @@ pub(super) fn rail(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
         let has_tabs = look.style().tabs == TabsAt::Sidebar;
         // It ends where the window does, or its card.
         let seen = Area::new(x, TITLE, right, if is_card { bottom } else { brush.high });
+        let round = if is_card {
+            Corners::all(theme::size::RADIUS_SHEET.now())
+        } else {
+            at_the_corners(seen, brush.all(), plan.outer)
+        };
+        stuck(brush, seen, StickOn::Sidebar, round);
         brush.inside(seen, |brush| {
             if has_tabs {
                 rail.tabs(brush, look);

@@ -235,9 +235,8 @@ pub fn pattern(
     round: Corners<Pixels>,
     cx: &App,
 ) -> Option<impl IntoElement + use<>> {
-    let names = [Drawings::of_mode(Drawings::PATTERN, t.dark), Drawings::PATTERN];
     let own = texture.pattern == style::Pattern::Own;
-    let file = own.then(|| looks::own(&names, cx)).flatten();
+    let file = own.then(|| looks::own(&[Drawings::PATTERN], cx)).flatten();
     let drawing = Drawing::of(texture, ink, file.as_ref().map(|file| (file, looks::inks(cx))), t)?;
     let (tile, device) = drawing.picture_soon(file.as_ref(), cx)?;
     let layer = div().absolute().inset_0().opacity(texture.strength.share() * share);

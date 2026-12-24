@@ -96,7 +96,7 @@ impl Art {
     /// The part of the window whose colors it has.
     fn region(self, cx: &App) -> Region {
         match self {
-            Self::Head => region(theme::head_cover(cx)),
+            Self::Head => region(theme::head_cover(cx), true),
             Self::Window => Region::Window,
             Self::Block => Region::Cover,
         }
@@ -216,11 +216,12 @@ fn lying(stickers: &Stickers, room: Area, cx: &App) -> Vec<Sticker> {
     stickers.iter().filter(lies).map(lay).collect()
 }
 
-/// What of `stickers` stands in the folder's place, at the foot of a `room`: the largest drawing among the files or
-/// over all of the window, as large as there is room for. What hangs from the top there would hang from nothing here.
+/// What of `stickers` stands in the folder's place, at the foot of a `room`: the largest drawing among the files, in the
+/// sidebar or over all of the window, as large as there is room for. What hangs from the top there would hang from nothing
+/// here.
 fn standing(stickers: &Stickers, room: Area, pad: f32, cx: &App) -> Option<Sticker> {
     let stands = |sticker: &&Sticker| {
-        matches!(sticker.on, StickOn::Files | StickOn::Top)
+        matches!(sticker.on, StickOn::Files | StickOn::Sidebar | StickOn::Top)
             && sticker.at.at().1 != 0
             && sticker.strength.get() >= PLAIN
             && !matches!(sticker.draw, Motif::Words(_))

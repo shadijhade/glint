@@ -3885,6 +3885,12 @@ msgstr "Pod plikami"
 msgid "Folder header"
 msgstr "Nagłówek folderu"
 
+#: crates/glint-model/src/style/sticker.rs
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Sidebar"
+msgstr "Pasek boczny"
+
 #: crates/glint-model/src/style/sticker.rs crates/glint-model/src/style.rs
 msgid "On top"
 msgstr "Na wierzchu"
@@ -12410,11 +12416,6 @@ msgstr ""
 "Foldery iCloud Drive, Google Drive i innych na tym komputerze, w sekcji Ten "
 "komputer. Google Drive z odbiciem lustrzanym jest szukany tylko w Twoim "
 "folderze użytkownika"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Sidebar"
-msgstr "Pasek boczny"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

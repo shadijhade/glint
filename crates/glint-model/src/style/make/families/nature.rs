@@ -975,7 +975,7 @@ pub(super) const AUTUMN: Family = Family {
         &[stuck("leaf", Spot::BottomStart, (-60, -50), 280)
             .turned(24)
             .inked(Role::Second, 20)
-            .on(StickOn::Window)],
+            .on(StickOn::Sidebar)],
     ],
 };
 
@@ -1155,7 +1155,7 @@ pub(super) const SAKURA: Family = Family {
         &[stuck("flower", Spot::BottomStart, (-60, -56), 280)
             .turned(12)
             .inked(Role::Accent, 22)
-            .on(StickOn::Window)],
+            .on(StickOn::Sidebar)],
         &[
             stuck("flower", Spot::BottomEnd, (-26, 64), 170)
                 .turned(-10)

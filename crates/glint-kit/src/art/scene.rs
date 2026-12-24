@@ -127,15 +127,10 @@ struct Own {
     whole: u16,
 }
 
-/// The theme's own drawing called `name` for the `dark` or for the light.
-fn own_drawing(name: &'static str, dark: bool, cx: &App) -> Option<style::Drawing> {
-    looks::own(&[Drawings::of_mode(name, dark), name], cx)
-}
-
-/// The person's own scene for the `dark` or for the light, where `scene` is that.
-fn own_scene(scene: style::Scene, dark: bool, cx: &App) -> Option<style::Drawing> {
+/// The person's own scene, where `scene` is that.
+fn own_scene(scene: style::Scene, cx: &App) -> Option<style::Drawing> {
     (scene == style::Scene::Own)
-        .then(|| own_drawing(Drawings::SCENE, dark, cx))
+        .then(|| looks::own(&[Drawings::SCENE], cx))
         .flatten()
 }
 
@@ -188,7 +183,7 @@ impl Drawing {
             over: over(cx),
             ..Self::new(scene, t, second)
         };
-        let file = own_scene(scene, t.dark, cx);
+        let file = own_scene(scene, cx);
         let drawing = file.as_ref().map_or(drawing, |file| drawing.with(file, words, cx));
         (drawing, file)
     }
@@ -232,13 +227,16 @@ impl Drawing {
             shown: 0,
             whole: 0,
             words: match own.words {
-                // The same words cover less of a larger box.
+                // The same words cover less of a larger box, and others go further.
                 Words::InCorner { right, .. } => Words::InCorner {
                     right,
                     across: 0,
                     down: 0,
                 },
-                words => words,
+                Words::AtLeft(_) => Words::AtLeft(0),
+                Words::AtRight(_) => Words::AtRight(0),
+                Words::InMiddle(_) => Words::InMiddle(0),
+                Words::Everywhere => Words::Everywhere,
             },
             ..own
         };
@@ -466,7 +464,7 @@ impl Shown {
 /// Whether the theme has a drawing for the head over the files alone.
 #[must_use]
 pub fn has_head_drawing(cx: &App) -> bool {
-    own_drawing(Drawings::HEAD, theme::is_dark(cx), cx).is_some()
+    looks::own(&[Drawings::HEAD], cx).is_some()
 }
 
 /// Whether the head over the files has the scene behind it, which then isn't behind the window: that is so where the theme has
@@ -567,25 +565,55 @@ const fn heart(scene: style::Scene) -> f32 {
     }
 }
 
+/// Where there are words on what is behind a head ([`banner`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lettering(Option<(HeadAlign, u16)>);
+
+impl Lettering {
+    /// All over it.
+    pub const EVERYWHERE: Self = Self(None);
+
+    /// Where words are that stand as `align` says and go over such a `share` of its width (0 to 1): from its start on, or from
+    /// its middle to each side.
+    #[must_use]
+    pub fn over(align: HeadAlign, share: f32) -> Self {
+        /// How many steps there are from none of it to all: each of them is another picture.
+        const STEPS: f32 = 16.;
+        /// How much of it they count for at the most. Beyond that it is as it was drawn, whatever is written there.
+        const FROM_START: f32 = 0.6;
+        const FROM_MIDDLE: f32 = 0.3;
+        let most = match align {
+            HeadAlign::Start => FROM_START,
+            HeadAlign::Center => FROM_MIDDLE,
+        };
+        let far = ((share.max(0.) * STEPS).ceil() / STEPS).min(most);
+        Self(Some((align, saturating_u16((far * 1000.).round()))))
+    }
+
+    /// The same for its picture, which may be set over afterwards.
+    fn words(self, cx: &App) -> Words {
+        match self.0 {
+            None => Words::Everywhere,
+            Some((HeadAlign::Center, far)) => Words::InMiddle(far),
+            Some((HeadAlign::Start, far)) if crate::i18n::is_rtl() && !over(cx) => Words::AtRight(far),
+            Some((HeadAlign::Start, far)) => Words::AtLeft(far),
+        }
+    }
+}
+
 /// What is behind the head over the files where its cover is the scene, over all of the box this is put in, whose corners are
-/// `round`: the theme's own drawing for it, as high as the box and kept at its end, or else a band of the scene. The words on
-/// it stand where `align` puts them, and there alone it is as faint as they need: all over it where that is `None`. On what
-/// has the colors `t`, whose second color is `second`. `None` where there is neither.
+/// `round`: the theme's own drawing for it, as high as the box and kept at its end, or else a band of the scene. Where `words`
+/// says there are some it is as faint as they need, and nowhere else. On what has the colors `t`, whose second color is
+/// `second`. `None` where there is neither.
 pub fn banner(
     chosen: Backcloth,
-    align: Option<HeadAlign>,
+    words: Lettering,
     t: &Tokens,
     second: Color,
     round: Corners<Pixels>,
     cx: &App,
 ) -> Option<AnyElement> {
-    let words = match align {
-        None => Words::Everywhere,
-        Some(HeadAlign::Center) => Words::InMiddle,
-        Some(HeadAlign::Start) if crate::i18n::is_rtl() && !over(cx) => Words::AtRight,
-        Some(HeadAlign::Start) => Words::AtLeft,
-    };
-    behind_words((chosen, Share::Band), words, t, second, round, cx)
+    behind_words((chosen, Share::Band), words.words(cx), t, second, round, cx)
 }
 
 /// The theme's art over all of the box this is put in, whose corners are `round`: its drawing for a head, as high as
@@ -625,7 +653,7 @@ fn behind_words(
         chrome: t.background,
         ..t.clone()
     };
-    let own = own_drawing(Drawings::HEAD, t.dark, cx);
+    let own = looks::own(&[Drawings::HEAD], cx);
     let of_head = own.is_some();
     let (drawing, file) = match own {
         Some(file) => {
@@ -787,20 +815,24 @@ mod tests {
                 (drawing, picture.as_bytes(0).expect("one frame").as_chunks::<4>().0.to_vec())
             };
             // Where there is less room than it is wide, its start is left out.
-            let (narrow, pixels) = made(310., Words::AtLeft, false);
+            let (narrow, pixels) = made(310., Words::AtLeft(600), false);
             assert_eq!((narrow.device, narrow.own.map(|own| own.shown)), ((320, 50), Some(640)));
             let row = &pixels[320 * 25..320 * 26];
             assert!(row[319][2] > 240 && row[319][0] < 60, "the end is red as it was drawn: {:?}", row[319]);
             assert!(row[265][0] > 240, "and blue before it: {:?}", row[265]);
             assert!(row[4][0] < 235, "but fainter under the words: {:?}", row[4]);
             // Set over, all of that is at the other side.
-            let (_, pixels) = made(310., Words::AtLeft, true);
+            let (_, pixels) = made(310., Words::AtLeft(600), true);
             assert!(pixels[320 * 25][2] > 240);
             // Where there is more, it is whole and at the end.
-            let (wide, pixels) = made(800., Words::AtLeft, false);
+            let (wide, pixels) = made(800., Words::AtLeft(600), false);
             assert_eq!((wide.device, wide.own.map(|own| own.whole)), ((500, 50), Some(800)));
             assert!(pixels[499][2] > 240 && pixels[2][0] < 235);
             assert!(narrow.is_as(wide));
+            // A shorter name is the same picture, which is as it was drawn from nearer on.
+            let (short, pixels) = made(800., Words::AtLeft(400), false);
+            assert!(short.is_as(narrow));
+            assert!(pixels[130][0] > 240, "blue after the words: {:?}", pixels[130]);
             // On a poster that grows its name covers less of it, but isn't at another side.
             let poster = |wide: f32, across: u16, right: bool| {
                 let words = Words::InCorner {

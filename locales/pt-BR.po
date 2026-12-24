@@ -3793,6 +3793,12 @@ msgstr "Sob os arquivos"
 msgid "Folder header"
 msgstr "Cabeçalho da pasta"
 
+#: crates/glint-model/src/style/sticker.rs
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Sidebar"
+msgstr "Barra lateral"
+
 #: crates/glint-model/src/style/sticker.rs crates/glint-model/src/style.rs
 msgid "On top"
 msgstr "Por cima"
@@ -12098,11 +12104,6 @@ msgstr ""
 "As pastas do iCloud Drive, do Google Drive e de outros serviços neste "
 "computador, em Este Computador. Um Google Drive espelhado só é encontrado na "
 "sua pasta de usuário"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Sidebar"
-msgstr "Barra lateral"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

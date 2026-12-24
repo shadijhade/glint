@@ -67,6 +67,12 @@ fn sticker(visual: &mut VisualTestContext) -> Sticker {
     stickers[0].clone()
 }
 
+/// Puts the chosen sticker over all of the window, which is the one layer that this one has.
+fn put_on_top(visual: &mut VisualTestContext) {
+    let top = StickOn::ALL.iter().position(|on| *on == StickOn::Top);
+    click(visual, format!("settings-choice-sticker-on-{}", top.expect("a layer")));
+}
+
 #[gpui_kit::test]
 fn a_sticker_is_added_and_moved_and_taken_off(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -77,7 +83,7 @@ fn a_sticker_is_added_and_moved_and_taken_off(cx: &mut TestAppContext) {
     let added = sticker(&mut visual);
     assert_eq!(added.draw, Motif::Art("cat-sitting".into()));
     // It is chosen, so the keys are its own.
-    click(&mut visual, "settings-choice-sticker-on-3");
+    put_on_top(&mut visual);
     let from = sticker(&mut visual);
     assert_eq!(from.on, StickOn::Top);
     press(&mut visual, "left");
@@ -147,8 +153,7 @@ fn a_sticker_is_sized_and_turned_by_its_dots(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = open(cx);
     click(&mut visual, "look-motif-art:fox");
-    // The one layer this window has.
-    click(&mut visual, "settings-choice-sticker-on-3");
+    put_on_top(&mut visual);
     let first = sticker(&mut visual);
     drag(&mut visual, "sticker-sizes", point(px(40.), px(30.)));
     let larger = sticker(&mut visual);

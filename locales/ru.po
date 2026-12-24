@@ -3882,6 +3882,12 @@ msgstr "Под файлами"
 msgid "Folder header"
 msgstr "Шапка папки"
 
+#: crates/glint-model/src/style/sticker.rs
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Sidebar"
+msgstr "Боковая панель"
+
 #: crates/glint-model/src/style/sticker.rs crates/glint-model/src/style.rs
 msgid "On top"
 msgstr "Поверх"
@@ -12533,11 +12539,6 @@ msgstr ""
 "Папки iCloud Drive, Google Drive и других на этом компьютере, в разделе "
 "«Этот компьютер». Зеркальный Google Drive ищется только в вашей папке "
 "пользователя"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Sidebar"
-msgstr "Боковая панель"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

@@ -89,7 +89,7 @@ impl Sheet {
         let round = theme::size::RADIUS_SHEET.now();
         let (left, right) = match self.shape {
             SheetShape::Joined => (!self.rail_right, self.rail_right),
-            SheetShape::Card | SheetShape::Islands => return laid(sheet, content, tabs, true, cx),
+            SheetShape::Card | SheetShape::Islands => return laid(sheet, content, tabs, Some(StickOn::Files), cx),
             SheetShape::Open => {
                 // The window itself, which tabs stand on.
                 let edge = tabs.map(|tabs| Outline {
@@ -104,7 +104,7 @@ impl Sheet {
                     Some(edge) => edge.round(sheet, [], cx),
                     None => sheet,
                 };
-                let stuck = stuck(Corners::default(), cx);
+                let stuck = stuck(StickOn::Files, Corners::default(), cx);
                 return div().size_full().child(sheet.children(stuck).child(content));
             }
         };
@@ -145,7 +145,7 @@ impl Sheet {
         };
         // What is behind the window is seen through glass, so it isn't drawn on it again.
         let grounds = glass.is_none().then(|| grounds(round, cx));
-        let grounds = grounds.into_iter().flatten().chain(stuck(round, cx));
+        let grounds = grounds.into_iter().flatten().chain(stuck(StickOn::Files, round, cx));
         div()
             .relative()
             .size_full()
@@ -213,9 +213,9 @@ impl Outline {
     }
 }
 
-/// `sheet` with `content` on it, as a card that lies on the window. In a part of the window that has a color of its own it has
-/// that, and nothing else is on it. The one the files are on has what is stuck there.
-fn laid<E>(sheet: E, content: impl IntoElement, tabs: Option<JoinedTabs>, files: bool, cx: &App) -> Div
+/// `sheet` with `content` on it, as a card that lies on the window, with what is stuck `on` it. In a part of the window that has
+/// a color of its own it has that, and nothing of what is on the window.
+fn laid<E>(sheet: E, content: impl IntoElement, tabs: Option<JoinedTabs>, on: Option<StickOn>, cx: &App) -> Div
 where
     E: IntoElement + Styled + ParentElement,
 {
@@ -226,12 +226,16 @@ where
         tabs: tabs.clone(),
     };
     let sheet = sheet.rounded(round);
-    let pane = if files { Pane::Sheet } else { Pane::Panel };
+    let pane = if on == Some(StickOn::Files) {
+        Pane::Sheet
+    } else {
+        Pane::Panel
+    };
     let part = Region::now();
     // What is behind the window is seen through glass, so it isn't drawn on it again.
     let plain = is_glass(pane, cx) || part != Region::Sheet && theme::stands_apart(part, cx);
     let grounds = (!plain).then(|| grounds(Corners::all(round), cx)).into_iter().flatten();
-    let grounds = grounds.chain(files.then(|| stuck(Corners::all(round), cx)).flatten());
+    let grounds = grounds.chain(on.and_then(|on| stuck(on, Corners::all(round), cx)));
     div()
         .relative()
         .size_full()
@@ -243,9 +247,10 @@ where
         )
 }
 
-/// `content` on a card of its own, which `tabs` may be a part of: that of the `files`, or another.
-pub(super) fn card(content: impl IntoElement, tabs: Option<JoinedTabs>, files: bool, cx: &App) -> Div {
-    laid(div().relative().size_full().overflow_hidden(), content, tabs, files, cx)
+/// `content` on a card of its own, which `tabs` may be a part of, with what is stuck `on` it: the files', the sidebar's or
+/// another.
+pub(super) fn card(content: impl IntoElement, tabs: Option<JoinedTabs>, on: Option<StickOn>, cx: &App) -> Div {
+    laid(div().relative().size_full().overflow_hidden(), content, tabs, on, cx)
 }
 
 /// How much of what is on the window is on the sheet too, where `usual` is how much of it that is for a sheet as Glint's: as
@@ -277,9 +282,9 @@ fn grounds(round: Corners<Pixels>, cx: &App) -> impl Iterator<Item = AnyElement>
     wallpaper::pane(cx).into_iter().chain(pattern).chain(weather)
 }
 
-/// What is stuck on the sheet under the files, whose corners are `round`.
-fn stuck(round: Corners<Pixels>, cx: &App) -> Option<AnyElement> {
-    crate::art::stickers(theme::stickers(cx), StickOn::Files, round, cx)
+/// What is stuck `on` a part of the window whose corners are `round`, under what is written there.
+pub(super) fn stuck(on: StickOn, round: Corners<Pixels>, cx: &App) -> Option<AnyElement> {
+    crate::art::stickers(theme::stickers(cx), on, round, cx)
 }
 
 impl Workspace {

@@ -229,7 +229,7 @@ fn large(sign: &'static str, dice: &mut Dice) -> Stuck {
         stuck(sign, Spot::BottomStart, (-40, -38), 220)
             .turned(14)
             .inked(Role::Second, 20)
-            .on(StickOn::Window),
+            .on(StickOn::Sidebar),
     ];
     dice.early(&ways).copied().unwrap_or(ways[0])
 }

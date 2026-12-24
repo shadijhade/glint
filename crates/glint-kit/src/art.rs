@@ -30,7 +30,7 @@ pub use looks::dressed;
 pub use motif::{motif, name_of_sign, sign_named, signs, signs_like, sticker_names, turns, wide};
 pub use own::{Pose, fitted};
 pub use pattern::pattern;
-pub use scene::{banner, has_banner, has_head_drawing, poster, scene, scene_is_in_head, scene_swatch};
+pub use scene::{Lettering, banner, has_banner, has_head_drawing, poster, scene, scene_is_in_head, scene_swatch};
 pub use small::{Clock, Small};
 pub use stickers::{put_sticker, sides_of, sticker_box, stickers};
 pub use strokes::{Assets, path_for};

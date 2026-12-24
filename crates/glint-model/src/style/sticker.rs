@@ -105,6 +105,8 @@ choice! {
         Files "files" english!("Under the files"),
         /// On the head over the files, under what is written there. It is there as long as the head is more than a line.
         Head "head" english!("Folder header"),
+        /// In the sidebar, under what is written there.
+        Sidebar "sidebar" english!("Sidebar"),
         /// Over everything. The pointer goes through it.
         Top "top" english!("On top"),
     } default Files

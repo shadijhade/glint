@@ -12,7 +12,7 @@
 use super::{Key, Shape, glyph};
 use crate::kit::IconName;
 use crate::theme::{self, Inks, Tokens};
-use glint_model::style::{Color, Drawing, Icons, Mirrors, Motif, Style};
+use glint_model::style::{Color, Drawing, Drawings, Icons, Mirrors, Motif, Style};
 use gpui_kit::App;
 use std::borrow::Cow;
 use std::cell::RefCell;
@@ -35,6 +35,8 @@ pub(super) struct Look {
 /// What pictures are drawn with for a theme that isn't on ([`dressed`]).
 struct Worn {
     look: Look,
+    /// Whether the window it is on is in the dark mode.
+    dark: bool,
     inks: Inks,
     style: Style,
 }
@@ -54,12 +56,12 @@ pub(super) fn inks(cx: &App) -> Inks {
     worn().map_or_else(|| theme::inks(cx), |worn| worn.inks)
 }
 
-/// The theme's own drawing for the first of `names` that it has one for.
+/// The theme's own drawing for the first of `names` that it has one for, as it is in the mode the window is in.
 pub(super) fn own(names: &[&str], cx: &App) -> Option<Drawing> {
-    let first = |drawings: &glint_model::style::Drawings| drawings.first(names.iter().copied()).cloned();
+    let first = |drawings: &Drawings, dark| names.iter().find_map(|name| drawings.in_mode(name, dark)).cloned();
     match worn() {
-        Some(worn) => first(&worn.style.drawings),
-        None => first(theme::drawings(cx)),
+        Some(worn) => first(&worn.style.drawings, worn.dark),
+        None => first(theme::drawings(cx), theme::mode_is_dark(cx)),
     }
 }
 
@@ -113,11 +115,12 @@ impl Look {
     }
 }
 
-/// What `f` makes, its pictures drawn as `style` has them on what has the colors `t`, whose second color is `second`: a
-/// theme that isn't on is shown with its own.
+/// What `f` makes, its pictures drawn as `style` has them on the sheet of a window, whose colors are `t` and whose second color
+/// is `second`: a theme that isn't on is shown with its own.
 pub fn dressed<R>(style: &Style, t: &Tokens, second: Color, f: impl FnOnce() -> R) -> R {
     let worn = Worn {
         look: Look::on(style.drawn.icons, t),
+        dark: t.dark,
         inks: Inks::new(t, style, second),
         style: style.clone(),
     };
@@ -272,7 +275,49 @@ fn signs(text: &'static str) -> HashMap<&'static str, String> {
 mod tests {
     use super::super::{Emblem, kind_mark, rasterized};
     use super::*;
+    use crate::theme::{Outfit, Region};
     use glint_model::file_types::Icon;
+    use glint_model::store::Settings;
+    use glint_model::style::{Fill, Palette};
+
+    #[gpui_kit::test]
+    fn a_drawing_is_that_of_the_mode_the_window_is_in_whatever_ground_it_is_on(cx: &mut gpui_kit::TestAppContext) {
+        let _guard = crate::testing::lock();
+        cx.update(crate::testing::init);
+        cx.update(|cx| {
+            let drawing = |wide: u16| {
+                let svg = format!(
+                    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {wide} 9\"><path d=\"M0 0h9v9H0z\"/></svg>"
+                );
+                Some(Drawing::read(&svg).expect("it reads"))
+            };
+            let both = Drawings::default()
+                .with("scene-light", drawing(20))
+                .with("scene-dark", drawing(30));
+            // In the light this window is of a deep blue, which its words are white on.
+            let style = Style {
+                light: Palette {
+                    window: Fill::parse("#0b3aa6"),
+                    ..Palette::default()
+                },
+                drawings: both,
+                ..Style::default()
+            };
+            let settings = Settings {
+                style,
+                ..Settings::default()
+            };
+            for (dark, wide) in [(false, 20), (true, 30)] {
+                Outfit::new(&settings, dark, cx).wear(cx, |cx| {
+                    assert!(Region::Window.within(|| theme::settled(cx).dark));
+                    for region in [Region::Window, Region::Sheet] {
+                        let shown = region.within(|| own(&[Drawings::SCENE], cx)).expect("it has one");
+                        assert_eq!(shown.sides().0, wide, "{region:?}, dark: {dark}");
+                    }
+                });
+            }
+        });
+    }
 
     #[test]
     fn a_sign_in_pixels_is_a_path_of_its_runs() {

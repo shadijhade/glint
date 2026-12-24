@@ -470,7 +470,7 @@ impl PaneHead {
                 .children(up)
                 .children(picture)
         });
-        let name = Self::name_block(head, looks, false, t, cx);
+        let name = self.name_noted(Self::name_block(head, looks, false, t, cx), cx);
         // In a narrow pane it has all the room. In the middle of one it is only as wide as it is.
         let name = match (narrow, middle) {
             (true, false) => name.flex_1().max_w(relative(1.)),
@@ -512,7 +512,7 @@ impl PaneHead {
                 .child(div().flex_none().w(space(3.)))
                 .child(self.picture_button(head, across, t, cx))
         });
-        let name = Self::name_block(head, looks, true, t, cx);
+        let name = self.name_noted(Self::name_block(head, looks, true, t, cx), cx);
         let pills = self
             .lenses_now(head, cx)
             .into_iter()
@@ -553,6 +553,15 @@ impl PaneHead {
             })
             .children(up)
             .child(corner)
+    }
+
+    /// `name`, which takes note of where it is where a picture is to give way to it.
+    fn name_noted(&self, name: Div, cx: &App) -> Div {
+        if cover::is_over_picture(cx) {
+            name.relative().child(self.written.over_name())
+        } else {
+            name
+        }
     }
 
     /// The name over the facts; in a short window, beside them (the name whole, the facts giving way). In the `middle` both

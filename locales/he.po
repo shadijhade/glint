@@ -3762,6 +3762,12 @@ msgstr "מתחת לקבצים"
 msgid "Folder header"
 msgstr "כותרת התיקייה"
 
+#: crates/glint-model/src/style/sticker.rs
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Sidebar"
+msgstr "סרגל צד"
+
 #: crates/glint-model/src/style/sticker.rs crates/glint-model/src/style.rs
 msgid "On top"
 msgstr "למעלה"
@@ -12136,11 +12142,6 @@ msgid ""
 msgstr ""
 "התיקיות של iCloud Drive, Google Drive ואחרים במחשב זה, תחת \"מחשב זה\". "
 "Google Drive במצב שיקוף נמצא רק בתיקיית המשתמש שלך"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Sidebar"
-msgstr "סרגל צד"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

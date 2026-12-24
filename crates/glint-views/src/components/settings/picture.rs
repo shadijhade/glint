@@ -2,7 +2,8 @@
 //! folders and files, and where its parts stand. It is for a picture so small that nothing in it can be read: a line
 //! stands for each name. A larger one is [`crate::components::miniature`].
 
-use crate::art::Pose;
+use crate::art::{Lettering, Pose};
+use crate::components::pane_head::cover::region;
 use crate::kit::prelude::*;
 use crate::theme::{self, Dress, Inks, Region, Tokens};
 use crate::{art, i18n};
@@ -109,18 +110,18 @@ impl Picture<'_> {
 
     /// What is behind the window's parts: the light, the scene, the pattern, the sidebar's own color and stickers.
     fn behind(&self, second: Color, room: Size<Pixels>, cx: &mut App) -> Vec<AnyElement> {
-        let t = self.of(Region::Window);
-        let palette = self.style.palette(t.dark);
+        let (t, dark) = (self.of(Region::Window), self.is_dark());
+        let palette = self.style.palette(dark);
         let accent = theme::as_color(self.of(Region::Sheet).primary);
         let right = !self.rail_is_left();
         let light = art::Light::of(self.style.glow, palette.glow_or(accent), t.primary, t, right);
         let light = light.map(|light| layer().child(light.over_all(Corners::all(OUTER))).into_any_element());
         let mut under: Vec<AnyElement> = light.into_iter().collect();
-        if self.cover() != HeadCover::Scene || self.has_head_drawing(t.dark) {
-            let scene = self.style.scene_in(t.dark);
+        if self.cover() != HeadCover::Scene || self.has_head_drawing() {
+            let scene = self.style.scene_in(dark);
             under.extend(art::scene_swatch(scene, t, second, room, Corners::all(OUTER), cx));
         }
-        let texture = self.style.texture_in(t.dark);
+        let texture = self.style.texture_in(dark);
         let pattern = art::pattern(texture, palette.pattern_color, t, 1., Corners::all(OUTER), cx);
         under.extend(pattern.map(IntoElement::into_any_element));
         if self.dress.has(Region::Title) {
@@ -303,7 +304,9 @@ impl Picture<'_> {
                 .child(art::folder(self.px(6.), t.folder, None, cx))
                 .child(self.line(14., 2.5, t.foreground.opacity(0.55)))
         });
+        let under = self.stickers(StickOn::Sidebar, size(self.px(RAIL), self.px(SIZE.1 - TITLE)), cx);
         let rail = col()
+            .relative()
             .flex_none()
             .w(self.px(RAIL))
             .h_full()
@@ -311,6 +314,7 @@ impl Picture<'_> {
             .pt(self.px(2.))
             .gap(self.px(1.5))
             .overflow_hidden()
+            .children(under)
             .children(tab)
             .children(places);
         if self.style.sheet != SheetShape::Islands {
@@ -343,9 +347,14 @@ impl Picture<'_> {
         }
     }
 
+    /// Whether the window is in the dark. A part of it can be dark in the light all the same.
+    fn is_dark(&self) -> bool {
+        self.of(Region::Sheet).dark
+    }
+
     /// What is behind the head. One that has a color of its own is a block of it, where nothing else is chosen.
     fn cover(&self) -> HeadCover {
-        let own = self.style.palette(self.of(Region::Sheet).dark).head.is_some();
+        let own = self.style.palette(self.is_dark()).head.is_some();
         match self.style.head.cover {
             HeadCover::None if own => HeadCover::Block,
             cover => cover,
@@ -353,13 +362,14 @@ impl Picture<'_> {
     }
 
     /// Whether the theme has a drawing for the head alone, so that the scene stays behind the window.
-    fn has_head_drawing(&self, dark: bool) -> bool {
-        let names = [Drawings::of_mode(Drawings::HEAD, dark), Drawings::HEAD];
-        self.style.drawings.first(names).is_some()
+    fn has_head_drawing(&self) -> bool {
+        self.style.drawings.in_mode(Drawings::HEAD, self.is_dark()).is_some()
     }
 
     /// The head over the files, `wide` across, where what is behind it is as `round` as the sheet is there.
     fn head(&self, wide: Pixels, round: Corners<Pixels>, cx: &mut App) -> Option<Div> {
+        /// How wide the folder's name is.
+        const NAME: f32 = 36.;
         let head = &self.style.head;
         let (picture, name) = match head.size {
             HeadSize::Hidden => return None,
@@ -369,19 +379,21 @@ impl Picture<'_> {
             HeadSize::Huge => (15., 6.),
             HeadSize::Poster => (17., 9.),
         };
-        let cover = self.cover();
-        let t = self.of(match cover {
-            HeadCover::Block | HeadCover::Card => Region::Cover,
-            HeadCover::None | HeadCover::Wash | HeadCover::Scene => Region::Sheet,
-        });
+        let (cover, scene) = (self.cover(), self.style.scene_in(self.is_dark()));
+        let t = self.of(region(cover, !scene.is_none() || self.has_head_drawing()));
         let pictured = (head.picture && picture > 0.).then(|| art::folder(self.px(picture), t.folder, None, cx));
         let facts = (head.size != HeadSize::Small).then(|| self.line(22., 1.5, t.foreground.opacity(0.3)));
         let stuck = (head.size != HeadSize::Small).then(|| self.stickers(StickOn::Head, size(wide, self.px(26.)), cx));
         let words = col()
             .min_w_0()
             .gap(self.px(1.5))
-            .child(self.line(36., name, t.foreground.opacity(0.75)))
+            .child(self.line(NAME, name, t.foreground.opacity(0.75)))
             .children(facts);
+        let taken = self.px(NAME + if pictured.is_some() { picture + 4. } else { 0. }) / wide.max(px(1.));
+        let words_on = match head.align {
+            HeadAlign::Start => Lettering::over(head.align, taken + self.px(6.) / wide.max(px(1.))),
+            HeadAlign::Center => Lettering::over(head.align, taken / 2.),
+        };
         let row = row_start()
             .relative()
             .min_w_0()
@@ -406,8 +418,7 @@ impl Picture<'_> {
                 div().flex_none().w_full().p(self.px(3.)).child(card)
             }
             HeadCover::Scene => {
-                let (scene, second) = (self.style.scene_in(t.dark), self.inks.of(Tint::Second));
-                let picture = art::banner(scene, Some(head.align), t, second, round, cx);
+                let picture = art::banner(scene, words_on, t, self.inks.of(Tint::Second), round, cx);
                 let band = band.h(self.px(26.)).flex().flex_col().justify_end();
                 written(band.children(picture))
             }

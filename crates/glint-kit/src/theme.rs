@@ -903,10 +903,14 @@ pub fn glow(cx: &App) -> Glow {
     style(cx).glow
 }
 
+/// Whether the mode the window is in, or is turning to, is the dark one. A part of it can be dark in the light all the same.
+pub(crate) fn mode_is_dark(cx: &App) -> bool {
+    turn::coming(cx).dress.sheet.dark
+}
+
 /// The palette that is on: that of the mode the window is in, or is turning to.
 fn palette_on(cx: &App) -> &glint_model::style::Palette {
-    let dark = turn::coming(cx).dress.sheet.dark;
-    style(cx).palette(dark)
+    style(cx).palette(mode_is_dark(cx))
 }
 
 /// The two colors the light behind the window goes between, where it has its own.
@@ -916,7 +920,7 @@ pub fn glow_colors(cx: &App) -> (Color, Color) {
 
 /// What is drawn on the window, as it was chosen for the mode it is in.
 pub fn texture(cx: &App) -> Texture {
-    style(cx).texture_in(turn::coming(cx).dress.sheet.dark)
+    style(cx).texture_in(mode_is_dark(cx))
 }
 
 /// The color chosen for what is drawn on the window.
@@ -945,12 +949,12 @@ pub fn on_card(cx: &App) -> Region {
 
 /// The scene behind the window, as it was chosen for the mode it is in.
 pub fn scene(cx: &App) -> Backcloth {
-    style(cx).scene_in(turn::coming(cx).dress.sheet.dark)
+    style(cx).scene_in(mode_is_dark(cx))
 }
 
 /// What moves behind the window's parts, as it was chosen for the mode it is in.
 pub fn sky(cx: &App) -> Sky {
-    style(cx).sky_in(turn::coming(cx).dress.sheet.dark)
+    style(cx).sky_in(mode_is_dark(cx))
 }
 
 /// The color a window has besides its accent, for a drawing in two: the one its accent or its light goes to, or else the

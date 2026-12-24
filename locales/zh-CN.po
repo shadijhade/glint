@@ -3633,6 +3633,12 @@ msgstr "文件下方"
 msgid "Folder header"
 msgstr "文件夹页眉"
 
+#: crates/glint-model/src/style/sticker.rs
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Sidebar"
+msgstr "侧边栏"
+
 #: crates/glint-model/src/style/sticker.rs crates/glint-model/src/style.rs
 msgid "On top"
 msgstr "在上方"
@@ -11658,11 +11664,6 @@ msgid ""
 "PC. A mirrored Google Drive is found only in your user folder"
 msgstr ""
 "iCloud 云盘、Google Drive 等在此电脑上的文件夹，显示在“此电脑”下。镜像的 Google Drive 只在你的用户文件夹中查找"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Sidebar"
-msgstr "侧边栏"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

@@ -47,7 +47,7 @@ pub(super) fn free_name(drawings: &Drawings) -> Option<String> {
 
 /// The names the drawing `name` is looked for under: that of one mode, then that of both.
 pub(super) fn names_of(name: &str) -> impl Iterator<Item = &str> {
-    let of_both = name.strip_suffix("-dark").or_else(|| name.strip_suffix("-light"));
+    let of_both = Some(Drawings::of_both(name)).filter(|both| *both != name);
     std::iter::once(name).chain(of_both)
 }
 

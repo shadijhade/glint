@@ -3924,6 +3924,12 @@ msgstr "تحت الملفات"
 msgid "Folder header"
 msgstr "ترويسة المجلد"
 
+#: crates/glint-model/src/style/sticker.rs
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Sidebar"
+msgstr "الشريط الجانبي"
+
 #: crates/glint-model/src/style/sticker.rs crates/glint-model/src/style.rs
 msgid "On top"
 msgstr "في الأعلى"
@@ -12816,11 +12822,6 @@ msgstr ""
 "مجلدات iCloud Drive وGoogle Drive وغيرهما على هذا الكمبيوتر، ضمن «هذا "
 "الكمبيوتر». لا يُبحث عن نسخة Google Drive المطابقة إلا في مجلد المستخدم "
 "الخاص بك"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Sidebar"
-msgstr "الشريط الجانبي"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

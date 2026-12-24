@@ -3628,6 +3628,12 @@ msgstr ""
 msgid "Folder header"
 msgstr ""
 
+#: crates/glint-model/src/style/sticker.rs
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Sidebar"
+msgstr ""
+
 #: crates/glint-model/src/style/sticker.rs crates/glint-model/src/style.rs
 msgid "On top"
 msgstr ""
@@ -11633,11 +11639,6 @@ msgstr ""
 msgid ""
 "The folders of iCloud Drive, Google Drive and others on this PC, under This "
 "PC. A mirrored Google Drive is found only in your user folder"
-msgstr ""
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Sidebar"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs

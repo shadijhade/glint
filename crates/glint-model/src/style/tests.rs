@@ -488,6 +488,73 @@ fn a_part_brings_its_drawings_along() {
     assert_eq!(worn.style.drawings.get("folder"), Some(&lamp()));
 }
 
+/// A square of the color `ink`.
+fn square(ink: &str) -> Drawing {
+    let shape = format!(r#"<path d="M2 2h20v20H2z" fill="{ink}"/>"#);
+    Drawing::read(&format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">{shape}</svg>"#
+    ))
+    .unwrap()
+}
+
+#[test]
+fn a_drawing_can_have_a_version_for_the_light_and_another_for_the_dark() {
+    let (plain, night, day) = (square("@text"), square("@accent"), square("@folder"));
+    let drawings: Drawings = [
+        ("moon", &plain),
+        ("moon-dark", &night),
+        ("moon-light", &day),
+        ("star-light", &day),
+        ("sun", &plain),
+        ("sun-dark", &night),
+        ("sun-dark-side", &day),
+    ]
+    .into_iter()
+    .map(|(name, drawing)| (name.into(), drawing.clone()))
+    .collect();
+    let both = |name: &str| [true, false].map(|dark| drawings.in_mode(name, dark));
+    assert_eq!(both("moon"), [Some(&night), Some(&day)]);
+    // Only one of the two has a version of its own, or only one has the drawing.
+    assert_eq!(both("sun"), [Some(&night), Some(&plain)]);
+    assert_eq!(both("star"), [None, Some(&day)]);
+    assert_eq!(both("moon-dark"), [Some(&night), Some(&night)]);
+    // A version is of the part of a look that the drawing is of.
+    for name in ["scene-dark", "folder-light", "file-code-dark", "moon-dark"] {
+        assert_eq!(
+            Part::of_drawing(name),
+            Part::of_drawing(Drawings::of_both(name)),
+            "{name}"
+        );
+    }
+    assert_eq!(Part::of_drawing("folder-light"), Part::Files);
+    assert_eq!(Drawings::of_both("folder-music"), "folder-music");
+}
+
+#[test]
+fn a_drawing_brings_its_versions_for_one_mode_along() {
+    let theme = |drawings: &[(&str, Drawing)]| ThemeFile {
+        style: Style {
+            drawings: drawings
+                .iter()
+                .map(|(name, drawing)| ((*name).into(), drawing.clone()))
+                .collect(),
+            emblem: Motif::parse("own:moon"),
+            ..Style::default()
+        },
+        ..ThemeFile::default()
+    };
+    let (night, day) = (square("@accent"), square("@folder"));
+    let own = theme(&[("moon-dark", night.clone()), ("moon-light", day.clone())]);
+    // There is a moon here already, so that it gets another name with both of them.
+    let worn = own.over(&theme(&[("moon", lamp())]), Parts::only(Part::Bars));
+    let Some(Motif::Own(name)) = &worn.style.emblem else {
+        panic!("{:?}", worn.style.emblem);
+    };
+    let of = |name: &str| [true, false].map(|dark| worn.style.drawings.in_mode(name, dark).cloned());
+    assert_eq!(of(name), [Some(night), Some(day)]);
+    assert_eq!(of("moon"), [Some(lamp()), Some(lamp())]);
+}
+
 #[test]
 fn every_option_a_theme_can_have_differs_from_glints_own_in_the_whole_one() {
     // What is left out of `whole` would be left out of every test that goes through it.

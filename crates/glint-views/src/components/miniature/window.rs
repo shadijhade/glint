@@ -55,7 +55,7 @@ pub(super) struct Plan {
     pub(super) rail_wide: f32,
     pub(super) rail_first: bool,
     /// How round the corners of the window are.
-    outer: Pixels,
+    pub(super) outer: Pixels,
     pub(super) sheet: Area,
     /// The row of tabs, where there is one over the files.
     tabs: Option<Area>,
@@ -134,7 +134,7 @@ pub(super) fn row_of(usual: f32) -> f32 {
 }
 
 /// `round` at the corners that are the window's own and in `area`, and none at the others.
-fn at_the_corners(area: Area, window: Area, round: Pixels) -> Corners<Pixels> {
+pub(super) fn at_the_corners(area: Area, window: Area, round: Pixels) -> Corners<Pixels> {
     let (left, right) = (area.x <= window.x, area.right >= window.right);
     let (top, bottom) = (area.y <= window.y, area.bottom >= window.bottom);
     let at = |there: bool| if there { round } else { px(0.) };

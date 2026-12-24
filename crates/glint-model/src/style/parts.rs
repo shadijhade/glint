@@ -203,6 +203,7 @@ impl Part {
     /// The one that the drawing called `name` is of. A drawing without a use of its own is there for stickers.
     #[must_use]
     pub fn of_drawing(name: &str) -> Self {
+        let name = Drawings::of_both(name);
         if !Drawings::uses().contains(&name) {
             return Self::Stickers;
         }
@@ -221,22 +222,30 @@ impl Part {
 }
 
 impl Drawings {
-    /// `motif` as it is called among these, once they have its drawing too where it is one of `from`. A name that is another
-    /// drawing's here, or that has a use, is changed: nothing else is to look different for it.
+    /// `motif` as it is called among these, once they have its drawing too where it is one of `from`, with its versions for one
+    /// mode. A name that is another drawing's here, or that has a use, is changed: nothing else is to look different for it.
     fn take_in(&mut self, motif: &Motif, from: &Self) -> Motif {
         let Motif::Own(name) = motif else {
             return motif.clone();
         };
-        let Some(drawing) = from.get(name).filter(|drawing| self.get(name) != Some(*drawing)) else {
+        let versions = |name: &str| ["", "-dark", "-light"].map(|end| format!("{name}{end}"));
+        let own = versions(name);
+        let is_known = own.iter().all(|name| from.get(name) == self.get(name));
+        if is_known || own.iter().all(|name| from.get(name).is_none()) {
             return motif.clone();
+        }
+        let is_free = |name: &String| {
+            let is_one = |name: &String| self.get(name).is_some();
+            Part::of_drawing(name) == Part::Stickers && !versions(name).iter().any(is_one)
         };
-        let is_free = |name: &str| self.get(name).is_none() && Part::of_drawing(name) == Part::Stickers;
         let others = (2..=u8::MAX).map(|nth| format!("own-{nth}"));
-        let free = std::iter::once(name.to_string())
-            .chain(others)
-            .find(|name| is_free(name));
+        let free = std::iter::once(name.to_string()).chain(others).find(is_free);
         let free = free.unwrap_or_else(|| name.to_string());
-        *self = self.with(&free, Some(drawing.clone()));
+        for (name, own) in versions(&free).iter().zip(&own) {
+            if let Some(drawing) = from.get(own) {
+                *self = self.with(name, Some(drawing.clone()));
+            }
+        }
         Motif::Own(free.into())
     }
 }

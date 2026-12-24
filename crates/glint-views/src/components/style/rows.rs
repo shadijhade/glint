@@ -145,7 +145,8 @@ impl Knobs {
             "color-card" => style.rows == style::Rows::Cards || style.tiles != style::Tiles::Plain,
             // Glint's own scenes are the same either way, but for who draws one or sticks something on.
             "mirrors" => {
-                style.drawings.first([Drawings::SCENE, Drawings::HEAD]).is_some() || !style.stickers.is_empty()
+                let mut drawn = [Drawings::SCENE, Drawings::HEAD].into_iter();
+                drawn.any(|name| style.drawings.in_mode(name, dark).is_some()) || !style.stickers.is_empty()
             }
             "color-glow" => style.glow.from == style::GlowFrom::Own,
             slot if slot.starts_with("head-") && slot != "head-size" => style.head.size != style::HeadSize::Hidden,
@@ -323,7 +324,7 @@ impl Knobs {
         let is_own = nth + 1 == (pick.names)().len();
         let missing = own_drawing(knob, state::settings(cx), dark).filter(|name| {
             let drawings = &state::settings(cx).style.drawings;
-            is_own && drawings.first(own::names_of(name)).is_none()
+            is_own && own::names_of(name).all(|name| drawings.get(name).is_none())
         });
         match missing {
             Some(name) => own::ask(name, window, cx, move |s| set(s, dark, nth)),

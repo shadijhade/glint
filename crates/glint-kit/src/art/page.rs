@@ -28,12 +28,12 @@ pub(super) struct Page {
 pub(super) enum Words {
     /// All over it.
     Everywhere,
-    /// From its left on.
-    AtLeft,
-    /// From its right on.
-    AtRight,
-    /// In its middle.
-    InMiddle,
+    /// From its left on, over so many thousandths of its width.
+    AtLeft(u16),
+    /// From its right on, over so many.
+    AtRight(u16),
+    /// In its middle, over so many to each side.
+    InMiddle(u16),
     /// In its top corner at the left, or at the `right`: over so many thousandths of its width and of its height.
     InCorner { right: bool, across: u16, down: u16 },
 }
@@ -43,13 +43,14 @@ impl Words {
     fn count(self, at: f32) -> f32 {
         /// Over how much of the way they cease to count.
         const OVER: f32 = 0.12;
+        let part = |thousandths: u16| f32::from(thousandths) / 1000.;
         let beyond = match self {
             Self::Everywhere => return 1.,
-            Self::AtLeft => at - 0.6,
-            Self::AtRight => 0.4 - at,
-            Self::InMiddle => (at - 0.5).abs() - 0.3,
+            Self::AtLeft(far) => at - part(far),
+            Self::AtRight(far) => 1. - at - part(far),
+            Self::InMiddle(far) => (at - 0.5).abs() - part(far),
             Self::InCorner { right, across, .. } => {
-                let across = f32::from(across) / 1000.;
+                let across = part(across);
                 // What would end right before the other side goes on to it: an edge down the picture is seen.
                 if across + ASIDE > 0.9 {
                     return 1.;
@@ -65,7 +66,7 @@ impl Words {
     fn count_down(self, at: f32) -> f32 {
         match self {
             Self::InCorner { down, .. } => 1. - smooth((at - f32::from(down) / 1000.) / DOWN),
-            Self::Everywhere | Self::AtLeft | Self::AtRight | Self::InMiddle => 1.,
+            Self::Everywhere | Self::AtLeft(_) | Self::AtRight(_) | Self::InMiddle(_) => 1.,
         }
     }
 }
@@ -362,9 +363,11 @@ mod tests {
     fn what_is_not_under_words_is_as_it_was_drawn() {
         let white: Pixel = [255; 4];
         for (words, plain, faint) in [
-            (Words::AtLeft, 95, 10),
-            (Words::AtRight, 5, 90),
-            (Words::InMiddle, 3, 50),
+            (Words::AtLeft(600), 95, 10),
+            (Words::AtLeft(200), 40, 10),
+            (Words::AtRight(600), 5, 90),
+            (Words::InMiddle(300), 3, 50),
+            (Words::InMiddle(100), 20, 50),
         ] {
             let mut pixels = [white; 100];
             under(&mut pixels, 100, DARK, words, 100);
@@ -373,7 +376,7 @@ mod tests {
         }
         // The end of something four times as wide has no words on it.
         let mut pixels = [white; 100];
-        under(&mut pixels, 100, DARK, Words::AtLeft, 400);
+        under(&mut pixels, 100, DARK, Words::AtLeft(600), 400);
         assert_eq!(pixels, [white; 100]);
     }
 

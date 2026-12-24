@@ -9,6 +9,7 @@
 //! search's results are shown, but as one of several panes a line with the name, which the pane is carried by like by
 //! any head. It emits nothing: it reads the explorer and sets the tab's filter itself.
 
+use crate::art::Lettering;
 use crate::components::menus::Dropdown;
 use crate::components::places::KnownPlace;
 use crate::components::row_facts::{self, RowFacts};
@@ -31,6 +32,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
+use written::Written;
 
 pub(crate) mod band;
 pub(crate) mod cover;
@@ -43,6 +45,7 @@ mod rest;
 #[cfg(test)]
 mod tests;
 mod tiled;
+mod written;
 
 pub use band::shares;
 pub(crate) use cover::SheetTop;
@@ -97,6 +100,8 @@ pub struct PaneHead {
     fit: draw::Fit,
     /// How wide the head was when last drawn, in pixels (below 0 until it has been).
     across: Rc<Cell<f32>>,
+    /// Where its words were when it was last drawn.
+    written: Rc<Written>,
     /// What whoever lays its pane out says of the frame that is being drawn ([`Self::told`]).
     told: Rc<Told>,
     /// The place the folder is in, for the head to have its color.
@@ -192,6 +197,7 @@ impl PaneHead {
             },
             fit: draw::Fit::default(),
             across: Rc::new(Cell::new(-1.)),
+            written: Rc::default(),
             told: Rc::default(),
             place: KnownPlace::default(),
             pointed: None,
@@ -606,7 +612,8 @@ impl Render for PaneHead {
         let Some(head) = self.head.clone().filter(|_| line.is_none() && shown) else {
             return line.unwrap_or_else(|| div().into_any_element());
         };
-        region::on(cover::region(theme::head_cover(cx)), || self.headed(&head, window, cx)).into_any_element()
+        let region = cover::region(theme::head_cover(cx), crate::art::has_banner(cx));
+        region::on(region, || self.headed(&head, window, cx)).into_any_element()
     }
 }
 
@@ -630,6 +637,14 @@ impl PaneHead {
         let band = self.band(head, self.fit, cx);
         let (name_row, band) = self.arrive(name_row, band, cx);
         let beside = self.beside_note(head, &t, cx);
+        let words = if looks.one_line {
+            Some(Lettering::EVERYWHERE)
+        } else if beside.is_some() {
+            // That is longer than most names.
+            Some(Lettering::over(style.align, 1.))
+        } else {
+            self.written.lettering()
+        };
         let front = col()
             .id(("pane-head", self.pane))
             .group(self.group())
@@ -640,7 +655,7 @@ impl PaneHead {
             .w_full()
             .text_color(t.foreground);
         let front = self
-            .on_cover(front, head, (cover, looks.one_line), cx)
+            .on_cover(front, head, (cover, words), cx)
             // In line with the columns under it, whose rows are inset as much.
             .px(space(3.))
             .pt(space(looks.over))
@@ -651,6 +666,7 @@ impl PaneHead {
             .children(beside.map(|note| if middle { note.justify_center() } else { note }))
             .children(style.band.then_some(band))
             .child(measured(&self.across, cx.entity_id()))
+            .children(cover::is_over_picture(cx).then(|| self.written.over_head(style.align, cx.entity_id())))
             .children(self.rest.layer())
             .children(self.places.layer());
         cover::placed(front, cover)

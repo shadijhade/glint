@@ -6,6 +6,7 @@ use crate::file_types::Icon;
 use crate::paths::KnownId;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
+use std::ops::Bound;
 use std::sync::Arc;
 
 /// The places whose folders can have a drawing of their own.
@@ -64,19 +65,24 @@ const SIGNS: [&str; 19] = [
     "place-bin",
 ];
 
-/// The drawings of a theme. Some names have a use of their own ([`Self::SCENE`] and the others); the rest are for stickers.
+/// What the name of a drawing ends in that is for the dark alone, or for the light.
+const DARK: &str = "-dark";
+const LIGHT: &str = "-light";
+
+/// The drawings of a theme. Some names have a use of their own ([`Self::SCENE`] and the others); the rest are for stickers. With
+/// `-dark` or `-light` after its name one is for that mode alone ([`Self::in_mode`]).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Drawings(Arc<BTreeMap<Arc<str>, Drawing>>);
 
 impl Drawings {
     /// The most of them there are: a picture for each kind of file and place, and a few more.
     pub const MOST: usize = 64;
-    /// The one that is the scene behind the window. `scene-dark` and `scene-light` are for a window in that mode alone.
+    /// The one that is the scene behind the window.
     pub const SCENE: &'static str = "scene";
-    /// The tile that is the pattern on the window. `pattern-dark` and `pattern-light` are for that mode alone.
+    /// The tile that is the pattern on the window.
     pub const PATTERN: &'static str = "pattern";
     /// What is behind the head over the files where its cover is the scene. It is as high as the head and ends where that
-    /// ends, so a wide one is cut at its start. `head-dark` and `head-light` are for that mode alone.
+    /// ends, so a wide one is cut at its start.
     pub const HEAD: &'static str = "head";
     /// Folders. `folder-music` is one for the folder of music alone.
     pub const FOLDER: &'static str = "folder";
@@ -111,6 +117,13 @@ impl Drawings {
             (_, true) => "scene-dark",
             (_, false) => "scene-light",
         }
+    }
+
+    /// What a drawing is called that is for both modes, where `name` is what it is called, or its version for one of them.
+    #[must_use]
+    pub fn of_both(name: &str) -> &str {
+        let version = [DARK, LIGHT].iter().find_map(|end| name.strip_suffix(end));
+        version.unwrap_or(name)
     }
 
     /// What the one for the folder of `place` alone is called.
@@ -160,10 +173,16 @@ impl Drawings {
         self.0.get(name)
     }
 
-    /// The first of `names` there is a drawing for.
+    /// The drawing `name` as it is in the `dark` or in the light: the version for that mode alone, or else the one for both.
     #[must_use]
-    pub fn first<'a>(&self, names: impl IntoIterator<Item = &'a str>) -> Option<&Drawing> {
-        names.into_iter().find_map(|name| self.get(name))
+    pub fn in_mode(&self, name: &str, dark: bool) -> Option<&Drawing> {
+        let end = if dark { DARK } else { LIGHT };
+        // By their names all that begin with this one follow it. This is asked for each picture on the window.
+        let after = self.0.range::<str, _>((Bound::Excluded(name), Bound::Unbounded));
+        let version = after
+            .map_while(|(other, drawing)| Some((other.strip_prefix(name)?, drawing)))
+            .find_map(|(rest, drawing)| (rest == end).then_some(drawing));
+        version.or_else(|| self.get(name))
     }
 
     /// Whether there is none.
