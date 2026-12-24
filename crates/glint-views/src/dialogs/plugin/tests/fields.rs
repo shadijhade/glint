@@ -381,3 +381,60 @@ fn a_field_that_is_off_is_left_as_it_is(cx: &mut TestAppContext) {
     assert_eq!(held("keep", &code), Held::Switch(true));
     assert_eq!(held("size", &code), Held::Number(Some(10.)));
 }
+
+const TAKES_BACK: &str = r#"[
+    {"form": [{"id": "by", "label": "By", "kind": "text", "value": ""}]},
+    {"buttons": [
+        {"label": "Move", "press": "move", "kind": "main"},
+        {"label": "Undo", "press": "undo", "keys": "Ctrl+Z"},
+        {"label": "Redo", "press": "redo", "keys": "Ctrl+Y"}
+    ]}
+]"#;
+
+/// The first box has the keyboard when a page opens and keeps it, so the page's own Undo is to be reached from there.
+#[gpui_kit::test]
+fn ctrl_z_in_a_box_takes_back_what_was_done_last(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, code) = page(cx, TAKES_BACK);
+    let typed = |cx: &mut VisualTestContext| testing::element(cx, "By").and_then(|by| by.value().map(str::to_owned));
+    types(&mut visual, "1");
+    click(&mut visual, "plugin-button-1-0");
+    go_on(&code, &mut visual);
+    types(&mut visual, "2");
+    press(&mut visual, "ctrl-z");
+    assert_eq!(code.pressed(), ["move"], "the typing was last");
+    press(&mut visual, "ctrl-y");
+    assert_eq!(typed(&mut visual).as_deref(), Some("12"));
+    press(&mut visual, "enter");
+    go_on(&code, &mut visual);
+    for (key, pressed) in [("ctrl-z", "undo"), ("ctrl-z", "undo"), ("ctrl-y", "redo")] {
+        press(&mut visual, key);
+        assert_eq!(code.pressed().last().map(String::as_str), Some(pressed));
+        assert_eq!(typed(&mut visual).as_deref(), Some("12"), "{key} left the box alone");
+        go_on(&code, &mut visual);
+    }
+    assert_eq!(code.pressed(), ["move", "move", "undo", "undo", "redo"]);
+}
+
+#[gpui_kit::test]
+fn ctrl_z_in_a_box_without_typing_presses_the_page_s_undo(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, code) = page(cx, TAKES_BACK);
+    press(&mut visual, "ctrl-z");
+    assert_eq!(code.pressed(), ["undo"]);
+}
+
+/// With nothing for the page to take back, the box has the keys as everywhere else.
+#[gpui_kit::test]
+fn ctrl_z_is_the_box_s_while_the_page_s_undo_is_off(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let off = TAKES_BACK.replace(r#""keys": "Ctrl+Z""#, r#""keys": "Ctrl+Z", "off": true"#);
+    let (mut visual, code) = page(cx, &off);
+    types(&mut visual, "1");
+    press(&mut visual, "enter");
+    go_on(&code, &mut visual);
+    press(&mut visual, "ctrl-z");
+    let typed = testing::element(&mut visual, "By").and_then(|by| by.value().map(str::to_owned));
+    assert_eq!(typed.unwrap_or_default(), "");
+    assert_eq!(code.pressed(), ["move"]);
+}

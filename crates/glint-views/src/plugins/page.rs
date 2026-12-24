@@ -24,6 +24,7 @@ use glint_model::location::Location;
 use glint_model::plugins::Plugin;
 use glint_model::plugins::page::{self, Block, ButtonKind, By, Progress, What};
 use glint_model::plugins::wire::Press;
+use keys::Typed;
 use lists::{Away, Came};
 use looks::{Looks, Options};
 use moves::Moved;
@@ -120,6 +121,8 @@ pub(crate) struct PluginPage {
     becomes_lasting: Option<Task<()>>,
     /// The function of what was pressed.
     running: Option<Running>,
+    /// What was typed when something was pressed last. More typing since then is what Ctrl+Z takes back first.
+    typed: Option<Typed>,
     /// The function of a field that was changed, of rows that were ticked or of a picture that was moved, and what the
     /// person did since then.
     change: Option<Task<()>>,
@@ -281,6 +284,7 @@ impl PluginPage {
             lasts: false,
             becomes_lasting: None,
             running: None,
+            typed: None,
             change: None,
             meanwhile: Meanwhile::default(),
             wishes: Wishes::default(),
@@ -634,6 +638,7 @@ impl PluginPage {
         if !self.answers() || self.running.is_some() || self.settles.is_new(cx) {
             return;
         }
+        self.typed = Typed::now(window, cx);
         // The code hears with this of all that was filled in, but not that the window looks different.
         let look = self.meanwhile.look.take();
         let meanwhile = Meanwhile {
