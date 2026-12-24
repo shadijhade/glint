@@ -223,7 +223,7 @@ fn a_column_asks_the_person_before_its_code_runs(cx: &mut TestAppContext) {
     ui.frame();
     testing::click(&mut ui.visual, "plugin-allow");
     ui.frame();
-    assert_eq!(ui.described("Commits").as_deref(), Some("Sort by commits"));
+    assert_eq!(ui.described("Commits").as_deref(), Some("Sort by Commits"));
     answers(&mut ui, &plugins, |_, name| commits(name));
     assert_eq!(ui.said(1).as_deref(), Some("TXT file, 100 B, Commits: 7"));
 }
@@ -252,7 +252,7 @@ fn a_column_whose_code_fails_says_why_and_tries_again_once_it_is_pressed(cx: &mu
     assert!(plugins.next_list().is_none());
     ui.visual.update(|window, cx| window.click(head("Commits"), cx));
     answers(&mut ui, &plugins, |_, name| commits(name));
-    assert_eq!(ui.described("Commits").as_deref(), Some("Sort by commits"));
+    assert_eq!(ui.described("Commits").as_deref(), Some("Sort by Commits"));
     assert_eq!(ui.labels(), ["docs", "berry.png", "beta.md", "alpha.txt"]);
 }
 

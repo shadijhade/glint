@@ -85,7 +85,7 @@ impl FileGrid {
                     .xsmall()
                     .selected(active)
                     .label(label.clone())
-                    .tooltip(t!("Sort by {name}", name = label.to_lowercase()))
+                    .tooltip(t!("Sort by {name}", name = label.clone()))
                     .when(active, |button| button.child(icon(arrow).size_3p5()))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         let desc = if sort.key == key {

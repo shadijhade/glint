@@ -130,7 +130,7 @@ impl FileList {
         } else {
             IconName::ChevronUp
         };
-        let tip = t!("Sort by {name}", name = label.to_lowercase());
+        let tip = t!("Sort by {name}", name = label.clone());
         head(key, label, tip, active, t)
             .on_click(cx.listener(move |this, _, _, cx| this.sort_by(key, cx)))
             .when(active, |this| this.child(icon(arrow).size(rems(0.875)).flex_none()))
@@ -154,7 +154,7 @@ impl FileList {
         match self.columns.read(cx).stands(&frame.facts_key, of, cx) {
             Stands::Well => Self::sort_cell(key, &added.name, sort, t, cx),
             Stands::Reads => {
-                let tip = t!("Sort by {name}", name = added.name.to_lowercase());
+                let tip = t!("Sort by {name}", name = added.name.clone());
                 let reads = div()
                     .id("file-list-column-reads")
                     .role(Role::ProgressIndicator)

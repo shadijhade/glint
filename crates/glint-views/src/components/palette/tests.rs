@@ -593,7 +593,7 @@ fn a_grouping_chosen_in_the_palette_is_the_folders(cx: &mut TestAppContext) {
     let mut w = world(cx);
     w.open();
     w.type_text("group by kind");
-    assert_eq!(w.results()[0], "Group by kind: headers in the list");
+    assert_eq!(w.results()[0], "Group by Kind: headers in the list");
     w.press("enter");
     let group = w.explorer.read_with(&w.cx, |e, _| e.active_tab().map(|tab| tab.group));
     assert_eq!(group, Some(GroupBy::Kind));

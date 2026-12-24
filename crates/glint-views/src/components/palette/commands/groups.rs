@@ -442,7 +442,7 @@ pub(super) fn pane_commands(inputs: &Inputs, in_folder: bool, place: &Place, pus
         } else {
             t!(
                 "Group by {label}: headers in the list",
-                label = i18n::translate(spec.label).to_lowercase()
+                label = i18n::translate(spec.label)
             )
         };
         push(
