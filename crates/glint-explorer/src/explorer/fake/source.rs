@@ -21,7 +21,7 @@ use crate::explorer::errors::{
 use crate::explorer::find_types::{FindOptions, Found, SearchIndex};
 use crate::explorer::nav::same_item;
 use crate::explorer::ops_types::{ClipboardFiles, ClipboardMode, FileOp, JobKind, NewItem, NewKind, Performed};
-use crate::explorer::source::{CompressRequest, Effect, Fut, Resolved, Source};
+use crate::explorer::source::{CompressRequest, DriveList, Effect, Fut, Resolved, Source};
 use crate::explorer::types::{Drive, DriveKind, KnownFolder, ListError, ListKind, Listed};
 use glint_core::access::Access;
 use glint_core::fsx::Fingerprint;
@@ -98,14 +98,19 @@ impl Source for FakeDisk {
         Box::pin(async move { state.borrow().folders.get(&key(&path)).map(|f| f.stamp) })
     }
 
-    fn drives(&self) -> Fut<Result<Vec<Drive>, JoinError>> {
+    fn drives(&self) -> Fut<Result<DriveList, JoinError>> {
         let state = self.state.clone();
         Box::pin(async move {
             let gate = state.borrow().drives_gate.clone();
             if let Some(gate) = gate {
                 let _ = gate.recv().await;
             }
-            Ok(state.borrow().drives.clone())
+            let state = state.borrow();
+            let late = state.late_drives.clone();
+            Ok(DriveList {
+                drives: state.drives.clone(),
+                late: late.unwrap_or_else(|| async_channel::unbounded().1),
+            })
         })
     }
 

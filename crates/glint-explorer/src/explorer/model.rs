@@ -271,6 +271,8 @@ pub struct Explorer {
     pub(super) drives: Arc<[Drive]>,
     /// When the list in `drives` was asked for.
     pub(super) drives_asked: Option<Instant>,
+    /// Waits for the drives that weren't quick enough for that list.
+    pub(super) late_drives: Option<Task<()>>,
     pub(super) known: Arc<[KnownFolder]>,
     /// The plugins, for the pages that they add (`pages.rs`).
     pub(super) plugins: Arc<[Plugin]>,
@@ -360,6 +362,7 @@ impl Explorer {
             beside: side_by_side(2),
             drives: Arc::from(Vec::new()),
             drives_asked: None,
+            late_drives: None,
             known: Arc::from(Vec::new()),
             plugins: Arc::from(Vec::new()),
             known_reading: None,

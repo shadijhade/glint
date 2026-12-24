@@ -4,10 +4,10 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::paths::into_text;
 use glint_win::network::mapped_share;
 use glint_win::volumes::{self, DriveLetters, DriveType, NoDiskDialogs};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
-use std::sync::atomic::AtomicU32;
-use std::time::Instant;
+use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 /// What kind of volume a [`Drive`] is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,13 +45,37 @@ pub struct Drive {
     pub free: u64,
 }
 
-/// The drives of this PC, on a thread of the engine's.
+impl Drive {
+    /// The drive of this letter when nothing is known of it.
+    fn unknown(letter: char) -> Drive {
+        Drive {
+            path: format!("{letter}:\\"),
+            label: String::new(),
+            kind: DriveKind::Unknown,
+            fs: String::new(),
+            total: 0,
+            free: 0,
+        }
+    }
+}
+
+/// The drives of this PC, on a thread of the engine's. A drive that is slow to answer is in the list as it was known
+/// before, or without its name and size, and `late` is given what it says once it has answered.
 ///
 /// # Errors
 ///
 /// When the task that lists the drives fails.
-pub async fn list_drives() -> Result<Vec<Drive>, JoinError> {
-    spawn_blocking(drives).await
+pub async fn list_drives(late: impl Fn(Drive) + Clone + Send + 'static) -> Result<Vec<Drive>, JoinError> {
+    // Static because a drive's thread can outlive the call that started it.
+    static ASKED: Asked = Asked::new();
+
+    spawn_blocking(move || {
+        let letters: Vec<char> = DriveLetters::now().iter().collect();
+        let mut list = ask_each(&letters, &ASKED, drive_info, &late);
+        list.extend(wsl_distros());
+        list
+    })
+    .await
 }
 
 /// For each of `paths`, in order, whether it can be read without starting a hard disk that stands still. A drive that
@@ -76,66 +100,114 @@ pub async fn are_awake(paths: Vec<String>) -> Result<Vec<bool>, JoinError> {
     .await
 }
 
-pub(crate) fn drives() -> Vec<Drive> {
-    // Static because a drive's thread can outlive the call that started it (see `ask_each`).
-    static ASKED: AtomicU32 = AtomicU32::new(0);
+/// How long a list of the drives waits for each of them.
+pub(super) const WAITS: Duration = Duration::from_millis(800);
 
-    let letters: Vec<char> = DriveLetters::now().iter().collect();
-    let mut list = ask_each(&letters, &ASKED, drive_info);
-    list.extend(wsl_distros());
-    list
+/// What the drives were asked and what they said, over all calls.
+pub(super) struct Asked {
+    drives: Mutex<BTreeMap<char, Asking>>,
+    /// Told whenever a drive's thread is back.
+    back: Condvar,
 }
 
-/// Asks `info` about each drive on a thread of its own, for 800 ms in all: a sleeping network share or an empty
-/// card reader can take seconds to answer, and shouldn't hold up the others. A drive that hasn't answered by then is
-/// given without its name and size. So is one whose thread is still out from an earlier call (its bit in `asked`),
-/// at once and without being asked again: a server that doesn't answer keeps the thread for some 20 seconds, and
-/// every call in that time would leave one more waiting.
+/// A drive in [`Asked`].
+#[derive(Default)]
+struct Asking {
+    /// Since when its thread is out, while it is.
+    out: Option<Instant>,
+    /// What it said last, or as much as its thread knows before the first answer.
+    said: Option<Drive>,
+    /// The lists that didn't wait for its thread, to be told what it says.
+    lists: Vec<Box<dyn Fn(Drive) + Send>>,
+}
+
+impl Asked {
+    pub(super) const fn new() -> Self {
+        Asked {
+            drives: Mutex::new(BTreeMap::new()),
+            back: Condvar::new(),
+        }
+    }
+
+    fn drives(&self) -> MutexGuard<'_, BTreeMap<char, Asking>> {
+        self.drives.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The thread that went out for `letter` at `since` knows this much, and still waits for the disk.
+    fn knows(&self, letter: char, since: Instant, so_far: &Drive) {
+        let mut drives = self.drives();
+        if let Some(drive) = drives.get_mut(&letter).filter(|drive| drive.out == Some(since)) {
+            drive.said.get_or_insert_with(|| so_far.clone());
+        }
+    }
+
+    /// The thread that went out for `letter` at `since` is back, with what the drive said.
+    fn heard(&self, letter: char, since: Instant, said: Option<Drive>) {
+        let mut drives = self.drives();
+        // The letter can stand for another drive by now, which has a thread of its own.
+        let Some(drive) = drives.get_mut(&letter).filter(|drive| drive.out == Some(since)) else {
+            return;
+        };
+        // The letter can be asked again however this ended.
+        drive.out = None;
+        let lists = std::mem::take(&mut drive.lists);
+        if said.is_some() {
+            drive.said.clone_from(&said);
+        }
+        drop(drives);
+        self.back.notify_all();
+        if let Some(said) = said {
+            for late in lists {
+                late(said.clone());
+            }
+        }
+    }
+}
+
+/// Asks `info` about each drive on a thread of its own, and waits at most [`WAITS`] for it: a sleeping network share or
+/// an empty card reader can take seconds to answer, and shouldn't hold up the others. A drive that hasn't answered by
+/// then is given as it was known before, or with as much as `info` has told of it, and `late` is given what it says once
+/// it has. One whose thread is still out from an earlier call isn't asked again: a server that doesn't answer keeps the
+/// thread for some 20 seconds, and every call in that time would leave one more waiting.
 pub(super) fn ask_each(
     letters: &[char],
-    asked: &'static AtomicU32,
-    info: impl Fn(char) -> Drive + Clone + Send + 'static,
+    asked: &'static Asked,
+    info: impl Fn(char, &dyn Fn(&Drive)) -> Drive + Clone + Send + 'static,
+    late: &(impl Fn(Drive) + Clone + Send + 'static),
 ) -> Vec<Drive> {
-    use std::sync::atomic::Ordering::SeqCst;
-    use std::sync::mpsc;
-    use std::time::Duration;
-
-    let (tx, rx) = mpsc::channel();
-    for (index, &letter) in letters.iter().enumerate() {
-        let bit = 1 << (u32::from(letter) - u32::from('A'));
-        if asked.fetch_or(bit, SeqCst) & bit != 0 {
-            continue;
+    let mut drives = asked.drives();
+    // Under the letter of a drive that was taken out there can be another one next time.
+    drives.retain(|letter, _| letters.contains(letter));
+    for &letter in letters {
+        let drive = drives.entry(letter).or_default();
+        if drive.out.is_none() {
+            let since = Instant::now();
+            drive.out = Some(since);
+            let info = info.clone();
+            crate::named_thread("drive-info", move || {
+                let so_far = |drive: &Drive| asked.knows(letter, since, drive);
+                let said = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| info(letter, &so_far)));
+                asked.heard(letter, since, said.ok());
+            });
         }
-        let (tx, info) = (tx.clone(), info.clone());
-        crate::named_thread("drive-info", move || {
-            // The letter can be asked again however this ended.
-            let drive = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| info(letter)));
-            asked.fetch_and(!bit, SeqCst);
-            if let Ok(drive) = drive {
-                let _ = tx.send((index, drive));
-            }
-        });
     }
-    drop(tx);
-    let deadline = Instant::now() + Duration::from_millis(800);
-    let mut found: Vec<Option<Drive>> = letters.iter().map(|_| None).collect();
-    while let Ok((index, drive)) = rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
-        found[index] = Some(drive);
+    loop {
+        let left = drives.values().filter_map(|drive| drive.out);
+        let left = left.map(|since| WAITS.saturating_sub(since.elapsed())).max();
+        let Some(left) = left.filter(|left| !left.is_zero()) else {
+            break;
+        };
+        let waited = asked.back.wait_timeout(drives, left);
+        drives = waited.unwrap_or_else(PoisonError::into_inner).0;
     }
-    letters
-        .iter()
-        .zip(found)
-        .map(|(letter, drive)| {
-            drive.unwrap_or_else(|| Drive {
-                path: format!("{letter}:\\"),
-                label: String::new(),
-                kind: DriveKind::Unknown,
-                fs: String::new(),
-                total: 0,
-                free: 0,
-            })
-        })
-        .collect()
+    let given = |&letter: &char| {
+        let drive = drives.entry(letter).or_default();
+        if drive.out.is_some() {
+            drive.lists.push(Box::new(late.clone()));
+        }
+        drive.said.clone().unwrap_or_else(|| Drive::unknown(letter))
+    };
+    letters.iter().map(given).collect()
 }
 
 /// Installed WSL Linux distributions (`\\wsl.localhost\<name>`), read directly from the registry in
@@ -170,12 +242,14 @@ fn wsl_distros() -> Vec<Drive> {
     distros
 }
 
-fn drive_info(letter: char) -> Drive {
-    let path = format!("{letter}:\\");
+/// What a drive says of itself. `so_far` is told its kind, for which no disk has to start.
+fn drive_info(letter: char, so_far: &dyn Fn(&Drive)) -> Drive {
+    let mut drive = Drive::unknown(letter);
+    let path = drive.path.clone();
     let root = Path::new(&path);
     // No "There is no disk in the drive" dialogs for empty card readers.
     let _dialogs = NoDiskDialogs::on_this_thread();
-    let kind = match volumes::drive_type(root) {
+    drive.kind = match volumes::drive_type(root) {
         DriveType::Removable => DriveKind::Removable,
         DriveType::Fixed => DriveKind::Fixed,
         DriveType::Remote => DriveKind::Network,
@@ -183,22 +257,19 @@ fn drive_info(letter: char) -> Drive {
         DriveType::RamDisk => DriveKind::Ram,
         DriveType::Unknown | DriveType::NoRoot => DriveKind::Unknown,
     };
+    so_far(&drive);
     let names = volumes::volume_names(root).unwrap_or_default();
     let space = volumes::space(root).unwrap_or_default();
     // A drive's names are shown, so they are text.
-    let mut label = into_text(names.label);
-    if kind == DriveKind::Network && label.is_empty() {
+    drive.label = into_text(names.label);
+    if drive.kind == DriveKind::Network && drive.label.is_empty() {
         // Mapped drives are best known by their share, e.g. \\server\projects.
         if let Some(share) = mapped_share(letter) {
-            label = into_text(share);
+            drive.label = into_text(share);
         }
     }
-    Drive {
-        path,
-        label,
-        kind,
-        fs: into_text(names.file_system),
-        total: space.total,
-        free: space.available,
-    }
+    drive.fs = into_text(names.file_system);
+    drive.total = space.total;
+    drive.free = space.available;
+    drive
 }

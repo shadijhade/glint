@@ -57,6 +57,15 @@ pub enum Effect {
     BenchFirstFolder,
 }
 
+/// The drives and WSL distributions, as [`Source::drives`] reads them.
+#[derive(Debug)]
+pub struct DriveList {
+    /// All of them. One that is slow to answer is there as it was known before, or without its name and size.
+    pub drives: Vec<Drive>,
+    /// What each of the slow ones says, once it has answered.
+    pub late: async_channel::Receiver<Drive>,
+}
+
 /// Everything the explorer reads from or tells to the outside world.
 pub trait Source {
     /// A folder (or archive, remote, Recycle Bin, Recent, Gallery) listed and decoded. Never called for This PC.
@@ -64,7 +73,7 @@ pub trait Source {
     /// The folder's own last-write time in ms: a prefetched listing is good while it's the same.
     fn stamp(&self, location: &Location) -> Fut<Option<f64>>;
     /// The drives and WSL distributions. It fails only when core's task gave no answer.
-    fn drives(&self) -> Fut<Result<Vec<Drive>, JoinError>>;
+    fn drives(&self) -> Fut<Result<DriveList, JoinError>>;
     /// Home, Desktop, Documents… with their paths (the ones this PC has).
     fn known_folders(&self) -> Fut<Vec<KnownFolder>>;
     /// Checks a typed location, given with the spaces typed around it: a name on the disk may end in one.

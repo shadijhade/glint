@@ -12,8 +12,8 @@ use super::inside::{InsideEngine, InsideRequest};
 use super::ops_types::{
     ClipboardFiles, ClipboardMode, CopyingInto, FileOp, ItemResult, JobKind, MoveItem, NewItem, NewKind, Performed,
 };
-use super::source::{CompressRequest, Effect, Fut, Resolved, Source};
-use super::types::{Drive, KnownFolder, KnownId, ListError, Listed};
+use super::source::{CompressRequest, DriveList, Effect, Fut, Resolved, Source};
+use super::types::{KnownFolder, KnownId, ListError, Listed};
 use crate::core_bridge;
 use crate::platform::launch;
 use crate::unheard::{Unheard, unheard};
@@ -149,9 +149,15 @@ impl Source for CoreSource {
         Box::pin(async move { running.await.ok().flatten() })
     }
 
-    fn drives(&self) -> Fut<Result<Vec<Drive>, JoinError>> {
-        let running = async_runtime::spawn(glint_core::fsx::list_drives());
-        Box::pin(async move { running.await? })
+    fn drives(&self) -> Fut<Result<DriveList, JoinError>> {
+        let (sender, late) = async_channel::unbounded();
+        // Nobody listens any more once there is a newer list.
+        let answered = move |drive| unheard(sender.try_send(drive), Unheard::Left);
+        let running = async_runtime::spawn(glint_core::fsx::list_drives(answered));
+        Box::pin(async move {
+            let drives = running.await??;
+            Ok(DriveList { drives, late })
+        })
     }
 
     fn known_folders(&self) -> Fut<Vec<KnownFolder>> {

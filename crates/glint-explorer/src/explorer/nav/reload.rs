@@ -3,6 +3,7 @@
 use super::walk::{Walk, navigate_in};
 use super::{Landed, REREAD_PAUSE_MAX, REREAD_SLOW, Refresh, failure_notice};
 use crate::explorer::model::Explorer;
+use crate::explorer::source::{DriveList, Fut};
 use crate::explorer::tab::Rereading;
 use crate::explorer::types::{Drive, DriveKind, ExplorerEvent, ListKind, NavOptions, Notice, TabId};
 use glint_model::location::{Location, Place};
@@ -288,23 +289,40 @@ impl Explorer {
         Refresh::Folder(self.reload(Some(id), cx))
     }
 
-    /// Reads the drives again. A failure keeps the drives already known.
+    /// Reads the drives again. A failure keeps the drives already known. One that is slow to answer gets its name and
+    /// size later.
     #[must_use = "dropping the task cancels the read; `.detach()` it to let it run"]
     pub fn refresh_drives(&mut self, cx: &mut Context<Self>) -> Task<()> {
         let asked = Some(cx.background_executor().now());
         let reading = self.source.drives();
         cx.spawn(async move |this, cx| {
-            if let Ok(drives) = reading.await {
+            if let Ok(DriveList { drives, late }) = reading.await {
                 this.update(cx, |this, cx| {
                     // A drive that is slow to answer holds its list up, and a newer one can be here first.
                     if asked >= this.drives_asked {
                         this.drives_asked = asked;
                         this.show_drives(drives, cx);
+                        this.late_drives = Some(cx.spawn(async move |this, cx| {
+                            while let Ok(drive) = late.recv().await {
+                                this.update(cx, |this, cx| this.drive_answered(drive, cx)).ok();
+                            }
+                        }));
                     }
                 })
                 .ok();
             }
         })
+    }
+
+    /// Shows what a drive says that wasn't quick enough for the list.
+    fn drive_answered(&mut self, drive: Drive, cx: &mut Context<Self>) {
+        let mut drives = self.drives.to_vec();
+        if let Some(shown) = drives.iter_mut().find(|shown| shown.path == drive.path)
+            && *shown != drive
+        {
+            *shown = drive;
+            self.show_drives(drives, cx);
+        }
     }
 
     /// Shows the drives as Windows has them now. A tab on screen with a drive that went goes to This PC, where Back
@@ -329,7 +347,7 @@ impl Explorer {
     /// The folder's own date, read now in the background: milliseconds since 1970, as its row in its parent's list
     /// has them, or 0 when it can't be read. Every add, delete and rename in the folder moves it at once; the row
     /// catches up a moment later, and then the two agree.
-    pub fn folder_date(&self, path: &str) -> crate::explorer::source::Fut<i64> {
+    pub fn folder_date(&self, path: &str) -> Fut<i64> {
         let reading = self.source.entries_of(vec![PathBuf::from(path)]);
         Box::pin(async move { reading.await.first().map_or(0, |entry| entry.modified) })
     }

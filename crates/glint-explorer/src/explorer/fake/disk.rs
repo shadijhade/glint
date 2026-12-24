@@ -177,6 +177,14 @@ impl FakeDisk {
         gate
     }
 
+    /// What is sent is a drive that has answered after the drives were read.
+    #[must_use]
+    pub fn late_drives(&self) -> async_channel::Sender<Drive> {
+        let (sender, late) = async_channel::unbounded();
+        self.state.borrow_mut().late_drives = Some(late);
+        sender
+    }
+
     /// Sets the known folders that reading them answers.
     pub fn set_known(&self, known: Vec<KnownFolder>) {
         self.state.borrow_mut().known = known;

@@ -151,7 +151,7 @@ impl CoreSource {
 
 impl Source for CoreSource {
     fn drives(&self) -> Fut<Vec<String>> {
-        let running = glint_core::host::async_runtime::spawn(glint_core::fsx::list_drives());
+        let running = glint_core::host::async_runtime::spawn(glint_core::fsx::list_drives(|_| {}));
         Box::pin(async move {
             let drives = running.await.ok().and_then(Result::ok).unwrap_or_default();
             drives

@@ -2825,6 +2825,33 @@ fn a_list_of_the_drives_that_was_held_up_doesnt_replace_a_newer_one(cx: &mut Tes
     assert_eq!(h.read(cx, |e| e.drives().len()), 1);
 }
 
+/// Bug: such a drive had no name until the drives were listed for another reason, and then the free space it had before.
+#[gpui_kit::test]
+fn a_drive_that_is_slow_to_answer_is_shown_as_it_says_once_it_has(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let late = h.disk.late_drives();
+    plug_in(&h, cx, &["C:\\", "E:\\"]);
+    let answers = |cx: &mut TestAppContext, label: &str| {
+        h.event_log().borrow_mut().clear();
+        let mut stick = drives_at(&["E:\\"]).remove(0);
+        stick.label = label.into();
+        late.try_send(stick).unwrap();
+        cx.run_until_parked();
+        let names = |e: &Explorer| e.drives().iter().map(|drive| drive.label.clone()).collect::<Vec<_>>();
+        (h.read(cx, names), h.events())
+    };
+    let named = vec![String::new(), "Photos".to_owned()];
+    assert_eq!(
+        answers(cx, "Photos"),
+        (named.clone(), vec![ExplorerEvent::DrivesChanged])
+    );
+    assert_eq!(answers(cx, "Photos"), (named, vec![]), "it says nothing new");
+    // It was taken out before it had answered.
+    plug_in(&h, cx, &["C:\\"]);
+    assert_eq!(answers(cx, "Photos"), (vec![String::new()], vec![]));
+}
+
 #[gpui_kit::test]
 fn a_folder_read_ahead_can_be_peeked_at_and_stays_put_while_it_is_read_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();

@@ -182,7 +182,7 @@ impl Sources {
 /// When the drives can't be listed.
 async fn searched_drives() -> Result<Vec<String>, CoreError> {
     use glint_core::fsx::DriveKind;
-    Ok(glint_core::fsx::list_drives()
+    Ok(glint_core::fsx::list_drives(|_| {})
         .await
         .map_err(CoreError::failed)?
         .into_iter()
