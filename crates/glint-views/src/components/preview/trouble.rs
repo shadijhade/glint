@@ -15,7 +15,6 @@ use glint_core::host::async_runtime::JoinError;
 use glint_model::entries::FileEntry;
 use glint_model::file_types::type_label;
 use gpui_kit::ClickEvent;
-use gpui_kit::accesskit::Live;
 use std::fmt::Display;
 use std::io;
 
@@ -265,9 +264,7 @@ impl RenderOnce for Told {
         let open = *opened.read(cx);
         let words = col()
             .id("preview-trouble")
-            .role(Role::Alert)
-            .aria_live(Live::Polite)
-            .aria_label(trouble.line())
+            .tells(Role::Alert, trouble.line())
             .test_support()
             .max_w(rems(24.))
             .gap(space(1.))

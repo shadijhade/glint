@@ -424,8 +424,7 @@ impl PaneBars {
         let tip = why.clone();
         let chip = row_start()
             .id(("pane-search-inside-failed", pane))
-            .role(Role::Alert)
-            .aria_label(said.clone())
+            .tells(Role::Alert, said.clone())
             .aria_description(why)
             .test_support()
             .flex_none()

@@ -5,6 +5,7 @@ use super::{
     Role, ScrollableElement, SharedString, StatefulInteractiveElement, Styled, TestSupportExt, TimelineDialog,
     TimelineReport, col, div, format_count, icon, keeps_wheel, space, t, theme, uniform_list,
 };
+use crate::kit::ReadOut as _;
 use glint_model::format::plural;
 use std::rc::Rc;
 
@@ -32,8 +33,7 @@ impl TimelineDialog {
     ) -> impl ParentElement + IntoElement {
         col()
             .id(id)
-            .role(role)
-            .aria_label(headline)
+            .tells(role, headline)
             .test_support()
             .h(space(height))
             .items_center()

@@ -379,8 +379,7 @@ impl XRayDialog {
         let reason = error.to_string();
         col()
             .id("xray-error")
-            .role(Role::Alert)
-            .aria_label(t!("Couldn't X-Ray this item. {reason}", reason = &reason))
+            .tells(Role::Alert, t!("Couldn't X-Ray this item. {reason}", reason = &reason))
             .test_support()
             .items_center()
             .gap(space(2.))

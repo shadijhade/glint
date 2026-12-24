@@ -2549,6 +2549,7 @@ msgstr "Klasörler"
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 #: crates/glint-views/src/plugins/page/text.rs
 #: crates/glint-views/src/plugins/page/wishes/address.rs
 msgid "Open"
@@ -8727,6 +8728,7 @@ msgstr "Kenar çubuğundan gizle"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Copy path"
 msgstr "Yolu kopyala"
 
@@ -9065,6 +9067,7 @@ msgstr "{n} öğeyi aç"
 #: crates/glint-views/src/components/preview/details/card.rs
 #: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/dialogs/timeline/rows.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Open file location"
 msgstr "Dosya konumunu aç"
 
@@ -10353,10 +10356,12 @@ msgid "{how} in {time}"
 msgstr "{time} içinde {how}"
 
 #: crates/glint-views/src/components/preview/data.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Copied the value"
 msgstr "Değer kopyalandı"
 
 #: crates/glint-views/src/components/preview/data.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Couldn't copy the value"
 msgstr "Değer kopyalanamadı"
 
@@ -10433,6 +10438,7 @@ msgstr "OpenStreetMap'te göster"
 #: crates/glint-views/src/components/preview/details/card.rs
 #: crates/glint-views/src/dialogs/xray.rs
 #: crates/glint-views/src/plugins/page/draw.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Copy {name}"
 msgstr "{name} değerini kopyala"
 
@@ -10598,6 +10604,7 @@ msgid "Save as CSV…"
 msgstr "CSV olarak kaydet…"
 
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Copy name"
 msgstr "Adı kopyala"
 
@@ -10618,10 +10625,12 @@ msgid "More actions"
 msgstr "Daha fazla işlem"
 
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Copied the name"
 msgstr "Ad kopyalandı"
 
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Couldn't copy the name"
 msgstr "Ad kopyalanamadı"
 
@@ -17374,6 +17383,7 @@ msgid "Deselect"
 msgstr "Seçimi kaldır"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Actions"
 msgstr "Eylemler"
 

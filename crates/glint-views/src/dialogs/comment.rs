@@ -232,8 +232,7 @@ impl Render for CommentDialog {
                     this.child(
                         div()
                             .id("comment-error")
-                            .role(Role::Alert)
-                            .aria_label(line.clone())
+                            .tells(Role::Alert, line.clone())
                             .test_support()
                             .text_size(theme::size::XS)
                             .text_color(t.destructive)
@@ -246,8 +245,7 @@ impl Render for CommentDialog {
                     row_start().pack_end().child(
                         div()
                             .id("comment-size")
-                            .role(role)
-                            .aria_label(line.clone())
+                            .tells(role, line.clone())
                             .test_support()
                             .text_size(theme::size::XS)
                             .text_color(color)

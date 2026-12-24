@@ -676,8 +676,7 @@ impl VersionsDialog {
             State::Failed(error) => Some(
                 div()
                     .id("versions-error")
-                    .role(Role::Alert)
-                    .aria_label(error.to_string())
+                    .tells(Role::Alert, error.to_string())
                     .test_support()
                     .py(space(12.))
                     .px(space(6.))

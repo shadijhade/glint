@@ -421,8 +421,7 @@ impl Render for TagsDialog {
                     this.child(
                         div()
                             .id("tags-error")
-                            .role(Role::Alert)
-                            .aria_label(line.clone())
+                            .tells(Role::Alert, line.clone())
                             .test_support()
                             .text_size(theme::size::XS)
                             .text_color(t.destructive)

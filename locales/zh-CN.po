@@ -2409,6 +2409,7 @@ msgstr "文件夹"
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 #: crates/glint-views/src/plugins/page/text.rs
 #: crates/glint-views/src/plugins/page/wishes/address.rs
 msgid "Open"
@@ -8396,6 +8397,7 @@ msgstr "从侧边栏中隐藏"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Copy path"
 msgstr "复制路径"
 
@@ -8732,6 +8734,7 @@ msgstr "打开 {n} 个项目"
 #: crates/glint-views/src/components/preview/details/card.rs
 #: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/dialogs/timeline/rows.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Open file location"
 msgstr "打开文件所在位置"
 
@@ -9985,10 +9988,12 @@ msgid "{how} in {time}"
 msgstr "{how} 用时 {time}"
 
 #: crates/glint-views/src/components/preview/data.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Copied the value"
 msgstr "已复制该值"
 
 #: crates/glint-views/src/components/preview/data.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Couldn't copy the value"
 msgstr "无法复制该值"
 
@@ -10065,6 +10070,7 @@ msgstr "在 OpenStreetMap 上显示它"
 #: crates/glint-views/src/components/preview/details/card.rs
 #: crates/glint-views/src/dialogs/xray.rs
 #: crates/glint-views/src/plugins/page/draw.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Copy {name}"
 msgstr "复制 {name}"
 
@@ -10230,6 +10236,7 @@ msgid "Save as CSV…"
 msgstr "另存为 CSV…"
 
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Copy name"
 msgstr "复制名称"
 
@@ -10250,10 +10257,12 @@ msgid "More actions"
 msgstr "更多操作"
 
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Copied the name"
 msgstr "已复制名称"
 
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Couldn't copy the name"
 msgstr "无法复制名称"
 
@@ -16751,6 +16760,7 @@ msgid "Deselect"
 msgstr "取消选择"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Actions"
 msgstr "操作"
 

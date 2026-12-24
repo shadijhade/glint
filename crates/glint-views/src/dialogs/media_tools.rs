@@ -321,8 +321,7 @@ impl Render for CantPlay {
                 this.child(
                     div()
                         .id("cant-play-error")
-                        .role(Role::Alert)
-                        .aria_label(error.clone())
+                        .tells(Role::Alert, error.clone())
                         .test_support()
                         .text_size(theme::size::XS)
                         .text_color(t.destructive)

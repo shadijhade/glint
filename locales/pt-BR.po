@@ -2567,6 +2567,7 @@ msgstr "Pastas"
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 #: crates/glint-views/src/plugins/page/text.rs
 #: crates/glint-views/src/plugins/page/wishes/address.rs
 msgid "Open"
@@ -8757,6 +8758,7 @@ msgstr "Ocultar da barra lateral"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Copy path"
 msgstr "Copiar caminho"
 
@@ -9095,6 +9097,7 @@ msgstr "Abrir {n} itens"
 #: crates/glint-views/src/components/preview/details/card.rs
 #: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/dialogs/timeline/rows.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Open file location"
 msgstr "Abrir local do arquivo"
 
@@ -10378,10 +10381,12 @@ msgid "{how} in {time}"
 msgstr "{how} em {time}"
 
 #: crates/glint-views/src/components/preview/data.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Copied the value"
 msgstr "Valor copiado"
 
 #: crates/glint-views/src/components/preview/data.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Couldn't copy the value"
 msgstr "Não foi possível copiar o valor"
 
@@ -10458,6 +10463,7 @@ msgstr "Mostrar no OpenStreetMap"
 #: crates/glint-views/src/components/preview/details/card.rs
 #: crates/glint-views/src/dialogs/xray.rs
 #: crates/glint-views/src/plugins/page/draw.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Copy {name}"
 msgstr "Copiar {name}"
 
@@ -10623,6 +10629,7 @@ msgid "Save as CSV…"
 msgstr "Salvar como CSV…"
 
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Copy name"
 msgstr "Copiar nome"
 
@@ -10643,10 +10650,12 @@ msgid "More actions"
 msgstr "Mais ações"
 
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Copied the name"
 msgstr "Nome copiado"
 
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Couldn't copy the name"
 msgstr "Não foi possível copiar o nome"
 
@@ -17405,6 +17414,7 @@ msgid "Deselect"
 msgstr "Desmarcar"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
+#: crates/glint-views/src/plugins/page/menu.rs
 msgid "Actions"
 msgstr "Ações"
 

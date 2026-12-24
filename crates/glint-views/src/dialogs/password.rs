@@ -218,8 +218,7 @@ impl Render for PasswordForm {
                 this.child(
                     div()
                         .id("password-error")
-                        .role(Role::Alert)
-                        .aria_label(error.clone())
+                        .tells(Role::Alert, error.clone())
                         .test_support()
                         .text_size(theme::size::XS)
                         .text_color(t.destructive)
@@ -465,8 +464,7 @@ impl Render for CompressPasswordDialog {
                 this.child(
                     div()
                         .id("compress-mismatch")
-                        .role(Role::Alert)
-                        .aria_label(t!("The two aren't the same."))
+                        .tells(Role::Alert, t!("The two aren't the same."))
                         .test_support()
                         .text_size(theme::size::XS)
                         .text_color(t.destructive)
@@ -513,6 +511,7 @@ fn compress_title(what: &Subject) -> SharedString {
 mod tests {
     use super::*;
     use crate::testing::{self, Host, has, role_of, type_into};
+    use gpui_kit::accesskit::Live;
     use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::cell::RefCell;
@@ -623,7 +622,13 @@ mod tests {
             window.press("enter", cx);
         });
         settle(&mut visual, |cx| has(cx, "The password doesn't open it."));
-        assert_eq!(role_of(&mut visual, "The password doesn't open it."), Some(Role::Alert));
+        // Bug: it was only to be seen, and the dialog seemed not to answer.
+        let refused = testing::by_id(&mut visual, "password-error");
+        assert_eq!(refused.label(), Some("The password doesn't open it."));
+        assert_eq!(
+            (refused.role(), refused.live()),
+            (Some(Role::Alert), Some(Live::Polite))
+        );
         visual.update(|window, cx| assert!(window.has_active_dialog(cx), "a wrong password keeps the dialog"));
         visual.update(|window, cx| {
             window.press("ctrl-a", cx);

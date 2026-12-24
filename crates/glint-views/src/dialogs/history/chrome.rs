@@ -96,8 +96,7 @@ impl HistoryDialog {
                 };
                 col()
                     .id("history-problem")
-                    .role(Role::Alert)
-                    .aria_label(title.clone())
+                    .tells(Role::Alert, title.clone())
                     .aria_description(why.clone())
                     .test_support()
                     .items_center()
@@ -127,8 +126,7 @@ impl HistoryDialog {
             }
             Problem::Other(reason) => col()
                 .id("history-error")
-                .role(Role::Alert)
-                .aria_label(t!("Couldn't read the history"))
+                .tells(Role::Alert, t!("Couldn't read the history"))
                 .test_support()
                 .items_center()
                 .gap(space(2.))

@@ -376,8 +376,7 @@ pub fn icon_button(slot: &str, sign: IconName, name: SharedString) -> Button {
 pub fn refusal(slot: &[&str], words: SharedString, t: &theme::Tokens) -> AnyElement {
     div()
         .id(id(slot))
-        .role(Role::Alert)
-        .aria_label(words.clone())
+        .tells(Role::Alert, words.clone())
         .test_support()
         .text_size(theme::size::XS)
         .text_start()

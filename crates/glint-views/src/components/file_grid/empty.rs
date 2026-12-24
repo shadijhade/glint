@@ -256,8 +256,7 @@ fn search_failed(
     let heading = t!("The search failed");
     let (query, scope) = (query.to_owned(), scope.to_owned());
     centered
-        .role(Role::Alert)
-        .aria_label(heading.clone())
+        .tells(Role::Alert, heading.clone())
         .aria_description(error.to_owned())
         .test_support()
         .child(icon(IconName::TriangleAlert).size_6().text_color(t.destructive))

@@ -36,8 +36,7 @@ impl Render for DataTree {
         let error = error.map(|(text, with_values)| {
             div()
                 .id("json-error")
-                .role(Role::Alert)
-                .aria_label(SharedString::from(text.clone()))
+                .tells(Role::Alert, SharedString::from(text.clone()))
                 .test_support()
                 .max_h(space(40.))
                 .flex_none()

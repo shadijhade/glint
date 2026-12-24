@@ -391,8 +391,7 @@ impl Render for NameDialog {
             .children(hint.map(|(line, color)| {
                 div()
                     .id("workspace-name-hint")
-                    .role(Role::Alert)
-                    .aria_label(line.clone())
+                    .tells(Role::Alert, line.clone())
                     .test_support()
                     .text_size(theme::size::XS)
                     .text_color(color)

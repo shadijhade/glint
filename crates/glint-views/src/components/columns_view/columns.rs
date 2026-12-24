@@ -10,7 +10,7 @@ use super::{
 use crate::components::file_list::name_line::name_line;
 use crate::components::held_files::spring_bar;
 use crate::components::menus::tooltip_under;
-use crate::kit::{LineAt, edge_line};
+use crate::kit::{LineAt, ReadOut as _, edge_line};
 use crate::theme::{Region, region};
 
 /// What sets a row apart from the others.
@@ -186,8 +186,7 @@ impl ColumnsView {
         let message = if let Some(why) = side.failure.clone() {
             // A folder that cannot be read is not an empty one, as the list says.
             calm::centered(t, "columns-failed")
-                .role(Role::Alert)
-                .aria_label(t!("Can't open this folder"))
+                .tells(Role::Alert, t!("Can't open this folder"))
                 .aria_description(why.clone())
                 .test_support()
                 .child(icon(IconName::TriangleAlert).size(rems(1.5)).text_color(t.destructive))

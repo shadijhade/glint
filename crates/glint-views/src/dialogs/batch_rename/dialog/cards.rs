@@ -74,8 +74,7 @@ impl BatchRenameDialog {
             let message = SharedString::from(error.to_string());
             div()
                 .id("batch-rename-regex-error")
-                .role(Role::Alert)
-                .aria_label(message.clone())
+                .tells(Role::Alert, message.clone())
                 .test_support()
                 .text_size(theme::size::XS)
                 .text_color(t.destructive)

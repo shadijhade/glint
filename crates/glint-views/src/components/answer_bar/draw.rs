@@ -253,8 +253,10 @@ impl AnswerBar {
         Some(
             div()
                 .id("answer-note")
-                .role(if note.wrong { Role::Alert } else { Role::Status })
-                .aria_label(spoken(note.words.clone()))
+                .tells(
+                    if note.wrong { Role::Alert } else { Role::Status },
+                    spoken(note.words.clone()),
+                )
                 .test_support()
                 .text_size(theme::size::SM)
                 .text_end()

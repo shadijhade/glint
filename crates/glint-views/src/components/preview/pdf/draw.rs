@@ -319,8 +319,7 @@ impl PdfView {
                 form.child(
                     div()
                         .id("pdf-password-error")
-                        .role(Role::Alert)
-                        .aria_label(note.clone())
+                        .tells(Role::Alert, note.clone())
                         .test_support()
                         .text_size(theme::size::XS)
                         .text_color(t.destructive)

@@ -76,8 +76,7 @@ impl BatchRenameDialog {
         );
         div()
             .id("batch-rename-marks-failed")
-            .role(Role::Alert)
-            .aria_label(said.clone())
+            .tells(Role::Alert, said.clone())
             .test_support()
             .text_size(theme::size::XS)
             .text_color(t.destructive)

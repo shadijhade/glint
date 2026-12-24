@@ -219,8 +219,7 @@ impl ExportDialog {
     fn status(id: &'static str, role: Role, line: SharedString, color: Hsla) -> impl IntoElement {
         div()
             .id(id)
-            .role(role)
-            .aria_label(spoken(line.clone()))
+            .tells(role, spoken(line.clone()))
             .test_support()
             .py(space(4.))
             .text_color(color)
@@ -285,8 +284,7 @@ impl ExportDialog {
                 let line = SharedString::from(glint_core::marks::export::Error::Outside(name.to_string()).to_string());
                 div()
                     .id("marks-export-refused")
-                    .role(Role::Alert)
-                    .aria_label(spoken(line.clone()))
+                    .tells(Role::Alert, spoken(line.clone()))
                     .test_support()
                     .text_size(theme::size::XS)
                     .text_color(t.destructive)

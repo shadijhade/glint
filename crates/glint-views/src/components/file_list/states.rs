@@ -67,8 +67,7 @@ impl FileList {
     ) -> AnyElement {
         let (tab, query, scope, flat) = (view.id, find.query.clone(), find.scope.clone(), find.flat);
         centered(t, "file-list-search-failed")
-            .role(Role::Alert)
-            .aria_label(t!("The search failed"))
+            .tells(Role::Alert, t!("The search failed"))
             .child(icon(IconName::TriangleAlert).size(rems(1.5)).text_color(t.destructive))
             .child(title(t, t!("The search failed")))
             .child(
@@ -189,8 +188,7 @@ impl FileList {
                 let heading = t!("Can't open this folder");
                 Some(
                     centered(t, "file-list-failed")
-                        .role(Role::Alert)
-                        .aria_label(heading.clone())
+                        .tells(Role::Alert, heading.clone())
                         .aria_description(message.clone())
                         .child(icon(IconName::TriangleAlert).size(rems(1.5)).text_color(t.destructive))
                         .child(title(t, heading))

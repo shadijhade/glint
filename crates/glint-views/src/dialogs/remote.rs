@@ -678,12 +678,14 @@ impl RemoteDialog {
         };
         align_row(2.)
             .id("remote-test")
-            .role(if matches!(test, Test::Failed(_)) {
-                Role::Alert
-            } else {
-                Role::Status
-            })
-            .aria_label(line.clone())
+            .tells(
+                if matches!(test, Test::Failed(_)) {
+                    Role::Alert
+                } else {
+                    Role::Status
+                },
+                line.clone(),
+            )
             .test_support()
             .items_start()
             .text_size(theme::size::XS)

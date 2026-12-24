@@ -19,8 +19,7 @@ impl TextPane {
     ) -> impl IntoElement + ParentElement + use<> {
         col()
             .id(id)
-            .role(role)
-            .aria_label(text.clone())
+            .tells(role, text.clone())
             .test_support()
             .size_full()
             .items_center()

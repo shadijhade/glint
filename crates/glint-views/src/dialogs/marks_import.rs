@@ -289,8 +289,7 @@ impl Render for ImportDialog {
                 root.child(
                     div()
                         .id("marks-import-error")
-                        .role(Role::Alert)
-                        .aria_label(reason.clone())
+                        .tells(Role::Alert, reason.clone())
                         .test_support()
                         .text_color(t.destructive)
                         .child(reason.clone()),

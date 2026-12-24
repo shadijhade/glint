@@ -430,8 +430,7 @@ impl DiskUsage {
             let folder = run.folder.clone();
             return Some(
                 centered(t, "disk-usage-failed")
-                    .role(Role::Alert)
-                    .aria_label(t!("Couldn't map “{title}”", title = title))
+                    .tells(Role::Alert, t!("Couldn't map “{title}”", title = title))
                     .test_support()
                     .child(icon(IconName::TriangleAlert).size(rems(1.5)).text_color(t.destructive))
                     .child(

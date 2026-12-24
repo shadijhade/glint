@@ -1002,8 +1002,7 @@ impl QuickSearch {
         let heading = t!("The search failed");
         col()
             .id("quick-search-failed")
-            .role(Role::Alert)
-            .aria_label(heading.clone())
+            .tells(Role::Alert, heading.clone())
             .aria_description(reason.clone())
             .test_support()
             .items_center()
@@ -1100,8 +1099,7 @@ impl QuickSearch {
                     let said = t!("The search failed partway: {reason}", reason = reason);
                     row_start()
                         .id("quick-search-failed-partway")
-                        .role(Role::Alert)
-                        .aria_label(t!("The search failed partway"))
+                        .tells(Role::Alert, t!("The search failed partway"))
                         .aria_description(reason.clone())
                         .test_support()
                         .min_w_0()

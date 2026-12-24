@@ -404,8 +404,7 @@ impl CleanupDialog {
     ) -> impl ParentElement + Styled + IntoElement {
         col()
             .id(id)
-            .role(role)
-            .aria_label(label)
+            .tells(role, label)
             .test_support()
             .w_full()
             .items_center()
