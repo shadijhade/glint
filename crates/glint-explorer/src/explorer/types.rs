@@ -2,6 +2,7 @@
 //!
 //! Nothing here touches GPUI or the disk, so it is all easy to test.
 
+use glint_core::index::Elsewhere;
 use glint_model::entries::{FileEntry, InArchive};
 use glint_model::location::{Location, Place};
 use glint_model::paths::{is_root, is_shadow_path, shadow_name};
@@ -437,6 +438,16 @@ pub enum Notice {
     NoLongerAvailable {
         /// The folder that is gone.
         path: String,
+    },
+    /// `“{name}” is now “{now}”`, with Go there ([`Explorer::go_after`](super::Explorer::go_after)): where the folder of
+    /// one of the notices above is, once that is known. It takes that notice's place.
+    Elsewhere {
+        /// The folder that wasn't there.
+        path: String,
+        /// The tab that it was opened or shown in.
+        tab: TabId,
+        /// The item that went, it or a folder it was in, and where it is.
+        elsewhere: Elsewhere,
     },
     /// `Windows keeps “{name}” closed`, with Get access where it helps.
     Closed {

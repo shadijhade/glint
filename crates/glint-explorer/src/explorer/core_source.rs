@@ -22,6 +22,7 @@ use glint_core::fsx::{Fingerprint, fingerprint};
 use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::host::ipc::Channel;
 use glint_core::host::{AppHandle, Manager as _, Window};
+use glint_core::index::Elsewhere;
 use glint_core::plugins::{Carried, Step};
 use glint_core::shell::Mover;
 use glint_core::{links, plugins};
@@ -464,6 +465,11 @@ impl Source for CoreSource {
             paths.into_iter().filter(|path| gone(path)).collect::<Vec<_>>()
         });
         Box::pin(async move { running.await.unwrap_or_default() })
+    }
+
+    fn elsewhere(&self, path: PathBuf) -> Fut<Option<Elsewhere>> {
+        let running = async_runtime::spawn(glint_core::index::elsewhere(path));
+        Box::pin(async move { running.await.ok().flatten() })
     }
 
     fn fingerprints(&self, paths: Vec<PathBuf>) -> Fut<Vec<Option<Fingerprint>>> {

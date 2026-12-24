@@ -386,6 +386,7 @@ impl Explorer {
                             // The notice names the folder as text.
                             path: location.text().into_owned(),
                         }));
+                        this.say_where_it_went(id, &location, cx);
                         skipped += 1;
                         if skipped >= SKIPPED_MOST {
                             return None;

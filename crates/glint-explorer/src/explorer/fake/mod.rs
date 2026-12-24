@@ -8,6 +8,7 @@ use super::find_types::{FindOptions, Found, SearchIndex};
 use super::ops_types::{ClipboardFiles, FileOp, JobKind, NewKind};
 use super::source::{CompressRequest, Effect, Resolved};
 use super::types::{Drive, KnownFolder, ListKind};
+use glint_core::index::Elsewhere;
 use glint_core::marks::carry::Uncarried;
 use glint_core::shell::Mover;
 use glint_model::better_names::Told;
@@ -148,6 +149,8 @@ struct State {
     looks: usize,
     effects: Vec<Effect>,
     listed: Vec<String>,
+    /// What instant search knows of an item that isn't where it was.
+    elsewhere: Option<Elsewhere>,
     /// The folders asked for what stands for them ([`Source::covers`](super::Source::covers)), in order.
     looked_into: Vec<PathBuf>,
     /// What files say of themselves.

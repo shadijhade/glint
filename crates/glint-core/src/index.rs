@@ -11,8 +11,11 @@ pub use glint_index::client::ElevatedError;
 use glint_index::proto::HitOf;
 pub use glint_index::proto::{VolumeSource, VolumeState, VolumeStatus};
 use glint_model::english;
-use std::io;
+use glint_model::paths::{is_network_path, path_key};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
+use std::{io, thread};
 
 /// Where the instant search service stands.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -219,6 +222,76 @@ pub async fn index_history(query: String, since: f64, max: u32) -> Result<Histor
     .await?
 }
 
+/// An item that isn't where it was, as instant search's service remembers it ([`elsewhere`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Elsewhere {
+    /// Where it was.
+    pub item: PathBuf,
+    /// Where it is now. None in the Recycle Bin.
+    pub now: Option<PathBuf>,
+}
+
+/// How long after a change the service has heard of it. Asked sooner, it would say where another item went that had the
+/// name before.
+const HEARD_BY: Duration = Duration::from_millis(500);
+
+/// Where what was at `path` went when it, or a folder it was in, was renamed, moved or deleted in the last 30 days. None
+/// when it is there, when it was deleted for good or moved to another drive, and where instant search isn't on.
+pub async fn elsewhere(path: PathBuf) -> Option<Elsewhere> {
+    use glint_index::client::history;
+    let looking = spawn_blocking(move || {
+        let request = glint_index::proto::HistoryRequest {
+            query: outermost_gone(&path)?.to_str()?.to_owned(),
+            since: 0,
+            max: 10_000,
+        };
+        thread::sleep(HEARD_BY);
+        followed(&path, &history(&request).ok()?.events, Path::exists)
+    });
+    looking.await.ok().flatten()
+}
+
+/// The outermost of `path` and the folders it was in that isn't there. None when it is there or its drive isn't, and on
+/// another computer, which the service knows nothing of.
+fn outermost_gone(path: &Path) -> Option<&Path> {
+    if is_network_path(path.to_str()?) {
+        return None;
+    }
+    let gone = path.ancestors().take_while(|at| !at.exists()).last()?;
+    gone.parent().is_some().then_some(gone)
+}
+
+/// What `events`, newest first, say of `path`, or of a folder it was in: the newest that leads to where what was at `path`
+/// `exists`, or else to the Recycle Bin.
+fn followed(path: &Path, events: &[HistoryEvent], exists: impl Fn(&Path) -> bool) -> Option<Elsewhere> {
+    let above = path.ancestors().filter_map(|at| Some((path_key(at.to_str()?), at)));
+    let above: HashMap<String, &Path> = above.collect();
+    let mut binned = None;
+    for event in events.iter().filter(|event| !event.burst) {
+        let Some(&item) = above.get(&path_key(&event.path)) else {
+            continue;
+        };
+        // Deleted for good. What is older is of others that had its name.
+        let Some(now) = event.now.as_deref().map(Path::new) else {
+            break;
+        };
+        let is_binned = crate::recycle::in_bin(now);
+        let found = Elsewhere {
+            item: item.to_path_buf(),
+            now: (!is_binned).then(|| now.to_path_buf()),
+        };
+        let there = |rest: &Path| now.components().chain(rest.components()).collect::<PathBuf>();
+        if path.strip_prefix(item).is_ok_and(|rest| exists(&there(rest))) {
+            return Some(found);
+        }
+        // It isn't in that folder: it went out of it before, which an older event tells.
+        if is_binned {
+            binned.get_or_insert(found);
+        }
+    }
+    binned
+}
+
 /// A hit of the index as a search result, named by the last part of its path.
 impl From<HitOf<PathBuf>> for Entry {
     fn from(hit: HitOf<PathBuf>) -> Entry {
@@ -355,7 +428,7 @@ fn update_quietly() -> Result<(), QuietUpdateError> {
         std::fs::read_to_string(exe.with_file_name(names.signature)).map_err(QuietUpdateError::NoSignature)?;
     let bytes = std::fs::read(&exe).map_err(QuietUpdateError::ReadExe)?;
     match client::update(&bytes, &signature).map_err(QuietUpdateError::Update)? {
-        Some(version) => client::wait_for_version(&version, std::time::Duration::from_secs(120))
+        Some(version) => client::wait_for_version(&version, Duration::from_secs(120))
             .map(drop)
             .map_err(QuietUpdateError::Restart),
         None => Err(QuietUpdateError::TooOld { running }),
@@ -499,6 +572,102 @@ pub(crate) fn answered(items: &[(PathBuf, bool)]) -> Vec<HitOf<PathBuf>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_model::paths::into_text;
+
+    /// Something that was at `path`, and is at `now` if it is still there.
+    fn event(kind: HistoryKind, path: &str, now: Option<&str>) -> HistoryEvent {
+        HistoryEvent {
+            time: 1,
+            kind,
+            dir: true,
+            path: path.into(),
+            to: None,
+            was: None,
+            now: now.map(str::to_owned),
+            items: 0,
+            burst: false,
+        }
+    }
+
+    #[test]
+    fn what_was_renamed_or_moved_is_followed_by_the_newest_that_is_known_of_it() {
+        let moved = event(HistoryKind::Moved, "C:\\Work\\Plans", Some("C:\\Old\\Plans 2025"));
+        let goes = |path: &str, events: &[HistoryEvent]| {
+            let found = followed(Path::new(path), events, |at| !at.ends_with("gone.txt"));
+            found.map(|there| (into_text(there.item), there.now.map(into_text)))
+        };
+        let there = Some(("C:\\Work\\Plans".to_owned(), Some("C:\\Old\\Plans 2025".to_owned())));
+        let known = std::slice::from_ref(&moved);
+        assert_eq!(goes("C:\\Work\\Plans", known), there);
+        assert_eq!(
+            goes("c:\\work\\PLANS\\deep\\a.txt", known).map(|(_, now)| now),
+            there.map(|(_, now)| now)
+        );
+        assert_eq!(
+            goes("C:\\Work\\Plans\\gone.txt", known),
+            None,
+            "it isn't in the folder any more"
+        );
+        assert_eq!(goes("C:\\Work\\Plans 2", known), None, "only the name begins alike");
+
+        // Another one was made there since, and deleted.
+        let namesake = event(HistoryKind::Deleted, "C:\\Work\\Plans", None);
+        assert_eq!(goes("C:\\Work\\Plans", &[namesake, moved.clone()]), None);
+        // It was deleted before the folder went.
+        let inside = event(HistoryKind::Deleted, "C:\\Work\\Plans\\gone.txt", None);
+        assert_eq!(goes("C:\\Work\\Plans\\gone.txt", &[moved.clone(), inside]), None);
+        // Many deletions in it are counted together.
+        let many = HistoryEvent {
+            burst: true,
+            ..event(HistoryKind::Deleted, "C:\\Work\\Plans", None)
+        };
+        assert!(goes("C:\\Work\\Plans", &[many, moved]).is_some());
+
+        let binned = event(HistoryKind::Recycled, "C:\\Work", Some("C:\\$Recycle.Bin\\S-1\\$R12"));
+        assert_eq!(
+            goes("C:\\Work\\Plans\\gone.txt", &[binned]),
+            Some(("C:\\Work".to_owned(), None))
+        );
+    }
+
+    #[test]
+    fn an_item_that_had_the_name_before_is_not_what_went_with_its_folder() {
+        let events = |parent: Option<&str>| {
+            [
+                event(HistoryKind::Renamed, "C:\\Work", parent),
+                event(HistoryKind::Moved, "C:\\Work\\Plans", Some("C:\\Old\\Plans")),
+            ]
+        };
+        let goes = |events: &[HistoryEvent], there: &[&str]| {
+            let exists = |at: &Path| there.iter().any(|there| at == Path::new(there));
+            followed(Path::new("C:\\Work\\Plans"), events, exists).and_then(|there| there.now)
+        };
+        let (old, new) = ("C:\\Old\\Plans", "C:\\Work 2\\Plans");
+        assert_eq!(
+            goes(&events(Some("C:\\Work 2")), &[old, new]),
+            Some("C:\\Work 2".into())
+        );
+        // It is the one that went, before its folder had another name.
+        assert_eq!(goes(&events(Some("C:\\Work 2")), &[old]), Some(old.into()));
+        assert_eq!(goes(&events(None), &[old]), None, "its folder was deleted for good");
+        let bin = "C:\\$Recycle.Bin\\S-1\\$R12";
+        let in_bin = format!("{bin}\\Plans");
+        assert_eq!(
+            goes(&events(Some(bin)), &[old, &in_bin]),
+            None,
+            "it is in the Recycle Bin"
+        );
+        assert_eq!(goes(&events(Some(bin)), &[old]), Some(old.into()));
+    }
+
+    #[test]
+    fn the_folder_that_went_is_the_outermost_that_is_gone() {
+        let scratch = crate::testing::Scratch::new("elsewhere");
+        let gone = scratch.path().join("a").join("b");
+        assert_eq!(outermost_gone(&gone), gone.parent());
+        assert_eq!(outermost_gone(scratch.path()), None);
+        assert_eq!(outermost_gone(Path::new("\\\\nas\\share\\a")), None);
+    }
 
     #[test]
     fn the_update_errors_say_what_they_said_as_text() {

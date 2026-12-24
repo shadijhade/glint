@@ -10,8 +10,12 @@ use crate::components::settings::Backend as _;
 use crate::explorer::ReadingNote;
 use crate::i18n::Separator;
 use crate::kit::NotificationType;
+use crate::kit::prelude::SharedString;
 use crate::notices;
+use glint_core::index::Elsewhere;
 use glint_model::location::Location;
+use glint_model::paths::{into_text, same_path};
+use std::path::Path;
 
 /// Says what the explorer has to say in the main window: a notification, or for an archive whose list of files
 /// is encrypted the password question, then the folder again.
@@ -32,6 +36,8 @@ pub(super) fn show_notice(cx: &mut App, notice: &explorer::Notice) {
     .ok();
 }
 
+/// "It is no longer available", keyed by the folder, and in its place where that is now.
+struct GoneToast;
 /// "Windows keeps it closed": one at a time.
 struct ClosedToast;
 /// "It opens with 7-Zip": the offer to install it.
@@ -46,9 +52,9 @@ struct ReadingToast;
 pub(super) fn notice_for(notice: &explorer::Notice) -> Option<Notification> {
     use explorer::Notice;
     Some(match notice {
-        Notice::CannotOpen { path, message } => {
-            Notification::error(message.clone()).title(t!("Can't open “{name}”", name = name_of(path)))
-        }
+        Notice::CannotOpen { path, message } => Notification::error(message.clone())
+            .title(t!("Can't open “{name}”", name = name_of(path)))
+            .id1::<GoneToast>(SharedString::from(path)),
         Notice::ArchivePassword { .. } => return None,
         Notice::NeedsSevenZip { path, tab, select } => {
             let (path, tab, select) = (path.clone(), *tab, select.clone());
@@ -69,7 +75,9 @@ pub(super) fn notice_for(notice: &explorer::Notice) -> Option<Notification> {
         }
         Notice::NoLongerAvailable { path } => {
             Notification::info(t!("“{name}” is no longer available", name = name_of(path)))
+                .id1::<GoneToast>(SharedString::from(path))
         }
+        Notice::Elsewhere { path, tab, elsewhere } => found_again(path, *tab, elsewhere),
         Notice::Closed {
             path,
             tab,
@@ -113,6 +121,55 @@ pub(super) fn notice_for(notice: &explorer::Notice) -> Option<Notification> {
         }
         Notice::Message(text) => Notification::info(text.clone()),
     })
+}
+
+/// Where an item is that isn't where it was, in words.
+pub(super) fn where_it_is(elsewhere: &Elsewhere) -> SharedString {
+    let name = name_of(&elsewhere.item);
+    let Some(now) = &elsewhere.now else {
+        // For translators: a folder that was opened isn't there any more, and this is where it went. The button beside it
+        // says "Go there".
+        return t!("“{name}” is in the Recycle Bin", name = name);
+    };
+    // The path that wasn't there can be spelled in other letters than the disk's.
+    let folder_of = |path: &Path| path.parent().map(into_text).unwrap_or_default();
+    let (folder, now) = (folder_of(now), name_of(now));
+    if same_path(&folder, &folder_of(&elsewhere.item)) {
+        // For translators: somebody renamed the folder: "Plans" is now "Plans 2026".
+        return t!("“{name}” is now “{now}”", name = name, now = now);
+    }
+    let folder = name_of(folder);
+    if same_path(&name, &now) {
+        // For translators: somebody moved the folder: "Plans" is now in "Archive".
+        return t!("“{name}” is now in “{folder}”", name = name, folder = folder);
+    }
+    // For translators: somebody renamed the folder and moved it: "Plans" is now "Plans 2026" in "Archive".
+    t!(
+        "“{name}” is now “{now}” in “{folder}”",
+        name = name,
+        now = now,
+        folder = folder
+    )
+}
+
+/// The notification that says where the folder `path`, which wasn't there in `tab`, is now, and goes there.
+fn found_again(path: &str, tab: explorer::TabId, elsewhere: &Elsewhere) -> Notification {
+    let (key, elsewhere) = (SharedString::from(path), elsewhere.clone());
+    Notification::info(where_it_is(&elsewhere))
+        .id1::<GoneToast>(key.clone())
+        .action(move |_, _, _| {
+            let (key, elsewhere) = (key.clone(), elsewhere.clone());
+            // For translators: a button beside "“Plans” is now in “Archive”": opens the folder there.
+            Button::new("go-there")
+                .label(t!("Go there"))
+                .on_click(move |_, window, cx| {
+                    window.remove_notification1::<GoneToast>(key.clone(), cx);
+                    if let Some(explorer) = explorer::try_explorer(cx) {
+                        explorer.update(cx, |e, cx| e.go_after(tab, &key, &elsewhere, cx).detach());
+                    }
+                })
+        })
+        .hide_after(notices::OFFER_FOR)
 }
 
 /// What the closed-folder notice says: why Windows keeps it shut, and, when it can help, how to open it.

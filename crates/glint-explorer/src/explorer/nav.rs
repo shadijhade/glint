@@ -490,6 +490,9 @@ impl Explorer {
             && let Some(notice) = failure_notice(failure.kind, &failure.message, target, id, options.select.as_ref())
         {
             cx.emit(ExplorerEvent::Notice(notice));
+            if failure.kind == ListKind::Gone {
+                self.say_where_it_went(id, target, cx);
+            }
         }
         self.tab_changed(id, cx);
         // The tab stays where it was: what changed there meanwhile is read now.

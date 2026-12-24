@@ -27,6 +27,7 @@ use glint_core::access::Access;
 use glint_core::fsx::Fingerprint;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::host::ipc::Channel;
+use glint_core::index::Elsewhere;
 use glint_core::plugins::{Carried, Step};
 use glint_core::shell::{Done, Mover, WindowsError};
 use glint_model::better_names::Told;
@@ -703,6 +704,11 @@ impl Source for FakeDisk {
             let gone = |path: &PathBuf| path.parent().is_some() && entry_of(&state, path).is_none();
             paths.into_iter().filter(gone).collect()
         })
+    }
+
+    fn elsewhere(&self, path: PathBuf) -> Fut<Option<Elsewhere>> {
+        let known = self.state.borrow().elsewhere.clone();
+        Box::pin(async move { known.filter(|known| path.starts_with(&known.item)) })
     }
 
     fn fingerprints(&self, paths: Vec<PathBuf>) -> Fut<Vec<Option<Fingerprint>>> {

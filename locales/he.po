@@ -4792,6 +4792,31 @@ msgstr "לא ניתן לפתוח את \"{name}\""
 msgid "Couldn't get access to “{name}”"
 msgstr "לא ניתן לקבל גישה אל \"{name}\""
 
+#. a folder that was opened isn't there any more, and this is where it went. The button beside it says "Go there".
+#: crates/glint-ui/src/startup/toasts.rs
+msgid "“{name}” is in the Recycle Bin"
+msgstr "\"{name}\" נמצא בסל המיחזור"
+
+#. somebody renamed the folder: "Plans" is now "Plans 2026".
+#: crates/glint-ui/src/startup/toasts.rs
+msgid "“{name}” is now “{now}”"
+msgstr "\"{name}\" נקרא עכשיו \"{now}\""
+
+#. somebody moved the folder: "Plans" is now in "Archive".
+#: crates/glint-ui/src/startup/toasts.rs
+msgid "“{name}” is now in “{folder}”"
+msgstr "\"{name}\" נמצא עכשיו ב-\"{folder}\""
+
+#. somebody renamed the folder and moved it: "Plans" is now "Plans 2026" in "Archive".
+#: crates/glint-ui/src/startup/toasts.rs
+msgid "“{name}” is now “{now}” in “{folder}”"
+msgstr "\"{name}\" נקרא עכשיו \"{now}\" ונמצא ב-\"{folder}\""
+
+#. a button beside "“Plans” is now in “Archive”": opens the folder there.
+#: crates/glint-ui/src/startup/toasts.rs
+msgid "Go there"
+msgstr "מעבר לשם"
+
 #: crates/glint-ui/src/startup/toasts.rs
 msgid ""
 "Glint shows what's in it from instant search, but your account may not open "

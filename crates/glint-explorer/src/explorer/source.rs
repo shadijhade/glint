@@ -20,6 +20,7 @@ use glint_core::access::Access;
 use glint_core::fsx::Fingerprint;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::host::ipc::Channel;
+use glint_core::index::Elsewhere;
 use glint_core::links;
 use glint_core::plugins::{Carried, Step};
 use glint_core::shell::Mover;
@@ -184,6 +185,8 @@ pub trait Source {
     /// there" counts: a path Windows won't say anything about (closed to this account, a share that's offline) is
     /// not gone.
     fn missing(&self, paths: Vec<PathBuf>) -> Fut<Vec<PathBuf>>;
+    /// Where what was at `path` is, when it, or a folder it was in, isn't there any more and instant search knows.
+    fn elsewhere(&self, path: PathBuf) -> Fut<Option<Elsewhere>>;
     /// The [`Fingerprint`] of what is at each of these paths now; `None` where nothing is, or Windows won't say.
     fn fingerprints(&self, paths: Vec<PathBuf>) -> Fut<Vec<Option<Fingerprint>>>;
 

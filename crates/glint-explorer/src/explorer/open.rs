@@ -12,6 +12,7 @@ use super::source::Resolved;
 use super::types::{ExplorerEvent, Handoff, LoadState, NavOptions, NoAccess, Notice, TabId};
 use crate::aware;
 use glint_core::access::Access;
+use glint_core::fsx;
 use glint_model::aware::Clip;
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_recycled};
 use glint_model::location::{Location, Place};
@@ -219,8 +220,12 @@ impl Explorer {
             }
             Err(ResolveError::Cancelled) => false,
             Err(error) => {
-                this.update(cx, |_, cx| {
+                this.update(cx, |this, cx| {
                     cx.emit(ExplorerEvent::Notice(Notice::Message(error.to_string())));
+                    // The path that what was typed stands for.
+                    if let ResolveError::Disk(fsx::Error::NotFound(path)) = &error {
+                        this.say_where_it_went(id, &Location::parse(path), cx);
+                    }
                 })
                 .ok();
                 false

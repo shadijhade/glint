@@ -3,6 +3,7 @@
 use super::{BIN_STORE, FakeDisk, Folder, empty_folder, key};
 use crate::explorer::source::{Effect, Resolved, Source};
 use crate::explorer::types::{Drive, KnownFolder, ListKind};
+use glint_core::index::Elsewhere;
 use glint_model::better_names::Told;
 use glint_model::entries::{FileEntry, Sort, SortKey, sort_entries};
 use glint_model::location::Location;
@@ -136,6 +137,14 @@ impl FakeDisk {
     /// Removes a folder from the disk.
     pub fn remove(&self, path: &str) {
         self.state.borrow_mut().folders.remove(&key(path));
+    }
+
+    /// Instant search knows that what was at `item` is at `now`, or in the Recycle Bin without one.
+    pub fn set_elsewhere(&self, item: &str, now: Option<&str>) {
+        self.state.borrow_mut().elsewhere = Some(Elsewhere {
+            item: item.into(),
+            now: now.map(PathBuf::from),
+        });
     }
 
     /// Holds listings of `path` back until the returned sender sends (or is dropped).

@@ -97,6 +97,7 @@ impl Explorer {
                     // The notice names the folder as text.
                     path: location.text().into_owned(),
                 }));
+                this.say_where_it_went(id, &location, cx);
             })
             .ok();
             let up_options = |silent: bool| NavOptions {

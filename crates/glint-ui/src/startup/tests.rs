@@ -1,4 +1,4 @@
-use super::toasts::{ToolInstall, ToolInstaller, closed_words, notice_for, reading_key, reading_percent};
+use super::toasts::{ToolInstall, ToolInstaller, closed_words, notice_for, reading_key, reading_percent, where_it_is};
 use super::tray_settings::{
     ShortcutAsk, configure_tray, follow_start_with_windows, one_at_a_time, refused_words, shortcut_set,
 };
@@ -10,6 +10,7 @@ use crate::explorer::fake::{FakeDisk, file, path_with_unit};
 use crate::explorer::{ClipboardMode, Notice, ReadingNote, init_with};
 use crate::persistence::{Part, SettingsFile};
 use crate::testing;
+use glint_core::index::Elsewhere;
 use glint_model::store::{AppState, FolderViewPatch, ViewMode};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -29,6 +30,7 @@ impl Render for Blank {
 /// what the fake tool installer was asked to install.
 struct World {
     cx: TestAppContext,
+    disk: FakeDisk,
     window: VisualTestContext,
     installs: Arc<Mutex<Vec<String>>>,
 }
@@ -47,6 +49,7 @@ fn world(cx: &mut TestAppContext) -> World {
     window.foreground_executor().block_test(opened);
     World {
         cx: cx.clone(),
+        disk,
         window,
         installs: Arc::new(Mutex::new(Vec::new())),
     }
@@ -250,6 +253,41 @@ fn a_change_that_only_a_server_can_make_is_told(cx: &mut TestAppContext) {
     let mut w = world(cx);
     w.say(&Notice::SharedBy { server: "nas".into() });
     assert_eq!(w.notifications(), 1);
+}
+
+#[gpui_kit::test]
+fn where_a_folder_that_is_gone_went_is_told_instead_and_is_one_press_away(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    w.disk.folder("C:\\New", vec![]);
+    w.disk.on_resolve("C:\\New", "C:\\New", true);
+    for (now, place) in [(Some("C:\\New"), "C:\\New"), (None, "shell:RecycleBinFolder")] {
+        let (path, tab) = ("C:\\Old".to_owned(), w.tab());
+        let elsewhere = Elsewhere {
+            item: PathBuf::from(&path),
+            now: now.map(PathBuf::from),
+        };
+        w.say(&Notice::NoLongerAvailable { path: path.clone() });
+        w.say(&Notice::Elsewhere { path, tab, elsewhere });
+        assert_eq!(
+            w.notifications(),
+            1,
+            "it takes the place of the one that says it isn't there"
+        );
+        w.press("Go there");
+        assert_eq!((w.path().as_str(), w.notifications()), (place, 0));
+    }
+    let said = |now: Option<&str>| {
+        let words = where_it_is(&Elsewhere {
+            item: "c:\\WORK\\Old".into(),
+            now: now.map(PathBuf::from),
+        });
+        words.replace(['\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}'], "")
+    };
+    assert_eq!(said(Some("C:\\Work\\New")), "“Old” is now “New”");
+    assert_eq!(said(Some("C:\\Archive\\New")), "“Old” is now “New” in “Archive”");
+    assert_eq!(said(Some("C:\\Archive\\Old")), "“Old” is now in “Archive”");
+    assert_eq!(said(None), "“Old” is in the Recycle Bin");
 }
 
 #[gpui_kit::test]

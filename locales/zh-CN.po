@@ -4643,6 +4643,31 @@ msgstr "无法打开“{name}”"
 msgid "Couldn't get access to “{name}”"
 msgstr "无法获取“{name}”的访问权限"
 
+#. a folder that was opened isn't there any more, and this is where it went. The button beside it says "Go there".
+#: crates/glint-ui/src/startup/toasts.rs
+msgid "“{name}” is in the Recycle Bin"
+msgstr "“{name}”在回收站中"
+
+#. somebody renamed the folder: "Plans" is now "Plans 2026".
+#: crates/glint-ui/src/startup/toasts.rs
+msgid "“{name}” is now “{now}”"
+msgstr "“{name}”现在名为“{now}”"
+
+#. somebody moved the folder: "Plans" is now in "Archive".
+#: crates/glint-ui/src/startup/toasts.rs
+msgid "“{name}” is now in “{folder}”"
+msgstr "“{name}”现在位于“{folder}”中"
+
+#. somebody renamed the folder and moved it: "Plans" is now "Plans 2026" in "Archive".
+#: crates/glint-ui/src/startup/toasts.rs
+msgid "“{name}” is now “{now}” in “{folder}”"
+msgstr "“{name}”现在名为“{now}”，位于“{folder}”中"
+
+#. a button beside "“Plans” is now in “Archive”": opens the folder there.
+#: crates/glint-ui/src/startup/toasts.rs
+msgid "Go there"
+msgstr "转到该位置"
+
 #: crates/glint-ui/src/startup/toasts.rs
 msgid ""
 "Glint shows what's in it from instant search, but your account may not open "

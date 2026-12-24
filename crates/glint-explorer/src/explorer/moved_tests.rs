@@ -6,11 +6,12 @@ use super::fake::*;
 use super::tab::ScrollMemo;
 use super::*;
 use crate::{persistence, testing};
+use glint_core::index::Elsewhere;
 use glint_core::queue::{JobKind, JobState, JobView, Made};
 use glint_model::location::{Location, Moves};
 use glint_model::store::{AppState, SavedSearch, ViewMode};
 use gpui_kit::TestAppContext;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const A: &str = "C:\\a";
 
@@ -219,6 +220,69 @@ fn a_folder_that_became_one_with_another_is_followed_once_nothing_is_left_of_it(
     assert_eq!(goes("C:\\a\\sub\\deep.txt"), (here.clone(), here, true));
     assert_eq!(goes(""), (there.clone(), there, false));
     assert_eq!(h.notices(), [], "nobody is told that a folder is gone");
+}
+
+/// What another program moved is found where instant search says, wherever its old place is opened, and going there puts
+/// its pins right.
+#[gpui_kit::test]
+fn a_folder_that_another_program_moved_is_found_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    cx.update(|cx| persistence::init_with(cx, saved()));
+    let (was, now) = ("C:\\a\\sub", "C:\\b\\there");
+    assert!(h.go(cx, was) && h.go(cx, "C:\\b"));
+    h.disk.folder(A, vec![file(A, "one.txt", 1, 1)]);
+    h.disk.remove(was);
+    h.disk.folder("C:\\b", vec![folder("C:\\b", "there")]);
+    h.disk.folder(now, vec![folder(now, "inner")]);
+    h.disk.folder("C:\\b\\there\\inner", vec![]);
+    h.disk.on_resolve("C:\\b\\there\\inner", "C:\\b\\there\\inner", true);
+    let tab = h.read(cx, Explorer::active_tab_id);
+    let found = |path: &str, now: Option<&str>| Notice::Elsewhere {
+        path: path.into(),
+        tab,
+        elsewhere: Elsewhere {
+            item: was.into(),
+            now: now.map(PathBuf::from),
+        },
+    };
+
+    // Nobody knows where it is.
+    let told = |h: &Harness| h.notices().last().cloned();
+    assert!(!h.go(cx, was));
+    cx.run_until_parked();
+    assert!(matches!(told(&h), Some(Notice::CannotOpen { .. })));
+
+    h.disk.set_elsewhere(was, Some(now));
+    // A pin of it, Back, a tab that is open in it, and a path that somebody types.
+    assert!(!h.go(cx, was));
+    cx.run_until_parked();
+    assert_eq!(told(&h), Some(found(was, Some(now))));
+    h.task(cx, Explorer::go_back);
+    cx.run_until_parked();
+    assert_eq!(told(&h), Some(found(was, Some(now))));
+    let inner = "C:\\a\\sub\\inner";
+    assert!(!h.task(cx, |e, cx| e.go_to(inner, cx)));
+    cx.run_until_parked();
+    assert_eq!(told(&h), Some(found(inner, Some(now))));
+
+    let elsewhere = Elsewhere {
+        item: was.into(),
+        now: Some(now.into()),
+    };
+    // It opens where it wasn't found, and not in the pane that the keyboard is in now.
+    h.run(cx, Explorer::toggle_dual);
+    assert!(h.task(cx, |e, cx| e.go_after(tab, inner, &elsewhere, cx)));
+    assert_eq!(h.read(cx, Explorer::active_tab_id), tab);
+    assert_eq!(h.path(cx), "C:\\b\\there\\inner");
+    let pinned = cx.update(|cx| persistence::app(cx).unwrap().pinned.clone());
+    assert_eq!(pinned, [now, "C:\\b\\there\\inner", "C:\\a\\sub2"].map(at));
+
+    // In the Recycle Bin it isn't opened, and its pins stay.
+    let binned = Elsewhere { now: None, ..elsewhere };
+    assert!(h.task(cx, |e, cx| e.go_after(tab, now, &binned, cx)));
+    assert_eq!(h.path(cx), "shell:RecycleBinFolder");
+    assert_eq!(cx.update(|cx| persistence::app(cx).unwrap().pinned.clone()), pinned);
 }
 
 /// With Undo the folder is there again, and so are its pins and tabs. Where the other one was known as well, nobody can tell

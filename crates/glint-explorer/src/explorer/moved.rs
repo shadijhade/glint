@@ -1,18 +1,57 @@
 //! What Glint renamed or moved itself takes along what Glint knows of it: the tabs in it with their Back and Forward, the
 //! closed tabs, and all that is saved of it: pins, its own view, saved searches, workspaces and visits. What another
-//! program does isn't followed: Windows tells that a folder went, not where to.
+//! program does is followed once somebody goes there ([`Explorer::go_after`]): Windows tells that a folder went, and only
+//! instant search where to.
 
 use super::history::Visit;
 use super::model::Explorer;
 use super::tab::{ScrollMemo, Selection, Tab, folder_key, is_above};
-use super::types::{ExplorerEvent, TabId};
+use super::types::{ExplorerEvent, NavOptions, Notice, TabId};
 use crate::persistence;
-use glint_model::location::{Location, Moves};
-use gpui_kit::Context;
+use glint_core::index::Elsewhere;
+use glint_model::location::{Location, Moves, Place};
+use gpui_kit::{Context, Task};
 use std::path::PathBuf;
 use std::sync::Arc;
 
 impl Explorer {
+    /// Says where what was at `location` is ([`Notice::Elsewhere`]), after the notice that it isn't there: when somebody
+    /// knows. Tab `id` showed it, or was to.
+    pub(super) fn say_where_it_went(&self, id: TabId, location: &Location, cx: &mut Context<Self>) {
+        let was = location.to_path_buf();
+        if !was.is_absolute() {
+            return;
+        }
+        let looking = self.source.elsewhere(was);
+        let path = location.text().into_owned();
+        cx.spawn(async move |this, cx| {
+            if let Some(elsewhere) = looking.await {
+                let notice = Notice::Elsewhere {
+                    path,
+                    tab: id,
+                    elsewhere,
+                };
+                this.update(cx, |_, cx| cx.emit(ExplorerEvent::Notice(notice))).ok();
+            }
+        })
+        .detach();
+    }
+
+    /// Opens what was at `path` where it is now, or the Recycle Bin, in tab `id`, or in the one shown when that is closed.
+    /// What Glint knows of the item that went goes along, as if Glint had moved it itself. The task resolves whether a
+    /// folder opened.
+    #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
+    pub fn go_after(&mut self, id: TabId, path: &str, elsewhere: &Elsewhere, cx: &mut Context<Self>) -> Task<bool> {
+        self.activate_tab(id, cx);
+        let Some(now) = &elsewhere.now else {
+            return self.navigate_task(Location::Place(Place::RecycleBin), NavOptions::default(), cx);
+        };
+        let moves = Moves::from_iter([(&elsewhere.item, now)]);
+        self.take_along(&moves, cx);
+        let there = moves.text(path).unwrap_or_else(|| path.to_owned());
+        self.go_to(&there, cx)
+    }
+
     /// Takes what Glint knows of the items in `moves` along to where they are now.
     pub(super) fn take_along(&mut self, moves: &Moves, cx: &mut Context<Self>) {
         if moves.is_empty() {
