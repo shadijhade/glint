@@ -914,6 +914,7 @@ impl Workspace {
                     if window.clicks_on("sidebar-resize", event.click_count) >= 2 {
                         this.sidebar_width = SIDEBAR_START;
                         this.sidebar_drag = None;
+                        state::update(cx, |settings| settings.sidebar_width = None);
                     } else {
                         this.sidebar_drag = Some((event.position.x, this.sidebar_width));
                     }
@@ -943,19 +944,20 @@ impl Workspace {
                     }
                 }
             }))
-            .on_mouse_up(
-                MouseButton::Left,
-                cx.listener(|this, _: &MouseUpEvent, _, cx| {
-                    this.sidebar_drag = None;
-                    cx.notify();
-                }),
-            )
-            .on_mouse_up_out(
-                MouseButton::Left,
-                cx.listener(|this, _: &MouseUpEvent, _, cx| {
-                    this.sidebar_drag = None;
-                    cx.notify();
-                }),
-            )
+            .on_mouse_up(MouseButton::Left, cx.listener(Self::let_sidebar_go))
+            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::let_sidebar_go))
+    }
+
+    /// The sidebar's edge is let go of: the width it was dragged to is kept.
+    fn let_sidebar_go(&mut self, _: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if self
+            .sidebar_drag
+            .take()
+            .is_some_and(|(_, was)| was != self.sidebar_width)
+        {
+            let width = f64::from(f32::from(self.sidebar_width));
+            state::update(cx, |settings| settings.sidebar_width = Some(width));
+        }
+        cx.notify();
     }
 }

@@ -155,6 +155,7 @@ fn expected() -> AppState {
             preview_width: Some(360.0),
             preview_place: PreviewPlace::default(),
             preview_height: None,
+            sidebar_width: None,
             dual_split: Some(0.4),
             growth_days: 30,
             labels: vec![

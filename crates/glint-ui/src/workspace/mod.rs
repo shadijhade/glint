@@ -59,6 +59,7 @@ use crate::platform::{dragdrop, drive_events};
 use crate::{core_bridge, dialogs, interface_size, notices, stage, state, theme};
 use glint_model::entries::FileEntry;
 use glint_model::mosaic::Mosaic;
+use glint_model::num::nearest_f32;
 use std::cell::Cell;
 use std::ops::Range;
 use std::rc::Rc;
@@ -356,7 +357,9 @@ impl Workspace {
             tiled: Tiled::default(),
             plugin_pages,
             command_bar,
-            sidebar_width: SIDEBAR_START,
+            sidebar_width: state::settings(cx).sidebar_width.map_or(SIDEBAR_START, |width| {
+                px(nearest_f32(width)).clamp(SIDEBAR.start, SIDEBAR.end)
+            }),
             sidebar_drag: None,
             slim: chrome::SlimRail::default(),
             light: chrome::Light::default(),

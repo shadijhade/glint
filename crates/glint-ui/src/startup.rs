@@ -171,6 +171,14 @@ fn open_window(cx: &mut App, secondary_window: Option<&secondary::SecondaryWindo
         // it starts in the tray.
         None => place_main_window(cx, false),
     }
+    // However Glint ends: Windows signing out closes no window first. A hidden one's place was kept as it hid.
+    cx.on_app_quit(|_| {
+        if let Some(hwnd) = main_hwnd() {
+            window_state::save_hwnd(hwnd);
+        }
+        async {}
+    })
+    .detach();
     if thumb_buttons {
         keep_thumb_buttons(cx);
     }
@@ -630,7 +638,7 @@ fn ask_quit_for_update(cx: &mut App, go: Box<dyn FnOnce(&mut App)>) {
 fn start_updater(cx: &mut App, in_tray: bool) {
     let hooks = crate::updater::Hooks {
         confirm_quit: Rc::new(confirm_quit_for_update),
-        quit: Rc::new(quit),
+        quit: Rc::new(|cx| cx.quit()),
         // A restart nobody asked for waits for these.
         busy: Rc::new(copying),
     };
@@ -761,15 +769,6 @@ fn start_quick_search(cx: &mut App) {
         }
     })
     .detach();
-}
-
-/// The tray menu's Quit Glint: the window's place is kept (a hidden one's was as it hid), then GPUI quits,
-/// which saves the state.
-fn quit(cx: &mut App) {
-    if let Some(hwnd) = main_hwnd() {
-        window_state::save_hwnd(hwnd);
-    }
-    cx.quit();
 }
 
 /// Gives core the settings' labels now and again whenever they change (and only then).

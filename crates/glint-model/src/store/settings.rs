@@ -290,6 +290,8 @@ pub struct Settings {
     pub preview_place: PreviewPlace,
     /// The preview pane's height in pixels at the foot of the sidebar, once it was dragged.
     pub preview_height: Option<f64>,
+    /// The sidebar's width in pixels, once it was dragged.
+    pub sidebar_width: Option<f64>,
     /// Dual-pane view: the first pane's share of the width (None: half).
     pub dual_split: Option<f64>,
     /// The disk-usage map's Growth colors: what grew in the last this many days (1, 7 or 30).
@@ -642,6 +644,12 @@ const QUICK_RENAMES: [&str; 3] = [
     "{name}_{now:yyyyMMdd}",
 ];
 
+/// How a list is sorted until somebody sorts it.
+const BY_NAME: Sort = Sort {
+    key: SortKey::Name,
+    desc: false,
+};
+
 impl Default for Settings {
     fn default() -> Self {
         let strings = |items: &[&str]| items.iter().map(|s| (*s).to_string()).collect::<Vec<String>>();
@@ -669,10 +677,7 @@ impl Default for Settings {
             list_columns: vec![ColumnId::Modified, ColumnId::Type, ColumnId::Size],
             gallery_folders: Vec::new(),
             tile_size: TileSize::Medium,
-            sort: Sort {
-                key: SortKey::Name,
-                desc: false,
-            },
+            sort: BY_NAME,
             find_respect_ignore: false,
             find_max_results: Some(50000),
             find_exclusions: strings(&["node_modules", ".git"]),
@@ -681,6 +686,7 @@ impl Default for Settings {
             preview_width: None,
             preview_place: PreviewPlace::default(),
             preview_height: None,
+            sidebar_width: None,
             dual_split: None,
             growth_days: 7,
             labels: default_labels(),
@@ -793,6 +799,7 @@ impl Settings {
             is_chosen(&self.cleanup),
             is_chosen(&self.preview_place),
             is_chosen(&self.preview_height),
+            is_chosen(&self.sidebar_width),
             is_chosen(&self.sidebar_hidden),
             is_chosen(&self.sidebar_order),
             self.clouds.in_sidebar,
@@ -876,6 +883,7 @@ impl Serialize for Settings {
         out.serialize_field("previewWidth", &self.preview_width)?;
         write_chosen(&mut out, "previewPlace", &self.preview_place)?;
         write_chosen(&mut out, "previewHeight", &self.preview_height)?;
+        write_chosen(&mut out, "sidebarWidth", &self.sidebar_width)?;
         out.serialize_field("dualSplit", &self.dual_split)?;
         out.serialize_field("growthDays", &self.growth_days)?;
         out.serialize_field("showReadme", &self.folder.show_readme)?;
@@ -981,6 +989,7 @@ lenient_deserialize!(Settings {
     "previewWidth" => preview_width,
     "previewPlace" => preview_place,
     "previewHeight" => preview_height,
+    "sidebarWidth" => sidebar_width,
     "dualSplit" => dual_split,
     "growthDays" => growth_days,
     "showReadme" => folder.show_readme,

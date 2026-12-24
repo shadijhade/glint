@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
-/// The window's place when it isn't maximized or minimized (Windows' own "normal position", in workspace coordinates,
+/// The window's place when it isn't maximized or minimized (in workspace coordinates, as Windows' own "normal position",
 /// which only Get/SetWindowPlacement read), and whether it was maximized. This is the shape of `window.json`; versions
 /// before 0.10 wrote the same fields.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -301,13 +301,35 @@ fn fit(window: Hwnd) {
     }
 }
 
-/// The window's normal place and whether it is maximized, to keep. None while it is hidden.
+/// `rect` on the screen in the workspace coordinates of its monitor, which begin after a taskbar at the left or the top.
+fn in_workspace(rect: Rect, monitor: Rect, work: Rect) -> Rect {
+    let (x, y) = (
+        work.left.saturating_sub(monitor.left),
+        work.top.saturating_sub(monitor.top),
+    );
+    Rect {
+        left: rect.left.saturating_sub(x),
+        top: rect.top.saturating_sub(y),
+        right: rect.right.saturating_sub(x),
+        bottom: rect.bottom.saturating_sub(y),
+    }
+}
+
+/// The window's place and whether it is maximized, to keep. None while it is hidden.
 fn placement(window: Hwnd) -> Option<Placement> {
     if !window.is_visible() {
         return None;
     }
     let placement = window.placement().ok()?;
-    let normal = placement.normal;
+    // For a window snapped to a part of the screen, Windows' normal position is the place from before that.
+    let normal = if !placement.maximized
+        && !window.is_minimized()
+        && let (Ok(now), Ok(monitor), Ok(work)) = (window.rect(), window.monitor_area(), window.monitor_work_area())
+    {
+        in_workspace(now, monitor, work)
+    } else {
+        placement.normal
+    };
     Some(Placement {
         left: normal.left,
         top: normal.top,
@@ -896,6 +918,20 @@ mod tests {
         // A nonsense size is still a window.
         let tiny = secondary_rect((0, -4), None, &[primary]);
         assert_eq!((tiny.right - tiny.left, tiny.bottom - tiny.top), (1, 1));
+    }
+
+    #[test]
+    fn a_place_on_the_screen_is_kept_from_the_end_of_a_taskbar_at_the_left_or_the_top() {
+        // The left half of a second screen, whose taskbar is at the top.
+        let (monitor, work) = (rect(1920, 0, 3840, 1080), rect(1920, 48, 3840, 1080));
+        assert_eq!(
+            in_workspace(rect(1913, 48, 2887, 1087), monitor, work),
+            rect(1913, 0, 2887, 1039)
+        );
+        // At the bottom it moves nothing.
+        let work = rect(1920, 0, 3840, 1032);
+        let half = rect(1913, 0, 2887, 1039);
+        assert_eq!(in_workspace(half, monitor, work), half);
     }
 
     #[test]

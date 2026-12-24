@@ -2378,6 +2378,33 @@ fn the_sidebars_edge_drags_its_width_within_its_limits_and_the_sheet_takes_the_r
     assert_eq!(bounds_of(&mut visual, "sidebar").size.width, SIDEBAR_START);
 }
 
+/// Bug: the sidebar was 240 px wide again at the next start.
+#[gpui_kit::test]
+fn the_sidebars_width_is_kept_for_the_next_window(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx, false);
+    let kept = |visual: &mut VisualTestContext| {
+        visual.update(|window, cx| {
+            let next = cx.new(|cx| Workspace::new(window, cx));
+            (state::settings(cx).sidebar_width, next.read(cx).sidebar_width)
+        })
+    };
+    let edge = bounds_of(&mut visual, "sidebar").right_center();
+    // A click alone keeps nothing.
+    visual.update(|window, cx| window.drag(edge, edge, cx));
+    assert_eq!(kept(&mut visual), (None, SIDEBAR_START));
+    let to = edge + point(px(60.), px(0.));
+    visual.update(|window, cx| window.drag(edge, to, cx));
+    assert_eq!(kept(&mut visual), (Some(300.), px(300.)));
+    for count in 1..=2 {
+        testing::press_at(&mut visual, to, count);
+    }
+    assert_eq!(kept(&mut visual), (None, SIDEBAR_START));
+    // A settings file that somebody wrote a width in that no sidebar has.
+    visual.update(|_, cx| state::update(cx, |settings| settings.sidebar_width = Some(9000.)));
+    assert_eq!(kept(&mut visual).1, SIDEBAR.end);
+}
+
 #[gpui_kit::test]
 fn in_arabic_the_sidebars_edge_is_its_left_one(cx: &mut TestAppContext) {
     let _guard = testing::lock();

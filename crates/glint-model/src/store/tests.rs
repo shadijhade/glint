@@ -322,6 +322,16 @@ fn the_previews_place_and_height_are_kept_once_they_were_chosen() {
 }
 
 #[test]
+fn the_sidebars_width_is_kept_once_it_was_dragged() {
+    let mut state = AppState::default();
+    assert!(!persisted_json(&state).unwrap().contains("sidebarWidth"));
+    state.settings.sidebar_width = Some(300.);
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""sidebarWidth":300.0"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn what_text_is_written_in_is_kept_once_it_was_chosen() {
     let mut state = AppState::default();
     let json = persisted_json(&state).unwrap();
