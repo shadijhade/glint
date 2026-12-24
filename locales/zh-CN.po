@@ -15601,6 +15601,14 @@ msgid "Retry"
 msgstr "重试"
 
 #: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Don't offer this again"
+msgstr "不再提示"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Don't offer this again (Settings → Instant search)"
+msgstr "不再提示（设置 → 即时搜索）"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Devices and drives"
 msgstr "设备和驱动器"
 

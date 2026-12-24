@@ -16841,6 +16841,14 @@ msgid "Retry"
 msgstr "Повторить"
 
 #: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Don't offer this again"
+msgstr "Больше не предлагать"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Don't offer this again (Settings → Instant search)"
+msgstr "Больше не предлагать (Настройки → Мгновенный поиск)"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Devices and drives"
 msgstr "Устройства и диски"
 

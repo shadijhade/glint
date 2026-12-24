@@ -1,6 +1,6 @@
 //! How a folder tile and a drive tile are drawn, and what each does.
 
-use super::{DriveTile, FOLDER_GROUP, KnownTile, ThisPc, ThisPcEvent, model};
+use super::{DriveTile, FOLDER_GROUP, FolderCards, KnownTile, ThisPc, ThisPcEvent, model};
 use crate::explorer::DriveKind;
 use crate::kit::prelude::*;
 use crate::{t, theme};
@@ -12,7 +12,7 @@ impl ThisPc {
         &self,
         index: usize,
         tile: &KnownTile,
-        card: Pixels,
+        (cards, card): (FolderCards, Pixels),
         t: &theme::Tokens,
         cx: &Context<Self>,
     ) -> impl IntoElement {
@@ -39,12 +39,14 @@ impl ThisPc {
             .focus(|style| style.border_color(ring))
             .flex()
             .items_center()
-            .gap(space(3.))
+            .map(|tile| match cards {
+                FolderCards::Wide => tile.gap(space(3.)).p(space(3.)),
+                FolderCards::Upright => tile.flex_col().gap(space(2.)).px(space(2.)).py(space(3.)),
+            })
             .w(card)
             .min_w_0()
             .flex_grow(0.)
             .flex_shrink(1.)
-            .p(space(3.))
             .rounded(theme::size::RADIUS_XL)
             .border_1()
             .border_color(t.stroke)
@@ -89,6 +91,7 @@ impl ThisPc {
             .child(
                 div()
                     .min_w_0()
+                    .max_w_full()
                     .truncate()
                     .text_size(theme::size::SM)
                     .font_weight(FontWeight::MEDIUM)

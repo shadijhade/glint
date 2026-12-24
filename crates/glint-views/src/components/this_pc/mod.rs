@@ -20,8 +20,7 @@ use crate::platform::dragdrop::Answer;
 use crate::{drops, i18n, t, theme};
 use glint_model::format::format_size;
 use glint_model::location::Location;
-use model::Step;
-pub(crate) use model::card_width;
+use model::{FolderCards, Step, card_width};
 use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::rc::Rc;
@@ -112,8 +111,14 @@ pub struct ThisPc {
     drop_over: drops::Lit,
     /// Instant search's state, for the card.
     index: Entity<IndexModel>,
+    /// The offer of instant search was closed here. The saved state remembers that ([`OFFER_CLOSED`]), except in a
+    /// secondary window, which changes nothing there.
+    offer_closed: bool,
     _subscriptions: Vec<Subscription>,
 }
+
+/// The notice that remembers, in the saved state, that the offer of instant search was closed (issue #94).
+const OFFER_CLOSED: &str = "this-pc-offer-closed";
 
 /// The hover group of a folder tile: its picture lifts while the pointer is on the tile.
 const FOLDER_GROUP: &str = "this-pc-folder";
@@ -143,6 +148,7 @@ impl ThisPc {
             drive_bounds: Rc::new(RefCell::new(Vec::new())),
             drop_over: drops::Lit::default(),
             index,
+            offer_closed: false,
             _subscriptions: subscriptions,
         };
         this.rebuild(cx);
@@ -246,7 +252,7 @@ impl ThisPc {
         let rem = f32::from(window.rem_size());
         let width = f32::from(self.width.get());
         (
-            model::grid_columns(width, model::FOLDER_TILE_REM * rem, model::FOLDER_GAP_REM * rem),
+            FolderCards::of(self.known.len(), width, rem).columns(width, rem),
             model::grid_columns(width, model::DRIVE_TILE_REM * rem, model::DRIVE_GAP_REM * rem),
         )
     }
@@ -314,9 +320,26 @@ impl ThisPc {
         .detach();
     }
 
+    /// Whether the offer of instant search was closed, in this run or an earlier one.
+    fn is_offer_closed(&self, cx: &App) -> bool {
+        self.offer_closed || crate::persistence::app(cx).is_some_and(|app| app.notices.contains_key(OFFER_CLOSED))
+    }
+
+    /// Takes the offer of instant search away for good. The status bar and Settings still turn it on.
+    fn close_offer(&mut self, cx: &mut Context<Self>) {
+        self.offer_closed = true;
+        crate::persistence::first_notice(cx, OFFER_CLOSED, "1");
+        // This PC in another pane has the offer too, and is drawn again with the index.
+        self.index.update(cx, |_, cx| cx.notify());
+    }
+
     /// The instant search card, or nothing when there is nothing to offer or say.
     fn render_index_card(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
         let card = model::card(self.index.read(cx).info())?;
+        let offer = card.words == model::Words::Offer;
+        if offer && self.is_offer_closed(cx) {
+            return None;
+        }
         let text: SharedString = match &card.words {
             model::Words::Offer => {
                 t!(
@@ -362,6 +385,15 @@ impl ThisPc {
                 // "Turn on instant search" and "Retry" both turn it on, or start it again.
                 .on_click(|_: &ClickEvent, window, cx| index::turn_on(window, cx).detach())
         });
+        let close = offer.then(|| {
+            Button::new("this-pc-instant-search-close")
+                .ghost()
+                .xsmall()
+                .icon(IconName::X)
+                .accessibility_label(t!("Don't offer this again"))
+                .tooltip(t!("Don't offer this again (Settings → Instant search)"))
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.close_offer(cx)))
+        });
         Some(
             row_start()
                 .id("this-pc-instant-search")
@@ -380,6 +412,7 @@ impl ThisPc {
                 .child(div().flex_none().child(lead))
                 .child(div().min_w_0().flex_1().text_size(theme::size::SM).child(text))
                 .children(button)
+                .children(close)
                 .into_any_element(),
         )
     }
@@ -508,19 +541,30 @@ impl Render for ThisPc {
             return div().size_full().into_any_element();
         }
 
-        // Measured at paint, so the arrow keys know how many tiles a row holds.
-        let width = self.width.clone();
-        let measure = canvas(move |bounds, _, _| width.set(bounds.size.width), |_, (), _, _| {})
-            .w_full()
-            .h(space(0.));
+        // Measured at paint: how many cards a row holds goes by it, and how the folders' stand. A row that turns out
+        // another width than these were drawn for is drawn once more.
+        let (width, view) = (self.width.clone(), cx.entity_id());
+        let measure = canvas(
+            move |bounds, window, _| {
+                if (width.replace(bounds.size.width) - bounds.size.width).abs() > px(0.5) {
+                    window.on_next_frame(move |_, cx| cx.notify(view));
+                }
+            },
+            |_, (), _, _| {},
+        )
+        .w_full()
+        .h(space(0.));
 
         // Every card of a section is as wide as the row allows: as many columns as fit the minimum width, the row
-        // shared out between them, the last row's cards the same width (left-aligned).
+        // shared out between them, the last row's cards as wide as those above them (left-aligned).
         let rem = f32::from(window.rem_size());
         let row = f32::from(self.width.get());
-        let card_of = |min: f32, gap: f32| px(card_width(row, min * rem, gap * rem).unwrap_or(min * rem));
-        let folder_card = card_of(model::FOLDER_TILE_REM, model::FOLDER_GAP_REM);
-        let drive_card = card_of(model::DRIVE_TILE_REM, model::DRIVE_GAP_REM);
+        let scale = window.scale_factor();
+        let card_of =
+            |i: usize, min: f32, gap: f32| px(card_width(i, row, min * rem, gap * rem, scale).unwrap_or(min * rem));
+        let cards = FolderCards::of(self.known.len(), row, rem);
+        let folder_card = |i| card_of(i, cards.least_rem(), model::FOLDER_GAP_REM);
+        let drive_card = |i| card_of(i, model::DRIVE_TILE_REM, model::DRIVE_GAP_REM);
 
         // Each grid records where its tiles were painted, for the arrow keys' scroll and the drops.
         let folder_places = Rc::clone(&self.folder_bounds);
@@ -528,7 +572,7 @@ impl Render for ThisPc {
             .known
             .iter()
             .enumerate()
-            .map(|(i, tile)| self.render_folder(i, tile, folder_card, &t, cx));
+            .map(|(i, tile)| self.render_folder(i, tile, (cards, folder_card(i)), &t, cx));
         let folder_grid = row_start()
             .on_children_prepainted(move |places, _, _| *folder_places.borrow_mut() = places)
             .id("this-pc-folders")
@@ -547,7 +591,7 @@ impl Render for ThisPc {
             .drives
             .iter()
             .enumerate()
-            .map(|(i, tile)| self.render_drive(known + i, tile, drive_card, &t, &*window, cx));
+            .map(|(i, tile)| self.render_drive(known + i, tile, drive_card(i), &t, &*window, cx));
         let drive_grid = row_start()
             .on_children_prepainted(move |places, _, _| *drive_places.borrow_mut() = places)
             .id("this-pc-drives")

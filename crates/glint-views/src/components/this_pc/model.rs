@@ -9,16 +9,49 @@ use crate::explorer::{Drive, DriveKind, droppable};
 use glint_model::location::Location;
 use std::path::{Path, PathBuf};
 
-/// The folders' cards are at least 10.5rem wide, with the same gap between them as the drives' (every card of a
-/// section the same width, the row shared out between them, the last row left-aligned: see [`card_width`]).
-pub(super) const FOLDER_TILE_REM: f32 = 10.5;
-/// See [`FOLDER_TILE_REM`].
+/// The gap between the folders' cards, the same as the drives' (every card of a section the same width, the row shared
+/// out between them, the last row left-aligned: see [`card_width`]).
 pub(super) const FOLDER_GAP_REM: f32 = 0.75;
 /// The drives' cards are at least 21rem wide (room for a name, NTFS, the temperature and the percent on one line)
 /// with [`DRIVE_GAP_REM`] between them.
 pub(super) const DRIVE_TILE_REM: f32 = 21.;
 /// See [`DRIVE_TILE_REM`].
 pub(super) const DRIVE_GAP_REM: f32 = 0.75;
+
+/// How the folders' cards stand.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum FolderCards {
+    /// The name beside the picture, on as many lines as they take.
+    Wide,
+    /// The name under the picture, which puts them all on one line (issue #94).
+    Upright,
+}
+
+impl FolderCards {
+    /// How `folders` cards stand in a row `width` wide: upright only where that puts them all on one line and wide
+    /// ones would take more.
+    pub(super) fn of(folders: usize, width: f32, rem: f32) -> Self {
+        let on_a_line = |cards: Self| cards.columns(width, rem) >= folders;
+        if !on_a_line(Self::Wide) && on_a_line(Self::Upright) {
+            Self::Upright
+        } else {
+            Self::Wide
+        }
+    }
+
+    /// The least width of a card, in rems.
+    pub(super) fn least_rem(self) -> f32 {
+        match self {
+            Self::Wide => 10.5,
+            Self::Upright => 6.5,
+        }
+    }
+
+    /// How many of them a line `width` wide has.
+    pub(super) fn columns(self, width: f32, rem: f32) -> usize {
+        grid_columns(width, self.least_rem() * rem, FOLDER_GAP_REM * rem)
+    }
+}
 
 /// How much of a drive is used, as a whole percentage (halves up). A drive with no size reads 0. Free space above the
 /// size (which Windows never reports) counts as nothing used.
@@ -118,14 +151,21 @@ pub(super) fn grid_columns(width: f32, min: f32, gap: f32) -> usize {
     glint_model::num::saturating_usize(columns.clamp(1., 10_000.))
 }
 
-/// The width of one card in a grid of cards at least `min` wide with `gap` between them, in a row `width` wide:
-/// the row shared out between as many columns as fit. None until the row has been measured.
-pub(crate) fn card_width(width: f32, min: f32, gap: f32) -> Option<f32> {
+/// How wide the card at `index` is in a grid of cards at least `min` wide with `gap` between them, in a row `width` wide:
+/// the row shared out between as many columns as fit, in whole pixels of a screen that has `scale` of them to one here.
+/// The layout rounds a width to those, and cards rounded up would put the last one of a row on a line of its own; the
+/// pixels left over go to the first columns, one to each. None until the row has been measured.
+pub(super) fn card_width(index: usize, width: f32, min: f32, gap: f32, scale: f32) -> Option<f32> {
+    use glint_model::num::nearest_f32;
     if width.is_nan() || width <= 0. {
         return None;
     }
-    let columns = glint_model::num::nearest_f32(grid_columns(width, min, gap));
-    Some(((width - gap * (columns - 1.)) / columns).max(0.))
+    let columns = grid_columns(width, min, gap);
+    let (column, columns) = (nearest_f32(index % columns), nearest_f32(columns));
+    let room = ((width * scale).round() - (gap * scale).round() * (columns - 1.)).max(0.);
+    let card = (room / columns).floor();
+    let more = if column < room - card * columns { 1. } else { 0. };
+    Some((card + more) / scale)
 }
 
 /// The tile a step from `index` lands on. The folders are tiles `0..known` and the drives follow them; each
@@ -336,12 +376,49 @@ mod tests {
     }
 
     #[test]
+    fn folders_stand_upright_only_where_that_puts_them_on_one_line() {
+        let rem = 16.;
+        // Seven wide cards take 7 * 168 + 6 * 12 = 1248 px, and seven upright ones 7 * 104 + 6 * 12 = 800 px.
+        let of = |width: f32| FolderCards::of(7, width, rem);
+        assert_eq!(of(1248.), FolderCards::Wide);
+        assert_eq!(of(1247.), FolderCards::Upright);
+        assert_eq!(of(800.), FolderCards::Upright);
+        assert_eq!(of(799.), FolderCards::Wide, "they take two lines either way");
+        assert_eq!(FolderCards::Upright.columns(800., rem), 7);
+        assert_eq!(FolderCards::Wide.columns(800., rem), 4);
+        // Before the row was measured, and without a folder, they are what they are most of the time.
+        assert_eq!(of(0.), FolderCards::Wide);
+        assert_eq!(FolderCards::of(0, 800., rem), FolderCards::Wide);
+        // Text twice as large needs a row twice as wide.
+        assert_eq!(FolderCards::of(7, 1599., 2. * rem), FolderCards::Wide);
+        assert_eq!(FolderCards::of(7, 1600., 2. * rem), FolderCards::Upright);
+    }
+
+    #[test]
     fn cards_share_the_row_out_and_wait_for_a_measure() {
         // 952 px, 168 px minimum, 8 px gaps: five columns of (952 - 32) / 5.
-        assert_eq!(card_width(952., 168., 8.), Some(184.));
+        assert_eq!(card_width(0, 952., 168., 8., 1.), Some(184.));
         // Narrower than one card: the one column is the whole row.
-        assert_eq!(card_width(100., 168., 8.), Some(100.));
-        assert_eq!(card_width(0., 168., 8.), None);
+        assert_eq!(card_width(3, 100., 168., 8., 1.), Some(100.));
+        assert_eq!(card_width(0, 0., 168., 8., 1.), None);
+        // Three pixels more go to the first three columns, on every line.
+        let widths = [0, 1, 2, 3, 4, 5, 9].map(|at| card_width(at, 955., 168., 8., 1.).unwrap());
+        assert_eq!(widths, [185., 185., 185., 184., 184., 185., 184.]);
+    }
+
+    #[test]
+    fn the_cards_of_a_row_fill_it_and_stay_on_one_line_on_any_screen() {
+        for scale in [1., 1.25, 1.5, 1.75, 2.] {
+            for pixels in 300..3000_u16 {
+                let row = f32::from(pixels);
+                let width = row / scale;
+                let columns = grid_columns(width, 168., 12.);
+                // As the layout has them: every width is a whole number of the screen's pixels.
+                let cards = (0..columns).map(|at| (card_width(at, width, 168., 12., scale).unwrap() * scale).round());
+                let gaps = (12. * scale).round() * glint_model::num::nearest_f32(columns - 1);
+                assert_eq!(cards.sum::<f32>() + gaps, row, "{columns} cards at {scale}");
+            }
+        }
     }
 
     #[test]
