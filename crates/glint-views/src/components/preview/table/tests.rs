@@ -708,6 +708,46 @@ fn a_column_begins_with_room_for_its_name(cx: &mut TestAppContext) {
     }
 }
 
+/// Bug: a long text was cut after 40 letters, with half of the window empty beside it.
+#[gpui_kit::test]
+fn a_column_that_cuts_its_cells_takes_the_room_that_the_others_leave(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let columns = [
+        ("id", ColumnKind::Number),
+        ("title", ColumnKind::Text),
+        ("note", ColumnKind::Text),
+    ];
+    let long = "a note that goes on and on ".repeat(6);
+    let mut table = open(cx, table_of("CSV", &columns, &[&["1", "short", &long]]));
+    let widths = |table: &mut Opened, window: f32| {
+        table.visual.simulate_resize(size(px(window), px(400.)));
+        frames(&mut table.visual);
+        table.grid().read_with(&table.visual, |grid, _| {
+            [0, 1, 2].map(|column| grid.col_width(column).expect("there are three"))
+        })
+    };
+    let narrow = widths(&mut table, 300.);
+    assert_eq!(narrow[2], px(256.), "the rows can be scrolled there");
+    for window in [700., 900.] {
+        let now = widths(&mut table, window);
+        assert_eq!(now[..2], narrow[..2], "nothing is cut in these");
+        // The numbers of the rows are before them, and an empty strip is behind them.
+        let end = now.into_iter().sum::<Pixels>() + px(44. + 12.);
+        assert!(end <= px(window) && end > px(window - 2.), "{now:?} in {window}");
+    }
+    // It takes no more than it needs.
+    let whole = widths(&mut table, 4000.);
+    assert!(whole[2] > px(1000.) && whole[2] < px(1200.), "{whole:?}");
+    // Once somebody has made one wider or narrower, they stay as they are.
+    table.grid().update_in(&mut table.visual, |grid, window, cx| {
+        assert!(grid.fit_col(1, window, cx), "it can be resized");
+    });
+    let chosen = widths(&mut table, 900.);
+    assert_eq!(chosen[2], whole[2]);
+    assert_eq!(widths(&mut table, 300.), chosen);
+}
+
 /// A double-click on a column's end makes it as wide as it has to be, and no wider.
 #[gpui_kit::test]
 fn a_column_is_fitted_to_its_widest_cell(cx: &mut TestAppContext) {
@@ -719,6 +759,9 @@ fn a_column_is_fitted_to_its_widest_cell(cx: &mut TestAppContext) {
         ("a name longer than its cells", ColumnKind::Number),
     ];
     let mut table = open(cx, table_of("CSV", &columns, &[&["short", "1"], &[long, "2"]]));
+    // With no room to spare, the columns are as wide as they begin.
+    table.visual.simulate_resize(size(px(500.), px(400.)));
+    frames(&mut table.visual);
     let width = |table: &Opened, column: usize| {
         let grid = table.grid();
         grid.read_with(&table.visual, |grid, _| grid.col_width(column).expect("it is there"))
@@ -729,6 +772,8 @@ fn a_column_is_fitted_to_its_widest_cell(cx: &mut TestAppContext) {
             assert!(grid.fit_col(column, window, cx), "it can be resized");
         });
     }
+    // Fitted, they stay as they are, with room beside them too.
+    table.visual.simulate_resize(size(px(1000.), px(400.)));
     frames(&mut table.visual);
     let after = [width(&table, 0), width(&table, 1)];
     assert!(after[0] > before[0] + px(100.), "{before:?} and then {after:?}");
@@ -752,6 +797,8 @@ fn a_column_is_fitted_when_both_clicks_were_on_its_end(cx: &mut TestAppContext) 
     let columns = ["a", "b"].map(|name| (name, ColumnKind::Text));
     let long = "a text that is a good deal longer than a column begins with room for";
     let mut table = open(cx, table_of("CSV", &columns, &[&[long, "2"]]));
+    table.visual.simulate_resize(size(px(320.), px(400.)));
+    frames(&mut table.visual);
     let width = |table: &Opened| {
         let grid = table.grid();
         grid.read_with(&table.visual, |grid, _| grid.col_width(0).expect("it is there"))

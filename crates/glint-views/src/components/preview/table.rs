@@ -72,8 +72,11 @@ impl Table {
                     .cell_selectable(true)
                     .loop_selection(false)
             });
-            cx.subscribe(&grid, |_, grid, event, cx| select_for_the_menu(&grid, event, cx))
-                .detach();
+            cx.subscribe(&grid, |_, grid, event, cx| match event {
+                TableEvent::ColumnWidthsChanged(_) => grid.update(cx, |grid, _| grid.delegate_mut().sized()),
+                _ => select_for_the_menu(&grid, event, cx),
+            })
+            .detach();
             self.grid = Some(grid);
         }
         cx.notify();
@@ -213,10 +216,18 @@ impl Previewer for Table {
 
 impl Render for Table {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let rows = self.grid.as_ref().map(|grid| {
-            DataTable::new(grid)
-                .bordered(false)
-                .accessibility_label(t!("Rows of {name}", name = self.file.clone()))
+        let label = t!("Rows of {name}", name = self.file.clone());
+        let rows = self.grid.clone().map(|grid| {
+            let rows = fitted(move |bounds, _, cx| {
+                grid.update(cx, |grid, cx| {
+                    if grid.delegate_mut().fill(bounds.size.width, cx) {
+                        grid.refresh(cx);
+                    }
+                });
+                let rows = DataTable::new(&grid).bordered(false).accessibility_label(label);
+                rows.into_any_element()
+            });
+            rows.size_full()
         });
         div()
             .size_full()

@@ -20,8 +20,14 @@ const MOST_LINES: usize = 10;
 /// The height of a line in a cell.
 const LINE: Rems = rems(1.2);
 
-/// The most characters that a column begins with room for.
-const MOST_LETTERS: usize = 40;
+/// The most characters of a cell or a name that a column is given room for.
+const MOST_LETTERS: usize = 160;
+
+/// The widest a column begins, in rems. Only what the others leave of the view makes it wider ([`filled`]).
+const WIDEST: f32 = 16.;
+
+/// The strip behind the last column, which is always empty.
+const STRIP: Pixels = px(12.);
 
 /// How tall the rows shown are.
 struct Heights {
@@ -45,15 +51,25 @@ pub(super) struct Grid {
     heights: Option<Heights>,
     /// What the filter box says.
     query: String,
+    /// How wide each column would have to be to show the widest of its cells.
+    wants: Vec<Pixels>,
     widths: Vec<Pixels>,
+    /// How wide the view was when the columns filled it last.
+    view: Option<Pixels>,
+    /// Whether somebody has made a column wider or narrower: they all stay as they are then.
+    is_sized: bool,
 }
 
 impl Grid {
     /// All the rows of `table`, in the file's order.
     pub(super) fn new(table: TablePreview, rem: Pixels) -> Self {
         let (lines, letters) = extents_of(&table);
+        let wants = widths_of(&table, &letters, rem);
         let mut grid = Self {
-            widths: widths_of(&table, &letters, rem),
+            widths: begun(&wants, rem),
+            wants,
+            view: None,
+            is_sized: false,
             lines,
             table,
             sort: None,
@@ -74,7 +90,9 @@ impl Grid {
         match widths {
             Some(widths) if names(&table) == names(&self.table) => self.widths = widths,
             _ => {
-                self.widths = widths_of(&table, &letters, rem);
+                self.wants = widths_of(&table, &letters, rem);
+                self.widths = begun(&self.wants, rem);
+                (self.view, self.is_sized) = (None, false);
                 self.sort = None;
             }
         }
@@ -85,6 +103,24 @@ impl Grid {
 
     pub(super) fn table(&self) -> &TablePreview {
         &self.table
+    }
+
+    /// Fills a view that is `wide` with the columns. Says whether that changes how wide any of them is.
+    pub(super) fn fill(&mut self, wide: Pixels, cx: &App) -> bool {
+        if self.is_sized || self.view == Some(wide) {
+            return false;
+        }
+        self.view = Some(wide);
+        let begun = begun(&self.wants, theme::rem_size(cx));
+        let widths = filled(begun, &self.wants, wide - self.row_header_width(cx) - STRIP);
+        let changes = widths != self.widths;
+        self.widths = widths;
+        changes
+    }
+
+    /// Somebody made a column wider or narrower, so none is changed any more.
+    pub(super) fn sized(&mut self) {
+        self.is_sized = true;
     }
 
     /// The rows shown, in order, as indices into the table's.
@@ -140,17 +176,39 @@ fn extents_of(table: &TablePreview) -> (Vec<usize>, Vec<usize>) {
     (tall, wide)
 }
 
-/// How wide each column begins: as wide as its widest line, which is so many `letters`, and as its name with the icons
-/// before and after it, between 3 and 16 rems. Nothing is measured for it, since a table is laid out before it has a
-/// window.
+/// How wide each column has to be for its widest line, which is so many `letters`, and for its name with the icons before
+/// and after it, and at least 3 rems. Nothing is measured for it, since a table is laid out before it has a window.
 fn widths_of(table: &TablePreview, letters: &[usize], rem: Pixels) -> Vec<Pixels> {
     let columns = table.columns.iter().zip(letters).map(|(column, &letters)| {
         // A letter of the cells' font is 0.42 rem wide.
         let cell = nearest_f32(letters) * 0.42 + 1.75;
         let name = name_rems(&column.name, MOST_LETTERS) + 3.5;
-        rem * cell.max(name).clamp(3., 16.)
+        rem * cell.max(name).max(3.)
     });
     columns.collect()
+}
+
+/// How wide the columns begin that would have to be as wide as `wants`.
+fn begun(wants: &[Pixels], rem: Pixels) -> Vec<Pixels> {
+    wants.iter().map(|&wants| wants.min(rem * WIDEST)).collect()
+}
+
+/// The `widths` with what they leave of the `room` shared out: each column that cuts its cells gets as much of it as the
+/// others, and none more than it `wants`.
+fn filled(mut widths: Vec<Pixels>, wants: &[Pixels], room: Pixels) -> Vec<Pixels> {
+    let mut left = room - widths.iter().copied().sum::<Pixels>();
+    loop {
+        let short = Vec::from_iter((0..widths.len()).filter(|&ix| widths[ix] < wants[ix]));
+        let share = (left / nearest_f32(short.len().max(1))).floor();
+        if short.is_empty() || share < px(1.) {
+            return widths;
+        }
+        for ix in short {
+            let more = (wants[ix] - widths[ix]).min(share);
+            widths[ix] += more;
+            left -= more;
+        }
+    }
 }
 
 /// How wide `text` is on one line.
