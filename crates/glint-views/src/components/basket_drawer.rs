@@ -7,10 +7,12 @@
 //! window as a group, through the same drag-out the file list uses.
 
 use crate::components::file_grid::thumbnail::{self, Look, Thumbnails, Want};
+use crate::components::file_grid::{SmallFolders, labeled_folder};
 use crate::components::file_list::pointer::start_drag;
 use crate::components::menus::MenuEvent;
 use crate::components::panel_header::tool_button;
 use crate::components::preview::Cover;
+use crate::components::row_facts;
 use crate::explorer::{self, Explorer};
 use crate::kit::one_line;
 use crate::kit::prelude::*;
@@ -19,6 +21,7 @@ use crate::{i18n, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::file_types::{has_row_picture, kind_of};
 use glint_model::format::{format_count, format_size, plural};
+use glint_model::location::Location;
 use glint_model::num::nearest_f32;
 use glint_model::paths::{base_name, parent_path};
 use std::collections::{HashMap, HashSet};
@@ -105,6 +108,8 @@ pub struct BasketDrawer {
     paths: Vec<String>,
     /// What is known of each item: its size, date and kind.
     entries: HashMap<String, FileEntry>,
+    /// The colors of the folders in it that have a label.
+    folders: SmallFolders,
     /// Items being read now, so none is asked for twice.
     reading: HashSet<String>,
     /// Whether the folder shown can take Move here and Copy here.
@@ -129,8 +134,14 @@ impl BasketDrawer {
         ensure_bound(cx);
         let explorer = explorer::explorer(cx);
         let thumbs = thumbnail::thumbnails(cx);
+        let facts = row_facts::shared(cx);
         let subscriptions = vec![
             cx.observe(&explorer, |this: &mut Self, _, cx| this.sync(cx)),
+            cx.observe(&facts, |this: &mut Self, _, cx| {
+                if this.is_open() && this.folders.changed(cx) {
+                    cx.notify();
+                }
+            }),
             cx.observe(&thumbs, |this: &mut Self, _, cx| {
                 if this.is_open() {
                     cx.notify();
@@ -144,6 +155,7 @@ impl BasketDrawer {
             open: None,
             paths: Vec::new(),
             entries: HashMap::new(),
+            folders: SmallFolders::default(),
             reading: HashSet::new(),
             here: false,
             cursor: 0,
@@ -439,7 +451,7 @@ impl BasketDrawer {
     }
 
     /// A row's picture: the thumbnail when there is one, else the kind's own.
-    fn picture(&self, path: &str, window: &Window, cx: &App) -> AnyElement {
+    fn picture(&self, path: &str, window: &Window, cx: &mut App) -> AnyElement {
         let across = px(PICTURE);
         let Some(entry) = self.entries.get(path) else {
             return div().size(across).flex_none().into_any_element();
@@ -451,13 +463,18 @@ impl BasketDrawer {
                 return thumbnail::thumbnail_square(&look, kind, PICTURE, PICTURE * 0.8, false, cx).into_any_element();
             }
         }
+        let of_label = entry.dir.then(|| self.folders.label_of(&Location::from_path(path), cx));
+        let art = match of_label.flatten() {
+            Some(color) => labeled_folder(Some(color), &[], across * 0.9, cx),
+            None => crate::art::kind(kind, across * 0.9, cx),
+        };
         div()
             .size(across)
             .flex_none()
             .flex()
             .items_center()
             .justify_center()
-            .child(crate::art::kind(kind, across * 0.9, cx))
+            .child(art)
             .into_any_element()
     }
 
@@ -667,6 +684,7 @@ impl Render for BasketDrawer {
         if !self.is_open() || self.paths.is_empty() {
             return div().into_any_element();
         }
+        self.folders.begin();
         let t = theme::tokens(cx).clone();
         let count = self.paths.len();
         // More than there is room for: half of the next one shows that the list goes on.

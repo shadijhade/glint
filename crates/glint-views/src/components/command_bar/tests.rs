@@ -112,6 +112,11 @@ fn open(cx: &mut TestAppContext, rtl: bool, width: f32) -> Rig {
 
 fn open_with(cx: &mut TestAppContext, rtl: bool, width: f32, sources: Sources) -> Rig {
     cx.update(testing::init);
+    open_app(cx, rtl, width, sources)
+}
+
+/// [`open_with`], where the test has started the app.
+fn open_app(cx: &mut TestAppContext, rtl: bool, width: f32, sources: Sources) -> Rig {
     let disk = disk();
     cx.update(|cx| explorer::init_with(cx, disk.source()));
     testing::set_rtl(rtl);
@@ -2192,6 +2197,33 @@ fn compare_needs_two_files_and_move_and_copy_need_a_folder_that_can_take_them(cx
     rig.clear();
     rig.click_id("basket-move");
     assert_eq!(rig.jobs(), Vec::<MenuEvent>::new());
+}
+
+/// Bug: a labeled folder was an ordinary one in the basket, though it has its color everywhere else.
+#[gpui_kit::test]
+fn a_folder_with_a_label_has_its_color_in_the_basket(cx: &mut TestAppContext) {
+    use crate::components::file_grid::labeled_in;
+    use crate::components::row_facts::fake::{MarksBackend, Media};
+    use glint_model::marks::Marks;
+    let _guard = testing::lock();
+    let red = Marks {
+        label: Some("Red".into()),
+        ..Marks::default()
+    };
+    let backend = MarksBackend::with(&[("C:\\Work\\src", red)]);
+    cx.update(|cx| {
+        testing::init(cx);
+        explorer::tags::init_with(cx, backend.clone());
+        crate::components::row_facts::init_with(cx, Media::with(vec![]));
+    });
+    let mut rig = open_app(cx, false, WIDE, Sources::empty());
+    rig.act(|e, cx| e.add_to_basket(vec!["C:\\Work\\src".into()], cx));
+    rig.click("basket");
+    let is_red = |cx: &mut VisualTestContext| testing::has_id(cx, labeled_in(theme::label_tone(0x00ef_4444)));
+    testing::settle(&mut rig.cx, "a red folder", is_red);
+    rig.cx
+        .update(|_, cx| backend.change("c:\\work\\src", Marks::default(), cx));
+    testing::settle(&mut rig.cx, "an ordinary folder", |cx| !is_red(cx));
 }
 
 #[gpui_kit::test]
