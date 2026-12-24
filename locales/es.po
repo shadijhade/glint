@@ -8639,6 +8639,12 @@ msgid "Paste into folder"
 msgstr "Pegar en la carpeta"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/components/this_pc/tiles.rs
+msgid "Safely eject {name}"
+msgstr "Expulsar {name} de forma segura"
+
+#: crates/glint-views/src/components/menus/folder.rs
 msgid "Edit the connection…"
 msgstr "Editar la conexión…"
 
@@ -14498,11 +14504,6 @@ msgid "Eject {name}"
 msgstr "Expulsar {name}"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
-#: crates/glint-views/src/components/this_pc/tiles.rs
-msgid "Safely eject {name}"
-msgstr "Expulsar {name} de forma segura"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Can't look inside"
 msgstr "No se puede ver el contenido"
 
@@ -14569,16 +14570,6 @@ msgstr ""
 #: crates/glint-views/src/components/sidebar/hidden.rs
 msgid "{name} is hidden from the sidebar"
 msgstr "Oculto en la barra lateral: {name}"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Safely ejected {name}"
-msgstr "Se expulsó {name} de forma segura"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Couldn't eject {name}"
-msgstr "No se pudo expulsar {name}"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/components/sidebar/mod.rs
@@ -16365,6 +16356,14 @@ msgstr "Unidad de DVD"
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "RAM Disk"
 msgstr "Disco RAM"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Safely ejected {name}"
+msgstr "Se expulsó {name} de forma segura"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Couldn't eject {name}"
+msgstr "No se pudo expulsar {name}"
 
 #: crates/glint-views/src/components/this_pc/tiles.rs
 msgid "Windows Subsystem for Linux distribution"

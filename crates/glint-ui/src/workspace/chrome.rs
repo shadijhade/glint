@@ -36,7 +36,6 @@ use crate::{actions, dialogs, state, t, theme};
 use glint_model::store::ViewMode;
 use glint_model::style::{SidebarAt, StickOn};
 use std::sync::Arc;
-use std::time::Instant;
 
 impl Workspace {
     /// The bar: the kit's title bar (the window's buttons, the snap layouts, the drag area), taller for the address
@@ -75,12 +74,6 @@ impl Workspace {
             cx.notify();
             return;
         }
-        if self
-            .mark_dismissed
-            .is_some_and(|at| at.elapsed() < std::time::Duration::from_millis(300))
-        {
-            return;
-        }
         self.menus.update(cx, MenuHost::close);
         let b = self.mark_bounds.get();
         let rtl = crate::i18n::is_rtl();
@@ -97,7 +90,6 @@ impl Workspace {
             cx,
             |this, chose: Option<MarkItem>, window, cx| {
                 this.mark_menu = None;
-                this.mark_dismissed = Some(Instant::now());
                 cx.notify();
                 let Some(item) = chose else {
                     return;

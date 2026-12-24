@@ -56,7 +56,7 @@ mod view;
 mod windows;
 
 pub use data::{MenuData, Sources};
-pub(crate) use dropdown::Dropdown;
+pub(crate) use dropdown::{Dropdown, SAME_PRESS};
 pub use event::{CloudPin, CompressFormat, MenuEvent};
 pub use folder::{Connection, FolderCtx, FolderView, SidebarSeat, folder_menu};
 pub(crate) use folder::{can_reselect, reselect_label};

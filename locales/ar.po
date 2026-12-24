@@ -8853,6 +8853,12 @@ msgid "Paste into folder"
 msgstr "لصق في المجلد"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/components/this_pc/tiles.rs
+msgid "Safely eject {name}"
+msgstr "إخراج {name} بأمان"
+
+#: crates/glint-views/src/components/menus/folder.rs
 msgid "Edit the connection…"
 msgstr "تعديل الاتصال…"
 
@@ -15324,11 +15330,6 @@ msgid "Eject {name}"
 msgstr "إخراج {name}"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
-#: crates/glint-views/src/components/this_pc/tiles.rs
-msgid "Safely eject {name}"
-msgstr "إخراج {name} بأمان"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Can't look inside"
 msgstr "يتعذر عرض محتوياته"
 
@@ -15395,16 +15396,6 @@ msgstr ""
 #: crates/glint-views/src/components/sidebar/hidden.rs
 msgid "{name} is hidden from the sidebar"
 msgstr "تم إخفاء {name} من الشريط الجانبي"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Safely ejected {name}"
-msgstr "تم إخراج {name} بأمان"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Couldn't eject {name}"
-msgstr "تعذّر إخراج {name}"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/components/sidebar/mod.rs
@@ -17380,6 +17371,14 @@ msgstr "محرك أقراص DVD"
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "RAM Disk"
 msgstr "قرص RAM"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Safely ejected {name}"
+msgstr "تم إخراج {name} بأمان"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Couldn't eject {name}"
+msgstr "تعذّر إخراج {name}"
 
 #: crates/glint-views/src/components/this_pc/tiles.rs
 msgid "Windows Subsystem for Linux distribution"

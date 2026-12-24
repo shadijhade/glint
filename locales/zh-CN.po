@@ -8248,6 +8248,12 @@ msgid "Paste into folder"
 msgstr "粘贴到文件夹"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/components/this_pc/tiles.rs
+msgid "Safely eject {name}"
+msgstr "安全弹出 {name}"
+
+#: crates/glint-views/src/components/menus/folder.rs
 msgid "Edit the connection…"
 msgstr "编辑连接…"
 
@@ -13863,11 +13869,6 @@ msgid "Eject {name}"
 msgstr "弹出 {name}"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
-#: crates/glint-views/src/components/this_pc/tiles.rs
-msgid "Safely eject {name}"
-msgstr "安全弹出 {name}"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Can't look inside"
 msgstr "无法查看内部"
 
@@ -13932,16 +13933,6 @@ msgstr "“编辑侧边栏”可以重新显示它：右键单击侧边栏。"
 #: crates/glint-views/src/components/sidebar/hidden.rs
 msgid "{name} is hidden from the sidebar"
 msgstr "{name} 已从侧边栏中隐藏"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Safely ejected {name}"
-msgstr "已安全弹出 {name}"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Couldn't eject {name}"
-msgstr "无法弹出 {name}"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/components/sidebar/mod.rs
@@ -15682,6 +15673,14 @@ msgstr "DVD 驱动器"
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "RAM Disk"
 msgstr "RAM 磁盘"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Safely ejected {name}"
+msgstr "已安全弹出 {name}"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Couldn't eject {name}"
+msgstr "无法弹出 {name}"
 
 #: crates/glint-views/src/components/this_pc/tiles.rs
 msgid "Windows Subsystem for Linux distribution"

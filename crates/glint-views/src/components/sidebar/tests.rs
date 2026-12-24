@@ -2365,10 +2365,16 @@ mod workspace_tests {
         let mut w = world(cx);
         assert_eq!(w.role_of("Workspaces"), Some(Role::Button));
 
-        // Nothing saved: the menu says so and offers to save.
-        w.click("Workspaces");
-        w.frame();
-        assert!(w.has("Save current layout as…"));
+        // Nothing saved: the menu says so and offers to save. A second click closes it, and a third opens it.
+        let button = w.cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.find("workspaces").bounds().center()
+        });
+        for open in [true, false, true] {
+            testing::press_at(&mut w.cx, button, 1);
+            w.frame();
+            assert_eq!(w.has("Save current layout as…"), open);
+        }
         assert!(!w.has("Rename workspace"), "nothing to rename yet");
         w.press("escape");
 

@@ -9,9 +9,10 @@
 //! The module counts the menus it has open, so that the rows they open over (a tab, a place, a breadcrumb) show no
 //! tooltip while one is up. `tip` is the tooltip builder those rows use.
 
-use crate::components::menus::{Choice, MenuView, MenuViewEvent, Node, tooltip_under};
+use crate::components::menus::{Choice, MenuView, MenuViewEvent, Node, SAME_PRESS, tooltip_under};
 use crate::kit::prelude::*;
 use gpui_kit::AnyView;
+use std::time::Instant;
 
 /// A chrome menu on screen: the view, and where it hangs.
 pub struct Popup {
@@ -21,9 +22,14 @@ pub struct Popup {
     _subscription: Subscription,
 }
 
-/// The menus of this module that are on screen, to tell [`tip`] to hold back.
+/// The menus of this module.
 #[derive(Default)]
-struct Open(Vec<WeakEntity<MenuView>>);
+struct Open {
+    /// The ones on screen, to tell [`tip`] to hold back.
+    views: Vec<WeakEntity<MenuView>>,
+    /// Where the last one was that a press closed, and when.
+    pressed_shut: Option<(Point<Pixels>, Instant)>,
+}
 
 impl Global for Open {}
 
@@ -31,12 +37,13 @@ impl Global for Open {}
 #[must_use]
 pub fn is_open(cx: &App) -> bool {
     cx.try_global::<Open>()
-        .is_some_and(|open| open.0.iter().any(|view| view.upgrade().is_some()))
+        .is_some_and(|open| open.views.iter().any(|view| view.upgrade().is_some()))
 }
 
 impl Popup {
     /// Shows `nodes` at `at`, taking the keyboard. `done` hears the `P` the row chosen carries (`None`: Escape or a
-    /// press outside); it drops the popup (and gives the keyboard back) itself.
+    /// press outside); it drops the popup (and gives the keyboard back) itself. None where the menu is under a button and
+    /// this is the press of it that closed the menu.
     pub fn show<T: 'static, P: Choice + Clone>(
         nodes: Vec<Node>,
         label: SharedString,
@@ -49,6 +56,12 @@ impl Popup {
         if nodes.is_empty() {
             return None;
         }
+        init(cx);
+        let pressed = cx.background_executor().now();
+        let shut = cx.global_mut::<Open>().pressed_shut.take();
+        if shut.is_some_and(|(was, when)| was == at && pressed.saturating_duration_since(when) < SAME_PRESS) {
+            return None;
+        }
         window.dismiss_tooltips();
         let upward = at.y > window.viewport_size().height * 0.6;
         let view = cx.new(|cx| MenuView::new(nodes, label, cx));
@@ -59,16 +72,18 @@ impl Popup {
         let subscription = cx.subscribe_in(&view, window, move |this, _, event: &MenuViewEvent, window, cx| {
             let chose = match event {
                 MenuViewEvent::Chose(run) => run.picked::<P>().cloned(),
-                MenuViewEvent::Dismissed => None,
+                MenuViewEvent::Dismissed => {
+                    let by_a_press = !window.last_input_was_keyboard();
+                    let now = cx.background_executor().now();
+                    cx.global_mut::<Open>().pressed_shut = by_a_press.then_some((at, now));
+                    None
+                }
             };
             done(this, chose, window, cx);
         });
-        let weak = view.downgrade();
-        init(cx);
-        cx.update_global::<Open, _>(|open, _| {
-            open.0.retain(|view| view.upgrade().is_some());
-            open.0.push(weak);
-        });
+        let views = &mut cx.global_mut::<Open>().views;
+        views.retain(|view| view.upgrade().is_some());
+        views.push(view.downgrade());
         Some(Popup {
             at,
             upward,

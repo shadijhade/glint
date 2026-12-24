@@ -397,6 +397,9 @@ pub struct AddressBar {
     /// Where the button that shows how the panes are laid out was drawn, and its menu while it is open.
     panes_at: Rc<Cell<Bounds<Pixels>>>,
     panes_menu: Option<Popup>,
+    /// The menu of folders that a press outside closed last, and where that press was: on its button, it is a click on that
+    /// too.
+    flyout_shut: Option<(flyout::At, Point<Pixels>)>,
     /// The card a parent folder's crumb or arrow shows when the pointer rests on it: what the folder holds.
     peek: Entity<PeekHost>,
     /// What the box's placeholder says now ("Search {folder}").
@@ -481,6 +484,7 @@ impl AddressBar {
             drop_over: None,
             panes_at: Rc::default(),
             panes_menu: None,
+            flyout_shut: None,
             peek,
             placeholder,
             _subscriptions: subscriptions,

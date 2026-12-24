@@ -506,6 +506,19 @@ fn a_chevron_lists_the_subfolders_in_the_background_and_a_click_opens_one(cx: &m
 }
 
 #[gpui_kit::test]
+fn a_second_click_on_a_chevron_closes_its_menu_and_a_third_opens_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users\\me");
+    for open in [true, false, true] {
+        rig.click(("address-chevron", 1usize));
+        assert_eq!(!rig.roles(Role::Menu).is_empty(), open);
+    }
+    // Another one's menu comes in its place.
+    rig.click("address-roots");
+    assert_eq!(rig.roles(Role::Menu), ["Drives and places"]);
+}
+
+#[gpui_kit::test]
 fn the_menu_after_this_pc_lists_drives_and_places_and_works_from_the_keyboard(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, false, 900., "C:\\Users\\me");

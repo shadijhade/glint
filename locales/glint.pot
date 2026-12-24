@@ -8233,6 +8233,12 @@ msgid "Paste into folder"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/components/this_pc/tiles.rs
+msgid "Safely eject {name}"
+msgstr ""
+
+#: crates/glint-views/src/components/menus/folder.rs
 msgid "Edit the connection…"
 msgstr ""
 
@@ -13821,11 +13827,6 @@ msgid "Eject {name}"
 msgstr ""
 
 #: crates/glint-views/src/components/sidebar/draw.rs
-#: crates/glint-views/src/components/this_pc/tiles.rs
-msgid "Safely eject {name}"
-msgstr ""
-
-#: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Can't look inside"
 msgstr ""
 
@@ -13889,16 +13890,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/sidebar/hidden.rs
 msgid "{name} is hidden from the sidebar"
-msgstr ""
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Safely ejected {name}"
-msgstr ""
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Couldn't eject {name}"
 msgstr ""
 
 #: crates/glint-views/src/components/sidebar/interact.rs
@@ -15634,6 +15625,14 @@ msgstr ""
 
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "RAM Disk"
+msgstr ""
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Safely ejected {name}"
+msgstr ""
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Couldn't eject {name}"
 msgstr ""
 
 #: crates/glint-views/src/components/this_pc/tiles.rs

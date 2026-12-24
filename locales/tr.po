@@ -8559,6 +8559,12 @@ msgid "Paste into folder"
 msgstr "Klasöre yapıştır"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/components/this_pc/tiles.rs
+msgid "Safely eject {name}"
+msgstr "Güvenle çıkar: {name}"
+
+#: crates/glint-views/src/components/menus/folder.rs
 msgid "Edit the connection…"
 msgstr "Bağlantıyı düzenleyin…"
 
@@ -14397,11 +14403,6 @@ msgid "Eject {name}"
 msgstr "Çıkar: {name}"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
-#: crates/glint-views/src/components/this_pc/tiles.rs
-msgid "Safely eject {name}"
-msgstr "Güvenle çıkar: {name}"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Can't look inside"
 msgstr "İçerik görüntülenemiyor"
 
@@ -14468,16 +14469,6 @@ msgstr ""
 #: crates/glint-views/src/components/sidebar/hidden.rs
 msgid "{name} is hidden from the sidebar"
 msgstr "{name} kenar çubuğundan gizlendi"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Safely ejected {name}"
-msgstr "{name} güvenle çıkarıldı"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Couldn't eject {name}"
-msgstr "{name} çıkarılamadı"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/components/sidebar/mod.rs
@@ -16254,6 +16245,14 @@ msgstr "DVD Sürücüsü"
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "RAM Disk"
 msgstr "RAM Diski"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Safely ejected {name}"
+msgstr "{name} güvenle çıkarıldı"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Couldn't eject {name}"
+msgstr "{name} çıkarılamadı"
 
 #: crates/glint-views/src/components/this_pc/tiles.rs
 msgid "Windows Subsystem for Linux distribution"

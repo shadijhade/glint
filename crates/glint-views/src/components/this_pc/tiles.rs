@@ -354,10 +354,10 @@ impl ThisPc {
                 .icon(IconName::Unplug)
                 .accessibility_label(label.clone())
                 .tooltip(label)
-                .on_click(cx.listener(move |_, _: &ClickEvent, window, cx| {
+                .on_click(move |_, window, cx| {
                     cx.stop_propagation();
-                    Self::eject(&eject_path, eject_name.clone(), window, cx);
-                }))
+                    super::eject(&eject_path, eject_name.clone(), window, cx);
+                })
         });
         let (map, recent) = if tile.total > 0 {
             let map = Button::new(("this-pc-map", index))

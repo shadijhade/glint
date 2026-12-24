@@ -243,8 +243,9 @@ fn a_folder_can_be_pasted_into_pinned_opened_beside_and_in_a_terminal() {
         Some("Ctrl+Enter")
     );
     assert_eq!(
-        find(&menu, "Open in new window").and_then(|e| e.hint.as_deref()),
-        Some("Ctrl+N")
+        find(&menu, "Open in new window").map(|e| e.hint.as_deref()),
+        Some(None),
+        "Ctrl+N opens one on the folder shown"
     );
     // A folder is not run, and a terminal and folder tools are its own.
     assert!(find(&menu, "Open with…").is_none());

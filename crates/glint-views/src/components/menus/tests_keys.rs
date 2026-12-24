@@ -65,6 +65,7 @@ fn task_key(task: &Task) -> String {
         Task::PutPin { .. } => "task:put-pin",
         Task::HideInSidebar(_) => "task:hide-in-sidebar",
         Task::RefreshDrives => "task:refresh-drives",
+        Task::Eject { .. } => "task:eject",
         Task::GetAccess(_) => "task:get-access",
         Task::WindowsMenu { .. } => "task:windows-menu",
         Task::OpenTerminal(_) => "task:open-terminal",

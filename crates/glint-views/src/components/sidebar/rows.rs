@@ -6,6 +6,7 @@
 
 use super::tree::{Kids, Tree};
 use crate::components::plugin_pages::Way;
+use crate::components::this_pc::is_ejectable;
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name};
 use glint_core::fsx::CloudDrive;
 use glint_model::file_dialog::Offered;
@@ -922,7 +923,6 @@ fn push_drive(rows: &mut Vec<Row>, i: &Inputs, d: &Drive) {
     let place = Location::parse(&d.path);
     let name = drive_name(d);
     let free = crate::kit::free_of(d.total, d.free);
-    let ejectable = matches!(d.kind, DriveKind::Removable | DriveKind::Cdrom);
     let tree = if d.kind == DriveKind::Wsl {
         None
     } else {
@@ -936,7 +936,7 @@ fn push_drive(rows: &mut Vec<Row>, i: &Inputs, d: &Drive) {
         detail: if free.is_empty() { d.path.clone().into() } else { free },
         tree,
         capacity: (d.total != 0).then_some((d.total, d.free)),
-        eject: ejectable.then_some(name),
+        eject: is_ejectable(d.kind).then_some(name),
         added: None,
         gutter: i.folder_tree,
         tile: false,

@@ -101,6 +101,8 @@ pub struct FolderCtx {
     pub seat: SidebarSeat,
     /// The pane that the folder can be opened beside, in the same tab: the active one.
     pub beside: Option<usize>,
+    /// The drive's name, when the folder is the top of one that can be ejected.
+    pub eject: Option<SharedString>,
 }
 
 /// Where in the sidebar a place is, for what its menu can do with it there.
@@ -512,6 +514,11 @@ impl Facts<'_> {
             when(!current, || Node::Item(open_entry(place))),
             when(!current, || Node::Item(open_in_new_tab_entry(place))),
             (!current).then(|| beside_row(place, c)).flatten(),
+            c.eject.clone().filter(|_| !current).map(|name| {
+                let label = t!("Safely eject {name}", name = name.clone());
+                let drive = place.clone();
+                Entry::task(label, IconName::Unplug, Task::Eject { drive, name }).node()
+            }),
             name_pin_row(pinned, current, place),
             hide_row(c.seat.part.as_ref()),
             connection_row(c, t!("Edit the connection…"), IconName::PlugZap, |id| {

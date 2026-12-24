@@ -9,7 +9,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 /// A press that closed the menu is the press of the button that opened it if it comes this soon after.
-const SAME_PRESS: Duration = Duration::from_millis(300);
+pub(crate) const SAME_PRESS: Duration = Duration::from_millis(300);
 
 /// A button's menu.
 #[derive(Default)]

@@ -21,6 +21,7 @@ use crate::platform::dragdrop::Answer;
 use crate::{drops, i18n, t, theme};
 use glint_model::format::format_size;
 use glint_model::location::Location;
+pub(crate) use model::is_ejectable;
 use model::{FolderCards, Step, card_width};
 use std::cell::{Cell, RefCell};
 use std::path::Path;
@@ -292,34 +293,6 @@ impl ThisPc {
             tab
         });
         cx.emit(ThisPcEvent::DiskUsage { tab });
-    }
-
-    /// "Safely eject": Windows ejects the drive through the explorer (`Explorer::eject`). On success the drives are
-    /// read again and a notice says so; on failure the notice says why.
-    fn eject(path: &Location, name: SharedString, window: &mut Window, cx: &mut Context<Self>) {
-        let explorer = crate::explorer::explorer(cx);
-        // A drive is ejected by its text.
-        let ejecting = explorer.update(cx, |explorer, cx| explorer.eject(&path.text(), cx));
-        cx.spawn_in(window, async move |this, cx| {
-            let result = ejecting.await;
-            let ejected = result.is_ok();
-            this.update_in(cx, |_, window, cx| match result {
-                Ok(()) => window.push_notification(
-                    Notification::success(t!("Safely ejected {name}", name = name.clone())),
-                    cx,
-                ),
-                Err(error) => window.push_notification(
-                    Notification::error(error.to_string()).title(t!("Couldn't eject {name}", name = name.clone())),
-                    cx,
-                ),
-            })
-            .ok();
-            if ejected {
-                // The drives are read again, so the ejected one leaves the list.
-                explorer.update(cx, |explorer, cx| explorer.refresh_drives(cx).detach());
-            }
-        })
-        .detach();
     }
 
     /// Whether the offer of instant search was closed, in this run or an earlier one.
@@ -738,6 +711,31 @@ fn default_label(kind: DriveKind) -> SharedString {
         DriveKind::Wsl => t!("Linux"),
         DriveKind::Unknown => t!("Drive"),
     }
+}
+
+/// Makes a USB drive or a disc safe to take out, through the explorer, and says how it went. Then the drives are read
+/// again, so an ejected one leaves the lists.
+pub(crate) fn eject(drive: &Location, name: SharedString, window: &mut Window, cx: &mut App) {
+    let explorer = crate::explorer::explorer(cx);
+    // A drive is ejected by its text.
+    let ejecting = explorer.update(cx, |explorer, cx| explorer.eject(&drive.text(), cx));
+    window
+        .spawn(cx, async move |cx| {
+            let result = ejecting.await;
+            let ejected = result.is_ok();
+            cx.update(|window, cx| match result {
+                Ok(()) => window.push_notification(Notification::success(t!("Safely ejected {name}", name = name)), cx),
+                Err(error) => window.push_notification(
+                    Notification::error(error.to_string()).title(t!("Couldn't eject {name}", name = name)),
+                    cx,
+                ),
+            })
+            .ok();
+            if ejected {
+                explorer.update(cx, |explorer, cx| explorer.refresh_drives(cx).detach());
+            }
+        })
+        .detach();
 }
 
 /// A drive's name as This PC shows it: "Local Disk (C:)", "Ubuntu (WSL)", with the default label translated. The

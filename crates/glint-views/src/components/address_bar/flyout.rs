@@ -408,6 +408,12 @@ impl AddressBar {
         cx.notify();
     }
 
+    /// Whether the press of `click`, on the button of the menu at `at`, is the one that closed that menu.
+    pub(super) fn has_shut(&mut self, at: At, click: &ClickEvent) -> bool {
+        let shut = self.flyout_shut.take();
+        matches!(click, ClickEvent::Mouse(mouse) if shut == Some((at, mouse.down.position)))
+    }
+
     /// The filter box changed: the items that contain what's typed (case-insensitively), the first at the top.
     fn flyout_filter_changed(&mut self, cx: &mut Context<Self>) {
         let Some(flyout) = self.flyout.as_mut() else {
@@ -560,7 +566,10 @@ impl AddressBar {
                     .focus_visible(|s| s.border_color(t.ring))
                     .when(peek.is_none(), |b| b.tooltip(tip(label)))
                     .when_some(peek, |b, target| peek_card::hover(b, &self.peek, target, cx))
-                    .on_click(cx.listener(move |this, _, window, cx| {
+                    .on_click(cx.listener(move |this, click, window, cx| {
+                        if this.has_shut(at, click) {
+                            return;
+                        }
                         this.peek.update(cx, PeekHost::hide);
                         this.open_flyout(at, Items::Of(folder.clone()), active_child.clone(), window, cx);
                     }))
@@ -674,7 +683,10 @@ impl AddressBar {
             .rounded(theme::size::RADIUS_XL)
             .text_start()
             .floats(cx)
-            .on_mouse_down_out(cx.listener(|this, _, window, cx| this.close_flyout(false, window, cx)))
+            .on_mouse_down_out(cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                this.flyout_shut = Some((at, event.position));
+                this.close_flyout(false, window, cx);
+            }))
             .on_action(cx.listener(|this, _: &ListDown, _, cx| this.flyout_move(FlyoutMove::Down, cx)))
             .on_action(cx.listener(|this, _: &ListUp, _, cx| this.flyout_move(FlyoutMove::Up, cx)))
             .on_action(cx.listener(|this, _: &ListFirst, _, cx| this.flyout_move(FlyoutMove::First, cx)))

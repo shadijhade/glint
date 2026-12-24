@@ -62,7 +62,6 @@ use glint_model::mosaic::Mosaic;
 use std::cell::Cell;
 use std::ops::Range;
 use std::rc::Rc;
-use std::time::Instant;
 
 pub(crate) use crate::core_bridge::MAIN;
 
@@ -262,8 +261,6 @@ pub(crate) struct Workspace {
     presses: Option<Presses>,
     /// The app's own menu opened from Glint's logo mark.
     mark_menu: Option<tab_menu::Popup>,
-    /// When the mark menu last dismissed, so clicking its trigger closes it cleanly instead of reopening.
-    mark_dismissed: Option<Instant>,
     /// Where the mark sits, for anchoring its menu under it.
     mark_bounds: Rc<Cell<Bounds<Pixels>>>,
     /// How two panes share their room as Settings last had it, to tell when something else changes it there: a
@@ -371,7 +368,6 @@ impl Workspace {
             gallery: None,
             presses: None,
             mark_menu: None,
-            mark_dismissed: None,
             mark_bounds: Rc::default(),
             dual_split_seen: state::settings(cx).dual_split,
             mosaic: MosaicHand::default(),

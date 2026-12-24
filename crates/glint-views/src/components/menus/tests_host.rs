@@ -826,6 +826,33 @@ fn a_folders_menu_takes_everything_out_of_it_and_a_links_does_not(cx: &mut TestA
     assert_eq!(rig.ui.events(), [MenuEvent::TakeOut { folder: docs }]);
 }
 
+#[gpui_kit::test]
+fn the_menu_of_a_usb_drive_ejects_it_and_no_other_place_offers_that(cx: &mut TestAppContext) {
+    let _guard = english();
+    let disk = host_disk();
+    let stick = Drive {
+        label: "Photos".into(),
+        kind: DriveKind::Removable,
+        ..drive("E:\\")
+    };
+    disk.set_drives(vec![drive("C:\\"), stick]);
+    let mut rig = rig_on(cx, &disk, "C:\\x");
+    let mut menu_of = |place: &str| {
+        let (menus, place) = (rig.ui.menus.clone(), Location::parse(place));
+        rig.ui.visual.update(|window, cx| {
+            menus.update(cx, |m, cx| m.open_folder_menu(&place, at(100., 10.), window, cx));
+        });
+        rig.ui.frame();
+        find(&rig.ui.nodes(), "Safely eject Photos (E:)").is_some()
+    };
+    assert!(!menu_of("C:\\"));
+    assert!(!menu_of("E:\\2026"));
+    assert!(menu_of("E:\\"));
+    rig.ui.click("Safely eject Photos (E:)");
+    rig.ui.frame();
+    assert_eq!(disk.ejected(), ["E:\\"]);
+}
+
 #[test]
 fn a_dual_panes_rows_say_what_the_other_pane_cannot_do() {
     let _guard = english();

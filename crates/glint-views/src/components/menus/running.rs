@@ -3,6 +3,8 @@
 use super::open::give_back;
 use super::{Command, MenuHost, MenuView, MenuViewEvent, Open, Run, Shown, Task};
 use crate::components::preview::Cover;
+use crate::components::sidebar::pins;
+use crate::components::this_pc;
 use crate::core_bridge::{self, main_window};
 use crate::explorer::{ClipboardMode, Explorer, NavOptions, OpenHow, try_explorer};
 use crate::kit::prelude::*;
@@ -190,15 +192,13 @@ impl MenuHost {
                 };
                 window.push_notification(notice, cx);
             }
-            Task::TogglePin(place) => crate::components::sidebar::pins::toggle(&place, window, cx),
-            Task::PinItems { items, pin } => crate::components::sidebar::pins::set(&items, pin, window, cx),
-            Task::NamePin(place) => crate::components::sidebar::pins::ask_name(window, cx, place),
-            Task::MovePin { place, target } => {
-                crate::components::sidebar::pins::move_to(&place, &target, window, cx);
-            }
+            Task::TogglePin(place) => pins::toggle(&place, window, cx),
+            Task::PinItems { items, pin } => pins::set(&items, pin, window, cx),
+            Task::NamePin(place) => pins::ask_name(window, cx, place),
+            Task::MovePin { place, target } => pins::move_to(&place, &target, window, cx),
             Task::PutPin { place, section } => {
                 let kind = glint_model::store::PinKind::Folder;
-                crate::components::sidebar::pins::put_in(&place, kind, section, None, window, cx);
+                pins::put_in(&place, kind, section, None, window, cx);
             }
             Task::HideInSidebar(part) => crate::components::sidebar::hidden::hide(part, window, cx),
             Task::RefreshDrives => {
@@ -206,6 +206,7 @@ impl MenuHost {
                     explorer.update(cx, |e, cx| e.refresh_drives(cx).detach());
                 }
             }
+            Task::Eject { drive, name } => this_pc::eject(&drive, name, window, cx),
             Task::GetAccess(tab) => {
                 if let Some(explorer) = explorer {
                     explorer.update(cx, |e, cx| e.get_access(tab, cx).detach());

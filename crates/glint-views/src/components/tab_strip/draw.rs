@@ -5,6 +5,7 @@ use super::{
     TAB_WIDTH_LEAST, TabData, TabDrag, TabStrip, gap_at, is_joined, menu, pane_at, picture_of,
 };
 use crate::components::command_bar::keyed;
+use crate::components::cursor::menu_under;
 use crate::components::held_files::spring_bar;
 use crate::components::mosaic::Carried;
 use crate::components::pane_head::SheetTop;
@@ -689,7 +690,6 @@ impl TabStrip {
     /// The button that opens a pane's menu, with the box that measures where the menu opens from.
     fn pane_menu_button(&self, data: &ListData, cx: &mut Context<Self>) -> Div {
         let (index, pane) = (data.index, data.pane);
-        let rtl = i18n::is_rtl();
         let menu_bounds = self.pane_menu_bounds[index].clone();
         let click_bounds = menu_bounds.clone();
         let measure = canvas(move |b, _, _| menu_bounds.set(b), |_, (), _, _| {})
@@ -701,18 +701,8 @@ impl TabStrip {
             .icon(IconName::Columns2)
             .accessibility_label(t!("Pane menu"))
             .tooltip(t!("This pane: swap, show a folder in the other pane, even out, close"))
-            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                let pos = event.position();
-                let at = if pos.x == px(0.) && pos.y == px(0.) {
-                    let b = click_bounds.get();
-                    if b.size.width > px(0.) && b.size.height > px(0.) {
-                        point(if rtl { b.right() } else { b.left() }, b.bottom() + px(2.))
-                    } else {
-                        pos
-                    }
-                } else {
-                    pos
-                };
+            .on_click(cx.listener(move |this, _, window, cx| {
+                let at = menu_under(click_bounds.get()) + point(px(0.), px(2.));
                 this.open_pane_menu(pane, at, window, cx);
             }));
         div().relative().flex_none().child(measure).child(btn)

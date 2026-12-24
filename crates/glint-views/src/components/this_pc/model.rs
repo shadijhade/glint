@@ -111,8 +111,8 @@ pub(super) fn has_actions(kind: DriveKind, total: u64) -> bool {
     total > 0 || is_ejectable(kind)
 }
 
-/// Removable drives and discs get the eject button.
-pub(super) fn is_ejectable(kind: DriveKind) -> bool {
+/// Removable drives and discs can be ejected.
+pub(crate) fn is_ejectable(kind: DriveKind) -> bool {
     matches!(kind, DriveKind::Removable | DriveKind::Cdrom)
 }
 

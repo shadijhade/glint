@@ -5,6 +5,7 @@ use super::{Shift, Sidebar, TREE_INDENT, TREE_STEP, TREE_TEXT, drop, ring, row_p
 use crate::components::file_grid::labeled_folder;
 use crate::components::held_files::spring_bar;
 use crate::components::slim::{self, Along, Slim};
+use crate::components::this_pc;
 use crate::dialogs::tags;
 use crate::kit::prelude::*;
 use crate::kit::{isolate_name, spoken};
@@ -620,8 +621,7 @@ impl Sidebar {
         look: (Option<Slim>, &Tokens),
         cx: &mut Context<Self>,
     ) -> Div {
-        // Ejecting takes the drive's root as text.
-        let (path, label) = (p.location.text().into_owned(), name.to_string());
+        let (place, label) = (p.location.clone(), SharedString::from(name.to_string()));
         let (slim, t) = look;
         let (hover, eject_pressed) = (t.accent, t.pressed);
         // Beside the drive's name, over its bar.
@@ -646,11 +646,11 @@ impl Sidebar {
                     .hover(move |s| s.bg(hover))
                     .active(move |s| s.bg(eject_pressed))
                     .tooltip(tooltip_of(t!("Safely eject {name}", name = name), ""))
-                    .on_click(cx.listener(move |this, _, window, cx| {
+                    .on_click(move |_, window, cx| {
                         // The row under it opens the drive.
                         cx.stop_propagation();
-                        this.eject(&path, label.clone(), window, cx);
-                    }))
+                        this_pc::eject(&place, label.clone(), window, cx);
+                    })
                     .child(icon(IconName::Unplug).size_3p5()),
             )
     }

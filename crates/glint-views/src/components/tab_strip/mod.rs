@@ -724,7 +724,7 @@ impl TabStrip {
         self.open_popup(nodes, t!("Tab"), at, window, cx);
     }
 
-    /// Opens the pane menu below the click (the pane button).
+    /// Opens the pane menu under its button.
     fn open_pane_menu(&mut self, pane: usize, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let nodes = pane_menu(self.explorer.read(cx), pane);
         self.open_popup(nodes, t!("Pane"), at, window, cx);

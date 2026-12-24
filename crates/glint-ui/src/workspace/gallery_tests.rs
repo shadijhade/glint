@@ -360,13 +360,7 @@ fn a_double_click_on_what_leads_out_of_the_gallery_presses_nothing_in_the_window
             .visual
             .update(|_, cx| workspace.update(cx, |workspace, _| workspace.mark_menu.is_some()))
     };
-    let close_menu = |shown: &mut Shown| {
-        shown.press("escape");
-        // For a moment after that a press on the mark counts as the one that closed it.
-        shown
-            .workspace
-            .update(&mut shown.visual, |workspace, _| workspace.mark_dismissed = None);
-    };
+    let close_menu = |shown: &mut Shown| shown.press("escape");
     // The way back is over it.
     shown.tells(actions::OpenThemes);
     let back = bounds_of(&mut shown.visual, "gallery-back").center();

@@ -1,4 +1,4 @@
-//! What the sidebar does for a row: activate it, its menus, ejecting a drive, and files dropped on it.
+//! What the sidebar does for a row: activate it, its menus, and files dropped on it.
 
 use super::order::Movable;
 use super::rows::{Line, Row, label_search, tag_search};
@@ -141,27 +141,6 @@ impl Sidebar {
         kept::make(Change::RemoveSavedSearch, window, cx, |app| {
             app.toggle_saved_search(search);
         });
-    }
-
-    /// Ejects a drive (a USB drive made safe to remove, a disc) through the explorer, says how it went, and reads
-    /// the drives again.
-    pub(super) fn eject(&mut self, path: &str, name: String, window: &mut Window, cx: &mut Context<Self>) {
-        let ejecting = self.explorer.update(cx, |e, cx| e.eject(path, cx));
-        cx.spawn_in(window, async move |this, cx| {
-            let result = ejecting.await;
-            this.update_in(cx, |this, window, cx| match result {
-                Ok(()) => {
-                    window.push_notification(Notification::success(t!("Safely ejected {name}", name = name)), cx);
-                    this.explorer.update(cx, |e, cx| e.refresh_drives(cx).detach());
-                }
-                Err(reason) => window.push_notification(
-                    Notification::error(reason.to_string()).title(t!("Couldn't eject {name}", name = name)),
-                    cx,
-                ),
-            })
-            .ok();
-        })
-        .detach();
     }
 
     /// Opens row `ix`'s menu at `position`: a tag's, a saved search's, and a section title's (which a label has too, as the

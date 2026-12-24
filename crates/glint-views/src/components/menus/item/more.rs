@@ -126,7 +126,6 @@ impl Facts<'_> {
                         folder: Location::from_path(e.path.clone()),
                     },
                 )
-                .hinted("Ctrl+N")
                 .node(),
             ));
         }

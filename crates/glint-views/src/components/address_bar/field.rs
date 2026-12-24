@@ -519,7 +519,10 @@ impl AddressBar {
             .active(|s| s.bg(t.pressed))
             .focus_visible(|s| s.border_color(t.ring))
             .tooltip(tip(label))
-            .on_click(cx.listener(move |this, _, window, cx| {
+            .on_click(cx.listener(move |this, click, window, cx| {
+                if this.has_shut(flyout::At::Folded, click) {
+                    return;
+                }
                 this.open_flyout(
                     flyout::At::Folded,
                     flyout::Items::Given(given.clone()),

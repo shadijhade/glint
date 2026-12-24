@@ -256,7 +256,7 @@ impl Entry {
         self
     }
 
-    /// Shows `text` as the key (for a row whose key isn't one of [`Command`]'s: "Ctrl+N").
+    /// Shows `text` as the key (for a row whose key isn't one of [`Command`]'s: "F7").
     #[must_use]
     pub fn hinted(mut self, text: &'static str) -> Entry {
         self.hint = Some(text.into());
@@ -559,6 +559,8 @@ pub enum Task {
     HideInSidebar(glint_model::sidebar::SidebarPart),
     /// Reads the drives again: This PC's Refresh.
     RefreshDrives,
+    /// Makes a USB drive or a disc safe to take out.
+    Eject { drive: Location, name: SharedString },
     /// Windows' "Continue": asks for access to a folder that is closed.
     GetAccess(Option<crate::explorer::TabId>),
     /// "Show more options": Windows' own menu for these paths, at the point the menu opened.

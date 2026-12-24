@@ -5,6 +5,7 @@ use super::{Awaited, FolderHead, LOOK_FIRST, MenuHost, Shown, Waiting, editor_na
 use super::{Connection, FolderCtx, FolderView, ItemCtx, SidebarSeat, folder_menu, on_disk, shell_menu_fits};
 use super::{custom, folder};
 use crate::components::preview::Cover;
+use crate::components::this_pc::{drive_title, is_ejectable};
 use crate::core_bridge::{self, main_window};
 use crate::explorer::{same_item, try_explorer};
 use crate::kit::prelude::*;
@@ -584,6 +585,9 @@ impl MenuHost {
         if let Some(explorer) = try_explorer(cx).map(|e| e.read(cx)) {
             ctx.data.undo = explorer.next_undo().map(|(_, what)| what.clone());
             ctx.data.redo = explorer.next_redo().cloned();
+            let mut drives = explorer.drives().iter().filter(|drive| is_ejectable(drive.kind));
+            let drive = drives.find(|drive| Location::parse(&drive.path).same(folder));
+            ctx.eject = drive.map(|drive| drive_title(drive).into());
         }
         ctx.data.read_quick(cx);
         if let Some(app) = persistence::app(cx) {
