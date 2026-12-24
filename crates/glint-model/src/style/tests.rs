@@ -143,7 +143,10 @@ fn dressed() -> Style {
                 flip: true,
                 ink: Ink::Is(color("#ff4d8d")),
                 strength: Percent::new(60),
-                ..Sticker::new(Motif::parse("cat").unwrap())
+                moves: Moves::Drifts,
+                mirrors: false,
+                room: 640,
+                draw: Motif::parse("cat").unwrap(),
             },
             Sticker::new(Motif::parse("🦀").unwrap()),
             Sticker::new(Motif::parse("words:Ahoy, there").unwrap()),
@@ -897,6 +900,66 @@ fn a_sticker_that_cannot_be_drawn_is_left_out_and_one_that_is_far_off_is_kept_ne
     );
     let many = (0..100).map(|_| crab.clone()).collect::<Stickers>();
     assert_eq!(many.len(), Stickers::MOST);
+}
+
+#[test]
+fn a_sticker_that_moves_begins_at_its_place_and_stays_near_it() {
+    for &moves in Moves::ALL {
+        let sticker = Sticker {
+            moves,
+            ..Sticker::new(Motif::parse("cat").unwrap())
+        };
+        let at = |step: u16| sticker.moved(f32::from(step) * 0.05, 40., 800., 120.);
+        let first = at(0);
+        assert!(
+            first.across.abs() < 1e-3 && first.down.abs() < 1e-3,
+            "{moves:?}: {first:?}"
+        );
+        assert!((first.seen - 1.).abs() < 1e-6, "{moves:?}");
+        let way: Vec<Moved> = (0..4000).map(at).collect();
+        assert_eq!(way.iter().any(|now| *now != first), moves != Moves::Still, "{moves:?}");
+        assert!(
+            way.iter()
+                .all(|now| now.down.abs() <= 10. && (0.399..=1.).contains(&now.seen))
+        );
+        // None leaps, but where it comes in again.
+        let leaps = way.windows(2).filter(|two| (two[1].across - two[0].across).abs() > 1.);
+        assert!(leaps.count() <= usize::from(moves == Moves::Passes) * 3, "{moves:?}");
+        // On another layer, where it has another place, it moves as one with itself.
+        let twin = Sticker {
+            on: StickOn::Window,
+            x: 300,
+            y: -20,
+            ..sticker.clone()
+        };
+        assert_eq!(twin.moved(7., 40., 800., 120.), sticker.moved(7., 40., 800., 120.));
+    }
+}
+
+#[test]
+fn what_passes_by_goes_where_it_looks_to_and_comes_in_again() {
+    let left = |flip: bool, time: f32| {
+        let cloud = Sticker {
+            moves: Moves::Passes,
+            flip,
+            ..Sticker::new(Motif::parse("cloud").unwrap())
+        };
+        40. + cloud.moved(time, 40., 800., 200.).across
+    };
+    assert!(left(false, 2.) > 41. && left(true, 2.) < 39.);
+    for flip in [false, true] {
+        let way: Vec<f32> = (0..400_u16).map(|time| left(flip, f32::from(time))).collect();
+        assert!(way.iter().all(|left| (-200. ..=800.).contains(left)), "{way:?}");
+        assert!(way.iter().any(|left| *left < -150.) && way.iter().any(|left| *left > 750.));
+    }
+}
+
+#[test]
+fn a_sticker_that_asks_for_room_is_there_where_it_has_that() {
+    let mut sticker = Sticker::new(Motif::parse("cat").unwrap());
+    assert!(sticker.has_room(0.));
+    sticker.room = 600;
+    assert!(sticker.has_room(600.) && !sticker.has_room(599.5));
 }
 
 #[test]

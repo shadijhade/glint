@@ -15,7 +15,7 @@ use crate::components::style::keep;
 use crate::platform::pickers::fake;
 use crate::testing::{self, Scratch, by_id, frames, has, has_id, press};
 use glint_model::store::{AppState, Settings, Theme, ThemeMemory, Worn};
-use glint_model::style::{Color, Drawing, Drawings, Palette, Shade, Style, ThemeFile, Weather};
+use glint_model::style::{Color, Drawing, Drawings, Moves, Palette, Shade, Sticker, Style, ThemeFile, Weather};
 use gpui_kit::accesskit::Live;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -736,8 +736,9 @@ fn a_choice_that_is_taken_back_at_once_leaves_the_ideas_that_hang(cx: &mut TestA
     shown.waits(Duration::from_secs(1));
     let still = shown.gallery(|gallery, _, cx| {
         let works = gallery.works(cx);
-        let moves = works.iter().filter(|work| !work.theme().style.sky.is_none());
-        works.len() - moves.count()
+        let stays = |sticker: &Sticker| sticker.moves == Moves::Still;
+        let is_still = |style: &Style| style.sky.is_none() && style.stickers.iter().all(stays);
+        works.iter().filter(|work| is_still(&work.theme().style)).count()
     });
     assert_eq!((shown.hang().len(), still), (13, 0));
 }

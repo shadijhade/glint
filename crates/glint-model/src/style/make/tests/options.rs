@@ -1,6 +1,7 @@
 use super::super::super::{
     Address, BarAlign, BarEdge, BarWords, Buttons, Corners, Depth, Film, GlassKind, GlassOn, GlowShape, HeadAlign,
-    HeadCase, HeadWeight, Icons, Lines, Motif, Motion, Names, Rounds, Rows, SidebarAt, Strokes, TabsAt, Tiles, Tones,
+    HeadCase, HeadWeight, Icons, Lines, Motif, Motion, Moves, Names, Rounds, Rows, SidebarAt, Strokes, TabsAt, Tiles,
+    Tones,
 };
 use super::*;
 use crate::store::TextWeight;
@@ -108,6 +109,11 @@ fn everything_beside_the_facets_comes_up() {
     for &on in StickOn::ALL {
         comes_up(on.slot(), 25, |theme| {
             theme.style.stickers.iter().any(|one| one.on == on)
+        });
+    }
+    for &moves in Moves::ALL {
+        comes_up(moves.slot(), 25, |theme| {
+            theme.style.stickers.iter().any(|one| one.moves == moves)
         });
     }
     let motifs: [Seen<Motif>; 3] = [

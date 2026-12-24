@@ -252,6 +252,8 @@ fn scaled(sticker: &Sticker, times: f32, from: (i16, i16)) -> Sticker {
         x: from.0,
         y: from.1,
         size: saturating_u16((f32::from(sticker.size) * times).floor()),
+        // It was made to fit here.
+        room: 0,
         ..sticker.clone()
     }
 }

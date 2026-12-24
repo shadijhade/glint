@@ -3938,6 +3938,31 @@ msgstr "U dołu"
 msgid "Bottom right"
 msgstr "U dołu po prawej"
 
+#. how a sticker moves: it doesn't.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Stays still"
+msgstr "Nie rusza się"
+
+#. how a sticker moves: gently up and down, as a balloon.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Floats"
+msgstr "Unosi się"
+
+#. how a sticker moves: slowly to one side and back, as a leaf on water.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Drifts"
+msgstr "Dryfuje"
+
+#. how a sticker moves: it stays where it is, turns pale and comes back, as embers do.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Glows"
+msgstr "Jarzy się"
+
+#. how a sticker moves: across the whole window, as a cloud, and in again at the other side.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Passes by"
+msgstr "Przepływa"
+
 #: crates/glint-model/src/style.rs
 msgid "Square"
 msgstr "Kanciaste"
@@ -13784,6 +13809,7 @@ msgstr "Kolor szkła"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/components/style/stick.rs
 msgid "Motion"
 msgstr "Animacje"
 

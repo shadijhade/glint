@@ -1,6 +1,6 @@
 //! What a family sticks on the window, now and then: a sign or a few words in a corner, as a designer would leave it.
 
-use super::super::{Ink, Motif, Role, Spot, StickOn, Sticker};
+use super::super::{Ink, Motif, Moves, Role, Spot, StickOn, Sticker};
 use crate::wallpaper::Percent;
 
 /// A sticker as the tables have it.
@@ -62,7 +62,18 @@ impl Stuck {
     /// It with `motif` for what it shows.
     pub(super) fn showing(self, motif: Motif) -> Sticker {
         let (x, y) = self.from;
+        let moves = match &motif {
+            Motif::Sign(name) => way_of(name),
+            _ => Moves::Still,
+        };
+        // Only what is small and out of the way of words goes all across.
+        let can_pass = self.size <= 150 && self.on == StickOn::Files;
         Sticker {
+            moves: if moves == Moves::Passes && !can_pass {
+                Moves::Drifts
+            } else {
+                moves
+            },
             on: self.on,
             at: self.at,
             x,
@@ -73,5 +84,16 @@ impl Stuck {
             strength: Percent::new(self.strength),
             ..Sticker::new(motif)
         }
+    }
+}
+
+/// How what the sign `name` shows moves in a window, where it is something that does.
+fn way_of(name: &str) -> Moves {
+    match name {
+        "bird" | "cloud" | "plane" | "sailboat" | "satellite" | "ship" => Moves::Passes,
+        "feather" | "fish" | "leaf" | "snowflake" | "turtle" | "wind" => Moves::Drifts,
+        "balloon" | "ghost" | "heart" | "rocket" => Moves::Floats,
+        "flame" | "flame-kindling" | "lightbulb" | "moon" | "moon-star" | "sparkles" | "star" | "sun" => Moves::Glows,
+        _ => Moves::Still,
     }
 }

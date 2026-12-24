@@ -5776,6 +5776,51 @@ impl Window {
         Ok(())
     }
 
+    /// Glint: paints the first frame of `data` over all of `bounds` like [`Self::paint_image`], but between the pixels
+    /// where those are: something that moves slowly goes on without a leap from one pixel to the next. Only the content
+    /// mask cuts it off.
+    ///
+    /// This method should only be called as part of the paint phase of element drawing.
+    pub fn paint_image_between_pixels(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        data: &RenderImage,
+    ) -> Result<()> {
+        self.invalidator.debug_assert_paint();
+
+        if bounds.intersect(&self.content_mask().bounds).is_empty() {
+            return Ok(());
+        }
+        let Some(bytes) = data.as_bytes(0) else {
+            return Ok(());
+        };
+        let params = RenderImageParams {
+            image_id: data.id,
+            frame_index: 0,
+        };
+        let tile = self
+            .sprite_atlas
+            .get_or_insert_with(params.into(), &mut || {
+                Ok(Some((data.size(0), Cow::Borrowed(bytes))))
+            })?;
+        let Some(tile) = tile else {
+            return Ok(());
+        };
+        let content_mask = self.snapped_content_mask();
+        let opacity = self.element_opacity();
+        self.next_frame.scene.insert_primitive(PolychromeSprite {
+            order: 0,
+            pad: 0,
+            grayscale: false.into(),
+            bounds: bounds.scale(self.scale_factor()),
+            content_mask,
+            corner_radii: Corners::default(),
+            tile,
+            opacity,
+        });
+        Ok(())
+    }
+
     /// Paint a surface into the scene for the next frame at the current z-index.
     ///
     /// This method should only be called as part of the paint phase of element drawing.

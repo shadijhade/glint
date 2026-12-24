@@ -1,19 +1,29 @@
 //! What a person stuck on their window ([`Sticker`]): behind everything, on the sheet under the files, behind the folder's
-//! name and out over the top of that, or over all of it, where the pointer goes through them.
+//! name and out over the top of that, or over all of it, where the pointer goes through them. Some of them move, by the clock
+//! that the weather has too.
 
 use super::own::Pose;
-use super::{motif, own, small};
+use super::{motif, own, small, weather};
 use crate::theme;
-use glint_model::style::{Mirrors, StickOn, Sticker};
+use glint_model::style::{Mirrors, Moves, StickOn, Sticker};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Bounds, ContentMask, Corners, Pixels, Point, Size, Window, canvas, div, point, px, relative, size,
+    AnyElement, App, AvailableSpace, Bounds, ContentMask, Corners, Pixels, Point, Size, Window, canvas, div, point, px,
+    size,
 };
 use std::cell::Cell;
+use std::time::Duration;
 
 thread_local! {
     /// The room each layer of stickers had when it was last drawn.
     static ROOMS: Cell<[Option<Bounds<Pixels>>; StickOn::ALL.len()]> = const { Cell::new([None; StickOn::ALL.len()]) };
+    /// Whether all of them are at their places, since the pointer has hold of one.
+    static HELD: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Has all stickers stay at their places while something is done to one (`held`), and go on moving after that.
+pub fn hold_stickers(held: bool) {
+    HELD.set(held);
 }
 
 /// The room the stickers on `layer` were last drawn in. `None` while there was none.
@@ -87,7 +97,7 @@ pub fn put_sticker(sticker: &mut Sticker, at: Point<Pixels>, cx: &App) {
 /// `sticker` as it is seen: where the window is mirrored it can look the other way, and lean that way too.
 fn seen(sticker: &Sticker, cx: &App) -> Sticker {
     let mut sticker = sticker.clone();
-    if crate::i18n::is_rtl() && theme::mirrors(cx) == Mirrors::All {
+    if sticker.mirrors && crate::i18n::is_rtl() && theme::mirrors(cx) == Mirrors::All {
         (sticker.flip, sticker.turn) = (!sticker.flip, -sticker.turn);
     }
     sticker
@@ -98,7 +108,19 @@ fn seen(sticker: &Sticker, cx: &App) -> Sticker {
 pub fn stickers(all: &[Sticker], layer: StickOn, round: Corners<Pixels>, cx: &App) -> Option<AnyElement> {
     let mut on = all.iter().filter(|sticker| sticker.is_on(layer)).peekable();
     on.peek()?;
-    let note = move |room: Bounds<Pixels>, _: &mut Window, _: &mut App| {
+    let steps = on
+        .clone()
+        .filter_map(|sticker| Some((sticker.room, sticker.moves.step()?)));
+    let steps: Vec<(u16, u64)> = steps.collect();
+    let note = move |room: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
+        // Those there is no room for don't have the window drawn again.
+        let there = steps
+            .iter()
+            .filter(|(needs, _)| room.size.width >= px(f32::from(*needs)));
+        let step = there.map(|(_, step)| Duration::from_millis(*step)).min();
+        if let Some(step) = step.filter(|_| !HELD.get()) {
+            weather::goes_on(step, window, cx);
+        }
         // Those of a picture of a window are no one's to move.
         if small::clock().is_some() {
             return;
@@ -205,53 +227,80 @@ fn round_at(place: Bounds<Pixels>, room: Bounds<Pixels>, round: Corners<Pixels>)
 
 /// A `part` of `sticker` in its place in the box this is put in, over all of it.
 fn one(sticker: &Sticker, round: Corners<Pixels>, part: Part, cx: &App) -> Option<AnyElement> {
-    let layer = div().absolute().inset_0().opacity(sticker.strength.share());
+    let time = if HELD.get() { 0. } else { weather::time() };
+    let sides = sides_of(sticker, cx);
     let (high, color) = (px(f32::from(sticker.size)), theme::ink(sticker.ink, cx));
+    let pale = sticker.moved(time, 0., 0., 0.).seen;
+    let layer = div().absolute().inset_0().opacity(sticker.strength.share() * pale);
+    // Where its middle is by now. None where there is no room for it.
+    let middle = {
+        let sticker = sticker.clone();
+        move |room: Bounds<Pixels>| {
+            let wide = f32::from(room.size.width);
+            let place = place_of(&sticker, room, sides);
+            let moved = sticker.moved(time, f32::from(place.left() - room.left()), wide, sides.width.into());
+            let middle = place.center() + point(px(moved.across), px(moved.down));
+            sticker.has_room(wide).then_some(middle)
+        }
+    };
     if let Some(drawing) = motif::drawing(&sticker.draw, cx) {
-        let sides = sides_of(sticker, cx);
         let (picture, pose) = own::picture_soon(&drawing, (sides.width, sides.height), color, sticker.into(), cx)?;
         // One that is still turned as it was goes about the same middle.
         let shown = sides_turned(sticker, pose.turn, cx);
-        let sticker = sticker.clone();
+        let moves = sticker.moves != Moves::Still;
         let paint = move |room: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App| {
+            let Some(middle) = middle(room) else {
+                return;
+            };
             // What is over the edge of the room ends there, at its round corners too.
-            let place = Bounds::centered_at(place_of(&sticker, room, sides).center(), shown);
+            let place = Bounds::centered_at(middle, shown);
             let room = match part {
                 Part::Within => room,
                 Part::Over => over(room),
             };
             let round = round_at(place, room, round);
-            if let Err(e) = window.paint_image(room, place, round, picture, 0, false) {
+            let painted = if moves && round == Corners::default() {
+                let mask = ContentMask { bounds: room };
+                window.with_content_mask(Some(mask), |window| window.paint_image_between_pixels(place, &picture))
+            } else {
+                window.paint_image(room, place, round, picture, 0, false)
+            };
+            if let Err(e) = painted {
                 glint_core::crash::note(format_args!("can't draw a sticker: {e:#}"));
             }
         };
         return Some(layer.child(canvas(|_, _, _| (), paint).size_full()).into_any_element());
     }
     let (drawn, _) = motif(&sticker.draw, high, Pose::from(sticker), color, cx)?;
-    // Laid out from the side its spot is at, as `place_of` says it.
-    let own = sides_of(sticker, cx);
-    let (across, down) = sticker.at.at();
-    let (x, y) = (px(f32::from(sticker.x)), px(f32::from(sticker.y)));
-    let mirrored = crate::i18n::is_rtl();
-    let stuck = div().absolute().child(drawn);
-    let stuck = match across {
-        1 => stuck
-            .left(relative(0.5))
-            .ml(if mirrored { -x } else { x } - own.width / 2.),
-        side if (side == 0) != mirrored => stuck.left(x),
-        _ => stuck.right(x),
+    // Words are never quite as wide as their letters: they end where their spot is at the end.
+    let ends = match sticker.at.at().0 {
+        1 => None,
+        side => Some((side == 2) != crate::i18n::is_rtl()),
     };
-    let stuck = match down {
-        0 => stuck.top(y),
-        1 => stuck.top(relative(0.5)).mt(y - own.height / 2.),
-        _ => stuck.bottom(y),
+    let held = div().flex().w(sides.width).h(sides.height).child(drawn);
+    let held = match ends {
+        None => held.justify_center(),
+        Some(true) => held.justify_end(),
+        Some(false) => held,
     };
-    Some(layer.child(stuck).into_any_element())
+    let make = move |room: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
+        let place = Bounds::centered_at(middle(room)?, sides);
+        let mut held = held.into_any_element();
+        held.prepaint_as_root(place.origin, sides.map(AvailableSpace::Definite), window, cx);
+        Some(held)
+    };
+    let paint = |_: Bounds<Pixels>, held: Option<AnyElement>, window: &mut Window, cx: &mut App| {
+        if let Some(mut held) = held {
+            held.paint(window, cx);
+        }
+    };
+    Some(layer.child(canvas(make, paint).size_full()).into_any_element())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_model::store::Settings;
     use glint_model::style::{Motif, Spot};
 
     #[test]
@@ -268,6 +317,71 @@ mod tests {
         let place = place_of(&sticker, room, own);
         assert_eq!(place.origin, point(px(760.), px(520.)));
         assert_eq!(place.size, own);
+    }
+
+    /// A sign stood in the mirror where it says something: a sticker with letters keeps its way, and its place alone is at the
+    /// other side.
+    #[gpui_kit::test]
+    fn what_has_letters_in_it_never_looks_the_other_way(cx: &mut gpui_kit::TestAppContext) {
+        let _guard = crate::testing::lock();
+        cx.update(crate::testing::init);
+        let mut settings = Settings::default();
+        settings.style.mirrors = Mirrors::All;
+        cx.update(|cx| {
+            theme::set_looks(cx, theme::Looks::from(&settings));
+            theme::apply(cx);
+            let stands = |mirrors, cx: &App| {
+                let sticker = Sticker {
+                    turn: 20,
+                    mirrors,
+                    ..Sticker::new(Motif::parse("cat").expect("a sign"))
+                };
+                let seen = seen(&sticker, cx);
+                (seen.flip, seen.turn)
+            };
+            assert_eq!([stands(true, cx), stands(false, cx)], [(false, 20); 2]);
+            crate::testing::set_rtl(true);
+            assert_eq!([stands(true, cx), stands(false, cx)], [(true, -20), (false, 20)]);
+            crate::testing::set_rtl(false);
+        });
+    }
+
+    /// Those of a window are drawn by its own clock, and only as long as there is something that moves.
+    #[gpui_kit::test]
+    fn a_window_is_drawn_again_for_what_moves_and_has_room(cx: &mut gpui_kit::TestAppContext) {
+        struct Shows(Vec<Sticker>, usize);
+        impl Render for Shows {
+            fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                self.1 += 1;
+                div()
+                    .size_full()
+                    .children(stickers(&self.0, StickOn::Top, Corners::default(), cx))
+            }
+        }
+        let _guard = crate::testing::lock();
+        cx.update(crate::testing::init);
+        let drawn = |moves, room, cx: &mut gpui_kit::TestAppContext| {
+            let sticker = Sticker {
+                on: StickOn::Top,
+                moves,
+                room,
+                ..Sticker::new(Motif::parse("cat").expect("a sign"))
+            };
+            let (view, window) = cx.add_window_view(|_, _| Shows(vec![sticker], 0));
+            window.run_until_parked();
+            window.update(|window, _| window.activate_window());
+            window.run_until_parked();
+            let before = view.read_with(window, |view, _| view.1);
+            window.executor().advance_clock(Duration::from_millis(100));
+            window.run_until_parked();
+            view.read_with(window, |view, _| view.1) > before
+        };
+        assert!(drawn(Moves::Floats, 0, cx));
+        assert!(!drawn(Moves::Still, 0, cx));
+        assert!(!drawn(Moves::Floats, 4000, cx), "there is no room for it");
+        hold_stickers(true);
+        assert!(!drawn(Moves::Floats, 0, cx), "the pointer has hold of one");
+        hold_stickers(false);
     }
 
     #[test]

@@ -6,7 +6,7 @@ mod said;
 mod tables;
 
 use super::super::{
-    Bar, Color, Colors, Density, Fill, HeadSize, Scene, SheetShape, Spot, StickOn, Style, Usual, Weather,
+    Bar, Color, Colors, Density, Fill, HeadSize, Moves, Scene, SheetShape, Spot, StickOn, Style, Usual, Weather,
 };
 use super::*;
 use std::collections::BTreeSet;
@@ -355,6 +355,8 @@ fn stickers_are_few_and_lie_as_a_designer_leaves_them() {
             // What lies over the files stays out of their way.
             let is_aside = one.size <= 140 && one.x < 0 && one.y < 0;
             assert!(one.on != StickOn::Top || is_aside, "{one:?}");
+            let can_pass = one.size <= 150 && one.on == StickOn::Files;
+            assert!(one.moves != Moves::Passes || can_pass, "{one:?}");
         }
     }
     let stuck = percent(&SURPRISES, |theme| !theme.style.stickers.is_empty());

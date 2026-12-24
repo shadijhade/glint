@@ -1,7 +1,7 @@
 //! The shelf that the community's themes stand on: what is known of each, how one is found, and in what order they stand.
 
 use super::make::{self, folded, oklch::Oklch};
-use super::{Color, Fill, Listed, Palette, Scene, Shade, ThemeFile, choice};
+use super::{Color, Fill, Listed, Moves, Palette, Scene, Shade, ThemeFile, choice};
 use crate::english;
 use crate::store::Theme;
 use serde::{Deserialize, Serialize};
@@ -69,7 +69,9 @@ impl Facts {
         };
         let (style, shades) = (&theme.style, theme.shades());
         let mut words = Vec::new();
-        let moves = [(by_day, false), (by_night, true)].map(|(is_made, dark)| is_made && !style.sky_in(dark).is_none());
+        let sticks = style.stickers.iter().any(|sticker| sticker.moves != Moves::Still);
+        let moves = |dark: bool| sticks || !style.sky_in(dark).is_none();
+        let moves = [by_day && moves(false), by_night && moves(true)];
         // What only the other mode has nobody sees.
         for (is_made, dark, mode) in [(by_day, false, english!("Light")), (by_night, true, english!("Dark"))] {
             if !is_made {
@@ -518,7 +520,7 @@ fn thrown(file: &str, round: i64) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::style::{Backcloth, Sky, Style, Weather};
+    use crate::style::{Backcloth, Motif, Sky, Sticker, Style, Weather};
     use crate::wallpaper::Percent;
 
     /// No theme at all.
@@ -660,6 +662,29 @@ mod tests {
         assert_eq!(typed(&shelf, "blue"), ["Blueprint", "Into the Blue"]);
         assert_eq!(typed(&shelf, "Into  the blue"), ["Into the Blue", "Blueprint"]);
         assert_eq!(typed(&shelf, "into the "), ["Into the Blue"]);
+    }
+
+    #[test]
+    fn a_sticker_moves_in_every_mode_the_theme_is_made_for() {
+        let mut kites = listed("Kites", false, "#ffffff", &[]);
+        let kite = Sticker {
+            moves: Moves::Floats,
+            ..Sticker::new(Motif::parse("wind").unwrap())
+        };
+        let mut still = listed("Still", false, "#ffffff", &[]);
+        still.theme.style.stickers = [Sticker::new(kite.draw.clone())].into_iter().collect();
+        kites.theme.style.stickers = [kite].into_iter().collect();
+        kites.theme.mode = Some(Theme::Light);
+        let shelf = shelf(vec![kites, still]);
+        let in_mode = |dark: Option<bool>| Sought {
+            moves: true,
+            dark,
+            ..Sought::default()
+        };
+        for dark in [None, Some(false)] {
+            assert_eq!(found(&shelf, &in_mode(dark), Order::Name), ["Kites"]);
+        }
+        assert_eq!(shelf.offers(&in_mode(Some(true))).moves, 0);
     }
 
     #[test]

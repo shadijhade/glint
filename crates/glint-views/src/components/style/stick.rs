@@ -12,7 +12,7 @@ use crate::kit::prelude::*;
 use crate::{art, i18n, state, t, theme};
 use glint_model::num::{nearest_f64, saturating_i16, saturating_u8, saturating_u16};
 use glint_model::store::Settings;
-use glint_model::style::{Ink, Motif, Role as Tint, Spot, StickOn, Sticker, Stickers};
+use glint_model::style::{Ink, Motif, Moves, Role as Tint, Spot, StickOn, Sticker, Stickers};
 use glint_model::wallpaper::Percent;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -451,6 +451,7 @@ impl Stick {
             rows.push(level(turn, cx));
         }
         rows.push(level(strength, cx));
+        rows.push(Self::moves(nth, sticker.moves, t, cx));
         if !matches!(sticker.draw, Motif::Emoji(_)) {
             rows.push(stacked_row(
                 t!("Color of the sticker"),
@@ -460,6 +461,20 @@ impl Stick {
             ));
         }
         Some(widgets::section("sticker", t!("This sticker"), None, rows, t))
+    }
+
+    /// How a sticker moves.
+    fn moves(nth: usize, now: Moves, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let all = Moves::ALL.iter().map(|moves| (*moves, i18n::translate(moves.name())));
+        let moves = widgets::segmented(
+            "sticker-moves",
+            t!("Motion"),
+            &now,
+            all.collect(),
+            move |moves, _, cx| state::update(cx, |s| change(s, nth, |sticker| sticker.moves = moves)),
+            cx,
+        );
+        stacked_row(t!("Motion"), None, moves, t)
     }
 
     /// The nine places a sticker can keep to, as they are in the window.
@@ -567,6 +582,14 @@ impl Stick {
     }
 }
 
+impl Drop for Stick {
+    fn drop(&mut self) {
+        if self.held.is_some() {
+            art::hold_stickers(false);
+        }
+    }
+}
+
 /// Has `sticker` keep to `spot`, a little into the window from there.
 fn keep_to(sticker: &mut Sticker, spot: Spot) {
     let usual = Sticker::new(sticker.draw.clone());
@@ -618,7 +641,7 @@ impl Stick {
             this.choose(Some(nth), cx);
             let place = all(cx).get(nth).and_then(|sticker| art::sticker_box(sticker, cx));
             if let Some(place) = place {
-                this.held = Some(Hold::Whole(event.position - place.origin));
+                this.hold(Some(Hold::Whole(event.position - place.origin)));
             }
             cx.stop_propagation();
         });
@@ -666,7 +689,7 @@ impl Stick {
                 MouseButton::Left,
                 cx.listener(move |this, event: &MouseDownEvent, _, cx| {
                     if let Some((sticker, middle)) = Self::seen(nth, cx) {
-                        this.held = Some(Hold::Size(far(event.position - middle), sticker.size));
+                        this.hold(Some(Hold::Size(far(event.position - middle), sticker.size)));
                     }
                     cx.stop_propagation();
                 }),
@@ -679,13 +702,19 @@ impl Stick {
                     MouseButton::Left,
                     cx.listener(move |this, event: &MouseDownEvent, _, cx| {
                         if let Some((sticker, middle)) = Self::seen(nth, cx) {
-                            this.held = Some(Hold::Turn(angle(event.position - middle), sticker.turn));
+                            this.hold(Some(Hold::Turn(angle(event.position - middle), sticker.turn)));
                         }
                         cx.stop_propagation();
                     }),
                 )
         });
         outline.child(sizes).children(turning).into_any_element()
+    }
+
+    /// Notes what the pointer holds a sticker by. Meanwhile none of them moves.
+    fn hold(&mut self, hold: Option<Hold>) {
+        art::hold_stickers(hold.is_some());
+        self.held = hold;
     }
 
     /// Sticker `nth` and where its middle is in the window.
@@ -714,7 +743,7 @@ impl Stick {
                 window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
                     if phase == DispatchPhase::Capture {
                         up.update(cx, |this, cx| {
-                            this.held = None;
+                            this.hold(None);
                             cx.notify();
                         })
                         .ok();
@@ -732,7 +761,7 @@ impl Stick {
         };
         if event.pressed_button != Some(MouseButton::Left) {
             // A button let go outside the window never said so.
-            self.held = None;
+            self.hold(None);
             cx.notify();
             return;
         }

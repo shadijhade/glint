@@ -1,4 +1,5 @@
-//! What moves in the air behind the window's parts ([`Weather`]): snow, rain, petals, sparks.
+//! What moves in the air behind the window's parts ([`Weather`]): snow, rain, petals, sparks. The stickers that move go by the
+//! same clock.
 //!
 //! Where each flake is follows from its number and the time alone, so nothing is kept of any, and the same weather goes on
 //! under a part of the window that is seen through: whoever draws it there draws the same flakes, in the same places of the
@@ -15,7 +16,7 @@ use gpui_kit::{
     TransformationMatrix, Window, WindowId, canvas, div, fill, font, point, px, quad, radians, size,
 };
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::f32::consts::TAU;
 use std::time::{Duration, Instant};
 
@@ -43,8 +44,8 @@ const LONGEST_STEP: f32 = 0.2;
 thread_local! {
     /// When the weather last moved, and for how long it has moved in all.
     static CLOCK: Cell<(Option<Instant>, f32)> = const { Cell::new((None, 0.)) };
-    /// The windows that wait for its next step.
-    static WAITING: RefCell<HashSet<WindowId>> = RefCell::default();
+    /// The windows that wait for its next step, and when that is.
+    static WAITING: RefCell<HashMap<WindowId, Instant>> = RefCell::default();
 }
 
 /// The weather of `sky` over all of the box this is put in, `share` (0 to 1) as strong as it was chosen to be. `None` where
@@ -55,14 +56,10 @@ pub fn weather(sky: Sky, share: f32, cx: &App) -> Option<AnyElement> {
     }
     let tints = tints(sky.weather, cx);
     let paint = move |_: Bounds<Pixels>, (): (), window: &mut Window, cx: &mut App| {
-        let clock = small::clock();
-        let runs = clock.map_or_else(|| window.is_window_active(), |clock| clock.runs);
-        let still = cx.reduce_motion() || !runs;
-        let time = clock.map_or_else(|| passed(Instant::now(), still), |clock| clock.passed);
         // Where a flake is is a place in the window, whatever part of it this is.
         let air = Air {
             room: window.viewport_size().map(f32::from),
-            time,
+            time: goes_on(pace(sky.weather), window, cx),
             amount: sky.strength.share(),
         };
         let drawn = Drawn { tints, share };
@@ -72,12 +69,27 @@ pub fn weather(sky: Sky, share: f32, cx: &App) -> Option<AnyElement> {
             Weather::Code => drawn.code(&air, window, cx),
             kind => drawn.flakes(kind, &air, window, cx),
         }
-        if !still {
-            step_after(pace(sky.weather), window, cx);
-        }
     };
     let layer = div().absolute().inset_0();
     Some(layer.child(canvas(|_, _, _| (), paint).size_full()).into_any_element())
+}
+
+/// What time it is for all that moves in the window that is being drawn, in seconds, and has that window drawn again after a
+/// `pause`: while it is in front and Windows' animations are on.
+pub(super) fn goes_on(pause: Duration, window: &Window, cx: &App) -> f32 {
+    let clock = small::clock();
+    let runs = clock.map_or_else(|| window.is_window_active(), |clock| clock.runs);
+    let still = cx.reduce_motion() || !runs;
+    let time = clock.map_or_else(|| passed(Instant::now(), still), |clock| clock.passed);
+    if !still {
+        step_after(pause, window, cx);
+    }
+    time
+}
+
+/// What time it was when something in the window that is being drawn moved last.
+pub(super) fn time() -> f32 {
+    small::clock().map_or_else(|| CLOCK.get().1, |clock| clock.passed)
 }
 
 /// For how long the weather has moved, in seconds, at `now`. `still`: it doesn't since it was last asked.
@@ -104,18 +116,34 @@ const fn pace(weather: Weather) -> Duration {
     })
 }
 
-/// Has `window` drawn again after a `pause`. All that is drawn of the weather in it waits for the same step.
+/// Has `window` drawn again after a `pause`. All that moves in it waits for the same step: the one that is soonest.
 fn step_after(pause: Duration, window: &Window, cx: &App) {
     let handle = window.window_handle();
     let id = handle.window_id();
-    if !WAITING.with_borrow_mut(|waiting| waiting.insert(id)) {
+    let due = Instant::now() + pause;
+    let is_soonest = WAITING.with_borrow_mut(|waiting| {
+        let is_soonest = waiting.get(&id).is_none_or(|other| due < *other);
+        if is_soonest {
+            waiting.insert(id, due);
+        }
+        is_soonest
+    });
+    if !is_soonest {
         return;
     }
     cx.spawn(async move |cx| {
         cx.background_executor().timer(pause).await;
-        WAITING.with_borrow_mut(|waiting| waiting.remove(&id));
-        // A window that was closed since has no weather.
-        let _closed = handle.update(cx, |_, window, _| window.refresh());
+        let is_next = WAITING.with_borrow_mut(|waiting| {
+            let is_next = waiting.get(&id) == Some(&due);
+            if is_next {
+                waiting.remove(&id);
+            }
+            is_next
+        });
+        // A window that was closed since has nothing that moves.
+        if is_next {
+            let _closed = handle.update(cx, |_, window, _| window.refresh());
+        }
     })
     .detach();
 }

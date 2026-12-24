@@ -3977,6 +3977,31 @@ msgstr "أسفل"
 msgid "Bottom right"
 msgstr "أسفل اليمين"
 
+#. how a sticker moves: it doesn't.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Stays still"
+msgstr "ثابت"
+
+#. how a sticker moves: gently up and down, as a balloon.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Floats"
+msgstr "يطفو"
+
+#. how a sticker moves: slowly to one side and back, as a leaf on water.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Drifts"
+msgstr "ينجرف"
+
+#. how a sticker moves: it stays where it is, turns pale and comes back, as embers do.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Glows"
+msgstr "يتوهّج"
+
+#. how a sticker moves: across the whole window, as a cloud, and in again at the other side.
+#: crates/glint-model/src/style/sticker.rs
+msgid "Passes by"
+msgstr "يعبر"
+
 #: crates/glint-model/src/style.rs
 msgid "Square"
 msgstr "حاد"
@@ -14213,6 +14238,7 @@ msgstr "لون الزجاج"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/components/style/stick.rs
 msgid "Motion"
 msgstr "الحركة"
 

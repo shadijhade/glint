@@ -2,9 +2,10 @@
 
 use super::{Ink, choice};
 use crate::english;
-use crate::num::saturating_i16;
+use crate::num::{nearest_f32, saturating_i16};
 use crate::wallpaper::Percent;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::f32::consts::TAU;
 use std::sync::Arc;
 
 /// The most characters of the words of one.
@@ -166,6 +167,51 @@ impl Spot {
     }
 }
 
+choice! {
+    /// How something that is stuck on the window moves: slowly, and only while its window is in front.
+    Moves {
+        /// It stays where it is.
+        // For translators: how a sticker moves: it doesn't.
+        Still "still" english!("Stays still"),
+        /// Up and down, as in the air or on water.
+        // For translators: how a sticker moves: gently up and down, as a balloon.
+        Floats "floats" english!("Floats"),
+        /// To one side and back: slower, and farther.
+        // For translators: how a sticker moves: slowly to one side and back, as a leaf on water.
+        Drifts "drifts" english!("Drifts"),
+        /// It turns pale and comes back.
+        // For translators: how a sticker moves: it stays where it is, turns pale and comes back, as embers do.
+        Glows "glows" english!("Glows"),
+        /// All the way across what it is on, to the side it looks to, and in again at the other: a cloud, a train.
+        // For translators: how a sticker moves: across the whole window, as a cloud, and in again at the other side.
+        Passes "passes" english!("Passes by"),
+    } default Still
+}
+
+impl Moves {
+    /// How long one step of it is, in milliseconds: as long as it can be without anybody seeing steps. None where it stays.
+    #[must_use]
+    pub const fn step(self) -> Option<u64> {
+        match self {
+            Self::Still => None,
+            Self::Floats => Some(50),
+            Self::Drifts | Self::Passes => Some(40),
+            Self::Glows => Some(66),
+        }
+    }
+}
+
+/// Where something that moves is beside its place, and how much of it is seen there.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Moved {
+    /// How far to the right, in pixels.
+    pub across: f32,
+    /// How far down, in pixels.
+    pub down: f32,
+    /// How much of its strength it has, 0 to 1.
+    pub seen: f32,
+}
+
 /// Something stuck on the window.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Sticker {
@@ -190,6 +236,12 @@ pub struct Sticker {
     pub ink: Ink,
     /// How plain it is.
     pub strength: Percent,
+    /// How it moves.
+    pub moves: Moves,
+    /// Whether it can look the other way where the window is mirrored. What has letters in it can't.
+    pub mirrors: bool,
+    /// How wide what it is on has to be for it to be there, in pixels. It is there everywhere at nothing.
+    pub room: u16,
 }
 
 impl Sticker {
@@ -199,6 +251,8 @@ impl Sticker {
     pub const USUAL_SIZE: u16 = 120;
     /// How far from its place one can be.
     const FAR: i16 = 4000;
+    /// The most room one can ask for.
+    const ROOMIEST: u16 = 4000;
 
     /// `draw` on the files' sheet, in its lower corner.
     #[must_use]
@@ -214,6 +268,9 @@ impl Sticker {
             flip: false,
             ink: Ink::default(),
             strength: Percent::ALL,
+            moves: Moves::default(),
+            mirrors: true,
+            room: 0,
         }
     }
 
@@ -263,6 +320,69 @@ impl Sticker {
         self.y = off(down, at.1, room.1, own.1);
     }
 
+    /// Whether it is there where what it is on is so `wide`.
+    #[must_use]
+    pub fn has_room(&self, wide: f32) -> bool {
+        wide >= f32::from(self.room)
+    }
+
+    /// Where it is once it has moved for `time` seconds, beside its place. That begins `from_left` in a room so `wide`, and
+    /// it takes up `own` of the width.
+    #[must_use]
+    pub fn moved(&self, time: f32, from_left: f32, wide: f32, own: f32) -> Moved {
+        // From -1 to 1 and back, once in so many seconds. It begins at its place.
+        let sway = |seconds: f32| (time / seconds * TAU).sin();
+        let (size, one) = (f32::from(self.size), self.one_of_its_own());
+        let still = Moved {
+            across: 0.,
+            down: 0.,
+            seen: 1.,
+        };
+        match self.moves {
+            Moves::Still => still,
+            Moves::Floats => {
+                let (far, seconds) = ((size * 0.035).clamp(3., 10.), 6. + 3. * one);
+                Moved {
+                    across: 0.4 * far * sway(seconds * 1.7),
+                    down: -far * sway(seconds),
+                    ..still
+                }
+            }
+            Moves::Drifts => {
+                let (far, seconds) = ((size * 0.14).clamp(10., 70.), 22. + 10. * one);
+                Moved {
+                    across: far * sway(seconds),
+                    down: 0.1 * far * sway(seconds * 0.6),
+                    ..still
+                }
+            }
+            Moves::Glows => {
+                let paler = 0.5 - 0.5 * (time / (3.6 + 2.4 * one) * TAU).cos();
+                Moved {
+                    seen: 1. - 0.6 * paler,
+                    ..still
+                }
+            }
+            // What is larger is nearer, and so it is faster.
+            Moves::Passes => {
+                let gone = time * (5. + size * 0.04) * if self.flip { -1. } else { 1. };
+                let way = (wide + own).max(1.);
+                Moved {
+                    across: (from_left + own + gone).rem_euclid(way) - own - from_left,
+                    ..still
+                }
+            }
+        }
+    }
+
+    /// From 0 to 1, and other for each drawing and size: two that move in the same way are soon apart. One that is there on two
+    /// layers, to go from one out into the other, moves as one.
+    fn one_of_its_own(&self) -> f32 {
+        let (Motif::Sign(of) | Motif::Emoji(of) | Motif::Art(of) | Motif::Words(of) | Motif::Own(of)) = &self.draw;
+        let mix = |mixed: u32, byte: u8| (mixed * 31 + u32::from(byte)) % 9973;
+        nearest_f32(of.bytes().fold(u32::from(self.size), mix) % 100) / 100.
+    }
+
     /// The sticker `value` is. `None` where it says nothing that can be drawn.
     fn read(value: &serde_json::Value) -> Option<Self> {
         /// The option called `key`, where it is there and reads.
@@ -283,6 +403,9 @@ impl Sticker {
             flip: field(value, "flip").unwrap_or_default(),
             ink: field(value, "color").unwrap_or_default(),
             strength: field(value, "strength").unwrap_or(usual.strength),
+            moves: field(value, "moves").unwrap_or_default(),
+            mirrors: field(value, "mirrors").unwrap_or(usual.mirrors),
+            room: field(value, "room").map_or(usual.room, |room: u16| room.min(Self::ROOMIEST)),
             ..usual
         })
     }
@@ -313,6 +436,15 @@ impl Serialize for Sticker {
         }
         if self.strength != usual.strength {
             out.serialize_entry("strength", &self.strength)?;
+        }
+        if self.moves != usual.moves {
+            out.serialize_entry("moves", &self.moves)?;
+        }
+        if self.mirrors != usual.mirrors {
+            out.serialize_entry("mirrors", &self.mirrors)?;
+        }
+        if self.room != usual.room {
+            out.serialize_entry("room", &self.room)?;
         }
         out.end()
     }
