@@ -413,6 +413,8 @@ pub(crate) fn fill<'a>(language: Language, out: &'a str, vars: &[(&str, &str)]) 
                     put(language, &mut filled, value);
                     i = end + 1;
                     last = i;
+                    let is_apart = is_rtl(language) && is_set_apart(out.cut(last..));
+                    filled.extend(is_apart.then_some(RIGHT_TO_LEFT_MARK));
                     continue;
                 }
             } else {
@@ -454,6 +456,20 @@ fn signs_at_the_edges(part: &str) -> (bool, bool) {
         return (false, false);
     }
     edges
+}
+
+/// Whether only signs with a space among them, as ", " and " (", are between a value and what `rest`, a text from there
+/// on, has next, and that can be read from the left: another value, a number or a Latin word. In a line read from the
+/// right the bidirectional algorithm would take two names and the signs between them for one text that is read from the
+/// left, and show the first at the far side. A right-to-left mark behind the value keeps each in its turn.
+fn is_set_apart(rest: &str) -> bool {
+    let Some(next) = rest.find(|c: char| c.is_alphanumeric() || c == '{' || is_direction_control(c)) else {
+        return false;
+    };
+    let signs = rest.cut(..next);
+    signs.contains(char::is_whitespace)
+        && signs.contains(|c: char| !c.is_whitespace())
+        && !rest.cut(next..).starts_with(is_rtl_letter)
 }
 
 /// A letter without a shape that is written from left to right.
@@ -555,7 +571,10 @@ pub fn join<S: AsRef<str>>(parts: &[S], separator: Separator) -> String {
     let mut line = String::with_capacity(first.len() + more);
     line.extend(parts.clone().map(|_| before));
     put(language, &mut line, first);
+    // As after a value of a text that is set apart by signs: `is_set_apart`.
+    let mark = is_rtl(language).then_some(RIGHT_TO_LEFT_MARK);
     for part in parts {
+        line.extend(mark);
         line.push_str(between);
         put(language, &mut line, part);
         line.push_str(after);
@@ -795,9 +814,46 @@ mod tests {
             ]
         });
         for line in &lines {
-            assert_eq!(line.matches(RIGHT_TO_LEFT_MARK).count(), 1, "{line:?}");
-            assert!(line.starts_with(RIGHT_TO_LEFT_MARK), "{line:?}");
+            let rest = line.strip_prefix(RIGHT_TO_LEFT_MARK);
+            assert!(
+                rest.is_some_and(|rest| !rest.starts_with(RIGHT_TO_LEFT_MARK)),
+                "{line:?}"
+            );
         }
+    }
+
+    #[test]
+    fn values_that_only_signs_set_apart_stand_in_turn_in_an_arabic_line() {
+        let filled = |language, text| fill(language, text, &[("a", "A"), ("b", "B")]).into_owned();
+        for (text, in_turn) in [
+            ("في {a}: {b}", "في A\u{200F}: B"),
+            ("في {a} ({b})", "في A\u{200F} (B)"),
+            ("في «{a}». {b}", "في «A\u{200F}». B"),
+            ("في {a} (Esc)", "في A\u{200F} (Esc)"),
+            ("في {a}: 4", "في A\u{200F}: 4"),
+            ("في {a} (\u{202A}16 KB\u{202C})", "في A\u{200F} (\u{202A}16 KB\u{202C})"),
+        ] {
+            assert_eq!(filled(Language::Ar, text), in_turn);
+            assert_eq!(filled(Language::En, text), in_turn.replace(RIGHT_TO_LEFT_MARK, ""));
+        }
+        for text in [
+            // A word is between them.
+            "في {a}، ثم {b}",
+            // The signs belong to one name that both are parts of.
+            "في {a}.{b}",
+            "في {a} {b}",
+            // Nothing comes after them.
+            "في «{a}».",
+        ] {
+            assert_eq!(filled(Language::Ar, text), text.replace("{a}", "A").replace("{b}", "B"));
+        }
+        let lines = speaking(Language::Ar, || {
+            [join(&["A", "B", "C"], Separator::Comma), list(&["A", "B", "C", "D"])]
+        });
+        assert_eq!(
+            lines,
+            ["\u{200F}A\u{200F}، B\u{200F}، C", "\u{200F}A\u{200F}، B\u{200F}، C وD"]
+        );
     }
 
     #[test]

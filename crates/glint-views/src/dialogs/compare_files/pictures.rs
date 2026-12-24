@@ -8,7 +8,7 @@ use crate::core_bridge::pixels_of;
 use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
-use glint_model::format::{format_count, format_decimal};
+use glint_model::format::{format_count, format_decimal, format_dimensions};
 use glint_model::num::usize_from_u64;
 use glint_model::paths::base_name;
 use gpui_kit::{Image, ImageFormat, MouseButton, MouseDownEvent, ObjectFit, RenderImage, img, point};
@@ -569,7 +569,7 @@ impl PicturesPane {
     fn toolbar(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let dims = {
             let [a, b] = self.dimensions();
-            let show = |d: Option<(u32, u32)>| d.map_or_else(|| "…".to_string(), |(w, h)| format!("{w} × {h}"));
+            let show = |d: Option<(u32, u32)>| d.map_or_else(|| "…".to_string(), |(w, h)| format_dimensions(w, h));
             i18n::join(&[show(a), show(b)], i18n::Separator::Dot)
         };
         row_start()

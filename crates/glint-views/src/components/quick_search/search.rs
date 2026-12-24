@@ -454,7 +454,7 @@ mod tests {
     fn the_status_line_is_read_from_the_right_in_arabic_after_who_answered() {
         use glint_model::i18n::{Language, speaking};
         let said = speaking(Language::Ar, || status_line("index", false, 12, false, 3.2));
-        assert!(said.starts_with("\u{200F}index · "), "{said:?}");
+        assert!(said.starts_with("\u{200F}index\u{200F} · "), "{said:?}");
     }
 
     #[test]

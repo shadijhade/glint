@@ -12,7 +12,7 @@ use crate::kit::prelude::*;
 use crate::t;
 use glint_model::aware::{CopiedHash, Media, Probed, Verdict, verdict};
 use glint_model::entries::{FileEntry, is_recycled};
-use glint_model::format::plural;
+use glint_model::format::{format_dimensions, plural};
 use glint_model::num::{nearest_f64, usize_from_u64};
 use glint_model::text::shortened;
 use std::borrow::Borrow;
@@ -204,7 +204,7 @@ fn has_length(media: &Media) -> bool {
 
 /// "1920 × 1080", and its length after it when it has one: "1920 × 1080 · 2 min 31 s".
 fn size_of_picture(media: &Media) -> SharedString {
-    let across = format!("{} × {}", media.width, media.height);
+    let across = format_dimensions(media.width, media.height);
     if has_length(media) {
         i18n::join(&[across, length(media.seconds).to_string()], Separator::Dot).into()
     } else {

@@ -12,7 +12,7 @@ use glint_model::aware::{Inside, Probed, Signer, Verdict};
 use glint_model::disguise::disguise;
 use glint_model::entries::{CloudState, FileEntry, attr, cloud_state, is_hidden};
 use glint_model::file_types::{kind_of, type_label};
-use glint_model::format::{Dated, dated, format_size, plural};
+use glint_model::format::{Dated, dated, format_dimensions, format_size, plural};
 use glint_model::location::Location;
 use glint_model::num::usize_from_u64;
 use glint_model::paths::{base_name, into_text};
@@ -129,7 +129,7 @@ fn file_facts(entry: &FileEntry, probed: Option<&Probed>) -> Vec<String> {
     if let Some(probed) = probed {
         if let Some(media) = probed.media {
             if media.width > 0 && media.height > 0 {
-                parts.push(t!("{w} × {h}", w = media.width, h = media.height).to_string());
+                parts.push(format_dimensions(media.width, media.height));
             }
             if media.seconds > 0.0 {
                 // As a person says it ("2 min 31 s"), in the dock's words.

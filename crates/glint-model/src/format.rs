@@ -16,7 +16,7 @@ use crate::num::{nearest_f64, saturating_u64};
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::fmt::Write as _;
+use std::fmt::{Display, Write as _};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -45,11 +45,26 @@ pub fn format_size(bytes: u64) -> String {
 /// has none of these controls: GPUI's `aria_label` leaves them out.
 #[must_use]
 pub fn in_order(text: String, language: Language) -> String {
-    if crate::i18n::is_rtl(language) && text.bytes().any(|byte| byte.is_ascii_alphabetic()) {
+    if text.bytes().any(|byte| byte.is_ascii_alphabetic()) {
+        from_the_left(text, language)
+    } else {
+        text
+    }
+}
+
+/// `text`, which is read from the left in every language, as a part of a line in this one.
+fn from_the_left(text: String, language: Language) -> String {
+    if crate::i18n::is_rtl(language) {
         format!("\u{202A}{text}\u{202C}")
     } else {
         text
     }
+}
+
+/// How wide and how high a picture is, "1920 × 1080", in that order beside Arabic words too.
+#[must_use]
+pub fn format_dimensions(width: impl Display, height: impl Display) -> String {
+    from_the_left(format!("{width} × {height}"), crate::i18n::current())
 }
 
 // Every visible row and tile calls this on every frame, so it makes one allocation (the text) and no call into

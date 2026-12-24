@@ -1125,7 +1125,7 @@ mod tests {
         };
         for find in [running, done] {
             let said = speaking(Language::Ar, || search_text(&find));
-            assert!(said.starts_with("\u{200F}index · "), "{said:?}");
+            assert!(said.starts_with("\u{200F}index\u{200F} · "), "{said:?}");
         }
     }
 

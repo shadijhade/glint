@@ -47,6 +47,14 @@ const NAME_TAKEN: &str = "\u{200F}«Report (2)\u{200E}» موجود بالفعل
 /// What the status bar says of a drive that is nearly full, its colon held in the same way.
 const NEARLY_FULL: &str = "\u{200F}C:\u{200E} ممتلئ تقريبًا";
 
+/// Facts with a mark behind each that a comma sets apart from the next (`i18n::join`). Three are in Latin letters, and
+/// the last one is an Arabic part that begins with a number.
+const FACTS: &str = "\u{200F}MJPEG\u{200F}، \u{202A}1800 × 1200\u{202C}\u{200F}، \u{202A}308 KB\u{202C}\u{200F}، \
+                     \u{202B}\u{202A}24\u{202C} إطار/ث\u{202C}";
+
+/// A folder's name with a shortcut in brackets behind it, set apart in the same way (`i18n::t`).
+const SHORTCUT: &str = "رجوع إلى Downloads\u{200F} (Alt+Left)";
+
 /// Latin words of a text itself with a sign at an edge, as the catalog has them.
 const SIGNS: &str = "اكتب label:\u{200E} لتخطي \u{200E}.gitignore هنا";
 
@@ -362,6 +370,8 @@ struct Paragraphs {
     searched_embedded: Shaped,
     name_taken: Shaped,
     nearly_full: Shaped,
+    facts: Shaped,
+    shortcut: Shaped,
     signs: Shaped,
     name: Shaped,
     name_after_latin: Shaped,
@@ -393,6 +403,8 @@ fn paragraphs() -> &'static Paragraphs {
                 searched_embedded: shape(&system, SEARCHED_EMBEDDED, 2000., None, false),
                 name_taken: shape(&system, NAME_TAKEN, 2000., None, false),
                 nearly_full: shape(&system, NEARLY_FULL, 2000., None, false),
+                facts: shape(&system, FACTS, 2000., None, false),
+                shortcut: shape(&system, SHORTCUT, 2000., None, false),
                 signs: shape(&system, SIGNS, 2000., None, false),
                 name: shape(&system, NAME, 150., None, false),
                 name_after_latin: shape(&system, NAME_AFTER_LATIN, 150., None, false),
@@ -586,6 +598,14 @@ fn an_arabic_line_that_begins_with_a_latin_word_reads_from_the_right() {
     assert_from_the_right(nearly_full, &["C:", "ممتلئ", "تقريبًا"]);
     // The mark that does it is never seen: the line is as wide as in an embedding.
     assert!((searched.width - paragraphs().searched_embedded.width).abs() < 0.5);
+}
+
+#[test]
+fn latin_parts_that_only_signs_set_apart_stand_in_turn_in_an_arabic_line() {
+    let all = paragraphs();
+    assert_from_the_right(&all.facts, &["MJPEG", "،", "1800", "308", "24", "إطار"]);
+    assert_from_the_left(&all.facts, &["1800", "×", "1200"]);
+    assert_from_the_right(&all.shortcut, &["رجوع", "إلى", "Downloads", "(", "Alt", ")"]);
 }
 
 #[test]

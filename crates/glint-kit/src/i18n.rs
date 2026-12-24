@@ -187,12 +187,12 @@ mod tests {
         let in_ = |language, items: &[&str]| model::speaking(language, || list(items));
         assert_eq!(in_(Language::De, &["a", "b", "c"]), "a, b und c");
         assert_eq!(in_(Language::ZhHans, &["a", "b", "c"]), "a、b 和 c");
-        assert_eq!(in_(Language::Ar, &["a", "b", "c"]), "\u{200F}a، b وc");
+        assert_eq!(in_(Language::Ar, &["a", "b", "c"]), "\u{200F}a\u{200F}، b وc");
         assert_eq!(in_(Language::Ru, &["a", "b", "c"]), "a, b и c");
         assert_eq!(in_(Language::Es, &["a", "b", "c"]), "a, b y c");
         assert_eq!(in_(Language::Pl, &["a", "b", "c"]), "a, b i c");
         assert_eq!(in_(Language::PtBr, &["a", "b", "c"]), "a, b e c");
-        assert_eq!(in_(Language::He, &["a", "b", "c"]), "\u{200F}a, b ו-c");
+        assert_eq!(in_(Language::He, &["a", "b", "c"]), "\u{200F}a\u{200F}, b ו-c");
     }
 
     #[test]
@@ -236,12 +236,8 @@ mod tests {
                 let (drawn, joined) = model::speaking(language, || {
                     (apart(separator).concat(), join(&["a", "b", "c"], separator))
                 });
-                // The mark a joined line may begin with has no part to stand in: a row of parts goes the window's way.
-                assert_eq!(
-                    drawn,
-                    joined.trim_start_matches('\u{200F}'),
-                    "{language:?}, {separator:?}"
-                );
+                // The marks of a joined line have no part to stand in: a row of parts goes the window's way.
+                assert_eq!(drawn, joined.replace('\u{200F}', ""), "{language:?}, {separator:?}");
             }
         }
         // Words the caller leaves out are left out, and a part alone has none.

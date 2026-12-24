@@ -695,4 +695,8 @@ fn a_size_and_a_time_keep_their_unit_after_the_number_beside_arabic_words() {
     for as_it_is in ["21:31", "9:31 م", ""] {
         assert_eq!(in_order(as_it_is.into(), Language::Ar), as_it_is);
     }
+    // So does a height after its width, though no letters are in them.
+    let across = |language| speaking(language, || format_dimensions(1920, 1080));
+    assert_eq!(across(Language::Ar), "\u{202A}1920 × 1080\u{202C}");
+    assert_eq!(across(Language::En), "1920 × 1080");
 }

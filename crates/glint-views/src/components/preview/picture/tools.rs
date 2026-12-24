@@ -12,6 +12,7 @@ use crate::{t, theme};
 use glint_core::ocr;
 use glint_model::entries::is_archived;
 use glint_model::file_types::{is_photoshop, is_postscript};
+use glint_model::format::format_dimensions;
 use gpui_kit::{AvailableSpace, size};
 
 /// The room between two things in the row, in quarters of a rem.
@@ -349,7 +350,7 @@ impl PictureView {
 /// The picture's own size, as the row says it.
 fn size_of(ready: &Ready) -> impl IntoElement {
     let own = ready.own.size.map(f32::round);
-    let words = t!("{size} px", size = format!("{} × {}", own.width, own.height));
+    let words = t!("{size} px", size = format_dimensions(own.width, own.height));
     div()
         .id("preview-dimensions")
         .role(Role::Status)
