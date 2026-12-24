@@ -140,7 +140,7 @@ impl Reader {
         if choose(&entry, View::File) != Body::Picture {
             return None;
         }
-        let whole = open(&entry.path, &entry, &permits, &sources, renderer, &background)
+        let whole = open(&entry.path, &entry, &permits, &sources, renderer, &background, false)
             .await
             .ok()?;
         while_waited_for(&background, move |waited_for| whole.in_text(widest, waited_for)).await

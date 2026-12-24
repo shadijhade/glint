@@ -25,8 +25,8 @@ use super::quick_look::{QuickLook, current as open_quick_look, toggle as toggle_
 use super::sheet::SheetPreview;
 use super::shell::{self, ShellHost, State};
 use super::sources::{
-    self, ArchiveError, ArchiveFacts, Ask, CountError, Counts, Media, Native, OcrError, PictureError, Sources, TextFn,
-    ThumbnailError, UnblockFn, Unread,
+    self, ArchiveError, ArchiveFacts, Ask, Codecs, CountError, Counts, Media, Native, OcrError, PictureError, Sources,
+    TextFn, ThumbnailError, UnblockFn, Unread,
 };
 use crate::components::file_grid::thumbnail::{self, NoThumbs};
 use crate::components::row_facts;
@@ -50,7 +50,8 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// A 24-bit BMP of one color: the simplest picture to make by hand, and one GPUI decodes.
@@ -113,6 +114,7 @@ pub(crate) struct Fake {
     /// The next read of a photo's details waits for a message on this (None: answers at once).
     pub media_gate: RefCell<Option<async_channel::Receiver<()>>>,
     pub thumbnail: RefCell<Option<glint_core::thumbs::Thumbnail>>,
+    pub codecs: Arc<FakeCodecs>,
     /// What draws EPS files: not installed, to begin with.
     pub stet: Arc<Stet>,
     pub lines: RefCell<Vec<String>>,
@@ -131,6 +133,39 @@ pub(crate) struct Fake {
     pub no_window: Cell<bool>,
     /// The last rectangle given to the host.
     pub rect: Cell<Option<Bounds<Pixels>>>,
+}
+
+/// Windows' codecs, which read no picture until its size is set.
+#[derive(Default)]
+pub(crate) struct FakeCodecs {
+    pub size: Mutex<Option<(u32, u32)>>,
+    /// They know a picture's size and can't read the rest of it.
+    pub is_broken: AtomicBool,
+    /// How many times they were asked for a whole picture.
+    pub read: AtomicUsize,
+}
+
+impl FakeCodecs {
+    fn sources(self: &Arc<Self>) -> Codecs {
+        let (sizes, reads) = (self.clone(), self.clone());
+        Codecs {
+            size: Arc::new(move |_| sizes.size.lock().unwrap().ok_or(ShellError::Panicked)),
+            read: Arc::new(move |_| {
+                reads.read.fetch_add(1, Ordering::Relaxed);
+                let size = *reads.size.lock().unwrap();
+                let own = size.filter(|_| !reads.is_broken.load(Ordering::Relaxed));
+                let (width, height) = own.ok_or(ShellError::Panicked)?;
+                Ok(glint_core::shell::Decoded {
+                    own: (width, height),
+                    pixels: glint_core::thumbs::Pixels {
+                        width,
+                        height,
+                        bgra: [3, 2, 1, 255].repeat((width * height) as usize),
+                    },
+                })
+            }),
+        }
+    }
 }
 
 /// What the fake says of an archive nobody set an answer for.
@@ -211,6 +246,7 @@ impl Fake {
                     Box::pin(async move { answer })
                 })
             },
+            codecs: self.codecs.sources(),
             drawing: {
                 let stet = self.stet.clone();
                 Arc::new(move |_| Ok(stet.open()))

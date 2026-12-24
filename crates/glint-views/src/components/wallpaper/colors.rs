@@ -47,6 +47,7 @@ pub(crate) fn colors_of(path: PathBuf, cx: &mut App) -> Task<Result<Vec<(Color, 
             &tools.sources,
             tools.renderer.clone(),
             &tools.background,
+            false,
         )
         .await?;
         while_waited_for(&tools.background, move |waited_for| {

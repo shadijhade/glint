@@ -12,10 +12,11 @@ use crate::components::preview::trouble::Trouble;
 use crate::kit::prelude::*;
 use async_channel::Receiver;
 use glint_model::entries::FileEntry;
+use glint_model::file_types::{is_codec_picture, is_postscript};
 use gpui_kit::{BackgroundExecutor, Size, Task};
 use std::cell::{Cell, RefCell};
 
-/// The pictures that are read ahead: those Glint decodes itself and that don't move.
+/// The pictures that Glint decodes itself, of kinds that don't move.
 const EXTS: [&str; 8] = ["jpg", "jpeg", "jfif", "png", "webp", "bmp", "tif", "tiff"];
 
 thread_local! {
@@ -39,10 +40,12 @@ enum Coming {
     Here(Kept),
 }
 
-/// Whether `entry` is a picture to read ahead: its file is right here, and Glint shows it by itself.
+/// Whether `entry` is a picture to read ahead: its file is right here, and Glint or Windows' codecs show it as a picture
+/// that doesn't move.
 #[must_use]
 pub(in crate::components::preview) fn is_wanted(entry: &FileEntry) -> bool {
-    readable(entry) && entry.size <= MAX_BYTES && EXTS.contains(&entry.ext())
+    let is_photo = EXTS.contains(&entry.ext()) || (is_codec_picture(entry) && !is_postscript(entry));
+    readable(entry) && entry.size <= MAX_BYTES && is_photo
 }
 
 /// Reads the picture `next`, unless it is kept from before.
@@ -53,7 +56,7 @@ pub(in crate::components::preview) fn read(next: &FileEntry, window: &Window, cx
         return;
     }
     let space = SPACE.get().unwrap_or_else(|| window.viewport_size());
-    let whole = whole_of(next, &sources(cx), cx);
+    let whole = whole_of(next, &sources(cx), false, cx);
     let (reads, ended) = async_channel::bounded::<()>(1);
     let (density, found) = (window.scale_factor(), key.clone());
     let reading = cx.spawn(async move |cx| {

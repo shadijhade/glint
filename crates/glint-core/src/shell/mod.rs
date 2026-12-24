@@ -37,6 +37,7 @@ pub use file_op::{Back, Confirmation, Deleting, Done, FileOp, Mover, Performed, 
 pub(crate) use file_op::{recycle, transfer};
 pub(crate) use imp::find_program;
 pub use imp::in_sta;
+pub use imp::pictures::{Decoded, decoded, decoded_size};
 pub use restore::Taken;
 
 pub(crate) fn owner(window: &Window) -> isize {

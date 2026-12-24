@@ -130,6 +130,7 @@ pub(super) async fn make(path: &Path, plan: &Plan, tools: &Tools) -> Result<Made
         &tools.sources,
         tools.renderer.clone(),
         &tools.background,
+        true,
     )
     .await?;
     let plan = plan.clone();

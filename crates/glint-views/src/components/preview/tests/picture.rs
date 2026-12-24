@@ -13,6 +13,7 @@ use crate::testing::pictures::{png, psd};
 use glint_core::postscript;
 use gpui_kit::{PinchEvent, ScrollEvent};
 use std::sync::LazyLock;
+use std::sync::atomic::Ordering;
 
 /// A photo, all black, whose own size is more both ways than the tests' windows have.
 static PHOTO: LazyLock<Vec<u8>> = LazyLock::new(|| png(2400, 1800, |_, _| [0, 0, 0, 255]));
@@ -265,13 +266,13 @@ fn a_photo_that_is_gone_when_it_is_zoomed_stays_as_sharp_as_it_is(cx: &mut TestA
     std::fs::remove_file(picture.env.path("photo.png")).expect("the photo is deleted");
     picture.env.focus(&picture.view);
     picture.press("1");
+    picture
+        .env
+        .until("Windows is asked for it", |env| env.fake.count("thumbnail") > 0);
     let (held, drawn) = picture.held_and_drawn();
     assert_eq!((held, drawn), (fitted, PHOTO_SIZE));
-    assert_eq!(
-        picture.env.fake.count("thumbnail"),
-        1,
-        "it was asked for once, not at each frame"
-    );
+    picture.env.settle();
+    assert_eq!(picture.env.fake.count("thumbnail"), 1, "once, not at each frame");
 }
 
 #[gpui_kit::test]
@@ -834,6 +835,57 @@ fn a_picture_gpui_cannot_decode_is_shown_from_windows_thumbnail(cx: &mut TestApp
     });
     assert_eq!(view.read_with(&env.visual, |p, _| p.dimensions()), Some((6., 3.)));
     assert_eq!(env.fake.count("thumbnail"), 1);
+}
+
+/// A photo of 2400 x 1800 that only Windows' codecs read, with a thumbnail of `small`.
+fn codec_photo(cx: &mut TestAppContext, small: (u32, u32), is_broken: bool) -> Picture {
+    let mut env = setup(cx);
+    env.visual.simulate_resize(size(px(1000.), px(500.)));
+    *env.fake.thumbnail.borrow_mut() = Some(thumbnail_answer(small.0, small.1, [1, 2, 3]));
+    *env.fake.codecs.size.lock().unwrap() = Some((2400, 1800));
+    env.fake.codecs.is_broken.store(is_broken, Ordering::Relaxed);
+    // A RAW file begins as a TIFF does.
+    env.open_files("photos", &[("shot.nef", b"II*\0 and what only a camera's maker knows")]);
+    env.select("shot.nef");
+    let view = env.picture();
+    Picture { env, view }
+}
+
+#[gpui_kit::test]
+fn a_codecs_photo_has_its_own_size_and_all_its_pixels_when_it_is_zoomed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for is_broken in [false, true] {
+        let small = size(1024., 768.);
+        let mut picture = codec_photo(cx, (1024, 768), is_broken);
+        let read = |picture: &Picture| picture.env.fake.codecs.read.load(Ordering::Relaxed);
+        assert!(picture.env.has("2400 × 1800 px"));
+        assert_eq!((picture.held_and_drawn().0, read(&picture)), (small, 0));
+        picture.env.focus(&picture.view);
+        picture.press("1");
+        assert_eq!(picture.zoom(), "Zoom: 100%");
+        assert_eq!(read(&picture), 0, "one that is only passed by isn't read");
+        let reads = picture.env.fake.codecs.clone();
+        picture
+            .env
+            .until("it is read", |_| reads.read.load(Ordering::Relaxed) > 0);
+        picture.env.settle();
+        let held = if is_broken { small } else { PHOTO_SIZE };
+        assert_eq!(picture.held_and_drawn(), (held, PHOTO_SIZE), "broken: {is_broken}");
+        assert_eq!(read(&picture), 1);
+    }
+}
+
+/// A camera may put a picture of another shape in its RAW file, which would be drawn too wide.
+#[gpui_kit::test]
+fn a_thumbnail_of_another_shape_doesnt_stand_in_for_a_codecs_photo(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut picture = codec_photo(cx, (1024, 576), false);
+    let (held, drawn) = picture.held_and_drawn();
+    assert!(
+        held.width >= drawn.width && close(held.width / held.height, 4. / 3.),
+        "{held:?}"
+    );
+    assert!(picture.env.has("2400 × 1800 px"));
 }
 
 /// The picture of its layers that is in a Photoshop document is read here. Windows has no thumbnail of one.

@@ -15,7 +15,7 @@ use glint_core::archive::{self, ExtractPurpose};
 use glint_core::doctext::{self, Reading};
 use glint_core::fsx::TextPreview as TextRead;
 use glint_core::postscript;
-use glint_core::shell::QuarterTurn;
+use glint_core::shell::{self, QuarterTurn};
 use glint_model::entries::{FileEntry, is_archived};
 use glint_model::page_text::PageText;
 use glint_model::paths::into_text;
@@ -41,6 +41,18 @@ pub type TextFn = Rc<dyn Fn(&Path, usize, Option<String>) -> Fut<Result<TextRead
 
 /// Windows' thumbnail of a picture, as core answers: the path, its date and its size.
 pub type ThumbFn = Rc<dyn Fn(&Path, i64, u64) -> Fut<Result<glint_core::thumbs::Thumbnail, ThumbnailError>>>;
+
+/// Windows' codecs, which read pictures the preview can't decode itself. Both are work for a background thread.
+#[derive(Clone)]
+pub struct Codecs {
+    /// How many pixels the picture at a path has each way.
+    pub size: CodecFn<(u32, u32)>,
+    /// The picture at a path, with all the pixels they give.
+    pub read: CodecFn<shell::Decoded>,
+}
+
+/// One thing that Windows' codecs say of the picture at a path.
+pub type CodecFn<T> = Arc<dyn Fn(&Path) -> Result<T, shell::Error> + Send + Sync>;
 
 /// An EPS drawing, to be drawn at any size: by stet in the app.
 pub trait Drawable: Send {
@@ -159,7 +171,7 @@ pub enum PictureError {
     #[error(transparent)]
     Task(#[from] TaskError),
     #[error(transparent)]
-    Shell(#[from] glint_core::shell::Error),
+    Shell(#[from] shell::Error),
 }
 
 /// Why Windows' OCR gave no text.
@@ -246,6 +258,8 @@ pub struct Sources {
     /// Windows' own thumbnail of a picture the preview can't decode itself, large: core's answer (the 8-byte
     /// header, then a BMP). Arguments: the path, its date and size.
     pub thumbnail: ThumbFn,
+    /// What reads all of such a picture.
+    pub codecs: Codecs,
     /// An EPS drawing, where there is something to draw it.
     pub drawing: DrawingFn,
     /// What installs the tools that a preview needs; `None` without core.
@@ -309,6 +323,10 @@ impl Sources {
                     Ok::<_, ThumbnailError>(glint_core::thumbs::thumbnail(state, ask).await?)
                 }))
             }),
+            codecs: Codecs {
+                size: Arc::new(shell::decoded_size),
+                read: Arc::new(shell::decoded),
+            },
             drawing: Arc::new(|path| {
                 if !postscript::is_installed() {
                     return Ok(None);
@@ -332,21 +350,13 @@ impl Sources {
                 })
             }),
             rotate: Rc::new(|path| {
-                Box::pin(on_core::try_run(glint_core::shell::rotate_image(
+                Box::pin(on_core::try_run(shell::rotate_image(
                     path.to_path_buf(),
                     QuarterTurn::Clockwise,
                 )))
             }),
-            wallpaper: Rc::new(|path| {
-                Box::pin(on_core::try_run(glint_core::shell::set_desktop_wallpaper(
-                    path.to_path_buf(),
-                )))
-            }),
-            copy: Rc::new(|path| {
-                Box::pin(on_core::try_run(glint_core::shell::clipboard_set_picture(
-                    path.to_path_buf(),
-                )))
-            }),
+            wallpaper: Rc::new(|path| Box::pin(on_core::try_run(shell::set_desktop_wallpaper(path.to_path_buf())))),
+            copy: Rc::new(|path| Box::pin(on_core::try_run(shell::clipboard_set_picture(path.to_path_buf())))),
             ocr: Rc::new(|path| Box::pin(on_core::try_run(glint_core::ocr::ocr_text(path.to_path_buf())))),
             unblock: Rc::new(|path, cx| {
                 menus::run(

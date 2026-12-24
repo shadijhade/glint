@@ -2,11 +2,12 @@
 //! Copy text, Rotate and Wallpaper.
 //!
 //! The file is read and decoded on a background thread, one in an archive from a temp copy of it. A picture that can't
-//! be read here (HEIC, AVIF, RAW…) is shown from Windows' own thumbnail of it, large, and an EPS drawing as stet draws
-//! it, where that tool is installed. Only as many of its pixels are held as it is drawn on: zoomed in past those it is
-//! read again for more, which are let go of when it is zoomed out (`PictureView::keep_sharp`). What isn't shown any more
-//! is let go of the GPU's atlas by the next frame ([`release_retired`]). A picture read before is kept (up to a budget)
-//! so going back to it is not read again, and the next one is read ahead for Quick Look (`ahead`).
+//! be read here (HEIC, AVIF, RAW…) is shown from Windows' own thumbnail of it, large, until more of its pixels are wanted
+//! than that has: Windows' codecs give those. An EPS drawing is shown as stet draws it, where that tool is installed.
+//! Only as many of a picture's pixels are held as it is drawn on: zoomed in past those it is read again for more, which
+//! are let go of when it is zoomed out (`PictureView::keep_sharp`). What isn't shown any more is let go of the GPU's atlas
+//! by the next frame ([`release_retired`]). A picture read before is kept (up to a budget) so going back to it is not read
+//! again, and the next one is read ahead for Quick Look (`ahead`).
 
 pub(super) mod ahead;
 mod decode;
@@ -335,18 +336,24 @@ impl From<&NoPicture> for Trouble {
     }
 }
 
-/// The whole picture of `entry`, read from its file.
+/// The whole picture of `entry`, read from its file. `all` is whether every pixel is wanted of one that only Windows'
+/// codecs read ([`open`]).
 ///
 /// # Errors
 ///
 /// Why it can't be shown, as the person is told it.
-fn whole_of(entry: &FileEntry, sources: &Sources, cx: &App) -> impl Future<Output = Result<Whole, Trouble>> + use<> {
+fn whole_of(
+    entry: &FileEntry,
+    sources: &Sources,
+    all: bool,
+    cx: &App,
+) -> impl Future<Output = Result<Whole, Trouble>> + use<> {
     let (entry, sources) = (entry.clone(), sources.clone());
     let (renderer, background) = (cx.svg_renderer(), cx.background_executor().clone());
     let permits = PERMITS.with(Clone::clone);
     async move {
         let path = sources.file_of(&entry).await.map_err(|error| Trouble::from(&error))?;
-        let whole = open(&path, &entry, &permits, &sources, renderer, &background).await;
+        let whole = open(&path, &entry, &permits, &sources, renderer, &background, all).await;
         whole.map_err(|why| Trouble::from(&why))
     }
 }
@@ -489,7 +496,7 @@ impl PictureView {
             self.loading.hold(None);
             return;
         }
-        let loading = self.read(1., window, cx, |this, read, cx| {
+        let loading = self.read(false, window, cx, |this, read, cx| {
             this.load = match read {
                 Ok(mut reading) => {
                     if let Some(source) = reading.movie.take() {
@@ -556,7 +563,7 @@ impl PictureView {
                 ready.sharper = None;
             }
         } else if !ready.held().is_enough_for(useful) && self.sharpening.is_none() {
-            self.sharpening = Some(self.read(HEADROOM, window, cx, |this, read, _| {
+            self.sharpening = Some(self.read(true, window, cx, |this, read, _| {
                 this.sharpening = None;
                 let Load::Ready(ready) = &mut this.load else { return };
                 match read {
@@ -574,16 +581,17 @@ impl PictureView {
         }
     }
 
-    /// Reads the picture, makes it `headroom` times as large as it is drawn by then, and hands it to `done`, or why it
-    /// can't be shown. It stops when the task is dropped.
+    /// Reads the picture, makes it as large as it is drawn by then, and hands it to `done`, or why it can't be shown. When
+    /// it is `sharper` than what is there, it gets some [`HEADROOM`]. It stops when the task is dropped.
     fn read(
         &self,
-        headroom: f32,
+        sharper: bool,
         window: &Window,
         cx: &mut Context<Self>,
         done: impl FnOnce(&mut Self, Result<Reading, Trouble>, &mut Context<Self>) + 'static,
     ) -> Task<()> {
-        let whole = whole_of(&self.entry, &self.sources, cx);
+        let whole = whole_of(&self.entry, &self.sources, sharper, cx);
+        let headroom = if sharper { HEADROOM } else { 1. };
         cx.spawn_in(window, async move |this, cx| {
             let read = match whole.await {
                 Ok(whole) => {

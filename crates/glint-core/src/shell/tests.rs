@@ -267,8 +267,9 @@ fn a_photo_is_copied_the_way_up_it_is_shown() {
     let folder = crate::testing::Scratch::new("copied-photo");
     let file = folder.path().join("photo.tif");
     std::fs::write(&file, photo).unwrap();
-    let shown = imp::pictures::decoded(&file).unwrap();
-    assert_eq!((shown.width, shown.height), (1, 2));
+    assert_eq!(decoded_size(&file).unwrap(), (1, 2));
+    let Decoded { own, pixels: shown } = decoded(&file).unwrap();
+    assert_eq!((own, shown.width, shown.height), ((1, 2), 1, 2));
     assert_eq!(shown.bgra, [0, 0, 255, 255, 255, 0, 0, 255], "red is above blue");
 }
 
