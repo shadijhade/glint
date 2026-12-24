@@ -47,19 +47,23 @@ impl TimelineDialog {
         t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let touched = touched(report);
+        // Where nothing changed, the message in the list's place says so.
+        let touched = (report.total_files_changed > 0).then(|| touched(report));
         let looked = looked(report);
+        let label = touched
+            .as_ref()
+            .map_or_else(|| looked.clone(), |touched| banner_label(touched, &looked));
         let banner = row_start()
             .id("timeline-summary")
             .role(Role::Group)
-            .aria_label(banner_label(&touched, &looked))
+            .aria_label(label)
             .test_support()
             .flex_wrap()
             .items_center()
             .justify_between()
             .gap(space(2.))
             .text_size(theme::size::XS)
-            .child(div().font_weight(FontWeight::SEMIBOLD).child(touched))
+            .child(div().font_weight(FontWeight::SEMIBOLD).children(touched))
             .child(div().text_color(t.muted_foreground).child(looked));
 
         let busiest = report.hot_folders.first().map_or(1, |h| h.bytes_changed).max(1);

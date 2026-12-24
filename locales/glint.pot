@@ -19007,12 +19007,12 @@ msgid "No files modified in this time window"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
-msgid "Try selecting a wider time horizon above (e.g. 24h, 7d, or 30d)."
+#: crates/glint-views/src/dialogs/timeline/chrome.rs
+msgid "Changed files"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
-#: crates/glint-views/src/dialogs/timeline/chrome.rs
-msgid "Changed files"
+msgid "Last change: {when}"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/timeline/bodies.rs

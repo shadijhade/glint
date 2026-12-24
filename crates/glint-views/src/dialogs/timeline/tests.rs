@@ -1,12 +1,14 @@
 use super::model::HOUR;
 use super::model::{
-    DEFAULT_WINDOW_MS, Effects, Source, Tab, bar_percent, filter_entries, filter_live, relative_folder, windows,
+    DEFAULT_WINDOW_MS, Effects, Source, Tab, bar_percent, filter_entries, filter_live, horizon_to, relative_folder,
+    windows,
 };
 use super::{make, open_with, title_for};
 use crate::dialogs::action_run::CoreError;
 use crate::kit::prelude::*;
 use crate::testing::{self, has, role_of, settle, window};
 use glint_core::timeline::{Change, HotSubfolder, LiveFsEvent, TimelineEntry, TimelineReport};
+use glint_model::format::{format_date, now_ms};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::rc::Rc;
@@ -72,6 +74,7 @@ fn report() -> TimelineReport {
         ],
         total_bytes_changed: 6244,
         total_files_changed: 3,
+        last_change: Some(1_700_000_300_000),
         files_scanned: 250,
         stopped_early: false,
         from_index: false,
@@ -486,25 +489,66 @@ fn errors_are_said_in_words(cx: &mut TestAppContext) {
     assert_eq!(role_of(&mut visual, "Folder does not exist"), Some(Role::Status));
 }
 
-#[gpui_kit::test]
-fn an_empty_window_suggests_a_wider_one(cx: &mut TestAppContext) {
+#[test]
+fn the_shortest_window_that_goes_back_to_a_change() {
     let _guard = testing::lock();
-    let mut visual = window(cx);
-    let mut empty = report();
-    empty.entries.clear();
-    empty.hot_folders.clear();
-    empty.total_files_changed = 0;
-    empty.total_bytes_changed = 0;
-    let (source, log) = fake(Ok(empty));
-    open_dialog(&mut visual, "C:\\Work", source, effects(&log));
-    settle(&mut visual, "the empty line", |cx| {
+    let name = |ago| horizon_to(1_700_000_000_000 - ago, 1_700_000_000_000).map(|(name, _)| name.to_string());
+    assert_eq!(name(HOUR - 1).as_deref(), Some("Last hour"));
+    assert_eq!(name(HOUR).as_deref(), Some("Last 6 hours"));
+    assert_eq!(name(29 * 24 * HOUR).as_deref(), Some("Last 30 days"));
+    assert_eq!(name(31 * 24 * HOUR), None);
+}
+
+/// Opens the dialog on a folder in which nothing changed in the last hour, and before that at `last_change`.
+fn open_on_nothing(visual: &mut VisualTestContext, last_change: Option<i64>) -> Arc<Log> {
+    let nothing = TimelineReport {
+        entries: Vec::new(),
+        hot_folders: Vec::new(),
+        total_bytes_changed: 0,
+        total_files_changed: 0,
+        last_change,
+        ..report()
+    };
+    let (source, log) = fake(Ok(nothing));
+    open_dialog(visual, "C:\\Work", source, effects(&log));
+    settle(visual, "the empty line", |cx| {
         has(cx, "No files modified in this time window")
     });
+    log
+}
+
+/// Where nothing changed in the time chosen, one needn't try the longer ones in turn.
+#[gpui_kit::test]
+fn an_empty_window_says_when_the_last_change_was_and_looks_back_to_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let at = now_ms() - 20 * HOUR;
+    let log = open_on_nothing(&mut visual, Some(at));
     assert_eq!(
         role_of(&mut visual, "No files modified in this time window"),
         Some(Role::Status)
     );
-    assert!(has(&mut visual, "0 files"));
+    let when = format_date(at, Some(now_ms()), glint_model::i18n::Language::En);
+    assert!(has(&mut visual, &format!("Last change: {when}")));
+    // The line above doesn't count the nothing once more.
+    let above = testing::by_id(&mut visual, "timeline-summary");
+    assert_eq!(above.label(), Some("Looked at 250 files in 12 ms"));
+    click(&mut visual, "timeline-look-back");
+    assert_eq!(log.last_window.load(Ordering::SeqCst), 24 * HOUR);
+    assert_eq!(log.scans.load(Ordering::SeqCst), 2);
+}
+
+/// Before the longest time offered there is nothing to press, and of a time nobody knows nothing is said.
+#[gpui_kit::test]
+fn a_change_long_ago_has_its_date_and_an_unknown_one_no_line(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    open_on_nothing(&mut visual, Some(1_700_000_000_000));
+    assert!(testing::has_id(&mut visual, "timeline-last-change"));
+    assert!(!testing::has_id(&mut visual, "timeline-look-back"));
+    let mut visual = window(cx);
+    open_on_nothing(&mut visual, None);
+    assert!(!testing::has_id(&mut visual, "timeline-last-change"));
 }
 
 #[gpui_kit::test]

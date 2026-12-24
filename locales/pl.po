@@ -20461,13 +20461,13 @@ msgid "No files modified in this time window"
 msgstr "Brak zmodyfikowanych plików w tym przedziale czasu"
 
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
-msgid "Try selecting a wider time horizon above (e.g. 24h, 7d, or 30d)."
-msgstr "Spróbuj wybrać szerszy przedział czasu powyżej (np. 24h, 7d lub 30d)."
-
-#: crates/glint-views/src/dialogs/timeline/bodies.rs
 #: crates/glint-views/src/dialogs/timeline/chrome.rs
 msgid "Changed files"
 msgstr "Zmienione pliki"
+
+#: crates/glint-views/src/dialogs/timeline/bodies.rs
+msgid "Last change: {when}"
+msgstr "Ostatnia zmiana: {when}"
 
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
 msgid "Changes Glint saw in folders open in its tabs since it started."
@@ -22761,6 +22761,10 @@ msgstr "Zezwól…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "Wtyczka „{name}” potrzebuje programu {engine}, który uruchamia jej kod."
+
+#~ msgid "Try selecting a wider time horizon above (e.g. 24h, 7d, or 30d)."
+#~ msgstr ""
+#~ "Spróbuj wybrać szerszy przedział czasu powyżej (np. 24h, 7d lub 30d)."
 
 #~ msgid "Restore every option above to its default"
 #~ msgstr "Przywróć domyślne wartości wszystkich powyższych opcji"

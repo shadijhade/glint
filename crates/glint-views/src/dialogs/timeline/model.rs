@@ -29,6 +29,13 @@ pub(super) fn windows() -> [(&'static str, SharedString, i64); 6] {
     ]
 }
 
+/// The shortest horizon that goes back to `at`: its long name and milliseconds.
+pub(super) fn horizon_to(at: i64, now: i64) -> Option<(SharedString, i64)> {
+    let ago = now.saturating_sub(at);
+    let shortest = windows().into_iter().find(|(_, _, ms)| ago < *ms);
+    shortest.map(|(_, name, ms)| (name, ms))
+}
+
 /// What the dialog asks glint-core: glint-core's in the app, a fake in tests.
 #[derive(Clone)]
 pub struct Source {

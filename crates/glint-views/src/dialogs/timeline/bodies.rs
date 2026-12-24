@@ -1,12 +1,10 @@
 //! What fills the dialog under the toolbar: the message, the changed files tab and the live tab.
 
-use super::{
-    AnyElement, Context, FontWeight, IconName, InteractiveElement, IntoElement, LIST_HEIGHT, ParentElement, Range,
-    Role, ScrollableElement, SharedString, StatefulInteractiveElement, Styled, TestSupportExt, TimelineDialog,
-    TimelineReport, col, div, format_count, icon, keeps_wheel, space, t, theme, uniform_list,
-};
-use crate::kit::ReadOut as _;
-use glint_model::format::plural;
+use super::model::horizon_to;
+use super::{LIST_HEIGHT, Range, TimelineDialog, TimelineReport, format_count};
+use crate::kit::prelude::*;
+use crate::{i18n, t, theme};
+use glint_model::format::{format_date_shared, now_ms, plural};
 use std::rc::Rc;
 
 /// The note over a list cut short: "The newest 400 of 1,200 files touched".
@@ -71,15 +69,11 @@ impl TimelineDialog {
             } else {
                 t!("No files modified in this time window")
             };
+            let last = report.last_change.filter(|_| !hidden);
             Self::message("timeline-empty", Role::Status, headline.clone(), 44.)
                 .child(icon(IconName::Clock).size_8().text_color(t.muted_foreground))
                 .child(div().font_weight(FontWeight::MEDIUM).child(headline))
-                .children((!hidden).then(|| {
-                    div()
-                        .text_size(theme::size::XS)
-                        .text_color(t.muted_foreground)
-                        .child(t!("Try selecting a wider time horizon above (e.g. 24h, 7d, or 30d)."))
-                }))
+                .children(last.map(|at| Self::last_change(at, t, cx)))
                 // Only the files of a list cut short were searched.
                 .children(note)
                 .into_any_element()
@@ -132,6 +126,31 @@ impl TimelineDialog {
             .child(self.summary(report, t, cx))
             .child(list)
             .into_any_element()
+    }
+
+    /// Under the message that nothing changed: when the last change was, and the button that looks back that far.
+    fn last_change(at: i64, t: &theme::Tokens, cx: &mut Context<Self>) -> Div {
+        let now = now_ms();
+        let words = t!(
+            "Last change: {when}",
+            when = format_date_shared(at, now, i18n::language())
+        );
+        let line = div()
+            .id("timeline-last-change")
+            .role(Role::Status)
+            .aria_label(words.clone())
+            .test_support()
+            .text_size(theme::size::XS)
+            .text_color(t.muted_foreground)
+            .child(words);
+        let button = horizon_to(at, now).map(|(name, ms)| {
+            Button::new("timeline-look-back")
+                .outline()
+                .small()
+                .label(name)
+                .on_click(cx.listener(move |this, _, _, cx| this.choose_window(ms, cx)))
+        });
+        col().items_center().gap(space(2.)).child(line).children(button)
     }
 
     /// The live tab: the explanation, then the list.

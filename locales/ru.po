@@ -20853,14 +20853,13 @@ msgid "No files modified in this time window"
 msgstr "За этот период файлы не менялись"
 
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
-msgid "Try selecting a wider time horizon above (e.g. 24h, 7d, or 30d)."
-msgstr ""
-"Попробуйте выбрать выше период пошире (например, 24 часа, 7 или 30 дней)."
-
-#: crates/glint-views/src/dialogs/timeline/bodies.rs
 #: crates/glint-views/src/dialogs/timeline/chrome.rs
 msgid "Changed files"
 msgstr "Изменённые файлы"
+
+#: crates/glint-views/src/dialogs/timeline/bodies.rs
+msgid "Last change: {when}"
+msgstr "Последнее изменение: {when}"
 
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
 msgid "Changes Glint saw in folders open in its tabs since it started."
@@ -23483,6 +23482,10 @@ msgstr "Разрешить…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "Плагину «{name}» нужен {engine}: он выполняет его код."
+
+#~ msgid "Try selecting a wider time horizon above (e.g. 24h, 7d, or 30d)."
+#~ msgstr ""
+#~ "Попробуйте выбрать выше период пошире (например, 24 часа, 7 или 30 дней)."
 
 #~ msgid "Restore every option above to its default"
 #~ msgstr "Вернуть все параметры выше к значениям по умолчанию"

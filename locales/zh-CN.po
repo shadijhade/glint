@@ -19063,13 +19063,13 @@ msgid "No files modified in this time window"
 msgstr "此时间窗口内没有修改的文件"
 
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
-msgid "Try selecting a wider time horizon above (e.g. 24h, 7d, or 30d)."
-msgstr "尝试在上方选择更宽的时间范围（如 24h、7d 或 30d）。"
-
-#: crates/glint-views/src/dialogs/timeline/bodies.rs
 #: crates/glint-views/src/dialogs/timeline/chrome.rs
 msgid "Changed files"
 msgstr "已更改的文件"
+
+#: crates/glint-views/src/dialogs/timeline/bodies.rs
+msgid "Last change: {when}"
+msgstr "上次更改：{when}"
 
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
 msgid "Changes Glint saw in folders open in its tabs since it started."
@@ -20931,6 +20931,9 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid "Try selecting a wider time horizon above (e.g. 24h, 7d, or 30d)."
+#~ msgstr "尝试在上方选择更宽的时间范围（如 24h、7d 或 30d）。"
 
 #~ msgid "Restore every option above to its default"
 #~ msgstr "将上方每个选项恢复为默认值"

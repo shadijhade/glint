@@ -35,6 +35,11 @@ const TALLIED_FOLDERS: usize = 8 * HOT_FOLDERS_SHOWN;
 /// The shortest time window, one minute.
 const MIN_WINDOW_MS: i64 = 60_000;
 const HOUR_MS: u64 = 3_600_000;
+/// The times, in hours, in which the index looks for the last change where a shorter window has none: a month, a year and
+/// twenty.
+const LOOKS_BACK: [u64; 3] = [30 * 24, 365 * 24, 20 * 365 * 24];
+/// The most files the index sends of such a time. Where more changed in it, the half nearer to now is looked in first.
+const SENT_LOOKING_BACK: usize = 10_000;
 /// `FILE_ATTRIBUTE_REPARSE_POINT`, set on links and on cloud files' placeholders (`fsx::read_dir` clears it on
 /// placeholders).
 const REPARSE_POINT: u32 = 0x0400;
@@ -115,6 +120,9 @@ pub struct TimelineReport {
     pub total_bytes_changed: u64,
     /// The number of all the changed files, not only those in `entries`.
     pub total_files_changed: usize,
+    /// When the last change was, in ms since 1970, also where that is before the window. None when it isn't known: there
+    /// is no file, or some may be missing.
+    pub last_change: Option<i64>,
     /// How many files the report covers. For a walk, the files it looked at. From the index, every file below the
     /// folder by the service's count (those in the folders both leave out too), and never fewer than the hits sent.
     pub files_scanned: usize,
@@ -287,7 +295,7 @@ fn walk(root: &Path, window_ms: i64, cancel: &AtomicBool, cap: usize, start: Ins
     let mut queue = VecDeque::from([first_path(root)]);
     let mut is_root = true;
     let mut files_scanned = 0usize;
-    let mut stopped_early = false;
+    let (mut stopped_early, mut left_out) = (false, false);
     let mut tally = Tally::default();
 
     while let Some(dir) = queue.pop_front() {
@@ -304,7 +312,10 @@ fn walk(root: &Path, window_ms: i64, cancel: &AtomicBool, cap: usize, start: Ins
             Ok(list) => list,
             // Without a folder further down the rest is still told. Without the one asked for there is nothing.
             Err(error) if is_root => return Err(Error::Folder(error)),
-            Err(_) => continue,
+            Err(error) => {
+                left_out |= error.kind() != io::ErrorKind::NotFound;
+                continue;
+            }
         };
         is_root = false;
         // The folder as text and in lowercase, once a file in it counts.
@@ -320,6 +331,7 @@ fn walk(root: &Path, window_ms: i64, cancel: &AtomicBool, cap: usize, start: Ins
                 }
             } else {
                 files_scanned += 1;
+                tally.saw(item.modified);
                 if item.modified >= cutoff {
                     let (text, key) = folder.get_or_insert_with(|| {
                         let text = into_text(dir.clone());
@@ -332,6 +344,10 @@ fn walk(root: &Path, window_ms: i64, cancel: &AtomicBool, cap: usize, start: Ins
         }
     }
 
+    if left_out {
+        // A folder that can't be read may hold a later one.
+        tally.last_change = None;
+    }
     let looked = Looked {
         files: files_scanned,
         stopped_early,
@@ -349,6 +365,7 @@ struct Tally {
     by_folder: HashMap<String, (String, u64, usize)>,
     bytes: u64,
     files: usize,
+    last_change: Option<i64>,
 }
 
 /// How a report's files were looked at.
@@ -360,6 +377,11 @@ struct Looked {
 }
 
 impl Tally {
+    /// Remembers the newest of the times seen, whether the window holds it or not.
+    fn saw(&mut self, modified: i64) {
+        self.last_change = self.last_change.max(Some(modified));
+    }
+
     /// Counts `name` in `folder`, a file changed within the window. `key` is the folder in lowercase.
     fn add(&mut self, key: &str, folder: &str, name: String, size: u64, modified: i64) {
         self.files += 1;
@@ -417,6 +439,8 @@ impl Tally {
             live_events: live_events(&first.trim_end_matches('\\').to_lowercase()),
             total_bytes_changed: self.bytes,
             total_files_changed: self.files,
+            // A time of 0 is none.
+            last_change: self.last_change.filter(|&at| at > 0 && !looked.stopped_early),
             files_scanned: looked.files,
             stopped_early: looked.stopped_early,
             from_index: looked.from_index,
@@ -532,7 +556,8 @@ impl Service for Installed<'_> {
     }
 }
 
-/// What changed below `root` within `window_ms`, from one query to the instant search index, by the walk's rules.
+/// What changed below `root` within `window_ms`, from the instant search index, by the walk's rules. One query gives it,
+/// and where nothing changed, [`look_back`] asks for the last change.
 /// None when the index can't cover the whole folder, which is then walked. That is when the folder isn't a plain one
 /// on a drive letter (a share, a `\\?\` path, a place of Glint's own, a folder in an archive) or is a link, when the
 /// service isn't running or is older than this app, when it doesn't index the drive or have the folder, and when
@@ -569,9 +594,78 @@ fn from_index(
     if is_linked_folder(&first, linked) {
         return Ok(None);
     }
-    let mut answer = Answer::new(&first, depth, cutoff(window_ms));
+    let (request, counts) = (index_request(&first, window_ms), cutoff(window_ms));
+    let answer = Answer::new(&first, depth, counts);
+    let Some((mut answer, limited)) = ask_index(service, &request, answer, cancel, linked)? else {
+        return Ok(None);
+    };
+    if answer.tally.last_change.is_none() && !limited {
+        answer.tally.last_change = look_back(service, &first, depth, window_ms, cancel, linked)?;
+    }
+    let looked = Looked {
+        // The service's count of the files below a folder can come out a few short of the hits it sends, which
+        // are all below the folder too.
+        files: usize::try_from(files).unwrap_or(usize::MAX).max(answer.seen),
+        stopped_early: limited,
+        from_index: true,
+    };
+    Ok(Some(answer.tally.report(root, &first, window_ms, looked, start)))
+}
+
+/// When the last change below `first` was that the index knows of, where it has none within `window_ms`. None when it
+/// has no file there, or too many of one hour.
+///
+/// # Errors
+///
+/// [`Error::Cancelled`] when `cancel` is set.
+fn look_back(
+    service: &impl Service,
+    first: &str,
+    depth: usize,
+    window_ms: i64,
+    cancel: &AtomicBool,
+    linked: &mut impl FnMut(&str, &str) -> bool,
+) -> Result<Option<i64>, Error> {
+    // Nothing changed within so many hours. What is left are the times to look in, the nearest last.
+    let mut without = window_ms.unsigned_abs() / HOUR_MS;
+    let mut left: Vec<u64> = LOOKS_BACK.into_iter().rev().filter(|&hours| hours > without).collect();
+    while let Some(within) = left.pop() {
+        let half = (within - without) / 2;
+        let request = SearchRequest {
+            query: format!("file: dm:{within}h dm:>={without}h"),
+            max_results: (half > 0).then_some(SENT_LOOKING_BACK),
+            ..index_request(first, window_ms)
+        };
+        // Whatever is sent counts: only its newest is asked for.
+        let answer = Answer::new(first, depth, 0);
+        let Some((answer, limited)) = ask_index(service, &request, answer, cancel, linked)? else {
+            break;
+        };
+        match (limited, answer.tally.last_change) {
+            (true, _) if half > 0 => left.extend([within, without + half]),
+            (true, _) => break,
+            (false, None) => without = within,
+            (false, last) => return Ok(last),
+        }
+    }
+    Ok(None)
+}
+
+/// `answer` with what the index sends for `request`, and whether it cut that at its limit. None when it doesn't cover the
+/// folder, or its answer fails part way.
+///
+/// # Errors
+///
+/// [`Error::Cancelled`] when `cancel` is set.
+fn ask_index<'a>(
+    service: &impl Service,
+    request: &SearchRequest,
+    mut answer: Answer<'a>,
+    cancel: &AtomicBool,
+    linked: &mut impl FnMut(&str, &str) -> bool,
+) -> Result<Option<(Answer<'a>, bool)>, Error> {
     let (mut covered, mut done, mut limited) = (false, false, false);
-    let ran = service.search(&index_request(&first, window_ms), &mut |event| {
+    let ran = service.search(request, &mut |event| {
         if cancel.load(Ordering::Relaxed) {
             return false;
         }
@@ -593,17 +687,8 @@ fn from_index(
     if cancel.load(Ordering::Relaxed) {
         return Err(Error::Cancelled);
     }
-    if ran.is_err() || !covered || !done {
-        return Ok(None);
-    }
-    let looked = Looked {
-        // The service's count of the files below a folder can come out a few short of the hits it sends, which
-        // are all below the folder too.
-        files: usize::try_from(files).unwrap_or(usize::MAX).max(answer.seen),
-        stopped_early: limited,
-        from_index: true,
-    };
-    Ok(Some(answer.tally.report(root, &first, window_ms, looked, start)))
+    let whole = ran.is_ok() && covered && done;
+    Ok(whole.then_some((answer, limited)))
 }
 
 /// How many folders below its drive's root `first` is, when the index can cover it, as for any folder on a drive
@@ -697,6 +782,7 @@ impl<'a> Answer<'a> {
             if hit.attrs & REPARSE_POINT != 0 && linked(&folder, name) {
                 continue;
             }
+            self.tally.saw(hit.modified);
             self.tally.add(
                 &folder.to_lowercase(),
                 &folder,
@@ -802,7 +888,9 @@ mod tests {
         let (above, itself) = (look(&dir), look(&closed));
         icacls(&closed, &["/remove:d", "*S-1-1-0"]);
         std::fs::remove_dir_all(&dir).unwrap();
-        assert_eq!(above.unwrap().total_files_changed, 1);
+        let above = above.unwrap();
+        assert_eq!(above.total_files_changed, 1);
+        assert_eq!(above.last_change, None, "the closed folder may hold a later one");
         assert!(
             matches!(&itself, Err(Error::Folder(error)) if error.kind() == io::ErrorKind::PermissionDenied),
             "{itself:?}"
@@ -827,6 +915,28 @@ mod tests {
         let stopped = walk(&dir, 3_600_000, &AtomicBool::new(true), MAX_SCAN_FILES, Instant::now());
         assert!(matches!(stopped, Err(Error::Cancelled)));
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_walk_tells_the_last_change_from_before_the_window_too() {
+        let dir = std::env::temp_dir().join(format!("glint-timeline-last-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        let look = |cap| walk(&dir, HOUR, &AtomicBool::new(false), cap, Instant::now()).unwrap();
+        assert_eq!(look(MAX_SCAN_FILES).last_change, None, "there is no file");
+        let days_ago = |days: i64| now_ms() / 1000 * 1000 - days * 24 * HOUR;
+        for (name, days) in [("a.txt", 400), (r"sub\b.txt", 300)] {
+            let file = std::fs::File::create(dir.join(name)).unwrap();
+            let since_1970 = std::time::Duration::from_millis(days_ago(days).unsigned_abs());
+            file.set_modified(std::time::UNIX_EPOCH + since_1970).unwrap();
+        }
+        let report = look(MAX_SCAN_FILES);
+        assert_eq!(report.total_files_changed, 0);
+        let about = |at: i64| (at - days_ago(300)).abs() < HOUR;
+        assert!(report.last_change.is_some_and(about), "{:?}", report.last_change);
+        // With the folder below left unread, another file may have changed later.
+        assert_eq!(look(1).last_change, None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1090,6 +1200,7 @@ mod tests {
 
         assert_eq!(rows(&indexed), rows(&walked));
         assert_eq!(hot(&indexed), hot(&walked));
+        assert_eq!(indexed.last_change, walked.last_change);
         assert_eq!(
             (indexed.total_files_changed, indexed.total_bytes_changed),
             (walked.total_files_changed, walked.total_bytes_changed)
@@ -1200,6 +1311,90 @@ mod tests {
             ..fake(one_file)
         };
         assert_eq!(ask(r"X:\Work", &behind).unwrap().files_scanned, 1);
+    }
+
+    /// A service that answers as the real one does for files that changed at these times.
+    struct Drive {
+        changed: Vec<i64>,
+        asked: RefCell<Vec<String>>,
+    }
+
+    impl Service for Drive {
+        fn current(&self) -> bool {
+            true
+        }
+
+        fn files_below(&self, _: &Path) -> Option<u64> {
+            Some(0)
+        }
+
+        fn search(&self, request: &SearchRequest, on: &mut dyn FnMut(Event) -> bool) -> Result<(), client::Error> {
+            self.asked.borrow_mut().push(request.query.clone());
+            let (now, age) = (now_ms(), glint_query::parse(&request.query).unwrap().filters.age());
+            let is_in = |at: &&i64| age.holds_age((now - **at).div_euclid(1000));
+            let mut hits: Vec<Hit> = self
+                .changed
+                .iter()
+                .filter(is_in)
+                .map(|at| hit(r"X:\Work\a", 1, *at))
+                .collect();
+            let most = request.max_results.unwrap_or(usize::MAX);
+            let limited = hits.len() > most;
+            hits.truncate(most);
+            for event in covered(hits, limited) {
+                on(event);
+            }
+            Ok(())
+        }
+    }
+
+    /// The last change on a drive with files of these times, of which none changed lately, and what the service was asked.
+    fn looked_back(changed: Vec<i64>) -> (Option<i64>, Vec<String>) {
+        let (asked, never) = (RefCell::default(), AtomicBool::new(false));
+        let drive = Drive { changed, asked };
+        let report = from_index(Path::new(r"X:\Work"), HOUR, &never, &drive, &mut none_linked);
+        let report = report.unwrap().unwrap();
+        assert_eq!(report.total_files_changed, 0);
+        (report.last_change, drive.asked.into_inner())
+    }
+
+    /// Where nothing changed in the window, the index is asked for longer times until it has the last change.
+    #[test]
+    fn the_index_looks_back_for_the_last_change() {
+        let at = now_ms() - 200 * 24 * HOUR;
+        let (last, asked) = looked_back(vec![at - 5000, at, at - HOUR]);
+        assert_eq!(last, Some(at));
+        assert_eq!(
+            asked,
+            ["file: dm:2h", "file: dm:720h dm:>=1h", "file: dm:8760h dm:>=720h"]
+        );
+        // A folder without files has none, however far back.
+        let (last, asked) = looked_back(Vec::new());
+        assert_eq!((last, asked.len()), (None, 4));
+        // Of an answer that was cut, nobody knows which change is the last.
+        let cut = fake(move || (covered(vec![hit(r"X:\Work\a.txt", 10, at)], true), None));
+        assert_eq!(ask(r"X:\Work", &cut).unwrap().last_change, None);
+        assert_eq!(cut.asked.borrow().len(), 1);
+        // Where something changed there is nothing to look for.
+        let changed = fake(one_file);
+        assert!(ask(r"X:\Work", &changed).unwrap().last_change.is_some());
+        assert_eq!(changed.asked.borrow().len(), 1);
+    }
+
+    /// Bug: of a drive with very many old files the service sent them all, and then nothing was said.
+    #[test]
+    fn among_very_many_old_files_the_index_finds_the_last_change_without_sending_them() {
+        let many = i64::try_from(SENT_LOOKING_BACK).unwrap() + 1;
+        let old = now_ms() - 5 * 365 * 24 * HOUR;
+        // One of them changed two years after the others, which were written over some days.
+        let last = old + 2 * 365 * 24 * HOUR;
+        let (found, asked) = looked_back((0..many).map(|n| old - n * 60_000).chain([last]).collect());
+        assert_eq!(found, Some(last));
+        assert!(asked.len() < 15, "{asked:?}");
+        // All of them were written at once.
+        let (found, asked) = looked_back((0..many).map(|n| old - n).collect());
+        assert_eq!(found, Some(old));
+        assert!(asked.len() < 45, "{asked:?}");
     }
 
     #[test]
@@ -1313,14 +1508,14 @@ mod tests {
                 &mut |folder: &str, name: &str| links.has(folder, name),
             )
             .unwrap();
-            let asked = service.asked.borrow().len();
-            (answer.is_some(), asked)
+            let was_asked = !service.asked.borrow().is_empty();
+            (answer.is_some(), was_asked)
         };
         let (real, junction) = (searched("real"), ["Link", "link", "LINK"].map(searched));
         let _ = std::fs::remove_dir(dir.join("Link"));
         let _ = std::fs::remove_dir_all(&dir);
-        assert_eq!(real, (true, 1));
-        assert_eq!(junction, [(false, 0); 3]);
+        assert_eq!(real, (true, true));
+        assert_eq!(junction, [(false, false); 3]);
     }
 
     #[test]

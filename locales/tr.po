@@ -19795,15 +19795,13 @@ msgid "No files modified in this time window"
 msgstr "Bu zaman aralığında değiştirilen dosya yok"
 
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
-msgid "Try selecting a wider time horizon above (e.g. 24h, 7d, or 30d)."
-msgstr ""
-"Yukarıdan daha geniş bir zaman aralığı seçin (ör. 24 saat, 7 gün veya 30 "
-"gün)."
-
-#: crates/glint-views/src/dialogs/timeline/bodies.rs
 #: crates/glint-views/src/dialogs/timeline/chrome.rs
 msgid "Changed files"
 msgstr "Değiştirilen dosyalar"
+
+#: crates/glint-views/src/dialogs/timeline/bodies.rs
+msgid "Last change: {when}"
+msgstr "Son değişiklik: {when}"
 
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
 msgid "Changes Glint saw in folders open in its tabs since it started."
@@ -21700,6 +21698,11 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid "Try selecting a wider time horizon above (e.g. 24h, 7d, or 30d)."
+#~ msgstr ""
+#~ "Yukarıdan daha geniş bir zaman aralığı seçin (ör. 24 saat, 7 gün veya 30 "
+#~ "gün)."
 
 #~ msgid "Restore every option above to its default"
 #~ msgstr "Yukarıdaki her seçeneği varsayılana geri yükleyin"
