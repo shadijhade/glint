@@ -6,7 +6,6 @@ use crate::components::file_grid::labeled_in;
 use crate::components::menus::MenuViewEvent;
 use crate::components::mosaic::{MosaicEvent, MosaicHand, TileIsland, TileZone, mosaic};
 use crate::components::row_facts::fake::{MarksBackend, Media};
-use crate::explorer::Drive;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::tags;
 use crate::platform::dragdrop::Answer;
@@ -469,28 +468,6 @@ fn a_dragged_tab_marks_the_tab_at_its_slot_and_the_last_one_past_the_end() {
     assert!(drop_marker(slot(0, 3), 0, 1, 3).is_none());
     assert!(drop_marker(slot(1, 1), 0, 1, 3).is_none(), "a slot of the other pane");
     assert!(drop_marker(None, 0, 1, 3).is_none());
-}
-
-#[test]
-fn drives_are_named_in_the_interface_language() {
-    let _guard = testing::lock();
-    testing::set_rtl(false);
-    let drive = Drive {
-        path: "C:\\".into(),
-        label: String::new(),
-        kind: DriveKind::Fixed,
-        fs: "NTFS".into(),
-        total: 0,
-        free: 0,
-    };
-    assert_eq!(drive_title(&drive), "Local Disk (C:)");
-    let wsl = Drive {
-        path: "\\\\wsl$\\Ubuntu".into(),
-        label: "Ubuntu".into(),
-        kind: DriveKind::Wsl,
-        ..drive
-    };
-    assert_eq!(drive_title(&wsl), "Ubuntu (WSL)");
 }
 
 use crate::drops;

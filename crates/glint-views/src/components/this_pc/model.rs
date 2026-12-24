@@ -100,11 +100,6 @@ pub(super) fn totals(drives: &[Drive]) -> Option<Totals> {
     })
 }
 
-/// A drive's path without its trailing separator: "C:" for "C:\".
-pub(super) fn letters(path: &str) -> &str {
-    path.strip_suffix('\\').unwrap_or(path)
-}
-
 /// Whether a drive's tile offers the quick actions: a drive with a size, or a removable or disc drive (which
 /// can be ejected even when it's empty).
 pub(super) fn has_actions(kind: DriveKind, total: u64) -> bool {
@@ -354,9 +349,7 @@ mod tests {
     }
 
     #[test]
-    fn letters_drop_the_separator_and_actions_follow_size_or_removability() {
-        assert_eq!(letters("C:\\"), "C:");
-        assert_eq!(letters("\\\\wsl.localhost\\Ubuntu"), "\\\\wsl.localhost\\Ubuntu");
+    fn actions_follow_size_or_removability() {
         assert!(has_actions(DriveKind::Fixed, 1));
         assert!(!has_actions(DriveKind::Fixed, 0));
         assert!(has_actions(DriveKind::Removable, 0));

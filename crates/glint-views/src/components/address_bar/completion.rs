@@ -5,6 +5,7 @@
 //! folder in the background and draws the result.
 
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name};
+use crate::i18n;
 use crate::kit::prelude::IconName;
 use glint_model::entries::{FileEntry, is_archive_file, is_hidden};
 use glint_model::location::Location;
@@ -215,9 +216,15 @@ pub(super) fn suggest(ctx: &Ask<'_>) -> Vec<Suggestion> {
             }
         }
         for folder in ctx.known {
-            // What is typed is matched with the path's text, which is shown too.
+            // What is typed is matched with all that is shown: the name in the interface's language and the path's text.
             let path = into_text(&folder.path);
-            if folder.name.to_lowercase().contains(prefix.as_str()) || path.to_lowercase().contains(prefix.as_str()) {
+            let shown = i18n::translate(folder.name);
+            let names = [folder.name, shown.as_ref(), path.as_str()];
+            if names
+                .map(str::to_lowercase)
+                .iter()
+                .any(|name| name.contains(prefix.as_str()))
+            {
                 let location = Location::from_path(&folder.path);
                 items.push(Suggestion {
                     detail: Some(path),
@@ -478,6 +485,20 @@ mod tests {
         });
         assert_eq!(names(&items), ["Downloads"]);
         assert_eq!(items[0].look, Look::Known(KnownId::Downloads));
+        // Bug: the name on screen found nothing in another language.
+        let found = |typed: &str| {
+            let typed = split_typed(typed);
+            let ask = Ask {
+                typed: &typed,
+                entries: None,
+                drives: &drives,
+                known: &known,
+                show_hidden: false,
+            };
+            glint_model::i18n::speaking(glint_model::i18n::Language::Es, || suggest(&ask))
+        };
+        assert_eq!(names(&found("descarg")), ["Downloads"], "drawn as “Descargas”");
+        assert_eq!(names(&found("disco")), ["Disco local (C:)"]);
         // Nothing typed offers nothing.
         let typed = split_typed("");
         assert_eq!(

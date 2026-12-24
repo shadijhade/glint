@@ -2432,6 +2432,39 @@ msgstr ""
 "{why}"
 
 #: crates/glint-explorer/src/explorer/types.rs
+#: crates/glint-views/src/components/miniature/world.rs
+msgid "Local Disk"
+msgstr "Dysk lokalny"
+
+#: crates/glint-explorer/src/explorer/types.rs
+msgid "USB Drive"
+msgstr "Dysk USB"
+
+#: crates/glint-explorer/src/explorer/types.rs
+msgid "Network Drive"
+msgstr "Dysk sieciowy"
+
+#: crates/glint-explorer/src/explorer/types.rs
+msgid "DVD Drive"
+msgstr "Napęd DVD"
+
+#: crates/glint-explorer/src/explorer/types.rs
+msgid "RAM Disk"
+msgstr "Dysk RAM"
+
+#: crates/glint-explorer/src/explorer/types.rs
+#: crates/glint-model/src/sidebar.rs
+#: crates/glint-views/src/components/this_pc/tiles.rs
+msgid "Linux"
+msgstr "Linux"
+
+#: crates/glint-explorer/src/explorer/types.rs
+#: crates/glint-views/src/components/miniature/world.rs
+#: crates/glint-views/src/dialogs/versions.rs
+msgid "Drive"
+msgstr "Dysk"
+
+#: crates/glint-explorer/src/explorer/types.rs
 #: crates/glint-explorer/src/platform/window_state.rs
 #: crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/address_bar/field.rs
@@ -2471,7 +2504,6 @@ msgstr "Kosz"
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
 #: crates/glint-views/src/components/sidebar/rows.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Recent"
 msgstr "Ostatnie"
 
@@ -2484,7 +2516,6 @@ msgstr "Ostatnie"
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
 #: crates/glint-views/src/components/sidebar/rows.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Gallery"
 msgstr "Galeria"
 
@@ -3832,12 +3863,6 @@ msgstr "Przypięte"
 #: crates/glint-model/src/sidebar.rs
 msgid "Network"
 msgstr "Sieć"
-
-#: crates/glint-model/src/sidebar.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-#: crates/glint-views/src/components/this_pc/tiles.rs
-msgid "Linux"
-msgstr "Linux"
 
 #: crates/glint-model/src/sidebar.rs
 msgid "Searches"
@@ -9743,17 +9768,6 @@ msgstr "{n} zaznaczone elementy"
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "shown in {time}"
 msgstr "wyświetlono w {time}"
-
-#: crates/glint-views/src/components/miniature/world.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Local Disk"
-msgstr "Dysk lokalny"
-
-#: crates/glint-views/src/components/miniature/world.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-#: crates/glint-views/src/dialogs/versions.rs
-msgid "Drive"
-msgstr "Dysk"
 
 #: crates/glint-views/src/components/mosaic/mod.rs
 msgid "Resize the panes"
@@ -17051,22 +17065,6 @@ msgstr "Łącznie: zajęto {used} z {capacity}"
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "{free} free"
 msgstr "{free} wolnego"
-
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "USB Drive"
-msgstr "Dysk USB"
-
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Network Drive"
-msgstr "Dysk sieciowy"
-
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "DVD Drive"
-msgstr "Napęd DVD"
-
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "RAM Disk"
-msgstr "Dysk RAM"
 
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Safely ejected {name}"

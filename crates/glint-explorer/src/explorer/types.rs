@@ -88,27 +88,19 @@ pub struct KnownFolder {
 /// A drive (or WSL distribution) and what kind of volume it is, as core's `list_drives` reports them.
 pub use glint_core::fsx::{Drive, DriveKind};
 
-/// What a drive with no label is called, in English.
-fn default_label(kind: DriveKind) -> &'static str {
-    match kind {
-        DriveKind::Fixed => "Local Disk",
-        DriveKind::Removable => "USB Drive",
-        DriveKind::Network => "Network Drive",
-        DriveKind::Cdrom => "DVD Drive",
-        DriveKind::Ram => "RAM Disk",
-        DriveKind::Wsl => "Linux",
-        DriveKind::Unknown => "Drive",
-    }
-}
-
-/// "Local Disk (C:)", like Explorer, or "Ubuntu (WSL)" for WSL2 distributions. English: the view translates the default
-/// labels.
+/// "Local Disk (C:)", like Explorer, or "Ubuntu (WSL)" for WSL2 distributions. What a drive with no label is called is
+/// in the interface's language.
 #[must_use]
 pub fn drive_name(drive: &Drive) -> String {
-    let label = if drive.label.is_empty() {
-        default_label(drive.kind)
-    } else {
-        drive.label.as_str()
+    let label = match drive.kind {
+        _ if !drive.label.is_empty() => drive.label.clone().into(),
+        DriveKind::Fixed => crate::t!("Local Disk"),
+        DriveKind::Removable => crate::t!("USB Drive"),
+        DriveKind::Network => crate::t!("Network Drive"),
+        DriveKind::Cdrom => crate::t!("DVD Drive"),
+        DriveKind::Ram => crate::t!("RAM Disk"),
+        DriveKind::Wsl => crate::t!("Linux"),
+        DriveKind::Unknown => crate::t!("Drive"),
     };
     if drive.kind == DriveKind::Wsl {
         format!("{label} (WSL)")

@@ -26,7 +26,6 @@ use crate::components::plugin_pages::{about, icon_at};
 use crate::components::row_facts;
 use crate::components::sidebar;
 use crate::components::slim::{self, SlimCell};
-use crate::components::this_pc::drive_title;
 use crate::explorer::{self, DriveKind, Explorer, Tab, TabId, TabSet};
 use crate::kit::joined::JoinedTabs;
 use crate::kit::prelude::*;
@@ -35,7 +34,6 @@ use crate::theme::Tokens;
 use crate::{i18n, persistence, state, t, theme};
 use glint_model::location::{Location, Place};
 use glint_model::mosaic::{Mosaic, Side};
-use glint_model::paths::is_shadow_path;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -254,24 +252,12 @@ fn pane_at(side: Side) -> SharedString {
     }
 }
 
-/// What a tab is called: a search's query, the fixed names translated, a drive's name, a folder's name.
+/// What a tab is called: a search by its query, else what the explorer calls the place.
 pub(crate) fn name_of(explorer: &Explorer, tab: Option<&Tab>) -> String {
-    if let Some(find) = tab.and_then(|t| t.find.as_ref()) {
-        return find.query.clone();
-    }
-    let this_pc = Location::default();
-    let location = tab.map_or(&this_pc, |t| &t.location);
-    match location {
-        Location::Place(Place::ThisPc) => t!("This PC").to_string(),
-        Location::Place(Place::RecycleBin) => t!("Recycle Bin").to_string(),
-        Location::Place(Place::Recent) => t!("Recent").to_string(),
-        Location::Place(Place::Gallery) => t!("Gallery").to_string(),
-        Location::Place(Place::Plugin(_)) => explorer.tab_name(location),
-        // A shadow copy is told by its text, and a root no drive has is named by its path.
-        _ if location.is_root() && !is_shadow_path(&location.text()) => {
-            explorer::drive_at(explorer.drives(), location).map_or_else(|| location.text().into_owned(), drive_title)
-        }
-        _ => explorer.tab_name(location),
+    match tab.map(|tab| (&tab.find, &tab.location)) {
+        Some((Some(find), _)) => find.query.clone(),
+        Some((None, location)) => explorer.tab_name(location),
+        None => explorer.tab_name(&Location::default()),
     }
 }
 

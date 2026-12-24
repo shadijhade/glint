@@ -2479,6 +2479,39 @@ msgid "The marks of {n} items didn't come along. The first is “{name}”: {why
 msgstr "لم تُنقل علامات {n} عنصرًا. أولها «{name}»: {why}"
 
 #: crates/glint-explorer/src/explorer/types.rs
+#: crates/glint-views/src/components/miniature/world.rs
+msgid "Local Disk"
+msgstr "قرص محلي"
+
+#: crates/glint-explorer/src/explorer/types.rs
+msgid "USB Drive"
+msgstr "محرك أقراص USB"
+
+#: crates/glint-explorer/src/explorer/types.rs
+msgid "Network Drive"
+msgstr "محرك أقراص شبكة"
+
+#: crates/glint-explorer/src/explorer/types.rs
+msgid "DVD Drive"
+msgstr "محرك أقراص DVD"
+
+#: crates/glint-explorer/src/explorer/types.rs
+msgid "RAM Disk"
+msgstr "قرص RAM"
+
+#: crates/glint-explorer/src/explorer/types.rs
+#: crates/glint-model/src/sidebar.rs
+#: crates/glint-views/src/components/this_pc/tiles.rs
+msgid "Linux"
+msgstr "Linux"
+
+#: crates/glint-explorer/src/explorer/types.rs
+#: crates/glint-views/src/components/miniature/world.rs
+#: crates/glint-views/src/dialogs/versions.rs
+msgid "Drive"
+msgstr "محرك أقراص"
+
+#: crates/glint-explorer/src/explorer/types.rs
 #: crates/glint-explorer/src/platform/window_state.rs
 #: crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/address_bar/field.rs
@@ -2518,7 +2551,6 @@ msgstr "سلة المحذوفات"
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
 #: crates/glint-views/src/components/sidebar/rows.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Recent"
 msgstr "الأخيرة"
 
@@ -2531,7 +2563,6 @@ msgstr "الأخيرة"
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
 #: crates/glint-views/src/components/sidebar/rows.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Gallery"
 msgstr "المعرض"
 
@@ -3868,12 +3899,6 @@ msgstr "المثبّتة"
 #: crates/glint-model/src/sidebar.rs
 msgid "Network"
 msgstr "الشبكة"
-
-#: crates/glint-model/src/sidebar.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-#: crates/glint-views/src/components/this_pc/tiles.rs
-msgid "Linux"
-msgstr "Linux"
 
 #: crates/glint-model/src/sidebar.rs
 msgid "Searches"
@@ -10027,17 +10052,6 @@ msgstr "{n} عنصرًا محددًا"
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "shown in {time}"
 msgstr "عُرض خلال {time}"
-
-#: crates/glint-views/src/components/miniature/world.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Local Disk"
-msgstr "قرص محلي"
-
-#: crates/glint-views/src/components/miniature/world.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-#: crates/glint-views/src/dialogs/versions.rs
-msgid "Drive"
-msgstr "محرك أقراص"
 
 #: crates/glint-views/src/components/mosaic/mod.rs
 msgid "Resize the panes"
@@ -17795,22 +17809,6 @@ msgstr "الإجمالي: {used} مستخدمة من {capacity}"
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "{free} free"
 msgstr "{free} متاحة"
-
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "USB Drive"
-msgstr "محرك أقراص USB"
-
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Network Drive"
-msgstr "محرك أقراص شبكة"
-
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "DVD Drive"
-msgstr "محرك أقراص DVD"
-
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "RAM Disk"
-msgstr "قرص RAM"
 
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Safely ejected {name}"

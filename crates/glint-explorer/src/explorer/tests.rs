@@ -2702,6 +2702,9 @@ fn how_tabs_are_named() {
         }),
         "Linux (WSL)"
     );
+    // Bug: only This PC and the tabs had it in the interface's language, not the sidebar, the address bar or Ctrl+K.
+    let in_german = glint_model::i18n::speaking(glint_model::i18n::Language::De, || name("C:\\"));
+    assert_eq!(in_german, "Lokaler Datenträger (C:)");
     assert_eq!(TabId(7).to_string(), "tab7");
 }
 

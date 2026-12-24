@@ -1,7 +1,7 @@
 //! This PC: the known folders, unless the settings leave them out, then every drive with its space and quick actions.
 //!
 //! [`ThisPc`] is shown while the pane's tab is This PC. The drives and known folders are the explorer model's; tiles
-//! are `KnownTile` and `DriveTile` (titles in [`drive_title`]). Every tile is a tab stop; the arrows move by tile
+//! are `KnownTile` and `DriveTile`. Every tile is a tab stop; the arrows move by tile
 //! and row (reversed in Arabic) and Enter opens one. A click opens it in this pane, a middle click in a new tab, a
 //! right click or the menu key emits [`ThisPcEvent::ContextMenu`]. Files dragged over a tile light it and a drop copies, moves
 //! or links them in. The instant search card reads the service's state from `IndexModel`. The disk-usage map, recent
@@ -15,7 +15,7 @@ mod tests;
 
 use crate::components::cursor::{asks_for_menu, menu_under};
 use crate::components::status_bar::index::{self, IndexModel, shared_model};
-use crate::explorer::{Drive, DriveKind, Explorer, ExplorerEvent, KnownId, NavOptions, Tab, TabId};
+use crate::explorer::{Drive, DriveKind, Explorer, ExplorerEvent, KnownId, NavOptions, Tab, TabId, drive_name};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::Answer;
 use crate::state::UiState;
@@ -85,7 +85,7 @@ impl DriveTile {
             // glint-core names a drive by its text.
             path: Location::parse(&drive.path),
             kind: drive.kind,
-            title: drive_title(drive).into(),
+            title: drive_name(drive).into(),
             subtitle,
             fs: drive.fs.clone(),
             total: drive.total,
@@ -745,19 +745,6 @@ fn known_name(id: KnownId) -> SharedString {
     }
 }
 
-/// What a drive without a label is called, translated.
-fn default_label(kind: DriveKind) -> SharedString {
-    match kind {
-        DriveKind::Fixed => t!("Local Disk"),
-        DriveKind::Removable => t!("USB Drive"),
-        DriveKind::Network => t!("Network Drive"),
-        DriveKind::Cdrom => t!("DVD Drive"),
-        DriveKind::Ram => t!("RAM Disk"),
-        DriveKind::Wsl => t!("Linux"),
-        DriveKind::Unknown => t!("Drive"),
-    }
-}
-
 /// Makes a USB drive or a disc safe to take out, through the explorer, and says how it went. Then the drives are read
 /// again, so an ejected one leaves the lists.
 pub(crate) fn eject(drive: &Location, name: SharedString, window: &mut Window, cx: &mut App) {
@@ -781,20 +768,4 @@ pub(crate) fn eject(drive: &Location, name: SharedString, window: &mut Window, c
             }
         })
         .detach();
-}
-
-/// A drive's name as This PC shows it: "Local Disk (C:)", "Ubuntu (WSL)", with the default label translated. The
-/// explorer's own `drive_name` is English; this is the same shape in the user's language.
-#[must_use]
-pub fn drive_title(drive: &Drive) -> String {
-    let label = if drive.label.is_empty() {
-        default_label(drive.kind).to_string()
-    } else {
-        drive.label.clone()
-    };
-    if drive.kind == DriveKind::Wsl {
-        format!("{label} (WSL)")
-    } else {
-        format!("{label} ({})", model::letters(&drive.path))
-    }
 }
