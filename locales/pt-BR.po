@@ -7558,6 +7558,11 @@ msgstr "Nenhum arquivo nesta pasta ou nas subpastas"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
+msgid "No name and no line matches “{query}”"
+msgstr "Nenhum nome ou linha corresponde a “{query}”"
+
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
 msgid "Nothing named like “{query}”"
 msgstr "Nenhum nome corresponde a “{query}”"
 
@@ -7996,10 +8001,6 @@ msgstr "Próxima versão"
 #: crates/glint-views/src/components/file_list/rename_ideas.rs
 msgid "With today's date"
 msgstr "Com a data de hoje"
-
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "No name and no line matches “{query}”"
-msgstr "Nenhum nome ou linha corresponde a “{query}”"
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Nothing in the Recycle Bin matches “{filter}”."

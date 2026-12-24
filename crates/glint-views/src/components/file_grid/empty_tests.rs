@@ -6,10 +6,12 @@ use crate::components::file_grid::thumbnail::tests::Fake;
 use crate::components::file_grid::thumbnail::{self, ThumbSource};
 use crate::components::file_list::asks::{picking, set_services};
 use crate::components::row_facts;
+use crate::components::shown::{Shown, shown_in};
 use crate::dialogs::history::where_it_went;
-use crate::explorer::fake::{FakeDisk, FindCall, file, folder};
+use crate::explorer::fake::{FakeDisk, FindCall, file, folder, inside_event};
 use crate::explorer::{NavOptions, ViewMode, Wider};
 use crate::testing;
+use glint_core::TextSaid;
 use glint_model::location::Location;
 use glint_model::paths::{GALLERY, RECENT, RECYCLE_BIN, THIS_PC};
 use gpui_kit::test::TestWindowExt;
@@ -122,6 +124,53 @@ fn a_search_under_way_with_nothing_yet_says_searching(cx: &mut TestAppContext) {
     ui.search("slow");
     assert!(ui.says("Searching…"));
     assert!(!ui.says("Nothing named like “slow”"));
+}
+
+/// Names are found long before what is in the files: nothing is said to match until that was looked at too.
+#[gpui_kit::test]
+fn while_the_files_contents_are_searched_the_grid_says_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = disk();
+    disk.live_inside();
+    let mut ui = open(cx, &disk, "C:\\x");
+    ui.search("zzz");
+    assert!(ui.says("Searching…"));
+    assert!(!ui.says("Nothing named like “zzz”"));
+    let (_, request) = disk.inside_searches().pop().expect("the files are searched");
+    let ended = inside_event(&request.id, TextSaid::Finished);
+    let explorer = ui.explorer.clone();
+    ui.visual
+        .update(|_, cx| explorer.update(cx, |e, cx| e.inside_heard(&ended, cx)));
+    ui.settle();
+    assert_eq!(ui.role_of("No name and no line matches “zzz”"), Some(Role::Status));
+}
+
+/// A folder that can't be opened has no tiles: the list's page is there instead, with the reason and what can be done.
+#[gpui_kit::test]
+fn a_folder_that_cant_be_opened_is_not_an_empty_grid(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = disk();
+    disk.folder("C:\\secret", vec![file("C:\\secret", "plans.txt", 5, 5)]);
+    disk.deny("C:\\secret");
+    let mut ui = open(cx, &disk, "C:\\x");
+    let explorer = ui.explorer.clone();
+    let mut shown_at = |path: &str| {
+        let place = Location::parse(path);
+        ui.visual.update(|_, cx| {
+            explorer.update(cx, |e, cx| e.navigate(place, NavOptions::default(), cx));
+        });
+        ui.settle();
+        ui.visual.update(|_, cx| {
+            explorer.update(cx, |e, cx| e.set_view(ViewMode::Grid, None, cx));
+            (
+                explorer.read(cx).current_location().text().into_owned(),
+                shown_in(0, cx),
+            )
+        })
+    };
+    let at = |path: &str, shown| (path.to_string(), Some(shown));
+    assert_eq!(shown_at("C:\\secret"), at("C:\\secret", Shown::List));
+    assert_eq!(shown_at("C:\\x\\docs"), at("C:\\x\\docs", Shown::Grid));
 }
 
 #[gpui_kit::test]

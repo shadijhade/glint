@@ -335,13 +335,11 @@ impl Explorer {
             return;
         };
         self.source.inside_cancel();
-        let took = since(job.started, cx);
         let ours = |t: &super::Tab| t.find.as_ref().is_some_and(|f| f.id == job.find && f.inside.running);
         if self.tabs.get(&job.tab).is_some_and(ours) {
             self.update_tab(job.tab, |t| {
                 if let Some(find) = &mut t.find {
                     find.inside.running = false;
-                    find.inside.took = Some(took);
                 }
             });
             self.keep_what_was_found(job.tab, cx);
@@ -598,11 +596,9 @@ impl Explorer {
         let Some(job) = self.searching.inside.take_if(|job| job.id == id) else {
             return;
         };
-        let took = since(job.started, cx);
         self.update_tab(job.tab, |t| {
             if let Some(find) = t.find.as_mut().filter(|f| f.id == job.find) {
                 find.inside.running = false;
-                find.inside.took = Some(took);
                 if error.is_some() {
                     find.inside.error = error;
                 }

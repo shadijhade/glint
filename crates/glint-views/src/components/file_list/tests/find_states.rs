@@ -71,14 +71,14 @@ fn a_failed_search_offers_try_again_which_searches_the_same_place_again(cx: &mut
     assert_eq!(again.roots, ["C:\\x"]);
     // It ran fine this time: nothing is named like it.
     assert!(!ui.has("file-list-search-try-again"));
-    assert_eq!(ui.role_of("No name and no line matches “zzz”"), Some(Role::Status));
+    assert_eq!(ui.role_of("Nothing named like “zzz”"), Some(Role::Status));
 }
 
 #[gpui_kit::test]
 fn nothing_found_offers_hidden_files_and_the_other_drives(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut ui, disk) = nothing_found(cx);
-    assert_eq!(ui.role_of("No name and no line matches “zzz”"), Some(Role::Status));
+    assert_eq!(ui.role_of("Nothing named like “zzz”"), Some(Role::Status));
     assert!(ui.has("file-list-search-hidden"));
     assert!(ui.has("file-list-search-every-drive"));
     // Settings skip some folders by default, so the skipped folders have their button too.
@@ -134,6 +134,24 @@ fn nothing_found_when_the_files_contents_couldnt_be_searched_speaks_of_names_alo
     ui.search("zzz");
     assert_eq!(ui.role_of("Nothing named like “zzz”"), Some(Role::Status));
     assert_eq!(ui.role_of("No name and no line matches “zzz”"), None);
+}
+
+/// Lines are spoken of once the files were looked through to the end.
+#[gpui_kit::test]
+fn nothing_found_in_the_files_either_says_that_no_line_matches(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = small_disk();
+    disk.live_inside();
+    let mut ui = open(cx, &disk, "C:\\x");
+    ui.search("zzz");
+    assert_eq!(ui.role_of("No name and no line matches “zzz”"), None);
+    let (_, request) = disk.inside_searches().pop().expect("the files are searched");
+    let ended = inside_event(&request.id, glint_core::TextSaid::Finished);
+    let explorer = ui.explorer.clone();
+    ui.visual
+        .update(|_, cx| explorer.update(cx, |e, cx| e.inside_heard(&ended, cx)));
+    ui.settle();
+    assert_eq!(ui.role_of("No name and no line matches “zzz”"), Some(Role::Status));
 }
 
 #[gpui_kit::test]

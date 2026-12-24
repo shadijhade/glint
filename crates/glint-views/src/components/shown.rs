@@ -3,7 +3,7 @@
 //! takes the keyboard from the one drawn.
 
 use crate::components::{disk_usage, time_machine};
-use crate::explorer;
+use crate::explorer::{self, LoadState, Tab};
 use crate::kit::prelude::*;
 use glint_model::store::ViewMode;
 
@@ -52,11 +52,17 @@ pub fn shown_in(pane: usize, cx: &App) -> Option<Shown> {
         Shown::DiskUsage
     } else if time_machine::visible(cx, tab.id) {
         Shown::TimeMachine
-    } else if tab.view == ViewMode::Grid {
+    } else if tab.view == ViewMode::Grid && !has_only_a_reason(tab) {
         Shown::Grid
     } else if tab.view == ViewMode::Columns {
         Shown::Columns
     } else {
         Shown::List
     })
+}
+
+/// Whether all there is to show of `tab` is why its folder can't be: the list says that, with what can be done.
+fn has_only_a_reason(tab: &Tab) -> bool {
+    let has_items = tab.listing.is_some() || tab.find.is_some();
+    !has_items && (tab.is_closed() || matches!(tab.load, LoadState::Failed(_)))
 }

@@ -104,10 +104,10 @@ impl FileList {
         // that failed looked for no line, and the bar over the pane says why.
         let nothing = if flat {
             t!("No files in this folder or its subfolders")
-        } else if find.inside.words.is_empty() || find.inside.failed {
-            t!("Nothing named like “{query}”", query = find.query)
-        } else {
+        } else if find.inside.lines {
             t!("No name and no line matches “{query}”", query = find.query)
+        } else {
+            t!("Nothing named like “{query}”", query = find.query)
         };
         centered(t, "file-list-nothing-found")
             .role(Role::Status)

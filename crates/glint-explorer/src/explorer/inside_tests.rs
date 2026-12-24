@@ -685,6 +685,12 @@ fn a_newer_search_and_leaving_the_results_end_the_content_search(cx: &mut TestAp
         ]
     );
 
+    // One that found nothing yet didn't look into every file, so nobody is told that no line matches.
+    r.find(cx, "report", &Wider::default());
+    r.explorer.update(cx, |e, cx| e.stop_inside(tab, cx));
+    let run = r.run_of(cx);
+    assert!(!run.inside.running && !run.inside.looked());
+
     // Back to the folder: nothing of the search is left.
     r.explorer.update(cx, Explorer::clear_find);
     cx.run_until_parked();

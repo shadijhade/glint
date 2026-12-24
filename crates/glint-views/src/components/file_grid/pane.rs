@@ -49,14 +49,17 @@ impl FileGrid {
         };
         let left_out = LeftOut::of(explorer, tab).map(empty::Empty::LeftOut);
         let empty = match &tab.find {
-            Some(find) if left_out.is_some() && !find.running && find.error.is_none() => left_out,
+            Some(find) if left_out.is_some() && !find.running && !find.inside.running && find.error.is_none() => {
+                left_out
+            }
             Some(find) => {
                 let run = empty::Search {
                     query: find.query.clone(),
                     scope: find.scope.clone(),
-                    running: find.running,
+                    running: find.running || find.inside.running,
                     error: find.error.clone(),
                     skipped: find.skipped.clone(),
+                    lines: find.inside.looked(),
                 };
                 empty::Empty::of_search(&run, tab.rows.is_empty(), state::settings(cx).show_hidden)
             }

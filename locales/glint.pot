@@ -7265,6 +7265,11 @@ msgstr ""
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
+msgid "No name and no line matches “{query}”"
+msgstr ""
+
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
 msgid "Nothing named like “{query}”"
 msgstr ""
 
@@ -7692,10 +7697,6 @@ msgstr ""
 #. beside a better name for a copy: "plan 2026-12-23"
 #: crates/glint-views/src/components/file_list/rename_ideas.rs
 msgid "With today's date"
-msgstr ""
-
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "No name and no line matches “{query}”"
 msgstr ""
 
 #: crates/glint-views/src/components/file_list/states.rs

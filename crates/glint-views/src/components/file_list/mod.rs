@@ -199,14 +199,12 @@ pub(crate) struct FindInfo {
 /// What a search found inside files, as far as the list says it (the header of that part of the results).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct InsideInfo {
-    /// The words looked for inside files ("" when the search looked at names alone).
-    pub words: String,
+    /// Whether the lines of files were looked through too ([`Inside::looked`](crate::explorer::Inside::looked)).
+    pub lines: bool,
     pub matches: usize,
     pub files: usize,
     pub running: bool,
     pub limited: bool,
-    /// It failed, so no line was looked for (the bar over the pane says why).
-    pub failed: bool,
 }
 
 /// What the list reads from its pane's tab each frame. Everything is a cheap clone (a few `Arc`s and short
@@ -831,17 +829,11 @@ impl FileList {
             error: run.error.clone(),
             skipped: run.skipped.clone(),
             inside: InsideInfo {
-                // A content search that was started, even one that ended before it found anything.
-                words: if run.inside.running || !run.inside.hits.is_empty() || run.inside.took.is_some() {
-                    run.inside.words.clone()
-                } else {
-                    String::new()
-                },
+                lines: run.inside.looked(),
                 matches: run.inside.matches,
                 files: run.inside.files(),
                 running: run.inside.running,
                 limited: run.inside.limited,
-                failed: run.inside.error.is_some(),
             },
         });
         let plain = find.is_none();

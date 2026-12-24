@@ -30,6 +30,8 @@ pub(super) struct Search {
     pub running: bool,
     pub error: Option<Arc<FindError>>,
     pub skipped: Vec<NotSearched>,
+    /// Whether the lines of files were looked through too.
+    pub lines: bool,
 }
 
 /// Why there is nothing to show.
@@ -48,6 +50,7 @@ pub(super) enum Empty {
         query: String,
         scope: Location,
         skipped: Vec<NotSearched>,
+        lines: bool,
         show_hidden: bool,
     },
     /// Only what a program's dialog doesn't ask for.
@@ -87,6 +90,7 @@ impl Empty {
                 query: search.query.clone(),
                 scope: search.scope.clone(),
                 skipped: search.skipped.clone(),
+                lines: search.lines,
                 show_hidden,
             })
         }
@@ -151,6 +155,7 @@ pub(super) fn view(empty: &Empty, tab: TabId, cx: &App) -> impl IntoElement {
             query,
             scope,
             skipped,
+            lines,
             show_hidden,
         } => nothing_found(
             centered,
@@ -160,6 +165,7 @@ pub(super) fn view(empty: &Empty, tab: TabId, cx: &App) -> impl IntoElement {
                 query,
                 scope,
                 skipped,
+                lines: *lines,
                 show_hidden: *show_hidden,
             },
         ),
@@ -206,6 +212,7 @@ struct Found<'a> {
     query: &'a str,
     scope: &'a Location,
     skipped: &'a [NotSearched],
+    lines: bool,
     show_hidden: bool,
 }
 
@@ -258,12 +265,15 @@ fn nothing_found(centered: Centered, t: &theme::Tokens, tab: TabId, found: &Foun
         query,
         scope,
         skipped,
+        lines,
         show_hidden,
     } = *found;
     // No words: the flat view of a folder with no files in it.
     let flat = query.is_empty();
     let heading = if flat {
         t!("No files in this folder or its subfolders")
+    } else if lines {
+        t!("No name and no line matches “{query}”", query = query.to_owned())
     } else {
         t!("Nothing named like “{query}”", query = query.to_owned())
     };
@@ -524,6 +534,7 @@ mod tests {
             running,
             error: fd_said.map(|said| Arc::new(FindError::Find(glint_core::find::Error::Fd(said.into())))),
             skipped: vec![NotSearched::Named("node_modules".into())],
+            lines: true,
         }
     }
 
@@ -546,6 +557,7 @@ mod tests {
                 query: "invoice".into(),
                 scope: Location::from_path("C:\\Work"),
                 skipped: vec![NotSearched::Named("node_modules".into())],
+                lines: true,
                 show_hidden: true
             })
         );

@@ -365,13 +365,22 @@ pub struct Inside {
     /// Why the search inside files failed, if it did.
     pub error: Option<InsideFailure>,
     /// How long the search inside files took, once it has ended (ripgrep's own count when it gave one, else the
-    /// executor's clock). `None` while it runs, and when no search inside files was started.
+    /// executor's clock). `None` while it runs, when it was stopped before that, or another one took its place, and when
+    /// none was started.
     pub took: Option<Duration>,
     /// The contents weren't searched because the place is big (a whole drive): the results' bar offers to.
     pub offered: bool,
 }
 
 impl Inside {
+    /// Whether the lines of files were looked through, or are being. Not when that failed, nor when it was stopped before
+    /// anything was found.
+    #[must_use]
+    pub fn looked(&self) -> bool {
+        let started = self.running || !self.hits.is_empty() || self.took.is_some();
+        started && !self.words.is_empty() && self.error.is_none()
+    }
+
     /// How many files have matching lines.
     #[must_use]
     pub fn files(&self) -> usize {

@@ -7532,6 +7532,11 @@ msgstr "Bu klasörde veya alt klasörlerinde dosya yok"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
+msgid "No name and no line matches “{query}”"
+msgstr "“{query}” ile eşleşen isim ve satır yok"
+
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
 msgid "Nothing named like “{query}”"
 msgstr "“{query}” gibi bir isim yok"
 
@@ -7970,10 +7975,6 @@ msgstr "Sonraki sürüm"
 #: crates/glint-views/src/components/file_list/rename_ideas.rs
 msgid "With today's date"
 msgstr "Bugünün tarihiyle"
-
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "No name and no line matches “{query}”"
-msgstr "“{query}” ile eşleşen isim ve satır yok"
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Nothing in the Recycle Bin matches “{filter}”."
