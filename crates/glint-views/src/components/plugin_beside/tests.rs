@@ -217,6 +217,27 @@ fn a_tab_of_a_page_is_told_which_one_is_pressed(cx: &mut TestAppContext) {
     assert_eq!((code.last().press.as_str(), code.last().row), ("turns", Some(1)));
 }
 
+/// The first click of a double click can bring a page that has something else at that place.
+#[gpui_kit::test]
+fn the_second_of_a_double_click_is_not_for_what_the_first_one_brought(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let code = w.opens();
+    let tiles = r#"[{"id": "drawings", "tiles": {"each": [{"title": "Cat"}, {"title": "Comet"}], "open": "opens"}},
+        {"id": "own", "buttons": [{"label": "Take it off", "press": "off"}]}]"#;
+    code.shows(tiles, &mut w.visual);
+    for id in [
+        ElementId::from("plugin-button-own-0"),
+        ElementId::from(("plugin-tile", 0_usize)),
+    ] {
+        let middle = testing::by_id(&mut w.visual, id).bounds().center();
+        testing::second_click_at(&mut w.visual, middle);
+        assert_eq!(code.pressed(), [""; 0]);
+    }
+    testing::click(&mut w.visual, "plugin-button-own-0");
+    assert_eq!(code.pressed(), ["off"]);
+}
+
 /// Tiles that are all in sight leave the wheel to the page, from its first turn on.
 #[gpui_kit::test]
 fn the_wheel_over_tiles_scrolls_the_page(cx: &mut TestAppContext) {

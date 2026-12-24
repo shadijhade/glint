@@ -9,6 +9,12 @@ use std::time::{Duration, Instant};
 /// How long after a dialog came into sight nothing answers it.
 pub(crate) const SETTLES: Duration = Duration::from_millis(500);
 
+/// Whether the click that the platform counts as `click` was meant for what is called `id`. The second one of a double
+/// click was not, where the first went to something else and has brought this into its place. Ask at every click on it.
+pub(super) fn is_meant(id: impl Into<ElementId>, click: usize, window: &mut Window) -> bool {
+    window.clicks_on(id, click) == click
+}
+
 /// When what a dialog shows came into sight, with the window in front, or a press last came too soon after that.
 #[derive(Default)]
 pub(crate) struct Settles(Cell<Option<Instant>>);

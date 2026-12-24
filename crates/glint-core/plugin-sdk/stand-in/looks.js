@@ -126,11 +126,12 @@ export class Looks {
         return this.#given(Array.from({ length: Math.min(count, 24) }, idea));
     }
 
-    read({ text, name = "" }) {
+    read({ text }) {
         this.#given();
         const read = JSON.parse(text);
         if (read?.glint !== "theme") throw new Error("That is no theme");
-        return { answer: { ...read, name: read.name || name } };
+        if (!read.name) throw new Error("The theme has no name");
+        return { answer: read };
     }
 
     write({ theme }) {

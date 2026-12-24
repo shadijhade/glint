@@ -72,12 +72,14 @@ test("a look is seen on the side that it is for, or on that of Windows", async (
 
 test("a look is read, and Glint has colors and ideas", async () => {
     let read;
+    const why = ({ message }) => message;
     await shown(
         async () => {
             const text = await looks.write(dusk);
             read = {
                 again: await looks.read(text),
-                fails: await looks.read("{}").catch(({ message }) => message),
+                fails: await looks.read("{}").catch(why),
+                unnamed: await looks.read(await looks.write({ ...dusk, name: "" }), "Dusk").catch(why),
                 colors: await looks.colors(dusk, true),
                 ideas: await looks.ideas({ count: 3, seed: 4, words: "sea", isDark: true }),
                 wallpaper: await looks.wallpaper(),
@@ -88,7 +90,7 @@ test("a look is read, and Glint has colors and ideas", async () => {
         },
         { look: { wallpaper: ["#1d4ed8"], shared: [dawn], saved: [dusk] } },
     );
-    assert.deepEqual([read.again, read.fails], [dusk, "That is no theme"]);
+    assert.deepEqual([read.again, read.fails, read.unnamed], [dusk, "That is no theme", "The theme has no name"]);
     assert.deepEqual([read.colors.accent, read.colors.glow], ["#ff8800", "#ff8800"]);
     assert.deepEqual(
         read.ideas.map(({ name, mode }) => `${name} ${mode}`),

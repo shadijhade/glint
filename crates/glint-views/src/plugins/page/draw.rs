@@ -6,6 +6,7 @@ use crate::components::menus::plugins::icon_named;
 use crate::kit::prelude::*;
 use crate::kit::{label_and_value, spoken};
 use crate::plugins::draw::{color_of, on_a_line};
+use crate::plugins::settles::is_meant;
 use crate::{t, theme};
 use glint_model::format::format_decimal;
 use glint_model::num::nearest_f32;
@@ -133,11 +134,17 @@ impl PluginPage {
             let pressed = button.clone();
             let keys = self.keys.get(&(block.to_owned(), at));
             let name = isolate(button.label.clone());
+            // It is the same one where it says something else by now, and where it stands in another place.
+            let id = SharedString::from(format!("plugin-button-{block}-{at}"));
+            let known_by = [
+                id.clone(),
+                SharedString::from(format!("plugin-button {}", button.label)),
+            ];
             let tip = match &button.keys {
                 Some(keys) => Some(t!("{name} ({keys})", name = name, keys = keys)),
                 None => button.is_small.then(|| name.clone()),
             };
-            Button::new(SharedString::from(format!("plugin-button-{block}-{at}")))
+            Button::new(id)
                 .map(|drawn| {
                     if button.is_small {
                         drawn.ghost().small()
@@ -155,7 +162,12 @@ impl PluginPage {
                 .when_some(sign_of(button), Button::icon)
                 .when_some(keys, Button::track_focus)
                 .disabled(is_long || self.is_off(button))
-                .on_click(cx.listener(move |page, _, window, cx| page.press_button(&pressed, window, cx)))
+                .on_click(cx.listener(move |page, event: &ClickEvent, window, cx| {
+                    let is_meant = known_by.clone().map(|id| is_meant(id, event.click_count(), window));
+                    if is_meant.contains(&true) {
+                        page.press_button(&pressed, window, cx);
+                    }
+                }))
         };
         let each = buttons.into_iter().filter(|(_, button)| self.has_button(button));
         each.map(draw).collect()

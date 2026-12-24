@@ -8,6 +8,7 @@ use super::picture::Shown;
 use super::{Room, track};
 use crate::components::preview::ZoomCommand;
 use crate::kit::prelude::*;
+use crate::plugins::settles::is_meant;
 use crate::stage::{NOTCH, Notches};
 use crate::{t, theme};
 use glint_model::format::format_decimal;
@@ -338,7 +339,8 @@ impl Shown {
         let is_left = event.button == MouseButton::Left;
         let pans = self.hand.moves.pan.is_some() && (!is_left || event.modifiers.shift);
         let is_held = self.hand.held.is_some() && self.hand.button != event.button;
-        if is_held || !(is_left || pans) {
+        let is_meant = is_meant(("plugin-picture", cx.entity_id()), event.click_count, window);
+        if is_held || !is_meant || !(is_left || pans) {
             return;
         }
         let Some((place, _)) = self.hand.place(event.position) else {

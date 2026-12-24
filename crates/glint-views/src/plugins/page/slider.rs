@@ -7,6 +7,7 @@
 use super::form::measured;
 use super::track::{self, OnTrack, Step, Track};
 use crate::kit::prelude::*;
+use crate::plugins::settles::is_meant;
 use crate::{i18n, theme};
 use glint_model::num::nearest_f32;
 use glint_model::plugins::form::Scale;
@@ -91,7 +92,7 @@ impl Slider {
     }
 
     fn grab(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.shape.is_off {
+        if !self.shape.is_off && is_meant(("plugin-slider", cx.entity_id()), event.click_count, window) {
             window.focus(&self.focus, cx);
             track::grab(self, event, cx);
         }

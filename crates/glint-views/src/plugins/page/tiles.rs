@@ -213,6 +213,18 @@ impl Tiles {
     }
 
     fn clicked(&mut self, number: usize, event: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let of = ElementId::from(("plugin-tile", cx.entity_id()));
+        let title = self
+            .block
+            .each
+            .get(number)
+            .map(|tile| tile.title.as_str())
+            .unwrap_or_default();
+        let clicks = window.clicks_on((of, format!("{number} {title}")), event.click_count());
+        if clicks != event.click_count() {
+            // It was meant for what the click before it went to.
+            return;
+        }
         self.focus.focus(window, cx);
         self.cursor = number;
         if event.modifiers().shift && self.ticks.takes_many() {
@@ -220,8 +232,7 @@ impl Tiles {
         } else {
             // The second press of two takes back what the first one did, and opens it.
             self.turn(number, cx);
-            let tile = ElementId::from(("plugin-tile", cx.entity_id()));
-            if window.clicks_on((tile, number.to_string()), event.click_count()) == 2 {
+            if clicks == 2 {
                 self.open(number, cx);
             }
         }
