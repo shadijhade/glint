@@ -1232,6 +1232,24 @@ fn nothing_is_empty_under_the_only_row(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_tile_size_shows_the_files_where_time_machine_was(cx: &mut TestAppContext) {
+    use crate::components::shown::{Shown, shown_in};
+    use crate::components::time_machine::{self, Source};
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    w.cx.update(|_, cx| {
+        let tab = explorer(cx).read(cx).active_tab_id();
+        time_machine::init_with(cx, Source::none());
+        time_machine::set(cx, tab, true);
+        assert_eq!(shown_in(0, cx), Some(Shown::TimeMachine));
+    });
+    w.open();
+    w.type_text("large tiles");
+    w.press("enter");
+    assert_eq!(w.cx.update(|_, cx| shown_in(0, cx)), Some(Shown::Grid));
+}
+
+#[gpui_kit::test]
 fn a_change_without_an_action_is_made(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx);

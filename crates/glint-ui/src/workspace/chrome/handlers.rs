@@ -6,7 +6,7 @@ use super::{
 };
 use crate::components::answer_bar::FocusName;
 use crate::components::menus;
-use crate::components::shown::{Shown, shown_in};
+use crate::components::shown::{Shown, choose_view, shown_in};
 use crate::dialogs::plugin::market::{self, Place};
 use crate::explorer::{ClipboardMode, NewItem};
 use crate::i18n;
@@ -119,9 +119,9 @@ impl Workspace {
     pub(super) fn view_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         root
             // The view.
-            .on_action(cx.listener(|_, _: &actions::ListView, _, cx| Self::choose_view(ViewMode::List, cx)))
-            .on_action(cx.listener(|_, _: &actions::GridView, _, cx| Self::choose_view(ViewMode::Grid, cx)))
-            .on_action(cx.listener(|_, _: &actions::ColumnsView, _, cx| Self::choose_view(ViewMode::Columns, cx)))
+            .on_action(cx.listener(|_, _: &actions::ListView, _, cx| choose_view(ViewMode::List, cx)))
+            .on_action(cx.listener(|_, _: &actions::GridView, _, cx| choose_view(ViewMode::Grid, cx)))
+            .on_action(cx.listener(|_, _: &actions::ColumnsView, _, cx| choose_view(ViewMode::Columns, cx)))
             .on_action(cx.listener(|this, _: &actions::ChooseColumns, window, cx| {
                 let pane = explorer::explorer(cx).read(cx).active_pane();
                 if shown_in(pane, cx) == Some(Shown::List)

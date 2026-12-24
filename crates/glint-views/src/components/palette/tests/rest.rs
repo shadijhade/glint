@@ -340,6 +340,20 @@ fn extract_all_and_archive_properties_are_for_the_archive_shown() {
     assert!(!listed(&inputs, "extract-all") && listed(&inputs, "archive-properties"));
 }
 
+/// Bug: the view that the tab was in was missing under the map and Time Machine, and it is the one that leads back.
+#[test]
+fn every_view_leads_back_from_what_stands_in_the_files_place() {
+    let mut inputs = in_folder();
+    inputs.view.covered = true;
+    for mode in [ViewMode::List, ViewMode::Grid, ViewMode::Columns] {
+        inputs.view.mode = mode;
+        for id in ["view-list", "view-grid", "view-columns", "tiles-medium"] {
+            assert!(listed(&inputs, id), "{id}, from {mode:?}");
+        }
+        assert!(!listed(&inputs, "zoom-in"), "there are no tiles to see");
+    }
+}
+
 #[test]
 fn the_columns_are_chosen_where_the_list_has_its_own() {
     let mut inputs = in_folder();

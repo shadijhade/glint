@@ -22,10 +22,11 @@ pub use menus::{Pick, keyed, keyed_with, keys_of};
 
 use crate::actions;
 use crate::components::basket_drawer::{BasketDrawer, BasketDrawerEvent};
-use crate::components::disk_usage;
 use crate::components::menus::{
     MenuEvent, MenuViewEvent, Node, OpenMenu, Opens, Run, Task as MenuTask, quick, visible_items,
 };
+use crate::components::shown::{choose_view, cover};
+use crate::components::{disk_usage, time_machine};
 use crate::dialogs::action_run::CoreError;
 use crate::explorer::{self, Explorer, JobKind};
 use crate::kit::joined::bar_fill;
@@ -209,9 +210,13 @@ impl CommandBar {
                 cx.notify();
             }),
         ];
-        // The map's state (a tab shows it or not) lives in disk_usage.
-        let usage = disk_usage::shared(cx);
+        // Whether a tab shows its map or Time Machine, those two know.
+        let (usage, moments) = (disk_usage::shared(cx), time_machine::shared(cx));
         subscriptions.push(cx.observe(&usage, |this: &mut Self, _, cx| {
+            this.dirty = true;
+            cx.notify();
+        }));
+        subscriptions.push(cx.observe(&moments, |this: &mut Self, _, cx| {
             this.dirty = true;
             cx.notify();
         }));
@@ -319,10 +324,7 @@ impl CommandBar {
         self.style = state::settings(cx).style.bar;
         let facts = {
             let explorer = self.explorer.read(cx);
-            let mapped = explorer
-                .active_tab()
-                .is_some_and(|tab| tab.find.is_none() && disk_usage::shows(cx, tab.id));
-            Facts::read(explorer, mapped, state::settings(cx))
+            Facts::read(explorer, cover(explorer.active_tab_id(), cx), state::settings(cx))
         };
         let clip = aware::try_shared(cx)
             .map(|aware| aware.read(cx).clip().clone())
@@ -379,7 +381,7 @@ impl CommandBar {
             f.shows.find,
             f.folder.has_folders,
             f.folder.can_flat || f.shows.flat,
-            f.view == ViewMode::Grid && !f.shows.mapped,
+            f.view == Some(ViewMode::Grid),
             f.shows.mapped,
             f.panes.other,
             f.can_view(),
@@ -402,14 +404,6 @@ impl CommandBar {
         window.dispatch_action(action, cx);
     }
 
-    /// List, grid or columns for the active tab: a map it showed goes first.
-    fn choose_view(&self, view: ViewMode, cx: &mut App) {
-        let explorer = self.explorer.clone();
-        let tab = explorer.read(cx).active_tab_id();
-        disk_usage::set(cx, tab, false);
-        explorer.update(cx, |e, cx| e.set_view(view, None, cx));
-    }
-
     /// The tile size `steps` bigger than the active tab's, or smaller below zero.
     fn zoomed_size(&self, steps: i64, cx: &App) -> TileSize {
         self.explorer.read(cx).zoomed_size(steps, None, cx)
@@ -418,7 +412,7 @@ impl CommandBar {
     /// A tile size for the active tab, shown as a grid.
     fn choose_tiles(&self, size: TileSize, cx: &mut App) {
         self.explorer.update(cx, |e, cx| e.set_tile_size(size, None, cx));
-        self.choose_view(ViewMode::Grid, cx);
+        choose_view(ViewMode::Grid, cx);
     }
 
     /// Highlight the differences between the two panes, or stop (the explorer computes the comparison).
@@ -444,7 +438,7 @@ impl CommandBar {
             Pick::Flat => action(Box::new(actions::FlatView), self, window, cx),
             Pick::Dual => action(Box::new(actions::DualPane), self, window, cx),
             Pick::ComparePanes => self.toggle_compare_panes(cx),
-            Pick::View(view) => self.choose_view(view, cx),
+            Pick::View(view) => choose_view(view, cx),
             Pick::Tiles(size) => self.choose_tiles(size, cx),
             Pick::Larger => self.choose_tiles(self.zoomed_size(1, cx), cx),
             Pick::Smaller => self.choose_tiles(self.zoomed_size(-1, cx), cx),

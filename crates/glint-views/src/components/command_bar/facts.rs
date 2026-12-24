@@ -6,6 +6,7 @@
 
 use crate::components::menus::on_disk;
 use crate::components::seen_listing::SeenListing;
+use crate::components::shown::Shown;
 use crate::explorer::{Explorer, TabId, same_item};
 use glint_model::entries::FileEntry;
 use glint_model::grid::TileSize;
@@ -85,8 +86,8 @@ pub struct Facts {
     pub shows: Shows,
     /// What its folder is.
     pub folder: FolderFacts,
-    /// List, grid or columns.
-    pub view: ViewMode,
+    /// List, grid or columns; none while the map or Time Machine stands in the files' place.
+    pub view: Option<ViewMode>,
     /// Whether it can be changed.
     pub access: Access,
     /// At the top of an archive on disk, which can be extracted whole: the archive's file.
@@ -116,7 +117,7 @@ impl Facts {
             location: Location::default(),
             shows: Shows::default(),
             folder: FolderFacts::default(),
-            view: ViewMode::List,
+            view: None,
             access: Access::default(),
             whole_archive: None,
             server: None,
@@ -129,10 +130,10 @@ impl Facts {
         }
     }
 
-    /// The facts about the explorer's active tab. `mapped` is whether the tab shows its disk usage map (the
-    /// map's state lives in `disk_usage`, not the explorer).
+    /// The facts about the explorer's active tab. `cover` is what stands in the place of its files (the explorer doesn't
+    /// know it: [`crate::components::shown::cover`]).
     #[must_use]
-    pub fn read(explorer: &Explorer, mapped: bool, settings: &Settings) -> Facts {
+    pub fn read(explorer: &Explorer, cover: Option<Shown>, settings: &Settings) -> Facts {
         let Some(tab) = explorer.active_tab() else {
             return Facts::none();
         };
@@ -146,14 +147,14 @@ impl Facts {
             shows: Shows {
                 find: tab.find.is_some(),
                 flat: explorer.is_flat(tab.id),
-                mapped,
+                mapped: cover == Some(Shown::DiskUsage),
             },
             folder: FolderFacts {
                 in_folder: tab.location.is_folder_path(),
                 can_flat: explorer.can_flatten(tab.id),
                 has_folders: has_folders(tab),
             },
-            view: tab.view,
+            view: cover.is_none().then_some(tab.view),
             access: Access {
                 read_only: archive.is_some() || closed || bin || server.is_some(),
                 closed,

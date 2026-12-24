@@ -8,6 +8,7 @@ use super::{
 };
 use crate::components::basket_drawer::BasketDrawer;
 use crate::components::menus::MenuEvent;
+use crate::components::shown::choose_view;
 use crate::components::viz;
 use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};
@@ -607,11 +608,10 @@ impl CommandBar {
             })
     }
 
-    /// List, grid and columns, with the arrow for the grid's tile sizes.
+    /// List, grid and columns, with the arrow for the grid's tile sizes. While the tab shows its map or Time Machine, none
+    /// is pressed and each goes back to the files.
     fn view_switch(&self, fold: Fold, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let f = &self.facts;
-        // While the tab shows its disk usage map, neither is pressed and each goes back to the files.
-        let mapped = f.shows.mapped && !f.shows.find;
         let size_name = glint_model::grid::TILE_SIZES
             .iter()
             .find(|spec| spec.size == f.tile_size)
@@ -653,13 +653,13 @@ impl CommandBar {
             .rounded(theme::size::RADIUS)
             .bg(t.foreground.opacity(0.05))
             .children(views.into_iter().map(|(view, id, glyph, name)| {
-                let chosen = !mapped && f.view == view;
+                let chosen = f.view == Some(view);
                 tool(cx, t, id, glyph, name, Some(chosen))
                     .small()
-                    .on_click(cx.listener(move |this, _, _, cx| this.choose_view(view, cx)))
+                    .on_click(move |_, _, cx| choose_view(view, cx))
             }))
             // The tile sizes are the grid's: the arrow is there while the grid is the view.
-            .children((fold < Fold::Sizes && f.view == ViewMode::Grid && !mapped).then(|| {
+            .children((fold < Fold::Sizes && f.view == Some(ViewMode::Grid)).then(|| {
                 self.anchored(
                     "sizes",
                     arrow(cx, t, "tile-sizes", sizes)

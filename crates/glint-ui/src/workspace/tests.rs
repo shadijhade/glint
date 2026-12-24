@@ -12,7 +12,7 @@ use crate::components::menus::{MenuEvent, Node};
 use crate::components::palette;
 use crate::components::preview;
 use crate::components::settings::tests::{click, go_to};
-use crate::components::shown::{Shown, shown_in};
+use crate::components::shown::{Shown, choose_view, shown_in};
 use crate::components::sidebar::SidebarEvent;
 use crate::components::time_machine::{self, TimeMachineEvent};
 use crate::dialogs::plugin::market;
@@ -624,10 +624,10 @@ fn a_pane_is_cued_into_a_folder_out_of_it_and_over_to_somewhere_else(cx: &mut Te
     go(&mut visual, &format!("C:\\Work\\src\\{DEEP}"));
     assert_eq!(cue(&mut visual), (start + 5, "dive"));
     // The same place laid out another way: its items go from the list's rows to the grid's tiles.
-    visual.update(|_, cx| Workspace::choose_view(ViewMode::Grid, cx));
+    visual.update(|_, cx| choose_view(ViewMode::Grid, cx));
     assert_eq!(cue(&mut visual), (start + 6, "morph"));
     // And back: the list's rows from the grid's tiles.
-    visual.update(|_, cx| Workspace::choose_view(ViewMode::List, cx));
+    visual.update(|_, cx| choose_view(ViewMode::List, cx));
     assert_eq!(cue(&mut visual), (start + 7, "morph"));
     // The zoom with nowhere to go: the view gives.
     visual.update(|window, cx| workspace.update(cx, |workspace, cx| workspace.bump(0, true, window, cx)));
@@ -665,7 +665,7 @@ fn columns_step_the_way_the_folders_went(cx: &mut TestAppContext) {
             });
         };
         // The same folder as columns: its head stays, and nothing steps.
-        visual.update(|_, cx| Workspace::choose_view(ViewMode::Columns, cx));
+        visual.update(|_, cx| choose_view(ViewMode::Columns, cx));
         assert_eq!(cue(&mut visual), ("twin", None), "rtl {rtl}");
         // Into a folder: the columns move on one toward the start.
         go(&mut visual, "C:\\Work\\src");
@@ -680,7 +680,7 @@ fn columns_step_the_way_the_folders_went(cx: &mut TestAppContext) {
         go(&mut visual, "D:\\Else");
         assert_eq!(cue(&mut visual), ("swap", None), "rtl {rtl}");
         // And the list again, in the same folder.
-        visual.update(|_, cx| Workspace::choose_view(ViewMode::List, cx));
+        visual.update(|_, cx| choose_view(ViewMode::List, cx));
         assert_eq!(cue(&mut visual), ("twin", None), "rtl {rtl}");
         testing::set_rtl(false);
     }
@@ -715,7 +715,7 @@ fn a_tab_on_the_folder_shown_takes_the_others_place_without_a_step(cx: &mut Test
     visual.update(|_, cx| Workspace::explorer(cx, |e, cx| e.close_tab(None, cx)));
     assert_eq!(cue(&mut visual), (start + 3, "swap"));
     // The same folder as tiles is not the same picture.
-    visual.update(|_, cx| Workspace::choose_view(ViewMode::Grid, cx));
+    visual.update(|_, cx| choose_view(ViewMode::Grid, cx));
     assert_eq!(cue(&mut visual), (start + 4, "morph"));
     visual.update(|_, cx| Workspace::explorer(cx, |e, cx| e.cycle_tab(-1, cx)));
     assert_eq!(cue(&mut visual), (start + 5, "swap"));
@@ -750,7 +750,7 @@ fn the_list_that_takes_the_grids_place_shows_first_what_the_grid_did(cx: &mut Te
     let many = Location::parse("D:\\Many");
     visual.update(|_, cx| Workspace::explorer(cx, |e, cx| e.navigate(many, explorer::NavOptions::default(), cx)));
     frame(&mut visual);
-    visual.update(|_, cx| Workspace::choose_view(ViewMode::Grid, cx));
+    visual.update(|_, cx| choose_view(ViewMode::Grid, cx));
     frame(&mut visual);
     // The grid, scrolled well down.
     visual.update(|window, cx| {
@@ -764,7 +764,7 @@ fn the_list_that_takes_the_grids_place_shows_first_what_the_grid_did(cx: &mut Te
     frame(&mut visual);
     let shown = first(&mut visual, true).expect("the grid's first tile");
     assert_ne!(shown, PathBuf::from("D:\\Many\\000.txt"), "the grid is scrolled");
-    visual.update(|_, cx| Workspace::choose_view(ViewMode::List, cx));
+    visual.update(|_, cx| choose_view(ViewMode::List, cx));
     frame(&mut visual);
     frame(&mut visual);
     assert_eq!(first(&mut visual, false), Some(shown));
@@ -793,7 +793,7 @@ fn a_month_chosen_beside_the_gallery_is_brought_to_the_top_of_the_files(cx: &mut
     };
     for view in [ViewMode::List, ViewMode::Grid] {
         visual.update(|_, cx| {
-            Workspace::choose_view(view, cx);
+            choose_view(view, cx);
             Workspace::explorer(cx, |e, cx| e.set_sort(by_date, cx));
         });
         // The months are May to February: down, up again, and down to one that is in view already.
@@ -1814,7 +1814,7 @@ fn keys_for(visual: &mut VisualTestContext, workspace: &Entity<Workspace>, actio
 fn the_lists_columns_are_chosen_with_the_keyboard(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, workspace) = open_workspace(cx, false);
-    visual.update(|_, cx| Workspace::choose_view(ViewMode::List, cx));
+    visual.update(|_, cx| choose_view(ViewMode::List, cx));
     settle(&mut visual);
     visual.update(|window, cx| workspace.update(cx, |workspace, cx| workspace.focus_files(window, cx)));
     settle(&mut visual);
@@ -2292,7 +2292,7 @@ fn ctrl_backspace_in_a_text_box_deletes_a_word_and_never_goes_up(cx: &mut TestAp
     // The rename box, in the list and in the grid.
     for view in [ViewMode::List, ViewMode::Grid] {
         visual.update(|window, cx| {
-            Workspace::choose_view(view, cx);
+            choose_view(view, cx);
             window.render_frame(cx);
             workspace.update(cx, |workspace, cx| workspace.focus_files(window, cx));
             Workspace::explorer(cx, |e, cx| e.begin_rename(Some(Path::new("C:\\Work\\notes.txt")), cx));

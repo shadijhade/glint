@@ -3,11 +3,12 @@
 //! Type a few letters of a folder you have been to or of a command and Enter takes you there or does it. A setting is
 //! found as in Settings' own search, and opens there. Text that looks like a path gets a "Go to" line first. A folder
 //! that is open in another tab has a line for that tab too. When nothing matches, the text is read as the person's other
-//! keyboards type its keys (`read_as`). Its second list has folders alone: the one that is chosen gets what is selected ([`send_selection`]). [`Palette`] is opened with
-//! [`open`] / [`toggle`]; `commands` holds the commands, their ranking and highlights; [`Sources`] finds the editors. It
-//! is a dialog of the kit's dialog layer; its keys are bound here, not in `actions::BINDINGS`. A command that does things
-//! to files tells the window a [`MenuEvent`](crate::components::menus::MenuEvent) through the menus' host
-//! ([`crate::components::menus::run`]); one that only changes the explorer or a setting is a [`commands::Change`].
+//! keyboards type its keys (`read_as`). Its second list has folders alone: the one that is chosen gets what is selected
+//! ([`send_selection`]). [`Palette`] is opened with [`open`] / [`toggle`]; `commands` holds the commands, their ranking
+//! and highlights; [`Sources`] finds the editors. It is a dialog of the kit's dialog layer; its keys are bound here, not
+//! in `actions::BINDINGS`. A command that does things to files tells the window a
+//! [`MenuEvent`](crate::components::menus::MenuEvent) through the menus' host ([`crate::components::menus::run`]); one
+//! that only changes the explorer or a setting is a [`commands::Change`].
 
 pub mod commands;
 mod keys;
@@ -27,8 +28,9 @@ use self::select::Shown;
 use crate::aware::{self, Aware};
 use crate::components::command_bar::Facts;
 use crate::components::menus::{can_reselect, custom};
+use crate::components::shown::{choose_view, cover};
 use crate::components::tab_strip::{glyph_at, glyph_of, name_of};
-use crate::components::{disk_usage, preview, read_as, time_machine};
+use crate::components::{disk_usage, preview, read_as};
 use crate::explorer::{Destination, Explorer, JobKind, NavOptions, explorer};
 use crate::keep::Keep;
 use crate::kit::DialogView;
@@ -881,10 +883,8 @@ fn apply(change: commands::Change, window: &mut Window, cx: &mut App) {
             });
         }
         C::Tiles(size) => {
-            explorer(cx).update(cx, |e, cx| {
-                e.set_tile_size(size, None, cx);
-                e.set_view(glint_model::store::ViewMode::Grid, None, cx);
-            });
+            explorer(cx).update(cx, |e, cx| e.set_tile_size(size, None, cx));
+            choose_view(glint_model::store::ViewMode::Grid, cx);
         }
         C::Theme(theme) => crate::components::style::keep::choose_mode(theme, cx),
         // Settings opens once the palette's layer is gone.
@@ -943,7 +943,7 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
         undo: e.next_undo().map(|(_, what)| what.clone()),
         undo_earlier: e.earlier_steps(),
         redo: e.next_redo().cloned(),
-        pair: Facts::read(e, false, settings)
+        pair: Facts::read(e, None, settings)
             .pair
             .map(|p| ((p.left, p.left_name), (p.right, p.right_name))),
         new_kinds: kinds.iter().map(|kind| (kind.ext.clone(), kind.name.clone())).collect(),
@@ -1048,7 +1048,7 @@ fn with_tab(inputs: Inputs, e: &Explorer, tab: &crate::explorer::Tab, cx: &App) 
             can_flat: e.can_flatten(tab.id),
             mode: tab.view,
             mapped: disk_usage::shows(cx, tab.id),
-            covered: disk_usage::visible(cx, tab.id) || time_machine::visible(cx, tab.id),
+            covered: cover(tab.id, cx).is_some(),
         },
         closed: Closed {
             shut: no_access.is_some(),

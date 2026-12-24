@@ -69,6 +69,17 @@ impl Source {
             }),
         }
     }
+
+    /// Finds nothing: the tests have no core.
+    #[cfg(test)]
+    pub(crate) fn none() -> Self {
+        Source {
+            moments: Arc::new(|_, _| Box::pin(async { Ok(()) })),
+            inspect: Arc::new(|_, _| Box::pin(async { Ok(Vec::new()) })),
+            restore: Arc::new(|_, _| Box::pin(async { Err(TimeError::NoWindow) })),
+            stage: Arc::new(|_| Box::pin(async { Err(TimeError::NoWindow) })),
+        }
+    }
 }
 
 #[cfg(test)]

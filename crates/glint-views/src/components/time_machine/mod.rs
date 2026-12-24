@@ -684,12 +684,11 @@ pub fn visible(cx: &App, tab: TabId) -> bool {
 
 /// Shows Time Machine for `tab` when `on`, else hides it.
 pub fn set(cx: &mut App, tab: TabId, on: bool) {
-    let model = shared(cx);
     if on {
         // Time Machine keeps the folder as text.
         let folder = explorer(cx).read(cx).tab(tab).map(|t| t.location.text().into_owned());
-        model.update(cx, |m, cx| m.show(tab, folder, cx));
-    } else {
+        shared(cx).update(cx, |m, cx| m.show(tab, folder, cx));
+    } else if let Some(model) = try_shared(cx) {
         model.update(cx, |m, cx| m.hide(tab, cx));
     }
 }

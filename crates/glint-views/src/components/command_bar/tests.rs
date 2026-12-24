@@ -4,6 +4,8 @@
 
 use super::*;
 use crate::components::menus::Entry;
+use crate::components::shown::{Shown, shown_in};
+use crate::components::time_machine::{self, Source};
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{NavOptions, TabId};
 use crate::testing;
@@ -118,7 +120,10 @@ fn open_with(cx: &mut TestAppContext, rtl: bool, width: f32, sources: Sources) -
 /// [`open_with`], where the test has started the app.
 fn open_app(cx: &mut TestAppContext, rtl: bool, width: f32, sources: Sources) -> Rig {
     let disk = disk();
-    cx.update(|cx| explorer::init_with(cx, disk.source()));
+    cx.update(|cx| {
+        explorer::init_with(cx, disk.source());
+        time_machine::init_with(cx, Source::none());
+    });
     testing::set_rtl(rtl);
     let (visual, host) = testing::open_window(cx, |window, cx| {
         let bar = cx.new(|cx| CommandBar::with_sources(window, cx, sources));
@@ -208,7 +213,7 @@ impl Rig {
         widths.push((Fold::Edits, 200.));
         let (more, sizes) = self.bar.read_with(&self.cx, |bar, _| {
             let more = menus::edits_menu(&bar.facts, Fold::More, bar.copied.path.is_some());
-            (!more.is_empty(), bar.facts.view == ViewMode::Grid)
+            (!more.is_empty(), bar.facts.view == Some(ViewMode::Grid))
         });
         let every = Fold::ALL
             .into_iter()
@@ -651,17 +656,17 @@ fn the_view_buttons_choose_the_tabs_view_and_the_pressed_one_follows_it(cx: &mut
     let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
     let view = |rig: &Rig| rig.facts().view;
-    assert_eq!(view(&rig), ViewMode::List);
+    assert_eq!(view(&rig), Some(ViewMode::List));
     let pressed = |rig: &mut Rig, label: &str| rig.find(label).and_then(|(_, _, on)| on);
     assert_eq!(pressed(&mut rig, "List (Ctrl+Shift+6)"), Some(true));
     assert_eq!(pressed(&mut rig, "Grid, with thumbnails (Ctrl+Shift+2)"), Some(false));
     rig.click("view-grid");
-    assert_eq!(view(&rig), ViewMode::Grid);
+    assert_eq!(view(&rig), Some(ViewMode::Grid));
     assert_eq!(pressed(&mut rig, "Grid, with thumbnails (Ctrl+Shift+2)"), Some(true));
     rig.click("view-columns");
-    assert_eq!(view(&rig), ViewMode::Columns);
+    assert_eq!(view(&rig), Some(ViewMode::Columns));
     rig.click("view-list");
-    assert_eq!(view(&rig), ViewMode::List);
+    assert_eq!(view(&rig), Some(ViewMode::List));
     testing::set_rtl(false);
 }
 
@@ -687,6 +692,27 @@ fn the_disk_usage_map_unpresses_both_views_and_a_view_button_takes_it_off(cx: &m
     testing::set_rtl(false);
 }
 
+#[gpui_kit::test]
+fn the_view_buttons_lead_from_time_machine_to_the_files(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, false, WIDE);
+    rig.go("C:\\Work");
+    for (button, view) in [("view-list", Shown::List), ("view-grid", Shown::Grid)] {
+        rig.cx.update(|_, cx| {
+            let tab = explorer::explorer(cx).read(cx).active_tab_id();
+            time_machine::set(cx, tab, true);
+        });
+        rig.settle();
+        assert_eq!(rig.cx.update(|_, cx| shown_in(0, cx)), Some(Shown::TimeMachine));
+        for label in ["List (Ctrl+Shift+6)", "Grid, with thumbnails (Ctrl+Shift+2)"] {
+            assert_eq!(rig.find(label).and_then(|(_, _, on)| on), Some(false), "{label}");
+        }
+        assert!(!rig.present("Tile size"), "the grid isn't on screen");
+        rig.click(button);
+        assert_eq!(rig.cx.update(|_, cx| shown_in(0, cx)), Some(view));
+    }
+}
+
 /// The bar, the preview pane and Quick Look all read the facts at each change. However big the other pane's folder is, it
 /// is gone through once.
 #[gpui_kit::test]
@@ -702,7 +728,7 @@ fn the_other_panes_folder_is_gone_through_once_for_a_files_namesake(cx: &mut Tes
         let before = searches();
         let found = rig.cx.update(|_, cx| {
             let (explorer, settings) = (explorer::explorer(cx), state::settings(cx).clone());
-            [(); 3].map(|()| Facts::read(explorer.read(cx), false, &settings).pair.is_some())
+            [(); 3].map(|()| Facts::read(explorer.read(cx), None, &settings).pair.is_some())
         });
         (found, searches() - before)
     };
@@ -834,7 +860,7 @@ fn the_tile_size_menu_sets_the_size_and_shows_the_grid(cx: &mut TestAppContext) 
     rig.settle();
     let f = rig.facts();
     assert_eq!(f.tile_size, TileSize::Large);
-    assert_eq!(f.view, ViewMode::Grid);
+    assert_eq!(f.view, Some(ViewMode::Grid));
     testing::set_rtl(false);
 }
 
@@ -916,6 +942,7 @@ fn folder_facts() -> Facts {
     f.folder.in_folder = true;
     f.folder.can_flat = true;
     f.folder.has_folders = true;
+    f.view = Some(ViewMode::List);
     f
 }
 
@@ -1143,7 +1170,7 @@ fn the_view_menu_has_the_toggles_and_the_views_only_when_the_bar_is_that_narrow(
             .iter()
             .any(|row| row == "List")
     );
-    f.shows.mapped = true;
+    f.view = None;
     assert_eq!(entry(&menus::view_menu(&f, Fold::Views), "List").check, Some(false));
 }
 
@@ -2380,7 +2407,7 @@ fn the_view_menu_holds_the_tile_sizes_once_the_arrow_has_folded_away() {
         !labels(&menus::view_menu(&f, Fold::Views)).contains(&"Tile size>".to_string()),
         "a list has none"
     );
-    f.view = ViewMode::Grid;
+    f.view = Some(ViewMode::Grid);
     for fold in [Fold::Sizes, Fold::Views] {
         assert!(labels(&menus::view_menu(&f, fold)).contains(&"Tile size>".to_string()));
     }

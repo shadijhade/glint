@@ -11,7 +11,6 @@ use super::{MAIN, Workspace};
 use crate::components::disk_usage;
 use crate::components::file_grid::FileGrid;
 use crate::components::menus;
-use crate::components::shown::show_files;
 use crate::components::time_machine;
 use crate::explorer;
 use crate::explorer::Explorer;
@@ -23,7 +22,6 @@ use glint_model::entries::FileEntry;
 use glint_model::format::plural;
 use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text};
-use glint_model::store::ViewMode;
 use std::path::{Path, PathBuf};
 
 impl Workspace {
@@ -182,12 +180,6 @@ impl Workspace {
                 Self::explorer(cx, |e, cx| e.compress(paths, format, password, cx).detach());
             },
         );
-    }
-
-    /// The list or the grid for the active tab: a map or Time Machine it showed goes first.
-    pub(super) fn choose_view(view: ViewMode, cx: &mut App) {
-        show_files(cx);
-        Self::explorer(cx, |e, cx| e.set_view(view, None, cx));
     }
 
     /// Disk usage, or back to the file list, for the active tab: only in a folder, not a search.

@@ -259,14 +259,13 @@ pub(super) fn view_menu(f: &Facts, fold: Fold) -> Vec<Node> {
                 Some::<&dyn Action>(&crate::actions::ColumnsView),
             ),
         ] {
-            let mut entry =
-                picked(label, IconName::Check, Pick::View(view), maker).checked(!f.shows.mapped && f.view == view);
+            let mut entry = picked(label, IconName::Check, Pick::View(view), maker).checked(f.view == Some(view));
             entry.icon = None;
             nodes.push(Node::Item(entry));
         }
     }
     // The grid's sizes, which the arrow by the views holds while the bar is wider.
-    if fold >= Fold::Sizes && f.can_view() && f.view == ViewMode::Grid && !f.shows.mapped {
+    if fold >= Fold::Sizes && f.can_view() && f.view == Some(ViewMode::Grid) {
         nodes.push(Node::Menu {
             label: t!("Tile size"),
             icon: Some(IconName::LayoutGrid.into()),

@@ -342,7 +342,7 @@ impl EntryView {
     /// The two files Compare would open now.
     fn pair_of(cx: &App) -> Option<Pair> {
         let explorer = explorer::try_explorer(cx)?;
-        Facts::read(explorer.read(cx), false, state::settings(cx)).pair
+        Facts::read(explorer.read(cx), None, state::settings(cx)).pair
     }
 
     fn read_pair(&mut self, cx: &mut Context<Self>) {
