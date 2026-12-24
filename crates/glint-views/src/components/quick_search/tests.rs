@@ -1056,6 +1056,48 @@ fn summoning_again_selects_the_last_query_to_type_over(cx: &mut TestAppContext) 
     assert_eq!(rig.rows(), ["notes.txt"]);
 }
 
+/// It said what it had found the last time, hours later too.
+#[gpui_kit::test]
+fn summoning_again_looks_the_last_query_up_again_where_the_index_answers(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for (engine, asked, rows) in [
+        (Engine::Index, ["notes"].as_slice(), ["notes.pdf"]),
+        // fd would read every drive for it.
+        (Engine::Fd, &[], ["notes.txt"]),
+    ] {
+        let source = |corpus| FakeSource {
+            corpus,
+            engine,
+            ..FakeSource::new()
+        };
+        let mut rig = rig(cx, false, source(vec![file(r"C:\notes.txt", 12)]));
+        rig.search("notes");
+        assert_eq!(rig.rows(), ["notes.txt"]);
+        rig.press("escape");
+        rig.visual.deactivate_window();
+        // While it is away, one file goes and another comes.
+        let later = source(vec![file(r"C:\notes.pdf", 12)]);
+        rig.log = later.log.clone();
+        rig.visual.update(|window, cx| {
+            rig.view.update(cx, |quick, cx| {
+                quick.source = Rc::new(later);
+                quick.shown(window, cx);
+            });
+            window.activate_window();
+        });
+        rig.settle();
+        assert_eq!(
+            rig.rows(),
+            ["notes.txt"],
+            "what it showed stays until there is an answer"
+        );
+        rig.wait(150);
+        assert_eq!(rig.asked(), asked);
+        assert_eq!(rig.rows(), rows);
+        assert_eq!(rig.value(), "notes");
+    }
+}
+
 #[gpui_kit::test]
 fn a_long_list_draws_only_the_rows_in_view_and_the_arrows_scroll_to_the_highlight(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1079,6 +1121,16 @@ fn a_long_list_draws_only_the_rows_in_view_and_the_arrows_scroll_to_the_highligh
     assert!(!rig.rows().contains(&"note-000.txt".to_string()));
     let total = rig.view.read_with(&rig.visual, |quick, _| quick.found.len());
     assert_eq!(total, 100);
+    // Summoned again, it searches again and highlights the first row, which Enter opens: that one is in view.
+    rig.press("escape");
+    rig.visual.deactivate_window();
+    rig.visual.update(|window, cx| {
+        rig.view.update(cx, |quick, cx| quick.shown(window, cx));
+        window.activate_window();
+    });
+    rig.wait(150);
+    assert_eq!(rig.view.read_with(&rig.visual, |quick, _| quick.active_row()), 0);
+    assert_eq!(rig.rows()[0], "note-000.txt");
 }
 
 #[test]

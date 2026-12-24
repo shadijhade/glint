@@ -608,6 +608,16 @@ fn the_overview_says_how_glint_is_set_up(cx: &mut TestAppContext) {
             "the {tile} line"
         );
     }
+    // Quick search is on its key only while no other app holds that.
+    let on = Some("On Ctrl+Alt+F, from any app");
+    assert_eq!(said(&mut visual, "quick-search").as_deref(), on);
+    visual.update(|_, cx| tell_quick_taken(Some("Ctrl+Alt+F".into()), cx));
+    assert_eq!(
+        said(&mut visual, "quick-search").as_deref(),
+        Some("Needs your attention")
+    );
+    visual.update(|_, cx| tell_quick_taken(None, cx));
+    assert_eq!(said(&mut visual, "quick-search").as_deref(), on);
     // The theme is chosen here too.
     click(&mut visual, "settings-choice-overview-theme-1");
     assert_eq!(settings(&mut visual).theme, glint_model::store::Theme::Dark);

@@ -280,6 +280,11 @@ impl QuickSearch {
         if window.is_window_active() {
             self.was_active = true;
             self.input.update(cx, |input, cx| input.focus(window, cx));
+            // Files have come and gone since the last query was answered. It is looked up again only where the index
+            // did that: fd would read every drive, and wake those asleep, for a window that was only summoned.
+            if self.progress.instant && !self.query.trim().is_empty() {
+                self.search_after_a_pause(cx);
+            }
         } else if self.was_active {
             self.hide(cx);
         }
@@ -351,7 +356,7 @@ impl QuickSearch {
             self.read_as = None;
             self.outcome = Outcome::Unsaid;
             self.progress.busy = false;
-            self.active = 0;
+            self.highlight_first();
             return;
         }
         let source = self.source.clone();
@@ -360,7 +365,7 @@ impl QuickSearch {
             cx.background_executor().timer(pause).await;
             let started = this.update(cx, |this, cx| {
                 this.progress.busy = true;
-                this.active = 0;
+                this.highlight_first();
                 // The last search's line stays until this one ends, but not its failure: this one may not fail.
                 if matches!(this.outcome, Outcome::Failed(_)) {
                     this.outcome = Outcome::Unsaid;
@@ -522,7 +527,7 @@ impl QuickSearch {
         if !heard.results {
             self.found.clear();
             self.read_as = None;
-            self.active = 0;
+            self.highlight_first();
         }
     }
 
@@ -535,6 +540,12 @@ impl QuickSearch {
         let next = self.active_row().saturating_add_signed(by).min(len - 1);
         self.set_active(next, cx);
         self.scroll.scroll_to_item(next, ScrollStrategy::Nearest);
+    }
+
+    /// Highlights the first row and scrolls to it: Enter opens the highlighted row, so it has to be in view.
+    fn highlight_first(&mut self) {
+        self.active = 0;
+        self.scroll.scroll_to_item(0, ScrollStrategy::Top);
     }
 
     fn set_active(&mut self, row: usize, cx: &mut Context<Self>) {

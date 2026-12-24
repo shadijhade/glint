@@ -32,7 +32,7 @@ enum Tone {
 impl SettingsView {
     /// The Overview page's body.
     pub(super) fn overview(&mut self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let mut lines = vec![self.instant_line(cx), Self::quick_line(cx), self.tools_line(cx)];
+        let mut lines = vec![self.instant_line(cx), self.quick_line(cx), self.tools_line(cx)];
         lines.extend(self.windows_line(cx));
         let count = lines.len();
         let lines = lines.into_iter().enumerate();
@@ -132,9 +132,10 @@ impl SettingsView {
         }
     }
 
-    /// Quick search: the key it is on, or that it is off.
-    fn quick_line(cx: &App) -> Line {
+    /// Quick search: the key it is on, that another app holds that key (its page says so), or that it is off.
+    fn quick_line(&self, cx: &App) -> Line {
         let (value, tone) = match &state::settings(cx).quick_shortcut {
+            taken @ Some(_) if *taken == self.quick_taken => (t!("Needs your attention"), Tone::Wants),
             Some(keys) => (t!("On {keys}, from any app", keys = keys.as_str()), Tone::Good),
             None => (t!("Off"), Tone::Plain),
         };

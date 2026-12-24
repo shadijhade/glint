@@ -168,7 +168,8 @@ fn make(cx: &mut App) -> Result<QuickWindow, MakeError> {
 }
 
 /// Brings Quick Search over whatever is in front (making the window first if it isn't there), empty of
-/// nothing: it shows what it showed last, with the query selected to type over.
+/// nothing: it shows what it showed last, with the query selected to type over, until the index has answered that
+/// again.
 ///
 /// Call it from the tray's and the shortcut's callbacks and a `--quick-search` launch. Not from inside a
 /// callback of Quick Search's own window.

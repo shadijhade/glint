@@ -97,8 +97,8 @@ struct QuickTaken(Option<String>);
 impl Global for QuickTaken {}
 
 /// Says that another app holds the quick search shortcut `shortcut` (`None`: it is free now, or none is asked
-/// for): the open Settings view's Shortcut row warns about it, and so does one opened later. Call it where
-/// `platform::tray::set_hotkey` fails or succeeds.
+/// for): the open Settings view's Shortcut row and Overview warn about it, and so do those of one opened later. Call it
+/// where `platform::tray::set_hotkey` fails or succeeds.
 pub fn tell_quick_taken(shortcut: Option<String>, cx: &mut App) {
     cx.set_global(QuickTaken(shortcut.clone()));
     if let Some(open) = cx.try_global::<Open>().and_then(|open| open.0.upgrade()) {
@@ -396,7 +396,7 @@ impl SettingsView {
         .detach();
     }
 
-    /// Says which shortcut another app holds, so the Shortcut row warns about it.
+    /// Says which shortcut another app holds, so the Shortcut row and the Overview warn about it.
     pub fn set_quick_taken(&mut self, shortcut: Option<String>, cx: &mut Context<Self>) {
         self.quick_taken = shortcut;
         cx.notify();
