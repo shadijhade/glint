@@ -13566,9 +13566,11 @@ msgstr "设置文件"
 
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid ""
-"Settings, pinned folders, saved searches and connections, to bring to "
-"another PC. Never a password: those stay with Windows."
-msgstr "设置、固定文件夹、保存的搜索和连接，用于带到另一台电脑。绝不含密码：密码保留在 Windows 中。"
+"Settings, labels, pinned folders and files, saved searches and connections, "
+"and your recent searches and folders, to bring to another PC. Never a "
+"password: those stay with Windows."
+msgstr ""
+"设置、颜色标签、固定的文件夹和文件、保存的搜索和连接，以及最近的搜索和文件夹，用于带到另一台电脑。绝不含密码：密码保留在 Windows 中。"
 
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "Export…"
@@ -20480,6 +20482,11 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid ""
+#~ "Settings, pinned folders, saved searches and connections, to bring to "
+#~ "another PC. Never a password: those stay with Windows."
+#~ msgstr "设置、固定文件夹、保存的搜索和连接，用于带到另一台电脑。绝不含密码：密码保留在 Windows 中。"
 
 #~ msgid "{shown} of at least {n} row"
 #~ msgstr "至少 {n} 行中的 {shown}"

@@ -14091,11 +14091,13 @@ msgstr "Ayarlar dosyası"
 
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid ""
-"Settings, pinned folders, saved searches and connections, to bring to "
-"another PC. Never a password: those stay with Windows."
+"Settings, labels, pinned folders and files, saved searches and connections, "
+"and your recent searches and folders, to bring to another PC. Never a "
+"password: those stay with Windows."
 msgstr ""
-"Başka bir bilgisayara taşımak için ayarlar, sabitlenmiş klasörler, kayıtlı "
-"aramalar ve bağlantılar. Parolalar asla eklenmez: onlar Windows'ta kalır."
+"Başka bir bilgisayara taşımak için ayarlar, renk etiketleri, sabitlenmiş "
+"klasörler ve dosyalar, kayıtlı aramalar ve bağlantılar ile son aramalarınız "
+"ve klasörleriniz. Parolalar asla eklenmez: onlar Windows'ta kalır."
 
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "Export…"
@@ -21218,6 +21220,14 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid ""
+#~ "Settings, pinned folders, saved searches and connections, to bring to "
+#~ "another PC. Never a password: those stay with Windows."
+#~ msgstr ""
+#~ "Başka bir bilgisayara taşımak için ayarlar, sabitlenmiş klasörler, "
+#~ "kayıtlı aramalar ve bağlantılar. Parolalar asla eklenmez: onlar "
+#~ "Windows'ta kalır."
 
 #~ msgid "{shown} of at least {n} row"
 #~ msgstr "En az {n} satırdan {shown} tanesi"

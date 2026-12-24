@@ -15024,11 +15024,13 @@ msgstr "ملف الإعدادات"
 
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid ""
-"Settings, pinned folders, saved searches and connections, to bring to "
-"another PC. Never a password: those stay with Windows."
+"Settings, labels, pinned folders and files, saved searches and connections, "
+"and your recent searches and folders, to bring to another PC. Never a "
+"password: those stay with Windows."
 msgstr ""
-"الإعدادات والمجلدات المثبّتة وعمليات البحث المحفوظة والاتصالات، لنقلها إلى "
-"كمبيوتر آخر. ولا تُنقل كلمات المرور أبدًا: فهي تبقى لدى Windows."
+"الإعدادات والتصنيفات والمجلدات والملفات المثبّتة وعمليات البحث المحفوظة "
+"والاتصالات، وعمليات البحث والمجلدات الأخيرة، لنقلها إلى كمبيوتر آخر. ولا "
+"تُنقل كلمات المرور أبدًا: فهي تبقى لدى Windows."
 
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "Export…"
@@ -24308,6 +24310,13 @@ msgstr "السماح…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "يحتاج المكون الإضافي «{name}» إلى {engine}، الذي يشغّل شيفرته."
+
+#~ msgid ""
+#~ "Settings, pinned folders, saved searches and connections, to bring to "
+#~ "another PC. Never a password: those stay with Windows."
+#~ msgstr ""
+#~ "الإعدادات والمجلدات المثبّتة وعمليات البحث المحفوظة والاتصالات، لنقلها "
+#~ "إلى كمبيوتر آخر. ولا تُنقل كلمات المرور أبدًا: فهي تبقى لدى Windows."
 
 #~ msgid "{shown} of at least {n} row"
 #~ msgstr "{shown} من صف واحد على الأقل"

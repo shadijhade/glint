@@ -14119,11 +14119,13 @@ msgstr "Arquivo de configurações"
 
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid ""
-"Settings, pinned folders, saved searches and connections, to bring to "
-"another PC. Never a password: those stay with Windows."
+"Settings, labels, pinned folders and files, saved searches and connections, "
+"and your recent searches and folders, to bring to another PC. Never a "
+"password: those stay with Windows."
 msgstr ""
-"Transfira configurações, pastas fixadas, pesquisas salvas e conexões para "
-"outro computador. As senhas ficam no Windows e nunca são exportadas."
+"Transfira configurações, rótulos, pastas e arquivos fixados, pesquisas "
+"salvas e conexões, além das suas pesquisas e pastas recentes, para outro "
+"computador. As senhas ficam no Windows e nunca são exportadas."
 
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "Export…"
@@ -21239,6 +21241,13 @@ msgstr "Permitir…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "O plugin “{name}” precisa do {engine} para executar o código."
+
+#~ msgid ""
+#~ "Settings, pinned folders, saved searches and connections, to bring to "
+#~ "another PC. Never a password: those stay with Windows."
+#~ msgstr ""
+#~ "Transfira configurações, pastas fixadas, pesquisas salvas e conexões para "
+#~ "outro computador. As senhas ficam no Windows e nunca são exportadas."
 
 #~ msgid "{shown} of at least {n} row"
 #~ msgstr "{shown} de pelo menos {n} linha"

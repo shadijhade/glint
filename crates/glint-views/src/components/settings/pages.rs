@@ -792,7 +792,7 @@ pub const SEARCH: &[Entry] = &[
     entry(
         Page::Files,
         glint_model::english!("Reopen my tabs"),
-        "restore session tabs startup",
+        "restore session tabs startup open on start folder home page last",
     ),
     entry(
         Page::Files,
@@ -1004,7 +1004,7 @@ pub const SEARCH: &[Entry] = &[
     entry(
         Page::History,
         glint_model::english!("Save search history"),
-        "searches history privacy",
+        "searches history privacy clear delete forget recent visited folders",
     ),
     entry(
         Page::History,
@@ -1046,13 +1046,13 @@ pub const SEARCH: &[Entry] = &[
     entry(
         Page::Find,
         glint_model::english!("Skip what .gitignore lists"),
-        "gitignore ignore",
+        "gitignore ignore excluded exclusions folders patterns node_modules",
     ),
     // Quick search
     entry(
         Page::Quick,
         glint_model::english!("Keyboard shortcut"),
-        "hotkey ctrl alt",
+        "hotkey ctrl alt custom own change",
     ),
     entry(
         Page::Quick,
@@ -1166,6 +1166,20 @@ mod tests {
         // A word that names an entry outranks one that's only among its other words.
         let shortcut = labels("shortcut");
         assert_eq!(shortcut.first(), Some(&"Keyboard shortcut"));
+        // The lists and the buttons without an entry are found at the one beside them.
+        for (typed, row) in [
+            ("start folder", "Reopen my tabs"),
+            ("open on start", "Reopen my tabs"),
+            ("home page", "Reopen my tabs"),
+            ("exclude", "Skip what .gitignore lists"),
+            ("skip folders", "Skip what .gitignore lists"),
+            ("node_modules", "Skip what .gitignore lists"),
+            ("clear history", "Save search history"),
+            ("delete history", "Save search history"),
+            ("custom shortcut", "Keyboard shortcut"),
+        ] {
+            assert_eq!(labels(typed), [row], "{typed}");
+        }
     }
 
     /// Search knew the settings' English names only, whatever language they were shown in.

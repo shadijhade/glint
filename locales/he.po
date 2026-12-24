@@ -14173,11 +14173,12 @@ msgstr "קובץ הגדרות"
 
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid ""
-"Settings, pinned folders, saved searches and connections, to bring to "
-"another PC. Never a password: those stay with Windows."
+"Settings, labels, pinned folders and files, saved searches and connections, "
+"and your recent searches and folders, to bring to another PC. Never a "
+"password: those stay with Windows."
 msgstr ""
-"הגדרות, תיקיות מוצמדות, חיפושים שמורים וחיבורים להעברה למחשב אחר. לעולם לא "
-"סיסמאות: הן נשארות ב-Windows."
+"הגדרות, תוויות, תיקיות וקבצים מוצמדים, חיפושים שמורים וחיבורים, וגם החיפושים "
+"והתיקיות האחרונים, להעברה למחשב אחר. לעולם לא סיסמאות: הן נשארות ב-Windows."
 
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "Export…"
@@ -21830,6 +21831,13 @@ msgstr "אפשר…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד שלו."
+
+#~ msgid ""
+#~ "Settings, pinned folders, saved searches and connections, to bring to "
+#~ "another PC. Never a password: those stay with Windows."
+#~ msgstr ""
+#~ "הגדרות, תיקיות מוצמדות, חיפושים שמורים וחיבורים להעברה למחשב אחר. לעולם "
+#~ "לא סיסמאות: הן נשארות ב-Windows."
 
 #~ msgid "{shown} of at least {n} row"
 #~ msgstr "{shown} מתוך לפחות שורה אחת"

@@ -14487,11 +14487,13 @@ msgstr "Plik ustawień"
 
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid ""
-"Settings, pinned folders, saved searches and connections, to bring to "
-"another PC. Never a password: those stay with Windows."
+"Settings, labels, pinned folders and files, saved searches and connections, "
+"and your recent searches and folders, to bring to another PC. Never a "
+"password: those stay with Windows."
 msgstr ""
-"Ustawienia, przypięte foldery, zapisane wyszukiwania i połączenia do "
-"przeniesienia na inny komputer. Bez haseł — te pozostają w systemie Windows."
+"Ustawienia, etykiety, przypięte foldery i pliki, zapisane wyszukiwania i "
+"połączenia oraz ostatnie wyszukiwania i foldery do przeniesienia na inny "
+"komputer. Bez haseł — te pozostają w systemie Windows."
 
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "Export…"
@@ -22251,6 +22253,14 @@ msgstr "Zezwól…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "Wtyczka „{name}” potrzebuje programu {engine}, który uruchamia jej kod."
+
+#~ msgid ""
+#~ "Settings, pinned folders, saved searches and connections, to bring to "
+#~ "another PC. Never a password: those stay with Windows."
+#~ msgstr ""
+#~ "Ustawienia, przypięte foldery, zapisane wyszukiwania i połączenia do "
+#~ "przeniesienia na inny komputer. Bez haseł — te pozostają w systemie "
+#~ "Windows."
 
 #~ msgid "{shown} of at least {n} row"
 #~ msgstr "{shown} z co najmniej {n} wiersza"

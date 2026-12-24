@@ -332,7 +332,7 @@ impl Transfer {
         widgets::setting_row(
             t!("Settings file"),
             Some(t!(
-                "Settings, pinned folders, saved searches and connections, to bring to another PC. Never a password: those stay with Windows."
+                "Settings, labels, pinned folders and files, saved searches and connections, and your recent searches and folders, to bring to another PC. Never a password: those stay with Windows."
             )),
             vec![
                 widgets::button("transfer-export", t!("Export…"), Some(IconName::FileDown))
@@ -473,6 +473,7 @@ mod tests {
     use async_channel::RecvError;
     use glint_model::i18n::{Language, speaking};
     use glint_model::store::AppState;
+    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 
     #[test]
     fn iso_dates_parse_back_to_the_same_instant() {
@@ -515,6 +516,33 @@ mod tests {
                 "folderViews":{"C:\\Pics":{"at":5,"view":"grid"}},"labels":{"labels":[{"name":"Red","color":1}]}}"#,
         )
         .expect("parses")
+    }
+
+    /// The file is handed on for a theme or the pins, and nothing said that it tells where its owner has been.
+    #[gpui_kit::test]
+    fn the_row_that_exports_names_every_part_it_writes(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let backend: Arc<dyn Backend> = Arc::new(Fake::new());
+        let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Transfer::new(backend)));
+        let said = visual.update(|window, cx| {
+            window.render_frame(cx);
+            let row = window.find_by_label("Settings file");
+            row.description().expect("says what is in the file").to_string()
+        });
+        for part in ALL_PARTS {
+            let words = match part {
+                Part::Settings => "Settings",
+                Part::Pinned => "pinned folders and files",
+                Part::SavedSearches => "saved searches",
+                Part::Remotes => "connections",
+                Part::History => "recent searches",
+                // Not "folders" alone, which the pinned ones are too.
+                Part::Visits | Part::FolderViews => "recent searches and folders",
+                Part::Labels => "labels",
+            };
+            assert!(said.contains(words), "{part:?}: {said}");
+        }
     }
 
     /// The file Export settings offers is named in the interface's language, as Windows names a new file in its own.

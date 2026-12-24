@@ -647,6 +647,10 @@ fn search_finds_a_setting_by_other_words_and_opens_its_page_with_the_row_marked(
         "the search is put away"
     );
     assert!(has(&mut visual, "Theme"));
+    // The list of what searches leave out.
+    type_into(&mut visual, &search, "node_modules");
+    click(&mut visual, "settings-found-0");
+    assert_eq!(view.read_with(&visual, |v, _| v.page()), Page::Find);
     // Enter opens the first one found.
     type_into(&mut visual, &search, "start with");
     visual.update(|window, cx| window.press("enter", cx));
