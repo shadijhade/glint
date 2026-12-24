@@ -37,7 +37,9 @@ use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{clipboard, t};
 use decode::{Decoded, OwnSize, pixels_of};
-pub(crate) use decode::{MAX_BYTES, NoPicture, Permits, Whole, drawing, open, sniff, svg_text, while_waited_for};
+pub(crate) use decode::{
+    MAX_BYTES, NoPicture, Permits, Whole, drawing, is_for_codecs, open, sniff, svg_text, while_waited_for,
+};
 use glint_core::postscript;
 use glint_model::entries::{FileEntry, is_archived};
 use glint_model::format::plural;

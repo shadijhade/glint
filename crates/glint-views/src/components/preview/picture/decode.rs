@@ -216,6 +216,10 @@ pub(crate) async fn open(
     all: bool,
 ) -> Result<Whole, NoPicture> {
     let is_photoshop = is_photoshop(entry);
+    let is_theirs = is_codec_picture(entry) && {
+        let (path, ext) = (path.to_path_buf(), entry.ext().to_string());
+        background.spawn(async move { is_for_codecs(&path, &ext) }).await
+    };
     let why = if is_postscript(entry) {
         let permit = permits.take().await;
         let (path, drawing) = (path.to_path_buf(), sources.drawing.clone());
@@ -228,7 +232,7 @@ pub(crate) async fn open(
         NoPicture::NoneInside
     } else if !is_photoshop && entry.size > MAX_BYTES {
         NoPicture::TooBig
-    } else if is_codec_picture(entry) && is_for_codecs(path, entry, background).await {
+    } else if is_theirs {
         NoPicture::Unknown
     } else {
         let permit = permits.take().await;
@@ -316,16 +320,13 @@ async fn by_codecs(path: &Path, permits: &Permits, codecs: &Codecs, background: 
     reading.await
 }
 
-/// Whether the picture `entry` at `path`, of a kind for Windows' codecs by its name, is one by its first bytes too. A
-/// camera's RAW file may begin as a TIFF does: the picture read here would be the stamp in front of the photo.
-async fn is_for_codecs(path: &Path, entry: &FileEntry, background: &BackgroundExecutor) -> bool {
-    let (path, ext) = (path.to_path_buf(), entry.ext().to_string());
-    let reading = background.spawn(async move {
-        let mut head = Vec::new();
-        File::open(path)?.take(1024).read_to_end(&mut head)?;
-        io::Result::Ok(sniff(&head, &ext))
-    });
-    matches!(reading.await, Ok(None | Some(ImageFormat::Tiff)))
+/// Whether the picture at `path`, of a kind for Windows' codecs by its extension `ext`, is one by its first bytes too,
+/// which are read here. A camera's RAW file may begin as a TIFF does: the picture read here would be the stamp in front
+/// of the photo.
+pub(crate) fn is_for_codecs(path: &Path, ext: &str) -> bool {
+    let mut head = Vec::new();
+    let read = File::open(path).and_then(|file| file.take(1024).read_to_end(&mut head));
+    read.is_ok() && matches!(sniff(&head, ext), None | Some(ImageFormat::Tiff))
 }
 
 /// Whether a thumbnail of `small` pixels has the shape of a picture of `own`, give or take a hundredth and a pixel.

@@ -1,6 +1,6 @@
 //! The pictures view.
 
-use super::backend::Side;
+use super::backend::{Side, entry_of};
 use super::text::TextPane;
 use crate::components::preview::picture;
 use crate::components::segments::{Segment, segmented_small};
@@ -8,12 +8,16 @@ use crate::core_bridge::pixels_of;
 use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
+use glint_core::shell;
+use glint_model::file_types::is_codec_picture;
 use glint_model::format::{format_count, format_decimal, format_dimensions};
 use glint_model::num::usize_from_u64;
 use glint_model::paths::base_name;
 use gpui_kit::{Image, ImageFormat, MouseButton, MouseDownEvent, ObjectFit, RenderImage, img, point};
+use image::{Frame, RgbaImage};
 use std::borrow::Cow;
 use std::cell::Cell;
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -260,13 +264,14 @@ impl PicturesPane {
         self.diff_generation += 1;
         let generation = self.diff_generation;
         let (a, b, tolerance) = (a, b, self.tolerance);
+        let paths = [0, 1].map(|n| self.sides[n].path.clone());
         let renderer = cx.svg_renderer();
         cx.spawn(async move |this, cx| {
             let worked = cx
                 .background_executor()
                 .spawn(async move {
                     let (bmp, _, _, changed, total) = pixel_diff(&a, &b, tolerance)?;
-                    let identical = changed == 0 && same_pixels(&a, &b);
+                    let identical = changed == 0 && same_pixels(&a, &b) && !paths.iter().any(|path| is_sequence(path));
                     let image = Image::from_bytes(ImageFormat::Bmp, bmp).to_image_data(renderer).ok()?;
                     Some(PixelDiff {
                         image: Picture::new(image),
@@ -447,14 +452,17 @@ impl PicturesPane {
     }
 }
 
-/// Reads and decodes a picture (on a background thread), with GPUI's own decoders.
+/// Reads and decodes a picture (on a background thread), with GPUI's own decoders or, where they can't, with Windows'.
 ///
 /// # Errors
-/// When the file can't be read, is too big to be read for its picture, or isn't a picture GPUI can decode.
+/// When the file can't be read, is too big to be read for its picture, or isn't a picture that either can decode.
 pub(super) fn decode(path: &str, renderer: SvgRenderer) -> Result<Arc<RenderImage>, PictureError> {
+    let entry = entry_of(path);
+    if is_codec_picture(&entry) && picture::is_for_codecs(Path::new(path), entry.ext()) {
+        return by_codecs(Path::new(path));
+    }
     let bytes = read_bounded(path)?;
-    let ext = base_name(path).rsplit('.').next().unwrap_or("").to_lowercase();
-    let format = picture::sniff(&bytes, &ext).ok_or(PictureError::Unsupported)?;
+    let format = picture::sniff(&bytes, entry.ext()).ok_or(PictureError::Unsupported)?;
     // GPUI takes a drawing as its text. A packed one is unpacked here, up to what the preview reads of one.
     let unpacked = match format {
         ImageFormat::Svg => picture::svg_text(&bytes, picture::MAX_BYTES).ok_or(PictureError::Unsupported)?,
@@ -467,6 +475,32 @@ pub(super) fn decode(path: &str, renderer: SvgRenderer) -> Result<Arc<RenderImag
     Image::from_bytes(format, bytes)
         .to_image_data(renderer)
         .map_err(|_| PictureError::Unsupported)
+}
+
+/// The picture at `path` by Windows' codecs: HEIC, AVIF, a camera's RAW.
+///
+/// # Errors
+/// When they can't read it, or it has more pixels than are read of one.
+fn by_codecs(path: &Path) -> Result<Arc<RenderImage>, PictureError> {
+    let shell::Decoded { own, pixels } = shell::decoded(path).map_err(|_| PictureError::Unsupported)?;
+    if own != (pixels.width, pixels.height) {
+        return Err(PictureError::TooBig);
+    }
+    let pixels = RgbaImage::from_raw(pixels.width, pixels.height, pixels.bgra).ok_or(PictureError::Unsupported)?;
+    Ok(Arc::new(RenderImage::new([Frame::new(pixels)])))
+}
+
+/// Whether the file at `path` is an AVIF or HEIC that moves, of which Windows' codecs read the first picture. It says so at
+/// its start.
+pub(super) fn is_sequence(path: &str) -> bool {
+    use std::io::Read as _;
+    let mut start = [0; 12];
+    let is_read = std::fs::File::open(path).is_ok_and(|mut file| file.read_exact(&mut start).is_ok());
+    is_read
+        && start[4..8] == *b"ftyp"
+        && [b"avis", b"msf1", b"hevc", b"hevx"]
+            .iter()
+            .any(|kind| start[8..] == **kind)
 }
 
 /// The bytes of the file at `path`, up to [`picture::MAX_BYTES`], which is as much of a picture as the preview reads.
@@ -493,7 +527,7 @@ pub(super) enum PictureError {
     /// Bigger than what is read of a picture ([`picture::MAX_BYTES`]).
     #[error("{}", t!("Too big to preview here: open it to read it."))]
     TooBig,
-    /// Not a picture GPUI can decode.
+    /// Not a picture that GPUI or Windows can decode.
     #[error("{}", t!("This image can't be shown here"))]
     Unsupported,
 }

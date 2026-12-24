@@ -10,7 +10,7 @@ use super::analysis::{
 use super::backend::{Backend, BytesWindow, CompareError, Fut, Side, is_picture};
 use super::bytes::{BytesPane, First};
 use super::dialog::{CompareDialog, View, open_with};
-use super::pictures::{PictureMode, PicturesPane, bmp_of, decode, pixel_diff, same_pixels};
+use super::pictures::{PictureMode, PicturesPane, bmp_of, decode, is_sequence, pixel_diff, same_pixels};
 use super::text::{TextModel, TextPane};
 use crate::kit::prelude::*;
 use crate::testing::pictures::{gif, gzip, of_every_kind, webp};
@@ -257,15 +257,16 @@ fn a_side_is_named_by_its_file() {
     assert_eq!(Side::new("C:\\a\\تقرير.txt").name(), "تقرير.txt");
     assert!(is_picture("C:\\a\\photo.PNG"));
     assert!(!is_picture("C:\\a\\notes.txt"));
-    // What only Windows' codecs read is compared by its bytes, and so is what Photoshop writes.
-    for (name, read_here) in [
+    // What Photoshop writes is compared by its bytes, and so is an EPS drawing.
+    for (name, as_a_picture) in [
         ("scan.tif", true),
         ("logo.svgz", true),
-        ("shot.heic", false),
-        ("raw.nef", false),
+        ("shot.heic", true),
+        ("raw.nef", true),
         ("art.psd", false),
+        ("logo.eps", false),
     ] {
-        assert_eq!(is_picture(&format!("C:\\a\\{name}")), read_here, "{name}");
+        assert_eq!(is_picture(&format!("C:\\a\\{name}")), as_a_picture, "{name}");
     }
 }
 
@@ -1519,6 +1520,24 @@ fn decoded(name: &str, bytes: &[u8]) -> Option<Arc<RenderImage>> {
     receiver.recv_timeout(Duration::from_secs(60)).expect("the decode ends")
 }
 
+/// Bug: two AVIF files that move had "Identical pixels" when their first pictures were alike.
+#[test]
+fn a_picture_that_moves_is_told_by_the_start_of_its_file() {
+    let dir = Scratch::new("sequence");
+    let put = |name: &str, bytes: &[u8]| {
+        std::fs::write(dir.join(name), bytes).unwrap();
+        is_sequence(&dir.join(name).to_string_lossy())
+    };
+    assert!(put("moves.avif", b"\0\0\0\x20ftypavis\0\0\0\0"));
+    for (name, still) in [
+        ("still.avif", b"\0\0\0\x20ftypavif".as_slice()),
+        ("cut.avif", b"\0\0"),
+        ("a.png", b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"),
+    ] {
+        assert!(!put(name, still), "{name}");
+    }
+}
+
 /// Every type that the comparison takes for a picture by its name is one that it reads.
 #[test]
 fn a_picture_of_every_kind_taken_for_one_by_its_name_is_decoded() {
@@ -1535,6 +1554,19 @@ fn a_picture_of_every_kind_taken_for_one_by_its_name_is_decoded() {
         "a packed drawing is unpacked"
     );
     assert!(decoded("broken.svgz", &[0x1F, 0x8B, 8, 0]).is_none());
+}
+
+/// Bug: two photos of an iPhone or a camera's RAW files were compared as bytes.
+#[test]
+fn a_photo_for_windows_codecs_is_decoded_by_them() {
+    let kinds: HashMap<_, _> = of_every_kind(6, 4).into_iter().collect();
+    // A camera's RAW file begins as a TIFF does, and Windows reads this one by what is in it.
+    let raw = decoded("photo.nef", &kinds["tif"]).expect("Windows reads it");
+    let here = decoded("photo.tif", &kinds["tif"]).expect("GPUI reads it");
+    assert!(same_pixels(&raw, &here));
+    let misnamed = decoded("photo.heic", &kinds["png"]).expect("a PNG by its first bytes");
+    assert_eq!(misnamed.size(0).map(|side| side.0), size(6, 4));
+    assert!(decoded("broken.heic", b"no photo").is_none());
 }
 
 #[test]
