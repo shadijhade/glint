@@ -190,6 +190,7 @@ fn the_new_folder_is_named_by_what_is_put_in_it(cx: &mut TestAppContext) {
         (vec!["Invoice March.pdf", "Invoice May.pdf"], "Invoice"),
         (vec!["تقرير 1.pdf", "تقرير 2.pdf"], "تقرير"),
         (vec!["IMG_0001.jpg", "IMG_0002.jpg"], "New folder"),
+        (vec!["IMG_20240612_090312.jpg", "IMG_20240612_181507.jpg"], "2024-06-12"),
         (vec!["one.txt", "two.txt"], "New folder"),
         // One file alone gives its own name, as Windows can keep it: without the space before its extension.
         (vec!["Report final .pdf"], "Report final"),

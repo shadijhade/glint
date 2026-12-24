@@ -308,11 +308,20 @@ fn a_folder_of_several_items_is_called_what_their_names_share() {
         (&["旅行东京.jpg", "旅行大阪.jpg"], "旅行"),
         // As macOS writes an accent, by itself.
         (&["cafe\u{301} 1.jpg", "cafe\u{301} 2.jpg"], "cafe\u{301}"),
+        // Bug: a phone's pictures of one day gave nothing.
+        (&["IMG_20240612_090312.jpg", "IMG_20240612_181507.jpg"], "2024-06-12"),
+        (&["IMG-20240612-WA0001.jpg", "IMG-20240612-WA0002.jpg"], "2024-06-12"),
+        (
+            &["IMG_20240612_090312.jpg", "IMG_20240612_090312.dng"],
+            "2024-06-12 09.03.12",
+        ),
+        (&["20240612_a.pdf", "20240612_b.pdf"], "20240612"),
     ] {
         assert_eq!(shared(names).as_deref(), Some(folder), "{names:?}");
     }
     for nothing in [
         &["IMG_0001.jpg", "IMG_0002.jpg"][..],
+        &["IMG_20240612_090312.jpg", "IMG_20240613_181507.jpg"],
         &["alpha.txt", "beta.txt"],
         &["report.txt", "reef.txt"],
         &["con 1.txt", "con 2.txt"],

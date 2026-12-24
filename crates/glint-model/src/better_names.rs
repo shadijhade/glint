@@ -223,7 +223,8 @@ pub fn as_name(text: &str) -> Option<String> {
 }
 
 /// What the names of several items have in common at their beginning, as a name for a folder of them: "Rome" for
-/// "Rome 001.jpg" and "Rome 002.jpg". Each name comes with whether it is a folder's. `None` when that isn't worth a name.
+/// "Rome 001.jpg" and "Rome 002.jpg", and the day of a camera's pictures. Each name comes with whether it is a folder's.
+/// `None` when that isn't worth a name.
 #[must_use]
 pub fn in_common<'a>(names: impl IntoIterator<Item = (&'a str, bool)>) -> Option<String> {
     let stems: Vec<&str> = names
@@ -260,10 +261,12 @@ pub fn in_common<'a>(names: impl IntoIterator<Item = (&'a str, bool)>) -> Option
     let is_mark = |c: char| matches!(c, '\u{300}'..='\u{36F}');
     let shared = shared.trim_matches(|c: char| !(c.is_alphanumeric() || is_mark(c) || "()[]".contains(c)));
     let says_something = shared.chars().filter(|c| c.is_alphanumeric()).nth(1).is_some();
-    // "IMG" is what a camera's names share.
-    let is_a_cameras = shared.contains(char::is_alphabetic) && is_from_a_camera(&format!("{shared} 000"));
+    // "IMG" is what a camera's names share, or "IMG_20240612", where the day is worth a name.
+    if shared.contains(char::is_alphabetic) && is_from_a_camera(&format!("{shared} 000")) {
+        return day_within(shared);
+    }
     let is_a_device = DEVICES.contains(&shared.to_lowercase().as_str());
-    (says_something && !is_a_cameras && !is_a_device).then(|| shared.to_owned())
+    (says_something && !is_a_device).then(|| shared.to_owned())
 }
 
 /// `text` with what no Windows name can have changed or left out, and one blank for each line break and run of blanks.
