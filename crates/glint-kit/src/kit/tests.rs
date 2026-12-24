@@ -1326,3 +1326,28 @@ mod hover_styles {
         assert_eq!(hovered, [1, 0, 1, 0, 1]);
     }
 }
+
+/// The kit's own button, whose icon came after the label in Arabic.
+#[gpui_kit::test]
+fn a_button_is_read_from_the_side_that_its_text_is_read_from(cx: &mut gpui_kit::TestAppContext) {
+    struct Reads {
+        is_from_right: bool,
+    }
+    impl Render for Reads {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let button = Button::new("both")
+                .child(div().id("first").size(px(10.)).test_support())
+                .child(div().id("second").size(px(10.)).test_support());
+            let row = div().size_full().child(button);
+            if self.is_from_right { row.text_right() } else { row }
+        }
+    }
+
+    let _guard = crate::testing::lock();
+    cx.update(crate::testing::init);
+    for is_from_right in [false, true] {
+        let (_, visual) = cx.add_window_view(|_, _| Reads { is_from_right });
+        let mut left = |id| crate::testing::bounds_of(visual, id).left();
+        assert_eq!(left("second") < left("first"), is_from_right);
+    }
+}

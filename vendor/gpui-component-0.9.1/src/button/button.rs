@@ -12,7 +12,7 @@ use crate::{
 use gpui::{
     AnyElement, App, Background, ClickEvent, Corners, Edges, ElementId, FocusHandle, Hsla,
     InteractiveElement, Interactivity, IntoElement, MouseButton, ParentElement, Pixels, RenderOnce,
-    Role, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window, div,
+    Role, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, TextAlign, Window, div,
     prelude::FluentBuilder as _, relative, transparent_white,
 };
 
@@ -782,8 +782,12 @@ impl RenderOnce for Button {
             .or_else(|| self.label.clone());
         // Like an HTML `title`, the tooltip describes the button.
         let description = self.tooltip.as_ref().map(|(tooltip, _)| tooltip.clone());
+        // Glint: in text that is aligned to the right, as all of a right-to-left interface is, a button is read from the
+        // right too: its icon comes before its label there, and the caret after it.
+        let mirrored = window.text_style().text_align == TextAlign::Right;
         let content = h_flex()
             .id("label")
+            .when(mirrored, |this| this.flex_row_reverse())
             .size_full()
             .min_w_0()
             .overflow_hidden()
