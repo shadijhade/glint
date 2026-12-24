@@ -347,6 +347,34 @@ test("a change is told once, and before the button that is pressed after it", as
     assert.deepEqual(page.fields, { Name: "new", Other: "" });
 });
 
+test("a press is no change of what the person left as it was", async () => {
+    const heard = [];
+    let isOther = false;
+    const page = await pageOf(({ show }) => {
+        const draws = () => [
+            ui.input("Name", isOther ? "other" : "one", { change: (name) => heard.push(name) }),
+            ui.table(["Row"], [["a"], ["b"]], {
+                id: "rows",
+                pick: "one",
+                picked: [isOther ? 1 : 0],
+                change: (rows) => heard.push(rows),
+            }),
+            ui.button("Other", async () => {
+                isOther = true;
+                show(draws);
+                await sleep(20);
+            }),
+            ui.button("Go", () => heard.push("go")),
+        ];
+        show(draws);
+    });
+    // The person presses the second button on the page as it was, while the first one has the plugin say something else.
+    const other = page.press("Other");
+    const go = page.press("Go");
+    await Promise.all([other, go]);
+    assert.deepEqual(heard, ["go"]);
+});
+
 test("a field takes what the plugin makes of what was typed", async () => {
     let code = "";
     const page = await pageOf(({ show }) => {

@@ -47,6 +47,29 @@ test("a look is put on, saved, written and offered", async () => {
     assert.deepEqual([glint.look.saved, glint.look.exported, glint.look.offered], [[dusk], [dusk], [dawn]]);
 });
 
+test("a look is seen on the side that it is for, or on that of Windows", async () => {
+    let isDark;
+    const { page } = await shown(() => {
+        const wears = (label, theme, options) =>
+            ui.button(label, async () => {
+                await looks.wear(theme, options);
+                ({ isDark } = await looks.now());
+            });
+        return () => [
+            wears("Dusk", dusk),
+            wears("Dusk in the light", dusk, { isDark: false }),
+            wears("Dawn", dawn),
+            wears("Dusk as Windows", { ...dusk, mode: "system" }),
+        ];
+    });
+    const sides = [];
+    for (const label of ["Dusk", "Dusk in the light", "Dusk", "Dusk as Windows", "Dusk", "Dawn"]) {
+        await page.press(label);
+        sides.push(isDark);
+    }
+    assert.deepEqual(sides, [true, false, true, false, true, false]);
+});
+
 test("a look is read, and Glint has colors and ideas", async () => {
     let read;
     await shown(

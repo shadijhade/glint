@@ -294,6 +294,8 @@ fn shared(cx: &App) -> Vec<ThemeFile> {
     listed
         .into_iter()
         .flatten()
+        // The list has the largest ones without their drawings, and that isn't how they look.
+        .filter(|listed| !listed.partial)
         .map(|listed| listed.theme.clone())
         .collect()
 }

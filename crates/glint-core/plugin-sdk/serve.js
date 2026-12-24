@@ -384,25 +384,31 @@ class Page {
         await Promise.allSettled(this.#running);
     }
 
-    /** Calls the function for a change of the field `id`, unless the plugin knows already that this is `held` there. */
+    /**
+     * Calls the function for a change of the field `id`, unless the plugin knows already that this is `held` there. What
+     * the person left as it was in this `state` of the page is no change, whatever the plugin says there by now.
+     */
     async #changed(id, held, state, has) {
         const field = this.#fields.get(id);
-        const change = state.fields.get(id)?.change;
-        if (field && change && field.knows !== held) {
+        const { says, change } = state.fields.get(id) ?? {};
+        const isLeft = says === held && field?.says !== says;
+        if (field && change && field.knows !== held && !isLeft) {
             await change(has.fields[id], has);
             field.knows = held;
         }
     }
 
     /**
-     * Calls the function for other ticks in the list `id`, unless the plugin knows already that these rows have one.
+     * Calls the function for other ticks in the list `id`, unless the plugin knows already that these rows have one, or
+     * the person left them as they were.
      */
     async #ticked(id, numbers, state, has) {
         const list = this.#lists.get(id);
-        const change = state.lists.get(id)?.change;
+        const { says, change } = state.lists.get(id) ?? {};
         if (!list || !change) return;
-        const looks = state.looksOf(id, numbers);
-        if (list.knows !== looks) {
+        const [looks, said] = [state.looksOf(id, numbers), state.looksOf(id, says)];
+        const isLeft = looks === said && list.says !== said;
+        if (list.knows !== looks && !isLeft) {
             await change(state.rowsAt(id, numbers), has);
             list.knows = looks;
         }
