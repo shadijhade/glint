@@ -75,6 +75,17 @@ fn a_fact_can_be_copied(cx: &mut TestAppContext) {
     assert_eq!(testing::clipboard_text(&mut visual).as_deref(), Some("a.txt"));
 }
 
+#[gpui_kit::test]
+fn a_long_fact_goes_on_in_the_next_line(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let long = "Khronos glTF Blender I/O ".repeat(12);
+    let (mut visual, _) = page(cx, &format!(r#"[{{"facts": [["By", "a.txt"], ["With", "{long}"]]}}]"#));
+    let [short, long] = ["plugin-fact-0-0", "plugin-fact-0-1"].map(|fact| testing::by_id(&mut visual, fact).bounds());
+    let page = testing::by_id(&mut visual, "plugin-page").bounds();
+    assert!(long.size.height > short.size.height * 2., "{long:?}");
+    assert!(long.right() <= page.right(), "{long:?} in {page:?}");
+}
+
 /// What a link says in the text can be anything.
 #[gpui_kit::test]
 fn a_link_is_opened_once_the_person_has_seen_where_it_leads(cx: &mut TestAppContext) {

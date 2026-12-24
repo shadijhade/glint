@@ -568,9 +568,9 @@ fn fact(block: &str, at: usize, name: &str, value: &Value, t: &theme::Tokens, cx
         move |_| copied.clone(),
     );
     let shown = match value {
-        Value::Chip(..) | Value::File { .. } => on_a_line(value, t, cx),
-        // A long text goes on in the next line.
-        _ => isolate(words.clone()).into_any_element(),
+        Value::Chip(..) | Value::File { .. } => row_start().child(on_a_line(value, t, cx)),
+        // A long text goes on in the next line, which it does in no row of its own.
+        _ => div().child(isolate(words.clone())),
     };
     row_start()
         .id(hovered.clone())
@@ -582,7 +582,7 @@ fn fact(block: &str, at: usize, name: &str, value: &Value, t: &theme::Tokens, cx
         .gap(space(3.))
         .text_size(theme::size::XS)
         .child(name_of(name, t))
-        .child(row_start().flex_1().min_w_0().child(shown))
+        .child(shown.flex_1().min_w_0())
         .when(!words.trim().is_empty(), |fact| {
             fact.child(
                 div()
