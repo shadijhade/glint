@@ -72,8 +72,9 @@ pub struct TextPreview {
     reading: Option<Reading>,
     convert: Keep<Task<()>>,
     _settings: Subscription,
-    /// A search's line pressed in the list is shown here when it is this file's (`preview::Spot`).
-    _spot: Subscription,
+    /// A search's line pressed in the list is shown here when it is this file's (`preview::Spot`), and this is the
+    /// file's own preview ([`TextPreview::showing_lines`]).
+    spot: Keep<Subscription>,
 }
 
 impl EventEmitter<NoText> for TextPreview {}
@@ -82,7 +83,6 @@ impl TextPreview {
     /// The text of `entry`'s file, whose start has been read.
     pub fn new(entry: &FileEntry, start: Start, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let settings = cx.observe_global_in::<state::UiState>(window, Self::apply_settings);
-        let spot = cx.observe_global_in::<super::Spot>(window, Self::show_spot);
         let numbers = state::settings(cx).text_search.show_line_numbers;
         let language = Language::of(entry);
         let Wraps(wrap) = cx.try_global().copied().unwrap_or_default();
@@ -103,7 +103,7 @@ impl TextPreview {
             editor.set_readonly(true, cx);
             [(); 2].map(|()| editor.create_range_decorations_collection(Vec::new(), cx))
         });
-        let mut this = Self {
+        Self {
             entry: entry.clone(),
             start,
             encoding: None,
@@ -120,17 +120,26 @@ impl TextPreview {
             reading: None,
             convert: Keep::default(),
             _settings: settings,
-            _spot: spot,
-        };
-        // A search's line was pressed for this file while it was being read.
-        this.show_spot(window, cx);
-        this
+            spot: Keep::default(),
+        }
     }
 
     /// The text drawn at `place`, which says how much room there is for its tools.
     #[must_use]
     pub(super) fn at(mut self, place: Place) -> Self {
         self.room.is_at(place);
+        self
+    }
+
+    /// It shows a search's line pressed in the list, also one that was pressed while the file was being read. Not for the
+    /// text in the place of a tree or a table: the frame turns to the text itself for a line, which is that one's to show.
+    #[must_use]
+    pub(super) fn showing_lines(mut self, place: Place, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        self.spot
+            .hold(cx.observe_global_in::<super::Spot>(window, move |this, window, cx| {
+                this.show_spot(place, window, cx);
+            }));
+        self.show_spot(place, window, cx);
         self
     }
 

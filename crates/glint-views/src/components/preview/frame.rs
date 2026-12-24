@@ -1,7 +1,8 @@
 //! One item's preview with its name, actions and details; Quick Look shows it large, with a close button.
 //!
 //! The chosen view is shared by the pane and Quick Look and kept from file to file ([`chosen`]). A password that opens
-//! something makes the body be built again.
+//! something makes the body be built again. A search's line pressed in the list ([`Spot`]) shows this one file as text,
+//! until a view is chosen.
 //!
 //! The header's room changes with the place: the pane at the side is narrow, and Quick Look is in a narrow window. A
 //! double-click on it shows the item larger: the pane's in Quick Look, Quick Look's over the whole window.
@@ -12,6 +13,7 @@
 mod find;
 mod menu;
 
+use super::Spot;
 use super::choose::{Body, View, ViewChoice, choose, effective_view, views};
 use super::details::{DetailsCard, DetailsLine, Reading, brief, has_details, rows};
 use super::look;
@@ -144,6 +146,8 @@ struct Deciding {
     chosen: Entity<Chosen>,
     unlocks: Entity<Unlocks>,
     known: Entity<Known>,
+    /// A line of its text is shown, which a search found.
+    for_line: bool,
 }
 
 impl Deciding {
@@ -152,15 +156,25 @@ impl Deciding {
         views(entry, self.known.read(cx))
     }
 
-    /// What `entry` calls for now, in the view chosen if it has it.
+    /// What `entry` calls for now, in the view chosen if it has it, or as text for a line of that.
     fn key(&self, entry: &FileEntry, cx: &App) -> Key {
-        let view = effective_view(&self.views(entry, cx), self.chosen.read(cx).view);
+        let views = self.views(entry, cx);
+        let is_text = |view: &View| choose(entry, *view) == Body::Text;
+        let mut of_line = views.iter().map(|choice| choice.view).filter(|_| self.for_line);
+        let view = of_line
+            .find(is_text)
+            .unwrap_or_else(|| effective_view(&views, self.chosen.read(cx).view));
         Key {
             body: choose(entry, view),
             view,
             unlocks: self.unlocks.read(cx).count(),
         }
     }
+}
+
+/// Whether a line that a search found in `entry` is to be shown in `place`.
+fn has_line_waiting(entry: &FileEntry, place: Place, cx: &App) -> bool {
+    Spot::waiting(&into_text(entry.path.clone()), place, cx).is_some()
 }
 
 /// What a previewer was built for: another is built when any of it changes.
@@ -229,6 +243,7 @@ impl EntryView {
             chosen: chosen(cx),
             unlocks: unlocks(cx),
             known: plugins::known(cx),
+            for_line: has_line_waiting(&entry, place, cx),
         };
         let sources = sources(cx);
         let explorer = explorer::explorer(cx);
@@ -236,7 +251,20 @@ impl EntryView {
         let marks = takes_marks(&entry)
             .then(|| cx.new(|cx| MarksBlock::new(vec![into_text(entry.path.clone())], place.prefix(), window, cx)));
         let mut subscriptions = vec![
-            cx.observe_in(&deciding.chosen, window, |this, _, window, cx| this.rebuild(window, cx)),
+            cx.observe_in(&deciding.chosen, window, |this, _, window, cx| {
+                this.deciding.for_line = false;
+                // Another view was asked for, which the other place shows too.
+                if cx.has_global::<Spot>() {
+                    cx.remove_global::<Spot>();
+                }
+                this.rebuild(window, cx);
+            }),
+            cx.observe_global_in::<Spot>(window, |this, window, cx| {
+                if has_line_waiting(&this.entry, this.place, cx) {
+                    this.deciding.for_line = true;
+                    this.rebuild(window, cx);
+                }
+            }),
             cx.observe_in(&deciding.unlocks, window, |this, _, window, cx| {
                 this.rebuild(window, cx);
             }),

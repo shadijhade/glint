@@ -3250,6 +3250,25 @@ fn the_more_line_of_a_file_lists_the_rest_of_its_matching_lines_where_it_stands(
     assert_eq!(selected, Some(true));
 }
 
+/// Bug: a press with Ctrl that took the file out of the selection left its line waiting, and a click on the file's own row
+/// went to that line.
+#[gpui_kit::test]
+fn a_line_is_shown_only_while_its_file_is_selected(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut ui, _disk) = searched_inside(cx);
+    let mut waits = |modifiers: Modifiers| {
+        ui.visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.click_with_modifiers(("file-hit", 3usize), modifiers, cx);
+        });
+        ui.frame();
+        ui.visual.read(App::has_global::<crate::components::preview::Spot>)
+    };
+    assert!(waits(Modifiers::default()));
+    assert!(!waits(ctrl()));
+    assert!(waits(ctrl()), "it is selected again");
+}
+
 /// The "Inside files" header says how many lines matched in how many files, in a whole sentence for one line, for
 /// several in one file and for several in several. A file the search's filters refuse counts for nothing, its lines
 /// in later batches too.

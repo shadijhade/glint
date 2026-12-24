@@ -2,11 +2,10 @@
 //! a search found.
 
 use super::{TextPreview, end_of};
-use crate::components::preview::Spot;
 use crate::components::preview::previewer::type_over;
+use crate::components::preview::{Place, Spot};
 use crate::kit::prelude::*;
 use crate::t;
-use glint_model::paths::same_path;
 use glint_model::text::typed_number;
 use gpui_kit::WeakFocusHandle;
 
@@ -85,15 +84,14 @@ impl TextPreview {
         Some(div().w(space(24.)).on_key_down(on_key).child(input))
     }
 
-    /// Goes to the line that a search found, when it is one of this file and nobody has shown it yet. The keyboard stays
-    /// where it is, in the list.
-    pub(super) fn show_spot(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let line = match cx.try_global::<Spot>() {
-            Some(spot) if !spot.shown && same_path(&spot.path, &self.path()) => spot.line,
-            _ => return,
+    /// Goes to the line that a search found, when it is one of this file and hasn't been shown in `place` yet. The keyboard
+    /// stays where it is, in the list.
+    pub(super) fn show_spot(&mut self, place: Place, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(line) = Spot::waiting(&self.path(), place, cx) else {
+            return;
         };
         // Marked first: marking it tells every previewer again, and this one must not answer twice.
-        cx.global_mut::<Spot>().shown = true;
+        cx.global_mut::<Spot>().shown.push(place);
         self.go_to(usize::try_from(line).unwrap_or(usize::MAX), window, cx);
     }
 

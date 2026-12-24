@@ -105,7 +105,7 @@ pub enum Probed {
 pub struct TextProbe {
     entry: FileEntry,
     kind: As,
-    /// Where Windows' previewer is shown when the file isn't text; none for its bytes instead.
+    /// Where Windows' previewer is shown when the file isn't text; none for its bytes instead, in another previewer.
     place: Option<Place>,
     /// Where what it becomes is drawn.
     at: Place,
@@ -231,7 +231,13 @@ impl TextProbe {
             Ok(Found::Empty) => Probed::Empty,
             Ok(Found::Nothing) => Probed::Nothing,
             Ok(Found::Text(start)) => {
-                let view = cx.new(|cx| TextPreview::new(entry, start, window, cx).at(self.at));
+                let view = cx.new(|cx| {
+                    let text = TextPreview::new(entry, start, window, cx).at(self.at);
+                    match self.place {
+                        Some(place) => text.showing_lines(place, window, cx),
+                        None => text,
+                    }
+                });
                 self.shows(view, window, cx)
             }
             Ok(Found::Markdown(document)) => {

@@ -30,7 +30,7 @@ fn preview_of(cx: &mut TestAppContext, entry: FileEntry, read: TextRead) -> (Ent
 /// Opens a previewer for what was read of `entry`, in a window of its own.
 fn preview_start(cx: &mut TestAppContext, entry: FileEntry, start: Start) -> (Entity<TextPreview>, VisualTestContext) {
     let (visual, view) = testing::open_window(cx, move |window, cx| {
-        cx.new(|cx| TextPreview::new(&entry, start, window, cx))
+        cx.new(|cx| TextPreview::new(&entry, start, window, cx).showing_lines(Place::Pane, window, cx))
     });
     (view, visual)
 }

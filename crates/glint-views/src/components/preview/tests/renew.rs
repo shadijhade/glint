@@ -33,7 +33,7 @@ impl Env {
     }
 
     /// What is selected in the text in `view`.
-    fn selected_in(&self, view: &Entity<EntryView>) -> String {
+    pub(super) fn selected_in(&self, view: &Entity<EntryView>) -> String {
         let text = self.text_in(view);
         text.read_with(&self.visual, |text, cx| {
             text.editor().read(cx).selected_text().to_string()

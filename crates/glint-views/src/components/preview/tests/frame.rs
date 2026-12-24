@@ -2,7 +2,7 @@
 //! "…" menu, and the details under it.
 
 use super::*;
-use crate::components::preview::quick_look;
+use crate::components::preview::{quick_look, spot};
 use crate::explorer::{FileOp, MoveItem, Taken};
 use glint_model::file_types::DataFormat;
 
@@ -86,6 +86,67 @@ fn json_is_a_tree_with_a_text_view(cx: &mut TestAppContext) {
     assert_eq!(env.body(), Some(Body::Text));
     let view = env.visual.update(|_, cx| chosen(cx));
     view.update(&mut env.visual, |c, _| c.view = None);
+}
+
+/// Bug: a search's line pressed in the list opened these files as a tree, a page or bytes, at their top.
+#[gpui_kit::test]
+fn a_line_that_a_search_found_is_shown_in_the_files_text(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.open_files(
+        "code",
+        &[("a.json", b"{}"), ("b.json", b"{}"), ("c.md", b"#"), ("d.txt", b"x")],
+    );
+    for name in ["a.json", "b.json", "c.md", "d.txt"] {
+        let text = Ok(read_of("[\n1,\n2\n]\n"));
+        env.fake.texts.borrow_mut().insert(env.path(name), text);
+    }
+    let press_line = |env: &mut Env, name: &str, line| {
+        let path = env.path(name);
+        env.visual.update(|_, cx| spot(cx, &path, line));
+        env.settle();
+    };
+    let tree = Some(Body::Tree(DataFormat::Json));
+    env.select("a.json");
+    assert_eq!(env.body(), tree);
+    press_line(&mut env, "a.json", 3);
+    assert_eq!(env.body(), Some(Body::Text));
+    let view = env.entry_view().expect("a preview");
+    assert_eq!(env.selected_in(&view), "2");
+    // Bug: the pane had shown it, so Quick Look had the tree.
+    env.look();
+    env.settle();
+    let view = env.looked();
+    assert_eq!(env.selected_in(&view), "2");
+    env.press("escape");
+    env.settle();
+    // The switch says so, and leads back.
+    assert_eq!(env.element("Text").checked(), Some(true));
+    env.click("preview-views-0");
+    assert_eq!(env.body(), tree);
+    // It was for that file alone.
+    press_line(&mut env, "a.json", 2);
+    env.select("b.json");
+    assert_eq!(env.body(), tree);
+    // One that wasn't looked at isn't for a preview of the file after others.
+    press_line(&mut env, "a.json", 3);
+    env.select("d.txt");
+    env.select("a.json");
+    assert_eq!(env.body(), tree);
+
+    // Bytes chosen for every file give way to it too, and so does a page, in Quick Look as well.
+    env.show_as(View::Hex);
+    env.select("d.txt");
+    press_line(&mut env, "d.txt", 2);
+    assert_eq!(env.body(), Some(Body::Text));
+    env.show_as(View::File);
+    press_line(&mut env, "c.md", 3);
+    env.look();
+    env.press("left");
+    env.settle();
+    assert_eq!(env.looked_at().as_deref(), Some("c.md"));
+    let view = env.looked();
+    assert_eq!(env.selected_in(&view), "2");
 }
 
 /// A download that broke off isn't a damaged picture or a video to convert.

@@ -89,7 +89,12 @@ impl FileList {
         if event.button != MouseButton::Left {
             return;
         }
-        if let Some((path, line)) = spot {
+        // Ctrl may have taken the file out of the selection: nothing is to show its line then.
+        let is_selected = self.explorer.read(cx).pane_tab(self.pane).is_some_and(|tab| {
+            let pressed = tab.rows.get(row);
+            pressed.is_some_and(|entry| tab.selection.contains(&entry.path))
+        });
+        if let (Some((path, line)), true) = (spot, is_selected) {
             crate::components::preview::spot(cx, path, *line);
         }
         if let Some(path) = expands {
