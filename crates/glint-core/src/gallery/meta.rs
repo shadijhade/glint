@@ -19,8 +19,9 @@ use std::time::{Duration, Instant};
 
 /// The file starts with these, then the version of the layout, then how many records follow.
 const MAGIC: &[u8; 6] = b"GLMETA";
-/// The layout this build writes and reads. A file of another version is read as empty and written over.
-pub const VERSION: u32 = 1;
+/// The layout this build writes and reads, and how it reads the photos and videos. A file of another version is read as
+/// empty and written over.
+pub const VERSION: u32 = 2;
 const HEADER_LEN: usize = MAGIC.len() + 4 + 4;
 
 /// A record's place is missing.
@@ -784,7 +785,8 @@ pub(crate) mod tests {
             date_of(&EntryValue::NaiveDateTime(naive)),
             crate::media::local_ms(&naive)
         );
-        assert_eq!(date_of(&EntryValue::DateTime(aware)), Some(aware.timestamp_millis()));
+        // Its own clock says half past eight, wherever this PC is.
+        assert_eq!(date_of(&EntryValue::DateTime(aware)), crate::media::local_ms(&naive));
     }
 
     #[test]

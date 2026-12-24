@@ -5,7 +5,7 @@
 //! metadata), a song's tags, length and cover (lofty: MP3, FLAC, M4A, Ogg, Opus, WAV, AIFF…).
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
-use chrono::{Local, NaiveDateTime, TimeZone};
+use chrono::{Datelike, Local, NaiveDateTime, TimeDelta, TimeZone};
 use glint_model::english;
 use glint_model::entries::{MediaFacts, Span};
 use glint_model::format::{format_number, in_order, plural};
@@ -19,6 +19,8 @@ use std::ffi::OsString;
 use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
+
+mod upright;
 
 const PICTURES: &[&str] = &[
     "jpg", "jpeg", "jpe", "jfif", "heic", "heif", "avif", "png", "tif", "tiff", "webp", "dng", "cr2", "cr3", "nef",
@@ -61,13 +63,13 @@ pub struct MediaDetails {
     pub place: Option<[f64; 2]>,
     /// A song's cover: the picture as the file holds it (a JPEG, a PNG…).
     pub cover: Option<Vec<u8>>,
-    /// A picture's or video's size in pixels, as it shows (a photo turned by its EXIF is turned here).
+    /// A picture's or video's size in pixels, as it shows: one that its file turns is turned here.
     pub width: Option<u32>,
     /// The height in pixels, turned the same way as `width`.
     pub height: Option<u32>,
     /// A video's or song's length, in seconds.
     pub duration: Option<f64>,
-    /// The photo's EXIF turns it a quarter (orientations 5 to 8): its width and height swap.
+    /// The photo's EXIF (orientations 5 to 8) or the video's header turns it a quarter: its width and height swap.
     turned: bool,
 }
 
@@ -80,7 +82,7 @@ const RAW: &[&str] = &[
 /// Returns `(taken_ms, gps_lat_lon)` from a photo or video's EXIF/container metadata.
 #[cfg(test)]
 pub fn taken_and_place(path: &Path) -> (Option<i64>, Option<[f64; 2]>) {
-    match picture_or_video(path) {
+    match video(path) {
         Some(d) => (d.taken.map(saturating_i64), d.place),
         None => (None, None),
     }
@@ -233,7 +235,8 @@ const HEADER_BYTES: u32 = 128 << 10;
 /// A JPEG's details from its first bytes; None when they don't hold them.
 fn jpeg_details(bytes: Vec<u8>) -> Option<MediaDetails> {
     let size = imagesize::blob_size(&bytes).ok();
-    let mut found = picture_or_video_from(MediaSource::seekable(std::io::Cursor::new(bytes)).ok()?).unwrap_or_default();
+    let mut found =
+        picture_or_video_from(MediaSource::seekable(std::io::Cursor::new(bytes)).ok()?, false).unwrap_or_default();
     let size = size?;
     let (w, h) = (u32::try_from(size.width).ok(), u32::try_from(size.height).ok());
     (found.width, found.height) = if found.turned { (h, w) } else { (w, h) };
@@ -250,7 +253,7 @@ pub fn details_now(path: &Path) -> Option<MediaDetails> {
 fn details(path: &Path, cover: bool) -> Option<MediaDetails> {
     let found = match kind_of(path)? {
         Medium::Picture => picture(path),
-        Medium::Video => picture_or_video(path),
+        Medium::Video => video(path),
         Medium::Song => song(path, cover),
     };
     found.filter(|found| *found != MediaDetails::default())
@@ -267,7 +270,7 @@ fn picture(path: &Path) -> Option<MediaDetails> {
         .rewind()
         .ok()
         .and_then(|()| MediaSource::seekable(reader).ok())
-        .and_then(picture_or_video_from);
+        .and_then(|source| picture_or_video_from(source, false));
     // A picture's size from its header (EXIF sizes go stale when a photo is resized), but a RAW file's
     // from its EXIF; turned as the photo shows.
     let raw = path
@@ -282,20 +285,27 @@ fn picture(path: &Path) -> Option<MediaDetails> {
     found
 }
 
-/// A naive date's milliseconds, read as this PC's local time (a camera writes its own clock's time).
+/// A naive date's milliseconds, read as this PC's local time (a camera writes its own clock's time). A time that the clocks
+/// here skip, as summer time begins, is read as an hour later: a photo from abroad can have been taken then.
 pub(crate) fn local_ms(naive: &NaiveDateTime) -> Option<i64> {
-    Local
-        .from_local_datetime(naive)
-        .earliest()
+    let here = |naive: NaiveDateTime| Local.from_local_datetime(&naive).earliest();
+    here(*naive)
+        .or_else(|| here(naive.checked_add_signed(TimeDelta::hours(1))?))
         .map(|t| t.timestamp_millis())
 }
 
-/// A date's milliseconds: an aware one as it stands, a naive one as this PC's local time.
-pub(crate) fn taken_ms(value: &ExifDateTime) -> Option<i64> {
-    match value {
-        ExifDateTime::Aware(t) => Some(t.timestamp_millis()),
-        ExifDateTime::Naive(t) => local_ms(t),
+/// What the clock said where it was, whether the date names the time zone or not.
+fn clock(date: &ExifDateTime) -> NaiveDateTime {
+    match date {
+        ExifDateTime::Aware(t) => t.naive_local(),
+        ExifDateTime::Naive(t) => *t,
     }
+}
+
+/// A date's milliseconds: that clock's time read as this PC's, so that the photos of one trip are in order whether the
+/// camera wrote its time zone or not.
+pub(crate) fn taken_ms(value: &ExifDateTime) -> Option<i64> {
+    local_ms(&clock(value))
 }
 
 /// A date as the preview shows it.
@@ -345,13 +355,21 @@ fn exposure(seconds: f64) -> String {
     }
 }
 
-fn picture_or_video(path: &Path) -> Option<MediaDetails> {
-    picture_or_video_from(MediaSource::open(path).ok()?)
+fn video(path: &Path) -> Option<MediaDetails> {
+    let turned = upright::is_on_its_side(path);
+    picture_or_video_from(MediaSource::open(path).ok()?, turned)
 }
 
-fn picture_or_video_from<R: std::io::Read + std::io::Seek>(source: MediaSource<R>) -> Option<MediaDetails> {
+/// What a picture or a video says of itself. A video's reader doesn't tell whether it is `turned`.
+fn picture_or_video_from<R: std::io::Read + std::io::Seek>(
+    source: MediaSource<R>,
+    turned: bool,
+) -> Option<MediaDetails> {
     let mut parser = MediaParser::new();
-    let mut out = MediaDetails::default();
+    let mut out = MediaDetails {
+        turned,
+        ..MediaDetails::default()
+    };
     match source.kind() {
         MediaKind::Image => picture_details(&mut parser, source, &mut out)?,
         MediaKind::Track => video_details(&mut parser, source, &mut out)?,
@@ -376,10 +394,7 @@ fn picture_details<R: std::io::Read + std::io::Seek>(
     {
         out.rows.push((english!("Taken"), shown(&date)));
         out.taken = taken_ms(&date).map(nearest_f64);
-        out.clock = Some(match date {
-            ExifDateTime::Aware(t) => t.naive_local(),
-            ExifDateTime::Naive(t) => t,
-        });
+        out.clock = Some(clock(&date));
     }
     out.camera = camera_name(text(get(ExifTag::Make)), text(get(ExifTag::Model)));
     if let Some(camera) = &out.camera {
@@ -458,11 +473,17 @@ fn video_details<R: std::io::Read + std::io::Seek>(
 ) -> Option<()> {
     let track = parser.parse_track(source).ok()?;
     if let Some(date) = track.get(TrackInfoTag::CreateDate).and_then(date_of) {
-        let shown = shown(&date);
         // An unset date reads as 1904 (QuickTime's zero).
-        if !shown.starts_with("1904") && !shown.starts_with("1970") {
+        if ![1904, 1970].contains(&clock(&date).year()) {
+            // Most videos say it in UTC, and not where that was: it is said in this PC's time.
+            let date = match date {
+                ExifDateTime::Aware(t) if t.offset().local_minus_utc() == 0 => {
+                    ExifDateTime::Naive(t.with_timezone(&Local).naive_local())
+                }
+                date => date,
+            };
             // For translators: when a video was recorded, under its preview.
-            out.rows.push((english!("Recorded"), shown));
+            out.rows.push((english!("Recorded"), shown(&date)));
             out.taken = taken_ms(&date).map(nearest_f64);
         }
     }
@@ -483,6 +504,7 @@ fn video_details<R: std::io::Read + std::io::Seek>(
             .filter(|n| *n > 0)
     };
     if let (Some(w), Some(h)) = (pixels(TrackInfoTag::Width), pixels(TrackInfoTag::Height)) {
+        let (w, h) = if out.turned { (h, w) } else { (w, h) };
         (out.width, out.height) = (Some(w), Some(h));
         out.rows.push((english!("Dimensions"), format!("{w} × {h}")));
     }
@@ -831,7 +853,7 @@ mod tests {
         }
     }
 
-    /// A date with its offset, as the preview says it (a fixed offset converts without the PC's zone).
+    /// A date with its offset, as the preview and the lists say it.
     fn aware(t: DateTime<FixedOffset>) -> (String, Option<f64>) {
         let date = ExifDateTime::Aware(t);
         (shown(&date), taken_ms(&date).map(nearest_f64))
@@ -934,7 +956,7 @@ mod tests {
             aware(t),
             (
                 "2026-01-02 08:30:15 +02:00".to_string(),
-                Some(nearest_f64(t.timestamp_millis()))
+                local_ms(&t.naive_local()).map(nearest_f64)
             )
         );
         assert_eq!(kind_of(Path::new("C:\\a\\IMG_1.HEIC")), Some(Medium::Picture));
