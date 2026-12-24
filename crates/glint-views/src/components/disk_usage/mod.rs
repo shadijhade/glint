@@ -373,14 +373,12 @@ impl DiskUsage {
         nodes.filter_map(|node| shown.entry(node).cloned()).collect()
     }
 
-    /// Enter: opens what is selected.
+    /// Enter: opens what is selected, as Enter in the list does.
     fn open_selected(&mut self, cx: &mut Context<Self>) {
         let Some(drawn) = self.drawn.as_ref() else { return };
         let entries = self.selected_in(&drawn.shown, cx);
         self.take_pane(cx);
-        for entry in entries {
-            self.explorer.update(cx, |e, cx| e.open_entry(&entry, cx).detach());
-        }
+        self.explorer.update(cx, |e, cx| e.open_chosen(entries, cx));
     }
 
     /// F7: puts what is selected in a new folder.

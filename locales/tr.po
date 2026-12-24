@@ -697,6 +697,7 @@ msgstr "{items} eski haline döndürülemedi: {names}."
 #: crates/glint-core/src/batch_rename.rs
 #: crates/glint-explorer/src/explorer/errors.rs
 #: crates/glint-ui/src/marks_follow.rs
+#: crates/glint-ui/src/workspace/commands/files.rs
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -733,6 +734,7 @@ msgstr "{n} öğe"
 #: crates/glint-core/src/batch_rename.rs
 #: crates/glint-explorer/src/explorer/errors.rs
 #: crates/glint-ui/src/marks_follow.rs
+#: crates/glint-ui/src/workspace/commands/files.rs
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -5578,6 +5580,15 @@ msgstr "{what} açılsın mı?"
 #: crates/glint-ui/src/workspace/commands/files.rs
 msgid "Open {what}"
 msgstr "{what}'i aç"
+
+#: crates/glint-ui/src/workspace/commands/files.rs
+msgid "Open in new tabs"
+msgstr "Yeni sekmelerde aç"
+
+#. {what} is a count of folders and archives, such as “300 items”.
+#: crates/glint-ui/src/workspace/commands/files.rs
+msgid "Open {what} in new tabs?"
+msgstr "{what} yeni sekmelerde açılsın mı?"
 
 #: crates/glint-ui/src/workspace/commands/menu.rs
 #: crates/glint-views/src/components/command_bar/groups.rs

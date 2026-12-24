@@ -164,11 +164,7 @@ impl MenuHost {
             }
             Task::OpenInNewTabs(paths) => {
                 if let Some(explorer) = explorer {
-                    explorer.update(cx, |e, cx| {
-                        for path in paths {
-                            e.open_in_new_tab(path, cx);
-                        }
-                    });
+                    explorer.update(cx, |e, cx| e.open_in_tabs(paths, cx));
                 }
             }
             Task::OpenInOtherPane { path, from } => {

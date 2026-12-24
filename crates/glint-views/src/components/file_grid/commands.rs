@@ -1,13 +1,12 @@
 //! What the keyboard does on the grid: a key no binding took, Enter, Ctrl+Enter and the menu key.
 
 use super::{
-    Context, FileGrid, FileGridEvent, KeyDownEvent, Path, Rows, Selection, Window, grid_move, i18n, is_archive_file,
-    is_recycled, nearest_f32, point, px, saturating_usize,
+    Context, FileGrid, FileGridEvent, KeyDownEvent, Path, Rows, Selection, Window, grid_move, i18n, nearest_f32, point,
+    px, saturating_usize,
 };
 use crate::components::cursor::cursor_move;
 use crate::components::type_ahead;
 use crate::theme;
-use glint_model::location::Location;
 
 impl FileGrid {
     /// A key that no binding took: the keys the grid and the list share.
@@ -117,20 +116,8 @@ impl FileGrid {
 
     /// Ctrl+Enter: each selected folder (and archive) in a new tab.
     pub(super) fn open_selected_in_tabs(&mut self, cx: &mut Context<Self>) {
-        let Some((rows, selection)) = self.snapshot(cx) else {
-            return;
-        };
-        let folders: Vec<Location> = rows
-            .iter()
-            .filter(|entry| selection.contains(&entry.path))
-            .filter(|entry| (entry.dir || is_archive_file(entry)) && !is_recycled(entry))
-            .map(|entry| Location::from_path(entry.path.clone()))
-            .collect();
-        self.explorer.update(cx, |explorer, cx| {
-            for folder in folders {
-                explorer.open_in_new_tab(folder, cx);
-            }
-        });
+        self.explorer
+            .update(cx, |explorer, cx| explorer.open_selection_in_tabs(self.pane, cx));
     }
 
     /// Shift+F10 or the menu key: the menu of what is selected, at the focused tile's bottom-start corner (the

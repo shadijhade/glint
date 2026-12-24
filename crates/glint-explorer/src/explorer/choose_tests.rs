@@ -206,6 +206,29 @@ fn many_files_are_handed_over_without_a_question(cx: &mut TestAppContext) {
     assert!(!h.events.borrow().iter().any(asked));
 }
 
+#[gpui_kit::test]
+fn of_many_folders_the_first_opens_in_the_one_tab_without_a_question(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx, files("*.*"));
+    let many: Vec<_> = (0..=OPENED_UNASKED)
+        .map(|n| folder("C:\\many", &format!("{n:02}")))
+        .collect();
+    h.disk.folder("C:\\many", many);
+    h.disk.folder("C:\\many\\00", vec![]);
+    assert!(h.go(cx, "C:\\many"));
+    let rows = h.read(cx, |e| e.active_tab().map(|tab| tab.rows.clone()).unwrap_or_default());
+    h.run(cx, |e, cx| {
+        e.select_all(&rows, cx);
+        e.open_selection_in_tabs(0, cx);
+    });
+    assert_eq!(
+        (h.path(cx), h.read(cx, |e| e.tabs().count())),
+        ("C:\\many\\00".to_owned(), 1)
+    );
+    let asked = |event: &ExplorerEvent| matches!(event, ExplorerEvent::Request(Request::OpenTabs { .. }));
+    assert!(!h.events.borrow().iter().any(asked));
+}
+
 /// A way to open a folder somewhere else than in the tab shown.
 type Open = fn(&mut Explorer, Location, &mut gpui_kit::Context<Explorer>);
 

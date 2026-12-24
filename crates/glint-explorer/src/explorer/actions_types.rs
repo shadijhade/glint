@@ -131,6 +131,12 @@ pub enum Request {
         /// What to open.
         files: Vec<FileEntry>,
     },
+    /// Ask whether to open this many folders in tabs, and open them on a yes
+    /// ([`Explorer::open_in_tabs`](super::Explorer::open_in_tabs)).
+    OpenTabs {
+        /// What to open.
+        folders: Vec<Location>,
+    },
     /// Hand these files to the dialog that the window answers: where another window would open them, this one chooses
     /// them ([`Choosing`](super::Choosing)).
     Choose {

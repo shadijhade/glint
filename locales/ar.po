@@ -702,6 +702,7 @@ msgstr "تعذرت إعادة أسماء العناصر ({items}) كما كان�
 #: crates/glint-core/src/batch_rename.rs
 #: crates/glint-explorer/src/explorer/errors.rs
 #: crates/glint-ui/src/marks_follow.rs
+#: crates/glint-ui/src/workspace/commands/files.rs
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -739,6 +740,7 @@ msgstr "عنصر واحد"
 #: crates/glint-core/src/batch_rename.rs
 #: crates/glint-explorer/src/explorer/errors.rs
 #: crates/glint-ui/src/marks_follow.rs
+#: crates/glint-ui/src/workspace/commands/files.rs
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -5737,6 +5739,15 @@ msgstr "هل تريد فتح الملفات ({what})؟"
 #: crates/glint-ui/src/workspace/commands/files.rs
 msgid "Open {what}"
 msgstr "فتح الملفات ({what})"
+
+#: crates/glint-ui/src/workspace/commands/files.rs
+msgid "Open in new tabs"
+msgstr "فتح في علامات تبويب جديدة"
+
+#. {what} is a count of folders and archives, such as “300 items”.
+#: crates/glint-ui/src/workspace/commands/files.rs
+msgid "Open {what} in new tabs?"
+msgstr "هل تريد فتح {what} في علامات تبويب جديدة؟"
 
 #: crates/glint-ui/src/workspace/commands/menu.rs
 #: crates/glint-views/src/components/command_bar/groups.rs

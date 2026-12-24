@@ -9,6 +9,7 @@ use crate::workspace::Workspace;
 use crate::{clipboard, dialogs, explorer, t};
 use glint_model::entries::FileEntry;
 use glint_model::format::plural;
+use glint_model::location::Location;
 use glint_model::paths::into_text;
 use std::path::PathBuf;
 
@@ -166,6 +167,22 @@ impl Workspace {
             t!("Open {what}", what = what),
             dialogs::Question::Plain,
             move |_, cx| Self::explorer(cx, |e, cx| e.open_entries(&files, cx)),
+        );
+    }
+
+    /// Asks whether to open `folders`, which are many, in tabs, and opens them on a yes.
+    pub(super) fn open_tabs(folders: Vec<Location>, window: &mut Window, cx: &mut Context<Self>) {
+        // Archives can be among them.
+        let what = plural(folders.len(), "item");
+        dialogs::confirm(
+            window,
+            cx,
+            t!("Open in new tabs"),
+            // For translators: {what} is a count of folders and archives, such as “300 items”.
+            t!("Open {what} in new tabs?", what = what),
+            t!("Open {what}", what = what),
+            dialogs::Question::Plain,
+            move |_, cx| Self::explorer(cx, |e, cx| e.open_in_tabs(folders.clone(), cx)),
         );
     }
 }

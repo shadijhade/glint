@@ -6,7 +6,6 @@ use crate::components::cursor::cursor_move;
 use crate::components::type_ahead;
 use crate::explorer::{NavOptions, Rows, ViewMode};
 use crate::kit::prelude::*;
-use glint_model::entries::{is_archive_file, is_recycled};
 use glint_model::grid::grid_move;
 use glint_model::location::Location;
 use glint_model::num::{nearest_f32, saturating_usize};
@@ -176,21 +175,8 @@ impl FileList {
 
     /// Ctrl+Enter: each selected folder (and archive) in a new tab.
     pub(super) fn open_in_tabs(&mut self, cx: &mut Context<Self>) {
-        let Some(tab) = self.explorer.read(cx).pane_tab(self.pane) else {
-            return;
-        };
-        let folders: Vec<Location> = tab
-            .rows
-            .chosen(&tab.selection)
-            .into_iter()
-            .filter(|e| (e.dir || is_archive_file(e)) && !is_recycled(e))
-            .map(|e| Location::from_path(e.path.clone()))
-            .collect();
-        self.explorer.update(cx, |explorer, cx| {
-            for folder in folders {
-                explorer.open_in_new_tab(folder, cx);
-            }
-        });
+        self.explorer
+            .update(cx, |explorer, cx| explorer.open_selection_in_tabs(self.pane, cx));
     }
 
     /// Ctrl+A.

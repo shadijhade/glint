@@ -722,6 +722,7 @@ msgstr "No se pudo restaurar {items}: {names}."
 #: crates/glint-core/src/batch_rename.rs
 #: crates/glint-explorer/src/explorer/errors.rs
 #: crates/glint-ui/src/marks_follow.rs
+#: crates/glint-ui/src/workspace/commands/files.rs
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -758,6 +759,7 @@ msgstr "{n} elemento"
 #: crates/glint-core/src/batch_rename.rs
 #: crates/glint-explorer/src/explorer/errors.rs
 #: crates/glint-ui/src/marks_follow.rs
+#: crates/glint-ui/src/workspace/commands/files.rs
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -5644,6 +5646,15 @@ msgstr "¿Abrir {what}?"
 #: crates/glint-ui/src/workspace/commands/files.rs
 msgid "Open {what}"
 msgstr "Abrir {what}"
+
+#: crates/glint-ui/src/workspace/commands/files.rs
+msgid "Open in new tabs"
+msgstr "Abrir en pestañas nuevas"
+
+#. {what} is a count of folders and archives, such as “300 items”.
+#: crates/glint-ui/src/workspace/commands/files.rs
+msgid "Open {what} in new tabs?"
+msgstr "¿Abrir {what} en pestañas nuevas?"
 
 #: crates/glint-ui/src/workspace/commands/menu.rs
 #: crates/glint-views/src/components/command_bar/groups.rs

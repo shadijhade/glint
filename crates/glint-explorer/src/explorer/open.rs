@@ -23,7 +23,7 @@ use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::fmt::Display;
 use std::path::Path;
 
-/// The most files that open at once without being asked about first.
+/// The most files, or folders in tabs, that open at once without being asked about first.
 pub const OPENED_UNASKED: usize = 10;
 
 /// Whether `entry` is a disc or virtual-disk image Windows can mount as a drive (.iso, .img, .vhd, .vhdx).
@@ -164,15 +164,20 @@ impl Explorer {
         self.open_file(&entry.path, None, cx)
     }
 
-    /// Opens what is selected in `pane`. One item opens as a double-click opens it ([`Explorer::open_entry`]). Of
-    /// several the files do, or the first folder when there are only folders. More than [`OPENED_UNASKED`] files are
-    /// asked about first ([`Request::OpenMany`]). In a window that answers a program's dialog the files are chosen
-    /// together ([`Request::Choose`]).
+    /// Opens what is selected in `pane` ([`Explorer::open_chosen`]).
     pub fn open_selection(&mut self, pane: usize, cx: &mut Context<Self>) {
         let Some(tab) = self.pane_tab(pane) else {
             return;
         };
-        let mut chosen: Vec<FileEntry> = tab.rows.chosen(&tab.selection).into_iter().cloned().collect();
+        let chosen = tab.rows.chosen(&tab.selection).into_iter().cloned().collect();
+        self.open_chosen(chosen, cx);
+    }
+
+    /// Opens what a person `chose`. One item opens as a double-click opens it ([`Explorer::open_entry`]). Of several the
+    /// files do, or the first folder when there are only folders. More than [`OPENED_UNASKED`] files are asked about first
+    /// ([`Request::OpenMany`]). In a window that answers a program's dialog the files are chosen together
+    /// ([`Request::Choose`]).
+    pub fn open_chosen(&mut self, mut chosen: Vec<FileEntry>, cx: &mut Context<Self>) {
         if chosen.len() > 1 {
             if chosen.iter().all(|entry| entry.dir) {
                 chosen.truncate(1);
@@ -194,6 +199,34 @@ impl Explorer {
     pub fn open_entries(&mut self, entries: &[FileEntry], cx: &mut Context<Self>) {
         for entry in entries {
             self.open_entry(entry, cx).detach();
+        }
+    }
+
+    /// Opens each folder and archive that is selected in `pane` in a tab of its own. More than [`OPENED_UNASKED`] are asked
+    /// about first ([`Request::OpenTabs`]). A window that answers a program's dialog has one tab, which goes to the first.
+    pub fn open_selection_in_tabs(&mut self, pane: usize, cx: &mut Context<Self>) {
+        let Some(tab) = self.pane_tab(pane) else {
+            return;
+        };
+        let chosen = tab.rows.chosen(&tab.selection).into_iter();
+        let mut folders: Vec<Location> = chosen
+            .filter(|entry| (entry.dir || is_archive_file(entry)) && !is_recycled(entry))
+            .map(|entry| Location::from_path(entry.path.clone()))
+            .collect();
+        if self.choosing().is_some() {
+            folders.truncate(1);
+        }
+        if folders.len() > OPENED_UNASKED {
+            cx.emit(ExplorerEvent::Request(Request::OpenTabs { folders }));
+        } else {
+            self.open_in_tabs(folders, cx);
+        }
+    }
+
+    /// Opens each of `folders` in a tab of its own ([`Explorer::open_in_new_tab`]).
+    pub fn open_in_tabs(&mut self, folders: Vec<Location>, cx: &mut Context<Self>) {
+        for folder in folders {
+            self.open_in_new_tab(folder, cx);
         }
     }
 

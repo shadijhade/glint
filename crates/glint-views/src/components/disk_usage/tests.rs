@@ -8,7 +8,7 @@ use super::model::{self, Ask, Fut, Source};
 use super::*;
 use crate::core_bridge::CallError;
 use crate::explorer::fake::{FakeDisk, file, folder};
-use crate::explorer::{self, ExplorerEvent, Notice};
+use crate::explorer::{self, ExplorerEvent, Notice, Request};
 use crate::platform::dragdrop::DropEffect;
 use crate::testing;
 use glint_model::entries::attr;
@@ -801,6 +801,48 @@ fn the_keys_step_through_the_items_open_and_clear(cx: &mut TestAppContext) {
     assert_eq!(env.selection(), ["C:\\data\\movie.mp4"]);
     env.press("enter");
     assert_eq!(*env.tried.borrow(), ["C:\\data\\movie.mp4"]);
+}
+
+/// Of several items the files open, and many are asked about.
+#[gpui_kit::test]
+fn enter_opens_many_as_the_list_does(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let names = [
+        "a.txt", "b.txt", "c.txt", "d.txt", "e.txt", "f.txt", "g.txt", "h.txt", "i.txt", "j.txt", "k.txt",
+    ];
+    let mut nodes: Vec<Node> = vec![("data", true, 1200., NO_PARENT, 0.), ("photos", true, 100., 0, 0.)];
+    nodes.extend(names.map(|name| (name, false, 100., 0, 0.)));
+    let mut env = setup(
+        cx,
+        false,
+        Fake::with(vec![build_map("C:\\data", UsageEngine::Pdu, &nodes)]),
+    );
+    env.show_map();
+    let asked = Rc::new(RefCell::new(Vec::new()));
+    let sink = asked.clone();
+    let _watch = env.visual.update(|_, cx| {
+        cx.subscribe(&env.explorer, move |_, event: &ExplorerEvent, _| {
+            if let ExplorerEvent::Request(Request::OpenMany { files }) = event {
+                sink.borrow_mut().push(files.len());
+            }
+        })
+    });
+    let enter_on = |env: &mut Env, files: usize| {
+        let files = names.iter().take(files).map(|name| format!("C:\\data\\{name}"));
+        let paths: Vec<PathBuf> = files.chain(["C:\\data\\photos".into()]).map(PathBuf::from).collect();
+        env.visual.update(|window, cx| {
+            env.explorer.update(cx, |e, cx| e.set_selection(&paths, None, None, cx));
+            let focus = env.view.read(cx).focus.clone();
+            window.focus(&focus, cx);
+        });
+        env.press("enter");
+    };
+    enter_on(&mut env, 11);
+    assert_eq!(*asked.borrow(), [11]);
+    assert!(env.tried.borrow().is_empty(), "asked first");
+    enter_on(&mut env, 2);
+    assert_eq!(env.tried.borrow().len(), 2);
+    assert_eq!(env.path(), "C:\\data", "the folder among them stays closed");
 }
 
 #[gpui_kit::test]

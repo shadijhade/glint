@@ -1807,6 +1807,33 @@ fn more_files_than_open_unasked_are_asked_about(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn more_folders_than_open_unasked_are_asked_about_before_they_open_in_tabs(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let folders: Vec<_> = (0..=OPENED_UNASKED)
+        .map(|i| folder("C:\\m", &format!("d{i:02}")))
+        .collect();
+    h.disk.folder("C:\\m", folders.clone());
+    assert!(h.go(cx, "C:\\m"));
+    let tabs = |cx: &TestAppContext| h.read(cx, |e| e.tabs().count());
+    let open = |cx: &mut TestAppContext, count: usize| {
+        h.run(cx, |e, cx| {
+            e.set_selection(folders.iter().take(count).map(|folder| &folder.path), None, None, cx);
+            e.open_selection_in_tabs(0, cx);
+        });
+    };
+    open(cx, OPENED_UNASKED + 1);
+    assert_eq!(tabs(cx), 1, "asked first");
+    let asked = h.events.borrow().iter().find_map(|event| match event {
+        ExplorerEvent::Request(Request::OpenTabs { folders }) => Some(folders.len()),
+        _ => None,
+    });
+    assert_eq!(asked, Some(OPENED_UNASKED + 1));
+    open(cx, OPENED_UNASKED);
+    assert_eq!(tabs(cx), 1 + OPENED_UNASKED);
+}
+
+#[gpui_kit::test]
 fn special_entries_are_looked_at_refused_or_handed_to_their_part(cx: &mut TestAppContext) {
     use glint_model::entries::{RawEntry, attr, with_details};
     let _guard = testing::lock();

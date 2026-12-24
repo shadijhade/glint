@@ -1046,6 +1046,35 @@ fn opening_many_files_asks_first_and_opens_them_on_yes(cx: &mut TestAppContext) 
     assert_eq!(*opened.borrow(), paths);
 }
 
+#[gpui_kit::test]
+fn opening_many_folders_in_tabs_asks_first(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_workspace_on(cx, false, |disk| {
+        let folders = (0..12).map(|i| folder("C:\\Many", &format!("d{i:02}"))).collect();
+        disk.folder("C:\\Many", folders);
+    });
+    let explorer = visual.update(|_, cx| explorer::explorer(cx));
+    let going = explorer.update(&mut visual, |e, cx| {
+        e.navigate_task(Location::from_path("C:\\Many"), explorer::NavOptions::default(), cx)
+    });
+    visual.foreground_executor().block_test(going);
+    visual.run_until_parked();
+    let tabs = |visual: &VisualTestContext| explorer.read_with(visual, |e, _| e.tabs().count());
+    let before = tabs(&visual);
+    visual.dispatch_action(actions::SelectAll);
+    visual.dispatch_action(actions::OpenInNewTab);
+    visual.run_until_parked();
+    assert_eq!(tabs(&visual), before, "asked first");
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        let question = window.find("confirm");
+        assert_eq!(question.description(), Some("Open 12 items in new tabs?"));
+        window.click("confirm-ok", cx);
+    });
+    visual.run_until_parked();
+    assert_eq!(tabs(&visual), before + 12);
+}
+
 /// The grid of the first pane, with the folder shown as tiles.
 fn grid_of(visual: &mut VisualTestContext, workspace: &Entity<Workspace>) -> Entity<FileGrid> {
     visual.dispatch_action(actions::GridView);
