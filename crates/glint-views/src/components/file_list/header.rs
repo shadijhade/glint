@@ -9,7 +9,7 @@ use crate::plugins::Stands;
 use crate::plugins::showing::waits_for_engine;
 use crate::theme::{self, Tokens};
 use crate::{i18n, state, t};
-use glint_model::columns::{COLUMN_ORDER, ColumnId, DESCENDING};
+use glint_model::columns::{COLUMN_ORDER, ColumnId, DESCENDING, FolderKind};
 use glint_model::entries::{Sort, SortKey};
 use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::num::nearest_f32;
@@ -21,9 +21,12 @@ use std::time::{Duration, Instant};
 const SAME_PRESS: Duration = Duration::from_millis(300);
 
 /// The strip along a column's start edge that takes the drag (`w-2`), and how far it sits outside the column
-/// (`-start-2.5`), in spacing units.
+/// (`-start-2.5`), in spacing units: it is in the middle of the room between two columns.
 const EDGE_WIDTH: f32 = 2.;
 const EDGE_OUTSET: f32 = 2.5;
+
+/// How far from the column the middle is where there is twice that room ([`Track::Column`]'s `apart`).
+const EDGE_OUTSET_APART: f32 = 4.;
 
 impl FileList {
     /// The header row: the Name button, where each item is (in a list of items from many folders), and a
@@ -62,7 +65,10 @@ impl FileList {
                         .into_any_element(),
                     );
                 }
-                Track::Column { id, width } => {
+                Track::Column { id, width, apart } => {
+                    if apart {
+                        cells.push(super::cells::apart().into_any_element());
+                    }
                     let def = id.def();
                     let added = frame.added.iter().find(|added| ColumnId::Plugin(added.of) == id);
                     // The Recycle Bin's date is when each was deleted; the Gallery's, when each was taken.
@@ -73,7 +79,8 @@ impl FileList {
                     } else {
                         added.map_or_else(|| i18n::translate(def.label), |added| added.name.clone())
                     };
-                    let edge = Self::column_edge(id, before, held == Some(def.width), &label, t, cx);
+                    let outset = if apart { EDGE_OUTSET_APART } else { EDGE_OUTSET };
+                    let edge = Self::column_edge((id, before), outset, held == Some(def.width), &label, t, cx);
                     let cell = match added {
                         Some(added) => self.added_cell(frame, added, sort, t, cx),
                         None => Self::sort_cell(def.sort, &label, sort, t, cx),
@@ -185,12 +192,13 @@ impl FileList {
         }
     }
 
-    /// The edge between a column and the one `before` it, or the name: dragged, it gives one the room of the other, and
-    /// the rest stay where they are. A double-click gives both columns their usual widths back. It is lit under the
-    /// pointer and while it is `held`, when the pointer may be elsewhere.
+    /// The edge between a column and the one `before` it, or the name, `outset` from the column: dragged, it gives one the
+    /// room of the other, and the rest stay where they are. A double-click gives both columns their usual widths back. A
+    /// faint line shows where it is. All of it is lit under the pointer and while it is `held`, when the pointer may be
+    /// elsewhere.
     fn column_edge(
-        id: ColumnId,
-        before: Option<Column>,
+        (id, before): (ColumnId, Option<Column>),
+        outset: f32,
         held: bool,
         label: &SharedString,
         t: &Tokens,
@@ -210,13 +218,17 @@ impl FileList {
             .top_0()
             .h_full()
             .w(space(EDGE_WIDTH))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(div().w(px(1.)).h(rems(0.875)).bg(t.border))
             .cursor_col_resize()
             .when(held, |edge| edge.bg(lit))
             .hover(|style| style.bg(lit));
         let edge = if i18n::is_rtl() {
-            edge.right(space(-EDGE_OUTSET))
+            edge.right(space(-outset))
         } else {
-            edge.left(space(-EDGE_OUTSET))
+            edge.left(space(-outset))
         };
         edge.on_mouse_down(
             MouseButton::Left,
@@ -355,15 +367,7 @@ impl FileList {
             group: view.group,
             // A search's or the Recycle Bin's columns are fixed; so is Group by in the grid.
             fixed: view.find.is_some() || view.source.recycled(),
-            like_others: view.own_view.then(|| {
-                // "Like other folders again" names the kind of folder the others are.
-                let kind = view.kind;
-                if kind == glint_model::columns::FolderKind::General {
-                    t!("Like other folders again")
-                } else {
-                    t!("Like other {kind} folders again", kind = kind.def().label)
-                }
-            }),
+            like_others: view.own_view.then(|| like_others(view.kind)),
         }
     }
 
@@ -489,6 +493,18 @@ fn head(key: SortKey, label: &SharedString, tip: SharedString, is_active: bool, 
         .when(is_active, |this| this.text_color(t.foreground))
         .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
         .child(div().min_w_0().truncate().child(isolate(label.clone())))
+}
+
+/// What gives a folder the view that others of its `kind` have.
+fn like_others(kind: FolderKind) -> SharedString {
+    if kind == FolderKind::General {
+        t!("Like other folders again")
+    } else {
+        t!(
+            "Like other {kind} folders again",
+            kind = i18n::translate(kind.def().label)
+        )
+    }
 }
 
 /// The header's menu on screen.
@@ -621,6 +637,14 @@ impl HeaderMenu {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_model::i18n::{Language, speaking};
+
+    #[test]
+    fn the_kind_of_the_other_folders_is_said_in_the_same_language() {
+        let said = |language| speaking(language, || like_others(FolderKind::Music));
+        assert_eq!(said(Language::En), "Like other Music folders again");
+        assert_eq!(said(Language::Ru), "Снова как другие папки вида «Музыка»");
+    }
 
     #[test]
     fn the_columns_menu_lists_label_tags_and_comment_and_group_by_lists_label() {

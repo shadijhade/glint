@@ -253,6 +253,47 @@ fn the_media_columns_read_the_files_only_while_they_are_shown_and_say_what_the_f
     assert_eq!(media.paths_read(), 4, "what was read is kept");
 }
 
+/// Numbers end where their column does, so the words of the next one stood right against them (issue #104).
+#[gpui_kit::test]
+fn numbers_stand_apart_from_the_words_after_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (disk, media) = media_disk();
+    let tags = fake::Tags::with(&[]);
+    let mut ui = open_faked(cx, &disk, "C:\\m", &tags, &media);
+    ui.visual.simulate_resize(size(px(1400.), px(700.)));
+    set_columns(&mut ui, MEDIA_COLUMNS.to_vec());
+    until(&mut ui, "the media read", |_| media.paths_read() == 4);
+    ui.settle();
+    for rtl in [false, true] {
+        testing::set_rtl(rtl);
+        ui.list.update(&mut ui.visual, |_, cx| cx.notify());
+        ui.frame();
+        let (heads, line, cell) = ui.visual.update(|window, _| {
+            let heads = ["Dimensions", "Duration", "Artist", "Album", "Size"]
+                .map(|key| window.find(format!("file-list-sort-{key}")).bounds());
+            let line = window.find("file-list-edge-artist").bounds();
+            (heads, line, window.find(("file-list-artist", 7usize)).bounds())
+        });
+        let room = |before: Bounds<Pixels>, after: Bounds<Pixels>| {
+            f32::from(if rtl {
+                before.left() - after.right()
+            } else {
+                after.left() - before.right()
+            })
+        };
+        let rooms = [0, 1, 2, 3].map(|at| room(heads[at], heads[at + 1]));
+        assert_eq!(rooms, [12., 24., 12., 12.], "mirrored: {rtl}");
+        // The line to drag is in the middle of it, and what the column holds is under its head.
+        assert_eq!(
+            [room(heads[1], line), room(line, heads[2])],
+            [8., 8.],
+            "mirrored: {rtl}"
+        );
+        assert_eq!((cell.left(), cell.right()), (heads[2].left(), heads[2].right()));
+    }
+    testing::set_rtl(false);
+}
+
 #[gpui_kit::test]
 fn the_media_cells_have_their_own_tooltips_and_leave_a_narrow_list(cx: &mut TestAppContext) {
     let _guard = testing::lock();

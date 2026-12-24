@@ -170,7 +170,12 @@ struct Press {
 pub(crate) enum Track {
     Name,
     Where,
-    Column { id: ColumnId, width: Pixels },
+    Column {
+        id: ColumnId,
+        width: Pixels,
+        /// What stands before it ends where it starts, as numbers do before words: there is twice the room between them.
+        apart: bool,
+    },
 }
 
 /// A plugin's column among the tracks.
@@ -1078,13 +1083,22 @@ impl FileList {
         };
         let columns: Vec<ColumnId> = view.columns.iter().copied().filter(is_there).collect();
         let (tracks, dates) = layout::fit(&columns, view.source.located(), rems_wide, |id| width_of(id) / rem);
+        let is_at_the_end = |id: ColumnId| match id {
+            ColumnId::Plugin(of) => known.about(of).1.is_number(),
+            _ => id.def().end,
+        };
+        let mut before_is = false;
         let tracks = tracks.into_iter().map(|track| match track {
             GridTrack::Name => Track::Name,
             GridTrack::Where => Track::Where,
-            GridTrack::Column(id) => Track::Column {
-                id,
-                width: px(layout::drawn_width(id, dates, width_of(id), rem)),
-            },
+            GridTrack::Column(id) => {
+                let is = is_at_the_end(id);
+                Track::Column {
+                    id,
+                    width: px(layout::drawn_width(id, dates, width_of(id), rem)),
+                    apart: std::mem::replace(&mut before_is, is) && !is,
+                }
+            }
         });
         (tracks.collect(), dates)
     }

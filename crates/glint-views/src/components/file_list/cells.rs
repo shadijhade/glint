@@ -870,6 +870,12 @@ fn described(row: &RowCtx, read: &RowRead, text: &RowText) -> SharedString {
     i18n::join(&parts, i18n::Separator::Comma).into()
 }
 
+/// What stands between numbers and the words after them, in the header and in every row: nothing, with the row's gap on both
+/// of its sides.
+pub(super) fn apart() -> Div {
+    div().flex_none()
+}
+
 /// A cell for every column the list is wide enough for, after the name's.
 fn track_cells(mut fill: Stateful<Div>, row: &RowCtx, read: &RowRead, text: &RowText, cx: &App) -> Stateful<Div> {
     let RowCtx { frame, entry, i, t, .. } = *row;
@@ -903,7 +909,11 @@ fn track_cells(mut fill: Stateful<Div>, row: &RowCtx, read: &RowRead, text: &Row
                         .tooltip(move |window, cx| tooltip_under(title.clone(), window, cx)),
                 )
             }
-            Track::Column { id, width } => fill.child(match id {
+            Track::Column {
+                id,
+                width,
+                apart: is_apart,
+            } => fill.children(is_apart.then(apart)).child(match id {
                 ColumnId::Modified => date_cell(
                     i,
                     width,

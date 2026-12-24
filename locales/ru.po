@@ -1258,7 +1258,7 @@ msgstr "Длительность"
 
 #: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
 msgid "Dimensions"
-msgstr "Размеры"
+msgstr "Разрешение"
 
 #. a lens's focal length and the one a full-frame camera needs for the same view, in a photo's Exposure row: "4 mm (26 mm full-frame)".
 #: crates/glint-core/src/media.rs
@@ -2553,6 +2553,7 @@ msgstr "Выйти из Glint"
 #: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
 #: crates/glint-views/src/dialogs/password.rs
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/text.rs
 #: crates/glint-views/src/plugins/page/wishes/address.rs
