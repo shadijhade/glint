@@ -2,6 +2,7 @@
 
 use super::{BIN_STORE, FakeDisk, State, empty_folder, key, sorted};
 use crate::explorer::nav::same_item;
+use crate::explorer::ops::in_folder;
 use crate::explorer::ops_types::{
     ClipboardFiles, ClipboardMode, Confirmation, CopyingInto, Deleting, FileOp, ItemResult, JobKind, MoveItem, NewItem,
     NewKind, Performed, Taken,
@@ -13,7 +14,7 @@ use glint_core::shell::{Done, Mover};
 use glint_model::cut::Cut;
 use glint_model::entries::{FileEntry, RawEntry, attr, with_details};
 use glint_model::marks::NotMarked;
-use glint_model::paths::{RECYCLE_BIN, into_text, name_there, parent_path};
+use glint_model::paths::{RECYCLE_BIN, into_text, name_there, parent_path, split_extension};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
@@ -429,7 +430,7 @@ fn stopped(done: Vec<ItemResult>, why: DiskError) -> DiskError {
 }
 
 /// Copies or moves `sources` into `dest`, as `kind` says. A folder whose name another folder has there goes into that one,
-/// item by item, and any other item whose name is taken is skipped.
+/// item by item, a copy beside its original gets another name, and any other item whose name is taken is skipped.
 ///
 /// # Errors
 ///
@@ -467,14 +468,21 @@ pub(super) fn transfer(
             }
             continue;
         }
-        if taken(state, dest, own_name(&entry)) {
+        let mut name = own_name(&entry).to_owned();
+        if kind == JobKind::Copy && in_folder(from, dest) {
+            let given = into_text(&name);
+            let (stem, extension) = split_extension(&given, entry.dir);
+            let dot = if extension.is_empty() { "" } else { "." };
+            name = format!("{stem} - Copy{dot}{extension}").into();
+        }
+        if taken(state, dest, &name) {
             items.push(ItemResult {
                 from: from.clone(),
                 to: None,
             });
             continue;
         }
-        let to = copy_tree(state, &entry, dest, own_name(&entry));
+        let to = copy_tree(state, &entry, dest, &name);
         if kind == JobKind::Move {
             remove_tree(state, from);
         }

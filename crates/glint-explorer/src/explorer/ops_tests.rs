@@ -5,7 +5,7 @@
 
 use super::errors::FileOpError;
 use super::fake::*;
-use super::ops::takes_back;
+use super::ops::{placed, takes_back};
 use super::*;
 use crate::testing;
 use glint_core::shell::Mover;
@@ -178,6 +178,44 @@ fn pasting_copies_into_the_open_folder_selects_the_copies_and_offers_undo(cx: &m
         what: UndoWhat::Copy(2)
     }));
     assert_eq!(h.next_undo(cx), None);
+}
+
+#[gpui_kit::test]
+fn a_copy_pasted_beside_its_original_is_what_is_selected(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    let both = ["C:\\a\\sub", "C:\\a\\one.txt"];
+    h.run(cx, |e, cx| e.select_only(Some(Path::new(both[1])), cx));
+    h.disk.set_clipboard(&both, ClipboardMode::Copy);
+    h.task(cx, |e, cx| e.paste(None, cx));
+    assert_eq!(h.selected(cx), ["sub - Copy", "one - Copy.txt"]);
+
+    // One that is stopped before it copied anything selects nothing else.
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\two.txt")), cx));
+    h.disk.cancel_next();
+    h.task(cx, |e, cx| e.paste(None, cx));
+    assert_eq!(h.selected(cx), ["two.txt"]);
+}
+
+#[test]
+fn an_original_that_wasnt_copied_isnt_taken_for_its_copy() {
+    let [one, two, copy] = ["C:\\a\\one.txt", "C:\\a\\two.txt", "C:\\a\\one - Copy.txt"].map(PathBuf::from);
+    let stopped = Performed {
+        completed: false,
+        items: vec![ItemResult {
+            from: one.clone(),
+            to: Some(copy.clone()),
+        }],
+        uncarried: Vec::new(),
+    };
+    let sources = [one, two];
+    assert_eq!(placed(&stopped, &sources, Path::new("C:\\a")), [copy.as_path()]);
+    // Elsewhere an item has its own name.
+    assert_eq!(
+        placed(&stopped, &sources, Path::new("C:\\b")),
+        [copy, "C:\\b\\two.txt".into()]
+    );
 }
 
 #[gpui_kit::test]
@@ -855,8 +893,10 @@ fn with_the_copy_queue_on_settings_send_pastes_and_drops_to_the_queue(cx: &mut T
     let h = harness(cx);
     cx.update(|cx| crate::state::update(cx, |s| s.file_ops.copy_queue = true));
     assert!(h.go(cx, "C:\\b"));
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\b\\b1.txt")), cx));
     h.disk.set_clipboard(&["C:\\a\\one.txt"], ClipboardMode::Cut);
     h.task(cx, |e, cx| e.paste(None, cx));
+    assert_eq!(h.selected(cx), ["b1.txt"], "nothing has arrived yet");
     assert_eq!(h.disk.queued().len(), 1);
     assert_eq!(h.disk.queued()[0].0, JobKind::Move);
     assert_eq!(h.disk.ops(), []);
@@ -1051,6 +1091,7 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
         ["b1.txt", "one.txt"],
         "the folder it went into is read again"
     );
+    assert_eq!(h.selected(cx), ["one.txt"], "nothing else was selected");
     assert_eq!(h.next_undo(cx).map(|(_, what)| what), Some(UndoWhat::Copy(1)));
 
     // Told again (the queue repeats every job in each event): nothing new happens.
@@ -1064,6 +1105,7 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
     assert_eq!(h.names(cx), ["b1.txt"]);
 
     // A finished move can be taken back.
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\b\\b1.txt")), cx));
     Harness::queue_says(cx, moving(JobState::Copying, Vec::new()));
     h.disk.folder(
         "C:\\b",
@@ -1083,6 +1125,7 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
     );
     assert!(h.said().iter().any(|n| matches!(n, OpNotice::Moved { count: 1, .. })));
     assert_eq!(h.next_undo(cx).map(|(_, what)| what), Some(UndoWhat::Move(1)));
+    assert_eq!(h.selected(cx), ["b1.txt"], "what was selected meanwhile stays so");
     h.task(cx, |e, cx| e.undo(None, cx));
     assert!(matches!(h.disk.ops().last(), Some(FileOp::MoveBack { items })
         if items.len() == 1 && items[0].folder == Path::new("C:\\a") && items[0].name == "two.txt"));
@@ -1664,6 +1707,26 @@ fn copying_to_the_other_pane_copies_the_selection_and_shows_it_there(cx: &mut Te
         e.copy_to_other_pane(JobKind::Copy, Some(vec!["C:\\b\\b1.txt".into()]), cx)
     });
     assert_eq!(h.disk.ops().len(), before);
+}
+
+#[gpui_kit::test]
+fn a_copy_that_ends_leaves_the_other_pane_in_the_folder_it_went_on_to(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    two_panes(&h, cx);
+    let ops = h.disk.hold_ops();
+    let one = Some(vec!["C:\\a\\one.txt".into()]);
+    let copying = h
+        .explorer
+        .update(cx, |e, cx| e.copy_to_other_pane(JobKind::Copy, one, cx));
+    cx.run_until_parked();
+    h.run(cx, |e, cx| e.focus_pane(1, cx));
+    assert!(h.go(cx, "C:\\c"));
+    ops.close();
+    cx.foreground_executor().block_test(copying);
+    cx.run_until_parked();
+    assert!(h.disk.exists("C:\\b\\one.txt"));
+    assert_eq!(h.path(cx), "C:\\c");
 }
 
 #[gpui_kit::test]

@@ -7,6 +7,7 @@
 
 use super::errors::QueueError;
 use super::model::{Explorer, Prefs};
+use super::ops::in_folder;
 use super::ops_types::{JobKind, MoveItem, OpNotice};
 use super::types::ExplorerEvent;
 use super::undo_types::{UndoAction, UndoWhat};
@@ -114,11 +115,20 @@ impl Explorer {
             self.drop_missing(job.sources.iter().map(Path::new).collect(), cx);
         }
         // The queue names its folders as text.
-        let dest = Location::parse(&job.dest);
+        let (dest, folder) = (Location::parse(&job.dest), Path::new(&job.dest));
         for id in self.visible_tabs() {
             let shown = self.tabs.get(&id);
-            if shown.is_some_and(|t| t.find.is_none() && t.location.same(&dest)) {
-                self.reload(Some(id), cx).detach();
+            let Some(shown) = shown.filter(|tab| tab.find.is_none() && tab.location.same(&dest)) else {
+                continue;
+            };
+            // What arrived is selected as after any copy, but not in place of what the person selected meanwhile.
+            let taken = !shown.selection.is_empty() || shown.renaming.is_some();
+            let made = job.made.iter().map(|made| PathBuf::from(&made.to));
+            let made: Vec<PathBuf> = made.filter(|to| in_folder(to, folder)).collect();
+            let selected = (!taken && !made.is_empty()).then(|| self.show_again(id, folder, made, cx));
+            match selected.flatten() {
+                Some(reading) => reading.detach(),
+                None => self.reload(Some(id), cx).detach(),
             }
         }
         cx.emit(ExplorerEvent::ListAgain);

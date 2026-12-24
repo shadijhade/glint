@@ -28,7 +28,7 @@ use glint_model::format::plural_sentence;
 use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text, is_recycle_bin, name_there, server_alone, share_root};
 use gpui_kit::{App, AsyncApp, Context, Task, WeakEntity};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Display;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -104,7 +104,7 @@ impl Explorer {
     }
 }
 
-/// Runs `op` as slow work: its toast, and a copy or move into the queue where Settings say so.
+/// Runs `op` as slow work: its toast, and a copy or move into the queue where Settings say so. Gives what [`run_op`] does.
 ///
 /// # Errors
 ///
@@ -114,7 +114,7 @@ pub(super) async fn run_op_busy(
     cx: &mut AsyncApp,
     op: FileOp,
     what: Working,
-) -> Result<bool, FileOpError> {
+) -> Result<Option<Performed>, FileOpError> {
     let id = this.update(cx, |this, cx| this.begin_busy(what, cx)).ok();
     let result = run_op(this, cx, op).await;
     if let Some(id) = id {
@@ -166,17 +166,22 @@ pub(super) fn marks_left(uncarried: &[Uncarried]) -> Option<String> {
 /// A copy or move goes to the copy queue where Settings say copies do (it says what it did when it is done), if the
 /// queue does it ([`for_queue`]) and takes it; anything else goes through Windows' file engine, then Undo is offered
 /// for what it did. So what the queue won't take is done as if Settings didn't send copies to it, with Windows' own
-/// dialogs: a folder that needs an administrator's rights gets Windows' prompt for them. Resolves `false` when the
-/// person cancelled in one of Windows' dialogs (what was done by then can still be undone).
+/// dialogs: a folder that needs an administrator's rights gets Windows' prompt for them. Gives what was done, which can
+/// still be undone when the person cancelled the rest in one of Windows' dialogs; `None` when the queue has it, so that
+/// nothing is there yet.
 ///
 /// A copy that fails partway still offers Undo for what it copied, then gives its error.
 ///
 /// # Errors
 ///
 /// Why Windows' file engine failed.
-pub(super) async fn run_op(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, op: FileOp) -> Result<bool, FileOpError> {
+pub(super) async fn run_op(
+    this: &WeakEntity<Explorer>,
+    cx: &mut AsyncApp,
+    op: FileOp,
+) -> Result<Option<Performed>, FileOpError> {
     let Ok((source, prefs)) = this.update(cx, |this, cx| (this.source.clone(), Prefs::read(cx))) else {
-        return Ok(false);
+        return Ok(Some(Performed::default()));
     };
     if prefs.copy_queue
         && let Some((kind, sources, dest)) = for_queue(&op)
@@ -184,7 +189,7 @@ pub(super) async fn run_op(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, op: F
         && !sources.iter().any(|path| source.is_staged(path))
         && super::queue::queue_take(this, cx, kind, sources, dest).await.is_ok()
     {
-        return Ok(true);
+        return Ok(None);
     }
     let performed = match source.file_op(op.clone(), prefs.mover).await {
         Ok(performed) => performed,
@@ -195,9 +200,21 @@ pub(super) async fn run_op(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, op: F
             return Err(error);
         }
     };
-    let completed = performed.completed;
     this.update(cx, |this, cx| this.after_file_op(&op, &performed, cx)).ok();
-    Ok(completed)
+    Ok(Some(performed))
+}
+
+/// Where `sources` are in `dest` once a copy or a move has `done` what it could. Windows gives another name to a copy beside
+/// its original, and of a folder that went into one of its name it tells only what went in. An item of `dest` itself that
+/// wasn't copied is left out: at its name there is the original.
+pub(super) fn placed(done: &Performed, sources: &[PathBuf], dest: &Path) -> Vec<PathBuf> {
+    let went: HashMap<&Path, &Path> = done.went().into_iter().collect();
+    let there = |from: &PathBuf| match went.get(from.as_path()) {
+        Some(to) => Some(to.to_path_buf()),
+        None if in_folder(from, dest) => None,
+        None => Some(child_path(dest, name_there(from).unwrap_or_default())),
+    };
+    sources.iter().filter_map(there).collect()
 }
 
 /// What a file operation did before it stopped partway, as far as its error says so: shown and undone as what a
@@ -265,7 +282,10 @@ impl Explorer {
     /// cancelled in one of Windows' dialogs. No toast of its own: the operations below wrap it in one.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn file_op(op: FileOp, cx: &mut Context<Self>) -> Task<Result<bool, FileOpError>> {
-        cx.spawn(async move |this, cx| run_op(&this, cx, op).await)
+        cx.spawn(async move |this, cx| {
+            let done = run_op(&this, cx, op).await?;
+            Ok(done.is_none_or(|done| done.completed))
+        })
     }
 
     /// What was done is remembered for Undo and said with an Undo button, and what is in the Recycle Bin may have
@@ -383,7 +403,8 @@ impl Explorer {
             .is_some_and(|t| same_item(dest, Path::new(&t.location.os_text())) && t.find.is_none())
     }
 
-    /// [`Explorer::show_in`] for `dest` when `tab` shows it ([`Explorer::shows`]); `None` when it doesn't.
+    /// [`Explorer::show_in`] for `dest` when `tab` shows it ([`Explorer::shows`]); `None` when it doesn't, or is on the way
+    /// to another folder. With nothing to `select`, what is selected stays.
     pub(super) fn show_again(
         &mut self,
         tab: TabId,
@@ -391,8 +412,9 @@ impl Explorer {
         select: Vec<PathBuf>,
         cx: &mut Context<Self>,
     ) -> Option<Task<bool>> {
-        self.shows(tab, dest)
-            .then(|| self.show_in(tab, Location::from_path(dest), Some(select), cx))
+        let stays = self.tabs.get(&tab).is_some_and(|tab| !tab.loading) && self.shows(tab, dest);
+        let select = (!select.is_empty()).then_some(select);
+        stays.then(|| self.show_in(tab, Location::from_path(dest), select, cx))
     }
 
     /// The folder open in the other pane, when there is one to copy or move into: an archive isn't one, nor a
@@ -536,14 +558,13 @@ impl Explorer {
         };
         let count = sources.len();
         cx.spawn(async move |this, cx| {
-            let select: Vec<PathBuf> = sources
-                .iter()
-                .map(|path| child_path(&dest, name_there(path).unwrap_or_default()))
-                .collect();
-            let (op, working) = copy_or_move(kind, sources, dest.clone());
+            let (op, working) = copy_or_move(kind, sources.clone(), dest.clone());
             match run_op_busy(&this, cx, op, working).await {
-                Ok(false) => {}
-                Ok(true) => {
+                Ok(done) => {
+                    let Some(done) = done.filter(|done| done.completed) else {
+                        return;
+                    };
+                    let select = placed(&done, &sources, &dest);
                     let shown = this
                         .update(cx, |this, cx| {
                             this.showing(&dest)
@@ -703,13 +724,13 @@ impl Explorer {
         cx.spawn(async move |this, cx| {
             let done = run_op_busy(&this, cx, op, Working::Deleting(count)).await;
             match done {
-                Ok(true) => {
+                Ok(Some(done)) if done.completed => {
                     let reading = this.update(cx, |this, cx| this.after_delete(tab, seen, next.as_deref(), cx));
                     if let Ok(Some(reading)) = reading {
                         reading.await;
                     }
                 }
-                Ok(false) => {}
+                Ok(_) => {}
                 Err(error) => {
                     if let Err(error) = ask_too_big(&this, cx, error, Some(tab), next) {
                         notify_failed(&this, cx, Failing::Delete, error);
@@ -776,8 +797,8 @@ struct CopyInto {
     target: PathBuf,
 }
 
-/// Copies or moves the items of `job` into its target, shown in its target tab. The common half of
-/// [`Explorer::copy_to_other_pane`] and [`Explorer::copy_staged`].
+/// Copies or moves the items of `job` into its target, and selects them in its target tab while that still shows it. The
+/// common half of [`Explorer::copy_to_other_pane`] and [`Explorer::copy_staged`].
 async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto) {
     let CopyInto {
         kind,
@@ -786,21 +807,15 @@ async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto
         target,
     } = job;
     let count = sources.len();
-    let select: Vec<PathBuf> = sources
-        .iter()
-        .filter_map(|path| name_there(path))
-        .map(|name| child_path(&target, name))
-        .collect();
-    let (op, working) = copy_or_move(kind, sources, target.clone());
+    let (op, working) = copy_or_move(kind, sources.clone(), target.clone());
     match run_op_busy(this, cx, op, working).await {
-        Ok(false) => {}
-        Ok(true) => {
-            let navigation = this
-                .update(cx, |this, cx| {
-                    this.show_in(target_tab, Location::from_path(target), Some(select), cx)
-                })
-                .ok();
-            if let Some(navigation) = navigation {
+        Ok(done) => {
+            let Some(done) = done.filter(|done| done.completed) else {
+                return;
+            };
+            let select = placed(&done, &sources, &target);
+            let navigation = this.update(cx, |this, cx| this.show_again(target_tab, &target, select, cx));
+            if let Ok(Some(navigation)) = navigation {
                 navigation.await;
             }
         }

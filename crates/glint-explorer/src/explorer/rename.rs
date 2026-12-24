@@ -448,7 +448,8 @@ impl Explorer {
             let done = if trimmed == entry.name {
                 Ok(true)
             } else {
-                run_op(&this, cx, op).await
+                let done = run_op(&this, cx, op).await;
+                done.map(|done| done.is_some_and(|done| done.completed))
             };
             match done {
                 Ok(false) => failed(&this, cx),

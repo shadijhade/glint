@@ -9,7 +9,7 @@ use super::archive::{fetching, unstage};
 use super::archive_types::Promise;
 use super::model::Explorer;
 use super::nav::same_item;
-use super::ops::{droppable, listed_server, notify_failed, run_op_busy, sharing};
+use super::ops::{droppable, listed_server, notify_failed, placed, run_op_busy, sharing};
 use super::ops_types::{
     ArchiveJob, ClipboardFiles, ClipboardMode, CopyingInto, Failing, FileOp, JobKind, MoveItem, OpNotice, Working,
 };
@@ -18,7 +18,6 @@ use super::source::Source;
 use super::types::{ExplorerEvent, TabId};
 use super::undo_types::{UndoAction, UndoWhat};
 use glint_core::fsx::{Unreported, unreported};
-use glint_model::entries::child_path;
 use glint_model::paths::{base_name, into_text, is_folder_path, name_there};
 use gpui_kit::{AppContext as _, AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashSet;
@@ -288,9 +287,7 @@ impl Explorer {
 async fn paste_files(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, files: ClipboardFiles, dest: PathBuf, tab: TabId) {
     let ClipboardFiles { paths: sources, mode } = files;
     let count = sources.len();
-    let names = sources.iter().map(|path| name_there(path).unwrap_or_default());
-    let select: Vec<PathBuf> = names.map(|name| child_path(&dest, name)).collect();
-    let to = dest.clone();
+    let (from, to) = (sources.clone(), dest.clone());
     let (op, working) = match mode {
         ClipboardMode::Cut => (FileOp::Move { sources, dest: to }, Working::Moving(count)),
         ClipboardMode::Copy => (FileOp::Copy { sources, dest: to }, Working::Copying(count)),
@@ -299,9 +296,14 @@ async fn paste_files(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, files: Clip
         Ok(done) => done,
         Err(error) => return notify_failed(this, cx, Failing::Paste, error),
     };
-    if done && mode == ClipboardMode::Cut {
+    if mode == ClipboardMode::Cut && done.as_ref().is_none_or(|done| done.completed) {
         forget_cut(this, cx).await;
     }
+    // The queue selects what it copied once it is there.
+    let Some(done) = done else {
+        return;
+    };
+    let select = placed(&done, &from, &dest);
     let navigation = this.update(cx, |this, cx| this.show_again(tab, &dest, select, cx));
     if let Ok(Some(navigation)) = navigation {
         navigation.await;
