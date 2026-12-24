@@ -10,6 +10,7 @@ use glint_model::entries::attr::REPARSE_POINT;
 use glint_model::format::format_size;
 use glint_model::paths::{into_text, name_there};
 use glint_win::security::inheritance::{FolderRights, inherit};
+use glint_win::text::exact_path;
 use std::path::{Path, PathBuf};
 
 /// What's in the items to copy: their files (and the folders to make, each with the one it is a copy of), under
@@ -102,7 +103,7 @@ pub(super) fn move_within_drive(job: &Job, sources: Vec<PathBuf>, dest: &Path) -
             continue;
         };
         let to = dest.join(name);
-        if to.exists() {
+        if exact_path(&to).exists() {
             left.push(source);
             continue;
         }
@@ -176,6 +177,11 @@ pub(super) fn clones_blocks(sources: &[PathBuf], dest: &Path) -> bool {
             reflink_copy::check_reflink_support(s, dest)
                 .is_ok_and(|support| support == reflink_copy::ReflinkSupport::Supported)
         })
+}
+
+/// Whether something is where the item `source` goes in `dest`.
+pub(super) fn is_taken(dest: &Path, source: &Path) -> bool {
+    exact_path(&item_root(dest, source)).exists()
 }
 
 /// Where an item goes in `dest`: its own name.

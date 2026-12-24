@@ -4,6 +4,7 @@ use super::{Error, Job, JobKind, JobState, JobView, queue, tell, work};
 use crate::host::AppHandle;
 use crate::host::async_runtime::spawn_blocking;
 use glint_model::paths::into_text;
+use glint_win::text::exact_path;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
@@ -46,11 +47,11 @@ fn add(app: AppHandle, kind: JobKind, sources: Vec<PathBuf>, dest: PathBuf, veri
     if let Some(server) = crate::fsx::server_that_must(&texts, leaving.unwrap_or_default()) {
         return Err(Error::OnlyOnServer(server.to_owned()));
     }
-    if !dest.is_dir() {
+    if !exact_path(&dest).is_dir() {
         return Err(Error::NotAFolder(into_text(dest)));
     }
     // The destination is resolved once for every source, not once per source.
-    let resolved_dest = std::fs::canonicalize(&dest).ok();
+    let resolved_dest = std::fs::canonicalize(exact_path(&dest)).ok();
     for source in &sources {
         if under(&dest, source, resolved_dest.as_deref()) {
             return Err(Error::IntoItself(into_text(source)));
@@ -127,7 +128,7 @@ fn refused(path: &Path, access: u32, flags: u32) -> bool {
         .share_mode((FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE).0)
         // A folder opens only with backup semantics.
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0 | flags)
-        .open(path)
+        .open(exact_path(path))
         .is_err_and(|e| e.kind() == io::ErrorKind::PermissionDenied)
 }
 
@@ -137,7 +138,7 @@ fn refused(path: &Path, access: u32, flags: u32) -> bool {
 /// resolved, so both are then compared as written, part by part, with `.` and `..` taken out and the case of ASCII
 /// letters ignored.
 fn under(path: &Path, root: &Path, resolved: Option<&Path>) -> bool {
-    match (resolved, std::fs::canonicalize(root)) {
+    match (resolved, std::fs::canonicalize(exact_path(root))) {
         (Some(path), Ok(root)) => within(&folded(path), &folded(&root)),
         _ => within(&folded(path), &folded(root)),
     }

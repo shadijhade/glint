@@ -2,6 +2,7 @@
 
 use super::{Answer, Job, JobState, tell};
 use glint_model::paths::into_text;
+use glint_win::text::exact_path;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
@@ -14,7 +15,7 @@ pub(crate) fn free_name(path: &Path, planned: &HashSet<String>) -> Option<PathBu
     };
     (2..10_000)
         .map(|n| parent.join(crate::fsx::numbered(name, crate::fsx::NewItem::File, n)))
-        .find(|p| !p.exists() && !planned.contains(&key(p)))
+        .find(|p| !exact_path(p).exists() && !planned.contains(&key(p)))
 }
 
 /// A path as the job compares names: lowercased, since Windows compares them without case.
@@ -36,7 +37,9 @@ pub(crate) fn clear_read_only(path: &Path) {
 /// Clears those of `unwanted` that are among the attributes of `path`, leaving the others.
 fn clear(path: &Path, unwanted: u32) {
     use std::os::windows::fs::MetadataExt;
-    let Ok(meta) = std::fs::metadata(path) else { return };
+    let Ok(meta) = std::fs::metadata(exact_path(path)) else {
+        return;
+    };
     let attributes = meta.file_attributes();
     if attributes & unwanted != 0 {
         crate::fsx::unreported(

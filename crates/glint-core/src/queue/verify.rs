@@ -1,6 +1,7 @@
 //! Checking a copy against its original by BLAKE3, with the copy read from the disk past Windows' cache.
 
 use super::{FileError, Job};
+use glint_win::text::exact_path;
 use std::cell::RefCell;
 use std::io::Read;
 use std::path::Path;
@@ -66,7 +67,7 @@ fn hash(path: &Path, from_disk: bool, job: &Job, read: &dyn Fn(usize)) -> Result
         use std::os::windows::fs::OpenOptionsExt;
         options.custom_flags(0x2000_0000);
     }
-    let mut file = options.open(path)?;
+    let mut file = options.open(exact_path(path))?;
     BUF.with(|slot| {
         let mut guard = slot.borrow_mut();
         let buffer = match &mut *guard {

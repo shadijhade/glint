@@ -9,6 +9,7 @@ use super::*;
 use crate::testing::icacls;
 use glint_model::num::{nearest_f64, usize_from_u64};
 use glint_model::paths::into_text;
+use glint_win::text::exact_path;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicU64;
@@ -1285,6 +1286,90 @@ fn a_file_that_was_stopped_is_not_among_the_bytes_that_are_done() {
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!((view.state, view.copied(), there), (JobState::Cancelled, 1, 1));
     assert_eq!(view.bytes_done, SMALL_FILE);
+}
+
+/// Bug: Windows drops a dot or a space at the end of a name in a plain path. A move of "report." deleted the "report" beside
+/// it.
+#[test]
+fn a_move_of_a_name_that_ends_in_a_dot_leaves_the_file_beside_it() {
+    for verify in [false, true] {
+        let (dir, from, to) = from_and_to("loose-move");
+        std::fs::write(from.join("report"), "another").unwrap();
+        std::fs::write(exact_path(&from.join("report.")), "this one").unwrap();
+        let job = job_on(JobKind::Move, &[&from.join("report.")], &to);
+        job.set(|v| v.verify = verify);
+        // Copied and then deleted, as between two drives.
+        copy_and_remove(&job);
+
+        let view = job.view().clone();
+        let (left, went) = (names_in(&from), names_in(&to));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(view.errors.is_empty(), "{:?}", view.errors);
+        assert_eq!(
+            (left, went),
+            (vec!["report".into()], vec!["report.".into()]),
+            "{verify}"
+        );
+    }
+}
+
+/// Bug: the queue took such a name for free, and copied over the file that had it.
+#[test]
+fn a_taken_name_that_ends_in_a_dot_is_asked_about() {
+    let (dir, from, to) = from_and_to("loose-taken");
+    let (mine, there) = (from.join("report."), to.join("report."));
+    std::fs::write(exact_path(&mine), "mine").unwrap();
+    std::fs::write(exact_path(&there), "there").unwrap();
+    let job = job_on(JobKind::Copy, &[&mine], &to);
+    *job.always.lock().unwrap() = Some(Answer::Skip);
+    run(&job);
+    let skipped = job.view().skipped;
+    let kept = std::fs::read_to_string(exact_path(&there)).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!((skipped, kept.as_str()), (1, "there"));
+}
+
+/// Bug: a folder "Vol. 1." became an empty "Vol. 1", and none of its files was copied. A move also took the empty folders out
+/// of the "Vol. 1" beside it.
+#[test]
+fn a_folder_whose_name_ends_in_a_dot_goes_whole() {
+    for kind in [JobKind::Copy, JobKind::Move] {
+        let (dir, from, to) = from_and_to("loose-folder");
+        let volume = from.join("Vol. 1.");
+        std::fs::create_dir_all(from.join("Vol. 1").join("empty")).unwrap();
+        std::fs::create_dir_all(exact_path(&volume.join("notes "))).unwrap();
+        std::fs::write(exact_path(&volume.join("notes ").join("a.txt")), "text").unwrap();
+        let job = job_on(kind, &[&volume], &to);
+        copy_and_remove(&job);
+
+        let view = job.view().clone();
+        let there = std::fs::read_to_string(exact_path(&to.join("Vol. 1.").join("notes ").join("a.txt")));
+        let beside = from.join("Vol. 1").join("empty").is_dir();
+        let (left, went) = (names_in(&from), names_in(&to));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(view.errors.is_empty(), "{kind:?}: {:?}", view.errors);
+        assert_eq!(there.ok().as_deref(), Some("text"));
+        assert!(beside, "{kind:?}: the folder beside it is as it was");
+        assert_eq!(went, ["Vol. 1."]);
+        assert_eq!(
+            left.len(),
+            if kind == JobKind::Move { 1 } else { 2 },
+            "{kind:?}: {left:?}"
+        );
+    }
+}
+
+/// Runs `job` as one between two drives, where a move can't rename: each file is copied, and then its original goes.
+fn copy_and_remove(job: &Job) {
+    run::copy(job, job.sources.clone(), Vec::new());
+}
+
+/// The names in `dir`, sorted.
+fn names_in(dir: &Path) -> Vec<String> {
+    let entries = std::fs::read_dir(dir).unwrap().flatten();
+    let mut names: Vec<String> = entries.map(|entry| into_text(entry.file_name())).collect();
+    names.sort_unstable();
+    names
 }
 
 /// Replace copies over the name that is taken, after making a read-only file writable.

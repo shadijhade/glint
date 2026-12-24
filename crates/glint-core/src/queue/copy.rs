@@ -8,6 +8,7 @@ use glint_model::english;
 use glint_model::entries::attr::{HIDDEN, READONLY, SYSTEM};
 use glint_model::paths::into_text;
 use glint_win::files;
+use glint_win::text::exact_path;
 use std::io;
 use std::num::NonZero;
 use std::ops::ControlFlow;
@@ -57,10 +58,10 @@ pub(crate) fn workers(count: usize) -> usize {
 ///
 /// When the folder can't be made.
 pub(super) fn make_folder(from: &Path, to: &Path) -> io::Result<()> {
-    if to.is_dir() {
+    if exact_path(to).is_dir() {
         return Ok(());
     }
-    std::fs::create_dir_all(to)?;
+    std::fs::create_dir_all(exact_path(to))?;
     look_like(from, to);
     Ok(())
 }
@@ -78,7 +79,7 @@ pub(crate) fn look_like(from: &Path, to: &Path) {
 /// what failed, unless the code is one of reading, so the failure is the copy's then: why it couldn't be written.
 pub(super) fn copy_failure(from: &Path, to: &Path, error: &io::Error) -> Failure {
     let unreadable = UNREADABLE.iter().any(|&code| is(error, code));
-    if unreadable || std::fs::File::open(from).is_err() {
+    if unreadable || std::fs::File::open(exact_path(from)).is_err() {
         return Failure::not_done(into_text(from), crate::fsx::file_error(error));
     }
     Failure::not_done(
@@ -117,7 +118,7 @@ pub(super) fn copy_plain(from: &Path, to: &Path, replace: bool) -> io::Result<()
     match copy(from, to) {
         Err(e) if no_folder(&e) => {
             if let Some(parent) = to.parent() {
-                std::fs::create_dir_all(parent)?;
+                std::fs::create_dir_all(exact_path(parent))?;
             }
             copy(from, to)
         }
@@ -165,7 +166,7 @@ pub(super) fn copy_file(
         && no_folder(e)
     {
         if let Some(parent) = to.parent() {
-            std::fs::create_dir_all(parent).map_err(FileError::Copy)?;
+            std::fs::create_dir_all(exact_path(parent)).map_err(FileError::Copy)?;
         }
         result = files::copy_reporting(from, to, replace, &progress);
     }
