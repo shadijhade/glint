@@ -277,6 +277,8 @@ pub struct FindRun {
     pub scope: Location,
     /// The matches found so far, in the order they arrived.
     pub entries: Arc<[FileEntry]>,
+    /// Matches that were deleted or moved away since, for Undo to bring back (`gone.rs`).
+    pub lost: Arc<[FileEntry]>,
     /// The same folder was searched again, and no name was found yet: `entries` are the older search's, but for the
     /// files this one has found by their contents ([`Inside::only`]).
     pub kept: bool,

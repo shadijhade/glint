@@ -153,7 +153,7 @@ pub(super) fn restored_selection(was: &Selection, entries: &[FileEntry]) -> Sele
 
 /// The path to ask about on disk when a place fails to open: a folder of a drive or a share, not one in an archive or
 /// on a remote connection, nor a place of Glint's own.
-fn checkable(location: &Location) -> Option<&Path> {
+pub(super) fn checkable(location: &Location) -> Option<&Path> {
     match location {
         Location::Disk(path) => Some(path),
         Location::Archive { .. } | Location::Place(_) => None,
@@ -555,11 +555,10 @@ impl Explorer {
 
     /// Results brought back from the history lose what is no longer on disk: deleted, moved or renamed since they
     /// were found. Looked at in the background; nothing else changes (no new results, no new order).
-    pub(super) fn drop_vanished_results(&mut self, id: TabId, cx: &mut Context<Self>) {
+    fn drop_vanished_results(&mut self, id: TabId, cx: &mut Context<Self>) {
         let Some(find) = self.tabs.get(&id).and_then(|t| t.find.as_ref()) else {
             return;
         };
-        let run = find.id;
         let paths: Vec<PathBuf> = find
             .entries
             .iter()
@@ -572,21 +571,7 @@ impl Explorer {
         let asking = self.source.missing(paths);
         cx.spawn(async move |this, cx| {
             let gone = asking.await;
-            if gone.is_empty() {
-                return;
-            }
-            this.update(cx, |this, cx| {
-                let still = this
-                    .tabs
-                    .get(&id)
-                    .and_then(|t| t.find.as_ref())
-                    .is_some_and(|find| find.id == run);
-                if still {
-                    let gone = gone.iter().map(PathBuf::as_path).collect();
-                    this.drop_gone_from(id, &Arc::new(gone), cx);
-                }
-            })
-            .ok();
+            this.update(cx, |this, cx| this.drop_gone(&gone, cx)).ok();
         })
         .detach();
     }

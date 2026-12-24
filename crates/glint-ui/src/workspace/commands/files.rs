@@ -77,7 +77,8 @@ impl Workspace {
         explorer::explorer(cx).read(cx).selected_paths()
     }
 
-    /// What to select once the selection is deleted, as Explorer does: the row after it, or else before it.
+    /// What to select once the selection is deleted, as Explorer does: the row after it, or else before it. A search's
+    /// results can have what is in a selected folder, which goes with it.
     fn after_deleting(cx: &App) -> Option<PathBuf> {
         let explorer = explorer::explorer(cx);
         let explorer = explorer.read(cx);
@@ -85,15 +86,11 @@ impl Workspace {
         let rows: Vec<&FileEntry> = tab.rows.iter().collect();
         let last = rows.iter().rposition(|entry| tab.selection.contains(&entry.path))?;
         let first = rows.iter().position(|entry| tab.selection.contains(&entry.path))?;
+        let stays = |entry: &&&FileEntry| !entry.path.ancestors().any(|at| tab.selection.contains(at));
         rows[last + 1..]
             .iter()
-            .find(|entry| !tab.selection.contains(&entry.path))
-            .or_else(|| {
-                rows[..first]
-                    .iter()
-                    .rev()
-                    .find(|entry| !tab.selection.contains(&entry.path))
-            })
+            .find(stays)
+            .or_else(|| rows[..first].iter().rev().find(stays))
             .map(|entry| entry.path.clone())
     }
 

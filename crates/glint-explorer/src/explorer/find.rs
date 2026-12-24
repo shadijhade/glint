@@ -417,6 +417,7 @@ impl Explorer {
                 engine,
                 scope,
                 entries,
+                lost: no_entries(),
                 kept,
                 running: true,
                 elapsed: Duration::ZERO,

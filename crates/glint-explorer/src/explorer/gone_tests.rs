@@ -3,17 +3,20 @@
 
 use super::actions_tests::{Harness, harness};
 use super::fake::*;
+use super::gone::entries_of;
 use super::*;
 use crate::testing;
 use glint_core::shell::Mover;
 use glint_model::location::Location;
-use gpui_kit::{Task, TestAppContext};
+use glint_model::paths::RECYCLE_BIN;
+use gpui_kit::{Context, Task, TestAppContext};
 use std::path::{Path, PathBuf};
 
 const A: &str = "C:\\a";
 const ONE: &str = "C:\\a\\one.txt";
 const PIC: &str = "C:\\a\\pic.jpg";
 const REPORT: &str = "C:\\a\\تقرير.pdf";
+const SUB: &str = "C:\\a\\sub";
 const ZIP: &str = "C:\\a\\أرشيف.zip";
 
 /// The names that tab `id` lists.
@@ -65,6 +68,20 @@ fn what_is_deleted_leaves_the_list_before_the_folder_is_read_again(cx: &mut Test
     drop(gate);
     cx.foreground_executor().block_test(deleting);
     assert_eq!(h.names(cx), ["big", "sub", "تقارير", "أرشيف.zip"]);
+}
+
+#[gpui_kit::test]
+fn what_is_restored_leaves_the_recycle_bin_before_that_is_read_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, A));
+    let deleting = delete(&h, cx, &[ONE, PIC], Deleting::ToRecycleBin, None);
+    cx.foreground_executor().block_test(deleting);
+    assert!(h.go(cx, RECYCLE_BIN));
+    let binned = h.read(cx, |e| e.active_tab().expect("a tab").entries().to_vec());
+    let _gate = h.disk.hold(RECYCLE_BIN);
+    h.run(cx, |_, cx| Explorer::restore_recycled(&binned[..1], cx).detach());
+    assert_eq!(h.names(cx), ["pic.jpg"]);
 }
 
 /// Windows can take a while to delete. A person who picks another item meanwhile keeps it.
@@ -250,9 +267,11 @@ fn what_is_moved_away_leaves_the_lists_and_what_is_skipped_stays(cx: &mut TestAp
         h.names(cx),
         ["big", "sub", "تقارير", "one.txt", "أرشيف.zip", "تقرير.pdf"]
     );
+    let read = h.listed(A);
     drop(gate);
     cx.foreground_executor().block_test(moving);
     cx.run_until_parked();
+    assert_eq!(h.listed(A), read + 1);
 
     h.task(cx, |e, cx| e.run_find("b", &Wider::default(), cx));
     assert_eq!(h.names(cx), ["big", "sub", "x.bin", "y.bin"]);
@@ -260,4 +279,203 @@ fn what_is_moved_away_leaves_the_lists_and_what_is_skipped_stays(cx: &mut TestAp
         e.copy_to_other_pane(JobKind::Move, Some(vec!["C:\\a\\big\\y.bin".into()]), cx)
     });
     assert_eq!(h.names(cx), ["big", "sub", "x.bin"]);
+}
+
+/// An item that the filter hides can still be selected, and the next command would work on it.
+#[gpui_kit::test]
+fn the_next_item_is_selected_instead_of_one_that_the_filter_hides(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, A));
+    h.run(cx, |e, cx| {
+        let id = e.active_tab_id();
+        e.apply_selection(id, Selection::of([ONE, PIC].map(Path::new)), cx);
+        e.set_filter("i", None, cx);
+    });
+    let shown = h.read(cx, Explorer::selected_paths);
+    assert_eq!(shown, [Path::new(PIC)]);
+    h.task(cx, |e, cx| {
+        e.delete_paths(shown, Deleting::ToRecycleBin, Some(ZIP.into()), cx)
+    });
+    assert_eq!(h.selected(cx), ["أرشيف.zip"]);
+}
+
+/// With the drive out of reach the folder can't be read either, which would be told as well.
+#[gpui_kit::test]
+fn a_delete_that_fails_is_told_once(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, A));
+    h.disk.fail_next("The device is not ready");
+    h.disk.fail_listing(A, ListKind::Other, "The device is not ready");
+    let deleting = delete(&h, cx, &[ONE], Deleting::ToRecycleBin, None);
+    cx.foreground_executor().block_test(deleting);
+    cx.run_until_parked();
+    assert_eq!((h.operations().len(), h.notices()), (1, Vec::new()));
+}
+
+/// Bug: the read after a delete took the place of the one that names a new folder.
+#[gpui_kit::test]
+fn a_new_folder_is_named_though_a_delete_ends_as_it_is_read(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, A));
+    let ops = h.disk.hold_ops();
+    let deleting = delete(&h, cx, &[ONE], Deleting::ToRecycleBin, Some(PIC));
+    let gate = h.disk.hold(A);
+    let making = h.run(cx, |e, cx| e.new_item(NewItem::Folder, cx));
+    drop(ops);
+    cx.run_until_parked();
+    drop(gate);
+    cx.foreground_executor().block_test(making);
+    cx.foreground_executor().block_test(deleting);
+    cx.run_until_parked();
+    let named = h.read(cx, |e| e.active_tab().expect("a tab").renaming.clone());
+    assert_eq!(named.as_deref(), Some(Path::new("C:\\a\\New folder")));
+    assert!(!h.names(cx).contains(&"one.txt".into()));
+}
+
+/// Windows moves a folder into one of its name item by item, and says of the folder where it went, also when a file
+/// in it was skipped and stays with it.
+#[gpui_kit::test]
+fn what_a_skipped_file_kept_where_it_was_stays_among_the_results(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, A));
+    h.task(cx, |e, cx| e.run_find("b", &Wider::default(), cx));
+    let op = FileOp::Move {
+        sources: vec![SUB.into()],
+        dest: "C:\\b".into(),
+    };
+    let moved = Performed {
+        completed: false,
+        items: vec![ItemResult {
+            from: SUB.into(),
+            to: Some("C:\\b\\sub".into()),
+        }],
+        uncarried: Vec::new(),
+    };
+    h.run(cx, |e, cx| e.after_file_op(&op, &moved, cx));
+    assert_eq!(h.names(cx), ["big", "sub", "x.bin", "y.bin"], "x.bin was skipped");
+    h.disk.folder("C:\\a\\sub\\inner", vec![]);
+    h.run(cx, |e, cx| e.after_file_op(&op, &moved, cx));
+    assert_eq!(h.names(cx), ["big", "sub", "y.bin"], "deep.txt was skipped");
+}
+
+/// A search's results aren't read again, and the Gallery isn't when something changes in a folder.
+#[gpui_kit::test]
+fn undo_brings_an_item_back_into_every_list_it_left(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let gallery = |photos: &[&str]| {
+        let photos = photos.iter().map(|name| file(A, name, 30, 30)).collect();
+        h.disk.folder("shell:Gallery", photos);
+    };
+    gallery(&["pic.jpg"]);
+    assert!(h.go(cx, A));
+    h.task(cx, |e, cx| e.run_find("i", &Wider::default(), cx));
+    let found = tab_in(&h, cx, 0);
+    let results = h.names(cx);
+    h.run(cx, |e, cx| e.new_tab(Some(Location::parse(A)), cx));
+    h.run(cx, Explorer::toggle_dual);
+    for place in [A, "shell:Gallery"] {
+        h.run(cx, |e, cx| e.focus_pane(1, cx));
+        assert!(h.go(cx, place));
+        let beside = tab_in(&h, cx, 1);
+        let all = names_of(&h, cx, beside);
+        h.run(cx, |e, cx| e.focus_pane(0, cx));
+
+        gallery(&[]);
+        let deleting = delete(&h, cx, &[PIC], Deleting::ToRecycleBin, None);
+        cx.foreground_executor().block_test(deleting);
+        cx.run_until_parked();
+        for id in [found, beside] {
+            assert!(!names_of(&h, cx, id).contains(&"pic.jpg".into()));
+        }
+        gallery(&["pic.jpg"]);
+        h.task(cx, |e, cx| e.undo(None, cx));
+        assert_eq!(names_of(&h, cx, found), results);
+        assert_eq!(names_of(&h, cx, beside), all);
+    }
+}
+
+/// The folder is still in the tab, under the results: Escape shows it, before it is read again.
+#[gpui_kit::test]
+fn the_folder_under_a_search_loses_what_is_deleted_too(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, A));
+    h.task(cx, |e, cx| e.run_find("b", &Wider::default(), cx));
+    let deleting = delete(&h, cx, &[SUB], Deleting::ToRecycleBin, None);
+    cx.foreground_executor().block_test(deleting);
+    let _gate = h.disk.hold(A);
+    h.run(cx, Explorer::clear_find);
+    assert!(!h.names(cx).contains(&"sub".into()));
+}
+
+/// Two passes over a long list don't throw away what the other did, and neither undoes a newer read.
+#[gpui_kit::test]
+fn a_long_list_follows_two_deletes_at_once_and_a_read_meanwhile(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let many: Vec<_> = (0..6_000)
+        .map(|i| file("C:\\many", &format!("{i:04}.txt"), 1, 1))
+        .collect();
+    h.disk.folder("C:\\many", many);
+    assert!(h.go(cx, "C:\\many"));
+    let deleted = |e: &mut Explorer, name: &str, cx: &mut Context<Explorer>| {
+        let gone = [Path::new("C:\\many").join(name)];
+        e.drop_gone(&gone, cx);
+    };
+    // The same entries come in as another list, once a pass over the old one has begun.
+    let comes_in = |found: bool, cx: &mut Context<Explorer>| {
+        cx.spawn(async move |this, cx| {
+            this.update(cx, |e, cx| {
+                let id = e.active_tab_id();
+                e.update_tab(id, |tab| {
+                    let entries = entries_of(tab, found).expect("a list");
+                    *entries = entries.to_vec().into();
+                });
+                e.rebuild_rows(id, cx);
+            })
+            .expect("the explorer is there");
+        })
+        .detach();
+    };
+
+    let _gate = h.disk.hold("C:\\many");
+    h.run(cx, |e, cx| {
+        deleted(e, "1000.txt", cx);
+        deleted(e, "2000.txt", cx);
+    });
+    assert_eq!(h.names(cx).len(), 5_998);
+    h.run(cx, |e, cx| {
+        deleted(e, "3000.txt", cx);
+        comes_in(false, cx);
+    });
+    assert_eq!(h.names(cx).len(), 5_998, "the folder was read again since");
+
+    h.task(cx, |e, cx| e.run_find("txt", &Wider::default(), cx));
+    assert_eq!(h.names(cx).len(), 6_000);
+    h.run(cx, |e, cx| {
+        deleted(e, "3000.txt", cx);
+        comes_in(true, cx);
+    });
+    assert_eq!(h.names(cx).len(), 5_999, "more results came in");
+}
+
+/// Windows doesn't care about the letters' case, and a pane keeps the folder as it was typed.
+#[gpui_kit::test]
+fn a_pane_whose_folder_was_typed_in_other_letters_loses_what_is_deleted(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, A));
+    h.run(cx, Explorer::toggle_dual);
+    assert!(h.go(cx, "c:\\A"));
+    h.run(cx, |e, cx| e.focus_pane(0, cx));
+    let deleting = delete(&h, cx, &[ONE], Deleting::ToRecycleBin, None);
+    cx.foreground_executor().block_test(deleting);
+    cx.run_until_parked();
+    let beside = tab_in(&h, cx, 1);
+    assert!(!names_of(&h, cx, beside).contains(&"one.txt".into()));
 }

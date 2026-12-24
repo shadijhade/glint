@@ -9,7 +9,7 @@ use super::create::new_folder_name;
 use super::errors::FileOpError;
 use super::model::{Explorer, Prefs, Seen, let_go, mover};
 use super::nav::same_item;
-use super::ops::{done_before, in_folder, marks_left, notify_failed};
+use super::ops::{done_before, in_folder, notify_failed};
 use super::ops_types::{Confirmation, Deleting, Failing, FileOp, JobKind, MoveItem, NewItem, Performed, Working};
 use super::rename::clean_name;
 use super::source::Source;
@@ -55,8 +55,8 @@ fn counts(item: &FileEntry) -> bool {
 }
 
 /// Moves `folder` to the Recycle Bin if nothing in it [counts]. One that can't be listed stays, and so does one listed
-/// from instant search's index, which may be behind. What brings it back, if it is in the Recycle Bin then: without one,
-/// Windows asks and deletes it for good.
+/// from instant search's index, which may be behind. The operation and what it did, if there was one: without a Recycle
+/// Bin, Windows asks and deletes the folder for good.
 ///
 /// # Errors
 ///
@@ -65,23 +65,26 @@ pub(super) async fn recycle_if_empty(
     source: &dyn Source,
     mover: Mover,
     folder: &Path,
-) -> Result<Vec<MoveItem>, FileOpError> {
+) -> Result<Option<(FileOp, Performed)>, FileOpError> {
     let listed = source.list(&Location::from_path(folder)).await;
     if !listed.is_ok_and(|listed| !listed.from_index && !listed.entries.iter().any(counts)) {
-        return Ok(Vec::new());
+        return Ok(None);
     }
     let op = FileOp::Delete {
         paths: vec![folder.to_path_buf()],
         how: Deleting::ToRecycleBinAlone,
         confirm: Confirmation::Skip,
     };
-    source.file_op(op, mover).await.map(ways_back)
+    let done = source.file_op(op.clone(), mover).await?;
+    Ok(Some((op, done)))
 }
 
 /// What brings each item of `done` back to where it was.
-fn ways_back(done: Performed) -> Vec<MoveItem> {
-    let items = done.items.into_iter();
-    items.filter_map(|item| MoveItem::back(&item.from, item.to?)).collect()
+pub(super) fn ways_back(done: &Performed) -> Vec<MoveItem> {
+    let items = done.items.iter();
+    items
+        .filter_map(|item| MoveItem::back(&item.from, item.to.clone()?))
+        .collect()
 }
 
 /// Gives the item at `path` the name `name`. Where it is then, or `None` when the person said no in Windows' dialog.
@@ -166,26 +169,24 @@ async fn move_all(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, paths: Vec<Pat
     let op = FileOp::Move { sources: paths, dest };
     let started = this.update(cx, |this, cx| {
         let busy = this.begin_busy(Working::Moving(count), cx);
-        (busy, this.source.file_op(op, Prefs::one(cx, mover)))
+        (busy, this.source.file_op(op.clone(), Prefs::one(cx, mover)))
     });
     let Ok((busy, moving)) = started else {
         return Vec::new();
     };
-    let moved = moving.await;
-    this.update(cx, |this, cx| this.end_busy(busy, cx)).ok();
-    let done = moved.or_else(|error| {
+    let done = moving.await.unwrap_or_else(|error| {
         let done = done_before(&error);
         let kind = JobKind::Move;
         notify_failed(this, cx, Failing::CopyOrMove { kind, count }, error);
-        done.ok_or(())
+        done
     });
-    let Ok(done) = done else {
-        return Vec::new();
-    };
-    if let Some(said) = marks_left(&done.uncarried) {
-        say(this, cx, Notice::Message(said));
-    }
-    ways_back(done)
+    this.update(cx, |this, cx| {
+        this.end_busy(busy, cx);
+        this.follow(&op, &done, cx);
+        Explorer::tell_marks_left(&done, cx);
+    })
+    .ok();
+    ways_back(&done)
 }
 
 /// Tells the person `notice`.
@@ -346,12 +347,12 @@ impl Explorer {
             this.update(cx, |_, cx| let_go(Some(listed), cx)).ok();
             let back = move_all(&this, cx, paths, parent.clone()).await;
             let recycled = match &back[..] {
-                [] => Ok(Vec::new()),
+                [] => Ok(None),
                 _ => recycle_if_empty(&*source, mover, &at).await,
             };
             let recycled = recycled.unwrap_or_else(|error| {
                 notify_failed(&this, cx, Failing::Delete, error);
-                Vec::new()
+                None
             });
             let now = name_again(&*source, mover, &folder.path, &at).await;
             if back.is_empty() && now == folder.path {
@@ -368,7 +369,11 @@ impl Explorer {
                         place.map(Path::to_path_buf)
                     };
                     let (out, count) = (back.iter().filter_map(right_here).collect(), back.len());
-                    this.remember_moved(count, &parent, put_back(&folder.path, &at, &now, back, recycled), cx);
+                    let from = recycled.as_ref().map(|(_, done)| ways_back(done)).unwrap_or_default();
+                    this.remember_moved(count, &parent, put_back(&folder.path, &at, &now, back, from), cx);
+                    if let Some((op, done)) = &recycled {
+                        this.follow(op, done, cx);
+                    }
                     this.reload_recycle_bins(cx);
                     out
                 };

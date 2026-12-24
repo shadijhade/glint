@@ -1140,6 +1140,53 @@ fn delete_sends_the_selection_to_the_recycle_bin_and_shift_delete_deletes_it_for
     );
 }
 
+/// A search can find a folder and what is in it, which goes with the folder.
+#[gpui_kit::test]
+fn deleting_a_folder_among_results_selects_an_item_that_was_not_in_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut kept = None;
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| kept = Some(disk.clone()));
+    let disk = kept.expect("the disk is prepared");
+    for (at, deleted, next) in [
+        ("C:\\Work\\src", &["3 x"][..], "5 x"),
+        ("C:\\Work\\more", &["3 x", "5 x"], "1 x"),
+    ] {
+        let within = format!("{at}\\3 x");
+        disk.folder(at, ["1 x", "3 x", "5 x"].map(|name| folder(at, name)).into());
+        disk.folder(&within, ["2 x", "4 x"].map(|name| folder(&within, name)).into());
+        visual.update(|_, cx| {
+            explorer::explorer(cx).update(cx, |e, cx| {
+                e.navigate(Location::from_path(at), explorer::NavOptions::default(), cx);
+            });
+        });
+        settle(&mut visual);
+        visual.update(|_, cx| {
+            explorer::explorer(cx).update(cx, |e, cx| e.run_find("x", &explorer::Wider::default(), cx).detach());
+        });
+        settle(&mut visual);
+        visual.update(|window, cx| {
+            explorer::explorer(cx).update(cx, |e, cx| {
+                let found = e.active_tab().expect("a tab").rows.iter();
+                assert!(
+                    found
+                        .map(|row| row.name.as_str())
+                        .eq(["1 x", "2 x", "3 x", "4 x", "5 x"])
+                );
+                e.select_only(None, cx);
+                for name in deleted {
+                    e.toggle_selected(&Path::new(at).join(name), cx);
+                }
+            });
+            workspace.update(cx, |workspace, cx| workspace.focus_files(window, cx));
+            window.render_frame(cx);
+            window.press("delete", cx);
+        });
+        settle(&mut visual);
+        let selected = visual.update(|_, cx| explorer::explorer(cx).read(cx).selected_paths());
+        assert_eq!(selected, [Path::new(at).join(next)]);
+    }
+}
+
 #[gpui_kit::test]
 fn the_menu_puts_its_items_in_a_new_folder_and_takes_everything_out_of_one(cx: &mut TestAppContext) {
     let _guard = testing::lock();

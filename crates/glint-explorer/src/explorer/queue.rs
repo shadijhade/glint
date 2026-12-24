@@ -8,7 +8,7 @@
 use super::errors::QueueError;
 use super::model::{Explorer, Prefs};
 use super::ops_types::{JobKind, MoveItem, OpNotice};
-use super::types::{ExplorerEvent, TabId};
+use super::types::ExplorerEvent;
 use super::undo_types::{UndoAction, UndoWhat};
 use glint_core::queue::{Failure, FailureKind, JobView};
 use glint_model::location::Location;
@@ -61,7 +61,7 @@ impl Explorer {
     }
 
     /// A queued copy or move finished: Undo offered as for Windows' own, what didn't go said, what a move took out of
-    /// the basket, and the folders it touched read again.
+    /// the basket and the lists, and the folder it went into read again.
     fn job_finished(&mut self, job: &JobView, cx: &mut Context<Self>) {
         let moving = job.kind == JobKind::Move;
         if moving {
@@ -104,20 +104,17 @@ impl Explorer {
                 detail,
             }));
         }
+        // It doesn't say what it skipped, so what a move was given is looked for where it was.
+        if moving {
+            self.drop_missing(job.sources.iter().map(Path::new).collect(), cx);
+        }
         // The queue names its folders as text.
         let dest = Location::parse(&job.dest);
-        let left: Vec<Location> = job.sources.iter().map(|s| Location::parse(s).parent()).collect();
-        let touched: Vec<TabId> = self
-            .visible_tabs()
-            .into_iter()
-            .filter(|id| {
-                self.tabs.get(id).is_some_and(|t| {
-                    t.find.is_none() && (t.location.same(&dest) || left.iter().any(|folder| t.location.same(folder)))
-                })
-            })
-            .collect();
-        for id in touched {
-            self.reload(Some(id), cx).detach();
+        for id in self.visible_tabs() {
+            let shown = self.tabs.get(&id);
+            if shown.is_some_and(|t| t.find.is_none() && t.location.same(&dest)) {
+                self.reload(Some(id), cx).detach();
+            }
         }
         cx.emit(ExplorerEvent::ListAgain);
     }

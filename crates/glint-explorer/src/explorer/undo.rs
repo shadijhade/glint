@@ -11,7 +11,7 @@
 //! nothing has its name.
 
 use super::errors::{FileOpError, UndoError};
-use super::into_folder::recycle_if_empty;
+use super::into_folder::{recycle_if_empty, ways_back};
 use super::model::{Explorer, Prefs, mover};
 use super::nav::same_item;
 use super::ops::{ask_taken, ask_too_big, confirmation, done_before, takes_back};
@@ -140,6 +140,8 @@ struct Ran {
     asked: bool,
     /// Why some of it wasn't done, to be told.
     error: Option<UndoError>,
+    /// The file operations, and what each did: the lists follow them once the step has ended ([`Explorer::follow`]).
+    ops: Vec<(FileOp, Performed)>,
 }
 
 impl From<UndoError> for Ran {
@@ -183,6 +185,7 @@ impl Running {
             ran.left = ran.left.max(one.left);
             ran.asked |= one.asked;
             ran.error = ran.error.or(one.error);
+            ran.ops.extend(one.ops);
             // It stops where nothing was done. Else the rest has to follow: what an undo recycled made room for what
             // comes back.
             if !(one.did || one.asked) {
@@ -221,21 +224,25 @@ impl Running {
     }
 
     async fn run(&self, run: UndoRun, cx: &mut AsyncApp) -> Ran {
+        let mut ops = Vec::new();
         let done = match run {
             UndoRun::File(op) => return self.file(op, cx).await,
             UndoRun::RecycleIfEmpty(folder) => {
                 let recycled = recycle_if_empty(&*self.source, self.mover, &folder).await;
-                let back = |from| Some(UndoAction::BringBack { folder, from });
+                let back = |recycled: Option<(FileOp, Performed)>| {
+                    let from = recycled.as_ref().map(|(_, done)| ways_back(done)).unwrap_or_default();
+                    ops.extend(recycled);
+                    Some(UndoAction::BringBack { folder, from })
+                };
                 recycled.map(back).map_err(UndoError::from)
             }
             UndoRun::BringBack { folder, from } => {
                 if !from.is_empty() {
                     let (items, taken) = (from, Taken::Ask);
+                    let op = FileOp::Restore { items, taken };
                     // What goes into it next makes it again where this can't.
-                    self.source
-                        .file_op(FileOp::Restore { items, taken }, self.mover)
-                        .await
-                        .ok();
+                    let restored = self.source.file_op(op.clone(), self.mover).await.ok();
+                    ops.extend(restored.map(|done| (op, done)));
                 }
                 Ok(Some(UndoAction::RecycleIfEmpty(folder)))
             }
@@ -288,6 +295,7 @@ impl Running {
                 back,
                 did: true,
                 whole: true,
+                ops,
                 ..Ran::default()
             },
             Err(error) => error.into(),
@@ -301,13 +309,15 @@ impl Running {
         }
         let (done, error) = match self.source.file_op(op.clone(), self.mover).await {
             Ok(done) => (done, None),
-            Err(error) => (done_before(&error).unwrap_or_default(), Some(error)),
+            Err(error) => (done_before(&error), Some(error)),
         };
-        self.explorer
-            .update(cx, |_, cx| Explorer::tell_marks_left(&done, cx))
-            .ok();
         let way = self.way;
-        let mut ran = cx.background_spawn(async move { came_to(way, &op, &done) }).await;
+        let came_to = async move {
+            let mut ran = came_to(way, &op, &done);
+            ran.ops.push((op, done));
+            ran
+        };
+        let mut ran = cx.background_spawn(came_to).await;
         let Some(error) = error else {
             return ran;
         };
@@ -319,7 +329,7 @@ impl Running {
         // find its name taken.
         match ask_too_big(&self.explorer, cx, error, None, None) {
             // The question is only about what is too big: the others are told of.
-            Ok(_) => ran.asked = !ran.did,
+            Ok(()) => ran.asked = !ran.did,
             Err(error) => match ask_taken(&self.explorer, cx, error) {
                 Ok(()) => ran.asked = true,
                 Err(error) => ran.error = Some(error.into()),
@@ -806,6 +816,12 @@ impl Explorer {
             };
             this.update(cx, |this, cx| {
                 this.end_busy(busy, cx);
+                // Whoever went on to another item meanwhile stays there.
+                let went_on = this.focused_path().is_some_and(|now| Some(now) != stood);
+                for (op, done) in std::mem::take(&mut ran.ops) {
+                    this.follow(&op, &done, cx);
+                    Self::tell_marks_left(&done, cx);
+                }
                 let changed = this.ops.undo_seq != newest;
                 if again && !changed {
                     this.put_back(way, at, step, ran.error, cx);
@@ -821,8 +837,6 @@ impl Explorer {
                         Way::Again => this.redone(step, ran, cx),
                     }
                 }
-                // Whoever went on to another item meanwhile stays there.
-                let went_on = this.focused_path().is_some_and(|now| Some(now) != stood);
                 this.show_placed(if went_on { Vec::new() } else { here }, cx);
                 for folder in &folders {
                     this.reload_folder(folder, cx);

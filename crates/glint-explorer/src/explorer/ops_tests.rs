@@ -538,6 +538,34 @@ fn a_moved_item_leaves_the_basket_once_the_queue_says_it_arrived(cx: &mut TestAp
     assert_eq!(h.read(cx, |e| e.basket().to_vec()), [two]);
 }
 
+/// The queue doesn't say what it skipped, so what it was given is looked for on disk.
+#[gpui_kit::test]
+fn a_searchs_results_lose_what_the_queue_moved(cx: &mut TestAppContext) {
+    use glint_core::queue::{JobState, JobView};
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    h.task(cx, |e, cx| e.run_find("txt", &Wider::default(), cx));
+    assert_eq!(h.names(cx), ["deep.txt", "one.txt", "two.txt"]);
+    let job = |state: JobState| {
+        vec![JobView {
+            id: 1,
+            kind: JobKind::Move,
+            sources: ["sub", "one.txt", "two.txt"]
+                .map(|name| format!("C:\\a\\{name}"))
+                .into(),
+            dest: "C:\\b".into(),
+            state,
+            ..JobView::default()
+        }]
+    };
+    Harness::queue_says(cx, job(JobState::Copying));
+    h.disk.folder("C:\\a", vec![file("C:\\a", "two.txt", 200, 20)]);
+    h.disk.remove("C:\\a\\sub");
+    Harness::queue_says(cx, job(JobState::Done));
+    assert_eq!(h.names(cx), ["two.txt"], "it was skipped");
+}
+
 /// A move the queue won't take moves nothing: the basket keeps what it holds. It was emptied all the same.
 #[gpui_kit::test]
 fn a_move_the_queue_refuses_keeps_the_basket(cx: &mut TestAppContext) {
@@ -2158,6 +2186,27 @@ fn a_change_on_disk_that_waited_is_read_when_the_read_after_an_operation_fails(c
     drop(gate);
     cx.run_until_parked();
     assert_eq!(h.names(cx), ["new.txt"]);
+}
+
+/// A place that shows at once overtakes the read that selects: a change on disk doesn't go on waiting for that read.
+#[gpui_kit::test]
+fn a_change_on_disk_waits_no_more_once_the_person_went_back_to_a_search(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    h.task(cx, |e, cx| e.run_find("one", &Wider::default(), cx));
+    h.run(cx, |e, cx| e.go_back(cx).detach());
+    let gate = h.disk.hold("C:\\a");
+    let making = h.run(cx, |e, cx| e.new_item(NewItem::Folder, cx));
+    h.run(cx, |e, cx| e.go_forward(cx).detach());
+    assert_eq!(h.names(cx), ["one.txt"]);
+    h.run(cx, |e, cx| e.go_back(cx).detach());
+    drop(gate);
+    cx.foreground_executor().block_test(making);
+    cx.run_until_parked();
+    let read = h.disk.listed().len();
+    changed_on_disk(cx, "C:\\a");
+    assert_eq!(h.disk.listed().len(), read + 1);
 }
 
 /// The folder is read again before a new item is named in place. A person who moved on meanwhile gets no rename box on

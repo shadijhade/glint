@@ -16,6 +16,7 @@ use glint_model::groups::GroupBy;
 use glint_model::location::Location;
 use glint_model::since::ChangedSince;
 use glint_model::store::Settings;
+use gpui_kit::Task;
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -508,6 +509,8 @@ pub struct Tab {
     /// Counts the builds of `rows`: the newest wins, and a build on a background thread reads it to stop when it
     /// is no longer the newest.
     pub(super) rows_seq: Arc<std::sync::atomic::AtomicU64>,
+    /// The newest pass over a long list for what an operation took or brought back (`gone.rs`). The next waits for it.
+    pub(super) changing: Option<Task<()>>,
     pub(super) scroll: Option<ScrollMemo>,
     /// Where the newest navigation stands.
     pub(super) nav: NavState,
@@ -574,6 +577,7 @@ impl Tab {
             rows_place: String::new(),
             rows_coming: None,
             rows_seq: Arc::default(),
+            changing: None,
             scroll: None,
             nav: NavState::default(),
             rereading: Rereading::Idle,

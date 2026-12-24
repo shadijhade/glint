@@ -539,6 +539,11 @@ fn an_item_in_the_recycle_bin_is_restored_not_opened(cx: &mut TestAppContext) {
         "the place it goes back to"
     );
     env.click("preview-restore");
+    // It has left the list. Deleted again, it is there for the menu's row.
+    env.disk.folder(&env.folder, entries(&env.folder));
+    env.explorer
+        .update(&mut env.visual, |e, cx| e.reload(None, cx).detach());
+    env.select("gone.txt");
     env.choose_from_menu("Restore");
     let back = FileOp::Restore {
         items: vec![MoveItem {
