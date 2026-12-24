@@ -40,14 +40,18 @@ fn time_left_and_time_taken_round() {
     assert_eq!(left(&j), "6 s left");
     j.bytes_done = 999;
     assert_eq!(left(&j), "1 s left");
-    // 59.5 s rounds to 60 s: the `< 60` test is on the unrounded number.
+    // Nothing says 60 of a unit: 59.5 s is a minute, and 3590 s and 7170 s are whole hours.
     j.bytes = 100_000;
     j.bytes_done = 100_000 - 5_950;
-    assert_eq!(left(&j), "60 s left");
+    assert_eq!(left(&j), "1 min left");
     j.bytes_done = 0;
     assert_eq!(left(&j), "17 min left");
     j.bytes = 100 * (3600 + 90 * 60);
     assert_eq!(left(&j), "2 h 30 min left");
+    j.bytes = 100 * 3590;
+    assert_eq!(left(&j), "1 h 0 min left");
+    j.bytes = 100 * 7170;
+    assert_eq!(left(&j), "2 h 0 min left");
     // No speed, or nothing left: nothing to say.
     j.speed = 0.0;
     assert_eq!(left(&j), "");
@@ -64,6 +68,10 @@ fn time_left_and_time_taken_round() {
     assert_eq!(took(&j), "12 s");
     j.finished = Some(1_000 + 3 * 60_000);
     assert_eq!(took(&j), "3 min");
+    j.finished = Some(1_000 + 59_600);
+    assert_eq!(took(&j), "1 min");
+    j.finished = Some(1_000 + 187 * 60_000);
+    assert_eq!(took(&j), "3 h 7 min");
     j.started = None;
     assert_eq!(took(&j), "");
 }

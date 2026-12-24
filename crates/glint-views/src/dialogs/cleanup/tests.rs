@@ -1235,6 +1235,43 @@ fn the_keyboard_walks_the_results_and_chooses(cx: &mut TestAppContext) {
     assert_eq!(checked(&mut visual, "Rust builds"), Some(true));
 }
 
+/// Shift and a click, and Shift+Space, do to every row since the one before what was done to that one.
+#[gpui_kit::test]
+fn shift_chooses_and_unchooses_a_run_of_rows(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    let files = (1..=6u64).map(|n| item(&format!("C:\\Repos\\{n}.iso"), (10 - n) * GB, 0, "Disk images"));
+    fake.answer(Kind::Big, Answer::Found(scan_of(files.collect())));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Big, &fake);
+    settle(&mut visual, |cx| has_check(cx, "1.iso"));
+    let chosen = |visual: &mut VisualTestContext| {
+        let is_on = |n: &usize| by_id(visual, ("cleanup-line", *n)).checked() == Some(true);
+        (1..=6usize).filter(is_on).collect::<Vec<_>>()
+    };
+    // The heading is line 0.
+    click_line(&mut visual, 2, Modifiers::none());
+    click_line(&mut visual, 5, Modifiers::shift());
+    assert_eq!(chosen(&mut visual), [2, 3, 4, 5]);
+    click_line(&mut visual, 5, Modifiers::none());
+    click_line(&mut visual, 3, Modifiers::shift());
+    assert_eq!(chosen(&mut visual), [2]);
+
+    let focus = view.read_with(&visual, |view, _| view.focus_handle().clone());
+    visual.update(|window, cx| window.focus(&focus, cx));
+    for key in ["home", "down", "down", "down", "space", "down", "down", "shift-space"] {
+        testing::press(&mut visual, key);
+    }
+    assert_eq!(chosen(&mut visual), [2, 3, 4, 5]);
+}
+
+/// Clicks line `ix` of the results with `modifiers` held.
+fn click_line(cx: &mut VisualTestContext, ix: usize, modifiers: Modifiers) {
+    let at = by_id(cx, ("cleanup-line", ix)).bounds().center();
+    cx.simulate_click(at, modifiers);
+    cx.run_until_parked();
+}
+
 #[gpui_kit::test]
 fn escape_closes_the_dialog_and_focus_starts_inside_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();

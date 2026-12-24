@@ -41,36 +41,40 @@ pub(super) fn state_text(state: JobState) -> SharedString {
     }
 }
 
+/// A time in whole seconds, one at the least, and in whole minutes. The minutes are rounded before the hours are taken out
+/// of them, so that nothing says 60 of the smaller unit.
+fn rounded(seconds: f64) -> (u64, u64) {
+    let seconds = saturating_u64(seconds.round().max(1.0));
+    (seconds, seconds.saturating_add(30) / 60)
+}
+
 /// "2 min left", "8 s left"; empty when there is no speed yet or nothing is left (`left`).
 pub(super) fn left(job: &JobView) -> String {
     if job.speed <= 0.0 || job.speed.is_nan() || job.bytes_done >= job.bytes {
         return String::new();
     }
-    let seconds = glint_model::num::nearest_f64(job.bytes - job.bytes_done) / job.speed;
-    if seconds < 60.0 {
-        t!("{n} s left", n = saturating_u64(seconds.round().max(1.0))).to_string()
-    } else if seconds < 3600.0 {
-        t!("{n} min left", n = saturating_u64((seconds / 60.0).round())).to_string()
+    let (seconds, minutes) = rounded(glint_model::num::nearest_f64(job.bytes - job.bytes_done) / job.speed);
+    if seconds < 60 {
+        t!("{n} s left", n = seconds).to_string()
+    } else if minutes < 60 {
+        t!("{n} min left", n = minutes).to_string()
     } else {
-        t!(
-            "{h} h {m} min left",
-            h = saturating_u64((seconds / 3600.0).floor()),
-            m = saturating_u64(((seconds % 3600.0) / 60.0).round())
-        )
-        .to_string()
+        t!("{h} h {m} min left", h = minutes / 60, m = minutes % 60).to_string()
     }
 }
 
-/// How long a finished job took: "12 s", "3 min" (`took`); empty before it has started or finished.
+/// How long a finished job took: "12 s", "3 min", "3 h 7 min" (`took`); empty before it has started or finished.
 pub(super) fn took(job: &JobView) -> String {
     let (Some(started), Some(finished)) = (job.started.filter(|&s| s != 0), job.finished.filter(|&f| f != 0)) else {
         return String::new();
     };
-    let seconds = glint_model::num::nearest_f64(finished - started) / 1000.0;
-    if seconds < 60.0 {
-        t!("{n} s", n = saturating_u64(seconds.round().max(1.0))).to_string()
+    let (seconds, minutes) = rounded(glint_model::num::nearest_f64(finished - started) / 1000.0);
+    if seconds < 60 {
+        t!("{n} s", n = seconds).to_string()
+    } else if minutes < 60 {
+        t!("{n} min", n = minutes).to_string()
     } else {
-        t!("{n} min", n = saturating_u64((seconds / 60.0).round())).to_string()
+        t!("{h} h {m} min", h = minutes / 60, m = minutes % 60).to_string()
     }
 }
 

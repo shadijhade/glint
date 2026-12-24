@@ -560,6 +560,18 @@ fn a_declined_prompt_to_turn_it_on_says_nothing(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_kind_with_no_changes_among_those_there_says_that_nothing_matches(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut visual = window(cx);
+    let fake = Fake::new(Ok(answer(vec![event(Kind::Deleted, "C:\\docs\\old.txt")])));
+    visual.update(|window, cx| open_with(window, cx, fake.source(), ""));
+    settle(&mut visual, |cx| has(cx, "Deleted: old.txt, C:\\docs"));
+    testing::click(&mut visual, "history-filter-3");
+    assert_eq!(role_of(&mut visual, "Nothing matches"), Some(Role::Status));
+}
+
+#[gpui_kit::test]
 fn an_empty_answer_names_the_query(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);

@@ -316,7 +316,9 @@ fn a_new_scan_stops_the_one_under_way(cx: &mut TestAppContext) {
 fn typing_filters_the_files_and_the_footer_counts_them(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = window(cx);
-    let (source, log) = fake(Ok(report()));
+    let mut cut_short = report();
+    cut_short.total_files_changed = 1200;
+    let (source, log) = fake(Ok(cut_short));
     let view = visual.update(|window, cx| {
         let view = make(window, cx, r"C:\Work".into(), source, effects(&log));
         super::super::show(window, cx, title_for(r"C:\Work"), px(860.), view.clone());
@@ -334,6 +336,19 @@ fn typing_filters_the_files_and_the_footer_counts_them(cx: &mut TestAppContext) 
     // The live tab filters by the same box, and the footer counts changes.
     click(&mut visual, "timeline-tab-1");
     assert!(has(&mut visual, "0 changes"));
+    assert!(
+        has(&mut visual, "Nothing matches"),
+        "there are changes, which the box hides"
+    );
+    click(&mut visual, "timeline-tab-0");
+    visual.update(|window, cx| window.input("zzz", cx));
+    visual.run_until_parked();
+    assert!(has(&mut visual, "Nothing matches"));
+    assert!(
+        has(&mut visual, "The newest 3 of 1,200 files touched"),
+        "the others weren't searched"
+    );
+    click(&mut visual, "timeline-tab-1");
     assert_eq!(view.read_with(&visual, |dialog, _| dialog.tab()), Tab::Live);
 }
 

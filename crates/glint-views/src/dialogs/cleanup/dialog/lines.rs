@@ -219,10 +219,14 @@ impl CleanupDialog {
             .when(!frame.busy, |row| row.hover(|row| row.bg(t.accent.opacity(0.4))))
             .text_size(theme::size::XS)
             .when(!frame.busy, |row| {
-                row.on_click(cx.listener(move |this, _, window, cx| {
+                row.on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                     window.focus(&this.focus, cx);
                     this.cursor = ix;
-                    this.toggle_shown(ix, cx);
+                    if event.modifiers().shift {
+                        this.toggle_to(ix, cx);
+                    } else {
+                        this.toggle_shown(ix, cx);
+                    }
                 }))
             })
             .on_mouse_down(

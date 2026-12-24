@@ -7012,6 +7012,11 @@ msgid "{n} min"
 msgstr "{n} min"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "{h} h {m} min"
+msgstr "{h} Std. {m} Min."
+
+#: crates/glint-views/src/components/copy_queue/job.rs
 msgid "{state}: {files} ({size})"
 msgstr "{state}: {files} ({size})"
 
@@ -14976,10 +14981,6 @@ msgid "{h} h"
 msgstr "{h} Std."
 
 #: crates/glint-views/src/components/status_bar/sentence.rs
-msgid "{h} h {m} min"
-msgstr "{h} Std. {m} Min."
-
-#: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{m} min"
 msgstr "{m} Min."
 
@@ -17134,6 +17135,8 @@ msgid "Couldn't look below “{folder}”"
 msgstr "„{folder}“ konnte nicht durchsucht werden"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+#: crates/glint-views/src/dialogs/history/chrome.rs
+#: crates/glint-views/src/dialogs/timeline/bodies.rs
 msgid "Nothing matches"
 msgstr "Nichts passt"
 

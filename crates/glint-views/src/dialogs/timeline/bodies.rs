@@ -50,40 +50,40 @@ impl TimelineDialog {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let root = self.model.read(cx).root().to_string();
+        let truncated = report.entries.len() < report.total_files_changed;
+        let note = truncated.then(|| {
+            div()
+                .id("timeline-newest")
+                .role(Role::Status)
+                .aria_label(newest_note(report.entries.len(), report.total_files_changed))
+                .test_support()
+                .px(space(3.))
+                .py(space(1.5))
+                .text_size(theme::size::XS)
+                .text_color(t.muted_foreground)
+                .child(newest_note(report.entries.len(), report.total_files_changed))
+        });
         let list: AnyElement = if self.entries.is_empty() {
-            Self::message(
-                "timeline-empty",
-                Role::Status,
-                t!("No files modified in this time window"),
-                44.,
-            )
-            .child(icon(IconName::Clock).size_8().text_color(t.muted_foreground))
-            .child(
-                div()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(t!("No files modified in this time window")),
-            )
-            .child(
-                div()
-                    .text_size(theme::size::XS)
-                    .text_color(t.muted_foreground)
-                    .child(t!("Try selecting a wider time horizon above (e.g. 24h, 7d, or 30d).")),
-            )
-            .into_any_element()
+            // The search or the subfolder chosen hides them.
+            let hidden = !report.entries.is_empty();
+            let headline = if hidden {
+                t!("Nothing matches")
+            } else {
+                t!("No files modified in this time window")
+            };
+            Self::message("timeline-empty", Role::Status, headline.clone(), 44.)
+                .child(icon(IconName::Clock).size_8().text_color(t.muted_foreground))
+                .child(div().font_weight(FontWeight::MEDIUM).child(headline))
+                .children((!hidden).then(|| {
+                    div()
+                        .text_size(theme::size::XS)
+                        .text_color(t.muted_foreground)
+                        .child(t!("Try selecting a wider time horizon above (e.g. 24h, 7d, or 30d)."))
+                }))
+                // Only the files of a list cut short were searched.
+                .children(note)
+                .into_any_element()
         } else {
-            let truncated = report.entries.len() < report.total_files_changed;
-            let note = truncated.then(|| {
-                div()
-                    .id("timeline-newest")
-                    .role(Role::Status)
-                    .aria_label(newest_note(report.entries.len(), report.total_files_changed))
-                    .test_support()
-                    .px(space(3.))
-                    .py(space(1.5))
-                    .text_size(theme::size::XS)
-                    .text_color(t.muted_foreground)
-                    .child(newest_note(report.entries.len(), report.total_files_changed))
-            });
             let entries = report.clone();
             let shown = self.entries.clone();
             let colors = t.clone();
@@ -146,26 +146,24 @@ impl TimelineDialog {
             .text_color(t.muted_foreground)
             .child(t!("Changes Glint saw in folders open in its tabs since it started."));
         let list: AnyElement = if self.live.is_empty() {
-            Self::message(
-                "timeline-live-empty",
-                Role::Status,
-                t!("No changes seen in this folder yet"),
-                48.,
-            )
-            .child(icon(IconName::Activity).size_8().text_color(t.success))
-            .child(
-                div()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(t!("No changes seen in this folder yet")),
-            )
-            .child(
-                div()
-                    .max_w(space(96.))
-                    .text_size(theme::size::XS)
-                    .text_color(t.muted_foreground)
-                    .child(live_empty_hint()),
-            )
-            .into_any_element()
+            // The search hides them.
+            let hidden = !report.live_events.is_empty();
+            let headline = if hidden {
+                t!("Nothing matches")
+            } else {
+                t!("No changes seen in this folder yet")
+            };
+            Self::message("timeline-live-empty", Role::Status, headline.clone(), 48.)
+                .child(icon(IconName::Activity).size_8().text_color(t.success))
+                .child(div().font_weight(FontWeight::MEDIUM).child(headline))
+                .children((!hidden).then(|| {
+                    div()
+                        .max_w(space(96.))
+                        .text_size(theme::size::XS)
+                        .text_color(t.muted_foreground)
+                        .child(live_empty_hint())
+                }))
+                .into_any_element()
         } else {
             let events = report.clone();
             let shown = self.live.clone();

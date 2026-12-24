@@ -171,14 +171,18 @@ impl HistoryDialog {
         i18n::join(&parts, Separator::Dot).into()
     }
 
-    /// The notice for a search or a time with no changes.
-    pub(super) fn empty_view(query: &str, t: &theme::Tokens) -> AnyElement {
-        let head = if query.is_empty() {
-            t!("Nothing renamed, moved or deleted")
+    /// The notice for a search or a time with no changes, or with some that the kind chosen hides (`hidden`).
+    pub(super) fn empty_view(query: &str, hidden: bool, t: &theme::Tokens) -> AnyElement {
+        let line: SharedString = if hidden {
+            t!("Nothing matches")
         } else {
-            t!("Nothing with “{query}” in it", query = query)
+            let head = if query.is_empty() {
+                t!("Nothing renamed, moved or deleted")
+            } else {
+                t!("Nothing with “{query}” in it", query = query)
+            };
+            i18n::join(&[head.as_ref(), t!("in this time").as_ref()], Separator::Sentence).into()
         };
-        let line: SharedString = i18n::join(&[head.as_ref(), t!("in this time").as_ref()], Separator::Sentence).into();
         col()
             .id("history-empty")
             .role(Role::Status)
@@ -191,12 +195,12 @@ impl HistoryDialog {
             .text_color(t.muted_foreground)
             .child(icon(IconName::Clock).size_7())
             .child(div().font_weight(FontWeight::MEDIUM).text_color(t.foreground).child(line))
-            .child(
+            .children((!hidden).then(|| {
                 div()
                     .max_w(space(144.))
                     .text_size(theme::size::XS)
-                    .child(t!("What programs do with their own files (AppData, caches, temporary and Windows' folders) isn't kept here.")),
-            )
+                    .child(t!("What programs do with their own files (AppData, caches, temporary and Windows' folders) isn't kept here."))
+            }))
             .into_any_element()
     }
 }

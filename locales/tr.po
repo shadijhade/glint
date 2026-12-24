@@ -6901,6 +6901,11 @@ msgid "{n} min"
 msgstr "{n} dakika"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "{h} h {m} min"
+msgstr "{h} saat {m} dk"
+
+#: crates/glint-views/src/components/copy_queue/job.rs
 msgid "{state}: {files} ({size})"
 msgstr "{state}: {files} ({size})"
 
@@ -14802,10 +14807,6 @@ msgid "{h} h"
 msgstr "{h} saat"
 
 #: crates/glint-views/src/components/status_bar/sentence.rs
-msgid "{h} h {m} min"
-msgstr "{h} saat {m} dk"
-
-#: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{m} min"
 msgstr "{m} dakika"
 
@@ -16953,6 +16954,8 @@ msgid "Couldn't look below “{folder}”"
 msgstr "“{folder}” klasörünün altına bakılamadı"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+#: crates/glint-views/src/dialogs/history/chrome.rs
+#: crates/glint-views/src/dialogs/timeline/bodies.rs
 msgid "Nothing matches"
 msgstr "Hiçbir şey eşleşmiyor"
 

@@ -125,9 +125,9 @@ impl Render for HistoryDialog {
 
         let body = if let Some(problem) = &problem {
             Self::problem_view(problem, &t, cx)
-        } else if answer.is_some() {
+        } else if let Some(answer) = &answer {
             if count == 0 {
-                Self::empty_view(&query, &t)
+                Self::empty_view(&query, !answer.events.is_empty(), &t)
             } else {
                 self.day_list(loading, cx).into_any_element()
             }
