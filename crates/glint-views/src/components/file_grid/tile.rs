@@ -1119,7 +1119,7 @@ pub(super) fn picture_top(rem: f32) -> f32 {
 
 /// How dim a tile is drawn, if at all: hidden and cut items are dim, as Explorer does (`opacity-55`); the ones being
 /// dragged out of the window dimmer (`opacity-45`).
-pub(super) fn faded(entry: &FileEntry, cut: &HashSet<PathBuf>, dragging: Option<&HashSet<PathBuf>>) -> Option<f32> {
+pub(crate) fn faded(entry: &FileEntry, cut: &HashSet<PathBuf>, dragging: Option<&HashSet<PathBuf>>) -> Option<f32> {
     if dragging.is_some_and(|paths| paths.contains(&entry.path)) {
         Some(0.45)
     } else if is_hidden(entry) || cut.contains(&entry.path) {

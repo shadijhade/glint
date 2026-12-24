@@ -6173,8 +6173,39 @@ msgid "{name}, in the focused folder"
 msgstr "{name}, na pasta em foco"
 
 #: crates/glint-views/src/components/columns_view/columns.rs
+#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/preview/trouble.rs
+msgid "Can't open this folder"
+msgstr "Não é possível abrir esta pasta"
+
+#: crates/glint-views/src/components/columns_view/columns.rs
+#: crates/glint-views/src/components/file_grid/mod.rs
+#: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/menus/view/draw.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Loading…"
+msgstr "Carregando…"
+
+#: crates/glint-views/src/components/columns_view/columns.rs
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "This folder only has hidden items."
+msgstr "Esta pasta só contém itens ocultos."
+
+#: crates/glint-views/src/components/columns_view/columns.rs
+msgid "It's empty"
+msgstr "Pasta vazia"
+
+#: crates/glint-views/src/components/columns_view/columns.rs
 msgid "Items in the folder above"
 msgstr "Itens da pasta acima"
+
+#: crates/glint-views/src/components/columns_view/columns.rs
+msgid "Items in the focused folder"
+msgstr "Itens da pasta em foco"
 
 #: crates/glint-views/src/components/columns_view/columns.rs
 msgid "The folder above: {name}"
@@ -6183,20 +6214,6 @@ msgstr "Pasta acima: {name}"
 #: crates/glint-views/src/components/columns_view/columns.rs
 msgid "What's in the focused folder"
 msgstr "Conteúdo da pasta em foco"
-
-#: crates/glint-views/src/components/columns_view/columns.rs
-msgid "Items in the focused folder"
-msgstr "Itens da pasta em foco"
-
-#: crates/glint-views/src/components/columns_view/columns.rs
-msgid "It's empty"
-msgstr "Pasta vazia"
-
-#: crates/glint-views/src/components/columns_view/columns.rs
-#: crates/glint-views/src/components/file_list/states.rs
-#: crates/glint-views/src/components/preview/trouble.rs
-msgid "Can't open this folder"
-msgstr "Não é possível abrir esta pasta"
 
 #: crates/glint-views/src/components/columns_view/columns.rs
 msgid "← and → move between the columns."
@@ -7540,11 +7557,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
-msgid "This folder only has hidden items."
-msgstr "Esta pasta só contém itens ocultos."
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/quick_search/mod.rs
 msgid "The search failed"
 msgstr "A pesquisa falhou"
@@ -7691,16 +7703,6 @@ msgstr "Classificar por"
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "Sort by {name}"
 msgstr "Classificar por {name}"
-
-#: crates/glint-views/src/components/file_grid/mod.rs
-#: crates/glint-views/src/components/file_list/mod.rs
-#: crates/glint-views/src/components/file_list/states.rs
-#: crates/glint-views/src/components/menus/view/draw.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-#: crates/glint-views/src/dialogs/compare_files/pictures.rs
-#: crates/glint-views/src/dialogs/plugin/market/view.rs
-msgid "Loading…"
-msgstr "Carregando…"
 
 #: crates/glint-views/src/components/file_grid/rename.rs
 #: crates/glint-views/src/components/file_list/rename.rs

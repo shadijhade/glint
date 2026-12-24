@@ -6256,8 +6256,39 @@ msgid "{name}, in the focused folder"
 msgstr "{name}, im fokussierten Ordner"
 
 #: crates/glint-views/src/components/columns_view/columns.rs
+#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/preview/trouble.rs
+msgid "Can't open this folder"
+msgstr "Dieser Ordner kann nicht geöffnet werden"
+
+#: crates/glint-views/src/components/columns_view/columns.rs
+#: crates/glint-views/src/components/file_grid/mod.rs
+#: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/menus/view/draw.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Loading…"
+msgstr "Wird geladen…"
+
+#: crates/glint-views/src/components/columns_view/columns.rs
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "This folder only has hidden items."
+msgstr "Dieser Ordner enthält nur ausgeblendete Elemente."
+
+#: crates/glint-views/src/components/columns_view/columns.rs
+msgid "It's empty"
+msgstr "Leer"
+
+#: crates/glint-views/src/components/columns_view/columns.rs
 msgid "Items in the folder above"
 msgstr "Elemente im Ordner darüber"
+
+#: crates/glint-views/src/components/columns_view/columns.rs
+msgid "Items in the focused folder"
+msgstr "Elemente im fokussierten Ordner"
 
 #: crates/glint-views/src/components/columns_view/columns.rs
 msgid "The folder above: {name}"
@@ -6266,20 +6297,6 @@ msgstr "Der Ordner darüber: {name}"
 #: crates/glint-views/src/components/columns_view/columns.rs
 msgid "What's in the focused folder"
 msgstr "Was im fokussierten Ordner ist"
-
-#: crates/glint-views/src/components/columns_view/columns.rs
-msgid "Items in the focused folder"
-msgstr "Elemente im fokussierten Ordner"
-
-#: crates/glint-views/src/components/columns_view/columns.rs
-msgid "It's empty"
-msgstr "Leer"
-
-#: crates/glint-views/src/components/columns_view/columns.rs
-#: crates/glint-views/src/components/file_list/states.rs
-#: crates/glint-views/src/components/preview/trouble.rs
-msgid "Can't open this folder"
-msgstr "Dieser Ordner kann nicht geöffnet werden"
 
 #: crates/glint-views/src/components/columns_view/columns.rs
 msgid "← and → move between the columns."
@@ -7628,11 +7645,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
-msgid "This folder only has hidden items."
-msgstr "Dieser Ordner enthält nur ausgeblendete Elemente."
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/quick_search/mod.rs
 msgid "The search failed"
 msgstr "Die Suche ist fehlgeschlagen"
@@ -7779,16 +7791,6 @@ msgstr "Sortieren nach"
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "Sort by {name}"
 msgstr "Nach {name} sortieren"
-
-#: crates/glint-views/src/components/file_grid/mod.rs
-#: crates/glint-views/src/components/file_list/mod.rs
-#: crates/glint-views/src/components/file_list/states.rs
-#: crates/glint-views/src/components/menus/view/draw.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-#: crates/glint-views/src/dialogs/compare_files/pictures.rs
-#: crates/glint-views/src/dialogs/plugin/market/view.rs
-msgid "Loading…"
-msgstr "Wird geladen…"
 
 #: crates/glint-views/src/components/file_grid/rename.rs
 #: crates/glint-views/src/components/file_list/rename.rs

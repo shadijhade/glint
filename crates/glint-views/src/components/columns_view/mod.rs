@@ -15,6 +15,7 @@ mod tests;
 
 use crate::components::autoscroll::{self, Autoscroll, Autoscrolls};
 use crate::components::cursor::asks_for_menu;
+use crate::components::file_grid::faded;
 use crate::components::file_grid::thumbnail::{self, Thumbnails};
 use crate::components::file_list::calm;
 use crate::components::file_list::drop_path;
@@ -22,9 +23,10 @@ use crate::components::file_list::pointer::{DRAG_AFTER, start_drag};
 use crate::components::held_files::{self, HeldFiles, HoldsFiles};
 use crate::components::menus::head::{Extras, head_of};
 use crate::components::menus::{self, Tone};
+use crate::components::type_ahead::{self, TypeAhead};
 use crate::core_bridge::{self, CoreEvent};
 use crate::explorer::{
-    CoreSource, Explorer, ExplorerEvent, Fut, ListError, Listed, NavOptions, Source, Tab, ViewMode, droppable,
+    CoreSource, Explorer, ExplorerEvent, Fut, ListError, Listed, NavOptions, Rows, Source, Tab, ViewMode, droppable,
     explorer, is_bin, same_item,
 };
 use crate::kit::prelude::*;
@@ -118,6 +120,10 @@ struct Side {
     failure: Option<SharedString>,
     /// The indices into `raw` that show: hidden items only when the setting says so.
     shown: Vec<usize>,
+    /// What shows, as the rows that typed letters are looked for in: made at the first letter.
+    rows: Option<Rows>,
+    /// Letters typed here go to the next name with them.
+    typed: Entity<TypeAhead>,
     /// Each listing is numbered; a result that comes back with an older number is dropped.
     seq: u64,
     reread: Reread,
@@ -136,6 +142,8 @@ impl Side {
             raw: None,
             failure: None,
             shown: Vec::new(),
+            rows: None,
+            typed: cx.new(|_| TypeAhead::new(glint_win::input::keyboards)),
             seq: 0,
             reread: Reread::Idle,
             scroll: UniformListScrollHandle::new(),
@@ -149,8 +157,29 @@ impl Side {
         self.shown.get(shown_index).and_then(|&i| self.raw.as_ref()?.get(i))
     }
 
+    /// Whether its folder is being read, and nothing of it is there yet.
+    fn is_reading(&self) -> bool {
+        let is_folder = self.location.as_ref().is_some_and(Location::is_folder_path);
+        is_folder && self.raw.is_none() && self.failure.is_none()
+    }
+
+    /// The items that show, as [`Rows`].
+    fn rows(&mut self) -> Rows {
+        let (raw, shown) = (&self.raw, &self.shown);
+        let rows = self.rows.get_or_insert_with(|| {
+            let all = raw.clone().unwrap_or_default();
+            if shown.len() == all.len() {
+                return Rows::identity(all);
+            }
+            let order = shown.iter().filter_map(|&i| u32::try_from(i).ok());
+            Rows::picked(all, order.collect())
+        });
+        rows.clone()
+    }
+
     /// Which items show, for `show_hidden`.
     fn filter(&mut self, show_hidden: bool) {
+        self.rows = None;
         self.shown = match &self.raw {
             Some(raw) => (0..raw.len())
                 .filter(|&i| show_hidden || raw.get(i).is_some_and(|e| !is_hidden(e)))
@@ -221,11 +250,14 @@ impl ColumnsView {
         let mut subscriptions = vec![
             cx.observe(&explorer, |this, _, cx| this.sync(cx)),
             cx.observe_global::<state::UiState>(ColumnsView::sync),
-            cx.subscribe(&explorer, |this, _, event, cx| {
-                if matches!(event, ExplorerEvent::ListAgain) {
+            cx.subscribe(&explorer, |this, _, event, cx| match event {
+                ExplorerEvent::ListAgain => {
                     this.read_again(Which::Parent, cx);
                     this.read_again(Which::Next, cx);
                 }
+                // What was cut is drawn faint.
+                ExplorerEvent::CutChanged if this.tab_location.is_some() => cx.notify(),
+                _ => {}
             }),
         ];
         subscriptions.extend(core_bridge::subscribe(cx, Self::on_core));
@@ -315,18 +347,27 @@ impl ColumnsView {
         self.autoscroll = None;
         self.tracking.set(false);
         self.drop_over = None;
+        held_files::gone(self, cx);
         self.resting = None;
         for which in [Which::Parent, Which::Next] {
-            let side = self.side_mut(which);
-            side.location = None;
-            side.failure = None;
-            side.seq += 1;
-            side.shown.clear();
-            side.cursor = 0;
-            let raw = side.raw.take();
-            crate::explorer::let_go(raw, cx);
+            self.empty_side(which, None, cx);
         }
         cx.notify();
+    }
+
+    /// A side column is `folder`'s now, and nothing of that is there yet.
+    fn empty_side(&mut self, which: Which, folder: Option<Location>, cx: &mut Context<Self>) {
+        let side = self.side_mut(which);
+        side.location = folder;
+        side.failure = None;
+        side.seq += 1;
+        side.reread = Reread::Idle;
+        side.shown.clear();
+        side.rows = None;
+        side.cursor = 0;
+        let raw = side.raw.take();
+        side.typed.clone().update(cx, |typed, _| typed.clear());
+        crate::explorer::let_go(raw, cx);
     }
 
     /// Reads the pane's tab and the setting, and lists again what changed.
@@ -448,22 +489,14 @@ impl ColumnsView {
         self.thumb_of = Some(key);
     }
 
-    /// Lists `folder` into a side column in the background: the column is empty until it arrives, a failure says
-    /// why, and a place that is not a real folder lists nothing.
+    /// Lists `folder` into a side column in the background: the column says that it is read until it arrives, a failure
+    /// says why, and a place that is not a real folder lists nothing.
     fn load(&mut self, which: Which, folder: Option<Location>, cx: &mut Context<Self>) {
-        let side = self.side_mut(which);
-        side.location.clone_from(&folder);
-        side.failure = None;
-        side.seq += 1;
-        side.reread = Reread::Idle;
-        let raw = side.raw.take();
-        side.shown.clear();
-        side.cursor = 0;
-        crate::explorer::let_go(raw, cx);
+        self.empty_side(which, folder.clone(), cx);
         let Some(folder) = folder.filter(Location::is_folder_path) else {
             return;
         };
-        let seq = side.seq;
+        let seq = self.side(which).seq;
         let listing = (self.lister)(&folder);
         cx.spawn(async move |this, cx| {
             let listed = listing.await;
@@ -554,6 +587,7 @@ impl ColumnsView {
         let raw = side.raw.take();
         side.failure = Some(why.into());
         side.shown.clear();
+        side.rows = None;
         side.cursor = 0;
         crate::explorer::let_go(raw, cx);
         cx.notify();
@@ -685,7 +719,12 @@ impl ColumnsView {
             self.keyboard_menu(which, window, cx);
             return;
         }
-        if event.keystroke.modifiers.modified() {
+        let modifiers = event.keystroke.modifiers;
+        if modifiers.modified() {
+            // A capital letter is typed too.
+            if modifiers.shift && modifiers.number_of_modifiers() == 1 {
+                self.type_to(which, event, cx);
+            }
             return;
         }
         let side = self.side(which);
@@ -704,10 +743,7 @@ impl ColumnsView {
         };
         if let Some(to) = moved {
             if count > 0 {
-                let side = self.side_mut(which);
-                side.cursor = to;
-                side.scroll.scroll_to_item(to, ScrollStrategy::Nearest);
-                cx.notify();
+                self.cursor_to(which, to, cx);
             }
             cx.stop_propagation();
             return;
@@ -732,15 +768,42 @@ impl ColumnsView {
                     explorer.go_up(cx).detach();
                 });
             }
-            _ => return,
+            _ => {
+                self.type_to(which, event, cx);
+                return;
+            }
         }
-        let _ = window;
         cx.stop_propagation();
+    }
+
+    /// A letter goes to the next name with what was typed, as in the list. The key goes on to Windows, which puts an
+    /// accent and its letter together.
+    fn type_to(&mut self, which: Which, event: &KeyDownEvent, cx: &mut Context<Self>) {
+        let Some(letter) = type_ahead::letter(event) else {
+            return;
+        };
+        let side = self.side_mut(which);
+        let (rows, typed, at) = (side.rows(), side.typed.clone(), side.cursor);
+        if let Some(to) = typed.update(cx, |typed, cx| typed.typed(&letter, Some(at), &rows, cx)) {
+            self.cursor_to(which, to, cx);
+        }
+    }
+
+    /// The keyboard goes to a row of a side column.
+    fn cursor_to(&mut self, which: Which, row: usize, cx: &mut Context<Self>) {
+        let side = self.side_mut(which);
+        side.cursor = row;
+        side.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
+        cx.notify();
     }
 }
 
 impl Render for ColumnsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Files that left the window, or were let go of elsewhere, light nothing.
+        if !cx.has_active_drag() {
+            self.drop_over = None;
+        }
         for image in self.thumbs.update(cx, |thumbs, _| thumbs.take_evicted()) {
             window.drop_image(image).ok();
         }

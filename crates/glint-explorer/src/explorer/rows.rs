@@ -337,6 +337,15 @@ impl Rows {
         }
     }
 
+    /// The rows of `entries` that `order` picks, in its order.
+    #[must_use]
+    pub fn picked(entries: Arc<[FileEntry]>, order: Arc<[u32]>) -> Self {
+        Rows {
+            order: Some(order),
+            ..Rows::identity(entries)
+        }
+    }
+
     /// Which rows these are: the same number is the same rows in the same order, and rows built again (sorted,
     /// filtered, read again) have another one. A selection that is a run of rows says which rows by it.
     #[must_use]

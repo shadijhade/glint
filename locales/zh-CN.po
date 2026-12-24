@@ -5942,8 +5942,39 @@ msgid "{name}, in the focused folder"
 msgstr "{name}，位于焦点文件夹"
 
 #: crates/glint-views/src/components/columns_view/columns.rs
+#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/preview/trouble.rs
+msgid "Can't open this folder"
+msgstr "无法打开此文件夹"
+
+#: crates/glint-views/src/components/columns_view/columns.rs
+#: crates/glint-views/src/components/file_grid/mod.rs
+#: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/menus/view/draw.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
+#: crates/glint-views/src/dialogs/plugin/market/view.rs
+msgid "Loading…"
+msgstr "正在加载…"
+
+#: crates/glint-views/src/components/columns_view/columns.rs
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "This folder only has hidden items."
+msgstr "此文件夹只有隐藏项目。"
+
+#: crates/glint-views/src/components/columns_view/columns.rs
+msgid "It's empty"
+msgstr "它为空"
+
+#: crates/glint-views/src/components/columns_view/columns.rs
 msgid "Items in the folder above"
 msgstr "上级文件夹中的项目"
+
+#: crates/glint-views/src/components/columns_view/columns.rs
+msgid "Items in the focused folder"
+msgstr "焦点文件夹中的项目"
 
 #: crates/glint-views/src/components/columns_view/columns.rs
 msgid "The folder above: {name}"
@@ -5952,20 +5983,6 @@ msgstr "上级文件夹：{name}"
 #: crates/glint-views/src/components/columns_view/columns.rs
 msgid "What's in the focused folder"
 msgstr "焦点文件夹中的内容"
-
-#: crates/glint-views/src/components/columns_view/columns.rs
-msgid "Items in the focused folder"
-msgstr "焦点文件夹中的项目"
-
-#: crates/glint-views/src/components/columns_view/columns.rs
-msgid "It's empty"
-msgstr "它为空"
-
-#: crates/glint-views/src/components/columns_view/columns.rs
-#: crates/glint-views/src/components/file_list/states.rs
-#: crates/glint-views/src/components/preview/trouble.rs
-msgid "Can't open this folder"
-msgstr "无法打开此文件夹"
 
 #: crates/glint-views/src/components/columns_view/columns.rs
 msgid "← and → move between the columns."
@@ -7255,11 +7272,6 @@ msgstr "你删除的内容在此等待，可恢复或彻底删除。"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
-msgid "This folder only has hidden items."
-msgstr "此文件夹只有隐藏项目。"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/quick_search/mod.rs
 msgid "The search failed"
 msgstr "搜索失败"
@@ -7400,16 +7412,6 @@ msgstr "排序方式"
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "Sort by {name}"
 msgstr "按 {name} 排序"
-
-#: crates/glint-views/src/components/file_grid/mod.rs
-#: crates/glint-views/src/components/file_list/mod.rs
-#: crates/glint-views/src/components/file_list/states.rs
-#: crates/glint-views/src/components/menus/view/draw.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-#: crates/glint-views/src/dialogs/compare_files/pictures.rs
-#: crates/glint-views/src/dialogs/plugin/market/view.rs
-msgid "Loading…"
-msgstr "正在加载…"
 
 #: crates/glint-views/src/components/file_grid/rename.rs
 #: crates/glint-views/src/components/file_list/rename.rs

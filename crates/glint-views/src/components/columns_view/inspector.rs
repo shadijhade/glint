@@ -51,6 +51,7 @@ impl ColumnsView {
             }
         });
         let picture = thumbnail::thumbnail_square(&look, kind_of(entry), THUMB, 56., false, cx);
+        let name = isolate(entry.name.clone());
         col()
             .id("columns-file")
             .role(Role::Group)
@@ -72,12 +73,22 @@ impl ColumnsView {
                     .child(picture),
             )
             .child(
+                // On up to three lines, as there is room, and all of it in the tip. The picture says it for a reader.
                 div()
-                    .truncate()
+                    .id("columns-file-name")
+                    .tooltip({
+                        let name = name.clone();
+                        move |window, cx| tooltip_under(name.clone(), window, cx)
+                    })
+                    .test_support()
+                    .w_full()
+                    .overflow_hidden()
+                    .text_ellipsis()
+                    .line_clamp(3)
                     .text_size(theme::size::SM)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(t.foreground)
-                    .child(isolate(entry.name.clone())),
+                    .child(name),
             )
             .child(
                 div()

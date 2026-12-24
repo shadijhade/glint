@@ -5,8 +5,8 @@
 use super::*;
 use crate::components::file_list::name_line::made_name;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, path_with_unit};
-use crate::explorer::{Explorer, FileOp};
-use crate::platform::dragdrop::{DropAnswers, DropEvent, Offer};
+use crate::explorer::{ClipboardMode, Explorer, FileOp};
+use crate::platform::dragdrop::{DropAnswers, DropEffect, DropEvent, Offer};
 use crate::testing;
 use glint_model::paths::{THIS_PC, into_text};
 use glint_model::store::StartFolder;
@@ -305,6 +305,59 @@ fn an_empty_folder_says_so_and_so_does_one_that_cannot_be_read(cx: &mut TestAppC
     assert_eq!(rig.role("Can't open this folder"), Some(Role::Alert));
 }
 
+/// Bug: the folder above looked empty when it couldn't be read, and both columns did for as long as they were read.
+#[gpui_kit::test]
+fn a_column_says_that_its_folder_is_being_read_and_why_it_cant_be(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    let gate = rig.disk.hold(REPORTS);
+    rig.focus_item(REPORTS);
+    assert_eq!(rig.role("Loading…"), Some(Role::Status));
+    drop(gate);
+    settle(&mut rig.visual);
+    assert_eq!(rig.role("Loading…"), None);
+    assert_eq!(rig.names(Which::Next).len(), 3);
+
+    rig.navigate("C:\\");
+    rig.disk.deny(ME);
+    rig.navigate(PROJECTS);
+    assert_eq!(rig.names(Which::Parent), Vec::<String>::new());
+    assert_eq!(rig.role("Can't open this folder"), Some(Role::Alert));
+    // The keyboard can be in it all the same, and go on up from there.
+    rig.focus_column(Which::Parent);
+    rig.press("left");
+    assert_eq!(rig.path(), ME);
+}
+
+#[gpui_kit::test]
+fn a_folder_with_only_hidden_items_isnt_called_empty(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    rig.disk.folder(SRC, vec![hidden(SRC, ".git")]);
+    rig.focus_item(SRC);
+    assert_eq!(rig.role("It's empty"), None);
+    assert_eq!(rig.role("This folder only has hidden items."), Some(Role::Status));
+}
+
+/// Bug: the name was cut off, and nothing showed the rest.
+#[gpui_kit::test]
+fn a_long_name_goes_on_below_in_the_column_about_the_file(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    let long = "Quarterly report for the northern region 2026-03 final and checked.pdf";
+    rig.disk
+        .folder(SRC, vec![file(SRC, long, 1, 1), file(SRC, "a.txt", 1, 1)]);
+    rig.navigate(SRC);
+    let mut name_at = |name: &str| {
+        rig.focus_item(&format!("{SRC}\\{name}"));
+        testing::bounds_of(&mut rig.visual, "columns-file-name")
+    };
+    let (short, long) = (name_at("a.txt"), name_at(long));
+    assert!(long.size.height > short.size.height * 1.5, "{long:?}, {short:?}");
+    let column = testing::bounds_of(&mut rig.visual, "columns-next");
+    assert!(long.right() <= column.right(), "{long:?} in {column:?}");
+}
+
 #[gpui_kit::test]
 fn a_focused_file_shows_its_name_and_size_not_a_listing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -513,6 +566,53 @@ fn the_keys_move_the_cursor_and_enter_opens_the_row(cx: &mut TestAppContext) {
     let first = rig.names(Which::Next)[0].clone();
     rig.press("enter");
     assert_eq!(rig.path(), format!("{REPORTS}\\{first}"));
+}
+
+#[gpui_kit::test]
+fn letters_go_to_the_next_name_with_them_as_in_the_list(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    rig.focus_column(Which::Parent);
+    for (letter, name) in [("d", "Downloads"), ("shift-p", "Projects")] {
+        rig.press(letter);
+        assert_eq!(rig.cursor(Which::Parent), rig.index_of(Which::Parent, name));
+        rig.visual.executor().advance_clock(Duration::from_secs(1));
+    }
+    rig.press("z");
+    assert_eq!(rig.cursor(Which::Parent), rig.index_of(Which::Parent, "Projects"));
+    rig.frame();
+    assert!(testing::has(&mut rig.visual, "Nothing matches “z”"));
+    rig.press("enter");
+    assert_eq!(rig.path(), PROJECTS);
+}
+
+/// Bug: a cut item was faint in the list alone.
+#[gpui_kit::test]
+fn the_columns_are_drawn_again_when_something_is_cut(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    let (view, explorer, drawn) = (rig.view.clone(), rig.explorer.clone(), Rc::new(Cell::new(0)));
+    let times = drawn.clone();
+    rig.visual
+        .update(|_, cx| cx.observe(&view, move |_, _| times.set(times.get() + 1)).detach());
+    let cut = |rig: &mut Rig| {
+        rig.visual.update(|_, cx| {
+            explorer.update(cx, |e, cx| {
+                e.copy_to_clipboard(vec![PathBuf::from(PROJECTS)], ClipboardMode::Cut, cx)
+                    .detach();
+            });
+        });
+        settle(&mut rig.visual);
+    };
+    cut(&mut rig);
+    assert!(drawn.get() > 0);
+    let entry = |rig: &Rig| {
+        let at = rig.index_of(Which::Parent, "Projects");
+        rig.view
+            .read_with(&rig.visual, |v, _| v.side(Which::Parent).entry(at).cloned())
+    };
+    let cut = rig.explorer.read_with(&rig.visual, |e, _| e.cut_paths().clone());
+    assert_eq!(faded(&entry(&rig).expect("the open folder"), &cut, None), Some(0.55));
 }
 
 #[gpui_kit::test]
@@ -744,7 +844,7 @@ fn a_right_click_on_a_row_opens_that_items_menu_and_on_the_empty_part_the_column
 }
 
 #[gpui_kit::test]
-fn the_menu_key_opens_the_menu_of_the_row_the_keyboard_is_on(cx: &mut TestAppContext) {
+fn the_menu_key_opens_the_menu_of_the_row_the_keyboard_is_on_or_of_a_folder_without_any(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = setup(cx, false);
     let host = menus_for(&mut rig);
@@ -758,6 +858,15 @@ fn the_menu_key_opens_the_menu_of_the_row_the_keyboard_is_on(cx: &mut TestAppCon
         .update(|window, cx| host.update(cx, |host, cx| host.choose(Command::CopyPath, window, cx)));
     settle(&mut rig.visual);
     assert_eq!(testing::clipboard_text(&mut rig.visual), first);
+
+    rig.focus_item(SRC);
+    rig.focus_column(Which::Next);
+    assert!(!host.read_with(&rig.visual, |h, _| h.is_open()));
+    rig.press("menu");
+    assert!(
+        host.read_with(&rig.visual, |h, _| h.is_open()),
+        "the empty folder's menu"
+    );
     assert_eq!(rig.path(), PROJECTS, "a menu goes nowhere");
 }
 
@@ -936,6 +1045,89 @@ fn files_dropped_go_into_the_folder_row_under_the_pointer_else_the_columns_folde
     assert_eq!(over_empty, Some((DropOver::Column(Which::Parent), PathBuf::from(ME))));
     // A file already in the column's folder, dropped on its empty part: nowhere to go.
     assert!(same_place.is_none(), "{same_place:?}");
+}
+
+impl Rig {
+    /// Holds a file from elsewhere over the middle of the row `name`, for as long as a folder takes to open.
+    fn hold_over(&mut self, answers: &DropAnswers, which: Which, name: &str) -> Point<Pixels> {
+        let index = self.index_of(which, name);
+        self.frame();
+        let at = self
+            .visual
+            .update(|window, _| window.find(row_id(which, index)).bounds().center());
+        let (x, y) = (f32::from(at.x), f32::from(at.y));
+        self.visual.update(|window, cx| {
+            let paths = vec![PathBuf::from(r"D:\Elsewhere\a.txt")];
+            drops::dispatch(DropEvent::Enter { paths, x, y }, answers, window, cx);
+            drops::dispatch(DropEvent::Over { x, y }, answers, window, cx);
+        });
+        self.visual.executor().advance_clock(held_files::SPRING_DELAY * 2);
+        settle(&mut self.visual);
+        at
+    }
+}
+
+#[gpui_kit::test]
+fn files_that_leave_the_window_light_nothing_any_more(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    let answers = DropAnswers::default();
+    let index = rig.index_of(Which::Parent, "Downloads");
+    rig.frame();
+    let at = rig
+        .visual
+        .update(|window, _| window.find(row_id(Which::Parent, index)).bounds().center());
+    let (x, y) = (f32::from(at.x), f32::from(at.y));
+    let paths = vec![PathBuf::from(r"D:\Elsewhere\a.txt")];
+    let mut lit_after = |events: Vec<DropEvent>| {
+        rig.visual.update(|window, cx| {
+            for event in events {
+                drops::dispatch(event, &answers, window, cx);
+            }
+        });
+        rig.frame();
+        rig.view.read_with(&rig.visual, |view, _| view.drop_over.is_some())
+    };
+    assert!(lit_after(vec![
+        DropEvent::Enter { paths, x, y },
+        DropEvent::Over { x, y }
+    ]));
+    assert!(!lit_after(vec![DropEvent::Leave]));
+}
+
+/// Files held over a folder lit it, but it never opened, as it does in the list.
+#[gpui_kit::test]
+fn a_folder_of_a_side_column_opens_under_held_files_and_takes_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    let answers = DropAnswers::default();
+    // The folder that is open stays so: nothing is read again.
+    let read = rig.disk.listed().len();
+    rig.hold_over(&answers, Which::Parent, "Projects");
+    assert_eq!((rig.path().as_str(), rig.disk.listed().len()), (PROJECTS, read));
+    // A neighbor of it.
+    rig.hold_over(&answers, Which::Parent, "الصور");
+    assert_eq!(rig.path(), PICTURES);
+    // One in the focused folder: another column is under the pointer then, and the folder still takes the drop.
+    rig.navigate(PROJECTS);
+    rig.focus_item(REPORTS);
+    let at = rig.hold_over(&answers, Which::Next, "أرشيف");
+    assert_eq!(rig.path(), ARCHIVE);
+    rig.frame();
+    let dropped = DropEvent::Drop {
+        paths: vec![PathBuf::from(r"D:\Elsewhere\a.txt")],
+        x: f32::from(at.x),
+        y: f32::from(at.y),
+        drag: testing::drag_for(DropEffect::Copy),
+    };
+    rig.visual
+        .update(|window, cx| drops::dispatch(dropped, &answers, window, cx));
+    settle(&mut rig.visual);
+    let into = rig.disk.ops().into_iter().map(|op| match op {
+        FileOp::Copy { dest, .. } => dest,
+        other => panic!("a copy, not {other:?}"),
+    });
+    assert_eq!(into.collect::<Vec<_>>(), [PathBuf::from(ARCHIVE)]);
 }
 
 #[gpui_kit::test]
