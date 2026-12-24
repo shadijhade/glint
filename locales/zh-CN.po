@@ -2478,6 +2478,7 @@ msgstr "彻底删除"
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/mod.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
 #: crates/glint-views/src/components/sidebar/pins.rs
 #: crates/glint-views/src/components/wallpaper/set.rs
@@ -11371,11 +11372,6 @@ msgid "Glint settings"
 msgstr "Glint 设置"
 
 #: crates/glint-views/src/components/settings/cleanup.rs
-#: crates/glint-views/src/components/settings/general.rs
-msgid "Remove all"
-msgstr "全部移除"
-
-#: crates/glint-views/src/components/settings/cleanup.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Ask before moving to the Recycle Bin"
@@ -12608,6 +12604,10 @@ msgstr "请写成 #rrggbb 的形式"
 #: crates/glint-views/src/components/settings/mixer.rs
 msgid "{name} as #rrggbb"
 msgstr "{name}，#rrggbb 形式"
+
+#: crates/glint-views/src/components/settings/mod.rs
+msgid "Remove all"
+msgstr "全部移除"
 
 #: crates/glint-views/src/components/settings/mod.rs
 msgid "Add a folder or pattern, e.g. node_modules or *.tmp"

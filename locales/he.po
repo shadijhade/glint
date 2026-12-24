@@ -2606,6 +2606,7 @@ msgstr "מחיקה לצמיתות"
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/mod.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
 #: crates/glint-views/src/components/sidebar/pins.rs
 #: crates/glint-views/src/components/wallpaper/set.rs
@@ -11864,11 +11865,6 @@ msgid "Glint settings"
 msgstr "הגדרות Glint"
 
 #: crates/glint-views/src/components/settings/cleanup.rs
-#: crates/glint-views/src/components/settings/general.rs
-msgid "Remove all"
-msgstr "הסר הכל"
-
-#: crates/glint-views/src/components/settings/cleanup.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Ask before moving to the Recycle Bin"
@@ -13190,6 +13186,10 @@ msgstr "כתוב אותו בתבנית #rrggbb"
 #: crates/glint-views/src/components/settings/mixer.rs
 msgid "{name} as #rrggbb"
 msgstr "{name} בתבנית #rrggbb"
+
+#: crates/glint-views/src/components/settings/mod.rs
+msgid "Remove all"
+msgstr "הסר הכל"
 
 #: crates/glint-views/src/components/settings/mod.rs
 msgid "Add a folder or pattern, e.g. node_modules or *.tmp"

@@ -85,6 +85,10 @@ fn ignored_paths_are_listed_and_removed_one_by_one_or_all_at_once(cx: &mut TestA
         &mut visual,
         "Nothing is ignored: Clean up looks at everything below the folder."
     ));
+    assert_eq!(role_of(&mut visual, "Remove all"), None);
+    click(&mut visual, "settings-button-cleanup-keep-remove-all");
+    assert_eq!(settings(&mut visual).cleanup.keep, ["node_modules"]);
+    assert_eq!(role_of(&mut visual, "Undo"), None);
 }
 
 #[gpui_kit::test]

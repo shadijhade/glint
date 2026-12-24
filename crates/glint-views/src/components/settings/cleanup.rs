@@ -11,6 +11,9 @@ use crate::{state, t, theme};
 use glint_model::format::{format_count, format_size};
 use glint_model::store::Settings;
 
+/// The name of the button that empties the list of folders to keep.
+pub(super) const REMOVE_ALL: &str = "cleanup-keep-remove-all";
+
 /// Big files' sizes to pick from: the same five the Clean up dialog offers (100 MB to 10 GB). The dialog's list is
 /// private to it (`dialogs/cleanup/rules.rs`), so it is kept here too: change both together.
 const SIZES: [u64; 5] = [
@@ -26,13 +29,9 @@ const DEFAULT_SIZE: u64 = SIZES[2];
 
 impl SettingsView {
     /// The Clean up page: two switches, the Big files size, and the ignored paths.
-    pub(super) fn cleanup(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn cleanup(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let keep = &s.cleanup.keep;
-        let remove_all = (!keep.is_empty()).then(|| {
-            widgets::quiet_button("cleanup-keep-remove-all", t!("Remove all"))
-                .on_click(|_, _, cx| state::update(cx, |s| s.cleanup.keep.clear()))
-                .into_any_element()
-        });
+        let remove_all = self.remove_all(REMOVE_ALL, keep.is_empty(), |s| &mut s.cleanup.keep, cx);
         let mut rows = vec![
             Self::flag(
                 "cleanup-confirm",

@@ -15,6 +15,9 @@ use crate::persistence;
 use crate::{state, t, theme};
 use glint_model::store::{OrderedMap, Settings};
 
+/// The name of the button that empties "Text search skips".
+pub(super) const REMOVE_ALL: &str = "exclusions-remove-all";
+
 /// The presets of "Text search skips": a name, an icon and the patterns it adds (`PRESETS`).
 struct Preset {
     slot: &'static str,
@@ -289,7 +292,7 @@ impl SettingsView {
             "text-search-skips" => self.text_skips(&s, t, cx),
             "tools" => self.tools.clone().into_any_element(),
             "history" => Self::history(&s, t, cx),
-            "cleanup" => Self::cleanup(&s, t, cx),
+            "cleanup" => self.cleanup(&s, t, cx),
             "about" => self.about.clone()?.into_any_element(),
             _ => return None,
         })
@@ -558,11 +561,8 @@ impl SettingsView {
     }
 
     fn text_skips(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let remove_all = (!s.exclusions.is_empty()).then(|| {
-            widgets::quiet_button("exclusions-remove-all", t!("Remove all"))
-                .on_click(|_, _, cx| state::update(cx, |s| s.exclusions.clear()))
-                .into_any_element()
-        });
+        let is_empty = s.exclusions.is_empty();
+        let remove_all = self.remove_all(REMOVE_ALL, is_empty, |s| &mut s.exclusions, cx);
         let presets = PRESETS.iter().map(|preset| {
             let active = preset
                 .items

@@ -333,6 +333,30 @@ fn the_text_search_presets_toggle_their_patterns_and_remove_all_empties_the_list
     click(&mut visual, "settings-button-exclusions-remove-all");
     assert_eq!(settings(&mut visual).exclusions, Vec::<String>::new());
     assert!(has(&mut visual, "Nothing is excluded."));
+    // Bug: "*.pdf", which is in no preset, and what a person had typed were gone for good. Undo is in the button's place,
+    // so the keyboard is on it.
+    assert_eq!(role_of(&mut visual, "Undo"), Some(Role::Button));
+    click(&mut visual, "settings-button-exclusions-remove-all");
+    assert_eq!(settings(&mut visual).exclusions, skipped);
+    // It is of the last step: what is put in an emptied list isn't taken out by it.
+    click(&mut visual, "settings-button-exclusions-remove-all");
+    click(&mut visual, "settings-preset-archives");
+    assert_eq!(role_of(&mut visual, "Undo"), None);
+    assert_eq!(role_of(&mut visual, "Remove all"), Some(Role::Button));
+    // Bug: once those were out again, Undo was back, and put in what had been taken out long before.
+    click(&mut visual, "settings-preset-archives");
+    assert_eq!(settings(&mut visual).exclusions, Vec::<String>::new());
+    assert_eq!(role_of(&mut visual, "Undo"), None);
+
+    // Bug: the second click of a double-click on Undo emptied the list again.
+    visual.update(|_, cx| state::update(cx, |s| s.exclusions = vec!["*.bak".into()]));
+    click(&mut visual, "settings-button-exclusions-remove-all");
+    assert_eq!(settings(&mut visual).exclusions, Vec::<String>::new());
+    let button = testing::by_id(&mut visual, "settings-button-exclusions-remove-all");
+    for clicks in 1..=2 {
+        testing::press_at(&mut visual, button.bounds().center(), clicks);
+    }
+    assert_eq!(settings(&mut visual).exclusions, ["*.bak"]);
 }
 
 #[gpui_kit::test]

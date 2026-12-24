@@ -155,6 +155,8 @@ pub struct SettingsView {
     pub(crate) text: Entity<text::TextPanel>,
     /// The sections about Glint's look that were on screen, by their names.
     knobs: HashMap<&'static str, Entity<Knobs>>,
+    /// What "Remove all" took out of the lists, by the names of their buttons.
+    emptied: HashMap<&'static str, Vec<String>>,
     pub(crate) themes: Entity<themes::ThemesPanel>,
     pub(crate) wallpaper: Entity<wallpaper::WallpaperPanel>,
     pub(crate) instant: Entity<instant::InstantSearch>,
@@ -166,6 +168,40 @@ pub struct SettingsView {
 }
 
 impl SettingsView {
+    /// The button that empties the list of the settings that `list` finds, which has nothing in it when `is_empty`. The one
+    /// that puts back what was taken out then stands in its place, under the same name, so the keyboard stays on it.
+    fn remove_all(
+        &self,
+        name: &'static str,
+        is_empty: bool,
+        list: fn(&mut Settings) -> &mut Vec<String>,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        // The second click of a double-click was for the button that was there before.
+        let button = if !is_empty {
+            widgets::quiet_button(name, t!("Remove all")).on_click(cx.listener(
+                move |this, event: &ClickEvent, _, cx| {
+                    if event.click_count() == 1 {
+                        state::update(cx, |settings| {
+                            this.emptied.insert(name, std::mem::take(list(settings)));
+                        });
+                    }
+                },
+            ))
+        } else if self.emptied.contains_key(name) {
+            widgets::quiet_button(name, t!("Undo")).on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                if event.click_count() == 1
+                    && let Some(taken) = this.emptied.remove(name)
+                {
+                    state::update(cx, |settings| *list(settings) = taken);
+                }
+            }))
+        } else {
+            return None;
+        };
+        Some(button.into_any_element())
+    }
+
     /// The editors of the folders and patterns that searches and text skip.
     fn pattern_editors(
         window: &mut Window,
@@ -337,6 +373,7 @@ impl SettingsView {
             custom_menu: cx.new(|cx| custom_menu::CommandRows::new(scroll, window, cx)),
             text,
             knobs: HashMap::new(),
+            emptied: HashMap::new(),
             themes,
             wallpaper: cx.new(wallpaper::WallpaperPanel::new),
             instant,
@@ -368,8 +405,15 @@ impl SettingsView {
         })
     }
 
-    /// Puts the settings' text back in the boxes when the settings changed from elsewhere.
+    /// Puts the settings' text back in the boxes when the settings changed from elsewhere. What "Remove all" took out of a
+    /// list isn't for one that has had something in it since.
     fn sync_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let settings = state::settings(cx);
+        let is_filled = [
+            (general::REMOVE_ALL, !settings.exclusions.is_empty()),
+            (cleanup::REMOVE_ALL, !settings.cleanup.keep.is_empty()),
+        ];
+        self.emptied.retain(|name, _| !is_filled.contains(&(*name, true)));
         #[expect(clippy::disallowed_methods, reason = "the box shows the editor's path as text")]
         let now = state::settings(cx).editor_path.to_string_lossy().into_owned();
         if self.editor_path.read(cx).value().as_ref() != now.as_str() {
