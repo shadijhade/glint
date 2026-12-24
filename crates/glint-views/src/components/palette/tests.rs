@@ -15,7 +15,7 @@ use glint_model::aware::Clip;
 use glint_model::grid::TileSize;
 use glint_model::location::Place;
 use glint_model::plugins::Plugin;
-use glint_model::rank::Visit;
+use glint_model::rank::{Visit, begins_word};
 use glint_model::store::{AppState, PreviewPlace};
 use gpui_kit::accesskit::Live;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
@@ -162,6 +162,20 @@ fn letters_all_over_a_name_find_it_only_while_nothing_has_them_as_typed() {
     assert_eq!(found(&all, "many"), ["Many words"]);
     // The first letters of a name still find it.
     assert_eq!(found(&all, "rb"), ["Recycle Bin", "Kerberos"]);
+}
+
+/// One word is all that many people type: it lists a command that has it first, wherever the word stands in its name.
+#[test]
+fn a_word_typed_whole_lists_a_command_that_has_it_first() {
+    let _guard = testing::lock();
+    let all = commands::actions(&inputs());
+    for label in all.iter().map(|command| &command.label) {
+        let words = label.split(|c: char| !c.is_alphanumeric());
+        for word in words.filter(|word| word.chars().count() > 2) {
+            let first = &commands::rank(&all, word)[0].label;
+            assert!(begins_word(word, first), "{word} lists “{first}” first");
+        }
+    }
 }
 
 #[test]
@@ -718,6 +732,67 @@ fn settings_stand_below_the_commands_that_have_what_is_typed() {
         "{pictures:?}"
     );
     assert!(found("").iter().all(|command| !is_setting(command)));
+}
+
+/// Bug: "schrift" listed all the commands that make "Überschriften" before "Schriftart".
+#[test]
+fn a_setting_named_by_what_is_typed_stands_before_the_commands_that_have_it_inside_a_word() {
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    speaking(Language::De, || {
+        let all = commands::all(&inputs());
+        let found = commands::with_settings(commands::results(&all, "schrift"), "schrift");
+        let is_setting = |command: &&Command| matches!(command.run, Run::Setting(_));
+        let settings = found.iter().take_while(is_setting).count();
+        assert!(settings > 0 && settings < found.len(), "{:?}", ids(&found));
+        assert_eq!(found.iter().filter(is_setting).count(), settings, "{:?}", ids(&found));
+    });
+}
+
+/// Bug: in Chinese, "tab" and "folder" listed the settings before "New tab" and "New folder", whose names have no space
+/// before the word. "sp" listed one with "Space" before "Show preview pane".
+#[test]
+fn a_command_that_has_what_is_typed_as_its_language_writes_it_stands_before_the_settings() {
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    for (language, typed) in [
+        (Language::ZhHans, "标签页"),
+        (Language::ZhHans, "文件夹"),
+        (Language::ZhHans, "预览"),
+        (Language::Ar, "ملفات"),
+        (Language::He, "תיקיות"),
+        (Language::En, "sp"),
+    ] {
+        speaking(language, || {
+            let all = commands::all(&inputs());
+            let found = commands::with_settings(commands::results(&all, typed), typed);
+            let is_setting = |command: &Command| matches!(command.run, Run::Setting(_));
+            assert!(!is_setting(&found[0]), "{typed}: {:?}", ids(&found));
+            assert!(found.iter().any(is_setting), "{typed}: {:?}", ids(&found));
+        });
+    }
+}
+
+/// Bug: "weather" and Enter opened Settings and not the folder "my-weather".
+#[test]
+fn a_folder_with_a_word_that_begins_as_typed_stands_before_a_setting() {
+    let _guard = testing::lock();
+    for name in ["my-weather", "Contoso.Weather", "MyWeather"] {
+        let mut folder = commands::all(&inputs()).remove(0);
+        folder.label = name.into();
+        let found = commands::with_settings(vec![folder], "weather");
+        assert_eq!(found.first().map(|first| first.label.as_ref()), Some(name));
+        assert!(
+            matches!(
+                found.get(1),
+                Some(Command {
+                    run: Run::Setting(_),
+                    ..
+                })
+            ),
+            "{name}"
+        );
+    }
 }
 
 /// The window's content: records the actions that reach it.

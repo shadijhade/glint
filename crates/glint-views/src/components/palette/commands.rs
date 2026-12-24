@@ -23,7 +23,7 @@ use glint_model::i18n::Language;
 use glint_model::location::Location;
 use glint_model::paths::path_key;
 use glint_model::plugins::Plugin;
-use glint_model::rank::{Visit, frecency, fuzzy_indices, fuzzy_score, is_meant};
+use glint_model::rank::{Visit, are_initials, begins_word, frecency, fuzzy_indices, fuzzy_score, is_meant};
 use glint_model::store::{PreviewPlace, RemoteConnection, SavedSearch, Theme, ViewMode};
 use glint_model::text::trim;
 use groups::{
@@ -1045,6 +1045,8 @@ pub fn results(commands: &[Command], query: &str) -> Vec<Command> {
 
 /// `results` with the settings that Settings' own search finds for `query`, less those that a command is named as. They
 /// come after the last command that could be meant, and before those that only have the letters of the text somewhere.
+/// One with a word that begins as the text does ("Schriftart") comes before the commands that have it inside a word
+/// ("Überschriften"), but after those whose words begin with its letters.
 #[must_use]
 pub fn with_settings(mut results: Vec<Command>, query: &str) -> Vec<Command> {
     let q = trim(query);
@@ -1053,12 +1055,19 @@ pub fn with_settings(mut results: Vec<Command>, query: &str) -> Vec<Command> {
     settings.retain(|setting| !is_command(&setting.label));
     settings.truncate(MOST_SETTINGS);
     let words: Vec<String> = pages::words(q).collect();
-    let could_be_meant = |command: &Command| {
-        let has_words = |text: &str| words.iter().all(|word| pages::has_word(text, word));
-        matches!(command.run, Run::Select { .. }) || texts(command).any(|text| is_meant(q, text) || has_words(text))
+    let has_words = |command: &Command| {
+        let has_word = |text: &SharedString, word: &String| pages::has_word(text, word) || begins_word(word, text);
+        let has_all = |text: &SharedString| words.iter().all(|word| has_word(text, word));
+        matches!(command.run, Run::Select { .. }) || texts(command).any(has_all)
     };
-    let at = results.iter().rposition(could_be_meant).map_or(0, |last| last + 1);
-    results.splice(at..at, settings);
+    let could_be_meant = |command: &Command| has_words(command) || texts(command).any(|text| is_meant(q, text));
+    let is_named = |command: &Command| has_words(command) || texts(command).any(|text| are_initials(q, text));
+    let (named, others): (Vec<_>, Vec<_>) = settings.into_iter().partition(has_words);
+    let after = |last: Option<usize>| last.map_or(0, |last| last + 1);
+    let at = after(results.iter().rposition(could_be_meant));
+    results.splice(at..at, others);
+    let at = after(results.iter().take(at).rposition(is_named));
+    results.splice(at..at, named);
     results
 }
 

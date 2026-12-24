@@ -421,7 +421,9 @@ impl Palette {
             return div().h(ROW).into_any_element();
         };
         let active = item == self.active;
-        // A match in the label is highlighted; a folder's path, where the letters must be close together.
+        // A match in the label is highlighted; a folder's path, where the letters must be close together. So must they be
+        // in a setting, which is found by words that needn't be in its name.
+        let is_setting = matches!(command.run, Run::Setting(_));
         let typed = command
             .found_for
             .as_ref()
@@ -462,7 +464,7 @@ impl Palette {
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
-                .child(highlight(&command.label, false)),
+                .child(highlight(&command.label, is_setting)),
         );
         let mut line = row_start()
             .id(("palette-item", item))
@@ -498,7 +500,7 @@ impl Palette {
         // Found by its English name ("dual" for 双窗格): that name, dimmed after the label, says why.
         let english = commands::found_by_english(command, &typed);
         if let Some(english) = english {
-            let english = dimmed(highlight(english, false), t);
+            let english = dimmed(highlight(english, is_setting), t);
             words = words.child(english.id(("palette-english", item)).test_support());
         }
         if let Some(detail) = &command.detail {

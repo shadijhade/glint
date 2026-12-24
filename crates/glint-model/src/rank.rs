@@ -5,7 +5,7 @@
 //! returns are UTF-8 byte offsets into the text, ready for GPUI text runs.
 
 use crate::num::nearest_f64;
-use crate::text::is_space;
+use crate::text::{is_rtl_letter, is_space, is_wide_letter};
 
 /// How often and how recently a folder was opened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize)]
@@ -132,49 +132,52 @@ fn is_same_lower(c: char) -> bool {
     lower.next() == Some(c) && lower.next().is_none()
 }
 
-/// The result of matching the query's letters in order from `start`.
-struct Run {
+/// What the letters of a match are worth, counted in the order they are found.
+struct Worth {
     score: f64,
-    /// One past the last matched position (in lowercase characters).
+    /// One past the last letter counted.
     end: usize,
-    /// The matched positions (in lowercase characters).
-    found: Vec<usize>,
+    /// How many letters stand in a row there. A row in the middle of a word counts from its second letter on.
+    row: u32,
 }
 
-/// Matches the letters in order from `start`, each as early as possible. Returns the score and where it ended.
-fn run_from(folded: &Folded, q: &[char], start: usize) -> Option<Run> {
-    let mut score = 0.0f64;
-    let mut at = start;
-    let mut streak = 0u32;
-    let mut found_at = Vec::with_capacity(q.len());
-    for &c in q {
-        let found = folded.index_of(c, at)?;
-        found_at.push(found);
-        streak = if found == at { streak + 1 } else { 0 };
-        let boundary = if folded.is_boundary(found) { 3.0 } else { 0.0 };
-        score += 1.0 + boundary + 2.0 * f64::from(streak) - 0.05 * nearest_f64(found - at);
-        at = found + 1;
+impl Worth {
+    /// Of a match that begins at `start`. In a name (not `tight`) it counts less the later that is.
+    fn new(start: usize, is_boundary: bool, tight: bool) -> Self {
+        let first = if start == 0 { 2.0 } else { 0.0 };
+        let late = if tight { 0.0 } else { 0.05 * nearest_f64(start) };
+        Self {
+            score: 1.0 + if is_boundary { 3.0 } else { 0.0 } + first - late,
+            end: start + 1,
+            row: u32::from(is_boundary),
+        }
     }
-    Some(Run {
-        score,
-        end: at,
-        found: found_at,
-    })
+
+    /// Counts the next letter, `found` where a word begins or not.
+    fn add(&mut self, found: usize, is_boundary: bool) {
+        self.row = if found == self.end { self.row + 1 } else { 0 };
+        let boundary = if is_boundary { 3.0 } else { 0.0 };
+        self.score += 1.0 + boundary + 2.0 * f64::from(self.row) - 0.05 * nearest_f64(found - self.end);
+        self.end = found + 1;
+    }
 }
 
-/// Like `run_from` but without allocating matched positions (used by `fuzzy_score`).
-fn run_score(folded: &Folded, q: &[char], start: usize) -> Option<(f64, usize)> {
-    let mut score = 0.0f64;
-    let mut at = start;
-    let mut streak = 0u32;
-    for &c in q {
-        let found = folded.index_of(c, at)?;
-        streak = if found == at { streak + 1 } else { 0 };
-        let boundary = if folded.is_boundary(found) { 3.0 } else { 0.0 };
-        score += 1.0 + boundary + 2.0 * f64::from(streak) - 0.05 * nearest_f64(found - at);
-        at = found + 1;
+/// How many characters a match may span. In a path letters can turn up anywhere, so there they are close together.
+const fn reach(letters: usize, tight: bool) -> usize {
+    if tight { 3 * letters + 2 } else { usize::MAX }
+}
+
+/// Matches the letters of `q` in order, the first at `start` and each of the others as early as possible. `each` is given
+/// where they are (in lowercase characters).
+fn run_from(folded: &Folded, q: &[char], start: usize, tight: bool, mut each: impl FnMut(usize)) -> Option<Worth> {
+    let mut worth = Worth::new(start, folded.is_boundary(start), tight);
+    each(start);
+    for &c in q.iter().skip(1) {
+        let found = folded.index_of(c, worth.end)?;
+        worth.add(found, folded.is_boundary(found));
+        each(found);
     }
-    Some((score, at))
+    Some(worth)
 }
 
 #[inline]
@@ -190,23 +193,21 @@ fn is_ascii_boundary(orig: &[u8], i: usize) -> bool {
     ) || (c.is_ascii_uppercase() && !prev.is_ascii_uppercase())
 }
 
-fn run_score_ascii(orig: &[u8], q: &[u8], start: usize) -> Option<(f64, usize)> {
-    let mut score = 0.0f64;
-    let mut at = start;
-    let mut streak = 0u32;
-    for &qc in q {
-        let found = orig.get(at..)?.iter().position(|b| b.to_ascii_lowercase() == qc)? + at;
-        streak = if found == at { streak + 1 } else { 0 };
-        let boundary = if is_ascii_boundary(orig, found) { 3.0 } else { 0.0 };
-        score += 1.0 + boundary + 2.0 * f64::from(streak) - 0.05 * nearest_f64(found - at);
-        at = found + 1;
+/// [`run_from`] in ASCII text.
+fn run_from_ascii(orig: &[u8], q: &[u8], start: usize, tight: bool) -> Option<Worth> {
+    let mut worth = Worth::new(start, is_ascii_boundary(orig, start), tight);
+    for &c in q.iter().skip(1) {
+        let rest = orig.get(worth.end..)?;
+        let found = worth.end + rest.iter().position(|b| b.to_ascii_lowercase() == c)?;
+        worth.add(found, is_ascii_boundary(orig, found));
     }
-    Some((score, at))
+    Some(worth)
 }
 
 /// Scores `text` for `query` typed as an in-order subsequence ("dl" finds "Downloads"), or `None` when
 /// it doesn't match. Letters at word starts and runs of consecutive letters score higher, so the best
-/// match comes first. Typed with a typo ("stetings"), it's a close match (`typo_distance`), below them all.
+/// match comes first; of the places in a text where one can begin, the best counts ("zip" in "Compress to a zip
+/// file"). Typed with a typo ("stetings"), it's a close match (`typo_distance`), below them all.
 /// `tight` is for paths, where typed letters can occur anywhere. Only letters close together match, as zf
 /// matches a path.
 // Gaps are counted in characters, so two emoji in a row count as a run.
@@ -236,24 +237,20 @@ pub fn fuzzy_score(query: &str, text: &str, tight: bool) -> Option<f64> {
         let Some(&head) = q.first() else { return Some(0.0) };
         let orig = text.as_bytes();
         let mut best: Option<f64> = None;
-        if tight {
-            let limit = 3 * q.len() + 2;
-            let mut pos = 0;
-            while let Some(rel) = orig
-                .get(pos..)
-                .and_then(|s| s.iter().position(|b| b.to_ascii_lowercase() == head))
-            {
-                let start = pos + rel;
-                let Some((score, end)) = run_score_ascii(orig, q, start) else {
-                    break;
-                };
-                if end - start <= limit && best.is_none_or(|b| score > b) {
-                    best = Some(score);
-                }
-                pos = start + 1;
+        let reach = reach(q.len(), tight);
+        let mut pos = 0;
+        while let Some(rel) = orig
+            .get(pos..)
+            .and_then(|s| s.iter().position(|b| b.to_ascii_lowercase() == head))
+        {
+            let start = pos + rel;
+            let Some(worth) = run_from_ascii(orig, q, start, tight) else {
+                break;
+            };
+            if worth.end - start <= reach && best.is_none_or(|b| worth.score > b) {
+                best = Some(worth.score);
             }
-        } else {
-            best = run_score_ascii(orig, q, 0).map(|(score, _)| score);
+            pos = start + 1;
         }
         let Some(best) = best else {
             let edits = typo_distance(query, text)?;
@@ -266,21 +263,16 @@ pub fn fuzzy_score(query: &str, text: &str, tight: bool) -> Option<f64> {
     let Some(&head) = q.first() else { return Some(0.0) };
     let folded = Folded::new(text, false);
     let mut best: Option<f64> = None;
-    if tight {
-        // From each place the first letter is, the best match that stays close together.
-        let limit = 3 * q.iter().map(|c| c.len_utf16()).sum::<usize>() + 2;
-        let mut next = folded.index_of(head, 0);
-        while let Some(start) = next {
-            let Some((score, end)) = run_score(&folded, &q, start) else {
-                break;
-            };
-            if end - start <= limit && best.is_none_or(|b| score > b) {
-                best = Some(score);
-            }
-            next = folded.index_of(head, start + 1);
+    let reach = reach(q.iter().map(|c| c.len_utf16()).sum(), tight);
+    let mut next = folded.index_of(head, 0);
+    while let Some(start) = next {
+        let Some(worth) = run_from(&folded, &q, start, tight, |_| ()) else {
+            break;
+        };
+        if worth.end - start <= reach && best.is_none_or(|b| worth.score > b) {
+            best = Some(worth.score);
         }
-    } else {
-        best = run_score(&folded, &q, 0).map(|(score, _)| score);
+        next = folded.index_of(head, start + 1);
     }
     let Some(best) = best else {
         let edits = typo_distance(query, text)?;
@@ -290,29 +282,32 @@ pub fn fuzzy_score(query: &str, text: &str, tight: bool) -> Option<f64> {
     Some(best - 0.01 * nearest_f64(text.encode_utf16().count()))
 }
 
-/// Character positions in `text` that match `query`'s letters in order (preferring word boundaries
-/// and consecutive runs), or `None`. The positions are UTF-8 byte offsets of the matched characters
+/// Character positions in `text` that match `query`'s letters in order (those that [`fuzzy_score`]
+/// counts), or `None`. The positions are UTF-8 byte offsets of the matched characters
 /// in `text`, each on a character boundary, ready for highlighting.
 #[must_use]
 pub fn fuzzy_indices(query: &str, text: &str, tight: bool) -> Option<Vec<usize>> {
     let q = clean_query(query);
     let head = *q.first()?;
     let folded = Folded::new(text, true);
-    let limit = 3 * q.iter().map(|c| c.len_utf16()).sum::<usize>() + 2;
-    let mut best: Option<Run> = None;
+    let reach = reach(q.iter().map(|c| c.len_utf16()).sum(), tight);
+    let mut best: Option<(f64, Vec<usize>)> = None;
     let mut next = folded.index_of(head, 0);
     while let Some(start) = next {
-        let Some(run) = run_from(&folded, &q, start) else { break };
-        if (!tight || run.end - start <= limit) && best.as_ref().is_none_or(|b| run.score > b.score) {
-            best = Some(run);
+        let mut found = Vec::with_capacity(q.len());
+        let Some(worth) = run_from(&folded, &q, start, tight, |at| found.push(at)) else {
+            break;
+        };
+        if worth.end - start <= reach && best.as_ref().is_none_or(|(b, _)| worth.score > *b) {
+            best = Some((worth.score, found));
         }
         next = folded.index_of(head, start + 1);
     }
-    let best = best?;
+    let (_, found) = best?;
     // A lowercase form of two characters (İ is i and a combining dot) maps both back to the one
     // character they came from: the highlight is that character once.
-    let mut out = Vec::with_capacity(best.found.len());
-    for &i in &best.found {
+    let mut out = Vec::with_capacity(found.len());
+    for i in found {
         if let Some(&byte) = folded.from.get(i).and_then(|&o| folded.bytes.get(o))
             && out.last() != Some(&byte)
         {
@@ -326,13 +321,30 @@ pub fn fuzzy_indices(query: &str, text: &str, tight: bool) -> Option<Vec<usize>>
 /// a word ("rb" for "Recycle Bin"). A long text has them all somewhere by chance.
 #[must_use]
 pub fn is_meant(query: &str, text: &str) -> bool {
-    fuzzy_indices(query, text, true).is_some() || {
-        let folded = Folded::new(text, false);
-        let mut starts = (0..folded.lower.len()).filter(|at| folded.is_boundary(*at));
-        clean_query(query)
-            .iter()
-            .all(|letter| starts.any(|at| folded.lower.get(at) == Some(letter)))
-    }
+    fuzzy_indices(query, text, true).is_some() || are_initials(query, text)
+}
+
+/// Whether `query`'s letters are those that words of `text` begin with, in their order.
+#[must_use]
+pub fn are_initials(query: &str, text: &str) -> bool {
+    let folded = Folded::new(text, false);
+    let mut starts = (0..folded.lower.len()).filter(|at| folded.is_boundary(*at));
+    clean_query(query)
+        .iter()
+        .all(|letter| starts.any(|at| folded.lower.get(at) == Some(letter)))
+}
+
+/// Whether a word of `text` begins as `typed` does. One also begins after a hyphen or a dot, and with a capital after a
+/// small letter (`my-weather`, `MyWeather`). Chinese has no spaces between its words, and Arabic and Hebrew write small
+/// ones and the next as one: there it may begin at any letter.
+#[must_use]
+pub fn begins_word(typed: &str, text: &str) -> bool {
+    let typed = clean_query(typed);
+    let folded = Folded::new(text, false);
+    let anywhere = |letter: &char| is_wide_letter(*letter) || is_rtl_letter(*letter);
+    let mut starts =
+        (0..folded.lower.len()).filter(|at| folded.is_boundary(*at) || folded.lower.get(*at).is_some_and(anywhere));
+    starts.any(|at| folded.lower.get(at..).is_some_and(|rest| rest.starts_with(&typed)))
 }
 
 /// How many edits a word may differ by in a close match. One edit from 4 letters and two from 8. A shorter word,
@@ -529,6 +541,30 @@ mod tests {
             best("sh", &["Refresh", "Search here", "Show hidden items"]),
             strs(&["Show hidden items", "Search here", "Refresh"])
         );
+    }
+
+    /// A word counts where it stands as it is typed, not where its first letter is first found.
+    #[test]
+    fn a_word_counts_wherever_it_stands_in_a_name() {
+        for (query, scattered, whole) in [
+            (
+                "zip",
+                "Zoom this pane, or put it back",
+                "Compress the selection to a zip file",
+            ),
+            ("path", "Paste with the copy queue", "Copy path"),
+            ("имя", "Изменить время", "Копировать имя"),
+        ] {
+            assert_eq!(best(query, &[scattered, whole]), strs(&[whole, scattered]));
+        }
+        // It counts most at the beginning of the name, and least in the middle of a word.
+        assert_eq!(
+            best("pin", &["Unpin", "Group: pin it", "Pin group"]),
+            strs(&["Pin group", "Group: pin it", "Unpin"])
+        );
+        // The first letters of two words far apart are less than those of one.
+        let group = "Group by Date modified: headers in the list";
+        assert_eq!(best("dl", &[group, "Downloads"]), strs(&["Downloads", group]));
     }
 
     #[test]
