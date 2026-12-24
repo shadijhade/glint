@@ -5,14 +5,21 @@
 //! Pictures are held by decoded bytes, and a thumbnail that came back empty but may come later is asked again only
 //! after it leaves the set and returns. The pixels are straight-alpha BGRA, as GPUI draws them, shared by every tile
 //! that shows them. Each frame the view frees what was evicted ([`Thumbnails::take_evicted`]).
+//!
+//! Where a plugin draws the files of a type (`drawers`), its code is asked first, and glint-core once that has nothing. A
+//! picture that may be another by now (`Thumbnails::renew`) stays until the new one is there.
 
 use crate::components::preview::picture::drawing;
+use crate::components::row_facts::on_this_disk;
 use crate::core_bridge::CallError;
 use crate::explorer::{self, ExplorerEvent};
 use crate::kit::prelude::*;
+use crate::plugins::{self, agreed_to, backend, making};
 use crate::theme;
+use drawers::{Drawers, extension_of};
+use glint_core::plugins::Error;
 use glint_model::entries::{FileEntry, is_archived, is_locked, is_online_only};
-use glint_model::file_types::{Kind, has_own_icon, is_postscript};
+use glint_model::file_types::{Kind, has_own_icon};
 use glint_model::grid::{icon_size, thumb_step};
 use glint_model::num::{nearest_f32, saturating_i32};
 use std::collections::{HashMap, HashSet};
@@ -23,11 +30,12 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+mod drawers;
 mod look;
 mod lru;
 mod source;
 
-use look::ARRIVE;
+use look::{ARRIVE, is_sheet};
 pub use look::{Corners, Drawn, Look, corners, fit, icon_across, kind_icon_filled, lowered, thumbnail_square};
 pub(crate) use lru::Lru;
 #[cfg(test)]
@@ -188,8 +196,8 @@ pub struct Want {
     pub square: f32,
     /// An SVG file the service draws itself instead of asking Windows ([`is_vector`]).
     pub vector: bool,
-    /// An EPS file: one without a picture has one once stet is installed, which draws it ([`ask_for_undrawn`]).
-    pub eps: bool,
+    /// Whether all of the file is on this PC where its path says, so that a plugin can draw it.
+    pub is_here: bool,
 }
 
 impl Want {
@@ -206,7 +214,7 @@ impl Want {
             step: thumb_step(square, scale),
             square,
             vector: is_vector(entry),
-            eps: is_postscript(entry),
+            is_here: on_this_disk(entry) && !is_online_only(entry),
         })
     }
 
@@ -293,12 +301,17 @@ struct Held {
     image: Option<Arc<RenderImage>>,
     /// What the picture is of. A folder that a shortcut leads to has none: Glint draws it.
     shows: Shows,
+    /// Whether the picture is a sheet ([`Drawn::is_sheet`]).
+    is_sheet: bool,
     /// The picture's size in device pixels.
     px: (u32, u32),
     /// The square it was asked for, in logical pixels.
     square: f32,
-    /// What was asked, for an EPS file that has no picture as long as stet isn't here to draw one.
-    undrawn: Option<Box<Want>>,
+    /// Whether there is no other one while the file is as it is. A plugin's can go by other files too, and where a plugin
+    /// had nothing it may have something later on.
+    lasts: bool,
+    /// Whether there may be another by now. A view that shows it asks again.
+    is_old: bool,
     cost: usize,
 }
 
@@ -313,18 +326,36 @@ struct Latest {
     key: Key,
 }
 
-/// A request out at the source.
+/// A request out at the source, or at a plugin before that.
 struct Request {
     seq: u32,
     lane: String,
     /// The burst it was timed in ([`ThumbRun`]), if its lane was being timed.
     run: Option<u64>,
-    /// What was asked, to ask again exactly (a path's case matters inside an archive).
-    want: Want,
     /// How often it was asked again after being cancelled while a view still showed it.
     retries: u8,
     /// A prefetch: no view shows it yet, and the status bar's burst doesn't count it.
     ahead: bool,
+    /// The plugin that draws it had nothing, so it is out at the source.
+    is_without: bool,
+    /// The plugin that draws it. It stops once nobody wants the picture any more.
+    _draws: Option<Task<()>>,
+}
+
+/// What came of a request: what there is to say of the thumbnail, and its picture unless the file has none.
+type Answer = Result<(Header, Option<Arc<RenderImage>>), CallError>;
+
+/// The `answer` with its picture. The pixels are copied into that off the UI thread.
+///
+/// # Errors
+///
+/// When there was no answer.
+async fn decoded(answer: Result<Thumbnail, CallError>, cx: &AsyncApp) -> Answer {
+    let decodes = cx.background_executor().spawn(async move {
+        let thumb = answer?;
+        Ok((Header::of(&thumb), thumb.pixels.as_deref().and_then(picture)))
+    });
+    decodes.await
 }
 
 /// A thumbnail cancelled while a view still shows it is asked again this many times at the most, so a source
@@ -334,7 +365,8 @@ const MAX_RETRIES: u8 = 3;
 /// What one view shows now.
 struct Shown {
     lane: String,
-    keys: HashSet<Key>,
+    /// Each with its place in the view.
+    wants: HashMap<Key, (usize, Want)>,
 }
 
 /// A tab's latest burst of thumbnails, from its first request to its last answer (`ThumbRun`): the status bar
@@ -374,6 +406,7 @@ impl ThumbRun {
 /// The thumbnail service: asks the source for what views show, keeps what came, and says what to draw.
 pub struct Thumbnails {
     source: Rc<dyn ThumbSource>,
+    drawers: Drawers,
     held: Lru<Key, Held>,
     held_bytes: usize,
     budget: usize,
@@ -424,26 +457,63 @@ pub fn init_with(cx: &mut App, source: Rc<dyn ThumbSource>) -> Entity<Thumbnails
     service
 }
 
+/// Has the service `act`, if somebody has made it.
+fn with_service(cx: &mut App, act: impl FnOnce(&mut Thumbnails, &mut Context<Thumbnails>)) {
+    if let Some(service) = cx.try_global::<ThumbnailsHandle>().map(|handle| handle.0.clone()) {
+        service.update(cx, act);
+    }
+}
+
 /// Asks again for the EPS files that had no picture, as stet was installed, which draws them.
 pub fn ask_for_undrawn(cx: &mut App) {
-    if let Some(service) = cx.try_global::<ThumbnailsHandle>().map(|handle| handle.0.clone()) {
-        service.update(cx, Thumbnails::ask_for_undrawn);
-    }
+    let has_none = |held: &Held| held.image.is_none();
+    let is_undrawn = |path: &str, held: Option<&Held>| extension_of(path) == "eps" && held.is_none_or(has_none);
+    with_service(cx, |service, cx| service.renew(is_undrawn, cx));
+}
+
+/// Asks again for what the plugin called `id` draws, as that was changed.
+pub(crate) fn draw_anew(id: &str, cx: &mut App) {
+    with_service(cx, |service, cx| {
+        service.drawers.begin_anew();
+        let types = service.drawers.types_of(id);
+        service.renew(|path, _| types.contains(extension_of(path)), cx);
+    });
+}
+
+/// The person comes back to the window. Something has changed meanwhile around some of the pictures in sight that go by
+/// other files too.
+pub(crate) fn come_back(cx: &mut App) {
+    with_service(cx, |service, cx| service.renew(|_, _| false, cx));
+}
+
+/// The person wants to see all anew: each picture may be another that can be another while its file is as it is.
+pub(crate) fn refresh(cx: &mut App) {
+    with_service(cx, |service, cx| {
+        service.drawers.begin_anew();
+        service.renew(|_, held| held.is_some_and(|held| !held.lasts), cx);
+    });
 }
 
 impl Thumbnails {
     /// A service over `source`. A tab that closes lets go of its thumbnails.
     pub fn new(source: Rc<dyn ThumbSource>, cx: &mut Context<Self>) -> Self {
-        let mut subscriptions = Vec::new();
+        let known = plugins::known(cx);
+        let mut subscriptions = vec![cx.observe(&known, |this, known, cx| {
+            let drawers = Drawers::of(known.read(cx));
+            this.are_drawn_by(drawers, cx);
+        })];
         if let Some(explorer) = explorer::try_explorer(cx) {
-            subscriptions.push(cx.subscribe(&explorer, |this, _, event: &ExplorerEvent, cx| {
-                if let ExplorerEvent::TabClosed { tab, .. } = event {
-                    this.forget_lane(&tab.to_string(), cx);
-                }
-            }));
+            subscriptions.push(
+                cx.subscribe(&explorer, |this, _, event: &ExplorerEvent, cx| match event {
+                    ExplorerEvent::TabClosed { tab, .. } => this.forget_lane(&tab.to_string(), cx),
+                    ExplorerEvent::ListingChanged { same, .. } => this.are_older(*same),
+                    _ => {}
+                }),
+            );
         }
         Thumbnails {
             source,
+            drawers: Drawers::of(known.read(cx)),
             held: Lru::new(),
             held_bytes: 0,
             budget: HELD_BUDGET,
@@ -471,14 +541,14 @@ impl Thumbnails {
             new.insert(want.key(), (place, want));
         }
         let old = self.viewers.remove(&viewer);
-        let (old_lane, old_keys) = match old {
-            Some(old) => (old.lane, old.keys),
-            None => (String::new(), HashSet::new()),
+        let (old_lane, old_wants) = match old {
+            Some(old) => (old.lane, old.wants),
+            None => (String::new(), HashMap::new()),
         };
         let same_lane = old_lane == lane;
 
         // Counts first: who shows what after this call.
-        for key in &old_keys {
+        for key in old_wants.keys() {
             self.stop_showing(key);
         }
         for key in new.keys() {
@@ -487,28 +557,19 @@ impl Thumbnails {
 
         // Dropped: nobody shows them any more. Only the requests made up to now are cancelled, so the new asks
         // below (a zoomed tile's other size of the same file) are not.
-        let mut cancels: HashMap<String, Vec<String>> = HashMap::new();
-        for key in old_keys.iter().filter(|key| !same_lane || !new.contains_key(*key)) {
-            if self.showing.contains_key(key) {
-                continue;
-            }
-            if let Some(request) = self.wanted.remove(key) {
-                self.count(&request, None);
-                cancels.entry(request.lane).or_default().push(key.path.clone());
-            }
-        }
-        let up_to = self.seq;
-        for (cancelled_lane, paths) in cancels {
-            self.source.cancel(&cancelled_lane, Some(paths), up_to);
-        }
+        let gone = old_wants.keys().filter(|key| !self.showing.contains_key(*key));
+        let gone: Vec<&Key> = gone.collect();
+        self.take_back(gone);
 
-        // New: held ones are touched, the rest asked for.
+        // New: held ones are touched, the rest asked for, and those that there may be another of by now.
         let fresh_for_lane = !same_lane;
         let mut to_ask = Vec::new();
         for (key, (place, want)) in &new {
-            if self.held.contains(key) {
+            if let Some(is_old) = self.held.get(key).map(|held| held.is_old) {
                 self.held.touch(key);
-                continue;
+                if !is_old {
+                    continue;
+                }
             }
             // Prefetched, and now shown: asked for for real (the service promotes the one it has).
             if self.wanted.get(key).is_some_and(|request| request.ahead) {
@@ -516,7 +577,7 @@ impl Thumbnails {
                 to_ask.push((*place, key.clone(), want.clone()));
                 continue;
             }
-            let is_new = fresh_for_lane || !old_keys.contains(key);
+            let is_new = fresh_for_lane || !old_wants.contains_key(key);
             if is_new && !self.wanted.contains_key(key) && !self.drawing.contains(key) {
                 to_ask.push((*place, key.clone(), want.clone()));
             }
@@ -527,7 +588,7 @@ impl Thumbnails {
             viewer,
             Shown {
                 lane: lane.to_string(),
-                keys: new.into_keys().collect(),
+                wants: new,
             },
         );
         for (_, key, want) in to_ask {
@@ -538,10 +599,11 @@ impl Thumbnails {
 
     /// Asks for `wants` ahead of need, for tab `lane`: what its view will show once it scrolls on. They go in
     /// the service's lowest lane, behind every real ask, and a picture that arrives is kept like any other
-    /// (so the tile has it on its first frame). What is held, already asked or drawn here is left alone.
+    /// (so the tile has it on its first frame). What is held, already asked or drawn here is left alone, and so is what
+    /// a plugin draws, whose code does one thing after another.
     pub fn prefetch(&mut self, lane: &str, wants: Vec<Want>, cx: &mut Context<Self>) {
         for want in wants {
-            if want.vector {
+            if want.vector || self.drawer_of(&want).is_some() {
                 continue;
             }
             let key = want.key();
@@ -572,19 +634,20 @@ impl Thumbnails {
     /// changed, or the tab closed.
     pub fn forget_lane(&mut self, lane: &str, cx: &mut Context<Self>) {
         self.runs.remove(lane);
+        self.drawers.begin_anew();
         let gone: Vec<Key> = self
             .wanted
             .iter()
             .filter(|(_, request)| request.lane == lane)
             .map(|(key, _)| key.clone())
             .collect();
-        for key in gone {
-            self.wanted.remove(&key);
+        for key in &gone {
+            self.wanted.remove(key);
         }
         for shown in self.viewers.values_mut().filter(|shown| shown.lane == lane) {
             // Their sets are forgotten so that the next `show` asks for everything again.
-            let keys = std::mem::take(&mut shown.keys);
-            for key in keys {
+            let wants = std::mem::take(&mut shown.wants);
+            for key in wants.into_keys() {
                 if let Some(n) = self.showing.get_mut(&key) {
                     *n = n.saturating_sub(1);
                     if *n == 0 {
@@ -594,24 +657,82 @@ impl Thumbnails {
             }
         }
         self.source.cancel(lane, None, self.seq);
+        // A view in another tab can wait for one of them.
+        for key in gone {
+            if let Some((want, lane)) = self.shown(&key) {
+                self.ask(key, &want, &lane, 0, cx);
+            }
+        }
         cx.notify();
     }
 
-    /// Asks again for the EPS files that had no picture: at once for those a view shows, and for the others when one
-    /// shows them next.
-    fn ask_for_undrawn(&mut self, cx: &mut Context<Self>) {
-        for (key, held) in self.held.remove_where(|_, held| held.undrawn.is_some()) {
-            self.held_bytes = self.held_bytes.saturating_sub(held.cost);
-            if let Some((want, lane)) = held.undrawn.zip(self.lane_showing(&key)) {
+    /// Takes back the requests for these.
+    fn take_back<'a>(&mut self, keys: impl IntoIterator<Item = &'a Key>) {
+        let mut cancels: HashMap<String, Vec<String>> = HashMap::new();
+        for key in keys {
+            if let Some(request) = self.wanted.remove(key) {
+                self.count(&request, None);
+                cancels.entry(request.lane).or_default().push(key.path.clone());
+            }
+        }
+        for (lane, paths) in cancels {
+            self.source.cancel(&lane, Some(paths), self.seq);
+        }
+    }
+
+    /// There may be another picture by now of each file that `is_meant` tells, by its path in lower case and what is held of
+    /// it. Those that a view shows are asked for again at once, and the others when one shows them next.
+    fn renew(&mut self, is_meant: impl Fn(&str, Option<&Held>) -> bool, cx: &mut Context<Self>) {
+        for (key, held) in self.held.iter_mut() {
+            held.is_old |= is_meant(&key.path, Some(held));
+        }
+        let under_way = self.wanted.keys().filter(|key| is_meant(&key.path, None));
+        let under_way: Vec<Key> = under_way.cloned().collect();
+        self.take_back(&under_way);
+        let mut to_ask = Vec::new();
+        for shown in self.viewers.values() {
+            let is_wanted = |key: &Key| match self.held.get(key) {
+                Some(held) => held.is_old,
+                None => is_meant(&key.path, None),
+            };
+            let wants = shown.wants.iter().filter(|(key, _)| is_wanted(key));
+            to_ask.extend(wants.map(|(key, (place, want))| (*place, key.clone(), want.clone(), shown.lane.clone())));
+        }
+        to_ask.sort_unstable_by_key(|(place, ..)| *place);
+        for (_, key, want, lane) in to_ask {
+            if !self.wanted.contains_key(&key) && !self.drawing.contains(&key) {
                 self.ask(key, &want, &lane, 0, cx);
             }
         }
     }
 
-    /// The lane of a view that shows `key`, if one does.
-    fn lane_showing(&self, key: &Key) -> Option<String> {
-        let shown = self.viewers.values().find(|shown| shown.keys.contains(key));
-        shown.map(|shown| shown.lane.clone())
+    /// A folder is listed, or anew because something `has_changed` in it: a picture that goes by other files too may be
+    /// another by now. Those in sight are only asked for again once the person comes back, as a folder can change all the
+    /// time.
+    fn are_older(&mut self, has_changed: bool) {
+        for (key, held) in self.held.iter_mut() {
+            held.is_old |= !held.lasts && (has_changed || !self.showing.contains_key(key));
+        }
+    }
+
+    /// These `drawers` have the word from now on. The files on which another plugin has it than before are drawn anew.
+    fn are_drawn_by(&mut self, drawers: Drawers, cx: &mut Context<Self>) {
+        let before = std::mem::replace(&mut self.drawers, drawers);
+        let others = self.drawers.others_than(&before);
+        if !others.is_empty() {
+            self.renew(|path, _| others.contains(extension_of(path)), cx);
+        }
+    }
+
+    /// The id of the plugin that draws what is wanted, if there is one.
+    fn drawer_of(&self, want: &Want) -> Option<&str> {
+        self.drawers.of_file(&want.path).filter(|_| want.is_here)
+    }
+
+    /// What a view that shows `key` wants there, and its lane, if one does.
+    fn shown(&self, key: &Key) -> Option<(Want, String)> {
+        let mut each = self.viewers.values();
+        each.find_map(|shown| Some((shown.wants.get(key)?.1.clone(), shown.lane.clone())))
     }
 
     fn stop_showing(&mut self, key: &Key) {
@@ -624,14 +745,15 @@ impl Thumbnails {
     }
 
     fn ask(&mut self, key: Key, want: &Want, lane: &str, retries: u8, cx: &mut Context<Self>) {
-        if want.vector {
+        if want.vector && self.drawer_of(want).is_none() {
             self.draw(key, want, cx);
             return;
         }
         self.send(key, want, lane, retries, false, cx);
     }
 
-    /// One request out at the source, for real or as a prefetch.
+    /// One request out, for real or as a prefetch: at the plugin that draws the file, if there is one, or else at the
+    /// source.
     fn send(&mut self, key: Key, want: &Want, lane: &str, retries: u8, ahead: bool, cx: &mut Context<Self>) {
         self.seq = self.seq.wrapping_add(1).max(1);
         let seq = self.seq;
@@ -646,18 +768,7 @@ impl Thumbnails {
                 run.id
             })
         };
-        self.wanted.insert(
-            key.clone(),
-            Request {
-                seq,
-                lane: lane.to_string(),
-                run,
-                want: want.clone(),
-                retries,
-                ahead,
-            },
-        );
-        let running = self.source.thumbnail(Ask {
+        let ask = Ask {
             path: want.path.clone(),
             size: want.step,
             modified: want.modified,
@@ -666,27 +777,88 @@ impl Thumbnails {
             lane: lane.to_string(),
             seq,
             ahead,
-        });
-        let square = want.square;
+        };
+        let draws = if let Some(plugin) = self.drawer_of(want) {
+            Some(Self::ask_plugin(plugin.to_owned(), key.clone(), ask, want.square, cx))
+        } else {
+            self.ask_source(key.clone(), ask, want.square, cx);
+            None
+        };
+        self.wanted.insert(
+            key,
+            Request {
+                seq,
+                lane: lane.to_string(),
+                run,
+                retries,
+                ahead,
+                is_without: false,
+                _draws: draws,
+            },
+        );
+    }
+
+    fn ask_source(&self, key: Key, ask: Ask, square: f32, cx: &mut Context<Self>) {
+        let seq = ask.seq;
+        let running = self.source.thumbnail(ask);
         cx.spawn(async move |this, cx| {
-            let answer = running.await;
-            // The pixels are copied into the picture off the UI thread.
-            let decoded = cx
-                .background_executor()
-                .spawn(async move {
-                    let thumb = answer?;
-                    Ok::<_, CallError>((Header::of(&thumb), thumb.pixels.as_deref().and_then(picture)))
-                })
-                .await;
-            this.update(cx, |this, cx| this.answered(key, seq, square, decoded, cx))
+            let answer = decoded(running.await, cx).await;
+            this.update(cx, |this, cx| this.answered(key, seq, square, answer, cx))
                 .ok();
         })
         .detach();
     }
 
+    /// Has the code of the `plugin` draw the file that `ask` is about.
+    fn ask_plugin(plugin: String, key: Key, ask: Ask, square: f32, cx: &mut Context<Self>) -> Task<()> {
+        let agreed = agreed_to(&plugin, cx);
+        let drawing = backend(cx).thumbnail(plugin.clone(), ask.path.clone().into(), ask.size, agreed);
+        cx.spawn(async move |this, cx| {
+            let drawn = drawing.await;
+            let error = drawn.as_ref().err();
+            this.update(cx, |this, cx| this.has_drawn(&plugin, error, cx)).ok();
+            if let Ok(Some(thumb)) = drawn {
+                let answer = decoded(Ok(thumb), cx).await;
+                this.update(cx, |this, cx| this.answered(key, ask.seq, square, answer, cx))
+                    .ok();
+            } else {
+                this.update(cx, |this, cx| this.goes_on_without(key, ask, square, cx))
+                    .ok();
+            }
+        })
+    }
+
+    /// The plugin called `id` has drawn something or had nothing, or it gave no answer because of this `error`. It isn't
+    /// asked any more once that was so too often.
+    fn has_drawn(&mut self, id: &str, error: Option<&Error>, cx: &mut Context<Self>) {
+        if let Some(error) = error {
+            making::has_failed(id, error, cx);
+        }
+        if self.drawers.has_answered(id, error) {
+            let types = self.drawers.types_of(id);
+            self.renew(|path, held| held.is_none() && types.contains(extension_of(path)), cx);
+        }
+    }
+
+    /// The plugin has nothing for what `ask` is about: it is drawn as if there were none.
+    fn goes_on_without(&mut self, key: Key, ask: Ask, square: f32, cx: &mut Context<Self>) {
+        let Some(request) = self.wanted.get_mut(&key).filter(|request| request.seq == ask.seq) else {
+            return;
+        };
+        request.is_without = true;
+        match self.shown(&key) {
+            Some((want, _)) if want.vector => {
+                self.take_back([&key]);
+                self.draw(key, &want, cx);
+            }
+            _ => self.ask_source(key, ask, square, cx),
+        }
+    }
+
     /// Draws an SVG file on a background thread: no source, no lane, and so no part in the status bar's thumbnail run.
     fn draw(&mut self, key: Key, want: &Want, cx: &mut Context<Self>) {
         self.drawing.insert(key.clone());
+        let lasts = self.drawer_of(want).is_none();
         let renderer = cx.svg_renderer();
         let (path, step, square) = (want.path.clone(), want.step, want.square);
         cx.spawn(async move |this, cx| {
@@ -697,9 +869,7 @@ impl Thumbnails {
             this.update(cx, |this, cx| {
                 this.drawing.remove(&key);
                 // A drawing that failed keeps the file's icon.
-                if !this.held.contains(&key) {
-                    this.hold(key, drawn, Shows::Contents, square, None);
-                }
+                this.hold(key, drawn, Shows::Contents, square, lasts);
                 this.evict();
                 this.arrived(cx);
             })
@@ -708,14 +878,7 @@ impl Thumbnails {
         .detach();
     }
 
-    fn answered(
-        &mut self,
-        key: Key,
-        seq: u32,
-        square: f32,
-        answer: Result<(Header, Option<Arc<RenderImage>>), CallError>,
-        cx: &mut Context<Self>,
-    ) {
+    fn answered(&mut self, key: Key, seq: u32, square: f32, answer: Answer, cx: &mut Context<Self>) {
         // An answer for a request no longer wanted (its view scrolled away, or asked again for the same file) is
         // dropped: it must neither end a newer request nor become the picture.
         if self.wanted.get(&key).map(|request| request.seq) != Some(seq) {
@@ -729,10 +892,9 @@ impl Thumbnails {
                 }
                 // A file with no thumbnail yet (online-only, or its handler timed out) is asked again next time
                 // it is shown.
-                if !self.held.contains(&key) && (image.is_some() || header.lasting) {
-                    let want = request.map(|request| request.want);
-                    let undrawn = want.filter(|want| image.is_none() && want.eps);
-                    self.hold(key, image, header.shows, square, undrawn);
+                if image.is_some() || header.lasting {
+                    let is_without = request.is_some_and(|request| request.is_without);
+                    self.hold(key, image, header.shows, square, header.lasting && !is_without);
                 }
             }
             Err(error) => {
@@ -744,13 +906,13 @@ impl Thumbnails {
                     // Dropped with the tab that asked (it closed or moved on) while a view in another pane
                     // waits: asked again, in that view's tab.
                     if let Some(request) = request.filter(|request| request.retries < MAX_RETRIES)
-                        && let Some(lane) = self.lane_showing(&key)
+                        && let Some((want, lane)) = self.shown(&key)
                     {
-                        self.ask(key, &request.want, &lane, request.retries + 1, cx);
+                        self.ask(key, &want, &lane, request.retries + 1, cx);
                     }
                 } else {
                     // A thumbnail that failed isn't asked for again.
-                    self.hold(key, None, Shows::Contents, square, None);
+                    self.hold(key, None, Shows::Contents, square, true);
                 }
             }
         }
@@ -776,10 +938,11 @@ impl Thumbnails {
         .detach();
     }
 
-    /// Keeps a picture and what it `shows`, as the file's latest, or that there is none: until stet comes for an
-    /// `undrawn` one.
-    fn hold(&mut self, key: Key, image: Option<Arc<RenderImage>>, shows: Shows, square: f32, undrawn: Option<Want>) {
+    /// Keeps a picture and what it `shows`, as the file's latest, or that there is none. An old one makes room for it.
+    /// Whether it is the only one for the file as it is says `lasts`.
+    fn hold(&mut self, key: Key, image: Option<Arc<RenderImage>>, shows: Shows, square: f32, lasts: bool) {
         let px = image.as_deref().map_or((0, 0), pixels_of);
+        let is_sheet = image.as_deref().is_some_and(is_sheet);
         let bytes = (px.0 as usize).saturating_mul(px.1 as usize).saturating_mul(4);
         let cost = if bytes == 0 { NONE_COST } else { bytes };
         // The file's first picture fades in over its icon; one that replaces another size's doesn't.
@@ -795,9 +958,11 @@ impl Thumbnails {
                 since,
                 image,
                 shows,
+                is_sheet,
                 px,
                 square,
-                undrawn: undrawn.map(Box::new),
+                lasts,
+                is_old: false,
                 cost,
             },
         ) {
@@ -870,6 +1035,7 @@ impl Thumbnails {
                 Some(Held {
                     image: Some(image),
                     shows,
+                    is_sheet,
                     px,
                     since,
                     ..
@@ -879,6 +1045,7 @@ impl Thumbnails {
                     Look::Picture(Drawn {
                         image: image.clone(),
                         icon: *shows == Shows::Icon,
+                        is_sheet: *is_sheet,
                         width,
                         height,
                         shown: shown(since),
@@ -929,6 +1096,7 @@ impl Thumbnails {
             Some(Held {
                 image: Some(image),
                 shows,
+                is_sheet,
                 px,
                 square: asked,
                 ..
@@ -945,6 +1113,7 @@ impl Thumbnails {
                 Look::StandIn(Drawn {
                     image: image.clone(),
                     icon,
+                    is_sheet: *is_sheet,
                     width,
                     height,
                     shown: 1.,

@@ -3,7 +3,7 @@
 
 use super::{
     App, Arc, Div, FluentBuilder, IconName, IntoElement, Kind, ParentElement, Pixels, RenderImage, Styled, div, img,
-    px, size, theme,
+    pixels_of, px, size, theme,
 };
 use glint_model::file_types::{Icon as KindIcon, folder_kind};
 use glint_model::style::Tiles;
@@ -16,11 +16,27 @@ pub struct Drawn {
     pub image: Arc<RenderImage>,
     /// It is the file's own icon (a program's, a shortcut's) or its type's, not a picture of what is in the file.
     pub icon: bool,
+    /// It has an edge, as a photo or a page has. Of a logo or a 3D model one sees the thing alone, and what is around it is
+    /// see-through.
+    pub is_sheet: bool,
     pub width: f32,
     pub height: f32,
     /// How much of the picture shows, 0 to 1: under 1 for the moment after a file's first picture came in, while it
     /// fades in over its icon ([`super::Thumbnails::look_arriving`]); always 1 from [`super::Thumbnails::look`].
     pub shown: f32,
+}
+
+/// Whether a picture is a sheet ([`Drawn::is_sheet`]): most of what is along its edge can be seen. The corners of a sheet can
+/// be round.
+pub(super) fn is_sheet(image: &RenderImage) -> bool {
+    let (width, height) = pixels_of(image);
+    let (wide, high) = (width as usize, height as usize);
+    let pixels = image.as_bytes(0).unwrap_or_default().as_chunks::<4>().0;
+    let rows = (0..wide).flat_map(|x| [x, (high - 1) * wide + x]);
+    let columns = (0..high).flat_map(|y| [y * wide, (y + 1) * wide - 1]);
+    let edge = rows.chain(columns).filter_map(|at| pixels.get(at));
+    let seen = edge.filter(|pixel| pixel[3] >= 128).count();
+    seen * 4 >= (wide + high) * 2 * 3
 }
 
 /// How long a file's first picture takes to fade in over its icon.
@@ -171,13 +187,15 @@ fn own_icon(drawn: &Drawn, kind: &Kind, across: Pixels, bottom: bool, cx: &App) 
 }
 
 /// A picture of what is in a file. A tile's is a small print: rounded, lifted off the sheet. A row's stays a plain square
-/// with its corners just taken off.
+/// with its corners just taken off. What has no edge stands there as it is: one would see the shadow through it.
 fn print(drawn: &Drawn, bottom: bool, cx: &App) -> impl IntoElement + use<> {
     let picture = img(drawn.image.clone())
         .w(px(drawn.width))
         .h(px(drawn.height))
         .flex_none();
-    if bottom {
+    if !drawn.is_sheet {
+        picture
+    } else if bottom {
         picture
             .rounded(theme::size::RADIUS)
             .shadow(theme::elevation::raised(cx))

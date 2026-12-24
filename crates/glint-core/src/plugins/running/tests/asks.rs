@@ -59,6 +59,7 @@ impl Code {
             "picks a file" => self.picks_a_file(page),
             "picked" => Ok(json!(self.ask("folders.all", json!({}))?.to_string())),
             "leads" => self.leads(page, path),
+            "renews" => Ok(json!(self.ask("renew", json!({"page": page}))?.to_string())),
             "wears" => {
                 let theme = json!({"glint": "theme", "version": 1, "name": "Dusk", "style": {}});
                 let params = json!({"page": page, "theme": theme, "dark": true});
@@ -264,7 +265,7 @@ impl Begun {
     }
 
     /// What is on its page when it is done.
-    fn ends_with(&self) -> String {
+    pub(super) fn ends_with(&self) -> String {
         assert_eq!(self.next(), Event::News);
         let shown = self.shown();
         assert_eq!(self.next(), Event::Done);
@@ -292,7 +293,7 @@ fn what_is_begun_for_the_code_ends_when_it_has_all_of_it() {
 }
 
 /// A plugin for which a picture was chosen: a red pixel, and a blue one at its right.
-fn played_with_a_picture(id: &str) -> Played {
+pub(super) fn played_with_a_picture(id: &str) -> Played {
     let mut played = Played::new(id, "fine");
     let file = File::create(played.scratch.path().join("a.png")).unwrap();
     let mut encoder = png::Encoder::new(file, 2, 1);

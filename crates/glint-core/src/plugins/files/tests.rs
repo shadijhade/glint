@@ -618,6 +618,32 @@ fn what_lies_beside_what_was_chosen_is_for_a_right_of_its_own() {
     is_refused(world.read("e.txt"));
 }
 
+/// A model has its colors in another file.
+#[test]
+fn what_lies_beside_what_is_shown_is_only_read() {
+    let world = World::new(
+        "wall-near-shown",
+        &[Grant::Read(Read::Shown), Grant::Read(Read::Beside)],
+    );
+    world.give(1, How::Shown, &["d.txt"]);
+    assert_eq!(world.read("d.txt"), Ok("d.txt".to_owned()));
+    is_refused(world.read("chosen/inside/b.txt"));
+    assert!(!world.files.has_looked_beside(1));
+    assert_eq!(world.files.stat(&world.at("none.txt")), Ok(None));
+    assert!(world.files.has_looked_beside(1), "it may be there next time");
+    for inside in ["e.txt", "chosen/a.txt"] {
+        assert_eq!(world.read(inside), Ok(inside.to_owned()));
+    }
+    // Nobody waits for a download, nor for a look through all that is there.
+    set_attributes(Path::new(&world.at("e.txt")), FILE_ATTRIBUTE_OFFLINE.0).unwrap();
+    is_refused(world.read("e.txt"));
+    is_refused(world.files.to_search(&world.at("chosen")));
+    is_refused(world.write("new.txt", "x", false));
+    world.files.over(1);
+    is_refused(world.read("chosen/a.txt"));
+    assert!(!world.files.has_looked_beside(1));
+}
+
 #[test]
 fn what_was_picked_is_there_for_each_call() {
     let world = World::new("wall-picked", &[Grant::Read(Read::Picked)]);

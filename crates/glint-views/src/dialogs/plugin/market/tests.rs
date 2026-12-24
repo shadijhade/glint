@@ -34,6 +34,7 @@ const INDEX: &str = r##"{"format": 1, "plugins": [
             "manifest": {"name": "Data Peek", "version": "1.2.0", "description": "Looks into large tables",
                 "author": "Glint", "license": "MIT", "categories": ["documents"], "main": "main.js",
                 "commands": [{"label": "Look into it", "call": "look", "types": ["csv", "json"]}],
+                "thumbnails": [{"call": "table", "types": ["csv"]}],
                 "may": [{"read": "chosen", "why": "To show what is in the tables"}],
                 "words": {"ar": {"Look into it": "انظر فيه"}}},
             "date": "2026-12-20T10:00:00Z", "news": "Reads larger files",
@@ -600,11 +601,10 @@ fn a_plugins_page_says_what_it_is_for_adds_and_may_do(cx: &mut TestAppContext) {
         (news.label(), news.description()),
         (Some("What's new in 1.2.0"), Some("Reads larger files"))
     );
-    let adds = by_id(&mut visual, ("market-adds", 0_usize));
-    assert_eq!(
-        (adds.label(), adds.description()),
-        (Some("Look into it"), Some("For CSV, JSON"))
-    );
+    for (n, name, of) in [(0_usize, "Look into it", "For CSV, JSON"), (1, "Thumbnails", "For CSV")] {
+        let adds = by_id(&mut visual, ("market-adds", n));
+        assert_eq!((adds.label(), adds.description()), (Some(name), Some(of)));
+    }
     let may = by_id(&mut visual, ("plugin-may", 0_usize));
     assert_eq!(may.description(), Some("Its reason: To show what is in the tables"));
     assert!(!has_id(&mut visual, "market-here"), "it isn't on this PC");

@@ -13,6 +13,7 @@ use gpui_kit::Role;
 
 const COUNT: &str = r#"{"name": "Word Count", "version": "1.0.0", "author": "Ada", "main": "main.ts",
     "commands": [{"label": "Count words", "call": "count", "types": ["txt", "md"]}],
+    "thumbnails": [{"call": "page", "types": ["md"]}],
     "search": [{"label": "Words", "call": "words", "keyword": "word"}]}"#;
 
 /// Everything that the tests of a maker play.
@@ -262,9 +263,10 @@ fn the_page_about_an_own_plugin_says_where_to_try_it(cx: &mut TestAppContext) {
         )
     };
     assert_eq!(
-        [try_at(&mut w, 0), try_at(&mut w, 1)],
+        [0, 1, 2].map(|n| try_at(&mut w, n)),
         [
             "Count words: Right-click a file of these types: TXT, MD",
+            "Thumbnails: Look at files of these types in the grid (Ctrl+Shift+2): MD",
             "Words: Press Ctrl+K and type “word” first"
         ]
     );

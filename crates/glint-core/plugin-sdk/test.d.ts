@@ -112,6 +112,7 @@ export type Wish =
 export interface Manifest {
     commands?: ForSome[];
     previews?: ForSome[];
+    thumbnails?: { call: string; types: string[] }[];
     places?: Named[];
     columns?: ForSome[];
     marks?: { call: string }[];
@@ -214,6 +215,20 @@ export interface PictureMade {
     steps?: any[];
 }
 
+/** What a thumbnail is made of that the plugin has for a file. */
+export interface ThumbnailMade {
+    /** The file that it comes from, with the page or the second in it. */
+    file?: string;
+    page?: number;
+    at?: number;
+    /** Or the bytes of a picture's file, or its pixels: those have a width and a height. */
+    data?: Uint8Array;
+    width?: number;
+    height?: number;
+    /** What was done with it, as `{ fit: [200, 200] }`. */
+    steps?: any[];
+}
+
 /** Glint with one plugin. */
 export interface Glint {
     /**
@@ -231,6 +246,11 @@ export interface Glint {
     /** What a preview shows of the file at `path`, and what a place of the plugin's does. */
     preview(preview: string, path: string): Promise<Page>;
     place(place: string): Promise<Page>;
+    /**
+     * The picture that the plugin has for the file at `path`, and nothing where it has none. It is asked for one with
+     * `size` pixels each way, or else with 256. What its function throws is thrown here too.
+     */
+    thumbnail(path: string, options?: { size?: number }): Promise<ThumbnailMade | undefined>;
     /** What the plugin's columns have for the item at `path`, by their labels. */
     columns(path: string): Promise<Record<string, any>>;
     /** The marks of what is in the folder at `path`, as short as Glint shows them. */
@@ -292,6 +312,8 @@ export interface Glint {
     readonly copied: string[];
     /** What it has suggested to do with files, whether the person agreed or not. */
     readonly plans: { title: string; steps: any[] }[];
+    /** How often it has had all its thumbnails drawn anew. */
+    readonly renewals: number;
     /** What went wrong in the plugin, as it stands in its log. */
     readonly log: unknown[];
     /** What the plugin keeps, its secrets, and the servers that it may reach. */

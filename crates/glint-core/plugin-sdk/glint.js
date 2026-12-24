@@ -3,6 +3,7 @@
 // for.
 
 import { ask } from "./now.js";
+import { page } from "./person.js";
 
 export { agents } from "./agents.js";
 export { find, itemAt, itemsAt, temporaryFolder } from "./files.js";
@@ -32,3 +33,8 @@ export const store = {
         await ask("store.set", { key, value: value ?? null });
     },
 };
+
+/** Has all thumbnails drawn anew that Glint has from the plugin. */
+export async function renewThumbnails() {
+    await ask("renew", { page: page() });
+}

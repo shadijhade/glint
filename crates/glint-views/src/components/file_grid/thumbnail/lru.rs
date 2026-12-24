@@ -66,16 +66,9 @@ impl<K: Hash + Eq + Clone, V> Lru<K, V> {
         Some(value)
     }
 
-    /// Removes the entries `gone` says it of, and hands them over.
-    pub(crate) fn remove_where(&mut self, gone: impl Fn(&K, &V) -> bool) -> Vec<(K, V)> {
-        let order = &mut self.order;
-        let removed = self.map.extract_if(|key, (value, _)| gone(key, value));
-        removed
-            .map(|(key, (value, tick))| {
-                order.remove(&tick);
-                (key, value)
-            })
-            .collect()
+    /// All entries, in no order. A value can become another one there.
+    pub(crate) fn iter_mut(&mut self) -> impl Iterator<Item = (&K, &mut V)> {
+        self.map.iter_mut().map(|(key, (value, _))| (key, value))
     }
 
     /// Removes the least recently used entry `keep` doesn't want kept.

@@ -13,6 +13,7 @@ use super::Session;
 use super::making::{self, Fault};
 use super::settles::Settles;
 use crate::clipboard::{copy_text, not_copied};
+use crate::components::file_grid::thumbnail;
 use crate::explorer::{NavOptions, TabId, try_explorer};
 use crate::kit::page_scroll;
 use crate::kit::prelude::*;
@@ -413,6 +414,7 @@ impl PluginPage {
                     window.push_notification(not_copied(t!("Couldn't copy the text")), cx);
                 }
             }
+            Event::Renew => thumbnail::draw_anew(&self.plugin.id, cx),
             Event::Wish => self.next_wish(cx),
             Event::Look => self.next_look(window, cx),
             Event::News => self.take_news(window, cx),

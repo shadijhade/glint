@@ -255,6 +255,10 @@ fn where_to_try(added: Added<'_>) -> SharedString {
             "Choose a file of these types and open the preview (Alt+P): {types}",
             types = types_of(&preview.types)
         ),
+        Added::Thumbnails(thumbnails) => t!(
+            "Look at files of these types in the grid (Ctrl+Shift+2): {types}",
+            types = types_of(&thumbnails.types)
+        ),
         Added::Column(_) => t!("Right-click a column's head in the file list and tick it there"),
         Added::Marks => t!("Look at the names in the file list"),
         Added::Search(search) => match &search.keyword {

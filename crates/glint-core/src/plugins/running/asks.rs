@@ -8,9 +8,11 @@ use super::super::pictures::{self, Rest, in_turn};
 use super::super::plans;
 use super::super::programs::{About, Program, open_with};
 use super::super::talk::{Doing, Hears, broken, just, nothing, worked};
+use super::super::thumbnails;
 use super::super::wish::{AskedLook, Picks, Reply};
 use super::super::{Error, passwords};
 use super::*;
+use crate::fsx::tidy;
 use glint_model::paths::into_text;
 use glint_model::plugins::agents::AgentAsk;
 use glint_model::plugins::ask::{
@@ -495,6 +497,14 @@ impl Process {
                 Doing::done(copied.map(|()| nothing()))
             }
             WindowAsk::Plan { page, title, steps } => Doing::wait(self.plans(page, title, steps)),
+            WindowAsk::Renew { page } => Doing::work(move || {
+                self.in_window(page, |_| {})?;
+                tidy(thumbnails::give_up(&self.thumbnails, &self.id));
+                self.with(page, |running| {
+                    let _ = running.events.send(Event::Renew);
+                });
+                Ok(nothing())
+            }),
         }
     }
 

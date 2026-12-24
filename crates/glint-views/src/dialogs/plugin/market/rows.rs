@@ -198,8 +198,11 @@ pub(super) fn names_of(plugin: &Plugin) -> SharedString {
 
 /// What something that `plugin` adds is called.
 pub(super) fn name_of(plugin: &Plugin, added: Added<'_>) -> SharedString {
-    let label = added.label().map(|label| isolate(plugin.say(label).to_owned()));
-    label.unwrap_or_else(|| t!("Marks on files"))
+    match (added.label(), added) {
+        (Some(label), _) => isolate(plugin.say(label).to_owned()),
+        (None, Added::Thumbnails(_)) => t!("Thumbnails"),
+        (None, _) => t!("Marks on files"),
+    }
 }
 
 /// How far the plugin called `name` has come: a bar that is there for as long as it is installed. It sweeps while the

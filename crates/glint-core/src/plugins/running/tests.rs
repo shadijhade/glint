@@ -1,6 +1,7 @@
 mod agents;
 mod asks;
 mod deno;
+mod thumbnails;
 
 use super::*;
 use crate::host::async_runtime::block_on;
@@ -59,6 +60,10 @@ fn code_process() {
                 "columns" | "marks" | "search" => code.lists(&method, &params),
                 "tool" | "agents" => {
                     code.serves(id, &method, &params);
+                    continue;
+                }
+                "thumbnail" => {
+                    code.draws(id, &params);
                     continue;
                 }
                 _ => panic!("no such method: {method}"),
@@ -316,6 +321,7 @@ impl Played {
             }],
             own: Vec::new(),
             kept: self.scratch.path().join("kept"),
+            thumbnails: self.scratch.path().join("thumbnails"),
             given: self.scratch.path().join("given.json"),
             agents: crate::plugins::agents::About {
                 name: "Studio".into(),

@@ -45,6 +45,7 @@ export class Talk {
      *     asked(method: string, params: any, call: { id: number, bytes: Uint8Array, stop: AbortController }): any,
      *     told(method: string, params: any, bytes: Uint8Array): void,
      * }} hears Does what the other side asks for, and hears what it tells. An answer is `{ answer, bytes }` or nothing.
+     * Its `bytes` can be a list of them.
      */
     constructor(write, hears) {
         this.#write = write;
@@ -136,7 +137,8 @@ export class Talk {
         this.#answering.set(id, stop);
         try {
             const answered = await this.#hears.asked(method, params, { id, bytes, stop });
-            this.#send(`"id":${id},"result":${JSON.stringify(answered?.answer ?? null)}`, answered?.bytes);
+            const result = JSON.stringify(answered?.answer ?? null);
+            this.#send(`"id":${id},"result":${result}`, ...[answered?.bytes].flat());
         } catch (error) {
             const failure = stop.signal.aborted ? { code: CANCELLED, message: "cancelled" } : failureOf(error);
             this.#send(`"id":${id},"error":${JSON.stringify(failure)}`);

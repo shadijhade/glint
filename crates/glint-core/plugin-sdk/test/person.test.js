@@ -14,6 +14,7 @@ import {
     nearby,
     plan,
     plugin,
+    renewThumbnails,
     run,
     secrets,
     servers,
@@ -639,6 +640,26 @@ test("a plugin does something in the window only for what somebody waits for", a
     assert.deepEqual([heard.splice(0), glint.opened, glint.copied], [["done", "done"], ["D:\\Work\\a.txt"], ["a"]]);
     await glint.run("Many");
     assert.deepEqual([heard.filter((how) => how === "done").length, heard.at(-1)], [10, true]);
+});
+
+test("thumbnails are drawn anew for something that the person has done", async () => {
+    const glint = await startGlint({
+        plugin: plugin({
+            previews: {
+                show: async () => {
+                    await assert.rejects(renewThumbnails(), /that is for a function that somebody waits for/);
+                    return ui.switch("Edges", false, { change: () => renewThumbnails() });
+                },
+            },
+        }),
+        manifest: { previews: [{ label: "Show", call: "show" }], may: [{ read: "chosen" }] },
+        files: FILES,
+    });
+    const page = await glint.preview("Show", "D:\\Work\\a.txt");
+    assert.equal(glint.renewals, 0);
+    await page.fill("Edges", true);
+    assert.equal(glint.renewals, 1);
+    await assert.rejects(renewThumbnails(), /Nobody can be asked now/);
 });
 
 test("the person is asked for nothing that the plugin can't have", async () => {

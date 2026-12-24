@@ -577,7 +577,7 @@ impl AddressBar {
 
     /// Refresh (F5): the folder is read again, and what plugins say of it; a search shown is run again by the find part.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
-        plugins::come_back(cx);
+        plugins::refresh(cx);
         let refreshing = self.explorer.update(cx, Explorer::refresh);
         match refreshing {
             Refresh::Folder(task) => task.detach(),

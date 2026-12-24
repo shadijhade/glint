@@ -13,7 +13,7 @@ use super::files::{Files, How};
 use super::finds::Find;
 use super::given::{Kind, Record};
 use super::net::Net;
-use super::pictures::{Drawn, Frame, Pictures, in_turn};
+use super::pictures::{Drawn, Frame, Pictures, Wanted, drawn_once, in_turn};
 use super::programs::Programs;
 use super::stored::Stored;
 use super::talk::{Answer, NoAnswer, Talk};
@@ -28,7 +28,7 @@ use glint_model::format::{format_count, format_number};
 use glint_model::i18n;
 use glint_model::plugins::ask::Item;
 use glint_model::plugins::page::{Block, Page, Progress, What};
-use glint_model::plugins::picture::Picture;
+use glint_model::plugins::picture::{Picture, Written};
 use glint_model::plugins::value::Tone;
 use glint_model::plugins::wire::{Failure, PROTOCOL, Press, Spot, Start};
 use glint_model::plugins::{Grant, Permission, Version};
@@ -136,6 +136,8 @@ pub(super) struct Code {
     pub(super) own: Vec<PathBuf>,
     /// Where the plugin's own are kept.
     pub(super) kept: PathBuf,
+    /// The folder for the thumbnails that it has drawn.
+    pub(super) thumbnails: PathBuf,
     /// The file that says what the person gave the plugin while it ran.
     pub(super) given: PathBuf,
     /// What there is of it for the person's own agents.
@@ -187,6 +189,8 @@ pub enum Event {
     Visit(String),
     /// A text for the clipboard.
     Copy(String),
+    /// All thumbnails that the plugin has drawn may be others now.
+    Renew,
     /// The command is done. Its page stays until somebody closes it.
     Done,
     /// It is over, with its page.
@@ -271,6 +275,8 @@ struct Process {
     parts: Vec<Part>,
     files: Files,
     stored: Stored,
+    /// The folder for the thumbnails that the code has drawn.
+    thumbnails: PathBuf,
     given: Arc<Record>,
     finds: Begun<Find>,
     pictures: Pictures,
@@ -577,19 +583,9 @@ impl Session {
     /// A `picture` that is on its page, as it is seen in its `frame`. `None` when it can't be made, which the plugin's log
     /// says. Whoever doesn't need it any more drops this, and nothing more is done for it.
     pub fn draw(&self, picture: Picture, frame: Frame) -> impl Future<Output = Option<Drawn>> + Send + 'static + use<> {
-        let process = self.process.clone();
-        async move {
-            // This is there as long as somebody waits.
-            let waits = Arc::new(());
-            let waiting = Arc::downgrade(&waits);
-            let this = process.clone();
-            let drawn = in_turn(move || {
-                let is_wanted = || waiting.strong_count() > 0;
-                this.pictures.drawn(&this.files, &picture, frame, &is_wanted)
-            });
-            let drawn = drawn.await;
-            drawn.inspect_err(|why| process.note(&why.to_string())).ok()
-        }
+        self.process
+            .clone()
+            .draws(move |process, wanted| process.pictures.drawn(&process.files, &picture, frame, wanted))
     }
 }
 
@@ -609,6 +605,15 @@ impl Call {
     ///
     /// Why there is none.
     pub(super) async fn answer(&mut self, patience: Duration) -> Result<Json, Stopped> {
+        self.answer_with_bytes(patience).await.map(|(answer, _)| answer)
+    }
+
+    /// As [`answer`](Self::answer), with the bytes that come with it.
+    ///
+    /// # Errors
+    ///
+    /// As [`answer`](Self::answer).
+    pub(super) async fn answer_with_bytes(&mut self, patience: Duration) -> Result<Answer, Stopped> {
         let (process, params) = (self.process.clone(), std::mem::take(&mut self.params));
         // To start takes its time, and isn't the code's fault.
         if process.ready.acquire().await.is_err() {
@@ -617,7 +622,7 @@ impl Call {
         let answer = timeout(patience, process.talk.call(self.number, self.method, params)).await;
         self.is_answered = answer.is_ok();
         match answer {
-            Ok(Ok((answer, _))) => Ok(answer),
+            Ok(Ok(answer)) => Ok(answer),
             Ok(Err(NoAnswer::Failed(why))) => Err(process.why(why).unwrap_or(Stopped::Ended)),
             Ok(Err(NoAnswer::Ended)) => Err(process.ending()),
             Err(_) => {
@@ -626,9 +631,36 @@ impl Call {
             }
         }
     }
+
+    /// The picture that is in the code's `answer`, as it is seen in its `frame`. `None` when there is none in it, or it can't
+    /// be made, which the plugin's log says.
+    ///
+    /// # Errors
+    ///
+    /// When what is in it is no picture.
+    pub(super) async fn draw(&self, (answer, bytes): Answer, frame: Frame) -> Result<Option<Drawn>, Stopped> {
+        let written = serde_json::from_value::<Option<Written>>(answer).map_err(|error| error.to_string());
+        let read = written.and_then(|written| written.map(|written| written.read(&bytes)).transpose());
+        let picture = read.map_err(|wrong| {
+            self.process.note(&wrong);
+            Stopped::Broken(wrong)
+        })?;
+        let Some(picture) = picture else {
+            return Ok(None);
+        };
+        let process = self.process.clone();
+        Ok(process
+            .draws(move |process, wanted| drawn_once(&process.files, &picture, frame, wanted))
+            .await)
+    }
 }
 
 impl Call {
+    /// Whether the code may have looked at more for this than at the items that it is about.
+    pub(super) fn has_looked_beside(&self) -> bool {
+        self.process.files.has_looked_beside(self.number)
+    }
+
     /// What the code wants opened when the person chooses something: the item at `path`, and whether it is a folder. `None`
     /// when it may not have that opened, which its log says.
     pub(super) fn opens(&self, path: &str) -> Option<(PathBuf, bool)> {
@@ -733,6 +765,7 @@ impl Process {
             talk,
             files: Files::new(&code.may, &code.own, given.picked()),
             stored: Stored::new(code.kept),
+            thumbnails: code.thumbnails,
             finds: Begun::new("search", MOST_FINDS),
             pictures: Pictures::new(),
             programs: Programs::new(&code.may),
@@ -1042,6 +1075,20 @@ impl Process {
         // After the programs, which may have some of them open.
         self.files.over(call);
         self.rest();
+    }
+
+    /// What `makes` makes of a picture of the code's, while somebody waits for that. `None` when it can't, which the log says.
+    /// Whoever doesn't need it any more drops this, and nothing more is done for it.
+    async fn draws(
+        self: Arc<Self>,
+        makes: impl FnOnce(&Self, Wanted) -> Result<Drawn, Failure> + Send + 'static,
+    ) -> Option<Drawn> {
+        // This is there as long as somebody waits.
+        let waits = Arc::new(());
+        let waiting = Arc::downgrade(&waits);
+        let this = self.clone();
+        let drawn = in_turn(move || makes(&this, &|| waiting.strong_count() > 0)).await;
+        drawn.inspect_err(|why| self.note(&why.to_string())).ok()
     }
 
     /// Goes on with `it`, which is among `begun` then, for the call `owner` of the code's or for all of them. Gives its

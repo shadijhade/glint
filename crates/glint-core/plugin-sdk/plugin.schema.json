@@ -8,6 +8,7 @@
   "anyOf": [
     { "required": ["commands"] },
     { "required": ["previews"] },
+    { "required": ["thumbnails"] },
     { "required": ["columns"] },
     { "required": ["marks"] },
     { "required": ["search"] },
@@ -101,6 +102,21 @@
           "label": { "$ref": "#/$defs/label", "description": "What the view is called, such as \"Table\"." },
           "types": { "$ref": "#/$defs/types", "description": "What the names of the files end in that it is for, in small letters and without the dot." },
           "call": { "$ref": "#/$defs/call", "description": "The function in the code that makes the view: one of `previews`." }
+        }
+      }
+    },
+    "thumbnails": {
+      "type": "array",
+      "description": "Pictures of files that the plugin draws, each in the place of the file's icon. The first that is for a file has the word.",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["types", "call"],
+        "properties": {
+          "types": { "$ref": "#/$defs/types", "description": "What the names of the files end in that it is for, in small letters and without the dot." },
+          "call": { "$ref": "#/$defs/call", "description": "The function in the code that draws the picture: one of `thumbnails`." }
         }
       }
     },
@@ -251,7 +267,7 @@
           "required": ["read", "why"],
           "properties": {
             "read": {
-              "description": "\"chosen\": the files and folders that a command is chosen for, with all in them. \"beside\": the files next to those, and in the folders there. \"shown\": what is in the folders that are opened. \"picked\": the folders that the person picks for the plugin. Or a list of places, such as \"%APPDATA%/Code/storage.json\".",
+              "description": "\"chosen\": the files and folders that a command is chosen for, with all in them. \"beside\": the files next to those, and in the folders there. \"shown\": what is in the folders that are opened; with \"beside\" too, also what lies next to that. \"picked\": the folders that the person picks for the plugin. Or a list of places, such as \"%APPDATA%/Code/storage.json\".",
               "oneOf": [
                 { "enum": ["chosen", "beside", "shown", "picked"] },
                 {

@@ -19775,6 +19775,10 @@ msgid "Shows {types} files"
 msgstr "Показывает файлы {types}"
 
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For {types}"
+msgstr "Для {types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "A column of the file list"
 msgstr "Столбец в списке файлов"
 
@@ -19797,10 +19801,6 @@ msgstr "Собственная страница"
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "For {types} and folders"
 msgstr "Для {types} и папок"
-
-#: crates/glint-views/src/dialogs/plugin/market/about.rs
-msgid "For {types}"
-msgstr "Для {types}"
 
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "For the folder that is open"
@@ -19959,6 +19959,10 @@ msgstr "Версия {version}: {news}"
 #: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Taken out of the marketplace: {why}"
 msgstr "Убран из магазина: {why}"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Thumbnails"
+msgstr "Эскизы"
 
 #: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Marks on files"
@@ -20276,6 +20280,10 @@ msgstr "Попробуйте его"
 msgid "Choose a file of these types and open the preview (Alt+P): {types}"
 msgstr ""
 "Откройте предпросмотр (Alt+P) и выберите файл одного из этих типов: {types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Look at files of these types in the grid (Ctrl+Shift+2): {types}"
+msgstr "Посмотрите в сетке (Ctrl+Shift+2) на файлы этих типов: {types}"
 
 #: crates/glint-views/src/dialogs/plugin/market/workshop.rs
 msgid "Right-click a column's head in the file list and tick it there"

@@ -27,9 +27,9 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, PoisonError};
 pub enum ThumbFrom {
     /// Kept in Glint's own memory.
     Memory,
-    /// Read from Windows' thumbnail cache.
+    /// Read from Windows' thumbnail cache, or from what is kept of a plugin's.
     Cache,
-    /// Made from the file by the shell's handler.
+    /// Made from the file by the shell's handler or a plugin.
     Made,
 }
 
@@ -53,7 +53,8 @@ pub struct Thumbnail {
     pub pixels: Option<Arc<Pixels>>,
     /// What it is a picture of.
     pub shows: Shows,
-    /// For none: the file has none for good, rather than none yet (an online-only file, a handler that timed out).
+    /// Whether it stays so while the file is as it is. Without a picture, the file may have none yet (an online-only file, a
+    /// handler that timed out). One that a plugin has drawn can have other files in it too.
     pub lasting: bool,
     /// Where it came from.
     pub from: ThumbFrom,

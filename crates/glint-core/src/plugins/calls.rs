@@ -3,7 +3,7 @@
 
 use super::given::{Given, Kind, Record};
 use super::running::{self, Call, Event, Function, Shows, Stopped};
-use super::{Error, Outcome, Question, Ready, agents, engine, folder, passwords, ready};
+use super::{Error, Outcome, Question, Ready, agents, engine, folder, passwords, ready, thumbnails};
 use crate::fsx::tidy;
 use crate::host::async_runtime::spawn_blocking;
 use crate::host::ipc::Channel;
@@ -285,6 +285,7 @@ pub(super) fn forget(id: &str) -> Result<(), host::Error> {
     tidy(fs::remove_dir_all(kept_by(id)?));
     tidy(fs::remove_file(offered_by(id)?));
     tidy(fs::remove_dir_all(agents_of(id)?));
+    tidy(thumbnails::give_up(&thumbnails_of(id)?, id));
     Ok(())
 }
 
@@ -333,13 +334,22 @@ fn agents_of(id: &str) -> Result<PathBuf, host::Error> {
     Ok(PathResolver.app_local_data_dir()?.join("plugin-agents").join(id))
 }
 
+/// The folder for the thumbnails that it has drawn.
+///
+/// # Errors
+///
+/// As [`kept`].
+pub(super) fn thumbnails_of(id: &str) -> Result<PathBuf, host::Error> {
+    Ok(PathResolver.app_local_data_dir()?.join("plugin-thumbnails").join(id))
+}
+
 /// What `find` finds in the plugin in the folder called `id`, once it is certain that it may run, and that there is what
 /// runs it if it `is_code`.
 ///
 /// # Errors
 ///
 /// As [`open`], but for starting anything.
-fn allowed<T>(
+pub(super) fn allowed<T>(
     id: &str,
     agreed: Option<Agreed>,
     find: impl FnOnce(&Plugin) -> Option<T>,
@@ -368,6 +378,7 @@ fn code_of<T>(id: String, ready: &Ready<T>) -> Result<(running::Engine, running:
     };
     let code = running::Code {
         kept: kept_by(&id)?,
+        thumbnails: thumbnails_of(&id)?,
         given: given_to(&id)?,
         id,
         parts: ready.parts.clone(),
@@ -384,7 +395,7 @@ fn code_of<T>(id: String, ready: &Ready<T>) -> Result<(running::Engine, running:
 /// # Errors
 ///
 /// As [`open`].
-async fn ask<T: Send + 'static>(
+pub(super) async fn ask<T: Send + 'static>(
     id: String,
     method: &'static str,
     targets: Arc<[Target]>,

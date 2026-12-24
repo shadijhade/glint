@@ -33,7 +33,7 @@ pub(super) use kinds::{is_for_agents, is_loaded, is_run};
 use paths::{at, is_at, options, plain, really_at};
 pub(super) use paths::{in_lower_case, matches, verbatim};
 use places::{Place, Places};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{self, Read as _, Seek as _, SeekFrom};
@@ -92,6 +92,8 @@ pub(super) struct Own(Arc<[PathBuf]>);
 struct Now {
     /// What was given for each call that isn't over, by its number.
     given: HashMap<u64, (How, Places)>,
+    /// Those of them for which the code may have looked beside what is shown.
+    looked_beside: HashSet<u64>,
     /// The folders and files that the person picked for the plugin.
     picked: Places,
     /// What the code has made since the last time that no call was under way.
@@ -197,6 +199,12 @@ impl Files {
         self.may.iter().any(is_about_it)
     }
 
+    /// Whether the code may have looked at what lies beside the items of the call `call`, which are shown. Its answer can be
+    /// another later then, though these are as they were.
+    pub(super) fn has_looked_beside(&self, call: u64) -> bool {
+        self.now().looked_beside.contains(&call)
+    }
+
     /// Whether the plugin may ask the person to have something done with files.
     pub(super) fn may_plan(&self) -> bool {
         self.may.contains(&Grant::Plan)
@@ -207,6 +215,7 @@ impl Files {
     pub(super) fn over(&self, call: u64) {
         let mut now = self.now();
         now.given.remove(&call);
+        now.looked_beside.remove(&call);
         let is_last = now.given.is_empty();
         let is_over = |(owner, _): &mut (Option<u64>, Temporary)| match *owner {
             Some(owner) => owner == call,
@@ -687,9 +696,15 @@ impl Files {
             return false;
         }
         let lower = in_lower_case(path);
-        let Some(near) = self.now().near(&lower) else {
+        let mut now = self.now();
+        let Some(near) = now.near(&lower) else {
             return false;
         };
+        if near.shown.is_empty() {
+            // Nobody knows which of them it is for.
+            now.looked_beside.extend(near.beside_shown.iter().map(|(call, _)| call));
+        }
+        drop(now);
         let has = |grant: Grant| self.may.contains(&grant);
         let is_in = |places: &[Arc<Place>]| places.iter().any(|place| place.has(&lower, really, way == Way::Add));
         let is_named = |grant: &Grant| matches!(grant, Grant::Read(Read::At(place)) if is_at(&lower, place));
@@ -701,11 +716,17 @@ impl Files {
         is_in(&near.made)
             || match way {
                 Way::Read | Way::Fetch | Way::Search => {
-                    let is_near = || near.beside.iter().any(|place| place.is_near(&lower, really));
+                    let is_near = |place: &Arc<Place>| place.is_near(&lower, really);
+                    let is_beside_shown = || near.beside_shown.iter().any(|(_, place)| is_near(place));
                     has(Grant::Read(Read::Chosen)) && is_in(&near.chosen)
-                        || way != Way::Search && has(Grant::Read(Read::Beside)) && is_near()
+                        || way != Way::Search && has(Grant::Read(Read::Beside)) && near.beside.iter().any(is_near)
                         || has(Grant::Read(Read::Picked)) && is_in(&near.picked)
                         || way != Way::Fetch && has(Grant::Read(Read::Shown)) && is_in(&near.shown)
+                        // Whoever looks at a folder waits for no download.
+                        || way == Way::Read
+                            && has(Grant::Read(Read::Shown))
+                            && has(Grant::Read(Read::Beside))
+                            && is_beside_shown()
                         || self.may.iter().any(is_named)
                 }
                 Way::Add => {
@@ -757,6 +778,8 @@ struct Near {
     shown: Vec<Arc<Place>>,
     /// Something that was chosen in the folder at the path, or in one of those that the path can be beside.
     beside: Vec<Arc<Place>>,
+    /// The same of what is shown, with the number of the call.
+    beside_shown: Vec<(u64, Arc<Place>)>,
     /// What was picked, likewise, and what the code has made.
     picked: Vec<Arc<Place>>,
     made: Vec<Arc<Place>>,
@@ -769,13 +792,16 @@ impl Now {
             return None;
         }
         let given = |wanted: How| {
-            let given = self.given.values().filter(move |(how, _)| *how == wanted);
-            given.map(|(_, places)| places)
+            let given = self.given.iter().filter(move |(_, (how, _))| *how == wanted);
+            given.map(|(call, (_, places))| (*call, places))
         };
+        let around = |how| given(how).flat_map(|(_, places)| places.around(lower)).collect();
+        let beside = |how| given(how).flat_map(|(call, places)| places.beside(lower).map(move |place| (call, place)));
         Some(Near {
-            chosen: given(How::Chosen).flat_map(|places| places.around(lower)).collect(),
-            shown: given(How::Shown).flat_map(|places| places.around(lower)).collect(),
-            beside: given(How::Chosen).flat_map(|places| places.beside(lower)).collect(),
+            chosen: around(How::Chosen),
+            shown: around(How::Shown),
+            beside: beside(How::Chosen).map(|(_, place)| place).collect(),
+            beside_shown: beside(How::Shown).collect(),
             picked: self.picked.around(lower).collect(),
             made: self.made.around(lower).collect(),
         })

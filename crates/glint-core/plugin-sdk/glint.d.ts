@@ -11,6 +11,22 @@ export interface Plugin {
     /** What shows a file in the pane beside the files, once the person chooses it there. */
     previews?: Record<string, Shows<Look>>;
     /**
+     * A picture of a file, which stands in the place of its icon as it does with photos: where files are tiles, say. It
+     * is asked for once somebody sees the file, and needs no more than `size` pixels each way: a larger one is made
+     * smaller. What was drawn is kept until the file or the plugin changes, or until {@link renewThumbnails}. The same
+     * picture is there in light and in dark, so what is around a thing is best see-through.
+     *
+     * It is for a plugin that has `"read": "shown"`. One that has `"read": "beside"` too gets what lies next to the file
+     * as well, such as the colors of a model, once that is on this PC.
+     *
+     * Where there is nothing to see, return nothing. The file has what Windows has for it then, and also when the
+     * function fails or takes longer than twenty seconds.
+     */
+    thumbnails?: Record<
+        string,
+        (item: Item, about: { size: number; signal: AbortSignal }) => Thumbnail | Promise<Thumbnail>
+    >;
+    /**
      * What shows a page of the plugin's own, which the person opens from the sidebar. It is in a tab, or beside the files
      * with `"beside": true` in plugin.json.
      */
@@ -385,6 +401,18 @@ export const store: {
 };
 
 /**
+ * Has Glint draw all thumbnails of the plugin's anew, once a setting has changed that they go by. That is for a function
+ * that the person waits for.
+ *
+ *     const change = async (hasEdges) => {
+ *         await store.set("edges", hasEdges);
+ *         await renewThumbnails();
+ *     };
+ *     return ui.switch("Edges", (await store.get("edges")) ?? false, { change });
+ */
+export function renewThumbnails(): Promise<void>;
+
+/**
  * The folders that the person picked for the plugin, for `"picked"` in plugin.json. It can come back to them whenever
  * it runs, until the person takes them away.
  */
@@ -466,6 +494,9 @@ export interface Pixels {
  * {@link looks} draws.
  */
 export type Seen = Picture | Item | Bytes | { data: Bytes; width: number; height: number } | Drawn;
+
+/** What there is to see of a file in the place of its icon, if anything. */
+export type Thumbnail = Exclude<Seen, Drawn> | null | undefined | void;
 
 /** The picture that bytes or pixels are, for what can be done with one. */
 export function pictureOf(picture: Exclude<Seen, Drawn>): Picture;

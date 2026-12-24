@@ -20472,6 +20472,10 @@ msgid "Shows {types} files"
 msgstr "يعرض ملفات {types}"
 
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For {types}"
+msgstr "لملفات {types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "A column of the file list"
 msgstr "عمود في قائمة الملفات"
 
@@ -20494,10 +20498,6 @@ msgstr "صفحة خاصة به"
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "For {types} and folders"
 msgstr "لملفات {types} والمجلدات"
-
-#: crates/glint-views/src/dialogs/plugin/market/about.rs
-msgid "For {types}"
-msgstr "لملفات {types}"
 
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "For the folder that is open"
@@ -20656,6 +20656,10 @@ msgstr "الإصدار {version}: {news}"
 #: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Taken out of the marketplace: {why}"
 msgstr "أُزيل من المتجر: {why}"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Thumbnails"
+msgstr "الصور المصغرة"
 
 #: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Marks on files"
@@ -21040,6 +21044,10 @@ msgstr "جرّبه"
 #: crates/glint-views/src/dialogs/plugin/market/workshop.rs
 msgid "Choose a file of these types and open the preview (Alt+P): {types}"
 msgstr "افتح المعاينة (Alt+P) واختر ملفًا من هذه الأنواع: {types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Look at files of these types in the grid (Ctrl+Shift+2): {types}"
+msgstr "انظر في الشبكة (Ctrl+Shift+2) إلى ملفات من هذه الأنواع: {types}"
 
 #: crates/glint-views/src/dialogs/plugin/market/workshop.rs
 msgid "Right-click a column's head in the file list and tick it there"

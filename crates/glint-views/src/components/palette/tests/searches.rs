@@ -43,7 +43,9 @@ fn over(cx: &mut TestAppContext, agreed: &[(&str, &str)]) -> (World, Arc<Fake>) 
 fn asked(plugins: &Fake) -> Option<(String, Sends<Option<Vec<Answer>>>)> {
     plugins.next_list().map(|asked| match asked {
         Asked::Search(label, text, sends) => (format!("{label}: {text}"), sends),
-        Asked::Columns(..) | Asked::Marks(..) | Asked::Around(..) => panic!("no list needs these"),
+        Asked::Thumbnail(..) | Asked::Columns(..) | Asked::Marks(..) | Asked::Around(..) => {
+            panic!("no list needs these")
+        }
     })
 }
 

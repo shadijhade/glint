@@ -4,6 +4,7 @@
 //! and a page. `dialogs::plugin` has the dialogs that the pages of commands come up in, with the question before a plugin
 //! runs at all.
 
+use crate::components::file_grid::thumbnail;
 use crate::components::settings::{self, Fetch};
 use crate::core_bridge::CallError;
 use crate::kit::prelude::*;
@@ -13,6 +14,7 @@ use glint_core::host::ipc::Channel;
 use glint_core::plugins::{
     self, AskedLook, Drawn, Error, Event, Frame, Function, News, Outcome, Question, Shows, Stopped, Usable, Wish,
 };
+use glint_core::thumbs::Thumbnail;
 use glint_core::tools::ENGINE;
 use glint_model::custom::Target;
 use glint_model::plugins::value::Value;
@@ -88,6 +90,15 @@ pub trait Backend: Send + Sync {
         agreed: Option<Agreed>,
         events: Channel<Event>,
     ) -> Fut<Result<Came, Error>>;
+
+    /// `glint_core::plugins::thumbnail`. The plugin stops drawing once nobody waits for it.
+    fn thumbnail(
+        &self,
+        plugin: String,
+        path: PathBuf,
+        side: u32,
+        agreed: Option<Agreed>,
+    ) -> Fut<Result<Option<Thumbnail>, Error>>;
 
     /// `glint_core::plugins::columns`.
     fn columns(
@@ -245,6 +256,16 @@ impl Backend for CoreBackend {
                 Outcome::Ask(question) => Came::Ask(question),
             })
         })
+    }
+
+    fn thumbnail(
+        &self,
+        plugin: String,
+        path: PathBuf,
+        side: u32,
+        agreed: Option<Agreed>,
+    ) -> Fut<Result<Option<Thumbnail>, Error>> {
+        core_bridge::call_while_wanted(plugins::thumbnail(plugin, path, side, agreed))
     }
 
     fn columns(
@@ -457,10 +478,17 @@ pub(crate) fn look_again(cx: &mut App) {
     icons(cx).update(cx, |icons, _| icons.look_again());
 }
 
-/// The person comes back to the window, or wants to see all anew. They may have put a plugin in its folder or changed one,
-/// and what plugins have said of files may be too old.
+/// The person wants to see all anew (F5).
+pub(crate) fn refresh(cx: &mut App) {
+    thumbnail::refresh(cx);
+    come_back(cx);
+}
+
+/// The person comes back to the window. They may have put a plugin in its folder or changed one, and what plugins have said
+/// of files may be too old.
 pub fn come_back(cx: &mut App) {
     look_again(cx);
+    thumbnail::come_back(cx);
     let shared = cx.global::<Shared>();
     let (columns, marks) = (shared.columns.clone(), shared.marks.clone());
     if let Some(columns) = columns {

@@ -131,7 +131,9 @@ impl World {
                 names: paths.iter().map(|path| testing::name_of(path)).collect(),
                 sends,
             },
-            Asked::Marks(..) | Asked::Search(..) | Asked::Around(..) => panic!("only a column is shown"),
+            Asked::Thumbnail(..) | Asked::Marks(..) | Asked::Search(..) | Asked::Around(..) => {
+                panic!("only a column is shown")
+            }
         };
         // Nobody waits any more for those that were taken back.
         calls.map(call).filter(|call| !call.sends.is_closed()).collect()

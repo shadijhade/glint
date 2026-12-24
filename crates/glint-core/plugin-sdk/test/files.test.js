@@ -461,6 +461,30 @@ test("what lies beside a chosen file is read with a right of its own, and nothin
     assert.deepEqual(made, [{ n: 1 }, "c.jpg", 3, { size: 7, files: 1 }, null]);
 });
 
+test("what lies beside a file that is only shown is read with both rights", async () => {
+    const [shown, beside] = ["shown", "beside"].map((read) => ({ read, why: "Reads it" }));
+    const files = { "D:\\a.obj": "", "D:\\a.mtl": "red", "D:\\Maps\\a.txt": "", "D:\\far.mtl": { isOnline: true } };
+    const look = async (name, may) => {
+        let read;
+        const reads = async (item) => {
+            read = await (await itemAt(item.beside(name)))?.text();
+        };
+        const glint = await startGlint({
+            plugin: plugin({ thumbnails: { reads } }),
+            manifest: { thumbnails: [{ call: "reads", types: ["obj"] }], may },
+            files,
+        });
+        await glint.thumbnail("D:\\a.obj");
+        return read;
+    };
+    const read = await Promise.all(["a.mtl", "Maps/a.txt", "none.mtl"].map((name) => look(name, [shown, beside])));
+    assert.deepEqual(read, ["red", "", undefined]);
+    // Nobody waits for a download in a list.
+    await refused(look("far.mtl", [shown, beside]));
+    await refused(look("a.mtl", [shown]));
+    await refused(look("a.mtl", [beside]));
+});
+
 test("a place that plugin.json names is read, and nothing beside it", async () => {
     const place = "%APPDATA%/*/storage.json";
     const { made } = await has([{ read: [place], why: "Finds projects" }], [], async () => {

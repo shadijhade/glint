@@ -611,6 +611,12 @@ pub enum WindowAsk {
         /// One thing after another.
         steps: Vec<Step>,
     },
+    /// Has all thumbnails of the plugin's drawn anew, as it draws them in another way from now on.
+    #[serde(rename = "renew")]
+    Renew {
+        /// The number of the page that this is for.
+        page: u64,
+    },
 }
 
 /// One thing that is to be done with an item, by its path.
@@ -923,6 +929,13 @@ mod tests {
         assert_eq!(Ask::read("open", by_itself), open(None, &[]));
         let with = json!({"page": 3, "path": "C:\\a", "with": "code", "args": ["--new-window"]});
         assert_eq!(Ask::read("open", with), open(Some("code"), &["--new-window"]));
+    }
+
+    #[test]
+    fn thumbnails_are_drawn_anew_for_a_page() {
+        let renews = Ask::read("renew", json!({"page": 3}));
+        assert_eq!(renews, Ok(Ask::Window(WindowAsk::Renew { page: 3 })));
+        assert!(Ask::read("renew", json!({})).is_err());
     }
 
     #[test]

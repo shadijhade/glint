@@ -89,6 +89,7 @@ class Glint {
             visit: this.#person,
             copy: this.#person,
             plan: this.#person,
+            renew: this.#person,
         };
         // Each hears the other as through a pipe: a little later, and in memory of its own.
         const pipe = (hear) => (pieces) => {
@@ -130,6 +131,17 @@ class Glint {
         const kind = Object.keys(SHOW).find((kind) => this.#called(kind, name));
         if (!kind) throw new Error(`plugin.json has nothing that is called "${name}"`);
         return this.#begins(kind, name, paths);
+    }
+
+    async thumbnail(path, { size = 256 } = {}) {
+        const called = (this.#manifest.thumbnails ?? []).find(({ types }) => types.includes(typeOf(path)));
+        if (!called) throw new Error(`plugin.json has no thumbnails for ${path}, so Glint doesn't ask for one`);
+        return this.#shown([path], async ([item]) => {
+            const { answer, bytes } = await this.#talk.ask("thumbnail", { name: called.call, item, size });
+            if (!answer) return {};
+            const { bytes: [at, length] = [], ...picture } = answer;
+            return { answer: length === undefined ? picture : { ...picture, data: bytes.slice(at, at + length) } };
+        });
     }
 
     async columns(path) {
@@ -253,6 +265,10 @@ class Glint {
 
     get plans() {
         return this.#person.plans;
+    }
+
+    get renewals() {
+        return this.#person.renewals;
     }
 
     asked(method, params, { bytes }) {

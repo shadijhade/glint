@@ -1,10 +1,14 @@
 //! The page that a plugin's code shows: when it comes up and goes, and what a press on it does.
 
 use super::*;
+use crate::components::file_grid::thumbnail::{self, NoThumbs, Want};
 use crate::dialogs::{Question as Kind, confirm};
+use crate::explorer::fake::file;
+use crate::plugins::fake::Asked;
 use crate::testing::{by_id, click, frames, notices, press, role_of};
 use glint_model::location::Location;
-use gpui_kit::Role;
+use gpui_kit::{EntityId, Role};
+use std::rc::Rc;
 
 /// A note, and buttons at the page's end.
 const TWO_BUTTONS: &str = r#"{"title": "Two buttons", "blocks": [
@@ -46,6 +50,27 @@ fn a_page_without_a_title_is_called_as_the_command_is(cx: &mut TestAppContext) {
         assert_eq!(label_of(&mut visual, "plugin-page").as_deref(), Some("Show"));
         press(&mut visual, "escape");
     }
+}
+
+/// They can go by a setting on its page.
+#[gpui_kit::test]
+fn a_page_has_the_thumbnails_of_its_plugin_drawn_anew(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, fake) = window(cx, false);
+    let manifest = r#"{"name": "Pages", "main": "main.js", "commands": [{"label": "Show", "call": "show"}],
+        "thumbnails": [{"call": "look", "types": ["stl"]}]}"#;
+    fake.has("pages", manifest);
+    let thumbnails = visual.update(|_, cx| thumbnail::init_with(cx, Rc::new(NoThumbs)));
+    choose_of(&mut visual, "pages", "Show");
+    let wants = Want::for_entry(&file(r"C:\x", "boat.stl", 1, 1), 96., 1.);
+    thumbnails.update(&mut visual, |thumbnails, cx| {
+        thumbnails.show(EntityId::from(1u64), "tab1", wants.into_iter().collect(), cx);
+    });
+    visual.run_until_parked();
+    let is_asked = || matches!(fake.next_list(), Some(Asked::Thumbnail(..)));
+    assert!(is_asked() && !is_asked());
+    fake.code().says(Event::Renew, &mut visual);
+    assert!(is_asked());
 }
 
 /// As in Glint's own dialogs, whatever order the plugin has them in.

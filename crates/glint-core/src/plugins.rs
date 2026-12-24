@@ -49,6 +49,7 @@ mod programs;
 mod running;
 mod stored;
 mod talk;
+mod thumbnails;
 mod walk;
 mod watch;
 mod wish;
@@ -67,6 +68,7 @@ pub use pictures::{Drawing, Drawn, Frame, draw, read_svgs_by};
 pub use plans::{Carried, Change, carry_out, remove_made};
 pub(crate) use running::end_idle;
 pub use running::{Event, Function, News, Session, Shows, Stopped, log};
+pub use thumbnails::thumbnail;
 pub use watch::{Watch, watch};
 pub use wish::{AskedLook, Deed, Picks, Reply, Step, Wish};
 

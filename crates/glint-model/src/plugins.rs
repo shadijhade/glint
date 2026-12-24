@@ -20,7 +20,7 @@ use std::collections::HashMap;
 use std::iter;
 
 pub use command::{MOST_NAMES, MenuOf, PluginCommand, in_menu};
-pub use hooks::{Column, LONGEST_KEYWORD, Mark, Place, Preview, Search, searches_for};
+pub use hooks::{Column, LONGEST_KEYWORD, Mark, Place, Preview, Search, Thumbnails, searches_for};
 pub use of::OfPlugin;
 pub use permission::{Agreed, Grant, MOST_PERMISSIONS, Permission, Reach, Read, Write};
 pub use version::Version;
@@ -75,6 +75,8 @@ pub struct Plugin {
     pub commands: Vec<PluginCommand>,
     /// What it shows of files.
     pub previews: Vec<Preview>,
+    /// The thumbnails it draws.
+    pub thumbnails: Vec<Thumbnails>,
     /// Its columns of the file list.
     pub columns: Vec<Column>,
     /// The functions that say which items of a folder have a [`Mark`].
@@ -169,6 +171,8 @@ pub enum Added<'a> {
     Command(&'a PluginCommand),
     /// What it shows of a file.
     Preview(&'a Preview),
+    /// Thumbnails of files.
+    Thumbnails(&'a Thumbnails),
     /// A column of the file list.
     Column(&'a Column),
     /// Marks on files, however many functions say them.
@@ -180,14 +184,14 @@ pub enum Added<'a> {
 }
 
 impl<'a> Added<'a> {
-    /// What it is called in the [`MANIFEST`]. Marks have no name.
+    /// What it is called in the [`MANIFEST`]. Marks and thumbnails have no name.
     #[must_use]
     pub fn label(self) -> Option<&'a str> {
         Some(match self {
             Self::Command(command) => &command.command.label,
             Self::Preview(preview) => &preview.label,
             Self::Column(column) => &column.label,
-            Self::Marks => return None,
+            Self::Marks | Self::Thumbnails(_) => return None,
             Self::Search(search) => &search.label,
             Self::Place(place) => &place.label,
         })
@@ -244,6 +248,8 @@ pub enum Part {
     Command,
     /// What it shows of a file.
     Preview,
+    /// Thumbnails of files.
+    Thumbnails,
     /// A column of the file list.
     Column,
     /// Marks on files.
@@ -263,6 +269,7 @@ impl Part {
         match self {
             Self::Command => "commands",
             Self::Preview => "previews",
+            Self::Thumbnails => "thumbnails",
             Self::Column => "columns",
             Self::Marks => "marks",
             Self::Search => "search",
@@ -277,7 +284,7 @@ impl Part {
         match self {
             Self::Command => MOST_COMMANDS,
             Self::Preview | Self::Column => 20,
-            Self::Marks | Self::Search => 5,
+            Self::Thumbnails | Self::Marks | Self::Search => 5,
             Self::Place => 10,
             Self::Permission => MOST_PERMISSIONS,
         }
@@ -317,7 +324,7 @@ pub enum Problem {
     NoCode,
     /// This is written for a function of the plugin's code, and none is called like it.
     NotAFunction(String),
-    /// A preview doesn't say which files it is for.
+    /// A preview doesn't say which files it is for, or thumbnails don't.
     NoTypes,
     /// A command is for files that end in something, and for folders alone.
     TypesOfFolders,
@@ -368,6 +375,8 @@ struct Written {
     #[serde(default)]
     previews: Vec<hooks::WrittenPreview>,
     #[serde(default)]
+    thumbnails: Vec<hooks::WrittenThumbnails>,
+    #[serde(default)]
     columns: Vec<hooks::WrittenColumn>,
     #[serde(default)]
     marks: Vec<hooks::WrittenMarks>,
@@ -410,6 +419,7 @@ impl Plugin {
         let has_code = main.is_some();
         let commands = Part::Command.each(written.commands, |command, before| command.read(before, has_code))?;
         let previews = Part::Preview.each(written.previews, |preview, before| preview.read(before, has_code))?;
+        let thumbnails = Part::Thumbnails.each(written.thumbnails, |thumbnails, _| thumbnails.read(has_code))?;
         let columns = Part::Column.each(written.columns, |column, before| column.read(before, has_code))?;
         let marks = Part::Marks.each(written.marks, |marks, _| marks.read(has_code))?;
         let mut grants = may.iter().flat_map(|permission: &Permission| &permission.grants);
@@ -440,6 +450,7 @@ impl Plugin {
             may,
             commands,
             previews,
+            thumbnails,
             columns,
             marks,
             searches,
@@ -472,6 +483,7 @@ impl Plugin {
         iter::empty()
             .chain(self.commands.iter().map(Added::Command))
             .chain(self.previews.iter().map(Added::Preview))
+            .chain(self.thumbnails.iter().map(Added::Thumbnails))
             .chain(self.places.iter().map(Added::Place))
             .chain(self.columns.iter().map(Added::Column))
             .chain(marks)

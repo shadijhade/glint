@@ -40,7 +40,7 @@ const MOST_FILES: usize = 4;
 const MOST_GIVEN: u64 = 16 << 20;
 
 /// Whether somebody still waits for a picture. This is asked again and again while it is made.
-type Wanted<'a> = &'a dyn Fn() -> bool;
+pub(super) type Wanted<'a> = &'a dyn Fn() -> bool;
 
 /// Reads what an SVG consists of.
 type ReadsSvgs = dyn Fn(&[u8]) -> Option<Box<dyn Drawing>> + Send + Sync;
@@ -173,7 +173,7 @@ impl Pictures {
         self.files.clone().acquire_owned().await.ok()
     }
 
-    /// `picture` as it is seen in its `frame`.
+    /// `picture` as it is seen in its `frame`. What it comes from is kept, as somebody may move a slider.
     ///
     /// # Errors
     ///
@@ -189,6 +189,37 @@ impl Pictures {
         making.kept = Some(&self.kept);
         making.make(picture, Use::Seen(frame))
     }
+}
+
+/// `picture` as it is seen in its `frame`, for once.
+///
+/// # Errors
+///
+/// When it can't be made, or nobody has `wanted` it any more.
+pub(super) fn drawn_once(files: &Files, picture: &Picture, frame: Frame, wanted: Wanted) -> Result<Drawn, Failure> {
+    Making::new(Some(files), wanted).make(picture, Use::Seen(frame))
+}
+
+/// `picture` with `side` pixels each way at most.
+pub(super) fn within(picture: Arc<Pixels>, side: u32) -> Arc<Pixels> {
+    let whole = Size {
+        width: picture.width,
+        height: picture.height,
+    };
+    let most = Size {
+        width: side,
+        height: side,
+    };
+    steps::fitted(picture, whole.within(most))
+}
+
+/// `picture` as the bytes of a PNG.
+///
+/// # Errors
+///
+/// When Windows can't write one.
+pub(super) fn png(picture: Pixels) -> Result<Vec<u8>, Failure> {
+    written::written(picture, Format::Png, 100.0)
 }
 
 /// What only a window draws has no pixels here.

@@ -92,7 +92,9 @@ impl World {
                 folder: folder.to_str().expect("text").to_owned(),
                 sends,
             },
-            Asked::Columns(..) | Asked::Search(..) | Asked::Around(..) => panic!("only marks are shown"),
+            Asked::Thumbnail(..) | Asked::Columns(..) | Asked::Search(..) | Asked::Around(..) => {
+                panic!("only marks are shown")
+            }
         };
         iter::from_fn(|| self.plugins.next_list()).map(call).collect()
     }

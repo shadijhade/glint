@@ -90,19 +90,25 @@ export class Picture {
         return { ...from, bytes: data && adds(data), steps: steps.length ? steps : undefined };
     }
 
+    /** As Glint gets it alone, with the bytes that go beside it. */
+    packed() {
+        const bytes = [];
+        let length = 0;
+        const picture = this.written((data) => {
+            bytes.push(data);
+            length += data.length;
+            return [length - data.length, data.length];
+        });
+        return { picture, bytes };
+    }
+
     #and(step) {
         return new Picture(this.#from, [...this.#steps, step]);
     }
 
     #begin(method, more) {
-        const pieces = [];
-        let length = 0;
-        const picture = this.written((bytes) => {
-            pieces.push(bytes);
-            length += bytes.length;
-            return [length - bytes.length, bytes.length];
-        });
-        return begin(method, { picture, ...more }, ...pieces);
+        const { picture, bytes } = this.packed();
+        return begin(method, { picture, ...more }, ...bytes);
     }
 }
 
@@ -112,5 +118,9 @@ export function pictureOf(picture) {
     // An item. Its module needs this one.
     if (typeof picture.picture === "function") return picture.picture();
     const { data = picture, width, height } = picture;
-    return new Picture({ data: bytesOf(data), width, height });
+    const bytes = bytesOf(data);
+    if ((width ?? height) !== undefined && bytes.length !== width * height * 4) {
+        throw new TypeError(`${bytes.length} bytes for ${width} × ${height} pixels, which have 4 each`);
+    }
+    return new Picture({ data: bytes, width, height });
 }

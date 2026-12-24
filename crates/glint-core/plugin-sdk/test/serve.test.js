@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import { after, test } from "node:test";
-import { app, fetch, folders, plugin, store, ui } from "../glint.js";
+import { app, fetch, folders, pictureOf, plugin, store, ui } from "../glint.js";
 import { Served } from "../serve.js";
 import { Talk } from "../talk.js";
 import { startGlint } from "../test.js";
@@ -789,6 +789,45 @@ test("marks are told by the names in the folder", async () => {
         "b.txt": { text: "half fi…shed" },
         ".": { text: "2 files, and nobody has…at one of them", tone: "info" },
     });
+});
+
+test("a thumbnail is what the plugin draws, or shows of the file", async () => {
+    const red = new Uint8Array([255, 0, 0, 255]);
+    const glint = await startGlint({
+        plugin: plugin({
+            thumbnails: {
+                async drawn(item, { size, signal }) {
+                    const text = await item.text();
+                    if (text === "" || signal.aborted) return;
+                    if (text === "wrong") return { data: red, width: size, height: 1 };
+                    const square = pictureOf({ data: red, width: 1, height: 1 });
+                    return square.resize(size, size).put({ data: red, width: 1, height: 1 }, 0, 0);
+                },
+                page: (item) => item.picture({ page: 1 }),
+                whole: (item) => item,
+            },
+        }),
+        manifest: {
+            thumbnails: [
+                { call: "drawn", types: ["txt"] },
+                { call: "page", types: ["pdf"] },
+                { call: "whole", types: ["txt", "log"] },
+            ],
+            may: [{ read: "shown", why: "Draws them" }],
+        },
+        files: { [FILE]: "red", "D:\\e.txt": "", "D:\\w.txt": "wrong", "D:\\a.PDF": "", "D:\\a.log": "" },
+    });
+    // The first that is for a file has the word. Each of the two pictures in it has its bytes.
+    const { data, steps, ...drawn } = await glint.thumbnail(FILE, { size: 500 });
+    assert.deepEqual(drawn, { width: 1, height: 1 });
+    assert.deepEqual([...data], [...red]);
+    assert.deepEqual(steps, [{ resize: [500, 500] }, { put: [{ bytes: [0, 4], width: 1, height: 1 }, 0, 0, 100] }]);
+    assert.equal(await glint.thumbnail("D:\\e.txt"), undefined);
+    const { file, page } = await glint.thumbnail("D:\\a.PDF");
+    assert.deepEqual([file, page], ["D:\\a.PDF", 1]);
+    assert.equal((await glint.thumbnail("D:\\a.log")).file, "D:\\a.log");
+    await assert.rejects(glint.thumbnail("D:\\w.txt"), /4 bytes for 256 × 1 pixels/);
+    await assert.rejects(glint.thumbnail("D:\\a.jpg"), /no thumbnails for D:\\a.jpg/);
 });
 
 test("what a plugin finds for a text is a list of what can be opened", async () => {

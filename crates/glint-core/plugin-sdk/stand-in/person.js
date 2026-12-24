@@ -87,12 +87,13 @@ export class Servers {
     }
 }
 
-/** What a plugin does for the person: `open`, `reveal`, `visit`, `copy` and `plan`. */
+/** What a plugin does for the person: `open`, `reveal`, `visit`, `copy`, `plan` and `renew`. */
 export class Person {
     opened = [];
     revealed = [];
     copied = [];
     plans = [];
+    renewals = 0;
     #files;
     #programs;
     #net;
@@ -143,5 +144,10 @@ export class Person {
         const numbers = Array.isArray(agreed) ? agreed : agreed ? [...steps.keys()] : [];
         planned(numbers);
         return { answer: numbers };
+    }
+
+    renew(_, __, acts) {
+        acts();
+        this.renewals += 1;
     }
 }

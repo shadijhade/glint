@@ -17,8 +17,8 @@ Glint writes the folder `.glint` anew, so change nothing in it.
 - The code imports from `glint` and from its own files, with their endings: `import { read } from "./read.ts"`. There is
   no Node, no npm and no DOM. The parts of the web platform that reach nothing by themselves are there: `TextDecoder`,
   `DataView`, `Intl`, `crypto.subtle`, `CompressionStream` and the like.
-- Each part of `plugin.json` (`commands`, `previews`, `columns`, `marks`, `search`, `places`) names a function with
-  `call`. The code has it in the part of the same name: `export default plugin({ commands: { count } })`.
+- Each part of `plugin.json` (`commands`, `previews`, `thumbnails`, `columns`, `marks`, `search`, `places`) names a
+  function with `call`. The code has it in the part of the same name: `export default plugin({ commands: { count } })`.
 - What reaches files, programs or servers needs a right in `may`, with a `why` that people read before they install the
   plugin. Ask for as little as you can.
 - Types are only taken out, so there are no enums, namespaces or parameter properties.

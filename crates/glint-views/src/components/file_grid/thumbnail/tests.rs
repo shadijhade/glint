@@ -1,9 +1,11 @@
 use super::*;
-use crate::explorer::fake::file;
+use crate::explorer::fake::{FakeDisk, file};
 use crate::testing::pictures::gzip;
 use crate::testing::{self, Host, Scratch};
 use glint_model::style::{Color, Drawing, Drawings, Style};
 use std::cell::RefCell;
+
+mod drawers;
 
 /// The answer core sends: a picture of `width` x `height` pixels of one colour.
 pub(crate) fn answer(width: u32, height: u32, bgra: [u8; 4], lasting: bool, from: Origin) -> Thumbnail {
@@ -91,7 +93,7 @@ fn want(path: &str) -> Want {
         step: 96,
         square: 96.0,
         vector: false,
-        eps: false,
+        is_here: true,
     }
 }
 
@@ -101,6 +103,7 @@ fn settle(cx: &mut VisualTestContext, done: impl FnMut(&mut VisualTestContext) -
 
 fn service(cx: &mut TestAppContext, fake: &Rc<Fake>) -> (VisualTestContext, Entity<Thumbnails>) {
     cx.update(testing::init);
+    cx.update(|cx| explorer::init_with(cx, FakeDisk::new().source()));
     let (visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Host));
     let source: Rc<dyn ThumbSource> = Rc::new(fake.clone());
     let service = cx.update(|cx| init_with(cx, source));
@@ -138,6 +141,34 @@ fn the_pixels_become_the_picture_gpui_draws_as_they_are() {
             ms: 1.5
         }
     );
+}
+
+#[test]
+fn a_picture_that_one_sees_the_ground_around_is_no_sheet() {
+    // A picture of 20 by 10 pixels, in which one sees what is in `is_there`.
+    let is = |is_there: &dyn Fn(u32, u32) -> bool| {
+        let (width, height) = (20, 10);
+        let at = (0..height).flat_map(|y| (0..width).map(move |x| (x, y)));
+        let bgra = at.flat_map(|(x, y)| [0, 0, 0, if is_there(x, y) { 255 } else { 0 }]);
+        let pixels = glint_core::thumbs::Pixels {
+            width,
+            height,
+            bgra: bgra.collect(),
+        };
+        is_sheet(&picture(&pixels).expect("a picture"))
+    };
+    assert!(is(&|_, _| true), "a photo");
+    assert!(
+        is(&|x, y| !(matches!(x, 0 | 19) && matches!(y, 0 | 9))),
+        "one with round corners"
+    );
+    assert!(is(&|x, y| x == 0 || y == 0 || x == 19 || y == 9), "a frame");
+    assert!(!is(&|x, y| (5..15).contains(&x) && (2..8).contains(&y)), "a logo");
+    assert!(
+        !is(&|x, y| x * 9 == y * 19 || (9..11).contains(&x)),
+        "a thing that reaches the edges"
+    );
+    assert!(!is(&|_, _| false));
 }
 
 /// Windows signs in to the server a path names, which tells the server who you are, and a folder's tiles are drawn
@@ -317,20 +348,6 @@ fn only_files_windows_can_make_thumbnails_of_are_asked_for() {
     assert!(Want::for_entry(&file("C:\\x", "setup.exe", 5, 1), 96.0, 1.0).is_some());
     assert!(Want::for_entry(&inside("a.jpg"), 96.0, 1.0).is_some());
     assert!(Want::for_entry(&inside("setup.exe"), 96.0, 1.0).is_none());
-}
-
-#[test]
-fn the_lru_forgets_what_it_is_told_to_and_its_order_too() {
-    let mut lru = Lru::new();
-    for n in 1..=4 {
-        lru.insert(n, n * 10);
-    }
-    let mut gone = lru.remove_where(|key, value| *key == 1 || *value == 30);
-    gone.sort_unstable();
-    assert_eq!(gone, [(1, 10), (3, 30)]);
-    assert_eq!(lru.pop_oldest(|_, _| false), Some((2, 20)));
-    assert_eq!(lru.pop_oldest(|_, _| false), Some((4, 40)));
-    assert_eq!((lru.pop_oldest(|_, _| false), lru.len()), (None, 0));
 }
 
 #[test]
@@ -594,10 +611,6 @@ fn drawings_without_a_picture_are_asked_for_again_once_stet_is_here(cx: &mut Tes
     for path in [logo, photo, other] {
         fake.answers.borrow_mut().insert(path.into(), none(true));
     }
-    let drawing = |path| Want {
-        eps: true,
-        ..want(path)
-    };
     let viewer = cx.update(|_, cx| cx.new(|_| ()).entity_id());
     let show = |cx: &mut VisualTestContext, wants: Vec<Want>| {
         service.update(cx, |thumbs, cx| thumbs.show(viewer, "1", wants, cx));
@@ -609,10 +622,10 @@ fn drawings_without_a_picture_are_asked_for_again_once_stet_is_here(cx: &mut Tes
             .map(|ask| ask.path)
             .collect::<Vec<_>>()
     };
-    show(&mut cx, vec![drawing(other)]);
-    show(&mut cx, vec![drawing(logo), want(photo)]);
-    show(&mut cx, vec![drawing(other), drawing(logo), want(photo)]);
-    show(&mut cx, vec![drawing(logo), want(photo)]);
+    show(&mut cx, vec![want(other)]);
+    show(&mut cx, vec![want(logo), want(photo)]);
+    show(&mut cx, vec![want(other), want(logo), want(photo)]);
+    show(&mut cx, vec![want(logo), want(photo)]);
     assert_eq!(asked(), [other, logo, photo], "each once");
     let bytes = service.read_with(&cx, |thumbs, _| thumbs.held_bytes());
 
@@ -624,12 +637,10 @@ fn drawings_without_a_picture_are_asked_for_again_once_stet_is_here(cx: &mut Tes
     settle(&mut cx, |cx| {
         service.read_with(cx, |thumbs, _| thumbs.pending_count() == 0)
     });
-    assert_eq!(asked(), [logo], "the drawing that shows, as it was asked for first");
-    service.read_with(&cx, |thumbs, _| {
-        assert_eq!(thumbs.held_count(), 2, "the other one is forgotten");
-        assert_eq!(thumbs.held_bytes(), bytes - 2 * NONE_COST + 8 * 4 * 4);
-    });
-    show(&mut cx, vec![drawing(other), drawing(logo), want(photo)]);
+    assert_eq!(asked(), [logo], "the drawing that shows");
+    let of_logo = 8 * 4 * 4 - NONE_COST;
+    assert_eq!(service.read_with(&cx, |thumbs, _| thumbs.held_bytes()), bytes + of_logo);
+    show(&mut cx, vec![want(other), want(logo), want(photo)]);
     assert_eq!(asked(), [other]);
     // They all have what there is of them now.
     cx.update(|_, cx| ask_for_undrawn(cx));

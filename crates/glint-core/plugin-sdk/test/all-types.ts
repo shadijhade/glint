@@ -13,6 +13,7 @@ import {
     pictureOf,
     plan,
     plugin,
+    renewThumbnails,
     Refused,
     run,
     secrets,
@@ -285,6 +286,15 @@ export default plugin({
             show(() => ui.button("Ask", asks));
         },
     },
+    thumbnails: {
+        page: (item) => item.picture({ page: 1 }),
+        drawn: async (item, { size, signal }) => {
+            if (signal.aborted) return;
+            return item.size > 5 ? { data: new Uint8Array(size * 4), width: size, height: 1 } : null;
+        },
+        // @ts-expect-error: only a window draws that
+        wrong: () => looks.picture(looks.now().theme),
+    },
     columns: {
         lines: async (item, { signal }) => (signal.aborted ? null : (await item.text()).split("\n").length),
         hash: (item) => item.hash(0, 4096),
@@ -341,6 +351,7 @@ async function tried(folder: Item) {
 
 const value: Value = 5n;
 await store.set("a", { value: String(value) });
+const renews: Promise<void> = renewThumbnails();
 const kept = await store.get("a");
 const there = await itemAt("C:\\a");
 const beside: Item | null = await itemAt(there!.beside("b"));
@@ -380,6 +391,7 @@ const more = await startGlint({
     manifest: {
         columns: [{ label: "Lines", call: "lines", types: ["txt"] }],
         marks: [{ call: "state" }],
+        thumbnails: [{ call: "page", types: ["pdf"] }],
         search: [{ call: "projects" }],
     },
     files: { "C:\\a.jpg": { width: 400, height: 300 } },
@@ -417,6 +429,9 @@ console.log(
     found?.open,
     (await more.columns("C:\\a.jpg")).Lines,
     (await more.marks("C:\\"))["."]?.tone,
+    (await more.thumbnail("C:\\a.pdf", { size: 512 }))?.page,
     more.plans[0]?.title,
+    more.renewals.toFixed(),
+    renews,
 );
 console.log(looked.ticked, looked.tiles[0]?.title, more.servers, more.secrets.get("token"), same);

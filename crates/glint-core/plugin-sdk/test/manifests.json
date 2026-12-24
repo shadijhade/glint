@@ -176,6 +176,7 @@
       "set": {
         "commands": null,
         "previews": [{ "label": "Table", "types": ["csv", "tsv"], "call": "table" }],
+        "thumbnails": [{ "types": ["csv"], "call": "cells" }],
         "columns": [
           { "label": "Rows", "call": "rows", "kind": "number", "types": ["csv"] },
           { "label": "Header", "call": "header" },
@@ -230,6 +231,8 @@
       "market": false,
       "set": { "columns": [{ "label": "Price", "call": "price", "kind": "money" }] }
     },
+    { "name": "thumbnails for no type", "glint": false, "market": false, "set": { "thumbnails": [{ "call": "draw" }] } },
+    { "name": "thumbnails with a name", "glint": true, "market": false, "set": { "thumbnails": [{ "label": "Model", "call": "draw", "types": ["stl"] }] } },
     { "name": "marks that call nothing", "glint": false, "market": false, "set": { "marks": [{}] } },
     { "name": "marks with a name", "glint": true, "market": false, "set": { "marks": [{ "label": "State", "call": "marks" }] } },
     {

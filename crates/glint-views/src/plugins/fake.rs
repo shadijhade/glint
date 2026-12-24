@@ -12,6 +12,7 @@ use glint_core::host::ipc::Channel;
 use glint_core::plugins::{
     self as core, AskedLook, Drawn, Error, Event, Frame, News, Question, Shows, Stopped, Usable, Wish,
 };
+use glint_core::thumbs::Thumbnail;
 use glint_core::tools::ENGINE_SIZE;
 use glint_model::custom::Target;
 use glint_model::plugins::page::{Page, Progress};
@@ -58,8 +59,10 @@ pub(crate) struct Fake {
     pub(crate) lists: Mutex<VecDeque<Asked>>,
 }
 
-/// A call whose answer is a list and no page. What nobody answers is a failure.
+/// A call without a page. What nobody answers is a failure.
 pub(crate) enum Asked {
+    /// The thumbnail of this file, for a tile with so many pixels each way.
+    Thumbnail(PathBuf, u32, Sends<Option<Thumbnail>>),
     /// These columns of these items.
     Columns(Vec<String>, Vec<PathBuf>, Sends<Cells>),
     /// The marks in this folder.
@@ -340,6 +343,16 @@ impl Backend for Fake {
             }
             answer
         })
+    }
+
+    fn thumbnail(
+        &self,
+        _: String,
+        path: PathBuf,
+        side: u32,
+        _: Option<Agreed>,
+    ) -> Fut<Result<Option<Thumbnail>, Error>> {
+        self.waits(|sends| Asked::Thumbnail(path, side, sends))
     }
 
     fn columns(

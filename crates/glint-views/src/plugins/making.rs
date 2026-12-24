@@ -3,6 +3,7 @@
 //! there.
 
 use super::{Engine, Fut, Known, agreed_to, engine, has_run, known, look_again};
+use crate::components::file_grid::thumbnail;
 use crate::components::settings::widgets::bad;
 use crate::dialogs::plugin::faults::words;
 use crate::dialogs::plugin::market;
@@ -321,6 +322,7 @@ impl Making {
         made.fault = None;
         look_again(cx);
         has_run(id, cx);
+        thumbnail::draw_anew(id, cx);
         cx.emit(Changed(id.to_owned()));
         self.look(id, cx);
     }

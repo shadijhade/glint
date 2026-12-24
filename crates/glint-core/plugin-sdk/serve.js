@@ -5,6 +5,7 @@ import { use } from "./agents.js";
 import { Item } from "./files.js";
 import { TIDIES, app, calls, connect } from "./now.js";
 import { Shown, cell, howFar } from "./page.js";
+import { pictureOf } from "./picture.js";
 import { Talk } from "./talk.js";
 
 /** What Glint calls that shows a page, and what is for one that is there. */
@@ -124,6 +125,8 @@ export class Served {
                 return this.#fills(params, stop.signal);
             case "marks":
                 return this.#marks(params, stop.signal);
+            case "thumbnail":
+                return this.#pictures(params, stop.signal);
             case "search":
                 return this.#finds(params, id, stop.signal);
             default:
@@ -248,6 +251,14 @@ export class Served {
         const written = (mark) => (typeof mark === "string" ? { text: mark } : mark);
         const each = Object.entries(marks ?? {}).filter(([, mark]) => mark);
         return { answer: Object.fromEntries(each.map(([item, mark]) => [item, written(mark)])) };
+    }
+
+    /** The picture that stands for an `item`, or nothing. */
+    async #pictures({ name, item, size }, signal) {
+        const picture = await (await this.#function("thumbnails", name))(new Item(item), { size, signal });
+        if (!picture) return;
+        const { picture: answer, bytes } = pictureOf(picture).packed();
+        return { answer, bytes };
     }
 
     /** What the plugin finds for a `text`, as the call `id`. */

@@ -44,7 +44,7 @@ const MOST_NAMES = 10;
 const MOST_ITEMS = 1000;
 
 /** The most of each that a plugin adds to Glint. */
-const MOST = { commands: 50, previews: 20, columns: 20, marks: 5, search: 5, places: 10 };
+const MOST = { commands: 50, previews: 20, thumbnails: 5, columns: 20, marks: 5, search: 5, places: 10 };
 
 /** What the values of a column can be. */
 export const COLUMN_KINDS = ["text", "number", "size", "date", "duration", "yesno", "code"];
@@ -83,6 +83,7 @@ const KEYS = new Set([
 export const PART_KEYS = {
     commands: ["label", "call", "types", "scope", "kinds", "within", "atLeast", "atMost", "icon", "beside", "run"],
     previews: ["label", "call", "types"],
+    thumbnails: ["call", "types"],
     columns: ["label", "call", "types", "kind"],
     marks: ["call"],
     search: ["label", "call", "keyword"],
@@ -364,8 +365,8 @@ class Reader {
         if (!isFunction && !("run" in part)) {
             this.fault(`\`${where}.call\` is the name of a function in the code, and not ${quoted(call)}`);
         }
-        if (key === "previews" && types === undefined) {
-            this.fault(`\`${where}.types\` is missing. Say what the names of the files end in that the view is for`);
+        if (["previews", "thumbnails"].includes(key) && types === undefined) {
+            this.fault(`\`${where}.types\` is missing. Say what the names of the files end in that it is for`);
         }
         if (kind !== undefined && !COLUMN_KINDS.includes(kind)) {
             this.fault(`\`${where}.kind\` is one of ${COLUMN_KINDS.join(", ")}, and not ${quoted(kind)}`);

@@ -483,8 +483,10 @@ export class Files {
         if (reads) {
             const places = this.#may.flatMap(({ read }) => read ?? []);
             const isShown = way !== "fetch" && may("read", "shown") && isIn(given("shown"));
-            const isNear = () => given("chosen").some((item) => isBeside(path, item.path));
-            if (isShown || (way !== "search" && may("read", "beside") && isNear())) return true;
+            const isNear = (how) => given(how).some((item) => isBeside(path, item.path));
+            const isBesideShown = () => way === "read" && may("read", "shown") && isNear("shown");
+            const isBesideOne = () => (way !== "search" && isNear("chosen")) || isBesideShown();
+            if (isShown || (may("read", "beside") && isBesideOne())) return true;
             return places.some((place) => isAt(path, place));
         }
         if (way !== "add" || !may("write", "beside")) return false;

@@ -18122,6 +18122,10 @@ msgid "Shows {types} files"
 msgstr "显示 {types} 文件"
 
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "For {types}"
+msgstr "用于 {types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "A column of the file list"
 msgstr "文件列表中的一列"
 
@@ -18144,10 +18148,6 @@ msgstr "独立页面"
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "For {types} and folders"
 msgstr "用于 {types} 和文件夹"
-
-#: crates/glint-views/src/dialogs/plugin/market/about.rs
-msgid "For {types}"
-msgstr "用于 {types}"
 
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 msgid "For the folder that is open"
@@ -18300,6 +18300,10 @@ msgstr "版本 {version}：{news}"
 #: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Taken out of the marketplace: {why}"
 msgstr "已从市场下架：{why}"
+
+#: crates/glint-views/src/dialogs/plugin/market/rows.rs
+msgid "Thumbnails"
+msgstr "缩略图"
 
 #: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Marks on files"
@@ -18532,6 +18536,10 @@ msgstr "试一试"
 #: crates/glint-views/src/dialogs/plugin/market/workshop.rs
 msgid "Choose a file of these types and open the preview (Alt+P): {types}"
 msgstr "选择以下类型的文件并打开预览（Alt+P）：{types}"
+
+#: crates/glint-views/src/dialogs/plugin/market/workshop.rs
+msgid "Look at files of these types in the grid (Ctrl+Shift+2): {types}"
+msgstr "在网格中（Ctrl+Shift+2）查看以下类型的文件：{types}"
 
 #: crates/glint-views/src/dialogs/plugin/market/workshop.rs
 msgid "Right-click a column's head in the file list and tick it there"

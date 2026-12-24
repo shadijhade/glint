@@ -225,6 +225,28 @@ fn an_agent_works_with_the_tools_of_a_page() {
 
 #[test]
 #[ignore = "needs Deno: GLINT_PLUGIN_ENGINE says where it is"]
+fn a_thumbnail_has_the_pixels_that_a_plugin_draws() {
+    let mut played = plugin(
+        "deno-thumbnails",
+        r#"import { plugin } from "glint";
+        export default plugin({
+            thumbnails: {
+                async lines(item, { size }) {
+                    const { length } = await item.text();
+                    const [width, height] = [size, size / length];
+                    const data = new Uint32Array(width * height).fill(0xff0000ff);
+                    return { data, width, height };
+                },
+            },
+        });"#,
+    );
+    played.may = vec![Grant::Read(Read::Shown)];
+    let drawn = played.drawn(played.there("main.ts"), "lines", 100);
+    assert_eq!(thumbnails::seen(drawn), (100, 25, true, vec![0, 0, 255, 255]));
+}
+
+#[test]
+#[ignore = "needs Deno: GLINT_PLUGIN_ENGINE says where it is"]
 fn code_that_takes_too_much_memory_is_over() {
     let played = plugin(
         "deno-fills",

@@ -1,5 +1,5 @@
-//! What a plugin adds to Glint beside its commands: previews of files, columns of the file list, marks on files, answers
-//! in the palette, and places of its own. Each of them calls a function of the plugin's code.
+//! What a plugin adds to Glint beside its commands: previews and thumbnails of files, columns of the file list, marks on
+//! files, answers in the palette, and places of its own. Each of them calls a function of the plugin's code.
 
 use super::value::{Kind, Tone};
 use super::{Plugin, Problem, check_call, extensions, line_of};
@@ -26,6 +26,16 @@ pub struct Preview {
     /// The function that shows a file.
     pub call: String,
     /// The extensions of the files it is for, in lower case and without the dot. There is at least one.
+    pub types: Vec<String>,
+}
+
+/// The thumbnails that the plugin draws, where Windows has none or a poorer one. It has the first word on the files that
+/// they are for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Thumbnails {
+    /// The function that draws a file.
+    pub call: String,
+    /// The extensions of the files they are for, in lower case and without the dot. There is at least one.
     pub types: Vec<String>,
 }
 
@@ -76,6 +86,14 @@ impl Preview {
     /// Whether it is for a file with this extension, which is in lower case.
     #[must_use]
     pub fn is_for(&self, extension: &str) -> bool {
+        are_for(&self.types, extension)
+    }
+}
+
+impl Thumbnails {
+    /// Whether they are for a file with this extension, which is in lower case.
+    #[must_use]
+    pub fn are_for(&self, extension: &str) -> bool {
         are_for(&self.types, extension)
     }
 }
@@ -171,6 +189,14 @@ pub(super) struct WrittenPreview {
     types: Vec<String>,
 }
 
+/// Thumbnails as they are written.
+#[derive(Deserialize)]
+pub(super) struct WrittenThumbnails {
+    call: String,
+    #[serde(default)]
+    types: Vec<String>,
+}
+
 /// A column as it is written.
 #[derive(Deserialize)]
 pub(super) struct WrittenColumn {
@@ -215,6 +241,19 @@ fn label_of<'a>(others: impl Iterator<Item = &'a str>, label: &str) -> Result<St
     label_beside(others, label).map_err(Problem::Command)
 }
 
+/// The extensions that `written` stands for, where there has to be one.
+///
+/// # Errors
+///
+/// When there is none, or no file's name can end like one of them.
+fn some_extensions(written: &[String]) -> Result<Vec<String>, Problem> {
+    let types = extensions(written)?;
+    if types.is_empty() {
+        return Err(Problem::NoTypes);
+    }
+    Ok(types)
+}
+
 impl WrittenPreview {
     /// The preview it is, after those `before` it in its plugin. `has_code` is whether that has any.
     ///
@@ -224,14 +263,25 @@ impl WrittenPreview {
     pub(super) fn read(self, before: &[Preview], has_code: bool) -> Result<Preview, Problem> {
         let label = label_of(before.iter().map(|other| other.label.as_str()), &self.label)?;
         check_call(&self.call, has_code)?;
-        let types = extensions(&self.types)?;
-        if types.is_empty() {
-            return Err(Problem::NoTypes);
-        }
         Ok(Preview {
             label,
             call: self.call,
-            types,
+            types: some_extensions(&self.types)?,
+        })
+    }
+}
+
+impl WrittenThumbnails {
+    /// The thumbnails they are. `has_code` is whether their plugin has any.
+    ///
+    /// # Errors
+    ///
+    /// The first thing that is wrong in them.
+    pub(super) fn read(self, has_code: bool) -> Result<Thumbnails, Problem> {
+        check_call(&self.call, has_code)?;
+        Ok(Thumbnails {
+            call: self.call,
+            types: some_extensions(&self.types)?,
         })
     }
 }
@@ -399,6 +449,7 @@ mod tests {
         let read = plugin(
             r#"
             "previews": [{"label": " Pages  of it", "call": "pages", "types": [".PDF"]}],
+            "thumbnails": [{"call": "cover", "types": ["*.Pdf"]}],
             "columns": [
                 {"label": "Pages", "call": "count", "kind": "number", "types": ["pdf"]},
                 {"label": "Title", "call": "title"}
@@ -418,6 +469,11 @@ mod tests {
             }]
         );
         assert!(read.previews[0].is_for("pdf") && !read.previews[0].is_for(""));
+        let [cover] = &read.thumbnails[..] else {
+            panic!("{:?}", read.thumbnails);
+        };
+        assert_eq!((cover.call.as_str(), &cover.types), ("cover", &types));
+        assert!(cover.are_for("pdf") && !cover.are_for("") && !cover.are_for("PDF"));
         let column = |label: &str, call: &str, kind, types| Column {
             label: label.into(),
             call: call.into(),
@@ -443,6 +499,7 @@ mod tests {
     fn what_is_wrong_in_a_part_is_said_with_its_place() {
         let of = |kind: &str, inside: &str| format!(r#""{kind}": [{{"label": "A", "call": "a"{inside}}}]"#);
         assert_eq!(wrong(&of("previews", ""), 1), (Part::Preview, Problem::NoTypes));
+        assert_eq!(wrong(&of("thumbnails", ""), 1), (Part::Thumbnails, Problem::NoTypes));
         assert_eq!(
             wrong(&of("columns", r#", "types": ["tar.gz"]"#), 1),
             (
@@ -467,6 +524,7 @@ mod tests {
         );
         for (kind, part) in [
             ("previews", Part::Preview),
+            ("thumbnails", Part::Thumbnails),
             ("columns", Part::Column),
             ("search", Part::Search),
             ("places", Part::Place),

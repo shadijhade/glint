@@ -695,6 +695,10 @@ fn adds(plugin: &Plugin, number: usize, added: Added<'_>, t: &theme::Tokens) -> 
             IconName::Eye,
             t!("Shows {types} files", types = types_of(&preview.types)),
         ),
+        Added::Thumbnails(thumbnails) => {
+            let types = types_of(&thumbnails.types);
+            (IconName::Images, t!("For {types}", types = types))
+        }
         Added::Column(_) => (IconName::Columns3, t!("A column of the file list")),
         Added::Marks => (IconName::Tag, t!("In the file list")),
         Added::Search(search) => {

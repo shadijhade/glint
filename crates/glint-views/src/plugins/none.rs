@@ -4,7 +4,7 @@ use super::{
     Agreed, Answer, App, Arc, Backend, CallError, Came, Cells, Channel, Error, Event, Fetch, Fut, Marks, PathBuf,
     Question, Shows,
 };
-use super::{Target, Usable, init_with};
+use super::{Target, Thumbnail, Usable, init_with};
 use std::collections::HashSet;
 use std::future::ready;
 
@@ -50,6 +50,10 @@ impl Backend for NoPlugins {
         _: Channel<Event>,
     ) -> Fut<Result<Came, Error>> {
         Box::pin(ready(Err(Error::NotRead)))
+    }
+
+    fn thumbnail(&self, _: String, _: PathBuf, _: u32, _: Option<Agreed>) -> Fut<Result<Option<Thumbnail>, Error>> {
+        Box::pin(async { Err(Error::NotRead) })
     }
 
     fn columns(&self, _: String, _: Vec<String>, _: Arc<[Target]>, _: Option<Agreed>) -> Fut<Result<Cells, Error>> {
