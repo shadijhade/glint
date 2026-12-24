@@ -846,15 +846,15 @@ fn what_the_queue_couldnt_do_is_said_in_the_interfaces_language() {
     assert_eq!(speaking(Language::Pseudo, || windows.to_string()), "The disk is full.");
 }
 
-/// A move of a junction removes the junction, never what it points at: the target's empty folders stay.
+/// Bug: a link to a folder that was moved to another drive took the files out of the folder it points to.
 #[test]
-fn a_moved_junction_is_removed_without_emptying_its_target() {
+fn a_moved_link_stays_and_so_does_all_that_is_where_it_points() {
     let dir = std::env::temp_dir().join(format!("glint-queue-junction-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let (outside, to) = (dir.join("outside"), dir.join("to"));
     std::fs::create_dir_all(outside.join("deep")).unwrap();
-    // A taken name at the destination: the move copies and then takes the original away, the path that removes
-    // the folders left empty.
+    std::fs::write(outside.join("file"), "kept").unwrap();
+    // The name is taken there, so the link can't just be renamed, as on another drive.
     std::fs::create_dir_all(to.join("link")).unwrap();
     let link = dir.join("link");
     // A junction needs no rights of its own, where a symbolic link does.
@@ -867,14 +867,13 @@ fn a_moved_junction_is_removed_without_emptying_its_target() {
     assert!(made, "the junction couldn't be made");
     let job = job_on(JobKind::Move, &[&link], &to);
     run(&job);
-    let deep_kept = outside.join("deep").exists();
-    let link_gone = !link.exists();
-    if link.exists() {
-        let _ = std::fs::remove_dir(&link);
-    }
+    let kept = names_in(&outside);
+    // Fails when the link is gone.
+    let is_link_kept = std::fs::remove_dir(&link).is_ok();
     let _ = std::fs::remove_dir_all(&dir);
-    assert!(deep_kept, "the move emptied the junction's target");
-    assert!(link_gone, "the moved junction stayed");
+    assert_eq!((kept, is_link_kept), (vec!["deep".into(), "file".into()], true));
+    let view = job.view().clone();
+    assert_eq!((view.state, view.errors.len()), (JobState::Failed, 1));
 }
 
 /// A small-copy worker that panics is reported as a failure of the job, not dropped.

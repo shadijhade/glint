@@ -1542,13 +1542,13 @@ msgid "It couldn't be written there: {error}"
 msgstr "Oraya yazılamadı: {error}"
 
 #: crates/glint-core/src/queue/plan.rs
+msgid "A link to another folder: left out"
+msgstr "Başka bir klasöre bağlantı: dışarıda bırakıldı"
+
+#: crates/glint-core/src/queue/plan.rs
 msgid "A drive itself can't be copied or moved: choose a folder in it"
 msgstr ""
 "Bir sürücünün kendisi kopyalanamaz veya taşınamaz: içindeki bir klasörü seçin"
-
-#: crates/glint-core/src/queue/plan.rs
-msgid "A link to another folder: left out"
-msgstr "Başka bir klasöre bağlantı: dışarıda bırakıldı"
 
 #: crates/glint-core/src/queue/plan.rs
 msgid "It isn't there any more"

@@ -1581,14 +1581,14 @@ msgid "It couldn't be written there: {error}"
 msgstr "No se pudo escribir allí: {error}"
 
 #: crates/glint-core/src/queue/plan.rs
+msgid "A link to another folder: left out"
+msgstr "Enlace a otra carpeta: omitido"
+
+#: crates/glint-core/src/queue/plan.rs
 msgid "A drive itself can't be copied or moved: choose a folder in it"
 msgstr ""
 "Una unidad en sí no se puede copiar ni mover: elige una carpeta dentro de "
 "ella"
-
-#: crates/glint-core/src/queue/plan.rs
-msgid "A link to another folder: left out"
-msgstr "Enlace a otra carpeta: omitido"
 
 #: crates/glint-core/src/queue/plan.rs
 msgid "It isn't there any more"

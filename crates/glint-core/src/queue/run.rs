@@ -6,7 +6,7 @@
 
 use super::copy::{copy_failure, copy_file, copy_plain, make_folder, workers};
 use super::names::{ask, clear_read_only, free_name, key};
-use super::plan::{enough_room, is_taken, item_root, move_within_drive, plan};
+use super::plan::{enough_room, is_link, is_taken, item_root, move_within_drive, plan};
 use super::verify::same;
 use super::{
     Answer, Failure, FailureKind, FileError, Job, JobKind, JobState, Made, Step, finish, tell_left, tell_soon,
@@ -503,7 +503,8 @@ impl<'a> Work<'a> {
             // A move: the originals that were copied (and checked) go, file by file, then the folders left
             // empty; what was skipped or failed stays where it was.
             if self.kind == JobKind::Move {
-                let is_folder = exact_path(source).is_dir();
+                // A link to a folder was left out.
+                let is_folder = exact_path(source).is_dir() && !is_link(&exact_path(source));
                 let _unwatched = is_folder.then(|| crate::watch::let_go_below(&[into_text(source)]));
                 // The copies have their marks before an original goes; then the line an original had beside it or on
                 // this PC goes with it. Never sooner: a move that is stopped, or a copy that fails its check, leaves
@@ -677,12 +678,8 @@ fn unchecked(to: &Path, error: &FileError) -> Failure {
 }
 
 /// Removes the empty folders of the folder at the exact path `dir`, from the bottom up, and the folder itself if it ends up
-/// empty. A link, a junction too, is removed itself and never walked through: what it points at was not moved.
+/// empty. A link to a folder isn't one of them: it stays, and what it points at too.
 fn remove_empty(dir: &Path) {
-    if is_link(dir) {
-        crate::fsx::tidy(std::fs::remove_dir(dir));
-        return;
-    }
     if let Ok(entries) = std::fs::read_dir(dir) {
         for entry in entries.flatten() {
             if entry.file_type().is_ok_and(|t| t.is_dir()) {
@@ -695,11 +692,6 @@ fn remove_empty(dir: &Path) {
         clear_read_only(dir);
         crate::fsx::tidy(std::fs::remove_dir(dir));
     }
-}
-
-/// Whether `path` is a link itself, a junction included, rather than what it points at.
-fn is_link(path: &Path) -> bool {
-    std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
 }
 
 /// Files under this size are copied several at a time.

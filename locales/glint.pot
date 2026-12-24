@@ -1457,11 +1457,11 @@ msgid "It couldn't be written there: {error}"
 msgstr ""
 
 #: crates/glint-core/src/queue/plan.rs
-msgid "A drive itself can't be copied or moved: choose a folder in it"
+msgid "A link to another folder: left out"
 msgstr ""
 
 #: crates/glint-core/src/queue/plan.rs
-msgid "A link to another folder: left out"
+msgid "A drive itself can't be copied or moved: choose a folder in it"
 msgstr ""
 
 #: crates/glint-core/src/queue/plan.rs

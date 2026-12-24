@@ -1,7 +1,7 @@
 //! What a job does before it copies. It renames what a move keeps on one drive, lists the files in its items, and
 //! checks that the destination has room for them.
 
-use super::{Failure, Job, Made, Step};
+use super::{Failure, Job, JobKind, Made, Step};
 use crate::marks::Transfer;
 use crate::marks::carry::Uncarried;
 use crate::said;
@@ -23,6 +23,11 @@ pub(super) fn plan(
 ) -> (Vec<Step>, Vec<(PathBuf, PathBuf)>) {
     let mut steps = Vec::new();
     let mut folders = Vec::new();
+    let is_move = job.view().kind == JobKind::Move;
+    let left_out = |link: &Path| {
+        let why = said(english!("A link to another folder: left out"), &[]);
+        Failure::not_done(into_text(link), why)
+    };
     for (item, source) in sources.iter().enumerate() {
         if !job.hold() {
             break;
@@ -40,6 +45,8 @@ pub(super) fn plan(
         };
         let to = dest.join(name);
         match crate::fsx::stat(&from) {
+            // A copy is one of what the link points to. A move would take that away from there.
+            Some(e) if e.dir && is_move && is_link(&exact_path(&from)) => failures.push(left_out(&from)),
             Some(e) if e.dir => {
                 folders.push((from.clone(), to.clone()));
                 let mut stack = vec![(from, to)];
@@ -49,11 +56,8 @@ pub(super) fn plan(
                             for e in entries {
                                 let (a, b) = (dir.join(&e.name), into.join(&e.name));
                                 if e.dir && e.attrs & 0x400 != 0 {
-                                    // A link to another folder: what it points to isn't copied here.
-                                    failures.push(Failure::not_done(
-                                        into_text(&a),
-                                        said(english!("A link to another folder: left out"), &[]),
-                                    ));
+                                    // What it points to isn't copied here.
+                                    failures.push(left_out(&a));
                                 } else if e.dir {
                                     folders.push((a.clone(), b.clone()));
                                     stack.push((a, b));
@@ -84,6 +88,11 @@ pub(super) fn plan(
         }
     }
     (steps, folders)
+}
+
+/// Whether `path` is a link itself, a junction included, rather than what it points at.
+pub(super) fn is_link(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
 }
 
 /// Renames each item into `dest`, at once. Gives what's left to copy (the items that can't be renamed, or whose name is

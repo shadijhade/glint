@@ -1543,12 +1543,12 @@ msgid "It couldn't be written there: {error}"
 msgstr "לא ניתן היה לכתוב אותו שם: {error}"
 
 #: crates/glint-core/src/queue/plan.rs
-msgid "A drive itself can't be copied or moved: choose a folder in it"
-msgstr "לא ניתן להעתיק או להעביר כונן עצמו: בחר תיקייה בתוכו"
-
-#: crates/glint-core/src/queue/plan.rs
 msgid "A link to another folder: left out"
 msgstr "קישור לתיקייה אחרת: הושמט"
+
+#: crates/glint-core/src/queue/plan.rs
+msgid "A drive itself can't be copied or moved: choose a folder in it"
+msgstr "לא ניתן להעתיק או להעביר כונן עצמו: בחר תיקייה בתוכו"
 
 #: crates/glint-core/src/queue/plan.rs
 msgid "It isn't there any more"
