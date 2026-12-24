@@ -237,6 +237,21 @@ fn a_right_click_asks_for_the_folders_menu_and_opens_nothing(cx: &mut TestAppCon
     let raised = events.borrow();
     assert!(matches!(raised.as_slice(), [FrequentFoldersEvent::ContextMenu { path, .. }] if path.text() == ARABIC));
     assert_eq!(path(&mut visual, &explorer), before);
+    drop(raised);
+
+    // The menu key asks for the menu of the tile the keyboard is on, under it. The click put it on the first.
+    press(&mut visual, "right");
+    press(&mut visual, "shift-f10");
+    let tile = visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.find(("frequent-folder", 1usize)).bounds()
+    });
+    let raised = events.borrow();
+    let Some(FrequentFoldersEvent::ContextMenu { path: asked, position }) = raised.last() else {
+        panic!("{raised:?}");
+    };
+    assert_eq!((asked.text().as_ref(), *position), (DOCS, tile.bottom_left()));
+    assert_eq!(path(&mut visual, &explorer), before);
 }
 
 #[gpui_kit::test]
@@ -256,6 +271,24 @@ fn the_arrows_move_between_tiles_and_enter_opens(cx: &mut TestAppContext) {
     );
     press(&mut visual, "enter");
     assert_eq!(path(&mut visual, &explorer), DOCS);
+}
+
+#[gpui_kit::test]
+fn up_and_down_go_to_the_tile_above_and_below(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let now = now_ms();
+    let four = [ARABIC, DOCS, WORK, "C:\\Users\\me"].map(|path| (path, visit(5, now)));
+    let (mut visual, view, _explorer, _disk) = setup(cx, visits(&four), false);
+    // Two tiles in a row.
+    visual.simulate_resize(size(px(440.), px(400.)));
+    frame(&mut visual);
+    visual.update(Window::focus_next);
+    let mut goes = |key: &str| {
+        press(&mut visual, key);
+        focused_tile(&mut visual, &view)
+    };
+    let went = ["up", "right", "down", "down", "left", "up"].map(&mut goes);
+    assert_eq!(went, [0, 1, 3, 3, 2, 0].map(Some));
 }
 
 #[gpui_kit::test]

@@ -6,6 +6,7 @@ use super::{
 };
 use crate::components::cursor::cursor_move;
 use crate::components::type_ahead;
+use crate::theme;
 use glint_model::location::Location;
 
 impl FileGrid {
@@ -121,12 +122,23 @@ impl FileGrid {
     }
 
     /// Shift+F10 or the menu key: the menu of what is selected, at the focused tile's bottom-start corner (the
-    /// bottom left in English, the bottom right in Arabic), kept inside the body.
+    /// bottom left in English, the bottom right in Arabic), kept inside the body. With no tile focused, at the first one
+    /// selected; with nothing selected, the folder's.
     pub(super) fn keyboard_menu(&mut self, cx: &mut Context<Self>) {
         let Some((rows, selection)) = self.snapshot(cx) else {
             return;
         };
-        let Some(at) = Self::focus_index(&rows, &selection) else {
+        let first = || rows.iter().position(|entry| selection.contains(&entry.path));
+        let Some(at) = Self::focus_index(&rows, &selection).or_else(first) else {
+            // The folder's own menu, near the top of the tiles.
+            let (body, rem) = (self.body.get(), theme::rem_size(cx));
+            let start = if i18n::is_rtl() {
+                body.right() - rem * 1.5
+            } else {
+                body.left() + rem * 1.5
+            };
+            let position = point(start, body.top() + rem * 0.5);
+            cx.emit(FileGridEvent::BackgroundContextMenu { position });
             return;
         };
         let (Some(entry), Some(metrics)) = (rows.get(at), self.metrics) else {

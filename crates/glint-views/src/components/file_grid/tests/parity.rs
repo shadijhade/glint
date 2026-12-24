@@ -128,6 +128,70 @@ fn drop_into(env: &mut Env, tile: Option<usize>) -> Option<PathBuf> {
         .map(|(dest, _)| dest)
 }
 
+/// Ctrl+A in a folder just opened leaves the keyboard on none of them.
+#[gpui_kit::test]
+fn with_everything_selected_the_menu_key_asks_for_the_menu_of_that(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(0), plain());
+    let asked = Rc::new(RefCell::new(Vec::new()));
+    let sink = asked.clone();
+    let grid = env.grid.clone();
+    env.visual.update(|_, cx| {
+        cx.subscribe(&grid, move |_, event: &FileGridEvent, _| {
+            sink.borrow_mut().push(event.clone());
+        })
+        .detach();
+    });
+    env.explorer.update(&mut env.visual, |e, cx| {
+        let rows = e.active_tab().expect("a tab").rows.clone();
+        e.select_all(&rows, cx);
+    });
+    assert_eq!(env.focus(), None);
+    env.grid.update(&mut env.visual, FileGrid::keyboard_menu);
+    let asked = asked.borrow();
+    assert!(
+        matches!(asked.last(), Some(FileGridEvent::ContextMenu { .. })),
+        "{asked:?}"
+    );
+}
+
+/// With no tile to have the menu of, the menu key opens the folder's, inside the grid and where a line starts.
+#[gpui_kit::test]
+fn in_an_empty_folder_the_menu_key_asks_for_the_folders_menu(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(0), plain());
+    env.go("C:\\empty");
+    let asked = Rc::new(RefCell::new(Vec::new()));
+    let sink = asked.clone();
+    let grid = env.grid.clone();
+    env.visual.update(|window, cx| {
+        cx.subscribe(&grid, move |_, event: &FileGridEvent, _| {
+            sink.borrow_mut().push(event.clone());
+        })
+        .detach();
+        let keyboard = grid.read(cx).focus_handle().clone();
+        keyboard.focus(window, cx);
+    });
+    for rtl in [false, true] {
+        testing::set_rtl(rtl);
+        env.frame();
+        env.press("shift-f10");
+        let body = env.grid.read_with(&env.visual, |grid, _| grid.body.get());
+        let last = asked.borrow_mut().pop();
+        let Some(FileGridEvent::BackgroundContextMenu { position }) = last else {
+            panic!("{last:?}");
+        };
+        assert!(body.contains(&position), "{position:?} in {body:?}");
+        let from_start = if rtl {
+            body.right() - position.x
+        } else {
+            position.x - body.left()
+        };
+        assert!(from_start < px(40.), "{position:?} in {body:?}");
+    }
+    testing::set_rtl(false);
+}
+
 #[gpui_kit::test]
 fn nothing_is_dropped_into_the_gallery_or_recent(cx: &mut TestAppContext) {
     let _guard = testing::lock();

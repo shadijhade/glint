@@ -3,7 +3,7 @@
 //! [`ThisPc`] is shown while the pane's tab is This PC. The drives and known folders are the explorer model's; tiles
 //! are `KnownTile` and `DriveTile` (titles in [`drive_title`]). Every tile is a tab stop; the arrows move by tile
 //! and row (reversed in Arabic) and Enter opens one. A click opens it in this pane, a middle click in a new tab, a
-//! right click emits [`ThisPcEvent::ContextMenu`]. Files dragged over a tile light it and a drop copies, moves
+//! right click or the menu key emits [`ThisPcEvent::ContextMenu`]. Files dragged over a tile light it and a drop copies, moves
 //! or links them in. The instant search card reads the service's state from `IndexModel`. The disk-usage map, recent
 //! changes and duplicates are the window's; this view only says which drive was asked for.
 
@@ -13,6 +13,7 @@ mod tiles;
 #[cfg(test)]
 mod tests;
 
+use crate::components::cursor::{asks_for_menu, menu_under};
 use crate::components::status_bar::index::{self, IndexModel, shared_model};
 use crate::explorer::{Drive, DriveKind, Explorer, ExplorerEvent, KnownId, NavOptions, Tab, TabId};
 use crate::kit::prelude::*;
@@ -28,7 +29,8 @@ use std::rc::Rc;
 /// What This PC asks the window to do: the menus and windows that belong to other parts of the app.
 #[derive(Clone, Debug)]
 pub enum ThisPcEvent {
-    /// A right click on a folder or drive tile: the window's menu for `path`, at `position` in the window.
+    /// A right click or the menu key on a folder or drive tile: the window's menu for `path`, at `position` in the
+    /// window.
     ContextMenu { path: Location, position: Point<Pixels> },
     /// "Recent changes" on a drive: its timeline.
     RecentChanges { path: String },
@@ -479,15 +481,25 @@ impl ThisPc {
         explorer.update(cx, |_, cx| Explorer::drop_files(paths, &dest, action, cx).detach());
     }
 
-    /// Keys on the tiles: the arrows move, Home and End jump, Enter and Space open the tile under the focus.
-    /// Keys with a modifier are the shortcuts' (Ctrl+T and the like), so they pass by.
+    /// Keys on the tiles: the arrows move, Home and End jump, Enter and Space open the tile under the focus, and the menu
+    /// key its menu. Other keys with a modifier are the shortcuts' (Ctrl+T and the like), so they pass by.
     fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if event.keystroke.modifiers.modified() {
-            return;
-        }
         let Some(current) = self.focused_tile(window) else {
             return;
         };
+        if asks_for_menu(&event.keystroke) {
+            if let Some(path) = self.path_at(current)
+                && let Some(place) = self.spot_of(&path.to_path_buf())
+            {
+                let position = menu_under(place);
+                cx.emit(ThisPcEvent::ContextMenu { path, position });
+            }
+            cx.stop_propagation();
+            return;
+        }
+        if event.keystroke.modifiers.modified() {
+            return;
+        }
         let rtl = i18n::is_rtl();
         let step = match event.keystroke.key.as_str() {
             // "Next" is the arrow that points along the reading direction, so it swaps in Arabic.

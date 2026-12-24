@@ -2,8 +2,8 @@
 //!
 //! [`MOST`] and [`frequent`] rank the visits (pure, tested). [`FrequentFolders`] is the view, one per pane, placed
 //! above the list or grid where [`shown_for`] says so. A click opens the folder in the pane's tab, a middle click in
-//! a new tab, and each tile takes dropped files (copied, moved or linked, as the drop says). A right-click emits
-//! [`FrequentFoldersEvent::ContextMenu`] for the shared place menu.
+//! a new tab, and each tile takes dropped files (copied, moved or linked, as the drop says). A right-click or the menu
+//! key emits [`FrequentFoldersEvent::ContextMenu`] for the shared place menu.
 //!
 //! The visits come from the explorer's memory, and the view rebuilds whenever the explorer changes. The tiles are tab
 //! stops; the arrows, Home and End move between them and Enter or Space opens.
@@ -11,6 +11,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::components::cursor::{asks_for_menu, menu_under};
 use crate::components::tab_strip::glyph_at;
 use crate::explorer::{Explorer, NavOptions, Tab, droppable, explorer};
 use crate::kit::prelude::*;
@@ -21,7 +22,10 @@ use glint_model::format::now_ms;
 use glint_model::location::Location;
 use glint_model::paths::{base_name, parent_path};
 use glint_model::rank::{Visit, frecency};
+use std::cell::RefCell;
+use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 /// The most folders shown.
 pub const MOST: usize = 8;
@@ -29,7 +33,7 @@ pub const MOST: usize = 8;
 /// What the view asks the window to do.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FrequentFoldersEvent {
-    /// A right click on a folder: the window's place menu for `path`, at `position` in the window.
+    /// A right click or the menu key on a folder: the window's place menu for `path`, at `position` in the window.
     ContextMenu { path: Location, position: Point<Pixels> },
 }
 
@@ -52,7 +56,7 @@ pub fn frequent<'a>(visits: impl IntoIterator<Item = (Location, &'a Visit)>, now
         .collect();
     // `sort_by` is stable. A NaN can't come out of frecency (a count times a constant), so `Equal` is only a
     // fallback that keeps the sort total.
-    ranked.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+    ranked.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(Ordering::Equal));
     ranked.into_iter().take(MOST).map(|(folder, _)| folder).collect()
 }
 
@@ -72,6 +76,8 @@ pub struct FrequentFolders {
     tiles: Vec<Tile>,
     /// The tile (by index) files dragged over would drop into, while the drop is taken; the tiles light from it.
     drop_over: drops::Lit,
+    /// Where each tile was drawn last.
+    places: Rc<RefCell<Vec<Bounds<Pixels>>>>,
     /// The visits ranked last ([`crate::explorer::Memory::visits_version`]): the explorer changes on every key
     /// press, its visits once per folder opened.
     ranked: Option<u64>,
@@ -88,6 +94,7 @@ impl FrequentFolders {
             pane,
             tiles: Vec::new(),
             drop_over: drops::Lit::default(),
+            places: Rc::default(),
             ranked: None,
             _subscriptions: subscriptions,
         };
@@ -208,22 +215,53 @@ impl FrequentFolders {
         explorer(cx).update(cx, |_, cx| Explorer::drop_files(paths, &dest, action, cx).detach());
     }
 
-    /// Keys on the tiles: the arrows move (left and right along the reading direction), Home and End jump, Enter
-    /// and Space open. Keys with a modifier are the shortcuts' and pass by.
+    /// The tile in the next row `below` tile `at`, or above it, that is most in line with it. `at` when there is no row.
+    fn across(&self, at: usize, below: bool) -> usize {
+        let places = self.places.borrow();
+        let Some(here) = places.get(at) else {
+            return at;
+        };
+        let away = |place: &Bounds<Pixels>| {
+            let down = place.top() - here.top();
+            if below { down } else { -down }
+        };
+        let aside = |place: &Bounds<Pixels>| (place.center().x - here.center().x).abs();
+        let rows = places.iter().enumerate().filter(|(_, place)| away(place) > px(1.));
+        let near = |place| (f32::from(away(place)), f32::from(aside(place)));
+        rows.min_by(|(_, a), (_, b)| near(a).partial_cmp(&near(b)).unwrap_or(Ordering::Equal))
+            .map_or(at, |(index, _)| index)
+    }
+
+    /// Keys on the tiles: the arrows move (left and right along the reading direction, up and down by a row), Home and
+    /// End jump, Enter and Space open, and the menu key opens the folder's menu. Other keys with a modifier are the
+    /// shortcuts' and pass by.
     fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if event.keystroke.modifiers.modified() {
-            return;
-        }
         let Some(current) = self.tiles.iter().position(|tile| tile.focus.is_focused(window)) else {
             return;
         };
+        if asks_for_menu(&event.keystroke) {
+            let place = self.places.borrow().get(current).copied();
+            if let (Some(tile), Some(place)) = (self.tiles.get(current), place) {
+                cx.emit(FrequentFoldersEvent::ContextMenu {
+                    path: tile.path.clone(),
+                    position: menu_under(place),
+                });
+            }
+            cx.stop_propagation();
+            return;
+        }
+        if event.keystroke.modifiers.modified() {
+            return;
+        }
         let last = self.tiles.len().saturating_sub(1);
         let rtl = i18n::is_rtl();
         let target = match event.keystroke.key.as_str() {
             "right" if rtl => current.saturating_sub(1),
             "left" if rtl => (current + 1).min(last),
-            "right" | "down" => (current + 1).min(last),
-            "left" | "up" => current.saturating_sub(1),
+            "right" => (current + 1).min(last),
+            "left" => current.saturating_sub(1),
+            "down" => self.across(current, true),
+            "up" => self.across(current, false),
             "home" => 0,
             "end" => last,
             "enter" | "space" => {
@@ -324,6 +362,7 @@ impl Render for FrequentFolders {
             return div().into_any_element();
         }
         let t = theme::tokens(cx).clone();
+        let places = Rc::clone(&self.places);
         let tiles: Vec<AnyElement> = self
             .tiles
             .iter()
@@ -351,7 +390,13 @@ impl Render for FrequentFolders {
                     .text_color(t.muted_foreground)
                     .child(t!("Frequent folders")),
             )
-            .child(row_start().flex_wrap().gap(space(1.)).children(tiles))
+            .child(
+                row_start()
+                    .on_children_prepainted(move |drawn, _, _| *places.borrow_mut() = drawn)
+                    .flex_wrap()
+                    .gap(space(1.))
+                    .children(tiles),
+            )
             .into_any_element()
     }
 }

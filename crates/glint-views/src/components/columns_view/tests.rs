@@ -743,6 +743,24 @@ fn a_right_click_on_a_row_opens_that_items_menu_and_on_the_empty_part_the_column
     assert_eq!(rig.path(), PROJECTS, "a right-click goes nowhere");
 }
 
+#[gpui_kit::test]
+fn the_menu_key_opens_the_menu_of_the_row_the_keyboard_is_on(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    let host = menus_for(&mut rig);
+    rig.focus_column(Which::Parent);
+    rig.press("home");
+    rig.press("shift-f10");
+    let first = rig.view.read_with(&rig.visual, |view, _| {
+        view.side(Which::Parent).entry(0).map(|entry| into_text(&entry.path))
+    });
+    rig.visual
+        .update(|window, cx| host.update(cx, |host, cx| host.choose(Command::CopyPath, window, cx)));
+    settle(&mut rig.visual);
+    assert_eq!(testing::clipboard_text(&mut rig.visual), first);
+    assert_eq!(rig.path(), PROJECTS, "a menu goes nowhere");
+}
+
 /// The commands of a menu go to the tab's selection, which isn't what a side column's menu was opened for.
 #[gpui_kit::test]
 fn what_a_side_columns_menu_does_is_done_to_its_item(cx: &mut TestAppContext) {
@@ -889,7 +907,7 @@ fn files_dropped_go_into_the_folder_row_under_the_pointer_else_the_columns_folde
         let row_at = |i: usize| {
             point(
                 list.origin.x + px(20.),
-                list.origin.y + px(height * (glint_model::num::nearest_f32(i) + 0.5)),
+                list.origin.y + px(height * (nearest_f32(i) + 0.5)),
             )
         };
         let v = view.read(cx);
@@ -979,7 +997,7 @@ fn a_drop_above_a_rows_first_pixel_goes_to_the_row_above(cx: &mut TestAppContext
         let probe = |dy: f32| {
             let at = point(
                 wrapper.origin.x + px(20.),
-                inner_top + px(height * glint_model::num::nearest_f32(row) + dy),
+                inner_top + px(height * nearest_f32(row) + dy),
             );
             view.drop_target(which, at, wrapper, &dragged, window)
         };

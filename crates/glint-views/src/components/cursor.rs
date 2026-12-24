@@ -1,7 +1,20 @@
-//! The keys that move the cursor through the list's rows and the grid's tiles. Where each lands is
-//! `glint_model::grid`'s arithmetic.
+//! The keys that move the cursor through the list's rows and the grid's tiles, and those that open the menu of what it
+//! is on. Where each move lands is `glint_model::grid`'s arithmetic.
 
+use crate::i18n;
 use glint_model::grid::Move;
+use gpui_kit::{Bounds, Keystroke, Pixels, Point, point};
+
+/// Whether `keys` ask for the menu of what the keyboard is on: the menu key, and Shift+F10.
+pub(crate) fn asks_for_menu(keys: &Keystroke) -> bool {
+    keys.key == "menu" || (keys.key == "f10" && keys.modifiers.shift)
+}
+
+/// Where a menu that a key opened comes up: under what it is of, which is at `place`, from the side where a line starts.
+pub(crate) fn menu_under(place: Bounds<Pixels>) -> Point<Pixels> {
+    let start = if i18n::is_rtl() { place.right() } else { place.left() };
+    point(start, place.bottom())
+}
 
 /// The move GPUI's key `key` makes, when it is one of the keys that move the cursor. Left and Right swap in a
 /// right-to-left interface, where the next item is on the left.

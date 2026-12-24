@@ -6,6 +6,7 @@ use super::rules::{
     grouping_titles, size_at, size_titles, sort_at, sort_titles,
 };
 use super::{Item, LANE};
+use crate::components::cursor::asks_for_menu;
 use crate::components::file_grid::thumbnail::{self, Thumbnails, Want};
 use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Opens, visible_items};
 use crate::core_bridge;
@@ -750,7 +751,7 @@ impl CleanupDialog {
         }
         let modifiers = event.keystroke.modifiers;
         // The menu key and Shift+F10 open the cursor line's menu, as a right click does.
-        if event.keystroke.key == "menu" || (event.keystroke.key == "f10" && modifiers.shift) {
+        if asks_for_menu(&event.keystroke) {
             self.open_cursor_menu(window, cx);
             cx.stop_propagation();
             return;

@@ -248,6 +248,30 @@ fn a_right_click_asks_for_the_menu_of_the_tile(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_menu_key_asks_for_the_menu_of_the_tile_the_keyboard_is_on(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, view, explorer, _disk) = setup(cx, standard_drives(), false);
+    let events = record(&mut visual, &view);
+    focus_first_tile(&mut visual);
+    press(&mut visual, "shift-f10");
+    press(&mut visual, "end");
+    press(&mut visual, "menu");
+    let tile = visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.find(("this-pc-folder", 0usize)).bounds()
+    });
+    let raised = events.borrow();
+    let menus = raised.iter().map(|event| match event {
+        ThisPcEvent::ContextMenu { path, position } => (path.text().into_owned(), *position),
+        other => panic!("{other:?}"),
+    });
+    let (paths, places): (Vec<String>, Vec<Point<Pixels>>) = menus.unzip();
+    assert_eq!(paths, [HOME, "E:\\"]);
+    assert_eq!(places[0], tile.bottom_left(), "under the tile");
+    assert_eq!(path(&mut visual, &explorer), THIS_PC);
+}
+
+#[gpui_kit::test]
 fn the_drive_actions_say_which_drive_they_are_for_and_leave_it_closed(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, view, explorer, _disk) = setup(cx, standard_drives(), false);

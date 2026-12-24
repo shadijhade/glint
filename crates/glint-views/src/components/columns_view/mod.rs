@@ -14,6 +14,7 @@ mod inspector;
 mod tests;
 
 use crate::components::autoscroll::{self, Autoscroll, Autoscrolls};
+use crate::components::cursor::asks_for_menu;
 use crate::components::file_grid::thumbnail::{self, Thumbnails};
 use crate::components::file_list::calm;
 use crate::components::file_list::drop_path;
@@ -33,7 +34,7 @@ use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_hidden, i
 use glint_model::file_types::kind_of;
 use glint_model::format::format_count;
 use glint_model::location::Location;
-use glint_model::num::saturating_usize;
+use glint_model::num::{nearest_f32, saturating_usize};
 use glint_model::paths::{in_archive_path, into_text, same_path};
 use gpui_kit::{ScrollStrategy, UniformListScrollHandle};
 use std::cell::Cell;
@@ -658,8 +659,32 @@ impl ColumnsView {
         host.update(cx, |menus, cx| menus.open_folder_menu(&folder, at, window, cx));
     }
 
+    /// The menu key: the menu of the row the keyboard is on, under it, or of the folder that a column without rows lists.
+    fn keyboard_menu(&mut self, which: Which, window: &mut Window, cx: &mut Context<Self>) {
+        let side = self.side(which);
+        let (at, handle) = (side.cursor, side.scroll.0.borrow().base_handle.clone());
+        let (list, rem) = (handle.bounds(), window.rem_size());
+        let start = rem * 1.5;
+        let x = if i18n::is_rtl() {
+            list.right() - start
+        } else {
+            list.left() + start
+        };
+        if side.entry(at).is_some() {
+            let below = space(7.).to_pixels(rem) * nearest_f32(at + 1);
+            let y = (list.top() + handle.offset().y + below).clamp(list.top(), list.bottom());
+            self.row_menu(which, at, point(x, y), window, cx);
+        } else {
+            self.column_menu(which, point(x, list.top() + rem * 0.5), window, cx);
+        }
+    }
+
     /// Keys on a side column.
     fn on_key(&mut self, which: Which, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if asks_for_menu(&event.keystroke) {
+            self.keyboard_menu(which, window, cx);
+            return;
+        }
         if event.keystroke.modifiers.modified() {
             return;
         }
