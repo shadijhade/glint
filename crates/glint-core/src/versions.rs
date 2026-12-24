@@ -314,6 +314,7 @@ fn swap_in(
     let beside = copy_own(from, target, 1).map_err(Swap::Copy)?;
     // A preview handler may hold the item open. The window's previews know a path as text.
     let _freed = crate::host::previews::release(&[into_text(target)]);
+    let _unwatched = crate::watch::let_go_below(&[into_text(target)]);
     let performed = match recycle(target.to_path_buf()) {
         Ok(performed) => performed,
         Err(error) => {

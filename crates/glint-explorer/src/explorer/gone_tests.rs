@@ -479,3 +479,21 @@ fn a_pane_whose_folder_was_typed_in_other_letters_loses_what_is_deleted(cx: &mut
     let beside = tab_in(&h, cx, 1);
     assert!(!names_of(&h, cx, beside).contains(&"one.txt".into()));
 }
+
+/// Bug: the pane in a folder that the other one deleted stayed there, on a list of what was gone.
+#[gpui_kit::test]
+fn a_pane_in_a_folder_that_is_deleted_goes_to_the_nearest_one_that_is_there(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    // As it was typed.
+    assert!(h.go(cx, "C:\\A\\sub\\inner"));
+    h.run(cx, Explorer::toggle_dual);
+    assert!(h.go(cx, A));
+    let deleting = delete(&h, cx, &["C:\\a\\sub"], Deleting::ToRecycleBin, None);
+    cx.foreground_executor().block_test(deleting);
+    cx.run_until_parked();
+    h.run(cx, |e, cx| e.focus_pane(0, cx));
+    assert_eq!(h.path(cx), "C:\\A");
+    let path = "C:\\A\\sub\\inner".into();
+    assert_eq!(h.notices(), [Notice::NoLongerAvailable { path }]);
+}

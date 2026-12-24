@@ -2,7 +2,8 @@
 //!
 //! Reading a folder again can take seconds on the disk that has just moved or deleted something, and nothing reads a
 //! search's results again. The operation's report says which items went, so every list that has them loses them as the
-//! notice comes up. The read that follows only confirms it.
+//! notice comes up. The read that follows only confirms it. A tab on screen in a folder that went is read again too, which
+//! takes it to the nearest folder that is still there.
 
 use super::history::checkable;
 use super::model::{Explorer, ROWS_IN_BACKGROUND, let_go};
@@ -12,6 +13,7 @@ use super::tab::{PathSet, Selection, Tab};
 use super::types::{ExplorerEvent, TabId};
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
+use glint_model::paths::{into_text, path_key};
 use gpui_kit::{AppContext as _, Context};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -179,6 +181,29 @@ impl Explorer {
                 self.change_tab(id, has, &change, cx);
             }
             if read && on_screen.contains(&id) {
+                self.confirm_soon(id, cx);
+            }
+        }
+        self.leave_gone(change.went.paths.iter().filter(|path| change.takes(path)), cx);
+    }
+
+    /// Reads the folder of every tab on screen again that is one of `went`, or in one. Windows tells nothing when a folder
+    /// above the one that is watched goes.
+    fn leave_gone<'a>(&mut self, went: impl Iterator<Item = &'a Path>, cx: &mut Context<Self>) {
+        // As text, as a tab's folder can be spelled in other letters.
+        let key = |path: &Path| path_key(&into_text(path));
+        let above = |id: TabId| {
+            let tab = self.tabs.get(&id).filter(|tab| tab.location.is_folder_path())?;
+            let folder = tab.location.to_path_buf();
+            Some((id, folder.ancestors().map(key).collect()))
+        };
+        let shown: Vec<(TabId, HashSet<String>)> = self.visible_tabs().into_iter().filter_map(above).collect();
+        if shown.is_empty() {
+            return;
+        }
+        let went: HashSet<String> = went.map(key).collect();
+        for (id, above) in shown {
+            if !above.is_disjoint(&went) {
                 self.confirm_soon(id, cx);
             }
         }

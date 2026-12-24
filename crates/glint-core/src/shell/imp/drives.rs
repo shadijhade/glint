@@ -23,6 +23,7 @@ pub(crate) fn eject_drive(owner: isize, path: &Path) -> Result<(), Error> {
     }
     let root = format!("{}:\\", letter as char);
     let item = PathBuf::from(root.clone());
+    let _unwatched = crate::watch::let_go_on(&root);
     in_sta(move || context_verb(owner, &[item], c"eject", true))??;
     for _ in 0..50 {
         let there = DriveLetters::now().contains(char::from(letter)) && volumes::has_volume(Path::new(&root));

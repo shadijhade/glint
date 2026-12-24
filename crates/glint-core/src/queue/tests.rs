@@ -1063,6 +1063,26 @@ fn a_move_within_its_drive_counts_the_items_it_renames() {
     );
 }
 
+/// Bug: with a folder in it on screen, a folder was copied and then deleted instead of renamed.
+#[test]
+fn a_folder_with_one_in_it_on_screen_is_moved_by_its_name() {
+    use crate::watch::testing::{alone, watch_only, window};
+    let _alone = alone();
+    let (dir, from, to) = from_and_to("on-screen");
+    let shown = from.join("album").join("sides").join("b");
+    std::fs::create_dir_all(&shown).unwrap();
+    std::fs::write(shown.join("song"), "kept").unwrap();
+    let (window, _told) = window();
+    assert!(watch_only(&window, &shown, false));
+    let job = job_on(JobKind::Move, &[&from.join("album")], &to);
+    run(&job);
+    let moved = to.join("album").join("sides").join("b").join("song").exists();
+    let _ = std::fs::remove_dir_all(&dir);
+    let view = told(&job);
+    assert_eq!((view.renamed, view.files, view.state), (1, 0, JobState::Done));
+    assert!(moved);
+}
+
 #[test]
 fn an_item_moved_within_its_drive_has_the_rights_of_its_new_folder() {
     use glint_win::security::inheritance::FolderRights;

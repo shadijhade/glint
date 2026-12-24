@@ -203,7 +203,9 @@ fn held_open(error: &io::Error) -> bool {
 pub async fn batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, Error> {
     spawn_blocking(move || {
         // A preview handler may hold one of them open.
-        let _freed = crate::host::previews::release(&ops.iter().map(|op| op.from.clone()).collect::<Vec<_>>());
+        let leaving: Vec<String> = ops.iter().map(|op| op.from.clone()).collect();
+        let _freed = crate::host::previews::release(&leaving);
+        let _unwatched = crate::watch::let_go_below(&leaving);
         execute_batch_rename(ops)
     })
     .await?

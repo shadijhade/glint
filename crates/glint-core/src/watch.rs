@@ -10,26 +10,58 @@ use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
-/// The folders on screen, by their lowercase paths.
+/// Process-wide, as any file operation may have to let go of some folders ([`let_go_below`]).
+static ON_SCREEN: LazyLock<Mutex<OnScreen>> = LazyLock::new(Mutex::default);
+
+fn on_screen() -> MutexGuard<'static, OnScreen> {
+    ON_SCREEN.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 #[derive(Default)]
-pub struct FolderWatcher(Arc<Mutex<HashMap<String, Folder>>>);
+struct OnScreen {
+    /// The folders on screen, by their lowercase paths.
+    folders: HashMap<String, Folder>,
+    /// Which folders are let go of, by those paths: one for each [`LetGo`] there is.
+    let_go: Vec<Arc<Which>>,
+}
+
+/// Whether a folder is one of those let go of.
+type Which = dyn Fn(&str) -> bool + Send + Sync;
+
+impl OnScreen {
+    fn is_let_go(&self, folder: &str) -> bool {
+        self.let_go.iter().any(|which| which(folder))
+    }
+}
 
 /// A folder on screen.
-#[derive(Default)]
 struct Folder {
+    /// The folder as it was asked for, and the window that is told when it changes.
+    path: String,
+    window: Window,
     /// How it was at the last look. `None` for one that has only just come there.
     last: Option<Look>,
     /// It is being looked at. On a share that doesn't answer, that takes half a minute.
     looking: bool,
 }
 
+impl Folder {
+    /// Whether to look at it now, which nobody else does until that look is over: when it isn't watched, or `again`.
+    fn begins_look(&mut self, again: bool) -> bool {
+        let watched = self.last.as_ref().is_some_and(|last| last.watcher.is_some());
+        let look = !self.looking && (again || !watched);
+        self.looking |= look;
+        look
+    }
+}
+
 /// How a folder was when it was looked at.
 struct Look {
-    /// `None` on a USB stick, and when the folder couldn't be opened. Windows doesn't say so when it can't tell of a
-    /// folder, so a watcher that is there may hear nothing.
+    /// `None` on a USB stick, when the folder couldn't be opened, and while it is let go of ([`LetGo`]). Windows doesn't
+    /// say so when it can't tell of a folder, so a watcher that is there may hear nothing.
     watcher: Option<RecommendedWatcher>,
     /// The folder's own date once the watcher was made, or `None` when it couldn't be read.
     modified: Option<SystemTime>,
@@ -42,12 +74,6 @@ impl Look {
     fn is_old(&self, path: &str, now: Option<SystemTime>, again: bool) -> bool {
         let unheard = self.watcher.is_none() || on_other_computer(path);
         self.modified != now || (again && unheard && now.is_some())
-    }
-}
-
-impl std::fmt::Debug for FolderWatcher {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("FolderWatcher").finish_non_exhaustive()
     }
 }
 
@@ -75,50 +101,29 @@ pub enum Error {
 /// # Errors
 ///
 /// When a folder can't be watched, unless it couldn't be at the last look either. The others are still watched.
-pub fn watch_dirs(
-    window: Window,
-    state: &FolderWatcher,
-    mut paths: Vec<String>,
-    again: bool,
-) -> impl Future<Output = Result<(), Error>> + use<> {
-    let on_screen = state.0.clone();
+pub fn watch_dirs(window: Window, mut paths: Vec<String>, again: bool) -> impl Future<Output = Result<(), Error>> {
     {
         let wanted: HashSet<String> = paths.iter().map(|p| path_key(p)).collect();
-        let mut on_screen = on_screen.lock().unwrap_or_else(PoisonError::into_inner);
-        on_screen.retain(|k, _| wanted.contains(k));
+        let mut on_screen = on_screen();
+        on_screen.folders.retain(|k, _| wanted.contains(k));
         // Only those to look at now.
         paths.retain(|path| {
-            let folder = on_screen.entry(path_key(path)).or_default();
-            let watched = folder.last.as_ref().is_some_and(|last| last.watcher.is_some());
-            let look = !folder.looking && (again || !watched);
-            folder.looking |= look;
-            look
+            let folder = on_screen.folders.entry(path_key(path));
+            let folder = folder.or_insert_with(|| Folder {
+                path: path.clone(),
+                window: window.clone(),
+                last: None,
+                looking: false,
+            });
+            folder.begins_look(again)
         });
     }
     async move {
         spawn_blocking(move || {
             let mut failed = Ok(());
             for path in paths {
-                // Not under the lock: a share that doesn't answer can hold this up for half a minute.
-                let watching = (!removable(&path)).then(|| watch(&window, &path)).transpose();
-                // After the new watcher, so that no change goes unheard between the two.
-                let modified = folder_modified(&path).ok();
-                let (watcher, error) = watching.map_or_else(|error| (None, Some(error)), |watcher| (watcher, None));
-                let last = {
-                    let mut on_screen = on_screen.lock().unwrap_or_else(PoisonError::into_inner);
-                    let Some(folder) = on_screen.get_mut(&path_key(&path)) else {
-                        continue;
-                    };
-                    folder.looking = false;
-                    folder.last.replace(Look { watcher, modified })
-                };
-                if let Some(error) = error
-                    && last.as_ref().is_none_or(|last| last.watcher.is_some())
-                {
+                if let Err(error) = look_at(&window, path, again) {
                     failed = Err(error.into());
-                }
-                if last.is_some_and(|last| last.is_old(&path, modified, again)) {
-                    window.emit(Event::DirStale(path));
                 }
             }
             failed
@@ -127,11 +132,122 @@ pub fn watch_dirs(
     }
 }
 
+/// The look that the folder on screen at `path` is in ([`Folder::begins_look`]): it gets a new watcher, and `window` is told
+/// of it as stale as [`watch_dirs`] says. One that is let go of gets no watcher until it isn't any more.
+///
+/// # Errors
+///
+/// When the folder can't be watched, and could be at the last look.
+fn look_at(window: &Window, path: String, again: bool) -> notify::Result<()> {
+    let key = path_key(&path);
+    let was_let_go = on_screen().is_let_go(&key);
+    // Not under the lock: a share that doesn't answer can hold this up for half a minute.
+    let watching = (!was_let_go && !removable(&path))
+        .then(|| watch(window, &path))
+        .transpose();
+    // After the new watcher, so that no change goes unheard between the two.
+    let modified = folder_modified(&path).ok();
+    let (watcher, error) = watching.map_or_else(|error| (None, Some(error)), |watcher| (watcher, None));
+    let (last, is_let_go, once_more) = {
+        let mut on_screen = on_screen();
+        let is_let_go = on_screen.is_let_go(&key);
+        let Some(folder) = on_screen.folders.get_mut(&key) else {
+            return Ok(());
+        };
+        let watcher = watcher.filter(|_| !is_let_go);
+        // It isn't let go of any more, and has no watcher yet.
+        let once_more = was_let_go && !is_let_go;
+        folder.looking = once_more;
+        (folder.last.replace(Look { watcher, modified }), is_let_go, once_more)
+    };
+    let was_watched = last.as_ref().is_none_or(|last| last.watcher.is_some());
+    let failed = error.filter(|_| was_watched).map_or(Ok(()), Err);
+    // Whoever lets go of a folder to move or delete it says itself that it is gone.
+    if last.is_some_and(|last| last.is_old(&path, modified, again)) && (modified.is_some() || !is_let_go) {
+        window.emit(Event::DirStale(path.clone()));
+    }
+    if once_more {
+        return look_at(window, path, false);
+    }
+    failed
+}
+
+/// Folders that aren't watched until this is dropped, also when they come on screen or are looked at again meanwhile.
+/// Those that are still there then are watched, and told as stale if they changed. Whoever moved or deleted the others
+/// knows what became of them.
+#[must_use = "the folders are watched again as soon as this is dropped"]
+pub(crate) struct LetGo(Arc<Which>);
+
+/// Lets go of the folders on screen below the items at `paths`: Windows renames, moves and recycles no folder while one
+/// in it is open, and watching keeps it open. The items' own folders don't matter, as they are opened for sharing. It is
+/// done when this returns. Not for the UI thread, as it can wait for a tenth of a second.
+pub(crate) fn let_go_below(paths: &[String]) -> LetGo {
+    let items: HashSet<String> = paths.iter().map(|path| path_key(path)).collect();
+    let is_below = move |folder: &str| {
+        let mut above = folder.match_indices('\\').filter_map(|(end, _)| folder.get(..end));
+        above.any(|above| items.contains(above))
+    };
+    let_go(is_below)
+}
+
+/// [`let_go_below`] for every folder on `drive` (`E:\`), its top too: Windows ejects no drive with an open folder.
+pub(crate) fn let_go_on(drive: &str) -> LetGo {
+    let top = path_key(drive);
+    let_go(move |folder| {
+        folder
+            .strip_prefix(&top)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('\\'))
+    })
+}
+
+fn let_go(which: impl Fn(&str) -> bool + Send + Sync + 'static) -> LetGo {
+    let which: Arc<Which> = Arc::new(which);
+    let mut closing: Vec<(RecommendedWatcher, String)> = {
+        let mut on_screen = on_screen();
+        on_screen.let_go.push(which.clone());
+        let folders = on_screen.folders.iter_mut().filter(|(folder, _)| which(folder));
+        folders
+            .filter_map(|(_, folder)| Some((folder.last.as_mut()?.watcher.take()?, folder.path.clone())))
+            .collect()
+    };
+    // A watcher that has ended by itself holds nothing, so what these two answer doesn't matter.
+    for (watcher, path) in &mut closing {
+        let _ = watcher.unwatch(&exact_path(Path::new(path)));
+    }
+    // Dropping a watcher or telling it to unwatch only asks its thread to, which goes on by itself. That thread does what
+    // it is asked in order, and `configure` waits for its answer: the folder is closed by then.
+    for (watcher, _) in &mut closing {
+        let _ = watcher.configure(notify::Config::default());
+    }
+    LetGo(which)
+}
+
+impl Drop for LetGo {
+    fn drop(&mut self) {
+        let unwatched: Vec<(Window, String)> = {
+            let mut on_screen = on_screen();
+            on_screen.let_go.retain(|which| !Arc::ptr_eq(which, &self.0));
+            let folders = on_screen.folders.iter().filter(|(folder, _)| (self.0)(folder));
+            folders
+                .map(|(_, folder)| (folder.window.clone(), folder.path.clone()))
+                .collect()
+        };
+        for (window, path) in unwatched {
+            let begins = |folder: &mut Folder| folder.begins_look(false);
+            if folder_modified(&path).is_ok() && on_screen().folders.get_mut(&path_key(&path)).is_some_and(begins) {
+                // One that can't be watched isn't refreshed live, as when it came on screen.
+                let _ = look_at(&window, path, false);
+            }
+        }
+    }
+}
+
 /// A folder on a USB stick or memory card isn't watched: the open handle would keep Windows from
 /// ejecting it ("This device is currently in use"). It is read again when someone comes back to the window, F5
 /// refreshes it, and Glint's own changes show anyway.
-/// Known limit: USB hard drives report as fixed, so they're still watched. Closing the handles on
-/// `DBT_DEVICEQUERYREMOVE` would cover them too.
+/// USB hard drives report as fixed, so they're watched, and Glint's own Eject lets go of them ([`let_go_on`]).
+/// Known limit: Windows' own (the icon in the taskbar) can't. Closing the handles on `DBT_DEVICEQUERYREMOVE` would cover
+/// that too.
 fn removable(path: &str) -> bool {
     use glint_win::volumes::{DriveType, drive_type};
     path.get(..2)
@@ -175,17 +291,24 @@ fn watch(window: &Window, path: &str) -> notify::Result<RecommendedWatcher> {
     Ok(watcher)
 }
 
+/// Watching in a test. The folders on screen are the process's, so one test at a time has some.
 #[cfg(test)]
-mod tests {
+pub(crate) mod testing {
     use super::*;
-    use crate::archive::extract::testing::Scratch;
+    use crate::host::AppHandle;
     use crate::host::async_runtime::block_on;
-    use crate::host::{AppHandle, Manager as _};
     use glint_model::paths::into_text;
     use std::sync::mpsc::{Receiver, channel};
 
+    static ALONE: Mutex<()> = Mutex::new(());
+
+    /// Holds the other tests that watch folders up until it is dropped.
+    pub(crate) fn alone() -> MutexGuard<'static, ()> {
+        ALONE.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// A window, and what it is told of its folders.
-    fn window() -> (Window, Receiver<(&'static str, String)>) {
+    pub(crate) fn window() -> (Window, Receiver<(&'static str, String)>) {
         let (tell, told) = channel();
         let app = AppHandle::new(
             move |event| {
@@ -200,19 +323,92 @@ mod tests {
             |task| task(),
             |_| {},
         );
-        app.manage(FolderWatcher::default());
         (Window::new(app, "main", 0, || 1.0), told)
     }
 
     /// Watches `folder` and no other. Whether no failure is told.
-    fn watch_only(window: &Window, folder: &Path, again: bool) -> bool {
-        let paths = vec![into_text(folder)];
-        block_on(watch_dirs(window.clone(), &window.state(), paths, again)).is_ok()
+    pub(crate) fn watch_only(window: &Window, folder: &Path, again: bool) -> bool {
+        block_on(watch_dirs(window.clone(), vec![into_text(folder)], again)).is_ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::testing::{alone, watch_only, window};
+    use super::*;
+    use crate::archive::extract::testing::Scratch;
+    use crate::host::async_runtime::block_on;
+    use glint_model::paths::into_text;
+    use glint_win::files::move_no_replace;
+
+    /// Bug: with two panes, Glint's own watch on the folder in one kept Windows from renaming a folder above it in the
+    /// other.
+    #[test]
+    fn a_folder_can_be_moved_once_the_one_in_it_on_screen_is_let_go_of() {
+        let _alone = alone();
+        let dir = Scratch::new("watch-let-go");
+        let [work, elsewhere] = ["work", "elsewhere"].map(|name| dir.join(name));
+        let shown = work.join("draft").join("src");
+        std::fs::create_dir_all(&shown).unwrap();
+        let (window, told) = window();
+        assert!(watch_only(&window, &shown, false));
+        assert!(move_no_replace(&work, &elsewhere).is_err(), "Windows' rule");
+
+        // As it is spelled elsewhere. A folder whose name only starts alike isn't in it.
+        let other = let_go_below(&[into_text(dir.join("wor")), into_text(&shown)]);
+        assert!(move_no_replace(&work, &elsewhere).is_err(), "it wasn't asked for");
+        drop(other);
+        let gone = let_go_below(&[into_text(&work).to_uppercase()]);
+        // Someone comes back to the window in the middle of it, before and after.
+        assert!(watch_only(&window, &shown, true));
+        assert_eq!(told.try_recv(), Ok(("stale", into_text(&shown))));
+        move_no_replace(&work, &elsewhere).unwrap();
+        assert!(watch_only(&window, &shown, true));
+        drop(gone);
+        assert!(told.try_recv().is_err(), "whoever moved it says so");
+
+        // As a drive that is ejected.
+        move_no_replace(&elsewhere, &work).unwrap();
+        assert!(watch_only(&window, &shown, true));
+        let drive: String = into_text(&*dir).chars().take(3).collect();
+        let gone = let_go_on(&drive);
+        move_no_replace(&work, &elsewhere).unwrap();
+        drop(gone);
+    }
+
+    #[test]
+    fn a_folder_let_go_of_is_watched_again_when_it_stayed() {
+        let _alone = alone();
+        let dir = Scratch::new("watch-stayed");
+        let shown = dir.join("work").join("shown");
+        let name = into_text(&shown);
+        std::fs::create_dir_all(&shown).unwrap();
+        let (window, told) = window();
+        // It comes on screen while it is let go of.
+        let gone = let_go_below(&[into_text(dir.join("work"))]);
+        assert!(watch_only(&window, &shown, false));
+        drop(gone);
+        drop(let_go_below(&[into_text(dir.join("work"))]));
+        assert!(told.try_recv().is_err(), "nothing changed");
+        std::fs::write(shown.join("new.txt"), "new").unwrap();
+        assert_eq!(
+            told.recv_timeout(Duration::from_secs(10)),
+            Ok(("changed", name.clone()))
+        );
+        while told.recv_timeout(Duration::from_millis(600)).is_ok() {}
+
+        let gone = let_go_below(&[into_text(dir.join("work"))]);
+        // A file system's clock can move in steps of 16 ms.
+        std::thread::sleep(Duration::from_millis(20));
+        std::fs::write(shown.join("newer.txt"), "new").unwrap();
+        drop(gone);
+        assert_eq!(told.try_recv(), Ok(("stale", name)), "it changed meanwhile");
     }
 
     /// Bug: once Windows had stopped telling of the folder on screen, it was never watched again.
     #[test]
     fn a_folder_whose_watcher_ended_is_watched_again_and_what_changed_meanwhile_is_told() {
+        let _alone = alone();
         let dir = Scratch::new("watch-again");
         let folder = dir.join("shown");
         let name = into_text(&folder);
@@ -233,6 +429,7 @@ mod tests {
 
     #[test]
     fn a_folder_that_cannot_be_read_is_told_once_and_again_as_soon_as_it_can() {
+        let _alone = alone();
         let dir = Scratch::new("watch-gone");
         let folder = dir.join("shown");
         let name = into_text(&folder);
@@ -253,12 +450,12 @@ mod tests {
 
     #[test]
     fn a_folder_without_a_watcher_is_told_with_the_same_date_too() {
+        let _alone = alone();
         let dir = Scratch::new("watch-none");
         let (window, told) = window();
-        let state = window.state::<FolderWatcher>();
         // As on a USB stick, where a folder's own date often stays the same whatever is written in it.
         let without_a_watcher = || {
-            for folder in state.0.lock().unwrap().values_mut() {
+            for folder in on_screen().folders.values_mut() {
                 folder.last.as_mut().unwrap().watcher = None;
             }
         };
@@ -294,32 +491,32 @@ mod tests {
 
     #[test]
     fn a_folder_is_not_looked_at_a_second_time_while_a_look_goes_on() {
+        let _alone = alone();
         let dir = Scratch::new("watch-slow");
         let (window, _told) = window();
-        let state = window.state::<FolderWatcher>();
-        let looked_at = || state.0.lock().unwrap().values().all(|folder| folder.last.is_some());
-        let first = watch_dirs(window.clone(), &state, vec![into_text(&*dir)], false);
+        let looked_at = || on_screen().folders.values().all(|folder| folder.last.is_some());
+        let first = watch_dirs(window.clone(), vec![into_text(&*dir)], false);
         assert!(watch_only(&window, &dir, true));
         assert!(!looked_at());
         block_on(first).unwrap();
         assert!(looked_at());
         assert!(watch_only(&window, &dir, true));
-        assert!(state.0.lock().unwrap().values().all(|folder| !folder.looking));
+        assert!(on_screen().folders.values().all(|folder| !folder.looking));
     }
 
     #[test]
     fn a_call_that_ends_after_a_later_one_brings_nothing_back() {
+        let _alone = alone();
         let dir = Scratch::new("watch-order");
         let [left, shown] = ["left", "shown"].map(|name| dir.join(name));
         std::fs::create_dir(&left).unwrap();
         std::fs::create_dir(&shown).unwrap();
         let (window, _told) = window();
-        let state = window.state::<FolderWatcher>();
-        let older = watch_dirs(window.clone(), &state, vec![into_text(&left)], false);
-        block_on(watch_dirs(window.clone(), &state, vec![into_text(&shown)], false)).unwrap();
+        let older = watch_dirs(window.clone(), vec![into_text(&left)], false);
+        block_on(watch_dirs(window.clone(), vec![into_text(&shown)], false)).unwrap();
         block_on(older).unwrap();
-        let on_screen = state.0.lock().unwrap();
-        let watched: Vec<_> = on_screen
+        let watched: Vec<_> = on_screen()
+            .folders
             .iter()
             .map(|(key, f)| (key.clone(), f.last.as_ref().is_some_and(|last| last.watcher.is_some())))
             .collect();

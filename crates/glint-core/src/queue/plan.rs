@@ -86,6 +86,7 @@ pub(super) fn plan(
 pub(super) fn move_within_drive(job: &Job, sources: Vec<PathBuf>, dest: &Path) -> (Vec<PathBuf>, Vec<Uncarried>) {
     let (mut left, mut uncarried) = (Vec::new(), Vec::new());
     let rights = FolderRights::of(dest).ok();
+    let _unwatched = crate::watch::let_go_below(&sources.iter().map(into_text).collect::<Vec<_>>());
     for source in sources {
         if !job.hold() {
             left.push(source);

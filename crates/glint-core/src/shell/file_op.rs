@@ -247,6 +247,7 @@ pub async fn file_op(window: Window, op: FileOp, mover: Mover) -> Result<Perform
             return Err(fsx::Error::OnlyOnServer(server.to_owned()).into());
         }
         let _freed = crate::host::previews::release(&leaving);
+        let _unwatched = crate::watch::let_go_below(&leaving);
         match op {
             FileOp::Delete {
                 paths,

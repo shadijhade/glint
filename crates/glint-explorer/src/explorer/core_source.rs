@@ -193,17 +193,10 @@ impl Source for CoreSource {
         };
         // glint-core watches folders named as text.
         let folders = folders.into_iter().map(into_text).collect();
-        let state = self.app.try_state::<glint_core::watch::FolderWatcher>();
-        let watching = state.map(|state| glint_core::watch::watch_dirs(window, &state, folders, again));
+        let watching = glint_core::watch::watch_dirs(window, folders, again);
         // The watchers are core's. A folder that can't be watched only isn't refreshed live (F5 still does), so the
         // failure is noted rather than said.
         async_runtime::spawn(async move {
-            let Some(watching) = watching else {
-                glint_core::crash::note(format_args!(
-                    "no folder is refreshed live: core's watchers aren't set up"
-                ));
-                return;
-            };
             if let Err(error) = watching.await {
                 glint_core::crash::note(format_args!("a folder on screen isn't refreshed live: {error}"));
             }
