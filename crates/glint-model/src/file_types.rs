@@ -443,9 +443,20 @@ static KINDS: &[(&str, Kind)] = &[
             "text-amber-700 dark:text-amber-400",
         ),
     ),
-    // Keynote's presentations are .key files too. On Windows, which has no Keynote, a .key file is nearly always a key.
+    // Mostly text (BEGIN CERTIFICATE): the preview tells the ones that aren't. Keynote's presentations are .key files too.
+    // On Windows, which has no Keynote, a .key file is nearly always a key.
     (
-        "pem key crt cer pfx p12 gpg asc",
+        "pem key crt cer asc",
+        kind(
+            Icon::FileLock,
+            crate::english!("Certificate or key"),
+            Some(PreviewKind::Text),
+            &G.other,
+            "text-yellow-700 dark:text-yellow-500",
+        ),
+    ),
+    (
+        "pfx p12 gpg",
         kind(
             Icon::FileLock,
             crate::english!("Certificate or key"),

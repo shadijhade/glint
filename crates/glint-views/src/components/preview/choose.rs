@@ -481,11 +481,11 @@ mod tests {
     /// Of the spreadsheets, only the workbooks Glint reads have a table. And a .key file is a key here, though Keynote's
     /// presentations end in that too.
     #[test]
-    fn numbers_and_keys_have_only_windows_previewer() {
+    fn numbers_have_only_windows_previewer_and_keys_are_text() {
         use glint_model::file_types::type_label;
         for (name, label, route_of_it) in [
             ("a.numbers", "Spreadsheet", "File: Shell, Hex: Hex"),
-            ("a.key", "Certificate or key", "File: Shell, Hex: Hex"),
+            ("a.key", "Certificate or key", "File: Text, Hex: Hex"),
             ("a.xlsx", "Spreadsheet", "Table: Sheet, Previewer: Shell, Hex: Hex"),
         ] {
             let entry = file("C:\\x", name, 10, 1);
@@ -589,7 +589,8 @@ mod tests {
         // Text, and the types nobody named, which are tried as text.
         (
             "File: Text, Hex: Hex",
-            "rs ts mts py html xml ini txt log env properties cast jsonc json5 eml msg vcf ics dot pot stl glb qoi zzqq",
+            "rs ts mts py html xml ini txt log env properties cast jsonc json5 eml msg vcf ics dot pot stl glb qoi zzqq pem key \
+             crt cer asc",
         ),
         // Windows' own previewer, or the type's icon.
         (
@@ -599,7 +600,7 @@ mod tests {
         (
             "File: Shell, Hex: Hex",
             "exe msi com scr appx dll sys so cpl ttf otf woff woff2 eot fon iso img vhd vhdx lnk url db sqlite mdb \
-             parquet pem key crt pfx gpg",
+             parquet pfx p12 gpg",
         ),
     ];
 
