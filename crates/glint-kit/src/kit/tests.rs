@@ -849,8 +849,9 @@ mod scrollbars {
 /// A line of text is whole, or has a tooltip with all of it.
 mod lines {
     use crate::kit::prelude::*;
-    use crate::kit::{first_lines_with, one_line_with};
+    use crate::kit::{breaks_at_folders, first_lines_with, one_line_with};
     use crate::testing;
+    use glint_model::cut::Cut as _;
     use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::cell::RefCell;
@@ -896,6 +897,43 @@ mod lines {
                 .child(line("wide", "Some words in a line", &self.wide))
                 .child(line("broken", "Some words\r\nin two lines", &self.broken))
         }
+    }
+
+    #[gpui_kit::test]
+    fn a_long_path_goes_on_in_the_next_row_with_a_folder(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let visual = cx.add_empty_window();
+        let mut rows = |text: SharedString| {
+            visual.update(|window, _| {
+                let run = window.text_style().to_run(text.len());
+                let lines = window
+                    .text_system()
+                    .shape_text(text.clone(), px(10.), &[run], Some(px(120.)), None)
+                    .expect("the text can be laid out");
+                let line = lines.first().expect("one line");
+                let ends = line.wrap_boundaries().iter().map(|end| {
+                    let glyphs = &line.runs()[end.run_ix].glyphs;
+                    glyphs[end.glyph_ix].index
+                });
+                let mut from = 0;
+                let rows = ends.chain([text.len()]).map(|end| {
+                    let row = text.cut(from..end).to_owned();
+                    from = end;
+                    row
+                });
+                rows.collect::<Vec<_>>()
+            })
+        };
+        let path = r"C:\Users\Someone\Documents\Letters\Old";
+        let broken = rows(breaks_at_folders(path.into()));
+        assert!(broken.len() > 2, "{broken:?}");
+        let (_, ended) = broken.split_last().expect("the last row");
+        for row in ended {
+            assert!(row.ends_with("\\\u{200B}"), "{broken:?}");
+        }
+        assert_eq!(broken.concat().replace('\u{200B}', ""), path);
+        assert_eq!(breaks_at_folders("Copied 2 items".into()), "Copied 2 items");
     }
 
     #[gpui_kit::test]

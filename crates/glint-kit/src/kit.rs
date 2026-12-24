@@ -89,7 +89,18 @@ pub use gpui_kit::assets::IconName;
 /// A one-line tooltip for any element with an id: `.tooltip(move |window, cx| kit::tooltip(text.clone(), window, cx))`.
 /// Buttons take `.tooltip(text)` directly.
 pub fn tooltip(text: SharedString, window: &mut Window, cx: &mut App) -> gpui_kit::AnyView {
-    gpui_kit::component::tooltip::Tooltip::new(text).build(window, cx)
+    gpui_kit::component::tooltip::Tooltip::new(breaks_at_folders(text)).build(window, cx)
+}
+
+/// `text` with a place behind each backslash where a row can end. A path has no other, so a long one was cut in the
+/// middle of a folder's name. Visual text only, as with [`isolate`].
+#[must_use]
+pub fn breaks_at_folders(text: SharedString) -> SharedString {
+    if text.contains('\\') {
+        text.replace('\\', "\\\u{200B}").into()
+    } else {
+        text
+    }
 }
 
 /// `text` on one line, with a blank between lines of its own. Where it doesn't fit, it ends in "…". A tooltip has all of

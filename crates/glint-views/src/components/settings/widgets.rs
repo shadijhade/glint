@@ -5,8 +5,8 @@
 //! screen reader says "Show hidden items, on. Files and folders Windows marks as hidden".
 
 use crate::components::segments::{self, Segment};
-use crate::kit::NotificationType;
 use crate::kit::prelude::*;
+use crate::kit::{NotificationType, breaks_at_folders};
 use crate::theme;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -184,7 +184,7 @@ fn label_block(label: SharedString, hint: Option<SharedString>, muted: bool, t: 
                 .text_size(theme::size::XS)
                 .text_start()
                 .text_color(t.muted_foreground)
-                .child(hint)
+                .child(breaks_at_folders(hint))
         }))
 }
 
