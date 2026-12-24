@@ -14,6 +14,24 @@ use std::rc::Rc;
 /// The label's height.
 const TALL: Rems = Rems(1.75);
 
+/// Something said over the files for a moment, on a card of one line.
+pub(super) fn remark(id: &'static str, said: SharedString, cx: &App) -> Stateful<Div> {
+    let t = theme::tokens(cx);
+    row_start()
+        .id(id)
+        .role(Role::Status)
+        .aria_label(said)
+        .h(TALL)
+        .px(space(2.5))
+        .rounded(theme::size::RADIUS_SM)
+        .bg(t.popover)
+        .border_1()
+        .border_color(t.border)
+        .shadow(theme::elevation::floating(cx))
+        .text_size(theme::size::SM)
+        .text_color(t.popover_foreground)
+}
+
 /// A list's scroll handle as its bar has it, which also tells whether the bar's thumb is held.
 #[derive(Clone)]
 pub struct Thumb {
@@ -72,24 +90,11 @@ impl Thumb {
             .get(first.saturating_add(page))
             .or_else(|| first.checked_sub(page).and_then(|before| rows.get(before)));
         let said = SharedString::from(whereabouts(here, there, by, now_ms())?);
-        let t = theme::tokens(cx);
-        let label = row_start()
-            .id("whereabouts")
-            .role(Role::Status)
-            .aria_label(said.clone())
+        let label = remark("whereabouts", said.clone(), cx)
             .absolute()
             // The bar is on the right in either direction.
             .right(space(6.))
-            .h(TALL)
-            .px(space(2.5))
-            .rounded(theme::size::RADIUS_SM)
-            .bg(t.popover)
-            .border_1()
-            .border_color(t.border)
-            .shadow(theme::elevation::floating(cx))
-            .text_size(theme::size::SM)
             .font_weight(FontWeight::SEMIBOLD)
-            .text_color(t.popover_foreground)
             .child(isolate(said))
             .test_support();
         let layer = fitted(move |view, window, _| {

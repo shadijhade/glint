@@ -339,7 +339,8 @@ impl Rows {
 
     /// Which rows these are: the same number is the same rows in the same order, and rows built again (sorted,
     /// filtered, read again) have another one. A selection that is a run of rows says which rows by it.
-    pub(super) fn id(&self) -> u64 {
+    #[must_use]
+    pub fn id(&self) -> u64 {
         self.id
     }
 

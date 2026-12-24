@@ -9237,6 +9237,7 @@ msgid "Go to"
 msgstr "转到"
 
 #: crates/glint-views/src/components/palette/mod.rs
+#: crates/glint-views/src/components/type_ahead.rs
 msgid "Nothing matches “{query}”"
 msgstr "无匹配“{query}”的内容"
 

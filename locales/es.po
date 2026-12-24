@@ -9640,6 +9640,7 @@ msgid "Go to"
 msgstr "Ir a"
 
 #: crates/glint-views/src/components/palette/mod.rs
+#: crates/glint-views/src/components/type_ahead.rs
 msgid "Nothing matches “{query}”"
 msgstr "Nada coincide con “{query}”"
 

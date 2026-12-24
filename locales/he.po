@@ -9574,6 +9574,7 @@ msgid "Go to"
 msgstr "עבור אל"
 
 #: crates/glint-views/src/components/palette/mod.rs
+#: crates/glint-views/src/components/type_ahead.rs
 msgid "Nothing matches “{query}”"
 msgstr "אין תוצאות עבור \"{query}\""
 

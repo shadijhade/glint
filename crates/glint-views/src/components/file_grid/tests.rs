@@ -62,8 +62,8 @@ fn env(cx: &mut TestAppContext, disk: &FakeDisk, thumbs: Rc<Fake>) -> Env {
     cx.foreground_executor().block_test(task);
     explorer.update(cx, |e, cx| e.set_view(ViewMode::Grid, None, cx));
     let (mut visual, grid) = testing::open_window(cx, |window, cx| cx.new(|cx| FileGrid::new(0, window, cx)));
-    grid.update(&mut visual, |grid, _| {
-        grid.type_ahead = TypeAhead::new(testing::english_and_arabic);
+    grid.update(&mut visual, |grid, cx| {
+        grid.type_ahead = cx.new(|_| TypeAhead::new(testing::english_and_arabic));
     });
     Env {
         visual,

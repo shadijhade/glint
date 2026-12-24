@@ -9685,6 +9685,7 @@ msgid "Go to"
 msgstr "Wechseln zu"
 
 #: crates/glint-views/src/components/palette/mod.rs
+#: crates/glint-views/src/components/type_ahead.rs
 msgid "Nothing matches “{query}”"
 msgstr "Nichts passt zu „{query}“"
 

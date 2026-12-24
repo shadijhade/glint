@@ -76,8 +76,8 @@ fn open_setting(
     });
     cx.foreground_executor().block_test(task);
     let (mut visual, list) = testing::open_window(cx, |window, cx| cx.new(|cx| FileList::new(0, window, cx)));
-    list.update(&mut visual, |list, _| {
-        list.typeahead = TypeAhead::new(testing::english_and_arabic);
+    list.update(&mut visual, |list, cx| {
+        list.typeahead = cx.new(|_| TypeAhead::new(testing::english_and_arabic));
     });
     let events = Rc::new(RefCell::new(Vec::new()));
     let sink = events.clone();
@@ -329,8 +329,8 @@ fn letters_jump_to_the_next_name_that_starts_with_them(cx: &mut TestAppContext) 
     assert_eq!(ui.selected(), ["beta.md"]);
     ui.press("b");
     assert_eq!(ui.selected(), ["berry.png"], "and wraps");
-    // Nothing starts with z. The list has the key all the same.
-    assert!(!glint_kit::testing::passes_on(&mut ui.visual, "z"));
+    // Nothing starts with z. A letter always goes on: Windows needs it to put an accent on it.
+    assert!(glint_kit::testing::passes_on(&mut ui.visual, "z"));
     assert_eq!(ui.selected(), ["berry.png"]);
 }
 
@@ -343,6 +343,36 @@ fn a_letter_jumps_with_the_arabic_keyboard_on(cx: &mut TestAppContext) {
     assert_eq!(ui.selected(), ["berry.png"]);
     ui.press("b->لا");
     assert_eq!(ui.selected(), ["beta.md"]);
+}
+
+#[gpui_kit::test]
+fn letters_that_no_name_has_are_said_for_a_moment(cx: &mut TestAppContext) {
+    fn said(ui: &mut Ui, typed: &str) -> bool {
+        ui.frame();
+        testing::has(&mut ui.visual, &format!("Nothing matches “{typed}”"))
+    }
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    ui.press("b");
+    assert!(!said(&mut ui, "b"));
+    ui.press("q");
+    assert!(said(&mut ui, "bq"));
+    ui.press("z");
+    assert!(said(&mut ui, "bqz") && !said(&mut ui, "bq"));
+    let later = |ui: &mut Ui, seconds| {
+        ui.visual.executor().advance_clock(Duration::from_secs(seconds));
+        ui.visual.run_until_parked();
+    };
+    later(&mut ui, 1);
+    assert!(said(&mut ui, "bqz"));
+    later(&mut ui, 2);
+    assert!(!said(&mut ui, "bqz"));
+    // A letter that finds something takes it away at once, and so does another folder.
+    ui.press("q");
+    assert!(said(&mut ui, "q"));
+    later(&mut ui, 1);
+    ui.press("b");
+    assert!(!said(&mut ui, "q") && !said(&mut ui, "b"));
 }
 
 #[gpui_kit::test]

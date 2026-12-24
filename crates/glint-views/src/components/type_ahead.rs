@@ -1,31 +1,63 @@
-//! Type-ahead: letters typed in the list or the grid jump to the next name that starts with them.
+//! Type-ahead: letters typed in the list or the grid jump to the next name that starts with them, else to the next with
+//! a later word that does.
 //!
-//! What was typed is kept for 900 ms; one key pressed again and again cycles through the names that start with its
-//! letter; several different letters search from the focused item itself. When no name starts with them, the same keys
-//! are read as the person's other keyboards type them: R finds Report.pdf with the Arabic one on too. The time and the
-//! keyboards are given to it, so it is tested without a window.
+//! What was typed is kept for 900 ms; one key pressed again and again cycles through the names of its letter; several
+//! different letters search from the focused item itself. When no name has them, the same keys are read as the person's
+//! other keyboards type them: R finds Report.pdf with the Arabic one on too. What nothing matches is said at the foot
+//! of the files. The keyboards are given to it, so it is tested without the PC's own.
 
+use super::whereabouts::remark;
 use crate::explorer::Rows;
-use crate::kit::prelude::Keystroke;
+use crate::kit::prelude::*;
+use crate::kit::{Arrival, arrives, leaves, one_line};
+use crate::t;
+use glint_model::entries::FileEntry;
 use glint_model::keyboard::readings_of_keys;
+use glint_model::paths::extension_start;
 use std::time::{Duration, Instant};
 
 /// How long what was typed counts as one word.
 const KEEP: Duration = Duration::from_millis(900);
 
-/// What has been typed lately.
+/// How long it is said that nothing matches.
+const SAID: Duration = Duration::from_secs(2);
+
+/// What has been typed lately. It draws the line that says when nothing matches.
 pub(crate) struct TypeAhead {
     /// What each key typed, in the order they were pressed.
     keys: Vec<String>,
     at: Option<Instant>,
     /// What the keys type on each of the person's keyboards.
     keyboards: fn() -> Vec<Vec<String>>,
+    /// What was typed last and no name has, for as long as that is said.
+    missed: Option<SharedString>,
+    /// Ends that.
+    quiet: Option<Task<()>>,
+    /// The rows that were searched last ([`Rows::id`]).
+    rows: u64,
 }
 
-/// What a key types, in lower case, when it is one for type-ahead: not Space, which previews. It can be two letters, as
-/// the Arabic لا is.
-pub(crate) fn letter(keystroke: &Keystroke) -> Option<String> {
-    let typed = keystroke.key_char.as_deref().filter(|_| keystroke.key != "space");
+/// Whether a later word of the item's name starts with `typed`, as in "2024 Budget.xlsx" for "budget". The extension is
+/// no word.
+fn has_word(item: &FileEntry, typed: &str) -> bool {
+    let end = extension_start(&item.lower, item.dir).unwrap_or(item.lower.len());
+    item.lower.match_indices(typed).any(|(at, _)| {
+        let before = item
+            .lower
+            .split_at_checked(at)
+            .and_then(|(before, _)| before.chars().next_back());
+        at < end && before.is_some_and(|sign| !sign.is_alphanumeric())
+    })
+}
+
+/// What a key types, in lower case, when it is one for type-ahead: not Space, which previews, and not an accent that the
+/// next letter gets. It can be two letters, as the Arabic لا is.
+///
+/// The key has to go on to Windows, which only then puts the two together, and has no accent left for the letter after.
+pub(crate) fn letter(event: &KeyDownEvent) -> Option<String> {
+    let key = &event.keystroke;
+    let typed = key.key_char.as_deref();
+    let typed = typed.filter(|_| key.key != "space" && !event.prefer_character_input);
     typed.map(str::to_lowercase)
 }
 
@@ -36,15 +68,48 @@ impl TypeAhead {
             keys: Vec::new(),
             at: None,
             keyboards,
+            missed: None,
+            quiet: None,
+            rows: 0,
         }
     }
 
-    /// The key that types `key` ([`letter`]) was pressed at `now`, with the row `focus` focused: the row to jump to, if
-    /// any name starts with what's typed.
-    pub(crate) fn press(&mut self, key: &str, now: Instant, focus: Option<usize>, rows: &Rows) -> Option<usize> {
+    /// The key that types `key` ([`letter`]) was pressed, with the row `focus` focused: the row to jump to. Where there
+    /// is none, the view says so for a moment.
+    pub(crate) fn typed(
+        &mut self,
+        key: &str,
+        focus: Option<usize>,
+        rows: &Rows,
+        cx: &mut Context<Self>,
+    ) -> Option<usize> {
+        let before = self.missed.clone();
+        let found = self.press(key, cx.background_executor().now(), focus, rows);
+        self.quiet = self.missed.is_some().then(|| {
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(SAID).await;
+                this.update(cx, |this, cx| {
+                    this.missed = None;
+                    cx.notify();
+                })
+                .ok();
+            })
+        });
+        if before != self.missed {
+            cx.notify();
+        }
+        found
+    }
+
+    /// The key that types `key` was pressed at `now`, with the row `focus` focused: the row to jump to, if any name has
+    /// what's typed.
+    fn press(&mut self, key: &str, now: Instant, focus: Option<usize>, rows: &Rows) -> Option<usize> {
         if self.at.is_none_or(|at| now.saturating_duration_since(at) > KEEP) {
             self.keys.clear();
         }
+        // What no name has, none has with more letters either, and there can be 100,000 names to look at.
+        let still_none = !self.keys.is_empty() && self.missed.is_some() && self.rows == rows.id();
+        self.rows = rows.id();
         self.keys.push(key.to_owned());
         self.at = Some(now);
         // The same key repeated is a cycle through its names, from the one after the focused.
@@ -54,21 +119,50 @@ impl TypeAhead {
         } else {
             (self.keys.as_slice(), focus.unwrap_or(0))
         };
-        let next = |start: &str| {
+        let find = |fits: &dyn Fn(&FileEntry) -> bool| {
             (0..rows.len())
                 .map(|k| (first + k) % rows.len())
-                .find(|&i| rows.get(i).is_some_and(|entry| entry.lower.starts_with(start)))
+                .find(|&i| rows.get(i).is_some_and(fits))
         };
-        next(&typed.concat()).or_else(|| {
-            let readings = readings_of_keys(typed, &(self.keyboards)());
-            readings.iter().find_map(|read| next(&read.to_lowercase()))
-        })
+        let next =
+            |typed: &str| find(&|item| item.lower.starts_with(typed)).or_else(|| find(&|item| has_word(item, typed)));
+        let word = typed.concat();
+        let look = || {
+            next(&word).or_else(|| {
+                let readings = readings_of_keys(typed, &(self.keyboards)());
+                readings.iter().find_map(|read| next(&read.to_lowercase()))
+            })
+        };
+        let found = if still_none { None } else { look() };
+        self.missed = (found.is_none() && !rows.is_empty()).then(|| word.into());
+        found
     }
 
     /// Forgets what was typed (another folder is shown).
     pub(crate) fn clear(&mut self) {
         self.keys.clear();
         self.at = None;
+        self.missed = None;
+    }
+}
+
+impl Render for TypeAhead {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let line = self.missed.clone().map(|typed| {
+            let said = t!("Nothing matches “{query}”", query = typed);
+            let line = remark("type-ahead-missed", said.clone(), cx)
+                .max_w(relative(0.9))
+                .child(one_line("type-ahead-words", said))
+                .test_support();
+            leaves("type-ahead-leaves", arrives("type-ahead-in", line, Arrival::fade()))
+        });
+        row_start()
+            .absolute()
+            .bottom(space(3.))
+            .left_0()
+            .right_0()
+            .justify_center()
+            .children(line)
     }
 }
 
@@ -82,6 +176,14 @@ mod tests {
 
     fn rows(names: &[&str]) -> Rows {
         Rows::identity(names.iter().map(|name| file("C:\\x", name, 1, 1)).collect())
+    }
+
+    fn down(keys: &'static str) -> KeyDownEvent {
+        KeyDownEvent {
+            keystroke: Keystroke::parse(keys).expect("a key"),
+            is_held: false,
+            prefer_character_input: false,
+        }
     }
 
     /// Nothing typed yet, on an English and an Arabic keyboard.
@@ -131,7 +233,52 @@ mod tests {
         let mut t = fresh();
         let now = Instant::now();
         assert_eq!(t.press("z", now, Some(1), &rows(&NAMES)), None);
+        assert_eq!(t.missed.as_deref(), Some("z"));
         assert_eq!(t.press("a", now + Duration::from_secs(5), None, &Rows::empty()), None);
+        assert_eq!(t.missed, None, "an empty folder says so itself");
+    }
+
+    #[test]
+    fn a_word_that_no_name_has_goes_on_until_the_rows_are_others() {
+        let (mut t, few) = (fresh(), rows(&NAMES));
+        let now = Instant::now();
+        assert_eq!(t.press("x", now, None, &few), None);
+        assert_eq!(t.press("a", now, None, &few), None);
+        assert_eq!(t.missed.as_deref(), Some("xa"), "no a is looked for");
+        let more = rows(&["alpha", "xavier"]);
+        assert_eq!(t.press("v", now, None, &more), Some(1));
+        assert_eq!(t.press("v", now + KEEP * 2, None, &few), None);
+        assert_eq!(t.press("b", now + KEEP * 4, None, &few), Some(2), "another word");
+    }
+
+    #[test]
+    fn a_later_word_is_found_where_no_name_starts_with_it() {
+        let names = [
+            "2024 Budget.xlsx",
+            "Notes_budget-old.txt",
+            "Big plans",
+            "debug.log",
+            "scan.bud",
+            "(b) list",
+        ];
+        let (mut t, rows) = (fresh(), rows(&names));
+        let now = Instant::now();
+        // Names that start with it come first, and then only a word's start counts, of the name without its extension.
+        assert_eq!(t.press("b", now, None, &rows), Some(2));
+        assert_eq!(t.press("u", now, Some(2), &rows), Some(0));
+        assert_eq!(t.press("d", now, Some(0), &rows), Some(0), "found from itself");
+        let word = |typed: &str, focus| {
+            let mut t = fresh();
+            let jumps = typed.chars().map(|key| t.press(&key.to_string(), now, focus, &rows));
+            jumps.last().flatten()
+        };
+        assert_eq!(word("bud", Some(1)), Some(1));
+        assert_eq!(word("bud", Some(2)), Some(0), "the next one, round the end");
+        assert_eq!(word("budget.x", None), Some(0), "typed on into the extension");
+        assert_eq!(word("bug", None), None);
+        // One key goes from one to the next.
+        assert_eq!(t.press("o", now + KEEP * 2, None, &rows), Some(1));
+        assert_eq!(t.press("p", now + KEEP * 4, None, &rows), Some(2));
     }
 
     #[test]
@@ -153,11 +300,27 @@ mod tests {
 
     #[test]
     fn a_key_counts_in_any_case_and_space_is_not_for_type_ahead() {
-        let typed = |keys| letter(&Keystroke::parse(keys).expect("a key"));
+        let typed = |keys| letter(&down(keys));
         assert_eq!(typed("shift-b->B").as_deref(), Some("b"));
         assert_eq!(typed("b->لا").as_deref(), Some("لا"));
         assert_eq!(typed("space-> "), None);
         assert_eq!(typed("f5"), None);
+    }
+
+    #[test]
+    fn an_accent_is_typed_with_its_letter() {
+        // Windows gives the accent key by itself first, and then the letter with it.
+        let accent = KeyDownEvent {
+            prefer_character_input: true,
+            ..down("´->´")
+        };
+        assert_eq!(letter(&accent), None);
+        let (mut t, rows) = (fresh(), rows(&["alba.txt", "árbol.txt"]));
+        let now = Instant::now();
+        for keys in ["a->á", "r->r", "b->b"] {
+            let typed = letter(&down(keys)).expect("a letter");
+            assert_eq!(t.press(&typed, now, None, &rows), Some(1), "{keys}");
+        }
     }
 
     #[test]

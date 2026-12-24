@@ -518,7 +518,7 @@ pub struct FileList {
     /// When a press on the header closed that menu.
     header_dismissed: Option<Instant>,
     rename: Option<RenameBox>,
-    typeahead: TypeAhead,
+    typeahead: Entity<TypeAhead>,
     press: Option<Press>,
     /// A pen's second tap on a name, which renames the item.
     name_click: Entity<NameClick>,
@@ -610,7 +610,7 @@ impl FileList {
             header_menu: None,
             header_dismissed: None,
             rename: None,
-            typeahead: TypeAhead::new(glint_win::input::keyboards),
+            typeahead: cx.new(|_| TypeAhead::new(glint_win::input::keyboards)),
             press: None,
             name_click,
             saved_top: 0.,
@@ -908,7 +908,7 @@ impl FileList {
         self.scroll.0.borrow().base_handle.set_offset(point(px(0.), px(-top)));
         self.saved_top = top;
         self.restoring = top > 0.;
-        self.typeahead.clear();
+        self.typeahead.update(cx, |typed, _| typed.clear());
         self.press = None;
         self.end_rename(window, cx);
         self.shown.tab = Some(tab);
@@ -1461,6 +1461,7 @@ impl FileList {
             )
             .vertical_scrollbar(&thumb)
             .children(whereabouts)
+            .child(self.typeahead.clone())
             // The bar says the next folder is being read while this one stays on screen; with nothing to show
             // yet the state says it.
             .when(view.listing.loading && view.listing.shown, |this| {

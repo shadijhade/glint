@@ -72,6 +72,7 @@ impl FileGrid {
             )
             .vertical_scrollbar(&thumb)
             .children(whereabouts)
+            .child(self.type_ahead.clone())
             .children(empty.map(|empty| {
                 let tab = self.explorer.read(cx).pane_tab_id(self.pane);
                 div().absolute().inset_0().child(empty::view(&empty, tab, cx))

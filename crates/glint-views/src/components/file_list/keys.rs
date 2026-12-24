@@ -10,7 +10,6 @@ use glint_model::entries::{is_archive_file, is_recycled};
 use glint_model::grid::grid_move;
 use glint_model::location::Location;
 use glint_model::num::{nearest_f32, saturating_usize};
-use std::time::Instant;
 
 impl FileList {
     /// The pane's rows and where the keyboard is in them.
@@ -126,15 +125,16 @@ impl FileList {
             self.on_escape(cx);
             return;
         }
-        // Type-ahead: a printable key (not Space, which previews) jumps to the next name starting with what
-        // was typed.
-        if let Some(letter) = type_ahead::letter(keystroke) {
-            let jump = self.typeahead.press(&letter, Instant::now(), at, &rows);
+        // Type-ahead: a printable key (not Space, which previews) jumps to the next name with what was typed.
+        // It goes on to Windows, which puts an accent and its letter together.
+        if let Some(letter) = type_ahead::letter(event) {
+            let jump = self
+                .typeahead
+                .update(cx, |typed, cx| typed.typed(&letter, at, &rows, cx));
             if let Some(path) = jump.and_then(|i| rows.get(i)).map(|entry| entry.path.clone()) {
                 self.explorer
                     .update(cx, |explorer, cx| explorer.select_only(Some(&path), cx));
             }
-            cx.stop_propagation();
         }
     }
 

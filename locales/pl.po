@@ -9809,6 +9809,7 @@ msgid "Go to"
 msgstr "Przejdź do"
 
 #: crates/glint-views/src/components/palette/mod.rs
+#: crates/glint-views/src/components/type_ahead.rs
 msgid "Nothing matches “{query}”"
 msgstr "Brak wyników dla „{query}”"
 

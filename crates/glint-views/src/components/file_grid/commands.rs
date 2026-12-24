@@ -1,8 +1,8 @@
 //! What the keyboard does on the grid: a key no binding took, Enter, Ctrl+Enter and the menu key.
 
 use super::{
-    Context, FileGrid, FileGridEvent, Instant, KeyDownEvent, Path, Window, grid_move, i18n, is_archive_file,
-    is_recycled, nearest_f32, point, px, saturating_usize,
+    Context, FileGrid, FileGridEvent, KeyDownEvent, Path, Window, grid_move, i18n, is_archive_file, is_recycled,
+    nearest_f32, point, px, saturating_usize,
 };
 use crate::components::cursor::cursor_move;
 use crate::components::type_ahead;
@@ -78,16 +78,17 @@ impl FileGrid {
                     self.explorer.update(cx, |explorer, cx| explorer.select_only(None, cx));
                 }
             }
-            // Type-ahead: jump to the next name starting with what was typed; one letter repeated cycles.
+            // Type-ahead: jump to the next name with what was typed; one letter repeated cycles. The key goes on to
+            // Windows, which puts an accent and its letter together.
             _ if !ctrl && !modifiers.alt => {
-                if let Some(letter) = type_ahead::letter(keystroke) {
+                if let Some(letter) = type_ahead::letter(event) {
                     let at = Self::focus_index(&rows, &selection);
-                    if let Some(found) = self.type_ahead.press(&letter, Instant::now(), at, &rows) {
-                        cx.stop_propagation();
-                        if let Some(path) = rows.get(found).map(|entry| entry.path.clone()) {
-                            self.explorer
-                                .update(cx, |explorer, cx| explorer.select_only(Some(&path), cx));
-                        }
+                    let found = self
+                        .type_ahead
+                        .update(cx, |typed, cx| typed.typed(&letter, at, &rows, cx));
+                    if let Some(path) = found.and_then(|found| rows.get(found)).map(|entry| entry.path.clone()) {
+                        self.explorer
+                            .update(cx, |explorer, cx| explorer.select_only(Some(&path), cx));
                     }
                 }
             }

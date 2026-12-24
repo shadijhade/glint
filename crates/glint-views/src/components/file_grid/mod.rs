@@ -317,7 +317,7 @@ pub struct FileGrid {
     wheel: crate::stage::Notches,
     /// What the folders read ahead hold: their tiles say it.
     peeks: crate::components::file_list::Peeks,
-    type_ahead: TypeAhead,
+    type_ahead: Entity<TypeAhead>,
     /// The scrub overlay of the video tile the pointer is on.
     scrub: scrub::ScrubSlot,
     /// The box that renames a tile in place (F2): it follows `Tab::renaming`.
@@ -419,7 +419,7 @@ impl FileGrid {
             lego_hover: None,
             wheel: crate::stage::Notches::default(),
             peeks: crate::components::file_list::Peeks::default(),
-            type_ahead: TypeAhead::new(glint_win::input::keyboards),
+            type_ahead: cx.new(|_| TypeAhead::new(glint_win::input::keyboards)),
             scrub: scrub::ScrubSlot::default(),
             rename: None,
             thumb: 0.,
