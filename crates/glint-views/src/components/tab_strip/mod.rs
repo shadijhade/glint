@@ -36,7 +36,6 @@ use crate::{i18n, persistence, state, t, theme};
 use glint_model::location::{Location, Place};
 use glint_model::mosaic::{Mosaic, Side};
 use glint_model::paths::is_shadow_path;
-use glint_model::style::TabsAt;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -578,9 +577,9 @@ pub struct TabStrip {
     /// How tall the second pane's part was when last drawn, the room over it included: given up on the way
     /// once that pane has closed.
     beside: Rems,
-    /// The tabs are in a row over the files, and not in a list in the rail.
+    /// The tabs are in a row, and not in a list in the rail.
     across: bool,
-    /// Where the tabs are that are a part of the sheet under them.
+    /// Where the tabs are that are a part of what is under them.
     joined: JoinedTabs,
     /// What each list's shown tab goes on with where it is one of those.
     under: Vec<SheetTop>,
@@ -1059,14 +1058,20 @@ impl TabStrip {
     }
 }
 
-/// Whether Settings has the tabs in a row over the files.
+/// Whether Settings has the tabs in a row: over the files, or in the title bar.
 fn is_across(cx: &App) -> bool {
-    state::settings(cx).style.tabs.are_over_files()
+    state::settings(cx).style.tabs.are_in_a_row()
 }
 
-/// Whether the tab shown is a part of the sheet under the row, as the tab of a paper folder is.
+/// Whether the tab shown is a part of what is under the row, as the tab of a paper folder is.
 fn is_joined(cx: &App) -> bool {
-    state::settings(cx).style.tabs_at() == TabsAt::Folder
+    state::settings(cx).style.tabs_are_joined()
+}
+
+/// How high a row of tabs is now.
+#[must_use]
+pub fn row_height(cx: &App) -> Pixels {
+    TAB_HEIGHT.to_pixels(theme::rem_size(cx))
 }
 
 /// Which of a list's children tab `i` of `count` is. A row that is read from the right has its tabs the other way round,
@@ -1094,14 +1099,14 @@ fn gap_at(across: bool, at: Point<Pixels>, count: usize, scroll: &ScrollHandle) 
 }
 
 impl TabStrip {
-    /// Where the tabs are that are a part of the sheet under them, as they are drawn. None where no tab is.
+    /// Where the tabs are that are a part of what is under them, as they are drawn. None where no tab is.
     #[must_use]
     pub fn joined(&self, cx: &App) -> Option<JoinedTabs> {
         is_joined(cx).then(|| self.joined.clone())
     }
 
-    /// The tabs in a row over the files: each list with its buttons after its last tab, and two lists beside each
-    /// other as their panes are.
+    /// The tabs in a row: each list with its buttons after its last tab, and two lists beside each other as their panes
+    /// are.
     fn row_of_lists(&mut self, lists: &[ListData], slot: Option<Slot>, t: &Tokens, cx: &mut Context<Self>) -> Div {
         let mut row = row_start().w_full().gap(space(2.));
         for data in lists {

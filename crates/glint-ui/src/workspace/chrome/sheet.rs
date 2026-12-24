@@ -23,6 +23,8 @@ pub(super) struct Sheet {
     pub(super) shape: SheetShape,
     /// The rail is at its right.
     pub(super) rail_right: bool,
+    /// The rows with the address are over it from one side of the window to the other, and it goes on from them.
+    pub(super) under_rows: bool,
 }
 
 impl Sheet {
@@ -34,6 +36,7 @@ impl Sheet {
     /// How round what lies at the sheet's head is at its top corners, if it is in the `left` one and in the `right` one.
     pub(super) fn top_corners(self, left: bool, right: bool) -> Corners<Pixels> {
         let (has_left, has_right) = match self.shape {
+            SheetShape::Joined if self.under_rows => (false, false),
             SheetShape::Joined => (!self.rail_right, self.rail_right),
             SheetShape::Card | SheetShape::Islands => (true, true),
             SheetShape::Open => (false, false),
@@ -115,7 +118,9 @@ impl Sheet {
         } else {
             sheet.bg(sheet_fill(cx))
         };
-        let (sheet, round) = if left {
+        let (sheet, round) = if self.under_rows {
+            (sheet, Corners::default())
+        } else if left {
             (
                 sheet.rounded_tl(round),
                 Corners {
@@ -135,7 +140,8 @@ impl Sheet {
         let line = |there: bool| if there && glass.is_none() { LINE } else { px(0.) };
         let edge = Outline {
             widths: Edges {
-                top: line(true),
+                // The rows over it have a line at their foot.
+                top: line(!self.under_rows),
                 left: line(left),
                 right: line(right),
                 bottom: px(0.),
@@ -151,6 +157,35 @@ impl Sheet {
             .size_full()
             .children(glass)
             .child(edge.round(sheet, grounds, cx).child(content))
+    }
+
+    /// The rows over all of a window that has its tabs in the title bar, with `content` in them and filled with `fill`: a strip
+    /// from one side of the window to the other, or a card where the files are on one. One of `tabs` is a part of them.
+    pub(super) fn rows(self, content: impl IntoElement, fill: Ground, tabs: JoinedTabs, cx: &App) -> Div {
+        let is_card = matches!(self.shape, SheetShape::Card | SheetShape::Islands);
+        let (round, widths) = if is_card {
+            (theme::size::RADIUS_SHEET.now(), Edges::all(LINE))
+        } else {
+            let widths = Edges {
+                top: LINE,
+                bottom: LINE,
+                ..Edges::default()
+            };
+            (px(0.), widths)
+        };
+        let edge = Outline {
+            widths,
+            round: Corners::all(round),
+            tabs: Some(tabs.clone()),
+        };
+        // Nothing that is drawn on the window is drawn here again: the address is to be read.
+        let blurred = (Region::now() == Region::Sheet).then(|| wallpaper::pane(cx)).flatten();
+        let rows = div().relative().size_full().overflow_hidden().rounded(round).bg(fill);
+        div()
+            .relative()
+            .size_full()
+            .when(is_card, |card| card.child(round_card(round, Some(tabs), cx)))
+            .child(edge.round(rows, blurred, cx).child(content))
     }
 }
 
@@ -302,6 +337,7 @@ impl Workspace {
         Sheet {
             shape,
             rail_right: Self::rail_is_right(cx),
+            under_rows: self.has_rows(cx),
         }
     }
 }

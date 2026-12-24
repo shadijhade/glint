@@ -178,6 +178,7 @@ pub(super) fn toolbar(brush: &mut Brush<'_>, plan: &Plan, look: &Look, files: Fi
     let is_apart = theme::sheet(brush.cx) == SheetShape::Islands;
     // Between islands it is on the window itself.
     let around = if is_apart { Region::Window } else { Region::Sheet };
+    let under_address = look.style().bar_is_under_address();
     let own = Region::of_bar(look.style(), brush.cx);
     // At the foot of a wide window the words there keep their room beside it.
     let kept = if bar.edge == BarEdge::Top {
@@ -198,19 +199,22 @@ pub(super) fn toolbar(brush: &mut Brush<'_>, plan: &Plan, look: &Look, files: Fi
     };
     let island = Area::round((x + wide / 2., dock.middle()), wide, HIGH);
     // A flat one without a color of its own is on what is round it.
-    let on = if bar.shape == BarShape::Flat && own != Region::Bar {
+    let on = if bar.shape == BarShape::Flat && own != Region::Bar && !under_address {
         around
     } else {
         own
     };
     on.within(|| {
-        ground(brush, plan, island, bar);
+        // Under the address it is on what that is on.
+        if bar.shape != BarShape::Strip || !under_address {
+            ground(brush, plan, island, bar);
+        }
         drawn(brush, island, &buttons, usize::from(files == Files::Tiles));
     });
     let is_strip = bar.shape == BarShape::Strip && bar.edge == BarEdge::Bottom;
     let words = if is_strip { own } else { around };
     let (from, to, between) = match (bar.edge, bar.align) {
-        (BarEdge::Top, _) => (dock.x, dock.right, 0.),
+        (BarEdge::Top, _) => (plan.sheet.x, plan.sheet.right, 0.),
         (BarEdge::Bottom, BarAlign::Start) => (island.right, dock.right, 0.),
         (BarEdge::Bottom, BarAlign::Center) => (dock.x, dock.right, wide),
         (BarEdge::Bottom, BarAlign::End) => (dock.x, island.x, 0.),

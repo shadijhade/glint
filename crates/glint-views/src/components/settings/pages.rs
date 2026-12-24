@@ -514,7 +514,7 @@ pub const SEARCH: &[Entry] = &[
     entry(
         Page::Layout,
         glint_model::english!("Tabs"),
-        "vertical horizontal top strip row sidebar",
+        "vertical horizontal top strip row sidebar title bar browser",
     ),
     entry(
         Page::Layout,

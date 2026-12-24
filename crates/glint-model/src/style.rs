@@ -465,10 +465,18 @@ choice! {
         Top "top" english!("On top"),
         /// A row over the files, the one shown a part of their sheet, as the tabs of paper folders are.
         Folder "folder" english!("Folder tabs"),
+        /// The title bar, with the address in a row of its own under it, as the windows of Windows 11 have them.
+        Title "title" english!("In the title bar"),
     } default Sidebar
 }
 
 impl TabsAt {
+    /// Whether they are in a row, and in no list in the sidebar.
+    #[must_use]
+    pub const fn are_in_a_row(self) -> bool {
+        !matches!(self, Self::Sidebar)
+    }
+
     /// Whether they are in a row over the files.
     #[must_use]
     pub const fn are_over_files(self) -> bool {
@@ -1340,10 +1348,31 @@ impl Style {
     /// goes on into it: a folder tab is over the files there, as the others are.
     #[must_use]
     pub const fn tabs_at(&self) -> TabsAt {
-        match (self.tabs, self.glass.on, self.sheet) {
-            (TabsAt::Folder, GlassOn::All, SheetShape::Joined | SheetShape::Card | SheetShape::Islands) => TabsAt::Top,
-            (tabs, ..) => tabs,
+        match self.tabs {
+            TabsAt::Folder if self.sheet_is_glass() => TabsAt::Top,
+            tabs => tabs,
         }
+    }
+
+    /// Whether there is a sheet and it is a piece of glass.
+    const fn sheet_is_glass(&self) -> bool {
+        matches!(self.glass.on, GlassOn::All) && !matches!(self.sheet, SheetShape::Open)
+    }
+
+    /// Whether the tab that is shown is a part of what is under it: of the files' sheet, or of the row with the address.
+    #[must_use]
+    pub const fn tabs_are_joined(&self) -> bool {
+        matches!(self.tabs, TabsAt::Folder | TabsAt::Title) && !self.sheet_is_glass()
+    }
+
+    /// Whether the toolbar is in the rows over all of the window, under the address: it is where the tabs are in the title bar,
+    /// unless it floats. Where these rows are no part of anything, as in a window of glass, it stays with the files.
+    #[must_use]
+    pub const fn bar_is_under_address(&self) -> bool {
+        matches!(self.tabs, TabsAt::Title)
+            && matches!(self.bar.edge, BarEdge::Top)
+            && !matches!(self.bar.shape, BarShape::Floating)
+            && !self.sheet_is_glass()
     }
 
     /// The colors in the `dark` or in the light beside Windows' accent, once that is known: without one of their own where it

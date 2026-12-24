@@ -55,7 +55,7 @@ impl AddressBar {
         row_start()
             .id("address-omni")
             .test_support()
-            // In the title bar: pressing the field never drags the window.
+            // On what the window is moved by: pressing the field never drags it.
             .occlude()
             .relative()
             .child(probe(Part::Address))
@@ -64,7 +64,7 @@ impl AddressBar {
             .flex_1()
             // A basis of nothing (not of its contents): the field gives way to the window, however long the path.
             .flex_basis(px(0.))
-            .max_w(rems(60.))
+            .when_some(self.widest, Styled::max_w)
             .items_center()
             .rounded(round)
             .border_1()

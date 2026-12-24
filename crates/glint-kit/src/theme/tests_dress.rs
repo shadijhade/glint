@@ -2,8 +2,8 @@
 
 use super::*;
 use glint_model::style::{
-    Backcloth, BarFill, Depth, Fill, HeadCover, Hues, Lines, Marks, Motif, Palette, Role, Scene, SheetShape, StickOn,
-    Sticker, Stickers, Style, Tones,
+    Backcloth, BarEdge, BarFill, BarShape, Depth, Fill, HeadCover, Hues, Lines, Marks, Motif, Palette, Role, Scene,
+    SheetShape, StickOn, Sticker, Stickers, Style, TabsAt, Tones,
 };
 
 /// Has Glint wear `style`, dark.
@@ -274,6 +274,34 @@ fn a_view_asks_for_the_colors_and_has_its_parts(cx: &mut gpui_kit::TestAppContex
         let paper = Region::Rail.within(|| inks(cx).of(Role::Text));
         assert!(paper.is_dark() && !inks(cx).of(Role::Text).is_dark());
         assert_eq!(second(cx).hex(), "#228be6");
+    });
+}
+
+#[gpui_kit::test]
+fn a_flat_toolbar_has_the_colors_of_what_it_is_on(cx: &mut gpui_kit::TestAppContext) {
+    let _guard = crate::testing::lock();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        let on = |tabs, edge, toolbar: Option<Fill>, cx: &mut App| {
+            let mut style = Style {
+                sheet: SheetShape::Islands,
+                tabs,
+                ..Style::default()
+            };
+            style.bar.shape = BarShape::Flat;
+            style.bar.edge = edge;
+            style.dark.toolbar = toolbar;
+            wear(cx, style.clone());
+            Region::of_bar(&style, cx)
+        };
+        // Between islands it is on the window itself. In a window with its tabs in the title bar it is on a card with the address.
+        for tabs in [TabsAt::Sidebar, TabsAt::Top, TabsAt::Folder] {
+            assert_eq!(on(tabs, BarEdge::Top, None, cx), Region::Window, "{tabs:?}");
+        }
+        assert_eq!(on(TabsAt::Title, BarEdge::Bottom, None, cx), Region::Window);
+        assert_eq!(on(TabsAt::Title, BarEdge::Top, None, cx), Region::Sheet);
+        // A color of its own goes with it.
+        assert_eq!(on(TabsAt::Title, BarEdge::Top, Some(fill("#102030")), cx), Region::Bar);
     });
 }
 

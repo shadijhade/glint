@@ -163,16 +163,16 @@ fn the_parts_of_a_window_of_any_shape_stand_beside_each_other(cx: &mut TestAppCo
     });
     for (plan, all, style) in plans {
         let said = format!("{:?} {:?} {:?} {:?}", style.sidebar, style.sheet, style.tabs, style.bar);
-        let rail = Area::at((plan.rail, window::TITLE), plan.rail_wide, all.high() - window::TITLE);
+        let rail = Area::at((plan.rail, plan.over), plan.rail_wide, all.high() - plan.over);
         assert!(holds(all, rail) && holds(all, plan.bar), "{said}");
         assert!(holds(all, plan.sheet) && holds(plan.sheet, plan.files), "{said}");
         for part in [plan.bar, plan.files] {
-            assert!(stands_beside(rail, part) && part.y >= window::TITLE, "{said}");
+            assert!(stands_beside(rail, part) && part.y >= plan.title, "{said}");
         }
         assert!(stands_beside(plan.files, plan.bar), "{said}");
         assert!(plan.foot > plan.files.bottom && plan.foot < all.bottom, "{said}");
         // Most of the window is its files, whatever stands round them.
-        let least = if all.wide() < 500. { 0.35 } else { 0.6 };
+        let least = if all.wide() < 500. { 0.3 } else { 0.6 };
         assert!(plan.files.high() > all.high() * least, "{said}");
         assert!(plan.files.wide() > all.wide() * 0.6, "{said}");
     }
@@ -181,7 +181,7 @@ fn the_parts_of_a_window_of_any_shape_stand_beside_each_other(cx: &mut TestAppCo
 #[test]
 fn the_address_has_room_beside_the_signs() {
     for wide in (440..1000_u16).step_by(20).map(f32::from) {
-        let (signs, field) = window::beside_the_signs(wide * 0.33, wide - 109.);
+        let (signs, field) = window::beside_the_signs(wide * 0.33, wide - 109., 24.);
         assert!(signs >= 2 && field.wide() >= 120., "{wide}: {signs}");
         assert!(signs == 4 || wide < 600., "{wide}: {signs}");
     }

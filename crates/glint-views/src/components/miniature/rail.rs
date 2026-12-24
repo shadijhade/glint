@@ -2,7 +2,7 @@
 
 use super::Look;
 use super::brush::{Area, Brush, To, Words};
-use super::window::{Plan, TITLE, at_the_corners, card, on_icon, on_open_tab, row_of, stuck};
+use super::window::{Plan, at_the_corners, card, on_icon, on_open_tab, row_of, stuck};
 use super::world::{Drive, TAGS, World};
 use crate::kit::prelude::*;
 use crate::theme::{self, Place, Region, Tokens};
@@ -80,20 +80,20 @@ pub(super) fn rail(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
     } else {
         (plan.rail, plan.rail + plan.rail_wide)
     };
-    let bottom = brush.high - GAP;
+    let (top, bottom) = (plan.over, brush.high - GAP);
     Region::Rail.within(|| {
         if is_card {
-            card(brush, Area::new(x, TITLE, right, bottom), None);
+            card(brush, Area::new(x, top, right, bottom), None);
         }
         let mut rail = Rail {
             x,
             right,
-            y: TITLE + if is_card { 6. } else { 0. },
+            y: top + if is_card { 6. } else { 0. },
             t: brush.tokens(),
         };
         let has_tabs = look.style().tabs == TabsAt::Sidebar;
         // It ends where the window does, or its card.
-        let seen = Area::new(x, TITLE, right, if is_card { bottom } else { brush.high });
+        let seen = Area::new(x, top, right, if is_card { bottom } else { brush.high });
         let round = if is_card {
             Corners::all(theme::size::RADIUS_SHEET.now())
         } else {
@@ -103,7 +103,7 @@ pub(super) fn rail(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
         let large = size(px(seen.wide()), px(seen.high()));
         let (above, under) = art::kept_clear(theme::stickers(brush.cx), large, brush.cx);
         rail.y += f32::from(above);
-        let seen = Area::new(x, TITLE, right, seen.bottom - f32::from(under));
+        let seen = Area::new(x, top, right, seen.bottom - f32::from(under));
         brush.inside(seen, |brush| {
             if has_tabs {
                 rail.tabs(brush, look);
@@ -256,7 +256,12 @@ impl Rail {
                 break;
             }
             // A tag has the shape and the color it has everywhere.
-            brush.lined(Area::at((x, self.y), wide, 24.), px(12.), transparent_black(), t.stroke);
+            brush.lined(
+                Area::at((x, self.y), wide, 24.),
+                px(12.),
+                t.stroke.opacity(0.),
+                t.stroke,
+            );
             brush.fill(Area::round((x + 12., middle), 8., 8.), px(4.), theme::label_tone(color));
             brush.say(tag, (x + 20., middle), &name);
             let count = glint_model::format::format_count(count);

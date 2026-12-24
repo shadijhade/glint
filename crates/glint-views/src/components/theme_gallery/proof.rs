@@ -185,12 +185,13 @@ fn bars(look: &Look, room: Size<f32>, cx: &App) -> AnyElement {
     const TABS: f32 = 6.;
     let t = theme::settled(cx).clone();
     let style = look.outfit().style();
+    let in_title = style.tabs == TabsAt::Title;
     let line = |wide: f32, color: Hsla| div().flex_none().h(px(2.)).w(px(wide)).rounded_full().bg(color);
     let rail = div()
         .flex_none()
         .w(px(RAIL))
         .h_full()
-        .pt(px(TABS + 1.))
+        .pt(px(if in_title { 3. } else { TABS + 1. }))
         .px(px(3.))
         .flex()
         .flex_col()
@@ -200,19 +201,23 @@ fn bars(look: &Look, room: Size<f32>, cx: &App) -> AnyElement {
         .flex_1()
         .min_h_0()
         .w_full()
-        .rounded_t(theme::size::RADIUS_SHEET.now().min(px(4.)))
+        .when(!in_title, |sheet| {
+            sheet.rounded_t(theme::size::RADIUS_SHEET.now().min(px(4.)))
+        })
         .bg(t.background)
         .flex()
         .flex_col();
     let head = head_in_strokes(style.head, room, &t, cx);
     let tools = tools_in_strokes(style.bar, &t, cx);
-    let sheet = match style.bar.edge {
-        BarEdge::Top => sheet.child(head).child(tools),
-        BarEdge::Bottom => sheet.child(head).child(div().flex_1()).child(tools),
+    let (sheet, under_address) = match style.bar.edge {
+        BarEdge::Top if style.bar_is_under_address() => (sheet.child(head), Some(tools)),
+        BarEdge::Top => (sheet.child(tools).child(head), None),
+        BarEdge::Bottom => (sheet.child(head).child(div().flex_1()).child(tools), None),
     };
-    let tabs = (style.tabs != TabsAt::Sidebar).then(|| {
+    let tabs = || {
         div()
             .flex_none()
+            .w_full()
             .h(px(TABS))
             .px(px(2.))
             .flex()
@@ -227,26 +232,38 @@ fn bars(look: &Look, room: Size<f32>, cx: &App) -> AnyElement {
                     .rounded_t(px(1.5))
                     .bg(t.foreground.opacity(0.14)),
             )
-    });
-    let has_tabs = tabs.is_some();
+    };
     let body = div()
         .flex_1()
         .min_w_0()
         .h_full()
-        .when(!has_tabs, |body| body.pt(px(TABS)))
+        .when(style.tabs == TabsAt::Sidebar, |body| body.pt(px(TABS)))
         .flex()
         .flex_col()
-        .children(tabs)
+        .children(style.tabs.are_over_files().then(tabs))
         .child(sheet);
-    let window = on(theme::window_ground(cx).paint()).flex_row();
     // As the window is read.
     let at_left = (style.sidebar == SidebarAt::Start) != is_rtl();
-    if at_left {
-        window.child(rail).child(body)
-    } else {
-        window.child(body).child(rail)
+    let parts = if at_left { [rail, body] } else { [body, rail] };
+    let window = on(theme::window_ground(cx).paint());
+    if !in_title {
+        return window.children(parts).into_any_element();
     }
-    .into_any_element()
+    // Under the tabs the address, and the toolbar, from one side to the other.
+    let address = div().h(px(2.)).rounded_full().bg(t.foreground.opacity(0.14));
+    let rows = div()
+        .flex_none()
+        .w_full()
+        .bg(t.background)
+        .child(div().p(px(2.)).child(address))
+        .children(under_address);
+    let under = div().flex_1().min_h_0().w_full().flex().children(parts);
+    window
+        .flex_col()
+        .child(tabs())
+        .child(rows)
+        .child(under)
+        .into_any_element()
 }
 
 /// The first letters, as titles are written.

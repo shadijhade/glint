@@ -3828,6 +3828,10 @@ msgid "Folder tabs"
 msgstr "文件夹式标签页"
 
 #: crates/glint-model/src/style.rs
+msgid "In the title bar"
+msgstr "在标题栏中"
+
+#: crates/glint-model/src/style.rs
 msgid "Icons and words"
 msgstr "图标和文字"
 
@@ -14969,8 +14973,8 @@ msgid "What is turned off here stays in the toolbar's menus and on its key"
 msgstr "在这里关掉的内容仍可在工具栏菜单中找到，也可用对应的快捷键"
 
 #: crates/glint-views/src/components/style/knobs.rs
-msgid "A list in the sidebar, or a row over the files"
-msgstr "侧边栏中的列表，或文件上方的一行"
+msgid "A list in the sidebar, or a row over the files or in the title bar"
+msgstr "在侧边栏中以列表显示，或在文件上方或标题栏中排成一行"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Files, tabs and the sidebar's places"
@@ -20785,6 +20789,9 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid "A list in the sidebar, or a row over the files"
+#~ msgstr "侧边栏中的列表，或文件上方的一行"
 
 #~ msgid "Show hidden files"
 #~ msgstr "显示隐藏文件"

@@ -53,11 +53,28 @@ fn look_at(visual: &mut VisualTestContext, style: &Style, rtl: bool) {
         assert!(!out, "{part:?} of {shape:?}, rtl {rtl}: {place:?} in {room:?}");
     }
     let (title, address) = (place(Part::Title), place(Part::Address));
-    assert!(
-        title.contains(&address.center()),
-        "{shape:?}: the address is in the title bar"
-    );
     let (sidebar, files, toolbar) = (place(Part::Sidebar), place(Part::Files), place(Part::Toolbar));
+    if style.tabs == TabsAt::Title {
+        let tabs = place(Part::Tabs);
+        assert!(
+            title.contains(&tabs.center()),
+            "{shape:?}: the tabs are in the title bar"
+        );
+        for part in [sidebar, files] {
+            let is_between = address.top() >= title.bottom() && address.bottom() <= part.top();
+            assert!(is_between, "{shape:?}, rtl {rtl}: {title:?}, {address:?}, {part:?}");
+        }
+        let is_wide = toolbar.size.width > files.size.width + px(1.);
+        assert!(
+            is_wide || !style.bar_is_under_address(),
+            "{shape:?}: the toolbar is over all"
+        );
+    } else {
+        assert!(
+            title.contains(&address.center()),
+            "{shape:?}: the address is in the title bar"
+        );
+    }
     let both = sidebar.intersect(&files);
     assert!(
         both.size.width <= px(1.) || both.size.height <= px(1.),

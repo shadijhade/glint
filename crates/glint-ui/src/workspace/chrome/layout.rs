@@ -15,7 +15,7 @@ use crate::kit::parts::{Part, probe};
 use crate::kit::prelude::*;
 use crate::workspace::{
     ACTIVE_PANE_LINE, DOCK_HEIGHT, PaneViews, RAIL_FOOT, SIDEBAR, SIDEBAR_GRIP, SIDEBAR_GRIP_PILL, SIDEBAR_START,
-    TITLE_BAR_HEIGHT, Workspace,
+    Workspace,
 };
 use glint_model::mosaic::{Mosaic, Rect, Room, Side};
 use glint_model::style::{BarAlign, BarEdge, BarShape, SheetShape, SidebarAt, StickOn, TabsAt};
@@ -26,7 +26,7 @@ const QUEUE_OVER_DOCK: Rems = Rems(2.);
 /// The dock's height while the commands are over the files, and only the status bar's words are in it.
 const WORDS_HEIGHT: Pixels = px(36.);
 /// The height of the commands over the files where they are a part of the window and no island.
-const FLAT_BAR_HEIGHT: Pixels = px(44.);
+pub(super) const FLAT_BAR_HEIGHT: Pixels = px(44.);
 /// How far off its place a pane that comes beside the files starts ([`Arrival::from`]).
 const PANE_COMES_FROM: f32 = 10.;
 /// What a pane, by its number, and the preview pane leave as (`leaves`): what has their room is `uncovered` by them.
@@ -313,7 +313,9 @@ impl Workspace {
         let sheet = self.sheet(cx);
         let rail_right = sheet.rail_right;
         let rail = self.rail(sheet, window, cx);
-        let joined = self.tabs.read(cx).joined(cx).filter(|_| self.dialog.is_none());
+        // Those in the title bar are a part of the rows under that.
+        let joined = self.tabs.read(cx).joined(cx);
+        let joined = joined.filter(|_| self.dialog.is_none() && !self.has_tabs_in_title(cx));
         let files = self.panes(cx);
         let files = self.with_preview(files, sheet.shape, joined.as_ref(), window, cx);
         // A window that answers a dialog has the strip in the dock's place.
@@ -416,7 +418,8 @@ impl Workspace {
     /// The commands over the files, when Settings puts them there.
     fn bar_over_files(&self, sheet: Sheet, cx: &App) -> Option<AnyElement> {
         let style = &state::settings(cx).style;
-        (style.bar.edge == BarEdge::Top && self.dialog.is_none()).then(|| {
+        let over = style.bar.edge == BarEdge::Top && !style.bar_is_under_address();
+        (over && self.dialog.is_none()).then(|| {
             region::on(Region::of_bar(style, cx), || {
                 let over = div()
                     .id("bar-over-files")
@@ -682,7 +685,7 @@ impl Workspace {
 
     /// How much of the rail's top and of its foot nothing is to be on but a sticker.
     fn kept_clear(&self, sheet: Sheet, window: &Window, cx: &App) -> (Pixels, Pixels) {
-        let high = window.viewport_size().height - TITLE_BAR_HEIGHT;
+        let high = window.viewport_size().height - self.over_body(cx);
         // As large as the card is, where it has one of its own.
         let large = match sheet.shape {
             SheetShape::Islands => size(self.sidebar_width - CARD_GAP * 1.5, high - CARD_GAP),
@@ -703,7 +706,7 @@ impl Workspace {
         let places = div().size_full().min_h_0().child(self.sidebar.clone());
         let preview = self.preview.as_ref().filter(|_| preview::is_in_sidebar(cx));
         let places = match preview {
-            Some(preview) => Self::over_preview(places, preview.clone(), self.beside.preview_came, window, cx),
+            Some(preview) => self.over_preview(places, preview.clone(), window, cx),
             None => places.into_any_element(),
         };
         let tabbed = self.dialog.is_none() && state::settings(cx).style.tabs == TabsAt::Sidebar;
@@ -738,9 +741,9 @@ impl Workspace {
     }
 
     /// The sidebar's `places` over the preview pane, a card on the chrome. The line between them drags its height, which
-    /// the settings keep. `came`: the person has just asked for the card, and it comes up from the rail's foot.
-    fn over_preview(places: Div, preview: Entity<PreviewPane>, came: bool, window: &Window, cx: &App) -> AnyElement {
-        let tall = f32::from(window.viewport_size().height - TITLE_BAR_HEIGHT);
+    /// the settings keep. A card that the person has just asked for comes up from the rail's foot.
+    fn over_preview(&self, places: Div, preview: Entity<PreviewPane>, window: &Window, cx: &App) -> AnyElement {
+        let tall = f32::from(window.viewport_size().height - self.over_body(cx));
         let height = preview::pane_height(state::settings(cx).preview_height, tall, f32::from(theme::rem_size(cx)));
         let card = region::on(Region::Preview, || {
             let t = theme::tokens(cx);
@@ -758,7 +761,7 @@ impl Workspace {
                 .child(probe(Part::Preview))
                 .children(wallpaper::pane(cx))
                 .child(preview);
-            if came {
+            if self.beside.preview_came {
                 let rising = Arrival::from(0., PANE_COMES_FROM).over(theme::motion::BASE);
                 arrives("sidebar-preview-in", card, rising)
             } else {

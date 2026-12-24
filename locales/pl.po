@@ -4089,6 +4089,10 @@ msgid "Folder tabs"
 msgstr "Karty jak teczki"
 
 #: crates/glint-model/src/style.rs
+msgid "In the title bar"
+msgstr "Na pasku tytułu"
+
+#: crates/glint-model/src/style.rs
 msgid "Icons and words"
 msgstr "Ikony i opisy"
 
@@ -16019,8 +16023,8 @@ msgstr ""
 "To, co tu wyłączono, zostaje w menu paska narzędzi i pod jego klawiszem"
 
 #: crates/glint-views/src/components/style/knobs.rs
-msgid "A list in the sidebar, or a row over the files"
-msgstr "Lista na pasku bocznym lub wiersz nad plikami"
+msgid "A list in the sidebar, or a row over the files or in the title bar"
+msgstr "Lista na pasku bocznym albo rząd nad plikami lub na pasku tytułu"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Files, tabs and the sidebar's places"
@@ -22607,6 +22611,9 @@ msgstr "Zezwól…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "Wtyczka „{name}” potrzebuje programu {engine}, który uruchamia jej kod."
+
+#~ msgid "A list in the sidebar, or a row over the files"
+#~ msgstr "Lista na pasku bocznym lub wiersz nad plikami"
 
 #~ msgid "Show hidden files"
 #~ msgstr "Pokaż ukryte pliki"

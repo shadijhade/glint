@@ -4064,6 +4064,10 @@ msgid "Folder tabs"
 msgstr "Karteireiter"
 
 #: crates/glint-model/src/style.rs
+msgid "In the title bar"
+msgstr "In der Titelleiste"
+
+#: crates/glint-model/src/style.rs
 msgid "Icons and words"
 msgstr "Symbole und Text"
 
@@ -15729,8 +15733,10 @@ msgstr ""
 "seiner Taste"
 
 #: crates/glint-views/src/components/style/knobs.rs
-msgid "A list in the sidebar, or a row over the files"
-msgstr "Eine Liste in der Seitenleiste oder eine Reihe über den Dateien"
+msgid "A list in the sidebar, or a row over the files or in the title bar"
+msgstr ""
+"Eine Liste in der Seitenleiste oder eine Reihe über den Dateien oder in der "
+"Titelleiste"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Files, tabs and the sidebar's places"
@@ -21765,6 +21771,9 @@ msgstr "Zulassen…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "Das Plugin „{name}“ braucht {engine}, das seinen Code ausführt."
+
+#~ msgid "A list in the sidebar, or a row over the files"
+#~ msgstr "Eine Liste in der Seitenleiste oder eine Reihe über den Dateien"
 
 #~ msgid "Show hidden files"
 #~ msgstr "Ausgeblendete Dateien anzeigen"

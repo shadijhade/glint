@@ -3979,6 +3979,10 @@ msgid "Folder tabs"
 msgstr "Klasör sekmeleri"
 
 #: crates/glint-model/src/style.rs
+msgid "In the title bar"
+msgstr "Başlık çubuğunda"
+
+#: crates/glint-model/src/style.rs
 msgid "Icons and words"
 msgstr "Simge ve metin"
 
@@ -15547,8 +15551,10 @@ msgstr ""
 "Burada kapatılanlar araç çubuğunun menülerinde ve kısayol tuşunda kalır"
 
 #: crates/glint-views/src/components/style/knobs.rs
-msgid "A list in the sidebar, or a row over the files"
-msgstr "Kenar çubuğunda bir liste ya da dosyaların üstünde bir sıra"
+msgid "A list in the sidebar, or a row over the files or in the title bar"
+msgstr ""
+"Kenar çubuğunda bir liste ya da dosyaların üstünde veya başlık çubuğunda bir "
+"sıra"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Files, tabs and the sidebar's places"
@@ -21543,6 +21549,9 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid "A list in the sidebar, or a row over the files"
+#~ msgstr "Kenar çubuğunda bir liste ya da dosyaların üstünde bir sıra"
 
 #~ msgid "Show hidden files"
 #~ msgstr "Gizli dosyaları göster"

@@ -5,8 +5,8 @@ use super::Look;
 use super::brush::{Area, Brush, Words};
 use super::rail::ROOMY;
 use super::world::World;
-use crate::components::pane_head::SheetTop;
-use crate::kit::joined::{JoinedTabs, part_fill, round_card, sheet_fill};
+use crate::components::pane_head::{SheetTop, has_strip, rows_region};
+use crate::kit::joined::{JoinedTabs, part_fill, round_card, rows_fill, sheet_fill};
 use crate::kit::prelude::*;
 use crate::theme::glass::{Pane, is_glass};
 use crate::theme::{self, Region, Tokens};
@@ -18,7 +18,7 @@ use glint_model::style::{
 };
 
 /// The title bar, the sidebar, and the room round a card, as Glint's own window has them.
-pub(super) const TITLE: f32 = 48.;
+const TITLE: f32 = 48.;
 const RAIL: f32 = 228.;
 const GAP: f32 = 8.;
 /// What the toolbar is in, and how high it is where it goes from side to side, or is flat and over the files.
@@ -31,6 +31,12 @@ const BUTTONS: f32 = 101.;
 /// How wide a tab is, and how high in rems.
 const TAB: f32 = 200.;
 const TABS: f32 = 1.875;
+/// The room over the tabs in a title bar, what the window's sign takes before them there, and what is left free after them.
+const OVER_TABS: f32 = 10.;
+const BEFORE_TABS: f32 = 52.;
+const AFTER_TABS: f32 = 64.;
+/// How high the row with the address is that is under them.
+const ADDRESS: f32 = 46.;
 /// How much of its strength the window's pattern has under the files, where it is drawn again, and how much its weather.
 const PATTERN_UNDER_FILES: f32 = 0.55;
 const WEATHER_UNDER_FILES: f32 = 0.6;
@@ -48,6 +54,38 @@ pub(super) fn tab_of(wide: f32) -> f32 {
     ((wide - 28.) / 2.).min(TAB)
 }
 
+/// What is over the sidebar and the files, from one side of the window to the other.
+struct Top {
+    /// How high the title bar is.
+    title: f32,
+    /// The rows under it, where it has the tabs in it.
+    rows: Option<Area>,
+    /// Where all the rest begins.
+    end: f32,
+}
+
+impl Top {
+    fn of(style: &Style, wide: f32) -> Self {
+        if style.tabs != TabsAt::Title {
+            return Self {
+                title: TITLE,
+                rows: None,
+                end: TITLE,
+            };
+        }
+        // The rows are on a card where the files are.
+        let is_card = matches!(style.sheet, SheetShape::Card | SheetShape::Islands) && style.tabs_are_joined();
+        let gap = if is_card { GAP } else { 0. };
+        let title = row_of(TABS) + OVER_TABS;
+        let high = ADDRESS + if style.bar_is_under_address() { FLAT } else { 0. };
+        Self {
+            title,
+            rows: Some(Area::new(gap, title, wide - gap, title + high)),
+            end: title + high + gap,
+        }
+    }
+}
+
 /// Where the parts of the window are.
 pub(super) struct Plan {
     /// Where the sidebar begins, how wide it is, and whether it is at the window's start.
@@ -56,11 +94,16 @@ pub(super) struct Plan {
     pub(super) rail_first: bool,
     /// How round the corners of the window are.
     pub(super) outer: Pixels,
+    /// How high the title bar is, and how much of the window is over the sidebar and the files.
+    pub(super) title: f32,
+    pub(super) over: f32,
+    /// The rows under a title bar that has the tabs in it.
+    rows: Option<Area>,
     pub(super) sheet: Area,
-    /// The row of tabs, where there is one over the files.
+    /// The row of tabs, where there is one.
     tabs: Option<Area>,
-    /// Whether the open one of them is a part of the sheet.
-    has_folder_tabs: bool,
+    /// Whether the open one of them is a part of what is under it.
+    has_joined_tabs: bool,
     pub(super) bar: Area,
     pub(super) files: Area,
     /// The middle of the line that says what is there.
@@ -90,11 +133,13 @@ impl Plan {
             BarShape::Flat if top => FLAT,
             BarShape::Flat | BarShape::Floating => DOCK,
         };
-        let over = if top { tall + air } else { 0. };
+        let in_rows = style.bar_is_under_address();
+        let over = if top && !in_rows { tall + air } else { 0. };
         let under = if top { FOOT } else { tall + air * 2. };
         let tabs = style.tabs_at();
+        let head = Top::of(style, wide);
         let row = match tabs {
-            TabsAt::Sidebar => 0.,
+            TabsAt::Sidebar | TabsAt::Title => 0.,
             TabsAt::Top => row_of(TABS) + 4.,
             TabsAt::Folder => row_of(TABS),
         };
@@ -103,29 +148,59 @@ impl Plan {
         let foot = high - if apart { 0. } else { far };
         let of_island = |more: f32| if apart { more } else { 0. };
         let on_sheet = |more: f32| if apart { 0. } else { more };
-        let sheet = Area::new(x, TITLE + row + of_island(over), right, foot - of_island(under));
+        let sheet = Area::new(x, head.end + row + of_island(over), right, foot - of_island(under));
         let bar_at = if top {
-            TITLE + if bar_first { 0. } else { row }
+            head.end + if bar_first { 0. } else { row }
         } else {
             foot - under + air
+        };
+        let bar = match head.rows.filter(|_| in_rows) {
+            Some(rows) => Area::new(rows.x, rows.bottom - tall, rows.right, rows.bottom),
+            None => Area::at((x, bar_at), right - x, tall),
         };
         Self {
             rail: if rail_first { 0. } else { wide - rail_wide },
             rail_wide,
             rail_first,
             outer,
+            title: head.title,
+            over: head.end,
+            rows: head.rows,
             sheet,
-            tabs: (tabs != TabsAt::Sidebar).then(|| {
-                let start = if rail_first { rail_wide + near } else { 0. };
-                let top = TITLE + if bar_first { over } else { 0. };
-                Area::at((start, top), right - start, row_of(TABS))
-            }),
-            has_folder_tabs: tabs == TabsAt::Folder,
-            bar: Area::at((x, bar_at), right - x, tall),
+            tabs: match tabs {
+                TabsAt::Sidebar => None,
+                TabsAt::Title => Some(tabs_in_title(brush, head.title, style.tabs_are_joined())),
+                TabsAt::Top | TabsAt::Folder => {
+                    let start = if rail_first { rail_wide + near } else { 0. };
+                    let top = head.end + if bar_first { over } else { 0. };
+                    Some(Area::at((start, top), right - start, row_of(TABS)))
+                }
+            },
+            has_joined_tabs: style.tabs_are_joined(),
+            bar,
             files: Area::new(x, sheet.y + on_sheet(over), right, sheet.bottom - on_sheet(under)),
             foot: if top { foot - FOOT / 2. } else { bar_at + tall / 2. },
         }
     }
+
+    /// Whether the rows under the title bar are a part of the window, and the sheet goes on from them.
+    fn has_rows(&self) -> bool {
+        self.rows.is_some() && self.has_joined_tabs
+    }
+}
+
+/// Where the tabs are in a title bar that is so `high`, at the foot of it where the open one is a part of what is under it.
+fn tabs_in_title(brush: &Brush<'_>, high: f32, joined: bool) -> Area {
+    let (before, after) = room_of_buttons(brush);
+    let (start, tall) = (before + BEFORE_TABS, row_of(TABS));
+    let y = if joined { high - tall } else { (high - tall) / 2. };
+    Area::at((start, y), brush.wide - after - AFTER_TABS - start, tall)
+}
+
+/// How much room the window's own buttons take before what is in the title bar, and after it. Windows has them at the right
+/// in every language.
+fn room_of_buttons(brush: &Brush<'_>) -> (f32, f32) {
+    if brush.mirrored { (BUTTONS, 0.) } else { (0., BUTTONS) }
 }
 
 /// How high a row is that is `usual` rem high in Glint's own window.
@@ -158,7 +233,9 @@ pub(super) fn behind(brush: &mut Brush<'_>, plan: &Plan) {
         art::scene_swatch(chosen, t, second, room, round, brush.cx)
     });
     if theme::stands_apart(Region::Rail, brush.cx) && theme::sheet(brush.cx) != SheetShape::Islands {
-        let rail = Area::at((plan.rail, 0.), plan.rail_wide, all.high());
+        // The rows over all of the window have a color of their own.
+        let top = if plan.has_rows() { plan.over } else { 0. };
+        let rail = Area::at((plan.rail, top), plan.rail_wide, all.high() - top);
         Region::Rail.within(|| {
             let ground = brush.tokens().ground;
             brush.fill(rail, at_the_corners(rail, all, plan.outer), ground.paint());
@@ -245,7 +322,7 @@ pub(super) fn over(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
         brush.put(all, film);
     }
     if let Some(line) = Region::Window.within(|| edge(look.style().lines, brush.cx)) {
-        brush.lined(all, round, transparent_black(), line);
+        brush.lined(all, round, line.opacity(0.), line);
     }
 }
 
@@ -261,11 +338,13 @@ fn edge(lines: Lines, cx: &App) -> Option<Hsla> {
     }
 }
 
-/// The title bar: Glint's mark, the way back and the address.
+/// The title bar: Glint's mark, the way back and the address, where these have no row of their own.
 pub(super) fn title_bar(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
-    let bar = Area::new(0., 0., brush.wide, TITLE);
+    let bar = Area::new(0., 0., brush.wide, plan.title);
     let apart = theme::stands_apart(Region::Title, brush.cx);
-    let rail_apart = theme::stands_apart(Region::Rail, brush.cx) && theme::sheet(brush.cx) != SheetShape::Islands;
+    let rail_apart = theme::stands_apart(Region::Rail, brush.cx)
+        && theme::sheet(brush.cx) != SheetShape::Islands
+        && !plan.has_rows();
     // What is over the sidebar's own color goes with that, while the title bar has none.
     let on = |over_rail: bool| {
         if over_rail && rail_apart && !apart {
@@ -274,9 +353,10 @@ pub(super) fn title_bar(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
             Region::Title
         }
     };
-    // Windows has its buttons at the right in every language.
-    let (before, after) = if brush.mirrored { (BUTTONS, 0.) } else { (0., BUTTONS) };
-    let start = if plan.rail_first {
+    let (before, after) = room_of_buttons(brush);
+    let start = if plan.rows.is_some() {
+        before + BEFORE_TABS
+    } else if plan.rail_first {
         plan.rail_wide + 15.
     } else {
         before + if brush.is_narrow() { 60. } else { 143. }
@@ -288,43 +368,84 @@ pub(super) fn title_bar(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
             brush.fill(bar, at_the_corners(bar, all, plan.outer), ground.paint());
         });
     }
-    on(plan.rail_first).within(|| emblem(brush, before + 18., start - 16.));
+    on(plan.rail_first).within(|| emblem(brush, before + 18., start - 16., plan.title));
     let of_buttons = if brush.mirrored {
         plan.rail_first
     } else {
         !plan.rail_first
     };
-    on(of_buttons).within(|| buttons(brush));
-    Region::Title.within(|| {
-        let t = brush.tokens();
-        let (shown, field) = beside_the_signs(start, brush.wide - after - 8.);
-        let signs = [back_icon(), forward_icon(), IconName::ArrowUp, IconName::RotateCw];
-        for (nth, sign) in signs.into_iter().enumerate().take(shown) {
-            // There is nothing to go forward to.
-            let color = if nth == 1 {
-                t.foreground.opacity(0.4)
-            } else {
-                t.foreground
-            };
-            brush.sign(sign, (start + nearest_f32(nth) * 32., TITLE / 2.), 16., color);
+    on(of_buttons).within(|| buttons(brush, plan.title));
+    if plan.rows.is_none() {
+        let room = (start, brush.wide - after - 8.);
+        Region::Title.within(|| ways_and_address(brush, room, TITLE / 2., look));
+    }
+}
+
+/// The rows under a title bar that has the tabs in it, but for the line round them and the toolbar: what they are on, and the
+/// address.
+pub(super) fn rows(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
+    let Some(rows) = plan.rows else { return };
+    let style = look.style();
+    rows_region(style, brush.cx).within(|| {
+        if plan.has_rows() {
+            let round = round_rows(brush);
+            if is_on_cards(brush) {
+                let tabs = open_tab(brush, plan).map(|tab| JoinedTabs::of([brush.place(tab)]));
+                let shadow = round_card(round, tabs, brush.cx);
+                brush.put(rows, shadow);
+            }
+            let fill = rows_fill(has_strip(style), brush.cx);
+            brush.fill(rows, round, fill.paint());
         }
-        address(brush, field, look, &t);
+        ways_and_address(brush, (rows.x + 24., rows.right - 8.), rows.y + ADDRESS / 2., look);
     });
 }
 
+/// Whether the files are on a card, and with them all else that is a part of the window.
+fn is_on_cards(brush: &Brush<'_>) -> bool {
+    matches!(theme::sheet(brush.cx), SheetShape::Card | SheetShape::Islands)
+}
+
+/// How round the rows under the title bar are at their corners.
+fn round_rows(brush: &Brush<'_>) -> Pixels {
+    if is_on_cards(brush) {
+        theme::size::RADIUS_SHEET.now()
+    } else {
+        px(0.)
+    }
+}
+
+/// The ways back, forward and up, and the address after them, in the room from `start` to `end` round the line `middle`.
+fn ways_and_address(brush: &mut Brush<'_>, (start, end): (f32, f32), middle: f32, look: &Look) {
+    let t = brush.tokens();
+    let (shown, field) = beside_the_signs(start, end, middle);
+    let signs = [back_icon(), forward_icon(), IconName::ArrowUp, IconName::RotateCw];
+    for (nth, sign) in signs.into_iter().enumerate().take(shown) {
+        // There is nothing to go forward to.
+        let color = if nth == 1 {
+            t.foreground.opacity(0.4)
+        } else {
+            t.foreground
+        };
+        brush.sign(sign, (start + nearest_f32(nth) * 32., middle), 16., color);
+    }
+    address(brush, field, look, &t);
+}
+
 /// How many of the signs before the address there is room for from `start` on, and where the address is then, which ends at
-/// `end`.
-pub(super) fn beside_the_signs(start: f32, end: f32) -> (usize, Area) {
+/// `end` and is as high over as under the line `middle`.
+pub(super) fn beside_the_signs(start: f32, end: f32, middle: f32) -> (usize, Area) {
     /// How wide the address is at the least, while a sign can give way to it.
     const LEAST: f32 = 120.;
     let from = |signs: usize| start + nearest_f32(signs) * 32. - 10.;
     let signs = (2..=4).rev().find(|signs| end - from(*signs) >= LEAST).unwrap_or(1);
-    (signs, Area::new(from(signs), 7., end, 41.))
+    (signs, Area::new(from(signs), middle - 17., end, middle + 17.))
 }
 
-/// What stands for the window at its corner: Glint's mark, or what the theme has in its place, up to `end`.
-fn emblem(brush: &mut Brush<'_>, x: f32, end: f32) {
-    let middle = TITLE / 2.;
+/// What stands for the window at its corner in a title bar so `tall`: Glint's mark, or what the theme has in its place, up to
+/// `end`.
+fn emblem(brush: &mut Brush<'_>, x: f32, end: f32, tall: f32) {
+    let middle = tall / 2.;
     let color = brush.tokens().primary;
     let own = theme::emblem(brush.cx).and_then(|own| art::motif(own, px(SIGN), art::Pose::UPRIGHT, color, brush.cx));
     let Some((own, room)) = own else {
@@ -333,18 +454,19 @@ fn emblem(brush: &mut Brush<'_>, x: f32, end: f32) {
     };
     let (wide, high) = (f32::from(room.width), f32::from(room.height));
     let place = Area::round((x + wide.max(SIGN) / 2., middle), wide, high);
-    brush.inside(Area::new(x, 0., end, TITLE), |brush| brush.put(place, own));
+    brush.inside(Area::new(x, 0., end, tall), |brush| brush.put(place, own));
 }
 
-/// Windows' three buttons, or the dots the theme has in their place. They are at the right in every language.
-fn buttons(brush: &mut Brush<'_>) {
+/// Windows' three buttons, or the dots the theme has in their place, in a title bar so `tall`. They are at the right in every
+/// language.
+fn buttons(brush: &mut Brush<'_>, tall: f32) {
     const DOT: f32 = 13.;
     let places = [84.8, 51.2, 17.6].map(|off| if brush.mirrored { off } else { brush.wide - off });
     let t = brush.tokens();
     if let Some(dots) = theme::button_dots(brush.cx) {
         for (x, color) in places.into_iter().zip([dots.minimize, dots.maximize, dots.close]) {
             // Round whatever the corners of the others are.
-            brush.fill(Area::round((x, TITLE / 2.), DOT, DOT), px(DOT / 2.), color);
+            brush.fill(Area::round((x, tall / 2.), DOT, DOT), px(DOT / 2.), color);
         }
         return;
     }
@@ -354,7 +476,7 @@ fn buttons(brush: &mut Brush<'_>) {
         IconName::WindowClose,
     ];
     for (x, sign) in places.into_iter().zip(signs) {
-        brush.sign(sign, (x, TITLE / 2.), 14., t.foreground);
+        brush.sign(sign, (x, tall / 2.), 14., t.foreground);
     }
 }
 
@@ -364,7 +486,7 @@ fn address(brush: &mut Brush<'_>, field: Area, look: &Look, t: &Tokens) {
     const STEP: f32 = 32.;
     /// How narrow it is with the folder alone in it.
     const NARROW: f32 = 220.;
-    let middle = TITLE / 2.;
+    let middle = field.middle();
     let round = match theme::address(brush.cx) {
         Address::Box => Some(theme::size::RADIUS_FIELD.now()),
         Address::Pill => Some(theme::size::RADIUS_PILL.now()),
@@ -409,7 +531,7 @@ fn address(brush: &mut Brush<'_>, field: Area, look: &Look, t: &Tokens) {
     }
     brush.sign(on_icon(), (x + 24., middle), 12., t.muted_foreground.opacity(0.8));
     let part = part.max(x + 40.);
-    brush.post((part, 15.), 18., t.stroke);
+    brush.post((part, middle - 9.), 18., t.stroke);
     brush.sign(IconName::Search, (part + 18., middle), 16., t.muted_foreground);
     let room = field.right - part - 40.;
     let search = if brush.measured(search.clone(), &quiet) > room {
@@ -432,18 +554,19 @@ pub(super) fn on_icon() -> IconName {
 /// How round the sheet is at each of its corners.
 pub(super) fn corners(brush: &Brush<'_>, plan: &Plan) -> Corners<Pixels> {
     let round = theme::size::RADIUS_SHEET.now();
+    // Part of the window, it has one round corner: where the title bar and the sidebar meet, unless there are rows between
+    // which it goes on from. Those at the window's foot are the window's own.
+    let joined = if plan.has_rows() { px(0.) } else { round };
     match theme::sheet(brush.cx) {
         SheetShape::Card | SheetShape::Islands => Corners::all(round),
         SheetShape::Open => Corners::default(),
-        // Part of the window, it has one round corner: where the title bar and the sidebar meet. Those at the window's
-        // foot are the window's own.
         SheetShape::Joined if plan.rail_first => Corners {
-            top_left: round,
+            top_left: joined,
             bottom_right: plan.outer,
             ..Corners::default()
         },
         SheetShape::Joined => Corners {
-            top_right: round,
+            top_right: joined,
             bottom_left: plan.outer,
             ..Corners::default()
         },
@@ -466,7 +589,7 @@ pub(super) fn top_corners(brush: &Brush<'_>, plan: &Plan) -> Corners<Pixels> {
 pub(super) fn sheet(brush: &mut Brush<'_>, plan: &Plan) {
     let (sheet, round) = (plan.sheet, corners(brush, plan));
     match theme::sheet(brush.cx) {
-        SheetShape::Card | SheetShape::Islands => card(brush, sheet, open_tab(brush, plan)),
+        SheetShape::Card | SheetShape::Islands => card(brush, sheet, tab_of_sheet(brush, plan)),
         SheetShape::Joined => {
             let fill = sheet_fill(brush.cx);
             if !brush.glass(sheet, round, Pane::Sheet, fill) {
@@ -480,15 +603,15 @@ pub(super) fn sheet(brush: &mut Brush<'_>, plan: &Plan) {
     stuck(brush, sheet, StickOn::Files, round);
 }
 
-/// The tabs over the sheet, and the line round it, which is open where the open tab is a part of it.
+/// The tabs, and the line round what is under them, which is open where the open tab is a part of it.
 pub(super) fn sheet_line(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
     let round = corners(brush, plan);
-    let tab = open_tab(brush, plan);
+    let tab = tab_of_sheet(brush, plan);
     let widths = match theme::sheet(brush.cx) {
         SheetShape::Card | SheetShape::Islands => Some(Edges::all(px(1.))),
         // It goes on past the window's edges, where it has no line.
         SheetShape::Joined => Some(Edges {
-            top: px(1.),
+            top: px(if plan.has_rows() { 0. } else { 1. }),
             left: px(if plan.rail_first { 1. } else { 0. }),
             right: px(if plan.rail_first { 0. } else { 1. }),
             bottom: px(0.),
@@ -503,14 +626,41 @@ pub(super) fn sheet_line(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
     if let Some(widths) = widths.filter(|_| !is_glass(Pane::Sheet, brush.cx)) {
         outlined(brush, plan.sheet, widths, round, tab);
     }
+    let tab = open_tab(brush, plan);
+    if let Some(rows) = plan.rows.filter(|_| plan.has_rows()) {
+        let widths = if is_on_cards(brush) {
+            Edges::all(px(1.))
+        } else {
+            Edges {
+                top: px(1.),
+                bottom: px(1.),
+                ..Edges::default()
+            }
+        };
+        let round = Corners::all(round_rows(brush));
+        rows_region(look.style(), brush.cx).within(|| outlined(brush, rows, widths, round, tab));
+    }
     if let Some(row) = plan.tabs {
-        tabs(brush, row, tab, look);
+        let on = if plan.rows.is_some() {
+            Region::Title
+        } else {
+            Region::Window
+        };
+        tabs(brush, row, tab, on, look);
     }
 }
 
-/// Where the open tab is, where that is a part of the sheet under it. No tab is over a round corner of the sheet.
+/// Where the open tab is, where that is a part of the files' sheet.
+fn tab_of_sheet(brush: &Brush<'_>, plan: &Plan) -> Option<Area> {
+    open_tab(brush, plan).filter(|_| plan.rows.is_none())
+}
+
+/// Where the open tab is, where that is a part of what is under it. No tab is over a round corner of the sheet.
 fn open_tab(brush: &Brush<'_>, plan: &Plan) -> Option<Area> {
-    let row = plan.tabs.filter(|_| plan.has_folder_tabs)?;
+    let row = plan.tabs.filter(|_| plan.has_joined_tabs)?;
+    if plan.rows.is_some() {
+        return Some(Area::at((row.x, row.y), tab_of(row.wide()), row.high()));
+    }
     let round = f32::from(theme::size::RADIUS_SHEET.now());
     let aside = if round > 0. { round + 4. } else { 0. };
     let after = f32::from(corners(brush, plan).top_left);
@@ -522,7 +672,7 @@ fn open_tab(brush: &Brush<'_>, plan: &Plan) -> Option<Area> {
 fn outlined(brush: &mut Brush<'_>, sheet: Area, widths: Edges<Pixels>, round: Corners<Pixels>, tab: Option<Area>) {
     let line = brush.tokens().stroke;
     let Some(tab) = tab else {
-        return brush.edged(sheet, round, transparent_black(), widths, line);
+        return brush.edged(sheet, round, line.opacity(0.), widths, line);
     };
     let tabs = JoinedTabs::of([brush.place(tab)]);
     let line = tabs.line(brush.turned_edges(widths), brush.turned(round), brush.thin(line));
@@ -563,14 +713,15 @@ fn grounds(brush: &mut Brush<'_>, area: Area, round: Corners<Pixels>) {
     );
 }
 
-/// The tabs in their `row` over the files. Where the open one is a part of the sheet, it is `joined`.
-fn tabs(brush: &mut Brush<'_>, row: Area, joined: Option<Area>, look: &Look) {
+/// The tabs in their `row`, which is `on` a part of the window. Where the open one is a part of what is under it, it is
+/// `joined`.
+fn tabs(brush: &mut Brush<'_>, row: Area, joined: Option<Area>, on: Region, look: &Look) {
     let start = row.x + 6.;
     let open = joined.unwrap_or_else(|| Area::at((start, row.y), tab_of(row.right - start), row.high()));
     if let Some(tab) = joined {
         joined_tab(brush, tab, look);
     }
-    Region::Window.within(|| {
+    on.within(|| {
         if joined.is_none() {
             let place = Area::new(open.x + 1., open.y, open.right - 1., open.bottom);
             let mark = theme::tab_mark(brush.cx);
@@ -617,7 +768,7 @@ fn tab_words(brush: &mut Brush<'_>, tab: Area, look: &Look) {
     }
 }
 
-/// The open tab where it is a part of the sheet, which goes on in it.
+/// The open tab where it is a part of what is under it, which goes on in it.
 fn joined_tab(brush: &mut Brush<'_>, tab: Area, look: &Look) {
     let round = theme::size::RADIUS_TAB_JOINED.now().min(px(tab.high() / 2.));
     let top = Corners {
@@ -625,7 +776,6 @@ fn joined_tab(brush: &mut Brush<'_>, tab: Area, look: &Look) {
         top_right: round,
         ..Corners::default()
     };
-    let t = brush.tokens();
     let head = SheetTop::with(look.style(), true, || None, brush.cx);
     // On the window itself it is a part of that.
     if theme::sheet(brush.cx) != SheetShape::Open || head.region != Region::Sheet {
@@ -638,7 +788,7 @@ fn joined_tab(brush: &mut Brush<'_>, tab: Area, look: &Look) {
         bottom: px(0.),
         ..Edges::all(px(1.))
     };
-    brush.edged(tab, top, transparent_black(), sides, t.stroke);
+    brush.edged(tab, top, head.line.opacity(0.), sides, head.line);
     head.region.within(|| {
         let mark = theme::tab_mark(brush.cx);
         if let Some(line) = mark.line {

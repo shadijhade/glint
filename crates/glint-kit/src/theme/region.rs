@@ -75,8 +75,8 @@ impl Region {
     pub fn of_bar(style: &Style, cx: &App) -> Self {
         match (style.bar.shape, style.sheet) {
             _ if super::stands_apart(Self::Bar, cx) => Self::Bar,
-            // On the window itself, between the cards.
-            (BarShape::Flat, SheetShape::Islands) => Self::Window,
+            // On the window itself, between the cards. Under the address it is on a card with that.
+            (BarShape::Flat, SheetShape::Islands) if !style.bar_is_under_address() => Self::Window,
             _ => Self::Sheet,
         }
     }

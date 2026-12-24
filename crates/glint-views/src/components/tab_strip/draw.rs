@@ -23,7 +23,7 @@ use gpui_kit::base::Scrollbar;
 /// The room under a tab that is not a part of the sheet, where the one shown is.
 const OFF_THE_SHEET: Pixels = px(4.);
 
-/// A tab's `fill` as a part of the sheet: it goes on with what is `under` it there, and has the line that is round the sheet.
+/// A tab's `fill` as a part of the sheet: it goes on with what is `under` it there, and has the line that is round that.
 fn on_the_sheet(fill: Stateful<Div>, current: bool, under: SheetTop, cx: &App) -> Stateful<Div> {
     let mark = theme::tab_mark(cx).line.filter(|_| current);
     let round = theme::size::RADIUS_TAB_JOINED;
@@ -33,7 +33,7 @@ fn on_the_sheet(fill: Stateful<Div>, current: bool, under: SheetTop, cx: &App) -
     fill.rounded_none()
         .rounded_t(round)
         .border_b_0()
-        .border_color(Region::Sheet.within(|| theme::tokens(cx).stroke))
+        .border_color(under.line)
         .bg(under.fill)
         .when(current, |fill| fill.font_weight(FontWeight::MEDIUM))
         .children(wash)

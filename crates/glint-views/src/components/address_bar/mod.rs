@@ -42,6 +42,8 @@ use std::time::Duration;
 
 /// How far the pointer moves with a crumb held before the folder is dragged out (6 px).
 const DRAG_THRESHOLD: f32 = 6.;
+/// How wide the field is in the title bar at the most: 960 px at the usual size.
+const WIDEST: Rems = rems(60.);
 
 pub use keys::{ListCancel, ListComplete, ListDown, ListUp};
 pub(crate) use roots::{Root, RootKind, roots};
@@ -404,6 +406,8 @@ pub struct AddressBar {
     peek: Entity<PeekHost>,
     /// What the box's placeholder says now ("Search {folder}").
     placeholder: SharedString,
+    /// How wide its field is at the most, unless it goes from one end of a row of its own to the other.
+    widest: Option<Rems>,
 
     _subscriptions: Vec<Subscription>,
 }
@@ -487,6 +491,7 @@ impl AddressBar {
             flyout_shut: None,
             peek,
             placeholder,
+            widest: Some(WIDEST),
             _subscriptions: subscriptions,
         };
         // A bar built while the explorer is already asking for a path starts typing in it.
@@ -494,6 +499,15 @@ impl AddressBar {
             bar.begin_editing(window, cx);
         }
         bar
+    }
+
+    /// Whether it has a row of its own and `fills` that: in the title bar it stands in the middle of a wide window.
+    pub fn fill(&mut self, fills: bool, cx: &mut Context<Self>) {
+        let widest = (!fills).then_some(WIDEST);
+        if self.widest != widest {
+            self.widest = widest;
+            cx.notify();
+        }
     }
 
     /// Ctrl+L, Ctrl+D and F4 (the `FocusAddress` action): types a path, the whole of it selected.

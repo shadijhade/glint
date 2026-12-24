@@ -253,6 +253,38 @@ fn no_tab_goes_on_into_a_sheet_of_glass() {
 }
 
 #[test]
+fn a_toolbar_that_does_not_float_is_under_the_address_where_the_tabs_are_in_the_title_bar() {
+    let mut style = Style {
+        tabs: TabsAt::Title,
+        ..Style::default()
+    };
+    assert!(style.tabs_are_joined() && !style.bar_is_under_address(), "at the foot");
+    style.bar.edge = BarEdge::Top;
+    let under = |style: &Style| -> Vec<BarShape> {
+        let is_under = |shape: &BarShape| {
+            let mut style = style.clone();
+            style.bar.shape = *shape;
+            style.bar_is_under_address()
+        };
+        BarShape::ALL.iter().copied().filter(is_under).collect()
+    };
+    assert_eq!(under(&style), [BarShape::Flat, BarShape::Strip]);
+    // In a window of glass nothing goes on into another part.
+    style.glass.on = GlassOn::All;
+    assert!(!style.tabs_are_joined());
+    assert_eq!(under(&style), []);
+    for tabs in [TabsAt::Sidebar, TabsAt::Top, TabsAt::Folder] {
+        let style = Style {
+            tabs,
+            glass: Glass::default(),
+            ..style.clone()
+        };
+        assert_eq!(under(&style), [], "{tabs:?}");
+        assert_eq!(style.tabs_are_joined(), tabs == TabsAt::Folder);
+    }
+}
+
+#[test]
 fn a_color_reads_as_it_is_written() {
     assert_eq!(color("#0af"), Color([0, 170, 255]));
     assert_eq!(color(" 00AAff "), Color([0, 170, 255]));

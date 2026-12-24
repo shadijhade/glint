@@ -1214,7 +1214,7 @@ pub(super) const TERMINAL: Family = Family {
         header("", HeadSize::Regular, HeadAlign::Start, HeadCover::Block)
             .cased(HeadCase::Upper)
             .topped(Address::Line, Buttons::Windows)
-            .tabbed(TabsAt::Top)
+            .tabbed(TabsAt::Title)
             .with(false, true, false),
         header("Courier New", HeadSize::Large, HeadAlign::Start, HeadCover::None)
             .cased(HeadCase::Upper)

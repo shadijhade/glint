@@ -3823,6 +3823,10 @@ msgid "Folder tabs"
 msgstr ""
 
 #: crates/glint-model/src/style.rs
+msgid "In the title bar"
+msgstr ""
+
+#: crates/glint-model/src/style.rs
 msgid "Icons and words"
 msgstr ""
 
@@ -14922,7 +14926,7 @@ msgid "What is turned off here stays in the toolbar's menus and on its key"
 msgstr ""
 
 #: crates/glint-views/src/components/style/knobs.rs
-msgid "A list in the sidebar, or a row over the files"
+msgid "A list in the sidebar, or a row over the files or in the title bar"
 msgstr ""
 
 #: crates/glint-views/src/components/style/knobs.rs

@@ -980,7 +980,7 @@ pub(crate) static LAYOUT: Section = Section {
         pick!(
             "tabs",
             t!("Tabs"),
-            Some(t!("A list in the sidebar, or a row over the files")),
+            Some(t!("A list in the sidebar, or a row over the files or in the title bar")),
             TabsAt,
             tabs,
             Shown::Words

@@ -5,7 +5,7 @@ use crate::components::{menus, wallpaper};
 use crate::kit::parts::{self, Part};
 use crate::kit::prelude::*;
 use crate::theme::{self, Region};
-use crate::workspace::{LIGHT_TURNS_IN, TITLE_BAR_HEIGHT, Workspace};
+use crate::workspace::{LIGHT_TURNS_IN, Workspace};
 use crate::{explorer, state};
 use glint_model::style::{GlowFrom, SheetShape, StickOn};
 use std::time::Instant;
@@ -92,8 +92,8 @@ impl Workspace {
             .children(stuck)
     }
 
-    /// The sidebar's own color, where it has one: from the window's top to its foot, under the start of the title bar too.
-    /// On a card of its own the card has it.
+    /// The sidebar's own color, where it has one: from the window's top to its foot, under the start of the title bar too,
+    /// or from under the rows that are over all of the window. On a card of its own the card has it.
     fn rail_ground(&self, window: &Window, cx: &App) -> Option<Div> {
         Self::rail_stands_apart(cx).then(|| {
             let ground = Region::Rail.within(|| theme::tokens(cx).ground);
@@ -106,8 +106,10 @@ impl Workspace {
                 }
             };
             let whole = || at_edge(div()).w(self.sidebar_width).bg(ground);
+            let over = self.over_body(cx);
+            let from = if self.has_rows(cx) { over } else { px(0.) };
             let Some(slim) = self.slim_now() else {
-                return whole().top_0().bottom_0();
+                return whole().top(from).bottom_0();
             };
             // What is uncovered of it: beside the title bar's content its strip, and under that all that is over the files.
             let tall = window.viewport_size().height;
@@ -120,8 +122,8 @@ impl Workspace {
                     .child(whole().top(-from).h(tall))
             };
             layer()
-                .child(part(slim.strip, px(0.), TITLE_BAR_HEIGHT))
-                .child(part(slim.now, TITLE_BAR_HEIGHT, tall))
+                .child(part(slim.strip, from, over))
+                .child(part(slim.now, over, tall))
         })
     }
 

@@ -4127,6 +4127,10 @@ msgid "Folder tabs"
 msgstr "علامات تبويب المجلدات"
 
 #: crates/glint-model/src/style.rs
+msgid "In the title bar"
+msgstr "في شريط العنوان"
+
+#: crates/glint-model/src/style.rs
 msgid "Icons and words"
 msgstr "أيقونات ونصوص"
 
@@ -16724,8 +16728,8 @@ msgid "What is turned off here stays in the toolbar's menus and on its key"
 msgstr "ما يُعطَّل هنا يبقى في قوائم شريط الأدوات وعلى مفتاحه"
 
 #: crates/glint-views/src/components/style/knobs.rs
-msgid "A list in the sidebar, or a row over the files"
-msgstr "قائمة في الشريط الجانبي، أو صف فوق الملفات"
+msgid "A list in the sidebar, or a row over the files or in the title bar"
+msgstr "قائمة في الشريط الجانبي، أو صف فوق الملفات أو في شريط العنوان"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Files, tabs and the sidebar's places"
@@ -24745,6 +24749,9 @@ msgstr "السماح…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "يحتاج المكون الإضافي «{name}» إلى {engine}، الذي يشغّل شيفرته."
+
+#~ msgid "A list in the sidebar, or a row over the files"
+#~ msgstr "قائمة في الشريط الجانبي، أو صف فوق الملفات"
 
 #~ msgid "Show hidden files"
 #~ msgstr "إظهار الملفات المخفية"

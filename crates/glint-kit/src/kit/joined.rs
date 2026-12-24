@@ -176,6 +176,16 @@ pub fn bar_fill(cx: &App) -> Ground {
     }
 }
 
+/// What the rows over all of a window are filled with that has its tabs in the title bar, and so the tab that is a part of
+/// them: as a toolbar is that is a strip where they `have_strip`, else as the sheet.
+pub fn rows_fill(have_strip: bool, cx: &App) -> Ground {
+    match theme::sheet(cx) {
+        SheetShape::Card | SheetShape::Islands => part_fill(cx),
+        SheetShape::Joined | SheetShape::Open if have_strip => bar_fill(cx),
+        SheetShape::Joined | SheetShape::Open => Ground::plain(sheet_fill(cx)),
+    }
+}
+
 /// What a toolbar is filled with that is a strip of the sheet: [`bar_fill`], or less of it where the sheet is of glass, which
 /// is seen there too.
 pub fn strip_fill(cx: &App) -> Ground {

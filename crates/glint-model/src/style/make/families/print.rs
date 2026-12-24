@@ -331,7 +331,7 @@ pub(super) const NEWSROOM: Family = Family {
             .with(false, false, true),
         header("Cambria", HeadSize::Large, HeadAlign::Start, HeadCover::None)
             .topped(Address::Line, Buttons::Windows)
-            .tabbed(TabsAt::Top)
+            .tabbed(TabsAt::Title)
             .with(true, false, true),
         header(
             "Franklin Gothic Medium",
@@ -546,7 +546,7 @@ pub(super) const BLUEPRINT: Family = Family {
         header("Bahnschrift", HeadSize::Regular, HeadAlign::Start, HeadCover::Block)
             .cased(HeadCase::Upper)
             .topped(Address::Box, Buttons::Windows)
-            .tabbed(TabsAt::Top),
+            .tabbed(TabsAt::Title),
     ],
     toolbars: &[
         toolbar(BarEdge::Top, BarShape::Strip, BarFill::Panel).placed(BarAlign::Start, BarWords::Auto),
@@ -1237,6 +1237,7 @@ pub(super) const MONO: Family = Family {
         header("Bahnschrift", HeadSize::Large, HeadAlign::Start, HeadCover::None)
             .cased(HeadCase::Upper)
             .topped(Address::Line, Buttons::Windows)
+            .tabbed(TabsAt::Title)
             .with(false, false, false),
         header("Georgia", HeadSize::Huge, HeadAlign::Center, HeadCover::None)
             .weighed(HeadWeight::Regular)

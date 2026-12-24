@@ -4086,6 +4086,10 @@ msgid "Folder tabs"
 msgstr "Как у папок"
 
 #: crates/glint-model/src/style.rs
+msgid "In the title bar"
+msgstr "В строке заголовка"
+
+#: crates/glint-model/src/style.rs
 msgid "Icons and words"
 msgstr "Значки и текст"
 
@@ -16258,8 +16262,8 @@ msgstr ""
 "Что отключено здесь, остаётся в меню панели инструментов и на своей клавише"
 
 #: crates/glint-views/src/components/style/knobs.rs
-msgid "A list in the sidebar, or a row over the files"
-msgstr "Список на боковой панели или ряд над файлами"
+msgid "A list in the sidebar, or a row over the files or in the title bar"
+msgstr "Список на боковой панели либо ряд над файлами или в строке заголовка"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Files, tabs and the sidebar's places"
@@ -23331,6 +23335,9 @@ msgstr "Разрешить…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "Плагину «{name}» нужен {engine}: он выполняет его код."
+
+#~ msgid "A list in the sidebar, or a row over the files"
+#~ msgstr "Список на боковой панели или ряд над файлами"
 
 #~ msgid "Show hidden files"
 #~ msgstr "Показать скрытые файлы"

@@ -4,6 +4,7 @@
 
 use crate::art::{Lettering, Pose};
 use crate::components::pane_head::cover::region;
+use crate::components::pane_head::has_strip;
 use crate::kit::prelude::*;
 use crate::theme::{self, Dress, Inks, Region, Tokens};
 use crate::{art, i18n};
@@ -21,6 +22,11 @@ const WINDOW: f32 = 1080.;
 /// How high the title bar is, and how wide the sidebar.
 const TITLE: f32 = 11.;
 const RAIL: f32 = 38.;
+/// How high the row with the address is that is under a title bar with tabs in it, and the toolbar.
+const ADDRESS: f32 = 10.;
+const BAR: f32 = 10.;
+/// The room round a card.
+const GAP: f32 = 3.;
 /// The round corners of the window, which are Windows' own.
 const OUTER: Pixels = px(8.);
 /// How wide the lines are that stand for the names of the files, and what each of them is: a folder where there is no color.
@@ -175,11 +181,15 @@ impl Picture<'_> {
     }
 
     fn body(&self, room: Size<Pixels>, cx: &mut App) -> Div {
-        let over = self.style.tabs.are_over_files().then(|| self.tabs());
+        let over = self
+            .style
+            .tabs
+            .are_over_files()
+            .then(|| self.tabs(self.of(Region::Window)));
         let wide = room.width - self.px(RAIL);
         let joined = self.style.sheet == SheetShape::Joined;
-        let gap = self.px(if joined { 0. } else { 3. });
-        let sheet = self.sheet(size(wide, room.height - self.px(TITLE)), cx);
+        let gap = self.px(if joined { 0. } else { GAP });
+        let sheet = self.sheet(size(wide, room.height - self.px(self.over_files())), cx);
         let files = col()
             .flex_1()
             .min_w_0()
@@ -196,10 +206,73 @@ impl Picture<'_> {
             .relative()
             .size_full()
             .child(self.title_bar(cx))
+            .children(self.rows(cx))
             .child(row_start().items_start().flex_1().min_h_0().w_full().children(parts))
     }
 
-    /// The bar at the window's top: Glint's mark or the theme's, the address, and the window's own buttons.
+    /// How much of the window is over the sidebar and the files.
+    fn over_files(&self) -> f32 {
+        if self.style.tabs != TabsAt::Title {
+            return TITLE;
+        }
+        let bar = if self.style.bar_is_under_address() { BAR } else { 0. };
+        let under = if self.has_card_of_rows() { GAP } else { 0. };
+        TITLE + ADDRESS + bar + under
+    }
+
+    /// Whether the rows under a title bar with tabs in it are on a card, as the files are.
+    fn has_card_of_rows(&self) -> bool {
+        self.style.tabs_are_joined() && matches!(self.style.sheet, SheetShape::Card | SheetShape::Islands)
+    }
+
+    /// The rows under a title bar with tabs in it: the address, and the toolbar where it is one of them.
+    fn rows(&self, cx: &App) -> Option<Div> {
+        if self.style.tabs != TabsAt::Title {
+            return None;
+        }
+        let of_bar = has_strip(self.style) && self.dress.has(Region::Bar);
+        let t = self.of(if of_bar { Region::Bar } else { Region::Sheet });
+        let address = row_start().flex_none().w_full().h(self.px(ADDRESS)).px(self.px(4.));
+        let rows = col()
+            .flex_none()
+            .child(address.child(self.address(t).flex_1()))
+            .children(self.style.bar_is_under_address().then(|| self.bar(cx)));
+        if !self.style.tabs_are_joined() {
+            return Some(rows.w_full());
+        }
+        let rows = rows.bg(self.fill_of_rows()).border_color(self.line_of(t));
+        Some(if self.has_card_of_rows() {
+            let round = self.corner(5., self.style.round.sheet);
+            rows.mx(self.px(GAP))
+                .mb(self.px(GAP))
+                .rounded(round)
+                .border_1()
+                .overflow_hidden()
+        } else {
+            rows.w_full().border_t_1().border_b_1()
+        })
+    }
+
+    /// What the rows under a title bar with tabs in it are filled with, and so the tab that is a part of them.
+    fn fill_of_rows(&self) -> Background {
+        let sheet = self.of(Region::Sheet);
+        match (has_strip(self.style), self.dress.has(Region::Bar)) {
+            (true, true) => self.of(Region::Bar).ground.paint(),
+            (true, false) => sheet.popover.into(),
+            (false, _) => sheet.background.into(),
+        }
+    }
+
+    /// The lines round the window's parts, in one that has the colors `t`.
+    fn line_of(&self, t: &Tokens) -> Hsla {
+        if self.style.lines == Lines::None {
+            t.stroke.opacity(0.)
+        } else {
+            t.stroke
+        }
+    }
+
+    /// The bar at the window's top: Glint's mark or the theme's, the address or the tabs, and the window's own buttons.
     fn title_bar(&self, cx: &App) -> Div {
         let t = self.of(Region::Title);
         let mark = self.style.emblem.as_ref().and_then(|emblem| {
@@ -210,15 +283,6 @@ impl Picture<'_> {
             let round = self.corner(1.5, self.style.round.controls);
             div().size(self.px(5.)).rounded(round).bg(t.primary).into_any_element()
         });
-        let words = self.line(16., 1.5, t.foreground.opacity(0.4));
-        let field = row_start().h(self.px(6.)).w(self.px(52.)).px(self.px(3.));
-        let round = self.corner(2., self.style.round.controls);
-        let field = match self.style.address {
-            Address::Box => field.rounded(round).bg(t.glass).border_1().border_color(t.stroke),
-            Address::Pill => field.rounded_full().bg(t.glass).border_1().border_color(t.stroke),
-            Address::Line => field.border_b_1().border_color(t.foreground.opacity(0.35)),
-            Address::Plain => field,
-        };
         let dots = match self.style.buttons {
             Buttons::Dots => [Tint::Yellow, Tint::Green, Tint::Red].map(|tint| {
                 let color = theme::of_color(self.inks.of(tint));
@@ -226,30 +290,50 @@ impl Picture<'_> {
             }),
             Buttons::Windows => [2.5, 2.5, 2.5].map(|wide| self.line(wide, 1., t.foreground.opacity(0.4))),
         };
+        let has_tabs = self.style.tabs == TabsAt::Title;
+        let middle = if has_tabs {
+            self.tabs(t).h_full().flex_1()
+        } else {
+            self.address(t).w(self.px(52.))
+        };
         row_start()
             .flex_none()
             .w_full()
             .h(self.px(TITLE))
             .px(self.px(5.))
-            .justify_between()
+            .when(!has_tabs, Styled::justify_between)
             .child(mark)
-            .child(field.child(words))
+            .child(middle)
             .child(row_start().gap(self.px(3.)).children(dots))
     }
 
-    /// The row of tabs over the files.
-    fn tabs(&self) -> Div {
-        let t = self.of(Region::Window);
-        let folder = self.style.tabs_at() == TabsAt::Folder;
+    /// The address, on a part of the window that has the colors `t`.
+    fn address(&self, t: &Tokens) -> Div {
+        let words = self.line(16., 1.5, t.foreground.opacity(0.4));
+        let field = row_start().h(self.px(6.)).px(self.px(3.)).child(words);
+        let round = self.corner(2., self.style.round.controls);
+        match self.style.address {
+            Address::Box => field.rounded(round).bg(t.glass).border_1().border_color(t.stroke),
+            Address::Pill => field.rounded_full().bg(t.glass).border_1().border_color(t.stroke),
+            Address::Line => field.border_b_1().border_color(t.foreground.opacity(0.35)),
+            Address::Plain => field,
+        }
+    }
+
+    /// The row of tabs, on a part of the window that has the colors `t`.
+    fn tabs(&self, t: &Tokens) -> Div {
+        let joined = self.style.tabs_are_joined();
+        let front_fill = if self.style.tabs == TabsAt::Title {
+            self.fill_of_rows()
+        } else {
+            self.of(Region::Sheet).background.into()
+        };
         let round = self.corner(2.5, self.style.round.tabs);
         let tab = |front: bool| {
             let line = self.line(13., 2., t.foreground.opacity(if front { 0.6 } else { 0.28 }));
             let tab = row_start().flex_none().px(self.px(4.)).child(line);
-            match (folder, front) {
-                (true, true) => tab
-                    .h(self.px(8.))
-                    .rounded_t(round)
-                    .bg(self.of(Region::Sheet).background),
+            match (joined, front) {
+                (true, true) => tab.h(self.px(8.)).rounded_t(round).bg(front_fill),
                 (true, false) => tab.h(self.px(8.)),
                 (false, true) => tab.h(self.px(7.)).rounded(round).bg(t.current),
                 (false, false) => tab.h(self.px(7.)),
@@ -260,7 +344,7 @@ impl Picture<'_> {
             .h(self.px(9.))
             .px(self.px(5.))
             .gap(self.px(2.))
-            .when(folder, Styled::items_end)
+            .when(joined, Styled::items_end)
             .children([tab(true), tab(false), tab(false)])
     }
 
@@ -304,7 +388,8 @@ impl Picture<'_> {
                 .child(art::folder(self.px(6.), t.folder, None, cx))
                 .child(self.line(14., 2.5, t.foreground.opacity(0.55)))
         });
-        let large = size(self.px(RAIL), self.px(SIZE.1 - TITLE));
+        let high = SIZE.1 - self.over_files();
+        let large = size(self.px(RAIL), self.px(high));
         let under = self.stickers(StickOn::Sidebar, large, cx);
         let small = self.px(SIZE.0) / px(WINDOW);
         let (above, _) = art::kept_clear(&self.style.stickers, large.map(|side| side / small), cx);
@@ -323,9 +408,9 @@ impl Picture<'_> {
         if self.style.sheet != SheetShape::Islands {
             return rail.into_any_element();
         }
-        let (left, right) = if self.rail_is_left() { (3., 0.) } else { (0., 3.) };
-        rail.w(self.px(RAIL - 3.))
-            .h(self.px(SIZE.1 - TITLE - 3.))
+        let (left, right) = if self.rail_is_left() { (GAP, 0.) } else { (0., GAP) };
+        rail.w(self.px(RAIL - GAP))
+            .h(self.px(high - GAP))
             .ml(self.px(left))
             .mr(self.px(right))
             .rounded(self.corner(4., self.style.round.sheet))
@@ -488,7 +573,7 @@ impl Picture<'_> {
         });
         let island = row_start()
             .flex_none()
-            .h(self.px(10.))
+            .h(self.px(BAR))
             .px(self.px(5.))
             .gap(self.px(4.))
             .when(bar.shape == BarShape::Floating, |island| {
@@ -514,16 +599,17 @@ impl Picture<'_> {
     /// How round the sheet's corners are: one that is a corner of the window too is that window's.
     fn round_sheet(&self) -> Corners<Pixels> {
         let (own, none) = (self.corner(5., self.style.round.sheet), px(0.));
+        // The corner by the title bar and the rail is the round one, unless there are rows between that it goes on from.
+        let joined = if self.style.tabs == TabsAt::Title { none } else { own };
         match self.style.sheet {
             SheetShape::Card | SheetShape::Islands => Corners::all(own),
-            // The corner by the title bar and the rail is the round one.
             SheetShape::Joined if self.rail_is_left() => Corners {
-                top_left: own,
+                top_left: joined,
                 bottom_right: OUTER,
                 ..Corners::all(none)
             },
             SheetShape::Joined => Corners {
-                top_right: own,
+                top_right: joined,
                 bottom_left: OUTER,
                 ..Corners::all(none)
             },
@@ -536,11 +622,7 @@ impl Picture<'_> {
         let t = self.of(Region::Sheet);
         let bar = &self.style.bar;
         let round = self.round_sheet();
-        let line = if self.style.lines == Lines::None {
-            t.stroke.opacity(0.)
-        } else {
-            t.stroke
-        };
+        let line = self.line_of(t);
         let sheet = col()
             .relative()
             .flex_1()
@@ -550,7 +632,9 @@ impl Picture<'_> {
             .corner_radii(round);
         let sheet = match self.style.sheet {
             SheetShape::Joined => {
-                let sheet = sheet.bg(t.sheet).border_t_1().border_color(line);
+                let sheet = sheet.bg(t.sheet).border_color(line);
+                let has_rows = self.style.tabs == TabsAt::Title && self.style.tabs_are_joined();
+                let sheet = if has_rows { sheet } else { sheet.border_t_1() };
                 if self.rail_is_left() {
                     sheet.border_l_1()
                 } else {
@@ -583,6 +667,9 @@ impl Picture<'_> {
             .gap(self.px(if self.style.rows == Rows::Cards { 1.5 } else { 0.5 }))
             .children(self.files(cx));
         let sheet = sheet.children(self.stickers(StickOn::Files, room, cx));
+        if self.style.bar_is_under_address() {
+            return sheet.children(head).child(list);
+        }
         let toolbar = self.bar(cx);
         match (bar.edge, bar.shape) {
             (BarEdge::Top, BarShape::Floating) => sheet

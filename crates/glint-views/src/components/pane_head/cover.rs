@@ -5,13 +5,13 @@ use super::PaneHead;
 use super::head::Head;
 use crate::art::{Lettering, Lines};
 use crate::components::places::KnownPlace;
-use crate::kit::joined::{bar_fill, sheet_fill};
+use crate::kit::joined::{bar_fill, rows_fill, sheet_fill};
 use crate::kit::prelude::*;
 use crate::theme::{self, Region, Tokens};
 use crate::{explorer, state};
 use glint_model::mosaic::Side;
 use glint_model::num::nearest_f32;
-use glint_model::style::{BarEdge, BarShape, HeadCover, HeadSize, SheetShape, StickOn, Style};
+use glint_model::style::{BarEdge, BarShape, HeadCover, HeadSize, SheetShape, StickOn, Style, TabsAt};
 use gpui_kit::{linear_color_stop, linear_gradient};
 use std::cell::Cell;
 
@@ -52,12 +52,15 @@ impl Told {
     }
 }
 
-/// What is at the head of the sheet over a pane, which a tab that is a part of the sheet goes on with.
+/// What is at the head of the sheet over a pane, which a tab that is a part of the sheet goes on with. Where the tabs are in
+/// the title bar it is what the address is on.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SheetTop {
     /// The part of the window whose colors that has.
     pub(crate) region: Region,
     pub(crate) fill: Hsla,
+    /// The line round it, which goes on round the tab.
+    pub(crate) line: Hsla,
     /// What is over the fill: the top of a wash.
     pub(crate) wash: Option<Hsla>,
 }
@@ -79,15 +82,19 @@ impl SheetTop {
     /// What a window with the parts of `style` has there, with a head under it or without. `tone` is the color of the place
     /// that is open, where it has one.
     pub(crate) fn with(style: &Style, is_headed: bool, tone: impl FnOnce() -> Option<Hsla>, cx: &App) -> Self {
+        if style.tabs == TabsAt::Title {
+            return Self::under_title(style, cx);
+        }
         let sheet = Self {
             region: Region::Sheet,
             fill: Region::Sheet.within(|| sheet_fill(cx)),
+            line: Region::Sheet.within(|| theme::tokens(cx).stroke),
             wash: None,
         };
         let filled = |region: Region, fill: fn(&Tokens) -> Hsla| Self {
             region,
             fill: region.within(|| fill(theme::tokens(cx))),
-            wash: None,
+            ..sheet
         };
         // The toolbar can be there, over everything else on the sheet.
         if style.bar.edge == BarEdge::Top && style.sheet != SheetShape::Islands {
@@ -95,7 +102,7 @@ impl SheetTop {
                 BarShape::Strip => Self {
                     region: Region::of_bar(style, cx),
                     fill: Region::of_bar(style, cx).within(|| bar_fill(cx).top()),
-                    wash: None,
+                    ..sheet
                 },
                 BarShape::Floating | BarShape::Flat => sheet,
             };
@@ -119,6 +126,33 @@ impl SheetTop {
             }),
             HeadCover::None | HeadCover::Card => sheet,
         }
+    }
+
+    /// What the rows under the title bar have where the tabs are in it: the one with the address, and that with the toolbar.
+    fn under_title(style: &Style, cx: &App) -> Self {
+        let region = rows_region(style, cx);
+        region.within(|| Self {
+            region,
+            fill: rows_fill(has_strip(style), cx).top(),
+            line: theme::tokens(cx).stroke,
+            wash: None,
+        })
+    }
+}
+
+/// Whether a toolbar that is a strip is in the rows under a title bar with tabs in it.
+#[must_use]
+pub fn has_strip(style: &Style) -> bool {
+    style.bar_is_under_address() && style.bar.shape == BarShape::Strip
+}
+
+/// The part of the window whose colors those rows have: the toolbar's, where that is a strip of them.
+#[must_use]
+pub fn rows_region(style: &Style, cx: &App) -> Region {
+    if has_strip(style) {
+        Region::of_bar(style, cx)
+    } else {
+        Region::Sheet
     }
 }
 

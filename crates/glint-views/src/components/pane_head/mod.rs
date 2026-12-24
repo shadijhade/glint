@@ -50,6 +50,7 @@ mod written;
 pub use band::shares;
 pub(crate) use cover::SheetTop;
 pub use cover::Told;
+pub use cover::{has_strip, rows_region};
 pub use head::{Head, LabelChip, facts_of, holds, label_chips};
 pub use probes::Probes;
 

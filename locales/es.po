@@ -4039,6 +4039,10 @@ msgid "Folder tabs"
 msgstr "Pestañas de carpeta"
 
 #: crates/glint-model/src/style.rs
+msgid "In the title bar"
+msgstr "En la barra de título"
+
+#: crates/glint-model/src/style.rs
 msgid "Icons and words"
 msgstr "Iconos y texto"
 
@@ -15661,8 +15665,10 @@ msgstr ""
 "su atajo"
 
 #: crates/glint-views/src/components/style/knobs.rs
-msgid "A list in the sidebar, or a row over the files"
-msgstr "Una lista en la barra lateral o una fila sobre los archivos"
+msgid "A list in the sidebar, or a row over the files or in the title bar"
+msgstr ""
+"Una lista en la barra lateral, o una fila sobre los archivos o en la barra "
+"de título"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Files, tabs and the sidebar's places"
@@ -21658,6 +21664,9 @@ msgstr "Permitir…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "El complemento “{name}” necesita {engine} para ejecutar su código."
+
+#~ msgid "A list in the sidebar, or a row over the files"
+#~ msgstr "Una lista en la barra lateral o una fila sobre los archivos"
 
 #~ msgid "Show hidden files"
 #~ msgstr "Mostrar archivos ocultos"

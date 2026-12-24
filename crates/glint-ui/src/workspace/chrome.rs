@@ -9,16 +9,14 @@ mod layout;
 mod sheet;
 mod slim;
 mod staging;
+mod titled;
 
 pub(super) use behind::Light;
 pub(super) use docked::{Docked, Wide};
 pub(super) use gallery::Open as Gallery;
 pub(super) use slim::SlimRail;
 
-use super::{
-    ADDRESS_FIRST, BAR_START_LEAST, MARK_MENU_GAP, MARK_MENU_UNPLACED, MARK_SIZE, TITLE_BAR_ENDS, TITLE_BAR_HEIGHT,
-    Workspace,
-};
+use super::{ADDRESS_FIRST, BAR_START_LEAST, MARK_MENU_GAP, MARK_MENU_UNPLACED, MARK_SIZE, TITLE_BAR_ENDS, Workspace};
 use crate::components::address_bar::AddressBar;
 use crate::components::command_bar::keys_of;
 use crate::components::hop;
@@ -39,12 +37,12 @@ use std::sync::Arc;
 
 impl Workspace {
     /// The bar: the kit's title bar (the window's buttons, the snap layouts, the drag area), taller for the address
-    /// field and with no fill or rule of its own: it is chrome, like the rail.
-    fn title_bar(cx: &App) -> TitleBar {
+    /// field or the tabs and with no fill or rule of its own: it is chrome, like the rail.
+    fn title_bar(&self, cx: &App) -> TitleBar {
         let own = theme::stands_apart(Region::Title, cx);
         let ground = Region::Title.within(|| theme::tokens(cx).ground);
         TitleBar::new()
-            .h(TITLE_BAR_HEIGHT)
+            .h(self.title_high(cx))
             .bg(if own {
                 ground
             } else {
@@ -177,7 +175,13 @@ impl Workspace {
             crate::i18n::is_rtl(),
             title_bar_ends(window),
         );
-        let start = row_start().id("bar-start").test_support().flex_none().w(px(width));
+        let start = row_start().id("bar-start").test_support().flex_none();
+        // Tabs begin beside the mark.
+        let start = if self.has_tabs_in_title(cx) {
+            start
+        } else {
+            start.w(px(width))
+        };
         if let Some(dialog) = &self.dialog {
             // Its icon where the mark's picture is, inside the mark's button.
             return start.ps(1.5).pe(3.).child(dialog.asking.clone());
@@ -201,6 +205,42 @@ impl Workspace {
             .px(space(1.))
             // 'Update' while a newer Glint is ready (a spinner while it downloads).
             .children(crate::updater::update_button(cx))
+    }
+
+    /// The bar: the mark and the room that moves the window at the start edge (before the address in English, after it in
+    /// Arabic), the address or the tabs, then what the window has to say at the end.
+    ///
+    /// They are laid over the title bar's drag area, not in it: the kit's area is as wide as what is in it asks, and a long
+    /// path asked for more than the window, pushing the window's own buttons out of it. Its start is over the rail, and on
+    /// the rail's color where that has one and the bar has none; at the window's right so are the window's own buttons.
+    fn bar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let own = theme::stands_apart(Region::Title, cx);
+        let over_rail = Self::rail_stands_apart(cx) && !own && !self.has_rows(cx);
+        let part = |on_rail: bool| if on_rail { Region::Rail } else { Region::Title };
+        let at_start = state::settings(cx).style.sidebar == SidebarAt::Start;
+        let start = region::on(part(over_rail && at_start), || self.bar_start(window, cx));
+        let middle = region::on(Region::Title, || {
+            if self.has_tabs_in_title(cx) {
+                self.tabs_in_title(cx).into_any_element()
+            } else {
+                self.address.clone().into_any_element()
+            }
+        });
+        let end = region::on(Region::Title, || Self::bar_end(cx));
+        region::on(part(over_rail && Self::rail_is_right(cx)), || {
+            let over = div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .flex_row()
+                .items_center()
+                .child(parts::probe(Part::Title));
+            self.title_bar(cx).child(if crate::i18n::is_rtl() {
+                over.child(end).child(middle).child(start)
+            } else {
+                over.child(start).child(middle).child(end)
+            })
+        })
     }
 }
 
@@ -228,6 +268,8 @@ impl Render for Workspace {
         }
         let t = theme::tokens(cx).clone();
         let in_dialog = self.dialog.is_some();
+        let fills = self.has_tabs_in_title(cx);
+        self.address.update(cx, |address, cx| address.fill(fills, cx));
         let root = col()
             .id("workspace")
             // The keys of a dialog's window are bound in its own context.
@@ -258,35 +300,9 @@ impl Render for Workspace {
         };
         let root = Self::escape_fallback(root, cx);
         let root = self.trial_keys(root, cx);
-        root
-            // The bar: the mark and the room that moves the window at the start edge (before the address in English,
-            // after it in Arabic), the address, then what the window has to say at the end.
-            // They are laid over the title bar's drag area, not in it: the kit's area is as wide as what is in it
-            // asks, and a long path asked for more than the window, pushing the window's own buttons out of it.
-            // Its start is over the rail, and on the rail's color where that has one and the bar has none; at the window's
-            // right so are the window's own buttons.
-            .child({
-                let over_rail = Self::rail_stands_apart(cx) && !theme::stands_apart(Region::Title, cx);
-                let part = |on_rail: bool| if on_rail { Region::Rail } else { Region::Title };
-                let at_start = state::settings(cx).style.sidebar == SidebarAt::Start;
-                let start = region::on(part(over_rail && at_start), || self.bar_start(window, cx));
-                let address = region::on(Region::Title, || self.address.clone());
-                let end = region::on(Region::Title, || Self::bar_end(cx));
-                region::on(part(over_rail && Self::rail_is_right(cx)), || {
-                    let over = div()
-                        .absolute()
-                        .inset_0()
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .child(parts::probe(Part::Title));
-                    Self::title_bar(cx).child(if crate::i18n::is_rtl() {
-                        over.child(end).child(address).child(start)
-                    } else {
-                        over.child(start).child(address).child(end)
-                    })
-                })
-            })
+        root.child(self.bar(window, cx))
+            // Under tabs in the bar, the address and what else is over all of the window.
+            .children(self.rows_under_title(cx))
             // The window's content stands back while a dialog, the palette or Quick Look is over it.
             .child({
                 let behind = window.has_active_dialog(cx);

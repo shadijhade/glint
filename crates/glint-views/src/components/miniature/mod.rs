@@ -295,6 +295,7 @@ fn drawn(look: &Look, files: Files, round: Pixels, window: &mut Window, cx: &mut
         return brush.strokes();
     }
     window::title_bar(&mut brush, &plan, look);
+    window::rows(&mut brush, &plan, look);
     rail::rail(&mut brush, &plan, look);
     window::sheet(&mut brush, &plan);
     let mut room = plan.files;
