@@ -784,7 +784,8 @@ impl QuickSearch {
             .aria_label(entry.name.clone())
             .aria_description(folder.clone())
             .aria_selected(active)
-            .when(active, StatefulInteractiveElement::aria_active_descendant)
+            // The keyboard stays in the box, so a screen reader has to be told.
+            .read_out(active)
             .test_support()
             .gap(space(3.))
             .h(space(12.))

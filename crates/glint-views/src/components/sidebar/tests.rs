@@ -483,11 +483,11 @@ fn draws_the_places_with_roles_and_names(cx: &mut TestAppContext) {
         "Photos (E:)",
         "Recycle Bin",
     ] {
-        assert_eq!(w.role_of(label), Some(Role::Button), "{label}");
+        assert_eq!(w.role_of(label), Some(Role::TreeItem), "{label}");
     }
     assert_eq!(w.role_of("Quick access"), Some(Role::Heading));
     assert_eq!(w.role_of("Remote"), None, "no connection, no title");
-    assert_eq!(w.role_of("This PC"), Some(Role::Button), "its title opens it");
+    assert_eq!(w.role_of("This PC"), Some(Role::TreeItem), "its title opens it");
     assert_eq!(w.role_of("Add a remote connection"), Some(Role::Button));
     // The folder shown is marked; the others are not.
     assert_eq!(w.selected("Home"), Some(true));
@@ -584,7 +584,7 @@ fn pinned_folders_show_with_their_names_and_the_menu_pins_and_unpins(cx: &mut Te
     assert_eq!(w.names()[5..7], ["# Pinned", "تقارير 2024"]);
     assert_eq!(
         w.role_of("تقارير 2024"),
-        Some(Role::Button),
+        Some(Role::TreeItem),
         "the plain name, no direction marks"
     );
     // Its right-click asks the window for the shared folder menu (which says Unpin for a pinned folder).
@@ -636,7 +636,7 @@ fn a_pinned_share_is_in_network_and_takes_a_name_from_the_rename_box(cx: &mut Te
     assert!(!w.has("Name in the sidebar"), "the box closed");
     let names = w.names();
     assert_eq!(names[network..network + 3], ["# Network", "nShare", r"photos (\\nas)"]);
-    assert_eq!(w.role_of("nShare"), Some(Role::Button));
+    assert_eq!(w.role_of("nShare"), Some(Role::TreeItem));
     // Its tooltip's second line is its description: where it goes.
     let described = w.cx.update(|window, cx| {
         window.render_frame(cx);
@@ -748,6 +748,32 @@ fn the_tree_opens_and_closes_from_the_keyboard(cx: &mut TestAppContext) {
     assert_eq!(w.cursor_row().as_deref(), Some("p:shell:Recent"));
     w.press("end");
     assert_eq!(w.cursor_row().as_deref(), Some("add"));
+}
+
+/// Bug: a screen reader stayed on "Places" while the ring went from row to row, and which place is the one shown was only
+/// to be seen.
+#[gpui_kit::test]
+fn a_screen_reader_hears_the_row_that_the_arrows_are_on(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    w.focus();
+    w.press("home");
+    let mut heard = Vec::new();
+    for _ in 0..6 {
+        heard.push(testing::heard(&mut w.cx));
+        w.press("down");
+    }
+    assert_eq!(
+        heard,
+        [
+            "Quick access, Heading, level 2",
+            "Recent, TreeItem",
+            "Gallery, TreeItem",
+            "Home, TreeItem, selected",
+            "Documents, TreeItem",
+            "This PC, TreeItem",
+        ]
+    );
 }
 
 impl World {
@@ -865,15 +891,11 @@ fn clicking_a_folder_in_the_tree_opens_it_and_marks_it(cx: &mut TestAppContext) 
     w.press("right");
     w.settle(|w| w.names().contains(&"> Documents".to_string()));
     // The tree's row for Documents is the folder inside Home; clicking it opens it.
-    let id = w.cx.update(|window, cx| {
+    let row = w.row_of(&format!("f:{DOCS}"));
+    w.cx.update(|window, cx| {
         window.render_frame(cx);
-        window
-            .find_all_by_role(Role::TreeItem)
-            .first()
-            .and_then(|e| e.path().last().cloned())
-            .unwrap()
+        window.click(("folder", row), cx);
     });
-    w.cx.update(|window, cx| window.click(id, cx));
     w.settle(|w| w.path() == DOCS && !w.tab_loading());
     let active: Vec<Location> = w
         .rows()
@@ -1719,7 +1741,7 @@ fn arabic_names_draw_and_the_arabic_interface_mirrors(cx: &mut TestAppContext) {
         "the arrow is at the start edge, which is the right in Arabic"
     );
     // The Arabic folder keeps its plain name for the screen reader and is drawn.
-    assert_eq!(w.role_of("تقارير"), Some(Role::Button));
+    assert_eq!(w.role_of("تقارير"), Some(Role::TreeItem));
     // Right closes in the mirrored interface and Left opens: the keys follow the reading direction. (The places
     // are named in Arabic now, so the rows are asked rather than the accessibility tree.)
     let home = Location::parse(HOME);

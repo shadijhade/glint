@@ -172,6 +172,8 @@ impl AddressBar {
                     .aria_label(name.clone())
                     .when_some(item.detail.clone(), StatefulInteractiveElement::aria_description)
                     .aria_selected(active)
+                    // The keyboard stays in the box, so a screen reader has to be told.
+                    .read_out(active)
                     .test_support()
                     .w_full()
                     .px(space(2.))

@@ -17,6 +17,7 @@ use glint_model::location::Place;
 use glint_model::plugins::Plugin;
 use glint_model::rank::Visit;
 use glint_model::store::{AppState, PreviewPlace};
+use gpui_kit::accesskit::Live;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -886,6 +887,11 @@ fn typing_filters_and_arrows_and_enter_run_a_command(cx: &mut TestAppContext) {
     assert_eq!(at(&w), 0);
     w.press("down");
     assert_eq!(at(&w), 1);
+    // The keyboard stays in the box, so a screen reader is told of the row that the arrows are on.
+    let told = testing::by_id(&mut w.cx, ("palette-item", 1_usize));
+    assert_eq!((told.selected(), told.live()), (Some(true), Some(Live::Polite)));
+    let other = testing::by_id(&mut w.cx, ("palette-item", 0_usize));
+    assert_eq!((other.selected(), other.live()), (Some(false), None));
     w.press("up");
     w.press("up");
     let last = w.results().len() - 1;

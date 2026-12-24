@@ -464,7 +464,6 @@ impl BasketDrawer {
     fn rows(&mut self, range: Range<usize>, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         self.show_thumbnails(&range, window, cx);
         let t = theme::tokens(cx).clone();
-        let total = self.paths.len();
         range
             .filter_map(|i| self.paths.get(i).cloned().map(|path| (i, path)))
             .map(|(i, path)| {
@@ -485,8 +484,8 @@ impl BasketDrawer {
                     .role(Role::ListBoxOption)
                     .aria_label(name)
                     .aria_selected(on_it)
-                    .aria_position_in_set(i + 1)
-                    .aria_size_of_set(total)
+                    .aria_position_in_set(i)
+                    .when(on_it, StatefulInteractiveElement::aria_active_descendant)
                     .test_support()
                     .h(space(ROW))
                     .w_full()
@@ -757,6 +756,7 @@ impl Render for BasketDrawer {
                     .id("basket-list")
                     .role(Role::ListBox)
                     .aria_label(t!("In the basket ({n})", n = format_count(count)))
+                    .aria_size_of_set(count)
                     .test_support()
                     .px(space(1.))
                     .child(list)

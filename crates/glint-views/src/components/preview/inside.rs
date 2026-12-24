@@ -176,6 +176,7 @@ impl Inside {
         });
         line.role(Role::ListBoxOption)
             .aria_label(item.name.clone())
+            .when(on, StatefulInteractiveElement::aria_active_descendant)
             .tooltip(tip)
             .rounded(theme::size::RADIUS_SM)
             .border_1()

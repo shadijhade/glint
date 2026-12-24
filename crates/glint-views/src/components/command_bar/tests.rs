@@ -2031,6 +2031,21 @@ fn an_item_is_taken_out_by_its_button_and_clear_empties_the_basket_and_closes_th
     assert!(!rig.present("In the basket (1)"));
 }
 
+#[gpui_kit::test]
+fn a_screen_reader_hears_the_basket_item_that_the_arrows_are_on(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = Rig::with_open_drawer(cx, false);
+    assert_eq!(
+        testing::heard(&mut rig.cx),
+        "notes.txt, 120 B, ListBoxOption, selected, 1 of 2"
+    );
+    rig.press("down");
+    assert_eq!(
+        testing::heard(&mut rig.cx),
+        format!("{ARABIC}, 5 B, ListBoxOption, selected, 2 of 2")
+    );
+}
+
 /// Bug: two files of one name could only be told apart by their folders, which the drawer cuts, and nothing led there.
 #[gpui_kit::test]
 fn enter_and_a_double_click_show_an_item_in_its_folder(cx: &mut TestAppContext) {

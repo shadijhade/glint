@@ -66,6 +66,16 @@ enum Spot {
     Found(usize),
 }
 
+impl Spot {
+    /// The column it is in: what the filter found is in the first.
+    fn column(self) -> usize {
+        match self {
+            Spot::Row(lv, _) => lv,
+            Spot::Found(_) => 0,
+        }
+    }
+}
+
 /// Whether a key's text is something to type: there is some, and none of it is a control character.
 fn visible_text(text: &str) -> bool {
     !text.is_empty() && !text.chars().any(char::is_control)

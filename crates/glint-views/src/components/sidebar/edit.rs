@@ -115,6 +115,7 @@ impl Sidebar {
                     .aria_toggled(if edit.shown { Toggled::True } else { Toggled::False }),
                 None => row.role(Role::ListItem),
             })
+            .when(look.focused, StatefulInteractiveElement::aria_active_descendant)
             .test_support()
             .w_full()
             .items_center()

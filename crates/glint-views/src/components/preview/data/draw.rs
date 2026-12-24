@@ -308,6 +308,7 @@ impl DataTree {
             .role(Role::TreeItem)
             .aria_label(row_label(row, many))
             .aria_selected(selected)
+            .when(selected, StatefulInteractiveElement::aria_active_descendant)
             .test_support()
             .h(ROW)
             .w_full()

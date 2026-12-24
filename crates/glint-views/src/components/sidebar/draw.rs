@@ -372,9 +372,10 @@ impl Sidebar {
     ) -> impl StatefulInteractiveElement + IntoElement + use<> {
         div()
             .id(("heading", ix))
-            .role(Role::Button)
+            .role(Role::TreeItem)
             .aria_label(name.clone())
             .aria_selected(active)
+            .when(focused, StatefulInteractiveElement::aria_active_descendant)
             .test_support()
             .rounded(theme::size::RADIUS_SM)
             .border_1()
@@ -425,7 +426,8 @@ impl Sidebar {
             .id(("heading", ix))
             .role(Role::Heading)
             .aria_label(spoken(name.clone()))
-            .aria_level(2)
+            .aria_level(1)
+            .when(focused, StatefulInteractiveElement::aria_active_descendant)
             .test_support()
             .rounded(theme::size::RADIUS_SM)
             .border_1()
@@ -680,10 +682,11 @@ impl Sidebar {
         let (lit, lit_ring) = (t.primary.opacity(0.2), t.primary);
         let mut button = row_start()
             .id(("place", ix))
-            .role(Role::Button)
+            .role(Role::TreeItem)
             .aria_label(label.clone())
             .aria_description(p.detail.clone())
-            .aria_selected(p.active);
+            .aria_selected(p.active)
+            .when(focused, StatefulInteractiveElement::aria_active_descendant);
         if let Some(opens) = p.tree {
             button = button.aria_expanded(opens.open);
         }
@@ -782,8 +785,9 @@ impl Sidebar {
             .role(Role::TreeItem)
             .aria_label(f.name.clone())
             .aria_description(SharedString::from(path.into_owned()))
-            .aria_level(f.depth + 1)
+            .aria_level(f.depth)
             .aria_selected(f.active)
+            .when(focused, StatefulInteractiveElement::aria_active_descendant)
             .when(has_arrow, |d| d.aria_expanded(f.open))
             .test_support()
             .relative()
@@ -910,6 +914,7 @@ impl Sidebar {
             .role(Role::Button)
             .aria_label(query.clone())
             .aria_description(where_.clone())
+            .when(look.focused, StatefulInteractiveElement::aria_active_descendant)
             .test_support()
             .w_full()
             .py(row_pad())
@@ -1011,6 +1016,7 @@ impl Sidebar {
             .role(Role::Button)
             .aria_label(named)
             .aria_description(title)
+            .when(focused, StatefulInteractiveElement::aria_active_descendant)
             .test_support()
             .flex_none()
             // Seven of them and their title ("Labels") fit the rail's narrowest line.
@@ -1046,6 +1052,7 @@ impl Sidebar {
             .role(Role::Button)
             .aria_label(name.clone())
             .aria_description(title.clone())
+            .when(focused, StatefulInteractiveElement::aria_active_descendant)
             .test_support()
             .flex_none()
             .max_w_full()
@@ -1107,6 +1114,7 @@ impl Sidebar {
             .id((command.id, ix))
             .role(Role::Button)
             .aria_label(command.name)
+            .when(look.focused, StatefulInteractiveElement::aria_active_descendant)
             .test_support()
             .w_full()
             .mb(space(0.25))

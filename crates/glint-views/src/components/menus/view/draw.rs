@@ -60,6 +60,18 @@ impl MenuView {
         }
     }
 
+    /// `row` of column `lv` as a screen reader is told of it while the keyboard is on it (`lit`). A flyout is drawn in a
+    /// layer of its own, outside of what has the keyboard, so its row is read out.
+    fn told<E: StatefulInteractiveElement>(&self, row: E, lv: usize, lit: bool) -> E {
+        if lv > 0 {
+            row.read_out(lit && lv == self.active && self.by_keys)
+        } else if lit {
+            row.aria_active_descendant()
+        } else {
+            row
+        }
+    }
+
     /// The words of a row, cut where they don't fit.
     fn words(label: &SharedString) -> Div {
         div()
@@ -104,11 +116,10 @@ impl MenuView {
         if entry.disabled && entry.why_not.is_some() {
             return entry.why_not.clone();
         }
-        let column = if let Spot::Row(lv, _) = spot { lv } else { 0 };
         let before = path.map_or(px(0.), |path| {
             fit::text_width(&path_words(path), theme::size::SM, FontWeight::NORMAL, window)
         });
-        let cut = before + fit::entry_width(entry, window) > self.room(column, window);
+        let cut = before + fit::entry_width(entry, window) > self.room(spot.column(), window);
         (cut || entry.whole.is_some()).then(|| isolate(name.clone()))
     }
 
@@ -181,9 +192,7 @@ impl MenuView {
         if let Some(checked) = entry.check {
             row = row.aria_toggled(if checked { Toggled::True } else { Toggled::False });
         }
-        if lit {
-            row = row.aria_active_descendant();
-        }
+        row = self.told(row, spot.column(), lit);
         if let Some(note) = note {
             row = row.aria_description(note);
         }
@@ -550,9 +559,7 @@ impl MenuView {
                 d.hover(move |style| style.bg(accent))
             })
             .when(disabled, |d| d.opacity(0.4).cursor_default());
-        if lit {
-            row = row.aria_active_descendant();
-        }
+        row = self.told(row, lv, lit);
         if fit::submenu_width(label, glyph.is_some(), window) > self.room(lv, window) {
             let whole = isolate(label.clone());
             row = row.tooltip(move |window, cx| tooltip(whole.clone(), window, cx));
@@ -649,9 +656,7 @@ impl MenuView {
                     .when(selected, |d| d.bg(fill).border_color(t.ring))
                     .when(!selected && !entry.disabled, |d| d.hover(move |style| style.bg(fill)))
                     .when(entry.disabled, |d| d.opacity(0.35).cursor_default());
-                if lit {
-                    button = button.aria_active_descendant();
-                }
+                button = self.told(button, lv, lit);
                 if !entry.disabled {
                     button = button
                         .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))

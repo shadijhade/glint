@@ -785,6 +785,8 @@ impl AddressBar {
         let Some(flyout) = self.flyout.as_ref() else {
             return Vec::new();
         };
+        // The keyboard stays in the box over a long menu, which its rows aren't in: a screen reader has to be told then.
+        let has_box = flyout.items.len() > FILTER_FROM;
         range
             .filter_map(|pos| {
                 let index = *flyout.shown.get(pos)?;
@@ -808,6 +810,8 @@ impl AddressBar {
                     .aria_label(name.clone())
                     .when_some(says, StatefulInteractiveElement::aria_description)
                     .aria_selected(on_it)
+                    .when(on_it && !has_box, StatefulInteractiveElement::aria_active_descendant)
+                    .read_out(on_it && has_box)
                     .test_support()
                     .h(space(7.))
                     .w_full()

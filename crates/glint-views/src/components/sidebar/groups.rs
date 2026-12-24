@@ -96,10 +96,11 @@ impl Sidebar {
         let name = SharedString::from(group.name.clone());
         let button = row_start()
             .id(("group", ix))
-            .role(Role::Button)
+            .role(Role::TreeItem)
             .aria_label(name.clone())
             .aria_description(SharedString::from(group.detail.clone()))
             .aria_selected(group.active)
+            .when(look.focused, StatefulInteractiveElement::aria_active_descendant)
             .test_support()
             .w_full()
             .py(row_pad())

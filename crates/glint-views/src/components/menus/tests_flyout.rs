@@ -6,6 +6,7 @@ use super::tests_view::{Rig, badge, chose, head, item, menu_with, rig};
 use super::view::{GRACE, MenuView, MenuViewEvent, OPEN_AFTER, inside_triangle};
 use crate::kit::prelude::*;
 use crate::testing;
+use gpui_kit::accesskit::Live;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -242,6 +243,31 @@ fn the_arrows_and_escape_go_into_a_flyout_and_back_to_its_row(cx: &mut TestAppCo
     assert_eq!(rig.events(), vec![]);
     rig.press("escape");
     assert_eq!(rig.events(), vec![MenuViewEvent::Dismissed]);
+}
+
+/// Bug: a flyout's rows are drawn outside of what has the keyboard, so a screen reader stayed on the row that opened it.
+#[gpui_kit::test]
+fn the_row_the_keyboard_is_on_in_a_flyout_is_read_out(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig_at(cx, with_flyout(3), 100., 20.);
+    let read_out = |rig: &mut Rig| {
+        rig.frame();
+        rig.visual.update(|window, _| {
+            let rows = window.find_all_by_role(Role::MenuItem);
+            let live = rows.iter().filter(|row| row.live() == Some(Live::Polite));
+            live.filter_map(|row| row.label().map(str::to_owned))
+                .collect::<Vec<_>>()
+        })
+    };
+    rig.press("down");
+    assert_eq!(read_out(&mut rig), [""; 0]);
+    rig.press("right");
+    assert_eq!(read_out(&mut rig), ["Inner 0"]);
+    rig.press("down");
+    assert_eq!(read_out(&mut rig), ["Inner 1"]);
+    rig.press("left");
+    assert_eq!(read_out(&mut rig), [""; 0]);
+    assert!(testing::heard(&mut rig.visual).starts_with("More, MenuItem"));
 }
 
 #[gpui_kit::test]

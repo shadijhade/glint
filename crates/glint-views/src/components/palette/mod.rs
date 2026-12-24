@@ -464,6 +464,8 @@ impl Palette {
             .role(Role::ListBoxOption)
             .aria_label(command.label.clone())
             .aria_selected(active)
+            // The keyboard stays in the box, so a screen reader has to be told.
+            .read_out(active)
             .test_support()
             .h(ROW)
             .w_full()

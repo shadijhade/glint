@@ -4,7 +4,7 @@ use super::{
     AnyElement, App, ClickEvent, ColumnsView, Context, Div, DropOver, FileEntry, FluentBuilder as _, FontWeight,
     IconName, InteractiveElement as _, IntoElement as _, KeyDownEvent, MouseButton, MouseDownEvent, NEXT_WIDTH,
     PARENT_WIDTH, ParentElement as _, Path, Range, Role, ScrollableElement as _, SharedString, Spinner, Stateful,
-    StatefulInteractiveElement as _, Styled, TestSupportExt as _, Which, Window, calm, col, div, explorer, faded,
+    StatefulInteractiveElement, Styled, TestSupportExt as _, Which, Window, calm, col, div, explorer, faded,
     format_count, i18n, icon, into_text, isolate, rems, row_start, same_item, space, t, theme, uniform_list,
 };
 use crate::components::file_list::name_line::name_line;
@@ -102,6 +102,7 @@ impl ColumnsView {
         Self::pressable(row_start().id(id), which, index, cx)
             .role(Role::ListBoxOption)
             .aria_selected(current)
+            .when(under_cursor, StatefulInteractiveElement::aria_active_descendant)
             .aria_label(label)
             .aria_description(SharedString::from(into_text(entry.path.clone())))
             .tooltip(tip)

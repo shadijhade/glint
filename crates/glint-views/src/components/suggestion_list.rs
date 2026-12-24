@@ -5,7 +5,6 @@ use crate::i18n;
 use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};
 use glint_model::num::nearest_f32;
-use gpui_kit::accesskit::Live;
 
 /// What is around the suggestions, in spacing units.
 const PADDING: f32 = 1.;
@@ -94,7 +93,7 @@ pub(crate) fn suggestion(id: impl Into<ElementId>, name: SharedString, is_picked
         .aria_label(name)
         .aria_selected(is_picked)
         // The keyboard stays in the box, so a screen reader has to be told.
-        .when(is_picked, |row| row.aria_live(Live::Polite))
+        .read_out(is_picked)
         .flex_none()
         .px(space(2.))
         .rounded(theme::size::RADIUS_SM)

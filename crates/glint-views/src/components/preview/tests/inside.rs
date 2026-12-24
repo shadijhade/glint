@@ -84,6 +84,8 @@ fn quick_look_scrolls_the_list_and_enter_on_an_item_goes_there(cx: &mut TestAppC
     assert!(has_row(&mut env, 1_000), "the last line counts what isn't listed");
     assert_eq!(list.read_with(&env.visual, |list, _| list.more()), 200);
     env.press("up");
+    let heard = testing::heard(&mut env.visual);
+    assert!(heard.starts_with("0998.txt, ListBoxOption"), "{heard}");
     env.press("enter");
     env.settle();
     assert!(!env.dialog_open());

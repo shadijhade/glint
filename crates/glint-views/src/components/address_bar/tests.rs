@@ -11,6 +11,7 @@ use glint_model::entries::{RawEntry, with_details};
 use glint_model::mosaic::{Arrangement, Side, Spot};
 use glint_model::plugins::Plugin;
 use glint_model::store::AppState;
+use gpui_kit::accesskit::Live;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{FileDropEvent, PlatformInput, TestAppContext, VisualTestContext};
 
@@ -764,6 +765,17 @@ fn a_long_menu_has_a_filter_box_that_narrows_it(cx: &mut TestAppContext) {
     let items = rig.roles(Role::MenuItem);
     assert_eq!(items.len(), 10, "{items:?}");
     assert!(items.iter().all(|i| i.starts_with("project 1")));
+    // It stays there, so a screen reader is told of the row that the arrows are on.
+    rig.press("down");
+    let told = rig.visual.update(|window, cx| {
+        window.render_frame(cx);
+        let rows = window.find_all_by_role(Role::MenuItem);
+        let told = rows.iter().filter(|row| row.live() == Some(Live::Polite));
+        told.map(|row| (row.label().map(str::to_owned), row.selected()))
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert_eq!(told[0].1, Some(true));
     rig.type_text("7");
     assert_eq!(rig.roles(Role::MenuItem), ["project 17"]);
     rig.type_text("zzz");
@@ -897,10 +909,12 @@ fn the_arrows_pick_a_suggestion_and_enter_opens_it(cx: &mut TestAppContext) {
     // Down goes to the first, Down again to the second, Up back; Down from the last wraps round.
     rig.press("down");
     rig.press("down");
-    let selected = rig
-        .visual
-        .update(|window, _| window.find(("address-suggestion", 1usize)).selected());
-    assert_eq!(selected, Some(true));
+    let told = |rig: &mut Rig, ix: usize| {
+        let row = testing::by_id(&mut rig.visual, ("address-suggestion", ix));
+        (row.selected(), row.live())
+    };
+    assert_eq!(told(&mut rig, 0), (Some(false), None));
+    assert_eq!(told(&mut rig, 1), (Some(true), Some(Live::Polite)));
     rig.press("enter");
     assert_eq!(rig.path(), "C:\\Users\\me\\Downloads");
 }

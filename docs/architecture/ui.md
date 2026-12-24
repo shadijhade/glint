@@ -10,7 +10,8 @@ Glint's window is drawn in-process by Rust on [GPUI](https://www.gpui.rs/). Ther
 - **Theme tokens only.** No hard-coded colors or sizes: they come from `crate::theme` (light and dark, Windows' accent color).
 - **Accessibility is required:**
   - Every interactive element has an accessibility role and a name: `.role(...)`, plus labels on inputs and icon-only buttons.
-  - Lists and tables expose rows with names.
+  - Lists and tables expose rows with names. A row's `aria_position_in_set` and `aria_level` count from 0, and how many there are (`aria_size_of_set`) stands on the list, not on the rows: Windows is told so, and adds the 1.
+  - Where one element has the keyboard for all its rows, it needs a role, or Windows hears of the window alone, and the row that the keyboard is on says `aria_active_descendant`. Where the keyboard stays in a box beside the rows, that row says `read_out` instead, and so does what comes up by itself: what went wrong is said with `tells(Role::Alert, …)`. A test asks `testing::heard` what a screen reader would say.
   - Keyboard-only use must work: focus order, Enter, Escape, the arrows.
 - **Layouts stay direction-neutral, and right-to-left text works:**
   - No left/right assumptions: use the kit's start/end helpers and row direction. Arabic is written right to left, and the window mirrors itself for it (`i18n::is_rtl()`). The tests mirror layouts too (`testing::set_rtl`); look at a new view with `GLINT_LANGUAGE=ar`.

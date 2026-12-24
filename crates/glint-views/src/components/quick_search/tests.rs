@@ -10,6 +10,7 @@ use crate::testing;
 use glint_core::find::Engine;
 use glint_model::entries::{RawEntry, with_details};
 use glint_model::store::AppState;
+use gpui_kit::accesskit::Live;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -652,6 +653,8 @@ fn the_arrows_move_the_highlight_and_stop_at_the_ends(cx: &mut TestAppContext) {
     rig.press("down");
     rig.press("down");
     assert_eq!(selected(&mut rig), Some(2), "Down stops at the last result");
+    let told = testing::by_id(&mut rig.visual, ("quick-search-row", 2_usize));
+    assert_eq!((told.selected(), told.live()), (Some(true), Some(Live::Polite)));
     rig.press("up");
     assert_eq!(selected(&mut rig), Some(1));
     rig.press("up");

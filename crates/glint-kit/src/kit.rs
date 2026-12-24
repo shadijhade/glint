@@ -11,6 +11,7 @@
 use crate::{i18n, theme};
 use glint_model::num::nearest_f64;
 use glint_model::text::{self, is_direction_control, is_line_break, is_rtl_letter};
+use gpui_kit::accesskit::{Live, Role};
 use gpui_kit::component::{h_flex, v_flex};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -64,10 +65,10 @@ pub mod prelude {
         Switch, TableDelegate, TableState, TitleBar, WindowExt,
     };
     pub use super::{
-        CapacityTone, LineAt, Logical, Page, Picture, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, bring_into_view,
-        capacity_bar, clears_on_escape, col, drive_icon, edge_line, escape_clears, focus_ring, forward_icon, free_of,
-        icon, is_nearly_full, isolate, keeps_wheel, kind_icon, known_icon, loading_sweep, menu_max_height,
-        release_images, release_returned, row, row_start, space, tooltip,
+        CapacityTone, LineAt, Logical, Page, Picture, ReadOut, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon,
+        bring_into_view, capacity_bar, clears_on_escape, col, drive_icon, edge_line, escape_clears, focus_ring,
+        forward_icon, free_of, icon, is_nearly_full, isolate, keeps_wheel, kind_icon, known_icon, loading_sweep,
+        menu_max_height, release_images, release_returned, row, row_start, space, tooltip,
     };
     pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{h_resizable, resizable_panel, v_resizable};
@@ -627,6 +628,24 @@ pub trait Logical: Styled + Sized {
 }
 
 impl<T: Styled + Sized> Logical for T {}
+
+/// What a screen reader reads out by itself, wherever the keyboard is.
+pub trait ReadOut: StatefulInteractiveElement {
+    /// Read out as it comes and as its name changes, while `is_so`. The row that the arrows are on is one, where the
+    /// keyboard stays in the box beside it.
+    #[must_use]
+    fn read_out(self, is_so: bool) -> Self {
+        if is_so { self.aria_live(Live::Polite) } else { self }
+    }
+
+    /// Says `words`, as a `role`. What went wrong ([`Role::Alert`]) is read out.
+    #[must_use]
+    fn tells(self, role: Role, words: impl Into<SharedString>) -> Self {
+        self.role(role).aria_label(words).read_out(role == Role::Alert)
+    }
+}
+
+impl<T: StatefulInteractiveElement> ReadOut for T {}
 
 /// Right-to-left isolate: RLI … PDI around `text` when its first letter is right to left, so DirectWrite
 /// orders it as its own right-to-left paragraph whatever surrounds it (an Arabic file name in an English

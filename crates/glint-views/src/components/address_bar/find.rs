@@ -663,6 +663,8 @@ impl AddressBar {
                             .role(Role::Button)
                             .aria_label(example)
                             .aria_selected(current)
+                            // The keyboard stays in the box, so a screen reader has to be told.
+                            .read_out(current)
                             .test_support()
                             .items_start()
                             .gap(space(2.))
@@ -821,6 +823,7 @@ impl AddressBar {
                         .role(Role::Button)
                         .aria_label(t!("{query} in {folder}", query = query, folder = place))
                         .aria_selected(current)
+                        .read_out(current)
                         .test_support()
                         .gap(space(2.))
                         .px(space(1.5))

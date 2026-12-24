@@ -593,6 +593,12 @@ fn the_keys_move_the_cursor_and_enter_opens_the_row(cx: &mut TestAppContext) {
     assert_eq!(rig.cursor(Which::Next), 0);
     rig.press("down");
     assert_eq!(rig.cursor(Which::Next), 1);
+    let second = rig.names(Which::Next)[1].clone();
+    let heard = testing::heard(&mut rig.visual);
+    assert!(
+        heard.starts_with(&format!("{second}, in the focused folder, ListBoxOption")),
+        "{heard}"
+    );
     rig.press("end");
     assert_eq!(rig.cursor(Which::Next), 2);
     rig.press("down");
