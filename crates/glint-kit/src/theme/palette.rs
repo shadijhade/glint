@@ -4,7 +4,7 @@ use super::ground::Ground;
 use super::region::Region;
 use super::{Tokens, from_rgb, text_on};
 use glint_model::style::{
-    BarFill, Color, Fill, Glow, HeadCover, Hues, Lines, Palette, SheetShape, Style, Tones, Usual, Written,
+    BarFill, Color, Fill, GlassOn, Glow, HeadCover, Hues, Lines, Palette, SheetShape, Style, Tones, Usual, Written,
 };
 use gpui_kit::{Hsla, Rgba};
 
@@ -137,7 +137,7 @@ impl Dress {
         if let Some(selection) = palette.selection {
             select(&mut t, selection.first);
         }
-        let mut sheet = veil(ruled(t, style.lines, palette.line), style);
+        let mut sheet = thin(veil(ruled(t, style.lines, palette.line), style), style);
         sheet.ground = Ground::plain(sheet.background);
         Self {
             // As it was, where nothing says another: a color that goes there and back is a hair off.
@@ -145,9 +145,19 @@ impl Dress {
                 .window
                 .map_or_else(|| Ground::plain(sheet.chrome), |_| colors.window.into()),
             sheet,
-            parts,
+            parts: parts.map(|part| part.map(|t| thin(t, style))),
         }
     }
+}
+
+/// `t` with cards that let the glass be seen which they lie on, where the `style` has some.
+fn thin(mut t: Tokens, style: &Style) -> Tokens {
+    /// How much of its color a card has then.
+    const CARD: f32 = 0.55;
+    if style.glass.on != GlassOn::None {
+        t.card = t.card.opacity(CARD);
+    }
+    t
 }
 
 /// The colors of a part of the window that is filled with `fill`, whatever the mode is. What `stands_alone` (a toolbar, a

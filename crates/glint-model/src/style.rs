@@ -717,6 +717,38 @@ choice! {
 }
 
 choice! {
+    /// What of the window is made of glass, which bends and blurs what is behind it.
+    GlassOn {
+        /// Nothing.
+        None "none" english!("None"),
+        /// What floats: menus, dialogs, notices and the toolbar.
+        Floats "floats" english!("Menus and the toolbar"),
+        /// That, the sidebar and the preview where they are cards of their own, and the fields in the title bar.
+        Panels "panels" english!("The panels too"),
+        /// All of that, and what the files are on.
+        All "all" english!("The files' sheet too"),
+    } default None
+}
+
+choice! {
+    /// What kind of glass that is.
+    GlassKind {
+        /// As clear as water.
+        // For translators: a kind of glass.
+        Clear "clear" english!("Clear as water"),
+        /// Frosted a little, so that all is read on it.
+        // For translators: a kind of glass, a little blurred.
+        Soft "soft" english!("Frosted"),
+        /// Thick, with what is behind it far away.
+        // For translators: a kind of glass, very blurred.
+        Thick "thick" english!("Milky"),
+        /// Flat, and blurred alone, as Windows' own menus are.
+        // For translators: what Microsoft calls the blurred material of Windows' menus. Keep it as Windows has it in your language.
+        Acrylic "acrylic" english!("Acrylic"),
+    } default Soft
+}
+
+choice! {
     /// How far what floats stands off the window.
     Depth {
         /// It has no shadow.
@@ -1184,6 +1216,32 @@ impl Default for Sky {
     }
 }
 
+/// The glass that parts of the window are made of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Glass {
+    /// Which parts are.
+    pub on: GlassOn,
+    /// What kind it is.
+    pub kind: GlassKind,
+    /// How much of the part's own color it has, [`Glass::USUAL`] to begin with.
+    pub tint: Percent,
+}
+
+impl Glass {
+    /// How much color glass has until something else is chosen.
+    pub const USUAL: Percent = Percent::new(30);
+}
+
+impl Default for Glass {
+    fn default() -> Self {
+        Self {
+            on: GlassOn::default(),
+            kind: GlassKind::default(),
+            tint: Self::USUAL,
+        }
+    }
+}
+
 /// How the pictures of files, folders and places are drawn, and the signs on buttons.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Drawn {
@@ -1224,6 +1282,8 @@ pub struct Style {
     pub lines: Lines,
     /// How far what floats stands off it.
     pub depth: Depth,
+    /// What of it is made of glass.
+    pub glass: Glass,
     /// What marks what is selected.
     pub marks: Marks,
     /// What rows are.
@@ -1261,6 +1321,16 @@ pub struct Style {
 }
 
 impl Style {
+    /// Where the open tabs are in the window. A piece of glass has an edge all round it, so on a sheet that is one no tab
+    /// goes on into it: a folder tab is over the files there, as the others are.
+    #[must_use]
+    pub const fn tabs_at(&self) -> TabsAt {
+        match (self.tabs, self.glass.on, self.sheet) {
+            (TabsAt::Folder, GlassOn::All, SheetShape::Joined | SheetShape::Card | SheetShape::Islands) => TabsAt::Top,
+            (tabs, ..) => tabs,
+        }
+    }
+
     /// The colors in the `dark` or in the light.
     #[must_use]
     pub const fn palette(&self, dark: bool) -> &Palette {
@@ -1353,6 +1423,9 @@ impl Serialize for Style {
             "film" => film,
             "lines" => lines,
             "depth" => depth,
+            "glass" => glass.on,
+            "glassKind" => glass.kind,
+            "glassTint" => glass.tint,
             "marks" => marks,
             "rows" => rows,
             "tiles" => tiles,
@@ -1414,6 +1487,9 @@ lenient_deserialize!(Style {
     "film" => film,
     "lines" => lines,
     "depth" => depth,
+    "glass" => glass.on,
+    "glassKind" => glass.kind,
+    "glassTint" => glass.tint,
     "marks" => marks,
     "rows" => rows,
     "tiles" => tiles,

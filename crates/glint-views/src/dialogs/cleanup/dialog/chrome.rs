@@ -229,7 +229,7 @@ impl CleanupDialog {
             .flex_none()
             .w(space(52.))
             .h_full()
-            .bg(t.chrome)
+            .bg(theme::glass::side(t.chrome, cx))
             .border_color(t.border);
         let nav = if i18n::is_rtl() {
             nav.border_l_1().rounded_tr(corner).rounded_br(corner)

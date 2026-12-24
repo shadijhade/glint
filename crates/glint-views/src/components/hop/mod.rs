@@ -677,12 +677,8 @@ fn banner(typed: &str, picks: bool, t: &theme::Tokens, cx: &App) -> impl IntoEle
                 .px(space(3.))
                 .py(space(1.5))
                 .rounded(theme::size::RADIUS_LG)
-                .bg(t.popover)
-                .border_1()
-                .border_color(t.stroke)
-                .shadow(theme::elevation::floating(cx))
-                .text_color(t.popover_foreground)
                 .text_size(theme::size::SM)
+                .floats(cx)
                 .max_w(relative(0.96))
                 .child(div().flex_none().font_weight(FontWeight::SEMIBOLD).child(t!("Hop")))
                 .when(typed.is_empty(), |row| {

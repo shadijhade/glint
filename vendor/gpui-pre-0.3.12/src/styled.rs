@@ -772,6 +772,13 @@ pub trait Styled: Sized {
         self
     }
 
+    /// Glint: makes this element of glass: it shows what is painted before it, bent, blurred and lit. It throws
+    /// the shadow of its material and none of its own, and its background, if it has one, lies on the glass.
+    fn glass(mut self, material: crate::GlassMaterial) -> Self {
+        self.style().glass = Some(Box::new(material));
+        self
+    }
+
     /// Sets the grid columns of this element.
     fn grid_cols(mut self, cols: u16) -> Self {
         self.style().grid_cols = Some(GridTemplate {

@@ -20,7 +20,7 @@ use gpui_base::{
 };
 
 use crate::{
-    ActiveTheme as _, Edges, Icon, IconName, Sizable as _, StyledExt, TITLE_BAR_HEIGHT,
+    ActiveTheme as _, Edges, Icon, IconName, Sizable as _, StyledExt, TITLE_BAR_HEIGHT, ThemeStyled as _,
     animation::cubic_bezier,
     button::{Button, ButtonVariants as _},
     styled::toast_shadow,
@@ -452,6 +452,7 @@ impl Render for Notification {
             .px_4()
             .gap_3()
             .refine_style(&self.style)
+            .glass_style(cx)
             .when_some(icon, |this, icon| {
                 let at = div().absolute().top(px(18.));
                 this.child(if rtl { at.right_4() } else { at.left_4() }.child(icon))

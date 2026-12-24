@@ -4115,6 +4115,38 @@ msgid "Islands"
 msgstr "Ilhas"
 
 #: crates/glint-model/src/style.rs
+msgid "Menus and the toolbar"
+msgstr "Os menus e a barra de ferramentas"
+
+#: crates/glint-model/src/style.rs
+msgid "The panels too"
+msgstr "Também os painéis"
+
+#: crates/glint-model/src/style.rs
+msgid "The files' sheet too"
+msgstr "Também a folha dos arquivos"
+
+#. a kind of glass.
+#: crates/glint-model/src/style.rs
+msgid "Clear as water"
+msgstr "Transparente como água"
+
+#. a kind of glass, a little blurred.
+#: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
+msgid "Frosted"
+msgstr "Fosco"
+
+#. a kind of glass, very blurred.
+#: crates/glint-model/src/style.rs
+msgid "Milky"
+msgstr "Leitoso"
+
+#. what Microsoft calls the blurred material of Windows' menus. Keep it as Windows has it in your language.
+#: crates/glint-model/src/style.rs
+msgid "Acrylic"
+msgstr "Acrílico"
+
+#: crates/glint-model/src/style.rs
 msgid "No shadows"
 msgstr "Sem sombras"
 
@@ -4373,10 +4405,6 @@ msgstr "Linho"
 #: crates/glint-model/src/wallpaper.rs
 msgid "Paper"
 msgstr "Papel"
-
-#: crates/glint-model/src/wallpaper.rs
-msgid "Frosted"
-msgstr "Fosco"
 
 #: crates/glint-model/src/wallpaper.rs
 msgid "Cinema"
@@ -13368,6 +13396,21 @@ msgstr "Sombras"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+msgid "Made of glass"
+msgstr "De vidro"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Kind of glass"
+msgstr "Tipo de vidro"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Color in the glass"
+msgstr "Cor do vidro"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
 msgid "Motion"
 msgstr "Movimento"
 
@@ -15268,6 +15311,14 @@ msgstr "Superfícies"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Round the parts and between them"
 msgstr "Em volta das partes e entre elas"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "It shows what is behind it, blurred and bent at its edges"
+msgstr "Mostra o que está atrás, desfocado e curvado nas bordas"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "How much of its own color it has"
+msgstr "Quanta cor própria ele tem"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Every other row a little darker"

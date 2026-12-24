@@ -7,8 +7,8 @@ use std::{
 use crate::{
     AbsoluteLength, App, Background, BackgroundTag, BorderStyle, Bounds, ContentMask, Corners,
     CornersRefinement, CursorStyle, DefiniteLength, DevicePixels, Edges, EdgesRefinement, Font,
-    FontFallbacks, FontFeatures, FontStyle, FontWeight, GridLocation, Hsla, Length, Pixels, Point,
-    PointRefinement, Rgba, SharedString, Size, SizeRefinement, Styled, TextRun, Window, black, phi,
+    FontFallbacks, FontFeatures, FontStyle, FontWeight, GlassMaterial, GridLocation, Hsla, Length,
+    Pixels, Point, PointRefinement, Rgba, SharedString, Size, SizeRefinement, Styled, TextRun, Window, black, phi,
     point, px, quad, rems, size,
 };
 use collections::HashSet;
@@ -358,6 +358,9 @@ pub struct Style {
     /// Glint: this element and everything in it drawn larger or smaller about a point of its box, and moved
     /// (see [`PaintZoom`]). Paint only: its layout and its hitbox stay as they are.
     pub paint_zoom: Option<PaintZoom>,
+
+    /// Glint: what this element is made of if it is glass ([`crate::Styled::glass`]).
+    pub glass: Option<Box<GlassMaterial>>,
 
     /// The grid columns of this element
     /// Roughly equivalent to the Tailwind `grid-cols-<number>`
@@ -775,7 +778,11 @@ impl Style {
             .to_pixels(rem_size)
             .clamp_radii_for_quad_size(bounds.size);
 
-        window.paint_drop_shadows(bounds, corner_radii, &self.box_shadow);
+        // Glass has a shadow of its own.
+        match &self.glass {
+            Some(glass) => window.paint_glass(bounds, corner_radii, glass),
+            None => window.paint_drop_shadows(bounds, corner_radii, &self.box_shadow),
+        }
 
         let background_color = self.background.as_ref().and_then(Fill::color);
         if background_color.is_some_and(|color| !color.is_transparent()) {
@@ -877,6 +884,7 @@ impl Default for Style {
             mouse_cursor: None,
             opacity: None,
             paint_zoom: None,
+            glass: None,
             grid_rows: None,
             grid_cols: None,
             grid_location: None,

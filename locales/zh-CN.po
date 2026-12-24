@@ -3955,6 +3955,38 @@ msgid "Islands"
 msgstr "岛屿"
 
 #: crates/glint-model/src/style.rs
+msgid "Menus and the toolbar"
+msgstr "菜单和工具栏"
+
+#: crates/glint-model/src/style.rs
+msgid "The panels too"
+msgstr "也包括面板"
+
+#: crates/glint-model/src/style.rs
+msgid "The files' sheet too"
+msgstr "也包括文件区"
+
+#. a kind of glass.
+#: crates/glint-model/src/style.rs
+msgid "Clear as water"
+msgstr "清澈如水"
+
+#. a kind of glass, a little blurred.
+#: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
+msgid "Frosted"
+msgstr "磨砂"
+
+#. a kind of glass, very blurred.
+#: crates/glint-model/src/style.rs
+msgid "Milky"
+msgstr "乳白"
+
+#. what Microsoft calls the blurred material of Windows' menus. Keep it as Windows has it in your language.
+#: crates/glint-model/src/style.rs
+msgid "Acrylic"
+msgstr "亚克力"
+
+#: crates/glint-model/src/style.rs
 msgid "No shadows"
 msgstr "无阴影"
 
@@ -4213,10 +4245,6 @@ msgstr "亚麻"
 #: crates/glint-model/src/wallpaper.rs
 msgid "Paper"
 msgstr "纸张"
-
-#: crates/glint-model/src/wallpaper.rs
-msgid "Frosted"
-msgstr "磨砂"
 
 #: crates/glint-model/src/wallpaper.rs
 msgid "Cinema"
@@ -12845,6 +12873,21 @@ msgstr "阴影"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+msgid "Made of glass"
+msgstr "玻璃材质"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Kind of glass"
+msgstr "玻璃种类"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Color in the glass"
+msgstr "玻璃颜色"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
 msgid "Motion"
 msgstr "动效"
 
@@ -14679,6 +14722,14 @@ msgstr "表面"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Round the parts and between them"
 msgstr "各部分周围和彼此之间的线条"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "It shows what is behind it, blurred and bent at its edges"
+msgstr "透出后面的内容，模糊并在边缘弯折"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "How much of its own color it has"
+msgstr "玻璃自身颜色的浓淡"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Every other row a little darker"

@@ -13,7 +13,7 @@ use gpui_base::{ElementExt as _, TextSelectionScopeId, motion::Transition};
 use rust_i18n::t;
 
 use crate::{
-    ActiveTheme as _, IconName, Sizable as _, StyledExt, TITLE_BAR_HEIGHT, WindowExt as _,
+    ActiveTheme as _, IconName, Sizable as _, StyledExt, TITLE_BAR_HEIGHT, ThemeStyled as _, WindowExt as _,
     animation::cubic_bezier,
     button::{Button, ButtonVariant, ButtonVariants as _},
     dialog::{DialogContent, DialogDispatchAnchor, DialogTitle},
@@ -831,6 +831,7 @@ impl RenderOnce for Dialog {
                                         .pb(paddings.bottom)
                                         .gap(paddings.top.max(px(8.)))
                                         .refine_style(&self.style)
+                                        .glass_style(cx)
                                         .px_0()
                                         .occlude()
                                         .w(width)

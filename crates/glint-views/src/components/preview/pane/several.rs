@@ -239,7 +239,7 @@ impl PreviewPane {
                 .rounded(theme::size::RADIUS_LG)
                 .border_1()
                 .border_color(t.border.opacity(0.8))
-                .bg(t.card)
+                .bg(t.card.alpha(1.))
                 .shadow(theme::elevation::raised(cx))
                 .child(thumbnail::thumbnail_square(
                     &look,

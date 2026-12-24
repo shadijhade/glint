@@ -999,7 +999,7 @@ impl MenuView {
         let note = self.frame_note(lv, typing);
 
         let column = self
-            .column_frame(lv, cap, kept_height, t, cx)
+            .column_frame(lv, cap, kept_height, cx)
             .children(head)
             .children(filter)
             .children(strips)
@@ -1021,7 +1021,6 @@ impl MenuView {
         lv: usize,
         cap: Pixels,
         kept_height: Option<f32>,
-        t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + ParentElement + Styled + 'static {
         let (id, name): (ElementId, SharedString) = match &self.levels[lv].title {
@@ -1040,12 +1039,8 @@ impl MenuView {
             .max_h(cap)
             .p(space(fit::FRAME_PAD))
             .rounded(theme::size::RADIUS_FLOAT)
-            .border_1()
-            .border_color(t.stroke)
-            .bg(t.popover)
-            .text_color(t.popover_foreground)
-            .shadow(theme::elevation::floating(cx))
             .text_start()
+            .floats(cx)
             .when_some(kept_height, |menu, height| menu.min_h(px(height)))
             // The menu itself holds the keyboard; its flyouts are drawn inside it, in layers of their own.
             .when(lv == 0, |menu| {

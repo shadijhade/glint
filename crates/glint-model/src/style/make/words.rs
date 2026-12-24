@@ -268,6 +268,7 @@ fn say(said: &[Meaning], kin: Kin, wish: &mut Wish, dice: &mut Dice) {
     wish.pattern = moods.iter().find_map(|mood| mood.pattern);
     wish.film = moods.iter().find_map(|mood| mood.film);
     wish.icons = moods.iter().find_map(|mood| mood.icons);
+    wish.glass = moods.iter().find_map(|mood| mood.glass);
     wish.font = moods.iter().find_map(|mood| mood.font);
     let has_things = moods.iter().any(|mood| mood.weight >= THING);
     let signs = moods

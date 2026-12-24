@@ -71,6 +71,7 @@ pub mod prelude {
     };
     pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{h_resizable, resizable_panel, v_resizable};
+    pub use crate::theme::glass::Floats as _;
     pub use gpui_kit::prelude::*;
     pub use gpui_kit::*;
     // With gpui-kit's test-support, `gpui_kit::*` brings GPUI's own `test` macro, which would shadow Rust's

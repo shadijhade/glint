@@ -37,6 +37,7 @@ mod elements;
 mod executor;
 mod geometry;
 mod gestures;
+mod glass;
 mod global;
 mod input;
 mod inspector;
@@ -127,6 +128,7 @@ pub use elements::*;
 pub use executor::*;
 pub use geometry::*;
 pub use gestures::*;
+pub use glass::*;
 pub use global::*;
 pub use gpui_macros::{
     AppContext, IntoElement, Render, VisualContext, bench, property_test, register_action, test,

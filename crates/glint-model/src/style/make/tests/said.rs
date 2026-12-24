@@ -1,4 +1,4 @@
-use super::super::super::Motif;
+use super::super::super::{GlassKind, GlassOn, Motif};
 use super::super::families::Kin;
 use super::super::moods;
 use super::super::oklch::Oklch;
@@ -18,6 +18,7 @@ const SAID: [&[(&str, &str)]; Tongue::ALL.len()] = [
         ("80s arcade", "80s arcade"),
         ("my old computer", "old computer"),
         ("frutiger aero", "frutiger aero"),
+        ("a window of liquid glass", "liquid glass"),
         ("skiing in the mountains", "skiing mountain"),
         ("Mom's kitchen", "mom kitchen"),
         ("the 80’s", "80s"),
@@ -250,6 +251,22 @@ fn a_theme_shows_what_was_said() {
     ] {
         let often = percent(&themes_of(words), |theme| scene(theme) == wanted);
         assert!(often >= 80, "{words}: {often}");
+    }
+}
+
+#[test]
+fn a_window_is_made_of_the_glass_that_was_asked_for() {
+    let kinds = [
+        ("liquid glass", GlassKind::Soft),
+        ("crystal", GlassKind::Clear),
+        ("زجاج سائل", GlassKind::Soft),
+    ];
+    for (words, kind) in kinds {
+        for theme in themes_of(words) {
+            let glass = theme.style.glass;
+            assert_ne!(glass.on, GlassOn::None, "{words}: {}", theme.name);
+            assert_eq!(glass.kind, kind, "{words}: {}", theme.name);
+        }
     }
 }
 

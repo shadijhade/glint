@@ -638,7 +638,7 @@ impl DiskUsage {
     }
 
     /// The tooltip for the node under the pointer.
-    fn pointer_tip(&self, hover: Option<Hover>, t: &theme::Tokens) -> Option<AnyElement> {
+    fn pointer_tip(&self, hover: Option<Hover>, cx: &App) -> Option<AnyElement> {
         hover.and_then(|h| {
             let drawn = self.drawn.as_ref()?;
             let lines = words::tooltip_lines(
@@ -648,7 +648,7 @@ impl DiskUsage {
                 h.rest,
                 drawn.plan.growing,
             );
-            Some(Self::tooltip(lines, self.pointer?, t))
+            Some(Self::tooltip(lines, self.pointer?, cx))
         })
     }
 
@@ -702,8 +702,8 @@ impl DiskUsage {
     }
 
     /// The tooltip by the pointer: what the node is, where, how big, and what a click does.
-    fn tooltip(lines: Vec<words::Line>, at: Point<Pixels>, t: &theme::Tokens) -> AnyElement {
-        let rtl = i18n::is_rtl();
+    fn tooltip(lines: Vec<words::Line>, at: Point<Pixels>, cx: &App) -> AnyElement {
+        let (t, rtl) = (theme::tokens(cx), i18n::is_rtl());
         let label = words::tooltip_label(&lines);
         let (anchor, dx) = if rtl {
             (Anchor::TopRight, -16.)
@@ -727,12 +727,8 @@ impl DiskUsage {
                         .px(space(2.5))
                         .py(space(1.5))
                         .rounded(theme::size::RADIUS)
-                        .border_1()
-                        .border_color(t.border)
-                        .bg(t.popover)
-                        .text_color(t.popover_foreground)
                         .text_size(theme::size::XS)
-                        .shadow_lg()
+                        .floats(cx)
                         .children(lines.into_iter().map(|line| {
                             let base = div().max_w_full().truncate().text_start();
                             let text = isolate(line.text);
@@ -798,7 +794,7 @@ impl Render for DiskUsage {
 
         let surface = self.map_surface(tab, state.is_none(), hover, cx);
 
-        let tip = self.pointer_tip(hover, &t);
+        let tip = self.pointer_tip(hover, cx);
 
         let dimmed = !live && state.is_none() && self.drawn.is_some();
         let map_label = words::map_label(&title, current.as_ref().map(|s| &s.map));

@@ -3,7 +3,8 @@
 
 use super::Place;
 use crate::kit::prelude::*;
-use crate::theme;
+use crate::theme::glass::{OnPane as _, Pane};
+use crate::theme::{self, Ground};
 
 /// The previewer around tools that come with the pointer.
 const AROUND: &str = "preview-with-little-room";
@@ -66,8 +67,8 @@ impl Room {
             .rounded(theme::size::RADIUS)
             .border_1()
             .border_color(t.border)
-            .bg(t.card)
             .shadow(theme::elevation::raised(cx))
+            .pane(Pane::Floating, Ground::plain(t.card.alpha(1.)), cx)
             .child(tools);
         let foot = div()
             .absolute()

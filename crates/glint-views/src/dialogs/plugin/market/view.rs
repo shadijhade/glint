@@ -391,7 +391,7 @@ impl MarketView {
             .flex_none()
             .h_full()
             .w(space(if narrow { STRIP } else { SIDE }))
-            .bg(t.chrome)
+            .bg(theme::glass::side(t.chrome, cx))
             .border_color(t.border);
         let side = if i18n::is_rtl() {
             side.border_l_1().rounded_tr(corner).rounded_br(corner)

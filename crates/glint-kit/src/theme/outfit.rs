@@ -6,7 +6,10 @@
 
 use super::region::Region;
 use super::turn::{Colors, Shown};
-use super::{Dress, Families, GlintTheme, Looks, Tokens, families, furnish, head_family, kit_themes, pixels_of, size};
+use super::{
+    Dress, Families, GlintTheme, Looks, Tokens, families, floating_glass, furnish, head_family, kit_themes, pixels_of,
+    size,
+};
 use glint_model::store::{Accent, Backdrop, Settings, Theme as Mode};
 use glint_model::style::Style;
 use gpui_kit::component::Theme;
@@ -54,7 +57,11 @@ impl Outfit {
         let mut globals = Globals::default();
         // The kit's theme reads how round corners are.
         let worn = sizes.put();
-        let (theme, parts) = kit_themes(Theme::global(cx), &colors, |theme| furnish(theme, &text, &code, rem));
+        let glass = floating_glass(&looks.style, &colors.dress.sheet);
+        let (theme, parts) = kit_themes(Theme::global(cx), &colors, |theme| {
+            furnish(theme, &text, &code, rem);
+            theme.glass = glass;
+        });
         worn.put();
         theme.lend(parts, &mut globals);
         let (style, raise) = (settings.style.clone(), looks.text_weight.raise());

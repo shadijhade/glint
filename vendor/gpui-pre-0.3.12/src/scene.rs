@@ -5,7 +5,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AtlasTextureId, AtlasTile, Background, Bounds, ContentMask, Corners, Edges, Hsla, Pixels,
+    AtlasTextureId, AtlasTile, Background, Bounds, ContentMask, Corners, Edges, Glass, Hsla, Pixels,
     Point, Radians, ScaledPixels, Size, bounds_tree::BoundsTree, point,
 };
 use std::{
@@ -52,6 +52,8 @@ pub struct Scene {
     pub subpixel_sprites: Vec<SubpixelSprite>,
     pub polychrome_sprites: Vec<PolychromeSprite>,
     pub surfaces: Vec<PaintSurface>,
+    /// Glint: glass over what is painted before it.
+    pub glasses: Vec<Glass>,
 }
 
 #[expect(missing_docs)]
@@ -69,6 +71,7 @@ impl Scene {
         self.subpixel_sprites.clear();
         self.polychrome_sprites.clear();
         self.surfaces.clear();
+        self.glasses.clear();
     }
 
     pub fn len(&self) -> usize {
@@ -188,6 +191,10 @@ impl Scene {
                 surface.order = order;
                 self.surfaces.push(surface.clone());
             }
+            Primitive::Glass(glass) => {
+                glass.order = order;
+                self.glasses.push(*glass);
+            }
         }
         self.paint_operations
             .push(PaintOperation::Primitive(primitive));
@@ -283,6 +290,9 @@ impl Scene {
         if !self.surfaces.is_sorted_by_key(|surface| surface.order) {
             self.surfaces.sort_by_key(|surface| surface.order);
         }
+        if !self.glasses.is_sorted_by_key(|glass| glass.order) {
+            self.glasses.sort_by_key(|glass| glass.order);
+        }
     }
 
     #[cfg_attr(
@@ -310,6 +320,8 @@ impl Scene {
             polychrome_sprites_iter: self.polychrome_sprites.iter().peekable(),
             surfaces_start: 0,
             surfaces_iter: self.surfaces.iter().peekable(),
+            glasses_start: 0,
+            glasses_iter: self.glasses.iter().peekable(),
         }
     }
 }
@@ -332,6 +344,7 @@ pub(crate) enum PrimitiveKind {
     SubpixelSprite,
     PolychromeSprite,
     Surface,
+    Glass,
 }
 
 #[derive(Clone)]
@@ -572,6 +585,7 @@ pub enum Primitive {
     SubpixelSprite(SubpixelSprite),
     PolychromeSprite(PolychromeSprite),
     Surface(PaintSurface),
+    Glass(Glass),
 }
 
 #[expect(missing_docs)]
@@ -625,6 +639,15 @@ impl Primitive {
                 surface.bounds = transform.bounds(surface.bounds);
                 surface.content_mask = transform.mask(surface.content_mask.clone());
             }
+            Primitive::Glass(glass) => {
+                glass.bounds = transform.bounds(glass.bounds);
+                glass.element_bounds = transform.bounds(glass.element_bounds);
+                glass.content_mask = transform.mask(glass.content_mask.clone());
+                glass.corner_radii = transform.corners(glass.corner_radii);
+                for length in glass.lengths_mut() {
+                    *length = transform.length(*length);
+                }
+            }
         }
     }
 
@@ -642,6 +665,7 @@ impl Primitive {
             Primitive::SubpixelSprite(sprite) => sprite.color = sprite.color.opacity(opacity),
             Primitive::PolychromeSprite(sprite) => sprite.opacity *= opacity,
             Primitive::Surface(_) => {}
+            Primitive::Glass(glass) => glass.presence *= opacity,
         }
     }
 
@@ -655,6 +679,7 @@ impl Primitive {
             Primitive::SubpixelSprite(sprite) => &sprite.bounds,
             Primitive::PolychromeSprite(sprite) => &sprite.bounds,
             Primitive::Surface(surface) => &surface.bounds,
+            Primitive::Glass(glass) => &glass.bounds,
         }
     }
 
@@ -668,6 +693,7 @@ impl Primitive {
             Primitive::SubpixelSprite(sprite) => &sprite.content_mask,
             Primitive::PolychromeSprite(sprite) => &sprite.content_mask,
             Primitive::Surface(surface) => &surface.content_mask,
+            Primitive::Glass(glass) => &glass.content_mask,
         }
     }
 }
@@ -696,6 +722,8 @@ struct BatchIterator<'a> {
     polychrome_sprites_iter: Peekable<slice::Iter<'a, PolychromeSprite>>,
     surfaces_start: usize,
     surfaces_iter: Peekable<slice::Iter<'a, PaintSurface>>,
+    glasses_start: usize,
+    glasses_iter: Peekable<slice::Iter<'a, Glass>>,
 }
 
 impl<'a> Iterator for BatchIterator<'a> {
@@ -728,6 +756,10 @@ impl<'a> Iterator for BatchIterator<'a> {
             (
                 self.surfaces_iter.peek().map(|s| s.order),
                 PrimitiveKind::Surface,
+            ),
+            (
+                self.glasses_iter.peek().map(|g| g.order),
+                PrimitiveKind::Glass,
             ),
         ];
         orders_and_kinds.sort_by_key(|(order, kind)| (order.unwrap_or(u32::MAX), *kind));
@@ -874,6 +906,20 @@ impl<'a> Iterator for BatchIterator<'a> {
                 self.surfaces_start = surfaces_end;
                 Some(PrimitiveBatch::Surfaces(surfaces_start..surfaces_end))
             }
+            PrimitiveKind::Glass => {
+                let glasses_start = self.glasses_start;
+                let mut glasses_end = glasses_start + 1;
+                self.glasses_iter.next();
+                while self
+                    .glasses_iter
+                    .next_if(|glass| (glass.order, batch_kind) < max_order_and_kind)
+                    .is_some()
+                {
+                    glasses_end += 1;
+                }
+                self.glasses_start = glasses_end;
+                Some(PrimitiveBatch::Glasses(glasses_start..glasses_end))
+            }
         }
     }
 }
@@ -906,6 +952,7 @@ pub enum PrimitiveBatch {
         range: Range<usize>,
     },
     Surfaces(Range<usize>),
+    Glasses(Range<usize>),
 }
 
 impl PrimitiveBatch {
@@ -938,6 +985,7 @@ impl PrimitiveBatch {
                 )
             }
             Self::Surfaces(range) => format!("surfaces ({})", range.len()),
+            Self::Glasses(range) => format!("glasses ({})", range.len()),
         }
     }
 }

@@ -75,7 +75,7 @@ pub(super) fn corner_tools(id: &'static str, cx: &App) -> impl IntoElement + Par
         .rounded(theme::size::RADIUS)
         .border_1()
         .border_color(t.border)
-        .bg(t.card)
+        .bg(t.card.alpha(1.))
 }
 
 /// Places `tools` over the corner of their parent that its first line ends in.

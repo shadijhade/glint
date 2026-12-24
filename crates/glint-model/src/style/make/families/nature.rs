@@ -1,9 +1,9 @@
 //! What grows, falls or washes ashore: fog, sand, the sea, leaves, autumn and cherry trees.
 
 use super::super::super::{
-    Address, BarAlign, BarEdge, BarFill, BarShape, BarWords, Buttons, Corners, Density, Depth, Film, GlowShape,
-    HeadAlign, HeadCase, HeadCover, HeadSize, HeadWeight, Icons, Lines, Marks, Motion, Names, Pattern, Role, Rounds,
-    Rows, Scene, SheetShape, Spot, StickOn, Strokes, TabsAt, Tiles, Tones, Weather,
+    Address, BarAlign, BarEdge, BarFill, BarShape, BarWords, Buttons, Corners, Density, Depth, Film, GlassKind,
+    GlassOn, GlowShape, HeadAlign, HeadCase, HeadCover, HeadSize, HeadWeight, Icons, Lines, Marks, Motion, Names,
+    Pattern, Role, Rounds, Rows, Scene, SheetShape, Spot, StickOn, Strokes, TabsAt, Tiles, Tones, Weather,
 };
 use super::super::cuts::{ALL_ALIKE, Own, Scenery, Shapes, files, header, shapes, toolbar};
 use super::super::stickers::stuck;
@@ -460,7 +460,8 @@ pub(super) const DEEP: Family = Family {
             Lines::Soft,
             Depth::Deep,
             Marks::Fill,
-        ),
+        )
+        .of_glass(GlassOn::All, GlassKind::Clear),
         shapes(Corners::Round, SheetShape::Open, Lines::None, Depth::Soft, Marks::Fill),
         Shapes {
             motion: Motion::Slow,

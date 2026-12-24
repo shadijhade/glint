@@ -3,9 +3,9 @@
 
 use super::super::{
     Address, Backcloth, Bar, BarAlign, BarEdge, BarFill, BarShape, BarWords, Buttons, Corners, Density, Depth, Drawn,
-    Film, Glow, GlowFrom, GlowShape, Head, HeadAlign, HeadCase, HeadCover, HeadSize, HeadWeight, Icons, Lines, Marks,
-    Motif, Motion, Names, Pattern, Role, Rounds, Rows, Scene, SheetShape, SidebarAt, Sky, Strokes, Style, TabsAt,
-    Texture, ThemeFile, Tiles, Tones, Weather,
+    Film, Glass, GlassKind, GlassOn, Glow, GlowFrom, GlowShape, Head, HeadAlign, HeadCase, HeadCover, HeadSize,
+    HeadWeight, Icons, Lines, Marks, Motif, Motion, Names, Pattern, Role, Rounds, Rows, Scene, SheetShape, SidebarAt,
+    Sky, Strokes, Style, TabsAt, Texture, ThemeFile, Tiles, Tones, Weather,
 };
 use super::dice::Dice;
 use super::families::Family;
@@ -71,6 +71,8 @@ pub(super) struct Shapes {
     pub lines: Lines,
     /// How far what floats stands off the window.
     pub depth: Depth,
+    /// What is made of glass.
+    pub glass: Glass,
     /// What the files are on.
     pub sheet: SheetShape,
     /// What marks what is selected.
@@ -97,9 +99,26 @@ pub(super) const fn shapes(corners: Corners, sheet: SheetShape, lines: Lines, de
         density: Density::Regular,
         lines,
         depth,
+        glass: Glass {
+            on: GlassOn::None,
+            kind: GlassKind::Soft,
+            tint: Glass::USUAL,
+        },
         sheet,
         marks,
         motion: Motion::Usual,
+    }
+}
+
+impl Shapes {
+    /// These with the parts of the window that `on` says made of this `kind` of glass, with little color of its own.
+    pub(super) const fn of_glass(self, on: GlassOn, kind: GlassKind) -> Self {
+        let glass = Glass {
+            on,
+            kind,
+            tint: Percent::new(16),
+        };
+        Self { glass, ..self }
     }
 }
 
@@ -117,6 +136,7 @@ impl Cut for Shapes {
         style.density = self.density;
         style.lines = self.lines;
         style.depth = self.depth;
+        style.glass = self.glass;
         style.sheet = self.sheet;
         style.marks = self.marks;
         style.motion = self.motion;
@@ -130,6 +150,7 @@ impl Cut for Shapes {
             (self.density == style.density, 0.5),
             (self.lines == style.lines, 1.5),
             (self.depth == style.depth, 1.5),
+            (self.glass.on == style.glass.on, 1.),
             (self.sheet == style.sheet, 1.),
             (self.marks == style.marks, 1.),
             (self.motion == style.motion, 0.5),
@@ -152,6 +173,7 @@ impl Parted for Shapes {
         },
         |own, other| Self {
             sheet: other.sheet,
+            glass: other.glass,
             ..own
         },
         |own, other| Self {

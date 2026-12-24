@@ -29,6 +29,7 @@ use gpui_kit::{
 use std::sync::LazyLock;
 
 pub mod elevation;
+pub mod glass;
 mod ground;
 mod inks;
 mod marks;
@@ -41,7 +42,7 @@ mod turn;
 
 pub use ground::Ground;
 pub use inks::{Inks, ink, inks};
-pub use marks::{Mark, here_mark, marks_are_solid, selected_mark};
+pub use marks::{Mark, here_mark, marks_are_plain, marks_are_solid, selected_mark};
 pub use outfit::{Outfit, Wearing, wearing};
 pub use palette::{Dress, as_color, of_color};
 pub use region::Region;
@@ -850,6 +851,7 @@ pub fn times_applied(cx: &App) -> usize {
 /// changes to it and to light/dark. Needs `gpui_kit::init` and [`set_looks`] to have run.
 pub fn init(cx: &mut App) {
     motion::init(cx);
+    glass::init();
     sync_scrollbars_with_windows(cx);
     if cx.has_global::<Families>() {
         cx.remove_global::<Families>();
@@ -1081,8 +1083,9 @@ pub(crate) fn set_windows_accent(cx: &mut App, accent: WindowsAccent) {
 
 /// Windows changed between light and dark: follows it when the theme setting is "System".
 pub fn on_appearance_changed(cx: &mut App) {
-    // Windows tells of its "Animation effects" and "Always show scrollbars" switches the same way.
+    // Windows tells of its "Animation effects", "Transparency effects" and "Always show scrollbars" switches the same way.
     motion::sync_with_windows(cx);
+    glass::sync_with_windows(cx);
     sync_scrollbars_with_windows(cx);
     if cx.global::<GlintTheme>().looks.theme == ThemeSetting::System {
         apply(cx);
@@ -1194,6 +1197,11 @@ fn furnish(theme: &mut Theme, text: &SharedString, code: &SharedString, font_siz
     theme.motion.duration_slow = motion::SLOW.mul_f32(motion::slowed());
 }
 
+/// What the kit's menus, dialogs, notices and tooltips are made of in a window of this `style`, if it is glass.
+fn floating_glass(style: &Style, sheet: &Tokens) -> Option<gpui_kit::GlassMaterial> {
+    glass::glass_in(style, glass::Pane::Floating, sheet.popover, sheet.darkness)
+}
+
 fn mode_of(tokens: &Tokens) -> ThemeMode {
     if tokens.dark { ThemeMode::Dark } else { ThemeMode::Light }
 }
@@ -1202,8 +1210,10 @@ fn mode_of(tokens: &Tokens) -> ThemeMode {
 /// made to the theme before. It draws every window again.
 fn wear(cx: &mut App, colors: &Colors, edit: impl FnOnce(&mut Theme)) {
     let (sheet, bars, dim) = (&colors.dress.sheet, colors.bars, colors.dim);
+    let glass = floating_glass(style(cx), sheet);
     Theme::update(cx, |theme| {
         edit(theme);
+        theme.glass = glass;
         map_colors(theme, sheet, bars, dim);
     });
     let parts = kit_parts(Theme::global(cx), colors);

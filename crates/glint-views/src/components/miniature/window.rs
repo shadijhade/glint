@@ -8,6 +8,7 @@ use super::world::World;
 use crate::components::pane_head::SheetTop;
 use crate::kit::joined::{JoinedTabs, part_fill, round_card, sheet_fill};
 use crate::kit::prelude::*;
+use crate::theme::glass::{Pane, is_glass};
 use crate::theme::{self, Region, Tokens};
 use crate::{art, i18n, t};
 use glint_model::num::nearest_f32;
@@ -91,13 +92,14 @@ impl Plan {
         };
         let over = if top { tall + air } else { 0. };
         let under = if top { FOOT } else { tall + air * 2. };
-        let row = match style.tabs {
+        let tabs = style.tabs_at();
+        let row = match tabs {
             TabsAt::Sidebar => 0.,
             TabsAt::Top => row_of(TABS) + 4.,
             TabsAt::Folder => row_of(TABS),
         };
         // A tab that is a part of the files' island is right over it.
-        let bar_first = apart && style.tabs == TabsAt::Folder;
+        let bar_first = apart && tabs == TabsAt::Folder;
         let foot = high - if apart { 0. } else { far };
         let of_island = |more: f32| if apart { more } else { 0. };
         let on_sheet = |more: f32| if apart { 0. } else { more };
@@ -113,12 +115,12 @@ impl Plan {
             rail_first,
             outer,
             sheet,
-            tabs: (style.tabs != TabsAt::Sidebar).then(|| {
+            tabs: (tabs != TabsAt::Sidebar).then(|| {
                 let start = if rail_first { rail_wide + near } else { 0. };
                 let top = TITLE + if bar_first { over } else { 0. };
                 Area::at((start, top), right - start, row_of(TABS))
             }),
-            has_folder_tabs: style.tabs == TabsAt::Folder,
+            has_folder_tabs: tabs == TabsAt::Folder,
             bar: Area::at((x, bar_at), right - x, tall),
             files: Area::new(x, sheet.y + on_sheet(over), right, sheet.bottom - on_sheet(under)),
             foot: if top { foot - FOOT / 2. } else { bar_at + tall / 2. },
@@ -357,7 +359,9 @@ fn address(brush: &mut Brush<'_>, field: Area, look: &Look, t: &Tokens) {
         Address::Line | Address::Plain => None,
     };
     if let Some(round) = round {
-        brush.lined(field, round, t.glass, t.stroke);
+        if !brush.glass(field, round, Pane::Field, t.glass) {
+            brush.lined(field, round, t.glass, t.stroke);
+        }
     } else if theme::address(brush.cx) == Address::Line {
         brush.rule((field.x, field.bottom - 1.), field.wide(), t.input);
     }
@@ -453,8 +457,10 @@ pub(super) fn sheet(brush: &mut Brush<'_>, plan: &Plan) {
         SheetShape::Card | SheetShape::Islands => card(brush, sheet, open_tab(brush, plan)),
         SheetShape::Joined => {
             let fill = sheet_fill(brush.cx);
-            brush.fill(sheet, round, fill);
-            grounds(brush, sheet, round);
+            if !brush.glass(sheet, round, Pane::Sheet, fill) {
+                brush.fill(sheet, round, fill);
+                grounds(brush, sheet, round);
+            }
         }
         // The files are on the window itself.
         SheetShape::Open => {}
@@ -481,7 +487,8 @@ pub(super) fn sheet_line(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
             ..Edges::default()
         }),
     };
-    if let Some(widths) = widths {
+    // Glass has an edge of its own.
+    if let Some(widths) = widths.filter(|_| !is_glass(Pane::Sheet, brush.cx)) {
         outlined(brush, plan.sheet, widths, round, tab);
     }
     if let Some(row) = plan.tabs {
@@ -513,8 +520,17 @@ fn outlined(brush: &mut Brush<'_>, sheet: Area, widths: Edges<Pixels>, round: Co
 /// A card that lies on the window, in the colors of the part of it that is being drawn. A `tab` can be a part of it.
 pub(super) fn card(brush: &mut Brush<'_>, area: Area, tab: Option<Area>) {
     let (part, round) = (Region::now(), theme::size::RADIUS_SHEET.now());
+    let pane = if part == Region::Sheet {
+        Pane::Sheet
+    } else {
+        Pane::Panel
+    };
+    let fill = part_fill(brush.cx);
+    if brush.glass(area, round, pane, fill.middle()) {
+        return;
+    }
     let tabs = tab.map(|tab| JoinedTabs::of([brush.place(tab)]));
-    let (shadow, fill) = (round_card(round, tabs, brush.cx), part_fill(brush.cx));
+    let shadow = round_card(round, tabs, brush.cx);
     brush.put(area, shadow);
     brush.fill(area, round, fill.paint());
     if part == Region::Sheet || !theme::stands_apart(part, brush.cx) {

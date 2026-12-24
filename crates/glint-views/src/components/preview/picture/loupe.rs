@@ -81,11 +81,7 @@ impl Loupe {
             .when(below, |card| card.mt(px(18.)))
             .when(!below, |card| card.mb(px(14.)))
             .rounded(theme::size::RADIUS)
-            .border_1()
-            .border_color(t.stroke)
-            .bg(t.popover)
-            .text_color(t.popover_foreground)
-            .shadow(theme::elevation::floating(cx))
+            .floats(cx)
             .child(lens(self.cells).bg(t.muted))
             .child(
                 row()

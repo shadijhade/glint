@@ -1,6 +1,6 @@
 //! How something feels, how it looks, and what time it is from.
 
-use super::super::super::{Film, Icons, Pattern, Scene, Weather};
+use super::super::super::{Film, GlassKind, Icons, Pattern, Scene, Weather};
 use super::super::families::Kin;
 use super::super::story::{Day, Night, tint, tints};
 use super::{Mood, mood};
@@ -429,9 +429,10 @@ pub(super) const MOODS: &[Mood] = &[
         scene: Some(Scene::Meadow),
         weather: Some(Weather::Bubbles),
         icons: Some(Icons::Glass),
+        glass: Some(GlassKind::Clear),
         signs: &["droplets", "leaf", "globe", "sun"],
         ..mood([
-            "frutiger_aero aero glossy skeuomorph* liquid_glass windows_xp windows_vista windows_7 bubble bubbles",
+            "frutiger_aero aero glossy skeuomorph* windows_xp windows_vista windows_7 bubble bubbles",
             "فروتيجر_آيرو لامع* فقاعات",
             "frutiger_aero glänzend* skeuomorph* seifenblase*",
             "frutiger_aero esqueuomorf* burbuja*",
@@ -440,7 +441,7 @@ pub(super) const MOODS: &[Mood] = &[
             "фрутигер_аэро глянцев* пузыр*",
             "frutiger_aero kabarcık* köpük*",
             "拟物 光泽 气泡 泡泡 擬物 光澤 氣泡",
-            "פרוטיגר_אירו מבריק* בועה בועות זכוכית_נוזלית",
+            "פרוטיגר_אירו מבריק* בועה בועות",
         ])
     },
     Mood {

@@ -5,9 +5,10 @@
 
 use crate::kit::prelude::*;
 use crate::kit::rtl_line;
+use crate::theme::glass::{self, Pane};
 use crate::theme::{self, Outfit, Region, Tokens, region};
 use crate::{art, i18n};
-use gpui_kit::{Result, ShapedLine, TextRun, TransformationMatrix, TruncateFrom, quad};
+use gpui_kit::{GlassMaterial, Result, ShapedLine, TextRun, TransformationMatrix, TruncateFrom, quad};
 use std::mem;
 
 /// A box in the window.
@@ -123,6 +124,7 @@ impl Words {
 pub(super) enum Stroke {
     Fill(PaintQuad),
     Shadow(Bounds<Pixels>, Pixels, Vec<BoxShadow>),
+    Glass(Bounds<Pixels>, Corners<Pixels>, Box<GlassMaterial>),
     /// A line of text, in the middle of its box from the top to the foot.
     Words(Box<ShapedLine>, Bounds<Pixels>),
     Sign(SharedString, Bounds<Pixels>, Hsla),
@@ -140,6 +142,10 @@ impl Stroke {
             }
             Self::Shadow(of, round, shadows) => {
                 window.paint_drop_shadows(of, round.into(), &shadows);
+                Ok(())
+            }
+            Self::Glass(place, round, material) => {
+                window.paint_glass(place, round, &material);
                 Ok(())
             }
             Self::Words(line, place) => line.paint(place.origin, place.size.height, TextAlign::Left, None, window, cx),
@@ -308,6 +314,18 @@ impl<'a> Brush<'a> {
         if !shadows.is_empty() {
             self.strokes.push(Stroke::Shadow(self.place(area), round, shadows));
         }
+    }
+
+    /// The `pane` in `area`, whose own color is `own`, where the theme has it made of glass. Else it draws nothing, and says
+    /// so.
+    pub(super) fn glass(&mut self, area: Area, round: impl Into<Corners<Pixels>>, pane: Pane, own: Hsla) -> bool {
+        let Some(material) = glass::glass(pane, own, self.cx) else {
+            return false;
+        };
+        let place = self.place(area);
+        let round = self.turned(round.into()).clamp_radii_for_quad_size(place.size);
+        self.strokes.push(Stroke::Glass(place, round, Box::new(material)));
+        true
     }
 
     /// The mark of an item that is selected, or of the tab and the place that are shown. The line that can be a part of

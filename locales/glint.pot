@@ -3950,6 +3950,38 @@ msgid "Islands"
 msgstr ""
 
 #: crates/glint-model/src/style.rs
+msgid "Menus and the toolbar"
+msgstr ""
+
+#: crates/glint-model/src/style.rs
+msgid "The panels too"
+msgstr ""
+
+#: crates/glint-model/src/style.rs
+msgid "The files' sheet too"
+msgstr ""
+
+#. a kind of glass.
+#: crates/glint-model/src/style.rs
+msgid "Clear as water"
+msgstr ""
+
+#. a kind of glass, a little blurred.
+#: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
+msgid "Frosted"
+msgstr ""
+
+#. a kind of glass, very blurred.
+#: crates/glint-model/src/style.rs
+msgid "Milky"
+msgstr ""
+
+#. what Microsoft calls the blurred material of Windows' menus. Keep it as Windows has it in your language.
+#: crates/glint-model/src/style.rs
+msgid "Acrylic"
+msgstr ""
+
+#: crates/glint-model/src/style.rs
 msgid "No shadows"
 msgstr ""
 
@@ -4207,10 +4239,6 @@ msgstr ""
 
 #: crates/glint-model/src/wallpaper.rs
 msgid "Paper"
-msgstr ""
-
-#: crates/glint-model/src/wallpaper.rs
-msgid "Frosted"
 msgstr ""
 
 #: crates/glint-model/src/wallpaper.rs
@@ -12808,6 +12836,21 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+msgid "Made of glass"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Kind of glass"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Color in the glass"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
 msgid "Motion"
 msgstr ""
 
@@ -14631,6 +14674,14 @@ msgstr ""
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Round the parts and between them"
+msgstr ""
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "It shows what is behind it, blurred and bent at its edges"
+msgstr ""
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "How much of its own color it has"
 msgstr ""
 
 #: crates/glint-views/src/components/style/knobs.rs

@@ -6,7 +6,8 @@ cbuffer GlobalParams: register(b0) {
     float grayscale_enhanced_contrast;
     float subpixel_enhanced_contrast;
     uint is_bgr;
-    uint3 global_pad;
+    uint glass_is_slow;
+    uint2 global_pad;
 };
 
 cbuffer BatchParams: register(b1) {
@@ -1281,3 +1282,11 @@ float4 polychrome_sprite_fragment(PolychromeSpriteFragmentInput input): SV_Targe
     color.a *= sprite.opacity * saturate(0.5 - distance);
     return color;
 }
+
+/*
+**
+**              Glint: glass
+**
+*/
+
+#include "glass.hlsl"

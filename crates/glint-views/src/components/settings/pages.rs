@@ -579,6 +579,21 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Layout,
+        glint_model::english!("Made of glass"),
+        "liquid blur transparent translucent menus toolbar panels sheet",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Kind of glass"),
+        "clear frosted milky acrylic blur",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Color in the glass"),
+        "tint strength transparent",
+    ),
+    entry(
+        Page::Layout,
         glint_model::english!("Motion"),
         "animations speed quick slow springy bounce",
     ),

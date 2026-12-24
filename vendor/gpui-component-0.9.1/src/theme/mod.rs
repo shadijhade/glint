@@ -3,7 +3,7 @@ use crate::{
     scroll::ScrollbarMode, sheet::SheetSettings,
 };
 use gpui::{
-    App, Global, Hsla, IsZero as _, Pixels, SharedString, Window, WindowAppearance,
+    App, GlassMaterial, Global, Hsla, IsZero as _, Pixels, SharedString, Window, WindowAppearance,
     prelude::FluentBuilder as _, px,
 };
 pub use gpui_base::{
@@ -208,6 +208,9 @@ pub struct Theme {
     /// Corner radius of client-decorated windows, default 0 (square).
     pub window_radius: Pixels,
     pub shadow: bool,
+    /// Glint: the glass that menus, dialogs, notices and tooltips are made of. Without it they are filled.
+    #[serde(skip)]
+    pub glass: Option<GlassMaterial>,
     /// Whether focused controls draw a ring outside their border, default true.
     ///
     /// The ring is painted outside the element, so any ancestor that clips its
@@ -826,6 +829,7 @@ impl From<&ThemeColor> for Theme {
             radius_lg: px(8.),
             window_radius: px(0.),
             shadow: true,
+            glass: None,
             focus_ring: true,
             scrollbar_mode: ScrollbarMode::default(),
             notification: NotificationSettings::default(),

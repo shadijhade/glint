@@ -1,9 +1,9 @@
 //! What is printed, drawn or built: paper, a newspaper, blueprints, loud prints, concrete, and one color alone.
 
 use super::super::super::{
-    Address, BarAlign, BarEdge, BarFill, BarShape, BarWords, Buttons, Corners, Density, Depth, Film, GlowFrom,
-    GlowShape, HeadAlign, HeadCase, HeadCover, HeadSize, HeadWeight, Icons, Lines, Marks, Motion, Names, Pattern, Role,
-    Rounds, Rows, Scene, SheetShape, Spot, StickOn, Strokes, TabsAt, Tiles, Tones, Weather,
+    Address, BarAlign, BarEdge, BarFill, BarShape, BarWords, Buttons, Corners, Density, Depth, Film, GlassKind,
+    GlassOn, GlowFrom, GlowShape, HeadAlign, HeadCase, HeadCover, HeadSize, HeadWeight, Icons, Lines, Marks, Motion,
+    Names, Pattern, Role, Rounds, Rows, Scene, SheetShape, Spot, StickOn, Strokes, TabsAt, Tiles, Tones, Weather,
 };
 use super::super::cuts::{ALL_ALIKE, Own, Scenery, Shapes, files, header, shapes, toolbar};
 use super::super::stickers::stuck;
@@ -1194,7 +1194,8 @@ pub(super) const MONO: Family = Family {
             Lines::Soft,
             Depth::Soft,
             Marks::Outline,
-        ),
+        )
+        .of_glass(GlassOn::Floats, GlassKind::Acrylic),
         Shapes {
             density: Density::Roomy,
             motion: Motion::Slow,

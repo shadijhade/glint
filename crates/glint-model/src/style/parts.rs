@@ -162,6 +162,7 @@ impl Style {
             round: shapes.round,
             lines: shapes.lines,
             depth: shapes.depth,
+            glass: shapes.glass,
             sheet: shapes.sheet,
             motion: shapes.motion,
             buttons: shapes.buttons,

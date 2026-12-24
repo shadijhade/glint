@@ -1,9 +1,9 @@
 //! What glows: a wet city, the sky after sunset, polar lights, space, an arcade and a terminal.
 
 use super::super::super::{
-    Address, BarAlign, BarEdge, BarFill, BarShape, BarWords, Buttons, Corners, Density, Depth, Film, GlowFrom,
-    GlowShape, HeadAlign, HeadCase, HeadCover, HeadSize, HeadWeight, Icons, Lines, Marks, Motion, Names, Pattern, Role,
-    Rounds, Rows, Scene, SheetShape, Spot, StickOn, Strokes, TabsAt, Tiles, Tones, Weather,
+    Address, BarAlign, BarEdge, BarFill, BarShape, BarWords, Buttons, Corners, Density, Depth, Film, GlassKind,
+    GlassOn, GlowFrom, GlowShape, HeadAlign, HeadCase, HeadCover, HeadSize, HeadWeight, Icons, Lines, Marks, Motion,
+    Names, Pattern, Role, Rounds, Rows, Scene, SheetShape, Spot, StickOn, Strokes, TabsAt, Tiles, Tones, Weather,
 };
 use super::super::cuts::{ALL_ALIKE, Own, Scenery, Shapes, files, header, shapes, toolbar};
 use super::super::stickers::stuck;
@@ -98,9 +98,12 @@ pub(super) const GLASS: Family = Family {
             Lines::Soft,
             Depth::Deep,
             Marks::Fill,
-        ),
-        shapes(Corners::Round, SheetShape::Card, Lines::None, Depth::Deep, Marks::Fill),
-        shapes(Corners::Soft, SheetShape::Open, Lines::Soft, Depth::Deep, Marks::Fill),
+        )
+        .of_glass(GlassOn::All, GlassKind::Soft),
+        shapes(Corners::Round, SheetShape::Card, Lines::None, Depth::Deep, Marks::Fill)
+            .of_glass(GlassOn::All, GlassKind::Thick),
+        shapes(Corners::Soft, SheetShape::Open, Lines::Soft, Depth::Deep, Marks::Fill)
+            .of_glass(GlassOn::Floats, GlassKind::Soft),
         Shapes {
             round: Rounds {
                 controls: Some(Corners::Full),
@@ -300,7 +303,8 @@ pub(super) const DUSK: Family = Family {
             Lines::None,
             Depth::Deep,
             Marks::Fill,
-        ),
+        )
+        .of_glass(GlassOn::Panels, GlassKind::Soft),
         Shapes {
             motion: Motion::Slow,
             ..shapes(Corners::Soft, SheetShape::Open, Lines::Soft, Depth::Soft, Marks::Line)
@@ -491,7 +495,8 @@ pub(super) const AURORA: Family = Family {
             Lines::None,
             Depth::Deep,
             Marks::Fill,
-        ),
+        )
+        .of_glass(GlassOn::All, GlassKind::Clear),
         Shapes {
             motion: Motion::Slow,
             ..shapes(Corners::Soft, SheetShape::Card, Lines::Soft, Depth::Soft, Marks::Line)

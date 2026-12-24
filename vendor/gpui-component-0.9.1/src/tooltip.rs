@@ -17,7 +17,7 @@ use gpui_base::{
 };
 
 use crate::{
-    ActiveTheme, Placement, StyledExt,
+    ActiveTheme, Placement, StyledExt, ThemeStyled as _,
     animation::{EffectTransition, ease_in_out_cubic, ease_out_cubic},
     kbd::Kbd,
     text::Text,
@@ -129,6 +129,7 @@ impl Render for Tooltip {
                 .text_sm()
                 .gap_3()
                 .refine_style(&self.style)
+                .glass_style(cx)
                 .map(|this| {
                     this.child(div().map(|this| match self.content {
                         TooltipContext::Text(ref text) => this.child(text.clone()),

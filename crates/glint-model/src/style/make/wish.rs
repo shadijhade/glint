@@ -2,9 +2,10 @@
 //! wished is taken from the family where it has it, and is put on what it has where it doesn't.
 
 use super::super::{
-    Film, Head, HeadCase, HeadSize, Icons, Motif, Pattern, Role, Scene, Spot, StickOn, Sticker, Stickers, Weather,
+    Film, GlassKind, GlassOn, Head, HeadCase, HeadSize, Icons, Motif, Pattern, Role, Scene, Spot, StickOn, Sticker,
+    Stickers, Weather,
 };
-use super::cuts::{Cut, Files, Header, Own, Parted, Scenery, cut};
+use super::cuts::{Cut, Files, Header, Own, Parted, Scenery, Shapes, cut};
 use super::dice::Dice;
 use super::families::{Family, Kin};
 use super::stickers::{Stuck, stuck};
@@ -45,6 +46,8 @@ pub(super) struct Wish {
     pub film: Option<Film>,
     /// How it draws files.
     pub icons: Option<Icons>,
+    /// The glass that its window is made of.
+    pub glass: Option<GlassKind>,
     /// The font of its folder names.
     pub font: Option<&'static str>,
     /// Signs for what is asked, the plainest first.
@@ -117,6 +120,16 @@ impl Wish {
             return scenery;
         }
         dice.pick(&GENTLE).map_or(scenery, |weather| scenery.under(*weather))
+    }
+
+    /// How the parts of a window of `family` are cut: one of its own ways, of glass where that is wished.
+    pub(super) fn shapes(&self, family: &Family, dice: &mut Dice) -> Shapes {
+        let own: Shapes = cut(family, dice);
+        let Some(kind) = self.glass else {
+            return own;
+        };
+        let on = if dice.chance(75) { GlassOn::All } else { GlassOn::Panels };
+        own.of_glass(on, kind)
     }
 
     /// How a theme of `family` shows files: one of its own ways, drawn as is wished.

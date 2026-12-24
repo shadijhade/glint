@@ -691,12 +691,8 @@ impl Render for BasketDrawer {
             .gap(space(1.5))
             .py(space(2.))
             .rounded(theme::size::RADIUS_FLOAT)
-            .border_1()
-            .border_color(t.stroke)
-            .bg(t.popover)
-            .text_color(t.popover_foreground)
-            .shadow(theme::elevation::floating(cx))
             .text_start()
+            .floats(cx)
             .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                 if this.open.take().is_some() {
                     this.dismissed_at = Some(cx.background_executor().now());

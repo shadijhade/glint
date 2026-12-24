@@ -10,7 +10,7 @@ mod places;
 mod sky;
 mod things;
 
-use super::super::{Film, Icons, Pattern, Scene, Weather};
+use super::super::{Film, GlassKind, Icons, Pattern, Scene, Weather};
 use super::families::Kin;
 use super::speech::Tongue;
 use super::story::Tints;
@@ -38,6 +38,8 @@ pub(super) struct Mood {
     pub film: Option<Film>,
     /// How files are drawn.
     pub icons: Option<Icons>,
+    /// The glass that the window is made of.
+    pub glass: Option<GlassKind>,
     /// The font of the folder's name.
     pub font: Option<&'static str>,
     /// Signs for it, the plainest first.
@@ -57,6 +59,7 @@ const fn mood(says: [&'static str; Tongue::ALL.len()]) -> Mood {
         pattern: None,
         film: None,
         icons: None,
+        glass: None,
         font: None,
         signs: &[],
     }

@@ -12,9 +12,9 @@ use crate::kit::prelude::*;
 use crate::{i18n, t};
 use glint_model::store::Settings;
 use glint_model::style::{
-    Address, BarAlign, BarEdge, BarFill, BarShape, BarWords, Buttons, Corners, Density, Depth, Film, GlowFrom,
-    GlowShape, HeadAlign, HeadCase, HeadCover, HeadSize, HeadWeight, Icons, Lines, Marks, Mirrors, Motion, Names,
-    Pattern, Rows, Scene, SheetShape, SidebarAt, Strokes, TabsAt, Tiles, Tones, Weather,
+    Address, BarAlign, BarEdge, BarFill, BarShape, BarWords, Buttons, Corners, Density, Depth, Film, GlassKind,
+    GlassOn, GlowFrom, GlowShape, HeadAlign, HeadCase, HeadCover, HeadSize, HeadWeight, Icons, Lines, Marks, Mirrors,
+    Motion, Names, Pattern, Rows, Scene, SheetShape, SidebarAt, Strokes, TabsAt, Tiles, Tones, Weather,
 };
 use glint_model::wallpaper::Percent;
 
@@ -445,7 +445,7 @@ const fn about(part: Part) -> (&'static str, fn() -> SharedString, &'static [&'s
         Part::Preview => (
             "part-preview",
             || t!("Preview"),
-            &["color-preview", "sheet", "corners-sheet", "lines", "depth"],
+            &["color-preview", "sheet", "corners-sheet", "lines", "depth", "glass"],
         ),
     }
 }
@@ -500,6 +500,7 @@ const OF_FILES: &[&str] = &[
     "color-sheet",
     "sheet",
     "see-through",
+    "glass",
     "rows",
     "stripes",
     "tiles",
@@ -523,6 +524,7 @@ const OF_TOOLBAR: &[&str] = &[
     "bar-align",
     "bar-shape",
     "bar-fill",
+    "glass",
     "color-toolbar",
     "bar-words",
     "corners-bar",
@@ -731,6 +733,28 @@ pub(crate) static SURFACES: Section = Section {
             Shown::Words
         ),
         pick!("depth", t!("Shadows"), None, Depth, depth, Shown::Words),
+        pick!(
+            "glass",
+            t!("Made of glass"),
+            Some(t!("It shows what is behind it, blurred and bent at its edges")),
+            GlassOn,
+            glass.on,
+            Shown::Words
+        ),
+        pick!(
+            "glass-kind",
+            t!("Kind of glass"),
+            None,
+            GlassKind,
+            glass.kind,
+            Shown::Words
+        ),
+        level!(
+            "glass-tint",
+            t!("Color in the glass"),
+            Some(t!("How much of its own color it has")),
+            glass.tint
+        ),
         pick!("motion", t!("Motion"), None, Motion, motion, Shown::Words),
         pick!(
             "window-buttons",
@@ -1037,9 +1061,9 @@ mod tests {
             (Part::Sidebar, 8),
             (Part::Tabs, 5),
             (Part::Header, 9),
-            (Part::Files, 18),
-            (Part::Toolbar, 8),
-            (Part::Preview, 5),
+            (Part::Files, 19),
+            (Part::Toolbar, 9),
+            (Part::Preview, 6),
         ];
         for (part, count) in counts {
             let group = Group::of_part(part);

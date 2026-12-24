@@ -1,6 +1,6 @@
 use super::super::super::{
-    Address, BarAlign, BarEdge, BarWords, Buttons, Corners, Depth, Film, GlowShape, HeadAlign, HeadCase, HeadWeight,
-    Icons, Lines, Motif, Motion, Names, Rounds, Rows, SidebarAt, Strokes, TabsAt, Tiles, Tones,
+    Address, BarAlign, BarEdge, BarWords, Buttons, Corners, Depth, Film, GlassKind, GlassOn, GlowShape, HeadAlign,
+    HeadCase, HeadWeight, Icons, Lines, Motif, Motion, Names, Rounds, Rows, SidebarAt, Strokes, TabsAt, Tiles, Tones,
 };
 use super::*;
 use crate::store::TextWeight;
@@ -30,6 +30,8 @@ fn every_shape_comes_up() {
     reaches(Density::ALL, &[], |theme| theme.style.density);
     reaches(Lines::ALL, &[], |theme| theme.style.lines);
     reaches(Depth::ALL, &[], |theme| theme.style.depth);
+    reaches(GlassOn::ALL, &[], |theme| theme.style.glass.on);
+    reaches(GlassKind::ALL, &[], |theme| theme.style.glass.kind);
     reaches(SheetShape::ALL, &[], |theme| theme.style.sheet);
     reaches(Marks::ALL, &[], |theme| theme.style.marks);
     reaches(Motion::ALL, &[], |theme| theme.style.motion);
@@ -155,6 +157,7 @@ fn what_is_loud_is_rare() {
     });
     comes_up("bold lines", 12, |theme| theme.style.lines == Lines::Bold);
     comes_up("hard shadows", 12, |theme| theme.style.depth == Depth::Hard);
+    comes_up("glass", 20, |theme| theme.style.glass.on != GlassOn::None);
     comes_up("rows in cards", 8, |theme| theme.style.rows == Rows::Cards);
     comes_up("names in color", 5, |theme| theme.style.drawn.names == Names::Kinds);
     comes_up("stripes", 5, |theme| theme.stripes);

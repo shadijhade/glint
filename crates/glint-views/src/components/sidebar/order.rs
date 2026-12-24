@@ -112,18 +112,13 @@ struct Chip(SharedString);
 
 impl Render for Chip {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = theme::tokens(cx).clone();
         row_start()
             .h(space(7.))
             .px(space(2.5))
             .max_w(space(52.))
             .rounded(theme::size::RADIUS_LG)
-            .border_1()
-            .border_color(t.stroke)
-            .bg(t.popover)
-            .text_color(t.foreground)
             .text_size(theme::size::SM)
-            .shadow(theme::elevation::floating(cx))
+            .floats(cx)
             .child(div().min_w_0().truncate().child(isolate(self.0.clone())))
     }
 }

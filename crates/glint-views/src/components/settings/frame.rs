@@ -4,6 +4,7 @@
 use super::pages::{self, Group, Page};
 use super::{SettingsView, widgets};
 use crate::kit::prelude::*;
+use crate::theme::glass::{Pane, is_glass};
 use crate::{i18n, t, theme};
 
 /// How wide the list of pages is, in spacing units, and the strip of their signs that takes its place in a narrow window.
@@ -54,7 +55,8 @@ impl SettingsView {
             .children(items);
         // It fades out at its foot while there is more of it below than the air under its last page.
         let below = self.side_scroll.max_offset().y + self.side_scroll.offset().y;
-        let more = below > theme::rem_size(cx) * 0.8;
+        // On glass there is no color to fade out in.
+        let more = below > theme::rem_size(cx) * 0.8 && !is_glass(Pane::Floating, cx);
         // As round as the dialog inside its border, whose corners it has.
         let corner = theme::size::RADIUS_XL - px(1.);
         let list = div()
@@ -87,7 +89,7 @@ impl SettingsView {
             .flex_none()
             .h_full()
             .w(space(if narrow { STRIP } else { LIST }))
-            .bg(t.chrome)
+            .bg(theme::glass::side(t.chrome, cx))
             .text_color(t.foreground)
             .border_color(t.border);
         let side = if i18n::is_rtl() {

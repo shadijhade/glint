@@ -32,6 +32,7 @@ use crate::kit::joined::bar_fill;
 use crate::kit::parts::{Part, probe};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, Under};
+use crate::theme::glass::{OnPane as _, Pane};
 use crate::theme::{self, Region, Tokens};
 use crate::{aware, i18n, state, t};
 use glint_model::aware::Clip;
@@ -979,7 +980,9 @@ impl CommandBar {
         };
         let island = island.border_color(if self.is_carried() { t.primary } else { quiet });
         match self.style.shape {
-            BarShape::Floating => island.bg(bar_fill(cx)).shadow(theme::elevation::raised(cx)),
+            BarShape::Floating => island
+                .shadow(theme::elevation::raised(cx))
+                .pane(Pane::Bar, bar_fill(cx), cx),
             // In a color of its own it is to be seen, without a strip there to have it.
             BarShape::Flat if Region::now() == Region::Bar => island.bg(t.ground),
             BarShape::Flat | BarShape::Strip => island,

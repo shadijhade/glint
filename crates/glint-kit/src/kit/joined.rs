@@ -1,6 +1,7 @@
 //! Tabs that are a part of the card under them, as the tab of a paper folder is: the line round the card and its shadow
 //! leave out what is under such a tab.
 
+use crate::theme::glass::{Pane, is_glass};
 use crate::theme::{self, Ground, Region};
 use glint_model::style::SheetShape;
 use gpui_kit::prelude::*;
@@ -174,6 +175,19 @@ pub fn bar_fill(cx: &App) -> Ground {
         t.ground
     } else {
         Ground::plain(t.popover)
+    }
+}
+
+/// What a toolbar is filled with that is a strip of the sheet: [`bar_fill`], or less of it where the sheet is of glass, which
+/// is seen there too.
+pub fn strip_fill(cx: &App) -> Ground {
+    /// How much of its color there is then.
+    const ON_GLASS: f32 = 0.55;
+    let fill = bar_fill(cx);
+    if is_glass(Pane::Sheet, cx) {
+        fill.opacity(ON_GLASS)
+    } else {
+        fill
     }
 }
 

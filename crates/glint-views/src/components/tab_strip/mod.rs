@@ -468,19 +468,14 @@ pub(crate) fn tab_is_dragged(cx: &App) -> bool {
 
 impl Render for DragChip {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = theme::tokens(cx).clone();
         row_start()
             .gap(space(1.5))
             .h(TAB_HEIGHT)
             .px(space(2.5))
             .max_w(space(52.))
             .rounded(theme::size::RADIUS_LG)
-            .border_1()
-            .border_color(t.stroke)
-            .bg(t.popover)
-            .text_color(t.foreground)
             .text_size(theme::size::SM)
-            .shadow(theme::elevation::floating(cx))
+            .floats(cx)
             .child(picture_of(
                 self.glyph,
                 self.label,
@@ -1047,7 +1042,7 @@ fn is_across(cx: &App) -> bool {
 
 /// Whether the tab shown is a part of the sheet under the row, as the tab of a paper folder is.
 fn is_joined(cx: &App) -> bool {
-    state::settings(cx).style.tabs == TabsAt::Folder
+    state::settings(cx).style.tabs_at() == TabsAt::Folder
 }
 
 /// Which of a list's children tab `i` of `count` is. A row that is read from the right has its tabs the other way round,

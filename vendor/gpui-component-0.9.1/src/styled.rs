@@ -154,6 +154,10 @@ pub trait ThemeStyled: Styled + Sized {
     /// drift apart. See [`popover_shadow`] for what the shadow is modelled on.
     fn popover_style(self, cx: &App) -> Self;
 
+    /// Glint: makes it of the theme's glass ([`crate::Theme::glass`]), if it has one, in place of its fill, its
+    /// border's color and its shadow.
+    fn glass_style(self, cx: &App) -> Self;
+
     /// Round this element as far as its size allows — a circle if it is square,
     /// a pill if it is not — unless the theme squares its corners.
     ///
@@ -191,6 +195,17 @@ impl<T: Styled + Sized> ThemeStyled for T {
             .text_color(theme.popover_foreground)
             .shadow(popover_shadow(popover_ring(cx), 1.))
             .rounded(theme.radius)
+            .glass_style(cx)
+    }
+
+    fn glass_style(self, cx: &App) -> Self {
+        match cx.theme().glass {
+            Some(glass) => self
+                .bg(gpui::transparent_black())
+                .border_color(gpui::transparent_black())
+                .glass(glass),
+            None => self,
+        }
     }
 }
 

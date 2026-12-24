@@ -16,7 +16,6 @@ const TALL: Rems = Rems(1.75);
 
 /// Something said over the files for a moment, on a card of one line.
 pub(super) fn remark(id: &'static str, said: SharedString, cx: &App) -> Stateful<Div> {
-    let t = theme::tokens(cx);
     row_start()
         .id(id)
         .role(Role::Status)
@@ -24,12 +23,8 @@ pub(super) fn remark(id: &'static str, said: SharedString, cx: &App) -> Stateful
         .h(TALL)
         .px(space(2.5))
         .rounded(theme::size::RADIUS_SM)
-        .bg(t.popover)
-        .border_1()
-        .border_color(t.border)
-        .shadow(theme::elevation::floating(cx))
         .text_size(theme::size::SM)
-        .text_color(t.popover_foreground)
+        .floats(cx)
 }
 
 /// A list's scroll handle as its bar has it, which also tells whether the bar's thumb is held.

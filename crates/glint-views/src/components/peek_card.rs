@@ -476,11 +476,7 @@ fn card(shown: &Shown, rtl: bool, reduce: bool, t: &theme::Tokens, cx: &App) -> 
         .px(space(3.))
         .py(space(2.5))
         .rounded(theme::size::RADIUS_LG)
-        .border_1()
-        .border_color(t.stroke)
-        .bg(t.popover)
-        .text_color(t.popover_foreground)
-        .shadow(theme::elevation::floating(cx))
+        .floats(cx)
         .child(
             row_start()
                 .w_full()

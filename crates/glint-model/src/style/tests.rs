@@ -89,6 +89,11 @@ fn dressed() -> Style {
         film: Film::Grain,
         lines: Lines::Bold,
         depth: Depth::Hard,
+        glass: Glass {
+            on: GlassOn::Panels,
+            kind: GlassKind::Thick,
+            tint: Percent::new(45),
+        },
         marks: Marks::Outline,
         rows: Rows::Cards,
         tiles: Tiles::Polaroid,
@@ -177,6 +182,34 @@ fn the_toolbar_is_without_the_parts_named_and_a_name_from_a_newer_glint_is_passe
     assert_eq!(serde_json::to_string(&style).unwrap(), r#"{"barHides":["new","disk"]}"#);
     let whole = style.bar.hides.with(BarPart::New, false).with(BarPart::Disk, false);
     assert_eq!(whole, BarParts::default());
+}
+
+#[test]
+fn no_tab_goes_on_into_a_sheet_of_glass() {
+    let at = |tabs: TabsAt, on: GlassOn, sheet: SheetShape| {
+        let glass = Glass { on, ..Glass::default() };
+        Style {
+            glass,
+            sheet,
+            tabs,
+            ..Style::default()
+        }
+        .tabs_at()
+    };
+    for sheet in SheetShape::ALL
+        .iter()
+        .copied()
+        .filter(|sheet| *sheet != SheetShape::Open)
+    {
+        assert_eq!(at(TabsAt::Folder, GlassOn::All, sheet), TabsAt::Top, "{sheet:?}");
+        assert_eq!(at(TabsAt::Folder, GlassOn::Panels, sheet), TabsAt::Folder, "{sheet:?}");
+        assert_eq!(at(TabsAt::Sidebar, GlassOn::All, sheet), TabsAt::Sidebar, "{sheet:?}");
+    }
+    assert_eq!(
+        at(TabsAt::Folder, GlassOn::All, SheetShape::Open),
+        TabsAt::Folder,
+        "no sheet"
+    );
 }
 
 #[test]

@@ -37,7 +37,7 @@ use super::{BarFill, BarShape, Color, GlowFrom, HeadCover, Marks, Palette, Patte
 use crate::english;
 use crate::store::{Backdrop, Theme};
 use crate::wallpaper::Percent;
-use cuts::{Cut, Shapes, Toolbar, cut};
+use cuts::{Cut, Toolbar, cut};
 use dice::Dice;
 use families::{Body, FAMILIES, Family, Kin};
 pub use names::name;
@@ -292,7 +292,7 @@ fn thrown(theme: &ThemeFile, facet: Facet, family: &Family, wish: &Wish, anew: b
                 fit::quieted(&mut tried);
                 light(&mut tried, scenery.thread, dice);
             }
-            Facet::Shapes => cut::<Shapes>(family, dice).put_on(&mut tried),
+            Facet::Shapes => wish.shapes(family, dice).put_on(&mut tried),
             Facet::Files => wish.files(family, dice).put_on(&mut tried),
             Facet::Header => wish.header(family, dice).put_on(&mut tried),
             Facet::Bar => cut::<Toolbar>(family, dice).put_on(&mut tried),

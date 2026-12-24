@@ -2,10 +2,11 @@
 //! the sidebar and the preview, or nothing of its own. And the strip the toolbar can be, which ends where the sheet does.
 
 use crate::components::wallpaper;
-use crate::kit::joined::{JoinedTabs, bar_fill, part_fill, round_card, sheet_fill};
+use crate::kit::joined::{JoinedTabs, bar_fill, part_fill, round_card, sheet_fill, strip_fill};
 use crate::kit::prelude::*;
 use crate::state;
-use crate::theme::{self, Region};
+use crate::theme::glass::{OnPane as _, Pane, is_glass};
+use crate::theme::{self, Ground, Region};
 use crate::workspace::Workspace;
 use glint_model::style::{SheetShape, StickOn};
 
@@ -59,16 +60,17 @@ impl Sheet {
 
     /// `bar` as a strip at the sheet's head or foot, filled as what floats is in the part of the window it is made in.
     pub(super) fn strip<E: Styled>(self, bar: E, at_head: bool, cx: &App) -> E {
-        let t = theme::tokens(cx);
-        let bar = bar.bg(bar_fill(cx)).border_color(t.stroke);
+        let bar = bar.border_color(theme::tokens(cx).stroke);
         if self.shape == SheetShape::Islands {
             // One more island.
             let bar = if at_head { bar.mb(CARD_GAP) } else { bar.my(CARD_GAP) };
             return bar
                 .border_1()
                 .rounded(theme::size::RADIUS_SHEET)
-                .shadow(theme::elevation::raised(cx));
+                .shadow(theme::elevation::raised(cx))
+                .pane(Pane::Bar, bar_fill(cx), cx);
         }
+        let bar = bar.bg(strip_fill(cx));
         self.round(if at_head { bar.border_b_1() } else { bar.border_t_1() }, at_head)
     }
 
@@ -106,8 +108,13 @@ impl Sheet {
                 return div().size_full().child(sheet.children(stuck).child(content));
             }
         };
+        let glass = is_glass(Pane::Sheet, cx).then(|| joined_glass(left, cx));
         // A veil, so the window's light runs on under it unbroken.
-        let sheet = sheet.bg(sheet_fill(cx));
+        let sheet = if glass.is_some() {
+            sheet
+        } else {
+            sheet.bg(sheet_fill(cx))
+        };
         let (sheet, round) = if left {
             (
                 sheet.rounded_tl(round),
@@ -125,10 +132,10 @@ impl Sheet {
                 },
             )
         };
-        let line = |there: bool| if there { LINE } else { px(0.) };
+        let line = |there: bool| if there && glass.is_none() { LINE } else { px(0.) };
         let edge = Outline {
             widths: Edges {
-                top: LINE,
+                top: line(true),
                 left: line(left),
                 right: line(right),
                 bottom: px(0.),
@@ -136,8 +143,32 @@ impl Sheet {
             round,
             tabs,
         };
-        let grounds = grounds(round, cx).chain(stuck(round, cx));
-        div().size_full().child(edge.round(sheet, grounds, cx).child(content))
+        // What is behind the window is seen through glass, so it isn't drawn on it again.
+        let grounds = glass.is_none().then(|| grounds(round, cx));
+        let grounds = grounds.into_iter().flatten().chain(stuck(round, cx));
+        div()
+            .relative()
+            .size_full()
+            .children(glass)
+            .child(edge.round(sheet, grounds, cx).child(content))
+    }
+}
+
+/// How far glass goes on past the edges of the window, where it would have an edge of its own else.
+const PAST_THE_WINDOW: Pixels = px(48.);
+
+/// The glass that a sheet is made of which goes to the window's end and foot, with the rail at its `left` or at its right.
+fn joined_glass(left: bool, cx: &App) -> Div {
+    let glass = div()
+        .absolute()
+        .top_0()
+        .bottom(-PAST_THE_WINDOW)
+        .pane(Pane::Sheet, Ground::plain(sheet_fill(cx)), cx);
+    let round = theme::size::RADIUS_SHEET;
+    if left {
+        glass.left_0().right(-PAST_THE_WINDOW).rounded_tl(round)
+    } else {
+        glass.right_0().left(-PAST_THE_WINDOW).rounded_tr(round)
     }
 }
 
@@ -194,16 +225,22 @@ where
         round: Corners::all(round),
         tabs: tabs.clone(),
     };
-    let sheet = sheet.bg(part_fill(cx)).rounded(round);
+    let sheet = sheet.rounded(round);
+    let pane = if files { Pane::Sheet } else { Pane::Panel };
     let part = Region::now();
-    let plain = part != Region::Sheet && theme::stands_apart(part, cx);
+    // What is behind the window is seen through glass, so it isn't drawn on it again.
+    let plain = is_glass(pane, cx) || part != Region::Sheet && theme::stands_apart(part, cx);
     let grounds = (!plain).then(|| grounds(Corners::all(round), cx)).into_iter().flatten();
     let grounds = grounds.chain(files.then(|| stuck(Corners::all(round), cx)).flatten());
     div()
         .relative()
         .size_full()
-        .child(round_card(round, tabs, cx))
-        .child(edge.round(sheet, grounds, cx).child(content))
+        .when(!is_glass(pane, cx), |card| card.child(round_card(round, tabs, cx)))
+        .child(
+            edge.round(sheet, grounds, cx)
+                .pane(pane, part_fill(cx), cx)
+                .child(content),
+        )
 }
 
 /// `content` on a card of its own, which `tabs` may be a part of: that of the `files`, or another.

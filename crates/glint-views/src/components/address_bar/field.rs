@@ -13,7 +13,8 @@ use crate::explorer::{Explorer, NavOptions, TabId};
 use crate::kit::parts::{Part, probe};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{self, DragEnd, DragError, Offer};
-use crate::theme::{self, Region};
+use crate::theme::glass::{OnPane as _, Pane};
+use crate::theme::{self, Ground, Region};
 use crate::{i18n, t};
 use glint_model::location::Location;
 use glint_model::style::Address;
@@ -69,7 +70,7 @@ impl AddressBar {
             .border_1()
             .border_color(if boxed { t.stroke } else { t.stroke.opacity(0.) })
             .when(boxed && !lit, |omni| omni.hover(move |s| s.border_color(edge)))
-            .when(boxed, |omni| omni.bg(t.glass))
+            .when(boxed, |omni| omni.pane(Pane::Field, Ground::plain(t.glass), cx))
             .when(shape == Address::Plain && !lit, |omni| omni.hover(move |s| s.bg(over)))
             .when(shape == Address::Line, |omni| {
                 let line = if lit { t.primary } else { t.input };
@@ -223,11 +224,7 @@ impl AddressBar {
             .occlude()
             .p(space(1.))
             .rounded(theme::size::RADIUS_FLOAT)
-            .border_1()
-            .border_color(t.stroke)
-            .bg(t.popover)
-            .text_color(t.popover_foreground)
-            .shadow(theme::elevation::floating(cx))
+            .floats(cx)
             .child(
                 row_start()
                     .justify_between()

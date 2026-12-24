@@ -315,12 +315,8 @@ impl Render for Chip {
             .gap(space(1.5))
             .max_w(space(52.))
             .rounded(theme::size::RADIUS_LG)
-            .border_1()
-            .border_color(t.stroke)
-            .bg(t.popover)
-            .text_color(t.foreground)
             .text_size(theme::size::SM)
-            .shadow(theme::elevation::floating(cx))
+            .floats(cx)
             .child(div().min_w_0().truncate().child(isolate(self.title.clone())))
             .children(others.map(|others| div().flex_none().text_color(t.muted_foreground).child(others)))
     }

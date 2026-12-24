@@ -62,6 +62,27 @@ pub fn animation_effects() -> Result<bool, CallError> {
     Ok(on.as_bool())
 }
 
+/// Whether Windows asks programs to show things that are seen through: its "Transparency effects" setting is on, and no
+/// contrast theme is.
+#[must_use]
+pub fn transparency_effects() -> bool {
+    /// The bit of the flags that says that a contrast theme is on (`HCF_HIGHCONTRASTON`).
+    const CONTRAST_ON: u32 = 1;
+    let personal = registry::get(
+        r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+        "EnableTransparency",
+    );
+    let is_off = personal.is_some_and(|value| value.data.iter().all(|&byte| byte == 0));
+    let contrast = registry::get(r"Control Panel\Accessibility\HighContrast", "Flags").is_some_and(|value| {
+        let (units, _) = value.data.as_chunks::<2>();
+        let units: Vec<u16> = units.iter().map(|&unit| u16::from_le_bytes(unit)).collect();
+        let flags = String::from_utf16(&units).unwrap_or_default();
+        let flags = flags.trim_end_matches('\0').parse::<u32>();
+        flags.is_ok_and(|flags| flags & CONTRAST_ON != 0)
+    });
+    !is_off && !contrast
+}
+
 /// A desktop that nobody sees ([`leave_the_screen`]).
 #[cfg(any(test, feature = "test-support"))]
 #[derive(Clone, Copy, Debug)]

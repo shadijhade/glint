@@ -260,12 +260,8 @@ impl Render for CarriedChip {
             .px(space(2.5))
             .max_w(space(52.))
             .rounded(theme::size::RADIUS_LG)
-            .border_1()
-            .border_color(t.stroke)
-            .bg(t.popover)
-            .text_color(t.foreground)
             .text_size(theme::size::SM)
-            .shadow(theme::elevation::floating(cx))
+            .floats(cx)
             .child(icon(IconName::Columns2).size_4().text_color(t.muted_foreground))
             .child(div().min_w_0().truncate().child(isolate(self.name.clone())));
         // Beside the pointer, so that it hides nothing of where it points.

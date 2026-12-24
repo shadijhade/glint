@@ -74,7 +74,6 @@ pub(crate) fn height(count: usize, high: f32, window: &Window) -> Pixels {
 
 /// A list called `name`, without its suggestions. A press on it leaves the keyboard in the box.
 pub(crate) fn list(id: impl Into<ElementId>, name: SharedString, cx: &App) -> Stateful<Div> {
-    let t = theme::tokens(cx);
     col()
         .id(id)
         .role(Role::ListBox)
@@ -83,12 +82,8 @@ pub(crate) fn list(id: impl Into<ElementId>, name: SharedString, cx: &App) -> St
         .on_any_mouse_down(|_, window, _| window.prevent_default())
         .p(space(PADDING))
         .rounded(theme::size::RADIUS_FLOAT)
-        .border_1()
-        .border_color(t.stroke)
-        .bg(t.popover)
-        .text_color(t.popover_foreground)
         .text_start()
-        .shadow(theme::elevation::floating(cx))
+        .floats(cx)
 }
 
 /// A suggestion called `name`, without what it shows. The arrows are on it when it `is_picked`.

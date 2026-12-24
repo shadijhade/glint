@@ -239,7 +239,7 @@ impl Picture<'_> {
     /// The row of tabs over the files.
     fn tabs(&self) -> Div {
         let t = self.of(Region::Window);
-        let folder = self.style.tabs == TabsAt::Folder;
+        let folder = self.style.tabs_at() == TabsAt::Folder;
         let round = self.corner(2.5, self.style.round.tabs);
         let tab = |front: bool| {
             let line = self.line(13., 2., t.foreground.opacity(if front { 0.6 } else { 0.28 }));

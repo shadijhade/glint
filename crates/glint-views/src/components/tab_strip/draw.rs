@@ -13,7 +13,8 @@ use crate::components::slim::{self, Along};
 use crate::explorer::TabId;
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, Under};
-use crate::theme::{self, Region, Tokens, region};
+use crate::theme::glass::{OnPane as _, Pane, is_glass};
+use crate::theme::{self, Ground, Region, Tokens, region};
 use crate::{drops, i18n, t};
 use glint_model::mosaic::Side;
 use gpui_kit::base::Scrollbar;
@@ -142,6 +143,9 @@ impl TabStrip {
         let edge = if self.across { LineAt::Foot } else { LineAt::Start };
         let joined = self.under.get(seat.list).copied().filter(|_| selected);
         let passive_selected = selected && !current;
+        // In a row over the files it lies on the window itself, as the address does, and is of glass where that is.
+        let own_glass = t.glass;
+        let is_pane = self.across && theme::marks_are_plain(cx) && is_glass(Pane::Field, cx);
         let sprung = self.spring.filter(|_| cx.has_active_drag()) == Some(id);
         let lit = sprung && (!selected || d.drop_into.is_some());
         let loading_bar = sprung && !selected;
@@ -159,10 +163,13 @@ impl TabStrip {
             // step quieter.
             .when_some(joined, |d, under| on_the_sheet(d, current, under, cx))
             .when(current && joined.is_none(), |d| {
-                d.bg(here.fill)
-                    .border_color(here.edge)
-                    .font_weight(FontWeight::MEDIUM)
-                    .children(here.line.map(|line| edge_line(line, edge)))
+                let d = d.border_color(here.edge).font_weight(FontWeight::MEDIUM);
+                let d = if is_pane {
+                    d.pane(Pane::Field, Ground::plain(own_glass), cx)
+                } else {
+                    d.bg(here.fill)
+                };
+                d.children(here.line.map(|line| edge_line(line, edge)))
             })
             .when(passive_selected && joined.is_none(), move |d| d.bg(accent))
             .when(!selected, {

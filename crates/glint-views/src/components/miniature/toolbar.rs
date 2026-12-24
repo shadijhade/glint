@@ -4,10 +4,11 @@ use super::brush::{Area, Brush, To, Words};
 use super::window::{Plan, corners};
 use super::world::World;
 use super::{Files, Look};
-use crate::kit::joined::{bar_fill, part_fill};
+use crate::kit::joined::{part_fill, strip_fill};
 use crate::kit::prelude::*;
 use crate::t;
-use crate::theme::{self, Region, size};
+use crate::theme::glass::Pane;
+use crate::theme::{self, Ground, Region, size};
 use glint_model::num::nearest_f32;
 use glint_model::style::{Bar, BarAlign, BarEdge, BarPart, BarShape, BarWords, SheetShape};
 
@@ -225,8 +226,10 @@ fn ground(brush: &mut Brush<'_>, plan: &Plan, island: Area, bar: Bar) {
     match bar.shape {
         BarShape::Strip if theme::sheet(brush.cx) == SheetShape::Islands => {
             let (round, fill) = (size::RADIUS_SHEET.now(), part_fill(brush.cx));
-            brush.shadow(plan.bar, round);
-            brush.lined(plan.bar, round, fill.paint(), t.stroke);
+            if !brush.glass(plan.bar, round, Pane::Bar, fill.middle()) {
+                brush.shadow(plan.bar, round);
+                brush.lined(plan.bar, round, fill.paint(), t.stroke);
+            }
         }
         BarShape::Strip => {
             let is_top = bar.edge == BarEdge::Top;
@@ -247,14 +250,15 @@ fn ground(brush: &mut Brush<'_>, plan: &Plan, island: Area, bar: Bar) {
                 };
                 (foot, plan.bar.y)
             };
-            let fill = bar_fill(brush.cx);
-            brush.fill(plan.bar, round, fill.paint());
+            brush.fill(plan.bar, round, strip_fill(brush.cx).paint());
             brush.rule((plan.bar.x, y), plan.bar.wide(), t.stroke);
         }
         BarShape::Floating => {
-            let fill = if has_own { t.ground.paint() } else { t.popover.into() };
-            brush.shadow(island, round);
-            brush.lined(island, round, fill, t.stroke);
+            let fill = if has_own { t.ground } else { Ground::plain(t.popover) };
+            if !brush.glass(island, round, Pane::Bar, fill.middle()) {
+                brush.shadow(island, round);
+                brush.lined(island, round, fill.paint(), t.stroke);
+            }
         }
         BarShape::Flat if has_own => brush.fill(island, round, t.ground.paint()),
         BarShape::Flat => {}

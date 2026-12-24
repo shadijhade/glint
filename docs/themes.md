@@ -47,6 +47,8 @@ A color can be named by what it is for (`Role`: accent, text, folder…), so tha
 
 **Pictures** (scenes, drawings, looks of icons) are SVGs whose colors are filled in for the theme and drawn to `RenderImage`s of the size they are shown at, off the UI thread where they are large, and kept in an LRU (`art/`). Scenes and patterns are faded, color by color, as far as the text on them needs.
 
+**Glass** (`theme/glass.rs`) shows what the window has painted beneath it, blurred and bent at its edges. A part of the window that can be made of it says which `Pane` it is with `.pane(Pane::Bar, fill, cx)`, in place of its fill, its line and its shadow, or `.floats(cx)` for what floats over the window. The kit's own menus and dialogs take it from `Theme::glass`. Text is read on every kind of glass whatever is behind it: black and white are brought closer together there (`Range`). With Windows' "Transparency effects" off, or in a contrast theme, all of it is filled as in a theme without glass. It is drawn by the vendored GPUI ([what was changed there](gpui/VENDOR.md)), with the optics of [rust-glass](https://github.com/MasterKPG/rust-glass).
+
 **What moves** (`art/weather.rs`) follows from the time alone and keeps nothing. It stands still while the window isn't in front, and when Windows' animations are off.
 
 **A view that draws its own marks** takes them from the theme, so that all lists agree:
@@ -59,6 +61,7 @@ A color can be named by what it is for (`Role`: accent, text, folder…), so tha
 | Corners | the radii of `theme::size`, which are as round as was chosen |
 | Heights of rows | `Style::density` through `Density::row` |
 | Shadows | `theme::elevation::{raised, floating}` |
+| What can be of glass | `.pane(…)` and `.floats(cx)` of `theme::glass` |
 | Durations | `theme::motion` |
 
 ## What there is to choose

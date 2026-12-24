@@ -4098,6 +4098,38 @@ msgid "Islands"
 msgstr "Adalar"
 
 #: crates/glint-model/src/style.rs
+msgid "Menus and the toolbar"
+msgstr "Menüler ve araç çubuğu"
+
+#: crates/glint-model/src/style.rs
+msgid "The panels too"
+msgstr "Paneller de"
+
+#: crates/glint-model/src/style.rs
+msgid "The files' sheet too"
+msgstr "Dosyaların sayfası da"
+
+#. a kind of glass.
+#: crates/glint-model/src/style.rs
+msgid "Clear as water"
+msgstr "Su gibi saydam"
+
+#. a kind of glass, a little blurred.
+#: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
+msgid "Frosted"
+msgstr "Buzlu cam"
+
+#. a kind of glass, very blurred.
+#: crates/glint-model/src/style.rs
+msgid "Milky"
+msgstr "Sütlü"
+
+#. what Microsoft calls the blurred material of Windows' menus. Keep it as Windows has it in your language.
+#: crates/glint-model/src/style.rs
+msgid "Acrylic"
+msgstr "Akrilik"
+
+#: crates/glint-model/src/style.rs
 msgid "No shadows"
 msgstr "Gölge yok"
 
@@ -4356,10 +4388,6 @@ msgstr "Keten"
 #: crates/glint-model/src/wallpaper.rs
 msgid "Paper"
 msgstr "Kağıt"
-
-#: crates/glint-model/src/wallpaper.rs
-msgid "Frosted"
-msgstr "Buzlu cam"
 
 #: crates/glint-model/src/wallpaper.rs
 msgid "Cinema"
@@ -13344,6 +13372,21 @@ msgstr "Gölgeler"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+msgid "Made of glass"
+msgstr "Camdan"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Kind of glass"
+msgstr "Cam türü"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Color in the glass"
+msgstr "Camın rengi"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
 msgid "Motion"
 msgstr "Hareket"
 
@@ -15233,6 +15276,14 @@ msgstr "Yüzeyler"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Round the parts and between them"
 msgstr "Bölümlerin çevresi ve araları"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "It shows what is behind it, blurred and bent at its edges"
+msgstr "Arkasındakini bulanık ve kenarlarında bükülmüş olarak gösterir"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "How much of its own color it has"
+msgstr "Kendi renginden ne kadar taşıdığı"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Every other row a little darker"

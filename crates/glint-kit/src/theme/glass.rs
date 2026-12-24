@@ -1,0 +1,388 @@
+//! The glass that parts of the window are made of ([`glint_model::style::Glass`]): it shows what is behind it, bent at its
+//! edge, blurred and lit. What is behind it is what the window has painted there, so there has to be something to see: a
+//! scene, a pattern, a light, or files that go by under the toolbar.
+
+use super::{Ground, apply, elevation, style, tokens};
+use glint_model::style::{Depth, GlassKind, GlassOn, Style};
+use gpui_kit::{App, GlassMaterial, Hsla, Pixels, Styled, px, transparent_black};
+use std::cell::Cell;
+
+thread_local! {
+    /// Whether Windows has its transparency effects on.
+    static EFFECTS: Cell<bool> = const { Cell::new(true) };
+}
+
+/// Whether Windows has its transparency effects on. Tests don't ask it.
+fn effects() -> bool {
+    cfg!(any(test, feature = "test-support")) || glint_win::desktop::transparency_effects()
+}
+
+/// Asks Windows for the first time, before anything is drawn.
+pub(super) fn init() {
+    EFFECTS.set(effects());
+}
+
+/// Follows Windows' "Transparency effects" switch (Settings → Personalization → Colors): with it off, or with a contrast
+/// theme on, what would be made of glass is filled as in a theme without any. Run when Windows' appearance changes and when
+/// the window comes back to the front.
+pub fn sync_with_windows(cx: &mut App) {
+    let on = effects();
+    if EFFECTS.replace(on) != on {
+        apply(cx);
+    }
+}
+
+/// What of the window something is, as far as glass goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pane {
+    /// Something that floats over the window: a menu, a dialog, a notice.
+    Floating,
+    /// The toolbar.
+    Bar,
+    /// A field in the title bar.
+    Field,
+    /// A card of the window: the sidebar, the preview.
+    Panel,
+    /// What the files are on.
+    Sheet,
+}
+
+impl Pane {
+    /// Whether it is glass where `on` is chosen.
+    const fn is_of(self, on: GlassOn) -> bool {
+        match on {
+            GlassOn::None => false,
+            GlassOn::Floats => matches!(self, Self::Floating | Self::Bar),
+            GlassOn::Panels => !matches!(self, Self::Sheet),
+            GlassOn::All => true,
+        }
+    }
+}
+
+/// What a kind of glass makes of black and of white behind it, in the light and in the dark: text is to be read on it,
+/// whatever is behind it.
+#[derive(Clone, Copy)]
+struct Range {
+    light: (f32, f32),
+    dark: (f32, f32),
+}
+
+impl Range {
+    /// It in a mode that is `darkness` dark, from 0 to 1.
+    fn at(self, darkness: f32) -> (f32, f32) {
+        let between = |light: f32, dark: f32| light + (dark - light) * darkness;
+        (between(self.light.0, self.dark.0), between(self.light.1, self.dark.1))
+    }
+}
+
+/// Glass that is frosted a little: the bars and fields of rust-glass, and what the other kinds begin with.
+const SOFT: GlassMaterial = GlassMaterial {
+    refraction: px(17.),
+    depth: px(13.),
+    outer_refraction: px(3.),
+    outer_depth: px(4.),
+    dispersion: 0.10,
+    blur: px(4.2),
+    darkest: 0.,
+    lightest: 1.,
+    saturation: 1.95,
+    rim: 0.75,
+    rim_width: px(0.8),
+    rim_base: 0.34,
+    dark_edge: 0.22,
+    spill: 0.18,
+    glow: 0.16,
+    shade: 0.05,
+    shadow: 0.16,
+    shadow_radius: px(16.),
+    shadow_y: px(6.),
+    shadow_tint: 0.35,
+    tint: Hsla {
+        h: 0.,
+        s: 0.,
+        l: 0.,
+        a: 0.,
+    },
+    darkness: 0.,
+};
+
+/// Glass as clear as water.
+const CLEAR: GlassMaterial = GlassMaterial {
+    refraction: px(24.),
+    depth: px(18.),
+    outer_refraction: px(4.),
+    outer_depth: px(4.),
+    dispersion: 0.20,
+    blur: px(1.2),
+    saturation: 1.4,
+    rim: 0.85,
+    glow: 0.12,
+    shade: 0.07,
+    ..SOFT
+};
+
+/// Thick glass, with softer light.
+const THICK: GlassMaterial = GlassMaterial {
+    refraction: px(34.),
+    depth: px(26.),
+    outer_refraction: px(4.),
+    outer_depth: px(5.),
+    dispersion: 0.10,
+    blur: px(11.),
+    saturation: 2.0,
+    spill: 0.26,
+    glow: 0.10,
+    ..SOFT
+};
+
+/// Glass without a curve: all it does is blur.
+const ACRYLIC: GlassMaterial = GlassMaterial {
+    refraction: px(0.),
+    depth: px(1.),
+    outer_refraction: px(0.),
+    outer_depth: px(1.),
+    dispersion: 0.,
+    blur: px(24.),
+    saturation: 1.4,
+    rim: 0.10,
+    rim_width: px(1.),
+    rim_base: 1.,
+    dark_edge: 0.30,
+    spill: 0.,
+    glow: 0.,
+    shade: 0.,
+    shadow_tint: 0.,
+    ..SOFT
+};
+
+/// What `kind` is made of, and what it makes of what is behind it.
+const fn made(kind: GlassKind) -> (GlassMaterial, Range) {
+    match kind {
+        GlassKind::Clear => (
+            CLEAR,
+            Range {
+                light: (0.44, 1.0),
+                dark: (0.03, 0.50),
+            },
+        ),
+        GlassKind::Soft => (
+            SOFT,
+            Range {
+                light: (0.60, 1.0),
+                dark: (0.05, 0.40),
+            },
+        ),
+        GlassKind::Thick => (
+            THICK,
+            Range {
+                light: (0.72, 1.0),
+                dark: (0.07, 0.36),
+            },
+        ),
+        GlassKind::Acrylic => (
+            ACRYLIC,
+            Range {
+                light: (0.80, 1.0),
+                dark: (0.09, 0.30),
+            },
+        ),
+    }
+}
+
+/// The shadow that a part throws: how opaque it is, how far it is blurred and how far down it falls.
+const fn cast(pane: Pane) -> (f32, Pixels, Pixels) {
+    match pane {
+        Pane::Floating => (0.26, px(34.), px(14.)),
+        Pane::Bar => (0.18, px(16.), px(6.)),
+        Pane::Field => (0.08, px(7.), px(2.)),
+        Pane::Panel | Pane::Sheet => (0.14, px(14.), px(4.)),
+    }
+}
+
+/// How much of its shadow glass throws, and how far that is blurred, where shadows are as `depth` says.
+const fn deep(depth: Depth) -> (f32, f32) {
+    match depth {
+        Depth::None => (0., 1.),
+        Depth::Soft | Depth::Hard => (1., 1.),
+        Depth::Deep => (1.7, 1.6),
+    }
+}
+
+/// How far what is behind a menu is blurred at the least.
+const OVER_WORDS: Pixels = px(8.);
+
+/// The glass that a part of the window is made of, if it is, `own` being the color it would be filled with.
+pub fn glass(pane: Pane, own: Hsla, cx: &App) -> Option<GlassMaterial> {
+    glass_in(style(cx), pane, own, tokens(cx).darkness)
+}
+
+/// [`glass`] for a window in this `style`, in a mode that is `darkness` dark, from 0 to 1.
+pub(super) fn glass_in(style: &Style, pane: Pane, own: Hsla, darkness: f32) -> Option<GlassMaterial> {
+    let glass = style.glass;
+    if !pane.is_of(glass.on) || !EFFECTS.get() {
+        return None;
+    }
+    let (material, range) = made(glass.kind);
+    // What floats lies over words, which are not to be read through the ones on it.
+    let blur = if pane == Pane::Floating {
+        material.blur.max(OVER_WORDS)
+    } else {
+        material.blur
+    };
+    let (darkest, lightest) = range.at(darkness);
+    let (shadow, shadow_radius, shadow_y) = cast(pane);
+    let (strong, wide) = deep(style.depth);
+    Some(GlassMaterial {
+        blur,
+        darkest,
+        lightest,
+        shadow: (shadow * strong * (1. + darkness)).min(0.8),
+        shadow_radius: shadow_radius * wide,
+        shadow_y: shadow_y * wide,
+        tint: Hsla {
+            a: glass.tint.share(),
+            ..own
+        },
+        darkness,
+        ..material
+    })
+}
+
+/// Whether a part of the window is made of glass.
+pub fn is_glass(pane: Pane, cx: &App) -> bool {
+    EFFECTS.get() && pane.is_of(style(cx).glass.on)
+}
+
+/// What the side of a dialog is filled with: `own`, or less of it on glass, which is to be seen there too.
+pub fn side(own: Hsla, cx: &App) -> Hsla {
+    /// How much of its color it has then.
+    const ON_GLASS: f32 = 0.4;
+    if is_glass(Pane::Floating, cx) {
+        own.opacity(ON_GLASS)
+    } else {
+        own
+    }
+}
+
+/// Something that is a part of the window: filled, or made of glass.
+pub trait OnPane: Styled + Sized {
+    /// Makes it of glass where `pane` is, else fills it with `fill`. Glass has a shadow and an edge of its own, so it is to
+    /// be asked for after the line and the shadow that it has otherwise.
+    #[must_use]
+    fn pane(self, pane: Pane, fill: Ground, cx: &App) -> Self {
+        match glass(pane, fill.middle(), cx) {
+            Some(material) => self
+                .bg(transparent_black())
+                .border_color(transparent_black())
+                .glass(material),
+            None => self.bg(fill),
+        }
+    }
+}
+
+impl<E: Styled> OnPane for E {}
+
+/// Something that floats over the window.
+pub trait Floats: OnPane {
+    /// What a menu has: a line round it, its colors and its shadow, or the glass it is made of. Its corners are its own.
+    #[must_use]
+    fn floats(self, cx: &App) -> Self {
+        let t = tokens(cx);
+        self.border_1()
+            .border_color(t.stroke)
+            .text_color(t.popover_foreground)
+            .shadow(elevation::floating(cx))
+            .pane(Pane::Floating, Ground::plain(t.popover), cx)
+    }
+}
+
+impl<E: OnPane> Floats for E {}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Tokens, as_color};
+    use super::*;
+    use glint_model::style::{Color, Glass};
+    use glint_model::wallpaper::Percent;
+    use gpui_kit::Rgba;
+
+    const PANES: [Pane; 5] = [Pane::Floating, Pane::Bar, Pane::Field, Pane::Panel, Pane::Sheet];
+
+    fn style_with(on: GlassOn, kind: GlassKind, tint: u8) -> Style {
+        Style {
+            glass: Glass {
+                on,
+                kind,
+                tint: Percent::new(tint),
+            },
+            ..Style::default()
+        }
+    }
+
+    /// What `glass` makes of the color `behind` it, as its shader does (`glass.hlsl`), where it is flat and lit halfway.
+    fn seen(glass: &GlassMaterial, behind: Color) -> Color {
+        let rgb = behind.0.map(|part| f32::from(part) / 255.);
+        let luma = rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
+        let own = as_color(glass.tint).0.map(|part| f32::from(part) / 255.);
+        let mut seen = [0_f32; 3];
+        for ((seen, part), own) in seen.iter_mut().zip(rgb).zip(own) {
+            let strong = (luma + (part - luma) * glass.saturation).max(0.);
+            let face = strong * (glass.lightest - glass.darkest) + glass.darkest;
+            let lit = face + (own * 0.99 + 0.025 - face) * glass.tint.a;
+            *seen = lit.clamp(0., 1.);
+        }
+        let [r, g, b] = seen;
+        as_color(Rgba { r, g, b, a: 1. }.into())
+    }
+
+    #[test]
+    fn nothing_is_glass_until_it_is_chosen_and_each_choice_makes_more_of_it() {
+        let made_of = |on: GlassOn| {
+            let style = style_with(on, GlassKind::Soft, 30);
+            PANES.map(|pane| glass_in(&style, pane, gpui_kit::white(), 0.).is_some())
+        };
+        assert_eq!(GlassOn::default(), GlassOn::None);
+        assert_eq!(made_of(GlassOn::None), [false; 5]);
+        assert_eq!(made_of(GlassOn::Floats), [true, true, false, false, false]);
+        assert_eq!(made_of(GlassOn::Panels), [true, true, true, true, false]);
+        assert_eq!(made_of(GlassOn::All), [true; 5]);
+    }
+
+    #[test]
+    fn text_is_read_on_every_kind_of_glass_whatever_is_behind_it() {
+        let behind = (0..512_u16).map(|nth| {
+            let part = |shift: u16| u8::try_from(((nth >> shift) & 7) * 36).unwrap_or(u8::MAX);
+            Color([part(6), part(3), part(0)])
+        });
+        let behind: Vec<Color> = behind.collect();
+        for &kind in GlassKind::ALL {
+            // What is as clear as water is chosen for what is behind it.
+            let least = if kind == GlassKind::Clear { 3.4 } else { 4.5 };
+            for tint in [0, 30, 100] {
+                let style = style_with(GlassOn::All, kind, tint);
+                for (t, darkness) in [(Tokens::light(), 0.), (Tokens::dark(), 1.)] {
+                    let glass = glass_in(&style, Pane::Sheet, t.background, darkness).expect("glass");
+                    for &behind in &behind {
+                        let seen = seen(&glass, behind);
+                        let reads = as_color(t.foreground).contrast(seen);
+                        let (behind, seen) = (behind.hex(), seen.hex());
+                        assert!(
+                            reads >= least,
+                            "{kind:?} at {tint}, {darkness} dark: {behind} is {seen}, {reads:.1}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_menu_is_never_so_clear_that_two_texts_are_read_at_once() {
+        for &kind in GlassKind::ALL {
+            let style = style_with(GlassOn::All, kind, 30);
+            let blur = |pane| glass_in(&style, pane, gpui_kit::white(), 0.).map(|glass| glass.blur);
+            assert!(blur(Pane::Floating) >= Some(OVER_WORDS), "{kind:?}");
+            assert!(blur(Pane::Floating) >= blur(Pane::Sheet), "{kind:?}");
+        }
+    }
+}

@@ -29,7 +29,7 @@ fn without(theme: &ThemeFile, facet: Facet) -> ThemeFile {
         Facet::Shapes => {
             (style.corners, style.round, style.density) = (usual.corners, usual.round, usual.density);
             (style.lines, style.depth, style.sheet) = (usual.lines, usual.depth, usual.sheet);
-            (style.marks, style.motion) = (usual.marks, usual.motion);
+            (style.marks, style.motion, style.glass) = (usual.marks, usual.motion, usual.glass);
         }
         Facet::Files => {
             (style.drawn, style.rows, style.tiles) = (usual.drawn, usual.rows, usual.tiles);

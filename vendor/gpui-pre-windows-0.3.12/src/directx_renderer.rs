@@ -23,6 +23,8 @@ use crate::directx_renderer::shader_resources::{RawShaderBytes, ShaderModule, Sh
 use crate::*;
 use gpui::*;
 
+mod glass;
+
 pub(crate) const DISABLE_DIRECT_COMPOSITION: &str = "GPUI_DISABLE_DIRECT_COMPOSITION";
 const RENDER_TARGET_FORMAT: DXGI_FORMAT = DXGI_FORMAT_B8G8R8A8_UNORM;
 // This configuration is used for MSAA rendering on paths only, and it's guaranteed to be supported by DirectX 11.
@@ -43,6 +45,8 @@ pub(crate) struct DirectXRenderer {
     resources: Option<DirectXResources>,
     globals: DirectXGlobalElements,
     pipelines: DirectXRenderPipelines,
+    /// Glint: what draws glass, made when there is some for the first time.
+    glass: Option<glass::GlassRenderer>,
     direct_composition: Option<DirectComposition>,
     font_info: &'static FontInfo,
 
@@ -189,6 +193,7 @@ impl DirectXRenderer {
             resources: Some(resources),
             globals,
             pipelines,
+            glass: None,
             direct_composition,
             font_info: Self::get_font_info(),
             width: 1,
@@ -217,7 +222,8 @@ impl DirectXRenderer {
                 grayscale_enhanced_contrast: self.font_info.grayscale_enhanced_contrast,
                 subpixel_enhanced_contrast: self.font_info.subpixel_enhanced_contrast,
                 is_bgr: self.font_info.is_bgr as u32,
-                _pad: [0; 3],
+                glass_is_slow: self.glass.as_ref().is_some_and(|glass| glass.is_slow()) as u32,
+                _pad: [0; 2],
             }],
         )?;
         unsafe {
@@ -322,6 +328,7 @@ impl DirectXRenderer {
         self.resources = Some(resources);
         self.globals = globals;
         self.pipelines = pipelines;
+        self.glass = None;
         self.direct_composition = direct_composition;
         self.skip_draws = true;
         Ok(())
@@ -385,11 +392,12 @@ impl DirectXRenderer {
                     self.draw_polychrome_sprites(texture_id, range.start, range.len())
                 }
                 PrimitiveBatch::Surfaces(range) => self.draw_surfaces(&scene.surfaces[range]),
+                PrimitiveBatch::Glasses(range) => self.draw_glasses(&scene.glasses, range),
             }
             .with_context(|| {
                 format!(
                     "scene too large:\
-                    {} paths, {} shadows, {} quads, {} underlines, {} mono, {} subpixel, {} poly, {} surfaces",
+                    {} paths, {} shadows, {} quads, {} underlines, {} mono, {} subpixel, {} poly, {} surfaces, {} glasses",
                     scene.paths.len(),
                     scene.shadows.len(),
                     scene.quads.len(),
@@ -398,6 +406,7 @@ impl DirectXRenderer {
                     scene.subpixel_sprites.len(),
                     scene.polychrome_sprites.len(),
                     scene.surfaces.len(),
+                    scene.glasses.len(),
                 )
             })?;
         }
@@ -575,6 +584,10 @@ impl DirectXRenderer {
                 &devices.device_context,
                 &scene.polychrome_sprites,
             )?;
+        }
+
+        if !scene.glasses.is_empty() {
+            self.upload_glasses(&scene.glasses)?;
         }
 
         Ok(())
@@ -1073,7 +1086,9 @@ struct GlobalParams {
     grayscale_enhanced_contrast: f32,
     subpixel_enhanced_contrast: f32,
     is_bgr: u32,
-    _pad: [u32; 3],
+    /// Glint: whether glass is to be drawn in a way that is quick without a graphics card.
+    glass_is_slow: u32,
+    _pad: [u32; 2],
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -1716,6 +1731,8 @@ pub(crate) mod shader_resources {
         MonochromeSprite,
         SubpixelSprite,
         PolychromeSprite,
+        Glass,
+        GlassLevel,
     }
 
     #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -1788,6 +1805,14 @@ pub(crate) mod shader_resources {
                 ShaderModule::PolychromeSprite => match target {
                     ShaderTarget::Vertex => POLYCHROME_SPRITE_VERTEX_BYTES,
                     ShaderTarget::Fragment => POLYCHROME_SPRITE_FRAGMENT_BYTES,
+                },
+                ShaderModule::Glass => match target {
+                    ShaderTarget::Vertex => GLASS_VERTEX_BYTES,
+                    ShaderTarget::Fragment => GLASS_FRAGMENT_BYTES,
+                },
+                ShaderModule::GlassLevel => match target {
+                    ShaderTarget::Vertex => GLASS_LEVEL_VERTEX_BYTES,
+                    ShaderTarget::Fragment => GLASS_LEVEL_FRAGMENT_BYTES,
                 },
             };
             Self { inner: bytes }
@@ -1869,6 +1894,8 @@ pub(crate) mod shader_resources {
                 ShaderModule::MonochromeSprite => "monochrome_sprite",
                 ShaderModule::SubpixelSprite => "subpixel_sprite",
                 ShaderModule::PolychromeSprite => "polychrome_sprite",
+                ShaderModule::Glass => "glass",
+                ShaderModule::GlassLevel => "glass_level",
             }
         }
     }

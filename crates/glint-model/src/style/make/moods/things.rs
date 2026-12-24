@@ -1,6 +1,6 @@
 //! What people eat, make, play and keep.
 
-use super::super::super::{Film, Icons, Pattern, Scene, Weather};
+use super::super::super::{Film, GlassKind, Icons, Pattern, Scene, Weather};
 use super::super::families::Kin;
 use super::super::story::{Day, Night, tint, tints};
 use super::{Mood, mood};
@@ -549,6 +549,39 @@ pub(super) const MOODS: &[Mood] = &[
             "ניאונ* לייזר* זוהר* זרחני* אורות טכנו מועדון_לילה מועדוני_לילה חיי_לילה וגאס",
         ])
     },
+    // Folds of color, seen through glass that bends and blurs them.
+    Mood {
+        weight: 12,
+        kin: &[Kin::Glass, Kin::Dusk, Kin::Aurora],
+        tints: Some(
+            tints(
+                tint(268, 70),
+                tint(250, 30),
+                tint(238, 165),
+                tint(335, 170),
+                tint(225, 130),
+            )
+            .on(&[Night::Blend, Night::Rich], &[Day::Blend, Day::Tinted])
+            .vivid(115)
+            .flowing(),
+        ),
+        scene: Some(Scene::Ribbons),
+        icons: Some(Icons::Glass),
+        glass: Some(GlassKind::Soft),
+        signs: &["droplet", "gem", "sparkles"],
+        ..mood([
+            "liquid_glass molten_glass frosted_glass glassmorph* translucent acrylic",
+            "زجاج_سائل زجاج_منصهر زجاج_مصنفر أكريليك",
+            "flüssiges_glas flüssigglas milchglas glasmorph* acryl acrylglas durchscheinend*",
+            "vidrio_líquido cristal_líquido vidrio_esmerilado acrílico translúcid*",
+            "płynne_szkło ciekłe_szkło matowe_szkło akryl akrylow* półprzezroczyst*",
+            "vidro_líquido vidro_fosco acrílico translúcid*",
+            "жидкое_стекло матовое_стекло акрил акрилов* полупрозрачн*",
+            "sıvı_cam buzlu_cam akrilik yarı_saydam",
+            "液态玻璃 液體玻璃 毛玻璃 磨砂玻璃 亚克力 壓克力 半透明",
+            "זכוכית_נוזלית זכוכית_חלבית אקריליק",
+        ])
+    },
     Mood {
         kin: &[Kin::Glass, Kin::Aurora, Kin::Porcelain],
         tints: Some(
@@ -563,10 +596,11 @@ pub(super) const MOODS: &[Mood] = &[
             .flowing(),
         ),
         icons: Some(Icons::Glass),
+        glass: Some(GlassKind::Clear),
         signs: &["gem", "diamond", "sparkles"],
         ..mood([
-            "crystal* glass glassy prism* diamond* gem gems gemstone* jewel* translucent glassmorphism frosted_glass \
-             mirror* shiny glitter* sparkl* transparent* see_through topaz* quartz* acrylic 💎 🔮",
+            "crystal* glass glassy prism* diamond* gem gems gemstone* jewel* mirror* shiny glitter* sparkl* \
+             transparent* see_through topaz* quartz* 💎 🔮",
             "كريستال بلور* زجاج* ألماس* جوهرة* مجوهرات مرآة مرايا شفاف*",
             "kristall* glas gläsern* diamant* edelstein* juwel* spiegel* glitzer* durchsichtig*",
             "cristal* vidrio* diamante* joya joyas gema gemas espejo* purpurina transparente*",
@@ -574,7 +608,7 @@ pub(super) const MOODS: &[Mood] = &[
             "cristal* vidro* diamante* joia joias gema gemas espelho* glitter transparente*",
             "кристалл* стекло стеклянн* хрустал* алмаз* бриллиант* зеркал* блёстк* прозрачн*",
             "kristal* camdan elmas* mücevher* ayna aynalar simli şeffaf* saydam*",
-            "水晶 玻璃 钻石 宝石 琉璃 鑽石 寶石 镜子 闪亮 鏡子 透明 半透明",
+            "水晶 玻璃 钻石 宝石 琉璃 鑽石 寶石 镜子 闪亮 鏡子 透明",
             "קריסטל* גביש* בדולח זכוכית יהלומ* אבן_חן אבני_חן תכשיט* שקופ* מראות ראי נצנצים נוצצ*",
         ])
     },

@@ -87,6 +87,11 @@ pub fn selected_mark(away: bool, cx: &App) -> Mark {
     Mark::new(style(cx).marks, t, fills, color)
 }
 
+/// Whether what marks something is one even fill, with no line and no whole color.
+pub fn marks_are_plain(cx: &App) -> bool {
+    style(cx).marks == Marks::Fill
+}
+
 /// How the tab that is shown is marked, and its place in the sidebar.
 pub fn here_mark(cx: &App) -> Mark {
     if marks_are_solid(cx) {

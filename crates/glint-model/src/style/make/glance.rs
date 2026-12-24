@@ -23,7 +23,7 @@ pub(super) fn is_another(theme: &ThemeFile, before: &ThemeFile, facet: Facet) ->
         Facet::Shapes => {
             let shapes = |theme: &ThemeFile| {
                 let style = &theme.style;
-                (style.lines, style.depth, style.sheet, style.marks)
+                (style.lines, style.depth, style.glass.on, style.sheet, style.marks)
             };
             // One step rounder isn't seen by itself.
             let rounder = theme.style.corners.times() - before.style.corners.times();
