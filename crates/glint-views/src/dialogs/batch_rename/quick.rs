@@ -3,7 +3,9 @@
 //! renamer's pattern language, dates and times with formats included (`{now:yyyyMMdd_HHmm}_{name}`).
 
 use super::dialog::open_with_pattern;
-use super::engine::{Item, Moments, Rules, put_moments, simulate, validate_target_name, wants_details, wants_marks};
+use super::engine::{
+    Item, Moment, Moments, Rules, put_moments, simulate, validate_target_name, wants_details, wants_marks,
+};
 use super::model::{Applied, Source, core_source, gather, mark_map, marks_of, media_map, renamed, run};
 use crate::kit::prelude::*;
 use crate::t;
@@ -36,6 +38,7 @@ pub fn preview(item: &Item, pattern: &str, now: i64) -> Option<String> {
 /// Windows file name.
 #[must_use]
 pub fn folder_name(template: &str, folder: &str, now: i64) -> Option<String> {
+    let now = Moment::local(now);
     let moments = Moments {
         date: now,
         taken: now,

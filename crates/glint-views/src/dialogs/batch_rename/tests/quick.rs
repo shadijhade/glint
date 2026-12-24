@@ -47,18 +47,18 @@ fn a_moment_in_utc_has_its_clock_too() {
 
 #[test]
 fn dates_fill_bare_or_with_a_format_and_other_braces_stay() {
-    let moments = Moments {
-        date: 0,
-        taken: 0,
-        now: LEAP_DAY,
-    };
     let local = Moment::local(LEAP_DAY);
+    let moments = Moments {
+        date: Moment::local(0),
+        taken: Moment::local(0),
+        now: local,
+    };
     let year = local.year.to_string();
     assert_eq!(
         put_moments("{date}|{taken:yyyy}|{now:yyyy}|{other}|{now", moments),
         format!("1970-01-01|1970|{year}|{{other}}|{{now")
     );
-    assert_eq!(put_moments("{now}", moments), iso_date(LEAP_DAY));
+    assert_eq!(put_moments("{now}", moments), iso_date(local));
     assert_eq!(put_moments("{{now:yyyy}}", moments), format!("{{{year}}}"));
     assert_eq!(put_moments("no braces", moments), "no braces");
 }
@@ -88,7 +88,7 @@ fn taken_with_a_format_falls_back_to_the_date_modified() {
     let media: HashMap<String, Option<Media>> = [(
         photo.path.clone(),
         Some(Media {
-            taken: Some(1_000_000_000_000.0),
+            taken: Some(Moment::local(1_000_000_000_000)),
             ..Media::default()
         }),
     )]
@@ -112,6 +112,23 @@ fn taken_with_a_format_falls_back_to_the_date_modified() {
     assert_eq!(names(&unread), [format!("{changed}.jpg")]);
 }
 
+/// A photo knows the time it was where it was taken, whatever the time was here. A video knows only the moment.
+#[test]
+fn a_photo_was_taken_when_its_camera_says_it_was() {
+    let there = "2024-06-15T23:30:00".parse().expect("it is a date");
+    let taken = |ms, clock| {
+        let mut details = glint_core::media::MediaDetails::default();
+        (details.taken, details.clock) = (Some(ms), clock);
+        Media::from(details).taken
+    };
+    // Twelve hours on from there, by this PC: another day in most of its zones.
+    let photo = taken(1_718_537_400_000.0, Some(there)).expect("it says when");
+    assert_eq!(format_moment(photo, "yyyyMMdd_HHmmss"), "20240615_233000");
+    let video = taken(1_718_537_400_000.0, None);
+    assert_eq!(video, Some(Moment::local(1_718_537_400_000)));
+    assert_eq!(taken(f64::NAN, None), None);
+}
+
 #[test]
 fn a_menu_row_previews_the_first_items_new_name_unless_the_files_must_be_read() {
     let doc = item("C:\\Docs", "report.pdf");
@@ -131,7 +148,7 @@ fn a_quick_folder_is_named_now_in_its_folder_or_not_at_all() {
     let day = format_moment(local, "yyyy-MM-dd");
     assert_eq!(folder_name("{now:yyyy-MM-dd}", "C:\\Work", LEAP_DAY), Some(day.clone()));
     // A new folder's own date is now too.
-    assert_eq!(folder_name("{date}", "C:\\Work", LEAP_DAY), Some(iso_date(LEAP_DAY)));
+    assert_eq!(folder_name("{date}", "C:\\Work", LEAP_DAY), Some(iso_date(local)));
     assert_eq!(
         folder_name("  {parent} backup {now:yyyy-MM-dd}  ", "C:\\Work", LEAP_DAY),
         Some(format!("Work backup {day}"))

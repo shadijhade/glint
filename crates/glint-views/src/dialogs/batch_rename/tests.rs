@@ -2,8 +2,8 @@
 
 use super::dialog::{BatchRenameDialog, edit_runs, open, open_with, ready_line, whole_number};
 use super::engine::{
-    CaseMode, Conflict, Item, MarkText, Media, Rules, Simulation, TOKENS, iso_date, mark_text, pad_start, simulate,
-    split_stem_ext, transform_case, validate_target_name, wants_details, wants_marks,
+    CaseMode, Conflict, Item, MarkText, Media, Moment, Rules, Simulation, TOKENS, iso_date, mark_text, pad_start,
+    simulate, split_stem_ext, transform_case, validate_target_name, wants_details, wants_marks,
 };
 use super::model::{Applied, BatchRename, DiffCache, LastBatch, Source, SourceError, gather, remember, renamed};
 use crate::explorer::fake::{FakeDisk, file, folder};
@@ -97,10 +97,10 @@ fn target_names_are_checked_as_windows_does() {
 
 #[test]
 fn dates_are_iso_in_local_time_and_zero_is_the_epoch() {
-    assert_eq!(iso_date(0), "1970-01-01");
+    assert_eq!(iso_date(Moment::local(0)), "1970-01-01");
     // Local time is within a day of UTC's.
     let noon = 19_797 * 86_400_000 + 43_200_000;
-    let shown = iso_date(noon);
+    let shown = iso_date(Moment::local(noon));
     assert!(
         ["2024-03-14", "2024-03-15", "2024-03-16"].contains(&shown.as_str()),
         "{shown}"
@@ -224,7 +224,7 @@ fn media_tokens_use_the_details_and_fall_back_to_the_date() {
             album: Some("A/B".into()),
             track: Some(3),
             camera: Some("Canon".into()),
-            taken: Some(1_710_504_000_000.0),
+            taken: Some(Moment::utc(1_710_504_000_000)),
         }),
     );
     media.insert(items[1].path.clone(), None);
@@ -241,11 +241,7 @@ fn media_tokens_use_the_details_and_fall_back_to_the_date() {
     // Unknown details are empty text; `{taken}` is the item's own date.
     let sim = simulate(&items, &HashSet::new(), &rules("{taken}"), Some(&media), None, 0);
     assert_eq!(sim.rows[1].new_name, "1970-01-01.mp3");
-    assert!(
-        sim.rows[0].new_name.starts_with("2024-03-1"),
-        "{}",
-        sim.rows[0].new_name
-    );
+    assert_eq!(sim.rows[0].new_name, "2024-03-15.mp3");
     // Without any details yet the same fallbacks hold.
     assert_eq!(run(&items, &rules("{artist}")).rows[0].new_name, ".mp3");
     assert!(wants_details("a{camera}") && !wants_details("{name}{n}"));

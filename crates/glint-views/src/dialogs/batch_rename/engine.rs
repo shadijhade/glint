@@ -120,8 +120,8 @@ impl Item {
 /// `MediaDetails`, less what a name doesn't use).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Media {
-    /// When it was taken, Unix milliseconds.
-    pub taken: Option<f64>,
+    /// When it was taken, by the clock that the camera had there.
+    pub taken: Option<Moment>,
     pub camera: Option<String>,
     pub artist: Option<String>,
     pub album: Option<String>,
@@ -131,8 +131,13 @@ pub struct Media {
 
 impl From<glint_core::media::MediaDetails> for Media {
     fn from(details: glint_core::media::MediaDetails) -> Self {
+        // The zone the camera was in can be another than this PC's. A video tells only the moment.
+        let clock = details
+            .clock
+            .map(|clock| Moment::utc(clock.and_utc().timestamp_millis()));
+        let here = details.taken.filter(|&ms| ms != 0.0).and_then(whole_ms);
         Self {
-            taken: details.taken,
+            taken: clock.or_else(|| here.map(Moment::local)),
             camera: details.camera,
             artist: details.artist,
             album: details.album,
@@ -343,7 +348,7 @@ fn case_with_extension(name: &str, mode: CaseMode, dir: bool) -> String {
 
 /// A moment as a calendar and a clock show it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Moment {
+pub struct Moment {
     pub year: i64,
     /// 1-12.
     pub month: u32,
@@ -391,10 +396,8 @@ impl Moment {
     }
 }
 
-/// `YYYY-MM-DD` of a moment in local time; 0 ("unknown") is 1970-01-01. A moment Windows can't convert is read in
-/// UTC.
-pub(super) fn iso_date(ms: i64) -> String {
-    let at = Moment::local(ms);
+/// `YYYY-MM-DD` of a moment.
+pub(super) fn iso_date(at: Moment) -> String {
     format!("{}-{:02}-{:02}", at.year, at.month, at.day)
 }
 
@@ -432,16 +435,16 @@ pub(super) fn format_moment(at: Moment, format: &str) -> String {
     out
 }
 
-/// What an item's dates stand for, Unix milliseconds: `{date}` its last change, `{taken}` when a photo or video was
-/// taken (else its last change) and `{now}` the moment the names are worked out.
+/// What an item's dates stand for: `{date}` its last change, `{taken}` when a photo or video was taken (else its last
+/// change) and `{now}` the moment the names are worked out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Moments {
-    pub date: i64,
-    pub taken: i64,
-    pub now: i64,
+    pub date: Moment,
+    pub taken: Moment,
+    pub now: Moment,
 }
 
-/// `text` with each `{date}`, `{taken}` and `{now}` in it as a local date (`YYYY-MM-DD`), or in a format of its own
+/// `text` with each `{date}`, `{taken}` and `{now}` in it as a date (`YYYY-MM-DD`), or in a format of its own
 /// after a colon (`{date:yyyyMMdd_HHmm}`, see [`format_moment`]). Any other brace is left as it is.
 pub(super) fn put_moments(text: &str, moments: Moments) -> String {
     let words = [("date", moments.date), ("taken", moments.taken), ("now", moments.now)];
@@ -449,7 +452,7 @@ pub(super) fn put_moments(text: &str, moments: Moments) -> String {
     let mut rest = text;
     while let Some((before, after)) = rest.split_once('{') {
         out.push_str(before);
-        if let Some((value, tail)) = words.iter().find_map(|&(word, ms)| moment_token(after, word, ms)) {
+        if let Some((value, tail)) = words.iter().find_map(|&(word, at)| moment_token(after, word, at)) {
             out.push_str(&value);
             rest = tail;
         } else {
@@ -463,13 +466,13 @@ pub(super) fn put_moments(text: &str, moments: Moments) -> String {
 
 /// The token `word` at the start of `after` (what follows a `{`) as the moment `ms`, and what comes after the token;
 /// `None` when it doesn't start there.
-fn moment_token<'a>(after: &'a str, word: &str, ms: i64) -> Option<(String, &'a str)> {
+fn moment_token<'a>(after: &'a str, word: &str, at: Moment) -> Option<(String, &'a str)> {
     let tail = after.strip_prefix(word)?;
     if let Some(tail) = tail.strip_prefix('}') {
-        return Some((iso_date(ms), tail));
+        return Some((iso_date(at), tail));
     }
     let (format, tail) = tail.strip_prefix(':')?.split_once('}')?;
-    Some((format_moment(Moment::local(ms), format), tail))
+    Some((format_moment(at, format), tail))
 }
 
 /// A float of milliseconds as whole ones, or `None` for what no date can be made of.
@@ -664,6 +667,7 @@ pub(super) fn simulate(
     };
 
     let pattern_has_ext = rules.pattern.contains("{ext}");
+    let now = Moment::local(now);
     let mut drafts = Vec::with_capacity(items.len());
     for (idx, item) in items.iter().enumerate() {
         let ext = parts.get(idx).map_or("", |(_, ext)| *ext);
@@ -678,13 +682,10 @@ pub(super) fn simulate(
 
         // The tokens one after the other: a token that a stem or an earlier token brought in is replaced too, so a stem
         // with "{n}" in it gets numbered.
+        let date = Moment::local(item.modified);
         let moments = Moments {
-            date: item.modified,
-            taken: details
-                .and_then(|d| d.taken)
-                .filter(|&ms| ms != 0.0)
-                .and_then(whole_ms)
-                .unwrap_or(item.modified),
+            date,
+            taken: details.and_then(|d| d.taken).unwrap_or(date),
             now,
         };
         let track = details
