@@ -177,7 +177,8 @@ testInDeno("what goes wrong with nobody waiting for it doesn't end the plugin", 
     await plugin.ask("command", { name: "still", items: [] });
     assert.equal(plugin.shown[0].blocks[0].text, "Still here");
     await plugin.ends();
-    assert.match(plugin.log, /Error: lost[^]*Error: late/);
+    // On a busy computer the later one can be told of first.
+    for (const error of [/Error: lost/, /Error: late/]) assert.match(plugin.log, error);
 });
 
 testInDeno("a plugin that can't be loaded says why, once", async () => {
