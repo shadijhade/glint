@@ -17,6 +17,13 @@ impl FileList {
         self.explorer.update(cx, |explorer, cx| explorer.focus_pane(pane, cx));
     }
 
+    /// Selects the item `path` as well, or takes it out of the selection, as Ctrl and a click on its row do.
+    pub(super) fn pick(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        self.take_focus(window, cx);
+        self.explorer
+            .update(cx, |explorer, cx| explorer.toggle_selected(path, cx));
+    }
+
     /// The pointer came to the folder `path`, or left it. Its row says what the folder holds (read ahead) only while the
     /// pointer is on it, so the row is drawn again when there is something to say, and not otherwise: moving over the
     /// plain rows draws nothing.

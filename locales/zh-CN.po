@@ -8002,6 +8002,11 @@ msgid ""
 "cancels."
 msgstr "输入徽标上的字母即可前往。退格回退一步。Esc 取消。"
 
+#. in Hop mode, where each item has letters to type: with Shift held, they add the item to the selection.
+#: crates/glint-views/src/components/hop/mod.rs
+msgid "Hold Shift to select several items."
+msgstr "按住 Shift 可选择多个项目。"
+
 #: crates/glint-views/src/components/hop/mod.rs
 msgid "Hop"
 msgstr "跳转"

@@ -733,6 +733,7 @@ impl FileList {
         }));
         crate::components::hop::mark(line, || {
             let (list, path) = (cx.entity().downgrade(), entry.path.clone());
+            let (picking, picked, item) = (list.clone(), path.clone(), path.clone());
             crate::components::hop::Mark::new(
                 crate::components::hop::Kind::Row,
                 cx.entity_id().as_u64(),
@@ -745,6 +746,9 @@ impl FileList {
                     .ok();
                 },
             )
+            .picks(item, move |window, cx| {
+                picking.update(cx, |this, cx| this.pick(&picked, window, cx)).ok();
+            })
         })
     }
 }

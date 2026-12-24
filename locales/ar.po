@@ -8583,6 +8583,11 @@ msgstr ""
 "اكتب الأحرف المكتوبة على شارة للانتقال إليها. يحذف Backspace حرفًا. يُلغي "
 "Escape."
 
+#. in Hop mode, where each item has letters to type: with Shift held, they add the item to the selection.
+#: crates/glint-views/src/components/hop/mod.rs
+msgid "Hold Shift to select several items."
+msgstr "اضغط باستمرار على Shift لتحديد عدة عناصر."
+
 #: crates/glint-views/src/components/hop/mod.rs
 msgid "Hop"
 msgstr "القفز"

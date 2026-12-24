@@ -8,6 +8,8 @@
 //!   (`hints`); tabs, breadcrumbs and places come first and get the shortest.
 //! - [`HopOverlay`] holds the keyboard while the mode is on and hands it back before the target's action runs.
 //!   Escape, a click, Alt+J again or any other key cancels.
+//! - With Shift held, the letters of an item select it as well, or take it out of the selection, and the mode stays
+//!   for the next one.
 
 mod hints;
 #[cfg(test)]
@@ -17,6 +19,7 @@ use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use gpui_kit::{Global, SharedString, Subscription, WindowId, canvas};
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -84,6 +87,10 @@ pub struct Mark {
     pub name: SharedString,
     /// What a click on it does.
     pub act: Act,
+    /// The item it is, if it is one that can be selected. Two can have one name.
+    item: Option<PathBuf>,
+    /// What Ctrl and a click on it do, if it is an item that can be selected.
+    pub pick: Option<Act>,
 }
 
 impl Mark {
@@ -99,7 +106,17 @@ impl Mark {
             group,
             name: name.into(),
             act: Rc::new(act),
+            item: None,
+            pick: None,
         }
+    }
+
+    /// With Shift held, the letters do `pick`: they select `item` as well, or take it out of the selection.
+    #[must_use]
+    pub fn picks(mut self, item: PathBuf, pick: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.item = Some(item);
+        self.pick = Some(Rc::new(pick));
+        self
     }
 }
 
@@ -129,6 +146,17 @@ struct Hinted {
     /// The letters, lowercase (what is typed against) and as the badge shows them.
     hint: String,
     shown: SharedString,
+}
+
+impl Hinted {
+    fn new(spot: Spot, hint: String) -> Self {
+        Hinted {
+            mark: spot.mark,
+            bounds: spot.bounds,
+            shown: hint.to_uppercase().into(),
+            hint,
+        }
+    }
 }
 
 /// Where hop mode is.
@@ -272,6 +300,25 @@ fn ordered(mut spots: Vec<Spot>, rtl: bool) -> Vec<Spot> {
     spots
 }
 
+/// `spots`, drawn again while the mode goes on, with the letters that each had `before`: nobody has to look for a badge
+/// anew. What is new gets the letters of what is gone, and none where there are none left.
+fn with_their_letters(mut before: Vec<Hinted>, spots: Vec<Spot>) -> Vec<Hinted> {
+    let same = |a: &Mark, b: &Mark| a.kind == b.kind && a.group == b.group && a.name == b.name && a.item == b.item;
+    let known: Vec<Option<String>> = spots
+        .iter()
+        .map(|spot| {
+            let at = before.iter().position(|hinted| same(&hinted.mark, &spot.mark))?;
+            Some(before.remove(at).hint)
+        })
+        .collect();
+    let mut left = before.into_iter().map(|hinted| hinted.hint);
+    spots
+        .into_iter()
+        .zip(known)
+        .filter_map(|(spot, hint)| Some(Hinted::new(spot, hint.or_else(|| left.next())?)))
+        .collect()
+}
+
 /// The window's hop layer. Always in the workspace; it draws nothing and takes nothing while the mode is off.
 pub struct HopOverlay {
     focus: FocusHandle,
@@ -343,17 +390,17 @@ impl HopOverlay {
                 return;
             }
             let spots = ordered(std::mem::take(&mut hop.spots), rtl);
-            let hints = generate_hints(spots.len());
-            hop.hinted = spots
-                .into_iter()
-                .zip(hints)
-                .map(|(spot, hint)| Hinted {
-                    shown: hint.to_uppercase().into(),
-                    hint,
-                    mark: spot.mark,
-                    bounds: spot.bounds,
-                })
-                .collect();
+            let before = std::mem::take(&mut hop.hinted);
+            hop.hinted = if before.is_empty() {
+                let hints = generate_hints(spots.len());
+                spots
+                    .into_iter()
+                    .zip(hints)
+                    .map(|(spot, hint)| Hinted::new(spot, hint))
+                    .collect()
+            } else {
+                with_their_letters(before, spots)
+            };
             hop.phase = Phase::Showing;
         });
         let nothing = cx.global::<Hop>().hinted.is_empty();
@@ -426,14 +473,43 @@ impl HopOverlay {
             Typed::Nothing => self.end(true, window, cx),
             Typed::More => cx.notify(),
             Typed::Hit(index) => {
-                let act = cx.global::<Hop>().hinted.get(index).map(|h| h.mark.act.clone());
+                let mark = cx.global::<Hop>().hinted.get(index).map(|h| h.mark.clone());
+                if let Some(pick) = mark.as_ref().and_then(|mark| mark.pick.clone()).filter(|_| mods.shift) {
+                    pick(window, cx);
+                    Self::stay(window, cx);
+                    return;
+                }
                 // The mode ends first and gives the keyboard back; the action then has the last word on focus.
                 self.end(true, window, cx);
-                if let Some(act) = act {
-                    act(window, cx);
+                if let Some(mark) = mark {
+                    (mark.act)(window, cx);
                 }
             }
         }
+    }
+
+    /// An item was picked, and the mode stays for the next one. The targets are collected again, as the item's list may
+    /// have scrolled, and keep their letters. The list took the keyboard: it comes back here before a frame is drawn, which would end the mode,
+    /// and goes to the list when the mode ends.
+    fn stay(window: &mut Window, cx: &mut Context<Self>) {
+        cx.update_global::<Hop, _>(|hop, _| {
+            hop.typed.clear();
+            hop.spots.clear();
+            hop.phase = Phase::Collecting;
+        });
+        let me = cx.entity().downgrade();
+        // Later, as the window gives the keyboard to the pane that has become the active one.
+        window.defer(cx, move |window, cx| {
+            me.update(cx, |this, cx| {
+                if let Some(list) = window.focused(cx).filter(|handle| handle != &this.focus) {
+                    this.before = Some(list);
+                }
+                this.focus.focus(window, cx);
+            })
+            .ok();
+        });
+        window.refresh();
+        cx.notify();
     }
 
     /// The badge of one target.
@@ -534,7 +610,8 @@ impl Render for HopOverlay {
                 .collect();
             (typed, badges)
         };
-        let banner = banner(&typed, &t, cx);
+        let picks = cx.global::<Hop>().hinted.iter().any(|h| h.mark.pick.is_some());
+        let banner = banner(&typed, picks, &t, cx);
         let scrim = hsla(240. / 360., 0.2, 0.02, if t.dark { 0.16 } else { 0.06 });
         deferred(
             base.size_full()
@@ -569,9 +646,13 @@ impl Render for HopOverlay {
     }
 }
 
-/// The strip at the bottom: what to type, or what has been typed so far.
-fn banner(typed: &str, t: &theme::Tokens, cx: &App) -> impl IntoElement + use<> {
+/// The strip at the bottom: what to type, or what has been typed so far. `picks` is whether there are items that can be
+/// selected.
+fn banner(typed: &str, picks: bool, t: &theme::Tokens, cx: &App) -> impl IntoElement + use<> {
     let usage = t!("Type the letters on a badge to go there. Backspace takes one back. Escape cancels.");
+    // For translators: in Hop mode, where each item has letters to type: with Shift held, they add the item to the
+    // selection.
+    let several = picks.then(|| t!("Hold Shift to select several items."));
     let keys_row = || {
         row_start()
             .gap(space(1.))
@@ -584,6 +665,7 @@ fn banner(typed: &str, t: &theme::Tokens, cx: &App) -> impl IntoElement + use<> 
         .test_support()
         .role(Role::Status)
         .aria_label(usage.clone())
+        .when_some(several.clone(), StatefulInteractiveElement::aria_description)
         .absolute()
         .bottom(crate::components::status_bar::HEIGHT + px(20.))
         .left_0()
@@ -601,10 +683,22 @@ fn banner(typed: &str, t: &theme::Tokens, cx: &App) -> impl IntoElement + use<> 
                 .shadow(theme::elevation::floating(cx))
                 .text_color(t.popover_foreground)
                 .text_size(theme::size::SM)
-                .child(div().font_weight(FontWeight::SEMIBOLD).child(t!("Hop")))
+                .max_w(relative(0.96))
+                .child(div().flex_none().font_weight(FontWeight::SEMIBOLD).child(t!("Hop")))
                 .when(typed.is_empty(), |row| {
-                    row.child(div().text_color(t.muted_foreground).child(usage))
-                        .child(keys_row())
+                    // Under each other in a narrow window, and each on several lines where it has to be.
+                    let says = row_start()
+                        .min_w_0()
+                        .flex_wrap()
+                        .gap_x(space(2.))
+                        .text_color(t.muted_foreground)
+                        .children(
+                            [Some(usage), several]
+                                .into_iter()
+                                .flatten()
+                                .map(|says| div().max_w_full().child(says)),
+                        );
+                    row.child(says).child(keys_row().flex_none())
                 })
                 .when(!typed.is_empty(), |row| {
                     row.child(row_start().gap(space(1.)).children(typed.chars().map(|ch| {

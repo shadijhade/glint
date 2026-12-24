@@ -107,6 +107,8 @@ pub(super) struct Frame {
     /// The scrub overlay of the video tile the pointer is on, and that tile's path.
     pub scrub: Option<(PathBuf, Entity<crate::components::preview::player::Scrub>)>,
     pub on_down: Handler<(usize, MouseDownEvent)>,
+    /// Shift and the letters of a tile's badge in hop mode.
+    pub on_pick: Handler<PathBuf>,
     /// A pen's second tap on a name, which renames the item.
     pub name_click: Entity<NameClick>,
     pub on_right_up: Handler<(usize, MouseUpEvent)>,
@@ -563,6 +565,7 @@ fn plain_tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyEl
     // Hop mode (Alt+J): the tile is a target, and a hint on it acts as a click on it.
     let cell = crate::components::hop::mark(cell, || {
         let (on_down, path) = (frame.on_down.clone(), entry.path.clone());
+        let (on_pick, picked, item) = (frame.on_pick.clone(), path.clone(), path.clone());
         crate::components::hop::Mark::new(
             crate::components::hop::Kind::Tile,
             frame.viewer.as_u64(),
@@ -573,6 +576,7 @@ fn plain_tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyEl
                 crate::explorer::explorer(cx).update(cx, |e, cx| e.select_only(Some(&path), cx));
             },
         )
+        .picks(item, move |window, cx| on_pick(&picked, window, cx))
     });
     // The list has just given way to the grid: the tile is on its way from its row, its picture out of the
     // row's.

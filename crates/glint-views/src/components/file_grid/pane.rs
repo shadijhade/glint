@@ -9,6 +9,7 @@ use super::{
 use crate::components::file_list::calm::LeftOut;
 use crate::plugins::Signs;
 use glint_model::paths::RelativeTo;
+use std::path::PathBuf;
 
 impl FileGrid {
     /// What the pane's active tab holds, or `None` when the pane has no tab.
@@ -403,6 +404,7 @@ impl FileGrid {
             on_down: handler(cx, |this, (i, event): &(usize, MouseDownEvent), window, cx| {
                 this.tile_down(*i, event, window, cx);
             }),
+            on_pick: handler(cx, |this, path: &PathBuf, window, cx| this.pick(path, window, cx)),
             name_click: self.name_click.clone(),
             on_right_up: handler(cx, |this, (i, event): &(usize, MouseUpEvent), _, cx| {
                 this.tile_context_menu(*i, event, cx);

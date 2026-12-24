@@ -8274,6 +8274,11 @@ msgid ""
 msgstr ""
 "הקלד את האותיות שעל התג כדי לעבור לשם. Backspace מוחק אות אחת. Esc מבטל."
 
+#. in Hop mode, where each item has letters to type: with Shift held, they add the item to the selection.
+#: crates/glint-views/src/components/hop/mod.rs
+msgid "Hold Shift to select several items."
+msgstr "החזק את Shift כדי לבחור כמה פריטים."
+
 #: crates/glint-views/src/components/hop/mod.rs
 msgid "Hop"
 msgstr "קפיצה"

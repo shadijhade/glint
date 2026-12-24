@@ -8433,6 +8433,11 @@ msgstr ""
 "Geben Sie die Buchstaben auf einem Badge ein, um dorthin zu gehen. Backspace "
 "nimmt einen zurück. Esc bricht ab."
 
+#. in Hop mode, where each item has letters to type: with Shift held, they add the item to the selection.
+#: crates/glint-views/src/components/hop/mod.rs
+msgid "Hold Shift to select several items."
+msgstr "Shift gedrückt halten, um mehrere Elemente auszuwählen."
+
 #: crates/glint-views/src/components/hop/mod.rs
 msgid "Hop"
 msgstr "Hop"

@@ -13,6 +13,14 @@ use glint_model::paths::into_text;
 use std::time::Duration;
 
 impl FileGrid {
+    /// Selects the item `path` as well, or takes it out of the selection, as Ctrl and a click on its tile do.
+    pub(super) fn pick(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.focus, cx);
+        self.activate_pane(cx);
+        self.explorer
+            .update(cx, |explorer, cx| explorer.toggle_selected(path, cx));
+    }
+
     /// A press on tile `index`, and the double-click that opens.
     pub(super) fn tile_down(
         &mut self,

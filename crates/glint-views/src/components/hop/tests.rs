@@ -11,15 +11,24 @@ use std::cell::RefCell;
 struct Probe {
     overlay: Entity<HopOverlay>,
     hits: Rc<RefCell<Vec<String>>>,
+    /// What the rows' view has the keyboard with.
+    list: FocusHandle,
 }
 
 impl Render for Probe {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let names = ["alpha", "beta", "gamma", "delta"];
         let row = |kind: Kind, group: u64, name: &'static str, at: usize| {
-            let hits = self.hits.clone();
+            let (hits, picked, list) = (self.hits.clone(), self.hits.clone(), self.list.clone());
             mark(div().id((name, at)).w(px(200.)).h(px(30.)).child(name), move || {
-                Mark::new(kind, group, name, move |_, _| hits.borrow_mut().push(name.to_string()))
+                let mark = Mark::new(kind, group, name, move |_, _| hits.borrow_mut().push(name.to_string()));
+                if kind != Kind::Row {
+                    return mark;
+                }
+                mark.picks(name.into(), move |window, cx| {
+                    list.focus(window, cx);
+                    picked.borrow_mut().push(format!("+{name}"));
+                })
             })
         };
         div()
@@ -30,6 +39,7 @@ impl Render for Probe {
             .flex_row()
             .child(
                 col()
+                    .track_focus(&self.list)
                     .w(px(300.))
                     .children(names.iter().enumerate().map(|(i, name)| row(Kind::Row, 1, name, i))),
             )
@@ -51,10 +61,70 @@ fn open(cx: &mut TestAppContext) -> (VisualTestContext, Entity<Probe>, Rc<RefCel
     let seen = hits.clone();
     let (mut visual, probe) = testing::open_window(cx, move |window, cx| {
         let overlay = cx.new(|cx| HopOverlay::new(window, cx));
-        cx.new(|_| Probe { overlay, hits: seen })
+        cx.new(|cx| Probe {
+            overlay,
+            hits: seen,
+            list: cx.focus_handle(),
+        })
     });
     visual.update(TestWindowExt::render_frame);
     (visual, probe, hits)
+}
+
+/// What is drawn again after an item was picked keeps its letters, whatever came or went before it. What is new has those
+/// of what is gone, if there are any.
+#[test]
+fn the_letters_stay_with_their_targets_while_the_mode_goes_on() {
+    let spot = |kind: Kind, group: u64, name: &str| Spot {
+        mark: Mark::new(kind, group, name.to_string(), |_, _| {}),
+        bounds: Bounds::default(),
+    };
+    let item = |name: &str, path: &str| {
+        let row = spot(Kind::Row, 2, name);
+        Spot {
+            mark: row.mark.picks(path.into(), |_, _| {}),
+            ..row
+        }
+    };
+    let letters = |hinted: &[Hinted]| {
+        let told = hinted.iter().map(|h| format!("{} {}", h.hint, h.mark.name));
+        told.collect::<Vec<_>>()
+    };
+    let first = [
+        spot(Kind::Crumb, 1, "Work"),
+        spot(Kind::Row, 2, "a.txt"),
+        // Two items of one name, as the flat view has them.
+        item("b.txt", "1\\b.txt"),
+        item("b.txt", "2\\b.txt"),
+        spot(Kind::Row, 3, "a.txt"),
+    ];
+    let hints = ["s", "d", "f", "g", "h"].map(String::from);
+    let first: Vec<Hinted> = first
+        .into_iter()
+        .zip(hints)
+        .map(|(spot, hint)| Hinted::new(spot, hint))
+        .collect();
+    // The address has a folder more, and there is nobody whose letters it could have.
+    let more = [
+        spot(Kind::Crumb, 1, "Work"),
+        spot(Kind::Crumb, 1, "src"),
+        spot(Kind::Row, 2, "a.txt"),
+        item("b.txt", "1\\b.txt"),
+        item("b.txt", "2\\b.txt"),
+        spot(Kind::Row, 3, "a.txt"),
+    ];
+    let second = with_their_letters(first, more.into());
+    assert_eq!(letters(&second), ["s Work", "d a.txt", "f b.txt", "g b.txt", "h a.txt"]);
+    // The list scrolled by two rows: the item that stays has its own letter, not that of the other one of its name.
+    let scrolled = [
+        spot(Kind::Crumb, 1, "Work"),
+        item("b.txt", "2\\b.txt"),
+        item("b.txt", "3\\b.txt"),
+        spot(Kind::Row, 2, "c.txt"),
+        spot(Kind::Row, 3, "a.txt"),
+    ];
+    let third = with_their_letters(second, scrolled.into());
+    assert_eq!(letters(&third), ["s Work", "g b.txt", "d b.txt", "f c.txt", "h a.txt"]);
 }
 
 /// Turns the mode on and brings it to the frozen state, as the frame after the first one does in the app.
@@ -62,6 +132,14 @@ fn start(visual: &mut VisualTestContext, probe: &Entity<Probe>) {
     visual.update(|window, cx| {
         let overlay = probe.read(cx).overlay.clone();
         toggle(&overlay, window, cx);
+    });
+    freeze(visual, probe);
+}
+
+/// Draws the frame that collects the targets, and what comes after it.
+fn freeze(visual: &mut VisualTestContext, probe: &Entity<Probe>) {
+    visual.update(|window, cx| {
+        let overlay = probe.read(cx).overlay.clone();
         window.render_frame(cx);
         overlay.update(cx, |overlay, cx| overlay.freeze(window, cx));
         window.render_frame(cx);
@@ -131,6 +209,45 @@ fn typing_a_hint_acts_like_a_click_and_ends_the_mode(cx: &mut TestAppContext) {
     assert_eq!(*hits.borrow(), ["beta"]);
     assert!(!on(&mut visual));
     assert!(!active(), "the views stop marking");
+}
+
+#[gpui_kit::test]
+fn with_shift_the_letters_pick_items_until_escape(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, probe, hits) = open(cx);
+    start(&mut visual, &probe);
+    let shown = offered(&mut visual);
+    let says_so = |visual: &mut VisualTestContext| {
+        visual.update(|window, _| {
+            let strip = window.try_find_by_label(
+                "Type the letters on a badge to go there. Backspace takes one back. Escape cancels.",
+            );
+            strip
+                .and_then(|strip| strip.description().map(ToString::to_string))
+                .unwrap_or_default()
+        })
+    };
+    assert_eq!(says_so(&mut visual), "Hold Shift to select several items.");
+    for (key, picked) in [("shift-s", "+alpha"), ("shift-f", "+gamma"), ("shift-s", "+alpha")] {
+        visual.update(|window, cx| window.press(key, cx));
+        assert_eq!(hits.borrow_mut().pop().as_deref(), Some(picked));
+        freeze(&mut visual, &probe);
+        assert!(on(&mut visual), "{key}");
+        assert_eq!(offered(&mut visual), shown, "the badges are the same ones");
+    }
+    visual.update(|window, cx| window.press("escape", cx));
+    assert!(!on(&mut visual));
+    let list = probe.read_with(&visual, |probe, _| probe.list.clone());
+    assert!(
+        visual.update(|window, _| list.is_focused(window)),
+        "the items' view has the keyboard"
+    );
+
+    // What can't be selected is gone to, Shift or not.
+    start(&mut visual, &probe);
+    visual.update(|window, cx| window.press("shift-a", cx));
+    assert_eq!(*hits.borrow(), ["tab"]);
+    assert!(!on(&mut visual));
 }
 
 #[gpui_kit::test]

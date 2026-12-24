@@ -8309,6 +8309,11 @@ msgstr ""
 "Oraya gitmek için rozetteki harfleri yazın. Geri tuşu son harfi siler. Esc "
 "iptal eder."
 
+#. in Hop mode, where each item has letters to type: with Shift held, they add the item to the selection.
+#: crates/glint-views/src/components/hop/mod.rs
+msgid "Hold Shift to select several items."
+msgstr "Birden çok öğe seçmek için Shift tuşunu basılı tutun."
+
 #: crates/glint-views/src/components/hop/mod.rs
 msgid "Hop"
 msgstr "Hop"

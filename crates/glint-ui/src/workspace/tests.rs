@@ -2441,81 +2441,122 @@ fn the_docks_ends_are_told_again_when_the_island_alone_changes_width(cx: &mut Te
     assert_eq!(told, left, "the ends were told the new room");
 }
 
+/// Two panes to hop in: the first shows C:\Work and has the keyboard, the second C:\Work\src.
+struct Hopping {
+    visual: VisualTestContext,
+    workspace: Entity<Workspace>,
+}
+
+impl Hopping {
+    fn new(cx: &mut TestAppContext) -> Self {
+        let (mut visual, workspace) = open_workspace(cx, false);
+        focus_window(&mut visual, &workspace);
+        visual.update(|_, cx| {
+            explorer::explorer(cx).update(cx, |e, cx| {
+                e.toggle_dual(cx);
+                e.focus_pane(1, cx);
+                e.navigate(
+                    Location::from_path("C:\\Work\\src"),
+                    explorer::NavOptions::default(),
+                    cx,
+                );
+            });
+        });
+        settle(&mut visual);
+        visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.focus_pane(0, cx)));
+        settle(&mut visual);
+        focus_window(&mut visual, &workspace);
+        Self { visual, workspace }
+    }
+
+    /// The pane with the keyboard, and what is selected in each.
+    fn shown(&mut self) -> (usize, [Vec<PathBuf>; 2]) {
+        self.visual.update(|_, cx| {
+            let e = explorer::explorer(cx).read(cx);
+            let selected = |pane| e.pane_tab(pane).map(|tab| tab.selection.to_vec()).unwrap_or_default();
+            (e.active_pane(), [selected(0), selected(1)])
+        })
+    }
+
+    /// The frame after this one has the targets frozen (the app's next-frame step, done by hand).
+    fn freeze(&mut self) {
+        let workspace = self.workspace.clone();
+        self.visual.update(|window, cx| {
+            window.render_frame(cx);
+            let hop = workspace.read(cx).hop.clone();
+            hop.update(cx, |hop, cx| hop.freeze(window, cx));
+            window.render_frame(cx);
+        });
+    }
+
+    fn press(&mut self, key: &str) {
+        self.visual.update(|window, cx| window.press(key, cx));
+        self.visual.run_until_parked();
+    }
+
+    /// The letters of the row called `name`.
+    fn letters_of(&mut self, name: &str) -> String {
+        let offered = hop::offered(&mut self.visual);
+        let row = offered.iter().find(|(_, kind, n)| *kind == hop::Kind::Row && n == name);
+        row.map_or_else(|| panic!("{name} is offered: {offered:?}"), |(hint, ..)| hint.clone())
+    }
+}
+
 #[gpui_kit::test]
 fn hop_mode_jumps_to_a_row_of_the_second_pane_a_place_and_a_tab_with_their_hints(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, workspace) = open_workspace(cx, false);
-    focus_window(&mut visual, &workspace);
-    // Two panes: the keyboard's on the first, which shows C:\Work; the second shows C:\Work\src.
-    visual.update(|_, cx| {
-        explorer::explorer(cx).update(cx, |e, cx| {
-            e.toggle_dual(cx);
-            e.focus_pane(1, cx);
-            e.navigate(
-                Location::from_path("C:\\Work\\src"),
-                explorer::NavOptions::default(),
-                cx,
-            );
-        });
-    });
-    settle(&mut visual);
-    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.focus_pane(0, cx)));
-    settle(&mut visual);
-    focus_window(&mut visual, &workspace);
-    let shown = |visual: &mut VisualTestContext| {
-        visual.update(|_, cx| {
-            let e = explorer::explorer(cx).read(cx);
-            (
-                e.active_pane(),
-                e.pane_tab(1).map(|tab| tab.selection.to_vec()).unwrap_or_default(),
-                e.pane_tab(0).map(|tab| tab.selection.to_vec()).unwrap_or_default(),
-            )
-        })
-    };
-    assert_eq!(shown(&mut visual).0, 0);
-
-    // Alt+J; the frame after the first has the targets frozen (the app's next-frame step, done by hand).
-    visual.update(|window, cx| window.press("alt-j", cx));
-    visual.update(|window, cx| {
-        window.render_frame(cx);
-        let hop = workspace.read(cx).hop.clone();
-        hop.update(cx, |hop, cx| hop.freeze(window, cx));
-        window.render_frame(cx);
-    });
-    let offered = hop::offered(&mut visual);
-    let hint_of = |kind: hop::Kind, name: &str| {
-        offered
-            .iter()
-            .find(|(_, k, n)| *k == kind && n == name)
-            .map_or_else(|| panic!("{name} is offered: {offered:?}"), |(hint, _, _)| hint.clone())
-    };
-    assert!(
-        offered.iter().any(|(_, kind, _)| *kind == hop::Kind::Tab),
-        "the tab is offered: {offered:?}"
-    );
-    assert!(
-        offered.iter().any(|(_, kind, _)| *kind == hop::Kind::Crumb),
-        "the breadcrumbs are offered"
-    );
-    assert!(
-        offered.iter().any(|(_, kind, _)| *kind == hop::Kind::Place),
-        "the places are offered"
-    );
-    let main = hint_of(hop::Kind::Row, "main.rs");
-    // The hint's letters, then the keyboard is in the second pane with the file selected.
-    for key in main.chars() {
-        visual.update(|window, cx| window.press(&key.to_string(), cx));
+    let mut h = Hopping::new(cx);
+    assert_eq!(h.shown().0, 0);
+    h.press("alt-j");
+    h.freeze();
+    let offered = hop::offered(&mut h.visual);
+    for kind in [hop::Kind::Tab, hop::Kind::Crumb, hop::Kind::Place] {
+        assert!(
+            offered.iter().any(|(_, k, _)| *k == kind),
+            "{kind:?} is offered: {offered:?}"
+        );
     }
-    visual.run_until_parked();
-    let (active, second, first) = shown(&mut visual);
+    // The hint's letters, then the keyboard is in the second pane with the file selected.
+    for key in h.letters_of("main.rs").chars() {
+        h.press(&key.to_string());
+    }
+    let (active, [first, second]) = h.shown();
     assert_eq!(active, 1, "the second pane has the keyboard");
     assert_eq!(
         second,
-        vec!["C:\\Work\\src\\main.rs".to_string()],
+        [PathBuf::from("C:\\Work\\src\\main.rs")],
         "the file is selected there"
     );
     assert!(first.is_empty(), "the first pane's selection is as it was");
     assert!(!hop::active(), "the mode ended");
+}
+
+#[gpui_kit::test]
+fn with_shift_hop_mode_selects_items_in_either_pane_until_escape(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut h = Hopping::new(cx);
+    h.press("alt-j");
+    h.freeze();
+    let deep = h.letters_of(DEEP);
+    // Twice takes one out again. The last is in the first pane, and has the keyboard go there.
+    for name in [DEEP, "main.rs", "main.rs", "main.rs", "notes.txt"] {
+        for key in h.letters_of(name).chars() {
+            h.press(&format!("shift-{key}"));
+        }
+        h.freeze();
+        assert!(hop::active(), "{name}");
+        assert_eq!(h.shown().0, usize::from(name != "notes.txt"), "{name}");
+        assert_eq!(h.letters_of(DEEP), deep, "the letters stay where they are");
+    }
+    h.press("escape");
+    assert!(!hop::active());
+    let (active, [first, second]) = h.shown();
+    assert_eq!(active, 0);
+    assert_eq!(first, [PathBuf::from("C:\\Work\\notes.txt")]);
+    assert_eq!(
+        second,
+        [DEEP, "main.rs"].map(|name| Path::new("C:\\Work\\src").join(name))
+    );
 }
 
 #[gpui_kit::test]
