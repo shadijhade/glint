@@ -177,13 +177,26 @@ impl Explorer {
     /// Middle-click on a folder: a new tab for it next to the current one, staying where you are.
     /// Several in a row go after each other, as in a browser.
     pub fn open_in_new_tab(&mut self, location: Location, cx: &mut Context<Self>) {
+        if self.add_next_tab(location, cx).is_some() {
+            cx.emit(ExplorerEvent::TabsChanged);
+            self.changed(cx);
+        }
+    }
+
+    /// Middle-click on a folder of the sidebar's tree, which nothing else opens there: the same, and the new tab is shown.
+    pub fn show_in_new_tab(&mut self, location: Location, cx: &mut Context<Self>) {
+        if let Some(added) = self.add_next_tab(location, cx) {
+            self.activate_tab(added, cx);
+        }
+    }
+
+    /// Adds a tab for `location` next to the current one. None when it is shown without one.
+    fn add_next_tab(&mut self, location: Location, cx: &mut Context<Self>) -> Option<TabId> {
         if self.shows_beside(&location, cx) || self.keeps_to_one_tab(Some(location.clone()), cx) {
-            return;
+            return None;
         }
         let pane = self.list_of(self.active_pane);
-        let Some(from) = self.panes.get(pane).map(|p| p.active) else {
-            return;
-        };
+        let from = self.panes.get(pane).map(|p| p.active)?;
         let after = match self.opened_from {
             Some((origin, last)) if origin == from && self.panes.get(pane).is_some_and(|p| p.tabs.contains(&last)) => {
                 last
@@ -192,8 +205,7 @@ impl Explorer {
         };
         let added = self.add_tab(location, pane, Some(after), None);
         self.opened_from = Some((from, added));
-        cx.emit(ExplorerEvent::TabsChanged);
-        self.changed(cx);
+        Some(added)
     }
 
     /// A copy of tab `id` beside it, shown. The tab of a set is copied with all of its folders.

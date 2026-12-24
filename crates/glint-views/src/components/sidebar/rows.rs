@@ -420,7 +420,7 @@ impl Row {
         }
     }
 
-    /// The folder or page a click on the row shows.
+    /// The folder or page that the row opens.
     pub(super) fn target(&self) -> Option<&Location> {
         match self {
             Row::Place(p) => (!p.is_file()).then_some(&p.location),

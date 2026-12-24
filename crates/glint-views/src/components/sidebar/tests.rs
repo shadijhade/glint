@@ -883,20 +883,60 @@ fn a_folders_folders_come_in_under_it_once_they_are_read_and_nothing_else_does(c
     assert!(w.coming_up().is_none());
 }
 
+impl World {
+    /// Presses `button` `times` times in a row on the tree's folder at `path`.
+    fn press_folder(&mut self, path: &str, button: MouseButton, times: usize) {
+        let row = self.row_of(&format!("f:{path}"));
+        let press = ClickOptions::new().with_button(button).with_count(times);
+        self.cx
+            .update(|window, cx| window.click_with_options(("folder", row), press, cx));
+    }
+}
+
 #[gpui_kit::test]
-fn clicking_a_folder_in_the_tree_opens_it_and_marks_it(cx: &mut TestAppContext) {
+fn a_click_on_a_folder_of_the_tree_opens_it_there_and_leaves_the_tab_alone(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx);
     w.focus();
     w.press("right");
     w.settle(|w| w.names().contains(&"> Documents".to_string()));
-    // The tree's row for Documents is the folder inside Home; clicking it opens it.
-    let row = w.row_of(&format!("f:{DOCS}"));
-    w.cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.click(("folder", row), cx);
-    });
+    let shows_reports = |w: &mut World| w.names().contains(&" > Reports".to_string());
+    w.press_folder(DOCS, MouseButton::Left, 1);
+    w.settle(shows_reports);
+    w.press_folder(DOCS, MouseButton::Left, 1);
+    assert!(!shows_reports(&mut w));
+    // Pressed twice, as in a list, it is open as well.
+    w.press_folder(DOCS, MouseButton::Left, 2);
+    w.settle(shows_reports);
+    // Pictures is known to hold no folders.
+    w.press_folder(&format!("{HOME}\\Pictures"), MouseButton::Left, 1);
+    w.cx.run_until_parked();
+    assert_eq!(w.path(), HOME);
+
+    // Enter goes there.
+    w.press("up");
+    w.press("up");
+    assert_eq!(w.cursor_row().as_deref(), Some(&*format!("f:{DOCS}")));
+    w.press("enter");
+    w.settle(|w| w.path() == DOCS);
+    assert_eq!(w.explorer.read_with(&w.cx, |e, _| e.panes()[0].tabs.len()), 1);
+}
+
+#[gpui_kit::test]
+fn a_middle_click_on_a_folder_of_the_tree_shows_it_in_a_new_tab(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    w.focus();
+    w.press("right");
+    w.settle(|w| w.names().contains(&"> Documents".to_string()));
+    w.press_folder(DOCS, MouseButton::Middle, 1);
     w.settle(|w| w.path() == DOCS && !w.tab_loading());
+    let tabs: Vec<String> = w.explorer.read_with(&w.cx, |e, _| {
+        let tabs = e.panes()[0].tabs.iter();
+        tabs.filter_map(|&id| Some(e.tab(id)?.location.text().into_owned()))
+            .collect()
+    });
+    assert_eq!(tabs, [HOME, DOCS]);
     let active: Vec<Location> = w
         .rows()
         .iter()
@@ -2572,6 +2612,15 @@ fn beside_a_programs_dialog_the_likely_folders_lead_and_nothing_is_arranged(cx: 
     assert!(w.requests.borrow().is_empty());
     assert!(!menu(&mut w, 1));
     assert_eq!(w.requests.borrow().len(), 1);
+
+    // It has one tab, so a click on a folder of the tree goes there.
+    let reports = format!("{DOCS}\\Reports");
+    w.sidebar.update(&mut w.cx, |s, cx| {
+        s.toggle_folder(&Location::parse(DOCS), Some(true), cx);
+    });
+    w.settle(|w| w.rows().iter().any(|row| row.key() == format!("f:{reports}")));
+    w.press_folder(&reports, MouseButton::Left, 1);
+    w.settle(|w| w.path() == reports);
 }
 
 #[gpui_kit::test]

@@ -61,7 +61,7 @@ impl TagAction {
 }
 
 impl Sidebar {
-    /// What a click, Enter or Space on a row does.
+    /// What Enter or Space on a row does, and a click on any but a folder of the tree ([`Sidebar::press`]).
     pub(super) fn activate(&mut self, ix: usize, cx: &mut Context<Self>) {
         let Some(row) = self.rows.get(ix).cloned() else {
             return;
@@ -91,12 +91,34 @@ impl Sidebar {
         }
     }
 
+    /// What a click on a row does. A folder of the tree opens in the tree with it, or closes: the tab stays on the folder
+    /// it shows while someone looks through the tree, and a middle-click opens one of its own. In a window that answers a
+    /// program's dialog, which has one tab, a click goes to the folder.
+    fn press(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        match self.rows.get(ix) {
+            Some(Row::Folder(folder)) if self.offer.is_none() => {
+                if folder.has != Some(false) {
+                    let folder = folder.location.clone();
+                    self.fold(&folder, window, cx);
+                }
+            }
+            _ => self.activate(ix, cx),
+        }
+    }
+
     /// A click: the keyboard moves there, and the row does its thing.
     pub(super) fn click(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.cursor = Some(ix);
         window.focus(&self.focus, cx);
-        self.activate(ix, cx);
+        self.press(ix, window, cx);
         cx.notify();
+    }
+
+    /// A press opens `folder` in the tree, or closes it.
+    pub(super) fn fold(&mut self, folder: &Location, window: &mut Window, cx: &mut Context<Self>) {
+        // The row's tooltip would cover the folders that come in under it.
+        window.dismiss_tooltips();
+        self.toggle_folder(folder, None, cx);
     }
 
     /// Hop mode (Alt+J): row `ix` is a target on show, and a hint on it is a click on it.
@@ -111,7 +133,7 @@ impl Sidebar {
                     me.update(cx, |this, cx| {
                         // The keyboard would open a sidebar that is a strip now, and hold it open.
                         if this.slim.get().is_some_and(Slim::is_strip) {
-                            this.activate(ix, cx);
+                            this.press(ix, window, cx);
                         } else {
                             this.click(ix, window, cx);
                         }
@@ -122,11 +144,23 @@ impl Sidebar {
         })
     }
 
-    /// Middle-click or Ctrl+Enter on a place, a folder or the title of This PC: a new tab for it, as in a browser. A file
-    /// has none.
-    pub(super) fn open_in_new_tab(&mut self, ix: usize, cx: &mut Context<Self>) {
-        if let Some(target) = self.rows.get(ix).and_then(Row::target).cloned() {
-            self.explorer.update(cx, |e, cx| e.open_in_new_tab(target, cx));
+    /// Middle-click or Ctrl+Enter on a place, a folder or the title of This PC: a new tab for it, as in a browser. The one
+    /// for a folder of the tree is shown, as a click on that doesn't open it. A file has none.
+    pub(super) fn open_in_new_tab(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(row) = self.rows.get(ix) else {
+            return;
+        };
+        if let Some(target) = row.target().cloned() {
+            // The new tab's row pushes this one from under the pointer, and its tooltip was on the way.
+            window.dismiss_tooltips();
+            let in_tree = matches!(row, Row::Folder(_));
+            self.explorer.update(cx, |e, cx| {
+                if in_tree {
+                    e.show_in_new_tab(target, cx);
+                } else {
+                    e.open_in_new_tab(target, cx);
+                }
+            });
         }
     }
 

@@ -215,10 +215,11 @@ fn everything_opens_in_the_one_tab(cx: &mut TestAppContext) {
     let h = harness(cx, files("*.txt"));
     let sub = Location::from_path("C:\\a\\sub.txt");
     let tabs = |cx: &TestAppContext| h.read(cx, |e| (e.tabs().count(), e.on_screen().len()));
-    let ways: [(&str, Open); 7] = [
+    let ways: [(&str, Open); 8] = [
         ("a new tab", |e, to, cx| e.new_tab(Some(to), cx)),
         ("tiled", |e, to, cx| e.tile_folder(to, &Spot::Edge(Side::End), cx)),
         ("a tab behind", |e, to, cx| e.open_in_new_tab(to, cx)),
+        ("a tab in front", |e, to, cx| e.show_in_new_tab(to, cx)),
         ("the other pane", |e, to, cx| {
             e.open_in_other_pane(to, None, cx).detach();
         }),

@@ -896,6 +896,10 @@ fn duplicating_and_opening_in_new_tabs_place_tabs_like_a_browser(cx: &mut TestAp
     h.run(cx, |e, cx| e.open_in_new_tab(Location::from_path("C:\\c"), cx));
     assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\b", "C:\\c", "C:\\a"]);
     assert_eq!(h.read(cx, Explorer::active_tab_id), first);
+    // One from the sidebar's tree goes after them, and is shown.
+    h.run(cx, |e, cx| e.show_in_new_tab(Location::from_path("C:\\b"), cx));
+    assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\b", "C:\\c", "C:\\b", "C:\\a"]);
+    assert_eq!(h.path(cx), "C:\\b");
 }
 
 #[gpui_kit::test]

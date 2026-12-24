@@ -391,7 +391,7 @@ impl Sidebar {
             .on_click(cx.listener(move |this, _, window, cx| this.click(ix, window, cx)))
             .on_mouse_down(
                 MouseButton::Middle,
-                cx.listener(move |this, _, _, cx| this.open_in_new_tab(ix, cx)),
+                cx.listener(move |this, _, window, cx| this.open_in_new_tab(ix, window, cx)),
             )
             .child(name)
     }
@@ -518,11 +518,11 @@ impl Sidebar {
                 .group_hover("row", |s| s.opacity(1.))
                 .hover(move |s| s.bg(hover))
                 .active(move |s| s.bg(pressed))
-                .on_click(cx.listener(move |this, _, _, cx| {
+                .on_click(cx.listener(move |this, _, window, cx| {
                     // The row under it is a button too.
                     cx.stop_propagation();
                     if let Some(folder) = this.rows.get(ix).and_then(Row::tree_path).cloned() {
-                        this.toggle_folder(&folder, None, cx);
+                        this.fold(&folder, window, cx);
                     }
                 }))
                 .child(arrow_el),
@@ -719,7 +719,7 @@ impl Sidebar {
             }))
             .on_mouse_down(
                 MouseButton::Middle,
-                cx.listener(move |this, _, _, cx| this.open_in_new_tab(ix, cx)),
+                cx.listener(move |this, _, window, cx| this.open_in_new_tab(ix, window, cx)),
             )
             .on_mouse_up(MouseButton::Right, Self::menu_at(ix, cx))
             .on_drag_move::<ExternalPaths>(cx.listener(
@@ -809,10 +809,15 @@ impl Sidebar {
                 d.drag_over::<ExternalPaths>(move |s, _, _, _| s.bg(lit).border_color(lit_ring))
             })
             .when(shifted, move |d| d.bg(lit).border_color(lit_ring))
-            .on_click(cx.listener(move |this, _, window, cx| this.click(ix, window, cx)))
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                // Someone who presses a folder twice, as in a list, opens it in the tree and doesn't close it again.
+                if window.clicks_on(("folder", ix), event.click_count()) == 1 {
+                    this.click(ix, window, cx);
+                }
+            }))
             .on_mouse_down(
                 MouseButton::Middle,
-                cx.listener(move |this, _, _, cx| this.open_in_new_tab(ix, cx)),
+                cx.listener(move |this, _, window, cx| this.open_in_new_tab(ix, window, cx)),
             )
             .on_mouse_up(MouseButton::Right, Self::menu_at(ix, cx))
             .on_drag_move::<ExternalPaths>(cx.listener(
@@ -826,6 +831,10 @@ impl Sidebar {
         let name = div().flex_1().min_w_0().truncate().child(isolate(f.name.clone()));
         let button = along.lay(button, slim, picture, [name.into_any_element()], cx);
         let button = Self::hop(button, ix, f.name.clone(), cx);
+        let button = match self.rows.get(ix) {
+            Some(row) => Self::dragged_by(button, row),
+            None => button,
+        };
 
         let mut cell = div().group("row").relative().w_full().pb(space(0.25)).child(button);
         cell = cell.children(self.opening_bar(ix, t));

@@ -343,6 +343,29 @@ fn a_pinned_places_menu_puts_it_in_quick_access_or_back_and_shows_the_section(cx
     assert_eq!(w.places_in("Network"), [r"music (\\nas)", r"photos (\\nas)"]);
 }
 
+/// The panes take a folder of the tree as they take a place: what is dragged is the folder.
+#[gpui_kit::test]
+fn a_folder_of_the_tree_is_dragged_and_lands_nowhere_in_the_sidebar(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = full(cx);
+    w.tiles(false);
+    w.sidebar.update(&mut w.cx, |s, cx| {
+        s.toggle_folder(&Location::parse(HOME), Some(true), cx);
+    });
+    let folder = format!("f:{DOCS}");
+    w.settle(|w| w.rows().iter().any(|row| row.key() == folder));
+    let from = w.drawn("folder", &folder).center();
+    let to = w.drawn("place", &format!("p:{WORK}")).center();
+    let none = Modifiers::none();
+    w.cx.simulate_mouse_down(from, MouseButton::Left, none);
+    w.cx.simulate_mouse_move(to, MouseButton::Left, none);
+    assert!(w.cx.update(|_, cx| place_is_dragged(cx)));
+    assert!(w.sidebar.read_with(&w.cx, |s, _| s.landing.is_none()));
+    w.cx.simulate_mouse_up(to, MouseButton::Left, none);
+    assert!(!w.cx.update(|_, cx| place_is_dragged(cx)));
+    assert_eq!(w.path(), HOME);
+}
+
 /// A drag that is under way shows where it would land, and nothing is left of that after it.
 #[gpui_kit::test]
 fn a_line_shows_where_a_dragged_title_would_land(cx: &mut TestAppContext) {
