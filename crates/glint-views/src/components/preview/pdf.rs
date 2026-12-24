@@ -858,7 +858,7 @@ impl PdfView {
                 self.select_everything(cx);
                 false
             }
-            "c" if ctrl => {
+            "c" if ctrl && self.selected().is_some() => {
                 self.copy_selection(window, cx);
                 false
             }

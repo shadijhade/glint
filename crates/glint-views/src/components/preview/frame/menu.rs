@@ -85,12 +85,12 @@ fn copy_rows(copyable: Option<Copyable>) -> Vec<Entry> {
         return vec![Entry::pick(name, IconName::Pipette, Action::Copy(copyable))];
     }
     let nothing = copyable == Copyable::Text(SharedString::default());
-    vec![
-        Entry::pick(t!("Copy"), IconName::Copy, Action::Copy(copyable))
-            .hint_of(Command::Copy)
-            .disabled(nothing),
-        Entry::pick(t!("Select all"), IconName::ListChecks, Action::SelectAll).hint_of(Command::SelectAll),
-    ]
+    let all = (copyable != Copyable::Value)
+        .then(|| Entry::pick(t!("Select all"), IconName::ListChecks, Action::SelectAll).hint_of(Command::SelectAll));
+    let copy = Entry::pick(t!("Copy"), IconName::Copy, Action::Copy(copyable))
+        .hint_of(Command::Copy)
+        .disabled(nothing);
+    [copy].into_iter().chain(all).collect()
 }
 
 /// Saving what it shows as a file of its own.
@@ -238,10 +238,23 @@ impl EntryView {
         self.open_menu(more::inside(self.body.get()), Opens::Down, window, cx);
     }
 
+    /// Copies what is selected in the preview, as the menu's Copy does. Returns whether there was something.
+    pub fn copy_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        match self.built.previewer.copyable(window, cx) {
+            // A color is only under the pointer.
+            None | Some(Copyable::Color(_)) => false,
+            Some(Copyable::Text(text)) if text.is_empty() => false,
+            Some(selected) => {
+                self.act(Action::Copy(selected), window, cx);
+                true
+            }
+        }
+    }
+
     fn act(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         match action {
             Action::Copy(Copyable::Text(text)) => copy_text(&text, window, cx),
-            Action::Copy(Copyable::Unread) => self.built.previewer.copy_unread(window, cx),
+            Action::Copy(Copyable::Unread | Copyable::Value) => self.built.previewer.copy_unread(window, cx),
             Action::Copy(Copyable::Color(hex)) => copy_color(&hex, window, cx),
             Action::SelectAll => self.built.previewer.select_all(window, cx),
             Action::SaveCsv => self.built.previewer.save_csv(window, cx),
@@ -422,6 +435,7 @@ mod tests {
         assert_eq!(first(None, true), "Save as CSV…, —");
         assert_eq!(first(Some(Copyable::Unread), true), "Copy, Select all, Save as CSV…, —");
         assert_eq!(first(Some(Copyable::Unread), false), "Copy, Select all, —");
+        assert_eq!(first(Some(Copyable::Value), false), "Copy, —");
     }
 
     #[test]

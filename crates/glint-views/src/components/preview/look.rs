@@ -65,6 +65,8 @@ pub enum LookEvent {
     /// Alt and a digit: the item is to get the label at this place, or to lose it. None, for Alt+0, takes off whichever
     /// it has.
     Label(Option<usize>),
+    /// Ctrl+C: the item is to be copied, as nothing in its preview is selected.
+    Copy,
     /// Ctrl+Z: the last of these changes is to be taken back.
     Undo,
     /// It was closed, with a key or its button.
@@ -74,12 +76,13 @@ pub enum LookEvent {
 impl EventEmitter<LookEvent> for Look {}
 
 impl LookEvent {
-    /// The change that `keystroke` asks for. These keys are in no table ([`crate::actions`]): bound outside the file list,
-    /// Delete and Ctrl+Z would be taken from the text boxes.
+    /// What `keystroke` asks to be done to the item. These keys are in no table ([`crate::actions`]): bound outside the
+    /// file list, Delete, Ctrl+C and Ctrl+Z would be taken from the text boxes.
     fn of(keystroke: &Keystroke) -> Option<Self> {
         let modifiers = keystroke.modifiers;
         match keystroke.key.as_str() {
             "delete" if !modifiers.modified() => Some(Self::Delete),
+            "c" if modifiers == Modifiers::control() => Some(Self::Copy),
             "z" if modifiers == Modifiers::control() => Some(Self::Undo),
             digit if modifiers == Modifiers::alt() => {
                 let nth: usize = digit.parse().ok()?;
@@ -347,22 +350,27 @@ impl Look {
             }
             return;
         }
-        if own {
-            if let Some(change) = LookEvent::of(&event.keystroke) {
-                // One press is one change, however long the key is held.
-                if !event.is_held {
-                    cx.emit(change);
+        // A view inside that has the keyboard takes Ctrl+C itself while something is selected in it.
+        let asked = LookEvent::of(&event.keystroke).filter(|asked| own || *asked == LookEvent::Copy);
+        if let Some(asked) = asked {
+            let view = self.view(cx).clone();
+            // One press is one change, however long the key is held.
+            if !event.is_held {
+                // What is selected in the preview is marked there after Escape too, and is what Ctrl+C is for then.
+                let copies = asked == LookEvent::Copy;
+                if !copies || !view.update(cx, |view, cx| view.copy_selected(window, cx)) {
+                    cx.emit(asked);
                 }
+            }
+            cx.stop_propagation();
+            return;
+        }
+        if own && let Some(command) = ZoomCommand::of(&event.keystroke) {
+            let view = self.view(cx).clone();
+            if view.update(cx, |view, cx| view.zoom_with(command, cx)) {
                 cx.stop_propagation();
-                return;
             }
-            if let Some(command) = ZoomCommand::of(&event.keystroke) {
-                let view = self.view(cx).clone();
-                if view.update(cx, |view, cx| view.zoom_with(command, cx)) {
-                    cx.stop_propagation();
-                }
-                return;
-            }
+            return;
         }
         if let Some(page) = Page::of(&event.keystroke) {
             self.page(page, cx);

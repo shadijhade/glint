@@ -2679,6 +2679,7 @@ msgstr "Самый новый элемент (ещё раз: предыдущи�
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
+#: crates/glint-views/src/dialogs/shortcuts.rs
 #: crates/glint-views/src/plugins/page/wishes/plan.rs
 msgid "Copy"
 msgstr "Копировать"

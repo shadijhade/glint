@@ -458,7 +458,7 @@ impl DataTree {
                     Body::Leaf { .. } => return,
                 }
             }
-            "c" if ctrl => self.copy_selected(window, cx),
+            "c" if ctrl && self.selected_value().is_some() => self.copy_selected(window, cx),
             _ => return,
         }
         cx.stop_propagation();
@@ -478,7 +478,14 @@ impl Previewer for DataTree {
     }
 
     fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable> {
-        self.text()?.read(cx).copyable(window, cx)
+        match self.text() {
+            Some(text) => text.read(cx).copyable(window, cx),
+            None => self.selected_value().map(|_| Copyable::Value),
+        }
+    }
+
+    fn copy_unread(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.copy_selected(window, cx);
     }
 
     fn select_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {

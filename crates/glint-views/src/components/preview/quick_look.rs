@@ -3,8 +3,8 @@
 //! until it is let go of.
 //!
 //! A folder can be cleared out from here too. Delete sends the item to the Recycle Bin and goes on to the next one, Alt
-//! and a digit label it, and Ctrl+Z takes back the last thing done here and shows its item again. One deleted from a
-//! search's results is back in its folder then, but not in the results, so it isn't shown.
+//! and a digit label it, Ctrl+C copies it, and Ctrl+Z takes back the last thing done here and shows its item again. One
+//! deleted from a search's results is back in its folder then, but not in the results, so it isn't shown.
 //!
 //! While a picture is looked at, the next one is read, so that it is there when it is gone on to.
 //!
@@ -22,6 +22,7 @@ use crate::keep::Keep;
 use crate::kit::DialogView;
 use crate::kit::prelude::*;
 use crate::state;
+use glint_model::aware::ClipboardMode;
 use glint_model::entries::FileEntry;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -121,6 +122,7 @@ impl QuickLook {
                 LookEvent::Step(step) => this.step(*step, cx),
                 LookEvent::Delete => this.delete(cx),
                 LookEvent::Label(nth) => this.label(*nth, window, cx),
+                LookEvent::Copy => this.copy(cx),
                 LookEvent::Undo => this.undo(window, cx),
                 LookEvent::Closed => this
                     .explorer
@@ -314,6 +316,16 @@ impl QuickLook {
             this.update(cx, |this, _| this.deleting = false).ok();
         })
         .detach();
+    }
+
+    /// Copies the item, as Ctrl+C does in the list.
+    fn copy(&self, cx: &mut Context<Self>) {
+        if let Some(view) = self.seen(cx) {
+            let path = view.read(cx).entry().path.clone();
+            self.explorer.update(cx, |explorer, cx| {
+                explorer.copy_to_clipboard(vec![path], ClipboardMode::Copy, cx).detach();
+            });
+        }
     }
 
     /// Presses the item's label at this place, as its dot in the strip under the preview does.

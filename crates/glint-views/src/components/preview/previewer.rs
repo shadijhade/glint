@@ -31,6 +31,8 @@ pub enum Copyable {
     Text(SharedString),
     /// Text selected in it that is made first: it is on several pages, in many cells, or the words in a picture.
     Unread,
+    /// The value chosen in a tree, which is made text first too. Only one can be chosen.
+    Value,
     /// The color under the pointer, as it is written in code.
     Color(SharedString),
 }
@@ -99,7 +101,8 @@ pub trait Previewer: Render {
         None
     }
 
-    /// Makes the text selected in it and copies it, for one where that can be [`Copyable::Unread`].
+    /// Makes the text selected in it and copies it, for one where that can be [`Copyable::Unread`] or
+    /// [`Copyable::Value`].
     fn copy_unread(&mut self, _window: &mut Window, _cx: &mut Context<Self>) {}
 
     /// Selects all its text, for one whose [`Previewer::copyable`] is text.

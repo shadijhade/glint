@@ -857,6 +857,29 @@ fn in_quick_look_the_tree_keeps_its_keys_until_escape(cx: &mut TestAppContext) {
     assert_eq!(env.looked_at(), None, "and Escape closes it");
 }
 
+/// A value stays chosen in the tree after Escape, and its foot still says that Ctrl+C copies it.
+#[gpui_kit::test]
+fn in_quick_look_ctrl_c_copies_the_value_chosen_and_the_file_without_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut env = preview_setup(cx);
+    env.open_files("data", &[("a.json", b"{}")]);
+    env.select("a.json");
+    env.look();
+    let tree = env.looked_as::<DataTree>();
+    read_through(&mut env, &tree, fake(Ok(sample())).0);
+    env.tab_to(&tree);
+    env.press("ctrl-c");
+    env.settle();
+    let copied = env.disk.clipboard().expect("the file is on the clipboard");
+    assert_eq!(copied.paths, [std::path::PathBuf::from(env.path("a.json"))]);
+    env.press("down");
+    env.press("down");
+    env.press("escape");
+    env.press("ctrl-c");
+    assert_eq!(testing::clipboard_text(&mut env.visual).as_deref(), Some("\"glint\""));
+}
+
 #[gpui_kit::test]
 fn in_quick_look_escape_clears_the_jq_filter_and_the_next_one_closes(cx: &mut TestAppContext) {
     let _guard = testing::lock();

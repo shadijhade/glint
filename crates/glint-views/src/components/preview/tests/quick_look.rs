@@ -4,8 +4,10 @@
 use super::frame::at;
 use super::*;
 use crate::components::preview::player::fake::plays_all;
+use crate::components::preview::previewer::Previewer;
 use crate::components::preview::quick_look::{self, QuickLook};
 use crate::explorer::{Deleting, FileOp, Wider};
+use glint_model::aware::ClipboardMode;
 use glint_model::paths::RECYCLE_BIN;
 use gpui_kit::accesskit::Live;
 use gpui_kit::test::TestEventExt as _;
@@ -751,6 +753,35 @@ fn the_name_is_described_by_the_whole_path(cx: &mut TestAppContext) {
         let heading = testing::by_id(&mut env.visual, "preview-name");
         assert_eq!(heading.description(), Some(path.as_str()));
     }
+}
+
+/// What is selected in the preview is copied instead, for as long as something is.
+#[gpui_kit::test]
+fn ctrl_c_copies_the_file_shown_unless_something_in_it_is_selected(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.open_files("texts", &[("a.txt", b"text"), ("b.txt", b"text")]);
+    env.select("a.txt");
+    env.look();
+    env.press("right");
+    env.settle();
+    env.press("ctrl-c");
+    env.settle();
+    let copied = env.disk.clipboard().expect("a file is on the clipboard");
+    assert_eq!(
+        (copied.paths, copied.mode),
+        (vec![PathBuf::from(env.path("b.txt"))], ClipboardMode::Copy)
+    );
+
+    env.press("left");
+    env.settle();
+    let text = env.looked_as::<TextProbe>();
+    text.update_in(&mut env.visual, Previewer::select_all);
+    env.press("ctrl-c");
+    env.settle();
+    assert_eq!(testing::clipboard_text(&mut env.visual).as_deref(), Some("text"));
+    let files = env.disk.clipboard().expect("it is as it was");
+    assert!(files.paths[0].ends_with("b.txt"), "no other file is copied");
 }
 
 /// Delete is the list's own, for the item shown alone. It goes on to the next item, from the last to the one before, and

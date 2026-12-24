@@ -1189,6 +1189,23 @@ fn ctrl_g_goes_to_a_page_in_the_digits_that_the_keyboard_has(cx: &mut TestAppCon
     assert_eq!(page(&env), Some(12), "it has no such page");
 }
 
+/// A press on the pages gives them the keyboard. With nothing selected on them the key is Quick Look's still.
+#[gpui_kit::test]
+fn ctrl_c_copies_the_file_while_the_pages_have_the_keyboard(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut env = preview_setup(cx);
+    env.open_files("pages", &[("a.pdf", &written_pdf(3, 200, 100))]);
+    env.select("a.pdf");
+    env.look();
+    let pdf = env.looked_as::<PdfView>();
+    env.focus(&pdf);
+    env.press("ctrl-c");
+    env.settle();
+    let copied = env.disk.clipboard().expect("a file is on the clipboard");
+    assert_eq!(copied.paths, [PathBuf::from(env.path("a.pdf"))]);
+}
+
 /// A PDF written here: `pages` pages, each `width` by `height` points with a blue rectangle in it.
 fn written_pdf(pages: usize, width: u32, height: u32) -> Vec<u8> {
     let content = "0 0 1 rg 20 20 160 60 re f";

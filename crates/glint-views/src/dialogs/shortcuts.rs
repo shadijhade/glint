@@ -184,6 +184,12 @@ const DOCUMENTED: &[(Group, &[&str], &str, &str)] = &[
     ),
     (
         Group::QuickLook,
+        &["Ctrl+C"],
+        glint_model::english!("Copy"),
+        "Scroll it up",
+    ),
+    (
+        Group::QuickLook,
         &["Delete"],
         // For translators: beside the key Delete, in the list of keyboard shortcuts: in Quick Look it moves the item shown
         // to the Recycle Bin and shows the next one.
@@ -784,8 +790,11 @@ mod tests {
         // Space has two in Quick Look: what a tap does there, and what holding it does.
         let look: Vec<_> = rows_of(None, Group::QuickLook).iter().map(Row::keys_in_words).collect();
         assert_eq!(&look[..4], ["Esc", "Space", "Space", "Enter"]);
-        // The keys that change the item come after those that go to another.
-        assert_eq!(&look[6..11], ["Delete", "Alt+1…9", "Alt+0", "Ctrl+Z", "PageUp"]);
+        // The keys that do something to the item come after those that go to another.
+        assert_eq!(
+            &look[6..12],
+            ["Ctrl+C", "Delete", "Alt+1…9", "Alt+0", "Ctrl+Z", "PageUp"]
+        );
         let anywhere: Vec<_> = rows_of(None, Group::Anywhere).iter().map(Row::keys_in_words).collect();
         assert_eq!(anywhere, ["Ctrl+,", "Ctrl+G / Ctrl+Alt+G", "F1 / Ctrl+/"]);
     }
