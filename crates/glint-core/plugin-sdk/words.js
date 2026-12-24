@@ -1,8 +1,12 @@
 // Numbers, dates and sentences as the person reads them.
 
-import { app, apart } from "./now.js";
+import { app } from "./now.js";
+import { apart, filled, fromItsSide, inOrder } from "./sides.js";
 
 const UNITS = ["B", "KB", "MB", "GB", "TB", "PB", "EB"];
+
+/** What stands between two facts in a language that has a comma of its own. `Intl` knows none for some of them. */
+const COMMAS = { ar: "، ", zh: "，" };
 
 /** The writers of numbers and dates that were made so far: Windows' region doesn't change while a plugin runs. */
 const writers = new Map();
@@ -45,8 +49,23 @@ export const format = {
         const rest = digits ? `${app.decimal}${String(rounded % parts).padStart(digits, "0")}` : "";
         return `${hours ? `${hours}:${two(minutes)}` : minutes}:${two(whole % 60)}${rest}`;
     },
-    list: (things) => new Intl.ListFormat(app.language).format(Array.from(things, apart)),
+    list: (things) => fromItsSide(new Intl.ListFormat(app.language).format(given(things))),
+    facts: (facts) => fromItsSide(given(facts).join(COMMAS[app.language.split("-")[0]] ?? ", ")),
 };
+
+/** Those of `values` that say something, as they stand in a sentence. */
+function given(values) {
+    const said = Array.from(values).filter((value) => value || value === 0);
+    return said.map((value) => written(value));
+}
+
+/** A `value` as it stands in a sentence, or in the code in one. */
+function written(value, isCode = false) {
+    if (typeof value !== "number") return isCode ? String(value) : apart(value);
+    const number = format.number(value);
+    // Digits stand as they are read, whatever is around them. A minus before them doesn't.
+    return isCode || value >= 0 ? number : apart(number);
+}
 
 /** `number` with one decimal: 1.5, and 2.0. */
 function tenths(number) {
@@ -63,10 +82,10 @@ export function words(languages) {
         const code = codes.find((code) => languages[code]?.[sentence] !== undefined);
         let said = languages[code]?.[sentence] ?? sentence;
         if (typeof said === "object") said = said[new Intl.PluralRules(code).select(values.n)] ?? said.other;
-        return said.replace(/\{(\w+)\}/g, (whole, name) => {
+        const line = filled(inOrder(said), (name, isCode) => {
             const value = values[name];
-            if (value === undefined) return whole;
-            return typeof value === "number" ? format.number(value) : apart(value);
+            return value === undefined ? undefined : written(value, isCode);
         });
+        return fromItsSide(line);
     };
 }

@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Refused, find, itemAt, itemsAt, plugin, temporaryFolder, ui } from "../glint.js";
+import { Refused, app, find, itemAt, itemsAt, plugin, temporaryFolder, ui } from "../glint.js";
 import { startGlint } from "../test.js";
 
 const FILES = {
@@ -313,9 +313,11 @@ test("new files go beside the chosen ones, by a name that is free", async () => 
 });
 
 test("a name that comes out of a sentence loses its marks", async () => {
-    const { glint } = await has([ADDS], ["D:\\Work\\a.txt"], (item) =>
-        item.beside("Copy of \u2068a.txt\u2069").write("b"),
-    );
+    const { glint } = await has([ADDS], ["D:\\Work\\a.txt"], async (item) => {
+        app.isRightToLeft = true;
+        await item.beside("Copy of \u202aa.txt\u202c").write("b");
+        app.isRightToLeft = false;
+    });
     assert.equal(glint.text("D:\\Work\\Copy of a.txt"), "b");
 });
 

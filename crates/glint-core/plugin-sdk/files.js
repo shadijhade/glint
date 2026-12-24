@@ -1,8 +1,9 @@
 // The files a plugin has. It gets those that the person chose, and asks Glint for what is in them.
 
 import { PIECE, pieces } from "./bytes.js";
-import { ask, begin, calls, evenSo, unmarked } from "./now.js";
+import { ask, begin, calls, evenSo } from "./now.js";
 import { Picture } from "./picture.js";
+import { unmarked } from "./sides.js";
 
 /** The most bytes of a file that are read as a whole. The process has 1 GB for everything. */
 const WHOLE = 256 << 20;

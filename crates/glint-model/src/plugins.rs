@@ -11,7 +11,8 @@
 use crate::custom::{self, LONGEST_LABEL, MOST_COMMANDS, hidden_in};
 use crate::english;
 use crate::file_dialog::can_name_a_file;
-use crate::i18n;
+use crate::i18n::{self, Language};
+use crate::po;
 use crate::store::clean_name;
 use crate::text::shortened;
 use serde::Deserialize;
@@ -441,7 +442,7 @@ impl Plugin {
             marks,
             searches,
             places,
-            words: written.words,
+            words: written.words.into_iter().map(said_in).collect(),
         })
     }
 
@@ -488,8 +489,8 @@ impl Plugin {
         self.commands.iter().any(|command| command.call.is_none()) || grants.any(|grant| matches!(grant, Grant::Run(_)))
     }
 
-    /// `text`, one of its own, as it says it in the interface's language. It is as the manifest has it when it says
-    /// nothing else, or something that wouldn't be seen.
+    /// `text`, one of its own, as it says it in the interface's language. It is as the manifest has it when that says
+    /// nothing else.
     #[must_use]
     pub fn say<'a>(&'a self, text: &'a str) -> &'a str {
         let language = i18n::current().code();
@@ -498,12 +499,26 @@ impl Plugin {
         let said = [language, general]
             .into_iter()
             .find_map(|code| self.words.get(code)?.get(text));
-        said.map(String::as_str)
-            .filter(|said| {
-                !said.trim().is_empty() && said.chars().count() <= LONGEST_DESCRIPTION && hidden_in(said).is_none()
-            })
-            .unwrap_or(text)
+        said.map_or(text, String::as_str)
     }
+}
+
+/// The `words` of a manifest in the language with this `code`, without those that wouldn't be seen. Where they are read
+/// from the right, they are put in order as Glint's own are.
+fn said_in((code, words): (String, HashMap<String, String>)) -> (String, HashMap<String, String>) {
+    let is_seen = |said: &str| {
+        !said.trim().is_empty() && said.chars().count() <= LONGEST_DESCRIPTION && hidden_in(said).is_none()
+    };
+    let from_the_right = Language::from_code(&code).filter(|&language| i18n::is_rtl(language));
+    let shown = words.into_iter().filter(|(_, said)| is_seen(said));
+    let ordered = shown.map(|(text, said)| match from_the_right {
+        Some(language) => {
+            let said = i18n::from_its_side(language, po::in_order(&said).into()).into_owned();
+            (text, said)
+        }
+        None => (text, said),
+    });
+    (code, ordered.collect())
 }
 
 /// What `written` is under `key`, where a version has to be.

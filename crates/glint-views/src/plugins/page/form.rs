@@ -8,7 +8,7 @@ use crate::components::letters::letters;
 use crate::components::segments::{Segment, segmented_small};
 use crate::components::settings::mixer::{Mixed, Mixer};
 use crate::kit::prelude::*;
-use crate::kit::{Textarea, TextareaState};
+use crate::kit::{Textarea, TextareaState, spoken};
 use crate::{t, theme};
 use glint_model::format::format_number;
 use glint_model::num::nearest_f32;
@@ -602,7 +602,7 @@ fn name_of(field: &Field) -> SharedString {
     if field.label.is_empty() {
         field.id.clone().into()
     } else {
-        field.label.clone().into()
+        spoken(field.label.clone())
     }
 }
 
@@ -674,7 +674,7 @@ impl Row {
                         div()
                             .id(SharedString::from(format!("plugin-{kind}-{}", field.id)))
                             .role(role)
-                            .aria_label(words.clone())
+                            .aria_label(spoken(words.clone()))
                             .test_support()
                             .text_size(theme::size::XXS)
                             .text_color(color)

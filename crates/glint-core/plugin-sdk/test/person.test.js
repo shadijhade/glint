@@ -488,7 +488,7 @@ test("a plan puts something into a folder that is in one the plugin may add to",
     const files = { "D:\\Work\\a.jpg": "a", "D:\\Work\\2026\\05\\b.jpg": "b", "D:\\Other\\c.txt": "c" };
     const more = { may: [...MAY_PLAN, { write: "beside" }], files, paths: ["D:\\Work\\a.jpg"] };
     const sorts = (to) => (item) => plan("Sort", [{ move: item, to: item.beside(to) }]);
-    const { glint } = await does(sorts("2026\\\u206805\u2069"), more);
+    const { glint } = await does(sorts("2026\\05"), more);
     assert.ok(glint.has("D:\\Work\\2026\\05\\a.jpg"));
     await assert.rejects(does(sorts("..\\Other"), more), /add anything there|no folder/);
 });

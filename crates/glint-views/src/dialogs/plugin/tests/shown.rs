@@ -47,6 +47,16 @@ fn a_bar_says_how_much_it_is(cx: &mut TestAppContext) {
     }
 }
 
+/// A sentence that is read from the right has marks in it. A screen reader has no use for them.
+#[gpui_kit::test]
+fn what_a_page_says_is_read_out_without_marks(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let blocks = "[{\"note\": \"\u{202A}a.txt\u{202C} موجود\"}, {\"facts\": [[\"\u{200F}PDF، جديد\", 1]]}]";
+    let (mut visual, _) = page(cx, blocks);
+    assert_eq!(role_of(&mut visual, "a.txt موجود"), Some(Role::Status));
+    assert_eq!(role_of(&mut visual, "PDF، جديد: 1"), Some(Role::Group));
+}
+
 /// The first of two columns is where a person begins to read.
 #[gpui_kit::test]
 fn columns_stand_beside_each_other_from_where_a_line_begins(cx: &mut TestAppContext) {

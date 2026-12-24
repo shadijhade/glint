@@ -56,7 +56,19 @@ test("a list is as the interface's language has it", () => {
     Object.assign(app, GERMAN);
     assert.equal(format.list(new Set(["a", "b"])), "a und b");
     Object.assign(app, ENGLISH, ARABIC);
-    assert.equal(format.list(["a.txt", "b"]), "\u2068a.txt\u2069 و\u2068b\u2069");
+    assert.equal(format.list(["a.txt", "b"]), "\u202aa.txt\u202c و\u202ab\u202c");
+});
+
+test("what is known of one thing stands without an and, and what isn't known is left out", () => {
+    const facts = (rate) => format.facts(["1920 × 1080", undefined, rate, "", null, false, 0, 1500]);
+    assert.equal(facts("30 fps"), "1920 × 1080, 30 fps, 0, 1,500");
+    Object.assign(app, ENGLISH, { language: "zh-CN" });
+    assert.equal(facts("每秒 30 帧"), "1920 × 1080，每秒 30 帧，0，1,500");
+    Object.assign(app, ENGLISH, ARABIC);
+    assert.equal(facts("30 إطار"), "\u200f\u202a1920 × 1080\u202c، \u202b30 إطار\u202c، 0، 1,500");
+    assert.equal(format.facts(["HDR", "10 bit"]), "\u200f\u202aHDR\u202c\u200f، \u202a10 bit\u202c");
+    assert.equal(format.facts(["a.txt", ""]), "\u202aa.txt\u202c", "one by itself");
+    assert.equal(format.list([]), "");
 });
 
 test("a date is as the region has it", () => {
@@ -90,10 +102,4 @@ test("a sentence is said in the interface's language, or as it is", () => {
     assert.equal(say("Rows"), "Linhas");
     assert.equal(say("{n} files", { n: 1 }), "1 file");
     assert.equal(say("Not {there}"), "Not {there}");
-});
-
-test("a name in a sentence from the right keeps its own direction", () => {
-    Object.assign(app, ARABIC);
-    const say = words({ ar: { "Open {name}": "افتح {name}" } });
-    assert.equal(say("Open {name}", { name: "a.txt" }), "افتح \u2068a.txt\u2069");
 });

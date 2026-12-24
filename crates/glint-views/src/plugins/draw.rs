@@ -1,7 +1,7 @@
 //! What the pages of plugins, the dialogs and questions about them, and the lists draw alike.
 
-use crate::kit::one_line;
 use crate::kit::prelude::*;
+use crate::kit::{one_line, spoken};
 use crate::{i18n, theme};
 use glint_model::file_types::{folder_kind, kind_of_name};
 use glint_model::plugins::Mark;
@@ -12,7 +12,7 @@ pub(crate) fn warning(id: &'static str, words: SharedString, t: &theme::Tokens) 
     align_row(2.)
         .id(id)
         .role(Role::Alert)
-        .aria_label(words.clone())
+        .aria_label(spoken(words.clone()))
         .test_support()
         .items_start()
         .child(
@@ -88,7 +88,7 @@ pub(crate) fn sign(id: ElementId, mark: &Mark, size: Rems, t: &theme::Tokens) ->
     div()
         .id(id)
         .role(Role::Group)
-        .aria_label(mark.text.clone())
+        .aria_label(spoken(mark.text.clone()))
         .test_support()
         .flex_none()
         .px(space(1.5))
@@ -101,7 +101,7 @@ pub(crate) fn sign(id: ElementId, mark: &Mark, size: Rems, t: &theme::Tokens) ->
         .font_weight(FontWeight::MEDIUM)
         .whitespace_nowrap()
         .when_some(tip, |pill, tip| {
-            pill.aria_description(tip.clone())
+            pill.aria_description(spoken(tip.clone()))
                 .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
         })
         .child(isolate(mark.text.clone()))
@@ -110,7 +110,7 @@ pub(crate) fn sign(id: ElementId, mark: &Mark, size: Rems, t: &theme::Tokens) ->
 /// What a screen reader says of the `mark` along with the item that it is on.
 pub(crate) fn sign_words(mark: &Mark) -> SharedString {
     let lines: Vec<&str> = mark.tip.as_deref().unwrap_or(&mark.text).lines().collect();
-    i18n::join(&lines, i18n::Separator::Comma).into()
+    spoken(i18n::join(&lines, i18n::Separator::Comma))
 }
 
 /// The `path` of a folder on a line. Its end tells folders apart, so where it doesn't fit its start is cut.

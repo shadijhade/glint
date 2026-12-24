@@ -7,7 +7,7 @@ use crate::kit::prelude::*;
 use crate::kit::{label_and_value, spoken};
 use crate::plugins::draw::{color_of, on_a_line};
 use crate::plugins::settles::is_meant;
-use crate::{t, theme};
+use crate::{i18n, t, theme};
 use glint_model::format::format_decimal;
 use glint_model::num::nearest_f32;
 use glint_model::plugins::page::{self, Bar, Block, ButtonKind, Progress, Tabs, What};
@@ -186,7 +186,7 @@ impl PluginPage {
         let line = row_start()
             .id(SharedString::from(format!("plugin-tabs-{block}")))
             .role(Role::TabList)
-            .aria_label(self.title())
+            .aria_label(spoken(self.title()))
             .test_support()
             .flex_none()
             .w_full()
@@ -293,6 +293,8 @@ impl PluginPage {
         let line = row_start()
             .flex_none()
             .flex_wrap()
+            // Buttons that need another line end where those of the first do.
+            .pack_end()
             .gap(space(2.))
             .pt(space(1.))
             .capture_any_mouse_down(cx.listener(Self::hold))
@@ -324,7 +326,7 @@ impl PluginPage {
         align_row(2.)
             .id("plugin-under-way")
             .role(Role::ProgressIndicator)
-            .aria_label(words.clone())
+            .aria_label(spoken(words.clone()))
             .test_support()
             .w_full()
             .min_w_0()
@@ -408,7 +410,7 @@ impl PluginPage {
         let heading = div()
             .id("plugin-page-title")
             .role(Role::Heading)
-            .aria_label(title.clone())
+            .aria_label(spoken(title.clone()))
             .flex_none()
             .font_weight(FontWeight::SEMIBOLD)
             .when(matches!(self.room, Room::Tab(_)), |heading| {
@@ -488,8 +490,8 @@ impl Render for PluginPage {
         let page = self.takes_files(col().id("plugin-page"), &t, cx);
         Self::with_keys_of_buttons(page, cx)
             .role(Role::Group)
-            .aria_label(self.title())
-            .aria_description(self.plugin.title().to_owned())
+            .aria_label(spoken(self.title()))
+            .aria_description(spoken(self.plugin.title().to_owned()))
             .test_support()
             .track_focus(&self.body)
             .on_key_down(cx.listener(Self::key))
@@ -543,7 +545,7 @@ fn note(id: &str, tone: Tone, words: SharedString, t: &theme::Tokens) -> impl In
     align_row(2.)
         .id(SharedString::from(format!("plugin-note-{id}")))
         .role(role)
-        .aria_label(words.clone())
+        .aria_label(spoken(words.clone()))
         .test_support()
         .items_start()
         .child(
@@ -560,7 +562,12 @@ fn note(id: &str, tone: Tone, words: SharedString, t: &theme::Tokens) -> impl In
 fn fact(block: &str, at: usize, name: &str, value: &Value, t: &theme::Tokens, cx: &App) -> impl IntoElement + use<> {
     let hovered = SharedString::from(format!("plugin-fact-{block}-{at}"));
     let words = value.words();
-    let copied = words.clone();
+    // The marks that a line from the right needs are no part of what it says.
+    let copied = if i18n::is_rtl() {
+        spoken(words.clone()).into()
+    } else {
+        words.clone()
+    };
     let copy = CopyButton::new(
         "plugin-copy",
         t!("Copy {name}", name = name),
@@ -614,8 +621,8 @@ fn bars(block: &str, each: &[Bar], t: &theme::Tokens, cx: &App) -> impl IntoElem
         row_start()
             .id(SharedString::from(format!("plugin-bar-{block}-{at}")))
             .role(Role::Meter)
-            .aria_label(bar.name.clone())
-            .aria_value(bar.value.words())
+            .aria_label(spoken(bar.name.clone()))
+            .aria_value(spoken(bar.value.words()))
             .test_support()
             .gap(space(3.))
             .text_size(theme::size::XS)
@@ -625,7 +632,7 @@ fn bars(block: &str, each: &[Bar], t: &theme::Tokens, cx: &App) -> impl IntoElem
             .child(
                 row_start()
                     .flex_none()
-                    .justify_end()
+                    .pack_end()
                     .w(space(20.))
                     .child(on_a_line(&bar.value, t, cx)),
             )
@@ -654,7 +661,7 @@ fn how_far(id: &str, progress: Option<&Progress>, t: &theme::Tokens) -> impl Int
     col()
         .id(SharedString::from(format!("plugin-progress-{id}")))
         .role(Role::ProgressIndicator)
-        .aria_label(words.clone())
+        .aria_label(spoken(words.clone()))
         .test_support()
         .w_full()
         .gap(space(1.5))

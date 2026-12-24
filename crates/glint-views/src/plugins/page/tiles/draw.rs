@@ -6,8 +6,8 @@ use super::{Carried, Tiles};
 use crate::components::miniature;
 use crate::components::preview::picture::measuring;
 use crate::i18n;
-use crate::kit::one_line;
 use crate::kit::prelude::*;
+use crate::kit::{one_line, spoken};
 use crate::{t, theme};
 use glint_model::format::format_count;
 use glint_model::num::nearest_f32;
@@ -155,7 +155,7 @@ impl Tiles {
             } else {
                 Role::ListItem
             })
-            .aria_label(name)
+            .aria_label(spoken(name))
             .aria_position_in_set(number + 1)
             .aria_size_of_set(self.grid.count)
             .test_support()

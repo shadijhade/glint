@@ -2,7 +2,8 @@
 // their files. Glint asks for it, so a plugin can't make it up.
 
 import { Item } from "./files.js";
-import { ask, calls, unmarked } from "./now.js";
+import { ask, calls } from "./now.js";
+import { unmarked } from "./sides.js";
 
 /** The page that somebody looks at, or whose command they wait for. */
 export function page() {

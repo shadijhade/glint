@@ -782,7 +782,10 @@ export const ui: {
     progress(done: number, of?: number, text?: string): Block;
     /** What is under way, when nobody knows how long it takes. */
     progress(text: string): Block;
-    /** Up to three side by side, or one under another where there is no room for that. None can be in another. */
+    /**
+     * Up to three side by side, or one under another where there is no room for that. One without anything in it isn't
+     * there, and none can be in another.
+     */
     columns(...columns: Content[]): Block;
     /**
      * Tabs, for a page that has several sides. As the first on a page they stay in sight above it. With an `icon` for each
@@ -1060,9 +1063,13 @@ export const format: {
     date(date: Date | number, options?: { time?: boolean; seconds?: boolean }): string;
     /** `1:30` for 90 seconds, and `1:30.25` with two `digits` for the parts of one. */
     duration(seconds: number, digits?: number): string;
-    /** `a, b, and c`, in the language of Glint's windows. */
-    list(things: Iterable<string | number | Item>): string;
+    /** `a, b, and c`, in the language of Glint's windows. What is empty or `false` is left out. */
+    list(things: Iterable<Listed>): string;
+    /** `1920 × 1080, 30 fps, HDR`: what is known of one thing, without an "and". What is empty or `false` is left out. */
+    facts(facts: Iterable<Listed>): string;
 };
+
+type Listed = string | number | Item | false | null | undefined;
 
 /**
  * Makes the function that says the plugin's sentences in the language of the person. Each language has its own words
@@ -1077,8 +1084,8 @@ export const format: {
  * A sentence about `n` things can have a form for each of its language's numbers: "zero", "one", "two", "few", "many"
  * and "other". What is written in plugin.json has its words there, under `"words"`.
  *
- * In a language that is read from the right, the values have marks around them that nobody sees. Glint takes them out
- * of the name of a new file.
+ * In a language that is read from the right, names, numbers with their units ("16 KB") and Latin words stay in order: the
+ * sentence gets marks for that, which nobody sees. Glint takes them out of the name of a new file.
  */
 export function words(
     languages: Record<

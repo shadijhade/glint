@@ -70,15 +70,3 @@ export async function tidy(work) {
         call?.tidies.delete(tidied);
     }
 }
-
-/** `text` as a part of a sentence. In one that is read from the right it keeps its own direction. */
-export function apart(text) {
-    return app.isRightToLeft ? `\u2068${text}\u2069` : String(text);
-}
-
-/**
- * `name` without the marks that {@link apart} sets. Nobody sees them, and a file with them is called something else.
- */
-export function unmarked(name) {
-    return String(name).replace(/[\u2066-\u2069]/g, "");
-}

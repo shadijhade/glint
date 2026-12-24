@@ -184,6 +184,12 @@ test("what isn't there just now is left out", () => {
     assert.deepEqual(blocks(ui.facts({})), []);
 });
 
+test("a column without anything in it takes no room", () => {
+    const [{ columns }] = blocks(ui.columns(false, ui.note("a"), [null, ui.facts({})]));
+    assert.deepEqual(columns, [[{ id: "note", note: "a" }]]);
+    assert.deepEqual(blocks(ui.columns(null, [])), []);
+});
+
 test("a value in a text is no Markdown", () => {
     const text = (...what) => blocks(ui.text(...what))[0].text;
     assert.equal(text`${"*.txt"} and ${"[a](b)"}`, "\\*\\.txt and \\[a\\]\\(b\\)");
@@ -193,7 +199,7 @@ test("a value in a text is no Markdown", () => {
     assert.equal(text`\`\`\`json\n${'{\n  "`": 1\n}'}\n\`\`\`\n${"*"}`, '```json\n{\n  "\u02cb": 1\n}\n```\n\\*');
     assert.equal(text`${3} files\n`, "3 files\n");
     app.isRightToLeft = true;
-    assert.equal(text`${"a.txt"}`, "\u2068a\\.txt\u2069");
+    assert.equal(text`${"a.txt"}`, "\u202aa\\.txt\u202c");
     app.isRightToLeft = false;
 });
 

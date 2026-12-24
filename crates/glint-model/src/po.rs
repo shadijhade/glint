@@ -371,7 +371,7 @@ pub fn usable(catalog: Catalog, right_to_left: bool) -> (Vec<(String, String)>, 
                 None => entry.english,
             };
             let translation = if right_to_left {
-                signs_in_order(&units_in_order(&entry.translation))
+                in_order(&entry.translation)
             } else {
                 entry.translation
             };
@@ -393,6 +393,12 @@ pub fn usable(catalog: Catalog, right_to_left: bool) -> (Vec<(String, String)>, 
     }
     rejected.sort_by_key(|r| r.line);
     (kept, rejected)
+}
+
+/// `translation`, in a language read from the right, with the numbers and the Latin words in it as they are read.
+#[must_use]
+pub fn in_order(translation: &str) -> String {
+    signs_in_order(&units_in_order(translation))
 }
 
 /// The units that a translation writes as the English does.

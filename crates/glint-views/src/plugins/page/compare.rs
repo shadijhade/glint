@@ -4,6 +4,7 @@
 use super::picture::{Draws, Sight, Tallest, gives_room, no_picture_yet, seen, width_within};
 use super::track::{self, OnTrack, Step, Track};
 use crate::kit::prelude::*;
+use crate::kit::spoken;
 use crate::{i18n, t, theme};
 use glint_model::format::format_decimal;
 use glint_model::num::nearest_f32;
@@ -120,7 +121,7 @@ impl Render for Compare {
         let name = if self.alt.is_empty() {
             t!("Before and after")
         } else {
-            self.alt.clone()
+            spoken(self.alt.clone())
         };
         let tallest = (self.tallest)(window);
         let around = row_start()

@@ -4,6 +4,7 @@
 use super::super::PluginPage;
 use super::super::table::Rows;
 use crate::kit::prelude::*;
+use crate::kit::spoken;
 use crate::plugins::draw::path_line;
 use crate::plugins::settles::Settles;
 use crate::{dialogs, t, theme};
@@ -131,8 +132,8 @@ impl Render for PlanQuestion {
         col()
             .id("plugin-asks")
             .role(Role::Group)
-            .aria_label(self.title.clone())
-            .aria_description(words.clone())
+            .aria_label(spoken(self.title.clone()))
+            .aria_description(spoken(words.clone()))
             .test_support()
             .gap(space(3.))
             .text_size(theme::size::SM)

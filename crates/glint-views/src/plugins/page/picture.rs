@@ -8,6 +8,7 @@ use crate::art::{self, Pose};
 use crate::components::miniature::{self, Files, Look, Miniature};
 use crate::core_bridge;
 use crate::kit::prelude::*;
+use crate::kit::spoken;
 use crate::plugins::Fut;
 use crate::{t, theme};
 use glint_core::plugins::{Drawn, Frame};
@@ -411,7 +412,7 @@ impl Render for Shown {
         let name = if self.alt.is_empty() {
             t!("Picture")
         } else {
-            self.alt.clone()
+            spoken(self.alt.clone())
         };
         let tallest = (self.tallest)(window);
         let sight = self.sight.read(cx);

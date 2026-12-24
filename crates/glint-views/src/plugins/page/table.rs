@@ -4,7 +4,7 @@
 use super::Did;
 use crate::components::letters::{letters, name_rems};
 use crate::kit::prelude::*;
-use crate::kit::{one_line, page_scroll};
+use crate::kit::{one_line, page_scroll, spoken};
 use crate::plugins::draw::on_a_line;
 use crate::{i18n, t, theme};
 use glint_model::format::format_count;
@@ -569,7 +569,7 @@ impl Grid {
             .checked(self.ticks.has(number))
             // The space bar does it, once the row is selected: a table is one stop for the keyboard.
             .tab_stop(false)
-            .accessibility_label(first)
+            .accessibility_label(spoken(first))
             .on_click(cx.listener(move |grid, _: &bool, _, cx| {
                 grid.delegate_mut().tick(number);
                 cx.notify();
@@ -665,13 +665,13 @@ impl TableDelegate for Grid {
         row_start()
             .id(("plugin-sort", ix))
             .role(Role::Button)
-            .aria_label(t!("Sort by {name}", name = column.title.to_lowercase()))
+            .aria_label(spoken(t!("Sort by {name}", name = column.title.to_lowercase())))
             .when_some(way.clone(), |head, (_, way)| head.aria_description(way))
             .test_support()
             .size_full()
             .min_w_0()
             .gap(space(1.))
-            .when(self.has_numbers(ix), |head| head.justify_end().text_end())
+            .when(self.has_numbers(ix), |head| head.pack_end().text_end())
             .cursor_pointer()
             .text_size(theme::size::XS)
             .font_weight(FontWeight::SEMIBOLD)
@@ -716,7 +716,7 @@ impl TableDelegate for Grid {
 
     fn row_label(&self, line: usize, cx: &App) -> Option<SharedString> {
         if let Some(words) = self.head_at(line) {
-            return Some(words.to_owned().into());
+            return Some(spoken(words.to_owned()));
         }
         let cells = (0..self.widths.len()).filter_map(|at| self.cell_label(line, at, cx));
         let cells: Vec<_> = cells.filter(|words| !words.is_empty()).collect();
@@ -776,7 +776,7 @@ impl TableDelegate for Grid {
             let number = self.row_at(row)?;
             return self.ticks.has(number).then(|| t!("Ticked"));
         }
-        self.value(row, at).map(|value| value.words().into())
+        self.value(row, at).map(|value| spoken(value.words()))
     }
 
     fn render_empty(&mut self, _: &mut Window, cx: &mut Context<TableState<Self>>) -> impl IntoElement {

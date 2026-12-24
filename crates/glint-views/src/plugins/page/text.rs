@@ -5,7 +5,7 @@
 
 use crate::dialogs::{self, Question};
 use crate::kit::prelude::*;
-use crate::kit::{MarkdownExtensions, MissingImage, TextView, TextViewState};
+use crate::kit::{MarkdownExtensions, MissingImage, TextView, TextViewState, spoken};
 use crate::{t, theme};
 use glint_model::markdown::safe_href;
 use glint_model::text::is_direction_control;
@@ -74,7 +74,7 @@ fn in_place_of(missing: &MissingImage) -> impl IntoElement + use<> {
     align_row(1.)
         .id("plugin-no-picture")
         .role(Role::Image)
-        .aria_label(words.clone())
+        .aria_label(spoken(words.clone()))
         .test_support()
         .max_w_full()
         .opacity(0.7)

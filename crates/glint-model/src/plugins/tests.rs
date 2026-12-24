@@ -532,7 +532,8 @@ fn a_plugin_speaks_the_languages_it_has_words_for() {
         "a",
         r#"{"words": {
             "de": {"Shrink": "Verkleinern", "Turn": "Dre\u202Ehen", "Cut": " "},
-            "pt": {"Shrink": "Reduzir"}
+            "pt": {"Shrink": "Reduzir"},
+            "ar": {"Shrink": "PDF أصغر من 10 MB", "Turn": "تدوير"}
         }}"#,
     )
     .expect("a plugin");
@@ -544,6 +545,12 @@ fn a_plugin_speaks_the_languages_it_has_words_for() {
     for not_said in ["Turn", "Cut", "Another"] {
         assert_eq!(say(Language::De, not_said), not_said);
     }
+    assert_eq!(
+        say(Language::Ar, "Shrink"),
+        "\u{200F}PDF أصغر من \u{202A}10 MB\u{202C}",
+        "it is read from the right"
+    );
+    assert_eq!(say(Language::Ar, "Turn"), "تدوير");
 }
 
 /// The marketplace reads manifests with a reader of its own, in JavaScript: glint-plugins, `tools/lib/manifest.mjs`. Both

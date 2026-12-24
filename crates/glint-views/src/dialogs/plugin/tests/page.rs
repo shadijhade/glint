@@ -73,6 +73,46 @@ fn the_main_button_at_the_end_of_a_page_is_the_last(cx: &mut TestAppContext) {
     assert_eq!(code.pressed(), ["keep"]);
 }
 
+/// Where the buttons of a page need two lines, the main one still stands where a page ends.
+#[gpui_kit::test]
+fn buttons_of_a_second_line_end_where_those_of_the_first_do(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let words = [
+        "Turn to the left",
+        "Turn to the right",
+        "Take them out",
+        "Only the ticked",
+    ];
+    let others = words.map(|label| format!(r#"{{"label": "{label}", "press": "{label}"}}"#));
+    let blocks = format!(
+        r#"[{{"note": "Pages"}}, {{"buttons": [{}, {{"label": "Save", "press": "save", "kind": "main"}}]}}]"#,
+        others.join(", ")
+    );
+    for is_rtl in [false, true] {
+        let (mut visual, code) = chosen(cx);
+        testing::set_rtl(is_rtl);
+        code.shows_first(&blocks, &mut visual);
+        visual.simulate_resize(size(px(520.), px(600.)));
+        frames(&mut visual);
+        let [first, note, save] = [words[0], "Pages", "Save"].map(|name| {
+            let element = testing::element(&mut visual, name).expect("it is there");
+            element.bounds()
+        });
+        assert!(save.top() >= first.bottom(), "{save:?} under {first:?}");
+        let gap = if is_rtl {
+            save.left() - note.left()
+        } else {
+            note.right() - save.right()
+        };
+        assert!(
+            gap.abs() < px(1.),
+            "{save:?} at the end of {note:?}, right to left: {is_rtl}"
+        );
+        press(&mut visual, "escape");
+    }
+    testing::set_rtl(false);
+}
+
 #[gpui_kit::test]
 fn a_command_that_takes_a_while_is_said_and_can_be_stopped(cx: &mut TestAppContext) {
     let _guard = testing::lock();

@@ -5,8 +5,8 @@
 import { Buffer } from "node:buffer";
 import { Item } from "./files.js";
 import { Drawn } from "./looks.js";
-import { apart } from "./now.js";
 import { pictureOf } from "./picture.js";
+import { apart } from "./sides.js";
 
 /** The most rows of a table and tiles that are shown, and the most of a text in `code`. */
 const MOST_ROWS = 5_000;
@@ -229,7 +229,7 @@ export class Shown {
     /** The `block` as Glint reads it, unless there is nothing in it. */
     #block(block) {
         const written = this.#written(block);
-        return written.facts?.length === 0 ? [] : [written];
+        return (written.facts ?? written.columns)?.length === 0 ? [] : [written];
     }
 
     #written(block) {
@@ -270,7 +270,7 @@ export class Shown {
                 this.#isBeside = true;
                 const columns = what.map((blocks) => this.#blocks([blocks]));
                 this.#isBeside = false;
-                return { id, columns };
+                return { id, columns: columns.filter(({ length }) => length > 0) };
             }
             case "buttons":
                 return { id, buttons: what.map((button) => this.#button(button)) };
