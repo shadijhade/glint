@@ -2,8 +2,8 @@
 
 use super::model::relative_folder;
 use super::{ROW_HEIGHT, TimelineDialog};
-use crate::kit::label_and_value;
 use crate::kit::prelude::*;
+use crate::kit::{label_and_value, one_line};
 use crate::{i18n, t, theme};
 use glint_core::timeline::{Change, LiveFsEvent, TimelineEntry};
 use glint_model::format::{format_date, format_full_date, format_size};
@@ -38,14 +38,21 @@ impl TimelineDialog {
             .border_color(t.border)
             .text_size(theme::size::XS)
             .hover(|style| style.bg(t.accent))
-            .child(Self::entry_name(item, size, folder, &mono, t))
+            .child(Self::entry_name(slot, item, size, folder, &mono, t))
             .child(Self::entry_date(slot, item.modified, when, mono, t))
             .child(Self::entry_buttons(slot, item, cx))
             .into_any_element()
     }
 
     /// A changed file's name and size, and the folder it is in under them.
-    fn entry_name(item: &TimelineEntry, size: String, folder: String, mono: &SharedString, t: &theme::Tokens) -> Div {
+    fn entry_name(
+        slot: usize,
+        item: &TimelineEntry,
+        size: String,
+        folder: String,
+        mono: &SharedString,
+        t: &theme::Tokens,
+    ) -> Div {
         col()
             .flex_1()
             .min_w_0()
@@ -56,9 +63,8 @@ impl TimelineDialog {
                     .child(
                         div()
                             .min_w_0()
-                            .truncate()
                             .font_weight(FontWeight::MEDIUM)
-                            .child(isolate(item.name.clone())),
+                            .child(one_line(("timeline-entry-name", slot), isolate(item.name.clone()))),
                     )
                     .child(
                         div()
@@ -72,11 +78,10 @@ impl TimelineDialog {
             .child(
                 div()
                     .max_w_full()
-                    .truncate()
                     .font_family(mono.clone())
                     .text_size(theme::size::XXS)
                     .text_color(t.muted_foreground)
-                    .child(isolate(folder)),
+                    .child(one_line(("timeline-entry-folder", slot), isolate(folder))),
             )
     }
 
@@ -174,18 +179,16 @@ impl TimelineDialog {
                     .child(
                         div()
                             .max_w_full()
-                            .truncate()
                             .font_weight(FontWeight::MEDIUM)
-                            .child(isolate(event.name.clone())),
+                            .child(one_line(("timeline-live-name", slot), isolate(event.name.clone()))),
                     )
                     .child(
                         div()
                             .max_w_full()
-                            .truncate()
                             .font_family(mono.clone())
                             .text_size(theme::size::XXS)
                             .text_color(t.muted_foreground)
-                            .child(isolate(event.path.clone())),
+                            .child(one_line(("timeline-live-path", slot), isolate(event.path.clone()))),
                     ),
             )
             .children(event.size.map(|size| {

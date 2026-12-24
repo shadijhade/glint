@@ -5,8 +5,8 @@ use super::model::Filter;
 use super::words::{describe, in_recycle_bin, old_folder, time_of_day};
 use super::{HistoryDialog, list};
 use crate::explorer::NavOptions;
-use crate::kit::label_and_value;
 use crate::kit::prelude::*;
+use crate::kit::{label_and_value, one_line};
 use crate::{explorer, i18n, t, theme};
 use glint_core::index::HistoryKind as Kind;
 use glint_core::index::{HistoryAnswer, HistoryEvent};
@@ -152,14 +152,14 @@ impl HistoryDialog {
                         div()
                             .text_size(theme::size::SM)
                             .text_color(t.foreground)
-                            .truncate()
-                            .child(isolate(name)),
+                            .max_w_full()
+                            .child(one_line(("history-name", index), isolate(name))),
                     )
                     .child(
                         div()
                             .text_color(t.muted_foreground)
-                            .truncate()
-                            .child(isolate(place_text)),
+                            .max_w_full()
+                            .child(one_line(("history-place", index), isolate(place_text))),
                     ),
             )
             .child(

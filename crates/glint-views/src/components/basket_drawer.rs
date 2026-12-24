@@ -12,6 +12,7 @@ use crate::components::menus::MenuEvent;
 use crate::components::panel_header::tool_button;
 use crate::components::preview::Cover;
 use crate::explorer::{self, Explorer};
+use crate::kit::one_line;
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{self, Offer};
 use crate::{i18n, t, theme};
@@ -22,7 +23,7 @@ use glint_model::num::nearest_f32;
 use glint_model::paths::{base_name, parent_path};
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 actions!(
     glint_basket,
@@ -35,6 +36,8 @@ actions!(
         FirstItem,
         /// End: the last item.
         LastItem,
+        /// Enter: show the item the keyboard is on in its folder.
+        ShowItem,
         /// Delete: take the item the keyboard is on out of the basket.
         TakeOut,
         /// Escape: close the drawer.
@@ -59,8 +62,8 @@ struct Bound;
 impl Global for Bound {}
 
 /// Binds the drawer's keys, once per app (they are not commands: the shortcut sheet has no use for them). While the
-/// drawer has the keyboard, Up, Down, Home and End move through the items, Delete or Backspace takes the one the
-/// keyboard is on out, and Escape closes the drawer and gives the keyboard back.
+/// drawer has the keyboard, Up, Down, Home and End move through the items, Enter shows the one the keyboard is on in its
+/// folder, Delete or Backspace takes it out, and Escape closes the drawer and gives the keyboard back.
 fn ensure_bound(cx: &mut App) {
     if cx.has_global::<Bound>() {
         return;
@@ -71,6 +74,7 @@ fn ensure_bound(cx: &mut App) {
         KeyBinding::new("down", NextItem, Some(CONTEXT)),
         KeyBinding::new("home", FirstItem, Some(CONTEXT)),
         KeyBinding::new("end", LastItem, Some(CONTEXT)),
+        KeyBinding::new("enter", ShowItem, Some(CONTEXT)),
         KeyBinding::new("delete", TakeOut, Some(CONTEXT)),
         KeyBinding::new("backspace", TakeOut, Some(CONTEXT)),
         KeyBinding::new("escape", CloseDrawer, Some(CONTEXT)),
@@ -373,6 +377,16 @@ impl BasketDrawer {
         cx.notify();
     }
 
+    /// Shows item `ix` in its folder, selected. The drawer closes, as it would be over it.
+    fn show(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(path) = self.paths.get(ix).cloned() else {
+            return;
+        };
+        self.close(window, cx);
+        self.explorer
+            .update(cx, |e, cx| e.reveal_in_app(Path::new(&path), cx).detach());
+    }
+
     /// Delete: the item the keyboard is on leaves; the keyboard stays at the same place in the list.
     fn take_out_cursor(&mut self, cx: &mut Context<Self>) {
         if let Some(path) = self.paths.get(self.cursor).cloned() {
@@ -483,8 +497,11 @@ impl BasketDrawer {
                     .cursor_pointer()
                     .hover(|s| s.bg(t.accent))
                     .when(lit, |row| row.bg(t.selected))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                         this.cursor = i;
+                        if event.click_count() == 2 {
+                            this.show(i, window, cx);
+                        }
                         cx.notify();
                     }))
                     .on_mouse_down(
@@ -500,17 +517,15 @@ impl BasketDrawer {
                             .min_w_0()
                             .child(
                                 div()
-                                    .truncate()
                                     .text_size(theme::size::SM)
                                     .text_color(t.foreground)
-                                    .child(isolate(shown)),
+                                    .child(one_line(("basket-name", i), isolate(shown))),
                             )
                             .child(
                                 div()
-                                    .truncate()
                                     .text_size(theme::size::XS)
                                     .text_color(t.muted_foreground)
-                                    .child(isolate(facts)),
+                                    .child(one_line(("basket-place", i), isolate(facts))),
                             ),
                     )
                     .child(
@@ -705,6 +720,14 @@ impl Render for BasketDrawer {
             .on_action(cx.listener(|this, _: &NextItem, _, cx| this.step(this.cursor + 1, cx)))
             .on_action(cx.listener(|this, _: &FirstItem, _, cx| this.step(0, cx)))
             .on_action(cx.listener(|this, _: &LastItem, _, cx| this.step(usize::MAX, cx)))
+            .on_action(cx.listener(|this, _: &ShowItem, window, cx| {
+                // On one of the drawer's buttons Enter presses it.
+                if this.focus.is_focused(window) {
+                    this.show(this.cursor, window, cx);
+                } else {
+                    cx.propagate();
+                }
+            }))
             .on_action(cx.listener(|this, _: &TakeOut, _, cx| this.take_out_cursor(cx)))
             .on_action(cx.listener(|this, _: &CloseDrawer, window, cx| this.close(window, cx)))
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, window, cx| {

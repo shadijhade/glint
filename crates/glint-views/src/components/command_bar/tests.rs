@@ -2031,6 +2031,72 @@ fn an_item_is_taken_out_by_its_button_and_clear_empties_the_basket_and_closes_th
     assert!(!rig.present("In the basket (1)"));
 }
 
+/// Bug: two files of one name could only be told apart by their folders, which the drawer cuts, and nothing led there.
+#[gpui_kit::test]
+fn enter_and_a_double_click_show_an_item_in_its_folder(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = Rig::with_open_drawer(cx, false);
+    let shown = |rig: &mut Rig| {
+        rig.settle();
+        assert!(!rig.drawer_open(), "it would be over the item");
+        rig.cx.update(|_, cx| {
+            let tab = explorer::explorer(cx).read(cx).active_tab().expect("a tab");
+            (tab.location.text().into_owned(), tab.selected_paths())
+        })
+    };
+    let away = |rig: &mut Rig| {
+        rig.go("C:\\Other");
+        rig.click("basket");
+        assert!(rig.drawer_open());
+    };
+    let arabic = PathBuf::from(format!("C:\\Work\\{ARABIC}"));
+
+    rig.press("down");
+    rig.press("enter");
+    assert_eq!(shown(&mut rig), ("C:\\Work".into(), vec![arabic]));
+    assert_eq!(rig.held().len(), 2, "the basket keeps it");
+
+    away(&mut rig);
+    let row = rig
+        .cx
+        .update(|window, _| window.find(("basket-item", 0_usize)).bounds().center());
+    testing::press_at(&mut rig.cx, row, 1);
+    assert!(rig.drawer_open(), "one click only goes to the row");
+    testing::press_at(&mut rig.cx, row, 2);
+    assert_eq!(
+        shown(&mut rig),
+        ("C:\\Work".into(), vec![PathBuf::from("C:\\Work\\notes.txt")])
+    );
+
+    // On a button Enter presses it, and goes nowhere.
+    away(&mut rig);
+    rig.press("tab");
+    rig.press("enter");
+    let here = rig.cx.update(|_, cx| {
+        explorer::explorer(cx)
+            .read(cx)
+            .active_tab()
+            .map(|tab| tab.location.clone())
+    });
+    assert_eq!(here, Some(Location::parse("C:\\Other")));
+}
+
+/// Bug: the drawer is narrow, and nothing had the whole of a name that it cuts.
+#[gpui_kit::test]
+fn a_name_that_the_drawer_cuts_is_whole_at_the_pointer(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let long = format!("{} (2).docx", "offer for the new office ".repeat(4).trim_end());
+    let mut rig = open(cx, false, WIDE);
+    rig.disk.folder("C:\\Offers", vec![file("C:\\Offers", &long, 1, 0)]);
+    rig.act(|e, cx| e.add_to_basket(vec!["C:\\Work\\notes.txt".into(), format!("C:\\Offers\\{long}")], cx));
+    rig.click("basket");
+    for (row, cut) in [(0_usize, false), (1, true)] {
+        let row = rig.cx.update(|window, _| window.find(("basket-item", row)).bounds());
+        let name = point(row.origin.x + px(70.), row.center().y - px(8.));
+        assert_eq!(testing::has_a_tip(&mut rig.cx, name), cut);
+    }
+}
+
 #[gpui_kit::test]
 fn the_arrows_move_through_the_items_and_delete_takes_the_one_the_keyboard_is_on_out(cx: &mut TestAppContext) {
     let _guard = testing::lock();
