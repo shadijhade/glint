@@ -26,11 +26,13 @@ pub(super) enum Tongue {
     Turkish,
     /// Chinese.
     Chinese,
+    /// Hebrew.
+    Hebrew,
 }
 
 impl Tongue {
     /// All of them, in the order the tables have their words in.
-    pub(super) const ALL: [Self; 9] = [
+    pub(super) const ALL: [Self; 10] = [
         Self::English,
         Self::Arabic,
         Self::German,
@@ -40,6 +42,7 @@ impl Tongue {
         Self::Russian,
         Self::Turkish,
         Self::Chinese,
+        Self::Hebrew,
     ];
 
     /// The small words of it: they join others, carry no mood, and stay small in a name.
@@ -68,6 +71,11 @@ impl Tongue {
             }
             Self::Turkish => "bir ve ile için de da ki bu benim gibi o & +",
             Self::Chinese => "的 和 在 与 與 我的 &",
+            Self::Hebrew => {
+                "של על עם את אל או אבל גם כמו בין מתחת מעל אחרי לפני ליד בתוך מתוך אני אתה אנחנו הוא היא שלי שלך \
+                 שלנו שלו שלה לי לך לנו זה זאת זו הזה הזאת כל עד מן בלי ללא רק לא יש אין קצת מאוד ה ו ב ל מ כ ש \
+                 & +"
+            }
         }
     }
 
@@ -86,6 +94,23 @@ impl Tongue {
             Self::Russian => "тема тему стиль стиле цвета хочу пожалуйста",
             Self::Turkish => "tema teması stil renkler lütfen istiyorum",
             Self::Chinese => "主题 主題 风格 風格 我想要",
+            Self::Hebrew => {
+                "ערכת ערכה ערכות נושא נושאים עיצוב עיצובים סגנון בסגנון צבע צבעים צבעי בצבע בצבעים בצבעי גוון \
+                 גוונים גווני בגווני מראה לוק מצב אווירה אווירת באווירת וייב תחושה תחושת אסתטיקה רוצה בבקשה תן \
+                 תני תעשה תעשי תכין תכיני צור משהו צריך צריכה אשמח בהשראת"
+            }
+        }
+    }
+
+    /// What it writes at the front of a word though it is one by itself: the, and, with, for, as.
+    const fn before(self) -> &'static [&'static str] {
+        match self {
+            Self::Arabic => &["ال", "وال", "بال", "كال", "فال", "لل", "و", "ب", "ل"],
+            Self::Hebrew => &[
+                "וכשה", "כשה", "ושה", "ומה", "וכש", "וה", "וב", "ול", "ומ", "וכ", "וש", "שה", "שב", "מה", "כש", "ה",
+                "ו", "ב", "ל", "מ", "כ", "ש",
+            ],
+            _ => &[],
         }
     }
 
@@ -199,7 +224,7 @@ impl Speech {
         let letters = text.chars().filter(|letter| !is_unseen(*letter)).take(READ);
         for letter in letters.chain([' ']) {
             let is_alone = stands_alone(letter);
-            let is_between = letter.is_whitespace() || is_mark(letter) || "_-–—\"“”„«»()[]{}#*".contains(letter);
+            let is_between = letter.is_whitespace() || is_mark(letter) || "_-–—־\"“”„«»()[]{}#*".contains(letter);
             if !is_alone && !is_between {
                 typed.push(letter);
                 continue;
@@ -334,6 +359,9 @@ impl Speech {
         if has(|letter| ('\u{600}'..='\u{6ff}').contains(&letter)) {
             return Tongue::Arabic;
         }
+        if has(|letter| ('\u{5d0}'..='\u{5ea}').contains(&letter)) {
+            return Tongue::Hebrew;
+        }
         if has(is_chinese) {
             return Tongue::Chinese;
         }
@@ -377,7 +405,7 @@ impl Speech {
         const TELLING: usize = 4;
         /// What a name can begin with though it is small: my grandmother's garden, the last train.
         const FIRST: &str = "the my our over under after before no los las el la mein meine mój moja moje meu minha \
-                             мой моя моё benim bir";
+                             мой моя моё benim bir אחרי לפני מעל מתחת בלי";
         let telling: Vec<bool> = self
             .words
             .iter()
@@ -437,16 +465,10 @@ const fn stands_alone(letter: char) -> bool {
 
 /// Whether `said` is what `named` means in `tongue`.
 fn is_said(named: &str, said: &str, tongue: Tongue) -> bool {
-    /// What Arabic writes at the front of a word: the, and, with, for, as.
-    const BEFORE: [&str; 9] = ["ال", "وال", "بال", "كال", "فال", "لل", "و", "ب", "ل"];
-    if is_like(named, said, tongue) {
-        return true;
-    }
-    tongue == Tongue::Arabic
-        && BEFORE
-            .iter()
-            .filter_map(|before| said.strip_prefix(before))
-            .any(|rest| rest.chars().count() > 2 && is_like(named, rest, tongue))
+    // A shorter rest is a part of another word. In Hebrew the sea, a tree and a heart have two letters.
+    let least = if tongue == Tongue::Hebrew { 2 } else { 3 };
+    let mut rests = tongue.before().iter().filter_map(|before| said.strip_prefix(before));
+    is_like(named, said, tongue) || rests.any(|rest| rest.chars().count() >= least && is_like(named, rest, tongue))
 }
 
 /// Whether `said` is `named` in `tongue`, which can have a star for more letters at either end.
@@ -485,13 +507,23 @@ fn capital(word: &str, tongue: Tongue) -> String {
 }
 
 /// `text` in small letters, without accents and without the marks and the seats of Arabic letters, so that a word is
-/// found however it is written.
+/// found however it is written. A Hebrew letter that ends a word is as it is elsewhere in one.
 pub(in crate::style) fn folded(text: &str) -> String {
     let mut plain = String::with_capacity(text.len());
     for letter in text.chars().flat_map(char::to_lowercase) {
         let own = match letter {
             // Accents that stand by themselves, the marks of vowels, and what only makes a word longer.
-            '\u{300}'..='\u{36f}' | '\u{64b}'..='\u{65f}' | '\u{670}' | '\u{640}' => continue,
+            '\u{300}'..='\u{36f}'
+            | '\u{64b}'..='\u{65f}'
+            | '\u{670}'
+            | '\u{640}'
+            | '\u{591}'..='\u{5bd}'
+            | '\u{5bf}'
+            | '\u{5c1}'
+            | '\u{5c2}'
+            | '\u{5c4}'
+            | '\u{5c5}'
+            | '\u{5c7}' => continue,
             'à'..='å' | 'ą' | 'ă' | 'ā' => 'a',
             'ç' | 'ć' | 'č' => 'c',
             'è'..='ë' | 'ę' | 'ē' | 'ě' => 'e',
@@ -509,7 +541,12 @@ pub(in crate::style) fn folded(text: &str) -> String {
             'ى' | 'ئ' => 'ي',
             'ؤ' => 'و',
             'ة' => 'ه',
-            '’' => '\'',
+            'ך' => 'כ',
+            'ם' => 'מ',
+            'ן' => 'נ',
+            'ף' => 'פ',
+            'ץ' => 'צ',
+            '’' | '׳' => '\'',
             'ß' => {
                 plain.push('s');
                 's'

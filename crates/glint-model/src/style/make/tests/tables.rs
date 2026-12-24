@@ -112,7 +112,7 @@ fn a_stem_is_long_enough_to_mean_something() {
     for (name, says) in entries() {
         for (tongue, listed) in Tongue::ALL.iter().zip(says) {
             let least = match tongue {
-                Tongue::Arabic | Tongue::Russian => 3,
+                Tongue::Arabic | Tongue::Russian | Tongue::Hebrew => 3,
                 Tongue::Chinese => usize::MAX,
                 _ => 4,
             };

@@ -129,6 +129,28 @@ const SAID: [&[(&str, &str)]; Tongue::ALL.len()] = [
         ("老电脑", "old computer"),
         ("教堂", "cathedral"),
     ],
+    &[
+        ("לילה", "night"),
+        ("לילה גשום", "night rain"),
+        ("ממתקים", "candy"),
+        ("מפות ישנות", "travel retro"),
+        ("קפה ועוגה", "coffee candy"),
+        ("הגינה של סבתא", "garden grandma"),
+        ("אני רוצה ערכת נושא נעימה לסתיו, בבקשה", "cozy autumn"),
+        ("הרים", "mountain"),
+        ("שקיעה בחוף הים", "sunset beach"),
+        ("חתול שחור", "cat black"),
+        ("כחול כהה", "navy"),
+        ("חלל", "space"),
+        ("המחשב הישן שלי", "old computer"),
+        ("לוח גיר", "chalkboard"),
+        ("קתדרלה", "cathedral"),
+        ("הים התיכון", "mediterranean"),
+        ("בית הקפה", "coffee"),
+        ("מיטה מעץ, על שפת הים", "wood beach"),
+        ("כלב", "dog"),
+        ("לחם", "food"),
+    ],
 ];
 
 /// What a theme of `words` is tagged with, before the tags of its family.
@@ -190,6 +212,8 @@ fn it_does_not_matter_how_a_word_is_written() {
         ("montaña", "montana"),
         ("чёрный", "черный"),
         ("أزرق", "ازرق"),
+        ("לילה", "לַיְלָה"),
+        ("תל אביב", "תל־אביב"),
         ("jardim da vovó", "jardim da vovo"),
     ] {
         assert_eq!(tags_of(plain), tags_of(other), "{other}");
@@ -290,6 +314,8 @@ fn a_theme_is_called_what_was_said() {
         ("istanbul", "Istanbul"),
         ("奶奶的花园", "奶奶的花园"),
         ("ليل", "ليل"),
+        ("הגינה של סבתא", "הגינה של סבתא"),
+        ("ערכת נושא של קפה בבקשה", "קפה"),
         ("zorblax", "Zorblax"),
     ] {
         assert_eq!(from_words(words, 2).name, name);
