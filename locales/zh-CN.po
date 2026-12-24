@@ -6396,6 +6396,7 @@ msgstr "磁贴大小"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -8366,10 +8367,6 @@ msgstr "最近更改"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Archive properties"
 msgstr "压缩包属性"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Show hidden files"
-msgstr "显示隐藏文件"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/plugins/page/table.rs
@@ -20634,6 +20631,9 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid "Show hidden files"
+#~ msgstr "显示隐藏文件"
 
 #~ msgid "{how} in {ms} ms"
 #~ msgstr "{how} 用时 {ms} 毫秒"

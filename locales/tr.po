@@ -6626,6 +6626,7 @@ msgstr "Döşeme boyutu"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -8677,10 +8678,6 @@ msgstr "Son değişiklikler"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Archive properties"
 msgstr "Arşiv özellikleri"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Show hidden files"
-msgstr "Gizli dosyaları göster"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/plugins/page/table.rs
@@ -21370,6 +21367,9 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid "Show hidden files"
+#~ msgstr "Gizli dosyaları göster"
 
 #~ msgid "{how} in {ms} ms"
 #~ msgstr "{ms} ms'de {how}"

@@ -6761,6 +6761,7 @@ msgstr "Размер плиток"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -8887,10 +8888,6 @@ msgstr "Недавние изменения"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Archive properties"
 msgstr "Свойства архива"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Show hidden files"
-msgstr "Показать скрытые файлы"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/plugins/page/table.rs
@@ -23100,6 +23097,9 @@ msgstr "Разрешить…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "Плагину «{name}» нужен {engine}: он выполняет его код."
+
+#~ msgid "Show hidden files"
+#~ msgstr "Показать скрытые файлы"
 
 #~ msgid "{how} in {ms} ms"
 #~ msgstr "{how} за {ms} мс"

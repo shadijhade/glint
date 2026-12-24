@@ -6792,6 +6792,7 @@ msgstr "حجم المربعات"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -8971,10 +8972,6 @@ msgstr "التغييرات الأخيرة"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Archive properties"
 msgstr "خصائص الأرشيف"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Show hidden files"
-msgstr "إظهار الملفات المخفية"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/plugins/page/table.rs
@@ -24461,6 +24458,9 @@ msgstr "السماح…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "يحتاج المكون الإضافي «{name}» إلى {engine}، الذي يشغّل شيفرته."
+
+#~ msgid "Show hidden files"
+#~ msgstr "إظهار الملفات المخفية"
 
 #~ msgid "{how} in {ms} ms"
 #~ msgstr "{how} خلال {ms} ms"

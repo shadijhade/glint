@@ -6389,6 +6389,7 @@ msgstr ""
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -8350,10 +8351,6 @@ msgstr ""
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Archive properties"
-msgstr ""
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Show hidden files"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/folder.rs

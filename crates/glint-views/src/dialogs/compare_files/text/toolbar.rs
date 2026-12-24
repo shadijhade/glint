@@ -197,7 +197,7 @@ impl TextPane {
         let counter = (blocks > 0).then(|| {
             let text = self
                 .at
-                .map(|at| t!("{n} of {total}", n = at + 1, total = blocks))
+                .map(|at| t!("{n} of {total}", n = format_count(at + 1), total = format_count(blocks)))
                 .unwrap_or_default();
             div()
                 .id("compare-position")

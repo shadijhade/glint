@@ -818,7 +818,7 @@ fn view_menu(look: &Look) -> Node {
         }
     }
     items.push(Some(separator()));
-    items.push(choice(t!("Show hidden files"), Command::ToggleHidden, look.hidden));
+    items.push(choice(t!("Show hidden items"), Command::ToggleHidden, look.hidden));
     items.push(choice(t!("Preview pane"), Command::TogglePreview, look.preview));
     Node::menu(t!("View"), IconName::LayoutGrid, items)
 }

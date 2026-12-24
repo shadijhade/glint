@@ -622,7 +622,7 @@ fn the_folders_view_sort_and_group_rows_dispatch_what_the_dock_and_the_header_do
     );
     assert_eq!(run(view, "Columns"), Some(Run::Command(Command::ColumnsView)));
     assert_eq!(
-        run(view, "Show hidden files"),
+        run(view, "Show hidden items"),
         Some(Run::Command(Command::ToggleHidden))
     );
     assert_eq!(run(view, "Preview pane"), Some(Run::Command(Command::TogglePreview)));

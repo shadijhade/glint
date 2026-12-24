@@ -6771,6 +6771,7 @@ msgstr "Rozmiar kafelków"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -8872,10 +8873,6 @@ msgstr "Ostatnie zmiany"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Archive properties"
 msgstr "Właściwości archiwum"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Show hidden files"
-msgstr "Pokaż ukryte pliki"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/plugins/page/table.rs
@@ -22403,6 +22400,9 @@ msgstr "Zezwól…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "Wtyczka „{name}” potrzebuje programu {engine}, który uruchamia jej kod."
+
+#~ msgid "Show hidden files"
+#~ msgstr "Pokaż ukryte pliki"
 
 #~ msgid "{how} in {ms} ms"
 #~ msgstr "{how} w {ms} ms"
