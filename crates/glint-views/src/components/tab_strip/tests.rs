@@ -7,7 +7,7 @@ use crate::components::menus::MenuViewEvent;
 use crate::components::mosaic::{MosaicEvent, MosaicHand, TileIsland, TileZone, mosaic};
 use crate::components::row_facts::fake::{MarksBackend, Media};
 use crate::explorer::fake::{FakeDisk, file, folder};
-use crate::explorer::tags;
+use crate::explorer::{NavOptions, tags};
 use crate::platform::dragdrop::Answer;
 use crate::testing::{self, bounds_of as bounds, card};
 use glint_model::location::Location;
@@ -149,6 +149,43 @@ fn a_tab_on_a_folder_with_a_label_has_its_color_and_follows_it(cx: &mut TestAppC
     testing::settle(&mut cx, "a red folder behind", is_red);
     cx.update(|_, cx| backend.change("c:\\a", Marks::default(), cx));
     testing::settle(&mut cx, "an ordinary folder", |cx| !is_red(cx));
+}
+
+/// Bug: a tab that showed an archive, and the head over its files, had a folder's picture.
+#[gpui_kit::test]
+fn a_tab_on_an_archive_has_an_archives_picture_and_one_on_a_folder_in_it_a_folders(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut cx, _) = open(cx, false);
+    let explorer = ex(&mut cx);
+    let glyph = |cx: &mut VisualTestContext, path: &str| {
+        let place = Location::parse(path);
+        explorer.read_with(cx, |e, _| glyph_at(e, &place))
+    };
+    assert_eq!(glyph(&mut cx, "C:\\a\\Pack.ZIP"), Glyph::Archive);
+    assert_eq!(glyph(&mut cx, "C:\\a\\pack.zip\\"), Glyph::Archive);
+    assert_eq!(glyph(&mut cx, "C:\\a\\pack.zip\\docs"), Glyph::Folder);
+    assert_eq!(glyph(&mut cx, "C:\\a"), Glyph::Folder);
+}
+
+/// The listing says what is an archive. By its name alone the folder "old.zip" was one, and an archive in another wasn't.
+#[gpui_kit::test]
+fn a_tab_has_the_picture_of_what_it_turned_out_to_show(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut cx, _, disk) = open_on_disk(cx, false);
+    let inner = "C:\\a\\pack.zip\\inner.zip";
+    disk.folder("C:\\a\\old.zip", vec![]);
+    disk.archive_folder(inner, "C:\\a\\pack.zip", vec![]);
+    disk.archive_folder("C:\\a\\data.bin", "C:\\a\\data.bin", vec![]);
+    for (path, shows) in [
+        ("C:\\a\\old.zip", Glyph::Folder),
+        (inner, Glyph::Archive),
+        ("C:\\a\\data.bin", Glyph::Archive),
+    ] {
+        let place = Location::parse(path);
+        act(&mut cx, |e, cx| e.navigate(place, NavOptions::default(), cx));
+        let glyph = ex(&mut cx).read_with(&cx, |e, _| glyph_of(e, e.active_tab()));
+        assert_eq!(glyph, shows, "{path}");
+    }
 }
 
 #[gpui_kit::test]

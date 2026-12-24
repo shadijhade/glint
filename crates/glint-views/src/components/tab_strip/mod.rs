@@ -32,6 +32,7 @@ use crate::kit::prelude::*;
 use crate::platform::secondary;
 use crate::theme::Tokens;
 use crate::{i18n, persistence, state, t, theme};
+use glint_model::file_types::kind_of_name;
 use glint_model::location::{Location, Place};
 use glint_model::mosaic::{Mosaic, Side};
 use std::cell::Cell;
@@ -126,6 +127,8 @@ pub(crate) enum Glyph {
     Recent,
     Gallery,
     Folder,
+    /// An archive that is open like a folder. The folders in it are folders.
+    Archive,
     /// A plugin's page, by the icon it has.
     Plugin(IconName),
     /// Home, Documents…: the known folder's emblem in the rail, or its sculpted folder at header sizes.
@@ -144,6 +147,7 @@ impl Glyph {
         use theme::Place;
         let (mark, tone, lit) = match self {
             Glyph::Folder => return crate::art::folder(across, theme::folder_tone(cx), None, cx),
+            Glyph::Archive => return crate::art::kind(kind_of_name("a.zip"), across, cx),
             Glyph::Plugin(sign) => return crate::art::place(sign, across, theme::tokens(cx).primary, active, cx),
             Glyph::Known(id) => {
                 if across >= px(28.) {
@@ -261,16 +265,22 @@ pub(crate) fn name_of(explorer: &Explorer, tab: Option<&Tab>) -> String {
     }
 }
 
-/// The picture for what a tab shows: a search, a special place, a known folder, a drive, else a folder.
+/// The picture for what a tab shows: a search, a special place, a known folder, a drive, an archive, else a folder.
 pub(crate) fn glyph_of(explorer: &Explorer, tab: Option<&Tab>) -> Glyph {
     match tab {
         Some(tab) if tab.find.is_some() => Glyph::Search,
-        Some(tab) => glyph_at(explorer, &tab.location),
+        // Its listing knows better than its name: a folder can be called "backup.zip", and an archive be called anything
+        // and be in another.
+        Some(tab) => match (glyph_at(explorer, &tab.location), tab.archive()) {
+            (_, Some(archive)) if tab.location.same(&archive.path) => Glyph::Archive,
+            (Glyph::Archive, None) if tab.listing.is_some() => Glyph::Folder,
+            (glyph, _) => glyph,
+        },
         None => Glyph::ThisPc,
     }
 }
 
-/// The picture for a place: a special one, a known folder, a drive, else a folder.
+/// The picture for a place: a special one, a known folder, a drive, an archive, else a folder.
 pub(crate) fn glyph_at(explorer: &Explorer, location: &Location) -> Glyph {
     match location {
         Location::Place(Place::ThisPc) => Glyph::ThisPc,
@@ -278,7 +288,14 @@ pub(crate) fn glyph_at(explorer: &Explorer, location: &Location) -> Glyph {
         Location::Place(Place::Recent) => Glyph::Recent,
         Location::Place(Place::Gallery) => Glyph::Gallery,
         Location::Place(Place::Plugin(place)) => Glyph::Plugin(icon_at(explorer, *place)),
-        _ => {
+        Location::Archive { inside, .. } => {
+            if inside.is_empty() {
+                Glyph::Archive
+            } else {
+                Glyph::Folder
+            }
+        }
+        Location::Disk(_) => {
             if let Some(known) = explorer
                 .known_folders()
                 .iter()
