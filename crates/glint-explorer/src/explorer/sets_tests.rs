@@ -434,6 +434,61 @@ fn sets_are_kept_with_the_session(cx: &mut TestAppContext) {
     assert_eq!((third.listed(cx), third.seen(cx)), ("[abc] d".into(), "abc".into()));
 }
 
+/// Bug: the tabs that a workspace had no place for were gone for good.
+#[gpui_kit::test]
+fn tabs_that_a_workspace_closes_can_come_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx, 1);
+    let (session, scrolls) = h.read(cx, Explorer::workspace_layout);
+    let workspace = glint_model::store::Workspace {
+        session,
+        scrolls,
+        ..Default::default()
+    };
+    let h = harness(cx, 4);
+    h.act(cx, |e, cx| e.select_tab(3, cx));
+    h.tile(cx, 'd', &edge(Side::End));
+    assert_eq!(h.listed(cx), "a b [cd]");
+    h.act(cx, |e, cx| assert!(e.apply_workspace(&workspace, cx)));
+    assert_eq!(h.listed(cx), "a");
+    h.act(cx, Explorer::reopen_closed_tab);
+    assert_eq!((h.listed(cx), h.seen(cx)), ("a [cd]".into(), "cd".into()));
+    h.act(cx, Explorer::reopen_closed_tab);
+    assert_eq!((h.listed(cx), h.keyboard(cx)), ("a b [cd]".into(), 'b'));
+
+    // Of a group that the workspace takes one folder of, the other one can.
+    let h = harness(cx, 2);
+    h.tile(cx, 'b', &edge(Side::End));
+    assert_eq!(h.listed(cx), "[ab]");
+    h.act(cx, |e, cx| assert!(e.apply_workspace(&workspace, cx)));
+    assert_eq!(h.listed(cx), "a");
+    h.act(cx, Explorer::reopen_closed_tab);
+    assert_eq!((h.listed(cx), h.keyboard(cx)), ("b a".into(), 'b'));
+}
+
+/// After a start, only the tabs on screen have opened their folder.
+#[gpui_kit::test]
+fn a_workspace_closes_no_tab_that_it_has_too(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx, 4);
+    h.act(cx, |e, cx| e.select_tab(3, cx));
+    h.tile(cx, 'd', &edge(Side::End));
+    h.act(cx, |e, cx| e.select_tab(1, cx));
+    let (session, scrolls) = h.read(cx, Explorer::workspace_layout);
+    let workspace = glint_model::store::Workspace {
+        session,
+        scrolls,
+        ..Default::default()
+    };
+    let h = harness(cx, 1);
+    assert!(h.run(cx, |e, _| e.restore_session(&workspace.session)));
+    h.act(cx, |e, cx| assert!(e.apply_workspace(&workspace, cx)));
+    assert_eq!(h.listed(cx), "a b [cd]");
+    assert!(!h.read(cx, Explorer::can_reopen_tab), "nothing closed");
+    // The one on screen had not opened its folder either, and does now.
+    assert!(h.read(cx, |e| e.active_tab().is_some_and(|tab| tab.ready)));
+}
+
 #[gpui_kit::test]
 fn a_set_closed_before_a_restart_comes_back_as_it_was(cx: &mut TestAppContext) {
     let _guard = testing::lock();

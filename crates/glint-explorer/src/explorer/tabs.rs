@@ -291,7 +291,13 @@ impl Explorer {
 
     /// Lets go of the tabs of `id`, which was at place `index` of list `list` (0 or 1) and is in none any more: its own,
     /// and with a set those of all its folders. Ctrl+Shift+T brings them back as they were.
-    fn let_listed_go(&mut self, id: TabId, set: Option<TabSet>, (list, index): (usize, usize), cx: &mut Context<Self>) {
+    pub(super) fn let_listed_go(
+        &mut self,
+        id: TabId,
+        set: Option<TabSet>,
+        (list, index): (usize, usize),
+        cx: &mut Context<Self>,
+    ) {
         let set = set.unwrap_or_else(|| TabSet::of(id));
         let tabs = set.laid.panes();
         let closed: Vec<(TabId, Option<Tab>)> = tabs.iter().map(|&tab| (tab, self.tabs.remove(&tab))).collect();

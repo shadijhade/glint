@@ -9,13 +9,14 @@
 
 use super::model::Explorer;
 use super::saved_sets::open_list;
+use super::sets::TabSet;
 use super::tab::{ScrollMemo, Tab};
 use super::types::{ExplorerEvent, TabId};
 use super::view_mode::Usual;
 use glint_model::location::Location;
 use glint_model::store::{Session, SessionPane, TabScroll, Workspace};
 use gpui_kit::Context;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 impl Explorer {
     /// The panes and tabs as they are now, and where each tab's list was scrolled (`scrolls[pane][tab]`, in the
@@ -58,16 +59,24 @@ impl Explorer {
         if wanted.is_empty() {
             return false;
         }
-        let was_shown: HashSet<TabId> = self.visible_tabs().into_iter().collect();
+        // The tabs on screen that have their folder, or are getting it.
+        let shows = |id: &TabId| self.tabs.get(id).is_some_and(|tab| tab.ready || tab.loading);
+        let was_shown: HashSet<TabId> = self.visible_tabs().into_iter().filter(shows).collect();
         // The tabs open now, in the order of their panes: the first with a folder wanted is the one that stays.
         let folders = |id: &TabId| self.sets.get(id).map_or_else(|| vec![*id], |set| set.laid.panes());
         let listed = self.panes.iter().flat_map(|p| p.tabs.iter());
         let order: Vec<TabId> = listed.flat_map(folders).collect();
+        // Where each tab was, for Ctrl+Shift+T.
+        let mut was: Vec<(TabId, (usize, usize))> = Vec::new();
+        for (list, pane) in self.lists.iter().filter_map(|&list| self.panes.get(list)).enumerate() {
+            was.extend(pane.tabs.iter().enumerate().map(|(index, &id)| (id, (list, index))));
+        }
+        let mut old_sets = std::mem::take(&mut self.sets);
         let mut old = std::mem::take(&mut self.tabs);
-        let mut tabs = std::collections::HashMap::new();
+        let mut tabs = HashMap::new();
         let mut panes = Vec::new();
         let mut changed_view = Vec::new();
-        let mut sets = std::collections::HashMap::new();
+        let mut sets = HashMap::new();
         for (index, pane) in wanted {
             let opened = open_list(pane, |wanted| {
                 let scroll = wanted
@@ -112,9 +121,9 @@ impl Explorer {
         self.set_quick_look(false, cx);
         self.editing_address = false;
 
-        // What the layout has no place for is closed, as any tab closes.
-        for (id, tab) in old {
-            self.let_tab_go(id, Some(tab), cx);
+        // What the layout has no place for is closed, as any tab closes: Ctrl+Shift+T brings it back.
+        for (id, was) in was {
+            self.close_left_over(id, old_sets.remove(&id), was, &mut old, cx);
         }
         for id in changed_view {
             self.show_as_kept(id, None, cx);
@@ -133,10 +142,34 @@ impl Explorer {
         self.changed(cx);
         true
     }
+
+    /// Closes the tab `id`, which was at place `was`, or of its `set` the folders that are still in `old`: those that a
+    /// new layout has no place for.
+    fn close_left_over(
+        &mut self,
+        id: TabId,
+        set: Option<TabSet>,
+        was: (usize, usize),
+        old: &mut HashMap<TabId, Tab>,
+        cx: &mut Context<Self>,
+    ) {
+        let folders = set.as_ref().map_or_else(|| vec![id], |set| set.laid.panes());
+        let left: Vec<(TabId, Tab)> = folders.iter().filter_map(|folder| old.remove_entry(folder)).collect();
+        let ids: Vec<TabId> = left.iter().map(|(id, _)| *id).collect();
+        self.tabs.extend(left);
+        if ids == folders {
+            self.let_listed_go(id, set, was, cx);
+        } else {
+            // The layout took a folder of the set: each of the others closes as a tab of its own.
+            for id in ids {
+                self.let_listed_go(id, None, was, cx);
+            }
+        }
+    }
 }
 
 /// Whether `tab` can stand in for a tab of the new layout on `location`: it is on that folder already, with the
-/// listing read, and is not showing the results of a search.
+/// listing read or not opened yet, and is not showing the results of a search.
 fn reusable(tab: &Tab, location: &Location) -> bool {
-    tab.ready && tab.find.is_none() && tab.listing.is_some() && tab.location.same(location)
+    tab.find.is_none() && (tab.listing.is_some() || !tab.ready) && tab.location.same(location)
 }
