@@ -282,20 +282,32 @@ pub fn fuzzy_score(query: &str, text: &str, tight: bool) -> Option<f64> {
     Some(best - 0.01 * nearest_f64(text.encode_utf16().count()))
 }
 
-/// Character positions in `text` that match `query`'s letters in order (those that [`fuzzy_score`]
-/// counts), or `None`. The positions are UTF-8 byte offsets of the matched characters
-/// in `text`, each on a character boundary, ready for highlighting.
-#[must_use]
-pub fn fuzzy_indices(query: &str, text: &str, tight: bool) -> Option<Vec<usize>> {
-    let q = clean_query(query);
+/// Where the words typed in `query` begin words of the text, in their order: "copy to" in "Copy the selection to the
+/// other pane".
+fn words_begun(folded: &Folded, query: &str) -> Option<Vec<usize>> {
+    let (mut found, mut from) = (Vec::new(), 0);
+    for word in query.to_lowercase().split(is_space).filter(|word| !word.is_empty()) {
+        let word: Vec<char> = word.chars().collect();
+        let begins = |at: &usize| {
+            let rest = folded.lower.get(*at..);
+            folded.is_boundary(*at) && rest.is_some_and(|rest| rest.starts_with(&word))
+        };
+        let at = (from..folded.lower.len()).find(begins)?;
+        from = at + word.len();
+        found.extend(at..from);
+    }
+    Some(found)
+}
+
+/// The letters of `q` that [`fuzzy_score`] counts.
+fn letters_counted(folded: &Folded, q: &[char], tight: bool) -> Option<Vec<usize>> {
     let head = *q.first()?;
-    let folded = Folded::new(text, true);
     let reach = reach(q.iter().map(|c| c.len_utf16()).sum(), tight);
     let mut best: Option<(f64, Vec<usize>)> = None;
     let mut next = folded.index_of(head, 0);
     while let Some(start) = next {
         let mut found = Vec::with_capacity(q.len());
-        let Some(worth) = run_from(&folded, &q, start, tight, |at| found.push(at)) else {
+        let Some(worth) = run_from(folded, q, start, tight, |at| found.push(at)) else {
             break;
         };
         if worth.end - start <= reach && best.as_ref().is_none_or(|(b, _)| worth.score > *b) {
@@ -303,7 +315,21 @@ pub fn fuzzy_indices(query: &str, text: &str, tight: bool) -> Option<Vec<usize>>
         }
         next = folded.index_of(head, start + 1);
     }
-    let (_, found) = best?;
+    best.map(|(_, found)| found)
+}
+
+/// Character positions in `text` that match `query`'s letters in order, or `None`: in a name the words that were typed,
+/// where each begins one, else the letters that [`fuzzy_score`] counts. The positions are UTF-8 byte offsets of the
+/// matched characters in `text`, each on a character boundary, ready for highlighting.
+#[must_use]
+pub fn fuzzy_indices(query: &str, text: &str, tight: bool) -> Option<Vec<usize>> {
+    let q = clean_query(query);
+    if q.is_empty() {
+        return None;
+    }
+    let folded = Folded::new(text, true);
+    let words = if tight { None } else { words_begun(&folded, query) };
+    let found = words.or_else(|| letters_counted(&folded, &q, tight))?;
     // A lowercase form of two characters (İ is i and a combining dot) maps both back to the one
     // character they came from: the highlight is that character once.
     let mut out = Vec::with_capacity(found.len());
@@ -697,6 +723,14 @@ mod tests {
     #[test]
     fn fuzzy_indices_mark_the_matched_letters() {
         assert_eq!(fuzzy_indices("dk", "Disk usage", false), Some(vec![0, 3]));
+        // Words are found as words: not the "t" of "the" and the "o" of "selection".
+        let pane = "Copy the selection to the other pane";
+        assert_eq!(fuzzy_indices("copy to", pane, false), Some(vec![0, 1, 2, 3, 19, 20]));
+        assert_eq!(
+            fuzzy_indices("show hid", "Show the hidden", false),
+            Some(vec![0, 1, 2, 3, 9, 10, 11])
+        );
+        assert_eq!(fuzzy_indices("copy ot", "Copy to", false), None);
         assert_eq!(fuzzy_indices("fch", "Find duplicate files", false), None);
         assert_eq!(
             fuzzy_indices("abc", "a____________________b____________________c", true),
