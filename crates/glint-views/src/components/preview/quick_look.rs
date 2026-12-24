@@ -1,6 +1,6 @@
 //! Quick Look: Space on the focused item shows it large over the window; the arrows, Home and End and the box's buttons
-//! go through the list underneath; Enter opens the item, and Space or Escape closes it. Held, Space shows the item only
-//! until it is let go of.
+//! go through the list underneath, or through what is selected in it when that is several items; Enter opens the item, and
+//! Space or Escape closes it. Held, Space shows the item only until it is let go of.
 //!
 //! A folder can be cleared out from here too. Delete sends the item to the Recycle Bin and goes on to the next one, Alt
 //! and a digit label it, Ctrl+C copies it, and Ctrl+Z takes back the last thing done here and shows its item again. One
@@ -17,7 +17,7 @@ use super::frame::{EntryView, Position};
 use super::look::{Look, LookEvent, Step};
 use super::picture::ahead;
 use crate::explorer::tags::{self, TagsChanged};
-use crate::explorer::{self, Deleting, DriveKind, Explorer, ExplorerEvent, OpNotice, Tab, UndoId};
+use crate::explorer::{self, Deleting, DriveKind, Explorer, ExplorerEvent, OpNotice, Selection, Tab, UndoId};
 use crate::keep::Keep;
 use crate::kit::DialogView;
 use crate::kit::prelude::*;
@@ -49,10 +49,12 @@ pub struct QuickLook {
     deleting: bool,
     /// An item's label is being written.
     labeling: bool,
-    /// The item to go on to once the one that Delete was pressed for is gone.
-    next: Option<PathBuf>,
+    /// The item that Delete was pressed for, and the one to go on to once it is gone.
+    next: Option<(PathBuf, PathBuf)>,
     /// The item Ctrl+Z took something back for, until it is shown.
     back: Option<PathBuf>,
+    /// What was selected as it opened, when that is gone through: an item brought back is selected with the others again.
+    picked: Option<Selection>,
     /// The last step there was to undo as it opened. Only what was done since is taken back here.
     before: Option<UndoId>,
     _subscriptions: [Subscription; 4],
@@ -69,23 +71,56 @@ pub fn looked(explorer: &Explorer) -> Option<FileEntry> {
         .or_else(|| tab.selection.iter().next().and_then(by_path))
 }
 
-/// Where [`looked`]'s item is in the list. None when it is the only one: there is nowhere to go.
-fn position(explorer: &Explorer) -> Option<Position> {
-    let rows = &explorer.active_tab()?.rows;
-    let at = rows.position_of(&looked(explorer)?.path)?;
-    (rows.len() > 1).then_some(Position { at, of: rows.len() })
+/// Whether `path` is one of several items selected in `tab`: those are gone through then, and stay selected.
+fn is_one_of_several(tab: &Tab, path: &Path) -> bool {
+    tab.selection.len() > 1 && tab.selection.contains(path)
 }
 
-/// The item `step` goes to from the one shown. None past the ends of the list (no wrap-around, as the arrows in it).
+/// Where [`looked`]'s item is among those gone through, and with it these, in the order of the list, when they are the ones
+/// selected and not the whole list. None when it is the only one: there is nowhere to go.
+fn among(explorer: &Explorer) -> Option<(Position, Option<Vec<&FileEntry>>)> {
+    let tab = explorer.active_tab()?;
+    let shown = looked(explorer)?.path;
+    let picked = is_one_of_several(tab, &shown).then(|| tab.rows.chosen(&tab.selection));
+    // A filter may hide the others.
+    let picked = picked.filter(|picked| picked.len() > 1);
+    let (at, of) = match &picked {
+        Some(picked) => {
+            let is_shown = |entry: &&FileEntry| entry.path.as_os_str() == shown.as_os_str();
+            (picked.iter().position(is_shown)?, picked.len())
+        }
+        None => (tab.rows.position_of(&shown)?, tab.rows.len()),
+    };
+    (of > 1).then_some((Position { at, of }, picked))
+}
+
+/// Where [`looked`]'s item is among those gone through ([`among`]).
+fn position(explorer: &Explorer) -> Option<Position> {
+    among(explorer).map(|(position, _)| position)
+}
+
+/// The item `step` goes to from the one shown. None past the ends (no wrap-around, as the arrows in the list).
 fn toward(explorer: &Explorer, step: Step) -> Option<FileEntry> {
-    let Position { at, of } = position(explorer)?;
+    let (Position { at, of }, picked) = among(explorer)?;
     let to = match step {
         Step::Previous => at.checked_sub(1)?,
         Step::Next => at + 1,
         Step::First => 0,
         Step::Last => of - 1,
     };
-    explorer.active_tab()?.rows.get(to).cloned()
+    match picked {
+        Some(picked) => picked.get(to).copied().cloned(),
+        None => explorer.active_tab()?.rows.get(to).cloned(),
+    }
+}
+
+/// Moves the keyboard to `path`, which Quick Look follows. What is selected stays when that is one of several.
+fn go_to(path: &Path, explorer: &mut Explorer, cx: &mut Context<Explorer>) {
+    if explorer.active_tab().is_some_and(|tab| is_one_of_several(tab, path)) {
+        explorer.set_focus(Some(path), None, cx);
+    } else {
+        explorer.select_only(Some(path), cx);
+    }
 }
 
 /// Whether `path` is on a disk in this PC, or a stick: nothing is read ahead over a network.
@@ -137,7 +172,10 @@ impl QuickLook {
             }
         })
         .detach();
+        let tab = explorer.read(cx).active_tab();
+        let picked = tab.filter(|tab| is_one_of_several(tab, &entry.path));
         let mut this = QuickLook {
+            picked: picked.map(|tab| tab.selection.clone()),
             before: explorer.read(cx).next_undo().map(|(step, _)| step),
             explorer,
             look,
@@ -186,8 +224,14 @@ impl QuickLook {
             close(window, cx);
             return;
         }
-        if let Some(path) = self.bound_for(explorer.read(cx)) {
-            explorer.update(cx, |explorer, cx| explorer.select_only(Some(&path), cx));
+        if let Some((path, with)) = self.bound_for(explorer.read(cx)) {
+            explorer.update(cx, |explorer, cx| {
+                if with.len() > 1 {
+                    explorer.set_selection(with, Some(&path), Some(&path), cx);
+                } else {
+                    go_to(&path, explorer, cx);
+                }
+            });
         }
         let Some(entry) = looked(explorer.read(cx)) else {
             close(window, cx);
@@ -268,19 +312,23 @@ impl QuickLook {
             Step::Next | Step::First => Step::Next,
             Step::Previous | Step::Last => Step::Previous,
         };
-        self.explorer
-            .update(cx, |explorer, cx| explorer.select_only(Some(&next.path), cx));
+        self.explorer.update(cx, |explorer, cx| go_to(&next.path, explorer, cx));
     }
 
     /// The item to go to by itself: the one something was taken back for, once the list has it, or the one after the item
-    /// deleted. The explorer goes on to that one too, but the list may be read again before it does, with nothing selected.
-    fn bound_for(&mut self, explorer: &Explorer) -> Option<PathBuf> {
-        let rows = &explorer.active_tab()?.rows;
-        let listed = |path: &mut PathBuf| rows.position_of(path).is_some();
-        self.back.take_if(listed).or_else(|| {
-            let gone = looked(explorer).is_none();
-            self.next.take_if(|next| gone && listed(next))
-        })
+    /// deleted. The explorer goes on to that one too when nothing else is selected, but the list may be read again before it
+    /// does. Beside one that is back are the items to select with it: those of [`Self::picked`] that are still there, if it
+    /// was one of them.
+    fn bound_for(&mut self, explorer: &Explorer) -> Option<(PathBuf, Vec<PathBuf>)> {
+        let tab = explorer.active_tab()?;
+        let listed = |path: &Path| tab.rows.position_of(path).is_some();
+        if let Some(back) = self.back.take_if(|back| listed(back)) {
+            let picked = self.picked.as_ref().filter(|picked| picked.contains(&back));
+            let with = picked.map(|picked| tab.rows.chosen(picked)).unwrap_or_default();
+            return Some((back, with.into_iter().map(|entry| entry.path.clone()).collect()));
+        }
+        let goes_on = |(gone, next): &mut (PathBuf, PathBuf)| !tab.selection.contains(gone) && listed(next);
+        self.next.take_if(goes_on).map(|(_, next)| (next, Vec::new()))
     }
 
     /// The preview on screen, if it is of the item the keyboard is on. One stepped to a moment ago isn't on screen yet, and
@@ -303,11 +351,11 @@ impl QuickLook {
         let next = toward(explorer, Step::Next)
             .or_else(|| toward(explorer, Step::Previous))
             .map(|next| next.path);
-        (self.next, self.back) = (next.clone(), None);
+        (self.next, self.back) = (next.clone().map(|next| (path.clone(), next)), None);
         self.deleting = true;
         let deletion = self.explorer.update(cx, |explorer, cx| {
-            // Quick Look would go on to another selected item instead of the next one.
-            explorer.select_only(Some(&path), cx);
+            // What is selected elsewhere isn't gone through, and Quick Look would go on to it instead of the next one.
+            go_to(&path, explorer, cx);
             explorer.delete_paths(vec![path], Deleting::ToRecycleBin, next, cx)
         });
         // Detached: it goes on when the box is closed.

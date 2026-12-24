@@ -21,6 +21,24 @@ impl Env {
         self.look();
     }
 
+    /// Selects these files, with the keyboard on the first.
+    fn pick(&mut self, names: &[&str]) {
+        let paths = Vec::from_iter(names.iter().map(|name| self.path(name)));
+        self.explorer.update(&mut self.visual, |e, cx| {
+            e.set_selection(&paths, None, Some(Path::new(&paths[0])), cx);
+        });
+        self.settle();
+    }
+
+    /// The names of the files selected, in the order of the list.
+    fn picked(&self) -> Vec<String> {
+        self.explorer.read_with(&self.visual, |e, _| {
+            let tab = e.active_tab().expect("a folder is open");
+            let chosen = tab.rows.chosen(&tab.selection);
+            chosen.iter().map(|entry| entry.name.clone()).collect()
+        })
+    }
+
     /// Waits for what Quick Look shows after a step, and says its name and place as the header does.
     fn stands_at(&mut self) -> (String, String) {
         self.settle();
@@ -579,6 +597,45 @@ fn the_buttons_and_the_keys_go_through_the_list_and_the_header_says_where(cx: &m
     assert_eq!(off(&mut env), [false, true]);
 }
 
+/// Several selected items are gone through by themselves, and they stay selected.
+#[gpui_kit::test]
+fn the_selected_items_are_gone_through_and_stay_selected(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.look_in(&["a.txt", "b.txt", "c.txt", "d.txt", "e.txt"], "a.txt");
+    env.press("escape");
+    env.pick(&["a.txt", "c.txt", "e.txt"]);
+    env.look();
+    let place = |name: &str, position: &str| (name.to_owned(), position.to_owned());
+    assert_eq!(env.stands_at(), place("a.txt", "1 of 3"));
+    for (key, name, position) in [
+        ("right", "c.txt", "2 of 3"),
+        ("end", "e.txt", "3 of 3"),
+        ("right", "e.txt", "3 of 3"),
+        ("home", "a.txt", "1 of 3"),
+        ("right", "c.txt", "2 of 3"),
+    ] {
+        env.press(key);
+        assert_eq!(env.stands_at(), place(name, position), "{key}");
+    }
+    env.press("escape");
+    assert_eq!(env.picked(), ["a.txt", "c.txt", "e.txt"]);
+    // One deleted leaves the others selected, and what comes after it is shown.
+    env.look();
+    env.press("delete");
+    assert_eq!(env.stands_at(), place("e.txt", "2 of 2"));
+    assert_eq!(env.disk.bin_names(), ["c.txt"]);
+    assert_eq!(env.picked(), ["a.txt", "e.txt"]);
+    // Taken back, each is selected with the others again, also when only one of them was left.
+    env.press("delete");
+    assert_eq!(env.stands_at(), place("a.txt", "1 of 3"));
+    env.press("ctrl-z");
+    assert_eq!(env.stands_at(), place("e.txt", "2 of 2"));
+    env.press("ctrl-z");
+    assert_eq!(env.stands_at(), place("c.txt", "2 of 3"));
+    assert_eq!(env.picked(), ["a.txt", "c.txt", "e.txt"]);
+}
+
 /// The place is the one in the list as it is now: what a filter leaves out isn't counted.
 #[gpui_kit::test]
 fn the_place_in_the_list_follows_the_list(cx: &mut TestAppContext) {
@@ -791,10 +848,6 @@ fn delete_sends_the_item_to_the_recycle_bin_and_goes_on_to_the_next(cx: &mut Tes
     let _guard = testing::lock();
     let mut env = setup(cx);
     env.look_in(&["a.txt", "b.txt", "c.txt"], "b.txt");
-    let all = ["b.txt", "c.txt", "a.txt"].map(|name| env.path(name));
-    env.explorer.update(&mut env.visual, |e, cx| {
-        e.set_selection(&all, None, Some(Path::new(&all[0])), cx);
-    });
     env.press("delete");
     assert_eq!(env.stands_at(), ("c.txt".to_owned(), "2 of 2".to_owned()));
     assert_eq!(env.disk.bin_names(), ["b.txt"]);
@@ -878,11 +931,8 @@ fn quick_look_goes_on_when_the_folder_is_read_again_during_a_deletion(cx: &mut T
     let _guard = testing::lock();
     let mut env = setup(cx);
     env.look_in(&["a.txt", "b.txt", "c.txt"], "a.txt");
-    // Not the one after it is selected too, but the last.
-    let both = ["a.txt", "c.txt"].map(|name| env.path(name));
-    env.explorer.update(&mut env.visual, |e, cx| {
-        e.set_selection(&both, None, Some(Path::new(&both[0])), cx);
-    });
+    // The model would go on to the last one selected.
+    env.pick(&["a.txt", "b.txt", "c.txt"]);
     let reading = env.disk.hold(&env.folder);
     env.press("delete");
     assert_eq!(env.disk.bin_names(), ["a.txt"]);
