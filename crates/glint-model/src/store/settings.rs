@@ -338,6 +338,8 @@ pub struct Settings {
     pub clouds: CloudSettings,
     /// The room the sidebar takes.
     pub rail: RailSettings,
+    /// The sidebar's pinned folders.
+    pub pinned: PinnedSettings,
     /// Copying and deleting.
     pub file_ops: FileOpSettings,
     /// Deleting for good.
@@ -468,6 +470,16 @@ pub struct SidebarSettings {
     pub sidebar_tiles: bool,
 }
 
+impl Default for SidebarSettings {
+    fn default() -> Self {
+        Self {
+            folder_tree: true,
+            tree_follows: false,
+            sidebar_tiles: true,
+        }
+    }
+}
+
 /// The folders that cloud drives (iCloud Drive, Google Drive…) keep on this PC.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CloudSettings {
@@ -480,6 +492,13 @@ pub struct CloudSettings {
 pub struct RailSettings {
     /// Whether it is a strip of icons that opens over the files while the pointer is on it, off by default.
     pub opens_on_hover: bool,
+}
+
+/// The sidebar's Pinned section.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PinnedSettings {
+    /// Whether its folders and files are tiles, two to a line, as [`SidebarSettings::sidebar_tiles`] says of Quick access. Off by default.
+    pub tiles: bool,
 }
 
 /// Copying and moving without the queue.
@@ -703,13 +722,10 @@ impl Default for Settings {
             },
             tray: TraySettings::default(),
             file_dialogs: FileDialogSettings::default(),
-            sidebar: SidebarSettings {
-                folder_tree: true,
-                tree_follows: false,
-                sidebar_tiles: true,
-            },
+            sidebar: SidebarSettings::default(),
             clouds: CloudSettings::default(),
             rail: RailSettings::default(),
+            pinned: PinnedSettings::default(),
             transfers: TransferSettings { fast: true },
             file_ops: FileOpSettings {
                 copy_queue: false,
@@ -781,6 +797,7 @@ impl Settings {
             is_chosen(&self.sidebar_order),
             self.clouds.in_sidebar,
             self.rail.opens_on_hover,
+            self.pinned.tiles,
             is_chosen(&self.custom_commands),
             !self.transfers.fast,
             !self.grid.folder_pictures,
@@ -874,6 +891,7 @@ impl Serialize for Settings {
         write_chosen(&mut out, "sidebarOrder", &self.sidebar_order)?;
         write_chosen(&mut out, "sidebarClouds", &self.clouds.in_sidebar)?;
         write_chosen(&mut out, "sidebarOpensOnHover", &self.rail.opens_on_hover)?;
+        write_chosen(&mut out, "pinnedTiles", &self.pinned.tiles)?;
         out.serialize_field("quickRenames", &self.quick_renames)?;
         out.serialize_field("quickFolders", &self.quick_folders)?;
         out.serialize_field("windowsPreviewers", &self.preview.windows_previewers)?;
@@ -978,6 +996,7 @@ lenient_deserialize!(Settings {
     "sidebarOrder" => sidebar_order,
     "sidebarClouds" => clouds.in_sidebar,
     "sidebarOpensOnHover" => rail.opens_on_hover,
+    "pinnedTiles" => pinned.tiles,
     "quickRenames" => quick_renames,
     "quickFolders" => quick_folders,
     "windowsPreviewers" => preview.windows_previewers,

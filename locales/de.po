@@ -12143,6 +12143,11 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Pinned as tiles"
+msgstr "Angeheftetes als Kacheln"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Cloud drives in the sidebar"
 msgstr "Cloudspeicher in der Seitenleiste"
 
@@ -14382,6 +14387,14 @@ msgstr "Schnellzugriff als Liste anzeigen"
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Quick access as tiles"
 msgstr "Schnellzugriff als Kacheln anzeigen"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Pinned as a list"
+msgstr "Angeheftetes als Liste anzeigen"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Pinned as tiles"
+msgstr "Angeheftetes als Kacheln anzeigen"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Open in Glint"

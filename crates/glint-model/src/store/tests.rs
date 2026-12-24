@@ -267,6 +267,17 @@ fn what_the_list_the_tiles_quick_look_and_the_panes_show_is_kept_once_it_was_cho
 }
 
 #[test]
+fn the_pins_are_a_list_and_kept_as_tiles_once_that_was_chosen() {
+    let mut state = AppState::default();
+    assert!(!state.settings.pinned.tiles);
+    assert!(!persisted_json(&state).unwrap().contains("pinnedTiles"));
+    state.settings.pinned.tiles = true;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""pinnedTiles":true"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn the_sidebars_cloud_drives_are_off_and_kept_once_they_were_chosen() {
     let mut state = AppState::default();
     assert!(!state.settings.clouds.in_sidebar);

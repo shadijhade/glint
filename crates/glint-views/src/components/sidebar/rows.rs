@@ -146,6 +146,8 @@ pub(super) struct Group {
     pub active: bool,
     /// It stands clear of the tree's arrows, as the places over it do.
     pub gutter: bool,
+    /// The places over it are tiles, and it begins where they do.
+    pub under_tiles: bool,
 }
 
 /// How much room each folder has is a number like any other: none of them is NaN.
@@ -266,7 +268,7 @@ pub(super) enum Row {
         /// Whether the section is folded to this title; `None` for one that doesn't fold (the labels: they are
         /// one line already).
         folded: Option<bool>,
-        /// Quick access's: whether its places are tiles (its title has the switch).
+        /// Quick access's and Pinned's: whether their places are tiles (the title has the switch).
         tiles: Option<bool>,
     },
     /// The title over folders that are offered beside a program's dialog.
@@ -418,6 +420,26 @@ impl Row {
     }
 }
 
+/// Which sections are tiles, two places to a line. In a list each place has a line, and opens its folders there.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Tiled {
+    /// `settings.sidebar.sidebar_tiles`.
+    pub quick_access: bool,
+    /// `settings.pinned.tiles`.
+    pub pinned: bool,
+}
+
+impl Tiled {
+    /// Whether the pinned place `p` is a tile, with the ones in `quick_pins` in Quick access.
+    pub(super) fn has_pin(self, p: &Location, quick_pins: &BTreeSet<String>) -> bool {
+        match SidebarSection::of_pin(p, quick_pins) {
+            SidebarSection::QuickAccess => self.quick_access,
+            SidebarSection::Pinned => self.pinned,
+            _ => false,
+        }
+    }
+}
+
 /// Everything the list is made from.
 pub(super) struct Inputs<'a> {
     /// The folder or place shown.
@@ -445,8 +467,7 @@ pub(super) struct Inputs<'a> {
     pub tags: &'a [Tag],
     /// The "Folder tree" setting.
     pub folder_tree: bool,
-    /// Quick access as tiles (`settings.sidebar_tiles`).
-    pub tiles: bool,
+    pub tiles: Tiled,
     /// The sections folded to their titles (`settings.sidebar_folded`).
     pub folded: &'a [String],
     /// The parts that aren't shown, by their codes (`settings.sidebar_hidden`).
@@ -682,6 +703,7 @@ fn push_quick_access(rows: &mut Vec<Row>, i: &Inputs) {
     if !recent && !gallery && known.is_empty() && pins.is_empty() && files.is_empty() {
         return;
     }
+    let tile = i.tiles.quick_access;
     let folded = i.is_folded(SidebarSection::QuickAccess);
     rows.push(Row::Heading {
         section: SidebarSection::QuickAccess,
@@ -689,7 +711,7 @@ fn push_quick_access(rows: &mut Vec<Row>, i: &Inputs) {
         active: false,
         first: false,
         folded: Some(folded),
-        tiles: Some(i.tiles),
+        tiles: Some(tile),
     });
     if folded {
         return;
@@ -705,8 +727,8 @@ fn push_quick_access(rows: &mut Vec<Row>, i: &Inputs) {
             capacity: None,
             eject: None,
             added: None,
-            gutter: i.folder_tree && !i.tiles,
-            tile: i.tiles,
+            gutter: i.folder_tree && !tile,
+            tile,
         })
     };
     if recent {
@@ -728,7 +750,7 @@ fn push_quick_access(rows: &mut Vec<Row>, i: &Inputs) {
         ));
     }
     for (k, place) in known {
-        let tree = if i.tiles { None } else { i.tree_of(&place) };
+        let tree = if tile { None } else { i.tree_of(&place) };
         rows.push(Row::Place(Place {
             glyph: Glyph::Known(k.id),
             label: Label::Fixed(k.name),
@@ -740,40 +762,52 @@ fn push_quick_access(rows: &mut Vec<Row>, i: &Inputs) {
             capacity: None,
             eject: None,
             added: None,
-            gutter: i.folder_tree && !i.tiles,
-            tile: i.tiles,
+            gutter: i.folder_tree && !tile,
+            tile,
         }));
         if tree.is_some() {
             push_kids(rows, i, &place, 0);
         }
     }
     for p in pins {
-        push_pin(rows, i, p, i.tiles);
+        push_pin(rows, i, p, tile);
     }
-    push_files(rows, i, &files, i.tiles);
+    push_files(rows, i, &files, tile);
 }
 
-/// The pinned folders on this PC, then the pinned groups, then the pinned files.
+/// The pinned folders on this PC, then the pinned groups, then the pinned files. A group has a line of its own also where
+/// the others are tiles.
 fn push_pinned(rows: &mut Vec<Row>, i: &Inputs) {
     let (pinned, files) = (i.pins_of(SidebarSection::Pinned), i.files_of(SidebarSection::Pinned));
     if pinned.is_empty() && i.groups.is_empty() && files.is_empty() {
         return;
     }
     let folded = i.is_folded(SidebarSection::Pinned);
-    rows.push(heading(SidebarSection::Pinned, Some(folded)));
+    // Groups alone have nothing to lay out as tiles.
+    let tiles = (!pinned.is_empty() || !files.is_empty()).then_some(i.tiles.pinned);
+    let tile = tiles == Some(true);
+    rows.push(Row::Heading {
+        section: SidebarSection::Pinned,
+        link: None,
+        active: false,
+        first: false,
+        folded: Some(folded),
+        tiles,
+    });
     if folded {
         return;
     }
     for p in pinned {
-        push_pin(rows, i, p, false);
+        push_pin(rows, i, p, tile);
     }
     rows.extend(i.groups.iter().map(|group| {
         Row::Group(Group {
-            gutter: i.folder_tree,
+            gutter: i.folder_tree && !tile,
+            under_tiles: tile,
             ..group.clone()
         })
     }));
-    push_files(rows, i, &files, false);
+    push_files(rows, i, &files, tile);
 }
 
 /// The pinned `files`, as tiles or a line each, by the names they were given or their own.
@@ -1238,8 +1272,8 @@ mod tests {
         tags: Vec<Tag>,
         tree: Tree,
         counts: HashMap<String, String>,
-        /// Quick access as tiles (a list unless a test says so: the tree's tests hang folders from its places).
-        tiles: bool,
+        /// All lists unless a test says otherwise: the tree's tests hang folders from their places.
+        tiles: Tiled,
         folded: Vec<String>,
         hidden: Vec<String>,
         order: Vec<String>,
@@ -1274,7 +1308,7 @@ mod tests {
                 tags: Vec::new(),
                 tree: Tree::default(),
                 counts: HashMap::new(),
-                tiles: false,
+                tiles: Tiled::default(),
                 folded: Vec::new(),
                 hidden: Vec::new(),
                 order: Vec::new(),
@@ -1698,8 +1732,13 @@ mod tests {
         // They alone are enough for a section.
         world.pinned.clear();
         assert!(describe(&world.rows("", true)).contains(&"# Pinned".to_string()));
-        world.tiles = true;
+        world.tiles.quick_access = true;
         assert!(world.rows("", true)[5].is_tile());
+        // Those in Pinned are tiles where the folders there are, and the one on a share stays a row.
+        world.tiles.pinned = true;
+        let rows = world.rows("", true);
+        let tiles: Vec<bool> = rows.iter().filter_map(Row::file).map(|file| file.tile).collect();
+        assert_eq!(tiles, [true, true, true, false]);
     }
 
     /// [#49](https://github.com/shadijhade/glint/issues/49)
@@ -1741,7 +1780,7 @@ mod tests {
             (plans.glyph, nas.glyph),
             (Glyph::Folder, Glyph::Drive(DriveKind::Network))
         );
-        world.tiles = true;
+        world.tiles.quick_access = true;
         let rows = world.rows("", true);
         let plans = place(&rows, 5);
         assert!(plans.is_pin() && plans.tile && plans.tree.is_none() && !plans.gutter);
@@ -1907,7 +1946,7 @@ mod tests {
         assert!(rows.iter().all(Row::focusable));
         // Nothing to put back: no row that does. Tiles stay tiles.
         world.hidden.clear();
-        world.tiles = true;
+        world.tiles.quick_access = true;
         let rows = world.edit_rows();
         assert!(!rows.contains(&Row::Reset));
         assert_eq!(lines(&rows)[..2], [Line::One(0), Line::Pair(1, Some(2))]);
@@ -2285,7 +2324,7 @@ mod tests {
     #[test]
     fn quick_access_as_tiles_has_no_tree_and_goes_two_to_a_line() {
         let mut world = World::new();
-        world.tiles = true;
+        world.tiles.quick_access = true;
         world.tree.set_open("C:\\Users\\me", true);
         let read = world.tree.begin_read("C:\\Users\\me");
         world.tree.finish_read(
@@ -2326,11 +2365,49 @@ mod tests {
         world.known.push(known(KnownId::Pictures, "C:\\Users\\me\\Pictures"));
         assert_eq!(lines(&world.rows("", true))[3], Line::Pair(5, None));
         // As a list every row has a line of its own, and Home's folder is back.
-        world.tiles = false;
+        world.tiles.quick_access = false;
         let rows = world.rows("", true);
         assert!(lines(&rows).iter().all(|line| matches!(line, Line::One(_))));
         assert!(describe(&rows).contains(&"> Music".to_string()));
         assert!(matches!(&rows[0], Row::Heading { tiles: Some(false), .. }));
+    }
+
+    #[test]
+    fn the_pins_are_tiles_apart_from_quick_access_and_a_share_stays_a_row() {
+        let mut world = World::new();
+        world
+            .pinned
+            .extend(["D:\\Photos".to_string(), r"\\nas\media".to_string()]);
+        world.tiles.pinned = true;
+        let rows = world.rows("", true);
+        let titles: Vec<(SidebarSection, Option<bool>)> = rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Heading { section, tiles, .. } => Some((*section, *tiles)),
+                _ => None,
+            })
+            .take(3)
+            .collect();
+        assert_eq!(
+            titles,
+            [
+                (SidebarSection::QuickAccess, Some(false)),
+                (SidebarSection::Pinned, Some(true)),
+                (SidebarSection::ThisPc, None),
+            ],
+            "the two titles have a switch each"
+        );
+        let pins: Vec<&Place> = rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Place(place) if place.is_pin() => Some(place),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(pins.iter().map(|pin| pin.tile).collect::<Vec<_>>(), [true, true, false]);
+        assert!(pins[..2].iter().all(|pin| pin.tree.is_none() && !pin.gutter));
+        assert!(pins[2].tree.is_some(), "a share is in Network, which is a list");
+        assert_eq!(lines(&rows)[6], Line::Pair(6, Some(7)));
     }
 
     #[test]

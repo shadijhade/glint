@@ -89,6 +89,22 @@ fn a_pinned_program_has_its_own_icon_and_a_document_that_of_its_type(cx: &mut Te
     assert_eq!(pictures.asked.borrow().len(), 1);
 }
 
+/// Issue #98.
+#[gpui_kit::test]
+fn a_pinned_file_has_the_switch_to_tiles_too_and_stands_beside_the_folders_as_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut w = world(cx);
+    w.pin_files(&[PAINT]);
+    w.click("Show Pinned as tiles");
+    w.pin("D:\\Work");
+    w.cx.run_until_parked();
+    w.frame();
+    let [folder, program] = ["D:\\Work", PAINT].map(|place| w.drawn("place", &World::key(place)));
+    assert_eq!(folder.top(), program.top());
+    assert!(program.left() >= folder.right(), "side by side: {folder:?} {program:?}");
+}
+
 #[gpui_kit::test]
 fn back_at_the_window_only_pinned_files_in_sight_that_are_quick_to_ask_are_read_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();

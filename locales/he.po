@@ -12058,6 +12058,11 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Pinned as tiles"
+msgstr "מוצמדים כאריחים"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Cloud drives in the sidebar"
 msgstr "כונני ענן בסרגל הצד"
 
@@ -14292,6 +14297,14 @@ msgstr "הצג גישה מהירה כרשימה"
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Quick access as tiles"
 msgstr "הצג גישה מהירה כאריחים"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Pinned as a list"
+msgstr "הצג מוצמדים כרשימה"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Pinned as tiles"
+msgstr "הצג מוצמדים כאריחים"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Open in Glint"

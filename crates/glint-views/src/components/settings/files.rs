@@ -207,6 +207,16 @@ impl SettingsView {
                 t,
             )
             .into_any_element(),
+            widgets::switch_row(
+                "pinned-tiles",
+                t!("Pinned as tiles"),
+                None,
+                s.pinned.tiles,
+                s.rail.opens_on_hover,
+                |on, _, cx| state::update(cx, |s| s.pinned.tiles = on),
+                t,
+            )
+            .into_any_element(),
             Self::flag(
                 "sidebar-clouds",
                 t!("Cloud drives in the sidebar"),

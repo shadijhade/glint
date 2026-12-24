@@ -861,6 +861,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Pinned as tiles"),
+        "sidebar pins tiles grid list compact places favorites",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Cloud drives in the sidebar"),
         "icloud google drive onedrive dropbox cloud places navigation pane",
     ),

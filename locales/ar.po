@@ -12722,6 +12722,11 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Pinned as tiles"
+msgstr "المثبّتة كمربعات"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Cloud drives in the sidebar"
 msgstr "التخزين السحابي في الشريط الجانبي"
 
@@ -15128,6 +15133,14 @@ msgstr "إظهار الوصول السريع كقائمة"
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Quick access as tiles"
 msgstr "إظهار الوصول السريع كمربعات"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Pinned as a list"
+msgstr "إظهار المثبّتة كقائمة"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Pinned as tiles"
+msgstr "إظهار المثبّتة كمربعات"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Open in Glint"

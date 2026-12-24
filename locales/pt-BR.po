@@ -12025,6 +12025,11 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Pinned as tiles"
+msgstr "Fixados em blocos"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Cloud drives in the sidebar"
 msgstr "Unidades de nuvem na barra lateral"
 
@@ -14248,6 +14253,14 @@ msgstr "Mostrar Acesso rápido em lista"
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Quick access as tiles"
 msgstr "Mostrar Acesso rápido em blocos"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Pinned as a list"
+msgstr "Mostrar Fixados em lista"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Pinned as tiles"
+msgstr "Mostrar Fixados em blocos"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Open in Glint"

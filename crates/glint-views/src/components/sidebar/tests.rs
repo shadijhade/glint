@@ -2496,6 +2496,37 @@ fn the_switch_at_quick_accesss_title_turns_the_tiles_into_a_list_and_back(cx: &m
     assert_eq!(w.expanded("Home"), None);
 }
 
+/// Issue #98.
+#[gpui_kit::test]
+fn the_switch_at_pinneds_title_turns_the_list_into_tiles_and_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut w = world(cx);
+    let places = ["D:\\Work", "D:\\Photos", "D:\\Music"];
+    for place in places {
+        w.pin(place);
+    }
+    w.frame();
+    assert_eq!(w.expanded("Work"), Some(false), "a list, each with its folders");
+    // The switch is there before the pointer or the keyboard is on the title.
+    w.click("Show Pinned as tiles");
+    w.cx.run_until_parked();
+    let [work, photos, music] = places.map(|place| w.drawn("place", &format!("p:{place}")));
+    assert_eq!(work.top(), photos.top());
+    assert!(photos.left() >= work.right(), "side by side: {work:?} {photos:?}");
+    assert!(music.top() >= work.bottom());
+    assert_eq!(w.expanded("Work"), None, "a tile has no tree to open");
+    let settings = w.cx.update(|_, cx| state::settings(cx).clone());
+    assert!(
+        settings.pinned.tiles && !settings.sidebar.sidebar_tiles,
+        "Quick access is as it was"
+    );
+    w.click("Show Pinned as a list");
+    w.cx.run_until_parked();
+    assert!(!w.cx.update(|_, cx| state::settings(cx).pinned.tiles));
+    assert_eq!(w.expanded("Work"), Some(false));
+}
+
 #[gpui_kit::test]
 fn a_section_folds_to_its_title_from_the_pointer_and_from_the_keyboard_and_stays_so(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -2795,6 +2826,43 @@ fn the_tree_follows_the_folder_below_its_drive_where_the_closer_places_hang_no_f
     });
     w.settle(|w| w.path() == HOME && !w.tab_loading());
     assert!(open(&mut w), "and for a tile's folder");
+}
+
+/// Shows a folder below a pinned one while the tree follows. Gives whether the pin is open, and whether its drive is.
+fn open_down_to_the_folder_shown(cx: &mut TestAppContext, tiles: bool) -> [bool; 2] {
+    let mut w = world(cx);
+    let (pin, shown) = ("C:\\Windows", "C:\\Windows\\Fonts");
+    w.disk.folder(pin, vec![folder(pin, "Fonts")]);
+    w.disk.folder(shown, Vec::new());
+    w.fakes.set(pin, &[("Fonts", None)]);
+    w.pin(pin);
+    w.cx.update(|_, cx| state::update(cx, |s| s.pinned.tiles = tiles));
+    w.explorer.update(&mut w.cx, |e, cx| {
+        e.navigate(Location::from_path(shown), NavOptions::default(), cx);
+    });
+    w.settle(|w| w.path() == shown && !w.tab_loading());
+    let open = |w: &mut World| {
+        [pin, "C:\\"].map(|place| {
+            let at = w.row_of(&format!("p:{place}"));
+            w.rows()[at].is_open()
+        })
+    };
+    // Followed only from here: the drive opens down to Home, where it began, and stays open.
+    w.cx.update(|_, cx| state::update(cx, |s| s.sidebar.tree_follows = true));
+    w.settle(|w| open(w) != [false, false]);
+    open(&mut w)
+}
+
+#[gpui_kit::test]
+fn the_tree_follows_the_folder_below_its_pin_which_is_closer_than_the_drive(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    assert_eq!(open_down_to_the_folder_shown(cx, false), [true, false]);
+}
+
+#[gpui_kit::test]
+fn the_tree_follows_the_folder_below_its_drive_where_its_pin_is_a_tile(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    assert_eq!(open_down_to_the_folder_shown(cx, true), [false, true]);
 }
 
 #[gpui_kit::test]

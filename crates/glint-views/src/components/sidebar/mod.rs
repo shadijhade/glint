@@ -57,8 +57,8 @@ use glint_model::store::{CloudSettings, PinKind, PinnedSet, RemoteConnection, Sa
 use order::Landing;
 pub use order::{DraggedPlace, place_is_dragged};
 use rows::{
-    Inputs, Label, LabelRow, Line, Offer, Row, build_edit_rows, build_rows, is_label, lines as lay_out, shown_labels,
-    shown_tags,
+    Inputs, Label, LabelRow, Line, Offer, Row, Tiled, build_edit_rows, build_rows, is_label, lines as lay_out,
+    shown_labels, shown_tags,
 };
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -202,8 +202,8 @@ struct Seen {
     listing: Option<SeenListing>,
     switches: Switches,
     clouds: CloudSettings,
-    /// Quick access as tiles, the sections folded, the parts hidden, and the sections' order (the settings').
-    tiles: bool,
+    /// The sections that are tiles, the ones folded, the parts hidden, and the sections' order (the settings').
+    tiles: Tiled,
     folded: Vec<String>,
     hidden: Vec<String>,
     order: Vec<String>,
@@ -528,7 +528,7 @@ impl Sidebar {
                     tree_follows: s.sidebar.tree_follows,
                     show_hidden: s.show_hidden,
                 },
-                Self::has_tiles(cx),
+                Self::tiled(cx),
                 s.sidebar_folded.clone(),
                 s.sidebar_hidden.clone(),
                 s.sidebar_order.clone(),
@@ -623,13 +623,11 @@ impl Sidebar {
             if folder_tree && tree_follows {
                 // The places whose folders the sidebar draws: a tile hangs none, and a hidden place isn't there.
                 // The tree holds its folders as text.
-                let is_tile = |p: &Location| {
-                    now.tiles && SidebarSection::of_pin(p, &now.quick_pins) == SidebarSection::QuickAccess
-                };
+                let is_tile = |p: &Location| now.tiles.has_pin(p, &now.quick_pins);
                 let roots: Vec<String> = now
                     .known
                     .iter()
-                    .filter(|k| !now.tiles && !SidebarPart::Known(k.id).is_hidden(&now.hidden))
+                    .filter(|k| !now.tiles.quick_access && !SidebarPart::Known(k.id).is_hidden(&now.hidden))
                     .map(|k| into_text(&k.path))
                     .chain(now.pinned.iter().filter(|p| !is_tile(p)).map(|p| p.text().into_owned()))
                     .chain(now.drives.iter().map(|d| d.path.clone()))
@@ -743,17 +741,23 @@ impl Sidebar {
                     show_hidden: s.show_hidden,
                 }
             && seen.clouds == s.clouds
-            && seen.tiles == Self::has_tiles(cx)
+            && seen.tiles == Self::tiled(cx)
             && seen.folded == s.sidebar_folded
             && seen.hidden == s.sidebar_hidden
             && seen.order == s.sidebar_order
             && seen.exclusions == s.find_exclusions
     }
 
-    /// Whether Quick access is tiles. In a sidebar that opens on hover it is a list: the strip has room for one icon a
-    /// line.
-    fn has_tiles(cx: &App) -> bool {
-        state::settings(cx).sidebar.sidebar_tiles && !slim::is_on(cx)
+    /// The sections that are tiles. In a sidebar that opens on hover none is: the strip has room for one icon a line.
+    fn tiled(cx: &App) -> Tiled {
+        if slim::is_on(cx) {
+            return Tiled::default();
+        }
+        let settings = state::settings(cx);
+        Tiled {
+            quick_access: settings.sidebar.sidebar_tiles,
+            pinned: settings.pinned.tiles,
+        }
     }
 
     /// Replaces the rows, and the part of the list that differs. The keyboard's row stays on the same thing.
@@ -939,9 +943,16 @@ impl Sidebar {
         });
     }
 
-    /// Quick access as tiles, or as a list whose places open their folders.
-    fn toggle_tiles(cx: &mut Context<Self>) {
-        state::update(cx, |s| s.sidebar.sidebar_tiles = !s.sidebar.sidebar_tiles);
+    /// Quick access or Pinned as tiles, or as a list whose places open their folders.
+    fn toggle_tiles(section: SidebarSection, cx: &mut Context<Self>) {
+        state::update(cx, |s| {
+            let tiles = if section == SidebarSection::Pinned {
+                &mut s.pinned.tiles
+            } else {
+                &mut s.sidebar.sidebar_tiles
+            };
+            *tiles = !*tiles;
+        });
     }
 
     /// Opens or closes a folder in the tree; opening reads what is in it again.

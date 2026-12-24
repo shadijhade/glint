@@ -75,6 +75,7 @@ pub(super) fn listed(kept: &[PinnedSet], front: Option<&str>) -> Vec<Group> {
             laid: laid_out(kept),
             active: front == Some(kept.id.as_str()),
             gutter: false,
+            under_tiles: false,
         }
     };
     kept.iter().map(group).collect()
@@ -115,17 +116,26 @@ impl Sidebar {
             .on_click(cx.listener(move |this, _, window, cx| this.click(ix, window, cx)))
             .on_mouse_up(MouseButton::Right, Self::menu_at(ix, cx))
             .tooltip(tab_menu::tip(SharedString::from(group.detail.clone())));
-        let along = Along {
-            start: if group.gutter { slim::GUTTER } else { 2. },
-            icon: 4.5,
-            gap: 2.5,
-            end: 2.,
-        };
+        let along = Self::along_group(group);
         let picture = as_icon(&group.laid, None, theme::rem_size(cx) * 1.125, group.active, cx);
         let words = div().flex_1().min_w_0().truncate().child(group.shown.clone());
         let button = along.lay(button, look.slim, picture, [words.into_any_element()], cx);
         let button = Self::hop(button, ix, name, cx);
         div().w_full().pb(space(0.25)).child(button).into_any_element()
+    }
+
+    /// What the row of a group has along it but its words: it begins as the places over it do.
+    pub(super) fn along_group(group: &Group) -> Along {
+        Along {
+            start: match (group.under_tiles, group.gutter) {
+                (true, _) => 1.,
+                (false, true) => slim::GUTTER,
+                (false, false) => 2.,
+            },
+            icon: 4.5,
+            gap: 2.5,
+            end: 2.,
+        }
     }
 
     /// Opens the menu of a pinned group at `at`.

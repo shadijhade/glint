@@ -12005,6 +12005,11 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Pinned as tiles"
+msgstr "Sabitlenenleri döşeme olarak göster"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Cloud drives in the sidebar"
 msgstr "Kenar çubuğundaki bulut sürücüleri"
 
@@ -14220,6 +14225,14 @@ msgstr "Hızlı erişimi liste olarak göster"
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Quick access as tiles"
 msgstr "Hızlı erişimi döşeme olarak göster"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Pinned as a list"
+msgstr "Sabitlenenleri liste olarak göster"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Pinned as tiles"
+msgstr "Sabitlenenleri döşeme olarak göster"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Open in Glint"

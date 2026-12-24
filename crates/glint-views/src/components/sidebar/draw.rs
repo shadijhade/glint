@@ -222,7 +222,7 @@ impl Sidebar {
     }
 
     /// A section's title on a line of its own: the title, and at the line's end what the section has to switch
-    /// (Quick access: tiles or a list).
+    /// (Quick access and Pinned: tiles or a list).
     fn draw_heading(ix: usize, row: &Row, t: &Tokens, look: Look, cx: &mut Context<Self>) -> AnyElement {
         let Look {
             focused,
@@ -230,7 +230,11 @@ impl Sidebar {
             slim,
         } = look;
         let Row::Heading {
-            first, folded, tiles, ..
+            section,
+            first,
+            folded,
+            tiles,
+            ..
         } = row
         else {
             return div().into_any_element();
@@ -238,14 +242,16 @@ impl Sidebar {
         // Two places to a line would have no icon each in the strip.
         let tiles = tiles.filter(|_| slim.is_none());
         let switch = tiles.filter(|_| *folded != Some(true)).map(|on| {
-            let name = if on {
-                t!("Show Quick access as a list")
-            } else {
-                t!("Show Quick access as tiles")
+            let section = *section;
+            let (id, name) = match (section == SidebarSection::Pinned, on) {
+                (false, true) => ("quick-access-view", t!("Show Quick access as a list")),
+                (false, false) => ("quick-access-view", t!("Show Quick access as tiles")),
+                (true, true) => ("pinned-view", t!("Show Pinned as a list")),
+                (true, false) => ("pinned-view", t!("Show Pinned as tiles")),
             };
             let (hover, pressed, strong) = (t.accent, t.pressed, t.foreground);
             div()
-                .id("quick-access-view")
+                .id(id)
                 .role(Role::Button)
                 .aria_label(name.clone())
                 .test_support()
@@ -253,14 +259,14 @@ impl Sidebar {
                 .rounded(theme::size::RADIUS_SM)
                 .cursor_pointer()
                 .text_color(t.muted_foreground)
-                // Quiet until the pointer is on the title's line (Settings → Files has the same switch, for the
-                // keyboard), or the keyboard on the title.
-                .opacity(if focused { 1. } else { 0. })
+                // Quiet until the pointer is on the title's line, or the keyboard on the title. Settings → Files has the
+                // same switch, for the keyboard.
+                .opacity(if focused { 1. } else { 0.7 })
                 .group_hover("heading", |s| s.opacity(1.))
                 .hover(move |s| s.bg(hover).text_color(strong))
                 .active(move |s| s.bg(pressed))
                 .tooltip(tooltip_of(name, ""))
-                .on_click(cx.listener(|_, _, _, cx| Self::toggle_tiles(cx)))
+                .on_click(cx.listener(move |_, _, _, cx| Self::toggle_tiles(section, cx)))
                 .child(icon(if on { IconName::List } else { IconName::LayoutGrid }).size_3p5())
         });
         let lit = t.primary.opacity(0.2);

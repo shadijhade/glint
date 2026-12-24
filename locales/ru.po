@@ -12449,6 +12449,11 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Pinned as tiles"
+msgstr "Закреплённое плитками"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Cloud drives in the sidebar"
 msgstr "Облачные диски на боковой панели"
 
@@ -14779,6 +14784,14 @@ msgstr "Показать Быстрый доступ списком"
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Quick access as tiles"
 msgstr "Показать Быстрый доступ плитками"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Pinned as a list"
+msgstr "Показать Закреплённое списком"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Pinned as tiles"
+msgstr "Показать Закреплённое плитками"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Open in Glint"

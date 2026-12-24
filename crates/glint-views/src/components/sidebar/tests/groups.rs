@@ -92,6 +92,33 @@ fn a_pinned_group_is_under_pinned_and_opens_with_a_click(cx: &mut TestAppContext
     assert_eq!((tabs(&w), w.on_screen().len()), (before, 2));
 }
 
+/// A group has a line of its own, and begins where what is over it does. By itself it has nothing to lay out as tiles.
+#[gpui_kit::test]
+fn a_pinned_group_begins_where_the_folders_over_it_do_as_tiles_too(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut w = world(cx);
+    w.tile(DOCS);
+    w.pin_group();
+    assert!(!w.has("Show Pinned as tiles"));
+    w.pin("D:\\Work");
+    for tiles in [false, true] {
+        w.cx.update(|_, cx| state::update(cx, |s| s.pinned.tiles = tiles));
+        w.cx.run_until_parked();
+        w.frame();
+        let rows = w.rows();
+        let group = rows.iter().find_map(|row| match row {
+            Row::Group(group) => Some(group.clone()),
+            _ => None,
+        });
+        let pin = rows.iter().find_map(|row| match row {
+            Row::Place(place) if place.is_pin() => Some(Sidebar::along_place(place).start),
+            _ => None,
+        });
+        assert_eq!(group.map(|group| Sidebar::along_group(&group).start), pin);
+    }
+}
+
 #[gpui_kit::test]
 fn a_pinned_group_is_renamed_and_taken_off_from_its_menu(cx: &mut TestAppContext) {
     let _guard = testing::lock();

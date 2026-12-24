@@ -11564,6 +11564,11 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Pinned as tiles"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Cloud drives in the sidebar"
 msgstr ""
 
@@ -13647,6 +13652,14 @@ msgstr ""
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Quick access as tiles"
+msgstr ""
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Pinned as a list"
+msgstr ""
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Pinned as tiles"
 msgstr ""
 
 #: crates/glint-views/src/components/sidebar/draw.rs

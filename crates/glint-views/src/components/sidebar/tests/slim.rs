@@ -119,16 +119,27 @@ fn the_strip_offers_the_places_and_nothing_that_is_beside_them(cx: &mut TestAppC
 }
 
 #[gpui_kit::test]
-fn quick_access_is_a_list_while_the_sidebar_opens_on_hover(cx: &mut TestAppContext) {
+fn there_are_no_tiles_while_the_sidebar_opens_on_hover(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
     let mut w = world(cx);
+    w.pin("D:\\Work");
+    w.cx.update(|_, cx| state::update(cx, |s| s.pinned.tiles = true));
     w.tiles(true);
-    assert_eq!(w.expanded("Home"), None, "a tile");
+    for place in ["Home", "Work"] {
+        assert_eq!(w.expanded(place), None, "{place} is a tile");
+    }
     w.opens_on_hover();
     w.opens(1., true);
-    assert_eq!(w.expanded("Home"), Some(false), "a row, which opens its folders");
+    for place in ["Home", "Work"] {
+        assert_eq!(
+            w.expanded(place),
+            Some(false),
+            "{place} is a row, which opens its folders"
+        );
+    }
     assert!(!w.has("Show Quick access as a list") && !w.has("Show Quick access as tiles"));
+    assert!(!w.has("Show Pinned as a list") && !w.has("Show Pinned as tiles"));
     // The setting is kept for a sidebar that stays open.
     w.cx.update(|_, cx| state::update(cx, |s| s.rail.opens_on_hover = false));
     w.cx.run_until_parked();

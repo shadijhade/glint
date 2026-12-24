@@ -12331,6 +12331,11 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Pinned as tiles"
+msgstr "Przypięte jako kafelki"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Cloud drives in the sidebar"
 msgstr "Dyski w chmurze w pasku bocznym"
 
@@ -14611,6 +14616,14 @@ msgstr "Pokaż Szybki dostęp jako listę"
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Quick access as tiles"
 msgstr "Pokaż Szybki dostęp jako kafelki"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Pinned as a list"
+msgstr "Pokaż Przypięte jako listę"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Pinned as tiles"
+msgstr "Pokaż Przypięte jako kafelki"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Open in Glint"

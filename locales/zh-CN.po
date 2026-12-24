@@ -11587,6 +11587,11 @@ msgstr "侧边栏中每行两个位置。关闭则每行一个，各自用箭头
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Pinned as tiles"
+msgstr "固定项以磁贴显示"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Cloud drives in the sidebar"
 msgstr "侧边栏中的云盘"
 
@@ -13689,6 +13694,14 @@ msgstr "将快速访问显示为列表"
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Quick access as tiles"
 msgstr "将快速访问显示为磁贴"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Pinned as a list"
+msgstr "将固定项显示为列表"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Pinned as tiles"
+msgstr "将固定项显示为磁贴"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Open in Glint"
