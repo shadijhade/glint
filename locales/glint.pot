@@ -6622,6 +6622,10 @@ msgid "{n} older"
 msgstr ""
 
 #: crates/glint-views/src/components/compare_bar/mod.rs
+msgid "{n} not compared"
+msgstr ""
+
+#: crates/glint-views/src/components/compare_bar/mod.rs
 msgid "All match"
 msgstr ""
 
@@ -7484,11 +7488,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
-msgid "No differences in this pane"
-msgstr ""
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
 msgid "Show identical items"
 msgstr ""
 
@@ -8040,11 +8039,61 @@ msgid ""
 msgstr ""
 
 #: crates/glint-views/src/components/file_list/states.rs
+msgid "No differences found"
+msgstr ""
+
+#: crates/glint-views/src/components/file_list/states.rs
 msgid "The item matches the other pane."
 msgstr ""
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "All {items} match the other pane."
+msgstr ""
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "No differences in this pane"
+msgstr ""
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folder wasn't compared: “Subfolders too” leaves out links and the "
+"folders that searches skip."
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folders weren't compared: “Subfolders too” leaves out links and the "
+"folders that searches skip."
+msgstr ""
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folder wasn't compared, as its size isn't known here or there. “Folder "
+"sizes” measures it."
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Folder sizes” measures them."
+msgstr ""
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folder wasn't compared, as its size isn't known here or there. "
+"“Subfolders too” looks inside it."
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Subfolders too” looks inside them."
 msgstr ""
 
 #: crates/glint-views/src/components/file_list/states.rs

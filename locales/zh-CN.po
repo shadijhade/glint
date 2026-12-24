@@ -6629,6 +6629,10 @@ msgid "{n} older"
 msgstr "{n} 个更旧"
 
 #: crates/glint-views/src/components/compare_bar/mod.rs
+msgid "{n} not compared"
+msgstr "{n} 个未比较"
+
+#: crates/glint-views/src/components/compare_bar/mod.rs
 msgid "All match"
 msgstr "全部匹配"
 
@@ -7494,11 +7498,6 @@ msgstr "也搜索子文件夹"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
-msgid "No differences in this pane"
-msgstr "此窗格没有差异"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
 msgid "Show identical items"
 msgstr "显示相同项目"
 
@@ -8055,12 +8054,62 @@ msgstr ""
 "{server} 只允许来宾访问，而此版本的 Windows 为了保护这台电脑会拒绝这种访问。请在 {server} 上创建一个账户并用它登录。"
 
 #: crates/glint-views/src/components/file_list/states.rs
+msgid "No differences found"
+msgstr "未发现差异"
+
+#: crates/glint-views/src/components/file_list/states.rs
 msgid "The item matches the other pane."
 msgstr "该项目与另一窗格一致。"
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "All {items} match the other pane."
 msgstr "全部 {items} 均与另一窗格一致。"
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "No differences in this pane"
+msgstr "此窗格没有差异"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folder wasn't compared: “Subfolders too” leaves out links and the "
+"folders that searches skip."
+msgstr "{n} 个文件夹未比较：“也包含子文件夹”不包括链接和搜索时跳过的文件夹。"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folders weren't compared: “Subfolders too” leaves out links and the "
+"folders that searches skip."
+msgstr "{n} 个文件夹未比较：“也包含子文件夹”不包括链接和搜索时跳过的文件夹。"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folder wasn't compared, as its size isn't known here or there. “Folder "
+"sizes” measures it."
+msgstr "{n} 个文件夹未比较，因为此处或彼处的大小未知。“文件夹大小”会计算它。"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Folder sizes” measures them."
+msgstr "{n} 个文件夹未比较，因为此处或彼处的大小未知。“文件夹大小”会计算它们。"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folder wasn't compared, as its size isn't known here or there. "
+"“Subfolders too” looks inside it."
+msgstr "{n} 个文件夹未比较，因为此处或彼处的大小未知。“也包含子文件夹”会比较其中的内容。"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Subfolders too” looks inside them."
+msgstr "{n} 个文件夹未比较，因为此处或彼处的大小未知。“也包含子文件夹”会比较其中的内容。"
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Skipped: {names}."

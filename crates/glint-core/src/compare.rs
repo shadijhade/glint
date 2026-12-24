@@ -5,7 +5,7 @@
 use crate::fsx;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::paths::into_text;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::fs::File;
 use std::io::{self, Read};
@@ -153,6 +153,24 @@ struct Top {
     right: HashMap<OsString, &'static str>,
 }
 
+/// What is in the folder `dir` as `options` has it, and whether any of it was left out for its name. Keyed by name in lower
+/// case, with every unpaired surrogate kept: two names that differ only in one are two items.
+///
+/// # Errors
+///
+/// When the folder can't be listed.
+fn listed(dir: &Path, options: &Options<'_>) -> Result<(HashMap<OsString, fsx::Entry>, bool), Error> {
+    let entries = fsx::read_dir(dir).map_err(|error| Error::Folder {
+        folder: dir.to_path_buf(),
+        error,
+    })?;
+    let shown = entries.into_iter().filter(|e| options.hidden || e.attrs & HIDDEN == 0);
+    let named = shown.map(|e| (fsx::lowercase(&e.name), e));
+    let is_excluded = |(key, _): &(OsString, fsx::Entry)| options.exclude.iter().any(|name| key == name.as_str());
+    let (excluded, listed): (HashMap<_, _>, HashMap<_, _>) = named.partition(is_excluded);
+    Ok((listed, !excluded.is_empty()))
+}
+
 /// Compares two folders' items, down through their subfolders. At the top (`top`), it says how each item
 /// compares, for the panes' rows.
 ///
@@ -166,19 +184,6 @@ fn compare_dirs(
     diff: &mut FolderDiff,
     mut top: Option<&mut Top>,
 ) -> Result<(), Error> {
-    // Keyed by name in lower case, with every unpaired surrogate kept: two names that differ only in one are two items.
-    let list = |dir: &Path| -> Result<HashMap<OsString, fsx::Entry>, Error> {
-        let entries = fsx::read_dir(dir).map_err(|error| Error::Folder {
-            folder: dir.to_path_buf(),
-            error,
-        })?;
-        Ok(entries
-            .into_iter()
-            .filter(|e| options.hidden || e.attrs & HIDDEN == 0)
-            .map(|e| (fsx::lowercase(&e.name), e))
-            .filter(|(key, _)| !options.exclude.iter().any(|name| key == name.as_str()))
-            .collect())
-    };
     // Sync's copies are the walk's own paths, every unpaired surrogate kept.
     let copy = |name: &OsStr, from: &Path, to: &Path| Copy {
         path: from.join(name),
@@ -189,13 +194,18 @@ fn compare_dirs(
     // thread's stack out.
     let mut pending: Vec<(PathBuf, PathBuf, Option<OsString>)> = vec![(left.to_path_buf(), right.to_path_buf(), None)];
     let mut top_same: HashMap<OsString, bool> = HashMap::new();
+    // Those at the top with something in them that is left out: nobody knows that they are the same.
+    let mut partly: HashSet<OsString> = HashSet::new();
     let mut noted = |under: &Option<OsString>, same: bool| {
         if let Some(key) = under {
             *top_same.entry(key.clone()).or_insert(true) &= same;
         }
     };
     while let Some((left, right, under)) = pending.pop() {
-        let (ours, theirs) = (list(&left)?, list(&right)?);
+        let ((ours, some_out), (theirs, others_out)) = (listed(&left, options)?, listed(&right, options)?);
+        if some_out || others_out {
+            partly.extend(under.clone());
+        }
         for (key, a) in &ours {
             if (options.stop)() {
                 return Err(Error::Cancelled);
@@ -223,9 +233,12 @@ fn compare_dirs(
                 // A link to a folder isn't followed, as it may lead anywhere (back here, say).
                 let linked = (a.attrs | b.attrs) & REPARSE_POINT != 0;
                 if !options.subfolders || linked {
+                    partly.extend(under.clone());
                     continue;
                 }
                 let below = under.clone().or_else(|| Some(key.clone()));
+                // Two folders with nothing in them are the same.
+                noted(&below, true);
                 pending.push((left.join(&a.name), right.join(&b.name), below));
                 continue;
             } else {
@@ -266,6 +279,9 @@ fn compare_dirs(
     if let Some(top) = top {
         // A top-level folder is "same" only when everything below it is.
         for (key, same) in top_same {
+            if same && partly.contains(&key) {
+                continue;
+            }
             let word = if same { "same" } else { "differ" };
             top.left.insert(key.clone(), word);
             top.right.insert(key, word);
@@ -384,6 +400,36 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Bug: a folder was the same whatever was in the folders inside it that are left out.
+    #[test]
+    fn a_folder_with_something_in_it_that_is_left_out_is_not_called_the_same() {
+        let root = crate::testing::Scratch::new("compare-left-out");
+        let (l, r) = (root.path().join("left"), root.path().join("right"));
+        for side in [&l, &r] {
+            for folder in ["whole", "part", "linked", "changed"] {
+                std::fs::create_dir_all(side.join(folder)).unwrap();
+                std::fs::write(side.join(folder).join("a.txt"), "same").unwrap();
+            }
+            glint_win::files::make_junction(&side.join("linked\\way"), root.path()).unwrap();
+        }
+        std::fs::create_dir_all(l.join("part\\deeper\\node_modules")).unwrap();
+        std::fs::create_dir_all(r.join("part\\deeper")).unwrap();
+        std::fs::create_dir_all(r.join("changed\\node_modules")).unwrap();
+        std::fs::write(r.join("changed\\a.txt"), "not the same").unwrap();
+        let options = Options {
+            subfolders: true,
+            contents: true,
+            hidden: true,
+            exclude: vec!["node_modules".into()],
+            stop: &|| false,
+        };
+        let diff = compare(&l, &r, &options).unwrap();
+        let mut told: Vec<_> = diff.left.iter().map(|(name, word)| (name.as_str(), *word)).collect();
+        told.sort_unstable();
+        assert_eq!(told, [("changed", "differ"), ("whole", "same")]);
+        assert_eq!(diff.left, diff.right);
+    }
+
     #[test]
     fn names_that_differ_only_in_an_unpaired_surrogate_are_compared_apart() {
         let root = std::env::temp_dir().join(format!("glint-compare-surrogates-{}", std::process::id()));
@@ -479,10 +525,10 @@ mod tests {
         let root = std::env::temp_dir().join(format!("glint-compare-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let (l, r) = (root.join("left"), root.join("right"));
-        for dir in [l.join(r"sub\deep"), r.join(r"sub\deep"), l.join("same")] {
-            std::fs::create_dir_all(dir).unwrap();
+        for dir in [r"sub\deep", "same", "empty", r"nested\empty"] {
+            std::fs::create_dir_all(l.join(dir)).unwrap();
+            std::fs::create_dir_all(r.join(dir)).unwrap();
         }
-        std::fs::create_dir_all(r.join("same")).unwrap();
         let write = |p: &Path, text: &str| std::fs::write(p, text).unwrap();
         write(&l.join("only-left.txt"), "a");
         write(&r.join("only-right.txt"), "b");
@@ -512,6 +558,13 @@ mod tests {
         assert_eq!(diff.left["only-left.txt"], "unique");
         assert_eq!(diff.right["only-right.txt"], "unique");
         assert_eq!(diff.left["same"], "same");
+        // Bug: nothing was said of folders that have no files, so they counted as not compared.
+        for empty in ["empty", "nested"] {
+            assert_eq!(
+                (diff.left.get(empty), diff.right.get(empty)),
+                (Some(&"same"), Some(&"same"))
+            );
+        }
         assert_eq!(diff.left["sub"], "differ");
         assert_eq!(diff.left["twin.txt"], "same");
         let copied: Vec<&str> = diff

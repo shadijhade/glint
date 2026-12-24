@@ -37,10 +37,11 @@ impl FileGrid {
         let run = explorer.size_run(&tab.location).filter(|_| !search);
         // How the items differ from the other pane's (search results have none).
         let diffs = explorer.comparison_of(tab.id).filter(|_| !search);
-        let diff_same = diffs
+        let alike = diffs
             .as_ref()
             .filter(|_| explorer.dual_view.diff_only)
-            .map_or(0, |diffs| diffs.same);
+            .map(|diffs| diffs.alike())
+            .unwrap_or_default();
         // A search speaks for itself; a plain folder, the Gallery and Recent by what the listing holds.
         let place = if gallery {
             empty::Place::Gallery
@@ -67,9 +68,8 @@ impl FileGrid {
             }
             None => (tab.rows.is_empty() && tab.listing.is_some()).then(|| {
                 let listed = tab.entries().len();
-                left_out.unwrap_or_else(|| {
-                    empty::Empty::of(&tab.filter, recycled, listed, scope.in_archive, diff_same, place)
-                })
+                left_out
+                    .unwrap_or_else(|| empty::Empty::of(&tab.filter, recycled, listed, scope.in_archive, alike, place))
             }),
         };
         Some(PaneView {

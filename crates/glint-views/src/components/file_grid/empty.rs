@@ -6,9 +6,9 @@
 
 use crate::components::file_list::asks::add_gallery_folder;
 use crate::components::file_list::calm::{self, LeftOut};
-use crate::components::file_list::{no_differences_note, nothing_found_hint};
+use crate::components::file_list::{no_differences_words, nothing_found_hint};
 use crate::dialogs::history::where_it_went::WhereItWent;
-use crate::explorer::{Explorer, FindError, NotSearched, TabId, Wider};
+use crate::explorer::{Alike, Explorer, FindError, NotSearched, TabId, Wider};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::location::Location;
@@ -63,8 +63,8 @@ pub(super) enum Empty {
     NoMatch { filter: String, bin: bool },
     /// The Recycle Bin has nothing in it.
     BinHasNothing,
-    /// Compare panes shows only the differences, and there are none: all `same` items match the other pane.
-    NoDifferences { same: usize },
+    /// Compare panes shows only the differences, and there are none.
+    NoDifferences(Alike),
     /// Everything here is hidden, and hidden items aren't shown.
     OnlyHidden,
     /// Nothing in the folder (or archive).
@@ -97,8 +97,8 @@ impl Empty {
     }
 
     /// The state for a listing that made no rows, from what the tab shows. `listed` is how many entries the
-    /// listing has before hiding and filtering.
-    pub(super) fn of(filter: &str, bin: bool, listed: usize, archive: bool, diff_same: usize, place: Place) -> Empty {
+    /// listing has before hiding and filtering, and `alike` what Compare panes hides as no difference.
+    pub(super) fn of(filter: &str, bin: bool, listed: usize, archive: bool, alike: Alike, place: Place) -> Empty {
         if !filter.is_empty() {
             Empty::NoMatch {
                 filter: filter.to_string(),
@@ -110,8 +110,8 @@ impl Empty {
             Empty::Gallery
         } else if place == Place::Recent && listed == 0 {
             Empty::Recent { off: false }
-        } else if diff_same > 0 {
-            Empty::NoDifferences { same: diff_same }
+        } else if alike.any() {
+            Empty::NoDifferences(alike)
         } else if listed > 0 {
             Empty::OnlyHidden
         } else {
@@ -186,7 +186,7 @@ pub(super) fn view(empty: &Empty, tab: TabId, cx: &App) -> impl IntoElement {
                 "What you delete waits here, to be restored or deleted for good."
             )))
             .into_any_element(),
-        Empty::NoDifferences { same } => no_differences(centered, t, *same),
+        Empty::NoDifferences(alike) => no_differences(centered, t, *alike),
         Empty::OnlyHidden => centered
             .aria_label(t!("This folder only has hidden items."))
             .test_support()
@@ -425,9 +425,8 @@ fn no_match(centered: Centered, t: &theme::Tokens, tab: TabId, filter: &str, bin
 }
 
 /// Compare panes shows only the differences, and there are none.
-fn no_differences(centered: Centered, t: &theme::Tokens, same: usize) -> AnyElement {
-    let heading = t!("No differences in this pane");
-    let line = no_differences_note(same);
+fn no_differences(centered: Centered, t: &theme::Tokens, alike: Alike) -> AnyElement {
+    let (heading, line) = no_differences_words(alike);
     centered
         .aria_label(heading.clone())
         .aria_description(line.clone())
@@ -489,28 +488,30 @@ mod tests {
 
     #[test]
     fn the_message_follows_what_the_tab_shows() {
+        let none = Alike::default();
         assert_eq!(
-            Empty::of("zz", false, 5, false, 0, Place::Plain),
+            Empty::of("zz", false, 5, false, none, Place::Plain),
             Empty::NoMatch {
                 filter: "zz".into(),
                 bin: false
             }
         );
-        assert_eq!(Empty::of("", true, 0, false, 0, Place::Plain), Empty::BinHasNothing);
-        assert_eq!(Empty::of("", false, 3, false, 0, Place::Plain), Empty::OnlyHidden);
+        assert_eq!(Empty::of("", true, 0, false, none, Place::Plain), Empty::BinHasNothing);
+        assert_eq!(Empty::of("", false, 3, false, none, Place::Plain), Empty::OnlyHidden);
         assert_eq!(
-            Empty::of("", false, 0, true, 0, Place::Plain),
+            Empty::of("", false, 0, true, none, Place::Plain),
             Empty::Folder { archive: true }
         );
         // A bin with things in it whose rows are all hidden or filtered isn't "empty".
-        assert_eq!(Empty::of("", true, 2, false, 0, Place::Plain), Empty::OnlyHidden);
+        assert_eq!(Empty::of("", true, 2, false, none, Place::Plain), Empty::OnlyHidden);
         // Only the differences shown, and none: the identical ones are what the folder has (hidden ones too).
+        let four = Alike { same: 4, ..none };
         assert_eq!(
-            Empty::of("", false, 4, false, 4, Place::Plain),
-            Empty::NoDifferences { same: 4 }
+            Empty::of("", false, 4, false, four, Place::Plain),
+            Empty::NoDifferences(four)
         );
         assert_eq!(
-            Empty::of("zz", false, 4, false, 4, Place::Plain),
+            Empty::of("zz", false, 4, false, four, Place::Plain),
             Empty::NoMatch {
                 filter: "zz".into(),
                 bin: false
@@ -518,12 +519,12 @@ mod tests {
         );
         // The Gallery and Recent have messages of their own when nothing is listed; a listing with only hidden
         // items is something else.
-        assert_eq!(Empty::of("", false, 0, false, 0, Place::Gallery), Empty::Gallery);
+        assert_eq!(Empty::of("", false, 0, false, none, Place::Gallery), Empty::Gallery);
         assert_eq!(
-            Empty::of("", false, 0, false, 0, Place::Recent),
+            Empty::of("", false, 0, false, none, Place::Recent),
             Empty::Recent { off: false }
         );
-        assert_eq!(Empty::of("", false, 2, false, 0, Place::Gallery), Empty::OnlyHidden);
+        assert_eq!(Empty::of("", false, 2, false, none, Place::Gallery), Empty::OnlyHidden);
     }
 
     /// A search's run; `fd_said` is what fd said when it failed.

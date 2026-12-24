@@ -2,6 +2,8 @@
 //! "diff only".
 
 use super::*;
+use crate::components::file_list::no_differences_words;
+use crate::explorer::Alike;
 
 /// `C:\x` of [`small_disk`] next to `C:\y`: `alpha.txt` is the same, `beta.md` has another size there,
 /// `berry.png` is only here and `docs` is a folder in both; `C:\twin` is the same as `C:\x`.
@@ -63,8 +65,10 @@ fn rows_say_how_they_differ_from_the_other_pane_and_the_same_ones_are_dimmed(cx:
         let entry = frame.rows.iter().find(|e| e.name == name).expect("a row");
         frame.same_as_other(entry)
     };
-    assert!(same("alpha.txt") && same("docs"));
+    assert!(same("alpha.txt"));
     assert!(!same("beta.md") && !same("berry.png"));
+    // Bug: a folder that nobody compared was as faint as what is the same.
+    assert!(!same("docs"));
     // The rows are all still there.
     assert_eq!(ui.labels(), ["docs", "alpha.txt", "berry.png", "beta.md"]);
 }
@@ -108,9 +112,17 @@ fn diff_only_leaves_out_the_same_rows_and_says_so_when_none_are_left(cx: &mut Te
         ui.frame();
     }
     assert_eq!(ui.labels(), Vec::<String>::new());
+    // Both have a folder docs, whose size nobody knows.
+    let (title, words) = no_differences_words(Alike {
+        same: 3,
+        uncompared: 1,
+        left_out: false,
+        out_of_reach: false,
+    });
+    assert_eq!(title, "No differences found");
     ui.visual.update(|window, _| {
-        let note = window.find_by_label("No differences in this pane");
-        assert_eq!(note.description(), Some("All 4 items match the other pane."));
+        let note = window.find_by_label(&title);
+        assert_eq!(note.description(), Some(words.as_ref()));
     });
     ui.visual
         .update(|window, cx| window.click("file-list-show-identical", cx));

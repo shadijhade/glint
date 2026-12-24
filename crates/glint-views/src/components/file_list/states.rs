@@ -2,12 +2,12 @@
 
 use super::{Archive, FileList, FileListEvent, FindInfo, Source, TabView};
 use crate::dialogs::history::where_it_went::WhereItWent;
-use crate::explorer::{Explorer, FindError, LoadState, NotSearched, TabId, Wider};
+use crate::explorer::{Alike, Explorer, FindError, LoadState, NotSearched, TabId, Wider};
 use crate::kit::prelude::*;
 use crate::theme::Tokens;
 use crate::{i18n, state, t, theme};
 use glint_core::remote::smb::Trouble;
-use glint_model::format::plural;
+use glint_model::format::{plural, plural_sentence};
 use glint_model::location::{Location, Place};
 use glint_model::paths::{base_name, server_alone};
 use std::time::{Duration, Instant};
@@ -251,14 +251,14 @@ impl FileList {
         if view.source == Source::Recent && view.entries == 0 {
             return Self::recent_empty_view(t, cx);
         }
-        if let Some(same) = view
+        if let Some(alike) = view
             .diffs
             .as_ref()
             .filter(|diffs| diffs.only)
-            .map(|diffs| diffs.comparison.same)
-            .filter(|&n| n > 0)
+            .map(|diffs| diffs.comparison.alike())
+            .filter(|alike| alike.any())
         {
-            return Self::no_differences_view(same, t, cx);
+            return Self::no_differences_view(alike, t, cx);
         }
         if view.entries > 0 {
             return centered(t, "file-list-only-hidden")
@@ -380,11 +380,9 @@ impl FileList {
             .into_any_element()
     }
 
-    /// Compare panes shows only the differences, and there are none: `same` items match the other pane.
-    fn no_differences_view(same: usize, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
-        // Compare panes with only the differences shown, and there are none.
-        let heading = t!("No differences in this pane");
-        let note = no_differences_note(same);
+    /// Compare panes shows only the differences, and there are none.
+    fn no_differences_view(alike: Alike, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let (heading, note) = no_differences_words(alike);
         centered(t, "file-list-no-differences")
             .role(Role::Status)
             .aria_label(heading.clone())
@@ -809,14 +807,48 @@ fn share_names(path: &str) -> (String, String) {
     (server, share)
 }
 
-/// What a pane that shows only the differences says when there are none: that its `same` items match the other pane.
-/// The grid says the same.
-pub(crate) fn no_differences_note(same: usize) -> SharedString {
-    if same == 1 {
+/// What a pane that shows only the differences says when there are none, as its title and under it: that its items match
+/// the other pane, or that nobody has compared some folders. The grid says the same.
+pub(crate) fn no_differences_words(alike: Alike) -> (SharedString, SharedString) {
+    if alike.uncompared > 0 {
+        return (t!("No differences found"), not_compared_note(alike).into());
+    }
+    let note = if alike.same == 1 {
         t!("The item matches the other pane.")
     } else {
-        t!("All {items} match the other pane.", items = plural(same, "item"))
+        t!("All {items} match the other pane.", items = plural(alike.same, "item"))
+    };
+    (t!("No differences in this pane"), note)
+}
+
+/// Why Compare panes knows nothing of some folders that both panes have, and what finds out where something does.
+pub(crate) fn not_compared_note(alike: Alike) -> String {
+    let folders = alike.uncompared;
+    if alike.left_out {
+        return plural_sentence(
+            folders,
+            // For translators: “Subfolders too” is the option of that name.
+            "{n} folder wasn't compared: “Subfolders too” leaves out links and the folders that searches skip.",
+            "{n} folders weren't compared: “Subfolders too” leaves out links and the folders that searches skip.",
+            &[],
+        );
     }
+    if alike.out_of_reach {
+        return plural_sentence(
+            folders,
+            // For translators: “Folder sizes” is the command of that name.
+            "{n} folder wasn't compared, as its size isn't known here or there. “Folder sizes” measures it.",
+            "{n} folders weren't compared, as their sizes aren't known here or there. “Folder sizes” measures them.",
+            &[],
+        );
+    }
+    plural_sentence(
+        folders,
+        // For translators: “Subfolders too” is the option of that name.
+        "{n} folder wasn't compared, as its size isn't known here or there. “Subfolders too” looks inside it.",
+        "{n} folders weren't compared, as their sizes aren't known here or there. “Subfolders too” looks inside them.",
+        &[],
+    )
 }
 
 /// What a search that found nothing says under its title, in whole sentences: what it left out, that hidden files
@@ -874,8 +906,8 @@ impl Waking {
 
 #[cfg(test)]
 mod tests {
-    use super::{no_differences_note, nothing_found_hint};
-    use crate::explorer::NotSearched;
+    use super::{no_differences_words, nothing_found_hint};
+    use crate::explorer::{Alike, NotSearched};
     use crate::testing;
     use glint_model::format::plural;
     use glint_model::i18n::{Language, speaking};
@@ -885,12 +917,33 @@ mod tests {
     #[test]
     fn no_differences_counts_the_matching_items_in_the_languages_own_forms() {
         let _guard = testing::lock();
-        let english = |same| speaking(Language::En, || no_differences_note(same));
+        let words = |same, uncompared, left_out| {
+            no_differences_words(Alike {
+                same,
+                uncompared,
+                left_out,
+                out_of_reach: false,
+            })
+        };
+        let english = |same| speaking(Language::En, || words(same, 0, false).1);
         assert_eq!(english(1), "The item matches the other pane.");
         assert_eq!(english(4), "All 4 items match the other pane.");
         assert_eq!(english(1204), "All 1,204 items match the other pane.");
-        let (said, two) = speaking(Language::Ar, || (no_differences_note(2), plural(2, "item")));
+        let (said, two) = speaking(Language::Ar, || (words(2, 0, true).1, plural(2, "item")));
         assert!(said.contains(&two), "{said}");
+        // Bug: folders of the same name were said to match, though nobody knew how much was in them.
+        let (title, note) = speaking(Language::En, || words(4, 2, false));
+        assert_eq!(title, "No differences found");
+        assert!(
+            note.starts_with("2 folders weren't compared, as their sizes aren't known"),
+            "{note}"
+        );
+        // Those that "Subfolders too" leaves out aren't said to need it.
+        let (_, note) = speaking(Language::En, || words(4, 1, true));
+        assert!(
+            note.starts_with("1 folder wasn't compared: “Subfolders too” leaves"),
+            "{note}"
+        );
     }
 
     #[test]

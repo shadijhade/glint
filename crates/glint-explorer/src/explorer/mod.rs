@@ -206,7 +206,7 @@ mod view_mode_tests;
 pub use actions_types::*;
 pub use archive_types::*;
 pub use choose::Choosing;
-pub use compare::Comparison;
+pub use compare::{Alike, Comparison};
 pub use core_source::CoreSource;
 pub use find_types::{FindEngine, FindNotice, Wider};
 #[cfg(any(test, feature = "test-support"))]

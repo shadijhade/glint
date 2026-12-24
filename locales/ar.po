@@ -7069,6 +7069,10 @@ msgid "{n} older"
 msgstr "أقدم: {n}"
 
 #: crates/glint-views/src/components/compare_bar/mod.rs
+msgid "{n} not compared"
+msgstr "لم تُقارَن: {n}"
+
+#: crates/glint-views/src/components/compare_bar/mod.rs
 msgid "All match"
 msgstr "كلها متطابقة"
 
@@ -8000,11 +8004,6 @@ msgstr "البحث في المجلدات الفرعية أيضًا"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
-msgid "No differences in this pane"
-msgstr "لا اختلافات في هذا الجزء"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
 msgid "Show identical items"
 msgstr "إظهار العناصر المتطابقة"
 
@@ -8638,12 +8637,185 @@ msgstr ""
 "لحماية هذا الحاسوب. أنشئ حسابًا على {server} وسجّل الدخول به."
 
 #: crates/glint-views/src/components/file_list/states.rs
+msgid "No differences found"
+msgstr "لم يُعثر على اختلافات"
+
+#: crates/glint-views/src/components/file_list/states.rs
 msgid "The item matches the other pane."
 msgstr "العنصر مطابق لما في الجزء الآخر."
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "All {items} match the other pane."
 msgstr "جميع العناصر ({items}) مطابقة لما في الجزء الآخر."
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "No differences in this pane"
+msgstr "لا اختلافات في هذا الجزء"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folder wasn't compared: “Subfolders too” leaves out links and the "
+"folders that searches skip."
+msgstr ""
+"لم يُقارَن مجلد واحد: خيار «المجلدات الفرعية أيضًا» يستثني الارتباطات "
+"والمجلدات التي يتخطاها البحث."
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folders weren't compared: “Subfolders too” leaves out links and the "
+"folders that searches skip."
+msgstr ""
+"لم يُقارَن {n} مجلد: خيار «المجلدات الفرعية أيضًا» يستثني الارتباطات "
+"والمجلدات التي يتخطاها البحث."
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid ""
+"{n} folders weren't compared: “Subfolders too” leaves out links and the "
+"folders that searches skip."
+msgstr ""
+"لم يُقارَن {n} مجلد: خيار «المجلدات الفرعية أيضًا» يستثني الارتباطات "
+"والمجلدات التي يتخطاها البحث."
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid ""
+"{n} folders weren't compared: “Subfolders too” leaves out links and the "
+"folders that searches skip."
+msgstr ""
+"لم يُقارَن مجلدان: خيار «المجلدات الفرعية أيضًا» يستثني الارتباطات والمجلدات "
+"التي يتخطاها البحث."
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid ""
+"{n} folders weren't compared: “Subfolders too” leaves out links and the "
+"folders that searches skip."
+msgstr ""
+"لم تُقارَن {n} مجلدات: خيار «المجلدات الفرعية أيضًا» يستثني الارتباطات "
+"والمجلدات التي يتخطاها البحث."
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid ""
+"{n} folders weren't compared: “Subfolders too” leaves out links and the "
+"folders that searches skip."
+msgstr ""
+"لم يُقارَن {n} مجلدًا: خيار «المجلدات الفرعية أيضًا» يستثني الارتباطات "
+"والمجلدات التي يتخطاها البحث."
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folder wasn't compared, as its size isn't known here or there. “Folder "
+"sizes” measures it."
+msgstr ""
+"لم يُقارَن مجلد واحد، لأن حجمه غير معروف هنا أو هناك. الأمر «أحجام المجلدات» "
+"يقيسه."
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Folder sizes” measures them."
+msgstr ""
+"لم يُقارَن {n} مجلد، لأن أحجامها غير معروفة هنا أو هناك. الأمر «أحجام "
+"المجلدات» يقيسها."
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Folder sizes” measures them."
+msgstr ""
+"لم يُقارَن {n} مجلد، لأن أحجامها غير معروفة هنا أو هناك. الأمر «أحجام "
+"المجلدات» يقيسها."
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Folder sizes” measures them."
+msgstr ""
+"لم يُقارَن مجلدان، لأن حجميهما غير معروفين هنا أو هناك. الأمر «أحجام "
+"المجلدات» يقيسهما."
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Folder sizes” measures them."
+msgstr ""
+"لم تُقارَن {n} مجلدات، لأن أحجامها غير معروفة هنا أو هناك. الأمر «أحجام "
+"المجلدات» يقيسها."
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Folder sizes” measures them."
+msgstr ""
+"لم يُقارَن {n} مجلدًا، لأن أحجامها غير معروفة هنا أو هناك. الأمر «أحجام "
+"المجلدات» يقيسها."
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folder wasn't compared, as its size isn't known here or there. "
+"“Subfolders too” looks inside it."
+msgstr ""
+"لم يُقارَن مجلد واحد، لأن حجمه غير معروف هنا أو هناك. خيار «المجلدات الفرعية "
+"أيضًا» يقارن ما بداخله."
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Subfolders too” looks inside them."
+msgstr ""
+"لم يُقارَن {n} مجلد، لأن أحجامها غير معروفة هنا أو هناك. خيار «المجلدات "
+"الفرعية أيضًا» يقارن ما بداخلها."
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Subfolders too” looks inside them."
+msgstr ""
+"لم يُقارَن {n} مجلد، لأن أحجامها غير معروفة هنا أو هناك. خيار «المجلدات "
+"الفرعية أيضًا» يقارن ما بداخلها."
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Subfolders too” looks inside them."
+msgstr ""
+"لم يُقارَن مجلدان، لأن حجميهما غير معروفين هنا أو هناك. خيار «المجلدات "
+"الفرعية أيضًا» يقارن ما بداخلهما."
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Subfolders too” looks inside them."
+msgstr ""
+"لم تُقارَن {n} مجلدات، لأن أحجامها غير معروفة هنا أو هناك. خيار «المجلدات "
+"الفرعية أيضًا» يقارن ما بداخلها."
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Subfolders too” looks inside them."
+msgstr ""
+"لم يُقارَن {n} مجلدًا، لأن أحجامها غير معروفة هنا أو هناك. خيار «المجلدات "
+"الفرعية أيضًا» يقارن ما بداخلها."
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Skipped: {names}."

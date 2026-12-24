@@ -2,6 +2,8 @@
 //! "diff only".
 
 use super::*;
+use crate::components::file_list::no_differences_words;
+use crate::explorer::Alike;
 use gpui_kit::test::TestWindowExt;
 
 const ARABIC: &str = "تقرير الربع.pdf";
@@ -99,14 +101,21 @@ fn diff_only_with_nothing_different_says_so_and_a_button_shows_the_identical_ite
     env.go("C:\\twin");
     env.explorer.update(&mut env.visual, |e, cx| e.focus_pane(0, cx));
     env.go("C:\\x");
-    env.settle(|env| env.has_label("No differences in this pane"));
+    // Both have a folder docs, whose size nobody knows.
+    let words = no_differences_words(Alike {
+        same: 3,
+        uncompared: 1,
+        left_out: false,
+        out_of_reach: false,
+    });
+    env.settle(|env| env.has_label("No differences found"));
     env.visual.update(|window, _| {
-        let note = window.find_by_label("No differences in this pane");
-        assert_eq!(note.description(), Some("All 4 items match the other pane."));
+        let note = window.find_by_label(&words.0);
+        assert_eq!(note.description(), Some(words.1.as_ref()));
     });
     env.visual
         .update(|window, cx| window.click("file-grid-show-identical", cx));
     env.settle(|env| env.tile_names().len() == 4);
-    assert!(!env.has_label("No differences in this pane"));
+    assert!(!env.has_label("No differences found"));
     assert!(!env.explorer.read_with(&env.visual, |e, _| e.dual_view.diff_only));
 }

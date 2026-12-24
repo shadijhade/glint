@@ -6930,6 +6930,10 @@ msgid "{n} older"
 msgstr "{n} más antiguos"
 
 #: crates/glint-views/src/components/compare_bar/mod.rs
+msgid "{n} not compared"
+msgstr "{n} sin comparar"
+
+#: crates/glint-views/src/components/compare_bar/mod.rs
 msgid "All match"
 msgstr "Todo coincide"
 
@@ -7831,11 +7835,6 @@ msgstr "Buscar también en subcarpetas"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
-msgid "No differences in this pane"
-msgstr "No hay diferencias en este panel"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
 msgid "Show identical items"
 msgstr "Mostrar elementos idénticos"
 
@@ -8444,12 +8443,74 @@ msgstr ""
 "sesión con ella."
 
 #: crates/glint-views/src/components/file_list/states.rs
+msgid "No differences found"
+msgstr "No se encontraron diferencias"
+
+#: crates/glint-views/src/components/file_list/states.rs
 msgid "The item matches the other pane."
 msgstr "El elemento coincide con el otro panel."
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "All {items} match the other pane."
 msgstr "Todos los elementos ({items}) coinciden con el otro panel."
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "No differences in this pane"
+msgstr "No hay diferencias en este panel"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folder wasn't compared: “Subfolders too” leaves out links and the "
+"folders that searches skip."
+msgstr ""
+"{n} carpeta no se comparó: “También subcarpetas” deja fuera los enlaces y "
+"las carpetas que omiten las búsquedas."
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folders weren't compared: “Subfolders too” leaves out links and the "
+"folders that searches skip."
+msgstr ""
+"{n} carpetas no se compararon: “También subcarpetas” deja fuera los enlaces "
+"y las carpetas que omiten las búsquedas."
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folder wasn't compared, as its size isn't known here or there. “Folder "
+"sizes” measures it."
+msgstr ""
+"{n} carpeta no se comparó, porque su tamaño no se conoce aquí o allí. "
+"“Tamaños de carpetas” lo mide."
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Folder sizes” measures them."
+msgstr ""
+"{n} carpetas no se compararon, porque su tamaño no se conoce aquí o allí. "
+"“Tamaños de carpetas” los mide."
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folder wasn't compared, as its size isn't known here or there. "
+"“Subfolders too” looks inside it."
+msgstr ""
+"{n} carpeta no se comparó, porque su tamaño no se conoce aquí o allí. "
+"“También subcarpetas” mira dentro."
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Subfolders too” looks inside them."
+msgstr ""
+"{n} carpetas no se compararon, porque su tamaño no se conoce aquí o allí. "
+"“También subcarpetas” mira dentro."
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Skipped: {names}."

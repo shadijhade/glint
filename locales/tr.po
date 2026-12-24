@@ -6861,6 +6861,10 @@ msgid "{n} older"
 msgstr "{n} daha eski"
 
 #: crates/glint-views/src/components/compare_bar/mod.rs
+msgid "{n} not compared"
+msgstr "{n} karşılaştırılmadı"
+
+#: crates/glint-views/src/components/compare_bar/mod.rs
 msgid "All match"
 msgstr "Tümü eşleşiyor"
 
@@ -7760,11 +7764,6 @@ msgstr "Alt klasörlerde de ara"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
-msgid "No differences in this pane"
-msgstr "Bu bölmede fark yok"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
 msgid "Show identical items"
 msgstr "Aynı öğeleri göster"
 
@@ -8364,12 +8363,74 @@ msgstr ""
 "oluşturun ve onunla oturum açın."
 
 #: crates/glint-views/src/components/file_list/states.rs
+msgid "No differences found"
+msgstr "Fark bulunamadı"
+
+#: crates/glint-views/src/components/file_list/states.rs
 msgid "The item matches the other pane."
 msgstr "Öğe diğer bölmeyle eşleşir."
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "All {items} match the other pane."
 msgstr "{items}'nin tümü diğer bölmeyle eşleşir."
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "No differences in this pane"
+msgstr "Bu bölmede fark yok"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folder wasn't compared: “Subfolders too” leaves out links and the "
+"folders that searches skip."
+msgstr ""
+"{n} klasör karşılaştırılmadı: “Alt klasörler de” bağlantıları ve aramaların "
+"atladığı klasörleri dışarıda bırakır."
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folders weren't compared: “Subfolders too” leaves out links and the "
+"folders that searches skip."
+msgstr ""
+"{n} klasör karşılaştırılmadı: “Alt klasörler de” bağlantıları ve aramaların "
+"atladığı klasörleri dışarıda bırakır."
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folder wasn't compared, as its size isn't known here or there. “Folder "
+"sizes” measures it."
+msgstr ""
+"{n} klasör karşılaştırılmadı, çünkü boyutu burada veya orada bilinmiyor. "
+"“Klasör boyutları” onu ölçer."
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Folder sizes” measures them."
+msgstr ""
+"{n} klasör karşılaştırılmadı, çünkü boyutları burada veya orada bilinmiyor. "
+"“Klasör boyutları” onları ölçer."
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folder wasn't compared, as its size isn't known here or there. "
+"“Subfolders too” looks inside it."
+msgstr ""
+"{n} klasör karşılaştırılmadı, çünkü boyutu burada veya orada bilinmiyor. "
+"“Alt klasörler de” içine bakar."
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Subfolders too” looks inside them."
+msgstr ""
+"{n} klasör karşılaştırılmadı, çünkü boyutları burada veya orada bilinmiyor. "
+"“Alt klasörler de” içlerine bakar."
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Skipped: {names}."

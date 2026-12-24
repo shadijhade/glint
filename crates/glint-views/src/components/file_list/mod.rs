@@ -40,7 +40,7 @@ pub(crate) use rename::{
     step_in as step_rename_in, without_line_breaks,
 };
 pub(crate) use rename_ideas::{NameIdeas, NextIdea, PreviousIdea, Taken};
-pub(crate) use states::{no_differences_note, nothing_found_hint};
+pub(crate) use states::{no_differences_words, not_compared_note, nothing_found_hint};
 
 use crate::actions;
 use crate::components::autoscroll::{self, Autoscroll};

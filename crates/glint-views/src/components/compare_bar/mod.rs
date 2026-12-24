@@ -11,7 +11,8 @@ mod tests;
 
 use crate::actions;
 use crate::components::command_bar::keyed;
-use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Opens, on_disk};
+use crate::components::file_list::not_compared_note;
+use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Opens, on_disk, tooltip_under};
 use crate::components::pane_bars::end_group;
 use crate::explorer::{Comparison, Explorer, explorer, same_item};
 use crate::kit::isolate_name;
@@ -285,7 +286,7 @@ pub struct CompareBar {
     _subscriptions: Vec<Subscription>,
 }
 
-/// The counts, each in its own color; "All match" when nothing differs.
+/// The counts, each in its own color; "All match" when everything was compared and nothing differs.
 fn tallies(comparison: &Comparison, pane: usize, t: &theme::Tokens) -> Vec<AnyElement> {
     let dark = t.dark;
     let mut tallies = Vec::new();
@@ -337,7 +338,13 @@ fn tallies(comparison: &Comparison, pane: usize, t: &theme::Tokens) -> Vec<AnyEl
             .into_any_element(),
         );
     }
-    if comparison.diff_paths.is_empty() {
+    let alike = comparison.alike();
+    if alike.uncompared > 0 {
+        let words = t!("{n} not compared", n = format_count(alike.uncompared));
+        let pill = badge("compare-uncompared", pane, words, t.muted, t.muted_foreground);
+        let pill = pill.tooltip(move |window, cx| tooltip_under(not_compared_note(alike).into(), window, cx));
+        tallies.push(pill.into_any_element());
+    } else if comparison.diff_paths.is_empty() {
         tallies.push(
             div()
                 .id(("compare-all-match", pane))
@@ -530,7 +537,13 @@ impl CompareBar {
 }
 
 /// A pill of text with a tinted fill.
-fn badge(id: &'static str, pane: usize, text: SharedString, fill: Hsla, ink: Hsla) -> impl IntoElement {
+fn badge(
+    id: &'static str,
+    pane: usize,
+    text: SharedString,
+    fill: Hsla,
+    ink: Hsla,
+) -> impl StatefulInteractiveElement + IntoElement {
     div()
         .id((id, pane))
         .role(Role::Group)

@@ -7018,6 +7018,10 @@ msgid "{n} older"
 msgstr "Starsze: {n}"
 
 #: crates/glint-views/src/components/compare_bar/mod.rs
+msgid "{n} not compared"
+msgstr "Nieporównane: {n}"
+
+#: crates/glint-views/src/components/compare_bar/mod.rs
 msgid "All match"
 msgstr "Wszystkie zgodne"
 
@@ -7932,11 +7936,6 @@ msgstr "Szukaj też w podfolderach"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
-msgid "No differences in this pane"
-msgstr "Brak różnic w tym panelu"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
 msgid "Show identical items"
 msgstr "Pokaż identyczne elementy"
 
@@ -8553,12 +8552,104 @@ msgstr ""
 "na nie."
 
 #: crates/glint-views/src/components/file_list/states.rs
+msgid "No differences found"
+msgstr "Nie znaleziono różnic"
+
+#: crates/glint-views/src/components/file_list/states.rs
 msgid "The item matches the other pane."
 msgstr "Ten element jest zgodny z drugim panelem."
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "All {items} match the other pane."
 msgstr "Wszystkie ({items}) są zgodne z drugim panelem."
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "No differences in this pane"
+msgstr "Brak różnic w tym panelu"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folder wasn't compared: “Subfolders too” leaves out links and the "
+"folders that searches skip."
+msgstr ""
+"Nie porównano {n} folderu: „Także podfoldery” pomija łącza i foldery, które "
+"pomija wyszukiwanie."
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 21, 25 to 31…, and the next form if left empty
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folders weren't compared: “Subfolders too” leaves out links and the "
+"folders that searches skip."
+msgstr ""
+"Nie porównano {n} folderów: „Także podfoldery” pomija łącza i foldery, które "
+"pomija wyszukiwanie."
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid ""
+"{n} folders weren't compared: “Subfolders too” leaves out links and the "
+"folders that searches skip."
+msgstr ""
+"Nie porównano {n} folderów: „Także podfoldery” pomija łącza i foldery, które "
+"pomija wyszukiwanie."
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folder wasn't compared, as its size isn't known here or there. “Folder "
+"sizes” measures it."
+msgstr ""
+"Nie porównano {n} folderu, bo tu lub tam nie jest znany jego rozmiar. "
+"„Rozmiary folderów” go zmierzy."
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 21, 25 to 31…, and the next form if left empty
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Folder sizes” measures them."
+msgstr ""
+"Nie porównano {n} folderów, bo tu lub tam nie jest znany ich rozmiar. "
+"„Rozmiary folderów” go zmierzy."
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Folder sizes” measures them."
+msgstr ""
+"Nie porównano {n} folderów, bo tu lub tam nie jest znany ich rozmiar. "
+"„Rozmiary folderów” go zmierzy."
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folder wasn't compared, as its size isn't known here or there. "
+"“Subfolders too” looks inside it."
+msgstr ""
+"Nie porównano {n} folderu, bo tu lub tam nie jest znany jego rozmiar. „Także "
+"podfoldery” zagląda do środka."
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 21, 25 to 31…, and the next form if left empty
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Subfolders too” looks inside them."
+msgstr ""
+"Nie porównano {n} folderów, bo tu lub tam nie jest znany ich rozmiar. „Także "
+"podfoldery” zagląda do środka."
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid ""
+"{n} folders weren't compared, as their sizes aren't known here or there. "
+"“Subfolders too” looks inside them."
+msgstr ""
+"Nie porównano {n} folderów, bo tu lub tam nie jest znany ich rozmiar. „Także "
+"podfoldery” zagląda do środka."
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Skipped: {names}."

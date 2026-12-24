@@ -342,6 +342,27 @@ fn when_everything_matches_it_says_so_and_there_is_nothing_to_select_or_sync(cx:
     assert!(!rig.labels(0).iter().any(|l| l.ends_with("only here")));
 }
 
+/// Bug: it said "All match" of a folder and its backup when one had 500 pictures and the other 20, as a folder's size is
+/// known only where instant search has the drive or somebody measured it.
+#[gpui_kit::test]
+fn folders_that_nobody_compared_are_not_said_to_match(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, true);
+    for (pane, path) in [(0, L), (1, R)] {
+        let same = file(path, "same.txt", 10, 100_000);
+        rig.disk.folder(path, vec![folder(path, "Photos"), same]);
+        let tab = rig.explorer.read_with(&rig.visual, |e, _| e.pane_tab_id(pane));
+        rig.act(move |e, cx| e.reload(Some(tab), cx).detach());
+    }
+    assert!(rig.has(0, "1 not compared"), "{:?}", rig.labels(0));
+    assert!(rig.has(0, "1 same"));
+    assert!(!rig.has(0, "All match"));
+    let at = testing::by_id(&mut rig.visual, ("compare-uncompared", 0_usize))
+        .bounds()
+        .center();
+    assert!(testing::has_a_tip(&mut rig.visual, at), "it says why");
+}
+
 #[gpui_kit::test]
 fn without_a_comparison_the_bar_says_what_would_make_one(cx: &mut TestAppContext) {
     let _guard = testing::lock();
