@@ -702,7 +702,22 @@ impl TextLayout {
 
                 let mut line_wrapper = cx.text_system().line_wrapper(text_style.font(), font_size);
                 let (text, runs) = if let Some(truncate_width) = truncate_width {
-                    if let Some(max_lines) = text_style.line_clamp
+                    let (row_width, rows) = text_style
+                        .line_clamp
+                        .zip(wrap_width)
+                        .map_or((truncate_width, 1), |(rows, width)| (width, rows));
+                    if truncate_from == TruncateFrom::End
+                        && let Some(cut) = window.text_system().truncate_rtl_text(
+                            &text,
+                            font_size,
+                            &runs,
+                            row_width,
+                            rows,
+                            &truncation_affix,
+                        )
+                    {
+                        cut
+                    } else if let Some(max_lines) = text_style.line_clamp
                         && let Some(wrap_width) = wrap_width
                     {
                         line_wrapper.truncate_wrapped_line(

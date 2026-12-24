@@ -10,14 +10,15 @@
 
 use super::colors::{AGE_BANDS, ColorMode, GROWTH_ORDER, MapColors, age_band, growth_band};
 use super::model::Shown;
+use crate::kit::rtl_line;
 use crate::theme;
 use glint_model::file_types::{TypeGroup, type_group};
 use glint_model::format::format_size;
 use glint_model::num::saturating_u64;
 use glint_model::usage::{FRAME, Hit, UsageLayout, hit_test, is_folder, layout_usage};
 use gpui_kit::{
-    App, BorderStyle, Bounds, ContentMask, Edges, FontWeight, Hsla, Pixels, Point, ShapedLine, SharedString, TextAlign,
-    TextRun, Window, fill, linear_color_stop, linear_gradient, pattern_slash, point, px, quad, size,
+    App, BorderStyle, Bounds, ContentMask, Edges, FontWeight, Hsla, Pixels, Point, ShapedLine, TextAlign, TextRun,
+    Window, fill, linear_color_stop, linear_gradient, pattern_slash, point, px, quad, size,
 };
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -350,10 +351,9 @@ pub struct Overlay<'a> {
     pub spotlight: Option<&'a [u32]>,
 }
 
-/// Cuts `text` to `max` pixels with an ellipsis (`fit`) and shapes it. `None` if nothing of it fits.
+/// Cuts `text` to `max` pixels with an ellipsis and shapes it. `None` if there is no room for any of it.
 fn shape(
     window: &mut Window,
-    cx: &App,
     text: &str,
     px_size: Pixels,
     weight: FontWeight,
@@ -365,33 +365,23 @@ fn shape(
     }
     let mut font = window.text_style().font();
     font.weight = weight;
-    let run = TextRun {
+    // What is shaped here has to say which side it is read from. An element finds that out by itself.
+    let text = rtl_line(text.to_string());
+    let runs = [TextRun {
         len: text.len(),
-        font: font.clone(),
+        font,
         color,
         background_color: None,
         underline: None,
         strikethrough: None,
-    };
-    let (text, runs) = {
-        let mut wrapper = cx.text_system().line_wrapper(font, px_size);
-        wrapper.truncate_line(
-            SharedString::from(text.to_string()),
-            px(max),
-            "…",
-            std::slice::from_ref(&run),
-            gpui_kit::TruncateFrom::End,
-        )
-    };
-    if text.is_empty() {
-        return None;
-    }
+    }];
+    let (text, runs) = window.text_system().truncate_text(text, px_size, &runs, px(max), "…");
     Some(window.text_system().shape_line(text, px_size, &runs, None))
 }
 
 /// Shapes and places the plan's labels (`paint`'s label pass). `rem` is the window's rem size in pixels, so the
 /// text follows the text-size setting.
-fn place_labels(plan: &Plan, shown: &Shown, window: &mut Window, cx: &App) -> Vec<Placed> {
+fn place_labels(plan: &Plan, shown: &Shown, window: &mut Window) -> Vec<Placed> {
     let rem = f32::from(window.rem_size()) / 16.;
     let (bold_px, small_px) = (px(BOLD_PX * rem), px(SMALL_PX * rem));
     let (bold_h, small_h) = (px(BOLD_PX * rem * 1.3), px(SMALL_PX * rem * 1.3));
@@ -409,7 +399,6 @@ fn place_labels(plan: &Plan, shown: &Shown, window: &mut Window, cx: &App) -> Ve
             let mid = y + (header / 2.).round();
             let size_line = shape(
                 window,
-                cx,
                 &size_text,
                 small_px,
                 FontWeight::NORMAL,
@@ -424,7 +413,7 @@ fn place_labels(plan: &Plan, shown: &Shown, window: &mut Window, cx: &App) -> Ve
             } else {
                 w - 2. * PAD
             };
-            let Some(name_line) = shape(window, cx, name, bold_px, FontWeight::SEMIBOLD, colors.text, room) else {
+            let Some(name_line) = shape(window, name, bold_px, FontWeight::SEMIBOLD, colors.text, room) else {
                 continue;
             };
             let name_w = f32::from(name_line.width());
@@ -452,7 +441,7 @@ fn place_labels(plan: &Plan, shown: &Shown, window: &mut Window, cx: &App) -> Ve
         } else {
             let top = y + 9. * rem;
             let room = w - 2. * PAD;
-            if let Some(name_line) = shape(window, cx, name, bold_px, FontWeight::SEMIBOLD, colors.label, room) {
+            if let Some(name_line) = shape(window, name, bold_px, FontWeight::SEMIBOLD, colors.label, room) {
                 let name_w = f32::from(name_line.width());
                 let name_x = if plan.rtl { start - name_w } else { start };
                 placed.push(Placed {
@@ -466,7 +455,6 @@ fn place_labels(plan: &Plan, shown: &Shown, window: &mut Window, cx: &App) -> Ve
             if plan.layout.h.get(i).copied().unwrap_or(0.) >= 30.
                 && let Some(size_line) = shape(
                     window,
-                    cx,
                     &size_text,
                     small_px,
                     FontWeight::NORMAL,
@@ -569,7 +557,7 @@ pub fn paint(
     // Labels are shaped on the first paint of a plan, and again if text is drawn another way.
     let key = Some((plan.seq, theme::text_look(cx), plan.rtl));
     if cache.key != key {
-        cache.placed = place_labels(plan, shown, window, cx);
+        cache.placed = place_labels(plan, shown, window);
         cache.key = key;
     }
     for placed in &cache.placed {

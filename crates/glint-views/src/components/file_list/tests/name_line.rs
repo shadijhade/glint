@@ -135,16 +135,16 @@ fn only_a_name_that_is_cut_has_a_tooltip(cx: &mut TestAppContext) {
 fn a_name_made_for_any_room_fits_it_and_keeps_its_end(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = testing::window(cx);
-    let made = |room: f32, window: &Window, cx: &App| {
-        let made = cut(REPORTS[0], [REPORTS[1]], px(room), window, cx);
+    let made = |room: f32, window: &Window| {
+        let made = cut(REPORTS[0], [REPORTS[1]], px(room), window);
         made.expect("the other one is alike")
     };
     // In a test each letter is 0.6 of the text's size wide.
     let wide = |text: &str| 9.6 * f32::from(u16::try_from(text.chars().count()).unwrap());
-    visual.update(|window, cx| {
+    visual.update(|window, _| {
         let mut room = 165.;
         while room < wide(REPORTS[0]) {
-            let made = made(room, window, cx);
+            let made = made(room, window);
             assert!(
                 wide(&made) <= room && made.ends_with("…03 final.pdf"),
                 "{made} in {room}"
@@ -152,7 +152,7 @@ fn a_name_made_for_any_room_fits_it_and_keeps_its_end(cx: &mut TestAppContext) {
             room += 0.3;
         }
         // However little there is, the beginning keeps some of it.
-        assert_eq!(made(20., window, cx), "Qua…03 final.pdf");
-        assert_eq!(cut(REPORTS[0], [REPORTS[3]], px(20.), window, cx), None);
+        assert_eq!(made(20., window), "Qua…03 final.pdf");
+        assert_eq!(cut(REPORTS[0], [REPORTS[3]], px(20.), window), None);
     });
 }

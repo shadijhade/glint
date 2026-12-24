@@ -890,6 +890,60 @@ impl WindowTextSystem {
         Ok(lines)
     }
 
+    /// `text` cut to `max_lines` rows of `width`, with `affix` after what is left of it. `None` for text
+    /// without right-to-left letters, and for text of several lines: [`LineWrapper`] cuts those.
+    pub fn truncate_rtl_text<'a>(
+        &self,
+        text: &SharedString,
+        font_size: Pixels,
+        runs: &'a [TextRun],
+        width: Pixels,
+        max_lines: usize,
+        affix: &str,
+    ) -> Option<(SharedString, Cow<'a, [TextRun]>)> {
+        if !has_rtl_text(text) || text.contains('\n') {
+            return None;
+        }
+        let font_runs: SmallVec<[FontRun; 4]> = runs
+            .iter()
+            .filter(|run| run.len > 0)
+            .map(|run| FontRun {
+                len: run.len,
+                font_id: self.resolve_font(&run.font),
+            })
+            .collect();
+        let end = self
+            .line_layout_cache
+            .rtl_end_that_fits(text, font_size, &font_runs, width, max_lines, affix);
+        let Some(end) = end else {
+            return Some((text.clone(), Cow::Borrowed(runs)));
+        };
+        let cut = SharedString::from(format!("{}{affix}", &text[..end]));
+        let mut runs = runs.to_vec();
+        update_runs_after_truncation(&cut, affix, &mut runs, TruncateFrom::End);
+        Some((cut, Cow::Owned(runs)))
+    }
+
+    /// `text` cut to one line of `width`, with `affix` after what is left of it.
+    pub fn truncate_text<'a>(
+        &self,
+        text: SharedString,
+        font_size: Pixels,
+        runs: &'a [TextRun],
+        width: Pixels,
+        affix: &str,
+    ) -> (SharedString, Cow<'a, [TextRun]>) {
+        if let Some(cut) = self.truncate_rtl_text(&text, font_size, runs, width, 1, affix) {
+            return cut;
+        }
+        let Some(run) = runs.first() else {
+            return (text, Cow::Borrowed(runs));
+        };
+        self.text_system
+            .line_wrapper(run.font.clone(), font_size)
+            .truncate_line(text, width, affix, runs, TruncateFrom::End)
+    }
+
     pub(crate) fn finish_frame(&self) {
         self.line_layout_cache.finish_frame()
     }

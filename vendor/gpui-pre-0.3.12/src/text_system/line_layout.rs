@@ -921,7 +921,7 @@ impl LineLayoutCache {
         // every row is laid out (and reordered) as a line of its own. An English paragraph, with or
         // without a few Arabic words, that fits or never gets here, wraps the way it always did.
         // Text that never wraps has its direction too: it is one row, however wide, and needs no second
-        // embedding when it is in one.
+        // embedding when it is in one. In an isolate it does: DirectWrite knows none.
         let rtl_base = paragraph_reads_right_to_left(&text)
             && (wrap_width.is_some() || !text.starts_with('\u{202B}'));
         let mut rows = None;
@@ -1084,6 +1084,125 @@ impl LineLayoutCache {
         Arc::new(stripped)
     }
 
+    /// `text` laid out as a row of its own, in a right-to-left embedding if `embed`.
+    fn layout_row(
+        &self,
+        text: &str,
+        embed: bool,
+        font_size: Pixels,
+        runs: &[FontRun],
+    ) -> Arc<LineLayout> {
+        if embed {
+            self.layout_embedded(text, font_size, runs)
+        } else {
+            self.layout_line::<&str>(text, font_size, runs, None)
+        }
+    }
+
+    /// Where `text`, which has right-to-left letters, has to end for what is left of it and `affix` to fit
+    /// into `max_lines` rows of `wrap_width`. `None` when all of it fits.
+    ///
+    /// It is measured as it is shaped, in the rows it is drawn in. An Arabic letter that joins the one
+    /// beside it is narrower than it is alone: the widths of single letters, which `LineWrapper` adds up,
+    /// end a name with much of its last row empty.
+    pub fn rtl_end_that_fits(
+        &self,
+        text: &str,
+        font_size: Pixels,
+        runs: &[FontRun],
+        wrap_width: Pixels,
+        max_lines: usize,
+        affix: &str,
+    ) -> Option<usize> {
+        let embed = paragraph_reads_right_to_left(text);
+        let rows = (font_size, wrap_width, max_lines);
+        // A row has room for fewer than eight characters an em, but for text full of marks. So a long text
+        // is measured by its beginning, and all of it only if that fits.
+        let enough = ((wrap_width / font_size * 8.).ceil() as usize).saturating_mul(max_lines);
+        if let Some((beginning, _)) = text.char_indices().nth(enough)
+            && let Some(end) = self.end_in_rows(
+                &text[..beginning],
+                embed,
+                &slice_font_runs(runs, 0..beginning),
+                rows,
+                affix,
+            )
+        {
+            return Some(end);
+        }
+        self.end_in_rows(text, embed, runs, rows, affix)
+    }
+
+    /// [`Self::rtl_end_that_fits`] for `text` as it is, with the size of its letters, the width of the rows
+    /// and their number.
+    fn end_in_rows(
+        &self,
+        text: &str,
+        embed: bool,
+        runs: &[FontRun],
+        (font_size, wrap_width, max_lines): (Pixels, Pixels, usize),
+        affix: &str,
+    ) -> Option<usize> {
+        let whole = self.layout_row(text, embed, font_size, runs);
+        if whole.width <= wrap_width {
+            return None;
+        }
+        let affix_run = FontRun {
+            len: affix.len(),
+            font_id: runs.last()?.font_id,
+        };
+        let affix_width = self
+            .layout_line::<&str>(affix, font_size, &[affix_run], None)
+            .width;
+
+        let units = break_units(text, &whole);
+        let row_start = rows_by_width(text.len(), &units, wrap_width, Some(max_lines))
+            .last()?
+            .start;
+        let mut end = row_start;
+        let mut width = px(0.);
+        let mut fits = true;
+        for (ix, unit) in units.iter().enumerate() {
+            if unit.start < row_start {
+                continue;
+            }
+            width += unit.width;
+            if width + affix_width <= wrap_width {
+                end = units.get(ix + 1).map_or(text.len(), |next| next.start);
+            }
+            if width > wrap_width && !unit.space {
+                fits = false;
+                break;
+            }
+        }
+        if fits {
+            return None;
+        }
+
+        // The letter that is the last one now has another form, which can be wider. So the row is laid out
+        // as it will be drawn, and gives up one more letter until it fits.
+        loop {
+            let kept = text[..end]
+                .trim_end_matches(|c: char| c.is_whitespace() || c.is_ascii_punctuation());
+            let row = kept.get(row_start..).unwrap_or_default();
+            if row.is_empty() {
+                return Some(kept.len());
+            }
+            let mut row_runs = slice_font_runs(runs, row_start..kept.len());
+            if let Some(last) = row_runs.last_mut() {
+                last.len += affix.len();
+            }
+            let drawn = format!("{row}{affix}");
+            if self.layout_row(&drawn, embed, font_size, &row_runs).width <= wrap_width {
+                return Some(kept.len());
+            }
+            end = units
+                .iter()
+                .rfind(|unit| unit.start < kept.len())
+                .map_or(0, |unit| unit.start);
+        }
+    }
+
     /// Wraps a paragraph that has right-to-left text the way a browser does: the breaks are found in
     /// reading order (the text's own break opportunities, at grapheme and shaping-cluster boundaries,
     /// with the width of each piece taken from the shaped glyph advances keyed by their logical index),
@@ -1146,14 +1265,14 @@ impl LineLayoutCache {
                 start + text[start..end].trim_end_matches(' ').len()
             };
             let row_runs = slice_font_runs(runs, start..end);
-            let row = if embed {
-                self.layout_embedded(&text[start..end], font_size, &row_runs)
-            } else {
-                self.layout_line::<&str>(&text[start..end], font_size, &row_runs, None)
-            };
+            let row = self.layout_row(&text[start..end], embed, font_size, &row_runs);
             if row.runs.first().is_none_or(|run| run.glyphs.is_empty()) {
                 return None;
             }
+            // The platform hands the runs over in reading order, and painting takes the first glyph of a
+            // row for its left edge: of "عمرو 10 دياب" that is the last word.
+            let mut visual_runs: SmallVec<[&ShapedRun; 8]> = row.runs.iter().collect();
+            visual_runs.sort_by_key(|run| run.glyphs.first().map(|glyph| glyph.position.x));
 
             // The trailing spaces hang: they keep their glyphs but take no room, and sit at the end
             // of the row, where the next one begins. The platform put them next to the text's end,
@@ -1191,7 +1310,7 @@ impl LineLayoutCache {
             }
             // The row's glyphs in visual order, then the hanging spaces, which are not part of it.
             let mut hanging: Vec<(FontId, ShapedGlyph)> = Vec::new();
-            for run in &row.runs {
+            for run in visual_runs {
                 let mut glyphs = Vec::with_capacity(run.glyphs.len());
                 for glyph in &run.glyphs {
                     let hangs = glyph.index >= hung_from;
@@ -1271,7 +1390,10 @@ impl LineLayoutCache {
 
 /// Whether `text` has characters that read right to left (Hebrew, Arabic, Syriac, Thaana, NKo and
 /// the other right-to-left scripts, and the explicit right-to-left marks).
-fn has_rtl_text(text: &str) -> bool {
+pub(crate) fn has_rtl_text(text: &str) -> bool {
+    if text.is_ascii() {
+        return false;
+    }
     text.chars().any(|c| {
         matches!(
             c as u32,
@@ -1290,17 +1412,21 @@ fn has_rtl_text(text: &str) -> bool {
 
 /// Whether a paragraph's first strong character reads right to left (Unicode's rule for a paragraph
 /// without a direction of its own), so it is set in a right-to-left embedding. So is text that is in one
-/// already, for each of its rows to be. Text that begins with another direction control was given its
-/// direction, and is left alone. What a part with a direction of its own holds inside the text (a size in
-/// a sentence, a file's name) says nothing about the rest, as Unicode's rule P2 has it for isolates.
+/// already, for each of its rows to be, and text that is all in a right-to-left isolate, which DirectWrite
+/// takes no notice of. Text that begins with another direction control was given its direction, and is left
+/// alone. What a part with a direction of its own holds inside the text (a size in a sentence, a file's
+/// name) says nothing about the rest, as Unicode's rule P2 has it for isolates.
 fn paragraph_reads_right_to_left(text: &str) -> bool {
     if !has_rtl_text(text) {
         return false;
     }
     if text.starts_with('\u{202B}') {
-        return text.ends_with('\u{202C}');
+        return text.ends_with('\u{202C}') || is_one_part(text);
     }
-    if text.starts_with(['\u{202D}', '\u{202E}', '\u{2066}', '\u{2067}', '\u{2068}']) {
+    if text.starts_with('\u{2067}') {
+        return is_one_part(text);
+    }
+    if text.starts_with(['\u{202D}', '\u{202E}', '\u{2066}', '\u{2068}']) {
         return false;
     }
     let mut depth = 0usize;
@@ -1325,6 +1451,25 @@ fn paragraph_reads_right_to_left(text: &str) -> bool {
         }
     }
     false
+}
+
+/// Whether the embedding or the isolate that `text` begins with holds all of it: it ends where the text
+/// does, or its end was cut off with the end of the text.
+fn is_one_part(text: &str) -> bool {
+    let mut depth = 0usize;
+    for (ix, c) in text.char_indices() {
+        match c as u32 {
+            0x202A | 0x202B | 0x202D | 0x202E | 0x2066..=0x2068 => depth += 1,
+            0x202C | 0x2069 => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return ix + c.len_utf8() == text.len();
+                }
+            }
+            _ => {}
+        }
+    }
+    true
 }
 
 /// A stretch of text that wrapping may start a row at: a shaping cluster (or several, where a grapheme

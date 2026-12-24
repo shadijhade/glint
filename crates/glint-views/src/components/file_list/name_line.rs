@@ -22,7 +22,7 @@ pub(crate) fn name_line(
 ) -> (Div, impl Fn(&mut Window, &mut App) -> AnyView + 'static) {
     let line = Shortened::new(isolate(name.clone()), move |room, window, cx| {
         let beside = NEAR.into_iter().filter_map(|away| beside(cx, away));
-        cut(&name, beside, room, window, cx).map(isolate)
+        cut(&name, beside, room, window).map(isolate)
     });
     let tip = line.tooltip();
     (div().min_w_0().truncate().child(line), tip)
@@ -36,7 +36,6 @@ pub(super) fn cut<'a>(
     beside: impl IntoIterator<Item = &'a str>,
     room: Pixels,
     window: &Window,
-    cx: &App,
 ) -> Option<SharedString> {
     let (style, rem) = (window.text_style(), window.rem_size());
     let size = style.font_size.to_pixels(rem);
@@ -45,7 +44,8 @@ pub(super) fn cut<'a>(
     let left = |own: usize| room - width_of(name.cut(own..), window) - px(1.);
     let own = own_part(name, beside, |own| left(own) >= least)?;
     let beginning = SharedString::new(name.cut(..own));
-    let mut wrapper = cx.text_system().line_wrapper(style.font(), size);
-    let (beginning, _) = wrapper.truncate_line(beginning, left(own).max(least), "…", &[], TruncateFrom::End);
+    let runs = [style.to_run(beginning.len())];
+    let written = window.text_system();
+    let (beginning, _) = written.truncate_text(beginning, size, &runs, left(own).max(least), "…");
     Some(format!("{beginning}{}", name.cut(own..)).into())
 }

@@ -8,7 +8,8 @@
 //! What they pin down (vendor/gpui-pre-0.3.12, `text_system/line_layout.rs`, `layout_rtl_rows`): the break points of
 //! a right-to-left paragraph come in reading order, never inside a word; every row is laid out as a line of its own,
 //! so it is as wide as its words and no wider than the wrap width; the row's first word is on its right; and the hit
-//! testing (`index_for_position`, `closest_index_for_position`, `position_for_index`) agrees with what is drawn.
+//! testing (`index_for_position`, `closest_index_for_position`, `position_for_index`) agrees with what is drawn. A name
+//! that has no room is cut where its last row is full, and its "…" is at the end of it (`truncate_rtl_text`).
 
 use glint_model::cut::Cut as _;
 use glint_model::num::nearest_f32;
@@ -48,6 +49,18 @@ const NEARLY_FULL: &str = "\u{200F}C:\u{200E} ممتلئ تقريبًا";
 
 /// Latin words of a text itself with a sign at an edge, as the catalog has them.
 const SIGNS: &str = "اكتب label:\u{200E} لتخطي \u{200E}.gitignore هنا";
+
+/// A long name of a file in an isolate, as it is written in an English window (`kit::isolate`).
+const NAME: &str = "\u{2067}عمرو دياب - أغنية الليلة من ألبوم 2019 الجديد كاملا بجودة عالية.mp3\u{2069}";
+
+/// The same name in an embedding, as it is written in an Arabic window (`kit::rtl_line`).
+const NAME_EMBEDDED: &str = "\u{202B}عمرو دياب - أغنية الليلة من ألبوم 2019 الجديد كاملا بجودة عالية.mp3\u{202C}";
+
+/// A long name that begins with Latin letters, and has numbers between its Arabic words.
+const NAME_AFTER_LATIN: &str = "The best of عمرو دياب 2019 أم كلثوم و فيروز 10 أغنيات كاملة بجودة عالية.mp3";
+
+/// A narrow letter with two marks, which take no room of their own.
+const MARKED: &str = "\u{0644}\u{0651}\u{0650}";
 
 /// One glyph of a row: the text index it shows, and where it is on the (concatenated) line.
 #[derive(Clone, Debug)]
@@ -313,6 +326,29 @@ fn shape(
     }
 }
 
+/// `text`, which has Arabic letters, cut to `rows` rows of `width`.
+fn cut(system: &WindowTextSystem, text: &str, rows: usize, width: f32, bold_middle: bool) -> String {
+    let runs = text_runs(text, bold_middle);
+    let (cut, runs) = system
+        .truncate_rtl_text(&SharedString::new(text), px(FONT_SIZE), &runs, px(width), rows, "…")
+        .expect("it has Arabic letters");
+    assert_eq!(runs.iter().map(|run| run.len).sum::<usize>(), cut.len());
+    cut.to_string()
+}
+
+/// The three names, cut to one row and to two of a few widths.
+fn cut_names(system: &WindowTextSystem) -> Vec<Shaped> {
+    let mut cut_names = Vec::new();
+    for name in [NAME, NAME_EMBEDDED, NAME_AFTER_LATIN] {
+        for (rows, width) in [(1, 110.), (1, 150.), (1, 200.), (2, 110.), (2, 150.), (2, 200.)] {
+            cut(system, name, rows, width, true);
+            let name = cut(system, name, rows, width, false).leak();
+            cut_names.push(shape(system, name, width, Some(rows), false));
+        }
+    }
+    cut_names
+}
+
 struct Paragraphs {
     arabic: Shaped,
     arabic_bold: Shaped,
@@ -327,6 +363,12 @@ struct Paragraphs {
     name_taken: Shaped,
     nearly_full: Shaped,
     signs: Shaped,
+    name: Shaped,
+    name_after_latin: Shaped,
+    cut_names: Vec<Shaped>,
+    cut_arabic: String,
+    cut_long: String,
+    cut_marked: String,
 }
 
 /// Starts the real platform once, shapes every paragraph, and shuts it down again.
@@ -352,6 +394,12 @@ fn paragraphs() -> &'static Paragraphs {
                 name_taken: shape(&system, NAME_TAKEN, 2000., None, false),
                 nearly_full: shape(&system, NEARLY_FULL, 2000., None, false),
                 signs: shape(&system, SIGNS, 2000., None, false),
+                name: shape(&system, NAME, 150., None, false),
+                name_after_latin: shape(&system, NAME_AFTER_LATIN, 150., None, false),
+                cut_names: cut_names(&system),
+                cut_arabic: cut(&system, ARABIC, 2, 200., false),
+                cut_long: cut(&system, &ARABIC.repeat(20), 2, 200., false),
+                cut_marked: cut(&system, &MARKED.repeat(60), 1, 340., false),
             });
             cx.quit();
         });
@@ -553,6 +601,71 @@ fn a_latin_part_of_an_arabic_line_keeps_its_own_order() {
 }
 
 #[test]
+fn a_name_in_an_isolate_is_read_from_the_right_in_each_of_its_rows() {
+    let shaped = &paragraphs().name;
+    assert_from_the_right(shaped, &["عمرو", "دياب", "-", "أغنية"]);
+    assert!(shaped.rows.len() >= 3);
+    assert_breaks_between_words(shaped);
+    assert_rows_fit(shaped);
+    assert_rows_are_left_to_right(shaped);
+    // Its ending is at the left of the last row.
+    let last = shaped.rows.last().unwrap();
+    assert_eq!(last.glyphs[0].index, shaped.text.find("mp3").unwrap());
+}
+
+#[test]
+fn a_row_with_a_number_between_arabic_words_begins_at_its_left_edge() {
+    let shaped = &paragraphs().name_after_latin;
+    assert!(shaped.rows.len() >= 3);
+    assert_breaks_between_words(shaped);
+    assert_rows_cover_text(shaped);
+    assert_rows_fit(shaped);
+    assert_rows_are_left_to_right(shaped);
+}
+
+#[test]
+fn a_name_is_cut_where_its_last_row_is_full() {
+    for cut in &paragraphs().cut_names {
+        assert_rows_fit(cut);
+        let last = cut.rows.last().unwrap();
+        let left_over = cut.wrap_width - (last.right - last.left);
+        // A letter that has no room, and the " - " before it.
+        assert!(
+            left_over < 30.,
+            "{left_over} px left of {} in {:?}",
+            cut.wrap_width,
+            cut.text
+        );
+    }
+}
+
+#[test]
+fn the_dots_of_a_cut_name_are_at_its_end() {
+    for cut in &paragraphs().cut_names {
+        let mut last = cut.rows.last().unwrap().glyphs.clone();
+        last.sort_by(|a, b| a.x.total_cmp(&b.x));
+        let end = if cut.text.starts_with("The") {
+            last.last()
+        } else {
+            last.first()
+        };
+        assert_eq!(end.unwrap().index, cut.text.len() - "…".len(), "{:?}", cut.text);
+    }
+}
+
+#[test]
+fn a_long_text_is_cut_where_its_beginning_is() {
+    let all = paragraphs();
+    assert!(all.cut_arabic.len() < ARABIC.len());
+    assert_eq!(all.cut_long, all.cut_arabic);
+}
+
+#[test]
+fn a_text_full_of_marks_is_whole_where_it_has_room() {
+    assert_eq!(paragraphs().cut_marked, MARKED.repeat(60));
+}
+
+#[test]
 fn a_paragraph_that_fits_is_not_split() {
     let shaped = &paragraphs().arabic_wide;
     assert_eq!(shaped.rows.len(), 1);
@@ -746,6 +859,8 @@ fn a_click_on_a_glyph_finds_its_character() {
         &paragraphs().arabic_bold,
         &paragraphs().mixed,
         &paragraphs().english_with_arabic,
+        &paragraphs().name,
+        &paragraphs().name_after_latin,
     ] {
         assert_ne!(shaped.clicks.len(), 0);
         for (row, glyph_index, found, closest) in &shaped.clicks {
