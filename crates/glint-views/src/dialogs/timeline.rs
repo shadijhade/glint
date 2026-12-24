@@ -109,7 +109,7 @@ impl TimelineDialog {
 }
 
 impl Render for TimelineDialog {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
         let model = self.model.read(cx);
         let state = model.state().clone();
@@ -141,7 +141,7 @@ impl Render for TimelineDialog {
             .into_any_element(),
             (State::Failed(error), _) => Self::failed_message(error, &t),
             (State::Ready, Some(report)) => match self.tab {
-                Tab::History => self.history_body(report, &t, cx),
+                Tab::History => self.history_body(report, &t, window, cx),
                 Tab::Live => self.live_body(report, &t, cx),
             },
             (State::Ready, None) => div().into_any_element(),

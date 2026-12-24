@@ -7,8 +7,10 @@ use super::{make, open_with, title_for};
 use crate::dialogs::action_run::CoreError;
 use crate::kit::prelude::*;
 use crate::testing::{self, has, role_of, settle, window};
+use crate::{state, theme};
 use glint_core::timeline::{Change, HotSubfolder, LiveFsEvent, TimelineEntry, TimelineReport};
 use glint_model::format::{format_date, now_ms};
+use glint_model::store::FontSize;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::rc::Rc;
@@ -243,7 +245,8 @@ fn scans_the_last_hour_in_the_background_then_lists_the_files(cx: &mut TestAppCo
         assert_eq!(window.find_by_label("Last hour").checked(), Some(true));
         assert_eq!(window.find_by_label("Last 15 minutes").checked(), Some(false));
     });
-    assert_eq!(role_of(&mut visual, "Only changes in src"), Some(Role::Button));
+    let folder = "Only changes in src, 6.0 KB, 2 files";
+    assert_eq!(role_of(&mut visual, folder), Some(Role::Button));
     // Rows are named with their size, folder and date; the root's own files show ".".
     let main = "main.rs, 4.0 KB, src, ";
     let found = visual.update(|window, cx| {
@@ -585,6 +588,109 @@ fn escape_closes_it_and_closing_stops_a_scan_still_running(cx: &mut TestAppConte
         1,
         "a scan under way is stopped when the dialog goes"
     );
+}
+
+/// Bug: a line with fewer folders in it had wider ones, and a longer bar for fewer bytes.
+#[gpui_kit::test]
+fn the_busiest_folders_are_all_of_one_width(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let hot = |n: u64| HotSubfolder {
+        path: format!(r"C:\Work\{n}"),
+        name: n.to_string(),
+        bytes_changed: 1000 - n,
+        files_changed: 1,
+    };
+    let mut visual = window(cx);
+    for folders in 1..=7 {
+        let (source, log) = fake(Ok(TimelineReport {
+            hot_folders: (0..folders).map(hot).collect(),
+            ..report()
+        }));
+        open_dialog(&mut visual, r"C:\Work", source, effects(&log));
+        settle(&mut visual, "the list", |cx| has(cx, "3 files"));
+        let medium = FontSize::Medium;
+        for (width, letters, most) in [
+            (1000., medium, 3),
+            (640., medium, 2),
+            (520., medium, 2),
+            (520., FontSize::ExtraLarge, 1),
+        ] {
+            visual.update(|window, cx| {
+                state::update(cx, |settings| settings.font_size = letters);
+                window.set_rem_size(theme::rem_size(cx));
+            });
+            visual.simulate_resize(size(px(width), px(700.)));
+            testing::frames(&mut visual);
+            let shown = usize::try_from(folders.min(6)).expect("a few");
+            let places: Vec<_> = (0..shown)
+                .map(|n| testing::by_id(&mut visual, ("timeline-hot", n)).bounds())
+                .collect();
+            let first = places[0];
+            for place in &places {
+                let off = (place.size.width - first.size.width).abs();
+                assert!(off <= px(1.), "{folders} folders in {width} px: {places:?}");
+            }
+            let beside = places.iter().filter(|place| place.top() == first.top()).count();
+            assert!(beside <= most, "{folders} folders in {width} px: {places:?}");
+        }
+        visual.update(WindowExt::close_dialog);
+        visual.run_until_parked();
+    }
+}
+
+/// Bug: the folder that the list is narrowed to was named in a chip wider than the dialog, whose end was cut off.
+#[gpui_kit::test]
+fn the_chip_of_a_folder_with_a_long_name_stays_in_the_dialog(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let name = "long ".repeat(30).trim_end().to_owned();
+    let folder = HotSubfolder {
+        path: format!(r"C:\Work\{name}"),
+        name,
+        bytes_changed: 1000,
+        files_changed: 1,
+    };
+    for rtl in [false, true] {
+        let mut visual = window(cx);
+        testing::set_rtl(rtl);
+        visual.simulate_resize(size(px(640.), px(700.)));
+        let (source, log) = fake(Ok(TimelineReport {
+            hot_folders: vec![folder.clone()],
+            ..report()
+        }));
+        open_dialog(&mut visual, r"C:\Work", source, effects(&log));
+        settle(&mut visual, "the list", |cx| has(cx, "3 files"));
+        testing::click(&mut visual, ("timeline-hot", 0_usize));
+        let chip = testing::by_id(&mut visual, "timeline-clear-folder").bounds();
+        let line = testing::by_id(&mut visual, "timeline-summary").bounds();
+        assert!(
+            chip.left() >= line.left() && chip.right() <= line.right(),
+            "{chip:?} in {line:?}"
+        );
+        assert!(chip.size.width > px(100.), "{chip:?} still names it");
+    }
+    testing::set_rtl(false);
+}
+
+/// Bug: the button centered its words, so a busy folder's name stood somewhere in the middle of its bar.
+#[gpui_kit::test]
+fn a_busy_folders_name_begins_where_its_bar_does(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for rtl in [false, true] {
+        let mut visual = window(cx);
+        testing::set_rtl(rtl);
+        let (source, log) = fake(Ok(report()));
+        open_dialog(&mut visual, r"C:\Work", source, effects(&log));
+        settle(&mut visual, "the list", |cx| has(cx, "3 files"));
+        let card = testing::by_id(&mut visual, ("timeline-hot", 1_usize)).bounds();
+        let name = testing::by_id(&mut visual, ("timeline-hot-name", 1_usize)).bounds();
+        let before = if rtl {
+            card.right() - name.right()
+        } else {
+            name.left() - card.left()
+        };
+        assert!(before < px(16.), "{before:?} before the name, mirrored: {rtl}");
+    }
+    testing::set_rtl(false);
 }
 
 #[gpui_kit::test]

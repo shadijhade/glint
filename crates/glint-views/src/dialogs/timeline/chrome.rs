@@ -64,7 +64,15 @@ impl TimelineDialog {
                     .tooltip(t!("Clear subfolder filter"))
                     .accessibility_label(t!("Clear subfolder filter: {label}", label = label.clone()))
                     .on_click(cx.listener(|this, _, _, cx| this.set_folder_filter(None, cx)))
-                    .child(align_row(1.).child(isolate(label)).child(icon(IconName::X).size_3()))
+                    // A long name is cut, and not what says that a press takes the chip away.
+                    .flex_shrink_1()
+                    .min_w_0()
+                    .child(
+                        align_row(1.)
+                            .min_w_0()
+                            .child(div().min_w_0().truncate().child(isolate(label)))
+                            .child(icon(IconName::X).size_3().flex_none()),
+                    )
             })
     }
 
@@ -151,7 +159,13 @@ impl TimelineDialog {
             .justify_between()
             .items_center()
             .gap(space(2.))
-            .child(row_start().gap(space(2.)).child(tabs).children(chip))
+            .child(
+                row_start()
+                    .min_w_0()
+                    .gap(space(2.))
+                    .child(div().flex_none().child(tabs))
+                    .children(chip),
+            )
             .child(Self::horizons(window_ms, loading, cx))
     }
 }

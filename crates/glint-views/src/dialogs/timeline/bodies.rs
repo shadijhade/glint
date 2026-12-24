@@ -45,6 +45,7 @@ impl TimelineDialog {
         &self,
         report: &Rc<TimelineReport>,
         t: &theme::Tokens,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let root = self.model.read(cx).root().to_string();
@@ -123,7 +124,7 @@ impl TimelineDialog {
         };
         col()
             .gap(space(3.))
-            .child(self.summary(report, t, cx))
+            .child(self.summary(report, t, window, cx))
             .child(list)
             .into_any_element()
     }
