@@ -6,6 +6,7 @@ use crate::components::file_grid::thumbnail::tests::Fake;
 use crate::components::file_grid::thumbnail::{self, ThumbSource};
 use crate::components::file_list::asks::{picking, set_services};
 use crate::components::row_facts;
+use crate::dialogs::history::where_it_went;
 use crate::explorer::fake::{FakeDisk, FindCall, file, folder};
 use crate::explorer::{NavOptions, ViewMode, Wider};
 use crate::testing;
@@ -140,6 +141,28 @@ fn a_failed_search_offers_try_again_which_searches_the_same_place_again(cx: &mut
     // It ran fine this time: nothing is named like it.
     assert!(!ui.has("file-grid-search-try-again"));
     assert_eq!(ui.role_of("Nothing named like “zzz”"), Some(Role::Status));
+}
+
+#[gpui_kit::test]
+fn nothing_found_tells_where_the_file_went(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = disk();
+    disk.folder("C:\\y", vec![file("C:\\y", "zzz.txt", 1, 0)]);
+    let mut ui = open(cx, &disk, "C:\\x");
+    ui.visual
+        .update(|_, cx| where_it_went::remember("C:\\x\\zzz.txt", "C:\\y\\zzz.txt", cx));
+    ui.search("zzz");
+    testing::settle(&mut ui.visual, "where it went", |cx| {
+        testing::has_id(cx, "where-it-went")
+    });
+    testing::click(&mut ui.visual, ("history-open", 0_usize));
+    ui.settle();
+    let place = ui.explorer.read_with(&ui.visual, |e, _| {
+        let tab = e.active_tab()?;
+        let selected = tab.selection.iter().map(testing::name_of).collect::<Vec<_>>();
+        Some((tab.location.text().into_owned(), selected))
+    });
+    assert_eq!(place, Some(("C:\\y".into(), vec!["zzz.txt".into()])));
 }
 
 #[gpui_kit::test]

@@ -27,6 +27,7 @@ mod chrome;
 mod list;
 mod model;
 mod rows;
+pub(crate) mod where_it_went;
 mod words;
 
 use list::Shown;

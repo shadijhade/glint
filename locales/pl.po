@@ -2361,6 +2361,7 @@ msgstr "Ten komputer"
 #: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/components/tab_strip/mod.rs
 #: crates/glint-views/src/dialogs/history/model.rs
+#: crates/glint-views/src/dialogs/history/where_it_went.rs
 msgid "Recycle Bin"
 msgstr "Kosz"
 
@@ -9740,6 +9741,7 @@ msgid "Stopped at {n}"
 msgstr "Zatrzymano na {n}"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/dialogs/history/where_it_went.rs
 msgid "Show all"
 msgstr "Pokaż wszystkie"
 
@@ -18021,6 +18023,11 @@ msgstr "Pokaż w obecnej lokalizacji: {now}"
 #: crates/glint-views/src/dialogs/history/rows.rs
 msgid "Open the folder it was in: {folder}"
 msgstr "Otwórz poprzedni folder: {folder}"
+
+#. the heading over up to three items, on the page of a search that found nothing.
+#: crates/glint-views/src/dialogs/history/where_it_went.rs
+msgid "Moved or deleted in the last 30 days"
+msgstr "Przeniesione lub usunięte w ciągu ostatnich 30 dni"
 
 #: crates/glint-views/src/dialogs/history/words.rs
 msgid "{name} and {items} in it"

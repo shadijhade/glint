@@ -7,6 +7,7 @@
 use crate::components::file_list::asks::add_gallery_folder;
 use crate::components::file_list::calm::{self, LeftOut};
 use crate::components::file_list::{no_differences_note, nothing_found_hint};
+use crate::dialogs::history::where_it_went::WhereItWent;
 use crate::explorer::{Explorer, FindError, NotSearched, TabId, Wider};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
@@ -309,6 +310,7 @@ fn nothing_found(centered: Centered, t: &theme::Tokens, tab: TabId, found: &Foun
     centered
         .aria_label(heading.clone())
         .test_support()
+        .child(div().flex_1())
         .child(faded(t, IconName::SearchX))
         .child(strong(t, heading))
         .child(div().max_w(rems(24.)).child(hint))
@@ -321,6 +323,7 @@ fn nothing_found(centered: Centered, t: &theme::Tokens, tab: TabId, found: &Foun
                 .children(skipping)
                 .children(every_drive),
         )
+        .child(WhereItWent::of(query, scope))
         .into_any_element()
 }
 

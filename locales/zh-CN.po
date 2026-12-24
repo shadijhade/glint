@@ -2132,6 +2132,7 @@ msgstr "此电脑"
 #: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/components/tab_strip/mod.rs
 #: crates/glint-views/src/dialogs/history/model.rs
+#: crates/glint-views/src/dialogs/history/where_it_went.rs
 msgid "Recycle Bin"
 msgstr "回收站"
 
@@ -9180,6 +9181,7 @@ msgid "Stopped at {n}"
 msgstr "停在 {n} 处"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/dialogs/history/where_it_went.rs
 msgid "Show all"
 msgstr "显示全部"
 
@@ -16895,6 +16897,11 @@ msgstr "显示它现在的位置：{now}"
 #: crates/glint-views/src/dialogs/history/rows.rs
 msgid "Open the folder it was in: {folder}"
 msgstr "打开它曾在的文件夹：{folder}"
+
+#. the heading over up to three items, on the page of a search that found nothing.
+#: crates/glint-views/src/dialogs/history/where_it_went.rs
+msgid "Moved or deleted in the last 30 days"
+msgstr "最近 30 天内移动或删除的内容"
 
 #: crates/glint-views/src/dialogs/history/words.rs
 msgid "{name} and {items} in it"

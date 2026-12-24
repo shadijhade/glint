@@ -2257,6 +2257,7 @@ msgstr "Bu bilgisayar"
 #: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/components/tab_strip/mod.rs
 #: crates/glint-views/src/dialogs/history/model.rs
+#: crates/glint-views/src/dialogs/history/where_it_went.rs
 msgid "Recycle Bin"
 msgstr "Geri Dönüşüm Kutusu"
 
@@ -9504,6 +9505,7 @@ msgid "Stopped at {n}"
 msgstr "{n}'te durduruldu"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/dialogs/history/where_it_went.rs
 msgid "Show all"
 msgstr "Tümünü göster"
 
@@ -17516,6 +17518,11 @@ msgstr "Şimdi bulunduğu yerde göster: {now}"
 #: crates/glint-views/src/dialogs/history/rows.rs
 msgid "Open the folder it was in: {folder}"
 msgstr "Eskiden bulunduğu klasörü aç: {folder}"
+
+#. the heading over up to three items, on the page of a search that found nothing.
+#: crates/glint-views/src/dialogs/history/where_it_went.rs
+msgid "Moved or deleted in the last 30 days"
+msgstr "Son 30 günde taşınanlar veya silinenler"
 
 #: crates/glint-views/src/dialogs/history/words.rs
 msgid "{name} and {items} in it"

@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::components::file_list::asks::{Picked, failing, picking, set_services};
+use crate::dialogs::history::where_it_went;
 use crate::explorer::Wider;
 use crate::explorer::fake::FindCall;
 use crate::state;
@@ -93,6 +94,33 @@ fn nothing_found_offers_hidden_files_and_the_other_drives(cx: &mut TestAppContex
     assert!(ui.visual.update(|_, cx| state::settings(cx).show_hidden));
     // Hidden files are searched: that button is gone.
     assert!(!ui.has("file-list-search-hidden"));
+}
+
+/// It says where a file of that name went, and shows it there. The words of the page stay where they were.
+#[gpui_kit::test]
+fn nothing_found_tells_where_the_file_went(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut ui, disk) = nothing_found(cx);
+    disk.folder(
+        "C:\\y",
+        vec![file("C:\\y", "other.txt", 1, 0), file("C:\\y", "zzz.txt", 1, 0)],
+    );
+    assert!(!ui.has("where-it-went"), "nothing is known of it");
+    let before = testing::bounds_of(&mut ui.visual, "file-list-search-hidden");
+    ui.visual
+        .update(|_, cx| where_it_went::remember("C:\\x\\zzz.txt", "C:\\y\\zzz.txt", cx));
+    ui.search("beta");
+    ui.search("zzz");
+    testing::settle(&mut ui.visual, "where it went", |cx| {
+        testing::has_id(cx, "where-it-went")
+    });
+    assert_eq!(testing::bounds_of(&mut ui.visual, "file-list-search-hidden"), before);
+    testing::click(&mut ui.visual, ("history-open", 0_usize));
+    ui.settle();
+    assert_eq!(
+        (ui.path().as_str(), ui.selected()),
+        ("C:\\y", vec!["zzz.txt".to_string()])
+    );
 }
 
 /// A search that found no name, and couldn't search inside the files, says no name matched and nothing of lines,

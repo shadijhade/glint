@@ -1,6 +1,7 @@
 //! What the list says when it has no rows to draw: loading, errors, folders Windows keeps closed, empty folders.
 
 use super::{Archive, FileList, FileListEvent, FindInfo, Source, TabView};
+use crate::dialogs::history::where_it_went::WhereItWent;
 use crate::explorer::{Explorer, FindError, LoadState, NotSearched, TabId, Wider};
 use crate::kit::prelude::*;
 use crate::theme::Tokens;
@@ -111,6 +112,7 @@ impl FileList {
         centered(t, "file-list-nothing-found")
             .role(Role::Status)
             .aria_label(nothing.clone())
+            .child(div().flex_1())
             .child(faded(t, IconName::SearchX))
             .child(title(t, nothing))
             .child(div().max_w(rems(24.)).child(hint))
@@ -170,6 +172,7 @@ impl FileList {
                             }))
                     })),
             )
+            .child(WhereItWent::of(&query, &scope))
             .test_support()
             .into_any_element()
     }

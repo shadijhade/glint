@@ -31,6 +31,36 @@ pub(super) fn place_line(place: &str, moved_on_to: Option<&str>) -> String {
     }
 }
 
+/// Where the button of a change leads.
+pub(super) struct Jump {
+    pub folder: Location,
+    /// The item that is selected there.
+    pub select: Option<PathBuf>,
+    pub icon: IconName,
+    /// What the button does, as its tooltip.
+    pub title: SharedString,
+}
+
+/// Where the button of `e` leads: to the item where it is now, or into the folder it was in.
+pub(super) fn jump_of(e: &HistoryEvent) -> Option<Jump> {
+    // Still in the Recycle Bin is no place to show: it's restored from there. The index names paths as text.
+    if let Some(path) = e.now.as_deref().filter(|path| !in_recycle_bin(path)) {
+        return Some(Jump {
+            folder: Location::parse(path).parent(),
+            select: Some(PathBuf::from(path)),
+            icon: IconName::FolderInput,
+            title: t!("Show it where it is now: {now}", now = path),
+        });
+    }
+    let folder = old_folder(e)?;
+    Some(Jump {
+        folder: Location::parse(&folder),
+        select: None,
+        icon: IconName::FolderOpen,
+        title: t!("Open the folder it was in: {folder}", folder = folder.as_str()),
+    })
+}
+
 impl HistoryDialog {
     /// The kind of change, as its sign in its color.
     fn kind_sign(kind: Kind, t: &theme::Tokens) -> impl IntoElement + use<> {
@@ -43,69 +73,56 @@ impl HistoryDialog {
             .child(icon(kind_icon(kind)).size_4().text_color(kind_tone(kind, t)))
     }
 
-    /// The button that shows the item where it is now or opens the folder it was in, if there is one.
-    fn jump_button(
-        index: usize,
-        still_there: bool,
-        jump: Option<(Location, Option<PathBuf>, SharedString)>,
-    ) -> impl IntoElement {
-        let icon_name = if still_there {
-            IconName::FolderInput
-        } else {
-            IconName::FolderOpen
-        };
+    /// The button of a change that leads somewhere. A `quiet` one shows only while the pointer is on its row, or the
+    /// keyboard on it.
+    fn jump_button(index: usize, jump: Option<Jump>, quiet: bool) -> impl IntoElement {
         row_start()
             .w(space(7.))
             .flex_none()
             .pack_end()
-            // Quiet until the pointer is on its row, or the keyboard on it.
-            .opacity(0.)
-            .group_hover(ROW_GROUP, |button| button.opacity(1.))
-            .in_focus(|button| button.opacity(1.))
-            .children(jump.map(|(folder, select, title)| {
+            .when(quiet, |button| {
+                button
+                    .opacity(0.)
+                    .group_hover(ROW_GROUP, |button| button.opacity(1.))
+                    .in_focus(|button| button.opacity(1.))
+            })
+            .children(jump.map(|jump| {
                 Button::new(("history-open", index))
                     .ghost()
                     .xsmall()
-                    .icon(icon_name)
-                    .tooltip(title.clone())
-                    .accessibility_label(title)
+                    .icon(jump.icon)
+                    .tooltip(jump.title.clone())
+                    .accessibility_label(jump.title)
                     .on_click(move |_, window, cx| {
                         // The dialog closes first, then the folder opens (with the item selected, when it's there).
                         window.close_dialog(cx);
                         let mut options = NavOptions::default();
-                        if let Some(path) = select.clone() {
+                        if let Some(path) = jump.select.clone() {
                             options = options.selecting(path);
                         }
                         explorer::explorer(cx).update(cx, |explorer, cx| {
-                            explorer.navigate(folder.clone(), options, cx);
+                            explorer.navigate(jump.folder.clone(), options, cx);
                         });
                     })
             }))
     }
 
-    /// One change: its sign, its name and place, what happened to it and when, and a button to show it where it is now
-    /// or to open the folder it was in. `index` is the change's place in the answer.
-    fn event_row(index: usize, e: &HistoryEvent, t: &theme::Tokens) -> impl IntoElement + use<> {
+    /// One change: its sign, its name and place, what happened to it and `when`, and the button that leads to `jump`,
+    /// which is `quiet` where many rows have one. `index` is the change's place in the answer.
+    pub(super) fn event_row(
+        index: usize,
+        e: &HistoryEvent,
+        when: SharedString,
+        jump: Option<Jump>,
+        quiet: bool,
+        t: &theme::Tokens,
+    ) -> impl IntoElement + use<> {
         let kind = e.kind;
         let (name, place) = describe(e);
-        // Still in the Recycle Bin is no place to show: it's restored from there.
+        // Still in the Recycle Bin is no place to name: it's restored from there.
         let still_there = e.now.as_deref().filter(|path| !in_recycle_bin(path));
         let place_text = place_line(&place, still_there.filter(|path| e.to.as_deref() != Some(*path)));
-        // What the button does: show it where it is now, or open the folder it was in.
-        // The index names paths as text.
-        let jump: Option<(Location, Option<PathBuf>, SharedString)> = match (still_there, old_folder(e)) {
-            (Some(path), _) => Some((
-                Location::parse(path).parent(),
-                Some(PathBuf::from(path)),
-                t!("Show it where it is now: {now}", now = path),
-            )),
-            (None, Some(folder)) => {
-                let title = t!("Open the folder it was in: {folder}", folder = folder.as_str());
-                Some((Location::parse(&folder), None, title))
-            }
-            (None, None) => None,
-        };
-        let action = Self::jump_button(index, still_there.is_some(), jump);
+        let action = Self::jump_button(index, jump, quiet);
 
         row_start()
             .id(("history-row", index))
@@ -162,7 +179,7 @@ impl HistoryDialog {
                         move |window, cx| tooltip(full.clone(), window, cx)
                     })
                     .child(kind_label(kind))
-                    .child(time_of_day(e.time)),
+                    .child(when),
             )
             .child(action)
     }
@@ -192,7 +209,8 @@ impl HistoryDialog {
                         let Some(event) = this.shown.answer.as_ref().and_then(|answer| answer.events.get(*at)) else {
                             return div().into_any_element();
                         };
-                        Self::event_row(*at, event, &t).into_any_element()
+                        let time = time_of_day(event.time).into();
+                        Self::event_row(*at, event, time, jump_of(event), true, &t).into_any_element()
                     }
                 }
             }),
