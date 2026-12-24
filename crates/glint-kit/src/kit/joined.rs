@@ -5,10 +5,7 @@ use crate::theme::glass::{Pane, is_glass};
 use crate::theme::{self, Ground, Region};
 use glint_model::style::SheetShape;
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    App, BorderStyle, Bounds, ContentMask, Corners, Edges, Hsla, Pixels, Window, canvas, point, px, quad,
-    transparent_black,
-};
+use gpui_kit::{App, BorderStyle, Bounds, ContentMask, Corners, Edges, Hsla, Pixels, Window, canvas, point, px, quad};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -93,7 +90,8 @@ impl JoinedTabs {
         canvas(
             |_, _, _| (),
             move |card, (), window, _| {
-                let line = quad(card, round, transparent_black(), widths, color, BorderStyle::default());
+                // A corner of it fades into what is inside: none of its own color, and not black.
+                let line = quad(card, round, color.opacity(0.), widths, color, BorderStyle::default());
                 // In a picture of a window the line is thicker than it is there: it is a pixel of the screen at least.
                 let deep = LEFT_OUT.max(px(1.5 / window.scale_factor()));
                 masked(tabs.around(card, deep), window, |window| {
