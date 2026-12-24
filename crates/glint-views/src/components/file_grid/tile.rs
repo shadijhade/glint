@@ -1063,9 +1063,9 @@ fn peek_line(i: usize, shown_focus: bool, peek: Option<&Peek>, line: String, t: 
             let under = under
                 .id(("file-grid-peek", i))
                 .role(Role::Note)
-                .aria_label(peek.words.clone())
+                .aria_label(peek.facts.words.clone())
                 .test_support()
-                .child(peek.line());
+                .child(peek.facts.line());
             if shown_focus {
                 under
             } else {

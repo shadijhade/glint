@@ -589,8 +589,11 @@ impl PaneHead {
             .gap(space(2.))
             .child(title.flex_shrink(1.))
             .children(Self::signs(head, t, cx));
+        // Counts, words and a size: in Arabic the line reads from the right, numbers and "MB" in their places.
+        let line = head.facts.line();
         let facts = div()
             .id("pane-head-facts")
+            .tooltip(line.tooltip())
             .test_support()
             .max_w_full()
             .truncate()
@@ -599,8 +602,7 @@ impl PaneHead {
             .h(looks.facts + rems(0.25))
             .line_height(looks.facts + rems(0.25))
             .text_color(t.muted_foreground)
-            // Counts, words and a size: in Arabic the line reads from the right, numbers and "MB" in their places.
-            .child(crate::kit::rtl_line(head.facts.clone()));
+            .child(line);
         if looks.one_line {
             row_start()
                 .items_center()

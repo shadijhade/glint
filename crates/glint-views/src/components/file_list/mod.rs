@@ -50,7 +50,7 @@ use crate::components::held_files::HeldFiles;
 use crate::components::read_ahead::ReadAhead;
 use crate::components::row_facts::{self, Media, RowFacts, Want};
 use crate::components::seen_listing::SeenListing;
-use crate::components::shortened::{Shortened, width_of};
+use crate::components::shortened::FactLine;
 use crate::components::shown;
 use crate::components::type_ahead::TypeAhead;
 use crate::components::whereabouts::Thumb;
@@ -59,9 +59,8 @@ use crate::explorer::{
     self, Comparison, Explorer, ExplorerEvent, FindError, FindRun, LoadState, NoAccess, NotSearched, Rows, Selection,
     TabId,
 };
-use crate::i18n::{self, Separator};
+use crate::i18n;
 use crate::kit::prelude::*;
-use crate::kit::rtl_line;
 use crate::plugins::draw::is_at_its_end;
 use crate::plugins::{self, Columns, PluginMarks, Signs};
 use crate::theme::{self, Tokens};
@@ -393,9 +392,7 @@ pub(crate) struct Peek {
     /// The folder, as it was read ahead.
     pub path: Location,
     /// "6 folders · 15 files · 12.6 MB".
-    pub words: SharedString,
-    /// The words with fewer and fewer of the facts: "6 folders · 15 files…", "6 folders…".
-    shorter: Vec<SharedString>,
+    pub facts: FactLine,
     /// Its make-up: each kind's color and share, commonest first (the head's band, small).
     pub band: Vec<(Hsla, f32)>,
 }
@@ -406,14 +403,6 @@ impl Peek {
         use crate::components::pane_head::{facts_of, shares};
         use crate::components::status_bar::summary::spectrum_sized;
         let kinds = spectrum_sized(&listed.entries, None);
-        let mut facts = facts_of(listed.entries.len(), &kinds);
-        let words = i18n::join(&facts, Separator::Dot).into();
-        let mut shorter = Vec::new();
-        while facts.len() > 1 {
-            facts.pop();
-            let some = i18n::join(&facts, Separator::Dot);
-            shorter.push(rtl_line(format!("{some}…")));
-        }
         let band = kinds
             .iter()
             .zip(shares(&kinds))
@@ -424,21 +413,9 @@ impl Peek {
             .collect();
         Peek {
             path: path.clone(),
-            words,
-            shorter,
+            facts: FactLine::of(facts_of(listed.entries.len(), &kinds)),
             band,
         }
-    }
-
-    /// Its words on one line. Where there is no room for them, the last facts are left out whole: a number that is cut is
-    /// another number.
-    pub(crate) fn line(&self) -> AnyElement {
-        let shorter = self.shorter.clone();
-        let line = Shortened::new(rtl_line(self.words.clone()), move |room, window, _| {
-            let fits = shorter.iter().find(|words| width_of(words, window) + px(1.) <= room);
-            Some(fits.cloned().unwrap_or_default())
-        });
-        line.into_any_element()
     }
 
     /// Whether this is what the row of `path` says, the folder read ahead under that very path.

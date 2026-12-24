@@ -235,6 +235,8 @@ impl DiskUsage {
             .items_center()
             .gap_x(space(1.))
             .overflow_hidden()
+            // The first of a line is cut rather than wrapped, so nothing stands there.
+            .child(div().h_full())
             .children(entries)
             .into_any_element()
     }

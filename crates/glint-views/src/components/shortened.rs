@@ -1,7 +1,9 @@
 //! A text on one line that has other words where there is no room for all of it, in place of its own cut at the end.
 
 use super::menus::tooltip_if_cut;
+use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
+use crate::kit::rtl_line;
 use gpui_kit::{GlobalElementId, InspectorElementId, LayoutId, StyledText};
 
 /// A text in the line that holds it, which has to keep it on one line (`truncate`).
@@ -23,6 +25,48 @@ impl<F: Fn(Pixels, &mut Window, &mut App) -> Option<SharedString> + 'static> Sho
     /// The tooltip of what holds the line: the text, where there is no room for it.
     pub(crate) fn tooltip(&self) -> impl Fn(&mut Window, &mut App) -> AnyView + use<F> {
         tooltip_if_cut(self.text.clone(), &self.line)
+    }
+}
+
+/// Facts on one line, "6 folders · 15 files · 12.6 MB". Where there is no room for all of them, the last ones are left out
+/// whole: a number that is cut is another number.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FactLine {
+    /// All of them.
+    pub words: SharedString,
+    /// The words with fewer and fewer of the facts: "6 folders · 15 files…", "6 folders…".
+    shorter: Vec<SharedString>,
+}
+
+impl FactLine {
+    pub(crate) fn of(mut facts: Vec<String>) -> FactLine {
+        let words = i18n::join(&facts, Separator::Dot).into();
+        let mut shorter = Vec::new();
+        while facts.len() > 1 {
+            facts.pop();
+            let some = i18n::join(&facts, Separator::Dot);
+            shorter.push(rtl_line(format!("{some}…")));
+        }
+        FactLine { words, shorter }
+    }
+
+    /// The line itself, for an element that keeps it on one line (`truncate`).
+    pub(crate) fn line(&self) -> Shortened<impl Fn(Pixels, &mut Window, &mut App) -> Option<SharedString> + use<>> {
+        let shorter = self.shorter.clone();
+        Shortened::new(rtl_line(self.words.clone()), move |room, window, _| {
+            let fits = shorter.iter().find(|words| width_of(words, window) + px(1.) <= room);
+            Some(fits.cloned().unwrap_or_default())
+        })
+    }
+}
+
+impl From<SharedString> for FactLine {
+    /// Words that are one fact.
+    fn from(words: SharedString) -> Self {
+        FactLine {
+            words,
+            shorter: Vec::new(),
+        }
     }
 }
 

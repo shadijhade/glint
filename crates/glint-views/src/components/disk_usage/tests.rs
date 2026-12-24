@@ -1198,7 +1198,7 @@ fn free_up_space_and_the_instant_search_buttons_ask_the_window(cx: &mut TestAppC
 }
 
 #[gpui_kit::test]
-fn a_tight_map_keeps_the_buttons_of_its_bar_whole_and_leaves_the_name_out(cx: &mut TestAppContext) {
+fn a_tight_map_keeps_what_is_in_its_bar_whole_and_leaves_the_name_out(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
     env.show_map();
@@ -1209,6 +1209,21 @@ fn a_tight_map_keeps_the_buttons_of_its_bar_whole_and_leaves_the_name_out(cx: &m
         assert_eq!(env.has_id("disk-usage-folder"), named, "{wide}");
         let button = testing::bounds_of(&mut env.visual, "disk-usage-free-up");
         assert!(button.right() <= px(wide), "{wide}: {button:?}");
+        let (legend, kind) = env.visual.update(|window, _| {
+            let kind = window.try_find(("disk-usage-legend", 0_usize));
+            (
+                window.find("disk-usage-legend").bounds(),
+                kind.map(|kind| kind.bounds()),
+            )
+        });
+        // What has no room is on a second line, which the legend doesn't show.
+        let seen = kind.filter(|kind| kind.intersects(&legend));
+        assert_eq!(
+            seen.is_some(),
+            named,
+            "{wide}: a kind of files has no room in the narrow one"
+        );
+        assert!(seen.is_none_or(|kind| kind.left() >= legend.left()), "{wide}: {kind:?}");
     }
 }
 

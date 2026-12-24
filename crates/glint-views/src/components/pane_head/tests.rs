@@ -4,6 +4,7 @@ use super::band::Pointed;
 use super::draw::{Fit, chip_width, split_room};
 use super::*;
 use crate::components::menus::OpenMenu;
+use crate::components::shortened::drawn_instead;
 use crate::components::status_bar::summary::{Category, FOLDERS};
 use crate::explorer::NavOptions;
 use crate::explorer::fake::{FakeDisk, file, folder};
@@ -83,7 +84,7 @@ fn it_names_the_folder_and_counts_what_is_in_it(cx: &mut TestAppContext) {
     let said = visual.update(|_, cx| head.update(cx, |head, cx| head.head(cx).cloned()));
     let said = said.expect("a folder has a head");
     assert_eq!(said.title.as_ref(), "Work");
-    assert_eq!(said.facts.as_ref(), "2 folders · 3 files · 3.0 KB");
+    assert_eq!(said.facts.words.as_ref(), "2 folders · 3 files · 3.0 KB");
     // The kinds, commonest first; two of each of the first two, in the order they came.
     let names: Vec<&str> = said.kinds.iter().map(|kind| kind.group.name).collect();
     assert_eq!(names[..2], ["Folders", "Images"], "{names:?}");
@@ -111,7 +112,7 @@ fn hidden_items_the_list_leaves_out_are_not_counted(cx: &mut TestAppContext) {
     go(&mut visual, "C:\\Repo");
     let said = visual.update(|_, cx| head.update(cx, |head, cx| head.head(cx).cloned()));
     let said = said.expect("a folder has a head");
-    assert_eq!(said.facts.as_ref(), "1 file · 10 B");
+    assert_eq!(said.facts.words.as_ref(), "1 file · 10 B");
     assert_eq!(
         said.kinds.iter().map(|kind| kind.count).sum::<usize>(),
         1,
@@ -126,7 +127,7 @@ fn an_empty_folder_says_so_and_this_pc_and_a_search_have_no_head(cx: &mut TestAp
     let (head, mut visual) = open(cx);
     go(&mut visual, "C:\\Work\\src");
     let said = visual.update(|_, cx| head.update(cx, |head, cx| head.head(cx).cloned()));
-    assert_eq!(said.expect("a head").facts.as_ref(), "Empty");
+    assert_eq!(said.expect("a head").facts.words.as_ref(), "Empty");
     // This PC has its own page.
     go(&mut visual, glint_model::paths::THIS_PC);
     assert!(visual.update(|_, cx| head.update(cx, |head, cx| head.head(cx).is_none())));
@@ -168,7 +169,7 @@ fn a_chip_shows_only_its_kind_and_pressed_again_everything(cx: &mut TestAppConte
     let said = visual
         .update(|_, cx| head.update(cx, |head, cx| head.head(cx).cloned()))
         .expect("a head");
-    assert_eq!(said.facts.as_ref(), "2 of 5 shown");
+    assert_eq!(said.facts.words.as_ref(), "2 of 5 shown");
     assert_eq!(said.filter, images);
     // Again: everything.
     press(&mut visual);
@@ -381,6 +382,29 @@ fn the_kinds_with_no_chip_are_in_a_menu_of_their_own_chip(cx: &mut TestAppContex
     testing::click(&mut visual, "pane-head-rest");
     assert!(!passes_on(&mut visual, "escape"));
     assert_eq!(rows(&mut visual), None);
+}
+
+/// Two panes side by side leave little room for the count too, which was cut in the middle of a word or a number.
+#[gpui_kit::test]
+fn in_a_narrow_pane_the_count_leaves_out_whole_facts(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (_head, mut visual) = open_every_kind(cx);
+    assert_eq!(
+        drawn_instead(&mut visual, "pane-head-facts"),
+        None,
+        "there is room for it"
+    );
+    let mut drawn: Vec<String> = Vec::new();
+    for width in (120..=600u16).rev().step_by(20) {
+        visual.simulate_resize(size(px(f32::from(width)), px(600.)));
+        testing::frames(&mut visual);
+        drawn.extend(drawn_instead(&mut visual, "pane-head-facts"));
+    }
+    drawn.dedup();
+    assert!(
+        drawn.starts_with(&["2 folders · 12 files…".into(), "2 folders…".into()]),
+        "{drawn:?}"
+    );
 }
 
 /// Two panes side by side leave the chips little room: one is then the legend of the whole line.

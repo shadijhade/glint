@@ -1,5 +1,6 @@
 //! What a pane head says: the folder's title, facts and chips, worked out from the explorer.
 
+use crate::components::shortened::FactLine;
 use crate::components::status_bar::summary::{Category, FOLDERS, SAMPLE, items, spectrum_of_shown};
 use crate::components::tab_strip::{Glyph, glyph_of, name_of};
 use crate::dialogs::tags;
@@ -24,7 +25,7 @@ pub struct Head {
     /// The place's name.
     pub title: SharedString,
     /// "6 folders · 15 files · 12.6 MB".
-    pub facts: SharedString,
+    pub facts: FactLine,
     /// The kinds, commonest first.
     pub kinds: Vec<Category>,
     /// The search box's text: the chip whose filter it is, is lit.
@@ -87,23 +88,24 @@ pub(super) fn label_query(name: &str) -> String {
 
 /// The line under the name: how many folders and files and how much they weigh; while the box narrows the list,
 /// how many of them are shown; for a folder too large to count by kind, how many items.
-pub(super) fn facts(tab: &Tab, kinds: &[Category]) -> SharedString {
+pub(super) fn facts(tab: &Tab, kinds: &[Category]) -> FactLine {
     // What the list shows: the items "Show hidden items" leaves out aren't counted.
     let entries = tab.entries().len().saturating_sub(tab.rows.hidden);
     if tab.is_closed() && tab.listing.is_none() {
-        return t!("No access");
+        return t!("No access").into();
     }
     if !tab.filter.trim().is_empty() {
         return t!(
             "{shown} of {count} shown",
             shown = format_count(tab.rows.len()),
             count = format_count(entries)
-        );
+        )
+        .into();
     }
     if entries == 0 && tab.listing.is_none() {
-        return SharedString::default();
+        return FactLine::default();
     }
-    holds(entries, kinds)
+    FactLine::of(facts_of(entries, kinds))
 }
 
 /// What a folder of `entries` items holds, in words: "6 folders · 15 files · 12.6 MB", "Empty", or how many items
