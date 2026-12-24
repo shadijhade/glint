@@ -322,6 +322,19 @@ pub fn fuzzy_indices(query: &str, text: &str, tight: bool) -> Option<Vec<usize>>
     Some(out)
 }
 
+/// Whether `query`'s letters stand in `text` as somebody types them who means it: close together, or each at the start of
+/// a word ("rb" for "Recycle Bin"). A long text has them all somewhere by chance.
+#[must_use]
+pub fn is_meant(query: &str, text: &str) -> bool {
+    fuzzy_indices(query, text, true).is_some() || {
+        let folded = Folded::new(text, false);
+        let mut starts = (0..folded.lower.len()).filter(|at| folded.is_boundary(*at));
+        clean_query(query)
+            .iter()
+            .all(|letter| starts.any(|at| folded.lower.get(at) == Some(letter)))
+    }
+}
+
 /// How many edits a word may differ by in a close match. One edit from 4 letters and two from 8. A shorter word,
 /// or a number, must match as typed.
 pub fn edits_allowed(word: &str) -> usize {
@@ -516,6 +529,25 @@ mod tests {
             best("sh", &["Refresh", "Search here", "Show hidden items"]),
             strs(&["Show hidden items", "Search here", "Refresh"])
         );
+    }
+
+    #[test]
+    fn letters_are_meant_that_stand_close_together_or_start_the_words() {
+        let queue = "Paste with the copy queue: pause, resume, and each copy checked";
+        assert!(fuzzy_score("many", queue, false).is_some() && !is_meant("many", queue));
+        assert!(!is_meant("undo", "Duplicate the selection and move it over there"));
+        for (query, text) in [
+            ("copy", queue),
+            ("dl", "Downloads"),
+            ("dwnl", "Downloads"),
+            ("rb", "Recycle Bin"),
+            ("nptd", "New plain text document"),
+            ("سم", "سلة المحذوفات"),
+        ] {
+            assert!(is_meant(query, text), "{query} in {text}");
+        }
+        // Typed with a mistake it is a guess.
+        assert!(fuzzy_score("stetings", "Settings", false).is_some() && !is_meant("stetings", "Settings"));
     }
 
     #[test]

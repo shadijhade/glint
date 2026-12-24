@@ -123,6 +123,24 @@ fn typed_letters_find_a_folder_or_a_command_best_first() {
 }
 
 #[test]
+fn letters_all_over_a_name_find_it_only_while_nothing_has_them_as_typed() {
+    let _guard = testing::lock();
+    let queue = "Paste with the copy queue: pause, resume, and each copy checked";
+    let named = |label: &'static str| {
+        let run = Run::GoTo(String::new());
+        Command::new(label, label, IconName::Folder, Kind::Action, run)
+    };
+    let found =
+        |all: &[Command], query| -> Vec<_> { commands::rank(all, query).into_iter().map(|c| c.label).collect() };
+    let mut all = vec![named(queue), named("Recycle Bin")];
+    assert_eq!(found(&all, "many"), [queue]);
+    all.extend([named("Many words"), named("Kerberos")]);
+    assert_eq!(found(&all, "many"), ["Many words"]);
+    // The first letters of a name still find it.
+    assert_eq!(found(&all, "rb"), ["Recycle Bin", "Kerberos"]);
+}
+
+#[test]
 fn the_commands_of_a_normal_folder_keep_their_order() {
     let _guard = testing::lock();
     let all = commands::actions(&inputs());

@@ -22,7 +22,7 @@ use glint_model::i18n::Language;
 use glint_model::location::Location;
 use glint_model::paths::path_key;
 use glint_model::plugins::Plugin;
-use glint_model::rank::{Visit, frecency, fuzzy_indices, fuzzy_score};
+use glint_model::rank::{Visit, frecency, fuzzy_indices, fuzzy_score, is_meant};
 use glint_model::store::{PreviewPlace, RemoteConnection, SavedSearch, Theme, ViewMode};
 use glint_model::text::trim;
 use groups::{
@@ -906,6 +906,8 @@ pub fn looks_like_path(text: &str) -> bool {
 /// Otherwise a match in the label counts more than one only in a folder's path, where the letters typed must be close
 /// together (in a long path they'd turn up anywhere). A match in the English name counts as one in the label, a little
 /// less (`name_score`): each command is listed once, for the better of its two names.
+///
+/// Once one of them has what is typed as it is, the others are listed only where it could be meant ([`is_meant`]).
 #[must_use]
 pub fn rank(commands: &[Command], query: &str) -> Vec<Command> {
     let q = trim(query);
@@ -935,23 +937,33 @@ pub fn rank(commands: &[Command], query: &str) -> Vec<Command> {
             Some((score + c.weight, c))
         })
         .collect();
+    if scored.iter().any(|(_, command)| in_one_piece(command, q)) {
+        scored.retain(|(_, command)| texts(command).any(|text| is_meant(q, text)));
+    }
     scored.sort_by(|a, b| b.0.total_cmp(&a.0));
     scored.into_iter().take(MOST_MATCHES).map(|(_, c)| c.clone()).collect()
+}
+
+/// What a command is found by: its name, its English name, and a folder's path.
+fn texts(command: &Command) -> impl Iterator<Item = &SharedString> {
+    [Some(&command.label), command.english.as_ref(), command.detail.as_ref()]
+        .into_iter()
+        .flatten()
+}
+
+/// Whether one of the command's texts has `q` as it is.
+fn in_one_piece(command: &Command, q: &str) -> bool {
+    let q = q.to_lowercase();
+    texts(command).any(|text| text.to_lowercase().contains(&q))
 }
 
 /// The one of `readings` to list the matches of: the first that a command has in one piece, or else the first with any
 /// match. The Arabic text for "light" could be "libt" too, whose letters are somewhere in many a long name.
 #[must_use]
 pub fn best_reading(commands: &[Command], readings: &[String]) -> Option<String> {
-    let in_one_piece = |read: &&String| {
-        let read = read.to_lowercase();
-        let texts = commands
-            .iter()
-            .flat_map(|c| [Some(&c.label), c.english.as_ref(), c.detail.as_ref()]);
-        texts.flatten().any(|text| text.to_lowercase().contains(&read))
-    };
+    let in_one = |read: &&String| commands.iter().any(|command| in_one_piece(command, read));
     let matches = |read: &&String| !rank(commands, read).is_empty();
-    let best = readings.iter().find(in_one_piece);
+    let best = readings.iter().find(in_one);
     best.or_else(|| readings.iter().find(matches)).cloned()
 }
 
