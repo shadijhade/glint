@@ -175,8 +175,8 @@ fn kind_and_size(entry: &FileEntry) -> String {
     i18n::join(&[type_label(entry), format_size(entry.size)], i18n::Separator::Dot)
 }
 
-/// The text of a tile's tooltip, built when it is asked for.
-fn tooltip_text(frame: &Frame, entry: &FileEntry) -> SharedString {
+/// The text of a tile's tooltip, built when it is asked for. It has the words of the marks on the picture's corner too.
+fn tooltip_text(frame: &Frame, entry: &FileEntry, t: &theme::Tokens) -> SharedString {
     let mut lines = vec![entry.name.clone()];
     if frame.place.located() && !frame.place.gallery() {
         let place = where_of(&frame.scope, entry);
@@ -191,12 +191,18 @@ fn tooltip_text(frame: &Frame, entry: &FileEntry) -> SharedString {
     if !entry.dir {
         lines.push(kind_and_size(entry));
     }
-    let date = format_full_date(entry.modified);
-    lines.push(if frame.place.recycled() {
-        t!("Deleted {date}", date = date).to_string()
-    } else {
-        date
-    });
+    if entry.modified != 0 {
+        let date = format_full_date(entry.modified);
+        lines.push(if frame.place.recycled() {
+            t!("Deleted {date}", date = date).to_string()
+        } else {
+            date
+        });
+    }
+    lines.extend(cloud_state(entry).map(|state| cloud_mark(state, t).label.to_string()));
+    if is_locked(entry) {
+        lines.push(lock_mark(entry, t).label.to_string());
+    }
     lines.join("\n").into()
 }
 
@@ -1021,7 +1027,7 @@ fn pointer_handlers<T: StatefulInteractiveElement + FluentBuilder>(
             let text = tip_frame
                 .rows
                 .get(i)
-                .map(|entry| tooltip_text(&tip_frame, entry))
+                .map(|entry| tooltip_text(&tip_frame, entry, theme::tokens(cx)))
                 .unwrap_or_default();
             tooltip_under(text, window, cx)
         })

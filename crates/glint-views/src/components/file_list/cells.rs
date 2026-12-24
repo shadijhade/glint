@@ -815,8 +815,9 @@ fn status_marks(mut name_cell: Stateful<Div>, row: &RowCtx) -> Stateful<Div> {
             div()
                 .id(("file-list-cloud", i))
                 .role(Role::Image)
-                .aria_label(label)
+                .aria_label(label.clone())
                 .flex_none()
+                .tooltip(move |window, cx| tooltip_under(label.clone(), window, cx))
                 .child(icon(name).size(rems(0.875)).text_color(color))
                 .test_support(),
         );
@@ -833,8 +834,9 @@ fn status_marks(mut name_cell: Stateful<Div>, row: &RowCtx) -> Stateful<Div> {
             div()
                 .id(("file-list-lock", i))
                 .role(Role::Image)
-                .aria_label(label)
+                .aria_label(label.clone())
                 .flex_none()
+                .tooltip(move |window, cx| tooltip_under(label.clone(), window, cx))
                 .child(icon(mark).size(rems(0.875)).text_color(t.warning))
                 .test_support(),
         );
@@ -912,7 +914,7 @@ fn track_cells(mut fill: Stateful<Div>, row: &RowCtx, read: &RowRead, text: &Row
                     text.hot,
                     t,
                 ),
-                ColumnId::Type => text_cell(width, type_label(entry), false, t),
+                ColumnId::Type => said_cell(("file-list-type", i), width, type_label(entry), t),
                 // What photos, videos and songs say about themselves, empty until read.
                 ColumnId::Taken => taken_cell(i, width, media, t),
                 ColumnId::Dimensions => text_cell(width, media.dimensions.clone(), false, t),

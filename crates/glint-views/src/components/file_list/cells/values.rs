@@ -151,7 +151,7 @@ pub(super) fn taken_cell(i: usize, width: Pixels, media: &MediaCells, t: &Tokens
     }
 }
 
-/// A plain text a file says (its artist, its album), with the text itself as its tooltip where it is cut.
+/// A plain text (a file's type, its artist, its album), with the text itself as its tooltip where it is cut.
 pub(super) fn said_cell(id: (&'static str, usize), width: Pixels, text: String, t: &Tokens) -> AnyElement {
     let cell = div()
         .id(id)
@@ -251,7 +251,11 @@ pub(super) fn date_cell(
             )
         })
         .child(div().min_w_0().truncate().child(text))
-        .tooltip(move |window, cx| tooltip_under(full_date_title(title.0, title.1), window, cx))
+        // An archive that keeps no dates has none to say, nor has a server for what it shares.
+        .when(title.0 != 0, |cell| {
+            cell.tooltip(move |window, cx| tooltip_under(full_date_title(title.0, title.1), window, cx))
+        })
+        .test_support()
         .into_any_element()
 }
 
