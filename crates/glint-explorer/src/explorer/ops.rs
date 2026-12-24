@@ -256,7 +256,13 @@ pub(super) fn takes_back(op: &FileOp, performed: &Performed) -> Option<UndoActio
     };
     Some(match op {
         FileOp::Copy { .. } | FileOp::CopyInto { .. } => recycle(&went),
-        FileOp::Move { .. } | FileOp::MoveBack { .. } => UndoAction::MoveBack(back(&went)),
+        FileOp::Move { .. } => UndoAction::MoveBack(back(&went)),
+        FileOp::MoveBack { .. } => {
+            // What an undo took out of a folder before the folder itself went goes into it once that is there again.
+            let mut again = back(&went);
+            again.reverse();
+            UndoAction::MoveBack(again)
+        }
         FileOp::Rename { .. } => UndoAction::renamed(first_from, first_to),
         FileOp::Delete { .. } => UndoAction::Restore(back(&went)),
         FileOp::Restore { items, .. } => {

@@ -659,7 +659,7 @@ impl Explorer {
         const MOST_ITEMS: usize = 1_000;
         let (mut later, mut found, mut items) = (Touched::default(), Vec::new(), 0);
         for (nth, step) in self.ops.undo.iter().rev().enumerate() {
-            items += step.what.items();
+            items += step.action.items();
             if items > MOST_ITEMS || found.len() == MOST {
                 break;
             }
@@ -1875,9 +1875,11 @@ mod tests {
         assert_eq!(disk.names("C:\\a"), ["1.txt"]);
         assert_eq!(offered(cx), [moved]);
 
-        // It isn't known what is among so many.
+        // It isn't known what is among so many. Bug: it was looked through all the same when they had gone as one folder.
+        let files =
+            (0..5_000).filter_map(|n| MoveItem::back(Path::new(&format!("C:\\c\\{n}")), format!("C:\\b\\{n}").into()));
         explorer.update(cx, |e, cx| {
-            e.remember_undo(UndoWhat::Copy(5_000), UndoAction::Recycle(Vec::new()), cx)
+            e.push_undo(UndoWhat::Move(1), UndoAction::MoveBack(files.collect()), cx)
         });
         assert_eq!(offered(cx), Vec::new());
     }

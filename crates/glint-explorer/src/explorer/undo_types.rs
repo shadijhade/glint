@@ -81,27 +81,8 @@ pub struct EarlierStep {
 }
 
 impl UndoWhat {
-    /// How many items it is about.
-    pub(super) fn items(&self) -> usize {
-        match self {
-            UndoWhat::Copy(count)
-            | UndoWhat::Move(count)
-            | UndoWhat::Sync(count)
-            | UndoWhat::Restore(count)
-            | UndoWhat::Delete(count)
-            | UndoWhat::ConvertToUtf8(count)
-            | UndoWhat::BatchRename(count)
-            | UndoWhat::Label(count)
-            | UndoWhat::Tags(count)
-            | UndoWhat::Comment(count)
-            | UndoWhat::Marks(count)
-            | UndoWhat::Import(count)
-            | UndoWhat::Plugin { count, .. } => *count,
-            _ => 1,
-        }
-    }
-
-    /// The same for `left` items fewer, which stayed as they were.
+    /// The same for `left` items fewer, which stayed as they were, after something was done. At least one, as a move of the
+    /// queue counts its items, and what stayed is counted by the files and folders in them.
     pub(super) fn without(mut self, left: usize) -> Self {
         match &mut self {
             UndoWhat::Copy(count)
@@ -116,7 +97,7 @@ impl UndoWhat {
             | UndoWhat::Comment(count)
             | UndoWhat::Marks(count)
             | UndoWhat::Import(count)
-            | UndoWhat::Plugin { count, .. } => *count = count.saturating_sub(left),
+            | UndoWhat::Plugin { count, .. } => *count = count.saturating_sub(left).max(1),
             // The others are of one item.
             _ => {}
         }
@@ -302,6 +283,20 @@ impl UndoAction {
                 path: path.clone(),
                 name: name.clone(),
             }),
+        }
+    }
+
+    /// How many items it holds. A move that merged one folder holds each file that was in it.
+    pub(super) fn items(&self) -> usize {
+        match self {
+            UndoAction::Recycle(paths) | UndoAction::RemoveLinks(paths) | UndoAction::RemoveFolders(paths) => {
+                paths.len()
+            }
+            UndoAction::MoveBack(items) | UndoAction::Restore(items) => items.len(),
+            UndoAction::RenameBatch(pairs) => pairs.len(),
+            UndoAction::Marks(items) => items.len(),
+            UndoAction::Sequence(actions) => actions.iter().map(UndoAction::items).sum(),
+            _ => 1,
         }
     }
 

@@ -52,18 +52,18 @@ pub(crate) fn workers(count: usize) -> usize {
         .clamp(2, MOST_WORKERS)
 }
 
-/// Makes the folder `to` for a copy of the folder `from`, where it isn't there yet.
+/// Makes the folder `to` for a copy of the folder `from`, where it isn't there yet: whether it wasn't.
 ///
 /// # Errors
 ///
 /// When the folder can't be made.
-pub(super) fn make_folder(from: &Path, to: &Path) -> io::Result<()> {
+pub(super) fn make_folder(from: &Path, to: &Path) -> io::Result<bool> {
     if exact_path(to).is_dir() {
-        return Ok(());
+        return Ok(false);
     }
     std::fs::create_dir_all(exact_path(to))?;
     look_like(from, to);
-    Ok(())
+    Ok(true)
 }
 
 /// Gives the folder `to`, a copy just made of the folder `from`, what File Explorer's copies keep of a folder: whether

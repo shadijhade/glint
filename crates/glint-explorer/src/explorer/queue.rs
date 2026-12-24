@@ -85,10 +85,12 @@ impl Explorer {
             } else {
                 job.outcome()
             };
-            let undo = if kind == JobKind::Move {
+            // A move that nothing went of has copied, if anything.
+            let undo = if kind == JobKind::Move && done > 0 {
                 let back = |m: &Made| MoveItem::back(Path::new(&m.from), PathBuf::from(&m.to));
-                let items = job.made.iter().filter_map(back).collect();
-                self.push_undo(UndoWhat::Move(count), UndoAction::MoveBack(items), cx)
+                // The last one first: what came into a folder after that had moved leaves it before the folder goes back.
+                let items = job.made.iter().rev().filter_map(back).collect();
+                self.push_undo(UndoWhat::Move(done), UndoAction::MoveBack(items), cx)
             } else {
                 let made = job.made.iter().map(|m| PathBuf::from(&m.to)).collect();
                 self.remember_undo(UndoWhat::Copy(count), UndoAction::Recycle(made), cx)
@@ -101,8 +103,16 @@ impl Explorer {
                     dest,
                     undo,
                 }),
-                (_, JobKind::Move) if done == total => Some(OpNotice::Moved { count, dest, undo }),
-                (_, JobKind::Copy) if done == total => Some(OpNotice::Copied { count, dest, undo }),
+                (_, JobKind::Move) if done == total => Some(OpNotice::Moved {
+                    count: done,
+                    dest,
+                    undo,
+                }),
+                (_, JobKind::Copy) if done == total => Some(OpNotice::Copied {
+                    count: done,
+                    dest,
+                    undo,
+                }),
                 // What failed is said below.
                 _ if done == 0 => None,
                 _ => Some(OpNotice::Partly {
@@ -149,10 +159,15 @@ impl Explorer {
             let Some(shown) = shown.filter(|tab| tab.find.is_none() && tab.location.same(&dest)) else {
                 continue;
             };
-            // What arrived is selected as after any copy, but not in place of what the person selected meanwhile.
+            // What arrived is selected as after any copy, but not in place of what the person selected meanwhile. Of a folder
+            // that is told of by its parts, it is the folder.
             let taken = !shown.selection.is_empty() || shown.renaming.is_some();
-            let made = job.made.iter().map(|made| PathBuf::from(&made.to));
-            let made: Vec<PathBuf> = made.filter(|to| in_folder(to, folder)).collect();
+            let here = |made: &Made| {
+                let mut places = Path::new(&made.to).ancestors();
+                places.find(|place| in_folder(place, folder)).map(Path::to_path_buf)
+            };
+            let mut made: Vec<PathBuf> = job.made.iter().filter_map(here).collect();
+            made.dedup();
             let selected = (!taken && !made.is_empty()).then(|| self.show_again(id, folder, made, Instant::now(), cx));
             match selected.flatten() {
                 Some(reading) => reading.detach(),
@@ -165,7 +180,8 @@ impl Explorer {
 
 #[cfg(test)]
 mod tests {
-    use super::super::fake::explorer_on_disk;
+    use super::super::NavOptions;
+    use super::super::fake::{explorer_on_disk, file, folder};
     use super::*;
     use crate::testing;
     use glint_model::i18n::{Language, speaking};
@@ -295,6 +311,64 @@ mod tests {
         let (notice, undo) = said(&job);
         assert!(matches!(notice, Some(OpNotice::Copied { count: 2, .. })), "{notice:?}");
         assert_eq!(undo, Some(UndoWhat::Copy(2)));
+    }
+
+    /// A folder that something stayed in is told of by what left it, and is one item all the same: in the notice, in Undo's
+    /// step and in the list.
+    #[gpui_kit::test]
+    fn a_folder_that_a_move_took_in_part_is_one_item(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (explorer, disk, events) = explorer_on_disk(cx);
+        disk.folder("C:\\b", vec![folder("C:\\b", "sub"), file("C:\\b", "one.txt", 1, 1)]);
+        explorer.update(cx, |e, cx| {
+            e.navigate(Location::parse("C:\\b"), NavOptions::default(), cx);
+        });
+        cx.run_until_parked();
+        let made = |name: &str| Made {
+            from: format!("C:\\a\\{name}"),
+            to: format!("C:\\b\\{name}"),
+        };
+        let finish = |cx: &mut TestAppContext, left_out: usize, names: &[&str]| {
+            let job = JobView {
+                id: 1,
+                kind: JobKind::Move,
+                sources: ["C:\\a\\sub".to_owned(), "C:\\a\\one.txt".to_owned()].into(),
+                dest: "C:\\b".into(),
+                state: JobState::Done,
+                made: names.iter().map(|name| made(name)).collect(),
+                left_out,
+                ..JobView::default()
+            };
+            explorer.update(cx, |e, cx| {
+                e.job_finished(&job, cx);
+                let step = e.ops.undo.last().expect("there is something to take back");
+                (step.what.clone(), step.action.clone())
+            })
+        };
+        let parts = ["sub\\inner", "sub\\deep.txt", "one.txt"];
+        let mut back = parts.map(|name| {
+            let made = made(name);
+            MoveItem::back(Path::new(&made.from), made.to.into()).expect("it has a folder")
+        });
+        back.reverse();
+        assert_eq!(
+            finish(cx, 0, &parts),
+            (UndoWhat::Move(2), UndoAction::MoveBack(back.to_vec()))
+        );
+        cx.run_until_parked();
+        let selected = explorer.read_with(cx, |e, _| e.selected_paths());
+        assert_eq!(selected, ["C:\\b\\sub", "C:\\b\\one.txt"].map(PathBuf::from));
+        // A folder was made, and nothing of either could be copied: that folder alone is Undo's.
+        assert_eq!(
+            finish(cx, 2, &["sub"]),
+            (UndoWhat::Copy(1), UndoAction::Recycle(vec!["C:\\b\\sub".into()]))
+        );
+        let said = events.borrow();
+        let moved = said.iter().find_map(|event| match event {
+            ExplorerEvent::Operation(OpNotice::Moved { count, .. }) => Some(*count),
+            _ => None,
+        });
+        assert_eq!(moved, Some(2));
     }
 
     /// What each item failed with is one sentence of the interface's language, so the language puts its own

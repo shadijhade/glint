@@ -18,7 +18,7 @@ use glint_model::english;
 use glint_model::format::now_ms;
 use glint_model::paths::{base_name, into_text};
 use glint_win::text::exact_path;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -82,15 +82,7 @@ pub(super) fn copy(job: &Job, sources: Vec<PathBuf>, renamed_left: Vec<Uncarried
         return work.end(false);
     }
     work.begun = true;
-    work.look_again();
-    for (from, folder) in &work.folders {
-        if let Err(e) = make_folder(from, folder) {
-            job.set(|v| {
-                v.errors
-                    .push(Failure::not_done(into_text(folder), crate::fsx::describe(&e)));
-            });
-        }
-    }
+    work.make_folders();
     // Small files go several at a time (where Windows' own copy goes one by one, a folder of thousands of
     // small files is mostly waiting on each file's opening and closing); big ones one at a time after, at
     // the drive's full speed, with progress inside each.
@@ -99,8 +91,8 @@ pub(super) fn copy(job: &Job, sources: Vec<PathBuf>, renamed_left: Vec<Uncarried
         .into_iter()
         .partition(|file| work.steps[file.step].size < SMALL_FILE);
     if !work.copy_small(&small) || !work.copy_large(&large) {
-        // What was copied stays, and Undo can take it back. The originals of a move are all still there, so it lists nothing:
-        // putting its copies back would find their names taken.
+        // What was copied stays, and Undo can take it back. What a move copied is all still where it was, so it lists only
+        // what it renamed: putting its copies back would find their names taken.
         if kind == JobKind::Copy {
             work.list_made();
         }
@@ -139,10 +131,13 @@ pub(super) struct Work<'a> {
     sources: Vec<PathBuf>,
     steps: Vec<Step>,
     folders: Vec<(PathBuf, PathBuf)>,
-    /// Whether each item's folder or file wasn't there before. Such a folder is Undo's to take back whole. A file, or what
-    /// went into a folder that was there already, is taken back file by file (never what was there).
+    /// Which of the folders this job made there. All that is in such a one came with it, so Undo can take it back whole. One
+    /// that was there already isn't Undo's to touch, only what went into it.
+    new_folders: Vec<bool>,
+    /// Whether each item's name was free when the job began. Then what goes into its folder needs no look at whether it is
+    /// there, if `distinct_roots` too.
     fresh: Vec<bool>,
-    /// Whether no two items go to one name. Then what goes into a new folder needs no look at whether it is there.
+    /// Whether no two items go to one name.
     distinct_roots: bool,
     /// The copies made of each item, with their originals.
     created: Vec<Vec<(PathBuf, PathBuf)>>,
@@ -181,6 +176,7 @@ impl<'a> Work<'a> {
             verify,
             fresh: sources.iter().map(|source| !is_taken(&dest, source)).collect(),
             distinct_roots,
+            new_folders: vec![false; folders.len()],
             created: vec![Vec::new(); sources.len()],
             copied_from: vec![Vec::new(); sources.len()],
             went: vec![false; sources.len()],
@@ -204,12 +200,18 @@ impl<'a> Work<'a> {
         finish(self.job, state);
     }
 
-    /// Counts the items that no whole copy was made of, and those that a move copied and took nothing of away.
-    pub(super) fn count_items(&self) {
+    /// Whether each item has files in it, or is one.
+    fn has_files(&self) -> Vec<bool> {
         let mut has_files = vec![false; self.sources.len()];
         for step in &self.steps {
             has_files[step.item] = true;
         }
+        has_files
+    }
+
+    /// Counts the items that no whole copy was made of, and those that a move copied and took nothing of away.
+    pub(super) fn count_items(&self) {
+        let has_files = self.has_files();
         let failed: HashSet<String> = {
             let view = self.job.view();
             let not_done = view.errors.iter().filter(|e| e.kind == FailureKind::NotDone);
@@ -234,12 +236,17 @@ impl<'a> Work<'a> {
         self.job.set(|v| (v.left_out, v.stayed) = (left_out, stayed));
     }
 
-    /// Looks once more whether each item isn't there yet. A question may have stood for an hour, and what somebody else made
-    /// there meanwhile isn't Undo's to take back.
-    fn look_again(&mut self) {
-        for (fresh, source) in self.fresh.iter_mut().zip(&self.sources) {
-            *fresh = *fresh && !is_taken(&self.dest, source);
-        }
+    /// Makes the folders that aren't there yet, and notes which those were. Looked at only now: a question may have stood for
+    /// an hour, and what somebody else made there meanwhile isn't Undo's to take back.
+    fn make_folders(&mut self) {
+        let make = |(from, to): &(PathBuf, PathBuf)| {
+            make_folder(from, to).unwrap_or_else(|e| {
+                let failure = Failure::not_done(into_text(to), crate::fsx::describe(&e));
+                self.job.set(|v| v.errors.push(failure));
+                false
+            })
+        };
+        self.new_folders = self.folders.iter().map(make).collect();
     }
 
     /// Asks about the names that are taken: the files left to copy, each with where it goes, and the room they need. None
@@ -518,36 +525,62 @@ impl<'a> Work<'a> {
         true
     }
 
-    /// Undo's list: a new folder whole, else each file made (with where it came from).
+    /// Undo's list of a copy: the folders this job made, each with all that is in it, and any other file by itself.
     fn list_made(&self) {
-        // What was renamed there, and then replaced by an item of its name, is gone.
-        if !self.job.view().made.is_empty() {
-            let copies: HashSet<String> = self.created.iter().flatten().map(|(_, to)| key(to)).collect();
-            self.job
-                .set(|v| v.made.retain(|made| !copies.contains(&key(Path::new(&made.to)))));
-        }
-        for (i, source) in self.sources.iter().enumerate() {
-            let root = item_root(&self.dest, source);
-            let is_new_folder = self.fresh[i] && exact_path(source).is_dir() && exact_path(&root).exists();
-            let made: Vec<Made> = if is_new_folder {
-                vec![Made {
-                    from: into_text(source),
-                    to: into_text(&root),
-                }]
-            } else {
-                self.created[i]
-                    .iter()
-                    .map(|(from, to)| Made {
-                        from: into_text(from),
-                        to: into_text(to),
-                    })
-                    .collect()
-            };
-            self.job.set(|v| v.made.extend(made));
-        }
+        self.list(self.created.iter().flatten(), |(_, to)| to, |_| true);
     }
 
-    /// Carries the folders' marks, lists what was made for Undo, and for a move takes the originals away.
+    /// Undo's list of a move: what left where it was, `files` and the `folders` that were left empty (as `key` makes them).
+    /// Such a folder goes back whole when this job made it there, any other file by itself. What stayed isn't on the list,
+    /// so Undo never puts its copy back over it.
+    fn list_left(&self, files: &[&(PathBuf, PathBuf)], folders: &HashSet<String>) {
+        // Two folders of one name have one folder there, which is neither's alone.
+        let mut shared: HashMap<String, usize> = HashMap::with_capacity(self.folders.len());
+        for (_, to) in &self.folders {
+            *shared.entry(key(to)).or_default() += 1;
+        }
+        let left_whole =
+            |(from, to): &(PathBuf, PathBuf)| shared.get(&key(to)) == Some(&1) && folders.contains(&key(from));
+        // By where it was: an item can be in another one of the job, and leaves once.
+        self.list(files.iter().copied(), |(from, _)| from, left_whole);
+    }
+
+    /// Puts on Undo's list each folder this job made that `is_whole`, and of `files` those in none of them. What is in what
+    /// is told by the path that `by` gives of each.
+    fn list<'b>(
+        &'b self,
+        files: impl Iterator<Item = &'b (PathBuf, PathBuf)>,
+        by: fn(&(PathBuf, PathBuf)) -> &PathBuf,
+        is_whole: impl Fn(&(PathBuf, PathBuf)) -> bool,
+    ) {
+        let mut whole: HashSet<String> = HashSet::new();
+        let is_in = |whole: &HashSet<String>, path: &Path| {
+            let path = key(path);
+            let mut above = Path::new(&path).ancestors().filter_map(Path::to_str);
+            !whole.is_empty() && above.any(|folder| whole.contains(folder))
+        };
+        let mut listed = Vec::new();
+        // Each folder stands before those in it.
+        let new = self
+            .folders
+            .iter()
+            .zip(&self.new_folders)
+            .filter(|(_, is_new)| **is_new);
+        for (folder, _) in new {
+            if !is_in(&whole, by(folder)) && is_whole(folder) {
+                whole.insert(key(by(folder)));
+                listed.push(folder);
+            }
+        }
+        listed.extend(files.filter(|file| !is_in(&whole, by(file))));
+        let listed = listed.into_iter().map(|(from, to)| Made {
+            from: into_text(from),
+            to: into_text(to),
+        });
+        self.job.set(|v| v.made.extend(listed));
+    }
+
+    /// Carries the folders' marks, takes the originals of a move away, and lists for Undo what was made or left.
     fn list_made_and_remove_originals(&mut self) {
         let (job, copies, dest) = (self.job, &self.copies, &self.dest);
         // A folder's own marks: no copy takes a folder's streams, so they are read and written (marks::carry), before
@@ -558,52 +591,67 @@ impl<'a> Work<'a> {
             .map(|(from, to)| (into_text(from), into_text(to)))
             .collect();
         copies.keep_left(crate::marks::carry::carry(&made_folders, Transfer::Copy));
-        self.list_made();
+        if self.kind == JobKind::Copy {
+            return self.list_made();
+        }
+        let (mut left, mut left_empty) = (Vec::new(), HashSet::new());
+        let has_files = self.has_files();
         for (i, source) in self.sources.iter().enumerate() {
+            // The originals that were copied (and checked) go, file by file, then the folders left empty; what was skipped
+            // or failed stays where it was.
             let root = item_root(dest, source);
-            // A move: the originals that were copied (and checked) go, file by file, then the folders left
-            // empty; what was skipped or failed stays where it was.
-            if self.kind == JobKind::Move {
-                // A link to a folder was left out.
-                let is_folder = exact_path(source).is_dir() && !is_link(&exact_path(source));
-                let _unwatched = is_folder.then(|| crate::watch::let_go_below(&[into_text(source)]));
-                // The copies have their marks before an original goes; then the line an original had beside it or on
-                // this PC goes with it. Never sooner: a move that is stopped, or a copy that fails its check, leaves
-                // the original as it was, marks and all.
-                copies.carry();
-                let mut gone = Vec::new();
-                for (from, to) in &self.copied_from[i] {
-                    match std::fs::remove_file(exact_path(from)) {
-                        Ok(()) => gone.push((into_text(from), into_text(to))),
-                        Err(e) => job.set(|v| {
-                            v.errors.push(Failure::not_done(
-                                into_text(from),
-                                said(
-                                    english!("Copied, but the original couldn't go: {error}"),
-                                    &[("error", &crate::fsx::words(&e))],
-                                ),
-                            ));
-                        }),
+            // A link to a folder was left out.
+            let is_folder = exact_path(source).is_dir() && !is_link(&exact_path(source));
+            let _unwatched = is_folder.then(|| crate::watch::let_go_below(&[into_text(source)]));
+            // The copies have their marks before an original goes; then the line an original had beside it or on this PC
+            // goes with it. Never sooner: a move that is stopped, or a copy that fails its check, leaves the original as it
+            // was, marks and all.
+            copies.carry();
+            let mut gone = Vec::new();
+            for file @ (from, to) in &self.copied_from[i] {
+                match std::fs::remove_file(exact_path(from)) {
+                    Ok(()) => {
+                        left.push(file);
+                        gone.push((into_text(from), into_text(to)));
                     }
-                }
-                copies.keep_left(crate::marks::carry::carry_files(&gone, Transfer::Move));
-                // One that couldn't be made there stays, empty as it is.
-                if is_folder && exact_path(&root).is_dir() {
-                    remove_empty(&exact_path(source));
-                    if !exact_path(source).exists() {
-                        // It stands for all that was in it, but for what has another name there.
-                        gone.retain(|(from, to)| base_name(from) != base_name(to));
-                        gone.push((into_text(source), into_text(&root)));
-                    }
-                }
-                self.went[i] = !gone.is_empty();
-                let went = gone.into_iter().map(|(from, to)| Made { from, to });
-                job.set(|v| v.went.extend(went));
-                // The next item can take long. A tab in this folder is not to find it gone meanwhile.
-                if is_folder {
-                    tell_soon();
+                    Err(e) => job.set(|v| {
+                        v.errors.push(Failure::not_done(
+                            into_text(from),
+                            said(
+                                english!("Copied, but the original couldn't go: {error}"),
+                                &[("error", &crate::fsx::words(&e))],
+                            ),
+                        ));
+                    }),
                 }
             }
+            copies.keep_left(crate::marks::carry::carry_files(&gone, Transfer::Move));
+            // One of whose files none went stays as it was, with the empty folders in it: it was copied, not moved.
+            let is_going = !gone.is_empty() || !has_files[i];
+            if is_folder && is_going {
+                let mut emptied = Vec::new();
+                remove_empty(source, &root, &mut emptied);
+                left_empty.extend(emptied.iter().map(|(from, _)| key(from)));
+                if emptied.last().is_some_and(|(from, _)| from == source) {
+                    // It stands for all that was in it, but for what has another name there.
+                    gone.retain(|(from, to)| base_name(from) != base_name(to));
+                    emptied.drain(..emptied.len() - 1);
+                }
+                gone.extend(emptied.iter().map(|(from, to)| (into_text(from), into_text(to))));
+            }
+            self.went[i] = !gone.is_empty();
+            let went = gone.into_iter().map(|(from, to)| Made { from, to });
+            job.set(|v| v.went.extend(went));
+            // The next item can take long. A tab in this folder is not to find it gone meanwhile.
+            if is_folder {
+                tell_soon();
+            }
+        }
+        let has_copied = job.view().went.is_empty();
+        if has_copied {
+            self.list_made();
+        } else {
+            self.list_left(&left, &left_empty);
         }
     }
 }
@@ -740,20 +788,30 @@ fn unchecked(to: &Path, error: &FileError) -> Failure {
     )
 }
 
-/// Removes the empty folders of the folder at the exact path `dir`, from the bottom up, and the folder itself if it ends up
-/// empty. A link to a folder isn't one of them: it stays, and what it points at too.
-fn remove_empty(dir: &Path) {
-    if let Ok(entries) = std::fs::read_dir(dir) {
+/// Removes the empty folders in the folder `from`, from the bottom up, and the folder itself if it ends up empty. Those that
+/// went are added to `gone`, each with where it is in `to`. One that isn't there stays, and so does a link to a folder, with
+/// what it points at.
+fn remove_empty(from: &Path, to: &Path, gone: &mut Vec<(PathBuf, PathBuf)>) {
+    if !exact_path(to).is_dir() {
+        return;
+    }
+    let dir = exact_path(from);
+    if let Ok(entries) = std::fs::read_dir(&dir) {
         for entry in entries.flatten() {
             if entry.file_type().is_ok_and(|t| t.is_dir()) {
-                remove_empty(&entry.path());
+                let name = entry.file_name();
+                remove_empty(&from.join(&name), &to.join(&name), gone);
             }
         }
     }
-    if std::fs::remove_dir(dir).is_err() && std::fs::read_dir(dir).is_ok_and(|mut left| left.next().is_none()) {
+    let mut removed = std::fs::remove_dir(&dir);
+    if removed.is_err() && std::fs::read_dir(&dir).is_ok_and(|mut left| left.next().is_none()) {
         // Windows doesn't remove a read-only folder.
-        clear_read_only(dir);
-        crate::fsx::tidy(std::fs::remove_dir(dir));
+        clear_read_only(from);
+        removed = std::fs::remove_dir(&dir);
+    }
+    if removed.is_ok() {
+        gone.push((from.to_path_buf(), to.to_path_buf()));
     }
 }
 

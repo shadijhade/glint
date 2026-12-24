@@ -1,6 +1,7 @@
 //! What a job does before it copies. It renames what a move keeps on one drive, lists the files in its items, and
 //! checks that the destination has room for them.
 
+use super::names::key;
 use super::{Failure, Job, JobKind, Made, Step};
 use crate::marks::Transfer;
 use crate::marks::carry::Uncarried;
@@ -11,6 +12,7 @@ use glint_model::format::format_size;
 use glint_model::paths::{into_text, name_there};
 use glint_win::security::inheritance::{FolderRights, inherit};
 use glint_win::text::exact_path;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// What's in the items to copy: their files (and the folders to make, each with the one it is a copy of), under
@@ -95,10 +97,16 @@ pub(super) fn is_link(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
 }
 
-/// Renames each item into `dest`, at once. Gives what's left to copy (the items that can't be renamed, or whose name is
-/// taken) and the items whose marks didn't come along, for the job to tell when it has ended.
+/// Renames each item into `dest`, at once. Gives what's left to copy (the items that can't be renamed, whose name is taken,
+/// or that share it) and the items whose marks didn't come along, for the job to tell when it has ended.
 pub(super) fn move_within_drive(job: &Job, sources: Vec<PathBuf>, dest: &Path) -> (Vec<PathBuf>, Vec<Uncarried>) {
     let (mut left, mut uncarried) = (Vec::new(), Vec::new());
+    // Items of one name are all copied. With one of them renamed, the others would go into it or over it, and Undo would
+    // take them along to where it was.
+    let mut names: HashMap<String, usize> = HashMap::with_capacity(sources.len());
+    for source in &sources {
+        *names.entry(key(&item_root(dest, source))).or_default() += 1;
+    }
     let rights = FolderRights::of(dest).ok();
     let _unwatched = crate::watch::let_go_below(&sources.iter().map(into_text).collect::<Vec<_>>());
     for source in sources {
@@ -112,7 +120,7 @@ pub(super) fn move_within_drive(job: &Job, sources: Vec<PathBuf>, dest: &Path) -
             continue;
         };
         let to = dest.join(name);
-        if exact_path(&to).exists() {
+        if names.get(&key(&to)) != Some(&1) || exact_path(&to).exists() {
             left.push(source);
             continue;
         }

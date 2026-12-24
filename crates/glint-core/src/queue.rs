@@ -257,10 +257,10 @@ pub struct JobView {
     pub errors: Vec<Failure>,
     /// The name that's taken, while it asks what to do.
     pub conflict: Option<String>,
-    /// The items made, for Undo.
+    /// What Undo takes back: the items made. Of a move that took anything away it is only what left where it was.
     pub made: Vec<Made>,
     /// What a move took away from where it was, with where it is now. A folder that something stayed in isn't among them,
-    /// but the files that left it are. An event has those that the events before it hadn't.
+    /// but the files and folders that left it are. An event has those that the events before it hadn't.
     pub went: Vec<Made>,
 }
 

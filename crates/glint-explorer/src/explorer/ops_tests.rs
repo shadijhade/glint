@@ -1145,6 +1145,7 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
                 kind: FailureKind::NotDone,
                 error: "Access is denied".into(),
             }],
+            left_out: 1,
             made: vec![Made {
                 from: "C:\\a\\one.txt".into(),
                 to: "C:\\b\\one.txt".into(),
@@ -1181,7 +1182,7 @@ fn a_finished_queue_job_offers_undo_reports_errors_and_reads_the_folder_again(cx
     Harness::queue_says(cx, job(JobState::Done));
     assert!(h.said().iter().any(|n| matches!(
         n,
-        OpNotice::Copied { count: 1, dest, .. } if dest == "C:\\b"
+        OpNotice::Partly { did: (JobKind::Copy, 1), of: 2, dest, .. } if dest == "C:\\b"
     )));
     assert!(h.said().contains(&OpNotice::QueueErrors {
         kind: JobKind::Copy,
@@ -3400,13 +3401,16 @@ fn every_operation_that_left_its_items_somewhere_can_be_taken_back() {
     assert_eq!(takes_back(&copied, &went), Some(UndoAction::Recycle(paths(&[there]))));
     let moved = FileOp::Move { sources, dest };
     assert_eq!(takes_back(&moved, &went), Some(UndoAction::MoveBack(back)));
-    // What an undo moved back goes there again.
+    // What an undo moved back goes there again: a folder before what came into it after it.
+    let inner = ("D:\\b\\sub\\one.txt", "C:\\c\\sub\\one.txt");
+    let sub = ("D:\\b\\sub", "C:\\a\\sub");
     let moved_back = FileOp::MoveBack {
-        items: vec![item(there, "C:\\a", "صورة.png")],
+        items: vec![item(inner.0, "C:\\c\\sub", "one.txt"), item(sub.0, "C:\\a", "sub")],
     };
+    let again = vec![item(sub.1, "D:\\b", "sub"), item(inner.1, "D:\\b\\sub", "one.txt")];
     assert_eq!(
-        takes_back(&moved_back, &ended(&[(there, Some(here))])),
-        Some(UndoAction::MoveBack(vec![item(here, "D:\\b", "صورة.png")]))
+        takes_back(&moved_back, &ended(&[(inner.0, Some(inner.1)), (sub.0, Some(sub.1))])),
+        Some(UndoAction::MoveBack(again))
     );
 
     // What was restored is recycled again, and what it took the place of comes back after that.

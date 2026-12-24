@@ -884,8 +884,8 @@ fn a_moved_link_stays_and_so_does_all_that_is_where_it_points() {
     let is_link_kept = std::fs::remove_dir(&link).is_ok();
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!((kept, is_link_kept), (vec!["deep".into(), "file".into()], true));
-    let view = job.view().clone();
-    assert_eq!((view.state, view.errors.len()), (JobState::Failed, 1));
+    let view = told(&job);
+    assert_eq!((view.state, view.left_out, view.errors.len()), (JobState::Failed, 1, 1));
 }
 
 /// A small-copy worker that panics is reported as a failure of the job, not dropped.
@@ -1084,8 +1084,7 @@ fn a_file_that_one_of_its_name_replaces_stays_where_it_is() {
     let cases = [
         (JobKind::Copy, run as fn(&Job), [true, true]),
         (JobKind::Move, moves_between_drives, [true, false]),
-        // On one drive the first has been renamed before the second is asked about.
-        (JobKind::Move, run, [false, false]),
+        (JobKind::Move, run, [true, false]),
     ];
     for (kind, go, stay) in cases {
         let (dir, from, to) = from_and_to("one-replaces");
@@ -1100,14 +1099,36 @@ fn a_file_that_one_of_its_name_replaces_stays_where_it_is() {
         let there = std::fs::read_to_string(to.join("x")).unwrap();
         let stayed = [files[0].is_file(), files[1].is_file()];
         let _ = std::fs::remove_dir_all(&dir);
-        let view = job.view().clone();
+        let view = told(&job);
         let last = Made {
             from: into_text(&files[1]),
             to: into_text(to.join("x")),
         };
+        assert_eq!(view.outcome(), (kind, 1));
         assert_eq!((there, stayed), (last.from.clone(), stay), "{kind:?}");
         assert_eq!((view.made, view.state), (vec![last], JobState::Done), "{kind:?}");
     }
+}
+
+/// Bug: of two files of one name on one drive the first was renamed there and the second copied over it. After a cancel
+/// Undo then put the text of the second where the first had been.
+#[test]
+fn a_stopped_move_of_files_of_one_name_takes_none_away() {
+    let (dir, from, to) = from_and_to("one-name-stopped");
+    let files = ["a\\x", "b\\x", "glint-test-cancel-on-purpose.bin"].map(|name| from.join(name));
+    for file in &files {
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, into_text(file)).unwrap();
+    }
+    // Its name is taken there, so it isn't renamed.
+    std::fs::write(to.join("glint-test-cancel-on-purpose.bin"), "old").unwrap();
+    let job = job_on(JobKind::Move, &[&files[0], &files[1], &files[2]], &to);
+    *job.always.lock().unwrap() = Some(Answer::Replace);
+    run(&job);
+    let own = files.map(|file| std::fs::read_to_string(&file).unwrap() == into_text(&file));
+    let _ = std::fs::remove_dir_all(&dir);
+    let view = told(&job);
+    assert_eq!((view.state, own, view.made.len()), (JobState::Cancelled, [true; 3], 0));
 }
 
 /// Skip leaves the name that is taken as it is, counts the source as done, and lists nothing for Undo.
@@ -1535,6 +1556,35 @@ fn a_move_leaves_out_what_is_still_where_it_was() {
         (0, 1, 1)
     );
     assert_eq!(view.outcome(), (JobKind::Move, 1));
+    // With both of them, Undo asked whether the copy should replace its own original.
+    let made: Vec<&str> = view.made.iter().map(|made| made.to.as_str()).collect();
+    assert_eq!(made, [into_text(to.join("free.txt"))]);
+}
+
+/// Bug: the one folder that two folders of one name were copied into was listed for each of them, so Undo took it back and
+/// then said that it wasn't there.
+#[test]
+fn a_folder_that_two_items_were_copied_into_is_listed_once() {
+    let (dir, from, to) = from_and_to("two-into-one");
+    for name in ["a\\photos\\1.jpg", "b\\Photos\\2.jpg"] {
+        let file = from.join(name);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, name).unwrap();
+    }
+    let job = job_on(JobKind::Copy, &[&from.join("a\\photos"), &from.join("b\\Photos")], &to);
+    run(&job);
+    let names = names_in(&to.join("photos"));
+    let _ = std::fs::remove_dir_all(&dir);
+    let view = told(&job);
+    let made: Vec<&str> = view.made.iter().map(|made| made.to.as_str()).collect();
+    assert_eq!(
+        (names, made),
+        (
+            vec!["1.jpg".into(), "2.jpg".into()],
+            vec![into_text(to.join("photos")).as_str()]
+        )
+    );
+    assert_eq!(view.outcome(), (JobKind::Copy, 2));
 }
 
 /// Bug: with an empty folder among its items and one of that name there, a job that was refused for want of room had
@@ -1580,6 +1630,8 @@ fn a_move_that_took_nothing_away_has_copied() {
     let view = told(&job);
     assert_eq!((view.state, view.left_out, view.stayed), (JobState::Done, 1, 1));
     assert_eq!(view.outcome(), (JobKind::Copy, 1), "the note was skipped");
+    let made: Vec<&str> = view.made.iter().map(|made| made.to.as_str()).collect();
+    assert_eq!(made, [into_text(to.join("album\\song"))], "Undo takes back the copy");
 }
 
 /// Whoever follows a move goes where the item went, and stays with what couldn't go.
@@ -1608,8 +1660,179 @@ fn a_move_names_a_folder_as_gone_only_when_nothing_stayed_in_it() {
         to: into_text(to.join(name)),
     };
     assert_eq!(view.went, [pair("album\\a"), pair("notes")]);
-    assert_eq!((view.made.len(), view.failures(FailureKind::NotDone)), (3, 1));
+    // Both folders were there, so Undo leaves them.
+    assert_eq!(view.made, [pair("album\\a"), pair("notes\\n")]);
+    assert_eq!(view.failures(FailureKind::NotDone), 1);
     assert_eq!(view.outcome(), (JobKind::Move, 2), "most of the album went");
+}
+
+/// What a move lists for Undo gives back what was there before, when each is put where it came from. A copy whose original
+/// never left isn't on the list: Undo asked whether it should replace that.
+#[test]
+fn a_move_lists_for_undo_what_left_and_a_folder_whole_when_nothing_stayed_in_it() {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    let (dir, from, to) = from_and_to("left");
+    for name in [
+        "album\\2025\\a",
+        "album\\2025\\sides\\b",
+        "album\\c",
+        "album\\open",
+        "notes\\n",
+    ] {
+        let file = from.join(name);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, "kept").unwrap();
+    }
+    // FILE_SHARE_READ: it can be copied, and not deleted.
+    let mut options = std::fs::OpenOptions::new();
+    let open = options.read(true).share_mode(1).open(from.join("album\\open")).unwrap();
+    let job = job_on(JobKind::Move, &[&from.join("album"), &from.join("notes")], &to);
+    copy_and_remove(&job);
+    drop(open);
+    let view = told(&job);
+    for made in &view.made {
+        std::fs::rename(&made.to, &made.from).unwrap();
+    }
+    let (back, there) = (walk_count(&from), names_in(&to.join("album")));
+    let _ = std::fs::remove_dir_all(&dir);
+    let left = ["album\\2025", "notes", "album\\c"].map(|name| Made {
+        from: into_text(from.join(name)),
+        to: into_text(to.join(name)),
+    });
+    assert_eq!(view.made, left);
+    assert_eq!((back, there), (5, vec!["open".to_owned()]));
+}
+
+/// Two folders of one name have one folder there. Bug: Undo of their move took that for each of them, so the first got what
+/// was in both, and what was the only copy of a file could go into the Recycle Bin.
+#[test]
+fn what_left_two_folders_of_one_name_is_listed_file_by_file() {
+    let cases = [
+        (Answer::Skip, &["a\\photos\\1.jpg", "a\\photos\\2.jpg"][..]),
+        (
+            Answer::Both,
+            &["a\\photos\\1.jpg", "a\\photos\\2.jpg", "b\\photos\\1.jpg"][..],
+        ),
+    ];
+    for (answer, left) in cases {
+        let (dir, from, to) = from_and_to("one-name");
+        for name in ["a\\photos\\1.jpg", "a\\photos\\2.jpg", "b\\photos\\1.jpg"] {
+            let file = from.join(name);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, name).unwrap();
+        }
+        let job = job_on(JobKind::Move, &[&from.join("a\\photos"), &from.join("b\\photos")], &to);
+        *job.always.lock().unwrap() = Some(answer);
+        copy_and_remove(&job);
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut listed: Vec<String> = told(&job).made.into_iter().map(|made| made.from).collect();
+        listed.sort_unstable();
+        assert_eq!(
+            listed,
+            left.iter().map(|name| into_text(from.join(name))).collect::<Vec<_>>()
+        );
+    }
+}
+
+/// Bug: Undo of a move of a folder and of one in it carried off what had been in the folder of that name before. And an empty
+/// folder that went into one that was there stayed there without a word.
+#[test]
+fn a_move_lists_for_undo_only_folders_that_it_made() {
+    let (dir, from, to) = from_and_to("was-there");
+    for file in [from.join("all\\sub\\new"), to.join("all\\sub\\old")] {
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, "kept").unwrap();
+    }
+    std::fs::create_dir(from.join("all\\empty")).unwrap();
+    let job = job_on(JobKind::Move, &[&from.join("all"), &from.join("all\\sub")], &to);
+    copy_and_remove(&job);
+    let _ = std::fs::remove_dir_all(&dir);
+    let pair = |name: &str, there: &str| Made {
+        from: into_text(from.join(name)),
+        to: into_text(to.join(there)),
+    };
+    assert_eq!(
+        told(&job).made,
+        [pair("all\\empty", "all\\empty"), pair("all\\sub", "sub")]
+    );
+}
+
+/// Bug: of a folder whose files all stayed the empty folders went, and Undo recycled the only copy of them with the others.
+#[test]
+fn a_folder_whose_files_all_stay_keeps_its_empty_folders() {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    let (dir, from, to) = from_and_to("keeps-empty");
+    let (item, open) = (from.join("item"), from.join("item\\open"));
+    std::fs::create_dir_all(item.join("empty")).unwrap();
+    std::fs::write(&open, "kept").unwrap();
+    // FILE_SHARE_READ: it can be copied, and not deleted.
+    let held = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(&open)
+        .unwrap();
+    let job = job_on(JobKind::Move, &[&item], &to);
+    copy_and_remove(&job);
+    drop(held);
+    let names = (names_in(&item), names_in(&to.join("item")));
+    let _ = std::fs::remove_dir_all(&dir);
+    let view = told(&job);
+    assert_eq!(
+        names,
+        (vec!["empty".into(), "open".into()], vec!["empty".into(), "open".into()])
+    );
+    assert_eq!((view.outcome(), view.made.len()), ((JobKind::Copy, 1), 1));
+}
+
+/// Bug: a folder without files that stayed for the link in it lost its empty folders, and was called copied: Undo recycled
+/// the only copy of them. And one that couldn't be made there went all the same.
+#[test]
+fn an_empty_folder_goes_only_with_its_copy_and_is_listed() {
+    let (dir, from, to) = from_and_to("empty-folders");
+    let item = from.join("item");
+    for name in ["item\\drafts", "item\\taken", "outside"] {
+        std::fs::create_dir_all(from.join(name)).unwrap();
+    }
+    glint_win::files::make_junction(&item.join("link"), &from.join("outside")).unwrap();
+    std::fs::create_dir(to.join("item")).unwrap();
+    std::fs::write(to.join("item\\taken"), "a file").unwrap();
+    let job = job_on(JobKind::Move, &[&item], &to);
+    run(&job);
+    let stayed = names_in(&item);
+    let _ = std::fs::remove_dir_all(&dir);
+    let view = told(&job);
+    let drafts = Made {
+        from: into_text(item.join("drafts")),
+        to: into_text(to.join("item\\drafts")),
+    };
+    assert_eq!(stayed, ["link", "taken"]);
+    assert_eq!(
+        (view.outcome(), &view.made),
+        ((JobKind::Move, 1), &vec![drafts.clone()])
+    );
+    assert_eq!(view.went, [drafts]);
+}
+
+/// Bug: Undo of a move of two folders of one name took the first one back with what had come into it from the second.
+#[test]
+fn what_a_move_lists_is_taken_back_from_its_end() {
+    let (dir, from, to) = from_and_to("from-its-end");
+    let files = ["a\\photos\\1", "b\\photos\\2", "b\\photos\\more\\3"].map(|name| from.join(name));
+    for file in &files {
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, "kept").unwrap();
+    }
+    let job = job_on(JobKind::Move, &[&from.join("a\\photos"), &from.join("b\\photos")], &to);
+    run(&job);
+    let view = told(&job);
+    let left = names_in(&from.join("b"));
+    for made in view.made.iter().rev() {
+        std::fs::create_dir_all(Path::new(&made.from).parent().unwrap()).unwrap();
+        std::fs::rename(&made.to, &made.from).unwrap();
+    }
+    let back = files.map(|file| file.is_file());
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!((left, back), (Vec::new(), [true; 3]), "{:?}", view.made);
 }
 
 #[test]
