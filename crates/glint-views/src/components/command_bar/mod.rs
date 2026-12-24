@@ -150,6 +150,8 @@ pub struct CommandBar {
     /// The explorer, the settings or the map changed since `facts` was made.
     dirty: bool,
     folding: Folding,
+    /// How text was drawn when the buttons were measured.
+    measured_at: theme::TextLook,
     /// The room kept free at each side of the island's place, in rems (see `set_side_room`).
     side_room: f32,
     /// Where the bar is and how it is drawn, as the settings have it.
@@ -237,6 +239,7 @@ impl CommandBar {
             facts: Facts::none(),
             dirty: true,
             folding: Folding::default(),
+            measured_at: theme::text_look(cx),
             side_room: 0.,
             style: state::settings(cx).style.bar,
             measured: Rc::new(Measured::default()),
@@ -998,6 +1001,11 @@ impl Render for CommandBar {
         let side_room = if self.at_top() { 0. } else { self.side_room };
         let sides = (dock - rem * ISLAND_FIRST).clamp(0., rem * side_room * 2.);
         let room = if dock > 0. { (dock - sides).max(1.) } else { 0. };
+        let look = theme::text_look(cx);
+        if look != self.measured_at {
+            self.measured_at = look;
+            self.folding.forget();
+        }
         let signature = self.signature(window, cx);
         // Out of the bar while it asks the bar what a fold needs.
         let mut folding = std::mem::take(&mut self.folding);

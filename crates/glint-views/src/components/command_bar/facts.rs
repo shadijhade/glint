@@ -393,15 +393,17 @@ impl Fold {
 /// How many folds have a need: all but the last, which is for a bar nothing else fits.
 const MEASURED: usize = Fold::ALL.len() - 1;
 
+/// How many sets of buttons it remembers the needs of: with a selection and without, in a search and out of it.
+const REMEMBERED: usize = 8;
+
 /// Picks the fold that fits a width. The view measures what the bar needs at a fold, so it holds at any text size and in
 /// any language.
 #[derive(Clone, Debug, Default)]
 pub struct Folding {
     fold: Fold,
-    /// How wide the bar is at each fold but the last, in pixels, as far as it has been asked for.
-    needs: [Option<f32>; MEASURED],
-    /// What the needs were measured for: the buttons and their words, the text size, the language.
-    signature: u64,
+    /// How wide the bar is at each fold but the last, in pixels, as far as it has been asked for. With it what that was
+    /// measured for: the buttons and their words, the text size, the language. Those there are now come first.
+    needs: Vec<(u64, [Option<f32>; MEASURED])>,
 }
 
 impl Folding {
@@ -411,19 +413,25 @@ impl Folding {
         self.fold
     }
 
+    /// Forgets what it has measured: text is drawn in another way now.
+    pub fn forget(&mut self) {
+        self.needs.clear();
+    }
+
     /// Decides the fold for a bar `width` wide: the first whose need fits. `need` measures a fold, and is asked once for
-    /// each until one fits, and again when `signature` changes. A bar not laid out yet (`width` 0) keeps its fold.
+    /// each until one fits, for each of the last few `signature`s. A bar not laid out yet (`width` 0) keeps its fold.
     pub fn settle(&mut self, signature: u64, width: f32, mut need: impl FnMut(Fold) -> f32) -> Fold {
-        if self.signature != signature {
-            (self.signature, self.needs) = (signature, [None; MEASURED]);
-        }
+        let known = self.needs.iter().position(|(of, _)| *of == signature);
+        let mut needs = known.map_or([None; MEASURED], |at| self.needs.remove(at).1);
         if width > 0. {
-            let fits = Fold::ALL.iter().zip(&mut self.needs).find_map(|(&fold, known)| {
+            let fits = Fold::ALL.iter().zip(&mut needs).find_map(|(&fold, known)| {
                 // Half a pixel of slack, so a width that is exactly the need fits.
                 (width + 0.5 >= *known.get_or_insert_with(|| need(fold))).then_some(fold)
             });
             self.fold = fits.unwrap_or(Fold::Edits);
         }
+        self.needs.insert(0, (signature, needs));
+        self.needs.truncate(REMEMBERED);
         self.fold
     }
 }
@@ -496,6 +504,30 @@ mod tests {
         assert_eq!(folding.settle(1, 500., need), Fold::Disk);
         assert_eq!(folding.settle(2, 500., |fold| need(fold) / 2.), Fold::Open);
         assert_eq!(folding.settle(1, 500., need), Fold::Disk);
+    }
+
+    /// Selecting a file and letting it go again changes the buttons there and back.
+    #[test]
+    fn the_last_sets_of_buttons_are_not_measured_again() {
+        let mut folding = Folding::default();
+        let mut measured = |signature, forget| {
+            if forget {
+                folding.forget();
+            }
+            let mut asked = 0;
+            folding.settle(signature, 500., |fold| {
+                asked += 1;
+                need(fold)
+            });
+            asked
+        };
+        for signature in 0..8 {
+            assert_eq!(measured(signature, false), 4);
+        }
+        assert_eq!([0, 7, 1].map(|signature| measured(signature, false)), [0; 3]);
+        // The one that was there the longest ago goes for another.
+        assert_eq!([8, 0, 2].map(|signature| measured(signature, false)), [4, 0, 4]);
+        assert_eq!(measured(0, true), 4, "in another font each is as wide as it is there");
     }
 
     #[test]
