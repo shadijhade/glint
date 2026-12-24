@@ -1,8 +1,9 @@
 //! Known folders: the folders Windows keeps by id, such as an account's Documents or Templates, wherever they are.
 
+use super::id_list::IdList;
 use crate::com::CoTaskString;
 use crate::error::{CallError, Named};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use windows::Win32::UI::Shell::{
     FOLDERID_CommonTemplates, FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_LocalAppData,
     FOLDERID_Music, FOLDERID_Pictures, FOLDERID_Profile, FOLDERID_ProgramFiles, FOLDERID_Recent,
@@ -90,6 +91,13 @@ pub fn known_folder(id: &GUID) -> Result<PathBuf, CallError> {
     // SAFETY: the call allocated the path with `CoTaskMemAlloc` for the caller to free, and nothing else frees it.
     let path = unsafe { CoTaskString::new(path) };
     Ok(PathBuf::from(path.to_os_string()))
+}
+
+/// Where the place is that File Explorer opens as `name`, such as `shell:SendTo`. `None` when Windows has no such place,
+/// or it is on no disk. COM should be initialized on the calling thread.
+#[must_use]
+pub fn named_place(name: &str) -> Option<PathBuf> {
+    IdList::parse(Path::new(name)).ok()?.path()
 }
 
 #[cfg(test)]

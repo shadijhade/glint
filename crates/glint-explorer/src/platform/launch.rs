@@ -11,7 +11,7 @@ use crate::platform::shell_window;
 use crate::unheard::{Unheard, unheard};
 use glint_core::{archive, fsx};
 use glint_model::cut::after_prefix;
-use glint_model::paths::percent_decode;
+use glint_model::paths::{into_text, percent_decode};
 use glint_win::com::Sta;
 use glint_win::message::{self, AppMessage, Poster, Procedure, Window as MessageWindow};
 use glint_win::shell::{self, KnownFolder};
@@ -163,6 +163,34 @@ enum Goes {
     ToExplorer(String),
 }
 
+/// Whether `text` says by itself where it leads. Anything else (`Acme`, `..`, `\Windows`) is read from a folder.
+pub(crate) fn says_where(text: &str) -> bool {
+    let from_home = |below: &str| below.is_empty() || below.starts_with(['/', '\\']);
+    Path::new(text).is_absolute()
+        // A drive on its own (`C:`), which people mean the top of.
+        || (text.len() == 2 && text.ends_with(':'))
+        // A server on its own, which the standard library doesn't count as absolute.
+        || text.starts_with(r"\\")
+        || text.starts_with("//")
+        || text.starts_with('%')
+        || text.strip_prefix('~').is_some_and(from_home)
+        || is_shell_location(text)
+}
+
+/// The path that `text`, typed as a place, stands for when it is a `file:` address or one of Windows' own places
+/// (`shell:startup`). This PC is the empty path. It asks Windows, so the UI thread doesn't call it.
+pub(crate) fn typed_path(text: &str) -> Option<String> {
+    let text = text.trim().trim_matches('"');
+    if let Some(place) = resolve_virtual_location(text) {
+        return Some(place.path);
+    }
+    if after_prefix(text, "shell:").is_some() {
+        let _apartment = Sta::enter().ok();
+        return shell::named_place(text).map(into_text);
+    }
+    file_url_to_path(text)
+}
+
 /// Where one argument goes: what the app opens, or else what File Explorer gets.
 fn target(arg: &str, cwd: &Path) -> Goes {
     target_with_mode(arg, cwd, false)
@@ -176,14 +204,7 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Goes {
     if let Some(virtual_target) = resolve_virtual_location(arg) {
         return Goes::Here(virtual_target);
     }
-    let resolved_file_url = if arg
-        .get(..7)
-        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("file://"))
-    {
-        file_url_to_path(arg)
-    } else {
-        None
-    };
+    let resolved_file_url = file_url_to_path(arg);
     let arg = resolved_file_url.as_deref().unwrap_or(arg);
     if is_shell_location(arg) {
         return Goes::ToExplorer(arg.to_string());
@@ -192,7 +213,7 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Goes {
         clippy::disallowed_methods,
         reason = "a launch request is still text, so a working folder whose name isn't valid Unicode is lost here"
     )]
-    let text = if Path::new(arg).is_absolute() || arg.starts_with(['~', '%']) {
+    let text = if says_where(arg) {
         arg.to_string()
     } else {
         cwd.join(arg).to_string_lossy().into_owned()
@@ -232,9 +253,9 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Goes {
 }
 
 /// A `file:` URL's path (`file:///C:/My%20Files` is `C:\My Files`, `file://server/share/x` is `\\server\share\x`). Read
-/// by hand: the UI crate has no use for the rest of the `url` crate.
+/// by hand: the UI crate has no use for the rest of the `url` crate. `None` for anything else.
 fn file_url_to_path(url: &str) -> Option<String> {
-    let rest = url.get(7..)?;
+    let rest = after_prefix(url, "file://")?;
     let rest = rest.split(['?', '#']).next().unwrap_or(rest);
     let (host, path) = match rest.find('/') {
         Some(slash) => (rest.get(..slash)?, rest.get(slash..)?),
@@ -1141,6 +1162,43 @@ mod tests {
         assert_eq!(file_url_to_path("file:///C:/a?x=1#top").as_deref(), Some(r"C:\a"));
         // Not a drive path, and a bad escape stays as written.
         assert_eq!(file_url_to_path("file:///etc/passwd"), None);
+    }
+
+    #[test]
+    fn a_typed_place_is_the_folder_windows_has_for_it() {
+        let same = |typed: &str, folder: &str| {
+            let path = typed_path(typed).unwrap_or_else(|| panic!("{typed} is a place"));
+            assert!(path.eq_ignore_ascii_case(folder), "{typed}: {path}");
+        };
+        let windows = std::env::var("SystemRoot").unwrap();
+        same("shell:windows", &windows);
+        // One that only Windows knows by this name.
+        same("Shell:System", &format!(r"{windows}\System32"));
+        same("\"file:///C:/a%20b\"", r"C:\a b");
+        same("shell:MyComputerFolder", "");
+        for typed in [r"C:\x", "Acme", "shell:no such place", "https://example.com"] {
+            assert_eq!(typed_path(typed), None, "{typed}");
+        }
+    }
+
+    #[test]
+    fn only_what_does_not_say_where_it_leads_is_read_from_a_folder() {
+        for whole in [
+            r"C:\x",
+            "C:",
+            r"\\nas",
+            r"\\nas\photos",
+            "~",
+            r"~\x",
+            "%TEMP%",
+            "file:///C:/x",
+            "shell:x",
+        ] {
+            assert!(says_where(whole), "{whole}");
+        }
+        for part in ["Acme", "..", r"\Windows", "~$notes.docx", r"2025\Acme"] {
+            assert!(!says_where(part), "{part}");
+        }
     }
 
     #[test]

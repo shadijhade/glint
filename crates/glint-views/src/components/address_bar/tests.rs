@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, path_with_unit};
-use crate::explorer::{Drive, DriveKind};
+use crate::explorer::{Drive, DriveKind, ExplorerEvent, Notice};
 use crate::testing::{self, Board};
 use glint_kit::testing::passes_on;
 use glint_model::aware::Clip;
@@ -794,6 +794,61 @@ fn typing_a_path_offers_folders_and_tab_completes_one(cx: &mut TestAppContext) {
     assert_eq!(rig.path(), "C:\\Users\\other");
     assert!(!rig.bar.read_with(&rig.visual, |bar, _| bar.is_editing()));
     assert!(rig.events().contains(&AddressBarEvent::FocusFiles { first: false }));
+}
+
+#[gpui_kit::test]
+fn a_name_typed_without_its_folder_is_read_from_the_folder_shown(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users");
+    let said: Rc<RefCell<Vec<String>>> = Rc::default();
+    let sink = said.clone();
+    rig.visual.update(|_, cx| {
+        cx.subscribe(&rig.explorer, move |_, event: &ExplorerEvent, _| {
+            if let ExplorerEvent::Notice(Notice::Message(message)) = event {
+                sink.borrow_mut().push(message.clone());
+            }
+        })
+        .detach();
+    });
+    rig.disk.on_resolve("C:\\Users\\me", "C:\\Users\\me", true);
+    rig.disk.on_resolve("C:\\Users\\me\\..", "C:\\Users", true);
+    rig.disk.on_resolve("C:\\Windows", "C:\\Windows", true);
+    rig.disk.on_resolve("D:", "D:\\", true);
+    for (typed, opens) in [
+        ("me", "C:\\Users\\me"),
+        ("..", "C:\\Users"),
+        ("\\Windows", "C:\\Windows"),
+        ("D:", "D:\\"),
+    ] {
+        rig.focus_address();
+        rig.type_text(typed);
+        rig.press("enter");
+        assert_eq!(rig.path(), opens, "{typed}");
+    }
+    assert!(said.borrow().is_empty(), "{:?}", said.borrow());
+    // What isn't there is named as it was typed, and the box stays for another try.
+    rig.focus_address();
+    rig.type_text("Acme");
+    rig.press("enter");
+    assert!(rig.bar.read_with(&rig.visual, |bar, _| bar.is_editing()));
+    assert!(matches!(said.borrow().as_slice(), [message] if message.contains("“Acme”")));
+}
+
+#[gpui_kit::test]
+fn a_web_address_opens_in_the_browser_only_when_it_is_typed_as_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users");
+    rig.focus_address();
+    rig.type_text("example.com");
+    rig.press("enter");
+    assert_eq!(rig.visual.opened_url(), None);
+    rig.press("escape");
+    rig.focus_address();
+    rig.type_text("HTTPS://example.com/a");
+    rig.press("enter");
+    assert_eq!(rig.visual.opened_url().as_deref(), Some("HTTPS://example.com/a"));
+    assert!(!rig.bar.read_with(&rig.visual, |bar, _| bar.is_editing()));
+    assert_eq!(rig.path(), "C:\\Users");
 }
 
 #[gpui_kit::test]

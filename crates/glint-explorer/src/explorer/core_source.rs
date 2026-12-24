@@ -15,6 +15,7 @@ use super::ops_types::{
 use super::source::{CompressRequest, Effect, Fut, Resolved, Source};
 use super::types::{Drive, KnownFolder, KnownId, ListError, Listed};
 use crate::core_bridge;
+use crate::platform::launch;
 use crate::unheard::{Unheard, unheard};
 use glint_core::access::Access;
 use glint_core::archive::ExtractPurpose;
@@ -28,8 +29,8 @@ use glint_core::shell::Mover;
 use glint_core::{links, plugins};
 use glint_model::better_names::Told;
 use glint_model::covers::{self, Covers};
-use glint_model::location::Location;
-use glint_model::paths::into_text;
+use glint_model::location::{Location, Place};
+use glint_model::paths::{THIS_PC, into_text};
 use glint_win::text::exact_path;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -159,9 +160,20 @@ impl Source for CoreSource {
     }
 
     fn resolve(&self, text: &str) -> Fut<Result<Resolved, ResolveError>> {
-        let running = async_runtime::spawn(glint_core::fsx::resolve_path(text.to_string()));
+        let text = text.to_string();
+        let running = async_runtime::spawn(async move {
+            let typed = text.clone();
+            let place = async_runtime::spawn_blocking(move || launch::typed_path(&typed)).await;
+            let path = place.ok().flatten().unwrap_or(text);
+            if path == THIS_PC {
+                return Ok(None);
+            }
+            glint_core::fsx::resolve_path(path).await.map(Some)
+        });
         Box::pin(async move {
-            let found = running.await??;
+            let Some(found) = running.await?? else {
+                return Ok(Resolved::Folder(Location::Place(Place::ThisPc)));
+            };
             // glint-core names what it found as text.
             Ok(if found.dir {
                 Resolved::Folder(Location::parse(&found.path))

@@ -1888,6 +1888,14 @@ fn typed_locations_open_places_folders_and_files(cx: &mut TestAppContext) {
     // Something that isn't there says so.
     assert!(!go_to(&h, cx, "Z:\\nope"));
     assert!(matches!(h.notices().last(), Some(Notice::Message(m)) if m.contains("Z:\\nope")));
+    // On This PC a name leads nowhere.
+    assert!(!go_to(&h, cx, "Acme"));
+    assert!(matches!(h.notices().last(), Some(Notice::Message(m)) if m.contains("“Acme”")));
+    // A drive does, without its backslash too.
+    h.disk.folder("D:\\", vec![]);
+    h.disk.on_resolve("D:", "D:\\", true);
+    assert!(go_to(&h, cx, "D:"));
+    assert_eq!(h.path(cx), "D:\\");
 }
 
 #[gpui_kit::test]

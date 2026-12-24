@@ -32,7 +32,7 @@ pub use indirect_string::indirect_string;
 pub use item::{PictureKind, ShellItem};
 pub(crate) use item::{display_name, items_in, path_of, paths_in};
 pub use items::{ItemsError, SharedItems, ShellItems};
-pub use known_folder::{KnownFolder, known_folder};
+pub use known_folder::{KnownFolder, known_folder, named_place};
 pub use notify::associations_changed;
 pub use properties::{Properties, PropertyKey};
 pub use shortcut::Shortcut;

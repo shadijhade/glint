@@ -11,9 +11,11 @@ use super::model::Explorer;
 use super::source::Resolved;
 use super::types::{ExplorerEvent, Handoff, LoadState, NavOptions, NoAccess, Notice, TabId};
 use crate::aware;
+use crate::platform::launch;
 use glint_core::access::Access;
 use glint_core::fsx;
 use glint_model::aware::Clip;
+use glint_model::cut::after_prefix;
 use glint_model::entries::{FileEntry, RawEntry, is_archive_file, is_archived, is_closed, is_recycled, with_details};
 use glint_model::location::{Location, Place};
 use glint_model::paths::{into_text, is_gallery, is_recent, is_recycle_bin, is_shadow_path};
@@ -195,8 +197,19 @@ impl Explorer {
         }
     }
 
-    /// Opens what someone typed: "This PC", "Recycle Bin", a folder, or a file (its folder, with it selected). The task
-    /// resolves whether a folder opened.
+    /// `typed` as a whole path: a name, `..` or `\Windows` is read from the folder shown, as a prompt there reads it.
+    /// `None` for one of those where no folder is shown.
+    fn read_from_shown(&self, typed: &str) -> Option<String> {
+        let part = typed.trim().trim_matches('"');
+        if launch::says_where(part) {
+            return Some(typed.to_owned());
+        }
+        let shown = self.active_tab().filter(|tab| tab.location.is_folder_path())?;
+        Some(into_text(shown.location.to_path_buf().join(part)))
+    }
+
+    /// Opens what someone typed: "This PC", "Recycle Bin", a folder, or a file (its folder, with it selected). A web
+    /// address opens in the browser. The task resolves whether it opened.
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub fn go_to(&mut self, text: &str, cx: &mut Context<Self>) -> Task<bool> {
         let value = text.trim();
@@ -215,8 +228,20 @@ impl Explorer {
         if let page @ Location::Place(Place::Plugin(_)) = Location::parse(value) {
             return self.navigate_task(page, NavOptions::default(), cx);
         }
+        if ["http://", "https://"]
+            .iter()
+            .any(|web| after_prefix(value, web).is_some())
+        {
+            cx.open_url(value);
+            return Task::ready(true);
+        }
+        let not_found = fsx::Error::NotFound(value.to_owned()).to_string();
+        let Some(whole) = self.read_from_shown(text) else {
+            cx.emit(ExplorerEvent::Notice(Notice::Message(not_found)));
+            return Task::ready(false);
+        };
         let id = self.active_tab_id();
-        let resolving = self.source.resolve(text);
+        let resolving = self.source.resolve(&whole);
         cx.spawn(async move |this, cx| match resolving.await {
             Ok(target) => {
                 let options = NavOptions::in_tab(id);
@@ -236,10 +261,12 @@ impl Explorer {
             Err(ResolveError::Cancelled) => false,
             Err(error) => {
                 this.update(cx, |this, cx| {
-                    cx.emit(ExplorerEvent::Notice(Notice::Message(error.to_string())));
                     // The path that what was typed stands for.
                     if let ResolveError::Disk(fsx::Error::NotFound(path)) = &error {
+                        cx.emit(ExplorerEvent::Notice(Notice::Message(not_found)));
                         this.say_where_it_went(id, &Location::parse(path), cx);
+                    } else {
+                        cx.emit(ExplorerEvent::Notice(Notice::Message(error.to_string())));
                     }
                 })
                 .ok();
