@@ -257,6 +257,8 @@ pub enum OtherPane {
     Closed,
     /// `Open a folder in the other pane first`
     NoFolder,
+    /// `Already in the other pane's folder: open another one there first`
+    Same,
 }
 
 /// What failed, for the title of the error notice that says why.

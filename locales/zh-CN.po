@@ -19788,6 +19788,11 @@ msgstr "Windows 关闭了另一窗格的文件夹：在那里打开另一个以�
 msgid "Open a folder in the other pane first"
 msgstr "先在另一窗格打开一个文件夹"
 
+#. after "Copy to “{folder}” in the other pane", for an item that is in that folder already.
+#: crates/glint-views/src/notices.rs
+msgid "Already in the other pane's folder: open another one there first"
+msgstr "已在另一窗格的文件夹中：先在那里打开另一个文件夹"
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices.rs
 msgid "Made {n} copy in the selected folders"

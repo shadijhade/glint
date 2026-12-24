@@ -123,17 +123,21 @@ pub(super) async fn run_op_busy(
     result
 }
 
+/// Whether one of `sources` is in `dest` already. A copy of it there is Windows' own, which names it "… - Copy": the queue
+/// would ask about every name, each taken by the item itself.
+pub(super) fn any_in_place(sources: &[PathBuf], dest: &Path) -> bool {
+    sources.iter().any(|source| in_folder(source, dest))
+}
+
 /// The copy or move of `op` that the copy queue does: one into another folder. With an item already in `dest` it is
-/// Windows' own: a copy there gets Windows' "… - Copy" name (the queue would ask about every name, each taken by
-/// the item itself), and a move there has nothing to do.
+/// Windows' own ([`any_in_place`]), and a move there has nothing to do.
 fn for_queue(op: &FileOp) -> Option<(JobKind, Vec<PathBuf>, PathBuf)> {
     let (kind, sources, dest) = match op {
         FileOp::Copy { sources, dest } => (JobKind::Copy, sources, dest),
         FileOp::Move { sources, dest } => (JobKind::Move, sources, dest),
         _ => return None,
     };
-    let in_place = sources.iter().any(|source| in_folder(source, dest));
-    (!in_place).then(|| (kind, sources.clone(), dest.clone()))
+    (!any_in_place(sources, dest)).then(|| (kind, sources.clone(), dest.clone()))
 }
 
 /// What the person is told of the items whose marks didn't come along and stay where they were, with why for the
@@ -481,11 +485,19 @@ impl Explorer {
             return Task::ready(());
         }
         let dest = target.as_path();
+        let (count, itself) = (paths.len(), paths.iter().find(|p| same_item(p, dest)).map(into_text));
         let sources: Vec<PathBuf> = paths
             .into_iter()
             .filter(|p| !in_folder(p, dest) && !same_item(p, dest))
             .collect();
         if sources.is_empty() {
+            if let Some(itself) = itself {
+                let what = Failing::CopyOrMove { kind, count };
+                let message = glint_core::queue::Error::IntoItself(itself).to_string();
+                cx.emit(ExplorerEvent::Operation(OpNotice::Failed { what, message }));
+            } else if count > 0 {
+                cx.emit(ExplorerEvent::Operation(OpNotice::OtherPane(OtherPane::Same)));
+            }
             return Task::ready(());
         }
         cx.spawn(async move |this, cx| {
@@ -788,18 +800,18 @@ impl Explorer {
 }
 
 /// What [`copy_into`] does.
-struct CopyInto {
+pub(super) struct CopyInto {
     /// Copy or move.
-    kind: JobKind,
-    sources: Vec<PathBuf>,
+    pub kind: JobKind,
+    pub sources: Vec<PathBuf>,
     /// The tab that shows `target`.
-    target_tab: TabId,
-    target: PathBuf,
+    pub target_tab: TabId,
+    pub target: PathBuf,
 }
 
 /// Copies or moves the items of `job` into its target, and selects them in its target tab while that still shows it. The
 /// common half of [`Explorer::copy_to_other_pane`] and [`Explorer::copy_staged`].
-async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto) {
+pub(super) async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto) {
     let CopyInto {
         kind,
         sources,

@@ -7,7 +7,7 @@
 
 use super::model::Explorer;
 use super::nav::same_item;
-use super::ops::notify_failed;
+use super::ops::{CopyInto, any_in_place, copy_into, notify_failed};
 use super::ops_types::{Failing, JobKind, OpNotice};
 use super::queue::queue_take;
 use super::types::ExplorerEvent;
@@ -105,17 +105,17 @@ impl Explorer {
         })
     }
 
-    /// "Move here" and "Copy here": what the basket holds goes into the folder shown, through the copy queue. A move
-    /// takes each item out of the basket once the queue says it arrived (`basket_moved`), so what fails or is
-    /// cancelled stays. A copy keeps them for the next folder, and so does a move the queue won't take, which is
-    /// said.
+    /// "Move here" and "Copy here": what the basket holds goes into the folder shown, through the copy queue, but for a copy
+    /// beside its original (`any_in_place`). A move takes each item out of the basket once the queue says it arrived
+    /// (`basket_moved`), so what fails or is cancelled stays. A copy keeps them for the next folder, and so does a move
+    /// the queue won't take, which is said.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn basket_to_here(&mut self, kind: JobKind, cx: &mut Context<Self>) -> Task<()> {
         let dest = self.current_dest();
         if self.paste_target(&dest, cx).is_none() {
             return Task::ready(());
         }
-        let pruning = self.prune_basket(cx);
+        let (target_tab, pruning) = (self.active_tab_id(), self.prune_basket(cx));
         cx.spawn(async move |this, cx| {
             pruning.await;
             let Ok(items) = this.update(cx, |this, _| this.ops.basket.clone()) else {
@@ -130,7 +130,16 @@ impl Explorer {
                 return;
             }
             // The basket holds its items as text.
-            let sources = items.into_iter().map(PathBuf::from).collect();
+            let sources: Vec<PathBuf> = items.into_iter().map(PathBuf::from).collect();
+            if kind == JobKind::Copy && any_in_place(&sources, &dest) {
+                let job = CopyInto {
+                    kind,
+                    sources,
+                    target_tab,
+                    target: dest,
+                };
+                return copy_into(&this, cx, job).await;
+            }
             if let Err(error) = queue_take(&this, cx, kind, sources, dest).await {
                 notify_failed(&this, cx, Failing::Queue(kind), error);
             }

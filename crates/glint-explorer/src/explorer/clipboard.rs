@@ -9,7 +9,7 @@ use super::archive::{fetching, unstage};
 use super::archive_types::Promise;
 use super::model::Explorer;
 use super::nav::same_item;
-use super::ops::{droppable, listed_server, notify_failed, placed, run_op_busy, sharing};
+use super::ops::{any_in_place, droppable, listed_server, notify_failed, placed, run_op_busy, sharing};
 use super::ops_types::{
     ArchiveJob, ClipboardFiles, ClipboardMode, CopyingInto, Failing, FileOp, JobKind, MoveItem, OpNotice, Working,
 };
@@ -211,14 +211,15 @@ impl Explorer {
     }
 
     /// Paste with the copy queue: what's on the clipboard copied (or, cut, moved) into `dest` in turn, with Pause
-    /// and Resume, and checked after copying (Settings → Copying and deleting).
+    /// and Resume, and checked after copying (Settings → Copying and deleting). A copy beside its original is pasted as
+    /// ever (`any_in_place`).
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn paste_queued(&mut self, dest: Option<&Path>, cx: &mut Context<Self>) -> Task<()> {
         let dest = dest.map_or_else(|| self.current_dest(), Path::to_path_buf);
         if !pastes_into(&dest) || Self::shared_notice(listed_server(&dest), cx) {
             return Task::ready(());
         }
-        let reading = self.source.clipboard_get_files();
+        let (tab, reading) = (self.active_tab_id(), self.source.clipboard_get_files());
         cx.spawn(async move |this, cx| {
             let files = match reading.await {
                 Ok(files) => files,
@@ -235,6 +236,9 @@ impl Explorer {
                 ClipboardMode::Cut => JobKind::Move,
                 ClipboardMode::Copy => JobKind::Copy,
             };
+            if kind == JobKind::Copy && any_in_place(&files.paths, &dest) {
+                return paste_files(&this, cx, files, dest, tab).await;
+            }
             match queue_take(&this, cx, kind, files.paths, dest).await {
                 Ok(()) if files.mode == ClipboardMode::Cut => forget_cut(&this, cx).await,
                 Ok(()) => {}

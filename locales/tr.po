@@ -20510,6 +20510,11 @@ msgstr ""
 msgid "Open a folder in the other pane first"
 msgstr "Önce diğer bölmede bir klasör açın"
 
+#. after "Copy to “{folder}” in the other pane", for an item that is in that folder already.
+#: crates/glint-views/src/notices.rs
+msgid "Already in the other pane's folder: open another one there first"
+msgstr "Zaten diğer bölmenin klasöründe: önce orada başka bir klasör açın"
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices.rs
 msgid "Made {n} copy in the selected folders"

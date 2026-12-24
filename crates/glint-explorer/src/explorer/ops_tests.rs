@@ -526,8 +526,13 @@ fn move_here_and_copy_here_queue_the_basket_into_the_folder_shown(cx: &mut TestA
         "a copy keeps the basket for the next folder"
     );
 
-    // Into C:, what is already there is not moved onto itself.
+    // A copy beside its original is Windows' own, which gives it another name.
     assert!(h.go(cx, "C:\\b"));
+    h.task(cx, |e, cx| e.basket_to_here(JobKind::Copy, cx));
+    assert_eq!(h.disk.queued().len(), 1);
+    assert_eq!(h.selected(cx), ["one.txt", "two.txt", "b1 - Copy.txt"]);
+
+    // What is already there is not moved onto itself.
     h.task(cx, |e, cx| e.basket_to_here(JobKind::Move, cx));
     let queued = h.disk.queued();
     assert_eq!(queued.len(), 2);
@@ -826,6 +831,12 @@ fn paste_queued_adds_the_clipboard_to_the_copy_queue_and_a_cut_empties_it(cx: &m
     assert_eq!(h.disk.queued()[1].0, JobKind::Move);
     assert_eq!(h.disk.queued()[1].2, Path::new("C:\\c"));
     assert_eq!(h.disk.clipboard(), None);
+
+    // A copy beside its original is Windows' own, which gives it another name.
+    h.disk.set_clipboard(&["C:\\b\\b1.txt"], ClipboardMode::Copy);
+    h.task(cx, |e, cx| e.paste_queued(None, cx));
+    assert_eq!(h.disk.queued().len(), 2);
+    assert_eq!(h.selected(cx), ["b1 - Copy.txt"]);
 
     // Settings → verify copies is passed on.
     cx.update(|cx| crate::state::update(cx, |s| s.file_ops.verify_copies = false));
@@ -1701,12 +1712,26 @@ fn copying_to_the_other_pane_copies_the_selection_and_shows_it_there(cx: &mut Te
     });
     assert!(h.disk.exists("C:\\b\\two.txt") && !h.disk.exists("C:\\a\\two.txt"));
     assert_eq!(h.names(cx), ["sub", "one.txt", "تقرير.pdf"]);
-    // An item already in that folder isn't copied onto itself.
+    // An item already in that folder isn't copied onto itself, which is said.
     let before = h.disk.ops().len();
     h.task(cx, |e, cx| {
         e.copy_to_other_pane(JobKind::Copy, Some(vec!["C:\\b\\b1.txt".into()]), cx)
     });
     assert_eq!(h.disk.ops().len(), before);
+    assert_eq!(h.said().last(), Some(&OpNotice::OtherPane(OtherPane::Same)));
+    // The folder that is open there isn't in itself.
+    h.task(cx, |e, cx| {
+        e.copy_to_other_pane(JobKind::Copy, Some(vec!["C:\\b".into()]), cx)
+    });
+    assert_eq!(h.disk.ops().len(), before);
+    let said = OpNotice::Failed {
+        what: Failing::CopyOrMove {
+            kind: JobKind::Copy,
+            count: 1,
+        },
+        message: "“C:\\b” can't go into itself".into(),
+    };
+    assert_eq!(h.said().last(), Some(&said));
 }
 
 #[gpui_kit::test]

@@ -104,6 +104,8 @@ fn other_pane(why: OtherPane) -> SharedString {
             t!("Windows keeps the other pane's folder closed: open another one there to copy into")
         }
         OtherPane::NoFolder => t!("Open a folder in the other pane first"),
+        // For translators: after "Copy to “{folder}” in the other pane", for an item that is in that folder already.
+        OtherPane::Same => t!("Already in the other pane's folder: open another one there first"),
     }
 }
 
