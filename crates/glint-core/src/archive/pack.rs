@@ -71,7 +71,7 @@ fn gather(path: &Path, name: String, out: &mut Vec<Item>, skipped: &mut Vec<Skip
 pub(super) fn left_out(path: &Path, error: &std::io::Error) -> Skipped {
     Skipped {
         path: into_text(path),
-        reason: error.to_string(),
+        reason: crate::fsx::words(error),
     }
 }
 

@@ -9,8 +9,6 @@ use crate::{fsx, said};
 use glint_index::access::{self, Failure};
 use glint_model::english;
 use std::path::Path;
-use windows::Win32::Foundation::WIN32_ERROR;
-use windows::core::HRESULT;
 
 /// Why access couldn't be given.
 #[derive(Debug, thiserror::Error)]
@@ -36,23 +34,8 @@ fn failure_words(failure: &Failure) -> String {
             &[],
         ),
         Failure::Cancelled => failure.to_string(),
-        Failure::Other(error) => error
-            .raw_os_error()
-            .map(windows_words)
-            .filter(|words| !words.is_empty())
-            .unwrap_or_else(|| error.to_string()),
+        Failure::Other(error) => fsx::words(error),
     }
-}
-
-/// Windows' words for the error `code` an `io::Error` holds, in the language of this PC, without the "(os error 5)"
-/// that Rust's text for the error ends with. A negative code is an `HRESULT` already.
-fn windows_words(code: i32) -> String {
-    let hresult = if code < 0 {
-        HRESULT(code)
-    } else {
-        WIN32_ERROR(code.cast_unsigned()).to_hresult()
-    };
-    hresult.message()
 }
 
 /// What Get access came to.
@@ -125,7 +108,7 @@ mod tests {
     fn a_windows_error_is_said_without_rusts_error_number() {
         let denied = Error::Failed(Failure::Other(std::io::Error::from_raw_os_error(5))).to_string();
         assert!(!denied.is_empty() && !denied.contains("os error"), "{denied}");
-        assert_eq!(denied, windows_words(5));
+        assert_eq!(denied, fsx::words(&std::io::Error::from_raw_os_error(5)));
         // An HRESULT is said as Windows words it too: E_ACCESSDENIED.
         let hresult = Error::Failed(Failure::Other(std::io::Error::from_raw_os_error(
             0x8007_0005_u32.cast_signed(),

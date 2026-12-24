@@ -137,7 +137,7 @@ pub(super) fn copy_of(archive: &Arc<Opened>, node: u32, purpose: Purpose) -> Res
         Purpose::Thumbnail | Purpose::Preview | Purpose::Open => Extraction::Open,
     };
     let folder = extract::new_folder(extraction)?;
-    extract::check_space(&folder, total)?;
+    extract::check_space(&folder, total, extract::SPACE_MARGIN)?;
     let mut dests = HashMap::new();
     for (i, &w) in wanted.iter().enumerate() {
         // Each in a folder of its own, so it keeps its name.

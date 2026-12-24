@@ -1656,6 +1656,20 @@ fn a_failure_keeps_the_io_error_it_came_from() {
 
 /// Glint's words for what went wrong in an archive are in the interface's language, a sentence at a time. Another
 /// reader's or Windows' words go in as they were given.
+/// Bug: Extract here kept a gigabyte free on a stick too, and refused a small zip there with "it needs 3 MB, and 800 MB is
+/// free".
+#[test]
+fn an_extraction_that_has_no_room_says_what_it_would_need() {
+    let folder = std::env::temp_dir();
+    let free = extract::free_space(&folder).expect("the drive says so");
+    assert!(extract::check_space(&folder, free / 2, 0).is_ok());
+    let refused = extract::check_space(&folder, free / 2, free);
+    assert!(
+        matches!(refused, Err(Failure::NoSpace { need, free: left }) if need == free / 2 + free && need > left),
+        "{refused:?}"
+    );
+}
+
 #[test]
 fn archive_failures_are_said_in_the_interfaces_language() {
     use glint_model::i18n::{Language, speaking};
@@ -1757,10 +1771,10 @@ fn archive_failures_are_said_in_the_interfaces_language() {
     let zip = said(&Failure::Unreadable(Unreadable::Zip("unsupported compression")));
     assert!(zip.contains(": unsupported compression. "), "{zip}");
     assert!(said(&MemberError::CutShort("rg.exe".into())).starts_with("[rg.exe "));
-    // A stop, which the window doesn't show, and another reader's words stay as they are.
+    // A stop, which the window doesn't show, and Windows' own words stay as they are, the number after them left out.
     assert_eq!(said(&Failure::Cancelled), "cancelled");
     let denied = || io::Error::from_raw_os_error(5);
-    assert_eq!(said(&Failure::from(denied())), denied().to_string());
+    assert_eq!(said(&Failure::from(denied())), fsx::words(&denied()));
 }
 
 #[test]

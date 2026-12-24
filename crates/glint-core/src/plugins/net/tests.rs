@@ -368,8 +368,8 @@ fn what_keeps_a_server_away_is_said() {
     assert_eq!(words(&io::Error::other(other)), "There is no https at this address.");
     let blocked = io::Error::from_raw_os_error(NOT_ALLOWED);
     assert_eq!(words(&blocked), "A firewall doesn't let Glint through.");
-    let reset = words(&io::Error::from_raw_os_error(10054));
-    assert!(reset.contains("10054"), "{reset}");
+    let reset = io::Error::from_raw_os_error(10054);
+    assert_eq!(words(&reset), file_error(&reset));
 }
 
 /// As it comes from a real server, through all that lies between.

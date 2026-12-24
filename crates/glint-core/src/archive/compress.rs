@@ -34,7 +34,7 @@ pub enum Error {
     #[error("{}", unreadable(&.0.path, &.0.reason))]
     NoneRead(Skipped),
     /// A file went, was locked or got shorter while it was read, or a folder went before a tar took it in.
-    #[error("{}", unreadable(.path.display(), .error))]
+    #[error("{}", unreadable(.path.display(), crate::fsx::words(.error)))]
     Read {
         /// The file or folder that was being read.
         path: PathBuf,
@@ -51,7 +51,7 @@ pub enum Error {
     #[error(transparent)]
     SevenZ(#[from] sevenz_rust2::Error),
     /// The archive file couldn't be created or written.
-    #[error(transparent)]
+    #[error("{}", crate::fsx::words(.0))]
     Io(#[from] std::io::Error),
 }
 
@@ -400,7 +400,7 @@ impl Read for Source<'_> {
         match self.file.read(buf) {
             // An interrupted read is one to ask again, not a failure.
             Err(error) if error.kind() != std::io::ErrorKind::Interrupted => {
-                let copy = std::io::Error::new(error.kind(), error.to_string());
+                let copy = std::io::Error::new(error.kind(), crate::fsx::words(&error));
                 self.failed = Some(error);
                 Err(copy)
             }
@@ -1411,7 +1411,7 @@ mod tests {
             match tar_zst_into(&items, &mut skipped, FullDisk, &tally) {
                 Err(Error::Io(error)) => {
                     assert_eq!(error.raw_os_error(), Some(DISK_FULL), "{name}");
-                    let windows = std::io::Error::from_raw_os_error(DISK_FULL).to_string();
+                    let windows = crate::fsx::words(&std::io::Error::from_raw_os_error(DISK_FULL));
                     assert_eq!(Error::Io(error).to_string(), windows, "{name}");
                 }
                 other => panic!("{name}: {other:?}"),

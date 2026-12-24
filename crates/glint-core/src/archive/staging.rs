@@ -254,6 +254,7 @@ pub(crate) fn extract_beside(
                 Path::new(parent),
                 std::slice::from_ref(top),
                 Some(&named),
+                0,
                 cancel,
                 on_progress,
             )
@@ -276,8 +277,8 @@ pub(crate) fn extract_beside(
     let folder = fsx::create_numbered(parent, name, fsx::NewItem::Folder)?;
     let made = Path::new(&folder).file_name().and_then(OsStr::to_str);
     match guarded(|| match made.filter(|_| is_that_folder) {
-        Some(made) => stage_into(Path::new(parent), &tops, Some(made), cancel, on_progress),
-        None => stage_into(Path::new(&folder), &tops, None, cancel, on_progress),
+        Some(made) => stage_into(Path::new(parent), &tops, Some(made), 0, cancel, on_progress),
+        None => stage_into(Path::new(&folder), &tops, None, 0, cancel, on_progress),
     }) {
         Ok(staged) if !staged.paths.is_empty() => Ok(Staged { folder, ..staged }),
         // Nothing in it: a file that failed made `stage_into` fail with why.
@@ -326,7 +327,7 @@ pub(super) fn stage(
         }
     };
     let result = guarded(|| {
-        let staged = stage_into(&folder, paths, None, cancel, progress)?;
+        let staged = stage_into(&folder, paths, None, extract::SPACE_MARGIN, cancel, progress)?;
         if purpose == StagePurpose::Program {
             for copy in &staged.paths {
                 extract::make_read_only(Path::new(copy))?;
@@ -520,7 +521,7 @@ fn extract_jobs(
 }
 
 /// Extracts `paths` into `folder`, each by its own name, or by `named` (one path only: Extract here's
-/// single file, under the free name it found).
+/// single file, under the free name it found). `margin` is the space left free there.
 ///
 /// # Errors
 ///
@@ -530,6 +531,7 @@ fn stage_into(
     folder: &Path,
     paths: &[String],
     named: Option<&str>,
+    margin: u64,
     cancel: &AtomicBool,
     progress: &Channel<StageProgress>,
 ) -> Result<Staged, Failure> {
@@ -540,7 +542,7 @@ fn stage_into(
     let bytes = jobs
         .iter()
         .fold(0u64, |total, j| total.saturating_add(j.archive.tree.node(j.node).size));
-    extract::check_space(folder, bytes)?;
+    extract::check_space(folder, bytes, margin)?;
     extract_jobs(&jobs, work_of(&jobs), cancel, progress, &mut missed)?;
     // An item asked for whose files all failed isn't there to copy.
     staged.retain(|p| Path::new(p).exists());

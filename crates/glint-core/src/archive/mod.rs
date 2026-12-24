@@ -202,9 +202,9 @@ impl fmt::Display for Failure {
             // For translators: {error} is why, in Windows' words.
             Failure::NoRarReader(error) => said(
                 english!("Glint couldn't start the process that reads RAR archives: {error}"),
-                &[("error", &error.to_string())],
+                &[("error", &fsx::words(error))],
             ),
-            Failure::Io(error) => return fmt::Display::fmt(error, f),
+            Failure::Io(error) => return f.write_str(&fsx::words(error)),
         };
         f.write_str(&sentence)
     }

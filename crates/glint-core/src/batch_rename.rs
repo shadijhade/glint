@@ -90,7 +90,7 @@ pub enum Error {
     #[error("{}", said(english!("Glint can't tell which folder “{path}” is in."), &[("path", .0.as_str())]))]
     NoFolder(String),
     /// An item couldn't be renamed to its temporary name.
-    #[error("{}", with_left(said(english!("Couldn't rename “{path}”: {error}"), &[("path", .path.as_str()), ("error", &.error.to_string())]), .left))]
+    #[error("{}", with_left(said(english!("Couldn't rename “{path}”: {error}"), &[("path", .path.as_str()), ("error", &fsx::words(.error))]), .left))]
     Stage {
         /// The item's path.
         path: String,
@@ -111,7 +111,7 @@ pub enum Error {
         left: Left,
     },
     /// The second phase failed because an item couldn't take its new name.
-    #[error("{}", with_left(said(english!("Couldn't rename to “{path}”: {error}"), &[("path", &.path.display().to_string()), ("error", &.error.to_string())]), .left))]
+    #[error("{}", with_left(said(english!("Couldn't rename to “{path}”: {error}"), &[("path", &.path.display().to_string()), ("error", &fsx::words(.error))]), .left))]
     Rename {
         /// The new path that Windows refused.
         path: PathBuf,

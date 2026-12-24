@@ -42,6 +42,8 @@ pub(crate) use text_preview::text_start;
 pub use text_preview::{MOST_TEXT, TextPreview, read_text_preview};
 pub use unreported::{Unreported, unreported};
 pub use win::{Fingerprint, fingerprint, has_subfolder, probe, read_dir, read_some, stat, stat_sized};
+use windows::Win32::Foundation::WIN32_ERROR;
+use windows::core::HRESULT;
 pub(crate) use write::{Transient, once_let_go, patiently, replace_with, swap_in, temp_beside, through_temp};
 pub use write::{replace_contents, write_whole};
 
@@ -200,9 +202,26 @@ pub fn why_unread(e: &io::Error) -> Option<String> {
     Some(said(why, &[]))
 }
 
+/// What `e` says. Windows' errors in Windows' own sentence, in the language of this PC, without the "(os error 5)" that
+/// Rust's text for them ends with.
+pub(crate) fn words(e: &io::Error) -> String {
+    let sentence = e.raw_os_error().map(|code| {
+        // A negative code is an `HRESULT` already.
+        let hresult = if code < 0 {
+            HRESULT(code)
+        } else {
+            WIN32_ERROR(code.cast_unsigned()).to_hresult()
+        };
+        hresult.message()
+    });
+    sentence
+        .filter(|sentence| !sentence.is_empty())
+        .unwrap_or_else(|| e.to_string())
+}
+
 /// [`why_unread`], or Windows' own words.
 pub(crate) fn file_error(e: &io::Error) -> String {
-    why_unread(e).unwrap_or_else(|| e.to_string())
+    why_unread(e).unwrap_or_else(|| words(e))
 }
 
 /// Why a folder couldn't be read, in words in the interface's language, or in Windows' own.
@@ -210,7 +229,7 @@ pub(crate) fn describe(e: &io::Error) -> String {
     match e.kind() {
         io::ErrorKind::NotFound => said(english!("This folder doesn't exist (anymore)."), &[]),
         io::ErrorKind::PermissionDenied => said(english!("You don't have permission to open this folder."), &[]),
-        _ => e.to_string(),
+        _ => words(e),
     }
 }
 

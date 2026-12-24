@@ -170,7 +170,7 @@ fn write_all(
     let bytes = sizes
         .try_fold(0_u64, |sum, size| Some(sum.saturating_add(size?)))
         .unwrap_or_default();
-    extract::check_space(folder, bytes)?;
+    extract::check_space(folder, bytes, extract::SPACE_MARGIN)?;
     let on = counted(bytes, cancel, progress);
     let (mut skipped, mut why) = (Vec::new(), None);
     for (at, file) in files.iter().enumerate() {

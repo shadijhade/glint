@@ -103,7 +103,7 @@ pub enum Error {
     #[error("{}", said(english!("Windows can't find the program {name}"), &[("name", .0.as_str())]))]
     NoProgram(String),
     /// The program of a command from the right-click menu couldn't be started.
-    #[error("{}", said(english!("Couldn't start {name}: {error}"), &[("name", name.as_str()), ("error", &error.to_string())]))]
+    #[error("{}", said(english!("Couldn't start {name}: {error}"), &[("name", name.as_str()), ("error", &crate::fsx::words(error))]))]
     Program {
         /// The program, as the command names it.
         name: String,
@@ -164,7 +164,7 @@ pub enum Error {
     /// An item couldn't be copied out of a shadow copy.
     #[error(
         "{}",
-        said(english!("Couldn't copy {name}: {error}"), &[("name", name.as_str()), ("error", &error.to_string())])
+        said(english!("Couldn't copy {name}: {error}"), &[("name", name.as_str()), ("error", &crate::fsx::words(error))])
     )]
     CopyOut {
         /// The item's name.

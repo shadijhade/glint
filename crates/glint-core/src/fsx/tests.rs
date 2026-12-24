@@ -709,7 +709,20 @@ fn a_file_that_could_not_be_read_is_told_in_words_where_there_are_some() {
     // ERROR_CRC: Windows' own words say it, where there are no better.
     assert_eq!(of(23), None);
     let crc = io::Error::from_raw_os_error(23);
-    assert_eq!(file_error(&crc), crc.to_string());
+    assert_eq!(file_error(&crc), words(&crc));
+}
+
+/// Bug: a full disk was told as "There is not enough space on the disk. (os error 112)", in every language.
+#[test]
+fn windows_errors_are_said_without_their_number() {
+    // ERROR_CRC, ERROR_SHARING_VIOLATION, ERROR_DISK_FULL, and E_ACCESSDENIED, which has no number of the old kind.
+    for code in [23, 32, 112, 0x8007_0005_u32.cast_signed()] {
+        let error = io::Error::from_raw_os_error(code);
+        let said = words(&error);
+        assert!(error.to_string().starts_with(&said), "{said} for {error}");
+        assert!(!said.is_empty() && !said.contains("os error"), "{said}");
+    }
+    assert_eq!(words(&io::Error::other("no code")), "no code");
 }
 
 #[test]

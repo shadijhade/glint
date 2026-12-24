@@ -75,7 +75,7 @@ enum FileError {
     #[error("{}", crate::fsx::file_error(.0))]
     Copy(#[source] io::Error),
     /// The file or its copy couldn't be read for the check.
-    #[error(transparent)]
+    #[error("{}", crate::fsx::words(.0))]
     Check(#[from] io::Error),
     #[error("{}", crate::said(english!("Out of memory"), &[]))]
     OutOfMemory,

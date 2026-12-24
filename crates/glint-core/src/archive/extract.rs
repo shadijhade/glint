@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, SystemTime};
 
-/// Disk space left free on the drive an extraction writes to.
+/// Disk space left free on the drive of Glint's own folders by what is extracted there.
 pub(crate) const SPACE_MARGIN: u64 = 1 << 30;
 
 #[cfg(not(test))]
@@ -290,14 +290,16 @@ pub(crate) fn free_space(dir: &Path) -> Option<u64> {
     glint_win::volumes::space(dir).ok().map(|space| space.available)
 }
 
-/// Fails unless `bytes` fit on the drive `dir` is on, with room to spare.
+/// Fails unless `bytes` fit on the drive `dir` is on, with `margin` to spare: [`SPACE_MARGIN`] in a folder of Glint's own,
+/// nothing in one that the person chose.
 ///
 /// # Errors
 ///
-/// `Failure::NoSpace` when `bytes` and a margin don't fit in the free space of the drive.
-pub(crate) fn check_space(dir: &Path, bytes: u64) -> Result<(), Failure> {
+/// `Failure::NoSpace` when `bytes` and `margin` don't fit in the free space of the drive.
+pub(crate) fn check_space(dir: &Path, bytes: u64, margin: u64) -> Result<(), Failure> {
+    let need = bytes.saturating_add(margin);
     match free_space(dir) {
-        Some(free) if bytes.saturating_add(SPACE_MARGIN) > free => Err(Failure::NoSpace { need: bytes, free }),
+        Some(free) if need > free => Err(Failure::NoSpace { need, free }),
         _ => Ok(()),
     }
 }

@@ -414,7 +414,8 @@ pub(super) mod tests {
         let failure = Failure::NoRarReader(Arc::new(io::Error::from_raw_os_error(5)));
         let said = speaking(Language::Pseudo, || failure.to_string());
         assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
-        assert!(said.contains(&io::Error::from_raw_os_error(5).to_string()), "{said}");
+        let windows = crate::fsx::words(&io::Error::from_raw_os_error(5));
+        assert!(said.contains(&windows), "{said}");
         let cause = std::error::Error::source(&failure).and_then(|e| e.downcast_ref::<io::Error>());
         assert_eq!(cause.and_then(io::Error::raw_os_error), Some(5));
     }

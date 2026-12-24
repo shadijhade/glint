@@ -436,7 +436,7 @@ impl Work<'_> {
                                 into_text(from),
                                 said(
                                     english!("Copied, but the original couldn't go: {error}"),
-                                    &[("error", &e.to_string())],
+                                    &[("error", &crate::fsx::words(&e))],
                                 ),
                             ));
                         }),
