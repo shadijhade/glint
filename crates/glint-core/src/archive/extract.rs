@@ -304,7 +304,8 @@ pub(crate) fn check_space(dir: &Path, bytes: u64) -> Result<(), Failure> {
 
 /// Writes one entry's bytes from `reader` to a new file at `dest`, never more than the `declared`
 /// size the archive gave (a bomb could claim one size and unpack to far more) and failing if it
-/// gives fewer. `progress` gets the bytes as they're written and stops the copy by returning false.
+/// gives fewer. What is in no archive has no such size. `progress` gets the bytes as they're written and stops the copy by
+/// returning false.
 /// The file gets the entry's date, and is made read-only when it's a copy for opening. On any
 /// failure, the partial file is deleted.
 ///
@@ -315,7 +316,7 @@ pub(crate) fn check_space(dir: &Path, bytes: u64) -> Result<(), Failure> {
 pub(crate) fn write_entry(
     reader: &mut dyn Read,
     dest: &Path,
-    declared: u64,
+    declared: Option<u64>,
     modified: i64,
     read_only: bool,
     progress: &mut dyn FnMut(u64) -> bool,
@@ -335,7 +336,7 @@ pub(crate) fn write_entry(
                 Err(e) => return Err(read_failure(e)),
             };
             written += n as u64;
-            if written > declared {
+            if declared.is_some_and(|declared| written > declared) {
                 return Err(Failure::Bomb(Bomb::MoreThanSaid));
             }
             #[expect(clippy::indexing_slicing, reason = "a read gives at most `buf.len()` bytes")]
@@ -344,7 +345,7 @@ pub(crate) fn write_entry(
                 return Err(Failure::Cancelled);
             }
         }
-        if written != declared {
+        if let Some(declared) = declared.filter(|&declared| written != declared) {
             return Err(Failure::Damaged(Damage::EndsAfter { written, declared }));
         }
         if modified > 0
@@ -515,7 +516,7 @@ mod tests {
         let dir = Scratch::new("write");
         let dest = dir.join("sub").join("a.txt");
         let mut seen = 0;
-        write_entry(&mut &b"hello"[..], &dest, 5, 1_700_000_000_000, true, &mut |n| {
+        write_entry(&mut &b"hello"[..], &dest, Some(5), 1_700_000_000_000, true, &mut |n| {
             seen += n;
             true
         })
@@ -533,16 +534,16 @@ mod tests {
         // More than declared: a bomb's trick. Fewer: damaged. Either way nothing's left behind.
         let more = dir.join("more.bin");
         assert!(matches!(
-            write_entry(&mut &[0u8; 10][..], &more, 4, 0, false, &mut |_| true),
+            write_entry(&mut &[0u8; 10][..], &more, Some(4), 0, false, &mut |_| true),
             Err(Failure::Bomb(_))
         ));
         assert!(!more.exists());
         assert!(matches!(
-            write_entry(&mut &[0u8; 3][..], &more, 4, 0, false, &mut |_| true),
+            write_entry(&mut &[0u8; 3][..], &more, Some(4), 0, false, &mut |_| true),
             Err(Failure::Damaged(_))
         ));
         assert!(matches!(
-            write_entry(&mut &[0u8; 4][..], &more, 4, 0, false, &mut |_| false),
+            write_entry(&mut &[0u8; 4][..], &more, Some(4), 0, false, &mut |_| false),
             Err(Failure::Cancelled)
         ));
         assert!(!more.exists());

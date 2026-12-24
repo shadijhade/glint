@@ -32,6 +32,8 @@ mod msi;
 mod open;
 pub use open::{ReadProgress, archive_progress, cancel_archive_read};
 mod pack;
+mod promised;
+pub use promised::{clipboard_promises, clipboard_stage};
 pub(crate) mod rar;
 mod read;
 mod search;

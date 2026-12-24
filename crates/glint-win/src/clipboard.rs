@@ -20,6 +20,8 @@ use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, Glo
 use windows::Win32::UI::Shell::{DROPFILES, DragQueryFileW, HDROP};
 use windows::core::{HSTRING, Owned};
 
+mod promised;
+pub use promised::{PROMISED, Promised, PromisedFile, has_promised_files};
 #[cfg(any(test, feature = "test-support"))]
 pub mod testing;
 

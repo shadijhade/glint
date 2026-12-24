@@ -43,6 +43,11 @@ impl FakeDisk {
         self.state.borrow_mut().link_kind = Some(kind);
     }
 
+    /// Files are on the clipboard that have no path, by their names, as Outlook puts attachments there.
+    pub fn promise_files(&self, names: &[&str]) {
+        self.state.borrow_mut().promised = names.iter().map(|name| (*name).to_string()).collect();
+    }
+
     /// A picture or text is on the clipboard: pasting with no files makes a file with this name.
     pub fn set_paste_file(&self, name: Option<&str>) {
         self.state.borrow_mut().paste_file = name.map(str::to_string);

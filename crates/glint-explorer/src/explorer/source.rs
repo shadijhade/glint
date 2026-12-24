@@ -134,6 +134,12 @@ pub trait Source {
         lane: &str,
         progress: ProgressSink,
     ) -> Fut<Result<Staged, ArchiveError>>;
+    /// Whether another program has files on the clipboard that have no path, and that it makes once they are asked for:
+    /// attachments copied in Outlook, what was copied in a Remote Desktop window.
+    fn clipboard_promises(&self) -> bool;
+    /// Writes the files the clipboard promises into a new staging folder, as [`stage`](Source::stage) does with those of an
+    /// archive.
+    fn stage_clipboard(&self, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, ArchiveError>>;
     /// Compress to: files and folders on disk into a new archive next to them. The archive is `paths[0]` of the answer,
     /// numbered like Explorer's if its name is taken.
     fn compress(

@@ -28,6 +28,9 @@ pub enum Clip {
         /// The first five names.
         names: Vec<String>,
     },
+    /// Files that another program has no path for, and makes once they are pasted: attachments copied in Outlook, what was
+    /// copied in a Remote Desktop window. How many isn't known, as that would take asking the program.
+    Promised,
     /// A picture (a paste makes a file of it).
     Picture,
     /// A path copied as text, to something that is there. A paste makes a file of it, as of any other text.

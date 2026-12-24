@@ -156,7 +156,7 @@ pub(super) fn copy_of(archive: &Arc<Opened>, node: u32, purpose: Purpose) -> Res
                 return true;
             };
             let n = archive.tree.node(*w);
-            match extract::write_entry(reader, dest, n.size, n.modified, true, &mut |_| true) {
+            match extract::write_entry(reader, dest, Some(n.size), n.modified, true, &mut |_| true) {
                 Ok(()) => done.push((*w, dest.clone())),
                 Err(e) if *w == node => failure = Some(e),
                 Err(_) => {}

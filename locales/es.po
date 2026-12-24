@@ -6660,6 +6660,11 @@ msgstr "Comandos"
 msgid "Add to the basket"
 msgstr "Agregar a la cesta"
 
+#. files that were copied in Outlook or in a Remote Desktop window. How many isn't known.
+#: crates/glint-views/src/components/command_bar/paste.rs
+msgid "Paste files"
+msgstr "Pegar archivos"
+
 #: crates/glint-views/src/components/command_bar/paste.rs
 msgid "Paste picture"
 msgstr "Pegar imagen"
@@ -20706,6 +20711,11 @@ msgstr "Extrayendo “{name}” del archivo comprimido"
 msgid "Extracting {what} from the archive"
 msgstr "Extrayendo {what} del archivo comprimido"
 
+#. files that were copied in Outlook or in a Remote Desktop window, before they are pasted.
+#: crates/glint-views/src/notices.rs
+msgid "Getting the copied files"
+msgstr "Obteniendo los archivos copiados"
+
 #: crates/glint-views/src/notices.rs
 msgid "Mounting “{name}”"
 msgstr "Montando “{name}”"
@@ -20789,6 +20799,10 @@ msgstr "No se pudo agregar: {files}"
 #: crates/glint-views/src/notices.rs
 msgid "{files} couldn't be extracted"
 msgstr "No se pudo extraer: {files}"
+
+#: crates/glint-views/src/notices.rs
+msgid "{files} couldn't be pasted"
+msgstr "No se pudo pegar: {files}"
 
 #: crates/glint-views/src/notices.rs
 msgid "{names}: {reason}"

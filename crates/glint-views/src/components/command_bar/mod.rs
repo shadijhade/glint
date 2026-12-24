@@ -326,7 +326,7 @@ impl CommandBar {
         let clip = aware::try_shared(cx)
             .map(|aware| aware.read(cx).clip().clone())
             .unwrap_or_default();
-        if clip != self.clip && matches!(clip, Clip::Files { .. }) {
+        if clip != self.clip && matches!(clip, Clip::Files { .. } | Clip::Promised) {
             self.clip_turn += 1;
         }
         self.clip = clip;

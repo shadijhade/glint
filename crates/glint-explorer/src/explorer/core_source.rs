@@ -405,6 +405,16 @@ impl Source for CoreSource {
         glint_core::archive::cancel_archive_stage(lane);
     }
 
+    fn clipboard_promises(&self) -> bool {
+        glint_core::archive::clipboard_promises()
+    }
+
+    fn stage_clipboard(&self, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, ArchiveError>> {
+        let channel = progress_channel(progress);
+        let running = async_runtime::spawn(glint_core::archive::clipboard_stage(lane.to_string(), channel));
+        Box::pin(async move { Ok(running.await??) })
+    }
+
     fn is_staged(&self, path: &Path) -> bool {
         glint_core::archive::is_staged(path)
     }

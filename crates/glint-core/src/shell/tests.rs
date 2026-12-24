@@ -291,7 +291,7 @@ fn a_busy_clipboard_is_not_taken_for_an_empty_one() {
 #[test]
 fn the_clipboards_kind_is_what_a_paste_would_make_a_file_of() {
     use glint_model::aware::{Clip, copied_hash};
-    use glint_win::clipboard::Format;
+    use glint_win::clipboard::{Format, PROMISED};
     let png = Format::registered("PNG").expect("a registered format");
     let kind = |formats: &[Format], text| imp::clipboard::kind_of(|format| formats.contains(&format), text);
     assert_eq!(kind(&[Format::DIBV5, Format::DIB], None), Clip::Picture);
@@ -300,6 +300,9 @@ fn the_clipboards_kind_is_what_a_paste_would_make_a_file_of() {
     assert_eq!(kind(&[png], Some("1\t2\r\n")), Clip::Picture);
     assert_eq!(kind(&[], Some(" \r\n")), Clip::Empty);
     assert_eq!(kind(&[Format::FILES, Format::DIB], Some("C:\\a.png")), Clip::Empty);
+    let promised = Format::registered(PROMISED).expect("a format");
+    assert_eq!(kind(&[promised, Format::DIB], Some("From: Rana")), Clip::Promised);
+    assert_eq!(kind(&[Format::FILES, promised], None), Clip::Empty);
     let md5 = "d41d8cd98f00b204e9800998ecf8427e";
     assert!(copied_hash(md5).is_some());
     assert_eq!(kind(&[], Some(md5)), Clip::Text(copied_hash(md5)));

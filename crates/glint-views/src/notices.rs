@@ -606,6 +606,8 @@ fn doing(what: &Doing) -> SharedString {
         Doing::ExtractingFromArchive(Subject::Many(count)) => {
             t!("Extracting {what} from the archive", what = items(*count))
         }
+        // For translators: files that were copied in Outlook or in a Remote Desktop window, before they are pasted.
+        Doing::Fetching => t!("Getting the copied files"),
         Doing::Mounting(name) => t!("Mounting “{name}”", name = name),
         Doing::CopyingOut(name) => t!("Copying out “{name}”", name = name),
     }
@@ -630,6 +632,7 @@ fn failed_title(what: &ArchiveFailure) -> SharedString {
         ),
         ArchiveFailure::Extract(Subject::One(name)) => t!("Couldn't extract “{name}”", name = name),
         ArchiveFailure::Extract(Subject::Many(count)) => t!("Couldn't extract {what}", what = items(*count)),
+        ArchiveFailure::Paste => t!("Couldn't paste"),
         ArchiveFailure::Drag => t!("Couldn't drag these items"),
         ArchiveFailure::Mount(name) => t!("Couldn't mount “{name}”", name = name),
     }
@@ -761,6 +764,7 @@ fn skipped(
     let title = match verb {
         SkippedVerb::Added => t!("{files} couldn't be added", files = files),
         SkippedVerb::Extracted => t!("{files} couldn't be extracted", files = files),
+        SkippedVerb::Pasted => t!("{files} couldn't be pasted", files = files),
     };
     let note = Notification::warning(skipped_words(names, more, reason))
         .title(title)

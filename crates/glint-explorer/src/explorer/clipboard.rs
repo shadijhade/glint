@@ -2,14 +2,16 @@
 //!
 //! Files go on the clipboard the way File Explorer puts them, so they paste there too, and files copied there
 //! paste here. Cut items show dimmed until pasted ([`Explorer::cut_paths`]). A paste is a copy or move through
-//! Windows' file engine (or the copy queue where Settings say so); with no files on the clipboard, a picture or
-//! text on it becomes a new file.
+//! Windows' file engine (or the copy queue where Settings say so). Files that another program has there without a path are
+//! written to disk first, and with no files at all, a picture or text on the clipboard becomes a new file.
 
+use super::archive::{fetching, unstage};
 use super::model::Explorer;
 use super::nav::same_item;
 use super::ops::{listed_server, notify_failed, run_op_busy, sharing};
-use super::ops_types::{ArchiveJob, ClipboardMode, Failing, FileOp, JobKind, OpNotice, Working};
+use super::ops_types::{ArchiveJob, ClipboardFiles, ClipboardMode, Failing, FileOp, JobKind, OpNotice, Working};
 use super::queue::queue_take;
+use super::source::Source;
 use super::types::{ExplorerEvent, TabId};
 use super::undo_types::{UndoAction, UndoWhat};
 use glint_core::fsx::{Unreported, unreported};
@@ -122,7 +124,8 @@ impl Explorer {
     }
 
     /// Ctrl+V: pastes files copied or cut here or in File Explorer into `dest` (the open folder by default)
-    /// (`paste`). With no files on the clipboard, a picture or text on it becomes a new file named in place.
+    /// (`paste`), and those that another program has for it without a path. With no files on the clipboard, a picture or
+    /// text on it becomes a new file named in place.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn paste(&mut self, dest: Option<&Path>, cx: &mut Context<Self>) -> Task<()> {
         let dest = dest.map_or_else(|| self.current_dest(), Path::to_path_buf);
@@ -135,45 +138,9 @@ impl Explorer {
                 Ok(files) => files,
                 Err(error) => return notify_failed(&this, cx, Failing::ReadClipboard, error),
             };
-            let Some(files) = files.filter(|f| !f.paths.is_empty()) else {
-                return paste_as_file(&this, cx, dest, tab).await;
-            };
-            let count = files.paths.len();
-            let select: Vec<PathBuf> = files
-                .paths
-                .iter()
-                .map(|path| child_path(&dest, name_there(path).unwrap_or_default()))
-                .collect();
-            let (op, working) = match files.mode {
-                ClipboardMode::Cut => (
-                    FileOp::Move {
-                        sources: files.paths,
-                        dest: dest.clone(),
-                    },
-                    Working::Moving(count),
-                ),
-                ClipboardMode::Copy => (
-                    FileOp::Copy {
-                        sources: files.paths,
-                        dest: dest.clone(),
-                    },
-                    Working::Copying(count),
-                ),
-            };
-            match run_op_busy(&this, cx, op, working).await {
-                Err(error) => notify_failed(&this, cx, Failing::Paste, error),
-                Ok(done) => {
-                    if done && files.mode == ClipboardMode::Cut {
-                        forget_cut(&this, cx).await;
-                    }
-                    let navigation = this
-                        .update(cx, |this, cx| this.show_again(tab, &dest, select, cx))
-                        .ok()
-                        .flatten();
-                    if let Some(navigation) = navigation {
-                        navigation.await;
-                    }
-                }
+            match files.filter(|f| !f.paths.is_empty()) {
+                Some(files) => paste_files(&this, cx, files, dest, tab).await,
+                None => paste_the_rest(&this, cx, dest, tab).await,
             }
         })
     }
@@ -277,6 +244,51 @@ impl Explorer {
     }
 }
 
+/// Copies `files`, or moves them when they were cut, into `dest`, and selects them there while `tab` still shows it.
+async fn paste_files(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, files: ClipboardFiles, dest: PathBuf, tab: TabId) {
+    let ClipboardFiles { paths: sources, mode } = files;
+    let count = sources.len();
+    let names = sources.iter().map(|path| name_there(path).unwrap_or_default());
+    let select: Vec<PathBuf> = names.map(|name| child_path(&dest, name)).collect();
+    let to = dest.clone();
+    let (op, working) = match mode {
+        ClipboardMode::Cut => (FileOp::Move { sources, dest: to }, Working::Moving(count)),
+        ClipboardMode::Copy => (FileOp::Copy { sources, dest: to }, Working::Copying(count)),
+    };
+    let done = match run_op_busy(this, cx, op, working).await {
+        Ok(done) => done,
+        Err(error) => return notify_failed(this, cx, Failing::Paste, error),
+    };
+    if done && mode == ClipboardMode::Cut {
+        forget_cut(this, cx).await;
+    }
+    let navigation = this.update(cx, |this, cx| this.show_again(tab, &dest, select, cx));
+    if let Ok(Some(navigation)) = navigation {
+        navigation.await;
+    }
+}
+
+/// Ctrl+V with no files on disk on the clipboard. Those that another program has for it are written into a folder of
+/// Glint's own and pasted from there like any others. With none, the picture or text on it becomes a new file.
+async fn paste_the_rest(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, dest: PathBuf, tab: TabId) {
+    let Ok(source) = this.update(cx, |this, _| this.source.clone()) else {
+        return;
+    };
+    if !source.clipboard_promises() {
+        return paste_as_file(this, cx, &*source, dest, tab).await;
+    }
+    let Ok(staged) = fetching(this, cx).await else {
+        return;
+    };
+    let files = ClipboardFiles {
+        // The staged copies are named as text.
+        paths: staged.paths.iter().map(PathBuf::from).collect(),
+        mode: ClipboardMode::Copy,
+    };
+    paste_files(this, cx, files, dest, tab).await;
+    unstage(&*source, &staged.folder).await;
+}
+
 /// Links `sources` into `dest`, each link a step of its own for Ctrl+Z, and tells what was linked and what wasn't,
 /// `failing` naming the failure from how many items weren't linked. Returns the links made.
 pub(super) async fn link_into(
@@ -354,10 +366,7 @@ async fn forget_cut(this: &WeakEntity<Explorer>, cx: &mut AsyncApp) {
 
 /// Paste with no files on the clipboard: its picture or its text as a new file in `dest` (`"Pasted image <date>.png"`,
 /// `"Pasted text <date>.txt"`), selected to be named in the folder shown, and Undo recycles it.
-async fn paste_as_file(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, dest: PathBuf, tab: TabId) {
-    let Ok(source) = this.update(cx, |this, _| this.source.clone()) else {
-        return;
-    };
+async fn paste_as_file(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, source: &dyn Source, dest: PathBuf, tab: TabId) {
     let made = match source.clipboard_paste_file(&dest).await {
         Ok(Some(made)) => made,
         Ok(None) => {

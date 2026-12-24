@@ -729,7 +729,9 @@ fn what_is_copied_out_of_an_archive_does_not_wait_in_the_copy_queue(cx: &mut Tes
     h.two_panes(cx);
     assert!(h.go(cx, ARCHIVE_DIR));
     let inner = PathBuf::from(format!("{ARCHIVE_DIR}\\inner.txt"));
-    h.task(cx, |e, cx| e.copy_to_other_pane(JobKind::Copy, Some(vec![inner.clone()]), cx));
+    h.task(cx, |e, cx| {
+        e.copy_to_other_pane(JobKind::Copy, Some(vec![inner.clone()]), cx)
+    });
     let job = h.archive_job().expect("the job");
     h.task(cx, |_, cx| Explorer::run_archive_job(job, cx));
     assert!(h.disk.exists("C:\\b\\inner.txt"));
@@ -743,6 +745,54 @@ fn what_is_copied_out_of_an_archive_does_not_wait_in_the_copy_queue(cx: &mut Tes
     h.task(cx, |e, cx| e.paste(None, cx));
     assert!(h.disk.exists("C:\\a\\sub\\inner.txt"));
     assert_eq!(h.disk.queued(), []);
+}
+
+/// Attachments copied in Outlook, or what was copied in a Remote Desktop window.
+#[gpui_kit::test]
+fn files_that_have_no_path_are_fetched_and_pasted_like_any_others(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    cx.update(|cx| crate::state::update(cx, |s| s.file_ops.copy_queue = true));
+    assert!(h.go(cx, "C:\\b"));
+    h.disk.promise_files(&["تقرير.pdf", "late.zip", "b1.eml"]);
+    h.disk.set_paste_file(Some("Pasted text.txt"));
+    h.disk
+        .skip_in_archive("late.zip", "The network name is no longer available.");
+    let gate = h.disk.hold_stages();
+    let pasting = h.explorer.update(cx, |e, cx| e.paste(None, cx));
+    cx.executor().advance_clock(Duration::from_millis(500));
+    cx.run_until_parked();
+    let doing = Doing::Fetching;
+    assert!(doing.stoppable());
+    assert!(matches!(h.said().last(), Some(ArchiveNotice::Shown { doing: said, .. }) if *said == doing));
+    drop(gate);
+    cx.foreground_executor().block_test(pasting);
+
+    assert_eq!(h.names(cx), ["b1.eml", "b1.txt", "تقرير.pdf"]);
+    assert_eq!(h.selected(cx), ["C:\\b\\تقرير.pdf", "C:\\b\\b1.eml"]);
+    assert!(h.said().contains(&ArchiveNotice::Skipped {
+        count: 1,
+        names: vec!["late.zip".into()],
+        more: 0,
+        reason: "The network name is no longer available.".into(),
+        verb: SkippedVerb::Pasted,
+    }));
+    assert_eq!(h.disk.unstaged().len(), 1, "nothing is left of the way they took");
+    assert_eq!(h.disk.queued(), []);
+    // One step takes them all back.
+    h.task(cx, |e, cx| e.undo(None, cx));
+    assert_eq!(h.names(cx), ["b1.txt"]);
+
+    // Stopped, it leaves nothing and says nothing.
+    let said = h.said().len();
+    h.disk.stop_archive_next();
+    h.task(cx, |e, cx| e.paste(None, cx));
+    assert_eq!(h.names(cx), ["b1.txt"]);
+    assert!(
+        !h.said()[said..]
+            .iter()
+            .any(|n| matches!(n, ArchiveNotice::Failed { .. }))
+    );
 }
 
 #[gpui_kit::test]

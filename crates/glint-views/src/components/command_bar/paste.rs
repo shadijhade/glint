@@ -13,14 +13,15 @@ const NAMES: usize = 3;
 
 /// What Paste would do with what is on the clipboard: "Paste 3 files", "Move 1 file here", "Paste picture". None
 /// when the clipboard holds nothing to say it for. The clipboard may hold folders too; "files" is said for both, as
-/// Windows does. Text is explained in the tooltip only: a button that says "Paste text" would shout at every copy.
+/// Windows does, and without a number for those that another program has yet to hand over. Text is explained in the tooltip only: a button that says "Paste text" would shout at every copy.
 #[must_use]
 pub fn paste_words(clip: &Clip) -> Option<SharedString> {
-    if matches!(clip, Clip::Picture) {
-        return Some(t!("Paste picture"));
-    }
-    let Clip::Files { count, mode, .. } = clip else {
-        return None;
+    let (count, mode) = match clip {
+        Clip::Files { count, mode, .. } => (count, mode),
+        // For translators: files that were copied in Outlook or in a Remote Desktop window. How many isn't known.
+        Clip::Promised => return Some(t!("Paste files")),
+        Clip::Picture => return Some(t!("Paste picture")),
+        _ => return None,
     };
     let said = match mode {
         ClipboardMode::Copy => plural_sentence(*count, "Paste {n} file", "Paste {n} files", &[]),

@@ -538,13 +538,17 @@
             "CoInitializeEx",
             "CoSetProxyBlanket",
             "CoUninitialize",
+            "CreateILockBytesOnHGlobal",
             "CreateStreamOnHGlobal",
+            "GetHGlobalFromILockBytes",
+            "OleGetClipboard",
             "OleInitialize",
             "OleUninitialize",
             "PropVariantClear",
             "RegisterDragDrop",
             "ReleaseStgMedium",
-            "RevokeDragDrop"
+            "RevokeDragDrop",
+            "StgCreateDocfileOnILockBytes"
         ],
         "oleaut32.dll": [
             "#2",

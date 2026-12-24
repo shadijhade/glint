@@ -388,7 +388,7 @@ fn number(data: &IDataObject, name: &str) -> Option<u32> {
 
 /// What `data` holds in the format registered as `name`. `None` when it has nothing there, or hands it over in anything
 /// but global memory.
-fn read(data: &IDataObject, name: &str) -> Option<Vec<u8>> {
+pub(crate) fn read(data: &IDataObject, name: &str) -> Option<Vec<u8>> {
     let format = in_memory(u16::try_from(Format::registered(name).ok()?.0).ok()?);
     // SAFETY: a method of a live data object, given a format that lives until the call returns.
     let mut medium = unsafe { data.GetData(&raw const format) }.ok()?;
@@ -404,7 +404,7 @@ fn read(data: &IDataObject, name: &str) -> Option<Vec<u8>> {
 
 /// The memory block of a medium in global memory. `None` for a medium without one, or of another kind: a data object
 /// may answer with a stream or a file whatever kind it was asked for.
-fn global_block(medium: &STGMEDIUM) -> Option<HGLOBAL> {
+pub(crate) fn global_block(medium: &STGMEDIUM) -> Option<HGLOBAL> {
     if medium.tymed != TYMED_HGLOBAL.0 as u32 {
         return None;
     }
@@ -414,7 +414,7 @@ fn global_block(medium: &STGMEDIUM) -> Option<HGLOBAL> {
 }
 
 /// Format `format` of data in global memory, for its whole content.
-fn in_memory(format: u16) -> FORMATETC {
+pub(crate) fn in_memory(format: u16) -> FORMATETC {
     FORMATETC {
         cfFormat: format,
         ptd: std::ptr::null_mut(),

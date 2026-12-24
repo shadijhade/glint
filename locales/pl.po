@@ -6736,6 +6736,11 @@ msgstr "Polecenia"
 msgid "Add to the basket"
 msgstr "Dodaj do koszyka"
 
+#. files that were copied in Outlook or in a Remote Desktop window. How many isn't known.
+#: crates/glint-views/src/components/command_bar/paste.rs
+msgid "Paste files"
+msgstr "Wklej pliki"
+
 #: crates/glint-views/src/components/command_bar/paste.rs
 msgid "Paste picture"
 msgstr "Wklej obraz"
@@ -21540,6 +21545,11 @@ msgstr "Wypakowywanie „{name}” z archiwum"
 msgid "Extracting {what} from the archive"
 msgstr "Wypakowywanie z archiwum: {what}"
 
+#. files that were copied in Outlook or in a Remote Desktop window, before they are pasted.
+#: crates/glint-views/src/notices.rs
+msgid "Getting the copied files"
+msgstr "Pobieranie skopiowanych plików"
+
 #: crates/glint-views/src/notices.rs
 msgid "Mounting “{name}”"
 msgstr "Montowanie „{name}”"
@@ -21623,6 +21633,10 @@ msgstr "Nie udało się dodać: {files}"
 #: crates/glint-views/src/notices.rs
 msgid "{files} couldn't be extracted"
 msgstr "Nie udało się wypakować: {files}"
+
+#: crates/glint-views/src/notices.rs
+msgid "{files} couldn't be pasted"
+msgstr "Nie udało się wkleić: {files}"
 
 #: crates/glint-views/src/notices.rs
 msgid "{names}: {reason}"

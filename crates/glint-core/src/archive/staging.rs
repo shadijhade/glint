@@ -90,7 +90,7 @@ pub async fn archive_stage(
 /// # Errors
 ///
 /// Any error from `work`, or when its task fails.
-async fn in_lane<T: Send + 'static>(
+pub(super) async fn in_lane<T: Send + 'static>(
     lane: String,
     work: impl FnOnce(&AtomicBool) -> Result<T, Error> + Send + 'static,
 ) -> Result<T, Error> {
@@ -433,6 +433,31 @@ fn work_of(jobs: &[Job]) -> u64 {
     total.saturating_add(reach.values().fold(0u64, |sum, &n| sum.saturating_add(n)))
 }
 
+/// Tells `progress` how far a staging of `total` bytes is, a few times a second, or nothing when the total isn't known. What
+/// it gives back takes each piece as it is written, and says whether to go on: not once `cancel` is set.
+pub(super) fn counted<'a>(
+    total: u64,
+    cancel: &'a AtomicBool,
+    progress: &'a Channel<StageProgress>,
+) -> impl Fn(u64) -> bool + 'a {
+    let done = std::cell::Cell::new(0u64);
+    let last = std::cell::Cell::new(Instant::now());
+    let tell = move |done| {
+        if total > 0 {
+            let _ = progress.send(StageProgress { done, total });
+        }
+    };
+    tell(0);
+    move |n| {
+        done.set(done.get() + n);
+        if last.get().elapsed() >= Duration::from_millis(100) {
+            last.set(Instant::now());
+            tell(done.get());
+        }
+        !cancel.load(Ordering::Relaxed)
+    }
+}
+
 /// Extracts `jobs` archive by archive (a selection can come from search results in nested
 /// archives), reports what failed in `missed`, and sends progress against `total` bytes.
 ///
@@ -446,20 +471,7 @@ fn extract_jobs(
     progress: &Channel<StageProgress>,
     missed: &mut Vec<(String, Failure)>,
 ) -> Result<(), Failure> {
-    let done = std::cell::Cell::new(0u64);
-    let last = std::cell::Cell::new(Instant::now());
-    let _ = progress.send(StageProgress { done: 0, total });
-    let tick = |n: u64| {
-        done.set(done.get() + n);
-        if last.get().elapsed() >= Duration::from_millis(100) {
-            last.set(Instant::now());
-            let _ = progress.send(StageProgress {
-                done: done.get(),
-                total,
-            });
-        }
-        !cancel.load(Ordering::Relaxed)
-    };
+    let tick = counted(total, cancel, progress);
     let mut by_archive: Vec<(Arc<Opened>, Vec<&Job>)> = Vec::new();
     for job in jobs {
         match by_archive.iter_mut().find(|(a, _)| Arc::ptr_eq(a, &job.archive)) {
@@ -483,7 +495,7 @@ fn extract_jobs(
                     return true;
                 };
                 let n = archive.tree.node(job.node);
-                match extract::write_entry(reader, &job.dest, n.size, n.modified, false, &mut |n| tick(n)) {
+                match extract::write_entry(reader, &job.dest, Some(n.size), n.modified, false, &mut |n| tick(n)) {
                     Ok(()) => true,
                     Err(Failure::Cancelled) => false,
                     Err(e) => {

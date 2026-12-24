@@ -2,7 +2,7 @@
 
 use super::super::{Clip, ClipboardFiles, ClipboardMode, Error};
 use glint_model::aware::{self, copied_hash, copied_path};
-use glint_win::clipboard::{Clipboard, Format, ReadError};
+use glint_win::clipboard::{Clipboard, Format, PROMISED, ReadError};
 use std::path::PathBuf;
 use windows::Win32::System::Ole::{DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE};
 
@@ -115,10 +115,13 @@ pub(crate) fn clipboard_kind() -> Result<aware::Clip, Error> {
 }
 
 /// What a paste makes a file of when the clipboard `has` these formats and this `text`, in the order of [`read_clip`].
-/// Nothing when there are files: it pastes those. Whether anything is at a path isn't looked at.
+/// Files without a path come first: Outlook puts text beside them. Nothing when there are others: it pastes those. Whether
+/// anything is at a path isn't looked at.
 pub(crate) fn kind_of(has: impl Fn(Format) -> bool, text: Option<&str>) -> aware::Clip {
     if has(Format::FILES) {
         aware::Clip::Empty
+    } else if Format::registered(PROMISED).is_ok_and(&has) {
+        aware::Clip::Promised
     } else if Format::registered("PNG").is_ok_and(&has) {
         aware::Clip::Picture
     } else if let Some(text) = text.filter(|text| !text.trim().is_empty()) {

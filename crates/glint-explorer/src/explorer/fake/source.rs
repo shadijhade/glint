@@ -425,6 +425,38 @@ impl Source for FakeDisk {
         })
     }
 
+    fn clipboard_promises(&self) -> bool {
+        !self.state.borrow().promised.is_empty()
+    }
+
+    fn stage_clipboard(&self, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, ArchiveError>> {
+        let state = self.state.clone();
+        let lane = lane.to_string();
+        Box::pin(async move {
+            send_progress(&state, &progress);
+            wait_stage(&state, &lane).await?;
+            let mut state = state.borrow_mut();
+            state.arch.stage_seq += 1;
+            let folder = format!("{STAGE_ROOT}{}", state.arch.stage_seq);
+            state.folders.insert(key(&folder), empty_folder());
+            let (mut paths, mut skipped) = (Vec::new(), Vec::new());
+            for name in state.promised.clone() {
+                if let Some(reason) = state.arch.skip.get(&key(&name)).cloned() {
+                    skipped.push(Skipped { path: name, reason });
+                    continue;
+                }
+                let made = make_numbered(&mut state, &folder, &name, NewItem::File).map_err(archive_failure)?;
+                paths.push(into_text(made));
+            }
+            Ok(Staged {
+                folder,
+                paths,
+                skipped,
+                bytes: 1,
+            })
+        })
+    }
+
     fn compress(
         &self,
         request: CompressRequest,

@@ -155,6 +155,8 @@ struct State {
     window: bool,
     bin_seq: u64,
     clipboard: Option<ClipboardFiles>,
+    /// The names of the files on the clipboard that have no path.
+    promised: Vec<String>,
     /// The name of the file a paste with no files on the clipboard makes (a picture or text there).
     paste_file: Option<String>,
     /// What Paste as link was asked to link, and where, in order.

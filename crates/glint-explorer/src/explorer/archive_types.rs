@@ -73,6 +73,8 @@ pub enum Doing {
     /// `Extracting “{name}” from the archive`, or `Extracting {what} from the archive` for several (copying out of an
     /// archive: the other pane, the clipboard, a drag).
     ExtractingFromArchive(Subject),
+    /// `Getting the copied files` (files on the clipboard that another program makes once they are pasted).
+    Fetching,
     /// `Extracting “{name}”` (a file in an archive, to open it). No Stop, no progress.
     ExtractingFile(String),
     /// `Mounting “{name}”`. No Stop, no progress.
@@ -87,7 +89,11 @@ impl Doing {
     pub fn stoppable(&self) -> bool {
         matches!(
             self,
-            Doing::Compressing(_) | Doing::AddingTo { .. } | Doing::Extracting(_) | Doing::ExtractingFromArchive(_)
+            Doing::Compressing(_)
+                | Doing::AddingTo { .. }
+                | Doing::Extracting(_)
+                | Doing::ExtractingFromArchive(_)
+                | Doing::Fetching
         )
     }
 
@@ -105,6 +111,8 @@ pub enum SkippedVerb {
     Added,
     /// `extracted`.
     Extracted,
+    /// `pasted`.
+    Pasted,
 }
 
 /// What failed, for the title of the error notice that says why.
@@ -121,6 +129,8 @@ pub enum ArchiveFailure {
     },
     /// `Couldn't extract “{name}”`, or `Couldn't extract {what}` for several.
     Extract(Subject),
+    /// `Couldn't paste`
+    Paste,
     /// `Couldn't drag these items`
     Drag,
     /// `Couldn't mount “{name}”`
