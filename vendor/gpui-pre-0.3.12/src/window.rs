@@ -5593,7 +5593,7 @@ impl Window {
 
             self.next_frame.scene.insert_primitive(PolychromeSprite {
                 order: 0,
-                pad: 0,
+                rounds_mask: false.into(),
                 grayscale: false.into(),
                 bounds,
                 corner_radii: Default::default(),
@@ -5765,7 +5765,7 @@ impl Window {
 
         self.next_frame.scene.insert_primitive(PolychromeSprite {
             order: 0,
-            pad: 0,
+            rounds_mask: false.into(),
             grayscale: grayscale.into(),
             bounds: visible_bounds_snapped,
             content_mask,
@@ -5776,19 +5776,21 @@ impl Window {
         Ok(())
     }
 
-    /// Glint: paints the first frame of `data` over all of `bounds` like [`Self::paint_image`], but between the pixels
-    /// where those are: something that moves slowly goes on without a leap from one pixel to the next. Only the content
-    /// mask cuts it off.
+    /// Glint: paints the first frame of `data` as [`Self::paint_image`] does, over all of `image_bounds` and seen within
+    /// `bounds`, but also between two pixels: something that moves slowly goes on without a leap from one to the next.
     ///
     /// This method should only be called as part of the paint phase of element drawing.
     pub fn paint_image_between_pixels(
         &mut self,
         bounds: Bounds<Pixels>,
+        image_bounds: Bounds<Pixels>,
+        corner_radii: Corners<Pixels>,
         data: &RenderImage,
     ) -> Result<()> {
         self.invalidator.debug_assert_paint();
 
-        if bounds.intersect(&self.content_mask().bounds).is_empty() {
+        let seen = self.content_mask().bounds.intersect(&bounds);
+        if seen.intersect(&image_bounds).is_empty() {
             return Ok(());
         }
         let Some(bytes) = data.as_bytes(0) else {
@@ -5806,15 +5808,29 @@ impl Window {
         let Some(tile) = tile else {
             return Ok(());
         };
-        let content_mask = self.snapped_content_mask();
+        // A corner that something else cuts off isn't there to be round.
+        let (left, right) = (seen.left() == bounds.left(), seen.right() == bounds.right());
+        let (top, bottom) = (seen.top() == bounds.top(), seen.bottom() == bounds.bottom());
+        let round = |is_there: bool, radius: Pixels| if is_there { radius } else { px(0.) };
+        let radii = corner_radii.clamp_radii_for_quad_size(bounds.size);
+        let corner_radii = Corners {
+            top_left: round(top && left, radii.top_left),
+            top_right: round(top && right, radii.top_right),
+            bottom_right: round(bottom && right, radii.bottom_right),
+            bottom_left: round(bottom && left, radii.bottom_left),
+        }
+        .scale(self.scale_factor());
+        let mask = ContentMask { bounds };
+        let content_mask =
+            self.with_content_mask(Some(mask), |window| window.snapped_content_mask());
         let opacity = self.element_opacity();
         self.next_frame.scene.insert_primitive(PolychromeSprite {
             order: 0,
-            pad: 0,
+            rounds_mask: true.into(),
             grayscale: false.into(),
-            bounds: bounds.scale(self.scale_factor()),
+            bounds: image_bounds.scale(self.scale_factor()),
             content_mask,
-            corner_radii: Corners::default(),
+            corner_radii,
             tile,
             opacity,
         });

@@ -1209,7 +1209,8 @@ impl From<SubpixelSprite> for Primitive {
 #[expect(missing_docs)]
 pub struct PolychromeSprite {
     pub order: DrawOrder,
-    pub pad: u32,
+    /// Glint: whether `corner_radii` round off the content mask, wherever in it the sprite is, and not the sprite.
+    pub rounds_mask: PaddedBool32,
     pub tile: AtlasTile,
     pub grayscale: PaddedBool32,
     pub opacity: f32,

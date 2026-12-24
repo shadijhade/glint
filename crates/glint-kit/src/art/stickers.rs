@@ -254,16 +254,14 @@ fn one(sticker: &Sticker, round: Corners<Pixels>, part: Part, cx: &App) -> Optio
             };
             // What is over the edge of the room ends there, at its round corners too.
             let place = Bounds::centered_at(middle, shown);
-            let room = match part {
-                Part::Within => room,
-                Part::Over => over(room),
+            let (room, round) = match part {
+                Part::Within => (room, round),
+                Part::Over => (over(room), Corners::default()),
             };
-            let round = round_at(place, room, round);
-            let painted = if moves && round == Corners::default() {
-                let mask = ContentMask { bounds: room };
-                window.with_content_mask(Some(mask), |window| window.paint_image_between_pixels(place, &picture))
+            let painted = if moves {
+                window.paint_image_between_pixels(room, place, round, &picture)
             } else {
-                window.paint_image(room, place, round, picture, 0, false)
+                window.paint_image(room, place, round_at(place, room, round), picture, 0, false)
             };
             if let Err(e) = painted {
                 glint_core::crash::note(format_args!("can't draw a sticker: {e:#}"));
