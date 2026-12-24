@@ -12,6 +12,7 @@ use glint_core::shell::Mover;
 use glint_model::columns::ColumnId;
 use glint_model::entries::{Sort, SortKey};
 use glint_model::location::Location;
+use glint_model::paths::into_text;
 use gpui_kit::{Entity, TestAppContext};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -1689,6 +1690,28 @@ fn two_panes(h: &Harness, cx: &mut TestAppContext) {
     h.run(cx, Explorer::toggle_dual);
     assert!(h.go(cx, "C:\\b"));
     h.run(cx, |e, cx| e.focus_pane(0, cx));
+}
+
+/// Going through a folder and moving some of it away is one key after the other: the next arrow goes on from there.
+#[gpui_kit::test]
+fn the_keyboard_stays_where_what_was_moved_away_was(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    two_panes(&h, cx);
+    let at = |cx: &TestAppContext| {
+        let focus = h.read(cx, |e| Some(e.active_tab()?.selection.focus()?.to_path_buf()));
+        focus.map(|path| into_text(path.file_name().unwrap()))
+    };
+    assert_eq!(h.names(cx), ["sub", "one.txt", "two.txt", "تقرير.pdf"]);
+    for (moved, next) in [("one.txt", "two.txt"), ("تقرير.pdf", "two.txt"), ("two.txt", "sub")] {
+        h.run(cx, |e, cx| e.select_only(Some(&Path::new("C:\\a").join(moved)), cx));
+        h.task(cx, |e, cx| e.copy_to_other_pane(JobKind::Move, None, cx));
+        assert!(!h.names(cx).contains(&moved.into()));
+        assert_eq!((at(cx).as_deref(), h.selected(cx)), (Some(next), vec![]), "{moved}");
+        // Also once the folder was read again for something else.
+        changed_on_disk(cx, "C:\\a");
+        assert_eq!((at(cx).as_deref(), h.selected(cx)), (Some(next), vec![]), "{moved}");
+    }
 }
 
 #[gpui_kit::test]

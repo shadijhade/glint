@@ -184,10 +184,12 @@ fn arrival_selection(
     } else {
         Arc::new(selected.iter().map(PathBuf::as_path).collect())
     };
+    // The keyboard can be on an item that isn't selected.
+    let listed = |path: &Path| entries.iter().any(|entry| entry.path.as_os_str() == path.as_os_str());
     let focus = state
         .selection
         .focus()
-        .filter(|old| same && paths.contains(old))
+        .filter(|old| same && (paths.contains(old) || stays && listed(old)))
         .or_else(|| paths.last())
         .map(Path::to_path_buf);
     let selection = super::tab::Selection {

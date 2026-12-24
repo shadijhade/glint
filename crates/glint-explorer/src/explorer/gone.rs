@@ -327,6 +327,7 @@ impl Explorer {
             let left: Vec<&Path> = was.iter().filter(|path| !change.takes(path)).collect();
             let keep = |path: Option<&Path>| path.filter(|path| !change.takes(path)).map(Path::to_path_buf);
             let focus = keep(was.focus()).or_else(|| left.last().map(|path| path.to_path_buf()));
+            let focus = focus.or_else(|| self.instead_of(was.focus()?, id, change));
             let anchor = keep(was.anchor()).or_else(|| focus.clone());
             let selection = Selection {
                 paths: Arc::new(left.into_iter().collect()),
@@ -378,6 +379,16 @@ impl Explorer {
                 }
             }
         }));
+    }
+
+    /// The item that comes to the place of `path` in tab `id`'s list, or the last one that `change` leaves before it. The
+    /// keyboard stands there when all that was selected went, and nothing is selected.
+    fn instead_of(&self, path: &Path, id: TabId, change: &Change) -> Option<PathBuf> {
+        let rows = &self.tabs.get(&id)?.rows;
+        let at = rows.position_of(path)?;
+        let stays = |at: &usize| rows.get(*at).is_some_and(|entry| !change.takes(&entry.path));
+        let next = (at..rows.len()).find(stays).or_else(|| (0..at).rev().find(stays))?;
+        Some(rows.get(next)?.path.clone())
     }
 
     fn list(&mut self, id: TabId, found: bool) -> Option<List> {
