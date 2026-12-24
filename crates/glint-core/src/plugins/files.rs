@@ -15,7 +15,7 @@ mod temporary;
 use super::walk::walk;
 use super::{Error, real};
 use crate::checksums::hex;
-use crate::fsx::{Entry, NewItem, create_numbered_in, file_error, read_some};
+use crate::fsx::{Entry, NewItem, create_numbered_in, file_error, once_let_go, read_some};
 use drafts::Draft;
 pub(super) use drafts::Written;
 use glint_index::client::sizes_of;
@@ -616,7 +616,7 @@ impl Files {
         let may = |path: &Path, really: Option<&Path>| ways.iter().any(|way| self.may(*way, path, really));
         let refused = || refused(path, ways.first().copied().unwrap_or(Way::Read));
         let plain = plain(path).filter(|plain| may(plain, None)).ok_or_else(refused)?;
-        let file = match options(access).open(verbatim(&plain)) {
+        let file = match once_let_go(|| options(access).open(verbatim(&plain))) {
             Ok(file) => file,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(said(&plain)(error)),

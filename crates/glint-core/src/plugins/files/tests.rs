@@ -4,6 +4,7 @@ use crate::testing::{Scratch, name_with};
 use crate::xray::zone_of;
 use glint_win::files::{make_junction, set_attributes};
 use std::fs;
+use std::os::windows::fs::OpenOptionsExt as _;
 use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_OFFLINE;
 
 /// A folder with things in it, for the code of a plugin that may do so much.
@@ -212,6 +213,28 @@ fn a_part_of_a_file_is_read() {
     assert_eq!(part(1, Some(3)), Ok((5, b".tx".to_vec())));
     assert_eq!(part(3, None), Ok((5, b"xt".to_vec())));
     assert_eq!(part(9, None), Ok((5, Vec::new())));
+}
+
+#[test]
+fn a_file_that_is_held_for_a_moment_is_read_once_it_is_let_go() {
+    let world = World::new("wall-held", &[READ]);
+    world.choose(1, &["d.txt"]);
+    // As a virus scanner can open it: nobody else reads it meanwhile.
+    let mut alone = fs::OpenOptions::new();
+    let held = alone.read(true).share_mode(0).open(world.at("d.txt")).unwrap();
+    assert_eq!(
+        world.read("d.txt"),
+        Err(Failure::Said(
+            "d.txt: Another app is using this file, so it can't be read right now.".to_owned()
+        ))
+    );
+    std::thread::scope(|scope| {
+        scope.spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+            drop(held);
+        });
+        assert!(world.read("d.txt").is_ok());
+    });
 }
 
 #[test]

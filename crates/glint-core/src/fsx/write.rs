@@ -242,6 +242,22 @@ pub(crate) fn patiently<T, E: Transient>(act: impl Fn() -> Result<T, E>) -> Resu
     }
 }
 
+/// Opens a file by `open`, up to five times while another program holds it, as a virus scanner does for a moment. Unlike
+/// [`patiently`] it takes a refused access for an answer: who may not read a file may not in a moment either.
+///
+/// # Errors
+///
+/// The one of the last try.
+pub(crate) fn once_let_go<T>(open: impl Fn() -> io::Result<T>) -> io::Result<T> {
+    struct Held(io::Error);
+    impl Transient for Held {
+        fn is_transient(&self) -> bool {
+            fsx::held_open(&self.0)
+        }
+    }
+    patiently(|| open().map_err(Held)).map_err(|Held(error)| error)
+}
+
 /// The name of the `taken`th temp file for a file named `name`: `.{name}.{pid}.{taken}.glint-tmp`, or
 /// `.glint-{pid}-{taken}.tmp` when that would pass [`MAX_NAME_UNITS`], which no file can be named.
 fn temp_name(name: &OsStr, taken: u32) -> OsString {
