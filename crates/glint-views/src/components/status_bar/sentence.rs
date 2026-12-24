@@ -301,15 +301,23 @@ pub fn pieces_in(s: &Summary, deep: &Deep, brief: bool) -> Vec<Piece> {
 /// The pieces as one line, set apart as the language sets apart facts on one line.
 #[must_use]
 pub fn words(pieces: &[Piece]) -> SharedString {
-    let said: Vec<String> = pieces
-        .iter()
-        .map(|piece| match piece {
-            Piece::Text(text) => text.to_string(),
-            Piece::Size(bytes) => format_size(*bytes),
-            Piece::Inside(files) => inside_words(*files).to_string(),
-        })
-        .collect();
-    i18n::join(&said, Separator::Dot).into()
+    i18n::join(&said(pieces), Separator::Dot).into()
+}
+
+/// What each of the pieces says.
+pub(super) fn said(pieces: &[Piece]) -> Vec<String> {
+    let said = pieces.iter().map(|piece| match piece {
+        Piece::Text(text) => text.to_string(),
+        Piece::Size(bytes) => format_size(*bytes),
+        Piece::Inside(files) => inside_words(*files).to_string(),
+    });
+    said.collect()
+}
+
+/// The facts of [`counts_deep`], one by one.
+pub(super) fn facts(s: &Summary, deep: &Deep) -> Vec<String> {
+    let known = said(pieces(s, deep).get(1..).unwrap_or(&[]));
+    count_parts(s).into_iter().chain(known).collect()
 }
 
 /// The dock's start words: `counts`, with what `deep` knows.

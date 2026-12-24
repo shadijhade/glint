@@ -20,6 +20,7 @@ mod tests;
 mod tests_aware;
 
 use crate::components::file_grid::thumbnail::{self, Thumbnails};
+use crate::components::shortened::width_at;
 use crate::explorer::{self, Explorer};
 use crate::kit::prelude::*;
 use crate::{clipboard, i18n, t, theme};
@@ -498,6 +499,8 @@ struct Wide {
     told: Told,
     /// The start has room for words at all.
     words: bool,
+    /// It has room on one line for what the folder has, what is selected and what that weighs.
+    sentence: bool,
     /// How wide each end is beside the island, in pixels: words longer than it end in an ellipsis. Zero when
     /// the bar is not in the dock.
     side: f32,
@@ -511,7 +514,8 @@ impl Wide {
 
     /// What fits at one end of the dock, `side` pixels wide: the counts from 3.5 rem (under it, no words: a cut
     /// word says less than none), how the folder was read in short from 8, X-Ray and the index's progress
-    /// from 13, the whole sentence on one line from 15, how its sizes were measured from 28.
+    /// from 13, how the thumbnails came from 15, the whole sentence of a selection on one line from 24 (it is half as long
+    /// again in German as in English), how the folder's sizes were measured from 28.
     fn beside(side: f32, window: &Window) -> Self {
         let rem = f32::from(window.rem_size());
         let at = |rems: f32| side >= rem * rems;
@@ -521,6 +525,7 @@ impl Wide {
             docked: true,
             told: if at(8.) { Self::tells(room) } else { Told::Nothing },
             words: at(3.5),
+            sentence: at(24.),
             side,
         }
     }
@@ -535,6 +540,7 @@ impl Wide {
             docked: false,
             told: Self::tells(room),
             words: true,
+            sentence: true,
             side: 0.,
         }
     }
@@ -568,13 +574,8 @@ impl Wide {
         } else {
             None
         };
-        let (rem, style) = (window.rem_size(), window.text_style());
-        let size = theme::size::XS.to_pixels(rem);
-        let wide = |words: &SharedString| {
-            let run = style.to_run(words.len());
-            f32::from(window.text_system().shape_line(words.clone(), size, &[run], None).width)
-        };
-        let rem = f32::from(rem);
+        let wide = |words: &SharedString| f32::from(width_at(theme::size::XS, words, window));
+        let rem = f32::from(window.rem_size());
         let thumbs = thumbs.map(thumbs_line);
         let parts = [
             (Told::Shown, Some(shown)),
@@ -744,8 +745,7 @@ impl Render for StatusBar {
         let thumbs = self.thumbs_here(cx);
         // What is known about the selection, and the numbers' rolls from what was drawn before.
         let deep = self.deep(cx);
-        let size_roll = self.rolled_size.step(deep.bytes);
-        let inside_roll = self.rolled_inside.step(deep.inside);
+        let rolls = (self.rolled_size.step(deep.bytes), self.rolled_inside.step(deep.inside));
         let insight = self.insight(cx);
         let frozen = |tab| self.explorer.read(cx).frozen_info(tab).is_some();
         let news = insight.is_some() || self.summary.tab.is_some_and(frozen);
@@ -765,7 +765,7 @@ impl Render for StatusBar {
         let left = Self::left(
             s,
             &deep,
-            (size_roll, inside_roll),
+            Self::rolling(s, &deep, rolls, wide, window),
             wide,
             Line { kept, lift: sunk },
             &t,

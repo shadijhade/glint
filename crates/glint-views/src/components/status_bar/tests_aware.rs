@@ -1013,6 +1013,10 @@ fn beside_the_island_the_words_fold_to_two_lines_then_to_none_and_the_chip_to_it
     let one_line = bounds(&mut win, "status-counts").expect("the words").size.height;
     let whole = bounds(&mut win, "status-insight").expect("the chip").size.width;
 
+    // Bug: with less room than the sentence takes in German, it was cut at the size of what is selected.
+    beside(&mut win, 300.);
+    assert!(has(&mut win, "1 selected item · 100 B"));
+
     // Tight ends: the words start at the selection, on two lines no wider than the end; the chip says less.
     beside(&mut win, 100.);
     assert!(
@@ -1037,6 +1041,33 @@ fn beside_the_island_the_words_fold_to_two_lines_then_to_none_and_the_chip_to_it
     let counts = bounds(&mut win, "status-counts");
     assert!(counts.is_none_or(|counts| counts.size.width == px(0.)), "{counts:?}");
     assert!(bounds(&mut win, "status-insight").is_none(), "no chip without room");
+}
+
+/// Bug: "3.0 GB · 1,204 files inside" ended in "1,2…" where there was no room for all of it, which is another number.
+#[gpui_kit::test]
+fn beside_the_island_no_number_of_the_words_is_cut(cx: &mut TestAppContext) {
+    use crate::components::shortened::drawn_instead;
+    let _guard = testing::lock();
+    let mut win = window(cx);
+    go(&mut win, "C:\\a");
+    with_explorer(&mut win, |e, cx| e.select_only(Some(Path::new("C:\\a\\sub")), cx));
+    wait(&mut win, 200);
+    // Of a folder that takes a while the numbers come more than once, and roll from one to the next.
+    answer(&mut win, 0, "C:\\a\\sub", Part::Inside(ins(400, GB, false)));
+    answer(&mut win, 0, "C:\\a\\sub", Part::Inside(ins(1204, 3 * GB, true)));
+    let size = format_size(3 * GB);
+    let few = format!("{size}…");
+    let mut drawn = |side, id: &'static str| {
+        beside(&mut win, side);
+        drawn_instead(&mut win.visual, id)
+    };
+    // Two lines: what is known of what is selected is the second.
+    assert_eq!(drawn(300., "status-known"), None, "all of it is there");
+    assert_eq!(drawn(140., "status-known").as_ref(), Some(&few));
+    // One line.
+    assert_eq!(drawn(600., "status-facts"), None);
+    let some = format!("3 items · 1 selected item · {few}");
+    assert_eq!(drawn(384., "status-facts"), Some(some));
 }
 
 /// What the end says of how the folder was read is whole in any room: where a part of it has none, it isn't there.

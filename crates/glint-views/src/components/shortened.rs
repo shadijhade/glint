@@ -4,7 +4,7 @@ use super::menus::tooltip_if_cut;
 use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
 use crate::kit::rtl_line;
-use gpui_kit::{GlobalElementId, InspectorElementId, LayoutId, StyledText};
+use gpui_kit::{AbsoluteLength, GlobalElementId, InspectorElementId, LayoutId, StyledText};
 
 /// A text in the line that holds it, which has to keep it on one line (`truncate`).
 pub(crate) struct Shortened<F> {
@@ -72,9 +72,13 @@ impl From<SharedString> for FactLine {
 
 /// How wide `text` is as `window` draws text now.
 pub(crate) fn width_of(text: &str, window: &Window) -> Pixels {
-    let style = window.text_style();
-    let size = style.font_size.to_pixels(window.rem_size());
-    let runs = [style.to_run(text.len())];
+    width_at(window.text_style().font_size, text, window)
+}
+
+/// [`width_of`] in letters of this size.
+pub(crate) fn width_at(size: impl Into<AbsoluteLength>, text: &str, window: &Window) -> Pixels {
+    let size = size.into().to_pixels(window.rem_size());
+    let runs = [window.text_style().to_run(text.len())];
     window.text_system().layout_line(text, size, &runs, None).width
 }
 

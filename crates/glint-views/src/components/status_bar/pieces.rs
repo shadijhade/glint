@@ -10,6 +10,7 @@ use super::{
     CHIPS, ChipRoom, Line, Rolls, Room, StatusBar, StatusBarEvent, Told, Wide, chips, indexing_text, sentence, summary,
     timing_block, tint, two_lines,
 };
+use crate::components::shortened::{FactLine, width_at};
 use crate::components::viz;
 use crate::kit::prelude::*;
 use crate::{explorer, i18n, t, theme};
@@ -65,7 +66,7 @@ impl StatusBar {
 
     /// Beside the island, with little room, the words start at the selection: it has a line of its own.
     fn brief(s: &Summary, wide: Wide) -> bool {
-        wide.docked && !wide.reaches(Room::Large) && s.selected > 0
+        !wide.sentence && s.selected > 0
     }
 
     /// Whether the words are those ([`Self::brief`]), and then whether a line of what is known of the selection
@@ -76,11 +77,11 @@ impl StatusBar {
 
     /// The counts on the left (`shown`, hidden, selected and the selection's size, with what is known of what
     /// is inside it), and Copy paths when several are selected and the window is wide. `rolls` are where the
-    /// size and the files inside roll from, once they are known; `line` is the line under what is selected.
+    /// size and the files inside roll from, while they do ([`Self::rolling`]); `line` is the line under what is selected.
     pub(super) fn left(
         s: &Summary,
         deep: &sentence::Deep,
-        rolls: Rolls,
+        rolls: Option<Rolls>,
         wide: Wide,
         line: Line,
         t: &theme::Tokens,
@@ -96,21 +97,20 @@ impl StatusBar {
         } else {
             sentence::counts_deep(s, deep)
         };
-        // Numbers still growing, or just changed, are drawn rolling: a row of pieces. Else it is one text.
-        let moved = |roll: Option<(u64, u64)>| roll.is_some_and(|(from, to)| from != to);
-        let rolling = !s.this_pc && deep.bytes.is_some() && (!deep.done || moved(rolls.0) || moved(rolls.1));
-        let words: AnyElement = if rolling {
+        let words: AnyElement = if let Some(rolls) = rolls {
             Self::rolling_words(s, deep, rolls, brief, cx)
         } else if brief {
             // Little room: what is selected on one line, what is known of it under it.
-            let pieces = sentence::pieces_in(s, deep, true);
-            let head = sentence::words(pieces.get(..1).unwrap_or(&[]));
-            let rest = sentence::words(pieces.get(1..).unwrap_or(&[]));
+            let mut facts = sentence::said(&sentence::pieces_in(s, deep, true));
+            let rest = facts.split_off(facts.len().min(1));
+            let head = facts.pop().unwrap_or_default();
             two_lines(
                 div().truncate().child(head).into_any_element(),
-                (!rest.is_empty()).then(|| div().truncate().child(rest).into_any_element()),
+                (!rest.is_empty()).then(|| Self::whole_facts("status-known", rest)),
                 line.kept,
             )
+        } else if s.page_of.is_none() && !s.this_pc {
+            Self::whole_facts("status-facts", sentence::facts(s, deep))
         } else {
             div().truncate().child(text.clone()).into_any_element()
         };
@@ -282,6 +282,38 @@ impl StatusBar {
                 .children(chip)
                 .into_any_element(),
         )
+    }
+
+    /// Facts on one line. Those that it has no room for are left out whole, and are in its tooltip.
+    fn whole_facts(id: &'static str, facts: Vec<String>) -> AnyElement {
+        let line = FactLine::of(facts).line();
+        let tip = line.tooltip();
+        div().id(id).truncate().child(line).tooltip(tip).into_any_element()
+    }
+
+    /// Numbers still growing, or just changed, are drawn rolling: a row of pieces. Else, and where there is no room for all
+    /// of the row, the words are one text, which leaves out what has none ([`Self::whole_facts`]).
+    pub(super) fn rolling(
+        s: &Summary,
+        deep: &sentence::Deep,
+        rolls: Rolls,
+        wide: Wide,
+        window: &Window,
+    ) -> Option<Rolls> {
+        let moved = |roll: Option<(u64, u64)>| roll.is_some_and(|(from, to)| from != to);
+        let moving = !s.this_pc && deep.bytes.is_some() && (!deep.done || moved(rolls.0) || moved(rolls.1));
+        let has_room = || {
+            let brief = Self::brief(s, wide);
+            let facts = sentence::said(&sentence::pieces_in(s, deep, brief));
+            let (head, rest) = facts.split_at(facts.len().min(usize::from(brief)));
+            // The pieces of the row stand further apart than the words of a text.
+            let gaps = space(2.).to_pixels(window.rem_size()) * glint_model::num::nearest_f32(rest.len());
+            let words = i18n::join(rest, i18n::Separator::Dot);
+            let size = if brief { theme::size::XXS } else { theme::size::XS };
+            let widest = width_at(theme::size::XS, &head.concat(), window).max(width_at(size, &words, window) + gaps);
+            widest <= px(wide.side)
+        };
+        (moving && (wide.side <= 0. || has_room())).then_some(rolls)
     }
 
     /// The selection's words as pieces, the size and the files inside rolling to their new numbers.
