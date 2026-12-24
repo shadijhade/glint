@@ -207,6 +207,11 @@ impl<'a> Brush<'a> {
         theme::tokens(self.cx).clone()
     }
 
+    /// Whether the window is as narrow as only the smallest pictures have it.
+    pub(super) fn is_narrow(&self) -> bool {
+        self.wide < 620.
+    }
+
     /// All of the window.
     pub(super) fn all(&self) -> Area {
         Area::new(0., 0., self.wide, self.high)

@@ -14,7 +14,7 @@ mod window;
 mod world;
 
 use crate::art::{self, Clock, Pictures, Small};
-use crate::components::studio::keep;
+use crate::components::style::keep;
 use crate::kit::prelude::*;
 use crate::state;
 use crate::theme::{self, Outfit};

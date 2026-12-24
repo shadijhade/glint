@@ -326,6 +326,8 @@ fn foot(brush: &mut Brush<'_>, (x, right): (f32, f32), between: f32, middle: f32
     let (x, right) = (x + 16., right - 16.);
     if side >= 240. {
         brush.say(world.counts.clone(), (x, middle), &words);
+    } else if side >= 56. && brush.is_narrow() {
+        brush.say(world.selected.clone(), (x, middle), &words);
     } else if side >= 56. {
         brush.say(world.selected.clone(), (x, middle - 8.), &words);
         brush.say(world.size.clone(), (x, middle + 8.), &words.sized(11.));

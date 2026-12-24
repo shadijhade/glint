@@ -187,6 +187,15 @@ fn the_address_has_room_beside_the_signs() {
     }
 }
 
+#[test]
+fn two_tabs_and_the_sign_for_another_one_fit_in_their_row() {
+    for wide in (250..1200_u16).step_by(10).map(f32::from) {
+        let tab = window::tab_of(wide);
+        assert!(tab > 100. && tab * 2. + 21. <= wide, "{wide}: {tab}");
+    }
+    assert!((window::tab_of(460.) - 200.).abs() < 0.01);
+}
+
 #[gpui_kit::test]
 fn a_picture_keeps_to_its_place(cx: &mut TestAppContext) {
     let _guard = testing::lock();

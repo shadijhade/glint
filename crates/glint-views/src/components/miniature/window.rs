@@ -3,6 +3,7 @@
 
 use super::Look;
 use super::brush::{Area, Brush, Words};
+use super::rail::ROOMY;
 use super::world::World;
 use crate::components::pane_head::SheetTop;
 use crate::kit::joined::{JoinedTabs, part_fill, round_card, sheet_fill};
@@ -41,6 +42,11 @@ fn rail_of(wide: f32) -> f32 {
     (RAIL - (700. - wide).max(0.) * 0.37).max(124.)
 }
 
+/// How wide each of the two tabs is in a row that is so `wide`, with the sign for another one at its end.
+pub(super) fn tab_of(wide: f32) -> f32 {
+    ((wide - 28.) / 2.).min(TAB)
+}
+
 /// Where the parts of the window are.
 pub(super) struct Plan {
     /// Where the sidebar begins, how wide it is, and whether it is at the window's start.
@@ -50,8 +56,8 @@ pub(super) struct Plan {
     /// How round the corners of the window are.
     outer: Pixels,
     pub(super) sheet: Area,
-    /// The start of the row of tabs, where there is one over the files.
-    tabs: Option<(f32, f32)>,
+    /// The row of tabs, where there is one over the files.
+    tabs: Option<Area>,
     /// Whether the open one of them is a part of the sheet.
     has_folder_tabs: bool,
     pub(super) bar: Area,
@@ -109,7 +115,8 @@ impl Plan {
             sheet,
             tabs: (style.tabs != TabsAt::Sidebar).then(|| {
                 let start = if rail_first { rail_wide + near } else { 0. };
-                (start, TITLE + if bar_first { over } else { 0. })
+                let top = TITLE + if bar_first { over } else { 0. };
+                Area::at((start, top), right - start, row_of(TABS))
             }),
             has_folder_tabs: style.tabs == TabsAt::Folder,
             bar: Area::at((x, bar_at), right - x, tall),
@@ -258,7 +265,7 @@ pub(super) fn title_bar(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
     let start = if plan.rail_first {
         plan.rail_wide + 15.
     } else {
-        before + if brush.wide < 620. { 60. } else { 143. }
+        before + if brush.is_narrow() { 60. } else { 143. }
     };
     let all = brush.all();
     if apart {
@@ -484,12 +491,12 @@ pub(super) fn sheet_line(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
 
 /// Where the open tab is, where that is a part of the sheet under it. No tab is over a round corner of the sheet.
 fn open_tab(brush: &Brush<'_>, plan: &Plan) -> Option<Area> {
-    let (x, y) = plan.tabs.filter(|_| plan.has_folder_tabs)?;
+    let row = plan.tabs.filter(|_| plan.has_folder_tabs)?;
     let round = f32::from(theme::size::RADIUS_SHEET.now());
     let aside = if round > 0. { round + 4. } else { 0. };
     let after = f32::from(corners(brush, plan).top_left);
-    let start = (x + aside).max(plan.sheet.x + after);
-    Some(Area::at((start, y), TAB, row_of(TABS)))
+    let start = (row.x + aside).max(plan.sheet.x + after);
+    Some(Area::at((start, row.y), tab_of(row.right - start), row.high()))
 }
 
 /// The line round a sheet, open where a tab is that is a part of it.
@@ -528,16 +535,16 @@ fn grounds(brush: &mut Brush<'_>, area: Area, round: Corners<Pixels>) {
     );
 }
 
-/// The tabs in a row over the files, from the point it is given on. Where the open one is a part of the sheet, it is
-/// `joined`.
-fn tabs(brush: &mut Brush<'_>, (x, y): (f32, f32), joined: Option<Area>, look: &Look) {
-    let open = joined.unwrap_or_else(|| Area::at((x + 6., y), TAB, row_of(TABS)));
+/// The tabs in their `row` over the files. Where the open one is a part of the sheet, it is `joined`.
+fn tabs(brush: &mut Brush<'_>, row: Area, joined: Option<Area>, look: &Look) {
+    let start = row.x + 6.;
+    let open = joined.unwrap_or_else(|| Area::at((start, row.y), tab_of(row.right - start), row.high()));
     if let Some(tab) = joined {
         joined_tab(brush, tab, look);
     }
     Region::Window.within(|| {
         if joined.is_none() {
-            let place = Area::new(open.x + 1., y, open.right - 1., open.bottom);
+            let place = Area::new(open.x + 1., open.y, open.right - 1., open.bottom);
             let mark = theme::here_mark(brush.cx);
             brush.mark(place, theme::size::RADIUS_TAB.now(), mark, LineAt::Foot);
             marked(brush.cx).within(|| tab_words(brush, open, look));
@@ -546,14 +553,10 @@ fn tabs(brush: &mut Brush<'_>, (x, y): (f32, f32), joined: Option<Area>, look: &
         let middle = open.middle() - if joined.is_some() { 2. } else { 0. };
         let downloads = art::known_folder(KnownId::Downloads, px(18.), brush.cx);
         brush.put(Area::at((open.right + 11., middle - 9.), 18., 18.), downloads);
-        let words = Words::of(t.muted_foreground);
+        let words = Words::of(t.muted_foreground).within(open.wide() - 43.);
         brush.say(t!("Downloads"), (open.right + 35., middle), &words);
-        brush.sign(
-            IconName::Plus,
-            (open.right + TAB + 14., middle),
-            14.,
-            t.muted_foreground,
-        );
+        let more = open.right + open.wide() + 14.;
+        brush.sign(IconName::Plus, (more, middle), 14., t.muted_foreground);
     });
 }
 
@@ -566,14 +569,18 @@ pub(super) fn marked(cx: &App) -> Region {
     }
 }
 
-/// What is on the open tab.
+/// What is on the open tab. A narrow one has nothing to close it with, so that more of its name is seen.
 fn tab_words(brush: &mut Brush<'_>, tab: Area, look: &Look) {
     let (t, middle) = (brush.tokens(), tab.middle());
     let folder = art::folder(px(18.), theme::folder_tone(brush.cx), None, brush.cx);
     brush.put(Area::at((tab.x + 11., middle - 9.), 18., 18.), folder);
+    let closes = tab.wide() >= ROOMY;
     let words = Words::of(t.foreground).heavy(FontWeight::MEDIUM);
-    brush.say(look.folder(), (tab.x + 35., middle), &words.within(TAB - 66.));
-    brush.sign(IconName::X, (tab.right - 16., middle), 12., t.muted_foreground);
+    let room = tab.wide() - if closes { 66. } else { 43. };
+    brush.say(look.folder(), (tab.x + 35., middle), &words.within(room));
+    if closes {
+        brush.sign(IconName::X, (tab.right - 16., middle), 12., t.muted_foreground);
+    }
 }
 
 /// The open tab where it is a part of the sheet, which goes on in it.

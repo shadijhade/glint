@@ -14,8 +14,8 @@ use glint_model::style::{SheetShape, TabsAt};
 const GAP: f32 = 8.;
 /// How large a place's picture is.
 const PICTURE: f32 = 16.;
-/// How wide it is at the least with its places in two columns, and with what closes a tab.
-const ROOMY: f32 = 180.;
+/// How wide it is at the least with its places in two columns, and a tab with what closes it.
+pub(super) const ROOMY: f32 = 180.;
 
 /// The places in their two columns.
 const PLACES: [[Known; 2]; 4] = [
