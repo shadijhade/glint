@@ -1,6 +1,6 @@
 //! What a theme changes, in words: everything it has otherwise than Glint comes, as the Studio calls it.
 
-use crate::components::studio::knobs::{
+use crate::components::style::knobs::{
     self, CORNERS, FILES, HEADER, ICONS, Kind, Knob, LAYOUT, LIGHT, Own, PARTS_COLORS, PATTERN, SCENE, SIGN_COLORS,
     SURFACES, TEXT_COLORS, TOOLBAR, WEATHER,
 };

@@ -10,6 +10,7 @@ use crate::actions;
 use crate::components::menus::kinds::{can_rotate, on_a_drive, shared_by};
 use crate::components::menus::{MenuEvent, reselect_label};
 use crate::components::plugin_pages::ways;
+use crate::components::style::is_studio_in;
 use crate::explorer::{QuarterTurn, is_disk_image};
 use crate::kit::prelude::*;
 use crate::{i18n, notices, t};
@@ -1000,8 +1001,9 @@ pub(super) fn app_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)
         true,
         Command::action("themes", t!("Themes"), I::Palette, || Box::new(actions::OpenThemes)),
     );
+    // Once it is here, its page is among those of the plugins.
     push(
-        true,
+        !is_studio_in(&inputs.plugins),
         Command::action("theme-studio", t!("Theme Studio"), I::Paintbrush, || {
             Box::new(actions::OpenStudio)
         }),

@@ -4,7 +4,6 @@
 //! taken hold of in the window itself ([`Stick::handles`]).
 
 use super::choose::{Chooser, Chosen};
-use super::own;
 use super::point::begins_at;
 use crate::components::settings::level::Level;
 use crate::components::settings::mixer::{Mixed, Mixer};
@@ -13,10 +12,9 @@ use crate::kit::prelude::*;
 use crate::{art, i18n, state, t, theme};
 use glint_model::num::{nearest_f64, saturating_i16, saturating_u8, saturating_u16};
 use glint_model::store::Settings;
-use glint_model::style::{Drawing, Ink, Motif, Role as Tint, Spot, StickOn, Sticker, Stickers};
+use glint_model::style::{Ink, Motif, Role as Tint, Spot, StickOn, Sticker, Stickers};
 use glint_model::wallpaper::Percent;
 use std::cell::Cell;
-use std::path::PathBuf;
 use std::rc::Rc;
 
 /// Half way: not turned at all.
@@ -41,9 +39,9 @@ enum Hold {
     Turn(f32, i16),
 }
 
-/// The stickers' tab.
+/// The stickers there are, and what there is to choose about one.
 pub(crate) struct Stick {
-    /// The Studio's own: a sticker that is taken hold of in the window has the keyboard there.
+    /// What a sticker that is taken hold of in the window has the keyboard in: the page of whoever shows this.
     focus: FocusHandle,
     /// The one that is being changed, by its place among them.
     chosen: Option<usize>,
@@ -98,7 +96,7 @@ fn turn_of(turn: i16) -> Percent {
 }
 
 impl Stick {
-    /// The tab of a Studio that has `focus`.
+    /// Those of a page that has `focus`.
     pub(crate) fn new(focus: FocusHandle, window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self {
             focus,
@@ -206,40 +204,6 @@ impl Stick {
         });
         self.choosing = None;
         self.choose(Some(count), cx);
-    }
-
-    /// Sticks the drawings in `files` on the window, and keeps them in the theme.
-    pub(crate) fn take_files(files: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
-        let drawings = cx.background_spawn(async move {
-            let read = files.iter().take(Stickers::MOST).map(|file| own::read(file));
-            read.collect::<Vec<_>>()
-        });
-        cx.spawn_in(window, async move |this, cx| {
-            let drawings = drawings.await;
-            this.update_in(cx, |this, window, cx| {
-                for drawing in drawings {
-                    match drawing {
-                        Ok(drawing) => this.take_drawing(drawing, cx),
-                        Err(error) => {
-                            widgets::bad(window, cx, t!("Couldn't use the drawing"), error.to_string());
-                        }
-                    }
-                }
-            })
-            .ok();
-        })
-        .detach();
-    }
-
-    /// Keeps `drawing` in the theme and sticks it on the window, while there is room for both.
-    fn take_drawing(&mut self, drawing: Drawing, cx: &mut Context<Self>) {
-        let free = own::free_name(&state::settings(cx).style.drawings);
-        let Some(name) = free.filter(|_| all(cx).len() < Stickers::MOST) else {
-            return;
-        };
-        let motif = Motif::Own(name.as_str().into());
-        state::update(cx, |s| s.style.drawings = s.style.drawings.with(&name, Some(drawing)));
-        self.take(false, motif, cx);
     }
 
     fn duplicate(&mut self, nth: usize, cx: &mut Context<Self>) {

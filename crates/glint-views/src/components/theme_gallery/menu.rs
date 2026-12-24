@@ -5,7 +5,7 @@ use super::room::Room;
 use super::works::Work;
 use super::{Gallery, GalleryEvent};
 use crate::components::menus::{Entry, Node, Opens, visible_items};
-use crate::components::studio::keep;
+use crate::components::style::keep;
 use crate::components::tab_strip::menu::Popup;
 use crate::kit::prelude::*;
 use crate::notices::OFFER_FOR;

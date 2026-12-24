@@ -7,7 +7,7 @@ use super::integration::needs_installing;
 use super::labels;
 use super::shortcut;
 use super::widgets::{self, Named, named, setting_row};
-use crate::components::studio::{knobs::Section, rows::Knobs};
+use crate::components::style::{knobs::Section, rows::Knobs};
 use crate::explorer::{Explorer, try_explorer};
 use crate::kit::prelude::*;
 use crate::notices::OFFER_FOR;

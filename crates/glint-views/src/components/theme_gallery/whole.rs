@@ -4,7 +4,7 @@
 use super::Gallery;
 use super::works::Work;
 use crate::components::settings::widgets;
-use crate::components::studio::keep;
+use crate::components::style::keep;
 use crate::kit::prelude::*;
 use crate::t;
 use crate::theme::{self, Tokens};

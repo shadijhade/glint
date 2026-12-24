@@ -5,7 +5,7 @@ use super::yours::date;
 use super::{Gallery, GalleryEvent};
 use crate::components::miniature::{Files, Miniature, SHAPE};
 use crate::components::settings::widgets;
-use crate::components::studio::keep::title;
+use crate::components::style::keep::title;
 use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
 use crate::theme::{self, Tailwind, Tokens};

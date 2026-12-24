@@ -35,7 +35,7 @@ impl Shelf {
     }
 }
 
-/// How large the square is that a picture is offered in: five are side by side in the Studio.
+/// How large the square is that a picture is offered in: five are side by side in a page beside the files.
 const PICTURE: f32 = 13.5;
 /// How many signs are drawn at once: there are more than a thousand.
 const MOST_SIGNS: usize = 72;
@@ -197,7 +197,7 @@ impl Chooser {
         let tip = name.clone();
         Some(
             div()
-                .id(widgets::id(&["studio-motif", &motif.text()]))
+                .id(widgets::id(&["look-motif", &motif.text()]))
                 .role(Role::Button)
                 .aria_label(name)
                 .test_support()
@@ -357,7 +357,7 @@ impl Render for Chooser {
                 .child(t!("Nothing is called that"))
         });
         col()
-            .id("studio-chooser")
+            .id("look-chooser")
             .role(Role::Group)
             .aria_label(t!("What to choose from"))
             .test_support()
@@ -367,7 +367,7 @@ impl Render for Chooser {
             .children(over)
             .child(
                 div()
-                    .id("studio-motifs")
+                    .id("look-motifs")
                     .max_h(space(62.))
                     .overflow_y_scroll()
                     .flex()

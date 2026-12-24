@@ -45,7 +45,7 @@ pub mod shown;
 pub mod sidebar;
 pub mod slim;
 pub mod status_bar;
-pub mod studio;
+pub mod style;
 pub(crate) mod suggestion_list;
 pub mod tab_strip;
 pub mod theme_gallery;

@@ -8,7 +8,7 @@ use super::{Section, opens_at};
 use crate::actions;
 use crate::components::miniature::{Files, Miniature, SHAPE};
 use crate::components::settings::{Backend, widgets};
-use crate::components::studio::keep::{self, Kept, title};
+use crate::components::style::keep::{self, Kept, title};
 use crate::dialogs::hand_over;
 use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};

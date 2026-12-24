@@ -188,7 +188,7 @@ impl Saving {
             .children(offered.into_iter().map(|tag| {
                 let on = chosen.iter().any(|other| other == tag);
                 let full = chosen.len() >= MOST_TAGS && !on;
-                Button::new(widgets::id(&["studio-tag", tag]))
+                Button::new(widgets::id(&["look-tag", tag]))
                     .label(SharedString::new_static(tag))
                     .ghost()
                     .xsmall()

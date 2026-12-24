@@ -1,7 +1,7 @@
 //! Tests of the window while the gallery of themes is open, and while one of them is tried on.
 
 use super::Workspace;
-use super::look_tests::{parts_of, studio};
+use super::look_tests::{installs_studio, parts_of, studio};
 use super::pane_tests::open_workspace;
 use crate::components::settings::tests::{self as settings, Fake, lock};
 use crate::components::shown::shown_in;
@@ -62,6 +62,7 @@ fn open(cx: &mut TestAppContext, themes: Vec<Listed>) -> Shown {
     lock(&fake.kept_themes).clone_from(&themes);
     *lock(&fake.community) = Some(themes);
     visual.update(|_, cx| settings::stand_in(cx, &fake));
+    installs_studio(&mut visual);
     visual.simulate_resize(size(px(1400.), px(900.)));
     // The folder is read, and what it brings is in its place.
     let mut last = None;

@@ -1,0 +1,41 @@
+//! Glint's look: everything about it that can be chosen, and a theme of it as a file.
+//!
+//! What there is to choose is said once, in `knobs`: Settings draws those sections on its pages, and a plugin that makes
+//! themes has them on its own ([`crate::plugins`]). The Theme Studio is such a plugin.
+
+use crate::explorer::try_explorer;
+use crate::kit::prelude::*;
+use glint_model::plugins::Plugin;
+
+mod choose;
+pub(crate) mod keep;
+pub(crate) mod knobs;
+pub(crate) mod live;
+mod own;
+pub(crate) mod paint;
+pub(crate) mod point;
+pub(crate) mod rows;
+mod samples;
+pub(crate) mod saving;
+pub(crate) mod stick;
+#[cfg(test)]
+mod tests;
+
+/// The plugin that has the Theme Studio, and what its page is called.
+pub const STUDIO: (&str, &str) = ("theme-studio", "Theme Studio");
+
+/// Whether the Theme Studio is on this PC.
+#[must_use]
+pub fn has_studio(cx: &App) -> bool {
+    try_explorer(cx).is_some_and(|explorer| is_studio_in(explorer.read(cx).plugins()))
+}
+
+/// Somebody goes on from the look there is, which can be brought back as it is now. A theme that was only tried on is theirs.
+pub fn goes_on(cx: &mut App) {
+    keep::begins(cx);
+}
+
+/// Whether the Theme Studio is one of `plugins`.
+pub(crate) fn is_studio_in(plugins: &[Plugin]) -> bool {
+    plugins.iter().any(|plugin| plugin.id == STUDIO.0)
+}

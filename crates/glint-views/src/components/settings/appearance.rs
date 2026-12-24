@@ -3,7 +3,7 @@
 use super::widgets::{self, named, setting_row, stacked_row};
 use super::{SettingsView, picture};
 use crate::components::segments::{self, Segment};
-use crate::components::studio::keep;
+use crate::components::style::keep;
 use crate::kit::prelude::*;
 use crate::theme;
 use crate::{state, t};

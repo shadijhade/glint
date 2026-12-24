@@ -8,7 +8,7 @@ use super::presses::Presses;
 use super::works::{Looks, Modes, Whole, Work};
 use crate::components::miniature::{Files, Miniature};
 use crate::components::settings::{Backend, widgets};
-use crate::components::studio::keep::{self, AsItWas, called};
+use crate::components::style::keep::{self, AsItWas, called};
 use crate::kit::prelude::*;
 use crate::notices::OFFER_FOR;
 use crate::theme;

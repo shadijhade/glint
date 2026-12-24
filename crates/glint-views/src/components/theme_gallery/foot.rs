@@ -5,7 +5,7 @@ use super::yours::Kind;
 use super::{Gallery, GalleryEvent, PAD, Section};
 use crate::components::segments::{self, Segment};
 use crate::components::settings::widgets;
-use crate::components::studio::keep;
+use crate::components::style::keep;
 use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};
 use crate::{i18n, t};

@@ -1,4 +1,5 @@
-//! Everything about Glint's look that can be chosen: each a [`Knob`], in [`Section`]s that Settings and the Studio draw.
+//! Everything about Glint's look that can be chosen: each a [`Knob`], in [`Section`]s that Settings and the pages of plugins
+//! draw.
 //!
 //! A knob says what it is called, what can be chosen and how it is read and written. Its row, its reset, whether it was
 //! changed and its place in what a part of the window has all follow from that: a new choice of [`glint_model::style`] is one

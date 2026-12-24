@@ -89,7 +89,7 @@ impl Render for Pointing {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
         div()
-            .id("studio-pointing")
+            .id("look-pointing")
             .role(Role::Group)
             .aria_label(t!("Press a part of the window to change it"))
             .test_support()

@@ -271,6 +271,16 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Themes,
+        glint_model::english!("As a file"),
+        "theme json edit editor text code",
+    ),
+    entry(
+        Page::Themes,
+        glint_model::english!("Somebody's theme"),
+        "import paste vscode windows terminal color scheme file",
+    ),
+    entry(
+        Page::Themes,
         glint_model::english!("Community themes"),
         "download get gallery presets skins",
     ),

@@ -101,16 +101,6 @@ impl Facts<'_> {
                 .node(),
             ));
         }
-        if let Some(e) = one.filter(|e| can_backdrop(e)) {
-            more.push(Some(
-                Entry::ask(
-                    t!("Make a theme of its colors"),
-                    IconName::SwatchBook,
-                    MenuEvent::ThemeFromPicture { path: e.path.clone() },
-                )
-                .node(),
-            ));
-        }
     }
 
     /// Where to see the item: Quick Look, a new window, File Explorer and its earlier versions.

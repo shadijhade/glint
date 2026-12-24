@@ -1,15 +1,15 @@
 //! Tests of the window in the shapes a theme can give it, and of the Studio beside it.
 
 use super::pane_tests::open_workspace;
+use crate::components::style::STUDIO;
+use crate::dialogs::plugin::market;
 use crate::kit::parts::{self, Part};
 use crate::kit::prelude::*;
-use crate::testing::{self, click, has_id, press, press_at};
+use crate::testing::{self, has_id, press};
 use crate::{actions, explorer, state};
 use glint_model::location::Location;
 use glint_model::plugins::Plugin;
-use glint_model::style::{
-    BarEdge, BarShape, Lines, Motif, SheetShape, SidebarAt, StickOn, Sticker, Stickers, Style, TabsAt,
-};
+use glint_model::style::{BarEdge, BarShape, Lines, SheetShape, SidebarAt, Style, TabsAt};
 use gpui_kit::test::TestWindowExt as _;
 use std::collections::HashMap;
 
@@ -158,36 +158,6 @@ fn drag(visual: &mut VisualTestContext, id: &'static str, by: Point<Pixels>) {
     visual.simulate_mouse_up(from + by, MouseButton::Left, none);
 }
 
-#[gpui_kit::test]
-fn a_sticker_in_the_window_is_sized_and_turned_by_its_dots(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let (mut visual, _) = open_workspace(cx);
-    visual.simulate_resize(size(px(1400.), px(900.)));
-    let mut fox = Sticker::new(Motif::Art("fox".into()));
-    (fox.on, fox.size) = (StickOn::Files, 200);
-    let style = Style {
-        stickers: Stickers::default().with(|all| all.push(fox)),
-        ..Style::default()
-    };
-    wear(&mut visual, style);
-    visual.dispatch_action(actions::OpenStudio);
-    visual.run_until_parked();
-    click(&mut visual, "studio-tab-stickers");
-    let at = visual.update(|window, cx| {
-        window.render_frame(cx);
-        window.find(("sticker", 0_usize)).bounds().center()
-    });
-    press_at(&mut visual, at, 1);
-    let now = |visual: &mut VisualTestContext| visual.update(|_, cx| state::settings(cx).style.stickers[0].clone());
-    let first = now(&mut visual);
-    drag(&mut visual, "sticker-sizes", point(px(40.), px(30.)));
-    let larger = now(&mut visual);
-    assert!(larger.size > first.size, "{larger:?}");
-    drag(&mut visual, "sticker-turns", point(px(60.), px(20.)));
-    let turned = now(&mut visual);
-    assert!(turned.turn > 0, "{turned:?}");
-}
-
 /// Where the Studio's panel is, if it is there.
 pub(super) fn studio(visual: &mut VisualTestContext) -> Option<Bounds<Pixels>> {
     visual.update(|window, cx| {
@@ -196,15 +166,30 @@ pub(super) fn studio(visual: &mut VisualTestContext) -> Option<Bounds<Pixels>> {
     })
 }
 
+/// Puts the plugin on this PC that has the Theme Studio.
+pub(super) fn installs_studio(visual: &mut VisualTestContext) {
+    const PLUGIN: &str = r#"{"name": "Theme Studio", "main": "main.js", "may": [{"looks": true, "why": "It makes themes"}],
+        "places": [{"label": "Theme Studio", "call": "studio", "beside": true}]}"#;
+    let explorer = visual.update(|_, cx| explorer::explorer(cx));
+    let plugin = Plugin::read(STUDIO.0, PLUGIN).expect("a plugin");
+    explorer.update(visual, |explorer, cx| explorer.set_plugins(&[plugin].into(), cx));
+}
+
+/// Asks for the Studio, as Glint's menu does.
+fn toggles(visual: &mut VisualTestContext) {
+    visual.dispatch_action(actions::OpenStudio);
+    visual.run_until_parked();
+}
+
 #[gpui_kit::test]
 fn the_studio_stands_beside_the_files_and_an_escape_closes_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _) = open_workspace(cx);
+    installs_studio(&mut visual);
     visual.simulate_resize(size(px(1400.), px(900.)));
     let before = parts_of(&mut visual)[&Part::Files];
     assert_eq!(studio(&mut visual), None);
-    visual.dispatch_action(actions::OpenStudio);
-    visual.run_until_parked();
+    toggles(&mut visual);
     let panel = studio(&mut visual).expect("it is open");
     let files = parts_of(&mut visual)[&Part::Files];
     assert!(files.right() <= panel.left() + px(1.), "{files:?} beside {panel:?}");
@@ -215,36 +200,23 @@ fn the_studio_stands_beside_the_files_and_an_escape_closes_it(cx: &mut TestAppCo
     // In a window with no room for both it lies over the files.
     visual.simulate_resize(size(px(640.), px(700.)));
     let before = parts_of(&mut visual)[&Part::Files];
-    visual.dispatch_action(actions::OpenStudio);
-    visual.run_until_parked();
+    toggles(&mut visual);
     let panel = studio(&mut visual).expect("it is open");
     assert!(panel.left() < before.right() && panel.left() > px(0.));
     // The same command closes it.
-    visual.dispatch_action(actions::OpenStudio);
-    visual.run_until_parked();
+    toggles(&mut visual);
     assert_eq!(studio(&mut visual), None);
 }
 
 #[gpui_kit::test]
-fn the_page_of_the_plugin_that_has_the_studio_stands_beside_the_files(cx: &mut TestAppContext) {
-    const PLUGIN: &str = r#"{"name": "Theme Studio", "main": "main.js", "may": [{"looks": true, "why": "It makes themes"}],
-        "places": [{"label": "Theme Studio", "call": "studio", "beside": true}]}"#;
+fn the_studio_is_as_wide_as_it_was_dragged_wherever_it_is_opened_from(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _) = open_workspace(cx);
+    installs_studio(&mut visual);
     visual.simulate_resize(size(px(1400.), px(900.)));
     let explorer = visual.update(|_, cx| explorer::explorer(cx));
-    let plugin = Plugin::read("theme-studio", PLUGIN).expect("a plugin");
-    explorer.update(&mut visual, |explorer, cx| explorer.set_plugins(&[plugin].into(), cx));
-    let toggles = |visual: &mut VisualTestContext| {
-        visual.dispatch_action(actions::OpenStudio);
-        visual.run_until_parked();
-    };
     toggles(&mut visual);
     let panel = studio(&mut visual).expect("it is open");
-    assert!(
-        has_id(&mut visual, "plugin-beside") && parts_of(&mut visual)[&Part::Files].right() <= panel.left() + px(1.)
-    );
-    // Its edge makes it wider, and stays where it was let go.
     drag(&mut visual, "docked-resize", point(px(-80.), px(0.)));
     let wider = studio(&mut visual).expect("it is still there");
     assert!(
@@ -269,33 +241,15 @@ fn the_page_of_the_plugin_that_has_the_studio_stands_beside_the_files(cx: &mut T
 }
 
 #[gpui_kit::test]
-fn a_part_that_is_pointed_at_shows_what_there_is_to_choose_of_it(cx: &mut TestAppContext) {
+fn the_marketplace_opens_where_there_is_no_studio_yet(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _) = open_workspace(cx);
-    visual.simulate_resize(size(px(1400.), px(900.)));
-    visual.dispatch_action(actions::OpenStudio);
-    visual.run_until_parked();
-    let of_each = [
-        (Part::Sidebar, "settings-choice-sidebar-side-0"),
-        (Part::Header, "settings-choice-head-size-0"),
-        (Part::Toolbar, "settings-choice-bar-edge-0"),
-        (Part::Files, "settings-choice-rows-0"),
-    ];
-    for (part, choice) in of_each {
-        click(&mut visual, "settings-button-studio-point");
-        assert!(has_id(&mut visual, "studio-pointing"), "{part:?}");
-        let place = parts_of(&mut visual)[&part];
-        // Low in it: the head and the toolbar are parts of their own in the files.
-        let at = point(place.center().x, place.top() + place.size.height * 0.7);
-        press_at(&mut visual, at, 1);
-        assert!(!has_id(&mut visual, "studio-pointing"), "{part:?}: it is chosen");
-        assert!(has_id(&mut visual, choice), "{part:?} has {choice}");
-    }
-    // What is chosen there is worn at once.
-    click(&mut visual, "settings-button-studio-point");
-    let sidebar = parts_of(&mut visual)[&Part::Sidebar];
-    press_at(&mut visual, sidebar.center(), 1);
-    click(&mut visual, "settings-choice-sidebar-side-1");
-    let now = parts_of(&mut visual)[&Part::Sidebar];
-    assert!(now.left() > sidebar.right(), "{now:?} was {sidebar:?}");
+    visual.update(|_, cx| market::offline::init(cx));
+    toggles(&mut visual);
+    assert_eq!(studio(&mut visual), None);
+    assert!(visual.update(WindowExt::has_active_dialog));
+    press(&mut visual, "escape");
+    installs_studio(&mut visual);
+    toggles(&mut visual);
+    assert!(studio(&mut visual).is_some());
 }

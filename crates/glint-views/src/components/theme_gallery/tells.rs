@@ -9,7 +9,7 @@ use super::room::PAD;
 use super::works::Work;
 use super::{Gallery, Section};
 use crate::components::settings::widgets;
-use crate::components::studio::keep::{called, title};
+use crate::components::style::keep::{called, title};
 use crate::kit::prelude::*;
 use crate::theme::{self, Ground, Tokens};
 use crate::{i18n, state, t};

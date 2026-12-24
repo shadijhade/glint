@@ -1,4 +1,5 @@
-//! Themes as files: saved, shared, taken in and put on. What Settings → Themes and the Studio both do with one.
+//! Themes as files: saved, shared, taken in and put on. What Settings → Themes, the gallery and the Theme Studio all do with
+//! one.
 
 use super::live::Live;
 use crate::clipboard::{copy_text, not_copied};
@@ -15,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// What is kept while Glint runs, whether Settings or the Studio is open or not.
+/// What is kept while Glint runs, whether any of them is open or not.
 #[derive(Default)]
 pub(crate) struct Kept {
     /// The look that others were tried in place of, while it was saved nowhere.
@@ -389,7 +390,7 @@ fn theme_files() -> Filter {
 
 /// What the names of the files end in that themes are read from: Glint's own, and those of other programs that it makes a theme
 /// of.
-pub(super) const KINDS: [&str; 4] = ["json", "jsonc", "yaml", "yml"];
+const KINDS: [&str; 4] = ["json", "jsonc", "yaml", "yml"];
 
 /// The files that Import takes.
 fn all_files() -> Filter {
@@ -416,17 +417,7 @@ pub(crate) fn import(window: &mut Window, cx: &mut App) {
             let Some(path) = pickers::chosen(picked, cx).await else {
                 return;
             };
-            cx.update(|window, cx| take_file(path.into(), window, cx)).ok();
-        })
-        .detach();
-}
-
-/// Keeps the theme in the file at `path` and puts it on.
-pub(super) fn take_file(path: PathBuf, window: &mut Window, cx: &mut App) {
-    let theme = cx.background_spawn(async move { read(&path) });
-    window
-        .spawn(cx, async move |cx| {
-            let theme = theme.await;
+            let theme = cx.background_spawn(async move { read(path.as_ref()) }).await;
             cx.update(|window, cx| match theme {
                 Ok(theme) => take_in(&theme, window, cx),
                 Err(error) => widgets::bad(window, cx, t!("Couldn't import the theme"), error.to_string()),

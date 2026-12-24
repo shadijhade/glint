@@ -7,10 +7,9 @@ use crate::kit::prelude::*;
 use crate::theme::{self, Dress, Inks, Region, Tokens};
 use crate::{art, i18n};
 use glint_model::num::saturating_i16;
-use glint_model::store::Theme;
 use glint_model::style::{
     Address, BarAlign, BarEdge, BarShape, Buttons, Color, Corners as Round, Drawings, HeadAlign, HeadCover, HeadSize,
-    Lines, Marks, Role as Tint, Rows, SheetShape, SidebarAt, StickOn, Sticker, Style, TabsAt, ThemeFile,
+    Lines, Marks, Role as Tint, Rows, SheetShape, SidebarAt, StickOn, Sticker, Style, TabsAt,
 };
 use gpui_kit::base::StyledExt as _;
 
@@ -41,16 +40,6 @@ struct Picture<'a> {
     inks: Inks,
     /// How many times its own size it is.
     times: f32,
-}
-
-/// Glint's window dressed in `theme`, `times` its own size.
-pub(crate) fn of_theme(theme: &ThemeFile, times: f32, cx: &mut App) -> Div {
-    let dark = match theme.mode {
-        Some(Theme::Dark) => true,
-        Some(Theme::Light) => false,
-        Some(Theme::System) | None => theme::is_dark(cx),
-    };
-    window(&theme::dress_with(dark, &theme.style), &theme.style, times, cx)
 }
 
 /// Glint's window in the colors of `dress` and laid out as `style` says, `times` its own size.

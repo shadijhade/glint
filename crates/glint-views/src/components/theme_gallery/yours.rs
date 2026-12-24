@@ -4,7 +4,7 @@ use super::poster::{Opening, Why, like_words};
 use super::wall::Hanging;
 use super::works::Work;
 use super::{Gallery, Section};
-use crate::components::studio::keep;
+use crate::components::style::keep;
 use crate::kit::prelude::*;
 use crate::{persistence, state};
 use glint_model::format;

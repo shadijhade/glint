@@ -61,16 +61,29 @@ A color can be named by what it is for (`Role`: accent, text, folder…), so tha
 | Shadows | `theme::elevation::{raised, floating}` |
 | Durations | `theme::motion` |
 
+## What there is to choose
+
+`crates/glint-views/src/components/style/` has the rows that Settings shows of the look, and a theme as a file.
+
+- **`knobs.rs` says once what there is to choose.** A `Knob` has a name, what can be chosen and how it is read and written. Its row, its reset button, its place in Settings, and what "Point at a part" shows of it all follow from that.
+- `stick.rs` has the stickers: what there is to choose about each, and the handles that move, size and turn it in the window itself.
+- `point.rs` finds the part under the pointer through `kit::parts`, where each part of the window notes its place as it is drawn (`parts::probe`).
+- `keep.rs` saves, shares, takes in and puts on themes. `live.rs` writes the look to a file, opens it in the editor and puts on what is saved there (**Settings → Themes → As a file**).
+
+Themes out of nothing come from `glint_model::style::make`: a seed picks a family of looks, one cut of each facet and a story of colors that were chosen to go together. The same seed gives the same theme.
+
 ## The Theme Studio
 
-`crates/glint-views/src/components/studio/` is a panel beside the window it changes. `Workspace::toggle_studio` opens it (`actions::OpenStudio`; Glint's menu, `Ctrl+K`, and **Settings → Themes**).
+The Studio is a [plugin](plugins.md) of its own in [glint-plugins](https://github.com/shadijhade/glint-plugins/tree/master/plugins/theme-studio), and has no more than any other plugin could have. `Workspace::toggle_studio` opens its page beside the files (`actions::OpenStudio`; Glint's menu, `Ctrl+K`, the gallery and **Settings → Themes**), or its page in the marketplace while it isn't installed.
 
-- **`knobs.rs` says once what there is to choose.** A `Knob` has a name, what can be chosen and how it is read and written. Its row, its reset button, its place in Settings and in the Studio, and what "Point at a part" shows of it all follow from that.
-- `point.rs` finds the part under the pointer through `kit::parts`, where each part of the window notes its place as it is drawn (`parts::probe`).
-- `start.rs` begins a theme by chance, from a word, from a color, from a picture or from a file, one made for VS Code or Windows Terminal among them. The themes come from `glint_model::style::make`: a seed picks a family of looks, one cut of each facet and a story of colors that were chosen to go together. The same seed gives the same theme.
-- `dropped.rs` takes files that are dropped on the panel: a picture for its colors, SVG drawings as stickers, a theme file as a beginning.
-- `history.rs` is undo and redo. A drag, or a slider that is held, is one step.
-- `live.rs` writes the look to a file, opens it in the editor and puts on what is saved there.
+What Glint has for a plugin that makes themes is `looks` (`crates/glint-core/plugin-sdk/looks.js`, `crates/glint-views/src/plugins/page/looks.rs`), for one that says `"looks": true` in `may`:
+
+- `looks.now` and `looks.wear` read the look and put one on, `looks.saved`, `save` and `forget` are about the person's own themes, and `read`, `write`, `export` and `share` about a theme as a file.
+- `looks.rows` and `looks.section` are Glint's own rows on the plugin's page, the fonts and the stickers with their handles among them. An option that is added to Glint is in the Studio at once.
+- `looks.picture` is Glint's window in small, in a theme that isn't on, and `looks.sign` anything that can be stuck on it.
+- `looks.point` has the person press a part of the window, and says which options belong to it.
+
+Two more things are there for every plugin: `"beside": true` has a page stand beside the files rather than in a tab, and `ui.dropped` takes files that are dropped on it.
 
 ## The gallery
 
@@ -100,7 +113,7 @@ $env:GLINT_THEMES = "http://127.0.0.1:8137"; .\Glint.exe
 
 1. Add the choice to `style.rs` with `choice!` (or a field to an existing struct), its key to the lenient reader, and its words with `english!`. The first rule above decides whether it belongs there, and the second what its default is. Say in `style/parts.rs` which part of a theme it goes with.
 2. Read it in one place in `glint-kit` (a getter in `theme.rs`, or the module that draws it). Views ask the kit.
-3. Add one `Knob` to `studio/knobs.rs`. A choice that is better seen than named gets a sample in `studio/samples.rs`.
+3. Add one `Knob` to `components/style/knobs.rs`. A choice that is better seen than named gets a sample in `components/style/samples.rs`.
 4. If it changes the shape of the window, draw it in the pictures of it (`components/miniature/`), so that the gallery shows it. What a theme changes is told by the same `Knob`s; a new section of them is named in `theme_gallery/changes.rs`.
 5. Let the theme maker use it where it suits a family (`style/make/cuts.rs`).
 6. In `glint-themes`, describe it in `scripts/format.mjs` and run `node scripts/describe.mjs`, which writes the schema and the tables of `OPTIONS.md` again. With `GLINT_SOURCE` set to this folder, a test there fails while the two differ.

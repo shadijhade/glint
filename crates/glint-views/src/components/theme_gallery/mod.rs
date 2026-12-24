@@ -31,7 +31,7 @@ mod yours;
 use crate::components::menus::Dropdown;
 use crate::components::preview::Cover;
 use crate::components::settings::{Backend, app_backend};
-use crate::components::studio::keep::Kept;
+use crate::components::style::keep::Kept;
 use crate::components::tab_strip::menu::Popup;
 use crate::dialogs::hand_over;
 use crate::kit::prelude::*;

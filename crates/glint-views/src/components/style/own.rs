@@ -168,7 +168,7 @@ fn roles(name: &SharedString, nth: usize, color: Color, t: &theme::Tokens, cx: &
             let label = crate::i18n::translate(role.name());
             let (tip, name) = (label.clone(), name.clone());
             div()
-                .id(widgets::id(&["studio-role", &nth.to_string(), role.slot()]))
+                .id(widgets::id(&["look-role", &nth.to_string(), role.slot()]))
                 .role(gpui_kit::Role::Button)
                 .aria_label(label)
                 .test_support()

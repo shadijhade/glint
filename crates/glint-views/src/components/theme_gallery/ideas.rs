@@ -3,7 +3,7 @@
 
 use super::works::Work;
 use super::{Gallery, Section};
-use crate::components::studio::keep;
+use crate::components::style::keep;
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::style::make::{self, Asked};

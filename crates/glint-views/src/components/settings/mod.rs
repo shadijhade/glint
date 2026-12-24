@@ -59,7 +59,7 @@ pub use backend::{Backend, CoreBackend, Fetch, Fut, IndexInfo};
 pub use pages::Page;
 pub(crate) use widgets::side_names;
 
-use crate::components::studio::rows::Knobs;
+use crate::components::style::rows::Knobs;
 use crate::kit::prelude::*;
 use crate::theme::{Region, region};
 use crate::{core_bridge, dialogs, persistence, state, t, theme};

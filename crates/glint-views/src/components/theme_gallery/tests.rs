@@ -11,7 +11,7 @@ mod words;
 
 use super::*;
 use crate::components::settings::tests::{Fake, lock, press_notice};
-use crate::components::studio::keep;
+use crate::components::style::keep;
 use crate::platform::pickers::fake;
 use crate::testing::{self, Scratch, by_id, frames, has, has_id, press};
 use glint_model::store::{AppState, Settings, Theme, ThemeMemory, Worn};

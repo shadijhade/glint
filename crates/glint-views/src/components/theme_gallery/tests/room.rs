@@ -1,7 +1,7 @@
 //! Tests of a theme's own room: what is taken of the theme, and how it is looked at.
 
 use super::*;
-use crate::components::studio::keep::Kept;
+use crate::components::style::keep::Kept;
 use glint_model::style::{Density, Fill, Part};
 
 /// Goes into the room of the theme in that `file`.

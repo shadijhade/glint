@@ -1,7 +1,7 @@
 //! Tests of a page beside the files, of a plugin whose code is the test's own, and of what that asks about the look.
 
 use super::*;
-use crate::components::studio::keep::Kept;
+use crate::components::style::keep::Kept;
 use crate::explorer::NavOptions;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::plugins::fake::{Code, Fake, fake, lock};
@@ -372,10 +372,10 @@ fn a_part_of_the_window_is_pointed_at(cx: &mut TestAppContext) {
     let mut w = world(cx);
     let code = w.opens();
     let answer = w.begins_to_ask(&code, LookAsk::Point { page: 1 });
-    assert!(has_id(&mut w.visual, "studio-pointing"));
+    assert!(has_id(&mut w.visual, "look-pointing"));
     press(&mut w.visual, "escape");
     let told = w.visual.foreground_executor().block_test(answer);
     assert_eq!(told, Some(Ok(LookAnswer::Nothing)));
-    assert!(!has_id(&mut w.visual, "studio-pointing"));
+    assert!(!has_id(&mut w.visual, "look-pointing"));
     assert_eq!(*w.closed.borrow(), 0, "the page stays");
 }

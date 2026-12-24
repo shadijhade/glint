@@ -1,18 +1,20 @@
 //! Settings → Themes: the look there is now and the ways on from it: into the gallery, where all themes hang
-//! ([`crate::components::theme_gallery`]), and into the Studio, where one is made. And how a theme of one's own comes to be
-//! among the community's.
+//! ([`crate::components::theme_gallery`]), into the Theme Studio, the plugin that makes one, and to the look as a file. And how
+//! a theme of one's own comes to be among the community's.
 
 use super::backend::Backend;
 use super::widgets;
 use crate::actions;
 use crate::components::miniature::SHAPE;
-use crate::components::studio::keep;
+use crate::components::style::live::Live;
+use crate::components::style::{has_studio, keep};
 use crate::components::theme_gallery::{Door, way_back};
 use crate::dialogs::hand_over;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_core::themes;
 use glint_model::format::format_count;
+use glint_model::paths::into_text;
 use glint_model::style::make;
 use std::sync::Arc;
 
@@ -93,31 +95,78 @@ impl ThemesPanel {
             vec![save],
             t,
         );
-        let rows = saved.into_iter().map(|(posters, _)| posters).chain([save]).collect();
         let import = widgets::button("theme-import", t!("Import"), Some(IconName::Upload))
             .on_click(|_, window, cx| keep::import(window, cx));
-        let ways = row_start().gap(space(2.)).children(all).child(import);
-        widgets::section("your-themes", t!("Your themes"), Some(ways.into_any_element()), rows, t)
+        let pasted = widgets::button("theme-paste", t!("Paste"), Some(IconName::ClipboardPaste))
+            .on_click(|_, window, cx| keep::paste(window, cx));
+        let brought = widgets::setting_row(
+            t!("Somebody's theme"),
+            Some(t!(
+                "Its file, or its text on the clipboard. Color themes of VS Code and Windows Terminal work too."
+            )),
+            vec![import.into_any_element(), pasted.into_any_element()],
+            t,
+        );
+        let rows = saved.into_iter().map(|(posters, _)| posters);
+        let rows = rows.chain([save, brought]).collect();
+        widgets::section("your-themes", t!("Your themes"), all, rows, t)
     }
 
-    /// The way to a theme of one's own.
-    fn maker(t: &theme::Tokens) -> AnyElement {
-        let studio = widgets::primary_button("theme-studio", t!("Open the Studio"), Some(IconName::Paintbrush))
+    /// The ways to a theme of one's own.
+    fn maker(t: &theme::Tokens, cx: &App) -> AnyElement {
+        let (label, sign) = if has_studio(cx) {
+            (t!("Open the Studio"), IconName::Paintbrush)
+        } else {
+            (t!("Get the Studio"), IconName::Download)
+        };
+        let studio = widgets::primary_button("theme-studio", label, Some(sign))
             .on_click(|_, window, cx| hand_over(Box::new(actions::OpenStudio), window, cx))
             .into_any_element();
         let surprise = widgets::button("theme-surprise", t!("Surprise me"), Some(IconName::Dices))
             .tooltip(t!("Glint makes up a theme"))
             .on_click(|_, _, cx| keep::put_on(&make::surprise(keep::seed()), cx))
             .into_any_element();
-        let rows = vec![widgets::setting_row(
-            t!("Make a theme"),
+        let mut rows = vec![widgets::setting_row(
+            t!("Theme Studio"),
             Some(t!(
                 "Point at any part of the window and change it, stick a cat on it, or start from a picture or a word. You see it as you go."
             )),
             vec![surprise, studio],
             t,
         )];
-        widgets::section("theme-maker", t!("Theme Studio"), None, rows, t)
+        rows.extend(Self::as_file(t, cx));
+        widgets::section("theme-maker", t!("Make a theme"), None, rows, t)
+    }
+
+    /// The look as a file that is changed in an editor.
+    fn as_file(t: &theme::Tokens, cx: &App) -> Vec<AnyElement> {
+        let live = Live::now(cx);
+        let (label, sign, hint) = if live.is_some() {
+            (
+                t!("Stop"),
+                IconName::Square,
+                t!("The window changes each time you save the file in your editor"),
+            )
+        } else {
+            (
+                t!("Edit the file"),
+                IconName::FilePenLine,
+                t!("Opens the look in your editor. Each time you save it there, the window changes."),
+            )
+        };
+        let edit = widgets::button("theme-edit", label, Some(sign))
+            .on_click(|_, window, cx| Live::toggle(window, cx))
+            .into_any_element();
+        let mut rows = vec![widgets::setting_row(t!("As a file"), Some(hint), vec![edit], t)];
+        if let Some(live) = live {
+            let place = SharedString::from(into_text(live.path.as_os_str()));
+            rows.push(widgets::note(crate::kit::ltr_unit(place), t).into_any_element());
+            if let Some(error) = &live.error {
+                let refusal = widgets::refusal(&["theme-live-failed"], error.clone(), t);
+                rows.push(div().px(space(4.)).py(space(3.)).child(refusal).into_any_element());
+            }
+        }
+        rows
     }
 
     /// How a theme of one's own comes to be among them.
@@ -194,7 +243,7 @@ impl Render for ThemesPanel {
             .child(self.now(&t, window, cx))
             .child(self.community(&t, window, cx))
             .child(self.mine(&t, window, cx))
-            .child(Self::maker(&t))
+            .child(Self::maker(&t, cx))
             .child(Self::sharing(&t))
     }
 }

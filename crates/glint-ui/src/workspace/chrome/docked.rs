@@ -1,10 +1,11 @@
-//! What stands at the window's end, beside all that is under the title bar: the page of a plugin that belongs there, or the
-//! Theme Studio. What it lays over the rest of the window is here too.
+//! What stands at the window's end, beside all that is under the title bar: the page of a plugin that belongs there, as the
+//! Theme Studio's does. What it lays over the rest of the window is here too.
 
 use crate::components::menus::tooltip_under;
 use crate::components::plugin_beside::{BesideEvent, PluginBeside};
 use crate::components::settings;
-use crate::components::studio::{Studio, StudioEvent};
+use crate::components::style::{STUDIO, goes_on, has_studio};
+use crate::dialogs::plugin::market;
 use crate::explorer::{self, PageBeside};
 use crate::kit::prelude::*;
 use crate::workspace::Workspace;
@@ -12,7 +13,6 @@ use crate::{t, theme};
 use glint_core::plugins::Shows;
 use glint_model::plugins::Grant;
 use std::ops::RangeInclusive;
-use std::path::PathBuf;
 use std::sync::Arc;
 
 /// What the panel leaves as, and what has its room is `uncovered` by it.
@@ -32,34 +32,11 @@ const PILL: Size<Pixels> = size(px(4.), px(36.));
 
 /// What Settings' own section for making themes is called, which a secondary window has the main one open.
 const SECTION: &str = "themes";
-/// The plugin that has the Theme Studio, and what its page is called.
-const STUDIO: (&str, &str) = ("theme-studio", "Theme Studio");
 
 /// What is there now.
 pub(in crate::workspace) struct Docked {
-    panel: Panel,
+    page: Entity<PluginBeside>,
     _heard: [Subscription; 2],
-}
-
-enum Panel {
-    Page(Entity<PluginBeside>),
-    Studio(Entity<Studio>),
-}
-
-impl Panel {
-    fn drawn(&self) -> AnyElement {
-        match self {
-            Self::Page(page) => page.clone().into_any_element(),
-            Self::Studio(studio) => studio.clone().into_any_element(),
-        }
-    }
-
-    fn overlay(&self, cx: &App) -> Option<AnyElement> {
-        match self {
-            Self::Page(page) => page.read(cx).overlay(cx),
-            Self::Studio(studio) => studio.read(cx).overlay(),
-        }
-    }
 }
 
 /// How wide the panel is.
@@ -75,10 +52,7 @@ impl Workspace {
     /// Opens the Studio. When it is open it closes, unless a dialog that was over it asks for it (Settings, which has a
     /// button for it).
     pub(super) fn toggle_studio(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let is_studio = |docked: &Docked| match &docked.panel {
-            Panel::Page(page) => page.read(cx).plugin() == STUDIO.0,
-            Panel::Studio(_) => true,
-        };
+        let is_studio = |docked: &Docked| docked.page.read(cx).plugin() == STUDIO.0;
         if self.docked.as_ref().is_some_and(is_studio) && !crate::dialogs::was_handed_over(cx) {
             self.close_docked(window, cx);
         } else {
@@ -86,19 +60,19 @@ impl Workspace {
         }
     }
 
-    /// Opens the Studio: the plugin's, where that is here.
+    /// Opens the Studio, or its page in the marketplace while it isn't installed. A window that answers a program's dialog has
+    /// neither, and a secondary one asks the main window for its Settings instead.
     pub(super) fn open_studio(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (plugin, label) = STUDIO;
-        let explorer = explorer::explorer(cx);
-        if explorer.read(cx).plugins().iter().any(|here| here.id == plugin) {
+        if has_studio(cx) {
             let page = PageBeside {
                 plugin: plugin.to_owned(),
                 shows: (Shows::Place, label.to_owned()),
                 targets: Arc::default(),
             };
             self.open_page(page, window, cx);
-        } else {
-            self.open_old_studio(window, cx);
+        } else if self.dialog.is_none() && !settings::handed_to_main(window, cx, Some(SECTION)) {
+            market::show(plugin, window, cx);
         }
     }
 
@@ -113,70 +87,27 @@ impl Workspace {
         }
         self.drop_gallery();
         cx.notify();
-        if let Some(Docked {
-            panel: Panel::Page(there),
-            ..
-        }) = &self.docked
+        if let Some(Docked { page: there, .. }) = &self.docked
             && there.read(cx).is_of(&page)
         {
             let there = there.clone();
             return there.update(cx, |there, cx| there.focus(window, cx));
         }
-        let panel = cx.new(|cx| PluginBeside::new(page, window, cx));
-        let heard = cx.subscribe_in(&panel, window, |this, _, event: &BesideEvent, window, cx| match event {
+        if is_of_look {
+            goes_on(cx);
+        }
+        let page = cx.new(|cx| PluginBeside::new(page, window, cx));
+        let heard = cx.subscribe_in(&page, window, |this, _, event: &BesideEvent, window, cx| match event {
             BesideEvent::Closed => {
                 this.close_docked(window, cx);
             }
         });
         // What it lays over the window is the window's to draw.
-        let drawn = cx.observe(&panel, |_, _, cx| cx.notify());
+        let drawn = cx.observe(&page, |_, _, cx| cx.notify());
         self.docked = Some(Docked {
-            panel: Panel::Page(panel),
+            page,
             _heard: [heard, drawn],
         });
-    }
-
-    /// The Studio of before the plugin, opened if it isn't. None in a window that has none: one that answers a dialog, and a
-    /// secondary one, whose main window is asked for its Settings instead.
-    fn open_old_studio(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Entity<Studio>> {
-        if self.dialog.is_some() || settings::handed_to_main(window, cx, Some(SECTION)) {
-            return None;
-        }
-        self.drop_gallery();
-        cx.notify();
-        if let Some(Docked {
-            panel: Panel::Studio(there),
-            ..
-        }) = &self.docked
-        {
-            let there = there.clone();
-            there.focus_handle(cx).focus(window, cx);
-            return Some(there);
-        }
-        let panel = cx.new(|cx| Studio::new(window, cx));
-        let heard = cx.subscribe_in(&panel, window, |this, _, event: &StudioEvent, window, cx| match event {
-            StudioEvent::Closed => {
-                this.close_docked(window, cx);
-            }
-        });
-        let drawn = cx.observe(&panel, |_, _, cx| cx.notify());
-        self.docked = Some(Docked {
-            panel: Panel::Studio(panel.clone()),
-            _heard: [heard, drawn],
-        });
-        Some(panel)
-    }
-
-    /// Opens the Studio with the colors of the picture at `path`.
-    pub(in crate::workspace) fn theme_from_picture(
-        &mut self,
-        path: PathBuf,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if let Some(panel) = self.open_old_studio(window, cx) {
-            panel.update(cx, |panel, cx| panel.from_picture(path, window, cx));
-        }
     }
 
     /// Closes what is there and gives the keyboard back to the files; whether there was anything.
@@ -226,7 +157,7 @@ impl Workspace {
             .border_t_1()
             .map(|panel| if rtl { panel.border_r_1() } else { panel.border_l_1() })
             .when(over, |panel| panel.shadow(theme::elevation::floating(cx)))
-            .child(docked.panel.drawn());
+            .child(docked.page.clone());
         let panel = arrives("docked-in", panel, Arrival::from(away, 0.).over(theme::motion::BASE));
         let panel = leaves(DOCKED_OUT, panel).shuts(rtl);
         let place = div().flex_none().h_full().w(width);
@@ -347,7 +278,7 @@ impl Workspace {
 
     /// What the panel lays over the window: the outline of the part that is pointed at, or the handles of the stickers.
     pub(super) fn docked_overlay(&self, window: &Window, cx: &App) -> Option<Div> {
-        let overlay = self.docked.as_ref()?.panel.overlay(cx)?;
+        let overlay = self.docked.as_ref()?.page.read(cx).overlay(cx)?;
         // The title bar over the panel keeps the window's own buttons.
         Some(self.beside_docked(overlay, window))
     }

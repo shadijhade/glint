@@ -1,8 +1,9 @@
 //! The look there is as a file that is open in an editor: each time it is saved there, the window is dressed in what it says.
 
 use super::keep;
+use crate::components::settings::widgets;
 use crate::kit::prelude::*;
-use crate::{core_bridge, persistence, state};
+use crate::{core_bridge, persistence, state, t};
 use glint_model::style::ThemeFile;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -15,10 +16,10 @@ const NAME: &str = "theme.json";
 const BEFORE: &str = "theme.before.json";
 
 /// A file that Glint wears while this is held.
-pub(super) struct Live {
-    pub(super) path: PathBuf,
+pub(crate) struct Live {
+    pub(crate) path: PathBuf,
     /// Why the window isn't dressed in what the file says now.
-    pub(super) error: Option<SharedString>,
+    pub(crate) error: Option<SharedString>,
     _watching: Task<()>,
 }
 
@@ -28,12 +29,28 @@ fn written(path: &Path) -> Option<SystemTime> {
 }
 
 impl Live {
+    /// The file that is worn, while one is.
+    pub(crate) fn now(cx: &App) -> Option<&Self> {
+        cx.try_global::<keep::Kept>()?.live.as_ref()
+    }
+
+    /// Opens the look there is as a file, or stops following the one it is.
+    pub(crate) fn toggle(window: &mut Window, cx: &mut App) {
+        if cx.default_global::<keep::Kept>().live.take().is_none() {
+            let theme = Self::theme(cx);
+            if let Err(error) = Self::open(&theme, cx) {
+                widgets::bad(window, cx, t!("Couldn't write the theme's file"), error);
+            }
+        }
+        cx.refresh_windows();
+    }
+
     /// Writes `theme` to a file beside Glint's settings and opens it in what the person edits such files with.
     ///
     /// # Errors
     ///
     /// When it can't be written, as text.
-    pub(super) fn open(theme: &ThemeFile, cx: &mut App) -> Result<(), String> {
+    fn open(theme: &ThemeFile, cx: &mut App) -> Result<(), String> {
         let path = persistence::state_path().ok_or_else(String::new)?.with_file_name(NAME);
         Self::at(path.clone(), theme, cx)?;
         if let Some(window) = core_bridge::main_window(cx) {
@@ -91,7 +108,7 @@ impl Live {
     }
 
     /// The look there is, to be written to its file: with the name of the theme it began as.
-    pub(super) fn theme(cx: &App) -> ThemeFile {
+    fn theme(cx: &App) -> ThemeFile {
         let worn = cx.try_global::<keep::Kept>().and_then(|kept| kept.worn.as_ref());
         let label = worn.cloned().unwrap_or_default();
         let name = if label.name.is_empty() {

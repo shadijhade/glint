@@ -1,4 +1,4 @@
-//! A [`Group`] of knobs as it is drawn, in Settings and in the Studio: a row for each, with what it opens under it.
+//! A [`Group`] of knobs as it is drawn, in Settings and on a plugin's page: a row for each, with what it opens under it.
 
 use super::choose::{Chooser, Chosen};
 use super::knobs::{self, Group, Kind, Knob, Own, Pick, Shown, eighth};
@@ -448,11 +448,7 @@ impl Knobs {
             let ring = if on { t.primary } else { transparent_black() };
             let focus = t.ring;
             div()
-                .id(if second {
-                    "studio-end-second"
-                } else {
-                    "studio-end-first"
-                })
+                .id(if second { "look-end-second" } else { "look-end-first" })
                 .role(Role::RadioButton)
                 .aria_label(name)
                 .aria_toggled(if on { Toggled::True } else { Toggled::False })
@@ -513,7 +509,7 @@ impl Knobs {
                 let angle = eighth(nth);
                 let on = fill.angle == angle;
                 div()
-                    .id(widgets::id(&["studio-way", &nth.to_string()]))
+                    .id(widgets::id(&["look-way", &nth.to_string()]))
                     .role(Role::RadioButton)
                     .aria_label(t!("{n}°", n = angle))
                     .aria_toggled(if on { Toggled::True } else { Toggled::False })
@@ -552,7 +548,7 @@ impl Knobs {
             .children(colors.into_iter().enumerate().map(|(nth, (name, color))| {
                 let tip = name.clone();
                 div()
-                    .id(widgets::id(&["studio-color", &nth.to_string()]))
+                    .id(widgets::id(&["look-color", &nth.to_string()]))
                     .role(Role::Button)
                     .aria_label(name)
                     .test_support()

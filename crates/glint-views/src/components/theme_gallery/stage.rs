@@ -7,7 +7,7 @@ use super::works::{Modes, Work};
 use super::{Gallery, Room};
 use crate::components::miniature::{self, Files, Look, Miniature, NAMED};
 use crate::components::segments::{self, Segment};
-use crate::components::studio::keep::called;
+use crate::components::style::keep::called;
 use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};
 use crate::{art, i18n, t};
