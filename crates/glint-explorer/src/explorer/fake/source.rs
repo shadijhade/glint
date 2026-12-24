@@ -564,6 +564,10 @@ impl Source for FakeDisk {
         self.state.borrow_mut().arch.stopped.push(lane.to_string());
     }
 
+    fn is_staged(&self, path: &Path) -> bool {
+        into_text(path).starts_with(STAGE_ROOT)
+    }
+
     fn unstage(&self, folder: &Path) -> Fut<Result<(), ArchiveError>> {
         let state = self.state.clone();
         let folder = folder.to_path_buf();

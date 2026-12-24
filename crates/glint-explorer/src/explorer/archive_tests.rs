@@ -720,6 +720,31 @@ fn copying_out_of_an_archive_to_the_other_pane_extracts_copies_shows_them_and_re
     assert_eq!(h.read(cx, Explorer::busy_count), 0);
 }
 
+/// The extracted files go when the copy is done, so the queue, which copies later, would find none.
+#[gpui_kit::test]
+fn what_is_copied_out_of_an_archive_does_not_wait_in_the_copy_queue(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    cx.update(|cx| crate::state::update(cx, |s| s.file_ops.copy_queue = true));
+    h.two_panes(cx);
+    assert!(h.go(cx, ARCHIVE_DIR));
+    let inner = PathBuf::from(format!("{ARCHIVE_DIR}\\inner.txt"));
+    h.task(cx, |e, cx| e.copy_to_other_pane(JobKind::Copy, Some(vec![inner.clone()]), cx));
+    let job = h.archive_job().expect("the job");
+    h.task(cx, |_, cx| Explorer::run_archive_job(job, cx));
+    assert!(h.disk.exists("C:\\b\\inner.txt"));
+    assert_eq!(h.disk.unstaged().len(), 1);
+
+    // The same for what is pasted, with the copies on the clipboard.
+    h.task(cx, |e, cx| e.copy_to_clipboard(vec![inner], ClipboardMode::Copy, cx));
+    let job = h.archive_job().expect("the job");
+    h.task(cx, |_, cx| Explorer::run_archive_job(job, cx));
+    assert!(h.go(cx, "C:\\a\\sub"));
+    h.task(cx, |e, cx| e.paste(None, cx));
+    assert!(h.disk.exists("C:\\a\\sub\\inner.txt"));
+    assert_eq!(h.disk.queued(), []);
+}
+
 #[gpui_kit::test]
 fn a_folder_in_an_archive_is_copied_out_with_what_is_in_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();

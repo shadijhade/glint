@@ -405,6 +405,10 @@ impl Source for CoreSource {
         glint_core::archive::cancel_archive_stage(lane);
     }
 
+    fn is_staged(&self, path: &Path) -> bool {
+        glint_core::archive::is_staged(path)
+    }
+
     fn unstage(&self, folder: &Path) -> Fut<Result<(), ArchiveError>> {
         let running = async_runtime::spawn(glint_core::archive::archive_unstage(folder.to_path_buf()));
         Box::pin(async move { Ok(running.await??) })

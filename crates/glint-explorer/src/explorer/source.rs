@@ -156,6 +156,8 @@ pub trait Source {
     fn extract_here(&self, path: &Path, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, ArchiveError>>;
     /// Stops the lane's running staging, compression or extraction. Not waited for.
     fn cancel_stage(&self, lane: &str);
+    /// Whether the file at `path` is a copy that [`stage`](Source::stage) made, which goes when it is no longer needed.
+    fn is_staged(&self, path: &Path) -> bool;
     /// Deletes a staging folder once its contents are copied.
     fn unstage(&self, folder: &Path) -> Fut<Result<(), ArchiveError>>;
     /// One file in an archive extracted to a read-only temporary copy, made once and reused: its

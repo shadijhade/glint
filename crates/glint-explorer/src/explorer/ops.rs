@@ -177,6 +177,8 @@ pub(super) async fn run_op(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, op: F
     };
     if prefs.copy_queue
         && let Some((kind, sources, dest)) = for_queue(&op)
+        // What came out of an archive goes once this returns, and the queue would still be at it.
+        && !sources.iter().any(|path| source.is_staged(path))
         && super::queue::queue_take(this, cx, kind, sources, dest).await.is_ok()
     {
         return Ok(true);

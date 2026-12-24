@@ -643,6 +643,13 @@ pub fn finish() {
     extract::finish();
 }
 
+/// Whether the file at `path` is a copy that Glint made itself in the temp folder: it goes once Windows' file engine has
+/// copied it from there, or once it is off the clipboard.
+#[must_use]
+pub fn is_staged(path: &Path) -> bool {
+    extract::is_ours(path)
+}
+
 /// How far a staging has come: `done` of `total` (the unit is the work's; `total` is 0 while it isn't known).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct StageProgress {
