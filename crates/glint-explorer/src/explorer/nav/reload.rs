@@ -100,16 +100,15 @@ impl Explorer {
                 this.say_where_it_went(id, &location, cx);
             })
             .ok();
-            let up_options = |silent: bool| NavOptions {
-                no_history: true,
-                silent,
-                tab: Some(id),
-                ..Default::default()
-            };
             // The folder above can be gone too: with the drive, or with the archive that both were in.
             let mut at = location.parent();
             while !at.is_this_pc() {
-                if navigate_in(&this, cx, at.clone(), up_options(true)).await != Walk::Failed {
+                let up = NavOptions {
+                    no_history: true,
+                    silent: true,
+                    ..NavOptions::in_tab(id)
+                };
+                if navigate_in(&this, cx, at.clone(), up).await != Walk::Failed {
                     return;
                 }
                 if !this.update(cx, |this, _| this.tabs.contains_key(&id)).unwrap_or(false) {
@@ -117,7 +116,8 @@ impl Explorer {
                 }
                 at = at.parent();
             }
-            navigate_in(&this, cx, Location::Place(Place::ThisPc), up_options(false)).await;
+            // Nothing of its drive is there: Back leads to it once that is plugged in again.
+            navigate_in(&this, cx, Location::Place(Place::ThisPc), NavOptions::in_tab(id)).await;
         })
     }
 

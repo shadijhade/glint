@@ -2689,6 +2689,77 @@ fn a_tab_on_screen_leaves_a_drive_that_went_and_back_leads_to_it(cx: &mut TestAp
     assert_eq!(h.path(cx), "E:\\photos");
 }
 
+/// A tab out of sight finds out when it is shown.
+#[gpui_kit::test]
+fn a_tab_behind_another_leaves_a_drive_that_went_and_back_leads_to_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    let stick = |there: bool| {
+        if there {
+            h.disk.folder("E:\\", vec![folder("E:\\", "photos")]);
+            h.disk.folder("E:\\photos", vec![]);
+        } else {
+            h.disk.remove("E:\\");
+            h.disk.remove("E:\\photos");
+        }
+    };
+    stick(true);
+    plug_in(&h, cx, &["C:\\", "E:\\"]);
+    assert!(h.go(cx, "E:\\photos"));
+    let behind = h.read(cx, Explorer::active_tab_id);
+    h.run(cx, |e, cx| {
+        e.new_tab(Some(Location::parse("C:\\a")), cx);
+    });
+    stick(false);
+    plug_in(&h, cx, &["C:\\"]);
+    h.run(cx, |e, cx| e.activate_tab(behind, cx));
+    assert_eq!(h.path(cx), "");
+    stick(true);
+    plug_in(&h, cx, &["C:\\", "E:\\"]);
+    h.run(cx, |e, cx| e.go_back(cx).detach());
+    assert_eq!(h.path(cx), "E:\\photos");
+}
+
+/// Bug: a tab on a stick that wasn't plugged in when Glint started became Home, without a word.
+#[gpui_kit::test]
+fn tabs_on_a_drive_that_is_not_there_at_start_go_to_this_pc_and_back_leads_to_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    let session = Session {
+        panes: vec![SessionPane {
+            paths: ["E:\\photos", "E:\\films"].map(Location::from_path).to_vec(),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    h.explorer.update(cx, |e, cx| {
+        let app = glint_model::store::AppState {
+            session: Some(session),
+            ..Default::default()
+        };
+        e.set_memory(Memory::from_app_state(app), cx);
+    });
+    h.task(cx, |e, cx| e.init_explorer(Vec::new(), cx));
+    let gone = |path: &str| Notice::NoLongerAvailable { path: path.into() };
+    assert_eq!((h.path(cx).as_str(), h.notices()), ("", vec![gone("E:\\photos")]));
+    // The one behind it, once it is shown.
+    h.run(cx, |e, cx| e.select_tab(2, cx));
+    assert_eq!(
+        (h.path(cx).as_str(), h.notices()),
+        ("", vec![gone("E:\\photos"), gone("E:\\films")])
+    );
+    h.disk
+        .folder("E:\\", vec![folder("E:\\", "photos"), folder("E:\\", "films")]);
+    for (tab, path) in [(1, "E:\\photos"), (2, "E:\\films")] {
+        h.disk.folder(path, vec![]);
+        h.run(cx, |e, cx| e.select_tab(tab, cx));
+        h.run(cx, |e, cx| e.go_back(cx).detach());
+        assert_eq!(h.path(cx), path);
+    }
+}
+
 /// A tab that is on its way to another drive already goes on, and leaves only if it doesn't get there.
 #[gpui_kit::test]
 fn a_tab_on_its_way_off_a_drive_that_went_is_not_taken_to_this_pc(cx: &mut TestAppContext) {

@@ -12,7 +12,7 @@ use super::saved_sets::open_list;
 use super::sets::TabSet;
 use super::source::Effect;
 use super::tab::Tab;
-use super::types::{ExplorerEvent, LaunchTarget, NavOptions, Pane, TabId, ViewMode};
+use super::types::{ExplorerEvent, LaunchTarget, NavOptions, Notice, Pane, TabId, ViewMode};
 use glint_model::location::{Location, Place};
 use glint_model::paths::into_text;
 use glint_model::store::{Session, StartFolder};
@@ -166,8 +166,9 @@ impl Explorer {
         true
     }
 
-    /// Opens a tab's folder for the first time; if it's gone, the nearest parent that's there, else Home. The first
-    /// attempt starts at once, so a navigation the caller starts right after wins over it.
+    /// Opens a tab's folder for the first time; if it's gone, the nearest parent that's there, else This PC with the
+    /// folder under Back. A place that won't open gives way to Home. The first attempt starts at once, so a navigation
+    /// the caller starts right after wins over it.
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub(super) fn open_tab(&mut self, id: TabId, cx: &mut Context<Self>) -> Task<()> {
         // Shown as the folder is kept from the first frame on: a grid doesn't begin as an empty list.
@@ -355,8 +356,8 @@ fn silently(id: TabId) -> NavOptions {
     }
 }
 
-/// The rest of `open_tab`: the folder (`first`, already under way), else the nearest parent that's there,
-/// else Home, else This PC.
+/// The rest of `open_tab`: the folder (`first`, already under way), else the nearest parent that's there, else This PC,
+/// saying so. In place of a place that won't open: Home, else This PC.
 async fn open_tab_walk(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
@@ -367,7 +368,7 @@ async fn open_tab_walk(
 ) {
     let mut first = first;
     if !location.is_this_pc() {
-        let mut at = location;
+        let mut at = location.clone();
         while !at.is_this_pc() {
             let walk = match first.take() {
                 Some(walking) => walking.finish(this, cx).await,
@@ -382,7 +383,20 @@ async fn open_tab_walk(
             }
             at = at.parent();
         }
-        if navigate_in(this, cx, home, silently(id)).await != Walk::Failed {
+        if location.is_folder_path() {
+            // Nothing of its drive is there. Back leads to it once that is plugged in, as when it goes while Glint runs.
+            this.update(cx, |this, cx| {
+                this.update_tab(id, |tab| {
+                    let left = tab.visit();
+                    tab.leave_for_new(left);
+                });
+                cx.emit(ExplorerEvent::Notice(Notice::NoLongerAvailable {
+                    // The notice names the folder as text.
+                    path: location.text().into_owned(),
+                }));
+            })
+            .ok();
+        } else if navigate_in(this, cx, home, silently(id)).await != Walk::Failed {
             return;
         }
     }
