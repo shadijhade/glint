@@ -42,6 +42,21 @@ impl Tree {
         self.far.remove(&n);
     }
 
+    /// Makes far each record with a zero in its marks, and leaves out the marks that have one. Up to 0.27 the service
+    /// kept the zeros that a copied file's record holds until Windows writes its streams there (`record::parse`).
+    pub(crate) fn zeros_are_far(&mut self) {
+        let far = &mut self.far;
+        self.marks.retain(|&n, marked| {
+            for text in [&mut marked.label, &mut marked.tags, &mut marked.comment] {
+                if text.contains('\0') {
+                    *text = Box::default();
+                    far.insert(n);
+                }
+            }
+            *marked != Marked::default()
+        });
+    }
+
     /// Every label in the index with how many of the items `counting` takes have it, most used first.
     #[must_use]
     pub fn label_counts(&self, counting: Counting) -> Vec<(String, u64)> {

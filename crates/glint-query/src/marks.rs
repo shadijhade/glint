@@ -4,6 +4,39 @@ use crate::parse::QueryError;
 use crate::terms::fold;
 use crate::typos::{MAX_NEAR, edits};
 
+/// Whether `text` can be a label, a tag or a comment: some character of it is seen. White space isn't, nor is a control
+/// character, as in a stream of zeros.
+#[must_use]
+pub fn is_mark(text: &str) -> bool {
+    text.chars()
+        .any(|c| !c.is_whitespace() && !c.is_control() && !is_unseen(c))
+}
+
+/// Whether `c` is drawn as nothing: Unicode's `Default_Ignorable_Code_Point`, and the braille sign without a dot.
+const fn is_unseen(c: char) -> bool {
+    matches!(
+        c,
+        '\u{AD}'
+            | '\u{34F}'
+            | '\u{61C}'
+            | '\u{115F}'..='\u{1160}'
+            | '\u{17B4}'..='\u{17B5}'
+            | '\u{180B}'..='\u{180F}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{202A}'..='\u{202E}'
+            | '\u{2060}'..='\u{206F}'
+            | '\u{2800}'
+            | '\u{3164}'
+            | '\u{FE00}'..='\u{FE0F}'
+            | '\u{FEFF}'
+            | '\u{FFA0}'
+            | '\u{FFF0}'..='\u{FFF8}'
+            | '\u{1BCA0}'..='\u{1BCA3}'
+            | '\u{1D173}'..='\u{1D17A}'
+            | '\u{E0000}'..='\u{E0FFF}'
+    )
+}
+
 /// The kinds of mark `has:` can test for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Has {

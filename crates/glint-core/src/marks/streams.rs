@@ -8,6 +8,7 @@
 use crate::fsx::held_open;
 use glint_model::marks::{Marks, NotMarked};
 use glint_model::paths::into_text;
+use glint_query::is_mark;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -77,7 +78,7 @@ fn write_within(path: &Path, marks: &Marks, patience: Duration) -> Result<(), No
         .tags
         .iter()
         .map(|t| t.replace(['\r', '\n'], " ").trim().to_string())
-        .filter(|t| !t.is_empty())
+        .filter(|t| is_mark(t))
         .collect();
     let tags_text = if tags.is_empty() {
         None
@@ -98,13 +99,13 @@ fn write_within(path: &Path, marks: &Marks, patience: Duration) -> Result<(), No
         .label
         .as_ref()
         .map(|l| l.replace(['\r', '\n'], " ").trim().to_string())
-        .filter(|l| !l.is_empty())
+        .filter(|l| is_mark(l))
         .map(|l| format!("{l}\n"));
     let comment_text = marks
         .comment
         .as_ref()
         .map(|c| c.replace("\r\n", "\n").trim_end().to_string())
-        .filter(|c| !c.trim().is_empty())
+        .filter(|c| is_mark(c))
         .map(|c| format!("{c}\n"));
 
     let now = read_within(path, patience).unwrap_or_default();
@@ -299,10 +300,10 @@ fn is_root(path: &Path) -> bool {
     matches!(p.as_bytes(), [_, b':'])
 }
 
-/// The label from a stream's bytes: its first line with anything in it.
+/// The label from a stream's bytes: its first line with anything to see in it.
 fn label_of(bytes: &[u8]) -> Option<String> {
     let text = String::from_utf8_lossy(bytes);
-    text.lines().map(str::trim).find(|l| !l.is_empty()).map(str::to_string)
+    text.lines().map(str::trim).find(|l| is_mark(l)).map(str::to_string)
 }
 
 /// The comment from a stream's bytes (cut at the cap, so a broken last character goes).
@@ -314,7 +315,7 @@ fn comment_of(bytes: &[u8]) -> Option<String> {
     };
     let text = text.replace("\r\n", "\n");
     let text = text.trim_end();
-    (!text.is_empty()).then(|| text.to_string())
+    is_mark(text).then(|| text.to_string())
 }
 
 /// At most `cap` bytes of one of the item's streams, once another program's hold on it is waited out for up to
@@ -688,6 +689,17 @@ mod tests {
         let m = read(Path::new(&path)).unwrap();
         assert_eq!(m.comment.as_deref(), Some("one\ntwo"));
         assert_eq!(m.label.as_deref(), Some("Pending"));
+    }
+
+    /// As a power cut can leave them.
+    #[test]
+    fn streams_of_zeros_hold_no_marks() {
+        let Some(s) = scratch() else { return };
+        let path = make(&s, "a.txt");
+        for stream in [STREAM_LABEL, STREAM_TAGS, STREAM_COMMENT] {
+            fs::write(format!("{path}:{stream}"), [0; 7]).unwrap();
+        }
+        assert_eq!(read(Path::new(&path)), None);
     }
 
     #[test]

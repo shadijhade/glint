@@ -26,6 +26,7 @@ pub use lines::{
 pub use wanted::{Has, KEYS, Terms, Wanted};
 pub use xyplorer::{XyExtra, XyFile, XyItem, XyKind, XyLabel};
 
+use glint_query::is_mark;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
@@ -149,8 +150,8 @@ pub fn tidy_comment(comment: &str) -> String {
 }
 
 /// What any marks become before they are kept: one-line label (cut to `LABEL_CAP`), trimmed tags without
-/// doubles (any case), a [tidy comment](tidy_comment). A comment is never cut here: core refuses one over `COMMENT_CAP`
-/// with words.
+/// doubles (any case), a [tidy comment](tidy_comment), each only with something to see in it ([`is_mark`]). A comment is
+/// never cut here: core refuses one over `COMMENT_CAP` with words.
 pub fn tidy(marks: &Marks) -> Marks {
     fn line(s: &str) -> String {
         s.replace(['\r', '\n'], " ").trim().to_string()
@@ -168,16 +169,16 @@ pub fn tidy(marks: &Marks) -> Marks {
     });
     let mut tags: Vec<String> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
-    for t in marks.tags.iter().map(|t| line(t)).filter(|t| !t.is_empty()) {
+    for t in marks.tags.iter().map(|t| line(t)).filter(|t| is_mark(t)) {
         if seen.insert(t.to_lowercase()) {
             tags.push(t);
         }
     }
     let comment = marks.comment.as_deref().map(tidy_comment);
     Marks {
-        label: label.filter(|l| !l.is_empty()),
+        label: label.filter(|l| is_mark(l)),
         tags,
-        comment: comment.filter(|c| !c.trim().is_empty()),
+        comment: comment.filter(|c| is_mark(c)),
     }
 }
 
@@ -482,6 +483,12 @@ mod tests {
     #[test]
     fn tidy_turns_a_comment_of_spaces_into_none() {
         assert_eq!(tidy(&m(None, &[], Some("  \n "))).comment, None);
+    }
+
+    #[test]
+    fn tidy_leaves_out_what_has_nothing_to_see_in_it() {
+        let unseen = m(Some("\0\0"), &["\u{200B}", "a", "\0"], Some("\u{FEFF}"));
+        assert_eq!(tidy(&unseen), m(None, &["a"], None));
     }
 
     #[test]

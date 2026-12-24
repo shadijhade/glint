@@ -194,7 +194,7 @@ pub struct RecordState {
     pub label: Option<String>,
     /// Its comment, from the file's `glint.comment` stream.
     pub comment: Option<String>,
-    /// A mark stream isn't in the record itself, so it is read through the file system.
+    /// What a mark stream holds isn't in the record itself, or not yet, so it is read through the file system.
     pub far: bool,
 }
 
@@ -236,7 +236,7 @@ pub struct Tree {
     /// The marks of marked records. Unmarked records take no space here.
     pub marks: HashMap<u32, Marked>,
     /// Records whose marks aren't in the record itself, because a stream or an attribute list is stored
-    /// elsewhere. They are read through the file system (far.rs).
+    /// elsewhere, or a stream isn't written there yet. They are read through the file system (far.rs).
     pub far: HashSet<u32>,
     /// For each record being read through the file system, how many times its marks were stored since
     /// the read began (far.rs). A read that sees this move is dropped, as what it read is older.

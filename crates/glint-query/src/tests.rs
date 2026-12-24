@@ -646,6 +646,24 @@ fn terms_split_on_white_space_as_rust_defines_it() {
 }
 
 #[test]
+fn a_mark_is_text_with_something_to_see_in_it() {
+    for text in ["a", " b ", "\0c", ".", "مهم", "重要", "\u{2764}\u{FE0F}", "\u{FFFD}"] {
+        assert!(is_mark(text), "{text:?}");
+    }
+    for text in [
+        "",
+        " \t\r\n\u{A0}\u{3000}",
+        "\0\0\0",
+        "\u{7F}\u{85}",
+        "\u{200B}\u{200F}\u{FEFF}",
+        "\u{AD}\u{2060}\u{3164}\u{2800}",
+        "\u{E0041}",
+    ] {
+        assert!(!is_mark(text), "{text:?}");
+    }
+}
+
+#[test]
 fn a_term_is_added_to_the_filter_only_when_it_is_about_marks() {
     let mut filter = MarksFilter::default();
     assert_eq!(filter.add_term("report"), Ok(false));

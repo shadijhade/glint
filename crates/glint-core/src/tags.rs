@@ -10,6 +10,7 @@ use crate::marks::streams::stream_of;
 use crate::marks::streams::{HOLD_WAIT, read_stream};
 use glint_index::client;
 use glint_model::marks::NotMarked;
+use glint_query::is_mark;
 use std::fs;
 use std::path::Path;
 use std::time::Duration;
@@ -52,7 +53,7 @@ pub(crate) fn read_within(path: &Path, patience: Duration) -> Vec<String> {
 
 fn parse(text: &str) -> Vec<String> {
     let mut tags: Vec<String> = Vec::new();
-    for tag in text.lines().map(str::trim).filter(|t| !t.is_empty()) {
+    for tag in text.lines().map(str::trim).filter(|t| is_mark(t)) {
         if !tags.iter().any(|t| t.eq_ignore_ascii_case(tag)) {
             tags.push(tag.to_string());
         }

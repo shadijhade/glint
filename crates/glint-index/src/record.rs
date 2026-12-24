@@ -15,6 +15,7 @@
 
 use crate::le::{i64_at, u16_at, u32_at, u64_at};
 use crate::wtf8::Wtf8Buf;
+use glint_query::is_mark;
 
 /// Type code of the `$STANDARD_INFORMATION` attribute.
 pub const ATTR_STANDARD_INFORMATION: u32 = 0x10;
@@ -185,7 +186,7 @@ pub struct Attribute<'a> {
 }
 
 /// The streams Glint keeps a file's marks in (`file:glint.tags`, `.label`, `.comment`): a resident one is
-/// read with the rest of the record, one that isn't makes the record far.
+/// read with the rest of the record. One that isn't, or that has a zero in it, makes the record far.
 const TAGS_STREAM: &str = "glint.tags";
 const LABEL_STREAM: &str = "glint.label";
 const COMMENT_STREAM: &str = "glint.comment";
@@ -206,17 +207,24 @@ fn is_stream(name: &[u8], stream: &str) -> bool {
             .all(|(&[low, high], s)| high == 0 && low.eq_ignore_ascii_case(&s))
 }
 
+/// Whether an attribute's name is one of the marks' streams.
+fn is_mark_stream(name: &[u8]) -> bool {
+    [TAGS_STREAM, LABEL_STREAM, COMMENT_STREAM]
+        .iter()
+        .any(|stream| is_stream(name, stream))
+}
+
 /// The longest start of `text` that is at most `max` bytes and ends on a character.
 fn cut(text: &str, max: usize) -> &str {
     text.split_at(text.floor_char_boundary(max)).0
 }
 
-/// A file's label from its label stream: the first line with anything in it, trimmed, at most 256 bytes.
+/// A file's label from its label stream: the first line with anything to see in it, trimmed, at most 256 bytes.
 pub fn label_text(value: &[u8]) -> Option<String> {
     let text = String::from_utf8_lossy(value);
-    let line = text.lines().map(str::trim).find(|l| !l.is_empty())?;
+    let line = text.lines().map(str::trim).find(|l| is_mark(l))?;
     let line = cut(line, LABEL_KEPT).trim_end();
-    (!line.is_empty()).then(|| line.to_string())
+    is_mark(line).then(|| line.to_string())
 }
 
 /// A file's comment from its comment stream: the first 4 KB (a character the cut breaks is dropped), line ends
@@ -235,13 +243,13 @@ pub fn comment_text(value: &[u8]) -> Option<String> {
     let text = text.replace("\r\n", "\n");
     // Each byte that isn't UTF-8 became a three-byte U+FFFD: the cap is on what is kept, so it is cut again.
     let text = cut(&text, COMMENT_KEPT).trim_end();
-    (!text.is_empty()).then(|| text.to_string())
+    is_mark(text).then(|| text.to_string())
 }
 
-/// A file's tags from its tags stream: one per line, UTF-8, blank lines left out.
+/// A file's tags from its tags stream: one per line, UTF-8, lines with nothing to see in them left out.
 pub fn tags_text(value: &[u8]) -> Option<String> {
     let text = String::from_utf8_lossy(value);
-    let tags: Vec<&str> = text.lines().map(str::trim).filter(|t| !t.is_empty()).take(64).collect();
+    let tags: Vec<&str> = text.lines().map(str::trim).filter(|t| is_mark(t)).take(64).collect();
     (!tags.is_empty()).then(|| tags.join("\n"))
 }
 
@@ -416,8 +424,8 @@ pub struct Parsed {
     pub label: Option<String>,
     /// Its comment, from a resident `glint.comment` stream.
     pub comment: Option<String>,
-    /// A mark stream that isn't resident, or an attribute list that isn't: what the record shows may be
-    /// older than what Windows holds, so the marks are read through the file system.
+    /// A mark stream that isn't resident or has a zero in it, or an attribute list that isn't resident: what the
+    /// record shows may be older than what Windows holds, so the marks are read through the file system.
     pub far: bool,
 }
 
@@ -457,6 +465,9 @@ pub fn parse(record: &mut [u8], strict: bool) -> Option<Parsed> {
                 } => parsed.size = Some(data_size),
                 Body::NonResident { .. } => {}
             },
+            // The streams of a file just copied are zeros in its record. Windows writes what they hold there later,
+            // and the journal says nothing of it. No mark has a zero in it.
+            (ATTR_DATA, Body::Resident(value)) if is_mark_stream(attr.name) && value.contains(&0) => parsed.far = true,
             (ATTR_DATA, Body::Resident(value)) if is_stream(attr.name, TAGS_STREAM) => parsed.tags = tags_text(value),
             (ATTR_DATA, Body::Resident(value)) if is_stream(attr.name, LABEL_STREAM) => {
                 parsed.label = label_text(value);
@@ -464,13 +475,7 @@ pub fn parse(record: &mut [u8], strict: bool) -> Option<Parsed> {
             (ATTR_DATA, Body::Resident(value)) if is_stream(attr.name, COMMENT_STREAM) => {
                 parsed.comment = comment_text(value);
             }
-            (ATTR_DATA, Body::NonResident { .. })
-                if [TAGS_STREAM, LABEL_STREAM, COMMENT_STREAM]
-                    .iter()
-                    .any(|s| is_stream(attr.name, s)) =>
-            {
-                parsed.far = true;
-            }
+            (ATTR_DATA, Body::NonResident { .. }) if is_mark_stream(attr.name) => parsed.far = true,
             (ATTR_ATTRIBUTE_LIST, Body::Resident(value)) => {
                 parsed.attribute_list = Some(AttributeList::Resident(value.to_vec()));
             }
@@ -704,6 +709,44 @@ pub(crate) mod tests {
         });
         assert!(p.far);
         assert_eq!((p.tags.as_deref(), p.comment), (Some("work"), None));
+    }
+
+    /// The record of a file just copied has its streams at their full size, and zeros in them.
+    #[test]
+    fn a_mark_stream_with_a_zero_in_it_is_no_mark_and_makes_the_record_far() {
+        for stream in ["glint.label", "Glint.Tags", "glint.comment"] {
+            let p = marked_record(|b| {
+                b.stream(stream, &[0; 7]);
+            });
+            assert_eq!(
+                (p.label, p.tags, p.comment, p.far),
+                (None, None, None, true),
+                "{stream}"
+            );
+        }
+        let p = marked_record(|b| {
+            b.stream("glint.label", b"Final\n")
+                .stream("glint.tags", b"launch\n\0\0");
+        });
+        assert_eq!((p.label.as_deref(), p.tags, p.far), (Some("Final"), None, true));
+        let other = marked_record(|b| {
+            b.stream("glint.other", &[0; 7]);
+        });
+        assert!(!other.far, "what else a file keeps in its streams is no mark");
+    }
+
+    #[test]
+    fn a_line_with_nothing_to_see_in_it_is_no_mark() {
+        assert_eq!(label_text(b"\0\0\nFinal\n").as_deref(), Some("Final"));
+        assert_eq!(
+            tags_text("\u{200B}\nlaunch\n\0\n".as_bytes()).as_deref(),
+            Some("launch")
+        );
+        let zeros = [0; 7];
+        assert_eq!(
+            (label_text(&zeros), tags_text(&zeros), comment_text(&zeros)),
+            (None, None, None)
+        );
     }
 
     #[test]

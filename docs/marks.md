@@ -24,7 +24,7 @@ Marking never changes a file's contents or its dates (Date modified, Date create
 | `glint.tags` | one tag a line (0.16's format and name) | 4 KB |
 | `glint.comment` | the comment: UTF-8, lines ended by `\n` | 64 KB |
 
-All three are plain text with no format around them, so a script needs no parser. Each is written alone: setting a label never rewrites a comment. Before anything is written Glint tidies it: a label is one trimmed line, tags are trimmed with one of each (in any case), a comment has `\n` line ends and no NUL characters, and a label or comment of only white space is no mark. Glint refuses, with words, more tags than fit in 4 KB and a comment over 64 KB; it never cuts one.
+All three are plain text with no format around them, so a script needs no parser. Each is written alone: setting a label never rewrites a comment. Before anything is written Glint tidies it: a label is one trimmed line, tags are trimmed with one of each (in any case), a comment has `\n` line ends and no NUL characters, and a label, a tag or a comment with nothing to see in it (white space, control characters, characters drawn as nothing) is no mark. Glint refuses, with words, more tags than fit in 4 KB and a comment over 64 KB; it never cuts one.
 
 The label is stored by its **name**, not a number (XYplorer stores a number, so renaming a label there changes what files say). A PC that has no label by that name still shows it, in a color worked out from the name, as it does for any tag.
 

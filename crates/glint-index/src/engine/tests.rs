@@ -10,7 +10,7 @@ use crate::proto::{
     self, FRAME_HITS, GrowthSummary, Message, NEW, SearchAnswer, SearchMatching, SearchRequest, UsageRequest, WRITTEN,
 };
 use crate::snapshot::{self, LoadError, Meta};
-use crate::tree::{Marked, ROOT};
+use crate::tree::{Marked, ROOT, marks_of};
 use crate::volume::Journal;
 use crate::wtf8::{self, Wtf8Buf};
 use std::collections::{HashMap, HashSet};
@@ -252,6 +252,23 @@ fn a_marks_file_in_the_form_before_still_loads() {
     assert_eq!(marks_beside(&dir.join("C.idx"), &SAVED_WITH).unwrap(), expected);
     let written = encode_marks(&expected.0, &expected.1, (&SAVED_WITH).into());
     assert_eq!(written[8..12], 2u32.to_le_bytes());
+    crate::remove_test_files(&dir);
+}
+
+/// Up to 0.27 the service took the zeros in a copied file's record for its marks, and saved them.
+#[test]
+fn marks_saved_as_zeros_are_read_from_their_files_again() {
+    let dir = marks_dir("zeros");
+    let marks = HashMap::from([
+        (40, marks_of("Final", "\0\0\0\0\0\0\0", "")),
+        (41, marks_of("\0\0\0\0\0", "", "\0\0\0")),
+        (42, marks_of("Red", "work", "")),
+    ]);
+    let far = HashSet::from([77]);
+    save_marks(&dir.join("C.marks"), &marks, &far, (&SAVED_WITH).into()).unwrap();
+    let healed = HashMap::from([(40, marks_of("Final", "", "")), (42, marks_of("Red", "work", ""))]);
+    let expected = (healed, HashSet::from([40, 41, 77]));
+    assert_eq!(marks_beside(&dir.join("C.idx"), &SAVED_WITH).unwrap(), expected);
     crate::remove_test_files(&dir);
 }
 

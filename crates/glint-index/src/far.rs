@@ -1,6 +1,6 @@
 //! Reads marks that the record itself doesn't hold, because a `glint.*` stream or the attribute list lies outside
-//! it. `Tree::far` lists these records, and they are read here through the file system, never from the volume's
-//! clusters.
+//! it, or because Windows hasn't written a copied file's streams there yet. `Tree::far` lists these records, and they
+//! are read here through the file system, never from the volume's clusters.
 //!
 //! The service runs as LocalSystem, so no path is ever walked. An account that can write a folder could swap part
 //! of a path for a link while the service reads it. Each item is opened by its file reference on the drive
@@ -482,6 +482,35 @@ mod tests {
             three(&p);
             assert_eq!(read(&p), Some(marks_of("Red", "a\nb", "hello")), "{item}");
         }
+    }
+
+    /// The file system has a copy's streams at once, while its record holds zeros until Windows writes them there.
+    #[test]
+    fn a_copys_marks_are_read_as_soon_as_it_is_made() {
+        let dir = Dir::new();
+        if !dir.streams() {
+            return;
+        }
+        let (from, to) = (dir.path("f.txt"), dir.path("copy.txt"));
+        std::fs::write(&from, b"data").unwrap();
+        three(&from);
+        std::fs::copy(&from, &to).unwrap();
+        assert_eq!(read(&to), Some(marks_of("Red", "a\nb", "hello")));
+    }
+
+    /// Zeros in the file itself, as a power cut leaves them, are an answer: its record isn't far any more.
+    #[test]
+    fn a_file_whose_streams_hold_zeros_has_no_marks() {
+        let dir = Dir::new();
+        if !dir.streams() {
+            return;
+        }
+        let p = dir.path("f.txt");
+        std::fs::write(&p, b"data").unwrap();
+        for stream in ["glint.label", "glint.tags", "glint.comment"] {
+            std::fs::write(format!("{p}:{stream}"), [0; 7]).unwrap();
+        }
+        assert_eq!(read(&p), Some(Marked::default()));
     }
 
     #[test]

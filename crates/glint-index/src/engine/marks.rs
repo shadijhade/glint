@@ -100,7 +100,7 @@ pub(super) fn save_marks(path: &Path, marks: &HashMap<u32, Marked>, far: &HashSe
 
 /// Puts into `tree`, read from the snapshot at `snapshot_path` that `meta` describes, the marks saved beside it. A
 /// snapshot from before marks has no marks file, so they return as their files change or at the next disk read. The
-/// tags that 0.16 kept, in a tags file, are read then.
+/// tags that 0.16 kept, in a tags file, are read then. Marks with a zero in them are read from their files again.
 ///
 /// # Errors
 ///
@@ -108,32 +108,27 @@ pub(super) fn save_marks(path: &Path, marks: &HashMap<u32, Marked>, far: &HashSe
 /// `Damaged` as [`read_marks`] gives them, and `OtherSnapshot` when it was saved with another snapshot. Its record
 /// numbers may be other files' now, and leaving it out would lose marks, so the snapshot can't be used either.
 pub(super) fn put_marks(tree: &mut Tree, snapshot_path: &Path, meta: &Meta) -> Result<(), LoadError> {
-    let saved = match fs::read(snapshot_path.with_extension("marks")) {
-        Ok(bytes) => read_marks(&bytes)?,
+    (tree.marks, tree.far) = match fs::read(snapshot_path.with_extension("marks")) {
+        Ok(bytes) => {
+            let saved = read_marks(&bytes)?;
+            // The form before names no snapshot, and was always read with the one beside it.
+            if saved.with.is_some_and(|with| with != Pair::from(meta)) {
+                return Err(LoadError::OtherSnapshot);
+            }
+            (saved.marks, saved.far)
+        }
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
             let tags = load_tags(&snapshot_path.with_extension("tags"));
-            tree.marks = tags
-                .into_iter()
-                .map(|(n, tags)| {
-                    (
-                        n,
-                        Marked {
-                            tags,
-                            ..Default::default()
-                        },
-                    )
-                })
-                .collect();
-            tree.far = HashSet::new();
-            return Ok(());
+            let only = |tags| Marked {
+                tags,
+                ..Default::default()
+            };
+            let marks = tags.into_iter().map(|(n, tags)| (n, only(tags))).collect();
+            (marks, HashSet::new())
         }
         Err(e) => return Err(e.into()),
     };
-    // The form before names no snapshot, and was always read with the one beside it.
-    if saved.with.is_some_and(|with| with != Pair::from(meta)) {
-        return Err(LoadError::OtherSnapshot);
-    }
-    (tree.marks, tree.far) = (saved.marks, saved.far);
+    tree.zeros_are_far();
     Ok(())
 }
 
