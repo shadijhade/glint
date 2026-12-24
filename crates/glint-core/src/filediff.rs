@@ -4,7 +4,7 @@
 
 use crate::fsx::ms_since;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
-use crate::said;
+use crate::{said, textenc};
 use glint_model::cut::Cut;
 use glint_model::english;
 use glint_model::num::usize_from_u64;
@@ -71,7 +71,7 @@ pub struct TextCompare {
     pub language: Option<String>,
     /// Difftastic was asked and knows no structure in them (notes, a log): Glint's own comparison says more.
     pub plain: bool,
-    /// Either has a NUL in its first 8 KB, as Git tells binary files: compare the bytes instead.
+    /// Either isn't text, as the previews tell it: compare the bytes instead.
     pub binary: bool,
     /// Either is over `TEXT_BYTES`.
     pub too_big: bool,
@@ -102,9 +102,41 @@ pub struct CompareOptions {
     pub line_mode: bool,
 }
 
-/// A file's text, lines evened out (CRLF or LF); None when it's binary.
+/// Whether `bytes` are text in UTF-8, as Difftastic takes every file to be.
+fn is_utf8(bytes: &[u8]) -> bool {
+    !bytes[..bytes.len().min(8192)].contains(&0) && std::str::from_utf8(bytes).is_ok()
+}
+
+/// A file's text, lines evened out (CRLF or LF); None when it's binary. In an older encoding or UTF-16 it is read as the
+/// previews read it. In a text that is UTF-8 but for some bytes these are written out, so that two different ones are a
+/// change.
 fn text_of(bytes: &[u8]) -> Option<String> {
-    (!bytes[..bytes.len().min(8192)].contains(&0)).then(|| String::from_utf8_lossy(bytes).replace("\r\n", "\n"))
+    let text = if is_utf8(bytes) {
+        String::from_utf8_lossy(bytes).into_owned()
+    } else {
+        let read = textenc::decode(bytes, false);
+        if read.binary {
+            return None;
+        }
+        if read.encoding == "UTF-8" {
+            with_broken_bytes(bytes)
+        } else {
+            read.text
+        }
+    };
+    Some(text.replace("\r\n", "\n"))
+}
+
+/// `bytes` as UTF-8, each one that is no letter as "\u{fffd}" and its number.
+fn with_broken_bytes(bytes: &[u8]) -> String {
+    let mut text = String::with_capacity(bytes.len());
+    for part in bytes.utf8_chunks() {
+        text.push_str(part.valid());
+        for byte in part.invalid() {
+            let _ = write!(text, "\u{fffd}{byte:02X}");
+        }
+    }
+    text
 }
 
 /// The UTF-16 offset of byte `at` in `line`: Difftastic counts bytes, and the spans are in UTF-16 units.
@@ -533,12 +565,19 @@ fn compare_text(left: &Path, right: &Path, options: CompareOptions) -> Result<Te
         compare.elapsed = ms_since(started);
         return Ok(compare);
     }
-    compare.left = left_text.lines().map(str::to_string).collect();
-    compare.right = right_text.lines().map(str::to_string).collect();
-    let use_difftastic =
-        !options.line_mode && options.ignore_whitespace == IgnoreWhitespace::None && !options.ignore_case;
+    let lines_of = |text: &str| text.lines().map(str::to_string).collect();
+    (compare.left, compare.right) = (lines_of(&left_text), lines_of(&right_text));
+    let use_difftastic = !options.line_mode
+        && options.ignore_whitespace == IgnoreWhitespace::None
+        && !options.ignore_case
+        && is_utf8(&left_bytes)
+        && is_utf8(&right_bytes);
     if !use_difftastic || !by_difftastic(left, right, &mut compare) {
         (compare.rows, compare.left_changes, compare.right_changes) = Default::default();
+        // The mark at the start of a text says how it is written, and is none of it.
+        let unmarked = |text: &str| text.trim_start_matches('\u{feff}').to_owned();
+        let (left_text, right_text) = (unmarked(&left_text), unmarked(&right_text));
+        (compare.left, compare.right) = (lines_of(&left_text), lines_of(&right_text));
         by_lines(&left_text, &right_text, options, &mut compare);
     }
     compare.elapsed = ms_since(started);
@@ -769,6 +808,58 @@ mod tests {
         let mut right: Vec<u32> = compare.right_changes.keys().copied().collect();
         right.sort_unstable();
         assert_eq!(right, [1, 4]);
+    }
+
+    /// Bug: letters of an older encoding were all one replacement character, so files that differ in them had "The same
+    /// text", and one in UTF-16 was no text at all.
+    #[test]
+    fn a_text_in_an_older_encoding_or_utf_16_is_compared_as_the_previews_read_it() {
+        let dir = crate::testing::Scratch::new("filediff-encodings");
+        let put = |name: &str, bytes: &[u8]| {
+            let path = dir.path().join(name);
+            fs::write(&path, bytes).unwrap();
+            path
+        };
+        let compared = |left: &Path, right: &Path| compare_text(left, right, CompareOptions::default()).unwrap();
+        let greetings = put("a.txt", b"Viele Gr\xfc\xdfe aus M\xfcnchen\r\nbis bald\r\n");
+        let changed = put("b.txt", b"Viele Gr\xf6\xdfe aus M\xfcnchen\r\nbis bald\r\n");
+        let found = compared(&greetings, &changed);
+        assert_eq!(found.left, ["Viele Grüße aus München", "bis bald"]);
+        assert_eq!(found.right[0], "Viele Größe aus München");
+        assert_eq!(found.left_changes.keys().collect::<Vec<_>>(), [&0]);
+        assert_eq!((found.engine, found.binary), (Some(TextEngine::Lines), false));
+
+        let wide: Vec<u8> = "\u{feff}Viele Grüße aus München\r\nbis bald\r\n"
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        // Bug: the mark at the start of a text was a change of its first line.
+        let marked = "\u{feff}Viele Grüße aus München\r\nbis bald\r\n";
+        for other in [put("wide.txt", &wide), put("marked.txt", marked.as_bytes())] {
+            let found = compared(&greetings, &other);
+            assert!(!found.binary && found.left == found.right, "{found:?}");
+            assert!(
+                found.left_changes.is_empty() && found.right_changes.is_empty(),
+                "{found:?}"
+            );
+        }
+        // Bug: one that was cut within a letter was read as an older encoding, and each of its letters was a change.
+        let whole = put("whole.txt", "Viele Grüße\naus München\n".as_bytes());
+        let found = compared(&whole, &put("cut.txt", b"Viele Gr\xc3\xbc\xc3\x9fe\naus M\xc3"));
+        assert_eq!(found.right, ["Viele Grüße", "aus M\u{fffd}C3"]);
+        assert_eq!(found.right_changes.keys().collect::<Vec<_>>(), [&1]);
+        // Bug: two that differ in nothing but such a byte were "The same text".
+        let [one, other] = [b"\xe9", b"\xe8"].map(|byte| [b"Gr\xc3\xb6\xc3\x9fe: caf".as_slice(), byte].concat());
+        let found = compared(&put("e1.txt", &one), &put("e2.txt", &other));
+        assert_eq!(found.left, ["Größe: caf\u{fffd}E9"]);
+        assert_eq!(found.left_changes.len(), 1, "{found:?}");
+        assert!(
+            compared(
+                &greetings,
+                &put("c.bin", b"PK\x03\x04\x00\x00\x00\x01\x02\x00\xff\xfe\x00")
+            )
+            .binary
+        );
     }
 
     #[test]

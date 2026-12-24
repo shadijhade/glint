@@ -1,7 +1,8 @@
 //! Text in whatever encoding it was saved in. UTF-8, UTF-16 and UTF-32 (by their byte order marks, or
-//! UTF-16's zero bytes) are read as they are; anything else is an older encoding, which Firefox's detector
-//! (chardetng) guesses, with this PC's own code page as the hint (Arabic Windows-1256 on an Arabic
-//! Windows, Cyrillic on a Russian one), and `encoding_rs` decodes. Convert to UTF-8 rewrites such files.
+//! UTF-16's zero bytes) are read as they are, UTF-8 also with a broken letter in it; anything else is an older
+//! encoding, which Firefox's detector (chardetng) guesses, with this PC's own code page as the hint (Arabic
+//! Windows-1256 on an Arabic Windows, Cyrillic on a Russian one), and `encoding_rs` decodes. Convert to UTF-8
+//! rewrites such files.
 
 use crate::actions::{self, Job, Output, Progress, Report};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
@@ -94,7 +95,8 @@ pub fn decode(bytes: &[u8], truncated: bool) -> Decoded {
         return text(valid.to_owned(), "UTF-8", false);
     }
     let encoding = guess(bytes, truncated);
-    text(text_in(encoding, bytes, truncated), encoding.name(), true)
+    let is_older = encoding != encoding_rs::UTF_8;
+    text(text_in(encoding, bytes, truncated), encoding.name(), is_older)
 }
 
 /// Decodes `bytes` as `label` says (an encoding's name), for choosing another than the guess. None for a name that
@@ -191,7 +193,8 @@ fn utf16_without_bom(head: &[u8]) -> Option<&'static Encoding> {
     }
 }
 
-/// chardetng's guess for an older encoding, hinted by this PC's code page.
+/// The encoding of `bytes`, which aren't all UTF-8: that one if most of what they have beyond ASCII is, or else chardetng's
+/// guess for an older encoding, hinted by this PC's code page.
 fn guess(bytes: &[u8], truncated: bool) -> &'static Encoding {
     let mut detector = chardetng::EncodingDetector::new(chardetng::Iso2022JpDetection::Deny);
     // ASCII says nothing of it, and a long log may begin with more of that than is looked at. The character before the
@@ -199,8 +202,22 @@ fn guess(bytes: &[u8], truncated: bool) -> &'static Encoding {
     let from = Encoding::ascii_valid_up_to(bytes).saturating_sub(1);
     let rest = &bytes[from..];
     let look = &rest[..rest.len().min(LOOK)];
+    if is_nearly_utf8(look) {
+        return encoding_rs::UTF_8;
+    }
     detector.feed(look, !truncated && look.len() == rest.len());
     detector.guess(region_hint(), chardetng::Utf8Detection::Deny)
+}
+
+/// Whether more of the letters beyond ASCII in `bytes` can be read in UTF-8 than not. In an older encoding hardly any can;
+/// in UTF-8 one is broken where a text was cut within it, or two were put together.
+fn is_nearly_utf8(bytes: &[u8]) -> bool {
+    let (mut good, mut broken) = (0, 0);
+    for part in bytes.utf8_chunks() {
+        good += part.valid().chars().filter(|letter| !letter.is_ascii()).count();
+        broken += usize::from(!part.invalid().is_empty());
+    }
+    good > broken
 }
 
 /// A country domain chardetng takes as the region's hint, from Windows' code page for programs that
@@ -466,6 +483,23 @@ mod tests {
         // With its mark a UTF-16 file is told by two bytes, and a third is half a character.
         let decoded = decode(&[0xFF, 0xFE, b'a'], true);
         assert_eq!((decoded.encoding, decoded.text.as_str()), ("UTF-16LE", ""));
+    }
+
+    /// Bug: all of it was read as an older encoding, in which each letter beyond ASCII is two wrong ones.
+    #[test]
+    fn a_broken_letter_leaves_the_rest_of_a_text_in_utf_8() {
+        let mut log = "Grüße aus München\n".repeat(3).into_bytes();
+        log.extend_from_slice(b"M\xc3, cut within a letter");
+        let read = decode(&log, false);
+        assert_eq!((read.encoding, read.guessed), ("UTF-8", false));
+        assert!(
+            read.text.ends_with("München\nM\u{fffd}, cut within a letter"),
+            "{}",
+            read.text
+        );
+        // Two bytes that are a letter of UTF-8 come by chance in an older encoding.
+        let (bytes, _, _) = encoding_rs::WINDOWS_1252.encode("Größe: Ã¤ für München");
+        assert_eq!(decode(&bytes, false).encoding, "windows-1252");
     }
 
     #[test]
