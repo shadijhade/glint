@@ -109,7 +109,7 @@ impl ThisPc {
                 .rounded(theme::size::RADIUS_SM)
                 .px(space(1.5))
                 .bg(t.warning.opacity(0.15))
-                .text_color(t.warning)
+                .text_color(theme::Tone::Amber.bar_text(t.dark))
                 .text_size(theme::size::XXS)
                 .tooltip(move |window, cx| tooltip(wsl_tip.clone(), window, cx))
                 .child(t!("Linux"))

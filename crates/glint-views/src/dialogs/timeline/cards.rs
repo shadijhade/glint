@@ -187,7 +187,7 @@ impl TimelineDialog {
                         div()
                             .flex_none()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(t.warning)
+                            .text_color(theme::Tone::Amber.bar_text(t.dark))
                             .child(size),
                     )
                     .child(

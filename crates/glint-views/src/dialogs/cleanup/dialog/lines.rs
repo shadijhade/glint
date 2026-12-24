@@ -594,7 +594,7 @@ fn group_facts(
         parts.push(
             div()
                 .flex_none()
-                .text_color(t.warning)
+                .text_color(theme::Tone::Amber.bar_text(t.dark))
                 .font_weight(FontWeight::MEDIUM)
                 .child(format_size(group.size))
                 .into_any_element(),
@@ -612,7 +612,7 @@ fn group_facts(
             parts.push(
                 div()
                     .flex_none()
-                    .text_color(t.warning)
+                    .text_color(theme::Tone::Amber.bar_text(t.dark))
                     .child(format_size(chosen_size))
                     .into_any_element(),
             );

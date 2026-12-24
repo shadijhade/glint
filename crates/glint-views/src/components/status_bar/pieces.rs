@@ -358,7 +358,7 @@ impl StatusBar {
             Insight::NearlyFull(drive) => (
                 t!("{drive} is nearly full", drive = drive),
                 t!("See what takes the space"),
-                t.warning,
+                theme::Tone::Amber.bar_text(t.dark),
                 t.warning.opacity(0.13),
                 t.warning.opacity(0.22),
                 icon(IconName::HardDrive).size_3().flex_none().into_any_element(),

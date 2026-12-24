@@ -219,7 +219,7 @@ impl BatchRenameDialog {
             .bg(t.warning.opacity(0.15))
             .text_size(theme::size::XXS)
             .font_weight(FontWeight::MEDIUM)
-            .text_color(t.warning)
+            .text_color(theme::Tone::Amber.bar_text(t.dark))
             .cursor_pointer()
             .child(icon(IconName::TriangleAlert).size_3())
             .child(label)

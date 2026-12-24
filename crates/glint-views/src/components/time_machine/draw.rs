@@ -697,7 +697,7 @@ pub(super) fn source_label(source: MomentSource) -> SharedString {
 pub(super) fn delta_badge(delta: &EntryDelta, t: &theme::Tokens) -> Option<(SharedString, Hsla)> {
     match delta {
         EntryDelta::Deleted => Some((t!("Deleted since"), t.destructive)),
-        EntryDelta::Modified { .. } => Some((t!("Modified"), t.warning)),
+        EntryDelta::Modified { .. } => Some((t!("Modified"), theme::Tone::Amber.bar_text(t.dark))),
         EntryDelta::Unchanged => None,
     }
 }

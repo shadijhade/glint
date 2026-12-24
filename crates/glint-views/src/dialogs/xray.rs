@@ -226,7 +226,11 @@ impl XRayDialog {
                     .role(Role::Status)
                     .aria_label(text.clone())
                     .test_support()
-                    .child(Self::pill(text, t.warning.opacity(0.15), t.warning))
+                    .child(Self::pill(
+                        text,
+                        t.warning.opacity(0.15),
+                        theme::Tone::Amber.bar_text(t.dark),
+                    ))
                     .into_any_element()
             }
         }

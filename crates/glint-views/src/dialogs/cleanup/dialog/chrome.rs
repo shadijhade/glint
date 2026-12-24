@@ -29,7 +29,7 @@ impl CleanupDialog {
             // free, amber for something, red for a very large amount (`HUGE`).
             let (words, fill) = match tier {
                 BadgeTier::Neutral => (t.muted_foreground, t.muted),
-                BadgeTier::Amber => (t.warning, t.warning.opacity(0.15)),
+                BadgeTier::Amber => (theme::Tone::Amber.bar_text(t.dark), t.warning.opacity(0.15)),
                 BadgeTier::Red => (t.destructive, t.destructive.opacity(0.15)),
             };
             div()

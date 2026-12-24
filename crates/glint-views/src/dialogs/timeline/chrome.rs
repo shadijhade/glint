@@ -56,7 +56,7 @@ impl TimelineDialog {
                     .custom(
                         ButtonCustomVariant::new(cx)
                             .color(t.warning.opacity(0.15))
-                            .foreground(t.warning)
+                            .foreground(theme::Tone::Amber.bar_text(t.dark))
                             .hover(t.warning.opacity(0.25))
                             .active(t.warning.opacity(0.3)),
                     )

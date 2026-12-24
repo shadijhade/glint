@@ -319,7 +319,10 @@ impl FileList {
                     .child(name),
             )
             .child(div().text_color(t.muted_foreground).child(counted))
-            .children((inside && info.limited).then(|| div().text_color(t.warning).child(t!("stopped at the limit"))))
+            .children((inside && info.limited).then(|| {
+                let ink = theme::Tone::Amber.bar_text(t.dark);
+                div().text_color(ink).child(t!("stopped at the limit"))
+            }))
             .children(running.then(|| {
                 row_start()
                     .gap(space(1.5))

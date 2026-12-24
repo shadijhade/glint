@@ -290,7 +290,7 @@ impl MenuView {
     ) -> AnyElement {
         let (fg, bg) = match badge.tone {
             Tone::Plain => (t.foreground, t.accent),
-            Tone::Warn => (t.warning, t.warning.opacity(0.13)),
+            Tone::Warn => (theme::Tone::Amber.bar_text(t.dark), t.warning.opacity(0.13)),
             Tone::Good => (t.success, t.success.opacity(0.13)),
         };
         let pressable = badge.run != Run::Nothing;

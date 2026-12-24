@@ -313,7 +313,7 @@ impl BatchRenameDialog {
                                 .id("batch-rename-example-conflict")
                                 .role(Role::Status)
                                 .text_size(theme::size::XXS)
-                                .text_color(t.warning)
+                                .text_color(theme::Tone::Amber.bar_text(t.dark))
                                 .child(t!("No shared pattern yet — adjust or add a 2nd example")),
                         )
                     }),

@@ -644,7 +644,7 @@ impl VersionsDialog {
                                     .py(space(0.5))
                                     .rounded(theme::size::RADIUS_SM)
                                     .bg(t.warning.opacity(0.15))
-                                    .text_color(t.warning)
+                                    .text_color(theme::Tone::Amber.bar_text(t.dark))
                                     .child(t!("gone now"))
                             })),
                     ),
