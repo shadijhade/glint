@@ -7667,6 +7667,14 @@ msgid "Modified within the last hour"
 msgstr "最近一小时内修改"
 
 #: crates/glint-views/src/components/file_list/cells.rs
+msgid "A link to another folder or drive"
+msgstr "指向其他文件夹或驱动器的链接"
+
+#: crates/glint-views/src/components/file_list/cells.rs
+msgid "A link to another file"
+msgstr "指向其他文件的链接"
+
+#: crates/glint-views/src/components/file_list/cells.rs
 msgid "{lines} in {files}"
 msgstr "{files} 中的 {lines}"
 

@@ -224,12 +224,19 @@ fn count_pages(path: &windows::core::HSTRING) -> windows::core::Result<Option<u3
     Ok(Some(document.PageCount()?))
 }
 
-/// Where a shortcut points, as text for the window.
+/// Where a shortcut, a symbolic link or a junction points, as text for the window.
 #[must_use]
 pub fn target(path: &Path) -> Option<String> {
-    crate::recent::link_target(path)
-        .filter(|t| !t.as_os_str().is_empty())
+    let is_shortcut = path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("lnk"));
+    let target = if is_shortcut {
+        crate::recent::link_target(path)
+    } else {
+        crate::fsx::link_target(path)
+    };
+    target
         .map(into_text)
+        // A drive that is mounted in a folder has only a long number for a name.
+        .filter(|target| !target.is_empty() && !target.starts_with(r"\\?\Volume{"))
 }
 
 /// How long the app Windows named for an extension is reused for other files of that kind. A whole selection costs
@@ -703,6 +710,17 @@ startxref
             "a name that is only an extension has no stem to strip"
         );
         assert_eq!(extracted(Path::new("")), None);
+    }
+
+    #[test]
+    fn a_junction_says_which_folder_it_leads_to() {
+        let scratch = Scratch::new();
+        let (real, way) = (scratch.0.join("real"), scratch.0.join("way"));
+        std::fs::create_dir(&real).unwrap();
+        glint_win::files::make_junction(&way, &real).unwrap();
+        assert_eq!(target(&way), Some(into_text(&real)));
+        assert_eq!(target(&real), None);
+        std::fs::remove_dir(&way).unwrap();
     }
 
     #[test]

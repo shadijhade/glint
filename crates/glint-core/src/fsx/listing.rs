@@ -264,8 +264,9 @@ fn refused_share(path: &str, e: &io::Error) -> Option<ListError> {
     crate::remote::smb::listing_refused(path, code).map(|refusal| share_error(path, refusal))
 }
 
-/// Where a junction or symbolic link to a folder points, made absolute; None for anything else.
-pub(super) fn link_target(path: &Path) -> Option<PathBuf> {
+/// Where a junction or a symbolic link points, made absolute; None for anything else. Only the link itself is read,
+/// never the place it names.
+pub(crate) fn link_target(path: &Path) -> Option<PathBuf> {
     if stat(path)?.attrs & 0x400 == 0 {
         return None;
     }

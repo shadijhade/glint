@@ -29,6 +29,7 @@ mod tests;
 mod thumbs;
 mod titles;
 
+pub(crate) use cells::link_words;
 pub use cells::{ROW_HEIGHT, drop_path};
 pub(crate) use press::goes_up;
 pub use rename::{

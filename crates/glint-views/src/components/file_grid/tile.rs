@@ -7,7 +7,7 @@ use super::thumbnail::{Corners, Look, Thumbnails, Want, corners, icon_across, lo
 use crate::art::Print;
 use crate::components::file_list::gone::Painted;
 use crate::components::file_list::name_click::NameClick;
-use crate::components::file_list::{Peek, diff};
+use crate::components::file_list::{Peek, diff, link_words};
 use crate::components::held_files::spring_bar;
 use crate::components::menus::tooltip_under;
 use crate::components::row_facts::{Media, RowFacts, Want as FactsWant};
@@ -18,7 +18,9 @@ use crate::plugins::Signs;
 use crate::plugins::draw::{sign, sign_words};
 use crate::theme::{self, Ground, Region, region};
 use crate::{i18n, t};
-use glint_model::entries::{CloudState, DiffStatus, FileEntry, cloud_state, is_hidden, is_locked, is_recycled};
+use glint_model::entries::{
+    CloudState, DiffStatus, FileEntry, cloud_state, is_hidden, is_link, is_locked, is_recycled,
+};
 use glint_model::file_types::{has_own_icon, is_known_type, kind_of, type_label};
 use glint_model::format::{format_full_date, format_size};
 use glint_model::grid::GridTile;
@@ -202,6 +204,9 @@ fn tooltip_text(frame: &Frame, entry: &FileEntry, t: &theme::Tokens) -> SharedSt
     lines.extend(cloud_state(entry).map(|state| cloud_mark(state, t).label.to_string()));
     if is_locked(entry) {
         lines.push(lock_mark(entry, t).label.to_string());
+    }
+    if is_link(entry) {
+        lines.push(link_words(entry).to_string());
     }
     lines.join("\n").into()
 }
@@ -688,6 +693,14 @@ fn picture_square(
     }
     if is_locked(entry) {
         square = square.child(corner_mark(i, "lock", lock_mark(entry, t), (plate, corners), cx));
+    }
+    if is_link(entry) {
+        let mark = Mark {
+            glyph: IconName::Link,
+            color: t.muted_foreground,
+            label: link_words(entry),
+        };
+        square = square.child(corner_mark(i, "link", mark, (plate, corners), cx));
     }
     (square, status, corners)
 }

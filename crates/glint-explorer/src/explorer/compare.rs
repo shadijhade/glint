@@ -50,7 +50,7 @@ use super::source::Fut;
 use super::tab::{PathSet, Selection};
 use super::types::TabId;
 use crate::core_bridge::CallError;
-use glint_model::entries::{DiffStatus, FileEntry, compare_entries, is_hidden};
+use glint_model::entries::{DiffStatus, FileEntry, compare_entries, is_hidden, is_link};
 use glint_model::location::Location;
 use glint_model::paths::path_key;
 use gpui_kit::{AppContext as _, Context, Task};
@@ -190,8 +190,12 @@ pub(super) fn compare_listings_deep(
             .filter(|o| o.dir)
             .and_then(|o| other_sizes.and_then(|s| s.get(&o.name)).copied());
         let deeper = deep.and_then(|d| d.get(&entry.lower).copied());
+        // What is measured of a link is nothing, wherever it leads.
+        let is_linked = is_link(entry) || namesake.is_some_and(is_link);
+        let [own_size, other_size] = [own_size, other_size].map(|size| size.filter(|_| !is_linked));
         let status = deeper.unwrap_or_else(|| compare_entries(entry, namesake, own_size, other_size));
-        let is_guess = entry.dir && deeper.is_none() && (looked_inside || own_size.and(other_size).is_none());
+        let is_left_out = looked_inside || is_linked;
+        let is_guess = entry.dir && deeper.is_none() && (is_left_out || own_size.and(other_size).is_none());
         out.diffs.insert(entry.lower.clone(), status);
         match status {
             DiffStatus::Unique => {
@@ -214,7 +218,7 @@ pub(super) fn compare_listings_deep(
             }
             DiffStatus::Same if is_guess => {
                 out.uncompared.insert(entry.lower.clone());
-                out.left_out &= looked_inside;
+                out.left_out &= is_left_out;
             }
             DiffStatus::Same => out.same += 1,
         }

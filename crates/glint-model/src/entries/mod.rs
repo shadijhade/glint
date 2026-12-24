@@ -51,6 +51,8 @@ pub mod attr {
     pub const CLOUD: u32 = 0x0080_0000;
     /// Glint's: a cloud file that isn't in sync yet: changed here, or never uploaded.
     pub const CLOUD_PENDING: u32 = 0x0100_0000;
+    /// Glint's: a symbolic link or a junction, which leads to another file or folder (fsx.rs).
+    pub const LINK: u32 = 0x0200_0000;
     /// In the Recycle Bin: its path is its file there, its `origin` the folder it was deleted from (see recycle.rs).
     pub const RECYCLED: u32 = 0x0800_0000;
     /// Compressed with a method Glint can't read.
@@ -276,6 +278,12 @@ pub fn is_recycled(e: &FileEntry) -> bool {
 #[must_use]
 pub fn is_locked(e: &FileEntry) -> bool {
     is_archived(e) && e.attrs & (attr::ENCRYPTED | attr::UNREADABLE) != 0
+}
+
+/// A symbolic link or a junction: the file or folder it stands for is somewhere else.
+#[must_use]
+pub fn is_link(e: &FileEntry) -> bool {
+    e.attrs & attr::LINK != 0
 }
 
 /// Hidden (the Windows attribute).

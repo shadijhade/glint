@@ -69,6 +69,21 @@ fn compare_panes_marks_the_tiles_that_differ_and_dims_the_same_ones(cx: &mut Tes
     assert_eq!(env.tile_names().len(), 4);
 }
 
+/// Bug: nothing told a junction from the folder it leads to, and who empties the one empties the other.
+#[gpui_kit::test]
+fn a_link_carries_a_sign_on_its_tile(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = disk(0);
+    let mut way = folder("C:\\links", "way");
+    way.attrs |= glint_model::entries::attr::LINK;
+    disk.folder("C:\\links", vec![folder("C:\\links", "real"), way]);
+    let mut env = env(cx, &disk, plain());
+    assert!(!env.has_label("A link to another folder or drive"));
+    env.go("C:\\links");
+    env.frame();
+    assert!(env.has_label("A link to another folder or drive"));
+}
+
 #[gpui_kit::test]
 fn the_diff_pill_is_at_the_end_in_both_directions(cx: &mut TestAppContext) {
     let _guard = testing::lock();

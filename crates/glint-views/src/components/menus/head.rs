@@ -364,9 +364,7 @@ fn badges(entry: &FileEntry, probed: Option<&Probed>, extras: &Extras) -> Vec<Ba
     if is_hidden(entry) {
         all.push(badge(t!("Hidden"), IconName::EyeOff, Tone::Plain, None, Run::Nothing));
     }
-    if !entry.dir
-        && let Some(target) = probed.and_then(|probed| probed.target.as_ref())
-    {
+    if let Some(target) = probed.and_then(|probed| probed.target.as_ref()) {
         all.push(badge(
             t!("Points to {name}", name = base_name(target)),
             IconName::ExternalLink,

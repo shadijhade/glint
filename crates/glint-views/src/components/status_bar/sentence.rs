@@ -11,7 +11,7 @@ use crate::kit::isolate_name;
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::aware::{CopiedHash, Media, Probed, Verdict, verdict};
-use glint_model::entries::{FileEntry, is_recycled};
+use glint_model::entries::{FileEntry, is_link, is_recycled};
 use glint_model::format::{format_dimensions, plural};
 use glint_model::num::{nearest_f64, usize_from_u64};
 use glint_model::text::shortened;
@@ -142,10 +142,16 @@ fn checksum_words(probed: &Probed, copied: &CopiedHash) -> Option<SharedString> 
 }
 
 /// What a selection with folders in it weighs: every folder's inside, and the files' own sizes. Unknown (all of
-/// it) while any folder has no answer.
+/// it) while any folder has no answer. What a link leads to is elsewhere, and no part of it: links alone weigh nothing
+/// that is worth saying.
 fn folders_deep(selected: &[FileEntry], answers: &[Option<&Probed>]) -> Deep {
+    let leads_away = |entry: &FileEntry| entry.dir && is_link(entry);
+    if selected.iter().all(leads_away) {
+        return Deep::default();
+    }
     let (mut bytes, mut files, mut done) = (0u64, 0u64, true);
-    for (entry, answer) in selected.iter().zip(answers) {
+    let weighed = selected.iter().zip(answers).filter(|(entry, _)| !leads_away(entry));
+    for (entry, answer) in weighed {
         if entry.dir {
             let Some(inside) = answer.and_then(|probed| probed.inside) else {
                 return Deep::default();

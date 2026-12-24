@@ -7902,6 +7902,14 @@ msgid "Modified within the last hour"
 msgstr "השתנה בשעה האחרונה"
 
 #: crates/glint-views/src/components/file_list/cells.rs
+msgid "A link to another folder or drive"
+msgstr "קישור לתיקייה אחרת או לכונן אחר"
+
+#: crates/glint-views/src/components/file_list/cells.rs
+msgid "A link to another file"
+msgstr "קישור לקובץ אחר"
+
+#: crates/glint-views/src/components/file_list/cells.rs
 msgid "{lines} in {files}"
 msgstr "{lines} ב-{files}"
 

@@ -3,7 +3,7 @@
 //! Pure: nothing here reads the disk or the clock.
 
 use super::probed::{Kind, Want};
-use crate::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_online_only, is_recycled};
+use crate::entries::{FileEntry, attr, is_archive_file, is_archived, is_closed, is_online_only, is_recycled};
 use crate::file_types::{TYPE_GROUPS, type_group};
 use std::path::Path;
 
@@ -73,8 +73,10 @@ pub fn want_for(entry: &FileEntry) -> Want {
     {
         return Want::default();
     }
+    // A symbolic link or a junction, or a cloud file's placeholder in what the index lists, which leads nowhere.
+    let leads_on = entry.attrs & attr::REPARSE_POINT != 0;
     if entry.dir {
-        return Want::of(Kind::Inside);
+        return Want::of(Kind::Inside).set(Kind::Target, leads_on);
     }
     let class = class_of(entry);
     let small_enough = entry.size <= 64 * 1024 * 1024;
@@ -89,7 +91,7 @@ pub fn want_for(entry: &FileEntry) -> Want {
             small_enough && (class == One::Code || (class == One::Data && entry.ext() != "parquet")),
         ),
         (Kind::Pages, class == One::Pdf),
-        (Kind::Target, entry.ext() == "lnk"),
+        (Kind::Target, entry.ext() == "lnk" || leads_on),
         (Kind::Extracted, class == One::Archive),
         (Kind::Twins, (1024..=256 * 1024 * 1024).contains(&entry.size)),
     ]
@@ -100,7 +102,6 @@ pub fn want_for(entry: &FileEntry) -> Want {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entries::attr;
 
     fn file(name: &str, size: u64) -> FileEntry {
         let lower = name.to_lowercase();
@@ -164,6 +165,11 @@ mod tests {
         assert!(!want_for(&file("a.txt", 100)).has(Kind::Twins));
         assert!(want_for(&file("a.txt", 5000)).has(Kind::Twins));
         assert!(want_for(&file("a.lnk", 5000)).has(Kind::Target));
+        for mut link in [folder("d"), file("a.txt", 5000)] {
+            assert!(!want_for(&link).has(Kind::Target));
+            link.attrs |= attr::REPARSE_POINT;
+            assert!(want_for(&link).has(Kind::Target));
+        }
         assert!(
             want_for(&file("a.zip", 5000)).has(Kind::Extracted) && !want_for(&file("a.txt", 5000)).has(Kind::Extracted)
         );

@@ -7933,6 +7933,14 @@ msgid "Modified within the last hour"
 msgstr "Son bir saat içinde değiştirildi"
 
 #: crates/glint-views/src/components/file_list/cells.rs
+msgid "A link to another folder or drive"
+msgstr "Başka bir klasöre veya sürücüye bağlantı"
+
+#: crates/glint-views/src/components/file_list/cells.rs
+msgid "A link to another file"
+msgstr "Başka bir dosyaya bağlantı"
+
+#: crates/glint-views/src/components/file_list/cells.rs
 msgid "{lines} in {files}"
 msgstr "{files} içinde {lines}"
 

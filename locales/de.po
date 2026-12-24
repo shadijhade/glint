@@ -8049,6 +8049,14 @@ msgid "Modified within the last hour"
 msgstr "In der letzten Stunde geändert"
 
 #: crates/glint-views/src/components/file_list/cells.rs
+msgid "A link to another folder or drive"
+msgstr "Ein Link auf einen anderen Ordner oder ein anderes Laufwerk"
+
+#: crates/glint-views/src/components/file_list/cells.rs
+msgid "A link to another file"
+msgstr "Ein Link auf eine andere Datei"
+
+#: crates/glint-views/src/components/file_list/cells.rs
 msgid "{lines} in {files}"
 msgstr "{lines} in {files}"
 

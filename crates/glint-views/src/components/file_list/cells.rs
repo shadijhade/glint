@@ -17,7 +17,7 @@ use crate::plugins::draw::{sign, sign_words};
 use crate::theme::{self, Region, Tailwind, Tokens, region};
 use crate::{i18n, t};
 use glint_model::columns::ColumnId;
-use glint_model::entries::{CloudState, FileEntry, attr, cloud_state, is_hidden, is_locked};
+use glint_model::entries::{CloudState, FileEntry, attr, cloud_state, is_hidden, is_link, is_locked};
 use glint_model::file_types::{kind_of, push_type_label, type_label};
 use glint_model::format::{format_date_shared, format_day_shared, format_full_date, format_size, plural};
 use glint_model::groups::GroupHeader;
@@ -101,6 +101,15 @@ pub(super) fn lock_reason(entry: &FileEntry) -> SharedString {
         t!("Password-protected")
     } else {
         t!("Compressed in a way Glint can't read")
+    }
+}
+
+/// What the mark of a symbolic link, a junction or a drive mounted in a folder says.
+pub(crate) fn link_words(entry: &FileEntry) -> SharedString {
+    if entry.dir {
+        t!("A link to another folder or drive")
+    } else {
+        t!("A link to another file")
     }
 }
 
@@ -806,42 +815,33 @@ struct RowText {
     hot: bool,
 }
 
-/// What follows an item's name when it says more: a cloud state, or why it can't be read.
-fn status_marks(mut name_cell: Stateful<Div>, row: &RowCtx) -> Stateful<Div> {
+/// What follows an item's name when it says more: a cloud state, why it can't be read, or that it is a link.
+fn status_marks(name_cell: Stateful<Div>, row: &RowCtx) -> Stateful<Div> {
     let RowCtx { entry, i, t, .. } = *row;
-    if let Some(state) = cloud_state(entry) {
-        let (name, label, color) = cloud_mark(state, t);
-        name_cell = name_cell.child(
-            div()
-                .id(("file-list-cloud", i))
-                .role(Role::Image)
-                .aria_label(label.clone())
-                .flex_none()
-                .tooltip(move |window, cx| tooltip_under(label.clone(), window, cx))
-                .child(icon(name).size(rems(0.875)).text_color(color))
-                .test_support(),
-        );
-    }
-    if is_locked(entry) {
+    let mark = |id: &'static str, (sign, label, color): (IconName, SharedString, Hsla)| {
+        div()
+            .id((id, i))
+            .role(Role::Image)
+            .aria_label(label.clone())
+            .flex_none()
+            .tooltip(move |window, cx| tooltip_under(label.clone(), window, cx))
+            .child(icon(sign).size(rems(0.875)).text_color(color))
+            .test_support()
+    };
+    let lock = is_locked(entry).then(|| {
         // A key for a password, a crossed-out file for what Glint can't read.
-        let mark = if entry.attrs & attr::ENCRYPTED != 0 {
+        let sign = if entry.attrs & attr::ENCRYPTED != 0 {
             IconName::KeyRound
         } else {
             IconName::FileX
         };
-        let label = lock_reason(entry);
-        name_cell = name_cell.child(
-            div()
-                .id(("file-list-lock", i))
-                .role(Role::Image)
-                .aria_label(label.clone())
-                .flex_none()
-                .tooltip(move |window, cx| tooltip_under(label.clone(), window, cx))
-                .child(icon(mark).size(rems(0.875)).text_color(t.warning))
-                .test_support(),
-        );
-    }
+        (sign, lock_reason(entry), t.warning)
+    });
+    let link = is_link(entry).then(|| (IconName::Link, link_words(entry), t.muted_foreground));
     name_cell
+        .children(cloud_state(entry).map(|state| mark("file-list-cloud", cloud_mark(state, t))))
+        .children(lock.map(|lock| mark("file-list-lock", lock)))
+        .children(link.map(|link| mark("file-list-link", link)))
 }
 
 /// What a row says besides its name, for a screen reader.

@@ -1261,17 +1261,20 @@ fn cloud_files_and_locked_archive_items_carry_their_marks(cx: &mut TestAppContex
             with("kept.txt", attr::PINNED),
             with("secret.zip", attr::IN_ARCHIVE | attr::ENCRYPTED),
             file("C:\\c", "x.the-long-extension-of-some-program", 10, 1_700_000_000_000),
+            with("z.txt", attr::LINK),
         ],
     );
     let mut ui = open(cx, &disk, "C:\\c");
     assert_eq!(ui.role_of("Available when online"), Some(Role::Image));
     assert_eq!(ui.role_of("Always available on this device"), Some(Role::Image));
     assert_eq!(ui.role_of("Password-protected"), Some(Role::Image));
+    assert_eq!(ui.role_of("A link to another file"), Some(Role::Image));
     // Bug: only a screen reader learned what the marks mean, a type that was cut stayed so, and where there is no date an
     // empty box came up at the pointer.
     for (id, i, has_one) in [
         ("file-list-cloud", 0_usize, true),
         ("file-list-lock", 2, true),
+        ("file-list-link", 4, true),
         ("file-list-type", 0, false),
         ("file-list-type", 3, true),
         ("file-list-date", 0, false),

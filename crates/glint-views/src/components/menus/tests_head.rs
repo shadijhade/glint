@@ -267,6 +267,12 @@ fn each_badge_alone_has_its_label_tone_and_run() {
         (b[0].label.as_ref(), b[0].icon),
         ("Points to app.exe", IconName::ExternalLink)
     );
+    // A junction says it as well: it looks like the folder it leads to.
+    let real = Probed {
+        target: Some("D:\\real".into()),
+        ..Probed::default()
+    };
+    assert_eq!(badge_of(&folder("C:\\x", "way"), real)[0].label, "Points to real");
     assert_eq!(b[0].tip.as_deref(), Some("C:\\Program Files\\App\\app.exe"));
     assert_eq!(
         b[0].run,

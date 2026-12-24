@@ -26,6 +26,7 @@ pub use folders::{DirCounts, Subfolder, count_dir, folder_modified, folder_stamp
 use glint_model::english;
 pub(crate) use glint_model::natural::natural_key;
 use glint_model::paths::{server_alone, share_root};
+pub(crate) use listing::link_target;
 pub use listing::{InArchive, ListError, ListKind, Listing, list_folder};
 pub(crate) use lossy::all_real_paths;
 pub use lossy::real_paths;

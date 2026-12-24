@@ -246,6 +246,17 @@ fn a_folder_with_a_finished_inside_adds_its_bytes_and_files_to_the_files_beside_
     assert_eq!(found.detail, None);
 }
 
+/// Bug: "0 B" stood under a selected junction, beside the "3 files · 24 B" of the folder that it leads to.
+#[test]
+fn what_a_link_leads_to_is_no_part_of_what_is_selected() {
+    let mut link = a_folder("way");
+    link.attrs |= glint_model::entries::attr::LINK;
+    let nothing = inside(0, 0, true);
+    assert_eq!(deep_of(&[link.clone()], &[Some(nothing.clone())]), Deep::default());
+    let found = deep_of(&[link, a_folder("src")], &[None, Some(inside(40, 5000, true))]);
+    assert_eq!((found.bytes, found.inside, found.done), (Some(5000), Some(40), true));
+}
+
 #[test]
 fn a_folder_whose_inside_is_still_growing_is_not_done() {
     let selected = [a_folder("src")];

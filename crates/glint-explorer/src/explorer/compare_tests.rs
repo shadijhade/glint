@@ -8,7 +8,7 @@ use super::fake::*;
 use super::*;
 use crate::core_bridge::CallError;
 use crate::testing;
-use glint_model::entries::DiffStatus;
+use glint_model::entries::{DiffStatus, attr};
 use glint_model::location::{Location, Moves};
 use gpui_kit::TestAppContext;
 use std::cell::{Cell, RefCell};
@@ -114,6 +114,22 @@ fn folders_differ_only_when_both_are_measured_and_their_sizes_are_not_the_same()
     let deep = HashMap::from([("c".to_owned(), DiffStatus::Same)]);
     let c = compare_listings_deep(&own, &other, false, Some(&ours), Some(&theirs), Some(&deep), true);
     assert_eq!((c.same, c.differ, c.uncompared.len(), c.left_out), (1, 1, 1, true));
+}
+
+/// Bug: they matched, wherever each of them led: a link's own size is nothing.
+#[test]
+fn two_links_to_folders_are_not_compared() {
+    let linked = |at: &str| {
+        let mut link = folder(at, "docs");
+        link.attrs |= attr::REPARSE_POINT | attr::LINK;
+        vec![link]
+    };
+    let sized = |size: u64| HashMap::from([("docs".to_owned(), size)]);
+    // Bug: a folder beside a link to one was different, as it has a size.
+    for (other, size) in [(linked(R), 0), (vec![folder(R, "docs")], 5)] {
+        let c = compare_listings(&linked(L), &other, false, Some(&sized(0)), Some(&sized(size)));
+        assert_eq!((c.differ, c.same, c.uncompared.len(), c.left_out), (0, 0, 1, true));
+    }
 }
 
 #[test]

@@ -1,6 +1,6 @@
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::drives::ask_each;
-use super::listing::{link_target, read_listing};
+use super::listing::read_listing;
 use super::lossy::resolve;
 use super::network::shares;
 use super::paths::normalize_path;
@@ -94,6 +94,11 @@ fn link_targets_keep_their_names() {
         .unwrap();
     assert!(made.status.success(), "{made:?}");
     assert_eq!(link_target(&link), Some(target));
+    // The listing tells the link from the folder.
+    for entry in read_dir(&dir).unwrap().iter().filter(|entry| entry.dir) {
+        let is_link = entry.attrs & glint_model::entries::attr::LINK != 0;
+        assert_eq!(is_link, entry.name == "link", "{:?}", entry.name);
+    }
     std::fs::remove_dir(&link).unwrap();
     std::fs::remove_dir_all(&dir).unwrap();
 }
