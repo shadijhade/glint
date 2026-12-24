@@ -85,6 +85,8 @@ pub enum Change {
     PinGroup(TabId),
     /// What isn't selected, and only that.
     InvertSelection,
+    /// The group that the focused item is in.
+    SelectGroup,
     /// Get access to the tab's closed folder.
     GetAccess(TabId),
     /// The tab goes to the other pane.
@@ -299,6 +301,8 @@ pub struct Selection {
     pub chosen: bool,
     /// Something has the keyboard's focus in the list.
     pub focused: bool,
+    /// There are groups, each to be selected as a whole.
+    pub groups: bool,
     /// How many items that were selected before can be again.
     pub can_reselect: Option<usize>,
 }

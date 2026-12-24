@@ -5216,6 +5216,12 @@ msgid "Couldn't wake it"
 msgstr "לא ניתן להעיר אותו"
 
 #: crates/glint-ui/src/workspace/commands/events.rs
+#: crates/glint-views/src/components/menus/running.rs
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Couldn't open it in {name}"
+msgstr "לא ניתן היה לפתוח ב-{name}"
+
+#: crates/glint-ui/src/workspace/commands/events.rs
 msgid "Couldn't verify checksum"
 msgstr "לא ניתן לאמת סכום ביקורת"
 
@@ -7199,6 +7205,7 @@ msgstr "לא ניתן למפות את \"{title}\""
 #: crates/glint-views/src/components/theme_gallery/wall.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/draw.rs
 msgid "Try again"
 msgstr "נסה שוב"
@@ -7802,6 +7809,11 @@ msgid "Check “{file}” against “{sums}”"
 msgstr "בדוק את \"{file}\" מול \"{sums}\""
 
 #: crates/glint-views/src/components/file_list/lego.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Open in {app}"
+msgstr "פתח ב-{app}"
+
+#: crates/glint-views/src/components/file_list/lego.rs
 msgid "Getting ready to combine"
 msgstr "מתכונן לשילוב"
 
@@ -8131,6 +8143,11 @@ msgstr "גם מסננים עובדים: ext:pdf, size:>10mb, dm:7d."
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "what .gitignore files list"
 msgstr "הפריטים שמופיעים בקובצי .gitignore"
+
+#: crates/glint-views/src/components/file_list/titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Select the whole group"
+msgstr "בחירת כל הקבוצה"
 
 #: crates/glint-views/src/components/frequent_folders/mod.rs
 msgid "Frequent folders"
@@ -8603,6 +8620,11 @@ msgid "Extract here"
 msgstr "חלץ לכאן"
 
 #: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy picture"
+msgstr "העתק תמונה"
+
+#: crates/glint-views/src/components/menus/item/more.rs
 msgid "Set as Glint's wallpapers"
 msgstr "הגדר כרקעי Glint"
 
@@ -8653,10 +8675,6 @@ msgstr "העתק נתיבים"
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Share…"
 msgstr "שתף…"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Open in {app}"
-msgstr "פתח ב-{app}"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -8740,11 +8758,6 @@ msgstr "סובב שמאלה"
 #: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Set as desktop background"
 msgstr "הגדר כרקע שולחן העבודה"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "Copy picture"
-msgstr "העתק תמונה"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Copy the text in it"
@@ -8972,11 +8985,6 @@ msgstr "הנתיבים הועתקו"
 #: crates/glint-views/src/components/menus/running.rs
 msgid "Couldn't run it as administrator"
 msgstr "לא ניתן היה להפעיל כמנהל"
-
-#: crates/glint-views/src/components/menus/running.rs
-#: crates/glint-views/src/components/palette/mod.rs
-msgid "Couldn't open it in {name}"
-msgstr "לא ניתן היה לפתוח ב-{name}"
 
 #: crates/glint-views/src/components/menus/running.rs
 msgid "Couldn't show the properties"

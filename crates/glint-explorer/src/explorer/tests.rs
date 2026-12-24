@@ -969,6 +969,34 @@ fn closing_other_tabs_shows_the_kept_one_first(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_group_is_selected_joins_the_selection_and_leaves_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let names = ["a.png", "b.png", "c.txt"];
+    h.disk
+        .folder("C:\\g", names.map(|name| file("C:\\g", name, 1, 1)).to_vec());
+    assert!(h.go(cx, "C:\\g"));
+    h.run(cx, |e, cx| e.set_group(GroupBy::Kind, cx));
+    let rows = h.read(cx, |e| e.active_tab().map(|t| t.rows.clone()).unwrap_or_default());
+    let text = PathBuf::from("C:\\g\\c.txt");
+    let picture = rows.position_of(Path::new("C:\\g\\b.png")).expect("a row");
+    h.run(cx, |e, cx| e.select_only(Some(&text), cx));
+    h.run(cx, |e, cx| e.select_group(&rows, picture, true, cx));
+    assert_eq!(h.selected(cx), ["c.txt", "a.png", "b.png"]);
+    h.run(cx, |e, cx| e.select_group(&rows, picture, true, cx));
+    assert_eq!(h.selected(cx), ["c.txt"]);
+    h.run(cx, |e, cx| e.select_group(&rows, picture, false, cx));
+    assert_eq!(h.selected(cx), ["a.png", "b.png"]);
+    let focus = h.read(cx, |e| {
+        let tab = e.active_tab().expect("a tab");
+        tab.selection.focus().map(Path::to_path_buf)
+    });
+    assert_eq!(focus, Some(text), "the focus stays, and so the list doesn't scroll");
+    h.run(cx, Explorer::select_focused_group);
+    assert_eq!(h.selected(cx), ["c.txt"]);
+}
+
+#[gpui_kit::test]
 fn selection_select_only_toggle_range_all_and_invert(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);

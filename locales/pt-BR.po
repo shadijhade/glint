@@ -5279,6 +5279,12 @@ msgid "Couldn't wake it"
 msgstr "Não foi possível ativar o dispositivo"
 
 #: crates/glint-ui/src/workspace/commands/events.rs
+#: crates/glint-views/src/components/menus/running.rs
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Couldn't open it in {name}"
+msgstr "Não foi possível abrir em {name}"
+
+#: crates/glint-ui/src/workspace/commands/events.rs
 msgid "Couldn't verify checksum"
 msgstr "Não foi possível conferir a soma de verificação"
 
@@ -7263,6 +7269,7 @@ msgstr "Não foi possível mapear “{title}”"
 #: crates/glint-views/src/components/theme_gallery/wall.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/draw.rs
 msgid "Try again"
 msgstr "Tentar novamente"
@@ -7854,6 +7861,11 @@ msgid "Check “{file}” against “{sums}”"
 msgstr "Verificar “{file}” com “{sums}”"
 
 #: crates/glint-views/src/components/file_list/lego.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Open in {app}"
+msgstr "Abrir em {app}"
+
+#: crates/glint-views/src/components/file_list/lego.rs
 msgid "Getting ready to combine"
 msgstr "Preparando para combinar"
 
@@ -8193,6 +8205,11 @@ msgstr "Você também pode usar filtros como ext:pdf, size:>10mb e dm:7d."
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "what .gitignore files list"
 msgstr "itens listados nos arquivos .gitignore"
+
+#: crates/glint-views/src/components/file_list/titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Select the whole group"
+msgstr "Selecionar o grupo inteiro"
 
 #: crates/glint-views/src/components/frequent_folders/mod.rs
 msgid "Frequent folders"
@@ -8649,6 +8666,11 @@ msgid "Extract here"
 msgstr "Extrair aqui"
 
 #: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy picture"
+msgstr "Copiar imagem"
+
+#: crates/glint-views/src/components/menus/item/more.rs
 msgid "Set as Glint's wallpapers"
 msgstr "Usar como papéis de parede do Glint"
 
@@ -8699,10 +8721,6 @@ msgstr "Copiar caminhos"
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Share…"
 msgstr "Compartilhar…"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Open in {app}"
-msgstr "Abrir em {app}"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -8774,11 +8792,6 @@ msgstr "Girar para a esquerda"
 #: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Set as desktop background"
 msgstr "Definir como fundo da área de trabalho"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "Copy picture"
-msgstr "Copiar imagem"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Copy the text in it"
@@ -8994,11 +9007,6 @@ msgstr "Caminhos copiados"
 #: crates/glint-views/src/components/menus/running.rs
 msgid "Couldn't run it as administrator"
 msgstr "Não foi possível executar como administrador"
-
-#: crates/glint-views/src/components/menus/running.rs
-#: crates/glint-views/src/components/palette/mod.rs
-msgid "Couldn't open it in {name}"
-msgstr "Não foi possível abrir em {name}"
 
 #: crates/glint-views/src/components/menus/running.rs
 msgid "Couldn't show the properties"

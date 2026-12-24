@@ -2770,6 +2770,7 @@ mod name_click;
 mod name_line;
 mod open_in;
 mod rename_ideas;
+mod titles;
 
 #[gpui_kit::test]
 fn a_folder_read_ahead_says_what_it_holds_in_its_row(cx: &mut TestAppContext) {

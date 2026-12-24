@@ -1,9 +1,9 @@
-//! The cells of the plain columns (name aside): a date, a size, a hit's text, a group's header.
+//! The cells of the plain columns (name aside): a date, a size, a hit's text, a header's count.
 
 use super::{
-    Added, AnyElement, App, FluentBuilder as _, FontWeight, GroupHeader, HighlightStyle, IconName,
-    InteractiveElement as _, IntoElement as _, Logical, MediaCells, ParentElement as _, Pixels, ROW_HEIGHT, Role,
-    SharedString, StatefulInteractiveElement as _, Styled as _, StyledText, TestSupportExt as _, Tokens, Value, div,
+    Added, AnyElement, App, FluentBuilder as _, FontWeight, HighlightStyle, IconName, InteractiveElement as _,
+    IntoElement as _, Logical, MediaCells, ParentElement as _, Pixels, Role, SharedString,
+    StatefulInteractiveElement as _, Styled as _, StyledText, TestSupportExt as _, Tokens, Value, div,
     format_date_shared, format_full_date, format_size, i18n, icon, isolate, label_and_value, nearest_f32, plural,
     relative, rems, row_start, space, t, theme, tooltip_under,
 };
@@ -105,40 +105,10 @@ pub(super) fn more_lines(more: u32) -> SharedString {
 }
 
 /// How many items a header counts, and their size when it has one: "3 items · 2.0 KB", "1 item".
-pub(super) fn header_count(count: usize, size: Option<u64>) -> String {
+pub(in crate::components::file_list) fn header_count(count: usize, size: Option<u64>) -> String {
     let mut parts = vec![plural(count, "item")];
     parts.extend(size.map(format_size));
     i18n::join(&parts, Separator::Dot)
-}
-
-/// A group's header line: its name, how many items it has and their size.
-pub(super) fn group_header(header: &GroupHeader, index: usize, t: &Tokens) -> AnyElement {
-    let counted = header_count(header.count, (header.size > 0).then_some(header.size));
-    // Named groups, so a screen reader hears which kind the rows after one belong to.
-    row_start()
-        .id(("file-group", index))
-        .role(Role::Group)
-        .aria_label(header.label.clone())
-        .aria_description(counted.clone())
-        .w_full()
-        .h(ROW_HEIGHT)
-        .flex_none()
-        .items_end()
-        .gap(space(2.))
-        .px(space(3.))
-        .pb(space(1.))
-        .border_b_1()
-        .border_color(t.border.opacity(0.7))
-        .text_size(theme::size::XS)
-        .child(
-            div()
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(t.foreground)
-                .child(isolate(header.label.clone())),
-        )
-        .child(div().text_color(t.muted_foreground).child(counted))
-        .test_support()
-        .into_any_element()
 }
 
 /// A plain column cell: a clipped line of small muted text; numbers that compare by their ends sit at the end.

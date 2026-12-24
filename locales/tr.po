@@ -5256,6 +5256,12 @@ msgid "Couldn't wake it"
 msgstr "Uyandırılamadı"
 
 #: crates/glint-ui/src/workspace/commands/events.rs
+#: crates/glint-views/src/components/menus/running.rs
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Couldn't open it in {name}"
+msgstr "{name}'te açılamadı"
+
+#: crates/glint-ui/src/workspace/commands/events.rs
 msgid "Couldn't verify checksum"
 msgstr "Sağlama toplamı doğrulanamadı"
 
@@ -7237,6 +7243,7 @@ msgstr "“{title}” eşlenemedi"
 #: crates/glint-views/src/components/theme_gallery/wall.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/draw.rs
 msgid "Try again"
 msgstr "Tekrar dene"
@@ -7828,6 +7835,11 @@ msgid "Check “{file}” against “{sums}”"
 msgstr "“{file}” dosyasını “{sums}” ile denetleyin"
 
 #: crates/glint-views/src/components/file_list/lego.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Open in {app}"
+msgstr "{app}'de aç"
+
+#: crates/glint-views/src/components/file_list/lego.rs
 msgid "Getting ready to combine"
 msgstr "Birleştirmeye hazırlanıyor"
 
@@ -8165,6 +8177,11 @@ msgstr "Filtreler de işe yarar: ext:pdf, size:>10mb, dm:7d."
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "what .gitignore files list"
 msgstr ".gitignore dosyalarının listeledikleri"
+
+#: crates/glint-views/src/components/file_list/titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Select the whole group"
+msgstr "Tüm grubu seç"
 
 #: crates/glint-views/src/components/frequent_folders/mod.rs
 msgid "Frequent folders"
@@ -8621,6 +8638,11 @@ msgid "Extract here"
 msgstr "Buraya çıkar"
 
 #: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy picture"
+msgstr "Resmi kopyala"
+
+#: crates/glint-views/src/components/menus/item/more.rs
 msgid "Set as Glint's wallpapers"
 msgstr "Glint duvar kağıtları olarak ayarla"
 
@@ -8671,10 +8693,6 @@ msgstr "Yolları kopyala"
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Share…"
 msgstr "Paylaş…"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Open in {app}"
-msgstr "{app}'de aç"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -8746,11 +8764,6 @@ msgstr "Sola döndür"
 #: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Set as desktop background"
 msgstr "Masaüstü arka planı olarak ayarla"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "Copy picture"
-msgstr "Resmi kopyala"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Copy the text in it"
@@ -8968,11 +8981,6 @@ msgstr "Yollar kopyalandı"
 #: crates/glint-views/src/components/menus/running.rs
 msgid "Couldn't run it as administrator"
 msgstr "Yönetici olarak çalıştırılamadı"
-
-#: crates/glint-views/src/components/menus/running.rs
-#: crates/glint-views/src/components/palette/mod.rs
-msgid "Couldn't open it in {name}"
-msgstr "{name}'te açılamadı"
 
 #: crates/glint-views/src/components/menus/running.rs
 msgid "Couldn't show the properties"

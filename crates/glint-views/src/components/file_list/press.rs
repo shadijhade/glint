@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 impl FileList {
     /// This list takes the keyboard, and its pane becomes the one the keys and the toolbar act on.
-    fn take_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn take_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.focus.focus(window, cx);
         let pane = self.pane;
         self.explorer.update(cx, |explorer, cx| explorer.focus_pane(pane, cx));

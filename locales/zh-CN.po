@@ -5058,6 +5058,12 @@ msgid "Couldn't wake it"
 msgstr "无法唤醒它"
 
 #: crates/glint-ui/src/workspace/commands/events.rs
+#: crates/glint-views/src/components/menus/running.rs
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Couldn't open it in {name}"
+msgstr "无法在 {name} 中打开它"
+
+#: crates/glint-ui/src/workspace/commands/events.rs
 msgid "Couldn't verify checksum"
 msgstr "无法校验校验和"
 
@@ -6986,6 +6992,7 @@ msgstr "无法绘制“{title}”"
 #: crates/glint-views/src/components/theme_gallery/wall.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/draw.rs
 msgid "Try again"
 msgstr "重试"
@@ -7563,6 +7570,11 @@ msgid "Check “{file}” against “{sums}”"
 msgstr "用“{sums}”校验“{file}”"
 
 #: crates/glint-views/src/components/file_list/lego.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Open in {app}"
+msgstr "在 {app} 中打开"
+
+#: crates/glint-views/src/components/file_list/lego.rs
 msgid "Getting ready to combine"
 msgstr "正在准备合并"
 
@@ -7860,6 +7872,11 @@ msgstr "筛选器也可用：ext:pdf、size:>10mb、dm:7d。"
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "what .gitignore files list"
 msgstr ".gitignore 文件所列的内容"
+
+#: crates/glint-views/src/components/file_list/titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Select the whole group"
+msgstr "选择整个组"
 
 #: crates/glint-views/src/components/frequent_folders/mod.rs
 msgid "Frequent folders"
@@ -8310,6 +8327,11 @@ msgid "Extract here"
 msgstr "解压到这里"
 
 #: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy picture"
+msgstr "复制图片"
+
+#: crates/glint-views/src/components/menus/item/more.rs
 msgid "Set as Glint's wallpapers"
 msgstr "设为 Glint 轮换壁纸"
 
@@ -8360,10 +8382,6 @@ msgstr "复制路径"
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Share…"
 msgstr "分享…"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Open in {app}"
-msgstr "在 {app} 中打开"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -8435,11 +8453,6 @@ msgstr "向左旋转"
 #: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Set as desktop background"
 msgstr "设为桌面背景"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "Copy picture"
-msgstr "复制图片"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Copy the text in it"
@@ -8655,11 +8668,6 @@ msgstr "已复制路径"
 #: crates/glint-views/src/components/menus/running.rs
 msgid "Couldn't run it as administrator"
 msgstr "无法以管理员身份运行"
-
-#: crates/glint-views/src/components/menus/running.rs
-#: crates/glint-views/src/components/palette/mod.rs
-msgid "Couldn't open it in {name}"
-msgstr "无法在 {name} 中打开它"
 
 #: crates/glint-views/src/components/menus/running.rs
 msgid "Couldn't show the properties"

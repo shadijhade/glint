@@ -150,35 +150,56 @@ impl Explorer {
 
     /// Ctrl+A: every row. The focus and anchor stay where they were.
     pub fn select_all(&mut self, rows: &Rows, cx: &mut Context<Self>) {
-        let id = self.active_tab_id();
-        let Some(tab) = self.tabs.get(&id) else {
-            return;
-        };
-        let paths = match rows.len().checked_sub(1) {
+        self.select_paths(cx, |_| match rows.len().checked_sub(1) {
             Some(last) => PathSet::of_rows(rows, 0, last),
             None => PathSet::default(),
+        });
+    }
+
+    /// The group that row `at` is in. With `add` (Ctrl) it joins what is selected, or leaves it when all of it was
+    /// selected already.
+    pub fn select_group(&mut self, rows: &Rows, at: usize, add: bool, cx: &mut Context<Self>) {
+        let Some((first, last)) = rows.group_of(at) else {
+            return;
         };
-        let selection = Selection {
-            paths: Arc::new(paths),
-            anchor: tab.selection.anchor.clone(),
-            focus: tab.selection.focus.clone(),
+        let group = PathSet::of_rows(rows, first, last);
+        self.select_paths(cx, |was| {
+            if !add {
+                group
+            } else if group.iter().all(|path| was.contains(path)) {
+                was.iter().filter(|path| !group.contains(path)).collect()
+            } else {
+                was.iter().chain(group.iter()).collect()
+            }
+        });
+    }
+
+    /// [`Explorer::select_group`] of the focused item, or of the first item with no focus.
+    pub fn select_focused_group(&mut self, cx: &mut Context<Self>) {
+        let Some(tab) = self.active_tab() else {
+            return;
         };
-        self.apply_selection(id, selection, cx);
+        let rows = tab.rows.clone();
+        let focused = tab.selection.focus().and_then(|focus| rows.position_of(focus));
+        self.select_group(&rows, focused.unwrap_or(0), false, cx);
     }
 
     /// What isn't selected, and only that, of `rows` (File Explorer's Invert selection).
     pub fn invert_selection(&mut self, rows: &Rows, cx: &mut Context<Self>) {
+        self.select_paths(cx, |was| {
+            let left = rows.iter().filter(|row| !was.contains(&row.path));
+            left.map(|row| row.path.as_path()).collect()
+        });
+    }
+
+    /// Selects what `of` makes of what is selected now. The focus and the anchor stay where they were.
+    fn select_paths(&mut self, cx: &mut Context<Self>, of: impl FnOnce(&PathSet) -> PathSet) {
         let id = self.active_tab_id();
         let Some(tab) = self.tabs.get(&id) else {
             return;
         };
         let selection = Selection {
-            paths: Arc::new(
-                rows.iter()
-                    .filter(|r| !tab.selection.contains(&r.path))
-                    .map(|r| r.path.as_path())
-                    .collect(),
-            ),
+            paths: Arc::new(of(&tab.selection.paths)),
             anchor: tab.selection.anchor.clone(),
             focus: tab.selection.focus.clone(),
         };

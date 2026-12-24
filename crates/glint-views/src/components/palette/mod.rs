@@ -770,6 +770,7 @@ fn apply(change: commands::Change, window: &mut Window, cx: &mut App) {
                 }
             });
         }
+        C::SelectGroup => explorer(cx).update(cx, Explorer::select_focused_group),
         C::GetAccess(tab) => {
             explorer(cx).update(cx, |e, cx| e.get_access(Some(tab), cx).detach());
         }
@@ -889,6 +890,7 @@ fn with_tab(inputs: Inputs, e: &Explorer, tab: &crate::explorer::Tab, cx: &App) 
         selection: Selection {
             chosen: !tab.selection.is_empty(),
             focused: tab.selection.focus().is_some(),
+            groups: tab.rows.is_grouped(),
             can_reselect: tab.can_reselect(),
         },
         chosen_entries: if tab.selection.is_empty() {

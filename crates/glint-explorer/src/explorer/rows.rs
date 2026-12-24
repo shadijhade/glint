@@ -475,6 +475,19 @@ impl Rows {
         self.groups.as_deref()
     }
 
+    /// Whether the rows are in groups; a search's parts aren't.
+    pub fn is_grouped(&self) -> bool {
+        self.groups().is_some_and(|groups| groups.sections.is_none())
+    }
+
+    /// The first and the last row of the group that row `at` is in.
+    pub(super) fn group_of(&self, at: usize) -> Option<(usize, usize)> {
+        let headers = &self.groups().filter(|_| self.is_grouped())?.headers;
+        let group = headers.partition_point(|header| header.first <= at).checked_sub(1)?;
+        let header = headers.get(group)?;
+        Some((header.first, (header.first + header.count).checked_sub(1)?))
+    }
+
     /// Whether these rows are the listing's own entries untouched (the fast, default case).
     #[cfg(test)]
     pub fn is_identity(&self) -> bool {

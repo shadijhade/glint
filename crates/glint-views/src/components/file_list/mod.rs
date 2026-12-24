@@ -27,6 +27,7 @@ mod states;
 #[cfg(test)]
 mod tests;
 mod thumbs;
+mod titles;
 
 pub use cells::{ROW_HEIGHT, drop_path};
 pub(crate) use press::goes_up;
@@ -1038,7 +1039,10 @@ impl FileList {
         if self.shown.scrolled_to != focus_index {
             if !restoring && let Some(index) = focus_index {
                 let line = layout_rows::line_of_row(&view.rows, index);
-                self.scroll.scroll_to_item(line, ScrollStrategy::Nearest);
+                // Not under the title that stays at the top.
+                let title = usize::from(view.rows.is_grouped());
+                self.scroll
+                    .scroll_to_item_with_offset(line, ScrollStrategy::Nearest, title);
             }
             self.shown.scrolled_to = focus_index;
         }
@@ -1431,6 +1435,7 @@ impl FileList {
             // measure it.
             .track_scroll(&self.scroll)
             .size_full();
+        let list = self.titled(list, cx);
         // How a folder's rows arrive is the pane's stage's to say (`crate::stage`): into a folder, out of one.
         div()
             .id("file-list-area")

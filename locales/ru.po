@@ -5376,6 +5376,12 @@ msgid "Couldn't wake it"
 msgstr "Не удалось разбудить"
 
 #: crates/glint-ui/src/workspace/commands/events.rs
+#: crates/glint-views/src/components/menus/running.rs
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Couldn't open it in {name}"
+msgstr "Не удалось открыть в {name}"
+
+#: crates/glint-ui/src/workspace/commands/events.rs
 msgid "Couldn't verify checksum"
 msgstr "Не удалось проверить контрольную сумму"
 
@@ -7402,6 +7408,7 @@ msgstr "Не удалось построить карту «{title}»"
 #: crates/glint-views/src/components/theme_gallery/wall.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/draw.rs
 msgid "Try again"
 msgstr "Повторить попытку"
@@ -8026,6 +8033,11 @@ msgid "Check “{file}” against “{sums}”"
 msgstr "Проверить «{file}» по «{sums}»"
 
 #: crates/glint-views/src/components/file_list/lego.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Open in {app}"
+msgstr "Открыть в {app}"
+
+#: crates/glint-views/src/components/file_list/lego.rs
 msgid "Getting ready to combine"
 msgstr "Подготовка к объединению"
 
@@ -8364,6 +8376,11 @@ msgstr "Фильтры тоже работают: ext:pdf, size:>10mb, dm:7d."
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "what .gitignore files list"
 msgstr "то, что перечислено в файлах .gitignore"
+
+#: crates/glint-views/src/components/file_list/titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Select the whole group"
+msgstr "Выделить всю группу"
 
 #: crates/glint-views/src/components/frequent_folders/mod.rs
 msgid "Frequent folders"
@@ -8853,6 +8870,11 @@ msgid "Extract here"
 msgstr "Распаковать сюда"
 
 #: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy picture"
+msgstr "Скопировать изображение"
+
+#: crates/glint-views/src/components/menus/item/more.rs
 msgid "Set as Glint's wallpapers"
 msgstr "Сделать сменяющимися обоями Glint"
 
@@ -8903,10 +8925,6 @@ msgstr "Скопировать пути"
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Share…"
 msgstr "Поделиться…"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Open in {app}"
-msgstr "Открыть в {app}"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -9000,11 +9018,6 @@ msgstr "Повернуть влево"
 #: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Set as desktop background"
 msgstr "Сделать фоном рабочего стола"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "Copy picture"
-msgstr "Скопировать изображение"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Copy the text in it"
@@ -9242,11 +9255,6 @@ msgstr "Пути скопированы"
 #: crates/glint-views/src/components/menus/running.rs
 msgid "Couldn't run it as administrator"
 msgstr "Не удалось запустить от имени администратора"
-
-#: crates/glint-views/src/components/menus/running.rs
-#: crates/glint-views/src/components/palette/mod.rs
-msgid "Couldn't open it in {name}"
-msgstr "Не удалось открыть в {name}"
 
 #: crates/glint-views/src/components/menus/running.rs
 msgid "Couldn't show the properties"

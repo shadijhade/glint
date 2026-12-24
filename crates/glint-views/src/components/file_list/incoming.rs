@@ -11,15 +11,13 @@
 
 use super::cells::drop_path;
 use super::lego;
-use super::pointer::layout_rows;
-use super::{FileList, FileListEvent, ROW_HEIGHT};
+use super::{FileList, FileListEvent};
 use crate::drops;
 use crate::explorer::{Explorer, droppable, is_bin};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::Answer;
 use glint_model::file_lego::LegoAction;
 use glint_model::location::Location;
-use glint_model::num::saturating_usize;
 use std::path::{Path, PathBuf};
 
 /// Where on the list a drop would land.
@@ -46,18 +44,7 @@ impl lego::Host for FileList {
 impl FileList {
     fn entry_at(&self, at: Point<Pixels>, window: &Window, cx: &App) -> Option<glint_model::entries::FileEntry> {
         let tab = self.explorer.read(cx).pane_tab(self.pane)?;
-        let area = self.area.get();
-        if !area.contains(&at) {
-            return None;
-        }
-        let height = f32::from(ROW_HEIGHT.to_pixels(window.rem_size()));
-        let line = (f32::from(at.y - area.origin.y) + self.scroll_top()) / height;
-        let row = if line >= 0. {
-            layout_rows::row_of_line(&tab.rows, saturating_usize(line))
-        } else {
-            None
-        };
-        row.and_then(|i| tab.rows.get(i)).cloned()
+        tab.rows.get(self.row_at(&tab.rows, at, window)?).cloned()
     }
 
     /// Where a drop of `dragged` at `at` (window pixels) would go: the place on the list, and the folder
@@ -70,23 +57,12 @@ impl FileList {
         cx: &App,
     ) -> Option<(DropAt, PathBuf)> {
         let tab = self.explorer.read(cx).pane_tab(self.pane)?;
-        let area = self.area.get();
         // A folder row under the pointer takes them; any other row (a file, a folder nothing can be dropped
         // into) is the folder shown.
-        let folder_row = area
-            .contains(&at)
-            .then(|| {
-                let height = f32::from(ROW_HEIGHT.to_pixels(window.rem_size()));
-                let line = (f32::from(at.y - area.origin.y) + self.scroll_top()) / height;
-                // A negative line is above the first row (the scroll's overshoot).
-                let row = if line >= 0. {
-                    layout_rows::row_of_line(&tab.rows, saturating_usize(line))
-                } else {
-                    None
-                };
-                row.and_then(|i| tab.rows.get(i)).and_then(drop_path)
-            })
-            .flatten();
+        let folder_row = self
+            .row_at(&tab.rows, at, window)
+            .and_then(|row| tab.rows.get(row))
+            .and_then(drop_path);
         let (place, dest) = if let Some(folder) = folder_row {
             (DropAt::Row(folder.to_path_buf()), folder.to_path_buf())
         } else {

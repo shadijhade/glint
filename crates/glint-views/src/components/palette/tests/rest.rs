@@ -284,6 +284,19 @@ fn invert_selection_is_for_folders_and_searches() {
 }
 
 #[test]
+fn a_group_is_selected_from_the_palette_only_where_there_are_groups() {
+    let grouped = Inputs {
+        selection: Selection {
+            groups: true,
+            ..Selection::default()
+        },
+        ..in_folder()
+    };
+    assert!(matches!(change(&grouped, "select-group"), Change::SelectGroup));
+    assert!(!listed(&in_folder(), "select-group"));
+}
+
+#[test]
 fn extract_all_and_archive_properties_are_for_the_archive_shown() {
     let mut inputs = Inputs {
         path: Location::from_path("C:\\a\\pack.zip"),

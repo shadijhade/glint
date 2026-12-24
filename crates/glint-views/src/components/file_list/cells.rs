@@ -37,9 +37,8 @@ use marks::{RowMarks, comment_cell, label_cell, note_mark, tags_cell};
 #[cfg(test)]
 pub(super) use marks::{chips_fit, first_line};
 pub(super) use marks::{describe_marked, row_marks};
-use values::{
-    added_cell, date_cell, group_header, header_count, hit_parts, said_cell, size_cell, taken_cell, text_cell,
-};
+pub(super) use values::header_count;
+use values::{added_cell, date_cell, hit_parts, said_cell, size_cell, taken_cell, text_cell};
 
 /// The height of a line, 2 rem (32 px at the usual size): a 30 px highlight with a pixel of air above and below, so rows
 /// selected together read as rows, not as one slab. A line that is a card is higher, by the gap to the next.
@@ -170,7 +169,7 @@ impl FileList {
             Line::Header(index, header) => match frame.rows.sections() {
                 // A search's two parts: what it found by name, and inside files.
                 Some(sections) => Self::section_header(frame, header, index, index == sections.inside, t, cx),
-                None => group_header(header, index, t),
+                None => Self::group_title(header, index, t, cx),
             },
             Line::Hit(at) => Self::hit_element(frame, t, line, at, cx),
             Line::Blank => div().h(ROW_HEIGHT).into_any_element(),

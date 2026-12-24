@@ -663,6 +663,49 @@ fn item_commands(inputs: &Inputs, place: &Place, push: &mut impl FnMut(bool, Com
     }
 }
 
+/// What selects items.
+fn select_commands(inputs: &Inputs, in_folder: bool, push: &mut impl FnMut(bool, Command)) {
+    use IconName as I;
+    push(
+        in_folder || inputs.listing.finding,
+        Command::change(
+            "invert-selection",
+            t!("Invert selection"),
+            I::ListChecks,
+            Change::InvertSelection,
+        ),
+    );
+    push(
+        in_folder || inputs.listing.finding,
+        Command::action("select-all", t!("Select all"), I::ListChecks, || {
+            Box::new(actions::SelectAll)
+        }),
+    );
+    push(
+        inputs.selection.groups,
+        Command::change(
+            "select-group",
+            t!("Select the whole group"),
+            I::ListChecks,
+            Change::SelectGroup,
+        ),
+    );
+    push(
+        in_folder || inputs.listing.finding,
+        Command::action("select-newest", t!("Go to the newest item"), I::Clock, || {
+            Box::new(actions::SelectNewest)
+        }),
+    );
+    if let Some(count) = inputs.selection.can_reselect {
+        push(
+            true,
+            Command::action("reselect", reselect_label(count), I::ListChecks, || {
+                Box::new(actions::Reselect)
+            }),
+        );
+    }
+}
+
 /// Pin, select, rename and what New makes.
 pub(super) fn edit_commands(inputs: &Inputs, in_folder: bool, writable: bool, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
@@ -680,35 +723,7 @@ pub(super) fn edit_commands(inputs: &Inputs, in_folder: bool, writable: bool, pu
             Change::TogglePin(inputs.path.clone()),
         ),
     );
-    push(
-        in_folder || inputs.listing.finding,
-        Command::change(
-            "invert-selection",
-            t!("Invert selection"),
-            I::ListChecks,
-            Change::InvertSelection,
-        ),
-    );
-    push(
-        in_folder || inputs.listing.finding,
-        Command::action("select-all", t!("Select all"), I::ListChecks, || {
-            Box::new(actions::SelectAll)
-        }),
-    );
-    push(
-        in_folder || inputs.listing.finding,
-        Command::action("select-newest", t!("Go to the newest item"), I::Clock, || {
-            Box::new(actions::SelectNewest)
-        }),
-    );
-    if let Some(count) = inputs.selection.can_reselect {
-        push(
-            true,
-            Command::action("reselect", reselect_label(count), I::ListChecks, || {
-                Box::new(actions::Reselect)
-            }),
-        );
-    }
+    select_commands(inputs, in_folder, push);
     push(
         writable && !inputs.listing.finding && !inputs.closed.shut,
         Command::action(

@@ -5051,6 +5051,12 @@ msgid "Couldn't wake it"
 msgstr ""
 
 #: crates/glint-ui/src/workspace/commands/events.rs
+#: crates/glint-views/src/components/menus/running.rs
+#: crates/glint-views/src/components/palette/mod.rs
+msgid "Couldn't open it in {name}"
+msgstr ""
+
+#: crates/glint-ui/src/workspace/commands/events.rs
 msgid "Couldn't verify checksum"
 msgstr ""
 
@@ -6979,6 +6985,7 @@ msgstr ""
 #: crates/glint-views/src/components/theme_gallery/wall.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
+#: crates/glint-views/src/notices.rs
 #: crates/glint-views/src/plugins/page/draw.rs
 msgid "Try again"
 msgstr ""
@@ -7553,6 +7560,11 @@ msgid "Check “{file}” against “{sums}”"
 msgstr ""
 
 #: crates/glint-views/src/components/file_list/lego.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Open in {app}"
+msgstr ""
+
+#: crates/glint-views/src/components/file_list/lego.rs
 msgid "Getting ready to combine"
 msgstr ""
 
@@ -7844,6 +7856,11 @@ msgstr ""
 #. one of the things a search left out, in a list such as "Skipped: node_modules, .git and what .gitignore files list."
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "what .gitignore files list"
+msgstr ""
+
+#: crates/glint-views/src/components/file_list/titles.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Select the whole group"
 msgstr ""
 
 #: crates/glint-views/src/components/frequent_folders/mod.rs
@@ -8295,6 +8312,11 @@ msgid "Extract here"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Copy picture"
+msgstr ""
+
+#: crates/glint-views/src/components/menus/item/more.rs
 msgid "Set as Glint's wallpapers"
 msgstr ""
 
@@ -8344,10 +8366,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Share…"
-msgstr ""
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-msgid "Open in {app}"
 msgstr ""
 
 #. a count of one: {n} is 1
@@ -8419,11 +8437,6 @@ msgstr ""
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Set as desktop background"
-msgstr ""
-
-#: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "Copy picture"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -8639,11 +8652,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/menus/running.rs
 msgid "Couldn't run it as administrator"
-msgstr ""
-
-#: crates/glint-views/src/components/menus/running.rs
-#: crates/glint-views/src/components/palette/mod.rs
-msgid "Couldn't open it in {name}"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/running.rs
