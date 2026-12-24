@@ -45,6 +45,7 @@ pub(crate) use states::{no_differences_note, nothing_found_hint};
 use crate::actions;
 use crate::components::autoscroll::{self, Autoscroll};
 use crate::components::file_grid::thumbnail::{self, Thumbnails};
+use crate::components::held_files::HeldFiles;
 use crate::components::read_ahead::ReadAhead;
 use crate::components::row_facts::{self, Media, RowFacts, Want};
 use crate::components::seen_listing::SeenListing;
@@ -578,6 +579,8 @@ pub struct FileList {
     drop_at: Option<DropAt>,
     /// File-on-file dwell state while dragging over a non-folder row.
     lego_hover: Option<lego::Hover>,
+    /// What the files held over it do.
+    held: HeldFiles,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -640,6 +643,7 @@ impl FileList {
             peeks: Peeks::default(),
             drop_at: None,
             lego_hover: None,
+            held: HeldFiles::default(),
             _subscriptions: subscriptions,
         };
         list.follow(window, cx);

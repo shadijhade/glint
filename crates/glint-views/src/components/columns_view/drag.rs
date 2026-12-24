@@ -3,8 +3,8 @@
 use super::{
     Answer, App, Bounds, ColumnsView, Context, DRAG_AFTER, DragMoveEvent, DropOver, Explorer, ExternalPaths, Location,
     MouseButton, MouseMoveEvent, Path, PathBuf, Pixels, Point, Press, Under, Which, Window, autoscroll, drop_path,
-    droppable, drops, explorer, in_archive_path, is_archive_file, is_archived, is_bin, is_recycled, saturating_usize,
-    space, start_drag,
+    droppable, drops, explorer, held_files, in_archive_path, is_archive_file, is_archived, is_bin, is_recycled,
+    saturating_usize, space, start_drag,
 };
 use crate::platform::dragdrop::{self, Offer};
 
@@ -135,6 +135,8 @@ impl ColumnsView {
     ) {
         self.side_mut(which).list_at = event.bounds;
         let found = if drops::are_over(event, cx) {
+            let handle = self.side(which).scroll.0.borrow().base_handle.clone();
+            held_files::scroll(self, event.event.position, event.bounds, handle, window, cx);
             self.drop_target(which, event.event.position, event.bounds, drops::dragged(event), window)
         } else {
             None

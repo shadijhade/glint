@@ -2,6 +2,7 @@
 
 use super::{DropOver, FileGrid, FileGridEvent};
 use crate::components::file_list::{drop_path, lego};
+use crate::components::held_files::{self, HeldFiles, HoldsFiles};
 use crate::explorer::{Explorer, droppable, is_bin};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, Under};
@@ -17,6 +18,12 @@ impl lego::Host for FileGrid {
 
     fn armed(&mut self, path: PathBuf, recipe: glint_model::file_lego::LegoAction) {
         self.drop_over = Some(DropOver::Lego { path, recipe });
+    }
+}
+
+impl HoldsFiles for FileGrid {
+    fn held(&mut self) -> &mut HeldFiles {
+        &mut self.held
     }
 }
 
@@ -84,7 +91,7 @@ impl FileGrid {
 
     /// Files dragged over the grid moved (every grid hears every move): answer what a drop at the pointer would
     /// do, and light the place it would go.
-    pub(super) fn files_over(&mut self, event: &DragMoveEvent<ExternalPaths>, cx: &mut Context<Self>) {
+    pub(super) fn files_over(&mut self, event: &DragMoveEvent<ExternalPaths>, window: &Window, cx: &mut Context<Self>) {
         if !drops::are_over(event, cx) {
             self.lego_hover = None;
             if self.drop_over.take().is_some() {
@@ -92,15 +99,18 @@ impl FileGrid {
             }
             return;
         }
-        let dragged = drops::dragged(event);
+        let (at, dragged) = (event.event.position, drops::dragged(event));
+        let handle = self.scroll.0.borrow().base_handle.clone();
+        let scrolls = held_files::scroll(self, at, self.body.get(), handle, window, cx);
 
-        // File Lego first: a file's tile may take what is dragged, once the pointer has dwelt on it.
+        // File Lego first: a file's tile may take what is dragged, once the pointer has dwelt on it. Not one that goes
+        // by under the pointer.
         let hovered_file = {
             let explorer = self.explorer.read(cx);
             explorer.pane_tab(self.pane).and_then(|tab| {
-                self.tile_at(event.event.position, tab.rows.len())
+                self.tile_at(at, tab.rows.len())
                     .and_then(|i| tab.rows.get(i))
-                    .filter(|e| !e.dir)
+                    .filter(|e| !e.dir && !scrolls)
                     .cloned()
             })
         };
@@ -116,7 +126,7 @@ impl FileGrid {
             return;
         }
 
-        let target = self.drop_under(event.event.position, dragged, cx);
+        let target = self.drop_under(at, dragged, cx);
         if let Some((dest, _)) = &target {
             drops::answer(cx, Answer::Accept(self.drop_words(dest, cx)));
         }

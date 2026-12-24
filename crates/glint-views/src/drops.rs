@@ -181,6 +181,19 @@ pub fn dispatch(event: DropEvent, answers: &DropAnswers, window: &mut Window, cx
     window.dispatch_event(PlatformInput::FileDrop(input), cx);
 }
 
+/// The files are held where they were, but other things are there now: the view under them answers once more. Call it as
+/// [`dispatch`].
+pub(crate) fn again(window: &mut Window, cx: &mut App) {
+    let Some(answers) = cx.try_global::<Drops>().map(|drops| drops.answers.clone()) else {
+        return;
+    };
+    if cx.has_active_drag() {
+        let at = window.mouse_position();
+        let (x, y) = (f32::from(at.x), f32::from(at.y));
+        dispatch(DropEvent::Over { x, y }, &answers, window, cx);
+    }
+}
+
 /// What the dragged picture says for a drop into the folder `dest`, called `name`: "Copy to Documents", "Move to
 /// Documents".
 pub fn into_folder(name: impl Into<String>, dest: &Path) -> Under {

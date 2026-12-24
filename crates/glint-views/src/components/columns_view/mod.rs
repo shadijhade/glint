@@ -18,6 +18,7 @@ use crate::components::file_grid::thumbnail::{self, Thumbnails};
 use crate::components::file_list::calm;
 use crate::components::file_list::drop_path;
 use crate::components::file_list::pointer::{DRAG_AFTER, start_drag};
+use crate::components::held_files::{self, HeldFiles, HoldsFiles};
 use crate::components::menus::head::{Extras, head_of};
 use crate::components::menus::{self, Tone};
 use crate::core_bridge::{self, CoreEvent};
@@ -178,6 +179,8 @@ pub struct ColumnsView {
     autoscroll: Option<Autoscroll>,
     /// Where files dragged over the columns would land (lit while they are over it).
     drop_over: Option<DropOver>,
+    /// What the files held over a column do.
+    held: HeldFiles,
     /// The pointer resting on a row finds out what isn't known about its item.
     resting: Resting,
     /// The thumbnail service, and the file whose thumbnail the inspector asked it for.
@@ -238,6 +241,7 @@ impl ColumnsView {
             tracking: Rc::new(Cell::new(false)),
             autoscroll: None,
             drop_over: None,
+            held: HeldFiles::default(),
             resting: None,
             thumbs: thumbnail::thumbnails(cx),
             thumb_of: None,
@@ -772,5 +776,11 @@ impl Render for ColumnsView {
 impl Autoscrolls for ColumnsView {
     fn autoscroll(&mut self) -> &mut Option<Autoscroll> {
         &mut self.autoscroll
+    }
+}
+
+impl HoldsFiles for ColumnsView {
+    fn held(&mut self) -> &mut HeldFiles {
+        &mut self.held
     }
 }

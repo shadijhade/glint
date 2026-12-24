@@ -12,6 +12,7 @@
 use super::cells::drop_path;
 use super::lego;
 use super::{FileList, FileListEvent};
+use crate::components::held_files::{self, HeldFiles, HoldsFiles};
 use crate::drops;
 use crate::explorer::{Explorer, droppable, is_bin};
 use crate::kit::prelude::*;
@@ -38,6 +39,12 @@ impl lego::Host for FileList {
 
     fn armed(&mut self, path: PathBuf, recipe: LegoAction) {
         self.drop_at = Some(DropAt::Lego { path, recipe });
+    }
+}
+
+impl HoldsFiles for FileList {
+    fn held(&mut self) -> &mut HeldFiles {
+        &mut self.held
     }
 }
 
@@ -107,8 +114,11 @@ impl FileList {
             return;
         }
 
-        let dragged = drops::dragged(event);
-        let hovered_file = self.entry_at(event.event.position, window, cx).filter(|e| !e.dir);
+        let (at, dragged) = (event.event.position, drops::dragged(event));
+        let handle = self.scroll.0.borrow().base_handle.clone();
+        let scrolls = held_files::scroll(self, at, self.area.get(), handle, window, cx);
+        // The files that go by under the pointer aren't what it rests on.
+        let hovered_file = self.entry_at(at, window, cx).filter(|e| !e.dir && !scrolls);
 
         let active_lego = lego::under(self, hovered_file, dragged, cx);
 
@@ -122,7 +132,7 @@ impl FileList {
             return;
         }
 
-        let found = self.drop_dest(event.event.position, dragged, window, cx);
+        let found = self.drop_dest(at, dragged, window, cx);
         if let Some((_, dest)) = &found {
             drops::answer(cx, Answer::Accept(drops::into_folder(self.drop_name(dest, cx), dest)));
         }

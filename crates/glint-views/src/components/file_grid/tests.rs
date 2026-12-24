@@ -1590,6 +1590,30 @@ fn files_dragged_onto_a_folder_tile_go_into_it_and_onto_the_background_into_the_
 }
 
 #[gpui_kit::test]
+fn files_held_at_the_bottom_scroll_the_grid_until_they_are_let_go(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(600), plain());
+    let files = Dragging::new(&[r"C:\other\ملف.txt"]);
+    let body = testing::bounds_of(&mut env.visual, "file-grid-body");
+    let bottom = point(body.center().x, body.bottom() - px(4.));
+    let after = |env: &mut Env| {
+        for _ in 0..10 {
+            testing::frame_after(&mut env.visual, Duration::from_millis(16));
+            env.frame();
+        }
+        env.grid.read_with(&env.visual, |grid, _| grid.scroll_top())
+    };
+    files.over(&mut env, bottom, true);
+    let held = after(&mut env);
+    assert!(held > 100., "{held}");
+    assert_eq!(files.over(&mut env, body.center(), false), under("x"));
+    assert!((after(&mut env) - held).abs() < 0.5, "in the middle it rests");
+    files.over(&mut env, bottom, false);
+    files.drop_at(&mut env, bottom, DropEffect::Copy);
+    assert!((after(&mut env) - held).abs() < 0.5, "let go");
+}
+
+#[gpui_kit::test]
 fn a_drop_that_would_do_nothing_or_that_nothing_can_take_is_refused(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let disk = disk(0);

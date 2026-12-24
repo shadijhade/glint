@@ -6,7 +6,7 @@ use super::*;
 use crate::components::file_list::name_line::made_name;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, path_with_unit};
 use crate::explorer::{Explorer, FileOp};
-use crate::platform::dragdrop::Offer;
+use crate::platform::dragdrop::{DropAnswers, DropEvent, Offer};
 use crate::testing;
 use glint_model::paths::{THIS_PC, into_text};
 use glint_model::store::StartFolder;
@@ -918,6 +918,42 @@ fn files_dropped_go_into_the_folder_row_under_the_pointer_else_the_columns_folde
     assert_eq!(over_empty, Some((DropOver::Column(Which::Parent), PathBuf::from(ME))));
     // A file already in the column's folder, dropped on its empty part: nowhere to go.
     assert!(same_place.is_none(), "{same_place:?}");
+}
+
+#[gpui_kit::test]
+fn files_held_at_the_bottom_of_a_column_scroll_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    let many = (0..500).map(|i| folder(SRC, &format!("مجلد {i:03}")));
+    rig.disk.folder(SRC, many.collect());
+    rig.disk.touch(SRC);
+    rig.focus_item(PROJECTS);
+    rig.focus_item(SRC);
+    let list = testing::bounds_of(&mut rig.visual, "columns-next-drop");
+    let (x, y) = (f32::from(list.center().x), f32::from(list.bottom()) - 4.);
+    let answers = DropAnswers::default();
+    let paths = vec![PathBuf::from(r"D:\Elsewhere\a.txt")];
+    let enter = DropEvent::Enter { paths, x, y };
+    rig.visual.update(|window, cx| {
+        drops::dispatch(enter, &answers, window, cx);
+        drops::dispatch(DropEvent::Over { x, y }, &answers, window, cx);
+    });
+    let row_lit = |rig: &Rig| {
+        rig.view.read_with(&rig.visual, |view, _| match view.drop_over {
+            Some(DropOver::Row(Which::Next, row)) => row,
+            _ => 0,
+        })
+    };
+    let before = row_lit(&rig);
+    for _ in 0..10 {
+        testing::frame_after(&mut rig.visual, Duration::from_millis(16));
+        rig.frame();
+    }
+    assert!(
+        row_lit(&rig) > before + 5,
+        "the row lit: {before}, then {}",
+        row_lit(&rig)
+    );
 }
 
 #[gpui_kit::test]

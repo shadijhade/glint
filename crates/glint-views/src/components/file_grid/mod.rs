@@ -39,6 +39,7 @@ use crate::components::autoscroll::{self, Autoscroll, Autoscrolls};
 use crate::components::file_list::calm::{self, Eased};
 use crate::components::file_list::lego;
 use crate::components::file_list::name_click::NameClick;
+use crate::components::held_files::HeldFiles;
 use crate::components::read_ahead::ReadAhead;
 use crate::components::row_facts::{self, RowFacts};
 use crate::components::shown::{Shown, shown_in};
@@ -313,6 +314,8 @@ pub struct FileGrid {
     drop_over: Option<DropOver>,
     /// File-on-file dwell state while dragging over a non-folder tile.
     lego_hover: Option<lego::Hover>,
+    /// What the files held over it do.
+    held: HeldFiles,
     /// The Ctrl+wheel and pinch zoom's count: a notch is one step; finer wheels add up to it.
     wheel: crate::stage::Notches,
     /// What the folders read ahead hold: their tiles say it.
@@ -417,6 +420,7 @@ impl FileGrid {
             dragging: None,
             drop_over: None,
             lego_hover: None,
+            held: HeldFiles::default(),
             wheel: crate::stage::Notches::default(),
             peeks: crate::components::file_list::Peeks::default(),
             type_ahead: cx.new(|_| TypeAhead::new(glint_win::input::keyboards)),
@@ -834,7 +838,9 @@ impl FileGrid {
             .on_action(cx.listener(|this, _: &ShowItemMenu, _, cx| this.keyboard_menu(cx)))
             // Files dropped in (from File Explorer, the desktop, the other pane): every grid hears every move and
             // answers when the pointer is over it.
-            .on_drag_move(cx.listener(|this, event: &DragMoveEvent<ExternalPaths>, _, cx| this.files_over(event, cx)))
+            .on_drag_move(cx.listener(|this, event: &DragMoveEvent<ExternalPaths>, window, cx| {
+                this.files_over(event, window, cx);
+            }))
             .on_drop(cx.listener(|this, drop: &ExternalPaths, window, cx| {
                 this.files_dropped(drop, window.mouse_position(), cx);
             }))
