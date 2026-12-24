@@ -52,6 +52,24 @@ fn places(h: &Harness, cx: &TestAppContext) -> Vec<Vec<String>> {
     })
 }
 
+/// Back asks the disk for what it brings back, which isn't there under the name it had.
+#[gpui_kit::test]
+fn results_left_behind_have_the_new_name_of_what_was_renamed_since(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, A));
+    h.task(cx, |e, cx| e.run_find("deep", &Wider::default(), cx));
+    let deep = Path::new("C:\\a\\sub\\deep.txt");
+    h.run(cx, |e, cx| e.select_only(Some(deep), cx));
+    assert!(h.go(cx, "C:\\a\\sub"));
+    h.run(cx, |e, cx| e.begin_rename(Some(deep), cx));
+    assert!(h.task(cx, |e, cx| e.commit_rename("deeper.txt", cx)));
+    assert!(h.task(cx, Explorer::go_back));
+    cx.run_until_parked();
+    assert_eq!(h.names(cx), ["deeper.txt"]);
+    assert_eq!(h.selected(cx), ["deeper.txt"]);
+}
+
 #[gpui_kit::test]
 fn a_renamed_folder_takes_its_tabs_pins_and_view_along_and_back_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();

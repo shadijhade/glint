@@ -3,10 +3,11 @@
 //! program does is followed once somebody goes there ([`Explorer::go_after`]): Windows tells that a folder went, and only
 //! instant search where to.
 
+use super::gone::name_results;
 use super::history::Visit;
-use super::model::Explorer;
+use super::model::{Explorer, ROWS_IN_BACKGROUND};
 use super::tab::{ScrollMemo, Selection, Tab, folder_key, is_above};
-use super::types::{ExplorerEvent, NavOptions, Notice, TabId};
+use super::types::{ExplorerEvent, FindRun, NavOptions, Notice, TabId};
 use crate::persistence;
 use glint_core::index::Elsewhere;
 use glint_model::location::{Location, Moves, Place};
@@ -81,6 +82,7 @@ impl Explorer {
             }
             cx.emit(ExplorerEvent::TabChanged(id));
         }
+        self.follow_names(moves, &along, cx);
         self.sync_watches();
         // Also for the closed tabs, which are saved with the session.
         self.changed(cx);
@@ -155,11 +157,15 @@ impl Visit {
         let was = folder_key(&self.location);
         go_along(&mut self.location, moves);
         follow_scroll(&mut self.scroll, &was, &folder_key(&self.location));
-        if let Some(search) = &mut self.search
-            && go_along(&mut search.scope, moves)
-        {
-            // Its results have the paths they had: it is searched for again.
-            search.run = None;
+        if let Some(search) = &mut self.search {
+            let went = go_along(&mut search.scope, moves);
+            let long = |run: &FindRun| run.entries.len() > ROWS_IN_BACKGROUND && moves.any_in(&search.scope);
+            if went || search.run.as_ref().is_some_and(long) {
+                // Its results have the paths they had, or are too many to go through here: it is searched for again.
+                search.run = None;
+            } else if let Some(run) = &mut search.run {
+                name_results(run, moves);
+            }
         }
     }
 }
@@ -175,7 +181,7 @@ fn follow_scroll(scroll: &mut Option<ScrollMemo>, was: &str, now: &str) {
 }
 
 impl Selection {
-    fn follow(&mut self, moves: &Moves) {
+    pub(super) fn follow(&mut self, moves: &Moves) {
         if self.iter().any(|path| moves.path(path).is_some()) {
             let there: Vec<_> = self
                 .iter()

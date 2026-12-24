@@ -14,7 +14,7 @@ use super::tab::{Selection, Tab};
 use super::types::{ExplorerEvent, TabId};
 use super::undo_types::{UndoAction, UndoWhat};
 use glint_model::better_names::{Idea, Told, ideas, today};
-use glint_model::entries::{FileEntry, RawEntry, is_archived, is_closed, is_online_only, is_recycled, with_details};
+use glint_model::entries::{FileEntry, is_archived, is_closed, is_online_only, is_recycled};
 use glint_model::paths::into_text;
 use glint_model::text::trim;
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
@@ -477,9 +477,7 @@ impl Explorer {
                     let renamed = entry.path.with_file_name(&trimmed);
                     make_folders_in(&this, cx, &renamed, inside).await;
                     let updated = this
-                        .update(cx, |this, cx| {
-                            this.show_renamed(tab, &entry, &trimmed, &renamed, seen, cx)
-                        })
+                        .update(cx, |this, cx| this.show_renamed(tab, &entry, &renamed, seen, cx))
                         .ok()
                         .flatten();
                     if let Some(navigation) = updated {
@@ -495,14 +493,13 @@ impl Explorer {
         })
     }
 
-    /// The folder (or the search's results) shows the new name, selected, if the tab still shows what it showed
-    /// when the rename started: a person who moved on keeps their place. So does one who went on to another item, which is
-    /// also how the box is left with a click.
+    /// The folder shows the new name, as a search's results do already, and it is selected, if the tab still shows what
+    /// it showed when the rename started: a person who moved on keeps their place. So does one who went on to another
+    /// item, which is also how the box is left with a click.
     fn show_renamed(
         &mut self,
         tab: TabId,
         entry: &FileEntry,
-        name: &str,
         renamed: &Path,
         seen: Option<Seen>,
         cx: &mut Context<Self>,
@@ -511,39 +508,13 @@ impl Explorer {
         let t = self.tabs.get(&tab)?;
         let is_it = |now: &Path| same_item(now, &entry.path) || same_item(now, renamed);
         let went_on = t.selection.focus().is_some_and(|now| !is_it(now));
-        let Some(find) = &t.find else {
+        if t.find.is_none() {
             let (location, select) = (t.location.clone(), (!went_on).then(|| vec![renamed.to_path_buf()]));
             return Some(self.show_in(tab, location, select, seen.at, cx));
-        };
-        let selection = if went_on {
-            t.selection.clone()
-        } else {
-            Selection::only(renamed)
-        };
-        let entries: Vec<FileEntry> = find
-            .entries
-            .iter()
-            .map(|e| {
-                if e.path.as_os_str() == entry.path.as_os_str() {
-                    // The path is given, so no folder is joined to the name.
-                    with_details(
-                        RawEntry {
-                            name: name.into(),
-                            path: Some(renamed.to_path_buf()),
-                            dir: e.dir,
-                            size: e.size,
-                            modified: e.modified,
-                            attrs: e.attrs,
-                            origin: e.origin.clone(),
-                        },
-                        "",
-                    )
-                } else {
-                    e.clone()
-                }
-            })
-            .collect();
-        self.set_find_entries(tab, entries, selection, cx);
+        }
+        if !went_on {
+            self.replace_selection(tab, Selection::only(renamed), cx);
+        }
         None
     }
 }

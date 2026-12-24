@@ -8,7 +8,7 @@ use super::*;
 use crate::testing;
 use glint_core::shell::Mover;
 use glint_model::location::Location;
-use glint_model::paths::RECYCLE_BIN;
+use glint_model::paths::{RECYCLE_BIN, into_text};
 use gpui_kit::{Context, Task, TestAppContext};
 use std::path::{Path, PathBuf};
 
@@ -360,6 +360,100 @@ fn what_a_skipped_file_kept_where_it_was_stays_among_the_results(cx: &mut TestAp
     h.disk.folder("C:\\a\\sub\\inner", vec![]);
     h.run(cx, |e, cx| e.after_file_op(&op, &moved, cx));
     assert_eq!(h.names(cx), ["big", "sub", "y.bin"], "deep.txt was skipped");
+}
+
+/// Lists of items from many folders aren't read again for a name, and in a folder what was renamed stays selected.
+#[gpui_kit::test]
+fn a_batch_rename_and_its_undo_reach_every_list(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let _runner = cx.update(FakeUndoRunner::install);
+    let photos = ["pic.jpg", "other.jpg"].map(|name| file(A, name, 30, 30)).to_vec();
+    h.disk.folder("shell:Gallery", photos);
+    let pair = |from: &str, to: &str| BatchPair {
+        from: from.into(),
+        to: to.into(),
+    };
+    let (deep, new_deep) = ("C:\\a\\sub\\deep.txt", "C:\\a\\sub\\2.txt");
+    let (new_pic, new_one) = ("C:\\a\\1.jpg", "C:\\a\\3.txt");
+    let select = |cx: &mut TestAppContext, paths: &[&str]| {
+        h.run(cx, |e, cx| {
+            e.select_only(None, cx);
+            for path in paths {
+                e.toggle_selected(Path::new(path), cx);
+            }
+        });
+    };
+    // A search's results, the Gallery, and the folder itself.
+    assert!(h.go(cx, A));
+    h.task(cx, |e, cx| e.run_find("t", &Wider::default(), cx));
+    select(cx, &[ONE, deep]);
+    let found = tab_in(&h, cx, 0);
+    h.run(cx, |e, cx| e.new_tab(Some(Location::parse("shell:Gallery")), cx));
+    select(cx, &[PIC]);
+    let gallery = tab_in(&h, cx, 0);
+    h.run(cx, |e, cx| e.new_tab(Some(Location::parse(A)), cx));
+    select(cx, &[PIC, SUB]);
+    let folder = tab_in(&h, cx, 0);
+    let all = [found, gallery, folder];
+    let selected = |cx: &TestAppContext, id: TabId| -> Vec<String> {
+        h.read(cx, |e| {
+            let paths = e.tab(id).expect("the tab").selection.iter();
+            paths.map(into_text).collect()
+        })
+    };
+    let before = all.map(|id| (names_of(&h, cx, id), selected(cx, id)));
+
+    let back = vec![pair(new_one, ONE), pair(new_deep, deep), pair(new_pic, PIC)];
+    h.run(cx, |e, cx| {
+        e.remember_undo(UndoWhat::BatchRename(3), UndoAction::RenameBatch(back), cx)
+    });
+    let names = names_of(&h, cx, found);
+    assert!(
+        ["3.txt", "2.txt"].iter().all(|new| names.contains(&(*new).into())),
+        "{names:?}"
+    );
+    assert!(
+        ["one.txt", "deep.txt"]
+            .iter()
+            .all(|old| !names.contains(&(*old).into())),
+        "{names:?}"
+    );
+    assert_eq!(selected(cx, found), [new_one, new_deep]);
+    // Of one date, the Gallery has the last name first.
+    assert_eq!(names_of(&h, cx, gallery), ["other.jpg", "1.jpg"]);
+    assert_eq!(selected(cx, gallery), [new_pic]);
+    assert_eq!(selected(cx, folder), [new_pic, SUB]);
+
+    h.task(cx, |e, cx| e.undo(None, cx));
+    let after = all.map(|id| (names_of(&h, cx, id), selected(cx, id)));
+    assert_eq!(after[..2], before[..2]);
+    // The folder in view has what came back into it selected.
+    assert_eq!(after[2], (before[2].0.clone(), vec![ONE.into(), PIC.into()]));
+}
+
+/// The folder is read again after an undo, and its own list doesn't have what lies in its subfolders.
+#[gpui_kit::test]
+fn an_undo_over_results_leaves_selected_what_is_among_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let _runner = cx.update(FakeUndoRunner::install);
+    let (deep, new_deep) = ("C:\\a\\sub\\deep.txt", "C:\\a\\sub\\2.txt");
+    assert!(h.go(cx, A));
+    h.task(cx, |e, cx| e.run_find("t", &Wider::default(), cx));
+    h.run(cx, |e, cx| {
+        let back = BatchPair {
+            from: new_deep.into(),
+            to: deep.into(),
+        };
+        e.remember_undo(UndoWhat::BatchRename(1), UndoAction::RenameBatch(vec![back]), cx);
+        e.select_only(Some(Path::new(ONE)), cx);
+        e.toggle_selected(Path::new(new_deep), cx);
+    });
+    h.task(cx, |e, cx| e.undo(None, cx));
+    assert_eq!(h.selected(cx), ["one.txt", "deep.txt"]);
+    let focus = h.read(cx, |e| e.active_tab()?.selection.focus().map(into_text));
+    assert_eq!(focus.as_deref(), Some(deep));
 }
 
 /// A search's results aren't read again, and the Gallery isn't when something changes in a folder.

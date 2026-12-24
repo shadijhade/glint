@@ -125,6 +125,22 @@ impl FileEntry {
         self.lower.get(usize::from(self.ext_at)..).unwrap_or("")
     }
 
+    /// The same entry once it is at `path`.
+    #[must_use]
+    pub fn at(&self, path: PathBuf) -> Self {
+        let raw = RawEntry {
+            name: path.file_name().unwrap_or_default().to_owned(),
+            path: Some(path),
+            dir: self.dir,
+            size: self.size,
+            modified: self.modified,
+            attrs: self.attrs,
+            origin: self.origin.clone(),
+        };
+        // The path is given, so no folder is joined to the name.
+        with_details(raw, "")
+    }
+
     /// In the Recycle Bin: the path the item had, and gets back when it is restored.
     #[must_use]
     pub fn original_path(&self) -> Option<PathBuf> {

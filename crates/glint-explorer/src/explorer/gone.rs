@@ -1,4 +1,5 @@
-//! What an operation took from where it was leaves the lists at once, and what Undo puts back returns to them.
+//! What an operation took from where it was leaves the lists at once, what Undo puts back returns to them, and what was
+//! renamed has its new name in the results of every search.
 //!
 //! Reading a folder again can take seconds on the disk that has just moved or deleted something, and nothing reads a
 //! search's results again. The operation's report says which items went, so every list that has them loses them as the
@@ -6,15 +7,16 @@
 //! takes it to the nearest folder that is still there.
 
 use super::history::checkable;
+use super::in_comments;
 use super::model::{Explorer, ROWS_IN_BACKGROUND, let_go};
 use super::nav::same_item;
 use super::ops_types::{FileOp, ItemResult, MoveItem, Performed};
 use super::tab::{PathSet, Selection, Tab};
-use super::types::{ExplorerEvent, TabId};
+use super::types::{ExplorerEvent, FindRun, Inside, TabId};
 use super::undo_types::UndoAction;
 use crate::persistence;
 use glint_model::entries::FileEntry;
-use glint_model::location::Location;
+use glint_model::location::{Location, Moves};
 use glint_model::paths::{into_text, name_there, path_key};
 use gpui_kit::{AppContext as _, Context};
 use std::collections::{HashMap, HashSet};
@@ -56,6 +58,8 @@ struct Change {
     went: Items,
     /// What is back where it was, maybe in place of something that went for it.
     back: Items,
+    /// What has another name, which comes alone.
+    renamed: Moves,
 }
 
 impl Change {
@@ -79,6 +83,7 @@ impl Change {
                 .filter(|_| puts_back)
                 .filter_map(|item| item.to.as_deref())
                 .collect(),
+            renamed: Moves::default(),
         }
     }
 
@@ -88,11 +93,39 @@ impl Change {
 
     /// `list` once it has followed, if anything in it changes.
     fn applied(&self, list: &List) -> Option<List> {
+        if !self.renamed.is_empty() {
+            return self.with_names(list);
+        }
         let (went, stay): (Vec<_>, Vec<_>) = list.entries.iter().partition(|entry| self.takes(&entry.path));
         let (back, away): (Vec<_>, Vec<_>) = list.lost.iter().partition(|entry| self.back.have(&entry.path));
         (!went.is_empty() || !back.is_empty()).then(|| List {
             entries: stay.into_iter().chain(back).cloned().collect(),
             lost: away.into_iter().chain(went).cloned().collect(),
+            renamed: Vec::new(),
+        })
+    }
+
+    /// `list` with the new names, if anything in it has one.
+    fn with_names(&self, list: &List) -> Option<List> {
+        let there = list.entries.iter().map(|entry| self.renamed.path(&entry.path));
+        let there: Vec<Option<PathBuf>> = there.collect();
+        if there.iter().all(Option::is_none) {
+            return None;
+        }
+        let mut renamed = Vec::new();
+        let entries = list.entries.iter().zip(there).map(|(entry, there)| {
+            let Some(there) = there else {
+                return entry.clone();
+            };
+            if let (Some(was), Some(now)) = (entry.path.to_str(), there.to_str()) {
+                renamed.push((was.to_owned(), now.to_owned()));
+            }
+            entry.at(there)
+        });
+        Some(List {
+            entries: entries.collect(),
+            lost: list.lost.clone(),
+            renamed,
         })
     }
 }
@@ -103,6 +136,8 @@ struct List {
     entries: Arc<[FileEntry]>,
     /// What went from the results, for Undo to bring back. A folder is read again for that.
     lost: Arc<[FileEntry]>,
+    /// The path that each renamed item had, with the one it has. Those that aren't valid Unicode are left out.
+    renamed: Vec<(String, String)>,
 }
 
 /// The results of `tab`'s search, if they are what was `found`, or else its folder's list.
@@ -192,8 +227,31 @@ impl Explorer {
     /// Takes the items at `gone`, which aren't on disk any more, out of the lists.
     pub(super) fn drop_gone(&mut self, gone: &[PathBuf], cx: &mut Context<Self>) {
         let went = gone.iter().map(PathBuf::as_path).collect();
-        let back = Items::default();
-        self.change_lists(Change { went, back }, cx);
+        let change = Change {
+            went,
+            ..Change::default()
+        };
+        self.change_lists(change, cx);
+    }
+
+    /// Everything selected that has another name in `moves` stays selected, and the lists of items from many folders have
+    /// its new name: the results of searches, the Gallery and Recent. A folder is read again for that, and what the tabs
+    /// `along` show is looked for anew.
+    pub(super) fn follow_names(&mut self, moves: &Moves, along: &[TabId], cx: &mut Context<Self>) {
+        let change = Arc::new(Change {
+            renamed: moves.renamed(),
+            ..Change::default()
+        });
+        if change.renamed.is_empty() {
+            return;
+        }
+        let of_many = |tab: &Tab| !tab.location.is_folder_path();
+        let tabs = self.tabs.values().filter(|tab| !along.contains(&tab.id));
+        let tabs = tabs.filter(|tab| tab.find.is_some() || of_many(tab) || change.renamed.touches(&tab.location));
+        let tabs: Vec<(TabId, bool)> = tabs.map(|tab| (tab.id, of_many(tab))).collect();
+        for (id, has) in tabs {
+            self.change_tab(id, has, &change, cx);
+        }
     }
 
     /// Has every list follow `change`, on screen or not. A folder on screen is read again as well. Recent and the
@@ -280,6 +338,10 @@ impl Explorer {
                 tab.keep_if_lost(&selection);
             }
             self.replace_selection(id, selection, cx);
+        } else if !change.renamed.is_empty() {
+            let mut selection = was;
+            selection.follow(&change.renamed);
+            self.replace_selection(id, selection, cx);
         }
 
         let has = has && !self.freezes.holds(id);
@@ -325,6 +387,7 @@ impl Explorer {
         Some(List {
             entries,
             lost: lost.unwrap_or_default(),
+            renamed: Vec::new(),
         })
     }
 
@@ -345,6 +408,7 @@ impl Explorer {
         let_go(Some(std::mem::replace(entries, now.entries)), cx);
         if let Some(find) = tab.find.as_mut().filter(|_| found) {
             find.lost = now.lost;
+            rename_inside(&mut find.inside, &now.renamed);
         }
         self.rebuild_rows(id, cx);
         self.tab_changed(id, cx);
@@ -367,6 +431,49 @@ impl Explorer {
             .ok();
         })
         .detach();
+    }
+}
+
+/// Gives what a search found and isn't on screen the names of `moves`. Back brings it back as it is, and takes out what it
+/// doesn't find under its name.
+pub(super) fn name_results(run: &mut FindRun, moves: &Moves) {
+    let change = Change {
+        renamed: moves.renamed(),
+        ..Change::default()
+    };
+    if change.renamed.is_empty() {
+        return;
+    }
+    let list = List {
+        entries: run.entries.clone(),
+        lost: run.lost.clone(),
+        renamed: Vec::new(),
+    };
+    if let Some(now) = change.with_names(&list) {
+        run.entries = now.entries;
+        rename_inside(&mut run.inside, &now.renamed);
+    }
+}
+
+/// What was found inside files is kept by their paths: `renamed` has the one that each had, with the one it has.
+fn rename_inside(inside: &mut Inside, renamed: &[(String, String)]) {
+    let marked = |(was, now): &(String, String)| (in_comments::key(was), in_comments::key(now));
+    let all: Vec<_> = renamed.iter().cloned().chain(renamed.iter().map(marked)).collect();
+    for paths in [&mut inside.only, &mut inside.expanded] {
+        if all.iter().any(|(was, _)| paths.contains(was)) {
+            let paths = Arc::make_mut(paths);
+            // All of them go first: two can have changed names.
+            let went: Vec<_> = all.iter().filter(|(was, _)| paths.remove(was)).collect();
+            paths.extend(went.into_iter().map(|(_, now)| now.clone()));
+        }
+    }
+    if renamed.iter().any(|(was, _)| inside.hits.contains_key(was)) {
+        let hits = Arc::make_mut(&mut inside.hits);
+        let went = renamed
+            .iter()
+            .filter_map(|(was, now)| Some((now.clone(), hits.remove(was)?)));
+        let went: Vec<_> = went.collect();
+        hits.extend(went);
     }
 }
 

@@ -174,6 +174,10 @@ fn arrival_selection(
             (match_selection(entries, &wanted), went_on)
         }
     };
+    // The results of a search stay on screen, and what is selected is among them.
+    if stays && same && options.restore.is_none() && state.find.is_some() {
+        return (Vec::new(), state.selection.clone());
+    }
     let paths = if stays {
         PathSet::listed_in(&state.selection.paths, entries)
     } else {

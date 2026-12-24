@@ -5,8 +5,9 @@ use super::fake::*;
 use super::inside::InsideEngine;
 use super::*;
 use crate::testing;
-use glint_model::location::Location;
+use glint_model::location::{Location, Moves};
 use gpui_kit::{AppContext as _, Entity, Task, TestAppContext};
+use std::path::Path;
 use std::time::Duration;
 
 struct Rig {
@@ -174,6 +175,39 @@ fn a_search_looks_inside_the_files_too_and_lists_them_with_their_lines(cx: &mut 
     r.say(cx, glint_core::TextSaid::Finished);
     let run = r.run_of(cx);
     assert!(!run.inside.running && run.inside.error.is_none() && !run.inside.limited);
+}
+
+/// The search isn't run again for a new name, of the file or of a folder above it.
+#[gpui_kit::test]
+fn a_renamed_file_keeps_its_lines(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.go(cx, "C:\\proj");
+    r.find(cx, "needle", &Wider::default());
+    let main = "C:\\proj\\src\\main.rs";
+    let lines = (1..=5).map(|line| inside_match(main, "needle\n", line, 0, 6));
+    r.say(cx, glint_core::TextSaid::Matches(lines.collect()));
+    r.say(cx, glint_core::TextSaid::Finished);
+    r.run(cx, |e, cx| e.expand_hits(e.active_tab_id(), main, cx));
+    let shown = r.lines(cx);
+    assert!(
+        shown.contains(&"main.rs".into()) && shown.contains(&"  5: needle".into()),
+        "{shown:?}"
+    );
+    let named = |name: &str| {
+        shown
+            .iter()
+            .map(|line| line.replace("main.rs", name))
+            .collect::<Vec<_>>()
+    };
+
+    r.run(cx, |e, cx| e.begin_rename(Some(Path::new(main)), cx));
+    assert!(r.task(cx, |e, cx| e.commit_rename("start.rs", cx)));
+    assert_eq!(r.lines(cx), named("start.rs"));
+    assert_eq!(r.selected(cx), ["start.rs"]);
+    let moves = Moves::from_iter([("C:\\proj\\src", "C:\\proj\\old")]);
+    r.run(cx, |e, cx| e.take_along(&moves, cx));
+    assert_eq!(r.lines(cx), named("start.rs"));
 }
 
 /// Each batch changes the search's hit map in place: the map is not copied whole for every batch, which made a big

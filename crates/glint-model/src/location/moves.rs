@@ -75,11 +75,35 @@ impl Moves {
         self.path(&location.to_path_buf()).map(Location::from_path)
     }
 
+    /// Those that only have another name, in the folder they were in.
+    #[must_use]
+    pub fn renamed(&self) -> Self {
+        let folder = |path: &str| Some(path.rsplit_once('\\')?.0.to_lowercase());
+        let stays = |(from, to): &(&String, &String)| folder(from) == folder(to);
+        let renamed = self.now.iter().filter(stays);
+        Self::of(renamed.map(|(from, to)| (from.clone(), to.clone())).collect())
+    }
+
     /// Whether anything right in `folder` can have another path: one of the items was in it, or it went itself.
     #[must_use]
     pub fn touches(&self, folder: &Location) -> bool {
         let path = folder.text().to_lowercase();
         self.parents.contains(path.trim_end_matches('\\')) || self.location(folder).is_some()
+    }
+
+    /// Whether one of the items was in `folder`, however deep. A place shows those of any folder.
+    #[must_use]
+    pub fn any_in(&self, folder: &Location) -> bool {
+        let path = folder.text().to_lowercase();
+        let path = path.trim_end_matches('\\');
+        let is_in = |item: &String| item.strip_prefix(path).is_some_and(|rest| rest.starts_with('\\'));
+        !folder.is_folder_path() || self.now.keys().any(is_in)
+    }
+
+    fn of(now: HashMap<String, String>) -> Self {
+        let parent = |from: &String| Some(from.rsplit_once('\\')?.0.to_owned());
+        let parents = now.keys().filter_map(parent).collect();
+        Self { now, parents }
     }
 }
 
@@ -91,10 +115,7 @@ impl<A: AsRef<Path>, B: AsRef<Path>> FromIterator<(A, B)> for Moves {
             let (from, to) = (text(from.as_ref())?, text(to.as_ref())?);
             (from != to).then(|| (from.to_lowercase(), to))
         });
-        let now: HashMap<_, _> = now.collect();
-        let parent = |from: &String| Some(from.rsplit_once('\\')?.0.to_owned());
-        let parents = now.keys().filter_map(parent).collect();
-        Self { now, parents }
+        Self::of(now.collect())
     }
 }
 
@@ -127,6 +148,19 @@ mod tests {
             moves.location(&Location::parse(r"C:\Work\Acme\a.zip\in")),
             Some(Location::parse(r"D:\Old\Acme\a.zip\in"))
         );
+    }
+
+    #[test]
+    fn what_was_moved_is_not_renamed() {
+        let moves = Moves::from_iter([
+            (r"C:\Work\İ\a.txt", r"C:\work\İ\A.txt"),
+            (r"C:\Work\src", r"C:\Work\old"),
+            (r"C:\Work\b.txt", r"C:\Work\old\b.txt"),
+        ]);
+        let renamed = moves.renamed();
+        assert_eq!(renamed.text(r"C:\Work\İ\a.txt").as_deref(), Some(r"C:\work\İ\A.txt"));
+        assert_eq!(renamed.text(r"C:\Work\src\x").as_deref(), Some(r"C:\Work\old\x"));
+        assert_eq!(renamed.text(r"C:\Work\b.txt"), None);
     }
 
     #[test]

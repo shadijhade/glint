@@ -779,25 +779,6 @@ impl Explorer {
         }
         (!searched).then(|| self.reload(Some(tab), cx))
     }
-
-    /// Replaces a search's results and what is selected in them.
-    pub(super) fn set_find_entries(
-        &mut self,
-        tab: TabId,
-        entries: Vec<glint_model::entries::FileEntry>,
-        selection: Selection,
-        cx: &mut Context<Self>,
-    ) {
-        self.update_tab(tab, |t| {
-            if let Some(find) = &mut t.find {
-                find.entries = entries.into();
-            }
-            t.selection = selection;
-        });
-        self.rebuild_rows(tab, cx);
-        cx.emit(ExplorerEvent::SelectionChanged(tab));
-        self.tab_changed(tab, cx);
-    }
 }
 
 /// What [`copy_into`] does.
