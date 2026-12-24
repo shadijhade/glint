@@ -7,10 +7,9 @@
 use super::region::Region;
 use super::turn::{Colors, Shown};
 use super::{
-    Dress, Families, GlintTheme, Looks, Tokens, families, floating_glass, furnish, head_family, kit_themes, pixels_of,
-    size,
+    Families, GlintTheme, Looks, dress_of, families, floating_glass, furnish, head_family, kit_themes, pixels_of, size,
 };
-use glint_model::store::{Accent, Backdrop, Settings, Theme as Mode};
+use glint_model::store::{Backdrop, Settings, Theme as Mode};
 use glint_model::style::Style;
 use gpui_kit::component::Theme;
 use gpui_kit::{
@@ -48,8 +47,7 @@ impl Outfit {
         let windows_accent = cx
             .try_global::<GlintTheme>()
             .and_then(|theme| theme.windows_accent.clone());
-        let accent = windows_accent.as_ref().filter(|_| looks.accent == Accent::Windows);
-        let dress = Dress::new(Tokens::new(dark, accent), &looks.style);
+        let dress = dress_of(&looks, dark, windows_accent.as_ref());
         let colors = Colors::new(dress, false, false, palette_has_window);
         let Families { text, code } = families(&looks, cx);
         let rem = pixels_of(looks.font_size);
@@ -202,8 +200,9 @@ impl Element for Wearing {
 mod tests {
     use super::*;
     use crate::testing;
-    use crate::theme::{self, apply, set_looks, tokens};
-    use glint_model::style::{Color, Corners, Fill, HeadSize};
+    use crate::theme::{self, Tokens, apply, set_looks, tokens};
+    use glint_model::store::Accent;
+    use glint_model::style::{AccentFrom, Color, Corners, Fill, HeadSize};
     use gpui_kit::component::ActiveTheme as _;
     use gpui_kit::{TestAppContext, px};
 
@@ -275,6 +274,11 @@ mod tests {
             assert_eq!(accent(&asked, cx), "#3ca0eb");
             let own = accent(&Settings::default(), cx);
             assert_ne!(own, "#3ca0eb");
+            // A theme can ask for it as well, and then its own gives way to it.
+            let mut theme = dressed();
+            assert_eq!(accent(&theme, cx), "#ffcc00");
+            theme.style.accent = AccentFrom::Windows;
+            assert_eq!(accent(&theme, cx), "#3ca0eb");
             // One that is made in another knows the color too, whatever that one is of.
             let plain = Outfit::new(&Settings::default(), false, cx);
             plain.wear(cx, |cx| {

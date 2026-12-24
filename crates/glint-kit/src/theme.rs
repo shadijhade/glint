@@ -18,8 +18,8 @@
 use crate::unheard::{Unheard, unheard};
 use glint_model::store::{Accent, Backdrop, FontSize, Settings, TextWeight, Theme as ThemeSetting};
 use glint_model::style::{
-    Address, Backcloth, Buttons, Color, Drawings, Drawn, Film, Glow, GlowShape, Head, HeadCover, Mirrors, Motif, Names,
-    Rows, SheetShape, Sky, StickOn, Stickers, Strokes, Style, Texture, Tiles, Tones,
+    AccentFrom, Address, Backcloth, Buttons, Color, Drawings, Drawn, Film, Glow, GlowShape, Head, HeadCover, Mirrors,
+    Motif, Names, Rows, SheetShape, Sky, StickOn, Stickers, Strokes, Style, Texture, Tiles, Tones,
 };
 use glint_model::wallpaper::Percent;
 use gpui_kit::component::{Theme, ThemeMode, WindowDots};
@@ -42,7 +42,7 @@ mod turn;
 
 pub use ground::Ground;
 pub use inks::{Inks, ink, inks};
-pub use marks::{Mark, here_mark, marks_are_plain, marks_are_solid, selected_mark};
+pub use marks::{Mark, here_mark, marks_are_solid, selected_mark, tab_mark, tabs_are_plain, tabs_are_solid};
 pub use outfit::{Outfit, Wearing, wearing};
 pub use palette::{Dress, as_color, of_color};
 pub use region::Region;
@@ -879,9 +879,16 @@ pub fn init(cx: &mut App) {
 /// Glint's colors in the `dark` or in the light, with the accent that is chosen: for a picture of the mode it isn't in.
 pub fn dress_in(dark: bool, cx: &App) -> Dress {
     let theme = cx.global::<GlintTheme>();
-    let accent = theme.windows_accent.as_ref();
-    let tokens = Tokens::new(dark, accent.filter(|_| theme.looks.accent == Accent::Windows));
-    Dress::new(tokens, &theme.looks.style)
+    dress_of(&theme.looks, dark, theme.windows_accent.as_ref())
+}
+
+/// The colors of `looks` in the `dark` or in the light. Windows' accent color is `known`, or isn't yet.
+fn dress_of(looks: &Looks, dark: bool, known: Option<&WindowsAccent>) -> Dress {
+    let of_theme = looks.style.accent == AccentFrom::Windows;
+    match known.filter(|_| of_theme || looks.accent == Accent::Windows) {
+        Some(accent) => Dress::new(Tokens::new(dark, Some(accent)), &looks.style.in_windows()),
+        None => Dress::new(Tokens::new(dark, None), &looks.style),
+    }
 }
 
 /// Glint's colors in the `dark` or in the light, dressed as `style` says: for a picture of a theme that isn't on.
@@ -909,8 +916,14 @@ pub(crate) fn mode_is_dark(cx: &App) -> bool {
 }
 
 /// The palette that is on: that of the mode the window is in, or is turning to.
-fn palette_on(cx: &App) -> &glint_model::style::Palette {
-    style(cx).palette(mode_is_dark(cx))
+fn palette_on(cx: &App) -> glint_model::style::Palette {
+    let knows_accent = |theme: &GlintTheme| theme.windows_accent.is_some();
+    let (style, dark) = (style(cx), mode_is_dark(cx));
+    if cx.try_global::<GlintTheme>().is_some_and(knows_accent) {
+        style.palette_in_windows(dark)
+    } else {
+        *style.palette(dark)
+    }
 }
 
 /// The two colors the light behind the window goes between, where it has its own.
@@ -1133,10 +1146,7 @@ fn apply_to(cx: &mut App, gently: bool) {
     let dark = is_dark_in(looks.theme, cx);
     // The menus that Windows draws for Glint go with it: the tray icon's, and Windows' own for files and folders.
     glint_win::menu::set_dark(dark);
-    let accent = (looks.accent == Accent::Windows)
-        .then_some(windows_accent.as_ref())
-        .flatten();
-    let mut dressed = Dress::new(Tokens::new(dark, accent), &looks.style);
+    let mut dressed = dress_of(&looks, dark, windows_accent.as_ref());
     if let Some(cover) = looks.picture {
         dressed.sheet = dressed.sheet.over_picture(cover);
     }

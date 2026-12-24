@@ -148,7 +148,7 @@ pub(super) fn cover(brush: &mut Brush<'_>, round: Pixels, look: &Look, format: F
         };
         // What hangs from the top of a drawing is a part of that. Everything else has its room under the name.
         let hangs = |sticker: &Sticker| art == Art::Head && sticker.at.at().1 == 0 && sticker.y <= 0;
-        let on_head = stickers.iter().filter(|sticker| sticker.on == StickOn::Head).cloned();
+        let on_head = stickers.iter().filter(|sticker| sticker.is_on(StickOn::Head)).cloned();
         let (hung, others): (Vec<_>, Vec<_>) = on_head
             .filter(|sticker| is_no_note(sticker, all.wide(), brush.cx))
             .partition(hangs);

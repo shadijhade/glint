@@ -24,7 +24,7 @@ const OFF_THE_SHEET: Pixels = px(4.);
 
 /// A tab's `fill` as a part of the sheet: it goes on with what is `under` it there, and has the line that is round the sheet.
 fn on_the_sheet(fill: Stateful<Div>, current: bool, under: SheetTop, cx: &App) -> Stateful<Div> {
-    let mark = theme::here_mark(cx).line.filter(|_| current);
+    let mark = theme::tab_mark(cx).line.filter(|_| current);
     let round = theme::size::RADIUS_TAB_JOINED;
     let wash = under
         .wash
@@ -139,13 +139,13 @@ impl TabStrip {
         let glyph = Self::tab_glyph(d, current, cx);
         let close = seat.can_close.then(|| self.close_button(d, selected, &group, cx));
         let (accent, pressed, primary) = (t.accent, t.pressed, t.primary);
-        let here = theme::here_mark(cx);
+        let here = theme::tab_mark(cx);
         let edge = if self.across { LineAt::Foot } else { LineAt::Start };
         let joined = self.under.get(seat.list).copied().filter(|_| selected);
         let passive_selected = selected && !current;
         // In a row over the files it lies on the window itself, as the address does, and is of glass where that is.
         let own_glass = t.glass;
-        let is_pane = self.across && theme::marks_are_plain(cx) && is_glass(Pane::Field, cx);
+        let is_pane = self.across && theme::tabs_are_plain(cx) && is_glass(Pane::Field, cx);
         let sprung = self.spring.filter(|_| cx.has_active_drag()) == Some(id);
         let lit = sprung && (!selected || d.drop_into.is_some());
         let loading_bar = sprung && !selected;
@@ -239,7 +239,7 @@ impl TabStrip {
         // A tab that is a part of the sheet has the colors of what it goes on with there, and one that is marked with a
         // whole color those that go with that.
         let joined = self.under.get(list).filter(|_| selected).map(|under| under.region);
-        let on_mark = (seat.current && theme::marks_are_solid(cx)).then_some(Region::Mark);
+        let on_mark = (seat.current && theme::tabs_are_solid(cx)).then_some(Region::Mark);
         let fill = match joined.or(on_mark) {
             Some(part) => region::on(part, || {
                 let t = theme::tokens(cx).clone();

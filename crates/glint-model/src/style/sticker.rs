@@ -105,6 +105,8 @@ choice! {
         Files "files" english!("Under the files"),
         /// On the head over the files, under what is written there. It is there as long as the head is more than a line.
         Head "head" english!("Folder header"),
+        /// On the head too, and out over its top where it is higher than that: over the tabs and the title bar.
+        Breakout "breakout" english!("Out of the header"),
         /// In the sidebar, under what is written there.
         Sidebar "sidebar" english!("Sidebar"),
         /// Over everything. The pointer goes through it.
@@ -213,6 +215,12 @@ impl Sticker {
             ink: Ink::default(),
             strength: Percent::ALL,
         }
+    }
+
+    /// Whether it is drawn with those on `part` of the window. One that goes out of a head is on that as well.
+    #[must_use]
+    pub fn is_on(&self, part: StickOn) -> bool {
+        self.on == part || self.on == StickOn::Breakout && part == StickOn::Head
     }
 
     /// Where it is in a room of `room`, wide and high, when it takes up `own` of it: how far its box begins from the side where

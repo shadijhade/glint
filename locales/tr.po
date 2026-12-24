@@ -3777,6 +3777,10 @@ msgid "Folder header"
 msgstr "Klasör başlığı"
 
 #: crates/glint-model/src/style/sticker.rs
+msgid "Out of the header"
+msgstr "Başlıktan taşan"
+
+#: crates/glint-model/src/style/sticker.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Sidebar"
@@ -4199,6 +4203,16 @@ msgstr "Yavaş"
 #: crates/glint-model/src/style.rs
 msgid "Springy"
 msgstr "Yaylı"
+
+#: crates/glint-model/src/style.rs
+msgid "The theme"
+msgstr "Tema"
+
+#: crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Windows"
+msgstr "Windows"
 
 #: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
 msgid "Fill"
@@ -11498,11 +11512,6 @@ msgstr "Glint’in pembesi ya da Windows’ta seçilen renk"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "Windows"
-msgstr "Windows"
-
-#: crates/glint-views/src/components/settings/appearance.rs
-#: crates/glint-views/src/components/settings/pages.rs
 msgid "Backdrop"
 msgstr "Arka plan"
 
@@ -13255,6 +13264,11 @@ msgid "Second text color"
 msgstr "İkinci metin rengi"
 
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Highlight color from"
+msgstr "Öne çıkan rengin kaynağı"
+
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
 msgid "Highlight color"
 msgstr "Öne çıkan renk"
@@ -13324,6 +13338,11 @@ msgstr "Her şeyin üstünde"
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Tabs"
 msgstr "Sekmeler"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Mark on the open tab"
+msgstr "Açık sekmenin işareti"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
@@ -15232,6 +15251,10 @@ msgstr "Pencere renkleri"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Text and marks"
 msgstr "Metin ve işaretler"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "The theme's own, or the accent color chosen in Windows"
+msgstr "Temanın kendi rengi ya da Windows’ta seçilen vurgu rengi"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Folders and kinds of files"

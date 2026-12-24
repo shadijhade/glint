@@ -346,7 +346,7 @@ pub(super) const DESERT: Family = Family {
         &[stuck("flame-kindling", Spot::BottomEnd, (30, 86), 130).inked(Role::Accent, 48)],
         &[stuck("sun", Spot::TopEnd, (-30, -40), 160)
             .inked(Role::Accent, 30)
-            .on(StickOn::Head)],
+            .on(StickOn::Breakout)],
         &[stuck("tent", Spot::BottomEnd, (-30, -50), 280).inked(Role::Text, 15)],
     ],
 };

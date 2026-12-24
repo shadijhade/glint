@@ -402,6 +402,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Appearance,
+        glint_model::english!("Highlight color from"),
+        "accent windows system follow",
+    ),
+    entry(
+        Page::Appearance,
         glint_model::english!("Highlight color"),
         "accent selection custom palette hex",
     ),
@@ -510,6 +515,11 @@ pub const SEARCH: &[Entry] = &[
         Page::Layout,
         glint_model::english!("Tabs"),
         "vertical horizontal top strip row sidebar",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Mark on the open tab"),
+        "active selected fill underline outline",
     ),
     entry(
         Page::Layout,

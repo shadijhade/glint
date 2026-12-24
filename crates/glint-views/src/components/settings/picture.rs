@@ -170,7 +170,7 @@ impl Picture<'_> {
             };
             Some(stuck.into_any_element())
         };
-        let here = self.style.stickers.iter().filter(|sticker| sticker.on == on);
+        let here = self.style.stickers.iter().filter(|sticker| sticker.is_on(on));
         here.filter_map(one).collect()
     }
 

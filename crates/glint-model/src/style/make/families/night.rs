@@ -395,7 +395,7 @@ pub(super) const DUSK: Family = Family {
         &[stuck("sparkles", Spot::BottomEnd, (30, 90), 110).inked(Role::Accent, 40)],
         &[stuck("moon-star", Spot::TopEnd, (24, -30), 150)
             .inked(Role::Second, 34)
-            .on(StickOn::Head)],
+            .on(StickOn::Breakout)],
     ],
 };
 

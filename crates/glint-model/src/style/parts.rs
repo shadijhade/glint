@@ -152,6 +152,7 @@ impl Style {
         Self {
             light: colors.light.before(&behind.light),
             dark: colors.dark.before(&behind.dark),
+            accent: colors.accent,
             glow: behind.glow,
             texture: behind.texture,
             scene: behind.scene,
@@ -173,6 +174,7 @@ impl Style {
             folder_sign,
             head: bars.head,
             tabs: bars.tabs,
+            tab_marks: bars.tab_marks,
             sidebar: bars.sidebar,
             bar: bars.bar,
             address: bars.address,

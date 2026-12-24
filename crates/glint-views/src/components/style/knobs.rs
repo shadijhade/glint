@@ -12,9 +12,9 @@ use crate::kit::prelude::*;
 use crate::{i18n, t};
 use glint_model::store::Settings;
 use glint_model::style::{
-    Address, BarAlign, BarEdge, BarFill, BarShape, BarWords, Buttons, Corners, Density, Depth, Film, GlassKind,
-    GlassOn, GlowFrom, GlowShape, HeadAlign, HeadCase, HeadCover, HeadSize, HeadWeight, Icons, Lines, Marks, Mirrors,
-    Motion, Names, Pattern, Rows, Scene, SheetShape, SidebarAt, Strokes, TabsAt, Tiles, Tones, Weather,
+    AccentFrom, Address, BarAlign, BarEdge, BarFill, BarShape, BarWords, Buttons, Corners, Density, Depth, Film,
+    GlassKind, GlassOn, GlowFrom, GlowShape, HeadAlign, HeadCase, HeadCover, HeadSize, HeadWeight, Icons, Lines, Marks,
+    Mirrors, Motion, Names, Pattern, Rows, Scene, SheetShape, SidebarAt, Strokes, TabsAt, Tiles, Tones, Weather,
 };
 use glint_model::wallpaper::Percent;
 
@@ -146,9 +146,9 @@ macro_rules! pick_by_mode {
     };
 }
 
-/// How round some corners are, or as round as all of them.
-macro_rules! round {
-    ($slot:literal, $name:expr, $at:ident) => {
+/// One of the options of a `choice!` that a part of the window can have apart, at `$at` of the style, or what the rest has.
+macro_rules! pick_or_rest {
+    ($slot:literal, $name:expr, $of:ident, $($at:ident).+, $shown:expr) => {
         Knob {
             slot: $slot,
             name: || $name,
@@ -156,17 +156,24 @@ macro_rules! round {
             kind: Kind::Pick(Pick {
                 names: || {
                     let like_the_rest = std::iter::once(t!("Like the rest"));
-                    like_the_rest.chain(names(Corners::ALL, Corners::name)).collect()
+                    like_the_rest.chain(names($of::ALL, $of::name)).collect()
                 },
-                get: |s, _| s.style.round.$at.map_or(0, |one| place(Corners::ALL, &one) + 1),
+                get: |s, _| s.style.$($at).+.map_or(0, |one| place($of::ALL, &one) + 1),
                 set: |s, _, nth| {
-                    if nth <= Corners::ALL.len() {
-                        s.style.round.$at = nth.checked_sub(1).and_then(|nth| Corners::ALL.get(nth).copied());
+                    if nth <= $of::ALL.len() {
+                        s.style.$($at).+ = nth.checked_sub(1).and_then(|nth| $of::ALL.get(nth).copied());
                     }
                 },
-                shown: Shown::Pictures(Sample::CornersOrRest),
+                shown: $shown,
             }),
         }
+    };
+}
+
+/// How round some corners are, or as round as all of them.
+macro_rules! round {
+    ($slot:literal, $name:expr, $at:ident) => {
+        pick_or_rest!($slot, $name, Corners, round.$at, Shown::Pictures(Sample::CornersOrRest))
     };
 }
 
@@ -209,15 +216,22 @@ macro_rules! own {
     };
 }
 
-/// The colors `$paint`, each a knob.
-macro_rules! paints {
-    ($($paint:ident),+ $(,)?) => {
-        &[$(Knob {
+/// The color `$paint`.
+macro_rules! paint {
+    ($paint:ident) => {
+        Knob {
             slot: Paint::$paint.slot(),
             name: || Paint::$paint.label(),
             hint: || Paint::$paint.hint(),
             kind: Kind::Paint(Paint::$paint),
-        },)+]
+        }
+    };
+}
+
+/// The colors `$paint`, each a knob.
+macro_rules! paints {
+    ($($paint:ident),+ $(,)?) => {
+        &[$(paint!($paint)),+]
     };
 }
 
@@ -437,7 +451,14 @@ const fn about(part: Part) -> (&'static str, fn() -> SharedString, &'static [&'s
         Part::Tabs => (
             "part-tabs",
             || t!("Tabs"),
-            &["tabs", "corners-tabs", "marks", "color-accent", "density"],
+            &[
+                "tabs",
+                "tab-marks",
+                "corners-tabs",
+                "accent-from",
+                "color-accent",
+                "density",
+            ],
         ),
         Part::Header => ("part-header", || t!("Folder header"), OF_HEADER),
         Part::Files => ("part-files", || t!("Files"), OF_FILES),
@@ -475,6 +496,7 @@ const OF_SIDEBAR: &[&str] = &[
     "color-sidebar",
     "sidebar-side",
     "marks",
+    "accent-from",
     "color-accent",
     "corners-rows",
     "density",
@@ -542,7 +564,21 @@ pub(crate) static PARTS_COLORS: Section = Section {
 pub(crate) static TEXT_COLORS: Section = Section {
     slot: "text-colors",
     title: || t!("Text and marks"),
-    knobs: paints![Text, Quiet, Accent, Selection, Line],
+    knobs: &[
+        paint!(Text),
+        paint!(Quiet),
+        pick!(
+            "accent-from",
+            t!("Highlight color from"),
+            Some(t!("The theme's own, or the accent color chosen in Windows")),
+            AccentFrom,
+            accent,
+            Shown::Words
+        ),
+        paint!(Accent),
+        paint!(Selection),
+        paint!(Line),
+    ],
 };
 
 /// What Glint tells apart by color.
@@ -565,12 +601,7 @@ pub(crate) static LIGHT: Section = Section {
             glow.from,
             Shown::Words
         ),
-        Knob {
-            slot: Paint::Glow.slot(),
-            name: || Paint::Glow.label(),
-            hint: || Paint::Glow.hint(),
-            kind: Kind::Paint(Paint::Glow),
-        },
+        paint!(Glow),
         pick!(
             "glow-shape",
             t!("Shape of the light"),
@@ -614,12 +645,7 @@ pub(crate) static PATTERN: Section = Section {
             None,
             texture.strength
         ),
-        Knob {
-            slot: Paint::Pattern.slot(),
-            name: || Paint::Pattern.label(),
-            hint: || Paint::Pattern.hint(),
-            kind: Kind::Paint(Paint::Pattern),
-        },
+        paint!(Pattern),
     ],
 };
 
@@ -672,12 +698,7 @@ pub(crate) static WEATHER: Section = Section {
             Shown::Pictures(Sample::Weather)
         ),
         level!("weather-strength", t!("How much of it"), None, sky.strength),
-        Knob {
-            slot: Paint::Weather.slot(),
-            name: || Paint::Weather.label(),
-            hint: || Paint::Weather.hint(),
-            kind: Kind::Paint(Paint::Weather),
-        },
+        paint!(Weather),
         pick!(
             "film",
             t!("Over everything"),
@@ -780,12 +801,7 @@ pub(crate) static FILES: Section = Section {
             list.stripes
         ),
         pick!("tiles", t!("Tiles of the grid"), None, Tiles, tiles, Shown::Words),
-        Knob {
-            slot: Paint::Card.slot(),
-            name: || Paint::Card.label(),
-            hint: || Paint::Card.hint(),
-            kind: Kind::Paint(Paint::Card),
-        },
+        paint!(Card),
         pick!(
             "marks",
             t!("Mark on what is selected"),
@@ -969,6 +985,7 @@ pub(crate) static LAYOUT: Section = Section {
             tabs,
             Shown::Words
         ),
+        pick_or_rest!("tab-marks", t!("Mark on the open tab"), Marks, tab_marks, Shown::Words),
         pick!(
             "sidebar-side",
             t!("Side of the sidebar"),
@@ -1058,8 +1075,8 @@ mod tests {
             (Part::Title, 4),
             (Part::Address, 2),
             (Part::Mark, 1),
-            (Part::Sidebar, 8),
-            (Part::Tabs, 5),
+            (Part::Sidebar, 9),
+            (Part::Tabs, 6),
             (Part::Header, 9),
             (Part::Files, 19),
             (Part::Toolbar, 9),

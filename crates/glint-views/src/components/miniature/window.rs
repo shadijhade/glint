@@ -561,9 +561,9 @@ fn tabs(brush: &mut Brush<'_>, row: Area, joined: Option<Area>, look: &Look) {
     Region::Window.within(|| {
         if joined.is_none() {
             let place = Area::new(open.x + 1., open.y, open.right - 1., open.bottom);
-            let mark = theme::here_mark(brush.cx);
+            let mark = theme::tab_mark(brush.cx);
             brush.mark(place, theme::size::RADIUS_TAB.now(), mark, LineAt::Foot);
-            marked(brush.cx).within(|| tab_words(brush, open, look));
+            on_open_tab(brush.cx).within(|| tab_words(brush, open, look));
         }
         let t = brush.tokens();
         let middle = open.middle() - if joined.is_some() { 2. } else { 0. };
@@ -578,11 +578,17 @@ fn tabs(brush: &mut Brush<'_>, row: Area, joined: Option<Area>, look: &Look) {
 
 /// The part of the window whose colors has what is on something that is marked.
 pub(super) fn marked(cx: &App) -> Region {
-    if theme::marks_are_solid(cx) {
-        Region::Mark
-    } else {
-        Region::now()
-    }
+    on_mark(theme::marks_are_solid(cx))
+}
+
+/// The same for what is on the open tab.
+pub(super) fn on_open_tab(cx: &App) -> Region {
+    on_mark(theme::tabs_are_solid(cx))
+}
+
+/// The part whose colors has what is on a mark, which is the whole color or not.
+fn on_mark(is_solid: bool) -> Region {
+    if is_solid { Region::Mark } else { Region::now() }
 }
 
 /// What is on the open tab. A narrow one has nothing to close it with, so that more of its name is seen.
@@ -622,7 +628,7 @@ fn joined_tab(brush: &mut Brush<'_>, tab: Area, look: &Look) {
     };
     brush.edged(tab, top, transparent_black(), sides, t.stroke);
     head.region.within(|| {
-        let mark = theme::here_mark(brush.cx);
+        let mark = theme::tab_mark(brush.cx);
         if let Some(line) = mark.line {
             brush.edge_line(tab, line, LineAt::Head);
         }

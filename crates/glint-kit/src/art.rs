@@ -32,7 +32,7 @@ pub use own::{Pose, fitted};
 pub use pattern::pattern;
 pub use scene::{Lettering, banner, has_banner, has_head_drawing, poster, scene, scene_is_in_head, scene_swatch};
 pub use small::{Clock, Small};
-pub use stickers::{put_sticker, sides_of, sticker_box, stickers};
+pub use stickers::{HeadAt, no_stickers_on_head, out_of_head, put_sticker, sides_of, sticker_box, stickers};
 pub use strokes::{Assets, path_for};
 pub use weather::{tints, weather};
 

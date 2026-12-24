@@ -52,6 +52,15 @@ impl Mark {
         }
     }
 
+    /// What marks something that is shown as `marks` says.
+    fn of_shown(marks: Marks, cx: &App) -> Self {
+        if marks == Marks::Solid {
+            return Self::solid(cx);
+        }
+        let t = tokens(cx);
+        Self::new(marks, t, (t.current, t.current), t.primary)
+    }
+
     /// The mark that is the whole color.
     fn solid(cx: &App) -> Self {
         let t = turn::shown(cx).dress.of(Region::Mark);
@@ -87,16 +96,22 @@ pub fn selected_mark(away: bool, cx: &App) -> Mark {
     Mark::new(style(cx).marks, t, fills, color)
 }
 
-/// Whether what marks something is one even fill, with no line and no whole color.
-pub fn marks_are_plain(cx: &App) -> bool {
-    style(cx).marks == Marks::Fill
+/// Whether the tab that is shown is marked with the whole color, so that what is on it is made in [`Region::Mark`].
+pub fn tabs_are_solid(cx: &App) -> bool {
+    style(cx).mark_of_tabs() == Marks::Solid
 }
 
-/// How the tab that is shown is marked, and its place in the sidebar.
+/// Whether what marks the tab that is shown is one even fill, with no line and no whole color.
+pub fn tabs_are_plain(cx: &App) -> bool {
+    style(cx).mark_of_tabs() == Marks::Fill
+}
+
+/// How the tab that is shown is marked.
+pub fn tab_mark(cx: &App) -> Mark {
+    Mark::of_shown(style(cx).mark_of_tabs(), cx)
+}
+
+/// How the place that is shown is marked in the sidebar, and what else is one of a few that are always there.
 pub fn here_mark(cx: &App) -> Mark {
-    if marks_are_solid(cx) {
-        return Mark::solid(cx);
-    }
-    let t = tokens(cx);
-    Mark::new(style(cx).marks, t, (t.current, t.current), t.primary)
+    Mark::of_shown(style(cx).marks, cx)
 }

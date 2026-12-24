@@ -9,7 +9,7 @@ use crate::components::preview::PreviewPane;
 use crate::components::shown::{Shown, shown_in};
 use crate::components::slim;
 use crate::components::tab_strip::TabStrip;
-use crate::components::{frequent_folders, preview, wallpaper};
+use crate::components::{frequent_folders, pane_head, preview, wallpaper};
 use crate::kit::joined::{JoinedTabs, part_fill};
 use crate::kit::parts::{Part, probe};
 use crate::kit::prelude::*;
@@ -351,6 +351,7 @@ impl Workspace {
             // The tabs, when they are over the files, are on the chrome the sheet starts under.
             beside.children(tabs).child(room)
         };
+        let beside = beside.relative().children(self.out_of_head(cx));
         let row = row_start().relative().size_full();
         let row = match self.slim_now() {
             Some(drawn) => row.child(self.over_files(drawn, rail, beside.into_any_element(), sheet, cx)),
@@ -365,6 +366,15 @@ impl Workspace {
             .when(self.sidebar_drag.is_some(), |body| {
                 body.child(Self::sidebar_drag_layer(rail_right, cx))
             })
+    }
+
+    /// What goes out over the top of the head over the files, where there is one head.
+    fn out_of_head(&self, cx: &App) -> Option<AnyElement> {
+        let panes = explorer::explorer(cx).read(cx).mosaic().panes();
+        match panes[..] {
+            [pane] if self.dialog.is_none() => pane_head::out_of_head(pane, cx),
+            _ => None,
+        }
     }
 
     /// Whether the rail is at the window's right: where reading starts, or the other side when it was put there.

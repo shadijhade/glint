@@ -11,6 +11,7 @@ use crate::num::saturating_u8;
 use crate::store::lenient_deserialize;
 use crate::wallpaper::Percent;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::borrow::Cow;
 
 mod borrowed;
 mod colors;
@@ -817,6 +818,16 @@ choice! {
 }
 
 choice! {
+    /// Whose the accent color is.
+    AccentFrom {
+        /// The theme's, and what is chosen in Settings where it has none.
+        Own "own" english!("The theme"),
+        /// The one chosen in Windows. The theme's is there until Glint knows that, and where it can't.
+        Windows "windows" english!("Windows"),
+    } default Own
+}
+
+choice! {
     /// What marks an item that is selected, and the tab and the folder shown.
     Marks {
         /// One even fill.
@@ -1262,6 +1273,8 @@ pub struct Style {
     pub light: Palette,
     /// The colors in the dark.
     pub dark: Palette,
+    /// Whose their accent is.
+    pub accent: AccentFrom,
     /// How round corners are.
     pub corners: Corners,
     /// How round some of them are instead.
@@ -1302,6 +1315,8 @@ pub struct Style {
     pub head: Head,
     /// Where the open tabs are.
     pub tabs: TabsAt,
+    /// What marks the one that is shown, where that is something else than on the rest.
+    pub tab_marks: Option<Marks>,
     /// The side the sidebar is at.
     pub sidebar: SidebarAt,
     /// The toolbar.
@@ -1329,6 +1344,36 @@ impl Style {
             (TabsAt::Folder, GlassOn::All, SheetShape::Joined | SheetShape::Card | SheetShape::Islands) => TabsAt::Top,
             (tabs, ..) => tabs,
         }
+    }
+
+    /// The colors in the `dark` or in the light beside Windows' accent, once that is known: without one of their own where it
+    /// is to be that.
+    #[must_use]
+    pub fn palette_in_windows(&self, dark: bool) -> Palette {
+        let palette = *self.palette(dark);
+        Palette {
+            accent: palette.accent.filter(|_| self.accent == AccentFrom::Own),
+            ..palette
+        }
+    }
+
+    /// This beside Windows' accent ([`Self::palette_in_windows`]).
+    #[must_use]
+    pub fn in_windows(&self) -> Cow<'_, Self> {
+        if self.accent == AccentFrom::Own {
+            return Cow::Borrowed(self);
+        }
+        Cow::Owned(Self {
+            light: self.palette_in_windows(false),
+            dark: self.palette_in_windows(true),
+            ..self.clone()
+        })
+    }
+
+    /// What marks the tab that is shown.
+    #[must_use]
+    pub fn mark_of_tabs(&self) -> Marks {
+        self.tab_marks.unwrap_or(self.marks)
     }
 
     /// The colors in the `dark` or in the light.
@@ -1402,6 +1447,7 @@ impl Serialize for Style {
         chosen! {
             "light" => light,
             "dark" => dark,
+            "accentFrom" => accent,
             "corners" => corners,
             "cornerRows" => round.rows,
             "cornerTabs" => round.tabs,
@@ -1445,6 +1491,7 @@ impl Serialize for Style {
             "headChips" => head.chips,
             "headBand" => head.band,
             "tabs" => tabs,
+            "tabMarks" => tab_marks,
             "sidebar" => sidebar,
             "bar" => bar.edge,
             "barAlign" => bar.align,
@@ -1466,6 +1513,7 @@ impl Serialize for Style {
 lenient_deserialize!(Style {
     "light" => light,
     "dark" => dark,
+    "accentFrom" => accent,
     "corners" => corners,
     "cornerRows" => round.rows,
     "cornerTabs" => round.tabs,
@@ -1509,6 +1557,7 @@ lenient_deserialize!(Style {
     "headChips" => head.chips,
     "headBand" => head.band,
     "tabs" => tabs,
+    "tabMarks" => tab_marks,
     "sidebar" => sidebar,
     "bar" => bar.edge,
     "barAlign" => bar.align,

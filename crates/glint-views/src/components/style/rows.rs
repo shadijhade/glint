@@ -149,6 +149,7 @@ impl Knobs {
                 drawn.any(|name| style.drawings.in_mode(name, dark).is_some()) || !style.stickers.is_empty()
             }
             "color-glow" => style.glow.from == style::GlowFrom::Own,
+            "color-accent" => style.accent == style::AccentFrom::Own,
             slot if slot.starts_with("head-") && slot != "head-size" => style.head.size != style::HeadSize::Hidden,
             _ => true,
         }

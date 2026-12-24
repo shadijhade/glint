@@ -1,12 +1,14 @@
 //! What a person stuck on their window ([`Sticker`]): behind everything, on the sheet under the files, behind the folder's
-//! name, or over all of it, where the pointer goes through them.
+//! name and out over the top of that, or over all of it, where the pointer goes through them.
 
 use super::own::Pose;
 use super::{motif, own, small};
 use crate::theme;
 use glint_model::style::{Mirrors, StickOn, Sticker};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Bounds, Corners, Pixels, Point, Size, Window, canvas, div, point, px, relative, size};
+use gpui_kit::{
+    AnyElement, App, Bounds, ContentMask, Corners, Pixels, Point, Size, Window, canvas, div, point, px, relative, size,
+};
 use std::cell::Cell;
 
 thread_local! {
@@ -18,6 +20,13 @@ thread_local! {
 #[must_use]
 fn room_of(layer: StickOn) -> Option<Bounds<Pixels>> {
     ROOMS.get()[layer as usize]
+}
+
+/// Notes that the stickers on `layer` have the `room`, or none.
+fn note_room(layer: StickOn, room: Option<Bounds<Pixels>>) {
+    let mut rooms = ROOMS.get();
+    rooms[layer as usize] = room;
+    ROOMS.set(rooms);
 }
 
 /// Where the box of `sticker` is in `room` when it is `own` large, as the window is read.
@@ -87,24 +96,98 @@ fn seen(sticker: &Sticker, cx: &App) -> Sticker {
 /// The stickers `all` that are on `layer`, over all of the box this is put in, whose corners are `round`. They let the pointer
 /// through. `None` where there is none.
 pub fn stickers(all: &[Sticker], layer: StickOn, round: Corners<Pixels>, cx: &App) -> Option<AnyElement> {
-    let mut on = all.iter().filter(|sticker| sticker.on == layer).peekable();
+    let mut on = all.iter().filter(|sticker| sticker.is_on(layer)).peekable();
     on.peek()?;
     let note = move |room: Bounds<Pixels>, _: &mut Window, _: &mut App| {
         // Those of a picture of a window are no one's to move.
         if small::clock().is_some() {
             return;
         }
-        let mut rooms = ROOMS.get();
-        rooms[layer as usize] = Some(room);
-        ROOMS.set(rooms);
+        note_room(layer, Some(room));
+        if layer == StickOn::Head {
+            note_room(StickOn::Breakout, Some(room));
+        }
     };
     let noted = canvas(note, |_, (), _, _| ()).absolute().inset_0();
     let whole = div().absolute().inset_0().overflow_hidden().child(noted);
-    Some(
-        whole
-            .children(on.filter_map(|sticker| one(&seen(sticker, cx), round, cx)))
-            .into_any_element(),
-    )
+    let drawn = on.filter_map(|sticker| {
+        // One that goes on over the top isn't cut at the corners there.
+        let round = if sticker.on == StickOn::Breakout {
+            Corners {
+                top_left: px(0.),
+                top_right: px(0.),
+                ..round
+            }
+        } else {
+            round
+        };
+        one(&seen(sticker, cx), round, Part::Within, cx)
+    });
+    Some(whole.children(drawn).into_any_element())
+}
+
+/// Notes that the head of the window has no stickers now, so that nothing goes out of it either.
+pub fn no_stickers_on_head() {
+    note_room(StickOn::Head, None);
+    note_room(StickOn::Breakout, None);
+}
+
+/// Where the head is that something goes out of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HeadAt {
+    /// It is all of the box that this is put in.
+    Here,
+    /// It is where the head of the window was drawn last: this is put somewhere after it, in the same window.
+    Window,
+}
+
+/// The stickers of `all` that go out over the top of the head that is `at`: the part of each that is over it. What of them is on
+/// the head is there with the others ([`stickers`]). `None` where there is none.
+pub fn out_of_head(all: &[Sticker], at: HeadAt, cx: &App) -> Option<AnyElement> {
+    let out = all.iter().filter(|sticker| sticker.on == StickOn::Breakout);
+    let out: Vec<Sticker> = out.map(|sticker| seen(sticker, cx)).collect();
+    if out.is_empty() {
+        return None;
+    }
+    // Where the head is isn't known before everything has its place.
+    let make = move |here: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
+        let head = match at {
+            HeadAt::Here => here,
+            HeadAt::Window => room_of(StickOn::Breakout)?,
+        };
+        let drawn = out
+            .iter()
+            .filter_map(|sticker| one(sticker, Corners::default(), Part::Over, cx));
+        let mut drawn = div()
+            .relative()
+            .w(head.size.width)
+            .h(head.size.height)
+            .children(drawn)
+            .into_any_element();
+        drawn.prepaint_as_root(head.origin, head.size.into(), window, cx);
+        Some((over(head), drawn))
+    };
+    let paint = |_: Bounds<Pixels>, made: Option<(Bounds<Pixels>, AnyElement)>, window: &mut Window, cx: &mut App| {
+        if let Some((bounds, mut drawn)) = made {
+            window.with_content_mask(Some(ContentMask { bounds }), |window| drawn.paint(window, cx));
+        }
+    };
+    Some(canvas(make, paint).absolute().inset_0().into_any_element())
+}
+
+/// Which part of a sticker is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Part {
+    /// What is within its room.
+    Within,
+    /// What is over it.
+    Over,
+}
+
+/// All that is over `head`: as wide as that, and higher than any sticker.
+fn over(head: Bounds<Pixels>) -> Bounds<Pixels> {
+    let high = px(2. * f32::from(*Sticker::SIZES.end()));
+    Bounds::new(point(head.left(), head.top() - high), size(head.size.width, high))
 }
 
 /// How round a picture at `place` is in a `room` whose corners are `round`: where it is over one of them, and nowhere else.
@@ -120,8 +203,8 @@ fn round_at(place: Bounds<Pixels>, room: Bounds<Pixels>, round: Corners<Pixels>)
     }
 }
 
-/// `sticker` in its place in the box this is put in, over all of it.
-fn one(sticker: &Sticker, round: Corners<Pixels>, cx: &App) -> Option<AnyElement> {
+/// A `part` of `sticker` in its place in the box this is put in, over all of it.
+fn one(sticker: &Sticker, round: Corners<Pixels>, part: Part, cx: &App) -> Option<AnyElement> {
     let layer = div().absolute().inset_0().opacity(sticker.strength.share());
     let (high, color) = (px(f32::from(sticker.size)), theme::ink(sticker.ink, cx));
     if let Some(drawing) = motif::drawing(&sticker.draw, cx) {
@@ -133,6 +216,10 @@ fn one(sticker: &Sticker, round: Corners<Pixels>, cx: &App) -> Option<AnyElement
         let paint = move |room: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App| {
             // What is over the edge of the room ends there, at its round corners too.
             let place = Bounds::centered_at(place_of(&sticker, room, sides).center(), shown);
+            let room = match part {
+                Part::Within => room,
+                Part::Over => over(room),
+            };
             let round = round_at(place, room, round);
             if let Err(e) = window.paint_image(room, place, round, picture, 0, false) {
                 glint_core::crash::note(format_args!("can't draw a sticker: {e:#}"));
@@ -181,6 +268,36 @@ mod tests {
         let place = place_of(&sticker, room, own);
         assert_eq!(place.origin, point(px(760.), px(520.)));
         assert_eq!(place.size, own);
+    }
+
+    #[test]
+    fn what_goes_out_of_a_head_is_as_wide_as_it_and_ends_where_it_begins() {
+        let head = Bounds::new(point(px(250.), px(84.)), size(px(700.), px(140.)));
+        let over = over(head);
+        assert_eq!((over.left(), over.right()), (head.left(), head.right()));
+        assert_eq!(over.bottom(), head.top());
+        assert!(over.top() < px(-1000.), "as high as the largest sticker and more");
+    }
+
+    #[gpui_kit::test]
+    fn nothing_goes_out_of_a_head_that_has_no_stickers(cx: &mut gpui_kit::TestAppContext) {
+        let _guard = crate::testing::lock();
+        cx.update(crate::testing::init);
+        let sticker = |on| Sticker {
+            on,
+            ..Sticker::new(Motif::parse("cat").expect("a sign"))
+        };
+        cx.update(|cx| {
+            let goes_out = |on, cx: &App| out_of_head(&[sticker(on)], HeadAt::Window, cx).is_some();
+            assert!(goes_out(StickOn::Breakout, cx));
+            assert!(!goes_out(StickOn::Head, cx) && !goes_out(StickOn::Top, cx));
+            // What of it is on the head is drawn with those that are there.
+            assert!(stickers(&[sticker(StickOn::Breakout)], StickOn::Head, Corners::default(), cx).is_some());
+            assert!(stickers(&[sticker(StickOn::Breakout)], StickOn::Top, Corners::default(), cx).is_none());
+        });
+        note_room(StickOn::Breakout, Some(Bounds::default()));
+        no_stickers_on_head();
+        assert_eq!(room_of(StickOn::Breakout), None);
     }
 
     /// The corners of a postcard were cut off in the middle of the sheet.

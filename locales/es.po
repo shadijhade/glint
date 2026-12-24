@@ -3835,6 +3835,10 @@ msgid "Folder header"
 msgstr "Encabezado de carpeta"
 
 #: crates/glint-model/src/style/sticker.rs
+msgid "Out of the header"
+msgstr "Sobresale del encabezado"
+
+#: crates/glint-model/src/style/sticker.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Sidebar"
@@ -4257,6 +4261,16 @@ msgstr "Lento"
 #: crates/glint-model/src/style.rs
 msgid "Springy"
 msgstr "Elástico"
+
+#: crates/glint-model/src/style.rs
+msgid "The theme"
+msgstr "El tema"
+
+#: crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Windows"
+msgstr "Windows"
 
 #: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
 msgid "Fill"
@@ -11580,11 +11594,6 @@ msgstr "El rosa de Glint o el color elegido en Windows"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "Windows"
-msgstr "Windows"
-
-#: crates/glint-views/src/components/settings/appearance.rs
-#: crates/glint-views/src/components/settings/pages.rs
 msgid "Backdrop"
 msgstr "Fondo"
 
@@ -13353,6 +13362,11 @@ msgid "Second text color"
 msgstr "Color del texto secundario"
 
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Highlight color from"
+msgstr "Origen del color de resaltado"
+
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
 msgid "Highlight color"
 msgstr "Color de resaltado"
@@ -13422,6 +13436,11 @@ msgstr "Capa superior"
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Tabs"
 msgstr "Pestañas"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Mark on the open tab"
+msgstr "Marca de la pestaña abierta"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
@@ -15342,6 +15361,10 @@ msgstr "Colores de la ventana"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Text and marks"
 msgstr "Texto y marcas"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "The theme's own, or the accent color chosen in Windows"
+msgstr "El propio del tema o el color de énfasis elegido en Windows"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Folders and kinds of files"

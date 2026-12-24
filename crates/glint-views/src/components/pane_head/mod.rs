@@ -9,7 +9,7 @@
 //! search's results are shown, but as one of several panes a line with the name, which the pane is carried by like by
 //! any head. It emits nothing: it reads the explorer and sets the tab's filter itself.
 
-use crate::art::Lettering;
+use crate::art::{HeadAt, Lettering};
 use crate::components::menus::Dropdown;
 use crate::components::places::KnownPlace;
 use crate::components::row_facts::{self, RowFacts};
@@ -71,6 +71,17 @@ pub fn is_headed(pane: usize, cx: &App) -> bool {
     let shows_items = matches!(shown_in(pane, cx), Some(Shown::List | Shown::Grid | Shown::Columns));
     let tab = explorer::explorer(cx).read(cx).pane_tab(pane);
     shows_items && tab.is_some_and(|tab| tab.find.is_none() && !tab.is_this_pc())
+}
+
+/// What of the theme goes out over the top of pane `pane`'s head: to be put after that in the same window.
+pub fn out_of_head(pane: usize, cx: &App) -> Option<AnyElement> {
+    if !is_headed(pane, cx) || theme::head(cx).size == HeadSize::Hidden {
+        return None;
+    }
+    // In the colors that it has on the head.
+    let region = cover::region(theme::head_cover(cx), crate::art::has_banner(cx));
+    let out = region.within(|| crate::art::out_of_head(theme::stickers(cx), HeadAt::Window, cx))?;
+    Some(region::on(region, || out).into_any_element())
 }
 
 /// Weak pointer to a listing's entries (keeps `let_go` able to free big listings off the UI thread).
@@ -661,7 +672,7 @@ impl PaneHead {
             .pt(space(looks.over))
             .pb(space(looks.under))
             .gap(space(looks.gap))
-            .children(self.stuck(cx).filter(|_| !short))
+            .children(self.stuck(short, cx))
             .child(name_row)
             .children(beside.map(|note| if middle { note.justify_center() } else { note }))
             .children(style.band.then_some(band))

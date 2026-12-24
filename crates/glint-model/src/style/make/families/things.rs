@@ -663,7 +663,7 @@ pub(super) const VINYL: Family = Family {
         &[stuck("disc-3", Spot::BottomEnd, (-140, -100), 320).inked(Role::Accent, 34)],
         &[stuck("disc-3", Spot::TopEnd, (-40, -60), 220)
             .inked(Role::Accent, 34)
-            .on(StickOn::Head)],
+            .on(StickOn::Breakout)],
         &[stuck("cassette-tape", Spot::BottomEnd, (26, 78), 150)
             .turned(-10)
             .inked(Role::Accent, 60)],

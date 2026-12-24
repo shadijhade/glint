@@ -160,8 +160,12 @@ pub(super) fn grounded(chip: impl IntoElement, cx: &App) -> AnyElement {
 }
 
 impl PaneHead {
-    /// What is stuck on the head, under what is written there.
-    pub(super) fn stuck(&self, cx: &App) -> Option<AnyElement> {
+    /// What is stuck on the head, under what is written there. One that is a `line` has no room for it.
+    pub(super) fn stuck(&self, line: bool, cx: &App) -> Option<AnyElement> {
+        if line {
+            crate::art::no_stickers_on_head();
+            return None;
+        }
         crate::art::stickers(theme::stickers(cx), StickOn::Head, self.told.round.get(), cx)
     }
 

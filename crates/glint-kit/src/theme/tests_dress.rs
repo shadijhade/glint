@@ -278,6 +278,29 @@ fn a_view_asks_for_the_colors_and_has_its_parts(cx: &mut gpui_kit::TestAppContex
 }
 
 #[gpui_kit::test]
+fn the_open_tab_can_have_another_mark_than_the_rest(cx: &mut gpui_kit::TestAppContext) {
+    let _guard = crate::testing::lock();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        let mut put = |tabs| {
+            let mut settings = Settings::default();
+            settings.style.marks = Marks::Line;
+            settings.style.tab_marks = tabs;
+            set_looks(cx, Looks::from(&settings));
+            apply(cx);
+            assert!(here_mark(cx).line.is_some() && !marks_are_solid(cx));
+            (tab_mark(cx), here_mark(cx), tabs_are_plain(cx), tabs_are_solid(cx))
+        };
+        let (tab, place, ..) = put(None);
+        assert_eq!(tab, place);
+        let (tab, _, is_plain, is_solid) = put(Some(Marks::Solid));
+        assert!(tab.line.is_none() && tab.text.is_some() && is_solid && !is_plain);
+        let (tab, _, is_plain, is_solid) = put(Some(Marks::Fill));
+        assert!(tab.line.is_none() && tab.text.is_none() && is_plain && !is_solid);
+    });
+}
+
+#[gpui_kit::test]
 fn what_is_selected_is_marked_as_was_chosen(cx: &mut gpui_kit::TestAppContext) {
     let _guard = crate::testing::lock();
     cx.update(|cx| {

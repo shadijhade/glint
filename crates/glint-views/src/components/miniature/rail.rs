@@ -2,7 +2,7 @@
 
 use super::Look;
 use super::brush::{Area, Brush, To, Words};
-use super::window::{Plan, TITLE, at_the_corners, card, marked, on_icon, row_of, stuck};
+use super::window::{Plan, TITLE, at_the_corners, card, on_icon, on_open_tab, row_of, stuck};
 use super::world::{Drive, TAGS, World};
 use crate::kit::prelude::*;
 use crate::theme::{self, Place, Region, Tokens};
@@ -137,9 +137,9 @@ impl Rail {
         self.y += 28.;
         let high = row_of(1.75);
         let open = Area::at((self.x + 8., self.y), self.right - self.x - 16., high);
-        let mark = theme::here_mark(brush.cx);
+        let mark = theme::tab_mark(brush.cx);
         brush.mark(open, theme::size::RADIUS_TAB.now(), mark, LineAt::Start);
-        marked(brush.cx).within(|| {
+        on_open_tab(brush.cx).within(|| {
             let (t, middle) = (brush.tokens(), open.middle());
             let folder = art::folder(px(PICTURE), theme::folder_tone(brush.cx), None, brush.cx);
             put_picture(brush, self.x + 18., middle, folder);

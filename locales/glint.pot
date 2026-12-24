@@ -3629,6 +3629,10 @@ msgid "Folder header"
 msgstr ""
 
 #: crates/glint-model/src/style/sticker.rs
+msgid "Out of the header"
+msgstr ""
+
+#: crates/glint-model/src/style/sticker.rs
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Sidebar"
@@ -4050,6 +4054,16 @@ msgstr ""
 
 #: crates/glint-model/src/style.rs
 msgid "Springy"
+msgstr ""
+
+#: crates/glint-model/src/style.rs
+msgid "The theme"
+msgstr ""
+
+#: crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Windows"
 msgstr ""
 
 #: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
@@ -11116,11 +11130,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "Windows"
-msgstr ""
-
-#: crates/glint-views/src/components/settings/appearance.rs
-#: crates/glint-views/src/components/settings/pages.rs
 msgid "Backdrop"
 msgstr ""
 
@@ -12719,6 +12728,11 @@ msgid "Second text color"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Highlight color from"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/paint.rs
 msgid "Highlight color"
 msgstr ""
@@ -12787,6 +12801,11 @@ msgstr ""
 #: crates/glint-views/src/components/style/knobs.rs
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Tabs"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Mark on the open tab"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/pages.rs
@@ -14630,6 +14649,10 @@ msgstr ""
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Text and marks"
+msgstr ""
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "The theme's own, or the accent color chosen in Windows"
 msgstr ""
 
 #: crates/glint-views/src/components/style/knobs.rs

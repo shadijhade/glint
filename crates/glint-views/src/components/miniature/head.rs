@@ -5,7 +5,7 @@ use super::Look;
 use super::brush::{Area, Brush, To, Words};
 use super::window::stuck;
 use super::world::World;
-use crate::art::Lettering;
+use crate::art::{HeadAt, Lettering};
 use crate::components::pane_head::CHIPS;
 use crate::components::pane_head::band::{shares, tone};
 use crate::components::pane_head::cover::{region, washed};
@@ -138,6 +138,9 @@ impl Head {
         // One line has no room for what is stuck on it.
         if !self.one_line {
             stuck(brush, area, StickOn::Head, round);
+            if let Some(out) = art::out_of_head(theme::stickers(brush.cx), HeadAt::Here, brush.cx) {
+                brush.put(area, out);
+            }
         }
         let (from, to) = (area.x + PAD, area.right - PAD);
         if self.is_stacked() {

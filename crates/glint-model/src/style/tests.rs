@@ -58,6 +58,7 @@ fn dressed() -> Style {
     Style {
         light: palette(),
         dark: palette(),
+        accent: AccentFrom::Windows,
         corners: Corners::Round,
         round: Rounds {
             rows: Some(Corners::Full),
@@ -117,6 +118,7 @@ fn dressed() -> Style {
             band: false,
         },
         tabs: TabsAt::Top,
+        tab_marks: Some(Marks::Line),
         sidebar: SidebarAt::End,
         bar: Bar {
             edge: BarEdge::Top,
@@ -182,6 +184,35 @@ fn the_toolbar_is_without_the_parts_named_and_a_name_from_a_newer_glint_is_passe
     assert_eq!(serde_json::to_string(&style).unwrap(), r#"{"barHides":["new","disk"]}"#);
     let whole = style.bar.hides.with(BarPart::New, false).with(BarPart::Disk, false);
     assert_eq!(whole, BarParts::default());
+}
+
+#[test]
+fn a_theme_in_the_accent_of_windows_has_none_of_its_own_then() {
+    let own = |style: &Style| [style.light.accent, style.dark.accent].map(|accent| accent.is_some());
+    let mut style = dressed();
+    let worn = style.in_windows().into_owned();
+    assert_eq!((own(&worn), own(&style)), ([false; 2], [true; 2]));
+    // All the rest is as it was.
+    let accents = |style: Style| Style {
+        light: palette(),
+        dark: palette(),
+        ..style
+    };
+    assert_eq!(accents(worn), style);
+    style.accent = AccentFrom::Own;
+    assert_eq!(*style.in_windows(), style);
+}
+
+#[test]
+fn the_tab_shown_is_marked_as_the_rest_is_unless_it_has_a_mark_of_its_own() {
+    let mut style: Style = serde_json::from_str(r#"{"marks":"line"}"#).unwrap();
+    assert_eq!(style.mark_of_tabs(), Marks::Line);
+    style.tab_marks = Some(Marks::Fill);
+    assert_eq!(style.mark_of_tabs(), Marks::Fill);
+    assert_eq!(
+        serde_json::to_string(&style).unwrap(),
+        r#"{"marks":"line","tabMarks":"fill"}"#
+    );
 }
 
 #[test]
