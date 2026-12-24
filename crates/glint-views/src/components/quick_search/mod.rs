@@ -141,6 +141,8 @@ struct Heard {
     engine: Option<glint_core::find::Engine>,
     /// It sent results: those listed are its own, not an earlier search's.
     results: bool,
+    /// It ended, and what it found has the words as they were typed: no close matches.
+    as_typed: bool,
 }
 
 /// How the searches are going.
@@ -164,6 +166,10 @@ pub struct QuickSearch {
     over_dialog: bool,
     /// The best results of the current query, best first.
     found: Vec<FileEntry>,
+    /// The text they answer: until the present one is answered, an earlier one's results stay listed.
+    answered: String,
+    /// Enter was pressed before the present text was answered: what it asked for (with Alt, in Glint).
+    wish: Option<bool>,
     /// What they were found for, when there is nothing for the query itself: how it reads on another of the person's
     /// keyboards.
     read_as: Option<SharedString>,
@@ -220,6 +226,8 @@ impl QuickSearch {
             plain: None,
             over_dialog: false,
             found: Vec::new(),
+            answered: String::new(),
+            wish: None,
             read_as: None,
             recent: Vec::new(),
             roots: Vec::new(),
@@ -246,6 +254,27 @@ impl QuickSearch {
         } else {
             &self.found
         }
+    }
+
+    /// Whether the list still has the results of an earlier text, and none of them was chosen since.
+    fn is_behind(&self) -> bool {
+        let text = self.query.trim();
+        !text.is_empty() && self.answered != text && self.active == 0
+    }
+
+    /// Shows what the search has said, and once it has ended does what Enter asked for before that. What may not be
+    /// what was meant isn't opened unseen: the file that fd came to first (only the index answers at once and with the
+    /// best first), a close match, or what was found for another reading of the keys.
+    fn show_answer(&mut self, heard: &Heard, cx: &mut Context<Self>) {
+        if !self.progress.busy
+            && let Some(in_glint) = self.wish.take()
+            && self.progress.instant
+            && heard.as_typed
+            && self.read_as.is_none()
+        {
+            self.open_active(in_glint, cx);
+        }
+        cx.notify();
     }
 
     /// The highlighted row, kept inside the list.
@@ -293,12 +322,14 @@ impl QuickSearch {
     /// Asks for the window to be put away.
     fn hide(&mut self, cx: &mut Context<Self>) {
         self.was_active = false;
+        self.wish = None;
         cx.emit(QuickSearchEvent::Hide);
     }
 
     /// Shows `path` in Glint and puts the window away.
     fn reveal(&mut self, path: PathBuf, dir: bool, cx: &mut Context<Self>) {
         self.was_active = false;
+        self.wish = None;
         cx.emit(QuickSearchEvent::Reveal { path, dir });
     }
 
@@ -338,6 +369,8 @@ impl QuickSearch {
             return;
         }
         self.query = value;
+        self.wish = None;
+        self.highlight_first();
         self.plain = plain_query_with(&self.query, &names);
         self.search_after_a_pause(cx);
         cx.notify();
@@ -350,13 +383,7 @@ impl QuickSearch {
         let serial = self.serial;
         let text = self.query.trim().to_string();
         if text.is_empty() {
-            self.search = None;
-            self.source.cancel();
-            self.found.clear();
-            self.read_as = None;
-            self.outcome = Outcome::Unsaid;
-            self.progress.busy = false;
-            self.highlight_first();
+            self.emptied();
             return;
         }
         let source = self.source.clone();
@@ -394,8 +421,9 @@ impl QuickSearch {
                 Err(error) => {
                     this.update(cx, |this, cx| {
                         if this.serial == serial {
-                            this.apply(Found::Error(error.to_string()), &mut Heard::default());
-                            cx.notify();
+                            let mut heard = Heard::default();
+                            this.apply(Found::Error(error.to_string()), &mut heard);
+                            this.show_answer(&heard, cx);
                         }
                     })
                     .ok();
@@ -423,7 +451,7 @@ impl QuickSearch {
                             this.apply(found, &mut heard);
                         }
                     }
-                    cx.notify();
+                    this.show_answer(&heard, cx);
                     true
                 });
                 if !matches!(current, Ok(true)) {
@@ -445,12 +473,27 @@ impl QuickSearch {
                         this.apply(nothing, &mut heard);
                     }
                     // The search can end without saying so (core went away): don't leave the spinner turning.
-                    this.progress.busy = false;
-                    cx.notify();
+                    if this.progress.busy {
+                        this.ended(&heard);
+                        this.outcome = Outcome::Unsaid;
+                    }
+                    this.show_answer(&heard, cx);
                 }
             })
             .ok();
         }));
+    }
+
+    /// Nothing is typed: the search ends, and its results go.
+    fn emptied(&mut self) {
+        self.search = None;
+        self.source.cancel();
+        self.found.clear();
+        self.answered.clear();
+        self.read_as = None;
+        self.outcome = Outcome::Unsaid;
+        self.progress.busy = false;
+        self.highlight_first();
     }
 
     /// How `text` reads on another of the person's keyboards, and what a search for that said, if it finds anything. Of
@@ -499,6 +542,7 @@ impl QuickSearch {
             Found::Results(results) => {
                 heard.results = true;
                 self.found = results;
+                self.answered = self.query.trim().to_string();
                 self.read_as = None;
             }
             Found::Error(reason) => {
@@ -512,6 +556,7 @@ impl QuickSearch {
                 fuzzy,
             } => {
                 self.ended(heard);
+                heard.as_typed = !fuzzy;
                 // A failure said before the end stands: what was found is part of what was asked.
                 if !matches!(self.outcome, Outcome::Failed(_)) {
                     let engine = heard.engine.map_or_else(String::new, |engine| engine.to_string());
@@ -524,6 +569,7 @@ impl QuickSearch {
     /// The search ended: the spinner stops, and when it found nothing, an earlier search's results go.
     fn ended(&mut self, heard: &Heard) {
         self.progress.busy = false;
+        self.answered = self.query.trim().to_string();
         if !heard.results {
             self.found.clear();
             self.read_as = None;
@@ -551,12 +597,17 @@ impl QuickSearch {
     fn set_active(&mut self, row: usize, cx: &mut Context<Self>) {
         if self.active != row {
             self.active = row;
+            self.wish = None;
             cx.notify();
         }
     }
 
-    /// Enter and Alt+Enter on the highlighted row.
+    /// Enter and Alt+Enter on the highlighted row. Pressed before what was typed is answered, it waits for the answer.
     fn open_active(&mut self, in_glint: bool, cx: &mut Context<Self>) {
+        if self.is_behind() {
+            self.wish = Some(in_glint);
+            return;
+        }
         if let Some(entry) = self.shown_entries().get(self.active_row()).cloned() {
             self.open(entry, in_glint, cx);
         }
@@ -625,8 +676,8 @@ impl QuickSearch {
     /// Ctrl+C with nothing selected in the box: the highlighted result's path goes to the clipboard, or `window` says
     /// it didn't.
     fn copy_path(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let nothing_selected = self.input.read(cx).selected_value().is_empty();
-        let Some(entry) = self.shown_entries().get(self.active_row()).filter(|_| nothing_selected) else {
+        let takes = self.input.read(cx).selected_value().is_empty() && !self.is_behind();
+        let Some(entry) = self.shown_entries().get(self.active_row()).filter(|_| takes) else {
             // A selection in the box is copied as usual.
             cx.propagate();
             return;

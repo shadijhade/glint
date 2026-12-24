@@ -31,6 +31,8 @@ enum Fail {
     Partway(String),
     /// Before finding anything, as the index failing does: nothing follows.
     AtOnce(String),
+    /// As core going away: it ends without a word.
+    Unsaid,
 }
 
 /// A source with a few drives and a corpus of names, answering at once.
@@ -122,6 +124,9 @@ impl Source for FakeSource {
         let fail = self.fail.borrow().clone();
         if let Some(Fail::AtOnce(reason)) = fail {
             sender.try_send(Found::Error(reason)).ok();
+            return Box::pin(async move { Ok(receiver) });
+        }
+        if matches!(fail, Some(Fail::Unsaid)) {
             return Box::pin(async move { Ok(receiver) });
         }
         // As core: a search that found nothing sends no results, only its end.
@@ -583,6 +588,20 @@ fn a_search_that_fails_before_finding_anything_lists_nothing_of_the_last_one(cx:
 }
 
 #[gpui_kit::test]
+fn a_search_that_ends_without_a_word_lists_nothing_of_the_last_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let source = FakeSource::new();
+    let fail = source.fail.clone();
+    let mut rig = rig(cx, false, source);
+    rig.search("report");
+    fail.replace(Some(Fail::Unsaid));
+    rig.press("ctrl-a");
+    rig.search("notes");
+    assert_eq!(rig.rows(), Vec::<String>::new());
+    assert!(rig.has("Nothing found"));
+}
+
+#[gpui_kit::test]
 fn a_search_that_finds_nothing_lists_nothing_of_the_last_one(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, false, FakeSource::new());
@@ -653,6 +672,73 @@ fn enter_opens_a_file_with_its_app_and_puts_the_window_away(cx: &mut TestAppCont
         [PathBuf::from(r"C:\Users\me\Documents\report.pdf")]
     );
     assert_eq!(rig.events(), [QuickSearchEvent::Hide]);
+}
+
+/// The results of the text typed before are still listed then. Enter waits for those of the present one.
+#[gpui_kit::test]
+fn enter_right_after_typing_opens_what_was_typed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, FakeSource::new());
+    rig.search("report");
+    rig.press("ctrl-a");
+    rig.type_text("notes");
+    rig.press("enter");
+    assert_eq!(rig.log.borrow().opened, Vec::<PathBuf>::new());
+    rig.wait(150);
+    assert_eq!(rig.log.borrow().opened, [PathBuf::from(r"C:\Users\me\notes.txt")]);
+    assert_eq!(rig.events(), [QuickSearchEvent::Hide]);
+}
+
+/// Emptying the box takes the results away, so the same text typed again is not answered yet either.
+#[gpui_kit::test]
+fn enter_right_after_typing_the_same_text_again_opens_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, FakeSource::new());
+    rig.search("notes");
+    rig.press("ctrl-a");
+    rig.press("backspace");
+    rig.type_text("notes");
+    rig.press("enter");
+    rig.wait(150);
+    assert_eq!(rig.log.borrow().opened, [PathBuf::from(r"C:\Users\me\notes.txt")]);
+}
+
+/// A close match, or a name for another reading of the keys, may not be what was meant: it is shown first.
+#[gpui_kit::test]
+fn enter_before_the_answer_opens_no_guess_unseen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut source = FakeSource::with_two_keyboards();
+    let setup = r"C:\x\setup.exe";
+    source.close = vec![("setpu", file(setup, 1))];
+    let mut rig = rig(cx, false, source);
+    for typed in ["setpu", "ىخفثس"] {
+        rig.press("ctrl-a");
+        rig.type_text(typed);
+        rig.press("enter");
+        rig.wait(150);
+        assert_eq!(rig.rows().len(), 1, "{typed}");
+        assert_eq!(rig.log.borrow().opened, Vec::<PathBuf>::new(), "{typed}");
+    }
+    rig.press("enter");
+    assert_eq!(rig.log.borrow().opened, [PathBuf::from(r"C:\Users\me\notes.txt")]);
+}
+
+/// What fd comes to first needn't be the best: it is shown, and Enter opens it from then on.
+#[gpui_kit::test]
+fn enter_before_fd_has_answered_opens_nothing_unseen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut source = FakeSource::new();
+    source.engine = Engine::Fd;
+    let mut rig = rig(cx, false, source);
+    rig.search("report");
+    rig.press("ctrl-a");
+    rig.type_text("notes");
+    rig.press("enter");
+    rig.wait(150);
+    assert_eq!(rig.rows().len(), 1);
+    assert_eq!(rig.log.borrow().opened, Vec::<PathBuf>::new());
+    rig.press("enter");
+    assert_eq!(rig.log.borrow().opened, [PathBuf::from(r"C:\Users\me\notes.txt")]);
 }
 
 #[gpui_kit::test]
