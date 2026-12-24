@@ -187,6 +187,7 @@ impl Drawing {
                 let svg = file.svg(None, self.ink, |role| inks.of(role));
                 let finish = Finish {
                     under: Some((page, Words::Everywhere, self.device.0)),
+                    from_end: false,
                     over: false,
                 };
                 safely(&svg, self.device, renderer).and_then(|picture| finish.of(&picture))

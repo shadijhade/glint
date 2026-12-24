@@ -287,6 +287,7 @@ impl Drawing {
             let picture = rasterized(&self.svg()?, self.device, renderer)?;
             let finish = Finish {
                 under: None,
+                from_end: false,
                 over: self.over,
             };
             return finish.of(&picture);
@@ -297,13 +298,15 @@ impl Drawing {
             quiet: self.quiet,
         };
         let svg = file.svg(None, self.accent, |role| own.inks.of(role));
-        let svg = if own.shown < own.sides.0 {
-            end_of(&svg, own.sides, own.shown)
+        let from_end = own.shown < own.sides.0;
+        let svg = if from_end {
+            from_its_end(&svg, own.sides, own.shown)
         } else {
             svg
         };
         let finish = Finish {
             under: Some((page, own.words, own.whole)),
+            from_end,
             over: self.over,
         };
         finish.of(&*safely(&svg, self.device, renderer)?)
@@ -342,17 +345,21 @@ impl Drawing {
     }
 }
 
-/// The last `shown` of `svg`, a drawing of `sides`, in units of its file.
-fn end_of(svg: &str, sides: (u16, u16), shown: u16) -> String {
+/// The last `shown` of `svg`, a drawing of `sides`, in units of its file. It begins with the drawing's end: a part that has an
+/// edge, a mask or a strength of its own is drawn on a layer, and of one that is in another the renderer leaves out what is
+/// farther than twice the picture's width from where it begins. In a long drawing that has to be what isn't shown.
+fn from_its_end(svg: &str, sides: (u16, u16), shown: u16) -> String {
     let (wide, high) = sides;
-    let before = wide.saturating_sub(shown);
-    // A drawing says how large it is by its box alone, so it is given a place and sides in another.
+    // A drawing says how large it is by its box alone, so it is given sides in another. Those are whole numbers and so not quite
+    // of its shape, which it has to fill all the same.
     let inner = svg.replacen(
         "<svg ",
-        &format!("<svg x=\"-{before}\" width=\"{wide}\" height=\"{high}\" "),
+        &format!("<svg width=\"{wide}\" height=\"{high}\" preserveAspectRatio=\"none\" "),
         1,
     );
-    format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {shown} {high}\">{inner}</svg>")
+    format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {shown} {high}\"><g transform=\"matrix(-1 0 0 1 {wide} 0)\">{inner}</g></svg>"
+    )
 }
 
 /// How large a scene of the `sides` is drawn to cover all of `room`.
@@ -844,6 +851,37 @@ mod tests {
             };
             assert!(poster(310., 600, false).is_as(poster(390., 480, false)));
             assert!(!poster(310., 600, false).is_as(poster(310., 600, true)));
+        });
+    }
+
+    /// What was behind a mask in a part with an edge ended in the middle of a head that showed a quarter of the drawing.
+    #[gpui_kit::test]
+    fn the_end_of_a_long_drawing_is_whole_however_little_of_it_is_shown(cx: &mut gpui_kit::TestAppContext) {
+        let _guard = crate::testing::lock();
+        cx.update(crate::testing::init);
+        cx.update(|cx| {
+            // Red over blue in an edge, in another, in a third, and all of that longer than the drawing. Its end is green.
+            let all = "d=\"M-700 0h7400v100H-700z\"";
+            let within = |inner: &str| format!("<g clip-path=\"url(#e)\">{inner}</g>");
+            let red = within(&within(&within(&format!("<path fill=\"#ff2020\" {all}/>"))));
+            let svg = format!(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 6000 100\"><clipPath id=\"e\"><path {all}/></clipPath>\
+                 <path fill=\"#2040ff\" {all}/>{red}<path fill=\"#20ff20\" d=\"M5900 0h100v100H5900z\"/></svg>"
+            );
+            let file = style::Drawing::read(&svg).expect("it reads");
+            let t = Tokens::dark();
+            for wide in [320., 1280., 6000.] {
+                let drawing = Drawing::new(style::Scene::Own, &t, Color::WHITE)
+                    .with(&file, Words::AtLeft(0), cx)
+                    .at_the_end(size(px(wide), px(50.)), 1.);
+                let across = usize::from(drawing.device.0);
+                let picture = drawing.draw(Some(&file), &cx.svg_renderer()).expect("it draws");
+                let row = &picture.as_bytes(0).expect("one frame").as_chunks::<4>().0[..across];
+                let blue = row.iter().position(|[b, _, r, _]| b > r);
+                assert_eq!(blue, None, "in a head {wide} wide");
+                let green = row.iter().position(|[_, g, r, _]| g > r).expect("its end is there");
+                assert!(across - green < 104, "{green} of {across}");
+            }
         });
     }
 }

@@ -265,6 +265,8 @@ pub(super) struct Finish {
     /// What is written on it, where, and how many pixels wide all of that is which it is the end of. `None` for one whose
     /// colors were chosen for that already.
     pub(super) under: Option<(Page, Words, u16)>,
+    /// Whether the picture begins with the drawing's end and goes on to its beginning.
+    pub(super) from_end: bool,
     /// Whether it looks the other way than it was drawn.
     pub(super) over: bool,
 }
@@ -277,12 +279,16 @@ impl Finish {
         let (across, down) = (u32::try_from(sides.width.0).ok()?, u32::try_from(sides.height.0).ok()?);
         let wide = usize::try_from(across).ok().filter(|wide| *wide > 0)?;
         let pixels = bytes.as_chunks_mut::<4>().0;
+        let turn = |pixels: &mut [Pixel]| pixels.chunks_exact_mut(wide).for_each(<[Pixel]>::reverse);
+        if self.from_end {
+            turn(pixels);
+        }
         if let Some((page, words, whole)) = self.under {
             under(pixels, wide, page, words, usize::from(whole));
         }
         bleed(pixels, wide);
         if self.over {
-            pixels.chunks_exact_mut(wide).for_each(<[Pixel]>::reverse);
+            turn(pixels);
         }
         let buffer = image::RgbaImage::from_raw(across, down, bytes)?;
         Some(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
@@ -433,17 +439,19 @@ mod tests {
         let bytes = [[1, 1, 1, 255], [2, 2, 2, 255], [3, 3, 3, 255], [4, 4, 4, 255]].concat();
         let buffer = image::RgbaImage::from_raw(2, 2, bytes).expect("four pixels");
         let picture = RenderImage::new(vec![image::Frame::new(buffer)]);
-        let finish = Finish {
-            under: None,
-            over: true,
+        let first = |from_end: bool, over: bool| -> Vec<u8> {
+            let under = None;
+            let finish = Finish { under, from_end, over };
+            let made = finish.of(&picture).expect("a picture");
+            let bytes = made.as_bytes(0).expect("one frame");
+            bytes.chunks(4).map(|pixel| pixel[0]).collect()
         };
-        let over = finish.of(&picture).expect("a picture");
-        let first: Vec<u8> = over
-            .as_bytes(0)
-            .expect("one frame")
-            .chunks(4)
-            .map(|pixel| pixel[0])
-            .collect();
-        assert_eq!(first, [2, 1, 4, 3]);
+        assert_eq!(first(false, true), [2, 1, 4, 3]);
+        assert_eq!(
+            first(true, false),
+            [2, 1, 4, 3],
+            "what was drawn from its end is turned back"
+        );
+        assert_eq!(first(true, true), [1, 2, 3, 4]);
     }
 }
