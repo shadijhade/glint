@@ -241,6 +241,9 @@ fn a_sheet_that_is_cut_says_how_much_of_it_is_shown(cx: &mut TestAppContext) {
     assert!(has(&mut book.visual, "300 columns · 5,000 rows"));
     let part = testing::by_id(&mut book.visual, "table-part");
     assert_eq!(part.label(), Some("First 3 rows · First 3 columns"));
+    book.filter("zzz");
+    assert!(has(&mut book.visual, "300 columns · 0 of the first 3 rows"));
+    assert!(has(&mut book.visual, "None of the first 3 rows match."));
 }
 
 #[gpui_kit::test]
@@ -269,6 +272,20 @@ fn picking_a_sheet_reads_it_and_starts_the_filter_over(cx: &mut TestAppContext) 
     // The sheet that is showing isn't read for a press on its tab.
     book.pick(1);
     assert_eq!(book.asked().len(), 2);
+}
+
+#[gpui_kit::test]
+fn a_press_on_the_sheet_still_shown_calls_off_the_one_being_read(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut book = open(cx, |at| Ok(sheet_at(at)));
+    book.filter("bo");
+    book.visual.update(|window, cx| {
+        window.click(("sheet-tab", 1_usize), cx);
+        window.click(("sheet-tab", 0_usize), cx);
+    });
+    book.settle();
+    assert_eq!(book.items(), ["book"], "it is still filtered");
 }
 
 /// A cell has the lines that were typed in it with Alt+Enter, and each row has room for those of its own.

@@ -11381,6 +11381,22 @@ msgstr "co najmniej {rows}"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{shown} of the first {n} row"
+msgstr "{shown} z pierwszego {n} wiersza"
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 21, 25 to 31…, and the next form if left empty
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{shown} of the first {n} rows"
+msgstr "{shown} z pierwszych {n} wierszy"
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "{shown} of the first {n} rows"
+msgstr "{shown} z pierwszych {n} wierszy"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/draw.rs
 msgid "{shown} of {n} row"
 msgstr "{shown} z {n} wiersza"
 
@@ -11395,22 +11411,6 @@ msgstr "{shown} z {n} wierszy"
 msgctxt "few"
 msgid "{shown} of {n} rows"
 msgstr "{shown} z {n} wierszy"
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/components/preview/table/draw.rs
-msgid "{shown} of at least {n} row"
-msgstr "{shown} z co najmniej {n} wiersza"
-
-#. a count other than one: {n} is the number
-#. and in this language 0, 5 to 21, 25 to 31…, and the next form if left empty
-#: crates/glint-views/src/components/preview/table/draw.rs
-msgid "{shown} of at least {n} rows"
-msgstr "{shown} z co najmniej {n} wierszy"
-
-#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
-msgctxt "few"
-msgid "{shown} of at least {n} rows"
-msgstr "{shown} z co najmniej {n} wierszy"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/preview/table/draw.rs
@@ -11474,6 +11474,22 @@ msgstr "Otwórz, aby zobaczyć resztę"
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "No rows"
 msgstr "Brak wierszy"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/grid.rs
+msgid "The first row doesn't match."
+msgstr "Pierwszy wiersz nie pasuje."
+
+#. a count other than one: {n} is the number
+#. and in this language 0, 5 to 21, 25 to 31…, and the next form if left empty
+#: crates/glint-views/src/components/preview/table/grid.rs
+msgid "None of the first {n} rows match."
+msgstr "Żaden z pierwszych {n} wierszy nie pasuje."
+
+#. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
+msgctxt "few"
+msgid "None of the first {n} rows match."
+msgstr "Żaden z pierwszych {n} wierszy nie pasuje."
 
 #: crates/glint-views/src/components/preview/table/grid.rs
 msgid "No rows match."
@@ -22234,6 +22250,12 @@ msgstr "Zezwól…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "Wtyczka „{name}” potrzebuje programu {engine}, który uruchamia jej kod."
+
+#~ msgid "{shown} of at least {n} row"
+#~ msgstr "{shown} z co najmniej {n} wiersza"
+
+#~ msgid "{shown} of at least {n} rows"
+#~ msgstr "{shown} z co najmniej {n} wierszy"
 
 #~ msgid "Go to a line of a text"
 #~ msgstr "Przejdź do wiersza tekstu"

@@ -84,6 +84,10 @@ pub struct DataTree {
     /// That text, while it shows.
     shown_raw: Option<Entity<TextProbe>>,
     running: bool,
+    /// The file was written since that query began.
+    again: bool,
+    /// The filter that gave the values which are open and selected here.
+    answered: Option<String>,
     /// The open containers, by row id, and how many of their children show.
     open: HashMap<String, usize>,
     selected: Option<Selected>,
@@ -154,6 +158,8 @@ impl DataTree {
             raw: None,
             shown_raw: None,
             running: false,
+            again: false,
+            answered: None,
             open: HashMap::new(),
             selected: None,
             rows: Arc::new(Vec::new()),
@@ -203,6 +209,7 @@ impl DataTree {
     /// Runs the query for the current filter.
     fn query(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.running = true;
+        self.again = false;
         // glint-core takes the path as text.
         let path = into_text(self.entry.path.clone());
         let (format, filter) = (self.format, self.filter.clone());
@@ -217,8 +224,13 @@ impl DataTree {
             this.update_in(cx, |this, window, cx| {
                 match result {
                     Ok(answer) => {
-                        this.open = initially_open(&answer.values).into_iter().collect();
-                        this.selected = None;
+                        // The same filter over the file as it is now leaves the tree as it was looked at. One saved
+                        // half-way has no values for a moment, and is no other tree either.
+                        if !answer.values.is_empty() && this.answered.as_ref() != Some(&this.filter) {
+                            this.open = initially_open(&answer.values).into_iter().collect();
+                            this.selected = None;
+                            this.answered = Some(this.filter.clone());
+                        }
                         this.answer = Answer::Values {
                             values: answer.values,
                             truncated: answer.truncated,
@@ -231,6 +243,9 @@ impl DataTree {
                 this.running = false;
                 this.show_raw(window, cx);
                 this.rebuild();
+                if this.again {
+                    this.query(window, cx);
+                }
                 cx.notify();
             })
             .ok();
@@ -275,8 +290,9 @@ impl DataTree {
         self.shown_raw.as_ref()
     }
 
-    /// Stops the query running.
+    /// Stops the query running, which isn't begun again for a file written meanwhile.
     pub fn stop(&mut self) {
+        self.again = false;
         (self.source.stop)();
     }
 
@@ -486,6 +502,17 @@ impl Previewer for DataTree {
 
     fn find_status(&self, cx: &App) -> Option<FindStatus> {
         self.text()?.read(cx).find_status(cx)
+    }
+
+    fn renew(&mut self, entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        self.entry = entry.clone();
+        // A file written all the time would never be read to its end if each time began it anew.
+        if self.running {
+            self.again = true;
+        } else {
+            self.query(window, cx);
+        }
+        true
     }
 
     fn go_to_line(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {

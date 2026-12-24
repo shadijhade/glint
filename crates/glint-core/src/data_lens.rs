@@ -7,6 +7,7 @@ use glint_model::cut::Cut;
 use glint_model::delimited::{Delimited, Delimiter, Record};
 use glint_model::english;
 use glint_model::json_tree::{JsonValue, Layout, parse_json, to_json};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -17,7 +18,7 @@ const MOST_READ: usize = 1 << 20;
 pub(crate) const MAX_ROWS: usize = 1000;
 /// The most columns of a table that are shown.
 pub(crate) const MAX_COLS: usize = 200;
-/// A cell's text past this many characters is cut.
+/// A cell's text past this many characters isn't shown.
 const MAX_CELL: usize = 2000;
 
 /// What a column's cells read as.
@@ -212,8 +213,8 @@ fn json_lines(text: &str) -> Result<TablePreview, Error> {
 fn json_cell(value: &JsonValue) -> String {
     match value {
         JsonValue::Null => String::new(),
-        JsonValue::String(text) => cut(text),
-        value => cut(&to_json(value, Layout::OneLine)),
+        JsonValue::String(text) => text.clone(),
+        value => to_json(value, Layout::OneLine),
     }
 }
 
@@ -241,7 +242,7 @@ fn delimited(text: &Delimited<'_>, header: Option<bool>) -> Result<(TablePreview
         total_rows += 1;
         if rows.len() < MAX_ROWS {
             widest = widest.max(record.fields.len());
-            rows.push(record.fields.iter().take(MAX_COLS).map(|cell| cut(cell)).collect());
+            rows.push(record.fields.into_iter().take(MAX_COLS).map(Cow::into_owned).collect());
         }
     }
     let format = match text.delimiter() {
@@ -314,8 +315,10 @@ fn kind_of_all<'a>(cells: impl Iterator<Item = &'a str>) -> ColumnKind {
     }
 }
 
-/// A cell's text, no longer than a cell has room for.
-pub(crate) fn cut(text: &str) -> String {
+/// As much of a cell's text as there is room to show: its first 2,000 characters. The cells of a [`TablePreview`] are
+/// whole, to be copied, all but the longest ones of a workbook.
+#[must_use]
+pub fn cut(text: &str) -> String {
     match text.char_indices().nth(MAX_CELL) {
         Some((at, _)) => format!("{}…", text.cut(..at)),
         None => text.to_string(),
@@ -509,9 +512,9 @@ mod tests {
         assert_eq!(table.total_columns, MAX_COLS as u64 + 50);
 
         let long = "x".repeat(MAX_CELL + 1);
-        let table = read("cell.csv", format!("a\n{long}\n").as_bytes());
-        assert_eq!(table.rows[0][0].chars().count(), MAX_CELL + 1);
-        assert!(table.rows[0][0].ends_with('…'));
+        let table = read("cell.csv", format!("{long}\n{long}\n").as_bytes());
+        assert_eq!(table.rows[0][0], long, "a cell is whole");
+        assert_eq!(names(&table)[0], format!("{}…", "x".repeat(MAX_CELL)));
     }
 
     #[test]

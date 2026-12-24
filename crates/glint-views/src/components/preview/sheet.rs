@@ -206,10 +206,11 @@ impl SheetPreview {
         cx.notify();
     }
 
-    /// The sheet's tab was pressed.
+    /// The sheet's tab was pressed. The one still shown is read again when another was asked for since, which is called
+    /// off so.
     fn pick(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let is_shown = self.sheets.as_ref().is_some_and(|sheets| sheets.at == index);
-        if !is_shown || matches!(self.load, Load::Failed(_)) {
+        if !is_shown || self.reading.is_some() || matches!(self.load, Load::Failed(_)) {
             self.read(Some(index), window, cx);
         }
     }

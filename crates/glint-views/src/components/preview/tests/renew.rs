@@ -5,7 +5,7 @@ use crate::components::preview::text::TextPreview;
 
 impl Env {
     /// Another program writes `text` to the file `name`, the only one in its folder.
-    fn save(&mut self, name: &str, text: &str) {
+    pub(in crate::components::preview) fn save(&mut self, name: &str, text: &str) {
         self.fake.texts.borrow_mut().insert(self.path(name), Ok(read_of(text)));
         let written = self.explorer.read_with(&self.visual, |e, _| {
             let rows = e

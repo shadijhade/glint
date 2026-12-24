@@ -11169,6 +11169,16 @@ msgstr "al menos {rows}"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{shown} of the first {n} row"
+msgstr "{shown} de la primera {n} fila"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{shown} of the first {n} rows"
+msgstr "{shown} de las primeras {n} filas"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/draw.rs
 msgid "{shown} of {n} row"
 msgstr "{shown} de {n} fila"
 
@@ -11177,16 +11187,6 @@ msgstr "{shown} de {n} fila"
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "{shown} of {n} rows"
 msgstr "{shown} de {n} filas"
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/components/preview/table/draw.rs
-msgid "{shown} of at least {n} row"
-msgstr "{shown} de al menos {n} fila"
-
-#. a count other than one: {n} is the number
-#: crates/glint-views/src/components/preview/table/draw.rs
-msgid "{shown} of at least {n} rows"
-msgstr "{shown} de al menos {n} filas"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/preview/table/draw.rs
@@ -11232,6 +11232,16 @@ msgstr "Ábrelo para ver el resto"
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "No rows"
 msgstr "Sin filas"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/grid.rs
+msgid "The first row doesn't match."
+msgstr "La primera fila no coincide."
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/grid.rs
+msgid "None of the first {n} rows match."
+msgstr "Ninguna de las primeras {n} filas coincide."
 
 #: crates/glint-views/src/components/preview/table/grid.rs
 msgid "No rows match."
@@ -21318,6 +21328,12 @@ msgstr "Permitir…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "El complemento “{name}” necesita {engine} para ejecutar su código."
+
+#~ msgid "{shown} of at least {n} row"
+#~ msgstr "{shown} de al menos {n} fila"
+
+#~ msgid "{shown} of at least {n} rows"
+#~ msgstr "{shown} de al menos {n} filas"
 
 #~ msgid "Go to a line of a text"
 #~ msgstr "Ir a una línea de un texto"

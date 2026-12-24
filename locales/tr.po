@@ -11088,6 +11088,16 @@ msgstr "en az {rows}"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{shown} of the first {n} row"
+msgstr "İlk {n} satırdan {shown} tanesi"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{shown} of the first {n} rows"
+msgstr "İlk {n} satırdan {shown} tanesi"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/draw.rs
 msgid "{shown} of {n} row"
 msgstr "{n} satırdan {shown} tanesi"
 
@@ -11096,16 +11106,6 @@ msgstr "{n} satırdan {shown} tanesi"
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "{shown} of {n} rows"
 msgstr "{n} satırdan {shown} tanesi"
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/components/preview/table/draw.rs
-msgid "{shown} of at least {n} row"
-msgstr "En az {n} satırdan {shown} tanesi"
-
-#. a count other than one: {n} is the number
-#: crates/glint-views/src/components/preview/table/draw.rs
-msgid "{shown} of at least {n} rows"
-msgstr "En az {n} satırdan {shown} tanesi"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/preview/table/draw.rs
@@ -11151,6 +11151,16 @@ msgstr "Gerisini görmek için açın"
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "No rows"
 msgstr "Satır yok"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/grid.rs
+msgid "The first row doesn't match."
+msgstr "İlk satır eşleşmiyor."
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/grid.rs
+msgid "None of the first {n} rows match."
+msgstr "İlk {n} satırın hiçbiri eşleşmiyor."
 
 #: crates/glint-views/src/components/preview/table/grid.rs
 msgid "No rows match."
@@ -21207,6 +21217,12 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid "{shown} of at least {n} row"
+#~ msgstr "En az {n} satırdan {shown} tanesi"
+
+#~ msgid "{shown} of at least {n} rows"
+#~ msgstr "En az {n} satırdan {shown} tanesi"
 
 #~ msgid "Go to a line of a text"
 #~ msgstr "Metnin bir satırına gitme"

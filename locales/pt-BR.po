@@ -11113,6 +11113,16 @@ msgstr "pelo menos {rows}"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{shown} of the first {n} row"
+msgstr "{shown} da primeira {n} linha"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{shown} of the first {n} rows"
+msgstr "{shown} das primeiras {n} linhas"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/draw.rs
 msgid "{shown} of {n} row"
 msgstr "{shown} de {n} linha"
 
@@ -11121,16 +11131,6 @@ msgstr "{shown} de {n} linha"
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "{shown} of {n} rows"
 msgstr "{shown} de {n} linhas"
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/components/preview/table/draw.rs
-msgid "{shown} of at least {n} row"
-msgstr "{shown} de pelo menos {n} linha"
-
-#. a count other than one: {n} is the number
-#: crates/glint-views/src/components/preview/table/draw.rs
-msgid "{shown} of at least {n} rows"
-msgstr "{shown} de pelo menos {n} linhas"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/preview/table/draw.rs
@@ -11176,6 +11176,16 @@ msgstr "Abra o arquivo para ver o restante"
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "No rows"
 msgstr "Sem linhas"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/grid.rs
+msgid "The first row doesn't match."
+msgstr "A primeira linha não corresponde ao filtro."
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/grid.rs
+msgid "None of the first {n} rows match."
+msgstr "Nenhuma das primeiras {n} linhas corresponde ao filtro."
 
 #: crates/glint-views/src/components/preview/table/grid.rs
 msgid "No rows match."
@@ -21228,6 +21238,12 @@ msgstr "Permitir…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "O plugin “{name}” precisa do {engine} para executar o código."
+
+#~ msgid "{shown} of at least {n} row"
+#~ msgstr "{shown} de pelo menos {n} linha"
+
+#~ msgid "{shown} of at least {n} rows"
+#~ msgstr "{shown} de pelo menos {n} linhas"
 
 #~ msgid "Go to a line of a text"
 #~ msgstr "Ir para uma linha do texto"

@@ -10723,6 +10723,16 @@ msgstr "至少 {rows}"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{shown} of the first {n} row"
+msgstr "前 {n} 行中的 {shown}"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{shown} of the first {n} rows"
+msgstr "前 {n} 行中的 {shown}"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/draw.rs
 msgid "{shown} of {n} row"
 msgstr "{n} 行中的 {shown}"
 
@@ -10731,16 +10741,6 @@ msgstr "{n} 行中的 {shown}"
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "{shown} of {n} rows"
 msgstr "{n} 行中的 {shown}"
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/components/preview/table/draw.rs
-msgid "{shown} of at least {n} row"
-msgstr "至少 {n} 行中的 {shown}"
-
-#. a count other than one: {n} is the number
-#: crates/glint-views/src/components/preview/table/draw.rs
-msgid "{shown} of at least {n} rows"
-msgstr "至少 {n} 行中的 {shown}"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/preview/table/draw.rs
@@ -10786,6 +10786,16 @@ msgstr "打开它以查看其余部分"
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "No rows"
 msgstr "没有行"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/grid.rs
+msgid "The first row doesn't match."
+msgstr "第一行不匹配。"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/grid.rs
+msgid "None of the first {n} rows match."
+msgstr "前 {n} 行都不匹配。"
 
 #: crates/glint-views/src/components/preview/table/grid.rs
 msgid "No rows match."
@@ -20469,6 +20479,12 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid "{shown} of at least {n} row"
+#~ msgstr "至少 {n} 行中的 {shown}"
+
+#~ msgid "{shown} of at least {n} rows"
+#~ msgstr "至少 {n} 行中的 {shown}"
 
 #~ msgid "Go to a line of a text"
 #~ msgstr "转到文本的某一行"

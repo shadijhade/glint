@@ -10707,6 +10707,16 @@ msgstr ""
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{shown} of the first {n} row"
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{shown} of the first {n} rows"
+msgstr ""
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/draw.rs
 msgid "{shown} of {n} row"
 msgstr ""
 
@@ -10714,16 +10724,6 @@ msgstr ""
 #: crates/glint-views/src/components/preview/table/draw.rs
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "{shown} of {n} rows"
-msgstr ""
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/components/preview/table/draw.rs
-msgid "{shown} of at least {n} row"
-msgstr ""
-
-#. a count other than one: {n} is the number
-#: crates/glint-views/src/components/preview/table/draw.rs
-msgid "{shown} of at least {n} rows"
 msgstr ""
 
 #. a count of one: {n} is 1
@@ -10769,6 +10769,16 @@ msgstr ""
 #: crates/glint-views/src/components/preview/table/grid.rs
 #: crates/glint-views/src/plugins/page/table.rs
 msgid "No rows"
+msgstr ""
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/grid.rs
+msgid "The first row doesn't match."
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/grid.rs
+msgid "None of the first {n} rows match."
 msgstr ""
 
 #: crates/glint-views/src/components/preview/table/grid.rs

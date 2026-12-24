@@ -1,13 +1,14 @@
 //! A table's rows and columns as the kit's `DataTable` asks for them: which rows are shown, in which order, how tall
 //! they and how wide the columns are, and what a cell looks like.
 
-use super::rows;
+use super::{draw, rows};
 use crate::components::letters::{letters, name_rems};
 use crate::kit::prelude::*;
 use crate::kit::{self, one_line};
 use crate::theme::{Tailwind, Tone};
 use crate::{t, theme};
-use glint_core::data_lens::{ColumnKind, TablePreview};
+use glint_core::data_lens::{ColumnKind, TablePreview, cut};
+use glint_model::format::plural_sentence;
 use glint_model::num::nearest_f32;
 use glint_model::text;
 use gpui_kit::component::table::ColumnSort;
@@ -116,7 +117,7 @@ impl Grid {
             .map_or_else(String::new, |row| (row + 1).to_string())
     }
 
-    /// A cell of a row shown, as the table has it.
+    /// A cell of a row shown, as the table has it: what is copied. [`cut`] makes what is drawn of it.
     pub(super) fn cell(&self, row: usize, column: usize) -> &str {
         let cells = self.shown.get(row).and_then(|&row| self.table.rows.get(row));
         cells.and_then(|cells| cells.get(column)).map_or("", String::as_str)
@@ -220,7 +221,7 @@ impl TableDelegate for Grid {
         let widest = lines.max_by_key(|line| letters(line, usize::MAX));
         let cell = widest.map_or(Pixels::ZERO, |line| {
             width_of(
-                &line,
+                &cut(&line),
                 font(theme::mono_font(cx)),
                 theme::size::XS.to_pixels(rem),
                 window,
@@ -320,16 +321,26 @@ impl TableDelegate for Grid {
             .text_size(theme::size::XS)
             .line_height(LINE)
             .when_some(tone, |cell, tone| cell.text_color(tone.bar_text(is_dark)))
-            .child(kit::first_lines("text", self.cell(row, ix).into(), MOST_LINES))
+            .child(kit::first_lines("text", cut(self.cell(row, ix)).into(), MOST_LINES))
     }
 
     fn cell_label(&self, row: usize, ix: usize, _: &App) -> Option<SharedString> {
-        Some(self.cell(row, ix).to_owned().into())
+        Some(cut(self.cell(row, ix)).into())
     }
 
     fn render_empty(&mut self, _: &mut Window, cx: &mut Context<TableState<Self>>) -> impl IntoElement {
         let why = if self.table.rows.is_empty() {
             t!("No rows")
+        } else if draw::is_cut(&self.table) {
+            // For translators: nothing in the first {n} rows of a table matches the filter. It has more rows, which are
+            // not read, so it may be in one of those.
+            plural_sentence(
+                self.table.rows.len(),
+                "The first row doesn't match.",
+                "None of the first {n} rows match.",
+                &[],
+            )
+            .into()
         } else {
             t!("No rows match.")
         };

@@ -532,6 +532,19 @@ fn a_filter_runs_again_and_stop_and_stopped_are_handled(cx: &mut TestAppContext)
     let (view, mut visual) = open_tree(cx, "C:\\data\\slow.json", DataFormat::Json, source);
     ready_tree(&view, &mut visual);
     assert!(has(&mut visual, "Stopped."));
+    // Nor does it run again for a file that was saved meanwhile.
+    let (source, asked, _) = fake(Err(|| QueryError::Jq(jq::Error::Stopped)));
+    let (source, release) = held(source);
+    let (view, mut visual) = open_tree(cx, "C:\\data\\slow.json", DataFormat::Json, source);
+    view.update_in(&mut visual, |tree, window, cx| {
+        let entry = tree.entry.clone();
+        assert!(tree.renew(&entry, window, cx));
+        tree.stop();
+    });
+    release.close();
+    ready_tree(&view, &mut visual);
+    assert!(view.read_with(&visual, |tree, _| !tree.running));
+    assert_eq!(asked.lock().map_or(0, |asked| asked.len()), 1);
 }
 
 #[gpui_kit::test]
@@ -694,6 +707,59 @@ fn a_file_with_nothing_in_it_says_so_and_is_a_tree_again_once_it_is_written(cx: 
     env.until("the tree is there", |env| env.has("name: \"glint\""));
     assert_eq!(env.body_as::<DataTree>().as_ref(), Some(&tree), "it is the same view");
     assert_eq!(rows_of(&tree, &env.visual), looked_at);
+}
+
+#[gpui_kit::test]
+fn a_file_saved_while_it_is_looked_at_keeps_the_filter_and_what_is_open(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut env = preview_setup(cx);
+    env.open_folder("data", |_| Vec::new());
+    env.save("a.json", "{}");
+    env.select("a.json");
+    let tree = env.body_as::<DataTree>().expect("JSON is a tree");
+    let saved = Arc::new(AtomicUsize::new(0));
+    let is_saved = saved.clone();
+    let source = answering(move || {
+        let mut values = sample();
+        if let (1, JsonValue::Object(pairs)) = (is_saved.load(Ordering::SeqCst), &mut values[0]) {
+            pairs[0].1 = text("hub");
+        }
+        Ok(JqAnswer {
+            values,
+            truncated: false,
+            error: None,
+            elapsed: 1.25,
+        })
+    });
+    read_through(&mut env, &tree, source);
+    let typed = tree.read_with(&env.visual, |tree, _| tree.typed.clone());
+    env.focus(&typed);
+    env.type_in(". | .");
+    env.press("enter");
+    env.until("it is filtered", |env| {
+        tree.read_with(&env.visual, |tree, _| !tree.running)
+    });
+    // The list in it begins open.
+    assert_eq!(rows_of(&tree, &env.visual).len(), 8);
+    env.click(("json-row", 2_usize));
+    let looked_at = rows_of(&tree, &env.visual);
+    assert_eq!(looked_at.len(), 5);
+
+    saved.store(1, Ordering::SeqCst);
+    env.save("a.json", "{ }");
+    env.until("it is read again", |env| {
+        rows_of(&tree, &env.visual)
+            .get(1)
+            .is_some_and(|row| row == "name: \"hub\"")
+    });
+    assert_eq!(env.body_as::<DataTree>().as_ref(), Some(&tree), "it is the same view");
+    assert_eq!(rows_of(&tree, &env.visual)[2..], looked_at[2..]);
+    assert_eq!(selected(&tree, &env.visual).as_deref(), Some("0:.tags"));
+    let (box_says, filter) = tree.read_with(&env.visual, |tree, cx| {
+        (tree.typed.read(cx).value(), tree.filter.clone())
+    });
+    assert_eq!((box_says.as_ref(), filter.as_str()), (". | .", ". | ."));
 }
 
 #[gpui_kit::test]

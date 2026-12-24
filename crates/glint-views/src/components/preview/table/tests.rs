@@ -198,6 +198,22 @@ fn cells_rows_and_columns_are_copied_as_a_spreadsheet_reads_them(cx: &mut TestAp
     assert_eq!(fruit.copied().as_deref(), Some("300\t\r\n4\t\"a\tb\""));
 }
 
+/// Only its beginning is drawn, and said.
+#[gpui_kit::test]
+fn a_long_cell_is_copied_whole(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let long = "long ".repeat(1000);
+    let mut table = open(cx, table_of("CSV", &[("text", ColumnKind::Text)], &[&[&long]]));
+    let cell = by_id(&mut table.visual, "table-cell-0:0");
+    assert!(
+        cell.label()
+            .is_some_and(|label| label.len() < long.len() && label.ends_with('…'))
+    );
+    table.click(cell.bounds().center());
+    assert_eq!(table.copied(), Some(long));
+}
+
 /// A file that names no columns has letters over them, which aren't its own.
 #[gpui_kit::test]
 fn the_letters_over_columns_without_names_are_not_copied(cx: &mut TestAppContext) {
