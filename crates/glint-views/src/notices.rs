@@ -44,6 +44,9 @@ struct BusyToast;
 /// How long a notice with a button stays, such as the Undo offer: 8 s, and longer while the pointer is on it.
 pub const OFFER_FOR: Duration = Duration::from_secs(8);
 
+/// How long a notice stays that says why work failed or what it left out: there is more to read in it.
+const FAILED_FOR: Duration = Duration::from_secs(10);
+
 /// A folder's or file's name for a notice: its last part, or the whole path when it has none (a drive).
 pub fn name_of(path: impl AsRef<OsStr>) -> String {
     let path = into_text(path.as_ref());
@@ -56,6 +59,16 @@ pub fn name_of(path: impl AsRef<OsStr>) -> String {
 /// "3 items" (`plural(count, "item")`).
 fn items(count: usize) -> String {
     plural(count, "item")
+}
+
+/// The notification of work that failed, which can have taken long. Whoever went to another window meanwhile finds it there
+/// when they come back: then it stays until it is closed.
+fn failed(note: Notification, window: &Window) -> Notification {
+    if window.is_window_active() {
+        note.hide_after(FAILED_FOR)
+    } else {
+        note.autohide(false)
+    }
 }
 
 /// The notification that offers Undo for the step `undo`.
@@ -228,8 +241,8 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
             not_done,
             marks_left,
             detail,
-        } => queue_errors(*kind, *not_done, *marks_left, detail),
-        OpNotice::Failed { what, message } => Notification::error(message.clone()).title(failing(what)),
+        } => failed(queue_errors(*kind, *not_done, *marks_left, detail), window),
+        OpNotice::Failed { what, message } => failed(Notification::error(message.clone()).title(failing(what)), window),
     };
     window.push_notification(note, cx);
 }
@@ -746,7 +759,8 @@ pub fn archive(notice: &ArchiveNotice, window: &mut Window, cx: &mut App) {
             verb,
         } => skipped(*count, names, *more, reason, *verb, window, cx),
         ArchiveNotice::Failed { what, message } => {
-            window.push_notification(Notification::error(message.clone()).title(failed_title(what)), cx);
+            let note = failed(Notification::error(message.clone()).title(failed_title(what)), window);
+            window.push_notification(note, cx);
         }
         ArchiveNotice::Compressed { what, zip } => {
             window.push_notification(Notification::success(compressed(what, zip)), cx);
@@ -795,7 +809,7 @@ fn skipped(
     let note = Notification::warning(skipped_words(names, more, reason))
         .title(title)
         .id::<SkippedToast>()
-        .hide_after(Duration::from_secs(10));
+        .hide_after(FAILED_FOR);
     window.push_notification(note, cx);
 }
 
@@ -1456,10 +1470,46 @@ mod service_tests {
 mod tests {
     use super::show;
     use crate::explorer::fake::FakeDisk;
-    use crate::explorer::{self, OpNotice, UndoAction, UndoWhat};
+    use crate::explorer::{self, Failing, OpNotice, UndoAction, UndoWhat};
     use crate::kit::prelude::*;
     use crate::{testing, theme};
     use gpui_kit::TestAppContext;
+    use std::time::Duration;
+
+    /// Bug: why a copy or a zip had failed was gone after five seconds, sooner than "Copied 3 items", and whoever was at
+    /// another window meanwhile never saw it.
+    #[gpui_kit::test]
+    fn why_work_failed_stays_long_enough_to_be_read(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut visual = testing::window(cx);
+        visual.update(|_, cx| explorer::init_with(cx, FakeDisk::new().source()));
+        // Whether the notice is still there after so many seconds.
+        let mut stays = |in_front: bool, seconds: u64| {
+            if in_front {
+                visual.update(|window, _| window.activate_window());
+            } else {
+                visual.deactivate_window();
+            }
+            visual.run_until_parked();
+            visual.update(|window, cx| {
+                let notice = OpNotice::Failed {
+                    what: Failing::Delete,
+                    message: "The disk is full".into(),
+                };
+                show(&notice, window, cx);
+            });
+            testing::settle_notifications(&mut visual);
+            visual.executor().advance_clock(Duration::from_secs(seconds));
+            testing::settle_notifications(&mut visual);
+            let is_there = testing::notices(&mut visual) == 1;
+            visual.update(WindowExt::clear_notifications);
+            testing::settle_notifications(&mut visual);
+            is_there
+        };
+        assert!(stays(true, 7));
+        assert!(!stays(true, 12));
+        assert!(stays(false, 60));
+    }
 
     /// There is one notice after each press, and the one of what Redo did takes it back.
     #[gpui_kit::test]
