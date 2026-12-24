@@ -7,7 +7,7 @@ use super::brush::{Area, Brush, Words};
 use super::head;
 use super::window::{itself, stuck, stuck_of, stuck_on_head};
 use super::{Files, Look, NAMED, shelf};
-use crate::art;
+use crate::art::{self, Part};
 use crate::components::pane_head::cover::region;
 use crate::components::pane_head::draw::{Looks, cased};
 use crate::kit::prelude::*;
@@ -134,9 +134,15 @@ pub(super) fn cover(brush: &mut Brush<'_>, round: Pixels, look: &Look, format: F
         Title::beside(brush, all, look, format, if is_free { &hung } else { &[] })
     });
     let words = title.words_on(all, format);
+    // What hangs over the drawing, and a figure before it, were drawn for its end.
+    let part = if format.is_stage || on_head.has_figure() || !hung.is_empty() {
+        Part::End
+    } else {
+        Part::Fullest
+    };
     let poster = |brush: &mut Brush<'_>, t: &theme::Tokens| {
         let round = brush.turned(round);
-        art::poster(words, t, theme::second(brush.cx), round, brush.cx)
+        art::poster(part, words, t, theme::second(brush.cx), round, brush.cx)
     };
     match art {
         Art::Window => {

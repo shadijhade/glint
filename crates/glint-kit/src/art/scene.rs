@@ -11,8 +11,8 @@
 //! accent, `@B1` to `@B4` toward the theme's second color, `@LIT` is a dot of light and `@GROUND` the ground.
 
 use super::own::safely;
-use super::page::{Finish, Page, Words};
-use super::{Held, MadeCache, Named, keep, looks, rasterized};
+use super::page::{Finish, Page, Words, columns};
+use super::{Held, MadeCache, Named, focus, keep, looks, rasterized};
 use crate::theme::{self, Inks, Region, Tokens};
 use glint_model::num::saturating_u16;
 use glint_model::style::{self, Backcloth, Color, Drawings, HeadAlign, HeadCover, Mirrors};
@@ -125,6 +125,8 @@ struct Own {
     words: Words,
     /// How many device pixels wide all of that is which it is at the end of.
     whole: u16,
+    /// Which versions there are of it, where the part with the most in it is shown and not its end.
+    fullest: Option<focus::Versions>,
 }
 
 /// The person's own scene, where `scene` is that.
@@ -172,8 +174,18 @@ impl Drawing {
             inks: looks::inks(cx),
             words,
             whole: 0,
+            fullest: None,
         };
         Self { own: Some(own), ..self }
+    }
+
+    /// It with the part shown that has the most in it. These `versions` there are of it.
+    fn at_its_fullest(self, versions: focus::Versions) -> Self {
+        let own = self.own.map(|own| Own {
+            fullest: Some(versions),
+            ..own
+        });
+        Self { own, ..self }
     }
 
     /// [`Self::new`], with the drawing of the person's own that `scene` is, where it is one. On what has the colors `t`,
@@ -299,18 +311,31 @@ impl Drawing {
             quiet: self.quiet,
         };
         let svg = file.svg(None, self.accent, |role| own.inks.of(role));
-        let from_end = own.shown < own.sides.0;
+        let high = f32::from(own.sides.1.max(1));
+        let aside = own.fullest.map_or(0., |versions| {
+            let wide = f32::from(own.shown) / high;
+            let aside = focus::aside(versions, (&svg, own.sides, self.ground), wide, renderer);
+            aside.min(f32::from(own.sides.0 - own.shown) / high)
+        });
+        // It is drawn from there to its end, and what is beyond the part that is shown is cut off then.
+        let all = own.shown + saturating_u16((aside * high).round());
+        let beyond = saturating_u16((aside * f32::from(self.device.1)).round());
+        let from_end = all < own.sides.0;
         let svg = if from_end {
-            from_its_end(&svg, own.sides, own.shown)
+            from_its_end(&svg, own.sides, all)
         } else {
             svg
         };
+        let picture = safely(&svg, (self.device.0.saturating_add(beyond), self.device.1), renderer)?;
         let finish = Finish {
             under: Some((page, own.words, own.whole)),
             from_end,
             over: self.over,
         };
-        finish.of(&*safely(&svg, self.device, renderer)?)
+        if beyond == 0 {
+            return finish.of(&picture);
+        }
+        finish.of(&columns(&picture, self.device.0, from_end)?)
     }
 
     /// Its picture, once it is drawn: until then it is being drawn, and the window draws again when it is there. `file` is the
@@ -349,7 +374,7 @@ impl Drawing {
 /// The last `shown` of `svg`, a drawing of `sides`, in units of its file. It begins with the drawing's end: a part that has an
 /// edge, a mask or a strength of its own is drawn on a layer, and of one that is in another the renderer leaves out what is
 /// farther than twice the picture's width from where it begins. In a long drawing that has to be what isn't shown.
-fn from_its_end(svg: &str, sides: (u16, u16), shown: u16) -> String {
+pub(super) fn from_its_end(svg: &str, sides: (u16, u16), shown: u16) -> String {
     let (wide, high) = sides;
     // A drawing says how large it is by its box alone, so it is given sides in another. Those are whole numbers and so not quite
     // of its shape, which it has to fill all the same.
@@ -624,19 +649,35 @@ pub fn banner(
     behind_words((chosen, Share::Band), words.words(cx), t, second, round, cx)
 }
 
-/// The theme's art over all of the box this is put in, whose corners are `round`: its drawing for a head, as high as
-/// the box and kept at its end, or else the scene. At the side where text begins there are `words` over such a part of
-/// it (0 to 1 each way, from that side and from the top), and there alone it is as faint as they need. On what has the
-/// colors `t`, whose second color is `second`. `None` where the theme has neither.
-pub fn poster(words: Bounds<f32>, t: &Tokens, second: Color, round: Corners<Pixels>, cx: &App) -> Option<AnyElement> {
-    let part = |share: f32| saturating_u16((share.clamp(0., 1.) * 1000.).round());
+/// Which part of its drawing for a head a theme's poster shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    /// Its end, as a head does.
+    End,
+    /// The one with the most in it.
+    Fullest,
+}
+
+/// The theme's art over all of the box this is put in, whose corners are `round`: this `part` of its drawing for a head, as
+/// high as the box, or else the scene. At the side where text begins there are `words` over such a part of it (0 to 1 each
+/// way, from that side and from the top), and there alone it is as faint as they need. On what has the colors `t`, whose
+/// second color is `second`. `None` where the theme has neither.
+pub fn poster(
+    part: Part,
+    words: Bounds<f32>,
+    t: &Tokens,
+    second: Color,
+    round: Corners<Pixels>,
+    cx: &App,
+) -> Option<AnyElement> {
+    let count = |share: f32| saturating_u16((share.clamp(0., 1.) * 1000.).round());
     let words = Words::InCorner {
         right: crate::i18n::is_rtl() && !over(cx),
-        across: part(words.right()),
-        from: part(words.top()),
-        down: part(words.bottom()),
+        across: count(words.right()),
+        from: count(words.top()),
+        down: count(words.bottom()),
     };
-    behind_words((theme::scene(cx), Share::Whole), words, t, second, round, cx)
+    behind_words((theme::scene(cx), Share::Whole(part)), words, t, second, round, cx)
 }
 
 /// How much of a scene there is in a box.
@@ -644,8 +685,8 @@ pub fn poster(words: Bounds<f32>, t: &Tokens, second: Color, round: Corners<Pixe
 enum Share {
     /// A band of it, through what it is a picture of, and on what the files are on.
     Band,
-    /// All of it, on the window itself.
-    Whole,
+    /// All of it, on the window itself, or this part of the drawing for a head.
+    Whole(Part),
 }
 
 /// The theme's own drawing for a head, or else so much of the `chosen` scene, over all of the box this is put in
@@ -670,7 +711,13 @@ fn behind_words(
                 over: over(cx),
                 ..Drawing::new(style::Scene::Own, &on_sheet, second)
             };
-            (drawing.with(&file, words, cx), Some(file))
+            let drawing = drawing.with(&file, words, cx);
+            let drawing = if share == Share::Whole(Part::Fullest) {
+                drawing.at_its_fullest(looks::versions(Drawings::HEAD, cx))
+            } else {
+                drawing
+            };
+            (drawing, Some(file))
         }
         None if chosen.is_none() => return None,
         None => {
@@ -683,7 +730,7 @@ fn behind_words(
         let scale = window.scale_factor();
         let (room, at) = match share {
             Share::Band => (size(bounds.size.width, px(1.)), heart(drawing.scene)),
-            Share::Whole => (bounds.size, 1.),
+            Share::Whole(_) => (bounds.size, 1.),
         };
         let drawing = if of_head {
             drawing.at_the_end(bounds.size, scale)
@@ -782,7 +829,7 @@ mod tests {
                 let outfit = theme::Outfit::new(&settings, true, cx);
                 outfit.wear(cx, |cx| {
                     let (t, words) = (theme::tokens(cx).clone(), Bounds::new(point(0., 0.), size(0.6, 0.3)));
-                    poster(words, &t, theme::second(cx), Corners::default(), cx).is_some()
+                    poster(Part::Fullest, words, &t, theme::second(cx), Corners::default(), cx).is_some()
                 })
             };
             assert!(!has_poster(style::Style::default(), cx));
@@ -854,6 +901,52 @@ mod tests {
             };
             assert!(poster(310., 600, false).is_as(poster(390., 480, false)));
             assert!(!poster(310., 600, false).is_as(poster(310., 600, true)));
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_poster_is_of_the_part_with_the_most_in_it_and_has_nothing_of_what_is_beyond(
+        cx: &mut gpui_kit::TestAppContext,
+    ) {
+        let _guard = crate::testing::lock();
+        cx.update(crate::testing::init);
+        cx.update(|cx| {
+            // A red wall with windows before the end of a blue strip, whose very end is green.
+            let pane = |nth: u16| format!("<path fill=\"#fff\" d=\"M{} 20h6v60h-6z\"/>", 804 + nth * 14);
+            let windows = [0, 1, 2, 3, 4, 5].map(pane).concat();
+            let svg = |wide: u16| {
+                format!(
+                    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{} 0 {wide} 100\"><path fill=\"#2040ff\" d=\"M0 0h1000v100H0z\"/><path fill=\"#ff2020\" d=\"M800 0h80v100h-80z\"/>{windows}<path fill=\"#20ff20\" d=\"M980 0h20v100h-20z\"/></svg>",
+                    1000 - wide
+                )
+            };
+            let t = Tokens::dark();
+            // It is in the middle, or where the drawing begins, if there is nothing before that.
+            for (nth, wide, begins) in [(1, 1000, 8), (2, 200, 0)] {
+                let file = style::Drawing::read(&svg(wide)).expect("it reads");
+                for over in [false, true] {
+                    let drawing = Drawing {
+                        over,
+                        ..Drawing::new(style::Scene::Own, &t, Color::WHITE)
+                    };
+                    let drawing = drawing
+                        .with(&file, Words::AtLeft(0), cx)
+                        .at_its_fullest([None, Some(nth)])
+                        .at_the_end(size(px(80.), px(100.)), 1.);
+                    let across = usize::from(drawing.device.0);
+                    assert_eq!(drawing.device, (96, 100));
+                    let picture = drawing.draw(Some(&file), &cx.svg_renderer()).expect("it draws");
+                    let row = &picture.as_bytes(0).expect("one frame").as_chunks::<4>().0[..across];
+                    assert_eq!(picture.size(0).width.0, 96);
+                    let is_wall = |at: usize| {
+                        let [b, _, r, _] = row[if over { across - 1 - at } else { at }];
+                        r > 200 && b < 90
+                    };
+                    let walls = [begins + 12, begins + 75, begins + 85].map(is_wall);
+                    assert_eq!(walls, [true, true, false], "over={over}, of {wide}");
+                    assert!(row.iter().all(|[_, g, r, _]| *g < 200 || *r > 200), "the end isn't there");
+                }
+            }
         });
     }
 

@@ -99,6 +99,8 @@ Two more things are there for every plugin: `"beside": true` has a page stand be
 
 **Pictures of themes** are `Miniature`s (`components/miniature/`): Glint's window, drawn by what draws the real one, in a theme that isn't on. `theme::Outfit` is such a theme with its tokens, and what is made inside `theme::wearing(&outfit, …)` is laid out and painted in it.
 
+**A poster on the wall** (`miniature/cover.rs`) is the theme's name over the drawing it has for a head, or else over its scene. A head's drawing is far longer than a poster is wide, so the part of it that has the most to see is shown (`art/focus.rs`), out of what the narrowest head shows. A figure that is stuck on the head stands in front of the drawing's end instead (`cover/stuck.rs`), and where the name comes both turn as pale as it needs.
+
 ## The community's themes
 
 `glint_core::themes` asks `https://shadijhade.github.io/glint-themes/index.json` for the list, and only when somebody opens the gallery. The last list is kept on the PC, so the gallery is there at once and without a connection. The list has every theme in it, so looking at one and trying it on need no other request. A theme whose drawings are large is listed without them (`partial`), and these come from `whole/` beside the list once it is looked at. **Keep it** downloads the theme's file from the repository's release, because GitHub counts those downloads; the repository's own workflow reads the counts and writes them into the list. Looking and trying count as nothing. Glint sends nothing about the person or the PC.

@@ -384,6 +384,25 @@ fn changed(picture: &RenderImage, change: impl FnOnce(&mut [Pixel], usize)) -> O
     Some(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
 }
 
+/// The last `wide` columns of `picture`, or its first ones. All of it where it isn't wider.
+pub(super) fn columns(picture: &RenderImage, wide: u16, are_last: bool) -> Option<RenderImage> {
+    let sides = picture.size(0);
+    let (across, down) = (
+        usize::try_from(sides.width.0).ok()?,
+        u32::try_from(sides.height.0).ok()?,
+    );
+    let (row, part) = (across * 4, across.min(usize::from(wide)) * 4);
+    let from = if are_last { row - part } else { 0 };
+    let bytes = picture.as_bytes(0).filter(|_| part > 0)?;
+    let bytes: Vec<u8> = bytes
+        .chunks_exact(row)
+        .flat_map(|row| &row[from..from + part])
+        .copied()
+        .collect();
+    let buffer = image::RgbaImage::from_raw(u32::try_from(part / 4).ok()?, down, bytes)?;
+    Some(RenderImage::new(vec![image::Frame::new(buffer)]))
+}
+
 /// What is done to a drawing that covers a part of the window, once it is a picture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) struct Finish {

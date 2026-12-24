@@ -65,6 +65,12 @@ pub(super) fn own(names: &[&str], cx: &App) -> Option<Drawing> {
     }
 }
 
+/// Which drawings the theme has for `name` in the light and in the dark, by their ids.
+pub(super) fn versions(name: &str, cx: &App) -> [Option<u64>; 2] {
+    let ids = |drawings: &Drawings| [false, true].map(|dark| drawings.in_mode(name, dark).map(Drawing::id));
+    worn().map_or_else(|| ids(theme::drawings(cx)), |worn| ids(&worn.style.drawings))
+}
+
 /// What looks the other way where the window is mirrored.
 pub(super) fn mirrors(cx: &App) -> Mirrors {
     worn().map_or_else(|| theme::mirrors(cx), |worn| worn.style.mirrors)
