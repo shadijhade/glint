@@ -159,10 +159,6 @@ impl Backend for Fake {
         at_once(Ok(()))
     }
 
-    fn icon(&self, _: String) -> Fut<Option<Vec<u8>>> {
-        at_once(None)
-    }
-
     fn page(&self, id: String) -> Fut<Option<String>> {
         let has_one = lock(&self.here).iter().any(|found| found.id == id);
         at_once(has_one.then(|| "# Its title\n\nWhat is in its folder".to_owned()))

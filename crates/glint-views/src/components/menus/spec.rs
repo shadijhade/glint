@@ -29,7 +29,7 @@ pub enum Node {
     /// place, with a Back row.
     Menu {
         label: SharedString,
-        icon: Option<IconName>,
+        icon: Option<Glyph>,
         disabled: bool,
         items: Vec<Node>,
     },
@@ -51,13 +51,28 @@ pub enum Node {
 impl Node {
     /// A submenu.
     #[must_use]
-    pub fn menu(label: SharedString, icon: IconName, items: Vec<Option<Node>>) -> Node {
+    pub fn menu(label: SharedString, icon: impl Into<Glyph>, items: Vec<Option<Node>>) -> Node {
         Node::Menu {
             label,
-            icon: Some(icon),
+            icon: Some(icon.into()),
             disabled: false,
             items: items.into_iter().flatten().collect(),
         }
+    }
+}
+
+/// What stands before the name of a submenu.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Glyph {
+    /// One of Glint's icons.
+    Icon(IconName),
+    /// The icon of the plugin with this id, which the rows are of.
+    Plugin(SharedString),
+}
+
+impl From<IconName> for Glyph {
+    fn from(icon: IconName) -> Self {
+        Self::Icon(icon)
     }
 }
 

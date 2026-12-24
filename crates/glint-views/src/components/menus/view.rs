@@ -13,7 +13,7 @@ mod fit;
 pub(super) mod side;
 
 use super::filter::{self, Found};
-use super::spec::{Entry, Head, Node, Run};
+use super::spec::{Entry, Glyph, Head, Node, Run};
 use super::windows::WindowsMenus;
 use crate::kit::menu_max_height;
 use crate::kit::prelude::*;
@@ -99,7 +99,7 @@ struct MenuRow<'a> {
     lv: usize,
     ix: usize,
     label: &'a SharedString,
-    glyph: Option<IconName>,
+    glyph: Option<&'a Glyph>,
     disabled: bool,
 }
 

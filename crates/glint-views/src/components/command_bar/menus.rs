@@ -141,7 +141,7 @@ pub(super) fn place_menu(bar: Bar) -> Vec<Node> {
     );
     let menu = |label: SharedString, icon: IconName, items: Vec<Node>| Node::Menu {
         label,
-        icon: Some(icon),
+        icon: Some(icon.into()),
         disabled: false,
         items,
     };
@@ -269,7 +269,7 @@ pub(super) fn view_menu(f: &Facts, fold: Fold) -> Vec<Node> {
     if fold >= Fold::Sizes && f.can_view() && f.view == ViewMode::Grid && !f.shows.mapped {
         nodes.push(Node::Menu {
             label: t!("Tile size"),
-            icon: Some(IconName::LayoutGrid),
+            icon: Some(IconName::LayoutGrid.into()),
             disabled: false,
             items: tile_rows(f.tile_size),
         });
@@ -587,7 +587,7 @@ pub(super) fn basket_menu(items: &[String], f: &Facts) -> Vec<Node> {
     }
     nodes.push(Node::Menu {
         label: t!("What is in it ({n})", n = items.len()),
-        icon: Some(IconName::List),
+        icon: Some(IconName::List.into()),
         disabled: false,
         items: listed,
     });

@@ -20,8 +20,9 @@ use glint_model::plugins::wire::Press;
 use glint_model::plugins::{Agreed, Mark, Plugin};
 use glint_model::store::AppState;
 use gpui_kit::VisualTestContext;
-use std::collections::{BTreeMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fmt;
+use std::future::ready;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -36,6 +37,8 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// The plugins that there are, and what was asked of them.
 pub(crate) struct Fake {
     plugins: Mutex<BTreeMap<String, Plugin>>,
+    /// The icons in the folders of those that have one, by their ids.
+    pub(crate) icons: Mutex<HashMap<String, Vec<u8>>>,
     /// The fingerprint of the files of each.
     pub(crate) files: Mutex<&'static str>,
     /// Whether some of the files came from the internet.
@@ -108,6 +111,7 @@ struct Running(Arc<Code>);
 pub(crate) fn fake(plugins: &[(&str, &str)]) -> Arc<Fake> {
     let fake = Fake {
         plugins: Mutex::default(),
+        icons: Mutex::default(),
         files: Mutex::new("files 1"),
         is_downloaded: AtomicBool::new(false),
         has_engine: AtomicBool::new(true),
@@ -281,6 +285,10 @@ impl Backend for Fake {
         let (sends, answered) = async_channel::bounded(1);
         lock(&self.lists).push_back(Asked::Around(paths, names, sends));
         Box::pin(async move { answered.recv().await.unwrap_or_default() })
+    }
+
+    fn icon(&self, plugin: String) -> Fut<Option<Vec<u8>>> {
+        Box::pin(ready(lock(&self.icons).get(&plugin).cloned()))
     }
 
     fn question(&self, plugin: String, agreed: Option<Agreed>) -> Fut<Result<Option<Box<Question>>, Error>> {

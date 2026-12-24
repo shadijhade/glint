@@ -2,7 +2,7 @@
 
 use super::custom::ICONS;
 use super::event::MenuEvent;
-use super::spec::{Entry, Node};
+use super::spec::{Entry, Glyph, Node};
 use crate::kit::prelude::*;
 use glint_model::custom::{Menu, Target};
 use glint_model::entries::FileEntry;
@@ -88,7 +88,7 @@ pub(super) fn rows(
             .collect();
         if rows.len() > 1 {
             let name = plugin.title().to_owned();
-            Some(Node::menu(name.into(), IconName::Puzzle, rows))
+            Some(Node::menu(name.into(), Glyph::Plugin(plugin.id.clone().into()), rows))
         } else {
             rows.pop().flatten()
         }

@@ -50,10 +50,6 @@ impl Backend for Offline {
         Box::pin(ready(Err(plugins::Error::NoCommand)))
     }
 
-    fn icon(&self, _: String) -> Fut<Option<Vec<u8>>> {
-        Box::pin(ready(None))
-    }
-
     fn page(&self, _: String) -> Fut<Option<String>> {
         Box::pin(ready(None))
     }

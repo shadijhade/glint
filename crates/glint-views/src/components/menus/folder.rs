@@ -495,7 +495,7 @@ impl Facts<'_> {
         let (takes, why_not) = (current && self.is_folder(), self.why_not());
         let new_menu = when(takes, || Node::Menu {
             label: t!("New"),
-            icon: Some(IconName::FilePlus),
+            icon: Some(IconName::FilePlus.into()),
             disabled: why_not.is_some(),
             items: new_items(folder, &c.data),
         });

@@ -33,6 +33,10 @@ impl Backend for NoPlugins {
         Box::pin(ready(HashSet::new()))
     }
 
+    fn icon(&self, _: String) -> Fut<Option<Vec<u8>>> {
+        Box::pin(ready(None))
+    }
+
     fn question(&self, _: String, _: Option<Agreed>) -> Fut<Result<Option<Box<Question>>, Error>> {
         Box::pin(async { Err(Error::NotRead) })
     }

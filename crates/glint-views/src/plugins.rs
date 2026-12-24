@@ -8,7 +8,7 @@ use crate::components::settings::{self, Fetch};
 use crate::core_bridge::CallError;
 use crate::kit::prelude::*;
 use crate::{core_bridge, persistence};
-use glint_core::host::async_runtime;
+use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::host::ipc::Channel;
 use glint_core::plugins::{
     self, AskedLook, Drawn, Error, Event, Frame, Function, News, Outcome, Question, Shows, Stopped, Usable, Wish,
@@ -18,6 +18,7 @@ use glint_model::custom::Target;
 use glint_model::plugins::value::Value;
 use glint_model::plugins::wire::Press;
 use glint_model::plugins::{Agreed, Mark, Plugin, picture};
+use icons::Icons;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::future::Future;
@@ -30,6 +31,7 @@ pub(crate) mod draw;
 pub(crate) mod engine;
 #[cfg(test)]
 pub(crate) mod fake;
+pub(crate) mod icons;
 mod known;
 pub mod making;
 pub(crate) mod marks;
@@ -42,6 +44,7 @@ mod svg;
 
 pub(crate) use columns::{Columns, Stands};
 pub(crate) use engine::Engine;
+pub(crate) use icons::{OwnIcon, own_icon};
 pub(crate) use known::Known;
 pub(crate) use marks::{PluginMarks, Signs};
 pub(crate) use svg::reads_svgs;
@@ -69,6 +72,9 @@ pub trait Backend: Send + Sync {
 
     /// `glint_core::plugins::around`.
     fn around(&self, items: Arc<[Target]>, names: Vec<String>) -> Fut<HashSet<String>>;
+
+    /// `glint_core::plugins::icon`.
+    fn icon(&self, plugin: String) -> Fut<Option<Vec<u8>>>;
 
     /// `glint_core::plugins::question`.
     fn question(&self, plugin: String, agreed: Option<Agreed>) -> Fut<Result<Option<Box<Question>>, Error>>;
@@ -212,6 +218,10 @@ impl Backend for CoreBackend {
         Box::pin(async move { looks.await.unwrap_or_default() })
     }
 
+    fn icon(&self, plugin: String) -> Fut<Option<Vec<u8>>> {
+        if_any(plugins::icon(plugin))
+    }
+
     fn question(&self, plugin: String, agreed: Option<Agreed>) -> Fut<Result<Option<Box<Question>>, Error>> {
         core_bridge::call(plugins::question(plugin, agreed))
     }
@@ -271,6 +281,12 @@ impl Backend for CoreBackend {
     }
 }
 
+/// The answer of a call into glint-core that has one or not. It has none either when that panicked.
+pub(crate) fn if_any<T: Send + 'static>(call: impl Future<Output = Option<T>> + Send + 'static) -> Fut<Option<T>> {
+    let answer = core_bridge::call(async move { Ok::<_, JoinError>(call.await) });
+    Box::pin(async move { answer.await.ok().flatten() })
+}
+
 impl Opens for Function {
     fn open(&self, events: Channel<Event>) -> Result<Box<dyn Session>, Error> {
         Ok(Box::new(self.open(events)?))
@@ -313,6 +329,7 @@ impl Session for plugins::Session {
 
 struct Shared {
     backend: Arc<dyn Backend>,
+    icons: Entity<Icons>,
     known: Option<Entity<Known>>,
     engine: Option<Entity<Engine>>,
     columns: Option<Entity<Columns>>,
@@ -325,8 +342,10 @@ impl Global for Shared {}
 /// hears of those that it has.
 pub fn init_with(cx: &mut App, backend: Arc<dyn Backend>) {
     if !cx.has_global::<Shared>() {
+        let icons = cx.new(|_| Icons::default());
         cx.set_global(Shared {
             backend,
+            icons,
             known: None,
             engine: None,
             columns: None,
@@ -370,6 +389,12 @@ pub(crate) fn look_around(
 /// What the person agreed to with the plugin in the folder of this name, if they did.
 pub(crate) fn agreed_to(plugin: &str, cx: &App) -> Option<Agreed> {
     persistence::app(cx)?.allowed_plugins.get(plugin).cloned()
+}
+
+/// The icons of the plugins on this PC.
+fn icons(cx: &mut App) -> Entity<Icons> {
+    backend(cx);
+    cx.global::<Shared>().icons.clone()
 }
 
 /// The plugins that can be used. The first who asks has them read.
@@ -426,9 +451,10 @@ pub(crate) fn marks(cx: &mut App) -> Entity<PluginMarks> {
     marks
 }
 
-/// Reads again which plugins there are.
+/// Reads again which plugins there are, and the icon of each as it is drawn.
 pub(crate) fn look_again(cx: &mut App) {
     known(cx).update(cx, Known::look_again);
+    icons(cx).update(cx, |icons, _| icons.look_again());
 }
 
 /// The person comes back to the window, or wants to see all anew. They may have put a plugin in its folder or changed one,

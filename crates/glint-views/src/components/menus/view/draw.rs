@@ -5,10 +5,11 @@ use super::{
     Column, HEAD_WANTS, LEVEL_STEP, MenuRow, MenuView, MenuViewEvent, OVERLAP, Spot, Stop, Strip, TIP_AFTER, fit,
     forward_chevron,
 };
-use crate::components::menus::spec::{Badge, Entry, Head, HeadPicture, Node, Run, Tone};
+use crate::components::menus::spec::{Badge, Entry, Glyph, Head, HeadPicture, Node, Run, Tone};
 use crate::components::mosaic::miniature;
 use crate::kit::prelude::*;
 use crate::kit::rtl_line;
+use crate::plugins::{OwnIcon, own_icon};
 use crate::{art, i18n, t, theme};
 use glint_model::num::nearest_f32;
 use gpui_kit::base::actions::{Cancel, Confirm};
@@ -561,11 +562,25 @@ impl MenuView {
             row = Self::heeding(row, Spot::Row(lv, ix), cx)
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.pressed_row(lv, ix, cx)));
         }
-        row.children(glyph.map(|g| icon(g).size_4().flex_none().text_color(t.muted_foreground)))
+        row.children(glyph.map(|glyph| Self::glyph(glyph, t, window, cx)))
             .child(Self::words(label))
             .child(Self::arrow(false, t))
             .child(self.row_note(lv, ix))
             .into_any_element()
+    }
+
+    /// What stands before the name of a submenu. There is nothing in its place for the moment that a plugin's icon is
+    /// made in, and a sign for all plugins where one has none.
+    fn glyph(glyph: &Glyph, t: &theme::Tokens, window: &Window, cx: &mut App) -> AnyElement {
+        let sign = |name| icon(name).size_4().flex_none().text_color(t.muted_foreground);
+        match glyph {
+            Glyph::Icon(name) => sign(*name).into_any_element(),
+            Glyph::Plugin(id) => match own_icon(id, rems(1.), window, cx) {
+                OwnIcon::There(icon) => img(icon).size_4().flex_none().into_any_element(),
+                OwnIcon::Coming => div().size_4().flex_none().into_any_element(),
+                OwnIcon::Missing => sign(IconName::Puzzle).into_any_element(),
+            },
+        }
     }
 
     /// A strip of icon buttons, or with `dots` the row of the labels' dots: the same stops for the keyboard and the
@@ -767,7 +782,7 @@ impl MenuView {
                             lv,
                             ix: i,
                             label,
-                            glyph: *icon,
+                            glyph: icon.as_ref(),
                             disabled: *disabled,
                         },
                         t,

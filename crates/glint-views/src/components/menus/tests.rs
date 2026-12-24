@@ -1368,7 +1368,9 @@ fn every_icon_the_menus_draw_is_in_the_embedded_assets() {
                 Node::Item(e) => into.extend(e.icon),
                 Node::Strip(entries) => into.extend(entries.iter().filter_map(|e| e.icon)),
                 Node::Menu { icon, items, .. } => {
-                    into.extend(*icon);
+                    if let Some(Glyph::Icon(icon)) = icon {
+                        into.push(*icon);
+                    }
                     icons(items, into);
                 }
                 _ => {}

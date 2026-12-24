@@ -6,9 +6,8 @@
 
 use crate::kit::prelude::*;
 use crate::platform::secondary;
-use crate::plugins::{Fut, reads_svgs};
+use crate::plugins::{Fut, if_any, reads_svgs};
 use crate::{core_bridge, dialogs, theme};
-use glint_core::host::async_runtime::JoinError;
 use glint_core::host::ipc::Channel;
 use glint_core::plugins::market::{self, Error, List, Over};
 use glint_core::plugins::{self, Drawn, Found, Frame, Given, Kind};
@@ -81,9 +80,6 @@ pub trait Backend: Send + Sync {
     /// `glint_core::plugins::take_back`.
     fn take_back(&self, id: String, kind: Kind, one: String) -> Fut<Result<(), plugins::Error>>;
 
-    /// `glint_core::plugins::icon`.
-    fn icon(&self, id: String) -> Fut<Option<Vec<u8>>>;
-
     /// `glint_core::plugins::page`.
     fn page(&self, id: String) -> Fut<Option<String>>;
 
@@ -140,10 +136,6 @@ impl Backend for CoreBackend {
         core_bridge::call(plugins::take_back(id, kind, one))
     }
 
-    fn icon(&self, id: String) -> Fut<Option<Vec<u8>>> {
-        if_any(plugins::icon(id))
-    }
-
     fn page(&self, id: String) -> Fut<Option<String>> {
         if_any(plugins::page(id))
     }
@@ -155,12 +147,6 @@ impl Backend for CoreBackend {
     fn draw(&self, picture: Recipe, frame: Frame) -> Fut<Option<Drawn>> {
         if_any(plugins::draw(picture, frame))
     }
-}
-
-/// The answer of a core call that has one or not. It has none either when the call panicked.
-fn if_any<T: Send + 'static>(call: impl Future<Output = Option<T>> + Send + 'static) -> Fut<Option<T>> {
-    let answer = core_bridge::call(async move { Ok::<_, JoinError>(call.await) });
-    Box::pin(async move { answer.await.ok().flatten() })
 }
 
 /// The marketplace of this app, made when it is asked for first.

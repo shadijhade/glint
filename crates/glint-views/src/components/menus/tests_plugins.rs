@@ -108,6 +108,11 @@ fn a_plugins_one_command_is_a_row_and_several_are_a_menu_after_the_persons_own()
     let menu = |chosen: &[FileEntry]| item_menu(chosen, &item_ctx());
     let picture = menu(&[text("a.png"), text("B.JPG")]);
     assert_eq!(section(&picture), ["Mine", "Picture tools>"]);
+    let icon = picture.iter().find_map(|node| match node {
+        Node::Menu { label, icon, .. } if label == "Picture tools" => icon.clone(),
+        _ => None,
+    });
+    assert_eq!(icon, Some(Glyph::Plugin("picture-tools".into())));
     assert_eq!(labels(submenu(&picture, "Picture tools")), ["Halve", "Sort"]);
     assert_eq!(section(&menu(&[text("a.txt")])), ["Mine", "Sort", "Count words"]);
     assert_eq!(

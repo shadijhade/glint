@@ -2,7 +2,7 @@
 //! right-click.
 
 use super::{Added, FileList, FileListEvent, Frame, Resize, Source, TabView, Track, layout};
-use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Opens, visible_items};
+use crate::components::menus::{Entry, Glyph, MenuViewEvent, Node, OpenMenu, Opens, visible_items};
 use crate::dialogs::plugin::allow;
 use crate::kit::prelude::*;
 use crate::plugins::Stands;
@@ -358,8 +358,11 @@ impl FileList {
                         let of = OfPlugin::new(&plugin.id, label)?;
                         Some((ColumnId::Plugin(of), plugin.say(label).to_owned().into()))
                     };
-                    let columns = plugin.columns.iter().filter_map(|about| column(&about.label));
-                    (plugin.title().to_owned().into(), columns.collect())
+                    OfOne {
+                        plugin: plugin.id.clone().into(),
+                        title: plugin.title().to_owned().into(),
+                        columns: plugin.columns.iter().filter_map(|about| column(&about.label)).collect(),
+                    }
                 })
                 .collect(),
             columns: view.columns.clone(),
@@ -528,11 +531,21 @@ enum HeaderPick {
     },
 }
 
+/// The columns of one plugin.
+#[derive(Clone)]
+struct OfOne {
+    /// Its id.
+    plugin: SharedString,
+    title: SharedString,
+    /// With the names they go by.
+    columns: Vec<(ColumnId, SharedString)>,
+}
+
 /// The header's right-click menu: the columns to show, Group by, Sort by.
 #[derive(Clone)]
 struct HeaderMenu {
-    /// The columns of each plugin that has some, with the names they go by.
-    added: Vec<(SharedString, Vec<(ColumnId, SharedString)>)>,
+    /// The columns of each plugin that has some.
+    added: Vec<OfOne>,
     columns: Vec<ColumnId>,
     sort: Sort,
     group: GroupBy,
@@ -557,14 +570,14 @@ impl HeaderMenu {
                 entry.check = check;
                 nodes.push(Node::Item(entry));
             };
-        let submenu = |label: SharedString, icon: IconName, items: Vec<Node>| Node::Menu {
+        let submenu = |label: SharedString, icon: Glyph, items: Vec<Node>| Node::Menu {
             label,
             icon: Some(icon),
             disabled: false,
             items,
         };
         let shown = |id: ColumnId| self.columns.contains(&id);
-        let added = || self.added.iter().flat_map(|(_, columns)| columns);
+        let added = || self.added.iter().flat_map(|of_one| &of_one.columns);
         if !self.fixed {
             nodes.push(Node::Heading(t!("Columns")));
             for id in COLUMN_ORDER {
@@ -576,13 +589,13 @@ impl HeaderMenu {
                     HeaderPick::Column(id),
                 );
             }
-            for (plugin, columns) in &self.added {
+            for OfOne { plugin, title, columns } in &self.added {
                 let mut items = Vec::new();
                 for (id, name) in columns {
                     let pick = HeaderPick::Column(*id);
                     row(&mut items, name.clone(), IconName::Check, Some(shown(*id)), pick);
                 }
-                nodes.push(submenu(plugin.clone(), IconName::Puzzle, items));
+                nodes.push(submenu(title.clone(), Glyph::Plugin(plugin.clone()), items));
             }
         }
         if let Some(label) = &self.like_others {
@@ -628,8 +641,8 @@ impl HeaderMenu {
                 HeaderPick::Sort { key, column },
             );
         }
-        nodes.push(submenu(t!("Sort by"), IconName::ArrowUpDown, sorting));
-        nodes.push(submenu(t!("Group by"), IconName::Layers, grouping));
+        nodes.push(submenu(t!("Sort by"), IconName::ArrowUpDown.into(), sorting));
+        nodes.push(submenu(t!("Group by"), IconName::Layers.into(), grouping));
         nodes
     }
 }

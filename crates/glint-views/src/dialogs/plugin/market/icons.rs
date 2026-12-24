@@ -1,18 +1,19 @@
-//! The icons of plugins. Each is made as large as it is drawn, once it is, and stays for as long as the dialog is open.
+//! The icons of plugins in the marketplace. Those in its list are made as large as they are drawn, once they are, and stay for
+//! as long as the dialog is open. Those of plugins on this PC are the whole app's (`plugins::icons`).
 
 use super::Backend;
-use crate::components::preview::picture::{Permits, Whole, while_waited_for};
+use crate::components::preview::picture::Permits;
 use crate::kit::prelude::*;
+use crate::plugins::icons::{OwnIcon, drawn, own_icon, pixels};
 use crate::theme;
 use glint_core::plugins::Found;
-use glint_model::num::{nearest_f32, saturating_u32};
 use glint_model::plugins::market::{Hosted, Offer};
 use gpui_kit::{ObjectFit, img};
 use std::collections::HashMap;
 use std::sync::Arc;
 
 /// Whose icon it is.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Of {
     /// That of a plugin in the marketplace: a file in its list.
     Listed(Hosted),
@@ -37,11 +38,11 @@ struct Made {
     making: Option<Task<()>>,
 }
 
-/// The icons that were drawn so far, each by whose it is and how many of the screen's pixels it is wide.
+/// The icons in the list that were drawn so far, each by its file and how many of the screen's pixels it is wide.
 pub(super) struct Icons {
     backend: Arc<dyn Backend>,
     permits: Permits,
-    made: HashMap<(Of, u32), Made>,
+    made: HashMap<(Hosted, u32), Made>,
 }
 
 impl Icons {
@@ -53,33 +54,15 @@ impl Icons {
         }
     }
 
-    /// The icon `of` a plugin, as `side` of the screen's pixels are wide. It is made now if it isn't there.
-    fn get(&mut self, of: Of, side: u32, cx: &mut Context<Self>) -> &Made {
+    /// The icon in the file that is `hosted`, `side` of the screen's pixels wide. It is made now if it isn't there.
+    fn get(&mut self, hosted: Hosted, side: u32, cx: &mut Context<Self>) -> OwnIcon {
         let (backend, permits) = (&self.backend, &self.permits);
-        self.made.entry((of, side)).or_insert_with_key(|key| {
-            let bytes: super::Fut<Option<Vec<u8>>> = match &key.0 {
-                Of::Listed(hosted) => {
-                    let file = backend.file(hosted.clone());
-                    Box::pin(async move { file.await.ok() })
-                }
-                Of::Here(id) => backend.icon(id.clone()),
-            };
-            let (key, permits, renderer) = (key.clone(), permits.clone(), cx.svg_renderer());
-            let background = cx.background_executor().clone();
+        let made = self.made.entry((hosted, side)).or_insert_with_key(|key| {
+            let (file, key, permits) = (backend.file(key.0.clone()), key.clone(), permits.clone());
             let making = cx.spawn(async move |this, cx| {
-                let icon = match bytes.await {
-                    Some(bytes) => {
-                        let permit = permits.take().await;
-                        let drawing = while_waited_for(&background, move |waited_for| {
-                            let whole = Whole::of(bytes, "", renderer, permit)?;
-                            let own = whole.own_size().size;
-                            let part = nearest_f32(side) / own.width.max(own.height);
-                            let drawn = own.map(|side| side * part);
-                            Some(whole.at(drawn, waited_for).ok()?.image)
-                        });
-                        drawing.await
-                    }
-                    None => None,
+                let icon = match file.await {
+                    Ok(file) => drawn(file, side, permits, cx).await,
+                    Err(_) => None,
                 };
                 this.update(cx, |this, cx| {
                     if let Some(made) = this.made.get_mut(&key) {
@@ -94,24 +77,28 @@ impl Icons {
                 icon: Picture::default(),
                 making: Some(making),
             }
-        })
+        });
+        match made.icon.get() {
+            Some(icon) => OwnIcon::There(icon.clone()),
+            None if made.making.is_some() => OwnIcon::Coming,
+            None => OwnIcon::Missing,
+        }
     }
 }
 
 /// The icon `of` a plugin, `side` wide: a tile with a sign where there is none, and only the tile until it is made.
 pub(super) fn icon_of(icons: &Entity<Icons>, of: Option<Of>, side: Rems, window: &Window, cx: &mut App) -> Div {
-    let pixels = side.to_pixels(window.rem_size()) * window.scale_factor();
-    let (drawn, is_coming) = match of {
-        Some(of) => icons.update(cx, |icons, cx| {
-            let made = icons.get(of, saturating_u32(f32::from(pixels).round()), cx);
-            (made.icon.get().cloned(), made.making.is_some())
-        }),
-        None => (None, false),
+    let there = match of {
+        Some(Of::Listed(hosted)) => icons.update(cx, |icons, cx| icons.get(hosted, pixels(side, window), cx)),
+        Some(Of::Here(id)) => own_icon(&id, side, window, cx),
+        None => OwnIcon::Missing,
     };
     let around = div().flex_none().size(side);
-    if let Some(drawn) = drawn {
-        return around.child(img(drawn).object_fit(ObjectFit::Contain).size_full());
-    }
+    let is_coming = match there {
+        OwnIcon::There(icon) => return around.child(img(icon).object_fit(ObjectFit::Contain).size_full()),
+        OwnIcon::Coming => true,
+        OwnIcon::Missing => false,
+    };
     let t = theme::tokens(cx);
     around
         .flex()
