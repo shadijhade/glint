@@ -14523,6 +14523,7 @@ msgid "Remove the saved search “{query}”"
 msgstr "Quitar la búsqueda guardada “{query}”"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Remove from the sidebar"
 msgstr "Quitar de la barra lateral"
 

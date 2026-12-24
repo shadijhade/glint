@@ -314,9 +314,8 @@ impl Sidebar {
         nodes.push(Entry::pick(t!("Unpin from sidebar"), IconName::PinOff, Choice::Unpin(file)).node());
         self.workspace_menu = None;
         self.row_menu = tab_menu::Popup::show(nodes, name.into(), at, window, cx, |this, chose, window, cx| {
-            this.row_menu = None;
-            // The keyboard comes back to the row it was on.
-            window.focus(&this.focus, cx);
+            let menu = this.row_menu.take();
+            this.menu_closed(menu, window, cx);
             match chose {
                 Some(Choice::Open(file)) => this.open_file(&file, cx),
                 Some(Choice::Location(file)) => {

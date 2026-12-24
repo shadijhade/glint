@@ -588,8 +588,8 @@ impl Sidebar {
             window,
             cx,
             |this, chose, window, cx| {
-                this.workspace_menu = None;
-                window.focus(&this.focus, cx);
+                let menu = this.workspace_menu.take();
+                this.menu_closed(menu, window, cx);
                 cx.notify();
                 let Some(action) = chose else { return };
                 match action {

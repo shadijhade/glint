@@ -17,7 +17,7 @@ use glint_model::location::{Location, Place};
 use glint_model::marks::{Marks, default_labels};
 use glint_model::paths::THIS_PC;
 use glint_model::store::{AppState, RemoteConnection, Session, SessionPane};
-use gpui_kit::test::{ClickOptions, ElementSnapshot, TestQueryExt as _, TestWindowExt};
+use gpui_kit::test::{ClickOptions, ElementSnapshot, TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -527,6 +527,53 @@ fn a_click_opens_the_place_and_a_middle_click_opens_it_in_a_new_tab(cx: &mut Tes
     w.click("This PC");
     w.settle(|w| w.path() == THIS_PC && !w.tab_loading());
     assert_eq!(w.selected("This PC"), Some(true));
+    // It has the middle click too, and Ctrl+Enter is that click for the keyboard.
+    let on = |w: &mut World, place: &str| {
+        w.explorer.read_with(&w.cx, |e, _| {
+            let tabs = e.panes()[0].tabs.iter().filter_map(|&id| e.tab(id));
+            tabs.filter(|tab| tab.location.text() == place).count()
+        })
+    };
+    w.middle_click("This PC");
+    assert_eq!(on(&mut w, THIS_PC), 2);
+    let documents = w.row_of(&format!("p:{DOCS}"));
+    w.sidebar.update(&mut w.cx, |s, cx| s.set_cursor(Some(documents), cx));
+    w.focus();
+    w.press("ctrl-enter");
+    assert_eq!((on(&mut w, DOCS), w.path()), (1, THIS_PC.to_string()));
+}
+
+/// The menu key on a saved search, and a right click on it or on a label's dot, open its own menu and not that of the
+/// sidebar's empty part.
+#[gpui_kit::test]
+fn a_saved_searchs_menu_takes_it_out_of_the_sidebar(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let names = |w: &mut World| -> Vec<String> { w.title_rows().into_iter().map(|(_, name, _)| name).collect() };
+    for by_key in [false, true] {
+        let search = SavedSearch {
+            query: "invoice".into(),
+            folder: Location::default(),
+        };
+        w.cx.update(|_, cx| persistence::update_app(cx, |app| app.toggle_saved_search(search)));
+        w.cx.run_until_parked();
+        let at = w.row_of("s:\ninvoice");
+        if by_key {
+            w.sidebar.update(&mut w.cx, |s, cx| s.set_cursor(Some(at), cx));
+            w.focus();
+            w.press("menu");
+        } else {
+            w.right_click(("search", at));
+        }
+        assert_eq!(names(&mut w), ["Remove from the sidebar"], "by the key: {by_key}");
+        w.choose("Remove from the sidebar");
+        w.cx.run_until_parked();
+        assert!(w.cx.update(|_, cx| persistence::app(cx).unwrap().saved_searches.is_empty()));
+    }
+    w.set_labels(vec![mark_label("Important", 0x00ef_4444, &[])]);
+    let label = w.rows().iter().position(|r| matches!(r, Row::Label(_))).unwrap();
+    w.right_click(("label", label));
+    assert!(names(&mut w).contains(&"Hide from sidebar".to_string()));
 }
 
 #[gpui_kit::test]
@@ -1722,6 +1769,15 @@ impl World {
         self.cx.run_until_parked();
     }
 
+    /// Moves the files that are dragged to `at`.
+    fn drag_on(&mut self, answers: &DropAnswers, at: Point<Pixels>) {
+        let (x, y) = (f32::from(at.x), f32::from(at.y));
+        self.cx.update(|window, cx| {
+            crate::drops::dispatch(DropEvent::Over { x, y }, answers, window, cx);
+        });
+        self.frame();
+    }
+
     fn lit(&mut self) -> Option<String> {
         self.sidebar.read_with(&self.cx, |s, _| s.drop_hover.clone())
     }
@@ -1915,6 +1971,147 @@ fn files_dropped_on_a_place_or_a_tree_folder_are_copied_or_moved_into_it(cx: &mu
     w.drag_over(&answers, &home_files, ("place", home));
     assert_eq!(answers.get(), Answer::Refuse, "already in Home");
     assert_eq!(w.lit(), None);
+}
+
+#[gpui_kit::test]
+fn files_that_rest_on_a_closed_folder_open_it_in_the_tree(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let pictures = format!("{HOME}\\Pictures");
+    w.disk.folder(&pictures, Vec::new());
+    // They are in Home already, which doesn't take them, and are to go further in.
+    let files = vec![PathBuf::from(format!("{HOME}\\readme.txt"))];
+    let answers = DropAnswers::default();
+    let (home, documents) = (w.row_of(&format!("p:{HOME}")), w.row_of(&format!("p:{DOCS}")));
+    let rest = |w: &mut World, times: f32| {
+        w.cx.executor()
+            .advance_clock(crate::components::held_files::SPRING_DELAY.mul_f32(times));
+        w.cx.run_until_parked();
+    };
+    // What they only pass over stays closed.
+    w.drag_over(&answers, &files, ("place", documents));
+    rest(&mut w, 0.8);
+    w.drag_over(&answers, &files, ("place", home));
+    assert_eq!(answers.get(), Answer::Refuse);
+    rest(&mut w, 0.8);
+    assert!(w.rows().iter().all(|row| !row.is_open()));
+    rest(&mut w, 0.4);
+    w.settle(|w| w.names().contains(&"> Pictures".to_string()));
+    assert!(!w.names().contains(&"> Reports".to_string()));
+    let inside = w.row_of(&format!("f:{pictures}"));
+    w.drag_over(&answers, &files, ("folder", inside));
+    w.drop_at(&answers, &files, ("folder", inside), DropEffect::Move);
+    w.settle(|w| w.disk.names(&pictures) == ["readme.txt"]);
+}
+
+#[gpui_kit::test]
+fn a_row_that_comes_under_the_files_held_waits_for_itself(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let files = vec![PathBuf::from(format!("{HOME}\\readme.txt"))];
+    let answers = DropAnswers::default();
+    let rest = |w: &mut World, times: f32| {
+        w.cx.executor()
+            .advance_clock(crate::components::held_files::SPRING_DELAY.mul_f32(times));
+        w.cx.run_until_parked();
+    };
+    let open = |w: &mut World| -> Vec<String> { w.rows().iter().filter(|row| row.is_open()).map(Row::key).collect() };
+    let (home, documents) = (format!("p:{HOME}"), format!("p:{DOCS}"));
+    let held = w.row_of("p:C:\\");
+    w.drag_over(&answers, &files, ("place", held));
+    rest(&mut w, 0.5);
+    // Home's two folders come in above, so Documents is where the drive was.
+    w.sidebar.update(&mut w.cx, |sidebar, cx| {
+        sidebar.toggle_folder(&Location::parse(HOME), Some(true), cx);
+    });
+    w.settle(|w| w.names().contains(&"> Pictures".to_string()));
+    assert_eq!(w.row_of(&documents), held);
+    w.drag_over(&answers, &files, ("place", held));
+    rest(&mut w, 0.8);
+    assert_eq!(open(&mut w), [home.as_str()]);
+    rest(&mut w, 0.4);
+    // It is in Home's tree as well.
+    assert_eq!(open(&mut w), [home, format!("f:{DOCS}"), documents]);
+}
+
+/// Bug: a place that opened under the files on their way put its folders where the next place had been, and the drop meant for
+/// that went into one of them.
+#[gpui_kit::test]
+fn files_go_where_they_were_brought_though_rows_come_in_under_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    w.disk.folder(
+        "D:\\Inbox",
+        vec![file("D:\\Inbox", "b.txt", 3, 1), file("D:\\Inbox", "c.txt", 3, 1)],
+    );
+    let answers = DropAnswers::default();
+    let goes_to = |answers: &DropAnswers| match answers.get() {
+        Answer::Accept(under) => Some(under.name),
+        Answer::Refuse | Answer::Unknown => None,
+    };
+    let toggle = |w: &mut World, open: bool| {
+        w.sidebar.update(&mut w.cx, |sidebar, cx| {
+            sidebar.toggle_folder(&Location::parse(HOME), Some(open), cx);
+        });
+        w.settle(|w| w.names().contains(&"> Pictures".to_string()) == open);
+        w.frame();
+    };
+    let documents = format!("p:{DOCS}");
+    let (ix, files) = (w.row_of(&documents), [PathBuf::from("D:\\Inbox\\b.txt")]);
+    let at = w.bounds_of(("place", ix)).center();
+    w.drag_over(&answers, &files, ("place", ix));
+    toggle(&mut w, true);
+    let came_up = w.rows()[ix].key();
+    assert_ne!(came_up, documents);
+    // They tremble, and are dropped: into the folder that the drag picture names, and that is lit further down.
+    w.drag_on(&answers, at + point(px(2.), px(2.)));
+    assert_eq!(goes_to(&answers).as_deref(), Some("Documents"));
+    assert_eq!(w.lit(), Some(documents.clone()));
+    w.drop_at(&answers, &files, ("folder", ix), DropEffect::Move);
+    w.settle(|w| w.disk.names(DOCS).contains(&"b.txt".to_string()));
+    // Moved on to what has come up there, they are for that as soon as a person can have seen it, also while they rest.
+    toggle(&mut w, false);
+    let files = [PathBuf::from("D:\\Inbox\\c.txt")];
+    w.drag_over(&answers, &files, ("place", ix));
+    toggle(&mut w, true);
+    w.drag_on(&answers, at + point(px(9.), px(0.)));
+    assert_eq!((goes_to(&answers), w.lit()), (None, None));
+    w.cx.executor().advance_clock(crate::drops::SEEN);
+    w.cx.run_until_parked();
+    assert!(goes_to(&answers).is_some());
+    assert_eq!(w.lit(), Some(came_up));
+}
+
+/// Bug: a click on a file closed the menu of a saved search, and the keyboard went back to the sidebar: Delete then took the
+/// search out, and the file stayed.
+#[gpui_kit::test]
+fn a_press_beside_a_menu_leaves_the_keyboard_where_it_goes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let search = SavedSearch {
+        query: "invoice".into(),
+        folder: Location::default(),
+    };
+    w.cx.update(|_, cx| persistence::update_app(cx, |app| app.toggle_saved_search(search)));
+    w.cx.run_until_parked();
+    let at = w.row_of("s:\ninvoice");
+    w.right_click(("search", at));
+    assert!(w.has("Remove from the sidebar"));
+    let button = w.bounds_of("workspaces").center();
+    w.cx.update(|window, cx| window.pointer_down(button, MouseButton::Left, cx));
+    w.cx.run_until_parked();
+    w.frame();
+    assert!(!w.has("Remove from the sidebar"));
+    let sidebar = w.sidebar.clone();
+    assert!(!w.cx.update(|window, cx| sidebar.read(cx).focus.is_focused(window)));
+    w.press("delete");
+    w.cx.run_until_parked();
+    assert!(w.has("Remove the saved search “invoice”"));
+    // Escape gives it back to the rows.
+    w.right_click(("search", at));
+    w.press("escape");
+    w.cx.run_until_parked();
+    assert!(w.cx.update(|window, cx| sidebar.read(cx).focus.is_focused(window)));
 }
 
 #[gpui_kit::test]

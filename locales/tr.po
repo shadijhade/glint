@@ -14422,6 +14422,7 @@ msgid "Remove the saved search “{query}”"
 msgstr "Kayıtlı “{query}” aramasını kaldır"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Remove from the sidebar"
 msgstr "Kenar çubuğundan kaldır"
 

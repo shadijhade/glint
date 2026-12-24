@@ -4,14 +4,88 @@
 //! words on the drag picture ([`Under`]), so the rules are tested without a window.
 
 use super::rows::Row;
-use crate::drops::into_folder;
+use crate::drops::{self, into_folder};
 use crate::explorer::droppable;
 use crate::platform::dragdrop::Under;
 use crate::t;
 use glint_model::location::{Location, Place};
 use glint_model::paths::RECYCLE_BIN;
 use glint_model::sidebar::SidebarSection;
+use gpui_kit::{App, Pixels, Point};
 use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+/// Where the files that are being dragged are over the sidebar.
+///
+/// A folder that opens meanwhile puts its rows in under them, and what is at the pointer then isn't what they were brought to.
+/// They stay with the row they were over, wherever that is now, until they move on and a person can have seen it. Until then
+/// no other row takes them.
+#[derive(Default)]
+pub(super) struct Over {
+    /// Which drag it is ([`drops::serial`]).
+    drag: usize,
+    /// The row they are over ([`Row::key`]), and where they are.
+    row: Option<(String, Point<Pixels>)>,
+    /// When the rows moved under them, while that counts.
+    shifted: Option<Instant>,
+    /// Another row was brought under them since, and is asked about later.
+    asks: bool,
+}
+
+impl Over {
+    /// Lets go of what was so in another drag.
+    fn refresh(&mut self, cx: &App) {
+        let drag = drops::serial(cx);
+        if self.drag != drag {
+            *self = Self {
+                drag,
+                ..Self::default()
+            };
+        }
+    }
+
+    /// The sidebar has other rows from now on.
+    pub(super) fn rows_moved(&mut self, cx: &App) {
+        self.refresh(cx);
+        self.shifted = Some(cx.background_executor().now());
+        self.asks = false;
+    }
+
+    /// Whether to ask later about a row that doesn't take them yet: once for each time that the rows moved.
+    pub(super) fn asks_later(&mut self) -> bool {
+        !std::mem::replace(&mut self.asks, true)
+    }
+
+    /// The files are at `at` now, wherever in the window that is.
+    pub(super) fn moved_to(&mut self, at: Point<Pixels>, cx: &App) {
+        self.refresh(cx);
+        let is_away = self.row.as_ref().is_none_or(|(_, there)| drops::is_away(at, *there));
+        if is_away && self.shifted.is_some_and(|since| drops::can_be_seen(since, cx)) {
+            self.shifted = None;
+        }
+    }
+
+    /// Whether files at `at` are over the row called `key`, which is under them (`is_under`) or not.
+    pub(super) fn is_on(&self, key: &str, at: Point<Pixels>, is_under: bool) -> bool {
+        if self.shifted.is_none() {
+            return is_under;
+        }
+        let row = self.row.as_ref().filter(|(row, _)| row == key);
+        row.is_some_and(|(_, there)| is_under || !drops::is_away(at, *there))
+    }
+
+    /// The row called `key` has them at `at`.
+    pub(super) fn stand_on(&mut self, key: &str, at: Point<Pixels>) {
+        if self.shifted.is_none() {
+            self.row = Some((key.to_owned(), at));
+        }
+    }
+
+    /// Whether the row they are over may be elsewhere than under them.
+    pub(super) fn is_shifted(&self, cx: &App) -> bool {
+        self.shifted.is_some() && self.drag == drops::serial(cx)
+    }
+}
 
 /// Where a drop on a row goes.
 #[derive(Clone, Debug, PartialEq)]

@@ -10,10 +10,10 @@ impl Sidebar {
     /// The sidebar's keys for its places and the tree's folders: Up and Down move between rows, the key toward the end
     /// of the line opens a folder (or goes into it) and the key toward the start closes it (or goes up to its parent).
     /// In the mirrored (Arabic) interface those two swap, as in any mirrored tree. The arrows also reach saved
-    /// searches, the add button and the This PC title, Home and End jump, Enter and Space do what a click does, and
-    /// Delete takes a saved search out. With Alt+Shift, Up and Down put a section or a pinned place elsewhere. Escape
-    /// ends editing the sidebar. What is done to the row the keyboard is on is not done from a button beside the rows,
-    /// which has Enter and Space for itself: Up, Down, Home and End lead from it back to the rows.
+    /// searches, the add button and the This PC title, Home and End jump, Enter and Space do what a click does, Ctrl+Enter
+    /// opens a place in a new tab, and Delete takes a saved search out. With Alt+Shift, Up and Down put a section or a
+    /// pinned place elsewhere. Escape ends editing the sidebar. What is done to the row the keyboard is on is not done from
+    /// a button beside the rows, which has Enter and Space for itself: Up, Down, Home and End lead from it back to the rows.
     pub(super) fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let m = event.keystroke.modifiers;
         let on_rows = self.focus.is_focused(window);
@@ -26,6 +26,13 @@ impl Sidebar {
             if on_rows && self.move_row(down, window, cx) {
                 cx.stop_propagation();
             }
+            return;
+        }
+        if m == Modifiers::control() && event.keystroke.key == "enter" && on_rows {
+            if let Some(ix) = self.cursor {
+                self.open_in_new_tab(ix, cx);
+            }
+            cx.stop_propagation();
             return;
         }
         if m.control || m.alt || m.platform || m.function {

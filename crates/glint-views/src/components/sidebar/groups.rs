@@ -156,9 +156,8 @@ impl Sidebar {
         self.workspace_menu = None;
         let label = SharedString::from(group.name.clone());
         self.row_menu = tab_menu::Popup::show(nodes, label, at, window, cx, |this, chose, window, cx| {
-            this.row_menu = None;
-            // The keyboard comes back to the row it was on.
-            window.focus(&this.focus, cx);
+            let menu = this.row_menu.take();
+            this.menu_closed(menu, window, cx);
             match chose {
                 Some(Choice::Open(id)) => this.explorer.update(cx, |e, cx| e.open_pinned(&id, cx)),
                 Some(Choice::Rename(id)) => super::pins::ask_group_name(window, cx, &id),

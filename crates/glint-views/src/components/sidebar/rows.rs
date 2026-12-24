@@ -162,6 +162,16 @@ pub(super) struct Search {
     pub count: Option<String>,
 }
 
+impl Search {
+    /// The search as it is kept.
+    pub(super) fn saved(&self) -> SavedSearch {
+        SavedSearch {
+            query: self.query.clone(),
+            folder: self.folder.clone(),
+        }
+    }
+}
+
 /// A tag, in the sidebar: a click finds what has it on every drive.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Tag {

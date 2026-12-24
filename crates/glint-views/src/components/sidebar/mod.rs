@@ -311,6 +311,10 @@ pub struct Sidebar {
     folders: SmallFolders,
     /// The row (its [`Row::key`]) a drag of files is over and would drop into: lit while the drag is.
     drop_hover: Option<String>,
+    /// Where the files that are being dragged are over the rows.
+    over: drop::Over,
+    /// The row that files are held over, its closed folder, and the wait before that opens.
+    held_over: Option<(usize, Location, Task<()>)>,
     /// The files that a drag over a title that pins has, and those among them that can be pinned.
     dragged_pins: Option<DraggedPins>,
     /// What the pinned files are drawn from.
@@ -420,6 +424,8 @@ impl Sidebar {
             folder_tone: None,
             folders: SmallFolders::default(),
             drop_hover: None,
+            over: drop::Over::default(),
+            held_over: None,
             dragged_pins: None,
             files,
             landing: None,
@@ -792,6 +798,9 @@ impl Sidebar {
                 .map(|r| (r.key(), self.cursor.unwrap_or(0)));
             // Read while the list still has the lines that go.
             let next = self.shift_to(&built, &laid, cx);
+            if cx.has_active_drag() && !built.iter().map(Row::key).eq(self.rows.iter().map(Row::key)) {
+                self.over.rows_moved(cx);
+            }
             self.rows = built;
             self.files.ask_again();
             self.lines = laid;

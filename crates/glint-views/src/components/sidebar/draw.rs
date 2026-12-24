@@ -3,6 +3,7 @@
 use super::rows::{self, Glyph, Label, LabelRow, Line, Place, Row, Why};
 use super::{Shift, Sidebar, TREE_INDENT, TREE_STEP, TREE_TEXT, drop, ring, row_pad, shown_here};
 use crate::components::file_grid::labeled_folder;
+use crate::components::held_files::spring_bar;
 use crate::components::slim::{self, Along, Slim};
 use crate::dialogs::tags;
 use crate::kit::prelude::*;
@@ -186,6 +187,7 @@ impl Sidebar {
         let look = Look {
             focused,
             dropping,
+            shifted: dropping && self.over.is_shifted(cx),
             slim: self.slim.get(),
         };
         match row {
@@ -227,6 +229,7 @@ impl Sidebar {
         let Look {
             focused,
             dropping,
+            shifted,
             slim,
         } = look;
         let Row::Heading {
@@ -281,9 +284,9 @@ impl Sidebar {
             .on_mouse_up(MouseButton::Right, Self::menu_at(ix, cx))
             // A title that folders are pinned by.
             .when(drop::target_of(row).is_some(), |line| {
-                line.on_drag_move::<ExternalPaths>(
-                    cx.listener(move |this, event: &DragMoveEvent<ExternalPaths>, _, cx| this.drag_over(ix, event, cx)),
-                )
+                line.on_drag_move::<ExternalPaths>(cx.listener(
+                    move |this, event: &DragMoveEvent<ExternalPaths>, window, cx| this.drag_over(ix, event, window, cx),
+                ))
                 .on_drop::<ExternalPaths>(
                     cx.listener(move |this, files: &ExternalPaths, window, cx| this.drop_on(ix, files, window, cx)),
                 )
@@ -291,6 +294,7 @@ impl Sidebar {
             .when(dropping, move |line| {
                 line.drag_over::<ExternalPaths>(move |s, _, _, _| s.bg(lit))
             })
+            .when(shifted, move |line| line.bg(lit))
             .child(Self::heading_title(ix, row, t, focused, cx))
             .child(div().flex_1())
             .children(switch)
@@ -383,6 +387,10 @@ impl Sidebar {
                 move |s| s.text_color(color)
             })
             .on_click(cx.listener(move |this, _, window, cx| this.click(ix, window, cx)))
+            .on_mouse_down(
+                MouseButton::Middle,
+                cx.listener(move |this, _, _, cx| this.open_in_new_tab(ix, cx)),
+            )
             .child(name)
     }
 
@@ -659,6 +667,7 @@ impl Sidebar {
         let Look {
             focused,
             dropping,
+            shifted,
             slim,
         } = look;
         let label: SharedString = match &p.label {
@@ -698,6 +707,7 @@ impl Sidebar {
             .when(dropping, move |d| {
                 d.drag_over::<ExternalPaths>(move |s, _, _, _| s.bg(lit).border_color(lit_ring))
             })
+            .when(shifted, move |d| d.bg(lit).border_color(lit_ring))
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 // Someone who presses a file twice, as in a list, opens it once.
                 if !is_file || window.clicks_on(("place", ix), event.click_count()) == 1 {
@@ -709,9 +719,9 @@ impl Sidebar {
                 cx.listener(move |this, _, _, cx| this.open_in_new_tab(ix, cx)),
             )
             .on_mouse_up(MouseButton::Right, Self::menu_at(ix, cx))
-            .on_drag_move::<ExternalPaths>(
-                cx.listener(move |this, event: &DragMoveEvent<ExternalPaths>, _, cx| this.drag_over(ix, event, cx)),
-            )
+            .on_drag_move::<ExternalPaths>(cx.listener(
+                move |this, event: &DragMoveEvent<ExternalPaths>, window, cx| this.drag_over(ix, event, window, cx),
+            ))
             .on_drop::<ExternalPaths>(
                 cx.listener(move |this, files: &ExternalPaths, window, cx| this.drop_on(ix, files, window, cx)),
             )
@@ -726,6 +736,7 @@ impl Sidebar {
         };
 
         let mut cell = div().group("row").relative().w_full().pb(space(0.25)).child(button);
+        cell = cell.children(self.opening_bar(ix, t));
         if let Some(opens) = p.tree {
             let place = slim::arrow_place(slim, 1., cx);
             cell = cell.child(Self::arrow(ix, &p.location, opens, place, focused, t, cx));
@@ -756,6 +767,7 @@ impl Sidebar {
         let Look {
             focused,
             dropping,
+            shifted,
             slim,
         } = look;
         let has_arrow = f.has != Some(false);
@@ -792,15 +804,16 @@ impl Sidebar {
             .when(dropping, move |d| {
                 d.drag_over::<ExternalPaths>(move |s, _, _, _| s.bg(lit).border_color(lit_ring))
             })
+            .when(shifted, move |d| d.bg(lit).border_color(lit_ring))
             .on_click(cx.listener(move |this, _, window, cx| this.click(ix, window, cx)))
             .on_mouse_down(
                 MouseButton::Middle,
                 cx.listener(move |this, _, _, cx| this.open_in_new_tab(ix, cx)),
             )
             .on_mouse_up(MouseButton::Right, Self::menu_at(ix, cx))
-            .on_drag_move::<ExternalPaths>(
-                cx.listener(move |this, event: &DragMoveEvent<ExternalPaths>, _, cx| this.drag_over(ix, event, cx)),
-            )
+            .on_drag_move::<ExternalPaths>(cx.listener(
+                move |this, event: &DragMoveEvent<ExternalPaths>, window, cx| this.drag_over(ix, event, window, cx),
+            ))
             .on_drop::<ExternalPaths>(
                 cx.listener(move |this, files: &ExternalPaths, window, cx| this.drop_on(ix, files, window, cx)),
             )
@@ -811,6 +824,7 @@ impl Sidebar {
         let button = Self::hop(button, ix, f.name.clone(), cx);
 
         let mut cell = div().group("row").relative().w_full().pb(space(0.25)).child(button);
+        cell = cell.children(self.opening_bar(ix, t));
         if has_arrow {
             let opens = rows::Opens {
                 open: f.open,
@@ -820,6 +834,11 @@ impl Sidebar {
             cell = cell.child(Self::arrow(ix, &f.location, opens, place, focused, t, cx));
         }
         cell.into_any_element()
+    }
+
+    /// What fills along the foot of the row whose folder opens under the files that rest on it.
+    fn opening_bar(&self, ix: usize, t: &Tokens) -> Option<impl IntoElement + use<>> {
+        self.is_held_over(ix).then(|| spring_bar("places-spring", t.primary))
     }
 
     /// What the row of a folder `depth` levels below a place has along it but its name: it starts past the place's own
@@ -902,6 +921,7 @@ impl Sidebar {
             .hover(move |s| s.bg(accent))
             .active(move |s| s.bg(pressed))
             .on_click(cx.listener(move |this, _, window, cx| this.click(ix, window, cx)))
+            .on_mouse_up(MouseButton::Right, Self::menu_at(ix, cx))
             .tooltip(tip);
         let sign = icon(IconName::Search)
             .size_4()
@@ -1005,6 +1025,7 @@ impl Sidebar {
             .hover(move |s| s.bg(accent))
             .active(move |s| s.bg(pressed))
             .on_click(cx.listener(move |this, _, window, cx| this.click(ix, window, cx)))
+            .on_mouse_up(MouseButton::Right, Self::menu_at(ix, cx))
             .tooltip(tooltip_of(label.name.clone().into(), &how_many))
             .child(div().size(space(3.)).rounded_full().bg(theme::label_tone(label.color)));
         Self::hop(dot, ix, label.name.clone(), cx).into_any_element()
@@ -1126,6 +1147,8 @@ pub(super) struct Command {
 pub(super) struct Look {
     pub focused: bool,
     pub dropping: bool,
+    /// The files go to it, but it may not be under them any more.
+    pub shifted: bool,
     pub slim: Option<Slim>,
 }
 

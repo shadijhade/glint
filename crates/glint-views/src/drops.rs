@@ -41,7 +41,7 @@ struct Opened {
 /// there.
 const MOVED_ON: f32 = 6.;
 /// How long it takes a person to see that a folder has opened: a move made before that was meant for the folder.
-const SEEN: Duration = Duration::from_millis(400);
+pub(crate) const SEEN: Duration = Duration::from_millis(400);
 
 impl Global for Drops {}
 
@@ -242,6 +242,17 @@ pub(crate) fn stay(cx: &mut App) {
     }
 }
 
+/// [`again`], once a person can have seen what has changed under the files. They may have moved on by the time that counts,
+/// and rest.
+pub(crate) fn again_once_seen(window: &mut Window, cx: &App) {
+    window
+        .spawn(cx, async move |cx| {
+            cx.background_executor().timer(SEEN).await;
+            cx.update(again).ok();
+        })
+        .detach();
+}
+
 /// The folder that `pane` shows has opened under the files. Call it as [`dispatch`].
 pub(crate) fn opened(pane: usize, window: &mut Window, cx: &mut App) {
     let folder = explorer(cx).read(cx).pane_tab(pane).map(|tab| tab.location.clone());
@@ -252,13 +263,7 @@ pub(crate) fn opened(pane: usize, window: &mut Window, cx: &mut App) {
             opened.at = Some((window.mouse_position(), now));
         }
         again(window, cx);
-        // The files may have moved on by the time that counts, and rest.
-        window
-            .spawn(cx, async move |cx| {
-                cx.background_executor().timer(SEEN).await;
-                cx.update(again).ok();
-            })
-            .detach();
+        again_once_seen(window, cx);
     }
 }
 
@@ -275,14 +280,19 @@ pub(crate) fn opened_here(pane: usize, cx: &App) -> bool {
 /// The files are at `at` now, which may be away from where a folder opened under them a while ago.
 fn moved_to(at: Point<Pixels>, cx: &mut App) {
     let opened = cx.try_global::<Drops>().and_then(|drops| drops.opened.as_ref()?.at);
-    let now = cx.background_executor().now();
-    let moved_on = opened.is_some_and(|(there, since)| {
-        let way = f32::from(at.x - there.x).hypot(f32::from(at.y - there.y));
-        way >= MOVED_ON && now.saturating_duration_since(since) >= SEEN
-    });
-    if moved_on {
+    if opened.is_some_and(|(there, since)| is_away(at, there) && can_be_seen(since, cx)) {
         cx.global_mut::<Drops>().opened = None;
     }
+}
+
+/// Whether files at `at` have been moved from `there`, and not only trembled.
+pub(crate) fn is_away(at: Point<Pixels>, there: Point<Pixels>) -> bool {
+    f32::from(at.x - there.x).hypot(f32::from(at.y - there.y)) >= MOVED_ON
+}
+
+/// Whether a person can have seen what changed at `since`.
+pub(crate) fn can_be_seen(since: Instant, cx: &App) -> bool {
+    cx.background_executor().now().saturating_duration_since(since) >= SEEN
 }
 
 /// Which drag over a window this is: another once the files have left it or were dropped.
