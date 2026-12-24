@@ -219,6 +219,7 @@
             "GetAdaptersAddresses",
             "GetBestInterface",
             "GetExtendedTcpTable",
+            "GetIpAddrTable",
             "SendARP"
         ],
         "kernel32.dll": [

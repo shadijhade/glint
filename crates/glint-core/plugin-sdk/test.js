@@ -59,7 +59,7 @@ class Glint {
         this.#secrets = new Kept(secrets);
         this.#servers = new Servers(servers, may, agrees);
         const running = new Programs(programs, may, this.#files);
-        const net = new Net(network, may, this.#servers.list);
+        const net = new Net(network, may, this.#servers.list, others.nearby);
         this.#person = new Person(this.#files, running, net, may, agrees);
         this.#looks = new Looks(may, others.look);
         const next = [...picks];

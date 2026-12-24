@@ -126,7 +126,7 @@ export type Marks = Record<string, string | { text: string; tone?: Tone; tip?: s
 /** What a plugin finds in Ctrl+K. When the person chooses it, it is opened, or shows a page as a command does. */
 export type Found = {
     title: string;
-    /** What stands behind the title, in grey. */
+    /** What stands behind the title, in gray. */
     detail?: string;
 } & ({ /** A file in its program, or a folder in Glint. */ open: Item | string } | { run: Shows<Stay> });
 
@@ -534,11 +534,25 @@ export class Exited extends Error {
 }
 
 /**
- * Asks a server, as in a browser. It is one that `"reach"` names in plugin.json, by HTTPS, or one of the {@link
- * servers}. No cookies are kept, and what a browser forbids for the sake of its pages (CORS) is no matter here. When
- * nobody answers, the error says why in words for the person.
+ * Asks a server, as in a browser. It is one that `"reach"` names in plugin.json, by HTTPS, one of the {@link servers},
+ * or a device {@link nearby}. No cookies are kept, and what a browser forbids for the sake of its pages (CORS) is no
+ * matter here. When nobody answers, the error says why in words for the person.
  */
 export const fetch: typeof globalThis.fetch;
+
+/**
+ * Looks for the devices in the person's network that answer at this `port`, for `"reach": "nearby"` in plugin.json: a
+ * phone, a television, a printer, a disk in the next room. That takes two seconds, and gives their addresses, such as
+ * "192.168.1.7". {@link fetch} reaches them by these:
+ *
+ *     for (const address of await nearby(8123)) {
+ *         const answer = await fetch(`http://${address}:8123/manifest.json`);
+ *     }
+ *
+ * With `https:` the way there is locked, though nobody has made sure whose certificate it is: such devices make their
+ * own. Whatever is in the same network can say that it is the person's printer.
+ */
+export function nearby(port: number): Promise<string[]>;
 
 /** The servers that the person lets the plugin reach, for `"reach": "added"` in plugin.json. */
 export const servers: {
@@ -924,7 +938,7 @@ export interface TableOptions<Row> extends ListOptions<Row> {
 export interface TileOptions<Thing> extends ListOptions<Thing> {
     picture?(thing: Thing): Seen | null | undefined;
     title?(thing: Thing): string;
-    /** What stands below the title, in grey. */
+    /** What stands below the title, in gray. */
     detail?(thing: Thing): string;
     /** Lets the person move the tiles, and gets them in their new order. */
     order?(things: Thing[], filled: Filled): unknown;

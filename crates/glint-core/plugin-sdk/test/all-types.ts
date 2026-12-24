@@ -8,6 +8,7 @@ import {
     itemAt,
     itemsAt,
     looks,
+    nearby,
     pictureOf,
     plan,
     plugin,
@@ -282,6 +283,7 @@ async function tried(folder: Item) {
     }
     const answer: Response = await fetch("https://api.example.com/a", { method: "PUT", body: folder.stream() });
     if (await servers.add("https://files.example.com")) lines.push(...(await servers.all()), await answer.text());
+    for (const address of await nearby(8123)) lines.push(await (await fetch(`http://${address}:8123`)).text());
     const token: string | null = await secrets.get("token");
     const pixels: Pixels = await folder
         .picture({ at: 2.5 })

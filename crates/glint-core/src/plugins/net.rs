@@ -1,6 +1,8 @@
 //! What a plugin's code asks other computers for. It has no connection of its own: Glint asks, after it has looked whether
 //! the plugin may reach the one that the address names, and once more for each one that an answer leads on to.
 
+mod nearby;
+
 use super::begun::{Begun, unless_closed};
 use super::given::Record;
 use super::input::Input;
@@ -70,6 +72,8 @@ pub(super) struct Net {
     /// Has the servers that the person let it reach.
     given: Arc<Record>,
     client: OnceLock<Client>,
+    /// What asks the devices in the person's network.
+    client_nearby: OnceLock<Client>,
     turns: Arc<Semaphore>,
     pub(super) begun: Begun<Exchange>,
 }
@@ -120,6 +124,7 @@ impl Net {
                 .collect(),
             given,
             client: OnceLock::new(),
+            client_nearby: OnceLock::new(),
             turns: Arc::new(Semaphore::new(MOST_AT_ONCE)),
             begun: Begun::new("request", MOST),
         }
@@ -128,6 +133,20 @@ impl Net {
     /// Whether the plugin can be given servers to reach.
     pub(super) fn takes_servers(&self) -> bool {
         self.may.contains(&Reach::Added)
+    }
+
+    /// The addresses of the devices in the person's network that answer at `port`.
+    ///
+    /// # Errors
+    ///
+    /// When the plugin may not reach them.
+    pub(super) async fn devices(&self, port: u16) -> Result<Vec<String>, Failure> {
+        if !self.may.contains(&Reach::Nearby) {
+            let why = "nothing in \"may\" lets the plugin reach devices nearby";
+            return Err(Failure::Refused(why.into()));
+        }
+        let devices = nearby::devices(port).await;
+        Ok(devices.iter().map(ToString::to_string).collect())
     }
 
     /// Sends `request`, as soon as few enough are under way. What it has with it comes later.
@@ -174,10 +193,10 @@ impl Net {
     ///
     /// When there is none, or it is somewhere that the plugin may not reach or doesn't want to.
     async fn ask(&self, mut asked: Asked, redirect: Redirect) -> Result<Response, Failure> {
-        let client = self.client()?;
         let _turn: Option<OwnedSemaphorePermit> = self.turns.clone().acquire_owned().await.ok();
         for _ in 0..=MOST_SENT_ON {
             self.lets(&asked.url)?;
+            let client = self.client(self.is_only_nearby(&asked.url))?;
             let mut request = client.request(asked.method.clone(), asked.url.clone());
             request = request.headers(asked.headers.clone());
             let has_body = asked.body.is_some();
@@ -204,8 +223,8 @@ impl Net {
     pub(super) fn lets(&self, url: &Url) -> Result<(), Failure> {
         let host = url.host_str().unwrap_or_default();
         let is_named = |reach: &Reach| matches!(reach, Reach::Host(name) if name == host);
-        let is_added = || self.takes_servers() && self.given.has_server(&url.origin().ascii_serialization());
-        if url.scheme() == "https" && self.may.iter().any(is_named) || is_added() {
+        let is_secure_and_named = url.scheme() == "https" && self.may.iter().any(is_named);
+        if is_secure_and_named || self.is_added(url) || self.is_only_nearby(url) {
             Ok(())
         } else {
             let why = "nothing in \"may\" lets the plugin reach it";
@@ -216,20 +235,38 @@ impl Net {
         }
     }
 
-    /// What asks for this plugin. What it has open is for no other.
+    /// Whether the server at `url` is one that the person let the plugin reach.
+    fn is_added(&self, url: &Url) -> bool {
+        self.takes_servers() && self.given.has_server(&url.origin().ascii_serialization())
+    }
+
+    /// Whether the plugin may reach what is at `url` only because that is a device in the person's network.
+    fn is_only_nearby(&self, url: &Url) -> bool {
+        let is_web = matches!(url.scheme(), "http" | "https");
+        is_web && self.may.contains(&Reach::Nearby) && nearby::is_at(url) && !self.is_added(url)
+    }
+
+    /// What asks for this plugin: devices in the person's network, if `is_nearby`, or others. What it has open is for no
+    /// other plugin.
     ///
     /// # Errors
     ///
     /// When there can be none.
-    fn client(&self) -> Result<Client, Failure> {
-        if let Some(client) = self.client.get() {
+    fn client(&self, is_nearby: bool) -> Result<Client, Failure> {
+        let kept = if is_nearby { &self.client_nearby } else { &self.client };
+        if let Some(client) = kept.get() {
             return Ok(client.clone());
         }
-        let builder = client_builder(false)
+        let mut builder = client_builder(false)
             .read_timeout(PATIENCE)
             .redirect(redirect::Policy::none());
+        if is_nearby {
+            // Nobody issues a certificate for an address that many devices have, each in its own network, so theirs are
+            // all made by themselves. And no proxy knows the way to them.
+            builder = builder.tls_danger_accept_invalid_certs(true).no_proxy();
+        }
         let client = builder.build().map_err(|error| Failure::Broken(why(&error)))?;
-        Ok(self.client.get_or_init(|| client).clone())
+        Ok(kept.get_or_init(|| client).clone())
     }
 }
 

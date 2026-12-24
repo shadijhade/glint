@@ -9,7 +9,13 @@ const EMPTY = new Set([101, 103, 204, 205, 304]);
 /** The header that says how many bytes there are. */
 const LENGTH = "content-length";
 
-/** Asks another computer for something. It is one that plugin.json names, or that the person added. */
+/** The addresses of the devices in the person's network that answer at this `port`. */
+export async function nearby(port) {
+    const { answer } = await ask("net.nearby", { port });
+    return answer;
+}
+
+/** Asks another computer for something. It is one that plugin.json names, or that the person added, or it is nearby. */
 export async function fetch(input, init) {
     // Made anew, so that all there is to a request is read as in a browser.
     const request = new Request(input, init?.body instanceof ReadableStream ? { duplex: "half", ...init } : init);

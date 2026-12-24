@@ -9,18 +9,24 @@ const MOST_READ = 1 << 20;
 /** Which kinds of requests have nothing in them. */
 const EMPTY = ["GET", "HEAD"];
 
+/** An address that only the devices in one network know. */
+const NEARBY = /^(?:(?:10\.\d+|192\.168|169\.254|172\.(?:1[6-9]|2\d|3[01]))\.\d+\.\d+|\[(?:f[cd]|fe[89ab]).*\])$/;
+
 export class Net {
     #network;
     #may;
     /** The servers that the person let the plugin reach. */
     #servers;
+    /** The addresses of the devices in the person's network. */
+    #devices;
     #requests = new Map();
     #last = 0;
 
-    constructor(network, may, servers) {
+    constructor(network, may, servers, devices = []) {
         this.#network = network;
         this.#may = may;
         this.#servers = servers;
+        this.#devices = devices;
     }
 
     /** Whether the plugin may reach the server at this `address`. */
@@ -28,7 +34,15 @@ export class Net {
         const { protocol, hostname, origin } = new URL(address);
         const hosts = this.#may.flatMap(({ reach }) => reach ?? []);
         const isNamed = protocol === "https:" && hosts.includes(hostname);
-        return isNamed || (hosts.includes("added") && this.#servers.includes(origin));
+        const isNearby = hosts.includes("nearby") && NEARBY.test(hostname);
+        return isNamed || isNearby || (hosts.includes("added") && this.#servers.includes(origin));
+    }
+
+    nearby() {
+        if (!this.#may.some(({ reach }) => reach === "nearby")) {
+            throw new Refused('nothing in "may" lets the plugin reach devices nearby');
+        }
+        return { answer: [...this.#devices] };
     }
 
     begin(about) {

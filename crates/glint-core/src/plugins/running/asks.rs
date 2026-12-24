@@ -404,6 +404,9 @@ impl Process {
                 begun.end(net);
                 Doing::done(Ok(nothing()))
             }
+            NetAsk::Nearby { port } => {
+                Doing::wait(async move { self.net.devices(port).await.map(|devices| just(json!(devices))) })
+            }
         }
     }
 

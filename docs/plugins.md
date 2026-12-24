@@ -27,7 +27,7 @@ The code of a plugin runs in a process of its own, which can reach no file, no p
 -   **Files**: those that you choose the plugin for, those in the folders that you open, those that you pick for it, or a place that it names. Glint opens a file first and then looks where it is, so that no link leads out of what is allowed. Glint's own data is never within it.
 -   **What it writes** is a new file beside what you chose, or one that you gave it. It writes no programs, libraries or shortcuts, and a script gets Windows' mark for what came from the internet.
 -   **Moving, renaming and recycling** are only suggested. Glint shows each step, you agree, and `Ctrl+Z` takes it back.
--   **Servers**: those that it names, or that you add, by HTTPS.
+-   **Servers**: those that it names, by HTTPS, those that you add, or the devices in your network, such as a phone or a printer.
 -   **Programs**: those that it names. **A program can do whatever you can**, so nothing holds back a plugin that starts any, and Glint says so. Allow such a one only when you trust who made it.
 
 What you agreed to is kept on this PC, or in the folder of a portable Glint. It isn't in the settings you export. When a plugin wants more later, Glint asks again. Passwords that a plugin keeps are in Windows Credential Manager, locked with your sign-in to Windows. Plugins don't run while Glint runs as administrator.

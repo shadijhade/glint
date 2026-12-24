@@ -34,6 +34,7 @@ mod hooks;
 pub mod look;
 pub mod make;
 pub mod market;
+pub mod nearby;
 mod of;
 pub mod page;
 pub mod permission;

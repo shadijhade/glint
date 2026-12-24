@@ -2,8 +2,10 @@ use super::super::given::Kind;
 use super::*;
 use crate::host::async_runtime::block_on;
 use crate::testing::Scratch;
-use std::io::{BufRead as _, BufReader, Read as _, Write as _};
-use std::net::{TcpListener, TcpStream};
+use rustls::pki_types::{CertificateDer, PrivatePkcs8KeyDer};
+use rustls::{ServerConfig, ServerConnection};
+use std::io::{BufRead as _, BufReader, Read, Write as _};
+use std::net::TcpListener;
 use std::sync::mpsc;
 
 /// A server on this PC that gives the first request the first of its answers, and so on.
@@ -25,15 +27,51 @@ struct Heard {
 impl Server {
     /// `answers` are whole but for the end of the connection, which each says itself.
     fn new(answers: &[&[u8]]) -> Self {
+        Self::with(answers, None)
+    }
+
+    /// One with HTTPS, whose certificate nobody issued: it made that itself.
+    fn self_made(answers: &[&[u8]]) -> Self {
+        crate::tools::install_tls_provider();
+        let certificate = include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/fixtures/device/certificate.der"
+        ));
+        let key = include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/fixtures/device/pkcs8.der"
+        ));
+        let config = ServerConfig::builder()
+            .with_no_client_auth()
+            .with_single_cert(
+                vec![CertificateDer::from(&certificate[..])],
+                PrivatePkcs8KeyDer::from(&key[..]).into(),
+            )
+            .unwrap();
+        Self::with(answers, Some(Arc::new(config)))
+    }
+
+    fn with(answers: &[&[u8]], secure: Option<Arc<ServerConfig>>) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = format!("http://{}", listener.local_addr().unwrap());
+        let scheme = if secure.is_some() { "https" } else { "http" };
+        let address = format!("{scheme}://{}", listener.local_addr().unwrap());
         let answers: Vec<Vec<u8>> = answers.iter().map(|answer| answer.to_vec()).collect();
         let (sends, heard) = mpsc::channel();
         std::thread::spawn(move || {
             for answer in answers {
                 let (mut stream, _) = listener.accept().unwrap();
-                sends.send(Heard::from(&mut stream)).unwrap();
-                stream.write_all(&answer).unwrap();
+                let Some(config) = &secure else {
+                    sends.send(Heard::from(&mut stream)).unwrap();
+                    stream.write_all(&answer).unwrap();
+                    continue;
+                };
+                let mut connection = ServerConnection::new(config.clone()).unwrap();
+                // Who doesn't take the certificate goes again.
+                if connection.complete_io(&mut stream).is_ok() {
+                    let mut stream = rustls::Stream::new(&mut connection, &mut stream);
+                    sends.send(Heard::from(&mut stream)).unwrap();
+                    stream.write_all(&answer).unwrap();
+                }
             }
         });
         Self { address, heard }
@@ -45,7 +83,7 @@ impl Server {
 }
 
 impl Heard {
-    fn from(stream: &mut TcpStream) -> Self {
+    fn from(stream: &mut impl Read) -> Self {
         let mut stream = BufReader::new(stream);
         let mut line = || {
             let mut line = Vec::new();
@@ -167,6 +205,47 @@ fn only_named_computers_and_added_servers_are_reached() {
     assert!(added.takes_servers() && lets(&added, "http://nas:8080/a") && lets(&added, "http://NAS:8080"));
     for other in ["https://nas:8080", "http://nas", "https://api.example.com"] {
         assert!(!lets(&added, other), "{other}");
+    }
+}
+
+#[test]
+fn devices_nearby_are_for_a_plugin_that_may_reach_them() {
+    let scratch = Scratch::new("net-nearby");
+    let lets = |net: &Net, url: &str| net.lets(&Url::parse(url).unwrap()).is_ok();
+    let nearby = net(&scratch, vec![Reach::Nearby], &[]);
+    assert!(lets(&nearby, "http://192.168.1.7:53317/a") && lets(&nearby, "https://10.0.0.2"));
+    for other in [
+        "http://93.184.216.34",
+        "https://example.com",
+        "http://nas",
+        "ftp://192.168.1.7",
+    ] {
+        assert!(!lets(&nearby, other), "{other}");
+    }
+    let others = net(&scratch, vec![Reach::Added, Reach::Host("api.example.com".into())], &[]);
+    assert!(!lets(&others, "http://192.168.1.7:53317"));
+    assert!(matches!(block_on(others.devices(9)), Err(Failure::Refused(_))));
+
+    // Each test has one: this PC stands for it.
+    let answer = b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello";
+    let device = Server::new(&[answer]);
+    let (head, body) = fetch(&nearby, &request("GET", &device.address), &[]).expect("it answers");
+    assert_eq!((head["status"].as_u64(), &*body), (Some(200), &b"hello"[..]));
+}
+
+#[test]
+fn a_device_nearby_has_a_certificate_of_its_own_make() {
+    let scratch = Scratch::new("net-nearby-secure");
+    let answer = b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello";
+    let device = Server::self_made(&[answer, answer]);
+    let nearby = net(&scratch, vec![Reach::Nearby], &[]);
+    let (_, body) = fetch(&nearby, &request("GET", &device.address), &[]).expect("it answers");
+    assert_eq!(&*body, b"hello");
+    // One that the person added has to prove who it is, though it is nearby too.
+    let added = net(&scratch, vec![Reach::Nearby, Reach::Added], &[&device.address]);
+    match fetch(&added, &request("GET", &device.address), &[]) {
+        Err(Failure::Said(why)) => assert!(why.contains("certificate"), "{why}"),
+        other => panic!("{other:?}"),
     }
 }
 

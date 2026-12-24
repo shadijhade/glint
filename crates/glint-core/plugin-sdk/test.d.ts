@@ -26,7 +26,7 @@ export function startGlint(options: {
      * or with a `\` at its end, is a folder with nothing in it.
      *
      * One with a `width` and a `height` is a picture, and so are the bytes of a PNG or a JPEG. Nothing is drawn in a
-     * test: its pixels are grey, and what the plugin writes of a picture is a text in JSON that says what it is made
+     * test: its pixels are gray, and what the plugin writes of a picture is a text in JSON that says what it is made
      * of: `{ as, quality, width, height, file, steps }`.
      */
     files?: Record<string, FileData | FileAbout>;
@@ -60,6 +60,8 @@ export function startGlint(options: {
     programs?: Record<string, (args: string[], about: Started) => Written | Promise<Written> | Says>;
     /** What answers for all other computers: `(request) => Response.json({ name: "a" })`. */
     network?(request: Request): Response | Promise<Response>;
+    /** The addresses of the devices in the person's network, such as "192.168.1.7". They answer at every port. */
+    nearby?: readonly string[];
     /** What Glint looks like, for a plugin that has to do with that. */
     look?: {
         /** What it looks like as the plugin starts. */
@@ -125,7 +127,7 @@ export interface FileAbout {
     height?: number;
     /** How many pages it has, when it isn't one. */
     pages?: number;
-    /** The pixels of the picture, or what makes them: `({ width, height, steps }) => …`. They are grey without this. */
+    /** The pixels of the picture, or what makes them: `({ width, height, steps }) => …`. They are gray without this. */
     pixels?: Bytes | ((about: { width: number; height: number; steps: any[] }) => Bytes);
     isHidden?: boolean;
     isOnline?: boolean;

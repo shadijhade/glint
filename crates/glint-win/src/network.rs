@@ -1,6 +1,6 @@
 //! Network shares: the folders a server shares, the share a drive letter is mapped to, and signing in to a share, or to
-//! a whole server, and out of it. Also the network card that answers for an address on this PC's network, and what the
-//! internet connection costs.
+//! a whole server, and out of it. Also this PC's own addresses, the network card that answers for another one on its
+//! network, and what the internet connection costs.
 
 mod cost;
 
@@ -12,8 +12,10 @@ use std::ffi::OsString;
 use std::io;
 use std::net::Ipv4Addr;
 use std::os::windows::ffi::OsStringExt;
-use windows::Win32::Foundation::{ERROR_MORE_DATA, WIN32_ERROR};
-use windows::Win32::NetworkManagement::IpHelper::SendARP;
+use windows::Win32::Foundation::{ERROR_INSUFFICIENT_BUFFER, ERROR_MORE_DATA, WIN32_ERROR};
+use windows::Win32::NetworkManagement::IpHelper::{
+    GetIpAddrTable, MIB_IPADDR_DELETED, MIB_IPADDR_DISCONNECTED, SendARP,
+};
 use windows::Win32::NetworkManagement::NetManagement::{MAX_PREFERRED_LENGTH, NERR_Success, NetApiBufferFree};
 use windows::Win32::NetworkManagement::WNet::{
     CONNECT_TEMPORARY, NET_CONNECT_FLAGS, NETRESOURCEW, RESOURCETYPE_DISK, WNetAddConnection2W, WNetCancelConnection2W,
@@ -202,6 +204,46 @@ fn card(mac: [u8; 8], length: u32) -> Option<[u8; 6]> {
     (length >= 6 && card != [0; 6]).then_some(card)
 }
 
+/// The addresses that this PC has in the networks it is connected to, each with the mask that says which others are in
+/// the same one. The one that a PC has for itself, 127.0.0.1, is among them.
+///
+/// # Errors
+///
+/// When Windows can't list them. The error's code is the one `GetIpAddrTable` gave.
+pub fn own_addresses() -> io::Result<Vec<(Ipv4Addr, Ipv4Addr)>> {
+    let mut table = vec![0u32; 256];
+    // The size asked for fits unless an address comes in between, so a few tries are enough.
+    for _ in 0..3 {
+        let mut size = u32::try_from(size_of_val(&*table)).unwrap_or(u32::MAX);
+        // SAFETY: `table` has `size` bytes, each at an address that its rows of 32-bit numbers can have, and it outlives
+        // the call, as `size` does.
+        let status = unsafe { GetIpAddrTable(Some(table.as_mut_ptr().cast()), &raw mut size, false) };
+        if WIN32_ERROR(status) != ERROR_INSUFFICIENT_BUFFER {
+            return win32_result(WIN32_ERROR(status)).map(|()| connected(&table));
+        }
+        let units = usize::try_from(size).unwrap_or(usize::MAX).div_ceil(4);
+        table.resize(units.max(table.len() * 2), 0);
+    }
+    win32_result(ERROR_INSUFFICIENT_BUFFER).map(|()| Vec::new())
+}
+
+/// The addresses and masks in a `table` of Windows' that belong to a network this PC is connected to. The first number in
+/// it says how many rows there are, and each has six: the address, its card, the mask, and in the last one what it is.
+fn connected(table: &[u32]) -> Vec<(Ipv4Addr, Ipv4Addr)> {
+    const GONE: u32 = MIB_IPADDR_DISCONNECTED | MIB_IPADDR_DELETED;
+    let Some((&count, rows)) = table.split_first() else {
+        return Vec::new();
+    };
+    let (rows, _) = rows.as_chunks::<6>();
+    let rows = rows.iter().take(usize::try_from(count).unwrap_or(usize::MAX));
+    // The numbers are in memory as the parts of an address are written.
+    let address = |number: u32| Ipv4Addr::from(number.to_ne_bytes());
+    rows.filter(|[.., what]| (what >> 16) & GONE == 0)
+        .map(|&[own, _, mask, ..]| (address(own), address(mask)))
+        .filter(|(own, _)| !own.is_unspecified())
+        .collect()
+}
+
 /// A network call's answer as a result.
 ///
 /// # Errors
@@ -286,5 +328,41 @@ mod tests {
         assert_eq!(card(mac, 6), Some([0x00, 0x11, 0x32, 0xAB, 0xCD, 0xEF]));
         assert_eq!(card(mac, 4), None, "too short");
         assert_eq!(card([0; 8], 6), None, "only zeros");
+    }
+
+    #[test]
+    fn this_pc_has_an_address_of_its_own() {
+        let own = own_addresses().expect("a list");
+        let loopback = (Ipv4Addr::LOCALHOST, Ipv4Addr::new(255, 0, 0, 0));
+        assert!(own.contains(&loopback), "{own:?}");
+    }
+
+    #[test]
+    fn an_address_of_a_cable_that_isnt_plugged_in_is_none() {
+        let row = |address: [u8; 4], mask: [u8; 4], what: u32| {
+            [
+                u32::from_ne_bytes(address),
+                7,
+                u32::from_ne_bytes(mask),
+                1,
+                65535,
+                what << 16,
+            ]
+        };
+        let rows = [
+            row([192, 168, 1, 5], [255, 255, 255, 0], 1 | 4),
+            row([169, 254, 3, 4], [255, 255, 0, 0], MIB_IPADDR_DISCONNECTED),
+            row([0, 0, 0, 0], [0, 0, 0, 0], 0),
+            row([10, 0, 0, 2], [255, 0, 0, 0], 0),
+            // What stands behind the last row is no more than room.
+            row([10, 0, 0, 3], [255, 0, 0, 0], 0),
+        ];
+        let table: Vec<u32> = std::iter::once(4).chain(rows.concat()).collect();
+        let found = [
+            (Ipv4Addr::new(192, 168, 1, 5), Ipv4Addr::new(255, 255, 255, 0)),
+            (Ipv4Addr::new(10, 0, 0, 2), Ipv4Addr::new(255, 0, 0, 0)),
+        ];
+        assert_eq!(connected(&table), found);
+        assert_eq!(connected(&[]), []);
     }
 }

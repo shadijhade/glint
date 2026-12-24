@@ -11,6 +11,7 @@ import {
     find,
     folders,
     itemAt,
+    nearby,
     plan,
     plugin,
     run,
@@ -218,6 +219,38 @@ test("a server is one that plugin.json names, or that the person lets the plugin
     assert.deepEqual(glint.servers, ["https://files.good.example"]);
     const http = () => fetch("http://api.example.com/");
     await assert.rejects(does(http, { may: [{ reach: ["api.example.com"] }], network }), /nothing in "may"/);
+});
+
+test("a device nearby is reached by its address", async () => {
+    const network = ({ url }) => new Response(new URL(url).host);
+    const says = async (address) => (await fetch(address)).text();
+    const about = { may: [{ reach: "nearby" }], network, nearby: ["192.168.1.7", "192.168.1.20"] };
+    const { made } = await does(async () => {
+        const devices = await nearby(8123);
+        const refused = [];
+        for (const address of ["http://93.184.216.34", "https://example.com", "http://10.example.com", "http://nas"]) {
+            await says(address).catch((error) => refused.push(error instanceof Refused));
+        }
+        const [first] = devices;
+        return { devices, refused, said: [await says(`http://${first}:8123/`), await says("https://10.0.0.2/")] };
+    }, about);
+    assert.deepEqual(made.devices, ["192.168.1.7", "192.168.1.20"]);
+    assert.deepEqual(
+        [made.said, made.refused],
+        [
+            ["192.168.1.7:8123", "10.0.0.2"],
+            [true, true, true, true],
+        ],
+    );
+    const others = { ...about, may: [{ reach: "added" }] };
+    await assert.rejects(
+        does(() => nearby(8123), others),
+        /reach devices nearby/,
+    );
+    await assert.rejects(
+        does(() => says("http://192.168.1.7"), others),
+        /nothing in "may"/,
+    );
 });
 
 test("a program answers what it is asked bit by bit", async () => {

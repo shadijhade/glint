@@ -402,6 +402,12 @@ pub enum NetAsk {
         /// The request's number.
         net: u64,
     },
+    /// Looks for the devices in the person's network that answer at a port: `["192.168.1.7"]`.
+    #[serde(rename = "net.nearby")]
+    Nearby {
+        /// The port.
+        port: u16,
+    },
 }
 
 /// What another computer is asked for, as a `Request` of the Fetch standard has it.
@@ -786,6 +792,10 @@ mod tests {
                     body: true
                 }
             }))
+        );
+        assert_eq!(
+            Ask::read("net.nearby", json!({"port": 53317})),
+            Ok(Ask::Net(NetAsk::Nearby { port: 53317 }))
         );
         let create = json!({"path": "C:\\a.mp3", "over": false, "byProgram": true, "modified": 5, "downloaded": true});
         assert_eq!(
