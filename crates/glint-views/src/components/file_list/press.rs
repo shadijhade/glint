@@ -3,8 +3,9 @@
 use super::{FileList, FileListEvent};
 use crate::explorer::{Explorer, OpenHow, Selection};
 use crate::kit::prelude::*;
-use crate::state;
-use glint_model::entries::{is_archive_file, is_recycled};
+use crate::{actions, state};
+use glint_model::entries::{FileEntry, is_archive_file, is_recycled};
+use glint_model::location::Location;
 use glint_model::paths::{in_archive_path, into_text};
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -77,7 +78,7 @@ impl FileList {
             .is_some_and(|at| at.elapsed() < Duration::from_millis(600));
         if let (MouseButton::Left, false, Some((path, line))) = (event.button, after_expanding, spot)
             && !in_archive_path(path)
-            && window.clicks_on(path.clone(), event.click_count) >= 2
+            && window.clicks_on(path.clone(), event.click_count) == 2
         {
             cx.stop_propagation();
             self.take_focus(window, cx);
@@ -188,10 +189,9 @@ impl FileList {
                     }
                 });
                 self.begin_press(keep.then(|| entry.path.clone()), event.position);
-                if window.clicks_on(into_text(&entry.path), event.click_count) >= 2 {
+                if window.clicks_on(into_text(&entry.path), event.click_count) == 2 {
                     self.press = None;
-                    self.explorer
-                        .update(cx, |explorer, cx| explorer.open_entry(&entry, cx).detach());
+                    open_pressed(&self.explorer, &entry, event.modifiers, window, cx);
                 }
             }
             MouseButton::Navigate(_) => {}
@@ -235,6 +235,31 @@ impl FileList {
         }
         self.name_click.update(cx, |click, cx| click.release(window, cx));
     }
+}
+
+/// Opens `entry`, which was pressed twice with the keys `held`, as File Explorer does: with Ctrl a folder in a new tab,
+/// and with Alt the item's properties.
+pub(crate) fn open_pressed(
+    explorer: &Entity<Explorer>,
+    entry: &FileEntry,
+    held: Modifiers,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let in_new_tab = (held.control || held.platform) && (entry.dir || is_archive_file(entry)) && !is_recycled(entry);
+    explorer.update(cx, |explorer, cx| {
+        if held.alt || in_new_tab {
+            // With Ctrl, the two presses took it into the selection and out again.
+            explorer.select_only(Some(entry.path.as_path()), cx);
+        }
+        if held.alt {
+            window.dispatch_action(Box::new(actions::Properties), cx);
+        } else if in_new_tab {
+            explorer.open_in_new_tab(Location::from_path(entry.path.clone()), cx);
+        } else {
+            explorer.open_entry(entry, cx).detach();
+        }
+    });
 }
 
 /// Goes up a folder, as Alt+Up does, when `event` is the second press of a double-click on the empty part beside the

@@ -608,6 +608,37 @@ fn a_double_click_that_begins_on_a_dialogs_button_opens_no_tile_under_it(cx: &mu
 }
 
 #[gpui_kit::test]
+fn space_goes_on_with_a_name_and_ctrl_with_a_double_click_opens_a_tab(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = disk(0);
+    disk.folder(
+        "C:\\x",
+        ["my photos", "my recipes"].map(|name| folder("C:\\x", name)).to_vec(),
+    );
+    let mut env = env(cx, &disk, plain());
+    env.click(0);
+    let looks = Rc::new(Cell::new(0));
+    let sink = looks.clone();
+    env.visual.update(|_, cx| {
+        cx.on_action(move |_: &QuickLook, _| sink.set(sink.get() + 1));
+    });
+    env.press("space");
+    for key in ["m", "y", "space", "r"] {
+        env.press(key);
+    }
+    assert_eq!((env.selected(), looks.get()), (vec!["my recipes".to_string()], 1));
+    let tile = testing::by_id(&mut env.visual, ("file-grid-tile", 0usize))
+        .bounds()
+        .center();
+    for click_count in [1, 2] {
+        testing::press_with_at(&mut env.visual, tile, click_count, Modifiers::control());
+        testing::frames(&mut env.visual);
+    }
+    let tabs = env.explorer.read_with(&env.visual, |e, _| e.panes()[0].tabs.len());
+    assert_eq!((env.path().as_str(), tabs), ("C:\\x", 2));
+}
+
+#[gpui_kit::test]
 fn arrows_move_by_tile_and_by_row_and_home_end_go_to_the_ends(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     // 4 + 20 = 24 items in a few rows of however many columns the 1000 px window holds.

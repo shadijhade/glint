@@ -1,8 +1,8 @@
 //! What the keyboard does on the grid: a key no binding took, Enter, Ctrl+Enter and the menu key.
 
 use super::{
-    Context, FileGrid, FileGridEvent, KeyDownEvent, Path, Window, grid_move, i18n, is_archive_file, is_recycled,
-    nearest_f32, point, px, saturating_usize,
+    Context, FileGrid, FileGridEvent, KeyDownEvent, Path, Rows, Selection, Window, grid_move, i18n, is_archive_file,
+    is_recycled, nearest_f32, point, px, saturating_usize,
 };
 use crate::components::cursor::cursor_move;
 use crate::components::type_ahead;
@@ -79,21 +79,33 @@ impl FileGrid {
                     self.explorer.update(cx, |explorer, cx| explorer.select_only(None, cx));
                 }
             }
-            // Type-ahead: jump to the next name with what was typed; one letter repeated cycles. The key goes on to
-            // Windows, which puts an accent and its letter together.
+            // The key goes on to Windows, which puts an accent and its letter together.
             _ if !ctrl && !modifiers.alt => {
                 if let Some(letter) = type_ahead::letter(event) {
-                    let at = Self::focus_index(&rows, &selection);
-                    let found = self
-                        .type_ahead
-                        .update(cx, |typed, cx| typed.typed(&letter, at, &rows, cx));
-                    if let Some(path) = found.and_then(|found| rows.get(found)).map(|entry| entry.path.clone()) {
-                        self.explorer
-                            .update(cx, |explorer, cx| explorer.select_only(Some(&path), cx));
-                    }
+                    self.type_on(&letter, &rows, &selection, cx);
                 }
             }
             _ => {}
+        }
+    }
+
+    /// Type-ahead: jump to the next name with what was typed; one letter repeated cycles.
+    fn type_on(&mut self, typed: &str, rows: &Rows, selection: &Selection, cx: &mut Context<Self>) {
+        let at = Self::focus_index(rows, selection);
+        let found = self.type_ahead.update(cx, |ahead, cx| ahead.typed(typed, at, rows, cx));
+        if let Some(path) = found.and_then(|found| rows.get(found)).map(|entry| entry.path.clone()) {
+            self.explorer
+                .update(cx, |explorer, cx| explorer.select_only(Some(&path), cx));
+        }
+    }
+
+    /// Space: a part of the name being typed, or else the window's Quick Look.
+    pub(super) fn space(&mut self, cx: &mut Context<Self>) {
+        match self.snapshot(cx) {
+            Some((rows, selection)) if self.type_ahead.read(cx).takes_space(&rows, cx) => {
+                self.type_on(" ", &rows, &selection, cx);
+            }
+            _ => cx.propagate(),
         }
     }
 

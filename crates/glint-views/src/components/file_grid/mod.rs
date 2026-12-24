@@ -34,7 +34,7 @@ pub(crate) use tile::faded;
 #[cfg(test)]
 mod tests;
 
-use crate::actions::{GridLarger, GridReset, GridSmaller, OpenInNewTab, OpenItem, SelectAll, ShowItemMenu};
+use crate::actions::{GridLarger, GridReset, GridSmaller, OpenInNewTab, OpenItem, QuickLook, SelectAll, ShowItemMenu};
 use crate::components::autoscroll::{self, Autoscroll, Autoscrolls};
 use crate::components::file_list::calm::{self, Eased};
 use crate::components::file_list::lego;
@@ -841,6 +841,7 @@ impl FileGrid {
             // the window's light cut off at its edge).
             .on_key_down(cx.listener(FileGrid::key_down))
             .on_action(cx.listener(|this, _: &OpenItem, _, cx| this.open_selected(cx)))
+            .on_action(cx.listener(|this, _: &QuickLook, _, cx| this.space(cx)))
             .on_action(cx.listener(|this, _: &OpenInNewTab, _, cx| this.open_selected_in_tabs(cx)))
             .on_action(cx.listener(|this, _: &SelectAll, _, cx| {
                 if let Some((rows, _)) = this.snapshot(cx) {

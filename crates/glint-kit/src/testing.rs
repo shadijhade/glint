@@ -12,8 +12,8 @@ use glint_model::store::{Backdrop, InterfaceSize, Settings};
 use gpui_kit::base::Root;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{
-    App, Bounds, Entity, FocusHandle, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point, Render, TestAppContext,
-    VisualTestContext, Window, WindowBounds, WindowOptions, point, px, size,
+    App, Bounds, Entity, FocusHandle, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point, Render,
+    TestAppContext, VisualTestContext, Window, WindowBounds, WindowOptions, point, px, size,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -160,18 +160,24 @@ pub fn click(cx: &mut VisualTestContext, id: impl Into<ElementId>) {
 /// Presses and releases the left button at `position` as two events, the way Windows sends them, and runs the app
 /// until it is idle after each. The second press of a double click has a `click_count` of 2.
 pub fn press_at(cx: &mut VisualTestContext, position: Point<Pixels>, click_count: usize) {
+    press_with_at(cx, position, click_count, Modifiers::none());
+}
+
+/// [`press_at`] with the keys `modifiers` held.
+pub fn press_with_at(cx: &mut VisualTestContext, position: Point<Pixels>, click_count: usize, modifiers: Modifiers) {
     let button = MouseButton::Left;
     cx.simulate_event(MouseDownEvent {
         position,
         button,
         click_count,
+        modifiers,
         ..MouseDownEvent::default()
     });
     cx.simulate_event(MouseUpEvent {
         position,
         button,
         click_count,
-        ..MouseUpEvent::default()
+        modifiers,
     });
 }
 

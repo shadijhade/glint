@@ -51,8 +51,8 @@ fn has_word(item: &FileEntry, typed: &str) -> bool {
     })
 }
 
-/// What a key types, in lower case, when it is one for type-ahead: not Space, which previews, and not an accent that the
-/// next letter gets. It can be two letters, as the Arabic لا is.
+/// What a key types, in lower case, when it is one for type-ahead: not Space, which has a binding of its own
+/// ([`TypeAhead::takes_space`]), and not an accent that the next letter gets. It can be two letters, as the Arabic لا is.
 ///
 /// The key has to go on to Windows, which only then puts the two together, and has no accent left for the letter after.
 pub(crate) fn letter(event: &KeyDownEvent) -> Option<String> {
@@ -120,6 +120,17 @@ impl TypeAhead {
         } else {
             (self.keys.as_slice(), focus.unwrap_or(0))
         };
+        let found = if still_none {
+            None
+        } else {
+            self.find(typed, first, rows)
+        };
+        self.missed = (found.is_none() && !rows.is_empty()).then(|| typed.concat().into());
+        found
+    }
+
+    /// The next row, from `first` on and round the end, whose name has what the keys `typed`.
+    fn find(&self, typed: &[String], first: usize, rows: &Rows) -> Option<usize> {
         let find = |fits: &dyn Fn(&FileEntry) -> bool| {
             (0..rows.len())
                 .map(|k| (first + k) % rows.len())
@@ -130,15 +141,22 @@ impl TypeAhead {
         let word = typed.concat();
         // A Mac writes a letter and its mark as two characters, which look the same.
         let as_a_mac = || decomposed(&word).and_then(|word| next(&word));
-        let look = || {
-            next(&word).or_else(as_a_mac).or_else(|| {
-                let readings = readings_of_keys(typed, &(self.keyboards)());
-                readings.iter().find_map(|read| next(&read.to_lowercase()))
-            })
-        };
-        let found = if still_none { None } else { look() };
-        self.missed = (found.is_none() && !rows.is_empty()).then(|| word.into());
-        found
+        next(&word).or_else(as_a_mac).or_else(|| {
+            let readings = readings_of_keys(typed, &(self.keyboards)());
+            readings.iter().find_map(|read| next(&read.to_lowercase()))
+        })
+    }
+
+    /// Whether Space is a part of the name being typed: a name goes on with it. At any other time Space does what
+    /// it does in the view.
+    pub(crate) fn takes_space(&self, rows: &Rows, cx: &App) -> bool {
+        let now = cx.background_executor().now();
+        let is_typing = self.at.is_some_and(|at| now.saturating_duration_since(at) <= KEEP) && !self.keys.is_empty();
+        if !is_typing || self.missed.is_some() {
+            return false;
+        }
+        let typed: Vec<String> = self.keys.iter().cloned().chain([" ".to_owned()]).collect();
+        self.find(&typed, 0, rows).is_some()
     }
 
     /// Forgets what was typed (another folder is shown).

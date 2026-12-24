@@ -543,6 +543,94 @@ fn quick_clicks_go_one_folder_deeper_with_every_second_one(cx: &mut TestAppConte
     }
 }
 
+/// The left button pressed `count` times on `at`, with `held` down.
+fn quick_presses(ui: &mut Ui, at: Point<Pixels>, count: usize, held: Modifiers) {
+    for click_count in 1..=count {
+        testing::press_with_at(&mut ui.visual, at, click_count, held);
+        ui.frame();
+    }
+}
+
+#[gpui_kit::test]
+fn three_quick_clicks_open_a_file_once_and_so_do_three_on_a_line_found_in_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut ui, disk) = searched_inside(cx);
+    ui.visual
+        .update(|_, cx| state::update(cx, |s| s.editor_path = "C:\\Code\\code.exe".into()));
+    let line = testing::by_id(&mut ui.visual, ("file-hit", 4usize)).bounds().center();
+    quick_presses(&mut ui, line, 3, Modifiers::none());
+    assert_eq!(disk.opened().len(), 1);
+
+    // A disc image is handed to the part that mounts it.
+    disk.folder("C:\\discs", vec![file("C:\\discs", "setup.iso", 100, 0)]);
+    let opened = Rc::new(Cell::new(0));
+    let (explorer, count) = (ui.explorer.clone(), opened.clone());
+    ui.visual.update(|_, cx| {
+        explorer.update(cx, |e, cx| {
+            e.navigate(Location::parse("C:\\discs"), NavOptions::default(), cx);
+        });
+        cx.subscribe(&explorer, move |_, event: &ExplorerEvent, _| {
+            if matches!(event, ExplorerEvent::Handoff(_)) {
+                count.set(count.get() + 1);
+            }
+        })
+        .detach();
+    });
+    ui.frame();
+    let row = ui.row_at(0).center();
+    quick_presses(&mut ui, row, 3, Modifiers::none());
+    assert_eq!(opened.get(), 1);
+}
+
+#[gpui_kit::test]
+fn a_double_click_with_ctrl_opens_a_new_tab_and_with_alt_the_properties(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    let asked = Rc::new(Cell::new(false));
+    let sink = asked.clone();
+    ui.visual.update(|_, cx| {
+        cx.on_action(move |_: &actions::Properties, _| sink.set(true));
+    });
+    let folder = ui.row_at(0).center();
+    quick_presses(&mut ui, folder, 2, Modifiers::control());
+    let tabs: Vec<String> = ui.explorer.read_with(&ui.visual, |e, _| {
+        let tabs = e.panes()[0].tabs.iter().filter_map(|&id| e.tab(id));
+        tabs.map(|tab| tab.location.text().into_owned()).collect()
+    });
+    assert_eq!(tabs, ["C:\\x", "C:\\x\\docs"]);
+    assert_eq!((ui.path().as_str(), ui.selected()), ("C:\\x", vec!["docs".to_string()]));
+    assert!(!asked.get());
+    quick_presses(&mut ui, folder, 2, Modifiers::alt());
+    assert!(asked.get());
+    assert_eq!(ui.path(), "C:\\x", "the folder wasn't opened");
+}
+
+#[gpui_kit::test]
+fn space_goes_on_with_the_name_being_typed_and_previews_at_any_other_time(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = FakeDisk::new();
+    let names = ["music.mp3", "my photos.txt", "my recipes.txt"];
+    disk.folder("C:\\x", names.map(|name| file("C:\\x", name, 1, 0)).to_vec());
+    let mut ui = open(cx, &disk, "C:\\x");
+    let looks = Rc::new(Cell::new(0));
+    let sink = looks.clone();
+    ui.visual.update(|_, cx| {
+        cx.on_action(move |_: &actions::QuickLook, _| sink.set(sink.get() + 1));
+    });
+    for key in ["m", "y", "space", "r"] {
+        ui.press(key);
+    }
+    assert_eq!((ui.selected(), looks.get()), (vec!["my recipes.txt".to_string()], 0));
+    // A pause ends the word.
+    ui.visual.executor().advance_clock(Duration::from_secs(1));
+    ui.press("space");
+    assert_eq!(looks.get(), 1);
+    // No name goes on with a space after an m.
+    ui.press("m");
+    ui.press("space");
+    assert_eq!(looks.get(), 2);
+}
+
 #[gpui_kit::test]
 fn the_context_menu_is_asked_for_with_the_item_selected(cx: &mut TestAppContext) {
     let _guard = testing::lock();

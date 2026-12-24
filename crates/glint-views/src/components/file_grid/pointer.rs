@@ -6,8 +6,8 @@ use super::{
     Marquee, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Path, PathBuf, PinchEvent, Pixels, Point,
     Press, ScrollEvent, Window, i18n, is_archive_file, is_archived, is_recycled, marquee_hits, nearest_f32, scrub,
 };
-use crate::components::file_list::goes_up;
 use crate::components::file_list::pointer::EDGE_ROWS;
+use crate::components::file_list::{goes_up, open_pressed};
 use crate::frames::each_frame;
 use glint_model::paths::into_text;
 use std::time::Duration;
@@ -78,8 +78,7 @@ impl FileGrid {
                 });
                 self.sync_busy();
                 if window.clicks_on(into_text(&entry.path), event.click_count) == 2 {
-                    self.explorer
-                        .update(cx, |explorer, cx| explorer.open_entry(&entry, cx).detach());
+                    open_pressed(&self.explorer, &entry, event.modifiers, window, cx);
                 }
             }
             MouseButton::Navigate(_) => {}

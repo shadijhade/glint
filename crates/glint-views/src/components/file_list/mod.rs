@@ -31,7 +31,7 @@ mod titles;
 
 pub(crate) use cells::link_words;
 pub use cells::{ROW_HEIGHT, drop_path};
-pub(crate) use press::goes_up;
+pub(crate) use press::{goes_up, open_pressed};
 pub use rename::{
     BOX_CONTEXT as RENAME_CONTEXT, INVALID_NAME_CHARS, RenameNext, RenamePrevious,
     ensure_bound as ensure_rename_keys_bound, next_part as next_name_part, selection_end,
@@ -1656,6 +1656,7 @@ impl FileList {
                 cx.listener(|this, dropped: &ExternalPaths, window, cx| this.take_drop(dropped, window, cx)),
             )
             .on_action(cx.listener(|this, _: &actions::OpenItem, _, cx| this.open_selected(cx)))
+            .on_action(cx.listener(|this, _: &actions::QuickLook, _, cx| this.space(cx)))
             .on_action(cx.listener(|this, _: &actions::OpenInNewTab, _, cx| this.open_in_tabs(cx)))
             .on_action(cx.listener(|this, _: &actions::SelectAll, _, cx| this.select_all(cx)))
             .on_action(cx.listener(|this, _: &actions::ShowItemMenu, window, cx| this.keyboard_menu(window, cx)))

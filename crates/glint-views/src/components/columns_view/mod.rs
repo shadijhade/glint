@@ -727,6 +727,15 @@ impl ColumnsView {
             }
             return;
         }
+        if event.keystroke.key == "space" {
+            let side = self.side_mut(which);
+            let rows = side.rows();
+            if side.typed.read(cx).takes_space(&rows, cx) {
+                self.type_on(which, " ", cx);
+                cx.stop_propagation();
+                return;
+            }
+        }
         let side = self.side(which);
         let count = side.shown.len();
         let last = count.saturating_sub(1);
@@ -779,12 +788,16 @@ impl ColumnsView {
     /// A letter goes to the next name with what was typed, as in the list. The key goes on to Windows, which puts an
     /// accent and its letter together.
     fn type_to(&mut self, which: Which, event: &KeyDownEvent, cx: &mut Context<Self>) {
-        let Some(letter) = type_ahead::letter(event) else {
-            return;
-        };
+        if let Some(letter) = type_ahead::letter(event) {
+            self.type_on(which, &letter, cx);
+        }
+    }
+
+    /// `typed` goes on with the name being typed.
+    fn type_on(&mut self, which: Which, typed: &str, cx: &mut Context<Self>) {
         let side = self.side_mut(which);
-        let (rows, typed, at) = (side.rows(), side.typed.clone(), side.cursor);
-        if let Some(to) = typed.update(cx, |typed, cx| typed.typed(&letter, Some(at), &rows, cx)) {
+        let (rows, ahead, at) = (side.rows(), side.typed.clone(), side.cursor);
+        if let Some(to) = ahead.update(cx, |ahead, cx| ahead.typed(typed, Some(at), &rows, cx)) {
             self.cursor_to(which, to, cx);
         }
     }

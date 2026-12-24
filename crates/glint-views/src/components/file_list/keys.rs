@@ -125,16 +125,26 @@ impl FileList {
             self.on_escape(cx);
             return;
         }
-        // Type-ahead: a printable key (not Space, which previews) jumps to the next name with what was typed.
-        // It goes on to Windows, which puts an accent and its letter together.
+        // A printable key goes on to Windows, which puts an accent and its letter together.
         if let Some(letter) = type_ahead::letter(event) {
-            let jump = self
-                .typeahead
-                .update(cx, |typed, cx| typed.typed(&letter, at, &rows, cx));
-            if let Some(path) = jump.and_then(|i| rows.get(i)).map(|entry| entry.path.clone()) {
-                self.explorer
-                    .update(cx, |explorer, cx| explorer.select_only(Some(&path), cx));
-            }
+            self.type_on(&letter, at, &rows, cx);
+        }
+    }
+
+    /// Type-ahead: `typed` jumps to the next name with what was typed.
+    fn type_on(&mut self, typed: &str, at: Option<usize>, rows: &Rows, cx: &mut Context<Self>) {
+        let jump = self.typeahead.update(cx, |ahead, cx| ahead.typed(typed, at, rows, cx));
+        if let Some(path) = jump.and_then(|i| rows.get(i)).map(|entry| entry.path.clone()) {
+            self.explorer
+                .update(cx, |explorer, cx| explorer.select_only(Some(&path), cx));
+        }
+    }
+
+    /// Space: a part of the name being typed, or else the window's Quick Look.
+    pub(super) fn space(&mut self, cx: &mut Context<Self>) {
+        match self.rows_and_focus(cx) {
+            Some((rows, at)) if self.typeahead.read(cx).takes_space(&rows, cx) => self.type_on(" ", at, &rows, cx),
+            _ => cx.propagate(),
         }
     }
 
