@@ -411,6 +411,30 @@ fn the_keyboard_begins_in_the_table(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_table_ends_with_its_last_row_unless_it_scrolls_sideways(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let table = |columns: usize| {
+        let columns: Vec<_> = (0..columns)
+            .map(|number| format!(r#""A longer name {number}""#))
+            .collect();
+        let columns = columns.join(", ");
+        format!(r#"[{{"id": "files", "table": {{"columns": [{columns}], "rows": [["first"], ["last"]]}}}}]"#)
+    };
+    let below = |cx: &mut VisualTestContext| {
+        frames(cx);
+        by_id(cx, "plugin-block-files").bounds().bottom() - cell(cx, "last").bottom()
+    };
+    let (mut visual, code) = page(cx, &table(2));
+    let [few, many, few_again] = [2, 40, 2].map(|columns| {
+        code.shows(&table(columns), &mut visual);
+        below(&mut visual)
+    });
+    assert!(few < px(8.), "{few:?} are left below the last row");
+    assert!(many - few >= px(12.), "the bar has no room: {many:?}");
+    assert_eq!(few_again, few);
+}
+
+#[gpui_kit::test]
 fn a_part_of_a_long_table_says_of_how_many_it_is(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let part = r#"[{"table": {"columns": ["Name"], "rows": [["a"], ["b"]], "total": 1200}}]"#;

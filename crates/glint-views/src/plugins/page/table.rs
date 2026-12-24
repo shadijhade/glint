@@ -38,6 +38,9 @@ const LEAST_HALF: f32 = 8.;
 /// How tall a row is. The kit's tables have rows of the same height whatever size the text is.
 const ROW: Pixels = px(30.);
 
+/// How thick the kit's bars are that a table scrolls by. It has as much room after the last column.
+const BAR: Pixels = px(12.);
+
 /// How tall the line is that says how many rows or tiles there are, in rems.
 pub(super) const COUNTS: f32 = 1.25;
 
@@ -219,10 +222,13 @@ impl Rows {
 
     /// How tall it is where there is room for only a few rows, and with all of them.
     pub(super) fn heights(&self, rem: Pixels, cx: &App) -> (Pixels, Pixels) {
-        let lines = nearest_f32(self.grid.read(cx).delegate().lines.len()).max(1.);
+        let grid = self.grid.read(cx).delegate();
+        let lines = nearest_f32(grid.lines.len()).max(1.);
         let counts = self.counts(cx).map(|_| below(rem)).unwrap_or_default();
-        // Its head, the rows, the bar it scrolls sideways by, and how many they are.
-        let of = |lines: f32| ROW * (lines + 1.) + space(3.).to_pixels(rem) + counts;
+        let bar = if grid.is_wide { BAR } else { px(0.) };
+        // Its head, the rows, the bar it scrolls sideways by, the line around it, and how many they are. Lengths are rounded
+        // to the screen's pixels, and rows that lack a part of one would have a bar to scroll by.
+        let of = |lines: f32| ROW * (lines + 1.) + bar + px(3.) + counts;
         (of(lines.min(FEWEST)), of(lines))
     }
 }
@@ -286,22 +292,25 @@ fn select_picked(grid: &mut TableState<Grid>, cx: &mut Context<TableState<Grid>>
     }
 }
 
-/// Has the columns of `grid` fill the `room` that the table has, when that isn't what it had before.
-fn fill(grid: &mut TableState<Grid>, room: Pixels, cx: &mut Context<TableState<Grid>>) {
-    let before = grid.delegate().room;
-    if before == Some(room) {
-        return;
-    }
+/// Has the columns of `grid` fill the `room` that the table has, when that isn't what it had before. Whether it has come to
+/// be [wide](Grid::is_wide), or isn't any more.
+fn fill(grid: &mut TableState<Grid>, room: Pixels, cx: &mut Context<TableState<Grid>>) -> bool {
     let Some(widths) = widths_now(grid) else {
-        return;
+        return false;
     };
-    let rem = theme::rem_size(cx);
-    grid.delegate_mut().fill(&widths, room, rem);
-    grid.refresh(cx);
-    // Where they don't all fit, the first are in sight.
-    if before.is_none() && i18n::is_rtl() {
-        grid.scroll_to_col(grid.delegate().turned(0), cx);
+    let before = grid.delegate().room;
+    if before != Some(room) {
+        let rem = theme::rem_size(cx);
+        grid.delegate_mut().fill(&widths, room, rem);
+        grid.refresh(cx);
+        // Where they don't all fit, the first are in sight.
+        if before.is_none() && i18n::is_rtl() {
+            grid.scroll_to_col(grid.delegate().turned(0), cx);
+        }
     }
+    let all: Pixels = widths_now(grid).unwrap_or(widths).into_iter().sum();
+    let is_wide = all > room - BAR + px(1.);
+    std::mem::replace(&mut grid.delegate_mut().is_wide, is_wide) != is_wide
 }
 
 impl Render for Rows {
@@ -309,8 +318,12 @@ impl Render for Rows {
         let t = theme::tokens(cx).clone();
         let counts = self.counts(cx);
         let grid = self.grid.clone();
-        let table = move |bounds: Bounds<Pixels>, _: &mut Window, cx: &mut App| {
-            grid.update(cx, |grid, cx| fill(grid, bounds.size.width, cx));
+        let id = cx.entity_id();
+        let table = move |bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
+            if grid.update(cx, |grid, cx| fill(grid, bounds.size.width, cx)) {
+                // It has another height with a bar than without one.
+                window.on_next_frame(move |_, cx| cx.notify(id));
+            }
             DataTable::new(&grid)
                 .small()
                 .bordered(false)
@@ -365,6 +378,8 @@ struct Grid {
     made: Vec<Pixels>,
     /// How wide the table was when its columns filled it.
     room: Option<Pixels>,
+    /// Whether they are wider than it together, so that it has a bar to scroll sideways by.
+    is_wide: bool,
     ticks: Ticks,
     /// Whether the person has ticked others since this was looked at last.
     is_ticked: bool,
@@ -381,6 +396,7 @@ impl Grid {
             made: widths,
             needs,
             room: None,
+            is_wide: false,
             ticks: Ticks::new(&table.does),
             is_ticked: false,
             table,
@@ -505,8 +521,7 @@ impl Grid {
 
     /// Has the columns fill `room`, now that they are as wide as `now`. One that the person made wider or narrower stays so.
     fn fill(&mut self, now: &[Pixels], room: Pixels, rem: Pixels) {
-        // The kit has 12 pixels after the last column, where the bar is that a table scrolls by.
-        let inside = room - px(12.);
+        let inside = room - BAR;
         let is_theirs = |(now, made): (&Pixels, &Pixels)| (now != made).then(|| f32::from(*now));
         let own = now.iter().zip(&self.made).map(is_theirs);
         let needs: Vec<Need> = self
@@ -592,7 +607,8 @@ fn needs_of(table: &page::Table, rem: Pixels) -> Vec<Need> {
         let widest = widest.max();
         // A letter of a cell is 0.42 rem wide.
         let cell = nearest_f32(widest.unwrap_or_default()) * 0.42 + 1.25;
-        let name = name_rems(&column.title, MOST_LETTERS) + 2.5;
+        // A name is as large as they are, and has an arrow beside it.
+        let name = name_rems(&column.title, MOST_LETTERS) * 0.75 + 2.5;
         need(cell.max(name).max(NARROWEST), column.kind == Kind::Text)
     });
     ticks.into_iter().chain(columns).collect()
@@ -657,6 +673,7 @@ impl TableDelegate for Grid {
             .gap(space(1.))
             .when(self.has_numbers(ix), |head| head.justify_end().text_end())
             .cursor_pointer()
+            .text_size(theme::size::XS)
             .font_weight(FontWeight::SEMIBOLD)
             .on_click(cx.listener(move |grid, _, _, cx| {
                 let selected = grid.selected_row().and_then(|line| grid.delegate().row_at(line));
@@ -675,9 +692,13 @@ impl TableDelegate for Grid {
         false
     }
 
-    /// A head stands over the cells of its line, which are empty.
+    /// A head stands over the cells of its line, which are empty. The last line ends where the table does, if no bar is
+    /// below it, and has its corners.
     fn render_tr(&mut self, line: usize, _: &mut Window, cx: &mut Context<TableState<Self>>) -> Stateful<Div> {
-        let around = div().id(("row", line));
+        let ends = line + 1 == self.lines.len() && !self.is_wide;
+        let around = div()
+            .id(("row", line))
+            .when(ends, |row| row.border_b_0().rounded_b(theme::size::RADIUS_LG - px(1.)));
         let Some(words) = self.head_at(line).map(|words| SharedString::from(words.to_owned())) else {
             return around;
         };
