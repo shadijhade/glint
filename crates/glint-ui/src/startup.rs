@@ -14,7 +14,7 @@ use crate::core_bridge::CallError;
 use crate::dialogs::plugin::market;
 use crate::explorer::Explorer;
 use crate::kit::prelude::*;
-use crate::notices::name_of;
+use crate::notices::{corner, name_of};
 use crate::platform::window_state::ProgressState;
 use crate::platform::{file_dialog, launch, preview_host, secondary, tray, window_state};
 use crate::{core_bridge, explorer, persistence, state, t, workspace};
@@ -572,12 +572,11 @@ fn when_operations_done(cx: &mut App, then: AfterOperations) {
     let Some(explorer) = explorer::try_explorer(cx).filter(|e| e.read(cx).busy_count() > 0) else {
         return then(cx);
     };
-    notify(
-        cx,
-        Notification::info(t!("Installing once the file operation finishes…"))
-            .id::<UpdateWaitingToast>()
-            .autohide(false),
-    );
+    if let Some(main) = main_window(cx) {
+        let waiting = Notification::info(t!("Installing once the file operation finishes…")).id::<UpdateWaitingToast>();
+        main.update(cx, |_, window, cx| corner::show_under_way(waiting, window, cx))
+            .ok();
+    }
     if cx.has_global::<OperationsWait>() {
         cx.global_mut::<OperationsWait>().then.push(then);
         return;

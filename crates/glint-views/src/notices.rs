@@ -6,8 +6,9 @@
 //! The workspace calls these from its subscription to the explorer, with the main window at hand. The one
 //! exception is [`service_update`]: start-up calls it once, after the first folders are open. [`kept`] says when a
 //! change the person asked for, to what Glint keeps, wasn't made. [`undo`] words an Undo step wherever a sentence
-//! names it.
+//! names it. [`corner`] shows the notices of work that goes on, and closes others for Escape.
 
+pub mod corner;
 pub mod kept;
 pub mod undo;
 
@@ -323,12 +324,8 @@ pub fn busy(event: &BusyEvent, window: &mut Window, cx: &mut App) {
                 // while.
                 Working::Redoing => t!("Redoing…"),
             };
-            window.push_notification(
-                Notification::info(message)
-                    .id1::<BusyToast>(usize_from_u64(*id))
-                    .autohide(false),
-                cx,
-            );
+            let note = Notification::info(message).id1::<BusyToast>(usize_from_u64(*id));
+            corner::show_under_way(note, window, cx);
             window_state::taskbar_progress(window, ProgressState::Indeterminate, None, None);
         }
         BusyEvent::Ended { id, was_shown, idle } => {
@@ -521,10 +518,9 @@ fn service_source(cx: &App) -> Option<ServiceSource> {
     Some(ServiceSource::core(core.app.clone()))
 }
 
-fn updating_service() -> Notification {
-    Notification::info(t!("Updating instant search…"))
-        .id::<ServiceToast>()
-        .autohide(false)
+fn show_updating_service(window: &mut Window, cx: &mut App) {
+    let note = Notification::info(t!("Updating instant search…")).id::<ServiceToast>();
+    corner::show_under_way(note, window, cx);
 }
 
 /// After the app updates, its service follows: once per run, if the service runs an older build than the app, it takes
@@ -553,10 +549,7 @@ pub fn service_update(window: &mut Window, cx: &mut App) {
             if !info.outdated() {
                 return;
             }
-            if cx
-                .update(|window, cx| window.push_notification(updating_service(), cx))
-                .is_err()
-            {
+            if cx.update(show_updating_service).is_err() {
                 return;
             }
             let quiet = (source.update)().await;
@@ -613,7 +606,7 @@ pub fn update_instant_search(window: &mut Window, cx: &mut App) {
     let Some(source) = service_source(cx) else {
         return;
     };
-    window.push_notification(updating_service(), cx);
+    show_updating_service(window, cx);
     window
         .spawn(cx, async move |cx| {
             let result = (source.enable)().await;
@@ -725,9 +718,7 @@ fn working(id: u64, what: &Doing, percent: Option<u8>) -> Notification {
         Some(percent) => t!("{doing}… {percent}%", doing = doing(what), percent = percent),
         None => t!("{doing}…", doing = doing(what)),
     };
-    let note = Notification::info(message)
-        .id1::<ArchiveToast>(usize_from_u64(id))
-        .autohide(false);
+    let note = Notification::info(message).id1::<ArchiveToast>(usize_from_u64(id));
     if !what.stoppable() {
         return note;
     }
@@ -744,7 +735,7 @@ fn working(id: u64, what: &Doing, percent: Option<u8>) -> Notification {
 pub fn archive(notice: &ArchiveNotice, window: &mut Window, cx: &mut App) {
     match notice {
         ArchiveNotice::Shown { id, doing, percent } => {
-            window.push_notification(working(*id, doing, *percent), cx);
+            corner::show_under_way(working(*id, doing, *percent), window, cx);
             window_state::taskbar_progress(window, ProgressState::Indeterminate, None, None);
         }
         ArchiveNotice::Progress {
@@ -761,7 +752,7 @@ pub fn archive(notice: &ArchiveNotice, window: &mut Window, cx: &mut App) {
                 window_state::taskbar_progress(window, ProgressState::Normal, Some(*done), Some(*total));
             }
             if *shown {
-                window.push_notification(working(*id, doing, Some(*percent)), cx);
+                corner::show_under_way(working(*id, doing, Some(*percent)), window, cx);
             }
         }
         ArchiveNotice::Ended { id, was_shown, idle } => {

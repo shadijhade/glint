@@ -7,6 +7,7 @@ use crate::components::preview::on_core;
 use crate::components::preview::sources::sources;
 use crate::components::preview::trouble::Trouble;
 use crate::kit::prelude::*;
+use crate::notices::corner;
 use crate::platform::pickers::{self, Filter, Options};
 use crate::{core_bridge, t};
 use glint_core::sheet::{self, csv_name};
@@ -49,11 +50,11 @@ impl SheetPreview {
             let key = ElementId::Name(to.clone().into());
             let under_way = Notification::info(to.clone())
                 .title(t!("Saving the sheet as a CSV file…"))
-                .id1::<Saving>(key.clone())
-                .autohide(false);
+                .id1::<Saving>(key.clone());
             let slow = cx.spawn(async move |cx| {
                 cx.background_executor().timer(SLOW).await;
-                cx.update(|window, cx| window.push_notification(under_way, cx)).ok();
+                cx.update(|window, cx| corner::show_under_way(under_way, window, cx))
+                    .ok();
             });
             let saved = match file.await {
                 Ok(file) => on_core::try_run(save(file, sheet, PathBuf::from(&to))).await,

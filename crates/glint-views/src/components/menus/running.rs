@@ -8,7 +8,7 @@ use crate::components::this_pc;
 use crate::core_bridge::{self, main_window};
 use crate::explorer::{ClipboardMode, Explorer, NavOptions, OpenHow, try_explorer};
 use crate::kit::prelude::*;
-use crate::notices::report;
+use crate::notices::{corner, report};
 use crate::{aware, clipboard, t};
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
@@ -328,8 +328,9 @@ fn follow_properties<E: ToString + 'static>(
         window.spawn(cx, async move |cx| {
             cx.background_executor().timer(SLOW).await;
             let connecting = Notification::info(place).title(t!("Connecting…"));
-            let connecting = connecting.id1::<Connecting>(said).autohide(false);
-            cx.update(|window, cx| window.push_notification(connecting, cx)).ok();
+            let connecting = connecting.id1::<Connecting>(said);
+            cx.update(|window, cx| corner::show_under_way(connecting, window, cx))
+                .ok();
         })
     });
     window

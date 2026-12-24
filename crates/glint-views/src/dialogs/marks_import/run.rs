@@ -8,7 +8,7 @@ use crate::dialogs::action_run::CoreError;
 use crate::explorer::tags;
 use crate::explorer::{UndoAction, UndoId, UndoWhat};
 use crate::kit::prelude::*;
-use crate::notices::UndoToast;
+use crate::notices::{UndoToast, corner};
 use crate::platform::window_state;
 use crate::platform::window_state::ProgressState;
 use crate::{core_bridge, explorer, state, t};
@@ -49,7 +49,7 @@ pub(super) fn working(percent: Option<u8>) -> Notification {
         Some(percent) => t!("Importing marks… {percent}%", percent = percent),
         None => t!("Importing marks…"),
     };
-    Notification::info(words).id1::<ImportToast>(0usize).autohide(false)
+    Notification::info(words).id1::<ImportToast>(0usize)
 }
 
 /// How far, in whole percent; None before the total is known.
@@ -68,7 +68,7 @@ pub(super) fn run(window: &mut Window, cx: &mut App, backend: &Arc<dyn Backend>,
     cx.set_global(Running(true));
     let (channel, receiver) = core_bridge::stream::<Progress>();
     let call = backend.apply(plan.clone(), channel);
-    window.push_notification(working(None), cx);
+    corner::show_under_way(working(None), window, cx);
     window_state::taskbar_progress(window, ProgressState::Indeterminate, None, None);
     let finished = Rc::new(Cell::new(false));
     let ended = finished.clone();
@@ -96,7 +96,7 @@ pub(super) fn run(window: &mut Window, cx: &mut App, backend: &Arc<dyn Backend>,
                         );
                     }
                     if push && !ended.get() {
-                        window.push_notification(working(percent), cx);
+                        corner::show_under_way(working(percent), window, cx);
                     }
                 });
                 if alive.is_err() {

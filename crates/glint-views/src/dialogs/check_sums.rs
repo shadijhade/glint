@@ -6,6 +6,7 @@
 
 use crate::core_bridge;
 use crate::kit::prelude::*;
+use crate::notices::corner;
 use crate::t;
 use glint_core::checksums::Report;
 use glint_model::format::{plural, plural_sentence};
@@ -48,12 +49,9 @@ fn follow<E: Display + 'static>(
     checking: impl Future<Output = Result<Report, E>> + Send + 'static,
 ) {
     let run = RUN.fetch_add(1, Ordering::Relaxed);
-    window.push_notification(
-        Notification::info(t!("Checking the files {name} lists…", name = name))
-            .id1::<CheckingToast>(run)
-            .autohide(false),
-        cx,
-    );
+    let checking_now =
+        Notification::info(t!("Checking the files {name} lists…", name = name)).id1::<CheckingToast>(run);
+    corner::show_under_way(checking_now, window, cx);
     let handle = window.window_handle();
     cx.spawn(async move |cx| {
         let result = checking.await;

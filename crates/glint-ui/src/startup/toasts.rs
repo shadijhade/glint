@@ -11,7 +11,7 @@ use crate::explorer::ReadingNote;
 use crate::i18n::Separator;
 use crate::kit::NotificationType;
 use crate::kit::prelude::SharedString;
-use crate::notices;
+use crate::notices::{self, corner};
 use glint_core::index::Elsewhere;
 use glint_model::location::Location;
 use glint_model::paths::{into_text, same_path};
@@ -215,7 +215,6 @@ pub(super) fn installing(fetch: &Fetch) -> Notification {
     Notification::info(describe_progress(fetch))
         .title(t!("Installing {name}", name = t!("7-Zip")))
         .id::<InstallToast>()
-        .autohide(false)
 }
 
 /// The Install 7-Zip button: installs it, with its progress in a notice, and opens `path` again in `tab` once it is
@@ -232,14 +231,12 @@ fn install_seven_zip(
     };
     let (progress, heard) = async_channel::unbounded();
     let install = installer("7zip".to_string(), progress);
-    window.push_notification(
-        installing(&Fetch {
-            stage: t!("Starting").to_string(),
-            done: 0,
-            total: 0,
-        }),
-        cx,
-    );
+    let starting = installing(&Fetch {
+        stage: t!("Starting").to_string(),
+        done: 0,
+        total: 0,
+    });
+    corner::show_under_way(starting, window, cx);
     // The install's own words arrive until it ends; the ending takes the notice down for good.
     let over = Rc::new(std::cell::Cell::new(false));
     let ended = over.clone();
@@ -250,7 +247,7 @@ fn install_seven_zip(
                     return;
                 }
                 if cx
-                    .update(|window, cx| window.push_notification(installing(&fetch), cx))
+                    .update(|window, cx| corner::show_under_way(installing(&fetch), window, cx))
                     .is_err()
                 {
                     return;
@@ -325,7 +322,6 @@ fn reading_notice(target: &str, archive: &str, done: u64, total: u64) -> Notific
         percent = reading_percent(done, total)
     ))
     .id1::<ReadingToast>(key)
-    .autohide(false)
     .action(move |_, _, _| {
         let target = target.clone();
         Button::new(("stop-reading", key))
@@ -367,7 +363,7 @@ pub(super) fn archive_reading(cx: &mut App, note: ReadingNote) {
             done,
             total,
         } => {
-            window.push_notification(reading_notice(&target, &archive, done, total), cx);
+            corner::show_under_way(reading_notice(&target, &archive, done, total), window, cx);
             if total > 0 {
                 window_state::taskbar_progress(window, ProgressState::Normal, Some(done), Some(total));
             } else {
