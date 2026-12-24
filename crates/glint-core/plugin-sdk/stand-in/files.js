@@ -91,6 +91,12 @@ export class Files {
         return Boolean(this.#at(path));
     }
 
+    isFolder(path) {
+        const item = this.#at(path);
+        if (!item) throw new Error(`There is nothing at ${path}`);
+        return !item.bytes;
+    }
+
     allPaths() {
         return [...this.#items.values()].filter(({ bytes }) => bytes).map(({ path }) => path);
     }

@@ -124,7 +124,7 @@ class Glint {
     }
 
     async columns(path) {
-        const type = /[^\\/]\.([^.\\/]+)$/.exec(path)?.[1].toLowerCase();
+        const type = typeOf(path);
         const columns = (this.#manifest.columns ?? []).filter(({ types }) => !types || types.includes(type));
         const names = columns.map(({ call }) => call);
         const [values] = await this.#shown([path], (items) => this.#talk.ask("columns", { names, items }));
@@ -267,7 +267,27 @@ class Glint {
     #begins(kind, name, paths) {
         const called = this.#called(kind, name);
         if (!called) throw new Error(`plugin.json has no ${kind} "${name}"`);
+        if (kind !== "place") this.#checkItIsFor(called, paths);
         return this.#opens(kind, { name: called.call }, paths);
+    }
+
+    /**
+     * Looks whether a command or a preview is for items such as those at `paths`. The rules are Glint's (`in_menu` in
+     * `crates/glint-model/src/plugins/command.rs`), but for what has to lie around them, which a test needn't make up.
+     */
+    #checkItIsFor({ label, types, kinds = types ? "files" : "any", scope, atLeast = 0, atMost }, paths) {
+        const complain = (what) => {
+            throw new Error(`plugin.json has "${label}" for ${what}, so Glint doesn't offer it here`);
+        };
+        if (paths.length < atLeast) complain(`${atLeast} or more items`);
+        if (paths.length > atMost) complain(`${atMost} items at most`);
+        const isFolder = paths.map((path) => this.#files.isFolder(path));
+        // Of a folder there is also the menu of the empty space in it.
+        if (paths.length === 1 && isFolder[0] && (scope ?? (types ? "items" : "both")) !== "items") return;
+        if (scope === "folders") complain("the empty space in a folder");
+        if (kinds !== "any" && isFolder.some((is) => is !== (kinds === "folders"))) complain(`${kinds} alone`);
+        const other = paths.find((path, at) => types && !isFolder[at] && !types.includes(typeOf(path)));
+        if (other) complain(`files that end in .${types.join(", .")}, and not for ${other}`);
     }
 
     /** Has the plugin show what it has for the items at `paths`. `about` says which of its functions does that. */
@@ -298,6 +318,9 @@ class Glint {
         }
     }
 }
+
+/** What the name of the file at `path` ends in: "txt". */
+const typeOf = (path) => /[^\\/]\.([^.\\/]+)$/.exec(path)?.[1].toLowerCase();
 
 /** A `text` as Glint shortens it: around "…" stand its beginning and its end, with `most` characters in all. */
 function shortened(text, most) {

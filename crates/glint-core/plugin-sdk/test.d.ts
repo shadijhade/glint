@@ -13,6 +13,8 @@ import type { Bytes, Item, LookOption, Plugin, Theme, Tone } from "./glint.js";
 /**
  * Starts a plugin as Glint would, with files that are made up. The plugin may do there what its plugin.json says, as on
  * the person's PC. So may a function of the plugin that a test calls itself: it gets its items from `glint.item`.
+ *
+ * There is one Glint at a time: the next that a test starts takes the place of the one before.
  */
 export function startGlint(options: {
     /** What its `main` exports. */
@@ -90,10 +92,10 @@ export type Wish =
 
 /** What a test needs of a plugin.json. All else in it is passed over. */
 export interface Manifest {
-    commands?: Named[];
-    previews?: Named[];
+    commands?: ForSome[];
+    previews?: ForSome[];
     places?: Named[];
-    columns?: (Named & { types?: string[] })[];
+    columns?: ForSome[];
     marks?: { call: string }[];
     search?: { call: string; keyword?: string }[];
     may?: object[];
@@ -102,6 +104,15 @@ export interface Manifest {
 export interface Named {
     label: string;
     call?: string;
+}
+
+/** What is for some items and not for others. */
+export interface ForSome extends Named {
+    types?: string[];
+    kinds?: string;
+    scope?: string;
+    atLeast?: number;
+    atMost?: number;
 }
 
 export type FileData = string | Bytes | null;
@@ -173,7 +184,7 @@ export interface PictureMade {
 export interface Glint {
     /**
      * Chooses a command for the items at `paths`, and waits until its function has ended. It is named by its label, or
-     * as its `"call"` is.
+     * as its `"call"` is. It has to be one that Glint offers for these items.
      *
      * What the function throws is thrown here too. Its `cause` is the error as the plugin had it.
      */

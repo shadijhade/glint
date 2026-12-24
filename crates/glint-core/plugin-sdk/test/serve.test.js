@@ -203,6 +203,57 @@ test("the only one that is ticked is ticked again if the plugin says so", async 
     assert.deepEqual([again, page.ticked], [2, { table: [2] }]);
 });
 
+test("a test chooses a command only for items that Glint offers it for", async () => {
+    const commands = [
+        { label: "Join", types: ["csv", "tsv"], atLeast: 2 },
+        { label: "Open", types: ["csv"], kinds: "any" },
+        { label: "Compare", kinds: "files", atMost: 2 },
+        { label: "Tidy up", scope: "folders" },
+        { label: "Count", scope: "items" },
+        { label: "New", types: ["csv"], scope: "both" },
+    ].map((command) => ({ ...command, call: "does" }));
+    const manifest = { commands, previews: [{ label: "Table", call: "does", types: ["csv"] }] };
+    const does = () => "Done";
+    const files = { "C:\\a.csv": "", "C:\\B.TSV": "", "C:\\c.txt": "", "C:\\d": null };
+    const glint = await startGlint({ plugin: plugin({ commands: { does }, previews: { does } }), manifest, files });
+    const [csv, tsv, txt, folder] = Object.keys(files);
+    for (const [command, ...paths] of [
+        ["Join", csv, tsv],
+        ["Open", csv, folder],
+        ["Open"],
+        ["Compare", csv, txt],
+        ["Tidy up", folder],
+        ["Count", folder, txt],
+        ["New", folder],
+    ]) {
+        assert.deepEqual((await glint.run(command, ...paths)).texts, ["Done"]);
+    }
+    await glint.preview("Table", csv);
+    const why = async (command, ...paths) => {
+        const { message } = await glint.run(command, ...paths).catch((error) => error);
+        return /for (.*), so Glint doesn't offer it here$/.exec(message)[1];
+    };
+    assert.deepEqual(
+        [
+            await why("Join", csv),
+            await why("Join", csv, txt),
+            await why("Join", csv, folder),
+            await why("Compare", csv, tsv, txt),
+            await why("Compare", folder, csv),
+            await why("Tidy up", csv),
+        ],
+        [
+            "2 or more items",
+            "files that end in .csv, .tsv, and not for C:\\c.txt",
+            "files alone",
+            "2 items at most",
+            "files alone",
+            "the empty space in a folder",
+        ],
+    );
+    await assert.rejects(glint.preview("Table", txt), /files that end in \.csv, and not for C:\\c\.txt/);
+});
+
 test("what is in a picture is moved as the person drags, pans and zooms it", async () => {
     const pixels = { data: new Uint8Array(4), width: 1, height: 1 };
     const place = { x: 0, y: 0, times: 1, aside: "" };
