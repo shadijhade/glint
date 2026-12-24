@@ -2,7 +2,7 @@
 //! places in the table as it gave it. Those that belong together stay so, under a head of their own.
 
 use super::Did;
-use crate::components::letters::{letters, name_rems};
+use crate::components::letters::Widths;
 use crate::kit::prelude::*;
 use crate::kit::{one_line, page_scroll, spoken};
 use crate::plugins::draw::{is_at_its_end, on_a_line};
@@ -23,6 +23,9 @@ const LONGEST: usize = 160;
 /// How wide a column is at least, and at most before the others have what they need, in rems.
 const NARROWEST: f32 = 3.;
 const FIRST: f32 = 20.;
+
+/// How wide a column with long texts is at least that makes room for the others, in rems.
+const STILL: f32 = 10.;
 
 /// How wide the boxes to tick are, in rems.
 const BOXES: f32 = 2.25;
@@ -57,7 +60,7 @@ impl EventEmitter<Did> for Rows {}
 
 impl Rows {
     pub(super) fn new(table: Arc<page::Table>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let grid = Grid::new(table, theme::rem_size(cx));
+        let grid = Grid::new(table, cx);
         let grid = cx.new(|cx| {
             let mut grid = TableState::new(grid, window, cx)
                 .row_selectable(true)
@@ -81,17 +84,16 @@ impl Rows {
         }
     }
 
-    /// Has `table` for the one before. With the same columns it stays sorted and as wide, and the ticks go with their
-    /// rows, as does the keyboard.
+    /// Has `table` for the one before. With the same columns it stays sorted, and they are as wide or wider, where there is
+    /// more in them now. The ticks go with their rows, as does the keyboard.
     pub(super) fn take(&mut self, table: Arc<page::Table>, is_waited: bool, cx: &mut Context<Self>) {
-        let rem = theme::rem_size(cx);
         self.grid.update(cx, |grid, cx| {
             if *grid.delegate().table == *table {
                 return;
             }
             let (widths, selected) = (widths_now(grid), grid.selected_row());
             let has_same_columns = grid.delegate().table.has_columns_of(&table);
-            let selected = grid.delegate_mut().take(table, is_waited, widths, selected, rem);
+            let selected = grid.delegate_mut().take(table, is_waited, widths, selected, cx);
             grid.refresh(cx);
             if has_same_columns {
                 select(grid, selected, cx);
@@ -306,7 +308,7 @@ fn fill(grid: &mut TableState<Grid>, room: Pixels, cx: &mut Context<TableState<G
         return false;
     };
     let before = grid.delegate().room;
-    if before != Some(room) {
+    if before != Some(room) || grid.delegate().needs_more {
         let rem = theme::rem_size(cx);
         grid.delegate_mut().fill(&widths, room, rem);
         grid.refresh(cx);
@@ -385,6 +387,8 @@ struct Grid {
     made: Vec<Pixels>,
     /// How wide the table was when its columns filled it.
     room: Option<Pixels>,
+    /// Whether they need more than they did then.
+    needs_more: bool,
     /// Whether they are wider than it together, so that it has a bar to scroll sideways by.
     is_wide: bool,
     ticks: Ticks,
@@ -393,8 +397,8 @@ struct Grid {
 }
 
 impl Grid {
-    fn new(table: Arc<page::Table>, rem: Pixels) -> Self {
-        let needs = needs_of(&table, rem);
+    fn new(table: Arc<page::Table>, cx: &App) -> Self {
+        let needs = needs_of(&table, cx);
         let widths = firsts(&needs);
         Self {
             sort: None,
@@ -403,6 +407,7 @@ impl Grid {
             made: widths,
             needs,
             room: None,
+            needs_more: false,
             is_wide: false,
             ticks: Ticks::new(&table.does),
             is_ticked: false,
@@ -418,7 +423,7 @@ impl Grid {
         is_waited: bool,
         widths: Option<Vec<Pixels>>,
         selected: Option<usize>,
-        rem: Pixels,
+        cx: &App,
     ) -> Option<usize> {
         let had_boxes = self.has_boxes();
         let has_same_columns = self.table.has_columns_of(&table);
@@ -431,12 +436,23 @@ impl Grid {
             self.ticks = Ticks::new(&table.does);
             Vec::new()
         };
-        self.needs = needs_of(&table, rem);
+        let needs = needs_of(&table, cx);
         let has_same_columns = has_same_columns && had_boxes == self.has_boxes();
         match widths {
-            // Without rows only their names were known.
-            Some(widths) if has_same_columns && !self.table.rows.is_empty() => self.widths = widths,
+            // Without rows only their names were known. Else they get no narrower: they would move with each letter that is
+            // typed into a search.
+            Some(widths) if has_same_columns && !self.table.rows.is_empty() => {
+                self.widths = widths;
+                let grown: Vec<Need> = needs
+                    .iter()
+                    .zip(&self.needs)
+                    .map(|(now, before)| now.grown(before))
+                    .collect();
+                self.needs_more |= grown != self.needs;
+                self.needs = grown;
+            }
             _ => {
+                self.needs = needs;
                 let widths = firsts(&self.needs);
                 (self.widths, self.made, self.room) = (widths.clone(), widths, None);
             }
@@ -545,6 +561,7 @@ impl Grid {
             }
         }
         self.room = Some(room);
+        self.needs_more = false;
     }
 
     /// The value that is drawn there.
@@ -591,37 +608,43 @@ fn firsts(needs: &[Need]) -> Vec<Pixels> {
 }
 
 /// How wide the boxes and each column have to be: a column as wide as the widest of the values that are looked at and as
-/// its name with the arrow after it. Nothing is measured for it, since a table is laid out before it has a window.
-fn needs_of(table: &page::Table, rem: Pixels) -> Vec<Need> {
+/// its name with the arrow after it.
+fn needs_of(table: &page::Table, cx: &App) -> Vec<Need> {
+    let rem = theme::rem_size(cx);
+    let mut words = Widths::new(theme::ui_font(cx), cx);
+    let mut code = Widths::new(theme::mono_font(cx), cx);
     let need = |rems: f32, has_words| Need {
         all: f32::from(rem * rems),
         first: f32::from(rem * rems.min(FIRST)),
+        least: f32::from(rem * rems.min(STILL)),
         has_words,
         own: None,
     };
     let ticks = Ticks::new(&table.does).takes_many().then(|| need(BOXES, false));
     let columns = table.columns.iter().enumerate().map(|(at, column)| {
         let values = table.rows.iter().take(LOOKED_AT).filter_map(|row| row.get(at));
-        let cell = values.map(rems_of).fold(0., f32::max) + 1.25;
-        // A name is as large as they are, and has an arrow beside it.
-        let name = name_rems(&column.title, MOST_LETTERS) * 0.75 + 2.5;
+        let cell = values
+            .map(|value| rems_of(value, &mut words, &mut code))
+            .fold(0., f32::max)
+            + 1.25;
+        // A name is as large as they are but heavier, and has an arrow beside it.
+        let name = words.of(&column.title, MOST_LETTERS) * 0.8 + 2.5;
         let has_words = matches!(column.kind, Kind::Text | Kind::Code);
         need(cell.max(name).max(NARROWEST), has_words)
     });
     ticks.into_iter().chain(columns).collect()
 }
 
-/// About how many rems wide `value` is in a cell.
-fn rems_of(value: &Value) -> f32 {
-    let of = |text: &str, more: usize| nearest_f32(letters(text, LONGEST) + more);
+/// How many rems wide `value` is in a cell, where `words` are in the window's font, and lines of `code` in their own.
+fn rems_of(value: &Value, words: &mut Widths, code: &mut Widths) -> f32 {
+    let mut of = |text: &str| words.of(text, LONGEST) * 0.75;
     match value {
-        // All its letters are as wide.
-        Value::Code(code) => of(&without_tabs(code), 0) * 0.44,
-        // A pill has room at its ends and a dot. It is only a word or two, which can have no narrow letter to make up for
-        // the wide ones.
-        Value::Chip(text, _) => of(text, 5) * 0.42,
-        Value::File { name, .. } => of(name, 3) * 0.42,
-        _ => of(&value.words(), 0) * 0.42,
+        Value::Code(line) => code.of(&without_tabs(line), LONGEST) * 0.75,
+        // A pill has a dot, and room at its ends.
+        Value::Chip(text, _) => of(text) + 1.75,
+        // A file has its icon before its name.
+        Value::File { name, .. } => of(name) + 1.4,
+        _ => of(&value.words()),
     }
 }
 

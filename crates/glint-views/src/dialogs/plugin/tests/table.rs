@@ -139,6 +139,47 @@ fn a_table_without_room_for_all_shows_more_than_its_first_column(cx: &mut TestAp
     assert!(two.left() < table.center().x + px(8.), "{two:?} in {table:?}");
 }
 
+/// A long subject is cut so that no other column is.
+#[gpui_kit::test]
+fn long_texts_make_room_for_the_columns_beside_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mail = r#"[{"id": "mail", "table": {
+        "columns": ["From", "Subject", "Sent", "Attached", "Size", "Labels"],
+        "rows": [[
+            "Northline Ferries", "We would love to open the festival with your new film", "Dec 20, 2026 12:27 PM",
+            1, 362, "Inbox, Aurora, Starred"
+        ]]
+    }}]"#;
+    let (mut visual, _) = page(cx, mail);
+    let table = by_id(&mut visual, "plugin-block-mail").bounds();
+    let mut head = |head| element(&mut visual, head).expect("it is there").bounds();
+    let (subject, labels) = (head("Sort by subject"), head("Sort by labels"));
+    assert!(labels.right() <= table.right(), "{labels:?} in {table:?}");
+    assert!(subject.size.width >= px(148.), "{subject:?} still says something");
+}
+
+/// A plugin shows what it has found so far, and then more. With each letter in a search there are fewer rows.
+#[gpui_kit::test]
+fn columns_come_to_be_wider_with_what_is_in_them_but_not_narrower(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let table = |sent: &str| {
+        format!(
+            r#"[{{"id": "mail", "table": {{"columns": ["Subject", "Sent"], "rows": [["Crew schedule", "{sent}"]]}}}}]"#
+        )
+    };
+    let (mut visual, code) = page(cx, &table("Now"));
+    let width = |cx: &mut VisualTestContext| {
+        let head = element(cx, "Sort by sent").expect("it is there");
+        head.bounds().size.width
+    };
+    let short = width(&mut visual);
+    code.shows(&table("December 24, 2026 11:45 PM"), &mut visual);
+    let long = width(&mut visual);
+    assert!(long >= px(26. * 7.2) && short < long, "{short:?}, then {long:?}");
+    code.shows(&table("Now"), &mut visual);
+    assert_eq!(width(&mut visual), long);
+}
+
 /// The first column doesn't stand wide open beside texts that are cut off.
 #[gpui_kit::test]
 fn what_room_is_left_is_for_the_longest_texts(cx: &mut TestAppContext) {
