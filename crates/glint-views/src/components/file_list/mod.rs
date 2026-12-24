@@ -243,7 +243,7 @@ pub(crate) struct TabView {
     pub entries: usize,
     /// Nothing is listed, for what a program's dialog asks for.
     pub left_out: Option<calm::LeftOut>,
-    pub archive: Archive,
+    pub bare: calm::Bare,
     pub no_access: Option<NoAccess>,
     /// What the rows are of: a folder's, a search's, or a special place's.
     pub source: Source,
@@ -290,16 +290,6 @@ pub(crate) struct Listing {
     pub shown: bool,
     /// The next listing is being read.
     pub loading: bool,
-}
-
-/// Whether the folder is an archive, or inside one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Archive {
-    No,
-    /// Inside an archive.
-    Inside,
-    /// The archive's own top.
-    Root,
 }
 
 /// The sizes "Folder sizes" measured for a folder's subfolders.
@@ -932,11 +922,7 @@ impl FileList {
             find,
             entries: tab.entries().len(),
             left_out: calm::LeftOut::of(explorer, tab),
-            archive: match tab.archive() {
-                None => Archive::No,
-                Some(archive) if archive.path.same(&tab.location) => Archive::Root,
-                Some(_) => Archive::Inside,
-            },
+            bare: calm::Bare::of(tab),
             no_access: tab.no_access().copied(),
             source,
             scope,

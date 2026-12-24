@@ -2241,8 +2241,7 @@ msgid "Not while a search's results are shown"
 msgstr "Bir aramanın sonuçları gösterilirken değil"
 
 #: crates/glint-explorer/src/explorer/into_folder.rs
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/file_list/calm.rs
 msgid "This folder is empty"
 msgstr "Bu klasör boş"
 
@@ -7786,16 +7785,6 @@ msgstr "Arama"
 msgid "Show identical items"
 msgstr "Aynı öğeleri göster"
 
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "This archive is empty"
-msgstr "Bu arşiv boş"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Drop files here, or paste them with Ctrl+V."
-msgstr "Dosyaları buraya bırakın veya Ctrl+V ile yapıştırın."
-
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 msgid "Date deleted"
@@ -7899,6 +7888,14 @@ msgstr "Burada klasör yok"
 #: crates/glint-views/src/components/file_list/calm.rs
 msgid "Show every file"
 msgstr "Tüm dosyaları göster"
+
+#: crates/glint-views/src/components/file_list/calm.rs
+msgid "This archive is empty"
+msgstr "Bu arşiv boş"
+
+#: crates/glint-views/src/components/file_list/calm.rs
+msgid "Drop files here, or paste them with Ctrl+V."
+msgstr "Dosyaları buraya bırakın veya Ctrl+V ile yapıştırın."
 
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 #: crates/glint-views/src/dialogs/tags.rs

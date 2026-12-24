@@ -5,6 +5,7 @@ use crate::explorer::{Choosing, Explorer, Selection, Tab, TabId};
 use crate::kit::prelude::*;
 use crate::t;
 use crate::theme::{self, Tokens};
+use glint_model::paths::is_shadow_path;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -81,6 +82,51 @@ impl LeftOut {
             .child(faded(t, picture))
             .child(title(t, words))
             .children(every)
+            .test_support()
+            .into_any_element()
+    }
+}
+
+/// A folder with nothing in it, as far as its message has other words for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Bare {
+    /// An archive.
+    Archive,
+    /// One that takes no files: in an archive, of a previous version, or a server's list of shares.
+    ReadOnly,
+    /// Any other folder.
+    Plain,
+}
+
+impl Bare {
+    /// What the folder that `tab` shows is.
+    pub(crate) fn of(tab: &Tab) -> Self {
+        match tab.archive() {
+            Some(archive) if archive.path.same(&tab.location) => Self::Archive,
+            None if tab.shows_a_folder() && !is_shadow_path(&tab.location.text()) => Self::Plain,
+            _ => Self::ReadOnly,
+        }
+    }
+
+    /// The message, in the view's own `centered` frame.
+    pub(crate) fn message(self, centered: Stateful<Div>, t: &Tokens, cx: &App) -> AnyElement {
+        let words = if self == Self::Archive {
+            t!("This archive is empty")
+        } else {
+            t!("This folder is empty")
+        };
+        let invites = (self == Self::Plain).then(|| {
+            div()
+                .text_size(theme::size::XS)
+                .child(t!("Drop files here, or paste them with Ctrl+V."))
+        });
+        let picture = crate::art::folder(px(72.), theme::folder_tone(cx), None, cx);
+        centered
+            .role(Role::Status)
+            .aria_label(words.clone())
+            .child(div().opacity(0.9).child(picture))
+            .child(title(t, words))
+            .children(invites)
             .test_support()
             .into_any_element()
     }

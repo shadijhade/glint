@@ -5,7 +5,7 @@
 //! copies, worded and ordered the same.
 
 use crate::components::file_list::asks::add_gallery_folder;
-use crate::components::file_list::calm::{self, LeftOut};
+use crate::components::file_list::calm::{self, Bare, LeftOut};
 use crate::components::file_list::{no_differences_words, nothing_found_hint};
 use crate::dialogs::history::where_it_went::WhereItWent;
 use crate::explorer::{Alike, Explorer, FindError, NotSearched, TabId, Wider};
@@ -79,7 +79,7 @@ pub(super) enum Empty {
     /// Everything here is hidden, and hidden items aren't shown.
     OnlyHidden,
     /// Nothing in the folder (or archive).
-    Folder { archive: bool },
+    Folder(Bare),
 }
 
 impl Empty {
@@ -109,7 +109,7 @@ impl Empty {
 
     /// The state for a listing that made no rows, from what the tab shows. `listed` is how many entries the
     /// listing has before hiding and filtering, and `alike` what Compare panes hides as no difference.
-    pub(super) fn of(filter: &str, bin: bool, listed: usize, archive: bool, alike: Alike, place: Place) -> Empty {
+    pub(super) fn of(filter: &str, bin: bool, listed: usize, bare: Bare, alike: Alike, place: Place) -> Empty {
         if !filter.is_empty() {
             Empty::NoMatch {
                 filter: filter.to_string(),
@@ -130,7 +130,7 @@ impl Empty {
         } else if listed > 0 {
             Empty::OnlyHidden
         } else {
-            Empty::Folder { archive }
+            Empty::Folder(bare)
         }
     }
 }
@@ -215,7 +215,7 @@ pub(super) fn view(empty: &Empty, tab: TabId, cx: &App) -> impl IntoElement {
                     .on_click(|_, _, cx| state::update(cx, |settings| settings.show_hidden = true)),
             )
             .into_any_element(),
-        Empty::Folder { archive } => folder_empty(centered, t, *archive, cx),
+        Empty::Folder(bare) => bare.message(centered, t, cx),
     }
 }
 
@@ -458,28 +458,6 @@ fn no_differences(centered: Centered, t: &theme::Tokens, alike: Alike) -> AnyEle
         .into_any_element()
 }
 
-/// Nothing in the folder (or archive).
-fn folder_empty(centered: Centered, t: &theme::Tokens, archive: bool, cx: &App) -> AnyElement {
-    let title = if archive {
-        t!("This archive is empty")
-    } else {
-        t!("This folder is empty")
-    };
-    centered
-        .aria_label(title.clone())
-        .test_support()
-        .child(
-            div()
-                .opacity(0.9)
-                .child(crate::art::folder(px(72.), theme::folder_tone(cx), None, cx)),
-        )
-        .child(strong(t, title))
-        .when(!archive, |centered| {
-            centered.child(note(t!("Drop files here, or paste them with Ctrl+V.")))
-        })
-        .into_any_element()
-}
-
 /// A search again in `tab`, wider than Settings say if `wider` says so.
 fn search_again(tab: TabId, query: &str, wider: Wider, cx: &mut App) {
     // A search with no words is the flat view of the folder.
@@ -500,28 +478,37 @@ mod tests {
     fn the_message_follows_what_the_tab_shows() {
         let none = Alike::default();
         assert_eq!(
-            Empty::of("zz", false, 5, false, none, Place::Plain),
+            Empty::of("zz", false, 5, Bare::Plain, none, Place::Plain),
             Empty::NoMatch {
                 filter: "zz".into(),
                 among: Narrowed::Folder
             }
         );
-        assert_eq!(Empty::of("", true, 0, false, none, Place::Plain), Empty::BinHasNothing);
-        assert_eq!(Empty::of("", false, 3, false, none, Place::Plain), Empty::OnlyHidden);
         assert_eq!(
-            Empty::of("", false, 0, true, none, Place::Plain),
-            Empty::Folder { archive: true }
+            Empty::of("", true, 0, Bare::ReadOnly, none, Place::Plain),
+            Empty::BinHasNothing
+        );
+        assert_eq!(
+            Empty::of("", false, 3, Bare::Plain, none, Place::Plain),
+            Empty::OnlyHidden
+        );
+        assert_eq!(
+            Empty::of("", false, 0, Bare::Archive, none, Place::Plain),
+            Empty::Folder(Bare::Archive)
         );
         // A bin with things in it whose rows are all hidden or filtered isn't "empty".
-        assert_eq!(Empty::of("", true, 2, false, none, Place::Plain), Empty::OnlyHidden);
+        assert_eq!(
+            Empty::of("", true, 2, Bare::ReadOnly, none, Place::Plain),
+            Empty::OnlyHidden
+        );
         // Only the differences shown, and none: the identical ones are what the folder has (hidden ones too).
         let four = Alike { same: 4, ..none };
         assert_eq!(
-            Empty::of("", false, 4, false, four, Place::Plain),
+            Empty::of("", false, 4, Bare::Plain, four, Place::Plain),
             Empty::NoDifferences(four)
         );
         assert_eq!(
-            Empty::of("zz", false, 4, false, four, Place::Plain),
+            Empty::of("zz", false, 4, Bare::Plain, four, Place::Plain),
             Empty::NoMatch {
                 filter: "zz".into(),
                 among: Narrowed::Folder
@@ -529,12 +516,18 @@ mod tests {
         );
         // The Gallery and Recent have messages of their own when nothing is listed; a listing with only hidden
         // items is something else.
-        assert_eq!(Empty::of("", false, 0, false, none, Place::Gallery), Empty::Gallery);
         assert_eq!(
-            Empty::of("", false, 0, false, none, Place::Recent),
+            Empty::of("", false, 0, Bare::ReadOnly, none, Place::Gallery),
+            Empty::Gallery
+        );
+        assert_eq!(
+            Empty::of("", false, 0, Bare::ReadOnly, none, Place::Recent),
             Empty::Recent { off: false }
         );
-        assert_eq!(Empty::of("", false, 2, false, none, Place::Gallery), Empty::OnlyHidden);
+        assert_eq!(
+            Empty::of("", false, 2, Bare::ReadOnly, none, Place::Gallery),
+            Empty::OnlyHidden
+        );
     }
 
     /// A search's run; `fd_said` is what fd said when it failed.

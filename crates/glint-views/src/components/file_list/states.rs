@@ -1,6 +1,6 @@
 //! What the list says when it has no rows to draw: loading, errors, folders Windows keeps closed, empty folders.
 
-use super::{Archive, FileList, FileListEvent, FindInfo, Source, TabView};
+use super::{FileList, FileListEvent, FindInfo, Source, TabView};
 use crate::dialogs::history::where_it_went::WhereItWent;
 use crate::explorer::{Alike, Explorer, FindError, LoadState, NotSearched, TabId, Wider};
 use crate::kit::prelude::*;
@@ -282,29 +282,7 @@ impl FileList {
                 .test_support()
                 .into_any_element();
         }
-        let text = if view.archive == Archive::Root {
-            t!("This archive is empty")
-        } else {
-            t!("This folder is empty")
-        };
-        centered(t, "file-list-empty")
-            .role(Role::Status)
-            .aria_label(text.clone())
-            .child(
-                div()
-                    .opacity(0.9)
-                    .child(crate::art::folder(px(72.), theme::folder_tone(cx), None, cx)),
-            )
-            .child(title(t, text))
-            .when(view.archive == Archive::No, |this| {
-                this.child(
-                    div()
-                        .text_size(theme::size::XS)
-                        .child(t!("Drop files here, or paste them with Ctrl+V.")),
-                )
-            })
-            .test_support()
-            .into_any_element()
+        view.bare.message(centered(t, "file-list-empty"), t, cx)
     }
 
     /// A filter that matches nothing here, and a button that searches for it.

@@ -2224,8 +2224,7 @@ msgid "Not while a search's results are shown"
 msgstr "לא זמין בזמן הצגת תוצאות חיפוש"
 
 #: crates/glint-explorer/src/explorer/into_folder.rs
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/file_list/calm.rs
 msgid "This folder is empty"
 msgstr "תיקייה זו ריקה"
 
@@ -7749,16 +7748,6 @@ msgstr "חיפוש"
 msgid "Show identical items"
 msgstr "הצג פריטים זהים"
 
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "This archive is empty"
-msgstr "ארכיון זה ריק"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Drop files here, or paste them with Ctrl+V."
-msgstr "שחרר קבצים כאן, או הדבק אותם באמצעות Ctrl+V."
-
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 msgid "Date deleted"
@@ -7862,6 +7851,14 @@ msgstr "אין כאן תיקיות"
 #: crates/glint-views/src/components/file_list/calm.rs
 msgid "Show every file"
 msgstr "הצג את כל הקבצים"
+
+#: crates/glint-views/src/components/file_list/calm.rs
+msgid "This archive is empty"
+msgstr "ארכיון זה ריק"
+
+#: crates/glint-views/src/components/file_list/calm.rs
+msgid "Drop files here, or paste them with Ctrl+V."
+msgstr "שחרר קבצים כאן, או הדבק אותם באמצעות Ctrl+V."
 
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 #: crates/glint-views/src/dialogs/tags.rs

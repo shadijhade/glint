@@ -2323,8 +2323,7 @@ msgid "Not while a search's results are shown"
 msgstr "Недоступно, пока показаны результаты поиска"
 
 #: crates/glint-explorer/src/explorer/into_folder.rs
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/file_list/calm.rs
 msgid "This folder is empty"
 msgstr "Эта папка пуста"
 
@@ -7963,16 +7962,6 @@ msgstr "Поиск"
 msgid "Show identical items"
 msgstr "Показать одинаковые элементы"
 
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "This archive is empty"
-msgstr "Этот архив пуст"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Drop files here, or paste them with Ctrl+V."
-msgstr "Перетащите файлы сюда или вставьте их через Ctrl+V."
-
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 msgid "Date deleted"
@@ -8076,6 +8065,14 @@ msgstr "Здесь нет папок"
 #: crates/glint-views/src/components/file_list/calm.rs
 msgid "Show every file"
 msgstr "Показать все файлы"
+
+#: crates/glint-views/src/components/file_list/calm.rs
+msgid "This archive is empty"
+msgstr "Этот архив пуст"
+
+#: crates/glint-views/src/components/file_list/calm.rs
+msgid "Drop files here, or paste them with Ctrl+V."
+msgstr "Перетащите файлы сюда или вставьте их через Ctrl+V."
 
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 #: crates/glint-views/src/dialogs/tags.rs

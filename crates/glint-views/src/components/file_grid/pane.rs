@@ -6,7 +6,7 @@ use super::{
     MouseUpEvent, PaneView, Path, Pixels, Rc, Size, SortPlace, SortScope, Window, ahead, empty, handler, keep_place,
     lego, nearest_f32, place_of, px, settle, size, state, tile, top_of,
 };
-use crate::components::file_list::calm::LeftOut;
+use crate::components::file_list::calm::{Bare, LeftOut};
 use crate::plugins::Signs;
 use glint_model::paths::RelativeTo;
 use std::path::PathBuf;
@@ -76,8 +76,7 @@ impl FileGrid {
             }
             None => (tab.rows.is_empty() && tab.listing.is_some()).then(|| {
                 let listed = tab.entries().len();
-                left_out
-                    .unwrap_or_else(|| empty::Empty::of(&tab.filter, recycled, listed, scope.in_archive, alike, place))
+                left_out.unwrap_or_else(|| empty::Empty::of(&tab.filter, recycled, listed, Bare::of(tab), alike, place))
             }),
         };
         Some(PaneView {

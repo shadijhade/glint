@@ -2352,8 +2352,7 @@ msgid "Not while a search's results are shown"
 msgstr "غير متاح أثناء عرض نتائج بحث"
 
 #: crates/glint-explorer/src/explorer/into_folder.rs
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/file_list/calm.rs
 msgid "This folder is empty"
 msgstr "هذا المجلد فارغ"
 
@@ -8026,16 +8025,6 @@ msgstr "البحث"
 msgid "Show identical items"
 msgstr "إظهار العناصر المتطابقة"
 
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "This archive is empty"
-msgstr "هذا الأرشيف فارغ"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Drop files here, or paste them with Ctrl+V."
-msgstr "أفلت الملفات هنا، أو الصقها بـ Ctrl+V."
-
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 msgid "Date deleted"
@@ -8139,6 +8128,14 @@ msgstr "لا توجد مجلدات هنا"
 #: crates/glint-views/src/components/file_list/calm.rs
 msgid "Show every file"
 msgstr "إظهار كل الملفات"
+
+#: crates/glint-views/src/components/file_list/calm.rs
+msgid "This archive is empty"
+msgstr "هذا الأرشيف فارغ"
+
+#: crates/glint-views/src/components/file_list/calm.rs
+msgid "Drop files here, or paste them with Ctrl+V."
+msgstr "أفلت الملفات هنا، أو الصقها بـ Ctrl+V."
 
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 #: crates/glint-views/src/dialogs/tags.rs

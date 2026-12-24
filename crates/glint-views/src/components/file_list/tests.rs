@@ -904,6 +904,26 @@ fn an_empty_folder_says_so(cx: &mut TestAppContext) {
     assert_eq!(ui.role_of("This folder is empty"), Some(Role::Status));
 }
 
+/// Bug: an empty folder of a previous version, and a server that shares nothing, asked for files, which both refuse.
+#[gpui_kit::test]
+fn only_a_folder_that_takes_files_asks_for_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let old = r"\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy7\e";
+    let disk = FakeDisk::new();
+    for (path, bare) in [
+        ("C:\\e", calm::Bare::Plain),
+        (old, calm::Bare::ReadOnly),
+        (r"\\server", calm::Bare::ReadOnly),
+    ] {
+        disk.folder(path, vec![]);
+        let ui = open(cx, &disk, path);
+        let found = ui
+            .explorer
+            .read_with(&ui.visual, |e, _| calm::Bare::of(e.active_tab().expect("a tab")));
+        assert_eq!(found, bare, "{path}");
+    }
+}
+
 #[gpui_kit::test]
 fn a_folder_of_only_hidden_items_offers_to_show_them(cx: &mut TestAppContext) {
     let _guard = testing::lock();

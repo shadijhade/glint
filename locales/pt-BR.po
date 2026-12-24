@@ -2251,8 +2251,7 @@ msgid "Not while a search's results are shown"
 msgstr "Indisponível nos resultados da pesquisa"
 
 #: crates/glint-explorer/src/explorer/into_folder.rs
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/file_list/calm.rs
 msgid "This folder is empty"
 msgstr "Esta pasta está vazia"
 
@@ -7813,16 +7812,6 @@ msgstr "Pesquisa"
 msgid "Show identical items"
 msgstr "Mostrar itens idênticos"
 
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "This archive is empty"
-msgstr "Este arquivo compactado está vazio"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Drop files here, or paste them with Ctrl+V."
-msgstr "Solte arquivos aqui ou cole com Ctrl+V."
-
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 msgid "Date deleted"
@@ -7926,6 +7915,14 @@ msgstr "Nenhuma pasta aqui"
 #: crates/glint-views/src/components/file_list/calm.rs
 msgid "Show every file"
 msgstr "Mostrar todos os arquivos"
+
+#: crates/glint-views/src/components/file_list/calm.rs
+msgid "This archive is empty"
+msgstr "Este arquivo compactado está vazio"
+
+#: crates/glint-views/src/components/file_list/calm.rs
+msgid "Drop files here, or paste them with Ctrl+V."
+msgstr "Solte arquivos aqui ou cole com Ctrl+V."
 
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 #: crates/glint-views/src/dialogs/tags.rs

@@ -2312,8 +2312,7 @@ msgid "Not while a search's results are shown"
 msgstr "Nicht, solange Suchergebnisse angezeigt werden"
 
 #: crates/glint-explorer/src/explorer/into_folder.rs
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/file_list/calm.rs
 msgid "This folder is empty"
 msgstr "Dieser Ordner ist leer"
 
@@ -7902,16 +7901,6 @@ msgstr "Suche"
 msgid "Show identical items"
 msgstr "Identische Elemente anzeigen"
 
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "This archive is empty"
-msgstr "Dieses Archiv ist leer"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Drop files here, or paste them with Ctrl+V."
-msgstr "Dateien hier ablegen oder mit Ctrl+V einfügen."
-
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 msgid "Date deleted"
@@ -8015,6 +8004,14 @@ msgstr "Hier gibt es keine Ordner"
 #: crates/glint-views/src/components/file_list/calm.rs
 msgid "Show every file"
 msgstr "Alle Dateien anzeigen"
+
+#: crates/glint-views/src/components/file_list/calm.rs
+msgid "This archive is empty"
+msgstr "Dieses Archiv ist leer"
+
+#: crates/glint-views/src/components/file_list/calm.rs
+msgid "Drop files here, or paste them with Ctrl+V."
+msgstr "Dateien hier ablegen oder mit Ctrl+V einfügen."
 
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 #: crates/glint-views/src/dialogs/tags.rs

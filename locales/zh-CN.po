@@ -2113,8 +2113,7 @@ msgid "Not while a search's results are shown"
 msgstr "显示搜索结果时不可用"
 
 #: crates/glint-explorer/src/explorer/into_folder.rs
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/file_list/calm.rs
 msgid "This folder is empty"
 msgstr "此文件夹为空"
 
@@ -7520,16 +7519,6 @@ msgstr "搜索"
 msgid "Show identical items"
 msgstr "显示相同项目"
 
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "This archive is empty"
-msgstr "此压缩包为空"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Drop files here, or paste them with Ctrl+V."
-msgstr "将文件拖到这里，或用 Ctrl+V 粘贴。"
-
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 msgid "Date deleted"
@@ -7633,6 +7622,14 @@ msgstr "此处没有文件夹"
 #: crates/glint-views/src/components/file_list/calm.rs
 msgid "Show every file"
 msgstr "显示所有文件"
+
+#: crates/glint-views/src/components/file_list/calm.rs
+msgid "This archive is empty"
+msgstr "此压缩包为空"
+
+#: crates/glint-views/src/components/file_list/calm.rs
+msgid "Drop files here, or paste them with Ctrl+V."
+msgstr "将文件拖到这里，或用 Ctrl+V 粘贴。"
 
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 #: crates/glint-views/src/dialogs/tags.rs
