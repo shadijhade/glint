@@ -7,6 +7,7 @@ use crate::components::menus::tooltip_under;
 use crate::components::mosaic::{MosaicEvent, TileIsland, TileZone, mosaic, shuts};
 use crate::components::preview::PreviewPane;
 use crate::components::shown::{Shown, shown_in};
+use crate::components::sidebar::settings_button;
 use crate::components::slim;
 use crate::components::tab_strip::TabStrip;
 use crate::components::{frequent_folders, pane_head, preview, wallpaper};
@@ -703,8 +704,8 @@ impl Workspace {
         crate::art::kept_clear(theme::stickers(cx), large, cx)
     }
 
-    /// What is in the rail, over what is `stuck` there: the open tabs, then the places under them, and the preview at its foot
-    /// when Settings puts it there.
+    /// What is in the rail, over what is `stuck` there: the open tabs, then the places under them, the preview when Settings
+    /// puts it there, and at its foot the button that opens Settings.
     fn rail_itself(
         &self,
         stuck: Option<AnyElement>,
@@ -712,16 +713,17 @@ impl Workspace {
         window: &Window,
         cx: &App,
     ) -> impl IntoElement + Styled + use<> {
+        let (above, under) = self.kept_clear(sheet, window, cx);
         let places = div().size_full().min_h_0().child(self.sidebar.clone());
         let preview = self.preview.as_ref().filter(|_| preview::is_in_sidebar(cx));
         let places = match preview {
-            Some(preview) => self.over_preview(places, preview.clone(), window, cx),
+            Some(preview) => {
+                let tall = window.viewport_size().height - self.over_body(cx) - above - under;
+                self.over_preview(places, preview.clone(), f32::from(tall), cx)
+            }
             None => places.into_any_element(),
         };
         let tabbed = self.dialog.is_none() && state::settings(cx).style.tabs == TabsAt::Sidebar;
-        let (above, under) = self.kept_clear(sheet, window, cx);
-        // The preview lies over what is stuck at the foot.
-        let under = if preview.is_some() { px(0.) } else { under };
         let rail = col().id("sidebar");
         let rail = if tabbed {
             TabStrip::takes_panes(&self.tabs, rail)
@@ -747,12 +749,16 @@ impl Workspace {
                 })
             })
             .child(div().flex_1().min_h_0().child(places))
+            // Glint's own window keeps the settings.
+            .when(self.dialog.is_none(), |rail| {
+                rail.child(settings_button(&self.sidebar, cx))
+            })
     }
 
-    /// The sidebar's `places` over the preview pane, a card on the chrome. The line between them drags its height, which
-    /// the settings keep. A card that the person has just asked for comes up from the rail's foot.
-    fn over_preview(&self, places: Div, preview: Entity<PreviewPane>, window: &Window, cx: &App) -> AnyElement {
-        let tall = f32::from(window.viewport_size().height - self.over_body(cx));
+    /// The sidebar's `places` over the preview pane, a card on the chrome, in a rail that has a height of `tall` for what
+    /// is in it. The line between them drags the card's height, which the settings keep. A card that the person has just
+    /// asked for comes up from the rail's foot.
+    fn over_preview(&self, places: Div, preview: Entity<PreviewPane>, tall: f32, cx: &App) -> AnyElement {
         let height = preview::pane_height(state::settings(cx).preview_height, tall, f32::from(theme::rem_size(cx)));
         let card = region::on(Region::Preview, || {
             let t = theme::tokens(cx);
@@ -783,7 +789,7 @@ impl Workspace {
             .size(px(height))
             .size_range(px(preview::MIN_HEIGHT)..px(0.7 * tall))
             .child(div().size_full().px(space(2.)).pt(space(1.5)).child(card));
-        v_resizable("sidebar-preview-split")
+        let both = v_resizable("sidebar-preview-split")
             .with_handle_appearance(Rc::new(|handle, _, cx| {
                 Some(Self::seam_grip(handle.state(), false, cx))
             }))
@@ -794,8 +800,9 @@ impl Workspace {
                 }
             })
             .child(resizable_panel().child(places))
-            .child(foot)
-            .into_any_element()
+            .child(foot);
+        // With many tabs in a low window there is less room than the two need. What is under them stays clear of the card.
+        div().size_full().overflow_hidden().child(both).into_any_element()
     }
 
     /// What shows where the room of a card is dragged, between two that are beside each other (`upright`) or one over the

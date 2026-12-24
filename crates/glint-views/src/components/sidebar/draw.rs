@@ -1161,7 +1161,7 @@ pub(super) struct Look {
 }
 
 /// The tooltip builder for `title` and `detail`: the kit's tooltip with the detail on a second line.
-fn tooltip_of(title: SharedString, detail: &str) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+pub(super) fn tooltip_of(title: SharedString, detail: &str) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     let title = isolate(title);
     let text: SharedString = if detail.is_empty() {
         title

@@ -62,6 +62,8 @@ pub enum Emblem {
     Cloud,
     /// The Recycle Bin: a tapered fluted vessel, distinct from drive hardware.
     RecycleBin,
+    /// Settings: a machined gear with a lit hub.
+    Settings,
 }
 
 impl Emblem {
@@ -122,6 +124,7 @@ impl Emblem {
             Self::Wsl => "place-linux",
             Self::Cloud => "place-cloud",
             Self::RecycleBin => "place-bin",
+            Self::Settings => "place-settings",
         }
     }
 
@@ -147,6 +150,7 @@ impl Emblem {
             Self::Wsl => IconName::SquareTerminal,
             Self::Cloud => IconName::Cloud,
             Self::RecycleBin => IconName::Trash,
+            Self::Settings => IconName::Settings,
         }
     }
 }
@@ -311,6 +315,7 @@ pub(super) fn svg(px: u16, emblem: Emblem, accent: Hsla, dark: bool, active: boo
         Emblem::Wsl => wsl(&p),
         Emblem::Cloud => cloud(&p),
         Emblem::RecycleBin => recycle_bin(&p),
+        Emblem::Settings => settings(&p),
     };
     format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{px}\" height=\"{px}\" viewBox=\"0 0 24 24\" fill=\"none\">\
@@ -607,6 +612,19 @@ fn recycle_bin(p: &Palette) -> String {
          <path d=\"M9.8 11.2v6M14.2 11.2v6\" stroke=\"{cutout}\" stroke-width=\"1.55\" stroke-linecap=\"round\"/>",
         rim = p.rim,
         cutout = p.cutout,
+    )
+}
+
+fn settings(p: &Palette) -> String {
+    format!(
+        "<path d=\"M10.23 4.92L10.57 2.41 13.43 2.41 13.77 4.92A7.3 7.3 0 0 1 15.76 5.74L17.77 4.2 19.8 6.23 18.26 8.24\
+         A7.3 7.3 0 0 1 19.08 10.23L21.59 10.57 21.59 13.43 19.08 13.77A7.3 7.3 0 0 1 18.26 15.76L19.8 17.77 17.77 19.8 15.76 18.26\
+         A7.3 7.3 0 0 1 13.77 19.08L13.43 21.59 10.57 21.59 10.23 19.08A7.3 7.3 0 0 1 8.24 18.26L6.23 19.8 4.2 17.77 5.74 15.76\
+         A7.3 7.3 0 0 1 4.92 13.77L2.41 13.43 2.41 10.57 4.92 10.23A7.3 7.3 0 0 1 5.74 8.24L4.2 6.23 6.23 4.2 8.24 5.74Z\" \
+         fill=\"url(#b)\" stroke=\"{rim}\" stroke-width=\"1.25\" stroke-linejoin=\"round\"/>\
+         <circle cx=\"12\" cy=\"12\" r=\"2.9\" fill=\"{jewel}\"/>",
+        rim = p.rim,
+        jewel = p.jewel,
     )
 }
 

@@ -2781,10 +2781,12 @@ msgid "Regular expression, inside files"
 msgstr "正则表达式，文件内容内"
 
 #: crates/glint-kit/src/actions.rs crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/frame.rs
 #: crates/glint-views/src/components/settings/mod.rs
 #: crates/glint-views/src/components/settings/transfer.rs
+#: crates/glint-views/src/components/sidebar/foot.rs
 msgid "Settings"
 msgstr "设置"
 

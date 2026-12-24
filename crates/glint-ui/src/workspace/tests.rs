@@ -144,11 +144,13 @@ fn the_window_holds_the_views_and_the_marks_menu_opens_the_shortcuts(cx: &mut Te
     });
     visual.run_until_parked();
     for item in ["Settings", "Command palette", "Keyboard shortcuts", "New window"] {
-        assert_eq!(
-            role_of(&mut visual, item),
-            Some(Role::MenuItem),
-            "{item} is in the mark's menu"
-        );
+        // The sidebar has a button for Settings too.
+        let is_there = visual.update(|window, cx| {
+            window.render_frame(cx);
+            let named = window.find_all_by_label(item);
+            named.iter().any(|named| named.role() == Some(Role::MenuItem))
+        });
+        assert!(is_there, "{item} is in the mark's menu");
     }
     let item = visual.update(|window, cx| {
         window.render_frame(cx);
@@ -935,6 +937,36 @@ fn the_preview_moves_to_the_foot_of_the_sidebar_and_back(cx: &mut TestAppContext
             window.try_find("preview-pane").is_some()
         });
         assert!(!shown);
+    }
+}
+
+/// Issue #61.
+#[gpui_kit::test]
+fn settings_are_at_the_sidebars_foot_and_a_press_opens_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for rtl in [false, true] {
+        let (mut visual, _workspace) = open_workspace(cx, rtl);
+        let (rail, button) = (
+            bounds_of(&mut visual, "sidebar"),
+            bounds_of(&mut visual, "sidebar-settings"),
+        );
+        assert!(
+            rail.contains(&button.origin) && rail.bottom() - button.bottom() < button.size.height,
+            "{button:?} in {rail:?}"
+        );
+        // It stays there as the preview pane comes over it.
+        visual.update(|window, cx| window.dispatch_action(Box::new(actions::MovePreview), cx));
+        visual.run_until_parked();
+        assert_eq!(bounds_of(&mut visual, "sidebar-settings"), button);
+        assert!(bounds_of(&mut visual, "preview-pane").bottom() <= button.top());
+        testing::click(&mut visual, "sidebar-settings");
+        settle(&mut visual);
+        visual.update(|window, cx| assert!(window.has_active_dialog(cx)));
+        // The files had the keyboard, and have it again.
+        visual.update(WindowExt::close_all_dialogs);
+        settle(&mut visual);
+        testing::press(&mut visual, "down");
+        assert_eq!(place_shown(&mut visual).2, Some(PathBuf::from("C:\\Work\\src")));
     }
 }
 

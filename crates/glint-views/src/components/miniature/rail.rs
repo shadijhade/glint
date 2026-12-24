@@ -113,6 +113,7 @@ pub(super) fn rail(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
             rail.places(brush);
             rail.drives(brush);
             rail.tags(brush, seen.bottom);
+            rail.settings(brush, seen.bottom);
         });
     });
 }
@@ -269,6 +270,24 @@ impl Rail {
             brush.say(count, (x + wide - 9., middle), &words);
             x += wide + 6.;
         }
+        self.y += 24.;
+    }
+
+    /// Settings, which are at its foot: where the rest leaves room for them.
+    fn settings(&self, brush: &mut Brush<'_>, bottom: f32) {
+        let high = row_of(2.);
+        let top = bottom - GAP - high;
+        if self.y > top {
+            return;
+        }
+        let middle = top + high / 2.;
+        let picture = art::emblem(art::Emblem::Settings, px(PICTURE), self.t.primary, false, brush.cx);
+        put_picture(brush, self.x + 18., middle, picture);
+        brush.say(
+            t!("Settings"),
+            (self.x + 42., middle),
+            &Words::of(self.t.muted_foreground),
+        );
     }
 }
 

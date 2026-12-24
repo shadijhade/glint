@@ -378,6 +378,7 @@ mod tests {
             Emblem::Wsl,
             Emblem::Cloud,
             Emblem::RecycleBin,
+            Emblem::Settings,
         ];
         let of_kinds = kinds.into_iter().filter_map(kind_mark);
         for sign in of_kinds.chain(places.into_iter().map(Emblem::fallback_icon)) {

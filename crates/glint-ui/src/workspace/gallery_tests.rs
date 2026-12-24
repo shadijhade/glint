@@ -13,7 +13,7 @@ use crate::{actions, core_bridge, persistence, state, theme};
 use glint_core::queue::{JobState, JobView};
 use glint_model::store::Theme;
 use glint_model::style::{BarEdge, Color, Listed, Palette, SheetShape, Style, TabsAt, ThemeFile};
-use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -293,7 +293,14 @@ fn settings_leads_into_the_gallery_wherever_it_was_opened_from(cx: &mut TestAppC
     let mut shown = open(cx, community());
     let from_the_menu = |shown: &mut Shown| {
         testing::click(&mut shown.visual, "glint-mark");
-        testing::click_label(&mut shown.visual, "Settings");
+        // The sidebar has a button for them too.
+        let item = shown.visual.update(|window, cx| {
+            window.render_frame(cx);
+            let named = window.find_all_by_label("Settings");
+            let item = named.iter().find(|named| named.role() == Some(Role::MenuItem));
+            item.expect("Settings in the menu").bounds().center()
+        });
+        shown.visual.simulate_click(item, Modifiers::default());
         frames(&mut shown.visual);
     };
     let from_the_address = |shown: &mut Shown| {

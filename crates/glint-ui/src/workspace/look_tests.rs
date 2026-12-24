@@ -12,7 +12,9 @@ use crate::{actions, art, explorer, state, theme};
 use glint_model::location::Location;
 use glint_model::plugins::Plugin;
 use glint_model::store::Backdrop;
-use glint_model::style::{BarEdge, BarShape, Lines, Motif, SheetShape, SidebarAt, Spot, Sticker, Style, TabsAt};
+use glint_model::style::{
+    BarEdge, BarShape, Lines, Motif, SheetShape, SidebarAt, Spot, StickOn, Sticker, Style, TabsAt,
+};
 use gpui_kit::component::Theme;
 use gpui_kit::test::TestWindowExt as _;
 use std::collections::HashMap;
@@ -283,6 +285,39 @@ fn what_is_stuck_at_the_top_of_the_files_ends_where_their_head_does(cx: &mut Tes
         for (end, part) in ends.into_iter().zip([head, of_foot]) {
             assert!((end - part.right()).abs() <= px(3.), "{sheet:?}: {end:?} at {part:?}");
         }
+    }
+}
+
+/// A figure that has the sidebar's foot to itself has it also under Settings, and with the preview over those.
+#[gpui_kit::test]
+fn settings_end_over_what_keeps_the_sidebars_foot_clear(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_workspace(cx);
+    visual.simulate_resize(size(px(1400.), px(900.)));
+    let figure = Sticker {
+        on: StickOn::Sidebar,
+        at: Spot::Bottom,
+        keeps_clear: true,
+        ..Sticker::new(Motif::parse("cat").expect("a sign"))
+    };
+    let style = Style {
+        stickers: [figure.clone()].into_iter().collect(),
+        ..Style::default()
+    };
+    wear(&mut visual, style);
+    let settings_over_it = |visual: &mut VisualTestContext| {
+        let settings = bounds_of(visual, "sidebar-settings");
+        let figure = visual.update(|_, cx| art::sticker_box(&figure, cx).expect("it is drawn"));
+        assert!(settings.bottom() <= figure.top(), "{settings:?} over {figure:?}");
+        settings
+    };
+    settings_over_it(&mut visual);
+    visual.dispatch_action(actions::MovePreview);
+    for high in [900., 600.] {
+        visual.simulate_resize(size(px(1400.), px(high)));
+        let settings = settings_over_it(&mut visual);
+        let preview = bounds_of(&mut visual, "sidebar-preview");
+        assert!(preview.bottom() <= settings.top(), "{preview:?} over {settings:?}");
     }
 }
 

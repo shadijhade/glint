@@ -43,7 +43,7 @@ const KINDS: [Icon; 18] = [
 ];
 
 /// The signs of places that can.
-const SIGNS: [&str; 19] = [
+const SIGNS: [&str; 20] = [
     "place-home",
     "place-pc",
     "place-desktop",
@@ -63,6 +63,7 @@ const SIGNS: [&str; 19] = [
     "place-cloud",
     "place-linux",
     "place-bin",
+    "place-settings",
 ];
 
 /// What the name of a drawing ends in that is for the dark alone, or for the light.
