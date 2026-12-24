@@ -96,7 +96,7 @@ fn empty_from_fd(roots: &[String], run: &Run, progress: &Reporter) -> Result<Vec
             .collect();
         parents.sort_by_cached_key(|p| p.to_lowercase());
         parents.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
-        level = Vec::new();
+        level.clear();
         for parent in parents {
             run.stopped()?;
             let lower = parent.to_lowercase();

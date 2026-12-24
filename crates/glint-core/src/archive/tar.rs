@@ -342,7 +342,7 @@ fn entry_of(
     let attrs = u32::from(mode & 0o222 == 0);
     // What the entry's own header says it stores (a hard link's data is its target's).
     let stored = match kind {
-        b'1' | b'2' | b'3' | b'4' | b'5' | b'6' => 0,
+        b'1'..=b'6' => 0,
         _ => size,
     };
     let item = |dir: bool, size: u64, attrs: u32| Item {

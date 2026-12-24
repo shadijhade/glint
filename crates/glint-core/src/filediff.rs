@@ -159,13 +159,7 @@ fn tokenize_line(line: &str) -> Vec<(usize, usize)> {
 }
 
 fn chars_eq(a: char, b: char, ignore_case: bool) -> bool {
-    if a == b {
-        true
-    } else if ignore_case {
-        a.to_lowercase().eq(b.to_lowercase())
-    } else {
-        false
-    }
+    a == b || (ignore_case && a.to_lowercase().eq(b.to_lowercase()))
 }
 
 fn tokens_eq(a: &str, b: &str, options: CompareOptions) -> bool {

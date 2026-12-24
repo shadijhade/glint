@@ -76,20 +76,6 @@ fn ms_of(elapsed: Option<Duration>) -> i64 {
         .unwrap_or(0)
 }
 
-#[cfg(test)]
-mod now_tests {
-    use super::ms_of;
-    use std::time::Duration;
-
-    #[test]
-    fn a_time_outside_the_range_reads_as_the_epoch() {
-        assert_eq!(ms_of(None), 0);
-        assert_eq!(ms_of(Some(Duration::from_millis(1_500))), 1_500);
-        assert_eq!(ms_of(Some(Duration::from_millis(i64::MAX.unsigned_abs()))), i64::MAX);
-        assert_eq!(ms_of(Some(Duration::from_millis(u64::MAX))), 0);
-    }
-}
-
 /// The day `ms` (Unix ms) falls on in the local time zone, counted from 1601.
 /// Growth marks are taken one per local day.
 fn local_day(ms: i64) -> i64 {
@@ -377,5 +363,19 @@ impl Engine {
                 Err(e) => self.log.line(&format!("can't start the index of {letter}: {e}")),
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod now_tests {
+    use super::ms_of;
+    use std::time::Duration;
+
+    #[test]
+    fn a_time_outside_the_range_reads_as_the_epoch() {
+        assert_eq!(ms_of(None), 0);
+        assert_eq!(ms_of(Some(Duration::from_millis(1_500))), 1_500);
+        assert_eq!(ms_of(Some(Duration::from_millis(i64::MAX.unsigned_abs()))), i64::MAX);
+        assert_eq!(ms_of(Some(Duration::from_millis(u64::MAX))), 0);
     }
 }
