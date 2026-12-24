@@ -23,7 +23,7 @@ fn code_process() {
         return;
     };
     let mut code = Code {
-        from: BufReader::new(io::stdin()),
+        from: io::stdin().lock(),
         to: io::stdout(),
         asked: 0,
         left: None,
@@ -86,7 +86,7 @@ impl Never for Result<Json, Failure> {
 
 /// The code's side of the conversation.
 struct Code {
-    from: BufReader<io::Stdin>,
+    from: io::StdinLock<'static>,
     to: io::Stdout,
     /// The number of its last call.
     asked: u64,
