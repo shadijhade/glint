@@ -204,6 +204,9 @@ impl Facts<'_> {
         if one.is_some() && !kept {
             more.push(quick::rename_as_menu(targets, &c.data));
         }
+        if one.is_some() {
+            more.push(self.new_folder_row());
+        }
         if let Some(e) = folder_one.filter(|_| !fixed) {
             more.push(Some(
                 Entry::ask(

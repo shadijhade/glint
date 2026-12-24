@@ -154,6 +154,7 @@ fn a_servers_shares_are_offered_only_what_can_be_done_with_them() {
         "edit-tags",
         "edit-comment",
         "clear-marks",
+        "put-in-new-folder",
     ];
     let for_shares_too = [
         "explorer",
@@ -165,12 +166,12 @@ fn a_servers_shares_are_offered_only_what_can_be_done_with_them() {
     ];
     let share = selected(r"\\nas", "photos");
     assert_eq!(offered(&share, &for_a_folder), [false; 10]);
-    assert_eq!(offered(&share, &for_what_is_in_one), [false; 6]);
+    assert_eq!(offered(&share, &for_what_is_in_one), [false; 7]);
     assert_eq!(offered(&share, &for_shares_too), [true; 6]);
     // In a share everything is as on a disk.
     let in_it = selected(r"\\nas\photos", "2026");
     assert_eq!(offered(&in_it, &for_a_folder), [true; 10]);
-    assert_eq!(offered(&in_it, &for_what_is_in_one), [true; 6]);
+    assert_eq!(offered(&in_it, &for_what_is_in_one), [true; 7]);
     assert_eq!(offered(&in_it, &for_shares_too), [true; 6]);
     // With nothing selected Properties would be the server's, and Windows has none for it.
     let server = Inputs {
@@ -178,6 +179,37 @@ fn a_servers_shares_are_offered_only_what_can_be_done_with_them() {
         ..with_selected(&[])
     };
     assert_eq!(offered(&server, &["properties"]), [false]);
+}
+
+/// Both are offered where a new folder is.
+#[test]
+fn the_selection_goes_into_a_new_folder_and_everything_comes_out_of_one() {
+    let offered = |inputs: &Inputs| {
+        let commands = actions(inputs);
+        ["new-folder", "put-in-new-folder", "take-out"].map(|id| find(&commands, id).is_some())
+    };
+    assert_eq!(offered(&with_selected(&[])), [true, false, false]);
+    assert_eq!(offered(&with_selected(&["a.txt", "docs/"])), [true, true, false]);
+    let mut one = with_selected(&["docs/"]);
+    one.comes_apart = Some(folder(HERE, "docs"));
+    assert_eq!(offered(&one), [true; 3]);
+    let commands = actions(&one);
+    let gather = find(&commands, "put-in-new-folder").unwrap();
+    assert_eq!(gather.shortcut.as_deref(), Some("F7"));
+    let take_out = find(&commands, "take-out").unwrap();
+    assert_eq!(take_out.label.as_ref(), "Take everything out of “docs”");
+    let docs = folder(HERE, "docs");
+    assert_eq!(menu_event(take_out), MenuEvent::TakeOut { folder: docs });
+    let places: [fn(&mut Inputs); 3] = [
+        |inputs| inputs.listing.in_archive = true,
+        |inputs| inputs.listing.finding = true,
+        |inputs| inputs.closed.shut = true,
+    ];
+    for change in places {
+        let mut there = one.clone();
+        change(&mut there);
+        assert_eq!(offered(&there), [false; 3]);
+    }
 }
 
 #[test]

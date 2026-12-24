@@ -813,6 +813,7 @@ impl Render for DiskUsage {
             .text_start()
             .on_key_down(cx.listener(DiskUsage::key_down))
             .on_action(cx.listener(|this, _: &actions::OpenItem, _, cx| this.open_selected(cx)))
+            .on_action(cx.listener(|this, _: &actions::PutInNewFolder, _, cx| this.put_selected_in_new_folder(cx)))
             .on_action(cx.listener(|this, _: &actions::ShowItemMenu, _, cx| this.keyboard_menu(cx)))
             // Nothing to select all of.
             .on_action(cx.listener(|_, _: &actions::SelectAll, _, _| {}))

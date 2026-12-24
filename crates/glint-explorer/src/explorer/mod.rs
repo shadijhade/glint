@@ -85,6 +85,7 @@
 //! | `recycle.rs` | the Recycle Bin: restore, delete for good, empty |
 //! | `rename.rs` | rename (F2) |
 //! | `create.rs` | New folder, New file and the New menu's kinds |
+//! | `into_folder.rs` | Put in a new folder (F7), and Take everything out of a folder |
 //! | `view.rs` | focus, marquee selection, columns, the address bar's editing flag, eject |
 //! | `view_mode.rs` | list, grid or columns: the folder's own, or the tab's |
 //! | `find_types.rs` | searching's types: `FindOptions`, `Found`, [`Wider`], `SearchIndex`, [`FindNotice`] |
@@ -114,6 +115,7 @@ mod gone;
 mod history;
 mod in_comments;
 mod inside;
+mod into_folder;
 mod memory;
 mod model;
 mod mosaic;
@@ -174,6 +176,8 @@ mod group_tests;
 mod history_tests;
 #[cfg(test)]
 mod inside_tests;
+#[cfg(test)]
+mod into_folder_tests;
 #[cfg(test)]
 mod mosaic_tests;
 #[cfg(test)]

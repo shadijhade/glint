@@ -1,6 +1,7 @@
 //! The rows of an item's menu above More: the quick strip, Open, the kind's own rows, Organize and Compress.
 
-use super::{Cloud, Facts, entry_node, is_program, path_text};
+use super::{Cloud, Facts, entry_node, is_program, path_text, shell_menu_fits};
+use crate::components::menus::folder::why_find;
 use crate::components::menus::kinds::{can_rotate, can_wallpaper, is_picture_file, on_disk, windows_reads};
 use crate::components::menus::spec::{Command, Entry, Node, Task, separator, when};
 use crate::components::menus::{CloudPin, CompressFormat, MenuData, MenuEvent, custom, plugins, quick, send_to};
@@ -493,10 +494,12 @@ impl Facts<'_> {
         }
     }
 
-    /// Organize: send to, copy and move to the other pane, compress, compare and rename.
+    /// Organize: send to, copy and move to the other pane, into a new folder and out of one, compress, compare and
+    /// rename.
     pub(super) fn organize_rows(&self, m: &mut Vec<Option<Node>>) {
         let Facts {
             c,
+            one,
             fixed,
             kept,
             ref why_kept,
@@ -545,6 +548,58 @@ impl Facts<'_> {
                 .node(),
             ));
         }
+        // A folder is mostly made for several items; for one the row is under More.
+        if one.is_none() {
+            m.push(self.new_folder_row());
+        }
+        m.push(self.take_out_row());
+    }
+
+    /// Why nothing goes into a new folder here, or out of one: it can't be changed, or a search shows items of many
+    /// folders.
+    fn why_not_moved(&self) -> Option<SharedString> {
+        self.why_kept.clone().or_else(|| self.c.find.then(why_find))
+    }
+
+    /// Put in a new folder, for items that are all in the folder it is made in: what Recent and the Gallery list is not.
+    pub(super) fn new_folder_row(&self) -> Option<Node> {
+        let Facts { c, targets, .. } = *self;
+        let why = self.why_not_moved();
+        let together = shell_menu_fits(targets) && !is_recent(&c.folder) && !is_gallery(&c.folder);
+        when(together || why.is_some(), || {
+            Entry::ask(
+                // For translators: a command for the selected files and folders: a folder is made, and they go into it.
+                t!("Put in a new folder"),
+                IconName::FolderPlus,
+                MenuEvent::PutInNewFolder {
+                    items: targets.to_vec(),
+                },
+            )
+            .hinted("F7")
+            .disabled_because(why.is_some(), why.as_ref())
+            .node()
+        })
+    }
+
+    /// Take everything out of the one folder, unless it was counted and nothing is in it.
+    fn take_out_row(&self) -> Option<Node> {
+        let folder = self.c.comes_apart.clone()?;
+        let probed = self.c.probed.as_ref();
+        let counted = probed.and_then(|probed| probed.inside).filter(|inside| inside.done);
+        if counted.is_some_and(|inside| (inside.files, inside.folders, inside.bytes) == (0, 0, 0)) {
+            return None;
+        }
+        let why = self.why_not_moved();
+        let (label, in_full) = named(Some(&folder.name), |name| {
+            // For translators: what is in the folder moves up one level, beside it, and the folder goes to the Recycle Bin.
+            t!("Take everything out of “{name}”", name = name.unwrap_or_default())
+        });
+        Some(
+            Entry::ask(label, IconName::FolderUp, MenuEvent::TakeOut { folder })
+                .in_full(in_full)
+                .disabled_because(why.is_some(), why.as_ref())
+                .node(),
+        )
     }
 
     /// Compress, compare and batch rename.

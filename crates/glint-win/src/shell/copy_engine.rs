@@ -13,9 +13,9 @@ use std::path::PathBuf;
 use windows::Win32::Foundation::ERROR_CANCELLED;
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance};
 use windows::Win32::UI::Shell::{
-    COPYENGINE_E_USER_CANCELLED, FILEOPERATION_FLAGS, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOCONFIRMMKDIR,
-    FOF_RENAMEONCOLLISION, FOF_WANTNUKEWARNING, FOFX_RECYCLEONDELETE, FileOperation, IFileOperation,
-    IFileOperationProgressSink,
+    COPYENGINE_E_USER_CANCELLED, FILEOPERATION_FLAGS, FOF_ALLOWUNDO, FOF_NO_CONNECTED_ELEMENTS, FOF_NOCONFIRMATION,
+    FOF_NOCONFIRMMKDIR, FOF_RENAMEONCOLLISION, FOF_WANTNUKEWARNING, FOFX_RECYCLEONDELETE, FileOperation,
+    IFileOperation, IFileOperationProgressSink,
 };
 use windows::core::{BOOL, ComObject, HRESULT, HSTRING, PCWSTR};
 
@@ -37,6 +37,9 @@ impl Flags {
     pub const NO_CONFIRM_MKDIR: Self = Self(FOF_NOCONFIRMMKDIR);
     /// An item whose name is taken where it goes gets a new one, such as "name - Copy" (`FOF_RENAMEONCOLLISION`).
     pub const RENAME_ON_COLLISION: Self = Self(FOF_RENAMEONCOLLISION);
+    /// A web page doesn't go along with the folder of its files, nor the folder with the page
+    /// (`FOF_NO_CONNECTED_ELEMENTS`).
+    pub const NO_CONNECTED_ELEMENTS: Self = Self(FOF_NO_CONNECTED_ELEMENTS);
     /// The engine warns before it deletes for good an item that can't go to the Recycle Bin (`FOF_WANTNUKEWARNING`).
     pub const WANT_NUKE_WARNING: Self = Self(FOF_WANTNUKEWARNING);
     /// What is deleted goes to the Recycle Bin (`FOFX_RECYCLEONDELETE`).

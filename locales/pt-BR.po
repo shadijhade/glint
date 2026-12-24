@@ -2232,6 +2232,17 @@ msgstr "Os tamanhos das pastas ainda não estão disponíveis"
 msgid "tags: {list}"
 msgstr "tags: {list}"
 
+#: crates/glint-explorer/src/explorer/into_folder.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Not while a search's results are shown"
+msgstr "Indisponível nos resultados da pesquisa"
+
+#: crates/glint-explorer/src/explorer/into_folder.rs
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "This folder is empty"
+msgstr "Esta pasta está vazia"
+
 #: crates/glint-explorer/src/explorer/ops.rs
 msgid "The marks of “{name}” didn't come along: {why}"
 msgstr "As marcações de “{name}” não foram transferidas: {why}"
@@ -2593,6 +2604,11 @@ msgstr "Colar"
 #: crates/glint-kit/src/actions.rs
 msgid "Copy the path"
 msgstr "Copiar caminho"
+
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/palette/commands/files.rs
+msgid "Put the selection in a new folder"
+msgstr "Colocar a seleção em uma nova pasta"
 
 #: crates/glint-kit/src/actions.rs
 msgid "The menu of what's selected (or the menu key)"
@@ -7577,11 +7593,6 @@ msgstr "Este arquivo compactado está vazio"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
-msgid "This folder is empty"
-msgstr "Esta pasta está vazia"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
 msgid "Drop files here, or paste them with Ctrl+V."
 msgstr "Solte arquivos aqui ou cole com Ctrl+V."
 
@@ -8365,10 +8376,6 @@ msgid "Windows keeps this folder closed"
 msgstr "O Windows restringe o acesso a esta pasta"
 
 #: crates/glint-views/src/components/menus/folder.rs
-msgid "Not while a search's results are shown"
-msgstr "Indisponível nos resultados da pesquisa"
-
-#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Unpin from sidebar"
 msgstr "Desafixar da barra lateral"
@@ -8848,6 +8855,17 @@ msgstr "Copiar para “{name}” no outro painel"
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Move to “{name}” in the other pane"
 msgstr "Mover para “{name}” no outro painel"
+
+#. a command for the selected files and folders: a folder is made, and they go into it.
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Put in a new folder"
+msgstr "Colocar em uma nova pasta"
+
+#. what is in the folder moves up one level, beside it, and the folder goes to the Recycle Bin.
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/files.rs
+msgid "Take everything out of “{name}”"
+msgstr "Tirar tudo de “{name}”"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Compare with “{name}” in the other pane"
@@ -9343,20 +9361,20 @@ msgid "Copy this folder's path"
 msgstr "Copiar o caminho desta pasta"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Unpin this folder"
-msgstr "Desafixar esta pasta"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Pin this folder to the sidebar"
-msgstr "Fixar esta pasta na barra lateral"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Invert selection"
 msgstr "Inverter seleção"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Go to the newest item"
 msgstr "Ir para o item mais recente"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Unpin this folder"
+msgstr "Desafixar esta pasta"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Pin this folder to the sidebar"
+msgstr "Fixar esta pasta na barra lateral"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Rename the selected items"

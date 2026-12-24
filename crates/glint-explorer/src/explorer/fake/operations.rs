@@ -7,11 +7,12 @@ use crate::explorer::ops_types::{
     Performed, Taken,
 };
 use glint_core::batch_rename::RenamePair;
-use glint_core::marks::carry::Uncarried;
+use glint_core::marks::carry::{NotCarried, Uncarried};
 use glint_core::plugins::{Change, Deed, Step};
 use glint_core::shell::{Done, Mover};
 use glint_model::cut::Cut;
 use glint_model::entries::{FileEntry, RawEntry, attr, with_details};
+use glint_model::marks::NotMarked;
 use glint_model::paths::{RECYCLE_BIN, into_text, name_there, parent_path};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -82,10 +83,25 @@ impl FakeDisk {
         self.state.borrow_mut().answers.uncarried = uncarried;
     }
 
+    /// The disk has no Recycle Bin, as on a share: what is recycled is gone for good, once the person has said yes to
+    /// Windows.
+    pub fn without_a_bin(&self) {
+        self.state.borrow_mut().answers.no_bin = true;
+    }
+
     /// The next file operation is cancelled by the person in one of Windows' dialogs: nothing is done and it
     /// says it did not complete.
     pub fn cancel_next(&self) {
         self.state.borrow_mut().answers.cancel = true;
+    }
+
+    /// The marks of the item at `source` don't go along with it in the next file operation.
+    pub fn leave_marks_next(&self, source: &str) {
+        self.state.borrow_mut().answers.uncarried.push(Uncarried {
+            source: source.to_string(),
+            destination: String::new(),
+            why: NotCarried::Refused(NotMarked::Drive),
+        });
     }
 
     /// Holds file operations back until the returned sender sends (or is dropped): slow work.
@@ -406,7 +422,8 @@ fn stopped(done: Vec<ItemResult>, why: DiskError) -> DiskError {
     }
 }
 
-/// Copies or moves `sources` into `dest`, as `kind` says; one whose name is taken there is skipped.
+/// Copies or moves `sources` into `dest`, as `kind` says. A folder whose name another folder has there goes into that one,
+/// item by item, and any other item whose name is taken is skipped.
 ///
 /// # Errors
 ///
@@ -423,6 +440,25 @@ pub(super) fn transfer(
             return Err(stopped(items, DiskError::Missing(from.clone())));
         };
         if kind == JobKind::Move && in_use(state, from) {
+            continue;
+        }
+        let there = entry_of(state, dest.join(own_name(&entry)));
+        let another = there.filter(|there| there.dir && entry.dir && !same_item(&there.path, from));
+        if let Some(there) = another {
+            let inside = state.folders.get(&key(from)).map(|folder| &folder.entries[..]);
+            let inside: Vec<PathBuf> = inside
+                .unwrap_or_default()
+                .iter()
+                .map(|item| item.path.clone())
+                .collect();
+            items.extend(transfer(state, &inside, &there.path, kind)?);
+            let emptied = state
+                .folders
+                .get(&key(from))
+                .is_none_or(|folder| folder.entries.is_empty());
+            if kind == JobKind::Move && emptied {
+                remove_tree(state, from);
+            }
             continue;
         }
         if taken(state, dest, own_name(&entry)) {
@@ -458,7 +494,7 @@ pub(super) fn delete(state: &mut State, paths: &[PathBuf], how: Deleting) -> Res
         if in_use(state, from) {
             continue;
         }
-        if how == Deleting::ForGood {
+        if how == Deleting::ForGood || state.answers.no_bin {
             remove_tree(state, from);
             items.push(ItemResult {
                 from: from.clone(),
@@ -573,19 +609,39 @@ pub(super) enum Placing {
     Copy,
 }
 
-/// Puts `back` into the folders the items name; one whose name is taken there is skipped, unless both are folders.
+/// Makes `folder` again, and those it is in, where they are gone.
 ///
 /// # Errors
 ///
-/// When an item isn't on the fake disk.
+/// When no folder above it is on the fake disk.
+fn make_again(state: &mut State, folder: &Path) -> Result<(), DiskError> {
+    if entry_of(state, folder).is_some() || state.folders.contains_key(&key(folder)) {
+        return Ok(());
+    }
+    let (Some(parent), Some(name)) = (folder.parent(), folder.file_name()) else {
+        return Err(DiskError::NoFolder);
+    };
+    make_again(state, parent)?;
+    make_numbered(state, parent, &into_text(name), NewItem::Folder).map(drop)
+}
+
+/// Puts `back` into the folders the items name; one whose name is taken there is skipped, unless both are folders. An undo
+/// and a restore make a folder again that is gone.
+///
+/// # Errors
+///
+/// When an item isn't on the fake disk, or its folder can't be made again.
 pub(super) fn place_back(state: &mut State, back: &[MoveItem], placing: Placing) -> Result<Vec<ItemResult>, DiskError> {
     let mut items = Vec::new();
     for item in back {
         let Some(entry) = entry_of(state, &item.path) else {
             return Err(stopped(items, DiskError::Missing(item.path.clone())));
         };
-        if placing != Placing::Copy && in_use(state, &item.path) {
-            continue;
+        if placing != Placing::Copy {
+            if in_use(state, &item.path) {
+                continue;
+            }
+            make_again(state, &item.folder)?;
         }
         let there = entry_of(state, item.folder.join(&item.name));
         if there.is_some_and(|there| !(there.dir && entry.dir)) {

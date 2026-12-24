@@ -196,6 +196,7 @@ fn a_file_gets_its_items_in_order() {
             "-",
             "Marks>",
             "Rename items in this folder…",
+            "Put in a new folder",
             "-",
             "Inspect & check>",
         ]
@@ -624,7 +625,13 @@ fn a_share_opens_and_copies_and_only_its_server_changes_it() {
     };
     c.data.labels = default_labels();
     let menu = item_menu(&[folder("\\\\nas", "photos")], &c);
-    for off in ["Cut", "Rename", "Delete", "Move to “b” in the other pane"] {
+    for off in [
+        "Cut",
+        "Rename",
+        "Delete",
+        "Move to “b” in the other pane",
+        "Put in a new folder",
+    ] {
         let row = find(&menu, off).map(|e| (e.disabled, e.why_not.as_deref()));
         assert_eq!(row, Some((true, Some(ON_NAS))), "{off}");
     }

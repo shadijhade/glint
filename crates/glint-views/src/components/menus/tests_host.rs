@@ -806,6 +806,26 @@ fn a_greyed_row_says_why() {
     );
 }
 
+/// The explorer says of which folder everything can be taken out. Not of a link: that would empty the folder it leads to.
+#[gpui_kit::test]
+fn a_folders_menu_takes_everything_out_of_it_and_a_links_does_not(cx: &mut TestAppContext) {
+    let _guard = english();
+    let docs = folder("C:\\x", "docs");
+    let link = FileEntry {
+        attrs: attr::REPARSE_POINT,
+        ..folder("C:\\x", "link")
+    };
+    let disk = host_disk();
+    disk.folder("C:\\x", vec![docs.clone(), link]);
+    let mut rig = rig_on(cx, &disk, "C:\\x");
+    rig.opened_on("C:\\x\\link");
+    assert!(find(&rig.ui.nodes(), "Take everything out of “link”").is_none());
+    rig.ui.press("escape");
+    rig.opened_on(DOCS);
+    rig.ui.click("Take everything out of “docs”");
+    assert_eq!(rig.ui.events(), [MenuEvent::TakeOut { folder: docs }]);
+}
+
 #[test]
 fn a_dual_panes_rows_say_what_the_other_pane_cannot_do() {
     let _guard = english();

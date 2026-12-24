@@ -67,6 +67,9 @@ pub struct ItemCtx {
     /// The targets Windows is known to have marked as downloaded from the internet. A file whose mark isn't known
     /// yet isn't in it.
     pub blocked: Vec<PathBuf>,
+    /// The one target, when it is a folder that everything can be taken out of
+    /// ([`Explorer::can_take_out`](crate::explorer::Explorer::can_take_out)).
+    pub comes_apart: Option<FileEntry>,
 }
 
 /// What the menu's parts share: the items and what was worked out about them.

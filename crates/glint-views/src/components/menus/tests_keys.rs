@@ -133,6 +133,8 @@ fn event_key(event: &MenuEvent) -> Option<String> {
         MenuEvent::BatchRenameFolder => "do:batch-rename-folder",
         MenuEvent::RenameAs { pattern, .. } => return Some(format!("do:rename-as:{pattern}")),
         MenuEvent::NewFolderNamed { name } => return Some(format!("do:new-folder:{name}")),
+        MenuEvent::PutInNewFolder { .. } => "do:put-in-new-folder",
+        MenuEvent::TakeOut { .. } => "do:take-out",
         MenuEvent::EditQuickNames => "do:edit-quick-names",
         MenuEvent::Compress { format, .. } => match format {
             CompressFormat::Zip => "do:compress:zip",

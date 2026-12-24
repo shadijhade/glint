@@ -4,7 +4,7 @@
 //! folder", "New folder (2)"), the folder is read again with it selected, and its name goes into the rename box.
 //! Undo recycles it. A search shown in the tab ends first: the new item belongs to the folder.
 
-use super::model::Explorer;
+use super::model::{Explorer, Seen};
 use super::ops::notify_failed;
 use super::ops_types::{Failing, NewItem, NewKind, OpNotice};
 use super::types::{ExplorerEvent, TabId};
@@ -12,7 +12,7 @@ use super::undo_types::{UndoAction, UndoWhat};
 use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text};
 use gpui_kit::{Context, Task};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -26,6 +26,12 @@ enum Naming {
     InPlace,
     /// It is named already, as New's quick folders are.
     Given,
+}
+
+/// What a new folder is called: as File Explorer calls one, in the interface's language.
+pub(super) fn new_folder_name() -> String {
+    // For translators: the name a new folder is given on the disk, as File Explorer names it.
+    crate::t!("New folder").to_string()
 }
 
 impl Explorer {
@@ -66,7 +72,7 @@ impl Explorer {
 
     /// Where a new item can be made: the open folder, if it is a folder on disk that can be changed. Says why not
     /// when it can't (an archive, a folder Windows keeps closed, a server's list of shares).
-    fn new_item_folder(&mut self, cx: &mut Context<Self>) -> Option<(TabId, Location)> {
+    pub(super) fn new_item_folder(&mut self, cx: &mut Context<Self>) -> Option<(TabId, Location)> {
         let tab = self.active_tab_id();
         let folder = self.tabs.get(&tab)?.location.clone();
         if !folder.is_folder_path() {
@@ -114,13 +120,29 @@ impl Explorer {
         }
     }
 
+    /// Reads `folder` again in `tab` with what was made there selected, its search and its filter ended. A person who
+    /// moved on since `seen` keeps their place and the search they started since. Resolves whether it is shown.
+    pub(super) fn show_made(
+        &mut self,
+        tab: TabId,
+        seen: Option<Seen>,
+        folder: Location,
+        made: Option<Vec<PathBuf>>,
+        cx: &mut Context<Self>,
+    ) -> Task<bool> {
+        if !self.still_shows(tab, seen) {
+            return Task::ready(false);
+        }
+        self.end_search(tab, cx);
+        self.show_in(tab, folder, made, cx)
+    }
+
     /// Creates "New folder" (or "New Text Document.txt") in the open folder and starts renaming it, named in the
     /// interface's language as File Explorer names it in Windows' own.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn new_item(&mut self, item: NewItem, cx: &mut Context<Self>) -> Task<()> {
         let name = match item {
-            // For translators: the name a new folder is given on the disk, as File Explorer names it.
-            NewItem::Folder => crate::t!("New folder").to_string(),
+            NewItem::Folder => new_folder_name(),
             // For translators: the name a new text file is given on the disk, before its ".txt", as File Explorer
             // names it.
             NewItem::File => format!("{}.txt", crate::t!("New Text Document")),
@@ -156,12 +178,7 @@ impl Explorer {
                         NewItem::File => UndoWhat::NewFile(name),
                     };
                     this.remember_undo(what, UndoAction::Recycle(vec![created.clone()]), cx);
-                    // A person who moved on keeps their place and the search they started since.
-                    if !this.still_shows(tab, seen) {
-                        return Task::ready(false);
-                    }
-                    this.end_search(tab, cx);
-                    this.show_in(tab, folder, Some(vec![created.clone()]), cx)
+                    this.show_made(tab, seen, folder, Some(vec![created.clone()]), cx)
                 })
                 .ok();
             if let Some(navigation) = navigation {
@@ -211,12 +228,7 @@ impl Explorer {
                             kind: kind.name.clone(),
                         })),
                     }
-                    // A person who moved on keeps their place and the search they started since.
-                    if !this.still_shows(tab, seen) {
-                        return Task::ready(false);
-                    }
-                    this.end_search(tab, cx);
-                    this.show_in(tab, folder, created.clone().map(|c| vec![c]), cx)
+                    this.show_made(tab, seen, folder, created.clone().map(|c| vec![c]), cx)
                 })
                 .ok();
             if let Some(navigation) = navigation {

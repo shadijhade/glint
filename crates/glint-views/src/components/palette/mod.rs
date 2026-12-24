@@ -866,6 +866,7 @@ fn copied_path(shown: &Location, cx: &App) -> Option<String> {
 fn with_tab(inputs: Inputs, e: &Explorer, tab: &crate::explorer::Tab, cx: &App) -> Inputs {
     let no_access = tab.no_access();
     let archive = tab.archive();
+    let chosen = tab.rows.chosen(&tab.selection);
     Inputs {
         tab: Some(tab.id),
         path: tab.location.clone(),
@@ -895,11 +896,11 @@ fn with_tab(inputs: Inputs, e: &Explorer, tab: &crate::explorer::Tab, cx: &App) 
             groups: tab.rows.is_grouped(),
             can_reselect: tab.can_reselect(),
         },
-        chosen_entries: if tab.selection.is_empty() {
-            Vec::new()
-        } else {
-            tab.rows.chosen(&tab.selection).into_iter().cloned().collect()
+        comes_apart: match chosen[..] {
+            [only] if e.can_take_out(only) => Some(only.clone()),
+            _ => None,
         },
+        chosen_entries: chosen.into_iter().cloned().collect(),
         selected: tab.selection.iter().map(std::path::Path::to_path_buf).collect(),
         // The commands' events carry the focused item's path as text.
         focus_path: tab.selection.focus().map(into_text),

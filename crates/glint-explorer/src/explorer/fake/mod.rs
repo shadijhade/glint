@@ -122,6 +122,8 @@ struct OpAnswers {
     cancel: bool,
     /// The most bytes an item may have to go to the Recycle Bin, when there is a limit.
     bin_limit: Option<u64>,
+    /// There is no Recycle Bin.
+    no_bin: bool,
     /// An item that another program has open.
     in_use: Option<PathBuf>,
     /// The marks that the next operation leaves behind.

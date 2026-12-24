@@ -288,3 +288,42 @@ fn a_long_title_ends_after_a_word() {
     let name = as_name(&"公".repeat(300)).expect("a name");
     assert_eq!(name.chars().count(), LONGEST);
 }
+
+#[test]
+fn a_folder_of_several_items_is_called_what_their_names_share() {
+    let shared = |names: &[&str]| in_common(names.iter().map(|name| (*name, false)));
+    for (names, folder) in [
+        (&["Rome 001.jpg", "Rome 002.jpg", "rome 010.jpg"][..], "Rome"),
+        (&["Rome (1).jpg", "Rome (2).jpg"], "Rome"),
+        (&["Holiday (Rome).jpg", "Holiday (Paris).jpg"], "Holiday"),
+        (&["Album [disc 1].flac", "Album [disc 2].flac"], "Album"),
+        (&["Trip (2024) a.jpg", "Trip (2024) b.jpg"], "Trip (2024)"),
+        (&["Invoice March.pdf", "Invoice May.pdf"], "Invoice"),
+        (&["Report 2024 Q1.pdf", "Report 2024 Q2.pdf"], "Report 2024"),
+        (&["Show S01E01.mkv", "Show S01E02.mkv"], "Show"),
+        (&["clip.mov", "clip.xmp"], "clip"),
+        (&["song1.mp3", "song2.mp3"], "song"),
+        (&["2026-08-03 a.jpg", "2026-08-05 b.jpg"], "2026-08"),
+        (&["Track 1.mp3", "Track 12.mp3"], "Track"),
+        (&["旅行东京.jpg", "旅行大阪.jpg"], "旅行"),
+        // As macOS writes an accent, by itself.
+        (&["cafe\u{301} 1.jpg", "cafe\u{301} 2.jpg"], "cafe\u{301}"),
+    ] {
+        assert_eq!(shared(names).as_deref(), Some(folder), "{names:?}");
+    }
+    for nothing in [
+        &["IMG_0001.jpg", "IMG_0002.jpg"][..],
+        &["alpha.txt", "beta.txt"],
+        &["report.txt", "reef.txt"],
+        &["con 1.txt", "con 2.txt"],
+        &["a1.txt", "a2.txt"],
+        &["alone.txt"],
+        &[],
+    ] {
+        assert_eq!(shared(nothing), None, "{nothing:?}");
+    }
+    assert_eq!(
+        in_common([("v1.2 beta", true), ("v1.2 final", true)]).as_deref(),
+        Some("v1.2")
+    );
+}

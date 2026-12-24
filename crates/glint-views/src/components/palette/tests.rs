@@ -20,6 +20,7 @@ use glint_model::store::{AppState, PreviewPlace};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
+use std::path::Path;
 use std::rc::Rc;
 
 const NOW: i64 = 1_800_000_000_000;
@@ -664,7 +665,10 @@ fn world(cx: &mut TestAppContext) -> World {
         ],
     );
     disk.on_resolve(DOCUMENTS, DOCUMENTS, true);
-    disk.folder(DOWNLOADS, vec![file(DOWNLOADS, "a.zip", 5, 1)]);
+    disk.folder(
+        DOWNLOADS,
+        vec![folder(DOWNLOADS, "trip"), file(DOWNLOADS, "a.zip", 5, 1)],
+    );
     disk.folder(DOCUMENTS, vec![file(DOCUMENTS, "b.txt", 5, 1)]);
     disk.folder(
         "C:\\مستندات\\تقارير",
@@ -905,6 +909,29 @@ fn a_folder_opens_in_the_active_tab(cx: &mut TestAppContext) {
     assert!(!w.is_open());
 }
 
+/// The explorer says of which folder everything can be taken out: not of Downloads itself.
+#[gpui_kit::test]
+fn everything_is_taken_out_of_the_selected_folder_if_it_can_be(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    for (shown, name, offered) in [
+        (HOME, "Downloads", false),
+        (DOWNLOADS, "trip", true),
+        (DOWNLOADS, "a.zip", false),
+    ] {
+        let to = Location::from_path(shown);
+        w.explorer
+            .update(&mut w.cx, |e, cx| e.navigate(to, NavOptions::default(), cx));
+        w.settle(|w| w.path() == shown);
+        let item = Path::new(shown).join(name);
+        w.explorer.update(&mut w.cx, |e, cx| e.select_only(Some(&item), cx));
+        w.open();
+        let label = format!("Take everything out of “{name}”");
+        assert_eq!(w.results().contains(&label), offered, "{label}");
+        w.press("escape");
+    }
+}
+
 #[gpui_kit::test]
 fn typed_paths_are_gone_to(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -944,7 +971,7 @@ fn the_copied_path_is_a_command_while_there_is_one(cx: &mut TestAppContext) {
 fn redo_is_a_command_while_there_is_something_to_do_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx);
-    let copy = UndoAction::Recycle(vec![std::path::Path::new(HOME).join("readme.txt")]);
+    let copy = UndoAction::Recycle(vec![Path::new(HOME).join("readme.txt")]);
     w.explorer.update(&mut w.cx, |e, cx| {
         e.remember_undo(UndoWhat::Copy(1), copy, cx);
     });
@@ -967,7 +994,7 @@ fn any_of_the_last_things_done_can_be_taken_back_by_itself(cx: &mut TestAppConte
         ("Documents", UndoWhat::NewFolder("Documents".into())),
     ];
     let steps = steps.map(|(name, what)| {
-        let made = UndoAction::Recycle(vec![std::path::Path::new(HOME).join(name)]);
+        let made = UndoAction::Recycle(vec![Path::new(HOME).join(name)]);
         w.explorer.update(&mut w.cx, |e, cx| e.remember_undo(what, made, cx))
     });
     let undos = |w: &mut World| {

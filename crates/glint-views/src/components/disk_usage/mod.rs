@@ -364,25 +364,32 @@ impl DiskUsage {
         cx.notify();
     }
 
+    /// The selected items that `shown` has, also those deeper than the folder's own, which the tab doesn't list.
+    fn selected_in(&self, shown: &Shown, cx: &App) -> Vec<FileEntry> {
+        let Some(tab) = self.explorer.read(cx).tab(self.tab(cx)) else {
+            return Vec::new();
+        };
+        let nodes = tab.selection.iter().filter_map(|path| shown.node_of(path));
+        nodes.filter_map(|node| shown.entry(node).cloned()).collect()
+    }
+
     /// Enter: opens what is selected.
     fn open_selected(&mut self, cx: &mut Context<Self>) {
         let Some(drawn) = self.drawn.as_ref() else { return };
-        let tab = self.tab(cx);
-        let entries: Vec<FileEntry> = self
-            .explorer
-            .read(cx)
-            .tab(tab)
-            .map(|t| {
-                t.selection
-                    .iter()
-                    .filter_map(|p| drawn.shown.node_of(p).and_then(|n| drawn.shown.entry(n)).cloned())
-                    .collect()
-            })
-            .unwrap_or_default();
+        let entries = self.selected_in(&drawn.shown, cx);
         self.take_pane(cx);
         for entry in entries {
             self.explorer.update(cx, |e, cx| e.open_entry(&entry, cx).detach());
         }
+    }
+
+    /// F7: puts what is selected in a new folder.
+    fn put_selected_in_new_folder(&mut self, cx: &mut Context<Self>) {
+        let Some(drawn) = self.drawn.as_ref() else { return };
+        let entries = self.selected_in(&drawn.shown, cx);
+        self.take_pane(cx);
+        self.explorer
+            .update(cx, |e, cx| e.put_in_new_folder(Some(&entries), cx).detach());
     }
 
     /// The items of the folder mapped, biggest first: what the arrow keys step through.
@@ -553,17 +560,7 @@ impl DiskUsage {
             self.explorer
                 .update(cx, |e, cx| e.select_only(Some(Path::new(&path)), cx));
         }
-        let entries: Vec<FileEntry> = self
-            .explorer
-            .read(cx)
-            .tab(tab)
-            .map(|t| {
-                t.selection
-                    .iter()
-                    .filter_map(|p| shown.node_of(p).and_then(|n| shown.entry(n)).cloned())
-                    .collect()
-            })
-            .unwrap_or_default();
+        let entries = self.selected_in(&shown, cx);
         cx.emit(DiskUsageEvent::ItemMenu { entries, position });
     }
 

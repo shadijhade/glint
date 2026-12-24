@@ -273,8 +273,10 @@ static WINDOWS: LazyLock<String> = LazyLock::new(|| {
         .to_lowercase()
 });
 
-/// Whether `path` is where Clean up never looks: Windows' own folder, or one of [`OFF_LIMITS`].
-fn off_limits(path: &str) -> bool {
+/// Whether `path` is Windows' own folder, the Recycle Bin's or the one of the restore points, or in one of them. Clean up
+/// never looks there.
+#[must_use]
+pub fn off_limits(path: &str) -> bool {
     off_limits_lower(&path.to_lowercase())
 }
 

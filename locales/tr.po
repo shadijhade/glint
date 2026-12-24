@@ -2222,6 +2222,17 @@ msgstr "Glint'in klasör boyutları henüz hazır değil"
 msgid "tags: {list}"
 msgstr "Etiketler: {list}"
 
+#: crates/glint-explorer/src/explorer/into_folder.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Not while a search's results are shown"
+msgstr "Bir aramanın sonuçları gösterilirken değil"
+
+#: crates/glint-explorer/src/explorer/into_folder.rs
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "This folder is empty"
+msgstr "Bu klasör boş"
+
 #: crates/glint-explorer/src/explorer/ops.rs
 msgid "The marks of “{name}” didn't come along: {why}"
 msgstr "“{name}”nin işaretleri gelmedi: {why}"
@@ -2577,6 +2588,11 @@ msgstr "Yapıştır"
 #: crates/glint-kit/src/actions.rs
 msgid "Copy the path"
 msgstr "Yolu kopyala"
+
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/palette/commands/files.rs
+msgid "Put the selection in a new folder"
+msgstr "Seçimi yeni bir klasöre koyun"
 
 #: crates/glint-kit/src/actions.rs
 msgid "The menu of what's selected (or the menu key)"
@@ -7550,11 +7566,6 @@ msgstr "Bu arşiv boş"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
-msgid "This folder is empty"
-msgstr "Bu klasör boş"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
 msgid "Drop files here, or paste them with Ctrl+V."
 msgstr "Dosyaları buraya bırakın veya Ctrl+V ile yapıştırın."
 
@@ -8337,10 +8348,6 @@ msgid "Windows keeps this folder closed"
 msgstr "Windows bu klasörü kapalı tutuyor"
 
 #: crates/glint-views/src/components/menus/folder.rs
-msgid "Not while a search's results are shown"
-msgstr "Bir aramanın sonuçları gösterilirken değil"
-
-#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Unpin from sidebar"
 msgstr "Kenar çubuğundaki sabitlemeyi kaldır"
@@ -8820,6 +8827,17 @@ msgstr "Diğer bölmedeki “{name}”ye kopyalayın"
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Move to “{name}” in the other pane"
 msgstr "Diğer bölmedeki “{name}” klasörüne taşı"
+
+#. a command for the selected files and folders: a folder is made, and they go into it.
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Put in a new folder"
+msgstr "Yeni bir klasöre koyun"
+
+#. what is in the folder moves up one level, beside it, and the folder goes to the Recycle Bin.
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/files.rs
+msgid "Take everything out of “{name}”"
+msgstr "“{name}” içindeki her şeyi çıkarın"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Compare with “{name}” in the other pane"
@@ -9318,20 +9336,20 @@ msgid "Copy this folder's path"
 msgstr "Bu klasörün yolunu kopyala"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Unpin this folder"
-msgstr "Bu klasörün sabitlemesini kaldır"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Pin this folder to the sidebar"
-msgstr "Bu klasörü kenar çubuğuna sabitle"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Invert selection"
 msgstr "Seçimi tersine çevir"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Go to the newest item"
 msgstr "En yeni öğeye git"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Unpin this folder"
+msgstr "Bu klasörün sabitlemesini kaldır"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Pin this folder to the sidebar"
+msgstr "Bu klasörü kenar çubuğuna sabitle"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Rename the selected items"

@@ -1097,6 +1097,22 @@ fn right_click_selects_the_item_and_asks_for_its_menu(cx: &mut TestAppContext) {
     env.events.borrow_mut().clear();
 }
 
+/// F7 takes what the map has selected, as Enter does: the tab doesn't list an item deeper than the folder's own.
+#[gpui_kit::test]
+fn f7_puts_an_item_deeper_down_in_a_new_folder_beside_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
+    env.show_map();
+    env.right_click_node("C:\\data\\photos\\b.jpg");
+    env.visual.update(|window, cx| {
+        let focus = env.view.read(cx).focus.clone();
+        window.focus(&focus, cx);
+    });
+    env.press("f7");
+    assert_eq!(env.disk.names("C:\\data\\photos\\b"), ["b.jpg"]);
+    assert_eq!(env.path(), "C:\\data");
+}
+
 #[gpui_kit::test]
 fn right_click_where_no_item_is_asks_for_the_folder_s_menu(cx: &mut TestAppContext) {
     let _guard = testing::lock();

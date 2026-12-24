@@ -56,7 +56,7 @@ pub enum Error {
         /// What Windows answered.
         error: WindowsError,
     },
-    /// The folder of an item to restore couldn't be made again.
+    /// The folder an item goes back to was gone and couldn't be made again.
     #[error("{path}: {error}")]
     Folder {
         /// The folder's path.

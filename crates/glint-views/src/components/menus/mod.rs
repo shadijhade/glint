@@ -458,6 +458,10 @@ impl MenuHost {
         }
         ctx.probed.clone_from(&probed);
         ctx.blocked = Self::blocked_of(chosen, cx);
+        ctx.comes_apart = match (chosen, try_explorer(cx)) {
+            ([only], Some(explorer)) if explorer.read(cx).can_take_out(only) => Some(only.clone()),
+            _ => None,
+        };
         // A marks file on this PC's disks offers to bring its marks in.
         let movable = chosen.iter().all(on_disk);
         let extra: Vec<Node> = match (chosen, movable) {

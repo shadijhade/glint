@@ -11,11 +11,12 @@
 //! nothing has its name.
 
 use super::errors::{FileOpError, UndoError};
+use super::into_folder::recycle_if_empty;
 use super::model::{Explorer, Prefs, mover};
 use super::nav::same_item;
 use super::ops::{ask_taken, ask_too_big, confirmation, done_before, takes_back};
 use super::ops_state::{Left, UNDO_MOST, UndoStep};
-use super::ops_types::{Confirmation, Deleting, FileOp, MoveItem, OpNotice, Performed, Working};
+use super::ops_types::{Confirmation, Deleting, FileOp, MoveItem, OpNotice, Performed, Taken, Working};
 use super::source::Source;
 use super::tags::{self, TagsChanged};
 use super::types::ExplorerEvent;
@@ -222,6 +223,22 @@ impl Running {
     async fn run(&self, run: UndoRun, cx: &mut AsyncApp) -> Ran {
         let done = match run {
             UndoRun::File(op) => return self.file(op, cx).await,
+            UndoRun::RecycleIfEmpty(folder) => {
+                let recycled = recycle_if_empty(&*self.source, self.mover, &folder).await;
+                let back = |from| Some(UndoAction::BringBack { folder, from });
+                recycled.map(back).map_err(UndoError::from)
+            }
+            UndoRun::BringBack { folder, from } => {
+                if !from.is_empty() {
+                    let (items, taken) = (from, Taken::Ask);
+                    // What goes into it next makes it again where this can't.
+                    self.source
+                        .file_op(FileOp::Restore { items, taken }, self.mover)
+                        .await
+                        .ok();
+                }
+                Ok(Some(UndoAction::RecycleIfEmpty(folder)))
+            }
             UndoRun::RenameBatch(pairs) => {
                 let swapped = |pair: &BatchPair| BatchPair {
                     from: pair.to.clone(),
@@ -437,15 +454,20 @@ struct Needs {
     recycled: Vec<MoveItem>,
     /// Where they put items, but for the places that `items` leave.
     places: Vec<PathBuf>,
-    /// The folders they put them in.
+    /// The folders they put them in, but for those that they bring back first.
     folders: BTreeSet<PathBuf>,
 }
 
 impl Needs {
     fn of(runs: &[UndoRun]) -> Needs {
-        let mut needs = Needs::default();
+        let (mut needs, mut made) = (Needs::default(), HashSet::new());
         for run in runs {
             match run {
+                UndoRun::RecycleIfEmpty(folder) => needs.items.push(folder.clone()),
+                UndoRun::BringBack { folder, from } => {
+                    needs.put(from);
+                    made.insert(key(folder));
+                }
                 UndoRun::File(FileOp::Delete { paths, .. }) => needs.items.extend_from_slice(paths),
                 UndoRun::File(FileOp::MoveBack { items }) => {
                     needs.put(items);
@@ -469,6 +491,7 @@ impl Needs {
         // item goes.
         let left: HashSet<String> = needs.items.iter().map(|item| key(item)).collect();
         needs.places.retain(|place| !left.contains(&key(place)));
+        needs.folders.retain(|folder| !made.contains(&key(folder)));
         needs
     }
 
@@ -924,7 +947,7 @@ pub fn put_labels_back(cx: &mut App, before: &[Label], made: &[Label]) -> bool {
 mod tests {
     use super::*;
     use crate::explorer::fake::*;
-    use crate::explorer::ops_types::{Ask, BusyEvent, ItemResult, Taken};
+    use crate::explorer::ops_types::{Ask, BusyEvent, ItemResult};
     use crate::explorer::types::{NavOptions, Notice};
     use crate::explorer::undo_types::FakeUndoRunner;
     use crate::{state, testing};

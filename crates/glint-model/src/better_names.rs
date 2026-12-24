@@ -68,8 +68,8 @@ const CAMERAS: [&str; 31] = [
     "whatsapp",
     "signal",
 ];
-/// Titles that say nothing, what is stamped across a page among them, and the names that Windows keeps for its devices.
-const EMPTY_TITLES: [&str; 20] = [
+/// Titles that say nothing, what is stamped across a page among them.
+const EMPTY_TITLES: [&str; 16] = [
     "untitled",
     "untitled document",
     "document",
@@ -86,11 +86,9 @@ const EMPTY_TITLES: [&str; 20] = [
     "confidential",
     "copy",
     "sample",
-    "con",
-    "prn",
-    "aux",
-    "nul",
 ];
+/// The names that Windows keeps for its devices.
+const DEVICES: [&str; 4] = ["con", "prn", "aux", "nul"];
 
 /// What a file says of itself, as far as a name can be made of it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -216,10 +214,56 @@ impl Namer {
 pub fn as_name(text: &str) -> Option<String> {
     let name = fitting(text);
     let name = shorter(&name).trim_matches(|c: char| is_space(c) || matches!(c, '.' | '-' | '_' | ','));
+    let lower = name.to_lowercase();
     let says_something = name.chars().filter(|c| c.is_alphanumeric()).nth(1).is_some()
         && name.chars().any(char::is_alphabetic)
-        && !EMPTY_TITLES.contains(&name.to_lowercase().as_str());
+        && !EMPTY_TITLES.contains(&lower.as_str())
+        && !DEVICES.contains(&lower.as_str());
     says_something.then(|| name.to_owned())
+}
+
+/// What the names of several items have in common at their beginning, as a name for a folder of them: "Rome" for
+/// "Rome 001.jpg" and "Rome 002.jpg". Each name comes with whether it is a folder's. `None` when that isn't worth a name.
+#[must_use]
+pub fn in_common<'a>(names: impl IntoIterator<Item = (&'a str, bool)>) -> Option<String> {
+    let stems: Vec<&str> = names
+        .into_iter()
+        .map(|(name, dir)| split_extension(name, dir).0)
+        .collect();
+    let (first, others) = stems.split_first()?;
+    let alike = |(a, b): &(char, char)| a == b || a.to_lowercase().eq(b.to_lowercase());
+    let same = |other: &&str| first.chars().zip(other.chars()).take_while(alike).count();
+    let same = others.iter().map(same).min()?;
+    let shared: String = first.chars().take(same).collect();
+    // A word or a number that goes on in one of them isn't shared. Chinese and Japanese have no ends of words.
+    let goes_on = |of: fn(char) -> bool| stems.iter().any(|stem| stem.chars().nth(same).is_some_and(of));
+    let is_letter = |c: char| c.is_alphabetic() && c < '\u{2E80}';
+    let mut shared = shared.as_str();
+    if goes_on(is_letter) {
+        shared = shared.trim_end_matches(is_letter);
+    } else if goes_on(|c| c.is_ascii_digit()) {
+        shared = shared.trim_end_matches(|c: char| c.is_ascii_digit());
+        // The "Q" of "Q1" and the "S01E" of "S01E01" are nothing without their number.
+        let before = shared.trim_end_matches(|c: char| c.is_ascii_digit() || is_letter(c));
+        let word = shared.cut(before.len()..);
+        if word.chars().count() == 1 || word.contains(|c: char| c.is_ascii_digit()) {
+            shared = before;
+        }
+    }
+    // The bracket of "Rome (1)" isn't closed in what is left.
+    while let Some(open) = shared.rfind(['(', '[']) {
+        if shared.cut(open..).contains([')', ']']) {
+            break;
+        }
+        shared = shared.cut(..open);
+    }
+    let is_mark = |c: char| matches!(c, '\u{300}'..='\u{36F}');
+    let shared = shared.trim_matches(|c: char| !(c.is_alphanumeric() || is_mark(c) || "()[]".contains(c)));
+    let says_something = shared.chars().filter(|c| c.is_alphanumeric()).nth(1).is_some();
+    // "IMG" is what a camera's names share.
+    let is_a_cameras = shared.contains(char::is_alphabetic) && is_from_a_camera(&format!("{shared} 000"));
+    let is_a_device = DEVICES.contains(&shared.to_lowercase().as_str());
+    (says_something && !is_a_cameras && !is_a_device).then(|| shared.to_owned())
 }
 
 /// `text` with what no Windows name can have changed or left out, and one blank for each line break and run of blanks.

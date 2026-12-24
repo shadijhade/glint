@@ -2333,6 +2333,17 @@ msgstr "أحجام المجلدات في Glint ليست جاهزة بعد"
 msgid "tags: {list}"
 msgstr "الوسوم: {list}"
 
+#: crates/glint-explorer/src/explorer/into_folder.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Not while a search's results are shown"
+msgstr "غير متاح أثناء عرض نتائج بحث"
+
+#: crates/glint-explorer/src/explorer/into_folder.rs
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "This folder is empty"
+msgstr "هذا المجلد فارغ"
+
 #: crates/glint-explorer/src/explorer/ops.rs
 msgid "The marks of “{name}” didn't come along: {why}"
 msgstr "لم تُنقل علامات «{name}»: {why}"
@@ -2730,6 +2741,11 @@ msgstr "لصق"
 #: crates/glint-kit/src/actions.rs
 msgid "Copy the path"
 msgstr "نسخ المسار"
+
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/palette/commands/files.rs
+msgid "Put the selection in a new folder"
+msgstr "وضع العناصر المحددة في مجلد جديد"
 
 #: crates/glint-kit/src/actions.rs
 msgid "The menu of what's selected (or the menu key)"
@@ -7790,11 +7806,6 @@ msgstr "هذا الأرشيف فارغ"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
-msgid "This folder is empty"
-msgstr "هذا المجلد فارغ"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
 msgid "Drop files here, or paste them with Ctrl+V."
 msgstr "أفلت الملفات هنا، أو الصقها بـ Ctrl+V."
 
@@ -8610,10 +8621,6 @@ msgid "Windows keeps this folder closed"
 msgstr "يُبقي Windows هذا المجلد مغلقًا"
 
 #: crates/glint-views/src/components/menus/folder.rs
-msgid "Not while a search's results are shown"
-msgstr "غير متاح أثناء عرض نتائج بحث"
-
-#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Unpin from sidebar"
 msgstr "إلغاء التثبيت من الشريط الجانبي"
@@ -9220,6 +9227,17 @@ msgstr "نسخ إلى «{name}» في الجزء الآخر"
 msgid "Move to “{name}” in the other pane"
 msgstr "نقل إلى «{name}» في الجزء الآخر"
 
+#. a command for the selected files and folders: a folder is made, and they go into it.
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Put in a new folder"
+msgstr "وضع في مجلد جديد"
+
+#. what is in the folder moves up one level, beside it, and the folder goes to the Recycle Bin.
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/files.rs
+msgid "Take everything out of “{name}”"
+msgstr "إخراج كل ما في «{name}»"
+
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Compare with “{name}” in the other pane"
 msgstr "مقارنة مع «{name}» في الجزء الآخر"
@@ -9755,20 +9773,20 @@ msgid "Copy this folder's path"
 msgstr "نسخ مسار هذا المجلد"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Unpin this folder"
-msgstr "إلغاء تثبيت هذا المجلد"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Pin this folder to the sidebar"
-msgstr "تثبيت هذا المجلد في الشريط الجانبي"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Invert selection"
 msgstr "عكس التحديد"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Go to the newest item"
 msgstr "الانتقال إلى أحدث عنصر"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Unpin this folder"
+msgstr "إلغاء تثبيت هذا المجلد"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Pin this folder to the sidebar"
+msgstr "تثبيت هذا المجلد في الشريط الجانبي"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Rename the selected items"

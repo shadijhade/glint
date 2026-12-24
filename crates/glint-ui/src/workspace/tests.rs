@@ -1141,6 +1141,24 @@ fn delete_sends_the_selection_to_the_recycle_bin_and_shift_delete_deletes_it_for
 }
 
 #[gpui_kit::test]
+fn the_menu_puts_its_items_in_a_new_folder_and_takes_everything_out_of_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut kept = None;
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| kept = Some(disk.clone()));
+    let disk = kept.expect("the disk is prepared");
+    let mut choose = |event: MenuEvent| {
+        visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::menu_command(&event, window, cx)));
+        settle(&mut visual);
+    };
+    let items = vec![file("C:\\Work", "notes.txt", 120, 0)];
+    choose(MenuEvent::PutInNewFolder { items });
+    assert_eq!(disk.names("C:\\Work\\notes"), ["notes.txt"]);
+    let folder = folder("C:\\Work", "notes");
+    choose(MenuEvent::TakeOut { folder });
+    assert_eq!(disk.names("C:\\Work"), ["src", "notes.txt", "todo.txt"]);
+}
+
+#[gpui_kit::test]
 fn unblock_takes_the_mark_off_and_has_the_previews_asked_for_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, workspace) = open_workspace(cx, false);
@@ -2579,6 +2597,31 @@ fn a_rename_is_taken_back_and_done_again_with_either_key_of_redo(cx: &mut TestAp
     }
 }
 
+/// The Undo of an earlier rename takes the item away from under the box that is open on it: the box closes, and the
+/// files have the keyboard.
+#[gpui_kit::test]
+fn the_files_have_the_keyboard_once_the_item_in_the_rename_box_is_gone(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for (view, shown) in [(ViewMode::List, Shown::List), (ViewMode::Grid, Shown::Grid)] {
+        let (mut visual, _workspace, disk) = window_on_notes(cx, view, shown);
+        visual.update(|window, cx| window.press("f2", cx));
+        wait_for_the_rename_box(&mut visual);
+        type_gamma_and_wait_for_the_rename(&mut visual, &disk);
+        settle(&mut visual);
+        visual.update(|window, cx| window.press("f2", cx));
+        wait_for_the_rename_box(&mut visual);
+        visual.update(|window, cx| window.click("undo", cx));
+        testing::settle(&mut visual, "notes.txt with its name again", |_| {
+            disk.exists(r"C:\Work\notes.txt")
+        });
+        settle(&mut visual);
+        visual.update(|window, cx| window.press("end", cx));
+        settle(&mut visual);
+        let selected = visual.update(|_, cx| explorer::explorer(cx).read(cx).selected_paths());
+        assert_eq!(selected, [PathBuf::from(r"C:\Work\todo.txt")], "{view:?}");
+    }
+}
+
 /// Ctrl+Shift+N in the list: the new folder's name is typed in the list's box, not the hidden grid's.
 #[gpui_kit::test]
 fn a_new_folder_in_the_list_takes_the_name_typed(cx: &mut TestAppContext) {
@@ -2591,6 +2634,23 @@ fn a_new_folder_in_the_list_takes_the_name_typed(cx: &mut TestAppContext) {
     testing::settle(&mut visual, "the new folder named gamma", |_| {
         disk.names(r"C:\Work").iter().any(|name| name == "gamma")
     });
+}
+
+/// F7: the selection is in a new folder, and its name is typed over the one it was given. Until then F7 is off.
+#[gpui_kit::test]
+fn f7_puts_the_file_in_a_new_folder_that_takes_the_name_typed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace, disk) = window_on_notes(cx, ViewMode::List, Shown::List);
+    visual.update(|window, cx| window.press("f7", cx));
+    wait_for_the_rename_box(&mut visual);
+    assert_eq!(disk.names(r"C:\Work\notes"), ["notes.txt"]);
+    visual.update(|window, cx| window.press("f7", cx));
+    visual.update(|window, cx| window.input("gamma", cx));
+    visual.update(|window, cx| window.press("enter", cx));
+    testing::settle(&mut visual, "the new folder named gamma", |_| {
+        disk.names(r"C:\Work").iter().any(|name| name == "gamma")
+    });
+    assert_eq!(disk.names(r"C:\Work\gamma"), ["notes.txt"]);
 }
 
 /// Tab in the list's rename box: the name is taken and the next item's is edited, in the list's box again.

@@ -230,10 +230,7 @@ pub(super) fn takes_back(op: &FileOp, performed: &Performed) -> Option<UndoActio
     Some(match op {
         FileOp::Copy { .. } | FileOp::CopyInto { .. } => recycle(&went),
         FileOp::Move { .. } | FileOp::MoveBack { .. } => UndoAction::MoveBack(back(&went)),
-        FileOp::Rename { .. } => UndoAction::Rename {
-            path: first_to.to_path_buf(),
-            name: first_from.file_name().unwrap_or_default().to_os_string(),
-        },
+        FileOp::Rename { .. } => UndoAction::renamed(first_from, first_to),
         FileOp::Delete { .. } => UndoAction::Restore(back(&went)),
         FileOp::Restore { items, .. } => {
             let (restored, replaced) = restored_and_replaced(items, &went);
@@ -271,7 +268,7 @@ impl Explorer {
     pub(super) fn after_file_op(&mut self, op: &FileOp, performed: &Performed, cx: &mut Context<Self>) {
         let went = performed.went();
         let count = went.len();
-        if let (Some(&(_, first_to)), Some(back)) = (went.first(), takes_back(op, performed)) {
+        if let (Some(&(first_from, first_to)), Some(back)) = (went.first(), takes_back(op, performed)) {
             match op {
                 FileOp::Copy { dest, .. } => {
                     let undo = self.remember_undo(UndoWhat::Copy(count), back, cx);
@@ -286,22 +283,8 @@ impl Explorer {
                     let undo = self.remember_undo(UndoWhat::Sync(count), back, cx);
                     cx.emit(ExplorerEvent::Operation(OpNotice::Synced { count, undo }));
                 }
-                FileOp::Move { dest, .. } => {
-                    let undo = self.remember_undo(UndoWhat::Move(count), back, cx);
-                    cx.emit(ExplorerEvent::Operation(OpNotice::Moved {
-                        count,
-                        dest: dest.clone(),
-                        undo,
-                    }));
-                }
-                FileOp::Rename { .. } => {
-                    let name = base_name(&into_text(first_to)).to_owned();
-                    let undo = self.remember_undo(UndoWhat::Rename(name), back, cx);
-                    cx.emit(ExplorerEvent::Operation(OpNotice::Renamed {
-                        to: first_to.to_path_buf(),
-                        undo,
-                    }));
-                }
+                FileOp::Move { dest, .. } => self.remember_moved(count, dest, back, cx),
+                FileOp::Rename { .. } => self.remember_renamed(first_from, first_to, cx),
                 FileOp::Delete { .. } => {
                     let undo = self.remember_undo(UndoWhat::Delete(count), back, cx);
                     cx.emit(ExplorerEvent::Operation(OpNotice::Recycled { count, undo }));
@@ -338,6 +321,25 @@ impl Explorer {
         if let Some(said) = marks_left(&performed.uncarried) {
             cx.emit(ExplorerEvent::Notice(Notice::Message(said)));
         }
+    }
+
+    /// Remembers for Undo that `count` items moved into `dest`, and what takes that back, and says so with an Undo
+    /// button.
+    pub(super) fn remember_moved(&mut self, count: usize, dest: &Path, action: UndoAction, cx: &mut Context<Self>) {
+        let undo = self.remember_undo(UndoWhat::Move(count), action, cx);
+        cx.emit(ExplorerEvent::Operation(OpNotice::Moved {
+            count,
+            dest: dest.to_path_buf(),
+            undo,
+        }));
+    }
+
+    /// Remembers for Undo that the item at `from` has another name now, at `to`, and says so with an Undo button.
+    pub(super) fn remember_renamed(&mut self, from: &Path, to: &Path, cx: &mut Context<Self>) {
+        let what = UndoWhat::Rename(base_name(&into_text(to)).to_owned());
+        let undo = self.remember_undo(what, UndoAction::renamed(from, to), cx);
+        let to = to.to_path_buf();
+        cx.emit(ExplorerEvent::Operation(OpNotice::Renamed { to, undo }));
     }
 
     /// Opens `folder` again in `tab` without a trip through history or a loading state, selecting `select` (after an
@@ -759,7 +761,7 @@ async fn copy_into(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, job: CopyInto
 /// Whether Windows asks before it deletes items as `how` says, as Settings say.
 pub(super) fn confirmation(how: Deleting, cx: &App) -> Confirmation {
     let asks = Prefs::one(cx, |s| match how {
-        Deleting::ToRecycleBin => s.file_ops.confirm_delete,
+        Deleting::ToRecycleBin | Deleting::ToRecycleBinAlone => s.file_ops.confirm_delete,
         Deleting::ForGood => s.for_good.confirm,
     });
     if asks { Confirmation::Ask } else { Confirmation::Skip }
@@ -800,7 +802,7 @@ pub fn is_bin(dest: &Path) -> bool {
 }
 
 /// Whether `path` is an item right in `folder`.
-fn in_folder(path: &Path, folder: &Path) -> bool {
+pub(super) fn in_folder(path: &Path, folder: &Path) -> bool {
     path.parent().is_some_and(|parent| same_item(parent, folder))
 }
 

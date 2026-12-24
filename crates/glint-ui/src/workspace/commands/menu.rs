@@ -106,6 +106,11 @@ impl Workspace {
         Self::explorer(cx, |e, cx| e.add_to_basket(paths.to_vec(), cx));
     }
 
+    /// Copies or moves `paths` to the other pane.
+    fn to_other_pane(paths: Vec<PathBuf>, kind: JobKind, cx: &mut Context<Self>) {
+        Self::explorer(cx, |e, cx| e.copy_to_other_pane(kind, Some(paths), cx).detach());
+    }
+
     /// Runs what the menus' host tells the window, from its menus and from
     /// [`menus::run`](crate::components::menus::run) (the Ctrl+K palette, the preview's Unblock).
     pub(crate) fn menu_command(event: &MenuEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -126,15 +131,16 @@ impl Workspace {
             MenuEvent::BasketEmpty => Self::explorer(cx, Explorer::empty_basket),
             MenuEvent::BasketRemove { path } => Self::explorer(cx, |e, cx| e.remove_from_basket(path, cx)),
             MenuEvent::BasketZip => Self::zip_basket(window, cx),
-            MenuEvent::CopyToOtherPane { paths, kind } => {
-                let paths = Some(paths.clone());
-                Self::explorer(cx, |e, cx| e.copy_to_other_pane(*kind, paths, cx).detach());
-            }
+            MenuEvent::CopyToOtherPane { paths, kind } => Self::to_other_pane(paths.clone(), *kind, cx),
             MenuEvent::ChooseSendTo { paths, kind } => Self::choose_send_to(paths.clone(), *kind, window, cx),
             // New items and renames.
             MenuEvent::NewTextDocument => Self::new_of_kind(".txt", cx),
             MenuEvent::NewOfKind { ext } => Self::new_of_kind(ext, cx),
             MenuEvent::NewFolderNamed { name } => Self::explorer(cx, |e, cx| e.new_folder_named(name, cx).detach()),
+            MenuEvent::PutInNewFolder { items } => {
+                Self::explorer(cx, |e, cx| e.put_in_new_folder(Some(items), cx).detach());
+            }
+            MenuEvent::TakeOut { folder } => Self::explorer(cx, |e, cx| e.take_out(folder, cx).detach()),
             MenuEvent::RenameAs { items, pattern, now } => quick::rename_as(window, cx, items.clone(), pattern, *now),
             MenuEvent::BatchRenameFolder => Self::explorer(cx, Explorer::batch_rename_folder),
             MenuEvent::EditQuickNames => Self::open_settings_at(Some("quick-names"), window, cx),
@@ -150,9 +156,7 @@ impl Workspace {
             // Archives and disk images.
             MenuEvent::ExtractHere { path } => Self::explorer(cx, |e, cx| e.extract_here(path, cx).detach()),
             MenuEvent::Mount { path } => Self::explorer(cx, |e, cx| e.mount_image(path, None, cx).detach()),
-            MenuEvent::Compress { paths, format } => {
-                Self::compress(paths.clone(), *format, cx);
-            }
+            MenuEvent::Compress { paths, format } => Self::compress(paths.clone(), *format, cx),
             MenuEvent::CompressWithPassword { paths } => Self::compress_with_password(paths.clone(), window, cx),
             // Opening, showing, searching, Recent.
             MenuEvent::OpenWithItsApp { path, extract_first } => {
@@ -201,8 +205,7 @@ impl Workspace {
                 Self::explorer(cx, |e, cx| e.rotate_pictures(paths.clone(), *turn, cx).detach());
             }
             MenuEvent::CloudPin { paths, state } => {
-                let state = pin_state(*state);
-                Self::explorer(cx, |e, cx| e.cloud_pin(paths.clone(), state, cx).detach());
+                Self::explorer(cx, |e, cx| e.cloud_pin(paths.clone(), pin_state(*state), cx).detach());
             }
             // Connections to other machines.
             MenuEvent::EditConnection { id } => dialogs::remote::open_edit(window, cx, id),

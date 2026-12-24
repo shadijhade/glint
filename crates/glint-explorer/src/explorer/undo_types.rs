@@ -139,10 +139,21 @@ pub enum UndoAction {
     /// To the Recycle Bin without asking: taking back a copy, a new item, a paste (a copy is recycled rather
     /// than deleted for good).
     Recycle(Vec<PathBuf>),
+    /// A folder that items came out of goes to the Recycle Bin, but only while nothing is in it: what didn't come out, and
+    /// what was put there since, keeps its folder. [`UndoAction::BringBack`] takes it back.
+    RecycleIfEmpty(PathBuf),
     /// A move taken back.
     MoveBack(Vec<MoveItem>),
     /// A deletion taken back (or a restore, which recycles).
     Restore(Vec<MoveItem>),
+    /// An emptied folder comes back for the items that go into it next. It isn't missed where it can't, as their
+    /// [`UndoAction::MoveBack`] makes the folder again.
+    BringBack {
+        /// The folder's path.
+        folder: PathBuf,
+        /// Where it is in the Recycle Bin: nothing when it never left, or was deleted for good.
+        from: Vec<MoveItem>,
+    },
     /// A rename taken back: the item at `path` gets `name` again.
     Rename {
         /// Path of the item to rename.
@@ -188,6 +199,15 @@ pub enum UndoAction {
 pub enum UndoRun {
     /// Through Windows' file engine.
     File(FileOp),
+    /// The same, for a folder with nothing in it (see [`UndoAction::RecycleIfEmpty`]).
+    RecycleIfEmpty(PathBuf),
+    /// The same, where a failure doesn't stop what comes next (see [`UndoAction::BringBack`]).
+    BringBack {
+        /// The folder's path.
+        folder: PathBuf,
+        /// Where it is in the Recycle Bin.
+        from: Vec<MoveItem>,
+    },
     /// Through glint-core's batch renamer.
     RenameBatch(Vec<BatchPair>),
     /// Through glint-core's `undo_links`.
@@ -208,10 +228,24 @@ pub enum UndoRun {
 }
 
 impl UndoAction {
+    /// What gives the item at `to` the name it had at `from` again.
+    #[must_use]
+    pub(super) fn renamed(from: &Path, to: &Path) -> Self {
+        UndoAction::Rename {
+            path: to.to_path_buf(),
+            name: from.file_name().unwrap_or_default().to_os_string(),
+        }
+    }
+
     /// Everything that taking it back runs, in the order it runs (a `Sequence` runs its last action first).
     pub fn runs(&self) -> Vec<UndoRun> {
         match self {
             UndoAction::Sequence(actions) => actions.iter().rev().flat_map(UndoAction::runs).collect(),
+            UndoAction::RecycleIfEmpty(folder) => vec![UndoRun::RecycleIfEmpty(folder.clone())],
+            UndoAction::BringBack { folder, from } => vec![UndoRun::BringBack {
+                folder: folder.clone(),
+                from: from.clone(),
+            }],
             UndoAction::RenameBatch(pairs) => vec![UndoRun::RenameBatch(pairs.clone())],
             UndoAction::RemoveLinks(paths) => vec![UndoRun::RemoveLinks(paths.clone())],
             UndoAction::RemoveFolders(folders) => vec![UndoRun::RemoveFolders(folders.clone())],
@@ -245,6 +279,8 @@ impl UndoAction {
     pub fn op(&self) -> Option<FileOp> {
         match self {
             UndoAction::Sequence(_)
+            | UndoAction::RecycleIfEmpty(_)
+            | UndoAction::BringBack { .. }
             | UndoAction::RenameBatch(_)
             | UndoAction::RemoveLinks(_)
             | UndoAction::RemoveFolders(_)
@@ -275,6 +311,7 @@ impl UndoAction {
             UndoAction::Recycle(paths) | UndoAction::RemoveLinks(paths) | UndoAction::RemoveFolders(paths) => {
                 paths.clone()
             }
+            UndoAction::RecycleIfEmpty(folder) | UndoAction::BringBack { folder, .. } => vec![folder.clone()],
             UndoAction::MoveBack(items) => items.iter().flat_map(|item| [item.path.clone(), place(item)]).collect(),
             // No other step has to do with an item in the Recycle Bin.
             UndoAction::Restore(items) => items.iter().map(place).collect(),

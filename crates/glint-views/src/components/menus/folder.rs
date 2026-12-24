@@ -224,7 +224,7 @@ fn why_shut() -> SharedString {
 }
 
 /// Why what is about the folder waits while a search's results are shown in its place.
-fn why_find() -> SharedString {
+pub(super) fn why_find() -> SharedString {
     t!("Not while a search's results are shown")
 }
 

@@ -1928,6 +1928,28 @@ fn a_tab_rename_that_fails_stays_in_place_and_does_not_move_on(cx: &mut TestAppC
     assert_eq!(h.renaming(cx).as_deref(), Some(Path::new("C:\\a\\two.txt")));
 }
 
+/// The folder is read again under the new name before the box goes on to the next item. What is typed while the box is
+/// closed would go to the list.
+#[gpui_kit::test]
+fn the_box_stays_open_until_a_tab_rename_goes_on_to_the_next_item(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    h.run(cx, |e, cx| e.begin_rename(Some(Path::new("C:\\a\\one.txt")), cx));
+    let open = Rc::new(RefCell::new(Vec::new()));
+    let _watching = cx.update(|cx| {
+        let open = open.clone();
+        cx.observe(&h.explorer, move |e, cx| {
+            let tab = e.read(cx).active_tab().expect("a tab");
+            open.borrow_mut().push(tab.renaming.is_some());
+        })
+    });
+    assert!(step(&h, cx, "uno.txt", RenameStep::Next));
+    assert_eq!(h.renaming(cx).as_deref(), Some(Path::new("C:\\a\\two.txt")));
+    let open = open.borrow();
+    assert!(!open.is_empty() && !open.contains(&false), "{open:?}");
+}
+
 #[gpui_kit::test]
 fn escape_while_a_tab_rename_runs_leaves_the_box_closed(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1946,6 +1968,31 @@ fn escape_while_a_tab_rename_runs_leaves_the_box_closed(cx: &mut TestAppContext)
     cx.run_until_parked();
     assert!(h.disk.exists("C:\\a\\uno.txt"));
     assert_eq!(h.renaming(cx), None);
+}
+
+/// The item can go while its box is open: another program deletes it, or an older notice's Undo takes it back. A box with
+/// no item would have the keyboard still, and nobody would see it.
+#[gpui_kit::test]
+fn the_box_closes_once_its_item_is_gone_from_the_folder(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    h.run(cx, |e, cx| e.begin_rename(Some(Path::new("C:\\a\\one.txt")), cx));
+    assert!(h.task(cx, |e, cx| e.commit_rename("uno.txt", cx)));
+    let renamed = Some(PathBuf::from("C:\\a\\uno.txt"));
+    h.run(cx, |e, cx| e.begin_rename(renamed.as_deref(), cx));
+    h.task(cx, |e, cx| e.reload(None, cx));
+    assert_eq!(h.renaming(cx), renamed, "it is there when the folder is read again");
+    let undo = h.last_undo();
+    h.task(cx, |e, cx| e.undo(undo, cx));
+    assert!(h.disk.exists("C:\\a\\one.txt"));
+    assert_eq!(h.renaming(cx), None);
+
+    // The folder's listing says nothing of an item deeper down, which the disk usage map shows.
+    let deep = Some(PathBuf::from("C:\\a\\sub\\deep.txt"));
+    h.run(cx, |e, cx| e.begin_rename(deep.as_deref(), cx));
+    h.task(cx, |e, cx| e.reload(None, cx));
+    assert_eq!(h.renaming(cx), deep);
 }
 
 #[gpui_kit::test]

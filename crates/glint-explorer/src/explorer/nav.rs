@@ -7,6 +7,7 @@
 //! dropped: it changes nothing, and its `Task` resolves `false`.
 
 use super::model::Explorer;
+use super::rename::renames_what_is_gone;
 use super::tab::{PathSet, Step};
 use super::types::{
     Engine, ExplorerEvent, FindRun, ListError, ListKind, Listed, LoadState, Loaded, NavOptions, NoAccess, Notice, TabId,
@@ -598,6 +599,8 @@ impl Explorer {
             if !same {
                 tab.filter.clear();
                 tab.find = None;
+            }
+            if !same || renames_what_is_gone(tab) {
                 tab.renaming = None;
             }
             match (restore, left) {

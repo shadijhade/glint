@@ -171,6 +171,9 @@ impl Workspace {
             .on_action(cx.listener(|_, _: &actions::NewFolder, _, cx| {
                 Self::explorer(cx, |e, cx| e.new_item(NewItem::Folder, cx).detach());
             }))
+            .on_action(cx.listener(|_, _: &actions::PutInNewFolder, _, cx| {
+                Self::explorer(cx, |e, cx| e.put_in_new_folder(None, cx).detach());
+            }))
             .on_action(cx.listener(|_, _: &actions::Properties, window, cx| {
                 Self::properties_of_selection(window, cx);
             }))

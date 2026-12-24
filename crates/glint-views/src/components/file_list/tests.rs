@@ -693,6 +693,10 @@ fn space_in_the_rename_box_types_a_space_not_quick_look(cx: &mut TestAppContext)
         bound(&mut ui, "shift-delete").is_empty(),
         "Shift+Delete in the rename box deletes nothing"
     );
+    assert!(
+        bound(&mut ui, "f7").is_empty(),
+        "F7 puts nothing in a new folder while one is named"
+    );
     // "alpha" is selected: typing replaces it, with a space in the middle.
     ui.visual.update(|window, cx| window.input("my", cx));
     ui.press("space");

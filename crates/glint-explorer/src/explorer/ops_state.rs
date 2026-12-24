@@ -53,6 +53,8 @@ pub(super) struct OpsState {
     pub undo_turn: Option<async_channel::Receiver<()>>,
     pub busy: HashMap<u64, BusyWork>,
     pub busy_seq: u64,
+    /// The items on their way into a new folder, which the same key pressed again leaves alone.
+    pub gathering: HashSet<PathBuf>,
     /// The copy queue's jobs by id as last told, and whether each had finished: a job that goes from running to
     /// finished is a copy or move that is done.
     pub queue_seen: HashMap<u64, bool>,
@@ -76,6 +78,7 @@ impl OpsState {
             undo_turn: None,
             busy: HashMap::new(),
             busy_seq: 0,
+            gathering: HashSet::new(),
             queue_seen: HashMap::new(),
             new_kinds: Arc::from(Vec::new()),
             basket: Vec::new(),

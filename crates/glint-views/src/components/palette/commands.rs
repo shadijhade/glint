@@ -409,6 +409,9 @@ pub struct Inputs {
     pub now: i64,
     /// The selected items, in the order the rows show them.
     pub chosen_entries: Vec<FileEntry>,
+    /// The one selected item, when it is a folder that everything can be taken out of
+    /// ([`Explorer::can_take_out`](crate::explorer::Explorer::can_take_out)).
+    pub comes_apart: Option<FileEntry>,
     /// The selected paths, in the order they were selected.
     pub selected: Vec<PathBuf>,
     /// The item the keyboard is on, as text.

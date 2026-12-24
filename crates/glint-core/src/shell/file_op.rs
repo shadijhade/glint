@@ -19,8 +19,10 @@ use std::path::{Path, PathBuf};
 /// Where Delete sends items.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Deleting {
-    /// To the Recycle Bin (Delete).
+    /// To the Recycle Bin (Delete). Windows takes a web page along with the folder of its files, and the other way round.
     ToRecycleBin,
+    /// To the Recycle Bin without that page: for a folder that was emptied, as nothing of the page is in it any more.
+    ToRecycleBinAlone,
     /// Gone for good (Shift+Delete).
     ForGood,
 }
@@ -80,7 +82,7 @@ pub enum FileOp {
         /// Its new name.
         name: OsString,
     },
-    /// Undoing a move: each item back into `folder` as `name`.
+    /// Undoing a move: each item back into `folder`, made again if it's gone, as `name`.
     MoveBack {
         /// The items to move back.
         items: Vec<Back>,
@@ -146,7 +148,8 @@ fn text(path: &Path) -> String {
 pub struct Performed {
     /// False when the person cancelled in one of Windows' dialogs; what was done before stays done.
     pub completed: bool,
-    /// What became of each item asked for.
+    /// What became of each item asked for, as Undo takes them back: of a folder that was copied or moved into one of its
+    /// name, it is what went in, one by one. What was there before stays there then.
     pub items: Vec<Done>,
     /// The items copied or moved whose marks didn't come along. They stay where they were.
     pub uncarried: Vec<Uncarried>,

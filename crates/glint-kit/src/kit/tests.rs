@@ -223,6 +223,7 @@ const ICONS_THE_SKELETON_DRAWS: &[IconName] = &[
     IconName::FolderOutput,
     IconName::FolderPlus,
     IconName::FolderSearch,
+    IconName::FolderUp,
     IconName::FolderX,
     IconName::Funnel,
     IconName::GitBranch,

@@ -1,12 +1,12 @@
 //! Tests of what the right-click menus hold and in which order (0.16: the most important first, a short section
 //! for each kind of file, the rest under More, nothing that can't apply).
 
-use super::tests::{an_archive, ctx, english, find, labels, submenu, text, with_attrs};
+use super::tests::{an_archive, ctx, english, find, in_order, labels, submenu, text, with_attrs};
 use super::tests_keys::{keys, top_rows};
 use super::*;
 use crate::explorer::QuarterTurn;
 use crate::explorer::fake::{file_at, folder, path_with_unit};
-use glint_model::aware::Probed;
+use glint_model::aware::{Inside, Probed};
 use glint_model::entries::attr;
 
 /// The rows a menu has at its top level (not the strip's buttons, headings or lines).
@@ -38,7 +38,11 @@ fn a_single_items_top_level_has_at_most_twelve_rows() {
         folder("C:\\x", "docs"),
     ];
     for entry in kinds {
-        let menu = item_menu(std::slice::from_ref(&entry), &ctx());
+        let c = ItemCtx {
+            comes_apart: Some(entry.clone()).filter(|entry| entry.dir),
+            ..ctx()
+        };
+        let menu = item_menu(std::slice::from_ref(&entry), &c);
         let rows = top(&menu);
         assert_eq!(top_rows(&menu), rows.len());
         assert!(rows.len() <= 12, "{}: {} rows {rows:?}", entry.name, rows.len());
@@ -108,6 +112,115 @@ fn a_folder_leads_with_open_a_tab_the_side_by_side_view_and_a_terminal() {
         "Search here",
     ] {
         assert!(more.contains(&want.to_string()), "{want} in {more:?}");
+    }
+}
+
+/// Several items are put in a new folder from the menu itself. For one the row is under More.
+#[test]
+fn a_new_folder_for_the_items_is_among_the_rows_of_several_and_in_more_for_one() {
+    let _guard = english();
+    let row = "Put in a new folder";
+    let both = [text("a.txt"), folder("C:\\x", "docs")];
+    let menu = item_menu(&both, &ctx());
+    in_order(&top(&menu), &["Move or copy to>", row, "Compress to>"]);
+    let gather = find(&menu, row).expect("the row");
+    let items = both.to_vec();
+    assert_eq!(gather.run, Run::Ask(MenuEvent::PutInNewFolder { items }));
+    assert_eq!((gather.disabled, gather.hint.as_deref()), (false, Some("F7")));
+    for one in both {
+        let menu = item_menu(std::slice::from_ref(&one), &ctx());
+        assert!(!top(&menu).contains(&row.to_string()));
+        let gather = find(submenu(&menu, "More"), row).expect("More has it");
+        assert_eq!(gather.run, Run::Ask(MenuEvent::PutInNewFolder { items: vec![one] }));
+    }
+}
+
+#[test]
+fn everything_is_taken_out_of_one_folder_that_has_something_in_it() {
+    let _guard = english();
+    let apart = |folder: &FileEntry| ItemCtx {
+        comes_apart: Some(folder.clone()),
+        ..ctx()
+    };
+    let docs = folder("C:\\x", "docs");
+    let row = "Take everything out of “docs”";
+    let menu = item_menu(std::slice::from_ref(&docs), &apart(&docs));
+    in_order(&top(&menu), &["Move or copy to>", row, "Compress to>"]);
+    let take_out = Run::Ask(MenuEvent::TakeOut { folder: docs.clone() });
+    assert_eq!(find(&menu, row).map(|e| &e.run), Some(&take_out));
+    // A long name is shortened in the row, and whole in what is said of it.
+    let long = folder("C:\\x", "Holiday pictures of the whole family");
+    let menu = item_menu(std::slice::from_ref(&long), &apart(&long));
+    let entry = menu.iter().find_map(|node| match node {
+        Node::Item(entry) if entry.label.starts_with("Take everything out of") => Some(entry),
+        _ => None,
+    });
+    let entry = entry.expect("the row");
+    assert!(entry.label.chars().count() < entry.words().chars().count());
+    assert_eq!(
+        entry.words().as_ref(),
+        format!("Take everything out of “{}”", long.name)
+    );
+
+    // Only a count that has finished says that nothing is in it.
+    let mut c = apart(&docs);
+    for (done, files, is_there) in [(true, 0, false), (true, 1, true), (false, 0, true)] {
+        let inside = Inside {
+            files,
+            folders: 0,
+            bytes: 0,
+            junk: 0,
+            done,
+            from_index: false,
+        };
+        c.probed = Some(Probed {
+            inside: Some(inside),
+            ..Probed::default()
+        });
+        let menu = item_menu(std::slice::from_ref(&docs), &c);
+        assert_eq!(find(&menu, row).is_some(), is_there, "{inside:?}");
+    }
+    assert!(find(&item_menu(&[docs], &ctx()), row).is_none(), "the explorer says no");
+}
+
+#[test]
+fn what_puts_items_in_a_folder_or_takes_them_out_says_why_it_cant() {
+    let _guard = english();
+    let c = ItemCtx {
+        comes_apart: Some(folder("C:\\x", "docs")),
+        ..ctx()
+    };
+    let rows = ["Put in a new folder", "Take everything out of “docs”"];
+    let docs = |attrs: u32| with_attrs(folder("C:\\x", "docs"), attrs);
+    let why = |entry: FileEntry, c: &ItemCtx| {
+        let menu = item_menu(&[entry], c);
+        rows.map(|row| find(&menu, row).and_then(|e| e.why_not.as_ref().map(ToString::to_string)))
+    };
+    let said = |why: &str| [Some(why.to_string()), Some(why.to_string())];
+    let in_archive = ItemCtx {
+        archive: Some(an_archive()),
+        ..c.clone()
+    };
+    assert_eq!(
+        why(docs(attr::IN_ARCHIVE), &in_archive),
+        said("Nothing changes inside an archive")
+    );
+    assert_eq!(why(docs(attr::CLOSED), &c), said("Windows keeps this folder closed"));
+    let found = ItemCtx {
+        find: true,
+        ..c.clone()
+    };
+    assert_eq!(why(docs(0), &found), said("Not while a search's results are shown"));
+    // Recent and the Gallery show items of many folders, and none that is changed there.
+    for place in [glint_model::paths::RECENT, glint_model::paths::GALLERY] {
+        let listed = ItemCtx {
+            folder: place.into(),
+            ..ctx()
+        };
+        assert!(
+            find(&item_menu(&[text("a.txt")], &listed), rows[0]).is_none(),
+            "{place}"
+        );
     }
 }
 

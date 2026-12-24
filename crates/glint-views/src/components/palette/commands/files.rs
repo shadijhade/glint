@@ -30,8 +30,8 @@ fn paths_of(entries: &[FileEntry]) -> Vec<String> {
     entries.iter().map(|e| into_text(e.path.clone())).collect()
 }
 
-/// "Share", and what the selection can be turned into: compressed, extracted, converted,
-/// encrypted, cleaned, merged, subtitled…
+/// "Share", what the selection can be turned into (compressed, extracted, converted), and what puts it in a new folder
+/// or takes everything out of the folder selected.
 pub(super) fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
     use IconName as I;
     let entries = inputs.chosen_entries.as_slice();
@@ -74,6 +74,28 @@ pub(super) fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
                 t!("Extract “{name}” here", name = one.name),
                 I::ArchiveRestore,
                 MenuEvent::ExtractHere { path: one.path.clone() },
+            ),
+        );
+    }
+    // Where New folder is offered too.
+    let movable = place.writable() && !inputs.listing.finding && !place.shut();
+    add(
+        movable && inputs.selection.chosen,
+        Command::action(
+            "put-in-new-folder",
+            t!("Put the selection in a new folder"),
+            I::FolderPlus,
+            || Box::new(actions::PutInNewFolder),
+        ),
+    );
+    if let Some(folder) = &inputs.comes_apart {
+        add(
+            movable,
+            menu(
+                "take-out",
+                t!("Take everything out of “{name}”", name = folder.name),
+                I::FolderUp,
+                MenuEvent::TakeOut { folder: folder.clone() },
             ),
         );
     }

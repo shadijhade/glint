@@ -2292,6 +2292,17 @@ msgstr "Die Ordnergrößen von Glint sind noch nicht bereit"
 msgid "tags: {list}"
 msgstr "Tags: {list}"
 
+#: crates/glint-explorer/src/explorer/into_folder.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Not while a search's results are shown"
+msgstr "Nicht, solange Suchergebnisse angezeigt werden"
+
+#: crates/glint-explorer/src/explorer/into_folder.rs
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "This folder is empty"
+msgstr "Dieser Ordner ist leer"
+
 #: crates/glint-explorer/src/explorer/ops.rs
 msgid "The marks of “{name}” didn't come along: {why}"
 msgstr "Die Markierungen von „{name}“ wurden nicht mitgenommen: {why}"
@@ -2656,6 +2667,11 @@ msgstr "Einfügen"
 #: crates/glint-kit/src/actions.rs
 msgid "Copy the path"
 msgstr "Pfad kopieren"
+
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/palette/commands/files.rs
+msgid "Put the selection in a new folder"
+msgstr "Auswahl in einen neuen Ordner legen"
 
 #: crates/glint-kit/src/actions.rs
 msgid "The menu of what's selected (or the menu key)"
@@ -7665,11 +7681,6 @@ msgstr "Dieses Archiv ist leer"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
-msgid "This folder is empty"
-msgstr "Dieser Ordner ist leer"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
 msgid "Drop files here, or paste them with Ctrl+V."
 msgstr "Dateien hier ablegen oder mit Ctrl+V einfügen."
 
@@ -8461,10 +8472,6 @@ msgid "Windows keeps this folder closed"
 msgstr "Windows hält diesen Ordner geschlossen"
 
 #: crates/glint-views/src/components/menus/folder.rs
-msgid "Not while a search's results are shown"
-msgstr "Nicht, solange Suchergebnisse angezeigt werden"
-
-#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Unpin from sidebar"
 msgstr "Von der Seitenleiste lösen"
@@ -8944,6 +8951,17 @@ msgstr "Nach „{name}“ im anderen Bereich kopieren"
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Move to “{name}” in the other pane"
 msgstr "Nach „{name}“ im anderen Bereich verschieben"
+
+#. a command for the selected files and folders: a folder is made, and they go into it.
+#: crates/glint-views/src/components/menus/item/rows.rs
+msgid "Put in a new folder"
+msgstr "In einen neuen Ordner legen"
+
+#. what is in the folder moves up one level, beside it, and the folder goes to the Recycle Bin.
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/files.rs
+msgid "Take everything out of “{name}”"
+msgstr "Alles aus „{name}“ herausnehmen"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Compare with “{name}” in the other pane"
@@ -9441,20 +9459,20 @@ msgid "Copy this folder's path"
 msgstr "Pfad dieses Ordners kopieren"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Unpin this folder"
-msgstr "Diesen Ordner lösen"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Pin this folder to the sidebar"
-msgstr "Diesen Ordner an die Seitenleiste anheften"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Invert selection"
 msgstr "Auswahl umkehren"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Go to the newest item"
 msgstr "Zum neuesten Element"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Unpin this folder"
+msgstr "Diesen Ordner lösen"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Pin this folder to the sidebar"
+msgstr "Diesen Ordner an die Seitenleiste anheften"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Rename the selected items"

@@ -87,6 +87,7 @@ mod commands {
             Paste,
             CopyPath,
             NewFolder,
+            PutInNewFolder,
             ShowItemMenu,
             Properties,
             // Marks: Alt+0 takes the label off, Alt+T and Alt+N edit the tags and the comment
@@ -284,6 +285,7 @@ pub static BINDINGS: &[Binding] = &[
     bind!("ctrl-v", "FileList", Paste, "Paste"),
     bind!("ctrl-shift-c", "FileList", CopyPath, "Copy the path"),
     bind!("ctrl-shift-n", "Workspace", NewFolder, "New folder"),
+    bind!("f7", "FileList", PutInNewFolder, "Put the selection in a new folder"),
     bind!(
         "shift-f10",
         "FileList",

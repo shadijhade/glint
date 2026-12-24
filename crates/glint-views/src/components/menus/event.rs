@@ -9,6 +9,7 @@ use crate::dialogs::batch_rename::Item;
 use crate::explorer::{JobKind, QuarterTurn};
 pub use glint_model::archives::CompressFormat;
 use glint_model::custom::Target;
+use glint_model::entries::FileEntry;
 use glint_model::location::Location;
 use gpui_kit::SharedString;
 use std::path::PathBuf;
@@ -122,6 +123,10 @@ pub enum MenuEvent {
     },
     /// One of New's quick folders: a folder of this name made in the open folder.
     NewFolderNamed { name: String },
+    /// "Put in a new folder": these items go into a folder made beside them.
+    PutInNewFolder { items: Vec<FileEntry> },
+    /// "Take everything out of" this folder: what is in it goes up one level, and the empty folder goes.
+    TakeOut { folder: FileEntry },
     /// "Edit quick renames…" and "Edit quick folders…": Settings, at the quick names.
     EditQuickNames,
     /// "Compress to" a format.

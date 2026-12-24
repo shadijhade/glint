@@ -8,7 +8,7 @@
 
 use super::model::{Explorer, Seen};
 use super::nav::same_item;
-use super::ops::{notify_failed, run_op, sharing};
+use super::ops::{in_folder, notify_failed, run_op, sharing};
 use super::ops_types::{Failing, FileOp, OpNotice, RenameStep};
 use super::tab::{Selection, Tab};
 use super::types::{ExplorerEvent, TabId};
@@ -35,6 +35,16 @@ pub(super) fn clean_name(name: &str) -> Option<Result<&str, ()>> {
         return Some(Err(()));
     }
     Some(Ok(trimmed))
+}
+
+/// Whether the item in the rename box of `tab` is gone from its folder, which was just read again. A Tab rename that is
+/// still running moves the box on by itself, and an item deeper down, as in a search's results, isn't in the listing.
+pub(super) fn renames_what_is_gone(tab: &Tab) -> bool {
+    let Some(item) = tab.renaming.as_deref().filter(|_| !tab.rename_busy) else {
+        return false;
+    };
+    let listed = |entry: &FileEntry| entry.path.as_os_str() == item.as_os_str();
+    in_folder(item, Path::new(&tab.location.os_text())) && !tab.entries().iter().any(listed)
 }
 
 /// What follows a rename.
