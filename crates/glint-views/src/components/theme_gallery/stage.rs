@@ -207,7 +207,7 @@ impl Gallery {
         let over = size(across, top);
         let things = is_named.then(|| {
             theme::wearing(look.outfit(), cx, |cx: &mut Context<Self>| {
-                shelf(&key, came, over, times, cx)
+                shelf(&key, came, over, all.width.into(), times, cx)
             })
         });
         div()
@@ -517,10 +517,11 @@ fn side_names(sides: [Side; 2], wide: f32, at: f32, t: &Tokens, cx: &App) -> Vec
 }
 
 /// The folder and a few pages as the theme draws them. They stand on the window, at the end of a `room` over it, each
-/// settling a moment after the one before.
-fn shelf(key: &str, came: f32, room: Size<f32>, times: f32, cx: &mut Context<Gallery>) -> AnyElement {
+/// settling a moment after the one before. On a stage so `wide` that has a figure there are none: they would stand in front
+/// of that.
+fn shelf(key: &str, came: f32, room: Size<f32>, wide: f32, times: f32, cx: &mut Context<Gallery>) -> AnyElement {
     let pages = miniature::pages_on_shelf(room.width / times);
-    let Some(pages) = pages else {
+    let Some(pages) = pages.filter(|_| miniature::figure_on_stage(wide / times, cx).is_none()) else {
         return div().into_any_element();
     };
     let arrival = |nth: usize, thing: Div, across: f32, under: f32| {

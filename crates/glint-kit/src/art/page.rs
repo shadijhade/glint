@@ -37,8 +37,14 @@ pub(super) enum Words {
     AtRight(u16),
     /// In its middle, over so many to each side.
     InMiddle(u16),
-    /// In its top corner at the left, or at the `right`: over so many thousandths of its width and of its height.
-    InCorner { right: bool, across: u16, down: u16 },
+    /// At its left, or at its `right`: over so many thousandths of its width, `from` so many of its height on and as far
+    /// `down` as so many.
+    InCorner {
+        right: bool,
+        across: u16,
+        from: u16,
+        down: u16,
+    },
 }
 
 impl Words {
@@ -68,15 +74,20 @@ impl Words {
     /// How much they count `at` (0 to 1) of the way from its top to its foot.
     fn count_down(self, at: f32) -> f32 {
         match self {
-            Self::InCorner { down, .. } => 1. - smooth((at - f32::from(down) / 1000.) / DOWN),
+            Self::InCorner { from, down, .. } => {
+                let part = |thousandths: u16| f32::from(thousandths) / 1000.;
+                let (before, after) = (smooth((part(from) - at) / UP), smooth((at - part(down)) / DOWN));
+                (1. - before) * (1. - after)
+            }
             Self::Everywhere | Self::AtLeft(_) | Self::AtRight(_) | Self::InMiddle(_) => 1.,
         }
     }
 }
 
-/// Over how much of the way words in a corner cease to count to the side, and down.
+/// Over how much of the way words in a corner cease to count to the side, down, and up from where they begin.
 const ASIDE: f32 = 0.24;
 const DOWN: f32 = 0.32;
+const UP: f32 = 0.16;
 
 /// `at`, from 0 to 1, with a soft start and a soft end.
 fn smooth(at: f32) -> f32 {
@@ -499,18 +510,19 @@ mod tests {
     fn words_in_a_corner_are_read_there_and_the_rest_is_as_it_was_drawn() {
         const WIDE: usize = 100;
         let white: Pixel = [255; 4];
-        let drawn = |right, across| {
+        let drawn = |right, across, from| {
             let mut pixels = vec![white; WIDE * WIDE];
             let words = Words::InCorner {
                 right,
                 across,
-                down: 300,
+                from,
+                down: from + 300,
             };
             under(&mut pixels, WIDE, DARK, words, WIDE);
             pixels
         };
         for right in [false, true] {
-            let pixels = drawn(right, 400);
+            let pixels = drawn(right, 400, 0);
             let at = |across: usize, down: usize| {
                 let across = if right { WIDE - 1 - across } else { across };
                 pixels[down * WIDE + across]
@@ -530,8 +542,13 @@ mod tests {
             assert!(steps(across) < Some(16) && steps(down) < Some(16), "right={right}");
         }
         // Words that go nearly all the way have all of it, rather than an edge down the last of it.
-        let pixels = drawn(false, 700);
+        let pixels = drawn(false, 700, 0);
         assert!(pixels[WIDE - 1][0] < 140 && pixels[WIDE * WIDE - 1] == white);
+        // Over words that begin farther down it is as it was drawn.
+        let pixels = drawn(false, 400, 500);
+        let at = |down: usize| pixels[down * WIDE + 10];
+        assert_eq!(at(10), white);
+        assert!(at(52)[0] < 140 && at(78)[0] < 140, "{:?}", at(78));
     }
 
     #[test]

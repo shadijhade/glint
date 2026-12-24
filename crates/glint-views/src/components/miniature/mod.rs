@@ -19,6 +19,7 @@ use crate::kit::prelude::*;
 use crate::state;
 use crate::theme::{self, Outfit};
 use brush::{Brush, Stroke};
+pub use cover::figure_on_stage;
 use glint_model::store::Settings;
 use glint_model::style::{Style, ThemeFile};
 use std::cell::RefCell;

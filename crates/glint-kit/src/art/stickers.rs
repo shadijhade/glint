@@ -23,12 +23,12 @@ thread_local! {
     static HELD: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Where the two lines of a head are on it, in pixels of the window from its corner at the top and the left: the name of the
+/// Where the lines of a head are on it, in pixels of the window from its corner at the top and the left: the name of the
 /// folder, and the facts under it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Lines {
     name: Bounds<Pixels>,
-    facts: Bounds<Pixels>,
+    facts: Option<Bounds<Pixels>>,
 }
 
 impl Lines {
@@ -46,7 +46,20 @@ impl Lines {
         };
         Self {
             name: row(over, line - over * 2.),
-            facts: row(line, block.size.height - line),
+            facts: Some(row(line, block.size.height - line)),
+        }
+    }
+
+    /// A `name` alone on all of `head`.
+    #[must_use]
+    pub fn only(name: Bounds<Pixels>, head: Bounds<Pixels>) -> Self {
+        let (from, large) = (name.origin - head.origin, name.size);
+        Self {
+            name: Bounds::new(
+                from.map(|at| at.round()),
+                size(large.width.round(), large.height.round()),
+            ),
+            facts: None,
         }
     }
 }
@@ -93,7 +106,7 @@ impl Written {
                 down: stretch((line.top(), line.bottom()), high, DOWN, corner.y, device.1)?,
             })
         };
-        let (name, facts) = (line(self.lines.name), line(self.lines.facts));
+        let (name, facts) = (line(self.lines.name), self.lines.facts.and_then(line));
         (name.is_some() || facts.is_some()).then_some(Script {
             page: self.page,
             name,
@@ -201,7 +214,7 @@ pub fn stickers(all: &[Sticker], layer: StickOn, round: Corners<Pixels>, cx: &Ap
     stuck(all, layer, None, round, cx)
 }
 
-/// Those of `all` that are on a head, as [`stickers`] has them, behind the two `lines` of that: where one of them is behind a
+/// Those of `all` that are on a head, as [`stickers`] has them, behind the `lines` of that: where one of them is behind a
 /// line it gives way, as far as that needs to be read. One that goes by stays as it is.
 pub fn stickers_on_head(all: &[Sticker], lines: Lines, round: Corners<Pixels>, cx: &App) -> Option<AnyElement> {
     stuck(all, StickOn::Head, Some(Written::of(lines, cx)), round, cx)

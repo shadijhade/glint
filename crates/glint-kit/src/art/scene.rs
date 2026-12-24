@@ -231,6 +231,7 @@ impl Drawing {
                 Words::InCorner { right, .. } => Words::InCorner {
                     right,
                     across: 0,
+                    from: 0,
                     down: 0,
                 },
                 Words::AtLeft(_) => Words::AtLeft(0),
@@ -624,15 +625,16 @@ pub fn banner(
 }
 
 /// The theme's art over all of the box this is put in, whose corners are `round`: its drawing for a head, as high as
-/// the box and kept at its end, or else the scene. In the corner where text begins there are words over such a share of
-/// it (0 to 1 each way), and there alone it is as faint as they need. On what has the colors `t`, whose second color is
-/// `second`. `None` where the theme has neither.
-pub fn poster(words: Size<f32>, t: &Tokens, second: Color, round: Corners<Pixels>, cx: &App) -> Option<AnyElement> {
+/// the box and kept at its end, or else the scene. At the side where text begins there are `words` over such a part of
+/// it (0 to 1 each way, from that side and from the top), and there alone it is as faint as they need. On what has the
+/// colors `t`, whose second color is `second`. `None` where the theme has neither.
+pub fn poster(words: Bounds<f32>, t: &Tokens, second: Color, round: Corners<Pixels>, cx: &App) -> Option<AnyElement> {
     let part = |share: f32| saturating_u16((share.clamp(0., 1.) * 1000.).round());
     let words = Words::InCorner {
         right: crate::i18n::is_rtl() && !over(cx),
-        across: part(words.width),
-        down: part(words.height),
+        across: part(words.right()),
+        from: part(words.top()),
+        down: part(words.bottom()),
     };
     behind_words((theme::scene(cx), Share::Whole), words, t, second, round, cx)
 }
@@ -779,7 +781,7 @@ mod tests {
                 };
                 let outfit = theme::Outfit::new(&settings, true, cx);
                 outfit.wear(cx, |cx| {
-                    let (t, words) = (theme::tokens(cx).clone(), size(0.6, 0.3));
+                    let (t, words) = (theme::tokens(cx).clone(), Bounds::new(point(0., 0.), size(0.6, 0.3)));
                     poster(words, &t, theme::second(cx), Corners::default(), cx).is_some()
                 })
             };
@@ -845,6 +847,7 @@ mod tests {
                 let words = Words::InCorner {
                     right,
                     across,
+                    from: 0,
                     down: 300,
                 };
                 made(wide, words, false).0

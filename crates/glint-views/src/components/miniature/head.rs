@@ -1,10 +1,10 @@
 //! The head over the files in a picture of the window: the folder's picture and its name, what is in it, a chip for
 //! each of the commonest kinds, and the line of them all.
 
-use super::Look;
 use super::brush::{Area, Brush, To, Words};
 use super::window::stuck_on_head;
 use super::world::World;
+use super::{Look, WIDE};
 use crate::art::{HeadAt, Lettering, Lines};
 use crate::components::pane_head::CHIPS;
 use crate::components::pane_head::band::{shares, tone};
@@ -75,23 +75,44 @@ pub(super) fn head(brush: &mut Brush<'_>, room: Area, round: Corners<Pixels>, lo
         return room.y;
     }
     let cover = theme::head_cover(brush.cx);
-    region(cover, art::has_banner(brush.cx)).within(|| {
+    region(cover, art::has_banner(brush.cx)).within(|| Head::of(brush, look, room.wide()).draw(brush, room, round))
+}
+
+/// How high the head is in a window with room for all of its name.
+pub(super) fn tall(brush: &mut Brush<'_>, look: &Look) -> f32 {
+    if look.style().head.size == HeadSize::Hidden {
+        return 0.;
+    }
+    Head::of(brush, look, WIDE).tall()
+}
+
+impl Head {
+    /// The head of `look` in a window that has so much room for it from side to side.
+    fn of(brush: &mut Brush<'_>, look: &Look, wide: f32) -> Self {
+        let style = look.style().head;
         let looks = Looks::of(style.size, style.size == HeadSize::Small);
-        let looks = looks.with_room_for(&look.folder(), room.wide(), brush.window, brush.cx);
-        let head = Head {
+        let looks = looks.with_room_for(&look.folder(), wide, brush.window, brush.cx);
+        Self {
             style,
-            cover,
+            cover: theme::head_cover(brush.cx),
             one_line: looks.one_line,
             sizes: Sizes::of(looks, theme::rem_size(brush.cx).into()),
             heft: looks.heft(brush.cx),
             name: cased(&look.folder(), style.case),
             t: brush.tokens(),
-        };
-        head.draw(brush, room, round)
-    })
-}
+        }
+    }
 
-impl Head {
+    /// How high it is, without what is round a card.
+    fn tall(&self) -> f32 {
+        self.sizes.over + self.high() + self.band() + self.sizes.under
+    }
+
+    /// How much of that the line of the kinds takes.
+    fn band(&self) -> f32 {
+        if self.style.band { self.sizes.gap + LINE } else { 0. }
+    }
+
     /// Whether everything in it is in the middle, one under the other. One line stays one.
     fn is_stacked(&self) -> bool {
         self.style.align == HeadAlign::Center && !self.one_line
@@ -124,22 +145,17 @@ impl Head {
         } else {
             (0., 0., 0., round)
         };
-        let Sizes { over, under, gap, .. } = self.sizes;
-        let band = if self.style.band { gap + LINE } else { 0. };
-        let top = room.y + above + over;
-        let area = Area::new(
-            room.x + aside,
-            room.y + above,
-            room.right - aside,
-            top + self.high() + band + under,
-        );
+        let from = room.y + above;
+        let top = from + self.sizes.over;
+        let area = Area::new(room.x + aside, from, room.right - aside, from + self.tall());
         let world = World::now();
         self.behind(brush, area, round, world.facts.clone());
         // One line has no room for what is stuck on it.
         if !self.one_line {
             let lines = self.lines(brush, area, top, world.facts.clone());
-            stuck_on_head(brush, area, lines, round);
-            if let Some(out) = art::out_of_head(theme::stickers(brush.cx), HeadAt::Here, brush.cx) {
+            let stickers = theme::stickers(brush.cx).clone();
+            stuck_on_head(brush, &stickers, area, lines, round);
+            if let Some(out) = art::out_of_head(&stickers, HeadAt::Here, brush.cx) {
                 brush.put(area, out);
             }
         }
@@ -150,7 +166,7 @@ impl Head {
             self.in_a_row(brush, (from, to), top + self.high() / 2., &world);
         }
         if self.style.band {
-            line_of(brush, (from, to), top + self.high() + gap, &world.kinds);
+            line_of(brush, (from, to), top + self.high() + self.sizes.gap, &world.kinds);
         }
         area.bottom + below
     }

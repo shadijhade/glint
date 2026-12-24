@@ -1,8 +1,11 @@
 //! A theme as the cover of a record: its art over all of it, and its name in its own letters. No one has to say what of
 //! the art is seen: a drawing for a head is kept at its end as in a window, and a scene covers all of it.
 
+mod stuck;
+
 use super::brush::{Area, Brush, Words};
-use super::window::{itself, stuck, stuck_of};
+use super::head;
+use super::window::{itself, stuck, stuck_of, stuck_on_head};
 use super::{Files, Look, NAMED, shelf};
 use crate::art;
 use crate::components::pane_head::cover::region;
@@ -11,6 +14,7 @@ use crate::kit::prelude::*;
 use crate::theme::{self, Region};
 use glint_model::num::{nearest_f32, saturating_i16, saturating_u16};
 use glint_model::style::{HeadCover, HeadSize, Motif, SidebarAt, Spot, StickOn, Sticker, Stickers};
+use stuck::{Clear, Stuck, clear_of, taken_on_stage};
 
 /// The smallest a name is made before its end is left out.
 const SMALLEST: f32 = 17.;
@@ -28,6 +32,8 @@ const NOTED: u16 = 14;
 
 /// How much of a cover the lines of a name take at the most.
 const NAMES: f32 = 0.62;
+/// How much of the room beside them there is under them.
+const UNDER: f32 = 0.25;
 
 /// From how plain on something is looked at, in percent. What is fainter lies under everything.
 const PLAIN: u8 = 60;
@@ -103,19 +109,34 @@ impl Art {
     }
 }
 
+/// How much of the end of a stage so `wide` a figure of the theme takes that is worn. `None` where it has none there.
+pub fn figure_on_stage(wide: f32, cx: &App) -> Option<f32> {
+    let is_there = Art::of(cx) == Art::Head && theme::head(cx).size != HeadSize::Hidden;
+    let on_head = |sticker: &&Sticker| sticker.is_on(StickOn::Head);
+    let all: Vec<Sticker> = theme::stickers(cx).iter().filter(on_head).cloned().collect();
+    taken_on_stage(&all, wide, cx).filter(|_| is_there)
+}
+
 /// Draws it over all of the picture, whose corners are so `round`.
 pub(super) fn cover(brush: &mut Brush<'_>, round: Pixels, look: &Look, format: Format) {
     let (all, round) = (brush.all(), Corners::all(round));
     let art = Art::of(brush.cx);
     let on = art.region(brush.cx);
-    let title = on.within(|| Title::of(brush, all, look, format));
-    let share = size(
-        (title.wide + format.pad) / all.wide().max(1.),
-        title.foot / all.high().max(1.),
-    );
+    let mut on_head = on.within(|| on_its_head(brush, look, format));
+    let hung = if art == Art::Head {
+        on_head.take_hung()
+    } else {
+        Vec::new()
+    };
+    let title = on.within(|| {
+        // A figure needs the room there is under it.
+        let is_free = !format.is_stage && !on_head.has_figure();
+        Title::beside(brush, all, look, format, if is_free { &hung } else { &[] })
+    });
+    let words = title.words_on(all, format);
     let poster = |brush: &mut Brush<'_>, t: &theme::Tokens| {
         let round = brush.turned(round);
-        art::poster(share, t, theme::second(brush.cx), round, brush.cx)
+        art::poster(words, t, theme::second(brush.cx), round, brush.cx)
     };
     match art {
         Art::Window => {
@@ -140,32 +161,18 @@ pub(super) fn cover(brush: &mut Brush<'_>, round: Pixels, look: &Look, format: F
         ..round
     };
     on.within(|| {
-        let has_head = look.style().head.size != HeadSize::Hidden;
-        let stickers = if has_head {
-            theme::stickers(brush.cx).clone()
-        } else {
-            Stickers::default()
-        };
-        // What hangs from the top of a drawing is a part of that. Everything else has its room under the name.
-        let hangs = |sticker: &Sticker| art == Art::Head && sticker.at.at().1 == 0 && sticker.y <= 0;
-        let on_head = stickers.iter().filter(|sticker| sticker.is_on(StickOn::Head)).cloned();
-        let (hung, others): (Vec<_>, Vec<_>) = on_head
-            .filter(|sticker| is_no_note(sticker, all.wide(), brush.cx))
-            .partition(hangs);
-        stuck_of(brush, &hung, all, StickOn::Head, round);
+        let lines = art::Lines::only(brush.place(title.place(all, format)), brush.place(all));
+        stuck_on_head(brush, &hung, all, lines, round);
+        // There is no room for more beside them on a low one.
+        let is_full = !on_head.is_empty() && under.high() < under.wide() * 0.9;
         if !format.is_stage {
             if art != Art::Head {
                 let lying = lying(theme::stickers(brush.cx), under, brush.cx);
                 stuck_of(brush, &lying, under, StickOn::Files, below);
             }
-            let fitted: Vec<_> = others
-                .iter()
-                .map(|sticker| fitted(sticker, all.wide(), brush.cx))
-                .collect();
-            stuck_of(brush, &fitted, under, StickOn::Head, below);
+            let on_head = on_head.under(under, brush.cx);
+            stuck_of(brush, &on_head, under, StickOn::Head, below);
         }
-        // There is no room for more beside them on a low one.
-        let is_full = !others.is_empty() && under.high() < under.wide() * 0.9;
         if art != Art::Head && !format.is_stage && !is_full {
             match standing(theme::stickers(brush.cx), under, format.pad, brush.cx) {
                 Some(it) => stuck_of(brush, std::slice::from_ref(&it), under, it.on, below),
@@ -176,13 +183,38 @@ pub(super) fn cover(brush: &mut Brush<'_>, round: Pixels, look: &Look, format: F
     });
 }
 
-/// `sticker` in a room so `wide`, which is narrower than any head it was drawn for: a little smaller where some of it would be
-/// cut off. One that goes along all of a head is meant to be.
-fn fitted(sticker: &Sticker, wide: f32, cx: &App) -> Sticker {
-    let fits = if goes_along(sticker, wide, cx) {
+/// What is stuck on the head of `look`, but for notes. All that hangs from the top hangs on a stage, where nothing else of it
+/// is.
+fn on_its_head(brush: &mut Brush<'_>, look: &Look, format: Format) -> Stuck {
+    let has_head = look.style().head.size != HeadSize::Hidden;
+    let stickers = if has_head {
+        theme::stickers(brush.cx).clone()
+    } else {
+        Stickers::default()
+    };
+    let high = if format.is_stage {
+        f32::INFINITY
+    } else {
+        head::tall(brush, look)
+    };
+    let wide = brush.wide;
+    let on_head = stickers
+        .iter()
+        .filter(|sticker| sticker.is_on(StickOn::Head) && is_no_note(sticker, wide, brush.cx))
+        .cloned();
+    Stuck::on_head(on_head.collect(), high, brush.cx)
+}
+
+/// `sticker` in a `room` that is narrower than any head it was drawn for: a little smaller where some of it would be cut off.
+/// One that goes along all of a head is meant to be.
+fn fitted(sticker: &Sticker, room: Area, cx: &App) -> Sticker {
+    let fits = if goes_along(sticker, room.wide(), cx) {
         1.
     } else {
-        (wide / across(sticker, cx).max(1.)).min(1.)
+        let (_, high) = measured(sticker, cx);
+        (room.wide() / across(sticker, cx).max(1.))
+            .min(room.high() / high)
+            .min(1.)
     };
     scaled(sticker, fits, (sticker.x, sticker.y))
 }
@@ -269,20 +301,22 @@ fn folder(brush: &mut Brush<'_>, room: Area, pad: f32) {
     brush.put(Area::at(corner, across, across), folder);
 }
 
-/// The theme's name at the top.
+/// The theme's name, at the top or under what hangs from there.
 struct Title {
     lines: Vec<SharedString>,
     words: Words,
     /// How wide the longest line is, and how high each.
     wide: f32,
     high: f32,
-    /// Where it ends.
+    /// Where the first begins, and where what is under them does.
+    top: f32,
     foot: f32,
 }
 
 impl Title {
-    /// It in `area`, as large as there is room for: with a word to a line where that makes it much larger.
-    fn of(brush: &Brush<'_>, area: Area, look: &Look, format: Format) -> Self {
+    /// It in `area`, as large as there is room for: with a word to a line where that makes it much larger, if it has no more
+    /// than so many `words`.
+    fn of(brush: &Brush<'_>, area: Area, look: &Look, format: Format, words_at_most: usize) -> Self {
         /// What it is measured at.
         const AT: f32 = 40.;
         let name = cased(&look.name, look.style().head.case);
@@ -297,12 +331,19 @@ impl Title {
                 words,
                 wide: 0.,
                 high: 0.,
+                top: area.y,
                 foot: area.y,
             };
         }
         // Letters are a little wider at one size than at another.
         let room = area.wide() - format.pad * 2.;
-        let room = if format.is_stage { room - shelf(room) } else { room };
+        let room = if format.is_stage {
+            // The name leaves the end to a figure there, or to what stands there else.
+            let taken = figure_on_stage(area.wide(), brush.cx).map(|taken| taken.min(room / 2.));
+            room - taken.unwrap_or_else(|| shelf(room))
+        } else {
+            room
+        };
         let largest = |lines: usize| {
             let share = NAMES / (LINE * nearest_f32(lines.max(1)));
             format.largest.min(area.high() * share.min(0.3))
@@ -315,7 +356,7 @@ impl Title {
         let broken: Vec<SharedString> = name.split_whitespace().map(|word| word.to_owned().into()).collect();
         let whole = vec![name];
         let (size, size_broken) = (fits(&whole), fits(&broken));
-        let breaks = !format.is_stage && (2..=WORDS).contains(&broken.len());
+        let breaks = !format.is_stage && (2..=words_at_most).contains(&broken.len());
         let (lines, size) = if breaks && size_broken > size * WORTH {
             (broken, size_broken)
         } else {
@@ -324,27 +365,69 @@ impl Title {
         // A whole one, as each size of letters is drawn and kept.
         let size = size.max(SMALLEST).floor();
         let (wide, high) = ((widest(&lines) * size / AT).min(room), size * LINE);
-        let foot = if format.is_stage {
-            area.y + NAMED
+        // On a stage it is in the middle of the room it has, whatever size its letters have.
+        let (top, foot) = if format.is_stage {
+            (area.y + (NAMED - high) / 2., area.y + NAMED)
         } else {
-            area.y + format.pad + high * nearest_f32(lines.len()) + format.pad * 0.25
+            let top = area.y + format.pad;
+            (top, top + high * nearest_f32(lines.len()) + format.pad * UNDER)
         };
         Self {
             lines,
             words: words.sized(size).within(room),
             wide,
             high,
+            top,
             foot,
         }
     }
 
-    fn write(self, brush: &mut Brush<'_>, area: Area, format: Format) {
-        // On a stage it is in the middle of the room it has, whatever size its letters have.
-        let mut middle = if format.is_stage {
-            area.y + NAMED / 2.
+    /// [`Self::of`], where nothing of what is `hung` on `area` is behind it if there is room for it there: with all of the
+    /// name on one line if that has some.
+    fn beside(brush: &Brush<'_>, area: Area, look: &Look, format: Format, hung: &[Sticker]) -> Self {
+        let title = Self::of(brush, area, look, format, WORDS);
+        let clear = |title: &Self| clear_of(hung, title.place(area, format), area, brush.cx);
+        match clear(&title) {
+            Clear::Is => title,
+            Clear::From(top) => title.moved(top, format),
+            Clear::Nowhere => {
+                let whole = Self::of(brush, area, look, format, 1);
+                match clear(&whole) {
+                    Clear::From(top) => whole.moved(top, format),
+                    Clear::Is | Clear::Nowhere => title,
+                }
+            }
+        }
+    }
+
+    /// It where it begins at `top`.
+    fn moved(self, top: f32, format: Format) -> Self {
+        let high = self.high * nearest_f32(self.lines.len());
+        let foot = top + high + format.pad * UNDER;
+        Self { top, foot, ..self }
+    }
+
+    /// Where its lines are on `area`.
+    fn place(&self, area: Area, format: Format) -> Area {
+        let high = self.high * nearest_f32(self.lines.len());
+        Area::at((area.x + format.pad, self.top), self.wide, high)
+    }
+
+    /// The part of `area` where there are words, as shares of it.
+    fn words_on(&self, area: Area, format: Format) -> Bounds<f32> {
+        let (wide, high) = (area.wide().max(1.), area.high().max(1.));
+        // What is over it is near it, unless something hangs there.
+        let from = if self.top > area.y + format.pad && !format.is_stage {
+            self.top / high
         } else {
-            area.y + format.pad + self.high / 2.
+            0.
         };
+        let far = size((self.wide + format.pad) / wide, self.foot / high - from);
+        Bounds::new(point(0., from), far)
+    }
+
+    fn write(self, brush: &mut Brush<'_>, area: Area, format: Format) {
+        let mut middle = self.top + self.high / 2.;
         for line in self.lines {
             brush.say(line, (area.x + format.pad, middle), &self.words);
             middle += self.high;
@@ -374,7 +457,7 @@ mod tests {
             };
             within(&look, small, &mut Pictures::default(), window, cx, |window, cx| {
                 let brush = Brush::new(look.outfit(), window, cx);
-                (Title::of(&brush, brush.all(), &look, format), brush.all())
+                (Title::of(&brush, brush.all(), &look, format, WORDS), brush.all())
             })
         })
     }
@@ -510,14 +593,11 @@ mod tests {
         };
         cx.update(|cx| {
             let across = f32::from(art::sides_of(&sticker, cx).width);
-            assert_eq!(fitted(&sticker, across + 1., cx).size, 200, "there is room for it");
-            let smaller = fitted(&sticker, across * 0.6, cx);
-            assert!((118..=120).contains(&smaller.size), "{}", smaller.size);
-            assert_eq!(
-                fitted(&sticker, across / 4., cx).size,
-                200,
-                "it goes along all of a head"
-            );
+            let size = |wide: f32, high: f32| fitted(&sticker, room(wide, high), cx).size;
+            assert_eq!(size(across + 1., 400.), 200, "there is room for it");
+            let smaller = [size(across * 0.6, 400.), size(across + 1., 120.)];
+            assert!(smaller.iter().all(|size| (118..=120).contains(size)), "{smaller:?}");
+            assert_eq!(size(across / 4., 400.), 200, "it goes along all of a head");
             // A line under a head is as low as a note is.
             let low = Sticker { size: 12, ..sticker };
             let across = f32::from(art::sides_of(&low, cx).width);
