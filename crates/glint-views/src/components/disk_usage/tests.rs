@@ -1197,6 +1197,21 @@ fn free_up_space_and_the_instant_search_buttons_ask_the_window(cx: &mut TestAppC
     );
 }
 
+#[gpui_kit::test]
+fn a_tight_map_keeps_the_buttons_of_its_bar_whole_and_leaves_the_name_out(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
+    env.show_map();
+    for (wide, named) in [(640., true), (240., false)] {
+        env.visual.simulate_resize(size(px(wide), px(600.)));
+        // The first frame tells how wide the map is.
+        env.has("Free up space");
+        assert_eq!(env.has_id("disk-usage-folder"), named, "{wide}");
+        let button = testing::bounds_of(&mut env.visual, "disk-usage-free-up");
+        assert!(button.right() <= px(wide), "{wide}: {button:?}");
+    }
+}
+
 /// A portable copy can't change the service it uses, so its map has no button for that.
 #[gpui_kit::test]
 fn a_portable_copys_map_has_no_button_for_instant_search(cx: &mut TestAppContext) {

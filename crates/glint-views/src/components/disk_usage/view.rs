@@ -11,6 +11,7 @@ use crate::components::file_list::calm::centered;
 use crate::components::menus::is_disk_folder;
 use crate::components::segments::{Segment, segmented_small};
 use crate::explorer::TabId;
+use crate::kit::one_line;
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
 use glint_core::index::can_change;
@@ -36,6 +37,12 @@ struct LegendEntry {
     /// What its tooltip says.
     tip: SharedString,
 }
+
+/// Up to how wide a room the bar over the map has only the sign of what it offers, without its words.
+const NARROW: Rems = rems(28.);
+
+/// Up to how wide a room it leaves out the folder's name and size, which would be cut to a sign or two.
+const TIGHT: Rems = rems(20.);
 
 /// Whether Free up space is offered for what the map shows: the map's folder is a folder on a disk. An archive's
 /// map is not: Clean up opens only on a folder on a disk, and refuses a place or an archive.
@@ -482,6 +489,34 @@ impl DiskUsage {
         None
     }
 
+    /// The folder's name and size, and whether it is being measured.
+    fn title(run: &Run, title: &str, t: &theme::Tokens) -> impl IntoElement + use<> {
+        let current = run.current();
+        row_start()
+            .id("disk-usage-folder")
+            .test_support()
+            .min_w_0()
+            .items_center()
+            .gap(space(1.5))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(t.foreground)
+            .child(
+                div()
+                    .min_w_0()
+                    .child(one_line("disk-usage-title", isolate(title.to_string()))),
+            )
+            .children(current.map(|shown| {
+                div()
+                    .flex_none()
+                    .font_weight(FontWeight::NORMAL)
+                    .text_color(t.muted_foreground)
+                    .child(format_size(saturating_u64(
+                        shown.map.size.first().copied().unwrap_or(0.),
+                    )))
+            }))
+            .children((run.running && current.is_some()).then(|| Spinner::new().xsmall().color(t.primary)))
+    }
+
     /// The top bar: the folder's name and size, the color modes, Free up space, and the legend.
     fn top_bar(
         &self,
@@ -492,6 +527,11 @@ impl DiskUsage {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let current = run.current();
+        // The map's own room is as wide, and known once it has been drawn.
+        let wide = self.body.get().size.width;
+        let under = |most: Rems| wide > px(0.) && wide < most.to_pixels(theme::rem_size(cx));
+        let (narrow, tight) = (under(NARROW), under(TIGHT));
+        let apart = space(if tight { 1.5 } else { 3. });
         let mut bar = row_start()
             .id("disk-usage-bar")
             .role(Role::Group)
@@ -500,31 +540,14 @@ impl DiskUsage {
             .h(space(8.))
             .flex_none()
             .items_center()
-            .gap(space(3.))
-            .px(space(3.))
+            .gap(apart)
+            .px(apart)
             .overflow_hidden()
             .border_b_1()
             .border_color(t.border)
             .text_size(theme::size::XS)
-            .child(
-                row_start()
-                    .flex_none()
-                    .items_center()
-                    .gap(space(1.5))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(t.foreground)
-                    .child(isolate(title.to_string()))
-                    .children(current.map(|shown| {
-                        div()
-                            .font_weight(FontWeight::NORMAL)
-                            .text_color(t.muted_foreground)
-                            .child(format_size(saturating_u64(
-                                shown.map.size.first().copied().unwrap_or(0.),
-                            )))
-                    }))
-                    .children((run.running && current.is_some()).then(|| Spinner::new().xsmall().color(t.primary))),
-            )
-            .child(self.mode_picker(cx));
+            .children((!tight).then(|| Self::title(run, title, t)))
+            .child(div().flex_none().child(self.mode_picker(cx)));
         if offers_clean_up(run) {
             // Clean up takes its folder as text.
             let folder = run.folder.text().into_owned();
@@ -538,8 +561,10 @@ impl DiskUsage {
                             .active(t.accent),
                     )
                     .compact()
+                    .flex_none()
                     .icon(IconName::BrushCleaning)
-                    .label(t!("Free up space"))
+                    .accessibility_label(t!("Free up space"))
+                    .when(!narrow, |button| button.label(t!("Free up space")))
                     .tooltip(t!("Clean up: build output and package caches below this folder that their projects' tools make again"))
                     .on_click(cx.listener(move |_, _, _, cx| {
                         cx.emit(DiskUsageEvent::FreeUpSpace { folder: folder.clone() });

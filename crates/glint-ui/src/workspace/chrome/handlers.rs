@@ -193,8 +193,28 @@ impl Workspace {
             .on_action(cx.listener(|_, _: &actions::ClearLabel, window, cx| crate::marking::clear_label(window, cx)))
             .on_action(cx.listener(|_, _: &actions::EditTags, window, cx| crate::marking::edit_tags(window, cx)))
             .on_action(cx.listener(|_, _: &actions::EditComment, window, cx| crate::marking::edit_comment(window, cx)))
-            .on_action(cx.listener(|_, _: &actions::TogglePreview, _, cx| preview::toggle_pane(cx)))
-            .on_action(cx.listener(|_, _: &actions::MovePreview, _, cx| preview::move_pane(cx)))
+            .on_action(cx.listener(|this, _: &actions::TogglePreview, window, cx| this.toggle_preview(window, cx)))
+            .on_action(cx.listener(|this, _: &actions::MovePreview, window, cx| {
+                preview::move_pane(cx);
+                this.say_when_preview_waits(window, cx);
+            }))
+    }
+
+    /// Alt+P: shows the preview pane or hides it.
+    fn toggle_preview(&self, window: &mut Window, cx: &mut Context<Self>) {
+        preview::toggle_pane(cx);
+        self.say_when_preview_waits(window, cx);
+    }
+
+    /// The preview pane that somebody asked for in a window without room for it comes once there is some.
+    fn say_when_preview_waits(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if preview::should_show(cx) && !self.has_room_for_preview(window, cx) {
+            window.push_notification(
+                Notification::info(t!("It shows once the window is wider."))
+                    .title(t!("The window is too narrow for the preview pane")),
+                cx,
+            );
+        }
     }
 
     /// The tools that a window has unless it answers a program's dialog: they open over the files or stand beside them

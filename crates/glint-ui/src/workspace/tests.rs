@@ -3084,6 +3084,60 @@ fn a_pane_the_person_opens_arrives_and_what_the_window_opens_with_is_there(cx: &
     assert_eq!(came(&mut visual), (true, false));
 }
 
+/// However the window's width changes, the preview pane keeps the room it needs, and where there is none for it, it is away:
+/// one that is asked for there comes once the window is wider.
+#[gpui_kit::test]
+fn the_preview_pane_keeps_a_width_of_use_and_is_away_in_a_narrow_window(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    let wide = |visual: &mut VisualTestContext, wide: f32| {
+        visual.simulate_resize(size(px(wide), px(700.)));
+        for _ in 0..3 {
+            visual.run_until_parked();
+            visual.update(TestWindowExt::render_frame);
+        }
+        let shown = workspace.read_with(visual, |w, _| w.preview.is_some());
+        shown.then(|| f32::from(bounds_of(visual, "preview-pane").size.width))
+    };
+    // Its edge is pulled 60 px toward the files: the width that is kept.
+    let pulled = |visual: &mut VisualTestContext| {
+        let edge = bounds_of(visual, "preview-pane").left_center();
+        visual.update(|window, cx| window.drag(edge, edge - point(px(60.), px(0.)), cx));
+        visual.run_until_parked();
+        visual.update(|_, cx| state::settings(cx).preview_width)
+    };
+    let first = wide(&mut visual, 1400.).expect("there is room");
+    let kept = pulled(&mut visual).expect("it is kept");
+    let pane = wide(&mut visual, 1400.).expect("there is room");
+    assert!((pane - first - 60.).abs() < 3., "{pane}, and {first} before");
+    assert!((f64::from(pane) - kept).abs() < 3., "{pane}, and {kept} kept");
+    let small = wide(&mut visual, 820.).expect("there is room");
+    assert!((preview::MIN_WIDTH - 2. ..pane).contains(&small), "{small} of {pane}");
+    // Narrower still, there is one width it can have, and pulling its edge neither moves nor keeps anything.
+    let least = wide(&mut visual, 680.).expect("there is room");
+    assert!(least < preview::MIN_WIDTH, "{least}");
+    assert_eq!(pulled(&mut visual), Some(kept));
+    assert_eq!(wide(&mut visual, 680.), Some(least));
+    assert_eq!(wide(&mut visual, 560.), None);
+    // Alt+P hides it, and asks for it again. The sidebar has room for it, and there is none when it comes from there.
+    let told = |visual: &mut VisualTestContext, action: &dyn Action| {
+        visual.update(|window, cx| window.dispatch_action(action.boxed_clone(), cx));
+        visual.run_until_parked();
+        testing::notices(visual)
+    };
+    assert_eq!(told(&mut visual, &actions::TogglePreview), 0);
+    assert_eq!(
+        told(&mut visual, &actions::TogglePreview),
+        1,
+        "the window is too narrow"
+    );
+    assert_eq!(wide(&mut visual, 560.), None);
+    assert_eq!(told(&mut visual, &actions::MovePreview), 1);
+    assert_eq!(told(&mut visual, &actions::MovePreview), 2, "it waits beside the files");
+    let again = wide(&mut visual, 1400.).expect("there is room again");
+    assert!((again - pane).abs() < 3., "{again}, and {pane} before");
+}
+
 /// The preview pane moved to its other place comes there as one that was asked for does, also in a window
 /// that opened with it: the person asked for it there.
 #[gpui_kit::test]

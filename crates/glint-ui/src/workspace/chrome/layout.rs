@@ -498,11 +498,26 @@ impl Workspace {
 
     /// How wide the room is that the files and the preview pane beside them share, and how much of it the pane has.
     pub(super) fn preview_room(&self, window: &Window, cx: &App) -> (f32, f32) {
-        let taken = self.rail_room() + self.docked_width(window);
-        let container = f32::from((window.viewport_size().width - taken).max(px(0.)));
+        let container = self.room_of_files(window);
         let rem = f32::from(theme::rem_size(cx));
         let width = preview::pane_width(state::settings(cx).preview_width, container, rem, false);
         (container, width)
+    }
+
+    /// How wide the room is that is left for the files, with the preview pane if it is beside them. A panel that lies over
+    /// them takes nothing of it.
+    fn room_of_files(&self, window: &Window) -> f32 {
+        let docked = if self.docked_lies_over(window) {
+            px(0.)
+        } else {
+            self.docked_width(window)
+        };
+        f32::from((window.viewport_size().width - self.rail_room() - docked).max(px(0.)))
+    }
+
+    /// Whether the preview pane has room where it is. Beside the files of a narrow window it has none.
+    pub(in crate::workspace) fn has_room_for_preview(&self, window: &Window, cx: &App) -> bool {
+        preview::is_in_sidebar(cx) || preview::has_room(self.room_of_files(window), f32::from(theme::rem_size(cx)))
     }
 
     /// `files` with the preview pane at the end edge, its width kept in the settings. Each is on a card of its own where the
@@ -551,8 +566,9 @@ impl Workspace {
             }
             Some(pane) => {
                 // At the end edge, its width kept in the settings: a drag of its handle saves the new width back to
-                // `preview_width`.
-                let (_, width) = self.preview_room(window, cx);
+                // `preview_width`. The two keep their proportions as the window's width changes, but for the pane's limits.
+                let (container, width) = self.preview_room(window, cx);
+                let (least, most) = preview::pane_limits(container, f32::from(theme::rem_size(cx)), false);
                 let shown = resizable_panel().child(on_card(files, true, Some(!rtl), cx));
                 let pane = region::on(Region::Preview, || {
                     let own = theme::stands_apart(Region::Preview, cx) && !islands;
@@ -571,12 +587,19 @@ impl Workspace {
                     pane.into_any_element()
                 };
                 let pane = leaves(PREVIEW_OUT, pane).shuts(rtl);
-                let side = resizable_panel().size(px(width)).child(pane);
+                let side = resizable_panel()
+                    .size(px(width))
+                    .size_range(px(least)..px(most))
+                    .child(pane);
                 // The preview is the last panel from the start, or the first when the window is mirrored.
                 let side_index = usize::from(!rtl);
                 let group = h_resizable(FILES_AND_PREVIEW).on_resize(move |sizes, _, cx| {
-                    if let Some(width) = sizes.read(cx).sizes().get(side_index) {
-                        let saved = dragged_preview_width(f32::from(*width));
+                    // Where there is room for one width alone nothing was dragged, and the width kept is for more room.
+                    if least < most
+                        && let Some(width) = sizes.read(cx).sizes().get(side_index)
+                    {
+                        // The group's own number goes past the limits.
+                        let saved = dragged_preview_width(f32::from(*width).clamp(least, most));
                         state::update(cx, |settings| settings.preview_width = Some(saved));
                     }
                 });

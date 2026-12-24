@@ -5185,6 +5185,14 @@ msgid "Drag to resize · Double-click to reset"
 msgstr "גררו לשינוי גודל · לחיצה כפולה לאיפוס"
 
 #: crates/glint-ui/src/workspace/chrome/handlers.rs
+msgid "It shows once the window is wider."
+msgstr "היא תוצג כשהחלון יהיה רחב יותר."
+
+#: crates/glint-ui/src/workspace/chrome/handlers.rs
+msgid "The window is too narrow for the preview pane"
+msgstr "החלון צר מדי לחלונית התצוגה המקדימה"
+
+#: crates/glint-ui/src/workspace/chrome/handlers.rs
 msgid ""
 "For something inside an archive, the preview pane (Alt+P) shows its details."
 msgstr "עבור פריט בתוך ארכיון, חלונית התצוגה המקדימה (Alt+P) מציגה את פרטיו."

@@ -129,8 +129,12 @@ pub fn items(n: usize) -> String {
 /// How wide the picture of a folder is on its card, and how wide where the card would be cut otherwise.
 const FOLDER: Rems = rems(9.);
 const SMALL_FOLDER: Rems = rems(5.);
-/// From how high a room on a folder's card has a list of what is in it.
+/// From how high a room on a folder's card has a list of what is in it, and from how high a room where the card's words
+/// are under its picture.
 const WITH_LIST: Rems = rems(18.);
+const WITH_LIST_UNDER: Rems = rems(24.);
+/// From how wide a room on a folder's card has its words beside its picture over the list.
+const BESIDE: Rems = rems(15.);
 /// How wide the page of an archive is, whose sign is to be about as big as the folder.
 const PAGE: Rems = rems(6.);
 
@@ -319,16 +323,20 @@ impl Render for FolderCard {
         // Built for the room it gets in this frame.
         let card = cx.entity();
         fitted(move |room, window, cx| {
-            let with_list = room.size.height >= WITH_LIST.to_pixels(window.rem_size());
-            card.update(cx, |card, cx| card.drawn(with_list, cx))
+            let rem = window.rem_size();
+            let beside = room.size.width >= BESIDE.to_pixels(rem);
+            let least = if beside { WITH_LIST } else { WITH_LIST_UNDER };
+            let with_list = room.size.height >= least.to_pixels(rem);
+            card.update(cx, |card, cx| card.drawn(with_list, beside, cx))
         })
         .size_full()
     }
 }
 
 impl FolderCard {
-    /// The card: in the middle, or, where there is room `with_list` and something to list, at the top of that.
-    fn drawn(&mut self, with_list: bool, cx: &mut Context<Self>) -> AnyElement {
+    /// The card: in the middle, or, where there is room `with_list` and something to list, at the top of that, its words
+    /// `beside` the picture or under it.
+    fn drawn(&mut self, with_list: bool, beside: bool, cx: &mut Context<Self>) -> AnyElement {
         let id = cx.entity_id();
         // Until it is known that there is nothing to list, the card is where it is with a list: most folders hold
         // something, and there nothing moves when the names are in.
@@ -353,21 +361,24 @@ impl FolderCard {
             return card.into_any_element();
         };
         let t = theme::tokens(cx).clone();
-        let head = row_start()
+        let words = col().min_w_0().gap(space(2.)).children(self.said(cx));
+        let head = if beside {
+            row_start()
+                .child(self.picture.clone())
+                .child(words.flex_1().items_start())
+        } else {
+            col()
+                .items_center()
+                .text_center()
+                .child(self.picture.clone())
+                .child(words.max_w_full().items_center())
+        };
+        let head = head
             .flex_none()
             .gap(space(4.))
             .p(space(4.))
             .text_size(theme::size::SM)
-            .text_color(t.muted_foreground)
-            .child(self.picture.clone())
-            .child(
-                col()
-                    .flex_1()
-                    .min_w_0()
-                    .items_start()
-                    .gap(space(2.))
-                    .children(self.said(cx)),
-            );
+            .text_color(t.muted_foreground);
         col()
             .id("preview-folder")
             .role(Role::Group)

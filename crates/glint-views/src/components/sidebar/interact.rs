@@ -4,6 +4,7 @@ use super::order::Movable;
 use super::rows::{Line, Row, label_search, tag_search};
 use super::tag_dialogs::{open_rename_tag, open_take_off_tag};
 use super::{Sidebar, SidebarEvent, SidebarRequest, drop, hidden, pins, row_name};
+use crate::actions;
 use crate::components::menus::{Entry, Node, SidebarSeat};
 use crate::components::preview;
 use crate::components::slim::{self, Slim};
@@ -283,7 +284,7 @@ impl Sidebar {
                 Some(SidebarChoice::Move(section, target)) => section.take_place_of(&target, window, cx),
                 Some(SidebarChoice::Hide(part)) => hidden::hide(part, window, cx),
                 Some(SidebarChoice::Edit) => this.edit(window, cx),
-                Some(SidebarChoice::MovePreview) => preview::move_pane(cx),
+                Some(SidebarChoice::MovePreview) => window.dispatch_action(actions::MovePreview.boxed_clone(), cx),
                 Some(SidebarChoice::AddConnection) => cx.emit(SidebarEvent::AddConnection),
                 None => {}
             }

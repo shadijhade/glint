@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::components::file_grid::labeled_in;
-use crate::components::preview::{pane_width, quick_look, should_show, toggle_pane};
+use crate::components::preview::{has_room, pane_width, quick_look, should_show, toggle_pane};
 use crate::components::row_facts::fake;
 use crate::explorer::{FileOp, tags};
 use crate::{t, theme};
@@ -493,6 +493,8 @@ fn the_panes_width_follows_the_saved_width_inside_its_limits() {
     near(pane_width(Some(100.), 400., rem, false), 176.);
     // From md the list keeps 30 rem.
     near(pane_width(Some(2000.), 1000., rem, true), 520.);
+    // Under 10 rem beside the list's 14 it would show nothing.
+    assert!(has_room(384., rem) && !has_room(383., rem));
 }
 
 #[test]

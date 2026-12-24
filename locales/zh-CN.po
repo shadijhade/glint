@@ -5027,6 +5027,14 @@ msgid "Drag to resize · Double-click to reset"
 msgstr "拖动调整大小 · 双击重置"
 
 #: crates/glint-ui/src/workspace/chrome/handlers.rs
+msgid "It shows once the window is wider."
+msgstr "窗口变宽后就会显示。"
+
+#: crates/glint-ui/src/workspace/chrome/handlers.rs
+msgid "The window is too narrow for the preview pane"
+msgstr "窗口太窄，放不下预览窗格"
+
+#: crates/glint-ui/src/workspace/chrome/handlers.rs
 msgid ""
 "For something inside an archive, the preview pane (Alt+P) shows its details."
 msgstr "对于压缩包内的内容，预览窗格（Alt+P）显示其详情。"

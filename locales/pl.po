@@ -5357,6 +5357,14 @@ msgid "Drag to resize · Double-click to reset"
 msgstr "Przeciągnij, aby zmienić rozmiar · Kliknij dwukrotnie, aby zresetować"
 
 #: crates/glint-ui/src/workspace/chrome/handlers.rs
+msgid "It shows once the window is wider."
+msgstr "Pojawi się, gdy okno będzie szersze."
+
+#: crates/glint-ui/src/workspace/chrome/handlers.rs
+msgid "The window is too narrow for the preview pane"
+msgstr "Okno jest za wąskie na okienko podglądu"
+
+#: crates/glint-ui/src/workspace/chrome/handlers.rs
 msgid ""
 "For something inside an archive, the preview pane (Alt+P) shows its details."
 msgstr ""

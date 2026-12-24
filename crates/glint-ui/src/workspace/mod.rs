@@ -734,13 +734,15 @@ impl Workspace {
         }
     }
 
-    /// Makes or drops the preview pane as its setting and the folder shown say (`preview::should_show`).
+    /// Makes or drops the preview pane as its setting and the folder shown say (`preview::should_show`), and as there is
+    /// room for it.
     fn sync_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let wanted = state::settings(cx).preview.show_preview_pane;
         let asked = !std::mem::replace(&mut self.beside.preview_wanted, wanted) && wanted;
         let in_sidebar = preview::is_in_sidebar(cx);
         let moved = std::mem::replace(&mut self.beside.preview_in_sidebar, in_sidebar) != in_sidebar;
-        match (preview::should_show(cx), self.preview.is_some()) {
+        let shows = preview::should_show(cx) && self.has_room_for_preview(window, cx);
+        match (shows, self.preview.is_some()) {
             (true, false) => {
                 self.preview = Some(cx.new(|cx| PreviewPane::new(window, cx)));
                 self.beside.preview_came = asked && self.has_shown();

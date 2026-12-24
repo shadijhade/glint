@@ -73,16 +73,33 @@ pub fn spot(cx: &mut gpui_kit::App, path: &str, line: u64) {
 /// The narrowest the resize handle drags the pane, in pixels.
 pub const MIN_WIDTH: f32 = 256.;
 
-/// The pane's width in pixels: the saved width, else 28% of `container` up to 28 rem, kept between
-/// `min(16rem, container - the list's share)` and `min(60%, container - the list's share)`. The list's share is 14 rem,
-/// room for names alone, as a pane that is narrower than its own text is of no use; 30 rem when `medium`. Where the two
-/// limits cross, the lower one wins.
+/// The list's share of the room it has with the pane, in rems: room for names alone.
+const LIST: f32 = 14.;
+
+/// The least room, in rems, in which the pane shows anything of use.
+const LEAST: f32 = 10.;
+
+/// Whether there is room for the pane beside the list in `container`, which is in pixels.
+#[must_use]
+pub fn has_room(container: f32, rem: f32) -> bool {
+    container >= (LIST + LEAST) * rem
+}
+
+/// The least and the most of `container` that the pane may have, in pixels: `min(16rem, container - the list's share)` and
+/// `min(60%, container - the list's share)`. The list's share is 14 rem, as a pane that is narrower than its own text is
+/// of no use; 30 rem when `medium`. Where the two limits cross, the lower one wins.
+#[must_use]
+pub fn pane_limits(container: f32, rem: f32, medium: bool) -> (f32, f32) {
+    let list = if medium { 30. } else { LIST } * rem;
+    let least = (16. * rem).min(container - list).max(0.);
+    (least, (0.6 * container).min(container - list).max(least))
+}
+
+/// The pane's width in pixels: the saved width, else 28% of `container` up to 28 rem, kept inside its [`pane_limits`].
 pub fn pane_width(saved: Option<f64>, container: f32, rem: f32, medium: bool) -> f32 {
-    let list = if medium { 30. } else { 14. } * rem;
-    let min = (16. * rem).min(container - list).max(0.);
-    let max = (0.6 * container).min(container - list);
+    let (least, most) = pane_limits(container, rem, medium);
     let wanted = saved.map_or_else(|| (0.28 * container).min(28. * rem), glint_model::num::nearest_f32);
-    wanted.min(max).max(min)
+    wanted.min(most).max(least)
 }
 
 /// The least height of the pane at the foot of the sidebar, in pixels: its name, a picture and the strip.

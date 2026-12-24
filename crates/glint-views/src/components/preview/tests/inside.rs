@@ -94,6 +94,30 @@ fn a_folder_is_only_a_card_where_there_is_no_list_for_it(cx: &mut TestAppContext
     assert!(!env.has_id("preview-inside") && env.has_id("preview-folder"));
 }
 
+/// In a narrow pane the card's words have all of its width, under the picture, and the list is under them.
+#[gpui_kit::test]
+fn in_a_narrow_pane_a_folders_words_are_under_its_picture(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    look_into(&mut env, |sub| vec![file(sub, "plan.txt", 10, 1)]);
+    // Whether there is a list, and where in the card its words begin.
+    let mut card = |wide: f32, high: f32| {
+        env.visual.simulate_resize(size(px(wide), px(high)));
+        env.settle();
+        let list = env.has_id("preview-inside");
+        let card = testing::by_id(&mut env.visual, "preview-folder").bounds();
+        let words = testing::by_id(&mut env.visual, "preview-folder-counts").bounds();
+        (list, words.origin - card.origin)
+    };
+    let picture = px(80.);
+    let (list, at) = card(300., 700.);
+    assert!(list && at.x > picture && at.y < picture, "{at:?}");
+    let (list, at) = card(180., 700.);
+    assert!(list && at.x < picture && at.y > picture, "{at:?}");
+    // In a lower room there is none for a list under all that.
+    assert!(!card(180., 400.).0 && card(300., 400.).0);
+}
+
 /// One that Windows can count and not list shows its card, with nothing to wait for.
 #[gpui_kit::test]
 fn a_folder_that_could_not_be_read_ahead_has_no_list(cx: &mut TestAppContext) {

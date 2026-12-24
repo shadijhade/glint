@@ -219,6 +219,8 @@ impl Render for Workspace {
         self.cue_stages(window, cx);
         self.follow_active_pane(cx);
         self.follow_slim(window, cx);
+        // Its room changes with the window's width and with what else is in it.
+        self.sync_preview(window, cx);
         // Pictures of previews that are gone leave memory and the GPU's atlas here too: a preview's own frame does
         // it, but with the pane hidden, the picture a closed Quick Look showed (a photo is hundreds of MB decoded)
         // stayed until the next preview was drawn.
