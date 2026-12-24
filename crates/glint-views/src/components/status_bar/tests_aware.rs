@@ -575,6 +575,25 @@ fn the_chip_tells_of_the_files_that_changed_since_the_folder_was_open(cx: &mut T
     assert!(!has(&mut win, &words), "they were pointed at");
 }
 
+/// The window opens the map of the drive at one press of it, and closes it at the next.
+#[gpui_kit::test]
+fn a_key_on_the_nearly_full_chip_presses_it_once(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut win = window(cx);
+    win.disk
+        .set_drives(vec![drive("C:\\", DriveKind::Fixed, 200 * GB, 10 * GB)]);
+    with_explorer(&mut win, |e, cx| e.refresh_drives(cx).detach());
+    go(&mut win, "C:\\a");
+    assert!(has(&mut win, "C: is nearly full"));
+    let chip = win.bar.read_with(&win.visual, |bar, _| bar.insight_focus.clone());
+    win.visual.update(|window, cx| window.focus(&chip, cx));
+    for (at, key) in ["enter", "space"].into_iter().enumerate() {
+        testing::press(&mut win.visual, key);
+        let pressed = vec![StatusBarEvent::Insight(Insight::NearlyFull("C:".into())); at + 1];
+        assert_eq!(*win.events.borrow(), pressed, "{key}");
+    }
+}
+
 #[test]
 fn a_drive_is_nearly_full_only_when_both_the_share_and_the_room_are_small() {
     let big_room = drive("C:\\", DriveKind::Fixed, 2000 * GB, 100 * GB);

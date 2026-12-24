@@ -57,6 +57,10 @@ impl Workspace {
                 // Safe in a listener, where `ShowWindow` is not: GPUI uses `ShowWindowAsync`, which only posts, so
                 // Windows sends the window nothing before this returns.
                 Some(Fallback::Minimize) if this.take_off(window, cx) || this.close_docked(window, cx) => {}
+                // From the sidebar it goes back to the files first, as from the one that opens under the pointer.
+                Some(Fallback::Minimize) if window.context_stack().iter().any(|part| part.contains("Sidebar")) => {
+                    this.focus_files(window, cx);
+                }
                 Some(Fallback::Minimize) => window.minimize_window(),
                 None => return,
             }
@@ -134,6 +138,21 @@ mod tests {
             assert_eq!(keyboard(&mut visual), files, "{key}");
             assert_eq!(fallback(&mut visual, &pressed("escape")), Some(Fallback::Minimize));
         }
+    }
+
+    /// A click on a place leaves the keyboard in the sidebar.
+    #[gpui_kit::test]
+    fn escape_goes_from_the_sidebar_to_the_files_first(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (mut visual, workspace) = open_workspace(cx);
+        visual.update(|window, cx| workspace.update(cx, |workspace, cx| workspace.focus_files(window, cx)));
+        visual.run_until_parked();
+        let files = visual.update(|window, cx| window.focused(cx));
+        testing::click_label(&mut visual, "Recycle Bin");
+        assert_ne!(visual.update(|window, cx| window.focused(cx)), files);
+        testing::press(&mut visual, "escape");
+        assert_eq!(visual.update(|window, cx| window.focused(cx)), files);
+        assert_eq!(fallback(&mut visual, &pressed("escape")), Some(Fallback::Minimize));
     }
 
     #[gpui_kit::test]

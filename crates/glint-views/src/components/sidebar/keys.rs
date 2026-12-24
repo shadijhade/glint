@@ -3,6 +3,7 @@
 
 use super::Sidebar;
 use super::rows::Row;
+use crate::components::cursor::asks_for_menu;
 use crate::kit::prelude::*;
 
 impl Sidebar {
@@ -11,16 +12,18 @@ impl Sidebar {
     /// In the mirrored (Arabic) interface those two swap, as in any mirrored tree. The arrows also reach saved
     /// searches, the add button and the This PC title, Home and End jump, Enter and Space do what a click does, and
     /// Delete takes a saved search out. With Alt+Shift, Up and Down put a section or a pinned place elsewhere. Escape
-    /// ends editing the sidebar.
+    /// ends editing the sidebar. What is done to the row the keyboard is on is not done from a button beside the rows,
+    /// which has Enter and Space for itself: Up, Down, Home and End lead from it back to the rows.
     pub(super) fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let m = event.keystroke.modifiers;
+        let on_rows = self.focus.is_focused(window);
         if m == Modifiers::alt() | Modifiers::shift() {
             let down = match event.keystroke.key.as_str() {
                 "down" => true,
                 "up" => false,
                 _ => return,
             };
-            if self.move_row(down, window, cx) {
+            if on_rows && self.move_row(down, window, cx) {
                 cx.stop_propagation();
             }
             return;
@@ -28,18 +31,27 @@ impl Sidebar {
         if m.control || m.alt || m.platform || m.function {
             return;
         }
+        // An open menu has these keys for itself.
+        let has_menu = self.row_menu.is_some() || self.workspace_menu.is_some();
+        if !on_rows && !has_menu && matches!(event.keystroke.key.as_str(), "up" | "down" | "home" | "end") {
+            window.focus(&self.focus, cx);
+        }
         let rtl = crate::i18n::is_rtl();
         let handled = match event.keystroke.key.as_str() {
+            _ if on_rows && asks_for_menu(&event.keystroke) => self.keyboard_menu(window, cx),
             "down" => self.step(1, cx),
             "up" => self.step(-1, cx),
             "home" => self.jump(false, cx),
             "end" => self.jump(true, cx),
             // Along a line of tiles, dots or chips; else into and out of the tree.
-            "right" if !rtl => self.along(1, cx) || self.expand(cx),
-            "left" if !rtl => self.along(-1, cx) || self.collapse(cx),
-            "left" => self.along(1, cx) || self.expand(cx),
-            "right" => self.along(-1, cx) || self.collapse(cx),
-            "enter" | "space" => match self.cursor {
+            "right" | "left" if on_rows => {
+                if (event.keystroke.key == "left") == rtl {
+                    self.along(1, cx) || self.expand(cx)
+                } else {
+                    self.along(-1, cx) || self.collapse(cx)
+                }
+            }
+            "enter" | "space" if on_rows => match self.cursor {
                 Some(ix) => {
                     self.activate(ix, cx);
                     true
@@ -50,9 +62,7 @@ impl Sidebar {
                 self.set_editing(false, cx);
                 true
             }
-            "menu" => self.keyboard_menu(window, cx),
-            "f10" if m.shift => self.keyboard_menu(window, cx),
-            "delete" => match self.cursor {
+            "delete" if on_rows => match self.cursor {
                 Some(ix) if matches!(self.rows.get(ix), Some(Row::Search(_))) => {
                     self.remove_search(ix, window, cx);
                     true

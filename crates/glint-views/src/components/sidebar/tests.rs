@@ -1782,6 +1782,32 @@ fn the_menu_key_and_shift_f10_ask_for_the_menu_at_the_rows_bottom_start_corner(c
 fn ejecting_goes_through_the_explorer_and_the_button_is_a_tab_stop(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx);
+    // Each button does what it is for, and the place the keyboard was on is not opened as well.
+    let documents = w.row_of(&format!("p:{DOCS}"));
+    w.sidebar.update(&mut w.cx, |s, cx| s.set_cursor(Some(documents), cx));
+    w.focus();
+    w.cx.update(Window::focus_next);
+    w.frame();
+    w.press("enter");
+    w.cx.run_until_parked();
+    assert!(w.has("Save current layout as…"), "the Workspaces menu is open");
+    assert_eq!(w.path(), HOME);
+    w.press("escape");
+    // From the button the arrows don't open the place's folders, unseen: Up goes back to the places.
+    w.cx.update(Window::focus_next);
+    w.frame();
+    let closed = w.names();
+    w.press("right");
+    w.cx.run_until_parked();
+    assert_eq!(w.names(), closed);
+    w.press("up");
+    assert_eq!(w.cursor_row(), Some(format!("p:{HOME}")));
+    w.press("right");
+    w.settle(|w| w.names().contains(&"> Pictures".to_string()));
+    w.press("left");
+    w.cx.run_until_parked();
+    assert_eq!(w.names(), closed);
+    w.sidebar.update(&mut w.cx, |s, cx| s.set_cursor(Some(documents), cx));
     // Tab moves from the list through the Workspaces button (at the top) on to the eject button of the removable
     // drive, which then shows.
     w.focus();
@@ -1801,6 +1827,7 @@ fn ejecting_goes_through_the_explorer_and_the_button_is_a_tab_stop(cx: &mut Test
     w.press("enter");
     w.cx.run_until_parked();
     assert_eq!(w.disk.ejected(), ["E:\\"], "ejected through the explorer's source");
+    assert_eq!(w.path(), HOME);
     // The mouse does the same.
     w.click("Eject Photos (E:)");
     w.cx.run_until_parked();

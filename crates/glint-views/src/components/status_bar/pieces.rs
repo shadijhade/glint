@@ -365,7 +365,6 @@ impl StatusBar {
             ),
         };
         let pressed = insight.clone();
-        let keyed = insight.clone();
         // "Changing now" opens the list of what is being written; the other chip tells the window.
         let changing = matches!(insight, Insight::Changing(_));
         div()
@@ -396,19 +395,9 @@ impl StatusBar {
             .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 if changing {
-                    this.toggle_activity(Some(event.position()), window, cx);
+                    this.toggle_activity(event.position(), window, cx);
                 } else {
                     cx.emit(StatusBarEvent::Insight(pressed.clone()));
-                }
-            }))
-            .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
-                if matches!(event.keystroke.key.as_str(), "enter" | "space") {
-                    if changing {
-                        this.toggle_activity(None, window, cx);
-                    } else {
-                        cx.emit(StatusBarEvent::Insight(keyed.clone()));
-                    }
-                    cx.stop_propagation();
                 }
             }))
             .child(mark)
@@ -468,12 +457,6 @@ impl StatusBar {
             .cursor_pointer()
             .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
             .on_click(cx.listener(|this, _, _, cx| this.unfreeze(cx)))
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                if matches!(event.keystroke.key.as_str(), "enter" | "space") {
-                    this.unfreeze(cx);
-                    cx.stop_propagation();
-                }
-            }))
             .child(icon(IconName::Lock).size_3().flex_none())
             .children(match room {
                 ChipRoom::Whole => Some(words),
@@ -674,21 +657,13 @@ impl StatusBar {
                     .bg(color)
                     .tooltip(move |window, cx| tooltip(title.clone(), window, cx));
                 if clickable {
-                    // Enter and Space act as the click, so the segment is a tab stop with its own focus.
-                    let key_query = query.clone();
                     let mut segment = segment
                         .cursor_pointer()
                         .hover(|style| style.opacity(0.8))
                         .role(Role::Button)
                         .aria_label(crate::kit::spoken(segment_title(category)))
                         .test_support()
-                        .on_click(cx.listener(move |this, _, _, cx| this.toggle_category(&query, cx)))
-                        .on_key_down(cx.listener(move |this, event: &KeyDownEvent, _, cx| {
-                            if matches!(event.keystroke.key.as_str(), "enter" | "space") {
-                                this.toggle_category(&key_query, cx);
-                                cx.stop_propagation();
-                            }
-                        }));
+                        .on_click(cx.listener(move |this, _, _, cx| this.toggle_category(&query, cx)));
                     if let Some(focus) = self.segment_focus.get(i) {
                         segment = segment.track_focus(focus).focus(|style| style.bg(t.ring));
                     }

@@ -643,12 +643,6 @@ impl Sidebar {
                         cx.stop_propagation();
                         this.eject(&path, label.clone(), window, cx);
                     }))
-                    // Enter and Space press it (a click); the arrows hand the keyboard back to the list.
-                    .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
-                        if matches!(event.keystroke.key.as_str(), "up" | "down" | "home" | "end") {
-                            window.focus(&this.focus, cx);
-                        }
-                    }))
                     .child(icon(IconName::Unplug).size_3p5()),
             )
     }
