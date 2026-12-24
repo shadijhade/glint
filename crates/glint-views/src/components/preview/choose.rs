@@ -9,7 +9,7 @@ use crate::kit::isolate;
 use crate::plugins::Known;
 use crate::t;
 use glint_core::doctext;
-use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_locked, is_online_only};
+use glint_model::entries::{FileEntry, attr, is_archive_file, is_archived, is_closed, is_locked, is_online_only};
 use glint_model::file_types::{
     DELIMITED, DataFormat, JSON_LINES, PreviewKind, WORKBOOKS, data_format, is_known_type, is_markdown, kind_of,
 };
@@ -216,9 +216,24 @@ pub fn effective_view(views: &[ViewChoice], chosen: Option<View>) -> View {
     chosen.filter(has).or_else(first).unwrap_or_default()
 }
 
+/// Whether there is nothing in the file, as it is listed. A link and a file in an archive can be listed with no size.
+pub(super) fn is_empty(entry: &FileEntry) -> bool {
+    entry.size == 0 && !is_archived(entry) && entry.attrs & attr::REPARSE_POINT == 0
+}
+
 /// What to draw for `entry` in `view` (use [`effective_view`] for the view).
 #[must_use]
 pub fn choose(entry: &FileEntry, view: View) -> Body {
+    match body_of(entry, view) {
+        // These would call an empty file damaged. The text says that it is empty, or shows what was written to it by
+        // then. The tables and the tree say so themselves, and keep their filter for what is written to it next.
+        Body::Picture | Body::Player(_) | Body::Pdf | Body::Shell if is_empty(entry) => Body::Text,
+        body => body,
+    }
+}
+
+/// [`choose`], whether there is something in the file or not.
+fn body_of(entry: &FileEntry, view: View) -> Body {
     if let View::Plugin(of) = view {
         return Body::Plugin(of);
     }
@@ -294,7 +309,6 @@ pub fn choose(entry: &FileEntry, view: View) -> Body {
 mod tests {
     use super::*;
     use crate::explorer::fake::{file, folder};
-    use glint_model::entries::attr;
     use glint_model::plugins::{Agreed, Plugin};
     use std::collections::BTreeMap;
 
@@ -349,6 +363,28 @@ mod tests {
         assert_eq!(body("card.vcf"), Body::Text);
         assert_eq!(body("invite.ics"), Body::Text);
         assert_eq!(body("font.ttf"), Body::Shell);
+    }
+
+    #[test]
+    fn a_file_with_nothing_in_it_is_read_as_text_which_says_so() {
+        let empty = |name: &str, view| choose(&file("C:\\x", name, 0, 1), view);
+        for name in ["a.jpg", "a.mp4", "a.mp3", "a.pdf", "a.exe"] {
+            assert_eq!(empty(name, View::File), Body::Text, "{name}");
+        }
+        assert_eq!(empty("a.xlsx", View::Source), Body::Text, "Windows' previewer");
+        // They say so too, and are still there once something is written to it.
+        assert_eq!(empty("a.csv", View::File), Body::Table);
+        assert_eq!(empty("a.xlsx", View::File), Body::Sheet);
+        assert_eq!(empty("a.json", View::File), Body::Tree(DataFormat::Json));
+        let mut link = file("C:\\x", "a.jpg", 0, 1);
+        link.attrs |= attr::REPARSE_POINT;
+        assert_eq!(
+            choose(&link, View::File),
+            Body::Picture,
+            "a link is listed with no size"
+        );
+        let inside = marked("a.jpg", attr::IN_ARCHIVE);
+        assert_eq!(choose(&inside, View::File), Body::Picture);
     }
 
     #[test]

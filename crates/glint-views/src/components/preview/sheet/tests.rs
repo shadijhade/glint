@@ -108,7 +108,12 @@ fn open(
     answer: impl Fn(usize) -> Result<Sheet, sheet::Error> + Send + Sync + 'static,
 ) -> Opened {
     cx.update(testing::init);
-    open_entry(cx, entry_of(r"C:\data\book.xlsx"), answer)
+    open_entry(cx, sized(entry_of(r"C:\data\book.xlsx")), answer)
+}
+
+/// `entry` as a file with something in it.
+fn sized(entry: FileEntry) -> FileEntry {
+    FileEntry { size: 100, ..entry }
 }
 
 impl Opened {
@@ -359,6 +364,41 @@ fn a_workbook_that_cannot_be_read_says_why(cx: &mut TestAppContext) {
     assert!(!book.has_rows_to_filter());
 }
 
+/// No reader opens a workbook of no bytes, which isn't a damaged one. It keeps its filter for what is written to it.
+#[gpui_kit::test]
+fn a_workbook_emptied_and_written_again_says_it_is_empty_and_keeps_its_filter(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let is_emptied = Arc::new(AtomicBool::new(false));
+    let emptied = is_emptied.clone();
+    let mut book = open(cx, move |at| {
+        if emptied.load(Ordering::SeqCst) {
+            return Err(sheet::Error::TooBig);
+        }
+        Ok(sheet_at(at))
+    });
+    book.filter("bo");
+    let shown = book.items();
+    let written = |book: &mut Opened, size| {
+        is_emptied.store(size == 0, Ordering::SeqCst);
+        let entry = FileEntry {
+            size,
+            ..entry_of(r"C:\data\book.xlsx")
+        };
+        let renews = |view: &mut SheetPreview, window: &mut Window, cx: &mut Context<SheetPreview>| {
+            view.renew(&entry, window, cx)
+        };
+        assert!(book.view.update_in(&mut book.visual, renews));
+        testing::settle(&mut book.visual, "it is read", |cx| {
+            book.view.read_with(cx, |view, _| view.reading.is_none())
+        });
+    };
+    written(&mut book, 0);
+    assert!(has(&mut book.visual, "This file is empty."));
+    written(&mut book, 100);
+    assert_eq!(book.items(), shown);
+}
+
 /// The sheets that can be read are still there to pick from when one of them can't.
 #[gpui_kit::test]
 fn a_sheet_that_cannot_be_read_leaves_the_others_to_pick(cx: &mut TestAppContext) {
@@ -428,7 +468,7 @@ fn what_the_workbooks_reader_says_is_only_in_the_details(cx: &mut TestAppContext
     let dir = Scratch::new("sheet-broken");
     let path = dir.join("broken.xlsx");
     std::fs::write(&path, b"no workbook").expect("the temp file");
-    let entry = entry_of(&into_text(&path));
+    let entry = sized(entry_of(&into_text(&path)));
     let (mut visual, view) =
         testing::open_window(cx, move |window, cx| cx.new(|cx| SheetPreview::new(&entry, window, cx)));
     testing::settle(&mut visual, "the failure", |cx| {

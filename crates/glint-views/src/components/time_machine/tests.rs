@@ -7,11 +7,11 @@ use crate::explorer;
 use crate::explorer::NavOptions;
 use crate::explorer::fake::{FakeDisk, file};
 use crate::testing::{self, Scratch};
+use glint_core::time_machine::Staged;
 use glint_model::location::Location;
 use glint_model::time_machine::{EntryDelta, MomentKind};
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext, point};
-use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
@@ -114,7 +114,11 @@ impl Fake {
                     .clone()
                     .unwrap_or_else(|| format!("C:\\Temp\\staged-{}", item.name));
                 staged.lock().unwrap().push(staged_path.clone());
-                Box::pin(async move { Ok(PathBuf::from(staged_path)) })
+                let staged = Staged {
+                    path: staged_path.into(),
+                    size: 16,
+                };
+                Box::pin(async move { Ok(staged) })
             }),
         }
     }

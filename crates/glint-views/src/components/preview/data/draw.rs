@@ -2,6 +2,7 @@
 
 use super::rows::{Body, KeyText, LeafKind, Row, row_label};
 use super::{Answer, Copied, DataTree, ROW};
+use crate::components::preview::trouble::{Told, cant_show};
 use crate::components::settings::tools::needed;
 use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
@@ -17,7 +18,12 @@ impl Render for DataTree {
         let mono = theme::mono_font(cx);
         let root = col().id("data-tree").size_full().min_h_0().text_start();
         let bar = self.filter_bar(&t, cx);
+        let trouble = match &self.answer {
+            Answer::Failed(error) => error.trouble(),
+            _ => None,
+        };
         let error = match &self.answer {
+            _ if trouble.is_some() => None,
             Answer::Values {
                 error: Some(error),
                 values,
@@ -48,6 +54,15 @@ impl Render for DataTree {
         });
         let body = if let Answer::Waiting(waiting) = &self.answer {
             waiting.clone().into_any_element()
+        } else if let Some(trouble) = trouble {
+            let told = Told::new(&trouble).or_again(cx.listener(|this, _, window, cx| this.query(window, cx)));
+            div()
+                .flex_1()
+                .min_h_0()
+                .child(cant_show(&self.entry, told, cx))
+                .into_any_element()
+        } else if let Some(text) = self.text() {
+            div().flex_1().min_h_0().child(text.clone()).into_any_element()
         } else {
             let many = self.values().len() > 1;
             let rows = self.rows.clone();
@@ -88,11 +103,13 @@ impl Render for DataTree {
                 .into_any_element()
         };
         let card = self.jaq_card(cx);
+        // The text has a line of its own under it, and there are no values to count.
+        let footer = self.text().is_none().then(|| self.footer(&t, cx));
         root.child(bar)
             .children(error)
             .children(card)
             .child(body)
-            .child(self.footer(&t, cx))
+            .children(footer)
     }
 }
 

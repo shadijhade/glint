@@ -480,12 +480,13 @@ fn the_keys_still_work_after_the_view_that_had_the_keyboard_is_gone(cx: &mut Tes
     let _guard = testing::lock();
     testing::set_rtl(false);
     let mut env = setup(cx);
-    env.open_files("data", &[("a.json", br#"{"name": "glint"}"#), ("b.txt", b"text")]);
-    env.select("a.json");
+    env.open_files("data", &[("a.txt", b"text"), ("b.txt", b"text")]);
+    env.select("a.txt");
+    env.show_as(View::Hex);
     env.look();
-    let tree = env.looked_as::<super::super::data::DataTree>();
-    env.focus(&tree);
-    env.show_as(View::Source);
+    let bytes = env.looked_as::<super::super::hex::HexPreview>();
+    env.focus(&bytes);
+    env.show_as(View::File);
     assert_eq!(env.looked().read_with(&env.visual, |view, _| view.body()), Body::Text);
     env.press("down");
     env.settle();

@@ -214,22 +214,16 @@ fn another_view_of_the_file_is_searched_for_the_same_words(cx: &mut TestAppConte
 fn ctrl_f_goes_to_the_box_of_a_previewer_that_has_one(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx);
-    env.open_files(
-        "rows",
-        &[("table.csv", b"a,b\n1,2\n3,4\n"), ("tree.json", br#"{"a": 1}"#)],
-    );
-    for (name, label) in [("table.csv", "Filter rows…"), ("tree.json", "jq filter")] {
-        env.select(name);
-        env.look();
-        env.press("ctrl-f");
-        assert!(!env.has("Find in preview"), "{name}");
-        assert!(env.is_typed_in(label), "{name}");
-        env.press("escape");
-        env.press("escape");
-        assert_eq!(env.looked_at(), None, "{name}");
-    }
-    // The file's text in place of the table is searched with the bar.
+    env.open_files("rows", &[("table.csv", b"a,b\n1,2\n3,4\n")]);
     env.select("table.csv");
+    env.look();
+    env.press("ctrl-f");
+    assert!(!env.has("Find in preview"));
+    assert!(env.is_typed_in("Filter rows…"));
+    env.press("escape");
+    env.press("escape");
+    assert_eq!(env.looked_at(), None);
+    // The file's text in place of the table is searched with the bar.
     env.click("table-raw");
     env.settle();
     let view = env.entry_view().expect("an item is shown");

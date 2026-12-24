@@ -12,7 +12,7 @@ mod tests;
 use super::find::{FindCommand, FindStatus, Searched};
 use super::on_core::{self, TaskError};
 use super::previewer::{Copyable, Previewer};
-use super::probe::{As, TextProbe};
+use super::probe::{Raw, TextProbe};
 use super::states::{Waiting, empty};
 use super::table::{Table, bar, bar_end};
 use super::trouble::{Told, Trouble, cant_show};
@@ -67,13 +67,6 @@ enum Load {
     Ready,
 }
 
-/// The file's text, which takes the table's place.
-struct Raw {
-    text: Entity<TextProbe>,
-    /// What is looked for in it is said by what is around this view.
-    _followed: Subscription,
-}
-
 /// A file of rows as a table, or as its text.
 pub struct DelimitedPreview {
     entry: FileEntry,
@@ -84,7 +77,7 @@ pub struct DelimitedPreview {
     shown_as: Choices,
     load: Load,
     table: Entity<Table>,
-    /// Made the first time it is asked for.
+    /// The file's text, which takes the table's place. Made the first time it is asked for.
     raw: Option<Raw>,
     shows_raw: bool,
     /// The menu of the line under the rows that is open.
@@ -181,19 +174,9 @@ impl DelimitedPreview {
     fn toggle_raw(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.shows_raw = !self.shows_raw;
         if self.shows_raw && self.raw.is_none() {
-            self.read_raw(window, cx);
+            self.raw = Some(Raw::new(&self.entry, window, cx));
         }
         cx.notify();
-    }
-
-    /// Reads the file's text.
-    fn read_raw(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let text = cx.new(|cx| TextProbe::new(&self.entry, As::Text, None, window, cx));
-        let followed = cx.observe(&text, |_, _, cx| cx.notify());
-        self.raw = Some(Raw {
-            text,
-            _followed: followed,
-        });
     }
 
     /// Has the file's text follow what was written to it, if it was asked for.
@@ -204,7 +187,7 @@ impl DelimitedPreview {
         }
         self.raw = None;
         if self.shows_raw {
-            self.read_raw(window, cx);
+            self.raw = Some(Raw::new(&self.entry, window, cx));
         }
     }
 

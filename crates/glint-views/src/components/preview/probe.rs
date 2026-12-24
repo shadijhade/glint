@@ -120,6 +120,25 @@ pub struct TextProbe {
     reading: Keep<Task<()>>,
 }
 
+/// A file's text inside the view of another previewer, which shows it in the place of what it makes of the file.
+pub(super) struct Raw {
+    pub text: Entity<TextProbe>,
+    /// What is looked for in it is said by what is around that view.
+    _followed: Subscription,
+}
+
+impl Raw {
+    /// The text of `entry`'s file, in `cx`'s view.
+    pub(super) fn new<V: 'static>(entry: &FileEntry, window: &mut Window, cx: &mut Context<V>) -> Self {
+        let text = cx.new(|cx| TextProbe::new(entry, As::Text, None, window, cx));
+        let followed = cx.observe(&text, |_, _, cx| cx.notify());
+        Self {
+            text,
+            _followed: followed,
+        }
+    }
+}
+
 impl TextProbe {
     /// Reads the start of `entry`, then shows it as `kind`. When it isn't text, Windows' previewer for it is shown for
     /// `place`; without one, its bytes are.

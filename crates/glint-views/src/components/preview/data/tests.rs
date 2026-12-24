@@ -1,6 +1,7 @@
 use super::rows::{key_text, row_label};
 use super::source::{AnswerError, JqAnswer, parse_answer};
 use super::*;
+use crate::components::preview::frame::EntryView;
 use crate::components::preview::tests::{Env, setup as preview_setup};
 use crate::components::settings::{Backend, tests::Fake};
 use crate::testing::around::{Around, turn_wheel};
@@ -105,6 +106,8 @@ fn open_tree(
     source: DataSource,
 ) -> (Entity<DataTree>, VisualTestContext) {
     cx.update(testing::init);
+    let files = std::rc::Rc::new(crate::components::preview::tests::Fake::default());
+    cx.update(|cx| crate::components::preview::sources::init_with(cx, files.sources()));
     let entry = entry_of(path);
     let (visual, view) = testing::open_window(cx, move |window, cx| {
         cx.new(|cx| DataTree::with_source(&entry, format, source, window, cx))
@@ -123,8 +126,8 @@ fn rows_of(view: &Entity<DataTree>, visual: &VisualTestContext) -> Vec<String> {
     view.read_with(visual, |v, _| v.row_texts())
 }
 
-fn queried(truncated: bool, error: Option<&str>, elapsed: f64, values: &[u8]) -> glint_core::jq::Queried {
-    glint_core::jq::Queried {
+fn queried(truncated: bool, error: Option<&str>, elapsed: f64, values: &[u8]) -> jq::Queried {
+    jq::Queried {
         truncated,
         error: error.map(str::to_string),
         elapsed,
@@ -442,7 +445,7 @@ fn arabic_keys_and_strings_show_and_a_bad_file_says_why(cx: &mut TestAppContext)
 
     // A file that can't be read: the reason, and no tree.
     let (source, _, _) = fake(Err(|| {
-        QueryError::Jq(glint_core::jq::Error::Unreadable {
+        QueryError::Jq(jq::Error::Unreadable {
             format: "JSON".into(),
             error: "expected value at line 1 column 2".into(),
         })
@@ -456,7 +459,7 @@ fn arabic_keys_and_strings_show_and_a_bad_file_says_why(cx: &mut TestAppContext)
     assert_eq!(rows_of(&view, &visual), Vec::<String>::new());
 
     // A file too big for the tree, said the way glint-core says it.
-    let (source, _, _) = fake(Err(|| QueryError::Jq(glint_core::jq::Error::TooBig)));
+    let (source, _, _) = fake(Err(|| QueryError::Jq(jq::Error::TooBig)));
     let (view, mut visual) = open_tree(cx, "C:\\data\\huge.json", DataFormat::Json, source);
     ready_tree(&view, &mut visual);
     assert!(has(&mut visual, "This file is over 64 MB, too big for the tree."));
@@ -525,7 +528,7 @@ fn a_filter_runs_again_and_stop_and_stopped_are_handled(cx: &mut TestAppContext)
     view.update(&mut visual, |v, _| v.stop());
     assert_eq!(stopped.load(Ordering::SeqCst), 1);
     // A stopped query says so.
-    let (source, _, _) = fake(Err(|| QueryError::Jq(glint_core::jq::Error::Stopped)));
+    let (source, _, _) = fake(Err(|| QueryError::Jq(jq::Error::Stopped)));
     let (view, mut visual) = open_tree(cx, "C:\\data\\slow.json", DataFormat::Json, source);
     ready_tree(&view, &mut visual);
     assert!(has(&mut visual, "Stopped."));
@@ -535,11 +538,7 @@ fn a_filter_runs_again_and_stop_and_stopped_are_handled(cx: &mut TestAppContext)
 fn a_filter_without_jaq_offers_to_install_it_and_runs_again_once_it_is_there(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
-    let missing = || {
-        QueryError::Jq(glint_core::jq::Error::Jaq(glint_core::tools::Error::NotInstalled(
-            "jaq",
-        )))
-    };
+    let missing = || QueryError::Jq(jq::Error::Jaq(glint_core::tools::Error::NotInstalled("jaq")));
     let (mut source, asked, _) = fake(Err(missing));
     let (backend, made) = (Arc::new(Fake::new()), Arc::new(AtomicUsize::new(0)));
     let (tools, count) = (backend.clone(), made.clone());
@@ -583,6 +582,159 @@ fn a_filter_without_jaq_offers_to_install_it_and_runs_again_once_it_is_there(cx:
     assert_eq!(backend.calls(), ["tool_install jaq"]);
 }
 
+/// Has `tree` read through `source`, and waits for the answer. The worker that reads a file is Glint itself, which no
+/// test runs in.
+fn read_through(env: &mut Env, tree: &Entity<DataTree>, source: DataSource) {
+    tree.update_in(&mut env.visual, |tree, window, cx| {
+        tree.source = source;
+        tree.query(window, cx);
+    });
+    env.until("the answer is there", |env| {
+        tree.read_with(&env.visual, |tree, cx| !tree.running && tree.is_ready(cx))
+    });
+}
+
+/// A source whose queries give what `answer` makes, afresh for each.
+fn answering(answer: impl Fn() -> Result<JqAnswer, QueryError> + Send + Sync + 'static) -> DataSource {
+    DataSource {
+        query: Arc::new(move |_, _, _| {
+            let answer = answer();
+            Box::pin(async move { answer })
+        }),
+        ..fake(Ok(sample())).0
+    }
+}
+
+#[gpui_kit::test]
+fn a_json_with_comments_in_it_shows_its_text_under_the_reason(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut env = preview_setup(cx);
+    env.open_files("data", &[("tsconfig.json", b"// strict\n{}")]);
+    let path = env.path("tsconfig.json");
+    let text = testing::read_of("// strict\n{}");
+    env.fake.texts.borrow_mut().insert(path, Ok(text));
+    env.select("tsconfig.json");
+    let tree = env.body_as::<DataTree>().expect("JSON is a tree");
+    let mended = Arc::new(AtomicUsize::new(0));
+    let is_mended = mended.clone();
+    let source = answering(move || {
+        let fails = is_mended.load(Ordering::SeqCst) == 0;
+        Ok(JqAnswer {
+            values: if fails { Vec::new() } else { sample() },
+            truncated: false,
+            error: fails.then(|| "This file can't be read as JSON: byte offset 0".to_owned()),
+            elapsed: 1.25,
+        })
+    });
+    read_through(&mut env, &tree, source);
+    assert!(env.has("This file can't be read as JSON: byte offset 0"));
+    assert!(!env.has_id("json-status"), "nothing is said of values");
+    // Its words are found as in any text.
+    let view = env.entry_view().expect("the file is previewed");
+    view.update_in(&mut env.visual, EntryView::find);
+    env.type_in("strict");
+    env.settle();
+    let found = view.read_with(&env.visual, EntryView::find_status);
+    assert_eq!(found.map(|found| found.text.to_string()).as_deref(), Some("1 of 1"));
+    // They are still looked for after a filter, which has no text to show.
+    let filter = |env: &mut Env, filter: &str| {
+        tree.update_in(&mut env.visual, |tree, window, cx| tree.run(filter, window, cx));
+        env.until("the filter ran", |env| {
+            tree.read_with(&env.visual, |tree, cx| !tree.running && tree.is_ready(cx))
+        });
+    };
+    filter(&mut env, ".strict");
+    assert!(!env.has_id("preview-find") && env.has_id("json-status"));
+    filter(&mut env, "");
+    assert!(env.has_id("preview-find"));
+    env.until("the words are found again", |env| {
+        let found = view.read_with(&env.visual, EntryView::find_status);
+        found.is_some_and(|found| found.text == "1 of 1")
+    });
+    // The comment is taken out.
+    mended.store(1, Ordering::SeqCst);
+    env.click("json-run");
+    env.until("the tree is there", |env| env.has("name: \"glint\""));
+    assert!(!env.has_id("json-error"));
+    assert!(tree.read_with(&env.visual, |tree, _| tree.text().is_none()));
+}
+
+/// A program that writes a file anew empties it first.
+#[gpui_kit::test]
+fn a_file_with_nothing_in_it_says_so_and_is_a_tree_again_once_it_is_written(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut env = preview_setup(cx);
+    env.open_folder("data", |_| Vec::new());
+    env.save("a.toml", "a = 1");
+    env.select("a.toml");
+    let tree = env.body_as::<DataTree>().expect("TOML is a tree");
+    let is_emptied = Arc::new(AtomicUsize::new(0));
+    let emptied = is_emptied.clone();
+    let source = answering(move || {
+        let is_emptied = emptied.load(Ordering::SeqCst) == 1;
+        Ok(JqAnswer {
+            values: if is_emptied { vec![object(Vec::new())] } else { sample() },
+            truncated: false,
+            error: None,
+            elapsed: 1.25,
+        })
+    });
+    read_through(&mut env, &tree, source);
+    env.click(("json-row", 2_usize));
+    let looked_at = rows_of(&tree, &env.visual);
+    assert_eq!(looked_at.len(), 5);
+    is_emptied.store(1, Ordering::SeqCst);
+    env.save("a.toml", "");
+    env.until("it says so", |env| env.has("This file is empty."));
+    assert!(!env.has_id("json-status"), "nothing is said of values");
+    is_emptied.store(0, Ordering::SeqCst);
+    env.save("a.toml", "a = 2");
+    env.until("the tree is there", |env| env.has("name: \"glint\""));
+    assert_eq!(env.body_as::<DataTree>().as_ref(), Some(&tree), "it is the same view");
+    assert_eq!(rows_of(&tree, &env.visual), looked_at);
+}
+
+#[gpui_kit::test]
+fn a_file_another_app_has_locked_says_so_and_is_tried_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let asked = Arc::new(AtomicUsize::new(0));
+    let count = asked.clone();
+    let source = answering(move || {
+        if count.fetch_add(1, Ordering::SeqCst) == 0 {
+            let locked = std::io::Error::from_raw_os_error(32);
+            return Err(QueryError::Jq(jq::Error::Io(locked)));
+        }
+        Ok(JqAnswer {
+            values: sample(),
+            truncated: false,
+            error: None,
+            elapsed: 1.25,
+        })
+    });
+    let (view, mut visual) = open_tree(cx, "C:\\data\\locked.json", DataFormat::Json, source);
+    ready_tree(&view, &mut visual);
+    let said = testing::by_id(&mut visual, "preview-trouble");
+    assert_eq!(
+        said.label(),
+        Some("Can't show this file · Another app is using this file, so it can't be read right now.")
+    );
+    assert!(!testing::has_id(&mut visual, "json-error"));
+    visual.update(|window, cx| window.click("preview-try-again", cx));
+    settle(&mut visual, |cx| has(cx, "name: \"glint\""));
+    assert_eq!(asked.load(Ordering::SeqCst), 2);
+}
+
+/// Windows words a program it won't start as it does a file it won't open.
+#[test]
+fn a_reader_that_does_not_start_is_no_trouble_of_the_file() {
+    let denied = || std::io::Error::from_raw_os_error(5);
+    assert!(QueryError::Jq(jq::Error::Io(denied())).trouble().is_some());
+    assert!(QueryError::Jq(jq::Error::Process(denied())).trouble().is_none());
+}
+
 /// While the tree has the keyboard its keys are its own: Quick Look doesn't go to another file, page or close on them.
 /// Escape gives the keyboard back to Quick Look, whose keys then do what they always did.
 #[gpui_kit::test]
@@ -594,14 +746,7 @@ fn in_quick_look_the_tree_keeps_its_keys_until_escape(cx: &mut TestAppContext) {
     env.select("a.json");
     env.look();
     let tree = env.looked_as::<DataTree>();
-    // The worker that reads a file is Glint itself, which no test runs in: the values are a fake's.
-    tree.update(&mut env.visual, |tree, cx| {
-        tree.source = fake(Ok(sample())).0;
-        tree.query(cx);
-    });
-    env.until("the values are there", |env| {
-        tree.read_with(&env.visual, |tree, _| !tree.running && !tree.rows.is_empty())
-    });
+    read_through(&mut env, &tree, fake(Ok(sample())).0);
     env.tab_to(&tree);
     for _ in 0..3 {
         env.press("down");
@@ -655,8 +800,9 @@ fn in_quick_look_escape_clears_the_jq_filter_and_the_next_one_closes(cx: &mut Te
     env.select("a.json");
     env.look();
     let tree = env.looked_as::<DataTree>();
+    read_through(&mut env, &tree, fake(Ok(sample())).0);
     let typed = tree.read_with(&env.visual, |tree, _| tree.typed.clone());
-    env.focus(&typed);
+    env.press("ctrl-f");
     env.type_in(". | a");
     let text = |env: &Env| typed.read_with(&env.visual, |typed, _| typed.value().to_string());
     assert_eq!(text(&env), ". | a", "a space is a space");

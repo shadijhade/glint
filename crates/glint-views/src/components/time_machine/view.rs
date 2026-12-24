@@ -173,7 +173,7 @@ impl TimeMachineView {
                 // The compare dialog opens files by their paths as text.
                 Ok(staged) => cx.emit(TimeMachineEvent::Compare {
                     current,
-                    staged: into_text(staged),
+                    staged: into_text(staged.path),
                 }),
                 Err(error) => cx.emit(TimeMachineEvent::Error {
                     title: t!("Couldn't open historical version"),

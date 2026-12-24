@@ -88,6 +88,19 @@ fn json_is_a_tree_with_a_text_view(cx: &mut TestAppContext) {
     view.update(&mut env.visual, |c, _| c.view = None);
 }
 
+/// A download that broke off isn't a damaged picture or a video to convert.
+#[gpui_kit::test]
+fn a_file_with_nothing_in_it_is_called_empty(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.open_files("empty", &[("photo.jpg", b""), ("movie.mp4", b"")]);
+    for name in ["photo.jpg", "movie.mp4"] {
+        env.fake.texts.borrow_mut().insert(env.path(name), Ok(read_of("")));
+        env.select(name);
+        assert!(env.has("This file is empty."), "{name}");
+    }
+}
+
 #[gpui_kit::test]
 fn a_workbook_is_built_as_a_table(cx: &mut TestAppContext) {
     let _guard = testing::lock();

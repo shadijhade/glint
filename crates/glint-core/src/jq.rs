@@ -105,6 +105,9 @@ pub enum Error {
     /// The file couldn't be read.
     #[error(transparent)]
     Io(#[from] io::Error),
+    /// The process that reads the file or runs the filter couldn't be started or waited for: Windows' own words.
+    #[error(transparent)]
+    Process(io::Error),
     /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
@@ -424,15 +427,17 @@ fn query(path: PathBuf, format: String, filter: &str, slot: &Slot) -> Result<Que
     if !matches!(format.as_str(), "json" | "yaml" | "toml") {
         return Err(Error::UnknownFormat(format));
     }
-    if std::fs::metadata(&path)?.len() > MAX_INPUT {
+    // Opened here, so a file that can't be read is this query's error rather than an empty input, or words of the
+    // worker's.
+    let file = std::fs::File::open(&path)?;
+    if file.metadata()?.len() > MAX_INPUT {
         return Err(Error::TooBig);
     }
     // The file as it is: Glint's worker reads it. A filter: jaq runs it over the file, given on its
     // standard input, so neither starts on anything before it's in its job.
     let filter = filter.trim();
     let as_is = filter.is_empty() || filter == ".";
-    // Opened here, so a file that can't be read is this query's error rather than an empty input.
-    let input = if as_is { None } else { Some(std::fs::File::open(&path)?) };
+    let input = (!as_is).then_some(file);
     // Asked here, so it's in the language of the thread that asks.
     let ask = Ask::new(path, format.clone());
     let mut child = answerer(as_is, &ask.format, filter)?
@@ -440,7 +445,8 @@ fn query(path: PathBuf, format: String, filter: &str, slot: &Slot) -> Result<Que
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)
-        .spawn()?;
+        .spawn()
+        .map_err(Error::Process)?;
     let job = match Job::limited(MEMORY).and_then(|job| job.assign(&child).map(|()| job)) {
         Ok(job) => job,
         Err(e) => {
@@ -469,7 +475,7 @@ fn query(path: PathBuf, format: String, filter: &str, slot: &Slot) -> Result<Que
     let printed = values.recv_timeout(DEADLINE.saturating_sub(started.elapsed()));
     // Done, cut or out of time, the query's job closes now, which ends the run if it's still going.
     let stopped = !slot.release(me);
-    let status = child.wait()?;
+    let status = child.wait().map_err(Error::Process)?;
     let message = message.recv().unwrap_or_default();
     if stopped {
         return Err(Error::Stopped);
@@ -501,7 +507,7 @@ fn query(path: PathBuf, format: String, filter: &str, slot: &Slot) -> Result<Que
 /// When this exe's path can't be read, or jaq isn't installed.
 fn answerer(as_is: bool, format: &str, filter: &str) -> Result<Command, Error> {
     if as_is {
-        let mut worker = Command::new(std::env::current_exe()?);
+        let mut worker = Command::new(std::env::current_exe().map_err(Error::Process)?);
         worker.arg(WORKER_ARG);
         return Ok(worker);
     }
@@ -682,6 +688,23 @@ mod tests {
         );
         assert_eq!(json_safe(r#""a\\""#), r#""a\\""#);
         assert_eq!(json_safe("123"), "123");
+    }
+
+    /// A file that another program holds is the query's own error, with the system's code in it, which the preview has
+    /// words for.
+    #[test]
+    fn a_locked_file_is_an_error_of_reading_and_not_the_workers_words() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let path = std::env::temp_dir().join(format!("glint-jq-locked-{}.json", std::process::id()));
+        std::fs::write(&path, b"{}").unwrap();
+        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&path);
+        let asked = query(path.clone(), "json".into(), ".", &Slot::default());
+        drop(held);
+        let _ = std::fs::remove_file(&path);
+        assert!(
+            matches!(&asked, Err(Error::Io(error)) if error.raw_os_error() == Some(32)),
+            "{asked:?}"
+        );
     }
 
     /// A process that waits for a line on its standard input, in a job with a query's limits, as a query's worker

@@ -359,19 +359,35 @@ pub async fn restore_item(window: Window, folder: String, item: TimeEntry) -> Re
     }
 }
 
+/// A file to read a historical item from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Staged {
+    /// Where it is.
+    pub path: PathBuf,
+    /// Its size in bytes, which the journal doesn't tell of an item.
+    pub size: u64,
+}
+
 /// A file to read `item` from for Compare with today, Quick Look, or Drag-out: a read-only copy out of a shadow
 /// copy, or the file itself where the journal says it is now.
 ///
 /// # Errors
 ///
 /// When `item` isn't a file, or the copy can't be made.
-pub async fn stage_item(item: TimeEntry) -> Result<PathBuf, Error> {
+pub async fn stage_item(item: TimeEntry) -> Result<Staged, Error> {
     if item.dir {
         return Err(Error::NotAFile);
     }
-    match item.restore {
-        RestoreSource::ShadowPath(path) => Ok(crate::versions::version_copy(path).await?.into()),
-        RestoreSource::UsnMoved { now_path, .. } => now_path.filter(|p| p.is_file()).ok_or(Error::NotOnDisk),
+    let path = match item.restore {
+        RestoreSource::ShadowPath(path) => crate::versions::version_copy(path).await?.into(),
+        RestoreSource::UsnMoved { now_path, .. } => now_path.ok_or(Error::NotOnDisk)?,
+    };
+    match std::fs::metadata(&path) {
+        Ok(found) if found.is_file() => Ok(Staged {
+            path,
+            size: found.len(),
+        }),
+        _ => Err(Error::NotOnDisk),
     }
 }
 
@@ -424,6 +440,34 @@ mod tests {
             &refuse,
         );
         assert!(stopped.into_inner(), "the slow source was told nobody listens");
+    }
+
+    #[test]
+    fn a_moved_file_is_staged_where_it_is_now_with_the_size_it_has() {
+        let path = std::env::temp_dir().join(format!("glint-tm-moved-{}.txt", std::process::id()));
+        std::fs::write(&path, "moved").unwrap();
+        let moved = TimeEntry {
+            name: "moved.txt".into(),
+            dir: false,
+            size: 0,
+            modified: 0,
+            delta: EntryDelta::Deleted,
+            restore: RestoreSource::UsnMoved {
+                now_path: Some(path.clone()),
+                was_path: "C:\\was\\moved.txt".into(),
+            },
+        };
+        let staged = crate::host::async_runtime::block_on(stage_item(moved.clone()));
+        assert_eq!(
+            staged.unwrap(),
+            Staged {
+                path: path.clone(),
+                size: 5
+            }
+        );
+        std::fs::remove_file(&path).unwrap();
+        let gone = crate::host::async_runtime::block_on(stage_item(moved));
+        assert!(matches!(gone, Err(Error::NotOnDisk)), "{gone:?}");
     }
 
     #[test]

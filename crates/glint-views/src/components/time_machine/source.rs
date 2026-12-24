@@ -1,8 +1,8 @@
 //! What the scrubber asks of the PC: the stops of a folder, what changed at one, restoring and staging an entry.
 
-use super::{App, Arc, Future, Moment, PathBuf, Pin, Result, TimeEntry, core_bridge};
+use super::{App, Arc, Future, Moment, Pin, Result, TimeEntry, core_bridge};
 use glint_core::host;
-use glint_core::time_machine;
+use glint_core::time_machine::{self, Staged};
 use std::ops::ControlFlow;
 
 /// Why the stops of a folder weren't read, or an entry wasn't compared, restored or staged.
@@ -27,7 +27,7 @@ pub type MomentsSink = Arc<dyn Fn(Vec<Moment>) -> ControlFlow<()> + Send + Sync>
 pub(super) type MomentsFn = Arc<dyn Fn(String, MomentsSink) -> Fut<Result<(), TimeError>> + Send + Sync>;
 pub(super) type InspectFn = Arc<dyn Fn(String, Moment) -> Fut<Result<Vec<TimeEntry>, TimeError>> + Send + Sync>;
 pub(super) type RestoreFn = Arc<dyn Fn(String, TimeEntry) -> Fut<Result<String, TimeError>> + Send + Sync>;
-pub(super) type StageFn = Arc<dyn Fn(TimeEntry) -> Fut<Result<PathBuf, TimeError>> + Send + Sync>;
+pub(super) type StageFn = Arc<dyn Fn(TimeEntry) -> Fut<Result<Staged, TimeError>> + Send + Sync>;
 
 /// Backend data source for [`super::TimeMachineModel`]: `glint-core` in production, a fake in tests.
 #[derive(Clone)]

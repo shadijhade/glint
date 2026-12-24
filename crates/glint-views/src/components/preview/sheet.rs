@@ -8,12 +8,13 @@
 
 mod save;
 
+use super::choose::is_empty;
 use super::find::Searched;
 use super::foot::foot;
 use super::on_core::{self, TaskError};
 use super::previewer::{Copyable, Previewer};
 use super::sources::{ArchiveError, sources};
-use super::states::{Waiting, middle};
+use super::states::{Waiting, empty, middle};
 use super::table::{Table, bar, bar_end};
 use super::trouble::{Told, Trouble, cant_show};
 use crate::kit::prelude::*;
@@ -348,6 +349,7 @@ impl Render for SheetPreview {
         let body = match &self.load {
             Load::Waiting(waiting) => waiting.clone().into_any_element(),
             Load::Empty => nothing_there(cx).into_any_element(),
+            Load::Failed(_) if is_empty(&self.entry) => empty(cx).into_any_element(),
             Load::Failed(trouble) => {
                 let told = Told::new(trouble).or_again(cx.listener(|this, _, window, cx| this.try_again(window, cx)));
                 cant_show(&self.entry, told, cx).into_any_element()

@@ -2,9 +2,11 @@
 
 use crate::components::preview::hex::{CopySource, core_hex_source};
 use crate::components::preview::on_core::TaskError;
+use crate::components::preview::trouble::Trouble;
 use crate::components::settings::tools::Tools;
 use crate::dialogs::action_run::tools_model;
 use glint_core::cancel::Cancellable;
+use glint_core::jq;
 use glint_model::file_types::DataFormat;
 use glint_model::json_tree::{JsonValue, parse_json};
 use gpui_kit::{App, Entity};
@@ -54,7 +56,7 @@ pub enum QueryError {
     Copy(#[from] glint_core::archive::Error),
     /// glint-core's jq worker failed, or was stopped.
     #[error(transparent)]
-    Jq(#[from] glint_core::jq::Error),
+    Jq(#[from] jq::Error),
     #[error(transparent)]
     Answer(#[from] AnswerError),
 }
@@ -63,6 +65,18 @@ impl QueryError {
     /// Whether the query was stopped (Stop, or a newer query), which the tree says in its own words.
     pub(super) fn stopped(&self) -> bool {
         matches!(self, QueryError::Jq(error) if error.is_cancelled())
+    }
+
+    /// Why the file couldn't be read, if it was that, and not what is in it or the filter.
+    pub(super) fn trouble(&self) -> Option<Trouble> {
+        match self {
+            QueryError::Task(error) => Some(error.into()),
+            QueryError::Copy(error) => Some(error.into()),
+            QueryError::Jq(jq::Error::Io(error)) => Some(error.into()),
+            QueryError::Jq(jq::Error::Task(error)) => Some(error.into()),
+            // What Windows says of a process that doesn't start isn't about the file.
+            QueryError::Jq(_) | QueryError::Answer(_) => None,
+        }
     }
 }
 
@@ -96,7 +110,7 @@ fn format_word(format: DataFormat) -> &'static str {
 /// # Errors
 ///
 /// When the worker's values aren't UTF-8 or aren't JSON.
-pub(super) fn parse_answer(queried: glint_core::jq::Queried) -> Result<JqAnswer, AnswerError> {
+pub(super) fn parse_answer(queried: jq::Queried) -> Result<JqAnswer, AnswerError> {
     let text = std::str::from_utf8(&queried.values)?;
     // Numbers stay as written: a big integer or 1.50 isn't turned into a float and back.
     let values = match parse_json(text)? {
@@ -114,14 +128,13 @@ pub(super) fn parse_answer(queried: glint_core::jq::Queried) -> Result<JqAnswer,
 /// glint-core's jq worker, the archive copy and the tools. Its queries run in a slot of their own,
 /// so a query or a stop from another source (Quick Look beside the pane) never ends them.
 pub fn core_data_source() -> DataSource {
-    let slot = glint_core::jq::Slot::default();
+    let slot = jq::Slot::default();
     let stops = slot.clone();
     DataSource {
         query: Arc::new(move |path, format, filter| {
             let slot = slot.clone();
             Box::pin(async move {
-                let answer =
-                    glint_core::jq::jq_query(path.into(), format_word(format).to_string(), filter, slot).await?;
+                let answer = jq::jq_query(path.into(), format_word(format).to_string(), filter, slot).await?;
                 // The values can be many megabytes of JSON: read off the thread that runs core's tasks.
                 let parsed = glint_core::host::async_runtime::spawn_blocking(move || parse_answer(answer))
                     .await
