@@ -26,6 +26,8 @@ struct Freeze {
     gone: HashSet<PathBuf>,
     /// Items that came since the freeze: their rows are at the end.
     arrived: HashSet<PathBuf>,
+    /// Where the last listing had each item shown; `None` for one that went.
+    places: Vec<Option<usize>>,
 }
 
 /// What the status bar says of a frozen tab.
@@ -81,34 +83,43 @@ impl Freezes {
         let Some(freeze) = self.tabs.get_mut(&id) else {
             return fresh;
         };
-        let latest = fresh.entries.clone();
-        let place: HashMap<&OsStr, usize> = latest
-            .iter()
-            .enumerate()
-            .map(|(at, entry)| (entry.path.as_os_str(), at))
-            .collect();
-        let mut taken = vec![false; latest.len()];
-        let mut shown: Vec<FileEntry> = Vec::with_capacity(held.len().max(latest.len()));
-        for old in held {
-            if let Some((at, entry)) = place
-                .get(old.path.as_os_str())
-                .and_then(|&at| latest.get(at).map(|entry| (at, entry)))
-            {
-                shown.push(entry.clone());
-                if let Some(slot) = taken.get_mut(at) {
-                    *slot = true;
-                }
-                freeze.gone.remove(&old.path);
+        // The entries are moved to their places, not copied: each owns up to four strings, and this is the window's
+        // thread.
+        let latest = Arc::make_mut(&mut fresh.entries);
+        // While files only grow, every item is where the last listing had it, and nothing has to be looked up.
+        let as_before = held.len() == latest.len()
+            && held.len() == freeze.places.len()
+            && held.iter().zip(&freeze.places).all(|(old, at)| {
+                at.and_then(|at| latest.get(at))
+                    .is_some_and(|entry| entry.path.as_os_str() == old.path.as_os_str())
+            });
+        let mut arrived: Vec<usize> = Vec::new();
+        if !as_before {
+            let mut place: HashMap<&OsStr, usize> = latest
+                .iter()
+                .enumerate()
+                .map(|(at, entry)| (entry.path.as_os_str(), at))
+                .collect();
+            freeze.places = held.iter().map(|old| place.remove(old.path.as_os_str())).collect();
+            arrived.extend(place.into_values());
+            arrived.sort_unstable();
+        }
+        let mut shown: Vec<FileEntry> = Vec::with_capacity(held.len() + arrived.len());
+        freeze.gone.clear();
+        for (old, at) in held.iter().zip(&freeze.places) {
+            if let Some(entry) = at.and_then(|at| latest.get_mut(at)) {
+                shown.push(std::mem::take(entry));
             } else {
                 shown.push(old.clone());
                 freeze.gone.insert(old.path.clone());
                 freeze.arrived.remove(&old.path);
             }
         }
-        for (entry, taken) in latest.iter().zip(&taken) {
-            if !taken {
-                shown.push(entry.clone());
+        for at in arrived {
+            if let Some(entry) = latest.get_mut(at) {
                 freeze.arrived.insert(entry.path.clone());
+                shown.push(std::mem::take(entry));
+                freeze.places.push(Some(at));
             }
         }
         fresh.entries = Arc::from(shown);

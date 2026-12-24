@@ -53,6 +53,9 @@ use std::time::{Duration, Instant};
 
 /// Once this many results show, a batch that would grow the list by less than a quarter waits for the next one.
 const WORTH_WAITING_FROM: usize = 2_000;
+/// Once this many show, a batch waits until the list grows to twice its length: what shows is copied each time, some
+/// 50 ms for 100,000 results.
+const WORTH_DOUBLING_FROM: usize = 50_000;
 /// Where instant search stands is asked again when it was last read this long ago and a search as you type asks.
 const INDEX_FRESH: Duration = Duration::from_secs(30);
 /// How long a search without the index may take before the window offers instant search.
@@ -732,7 +735,8 @@ impl Explorer {
         }
         if !ended && !progress.pending.is_empty() {
             let shown = run.entries.len();
-            let worth_waiting = shown >= WORTH_WAITING_FROM && progress.pending.len() * 4 < shown;
+            let part = if shown < WORTH_DOUBLING_FROM { 4 } else { 1 };
+            let worth_waiting = shown >= WORTH_WAITING_FROM && progress.pending.len() * part < shown;
             if !worth_waiting {
                 flagged.extend(add_pending(&mut run, progress));
                 changed = true;

@@ -480,11 +480,15 @@ fn a_long_list_waits_for_small_batches_but_the_end_shows_everything(cx: &mut Tes
     live.try_send(Found::Entries(batch(3_100, 1_000))).expect("open");
     cx.run_until_parked();
     assert_eq!(shown(&r, cx), 4_100);
-    // Small again, then the end: everything shows.
-    live.try_send(Found::Entries(batch(4_100, 10))).expect("open");
-    live.try_send(finished(4_110)).expect("open");
+    // Of tens of thousands, as many as show wait. Then the end: everything shows.
+    live.try_send(Found::Entries(batch(4_100, 46_000))).expect("open");
+    cx.run_until_parked();
+    live.try_send(Found::Entries(batch(50_100, 20_000))).expect("open");
+    cx.run_until_parked();
+    assert_eq!(shown(&r, cx), 50_100);
+    live.try_send(finished(70_100)).expect("open");
     cx.foreground_executor().block_test(waiting);
-    assert_eq!(shown(&r, cx), 4_110);
+    assert_eq!(shown(&r, cx), 70_100);
     assert!(!r.run_of(cx).expect("a search").running);
 }
 

@@ -98,7 +98,7 @@ pub fn ext_start(lower: &str, dir: bool) -> u16 {
 }
 
 /// One file or folder in a listing.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FileEntry {
     /// The name as text, for the screen and the sort: U+FFFD stands for each unpaired surrogate.
     pub name: String,

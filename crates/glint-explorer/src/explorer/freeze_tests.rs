@@ -147,6 +147,37 @@ fn a_frozen_list_keeps_every_row_where_it_is_through_adds_removes_renames_and_ne
     assert_eq!(h.size_of(cx, "d.txt"), Some(4_000));
 }
 
+/// A download goes on: the file that grows stays where it is, and the one that was gone for a moment is back.
+#[gpui_kit::test]
+fn a_frozen_file_that_only_grows_shows_its_new_size(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let holds = |files: &[(&str, u64)]| {
+        let files = files.iter().map(|(name, size)| file(DIR, name, *size, 1)).collect();
+        h.disk.folder(DIR, files);
+    };
+    holds(&[("a.txt", 1), ("b.txt", 2), ("c.txt", 3)]);
+    h.go(cx, DIR);
+    sorted_by_size(&h, cx);
+    h.run(cx, |e, cx| e.set_frozen(None, true, cx));
+    for (files, gone) in [
+        (&[("b.txt", 20), ("c.txt", 3)][..], 1),
+        (&[("a.txt", 100), ("b.txt", 200), ("c.txt", 3)], 0),
+        (&[("a.txt", 900), ("b.txt", 200), ("c.txt", 3)], 0),
+    ] {
+        holds(files);
+        h.reread(cx);
+        assert_eq!(h.names(cx), names(&["c.txt", "b.txt", "a.txt"]));
+        for (name, size) in files {
+            assert_eq!(h.size_of(cx, name), Some(*size));
+        }
+        h.explorer.read_with(cx, |e, _| {
+            assert_eq!(e.frozen_info(e.active_tab_id()), Some(FrozenInfo { arrived: 0, gone }));
+            assert_eq!(e.cut_paths().contains(Path::new("C:\\busy\\a.txt")), gone == 1);
+        });
+    }
+}
+
 #[gpui_kit::test]
 fn turning_the_freeze_off_sorts_once_and_drops_what_went(cx: &mut TestAppContext) {
     let _guard = testing::lock();
