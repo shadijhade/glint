@@ -1497,6 +1497,11 @@ msgstr "Plugins não podem usar um item com um nome assim: {name}"
 msgid "{exe} is missing next to the app; reinstall the app"
 msgstr "Falta {exe} na pasta do aplicativo. Reinstale o aplicativo"
 
+#. after the name of a file that was to be copied. {error} is why, in Windows' words.
+#: crates/glint-core/src/queue/copy.rs
+msgid "It couldn't be written there: {error}"
+msgstr "Não foi possível gravá-lo lá: {error}"
+
 #: crates/glint-core/src/queue/plan.rs
 msgid "A drive itself can't be copied or moved: choose a folder in it"
 msgstr ""
@@ -6983,6 +6988,11 @@ msgstr "{state}: {files} ({size})"
 msgid "in {took}"
 msgstr "em {took}"
 
+#. after how a copy ended, "Done: 3 files (12 MB) in 2 s · 5 skipped". {n} counts the files left as they were because their name was taken.
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "{n} skipped"
+msgstr "ignorados: {n}"
+
 #: crates/glint-views/src/components/copy_queue/job.rs
 msgid "each one checked"
 msgstr "tudo verificado"
@@ -7021,6 +7031,14 @@ msgstr "Falha ao transferir {what}"
 #: crates/glint-views/src/components/copy_queue/job.rs
 msgid "{what} went without marks"
 msgstr "Transferência sem marcações: {what}"
+
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Nothing was copied to “{dest}”"
+msgstr "Nada foi copiado para “{dest}”"
+
+#: crates/glint-views/src/components/copy_queue/job.rs
+msgid "Nothing was moved to “{dest}”"
+msgstr "Nada foi movido para “{dest}”"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
 msgid "Moving “{name}” to “{dest}”"

@@ -1,7 +1,7 @@
 //! Running one job. Small files are copied several at a time and big ones one at a time, each copy is checked when
 //! asked, and a move then takes its originals away.
 
-use super::copy::{copy_file, copy_plain, make_folder, workers};
+use super::copy::{copy_failure, copy_file, copy_plain, make_folder, workers};
 use super::names::{ask, clear_for_replacing, clear_read_only, free_name, key};
 use super::plan::{enough_room, item_root, move_within_drive, plan};
 use super::verify::same;
@@ -114,7 +114,7 @@ pub(super) fn run(job: &Job) {
 /// How a job that nobody stopped has ended: done when anything was copied or moved or nothing failed, else failed.
 fn ended(job: &Job) -> JobState {
     let view = job.view();
-    if view.files_done > 0 || view.renamed > 0 || view.failures(FailureKind::NotDone) == 0 {
+    if view.copied() > 0 || view.renamed > 0 || view.failures(FailureKind::NotDone) == 0 {
         JobState::Done
     } else {
         JobState::Failed
@@ -151,6 +151,15 @@ impl Work<'_> {
     /// was cancelled.
     fn ask_names(&self) -> Option<Vec<(usize, PathBuf)>> {
         let (job, steps, done) = (self.job, &self.steps, &self.done);
+        // A file that isn't copied is done with.
+        let leave_out = |size: u64, failure: Option<Failure>| {
+            let now = done.fetch_add(size, Ordering::Relaxed) + size;
+            job.set(|v| {
+                v.files_done += 1;
+                v.bytes_done = now;
+                v.leave_out(size, failure);
+            });
+        };
         // Names that are taken are asked about first, in order (Replace, Skip, Keep both; for the rest too),
         // so the copying after can go several files at a time.
         let mut todo: Vec<(usize, PathBuf)> = Vec::with_capacity(steps.len());
@@ -166,23 +175,15 @@ impl Work<'_> {
                 match ask(job, &to) {
                     None => return None,
                     Some(Answer::Skip) => {
-                        done.fetch_add(step.size, Ordering::Relaxed);
-                        job.set(|v| {
-                            v.files_done += 1;
-                            v.bytes_done = done.load(Ordering::Relaxed);
-                        });
+                        leave_out(step.size, None);
                         continue;
                     }
                     Some(Answer::Both) => {
                         if let Some(free) = free_name(&to, &planned) {
                             to = free;
                         } else {
-                            job.set(|v| {
-                                v.errors.push(Failure::not_done(
-                                    into_text(&to),
-                                    said(english!("Every numbered name is taken too, so it wasn't copied"), &[]),
-                                ));
-                            });
+                            let why = said(english!("Every numbered name is taken too, so it wasn't copied"), &[]);
+                            leave_out(step.size, Some(Failure::not_done(into_text(&to), why)));
                             continue;
                         }
                     }
@@ -270,13 +271,11 @@ impl Work<'_> {
         loop {
             let at = next.fetch_add(1, Ordering::Relaxed);
             let Some((index, to)) = small.get(at) else { break };
-            // Tests: a file only the panic test makes, so no other test's worker can take the panic.
             #[cfg(test)]
-            assert_ne!(
-                to.file_name(),
-                Some(std::ffi::OsStr::new("glint-test-panic-on-purpose.bin")),
-                "on purpose"
-            );
+            {
+                assert!(!is_named(to, "glint-test-panic-on-purpose.bin"), "on purpose");
+                cancel_on_purpose(job, to);
+            }
             if stopped.load(Ordering::SeqCst) || !job.hold() {
                 stopped.store(true, Ordering::SeqCst);
                 break;
@@ -306,10 +305,10 @@ impl Work<'_> {
                         };
                     mine.push((at, good));
                 }
-                Err(e) => job.set(|v| {
-                    v.errors
-                        .push(Failure::not_done(into_text(&step.from), crate::fsx::file_error(&e)));
-                }),
+                Err(e) => {
+                    let failure = copy_failure(&step.from, to, &e);
+                    job.set(|v| v.leave_out(step.size, Some(failure)));
+                }
             }
             done.fetch_add(step.size, Ordering::Relaxed);
             progress.file_done(&step.from);
@@ -321,6 +320,12 @@ impl Work<'_> {
     fn copy_large(&mut self, large: &[(usize, PathBuf)]) -> bool {
         let (job, verify) = (self.job, self.verify);
         let (steps, copies, done) = (&self.steps, &self.copies, &self.done);
+        // A file that was stopped isn't among those done, so its bytes aren't among theirs.
+        let stopped_after = |bytes: u64| {
+            done.store(bytes, Ordering::Relaxed);
+            job.set(|v| v.bytes_done = bytes);
+            false
+        };
         for (index, to) in large {
             let step = &steps[*index];
             let to = to.clone();
@@ -358,7 +363,7 @@ impl Work<'_> {
                                 job.set(|v| v.errors.push(differs(&to)));
                                 false
                             }
-                            Err(FileError::Cancelled) => return false,
+                            Err(FileError::Cancelled) => return stopped_after(base),
                             Err(e) => {
                                 job.set(|v| v.errors.push(unchecked(&to, &e)));
                                 false
@@ -372,11 +377,15 @@ impl Work<'_> {
                     }
                     done.store(base + step.size, Ordering::Relaxed);
                 }
-                Err(FileError::Cancelled) => return false,
+                Err(FileError::Cancelled) => return stopped_after(base),
                 Err(e) => {
                     done.store(base + step.size, Ordering::Relaxed);
                     job.pace_from(base + step.size);
-                    job.set(|v| v.errors.push(Failure::not_done(into_text(&step.from), e.to_string())));
+                    let failure = match e {
+                        FileError::Copy(e) => copy_failure(&step.from, &to, &e),
+                        other => Failure::not_done(into_text(&step.from), other.to_string()),
+                    };
+                    job.set(|v| v.leave_out(step.size, Some(failure)));
                 }
             }
             let now = done.load(Ordering::Relaxed);
@@ -627,6 +636,20 @@ const TELL_EVERY_MS: u64 = 75;
 /// Tests: how many workers the small files get (0: as usual). A static, as a test can't hand it to the run.
 #[cfg(test)]
 pub(super) static FORCE_WORKERS: AtomicUsize = AtomicUsize::new(0);
+
+/// Tests: files that only one test makes, so no other test's job does what their names say.
+#[cfg(test)]
+fn is_named(to: &Path, name: &str) -> bool {
+    to.file_name().is_some_and(|own| own == name)
+}
+
+/// Tests: cancels `job` as it gets to a file of this name.
+#[cfg(test)]
+pub(super) fn cancel_on_purpose(job: &Job, to: &Path) {
+    if is_named(to, "glint-test-cancel-on-purpose.bin") {
+        job.steer(|control| control.cancelled = true);
+    }
+}
 
 /// How many threads copy `count` small files.
 fn small_workers(count: usize) -> usize {

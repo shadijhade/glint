@@ -214,6 +214,60 @@ fn how_titles_and_status_lines_read() {
     assert!(status_line(&over).ends_with("0 checked"));
 }
 
+/// Bug: a file that couldn't be copied and one that was skipped were counted as copied. A copy of one file that another app
+/// had locked was named "Copied “report.docx” to “Backup”", with "Done: 1 file (12 MB)".
+#[test]
+fn an_ended_job_counts_only_what_it_copied() {
+    let _guard = testing::lock();
+    let ended = |copied: u64, skipped: u64, failed: u64| JobView {
+        files_done: copied + skipped + failed,
+        bytes_done: 100 * (copied + skipped + failed),
+        skipped,
+        failed,
+        uncopied_bytes: 100 * (skipped + failed),
+        errors: vec![failure("x", FailureKind::NotDone); usize::try_from(failed).unwrap()],
+        verify: true,
+        verified: copied,
+        finished: Some(1_000 + 12_000),
+        ..job(1, JobState::Done)
+    };
+    assert_eq!(
+        status_line(&ended(3, 0, 1)),
+        "Done: 3 files (300 B) in 12 s · each one checked"
+    );
+    assert_eq!(
+        status_line(&ended(1, 1200, 1)),
+        "Done: 1 file (100 B) in 12 s · 1,200 skipped · each one checked"
+    );
+    let skipped = ended(0, 2, 0);
+    assert_eq!(status_line(&skipped), "Done in 12 s · 2 skipped");
+    assert_eq!(job_title(&skipped), "Nothing was copied to “Backup”");
+    let moved = JobView {
+        kind: JobKind::Move,
+        ..skipped
+    };
+    assert_eq!(job_title(&moved), "Nothing was moved to “Backup”");
+    let failed = JobView {
+        state: JobState::Failed,
+        ..ended(0, 0, 2)
+    };
+    assert_eq!(status_line(&failed), "Failed in 12 s");
+    assert_eq!(job_title(&failed), "Couldn't copy 2 items to “Backup”");
+    // An empty folder has no files to copy.
+    let empty = JobView {
+        files: 0,
+        ..ended(0, 0, 0)
+    };
+    assert_eq!(status_line(&empty), "Done: 0 files (0 B) in 12 s");
+    // What a move renamed into place is said, and what it skipped.
+    let renamed = JobView {
+        renamed: 2,
+        ..ended(0, 1, 0)
+    };
+    assert_eq!(status_line(&renamed), "Done: 2 items in 12 s · 1 skipped");
+    assert_eq!(job_title(&renamed), "Copied 2 items to “Backup”");
+}
+
 /// A move within a drive copies no file, so its line counts the items it renamed and says nothing of a check. It read
 /// "Done: 0 files (0 B) in 1 s · each one checked" for every such move that went well (issue 86).
 #[test]

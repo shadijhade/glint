@@ -221,6 +221,12 @@ pub struct JobView {
     pub bytes: u64,
     /// The bytes processed so far.
     pub bytes_done: u64,
+    /// Of `files_done`, those that weren't copied because their name was taken.
+    pub skipped: u64,
+    /// Of `files_done`, those that couldn't be copied. `errors` says why.
+    pub failed: u64,
+    /// Of `bytes_done`, the sizes of the files skipped and failed.
+    pub uncopied_bytes: u64,
     /// While a big file is checked: the bytes read of it and of its copy so far, and how many there are.
     pub checking: (u64, u64),
     /// Files read back and found the same as their originals.
@@ -248,6 +254,24 @@ pub struct JobView {
 }
 
 impl JobView {
+    /// How many files it has copied.
+    #[must_use]
+    pub fn copied(&self) -> u64 {
+        self.files_done.saturating_sub(self.skipped + self.failed)
+    }
+
+    /// Takes note of a file of `size` bytes that isn't copied, with why it failed. Without that, its name was taken and
+    /// it was skipped.
+    fn leave_out(&mut self, size: u64, failure: Option<Failure>) {
+        self.uncopied_bytes += size;
+        if let Some(failure) = failure {
+            self.failed += 1;
+            self.errors.push(failure);
+        } else {
+            self.skipped += 1;
+        }
+    }
+
     /// How many of its failures are of `kind`.
     #[must_use]
     pub fn failures(&self, kind: FailureKind) -> usize {
@@ -545,6 +569,9 @@ fn told(job: &Job) -> JobView {
         files_done: view.files_done,
         bytes: view.bytes,
         bytes_done: view.bytes_done,
+        skipped: view.skipped,
+        failed: view.failed,
+        uncopied_bytes: view.uncopied_bytes,
         checking: view.checking,
         verified: view.verified,
         renamed: view.renamed,

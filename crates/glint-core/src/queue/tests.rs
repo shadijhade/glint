@@ -662,6 +662,10 @@ fn a_file_in_use_is_reported_and_the_others_are_copied() {
         error: "Another app is using this file, so it can't be read right now.".into(),
     };
     assert_eq!(view.errors, [failure(&small), failure(&big)]);
+    // All three are done with, one of them is copied.
+    assert_eq!((view.files_done, view.bytes_done), (3, 5 + SMALL_FILE + 4));
+    assert_eq!((view.copied(), view.failed), (1, 2));
+    assert_eq!((view.state, view.uncopied_bytes), (JobState::Done, 5 + SMALL_FILE));
     assert_eq!(walk_count(&to), 1);
     assert_eq!(std::fs::read_to_string(to.join("free.bin")).unwrap(), "free");
     let _ = std::fs::remove_dir_all(&dir);
@@ -1085,6 +1089,82 @@ fn skipping_a_taken_name_keeps_the_file_there_and_counts_it_done() {
         (1, 6),
         "the skipped source counts as done"
     );
+    assert_eq!((view.copied(), view.skipped, view.uncopied_bytes), (0, 1, 6));
+}
+
+/// Bug: a copy that Windows refused where it goes was told as a failure of its original, "report.docx: Another app is using this
+/// file, so it can't be read right now", though nobody used that one. And with nothing copied the job said "Done: 2 files".
+#[test]
+fn a_copy_that_cant_be_written_is_told_as_the_copys_failure() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let (dir, from, to) = from_and_to("in-use-there");
+    let names = ["small.bin", "big.bin"];
+    for (name, size) in names.into_iter().zip([5, SMALL_FILE]) {
+        std::fs::write(from.join(name), vec![7; usize_from_u64(size)]).unwrap();
+        std::fs::write(to.join(name), "there").unwrap();
+    }
+    let open_alone = |name: &str| {
+        let mut options = std::fs::File::options();
+        options.read(true).share_mode(0).open(to.join(name)).unwrap()
+    };
+    let in_use = names.map(open_alone);
+    let sources = names.map(|name| from.join(name));
+    let job = job_on(JobKind::Copy, &sources.each_ref().map(PathBuf::as_path), &to);
+    *job.always.lock().unwrap() = Some(Answer::Replace);
+    run(&job);
+    drop(in_use);
+
+    let view = job.view().clone();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(view.errors.len(), 2, "{:?}", view.errors);
+    for (failure, name) in view.errors.iter().zip(names) {
+        assert_eq!(Path::new(&failure.path), to.join(name));
+        assert!(
+            failure.error.starts_with("It couldn't be written there: "),
+            "{failure:?}"
+        );
+    }
+    assert_eq!((view.state, view.copied()), (JobState::Failed, 0));
+}
+
+/// Bug: an original that opens but can't be read to its end was told as a copy that couldn't be written.
+#[test]
+fn an_original_that_cant_be_read_is_told_as_its_own_failure() {
+    let (dir, from, to) = from_and_to("locked-here");
+    let mail = from.join("mail.pst");
+    std::fs::write(&mail, "letters").unwrap();
+    let in_use = std::fs::File::options().read(true).write(true).open(&mail).unwrap();
+    in_use.lock().unwrap();
+    let job = job_on(JobKind::Copy, &[&mail], &to);
+    run(&job);
+    drop(in_use);
+
+    let view = job.view().clone();
+    let _ = std::fs::remove_dir_all(&dir);
+    let failed: Vec<&str> = view.errors.iter().map(|failure| failure.path.as_str()).collect();
+    assert_eq!(failed, [into_text(&mail)], "{:?}", view.errors);
+}
+
+/// Bug: a job that was cancelled within a big file said "Cancelled: 1 file (9 GB)" of the one with 1 GB that it had copied.
+#[test]
+fn a_file_that_was_stopped_is_not_among_the_bytes_that_are_done() {
+    let (dir, from, to) = from_and_to("stopped-bytes");
+    // The second cancels the job once some of it is copied.
+    let sources = [
+        ("a.bin", SMALL_FILE),
+        ("glint-test-cancel-on-purpose.bin", 8 * SMALL_FILE),
+    ]
+    .map(|(name, size)| {
+        std::fs::write(from.join(name), vec![7; usize_from_u64(size)]).unwrap();
+        from.join(name)
+    });
+    let job = job_on(JobKind::Copy, &sources.each_ref().map(PathBuf::as_path), &to);
+    run(&job);
+    let view = job.view().clone();
+    let there = walk_count(&to);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!((view.state, view.copied(), there), (JobState::Cancelled, 1, 1));
+    assert_eq!(view.bytes_done, SMALL_FILE);
 }
 
 /// Replace copies over the name that is taken, after making a read-only file writable.

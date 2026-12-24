@@ -80,14 +80,18 @@ pub(super) fn took(job: &JobView) -> String {
 
 /// How a finished job ended and what it did: "Done: 10 files (12 MB)". What a move renamed into place is counted in
 /// items, as none of its files was copied: "Done: 2 items", and "Done: 2 items and 1 file (3 KB)" when a taken name
-/// had it copy one more.
+/// had it copy one more. How it ended alone where none of its files was copied: why is said after it or under it.
 fn done_line(job: &JobView, state: &str) -> SharedString {
-    let files = plural(usize_from_u64(job.files_done), "file");
+    let copied = job.copied();
+    let files = plural(usize_from_u64(copied), "file");
     let what = if job.renamed == 0 {
+        if copied == 0 && (job.files > 0 || job.state == JobState::Failed) {
+            return state.to_owned().into();
+        }
         files
     } else {
         let items = plural(usize_from_u64(job.renamed), "item");
-        if job.files_done == 0 {
+        if copied == 0 {
             return label_and_value(state, &items);
         }
         i18n::list(&[items, files])
@@ -96,7 +100,7 @@ fn done_line(job: &JobView, state: &str) -> SharedString {
         "{state}: {files} ({size})",
         state = state,
         files = what,
-        size = format_size(job.bytes_done)
+        size = format_size(job.bytes_done.saturating_sub(job.uncopied_bytes))
     )
 }
 
@@ -113,14 +117,22 @@ pub fn status_line(job: &JobView) -> String {
                 Separator::Sentence,
             );
         }
+        if job.skipped > 0 {
+            // For translators: after how a copy ended, "Done: 3 files (12 MB) in 2 s · 5 skipped". {n} counts the files left as
+            // they were because their name was taken.
+            let skipped = t!("{n} skipped", n = format_count(usize_from_u64(job.skipped)));
+            line = i18n::join(&[line.as_str(), skipped.as_ref()], Separator::Dot);
+        }
         // With no file copied there was nothing to check.
-        if job.verify && job.files_done > 0 {
+        let copied = job.copied();
+        if job.verify && copied > 0 {
             // Compared in signed numbers: more errors than files isn't "all checked". A file that went without its
             // marks was checked. Beside items that were renamed, which nothing checked, the files that were are counted.
-            let verified = i64::try_from(job.verified).unwrap_or(i64::MAX);
-            let files_done = i64::try_from(job.files_done).unwrap_or(i64::MAX);
-            let errors = i64::try_from(job.failures(FailureKind::NotDone)).unwrap_or(i64::MAX);
-            let all = verified == files_done - errors || verified == files_done;
+            let signed = |count: u64| i64::try_from(count).unwrap_or(i64::MAX);
+            let (verified, copied) = (signed(job.verified), signed(copied));
+            // The files that couldn't be copied aren't among the copied ones.
+            let errors = signed(job.failures(FailureKind::NotDone) as u64) - signed(job.failed);
+            let all = verified == copied - errors || verified == copied;
             let checked = if all && job.renamed == 0 {
                 t!("each one checked")
             } else {
@@ -187,6 +199,14 @@ pub fn job_title(job: &JobView) -> String {
         "" => job.dest.as_str(),
         name => name,
     };
+    if job.state == JobState::Done && job.skipped > 0 && job.copied() == 0 && job.renamed == 0 {
+        // Every name was taken, and the answer was Skip.
+        return match job.kind {
+            JobKind::Copy => t!("Nothing was copied to “{dest}”", dest = dest),
+            JobKind::Move => t!("Nothing was moved to “{dest}”", dest = dest),
+        }
+        .to_string();
+    }
     match (Subject::of(&job.sources), Reached::of(job.state), job.kind) {
         (Subject::One(name), Reached::Going, JobKind::Move) => {
             t!("Moving “{name}” to “{dest}”", name = name, dest = dest)
