@@ -17644,6 +17644,11 @@ msgstr "כמה מהתמונה השנייה מוצג"
 msgid "Identical pixels"
 msgstr "פיקסלים זהים"
 
+#. said of two pictures compared pixel by pixel. "The tolerance" is how much a pixel may differ and still count as the same, which is set right beside this.
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
+msgid "No difference found above the tolerance"
+msgstr "לא נמצא הבדל מעל הסבילות"
+
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "{percent}% ({count} px) differ"
 msgstr "{percent}% ({count} פיקסלים) שונים"
@@ -19769,6 +19774,11 @@ msgstr "הדבק סכום ביקורת להשוואה"
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "{algo} matches"
 msgstr "{algo} תואם"
+
+#. said of what was pasted, such as an MD5 or a part of a checksum.
+#: crates/glint-views/src/dialogs/xray.rs
+msgid "Not a SHA-256, BLAKE3 or CRC32 checksum"
+msgstr "זה לא סכום ביקורת מסוג SHA-256, BLAKE3 או CRC32"
 
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "Doesn't match"

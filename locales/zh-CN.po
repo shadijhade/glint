@@ -16840,6 +16840,11 @@ msgstr "第二个显示多少"
 msgid "Identical pixels"
 msgstr "相同的像素"
 
+#. said of two pictures compared pixel by pixel. "The tolerance" is how much a pixel may differ and still count as the same, which is set right beside this.
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
+msgid "No difference found above the tolerance"
+msgstr "未发现超出容差的差异"
+
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "{percent}% ({count} px) differ"
 msgstr "{percent}%（{count} 像素）不同"
@@ -18838,6 +18843,11 @@ msgstr "粘贴校验和进行比较"
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "{algo} matches"
 msgstr "{algo} 匹配"
+
+#. said of what was pasted, such as an MD5 or a part of a checksum.
+#: crates/glint-views/src/dialogs/xray.rs
+msgid "Not a SHA-256, BLAKE3 or CRC32 checksum"
+msgstr "不是 SHA-256、BLAKE3 或 CRC32 校验和"
 
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "Doesn't match"

@@ -17453,6 +17453,11 @@ msgstr "İkincinin ne kadarının göründüğü"
 msgid "Identical pixels"
 msgstr "Aynı pikseller"
 
+#. said of two pictures compared pixel by pixel. "The tolerance" is how much a pixel may differ and still count as the same, which is set right beside this.
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
+msgid "No difference found above the tolerance"
+msgstr "Toleransın üzerinde bir fark bulunamadı"
+
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "{percent}% ({count} px) differ"
 msgstr "%{percent} ({count} piksel) farklı"
@@ -19550,6 +19555,11 @@ msgstr "Karşılaştırmak için bir sağlama toplamı yapıştırın"
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "{algo} matches"
 msgstr "{algo} eşleşiyor"
+
+#. said of what was pasted, such as an MD5 or a part of a checksum.
+#: crates/glint-views/src/dialogs/xray.rs
+msgid "Not a SHA-256, BLAKE3 or CRC32 checksum"
+msgstr "SHA-256, BLAKE3 veya CRC32 sağlama toplamı değil"
 
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "Doesn't match"

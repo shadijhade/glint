@@ -10,7 +10,7 @@ use super::analysis::{
 use super::backend::{Backend, BytesWindow, CompareError, Fut, Side, is_picture};
 use super::bytes::{BytesPane, First};
 use super::dialog::{CompareDialog, View, open_with};
-use super::pictures::{PictureMode, bmp_of, decode, pixel_diff};
+use super::pictures::{PictureMode, PicturesPane, bmp_of, decode, pixel_diff, same_pixels};
 use super::text::{TextModel, TextPane};
 use crate::kit::prelude::*;
 use crate::testing::pictures::{gif, gzip, of_every_kind, webp};
@@ -19,7 +19,7 @@ use glint_core::filediff::{self, CompareOptions, IgnoreWhitespace, TextCompare, 
 use glint_model::cut::Cut;
 use glint_model::find::Words;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
-use gpui_kit::{RenderImage, SvgRenderer, TestAppContext, VisualTestContext, point};
+use gpui_kit::{MouseButton, RenderImage, SvgRenderer, TestAppContext, VisualTestContext, point};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::ops::Range;
@@ -1257,6 +1257,62 @@ fn two_pictures_open_in_the_pictures_view_and_the_pixel_diff_counts_what_differs
     );
 }
 
+/// The pictures view on two pictures of 8 x 4 pixels, `first` and `second` their colors.
+fn two_pictures(cx: &mut VisualTestContext, dir: &Path, first: [u8; 4], second: [u8; 4]) -> Entity<PicturesPane> {
+    let sides = [("first.bmp", first), ("second.bmp", second)].map(|(name, bgra)| write_bmp(dir, name, 8, 4, bgra));
+    let dialog = open_fake(cx, &Fake::with(&[]), Side::new(&sides[0]), Side::new(&sides[1]));
+    let pane = dialog
+        .read_with(cx, |d, _| d.pictures_pane().cloned())
+        .expect("the pictures view");
+    settle(cx, "both pictures", |cx| {
+        pane.read_with(cx, |p, _| p.dimensions() == [Some((8, 4)); 2])
+    });
+    pane
+}
+
+/// Drags over `id` with the left button, from a quarter of its width to three quarters.
+fn drag_across(cx: &mut VisualTestContext, id: impl Into<ElementId>) {
+    let area = testing::by_id(cx, id).bounds();
+    let at = |part: f32| point(area.left() + area.size.width * part, area.center().y);
+    cx.simulate_mouse_down(at(0.25), MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_move(at(0.75), MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_up(at(0.75), MouseButton::Left, Modifiers::default());
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn a_drag_moves_the_swipes_line_and_side_by_side_the_pictures(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let dir = Scratch::new("compare-pictures");
+    let mut visual = window(cx);
+    let pane = two_pictures(&mut visual, &dir, [10, 20, 30, 255], [200, 20, 30, 255]);
+    testing::click(&mut visual, "compare-picture-mode-1");
+    drag_across(&mut visual, "compare-picture-blend");
+    assert!(has(&mut visual, "Where the swipe is: 75%"));
+    assert_eq!(pane.read_with(&visual, |p, _| p.pan), Point::default());
+    testing::click(&mut visual, "compare-picture-mode-0");
+    drag_across(&mut visual, ("compare-picture", 0usize));
+    assert!(pane.read_with(&visual, |p, _| p.pan.x) > px(0.));
+}
+
+#[gpui_kit::test]
+fn pixels_within_the_tolerance_are_not_called_identical(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let dir = Scratch::new("compare-pictures");
+    let mut visual = window(cx);
+    two_pictures(&mut visual, &dir, [10, 20, 30, 255], [13, 20, 30, 255]);
+    testing::click(&mut visual, "compare-picture-mode-3");
+    settle(&mut visual, "the diff", |cx| {
+        has(cx, "No difference found above the tolerance")
+    });
+    assert!(!has(&mut visual, "Identical pixels"));
+    testing::click(&mut visual, ("compare-tolerance", 0usize));
+    settle(&mut visual, "the share that differs", |cx| {
+        !has(cx, "No difference found above the tolerance")
+    });
+    assert!(!has(&mut visual, "Identical pixels"));
+}
+
 /// A difference picture worked out again (another mode and back, or another tolerance) lets the one it replaces go
 /// of the GPU's atlas.
 #[gpui_kit::test]
@@ -1392,6 +1448,18 @@ fn a_picture_of_every_kind_taken_for_one_by_its_name_is_decoded() {
         "a packed drawing is unpacked"
     );
     assert!(decoded("broken.svgz", &[0x1F, 0x8B, 8, 0]).is_none());
+}
+
+#[test]
+fn animations_that_differ_after_their_first_frame_are_not_the_same() {
+    // A second frame of one white pixel.
+    let white = [0x2C, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x4C, 0x01, 0];
+    let black = decoded("black.gif", &gif((4, 4), (1, 1), 2, &[])).expect("two black frames decode");
+    let other = decoded("white.gif", &gif((4, 4), (1, 1), 1, &white)).expect("a black and a white frame decode");
+    assert_eq!((black.frame_count(), other.frame_count()), (2, 2));
+    assert_eq!(black.as_bytes(0), other.as_bytes(0));
+    assert!(same_pixels(&black, &black));
+    assert!(!same_pixels(&black, &other));
 }
 
 #[test]

@@ -35,17 +35,33 @@ impl Backend for CoreBackend {
     }
 }
 
-/// Which checksum a pasted one is: SHA-256, BLAKE3 or CRC32, compared without case or surrounding space.
+/// The runs of hexadecimal digits in what was pasted. Sites write `sha256:ab12…`, or lines of a SHA256SUMS file with the
+/// files' names, so not every run is a checksum.
+fn digit_runs(pasted: &str) -> impl Iterator<Item = &str> {
+    pasted.split(|c: char| !c.is_ascii_hexdigit())
+}
+
+/// Whether a run of 8 digits can be a CRC32: beside a longer run it is part of a file's name, such as a date.
+fn may_be_crc32(pasted: &str) -> bool {
+    digit_runs(pasted).map(str::len).max() == Some(8)
+}
+
+/// Whether what was pasted has something as long as a checksum worked out here: 64 digits (SHA-256, BLAKE3) or 8 (CRC32).
+fn is_checkable(pasted: &str) -> bool {
+    may_be_crc32(pasted) || digit_runs(pasted).any(|run| run.len() == 64)
+}
+
+/// Which checksum a pasted one is: SHA-256, BLAKE3 or CRC32, compared without case or what is written round it.
 #[must_use]
 pub fn matched_algo(report: &FileXRayReport, pasted: &str) -> Option<&'static str> {
-    let wanted = pasted.trim().to_lowercase();
-    if wanted.is_empty() {
-        None
-    } else if wanted == report.sha256.to_lowercase() {
+    let pasted = pasted.to_ascii_lowercase();
+    // Anywhere, not only as a run of its own: the box drops the line ends of a list, so a file's name that ends in a
+    // hexadecimal digit runs into the next checksum.
+    if pasted.contains(&report.sha256) {
         Some("SHA-256")
-    } else if wanted == report.blake3.to_lowercase() {
+    } else if pasted.contains(&report.blake3) {
         Some("BLAKE3")
-    } else if wanted == report.crc32.to_lowercase() {
+    } else if may_be_crc32(&pasted) && digit_runs(&pasted).any(|run| run == report.crc32) {
         Some("CRC32")
     } else {
         None
@@ -169,8 +185,8 @@ impl XRayDialog {
             .child(text)
     }
 
-    /// Whether the pasted checksum matches, doesn't, or couldn't be checked.
-    fn verdict(matched: Option<&'static str>, complete: bool, t: &theme::Tokens) -> AnyElement {
+    /// Whether the checksum in `pasted` matches, doesn't, or couldn't be checked.
+    fn verdict(pasted: &str, matched: Option<&'static str>, complete: bool, t: &theme::Tokens) -> AnyElement {
         match matched {
             Some(algo) => {
                 let text = t!("{algo} matches", algo = algo);
@@ -180,6 +196,17 @@ impl XRayDialog {
                     .aria_label(text.clone())
                     .test_support()
                     .child(Self::pill(text, t.success.opacity(0.15), t.success))
+                    .into_any_element()
+            }
+            None if !is_checkable(pasted) => {
+                // For translators: said of what was pasted, such as an MD5 or a part of a checksum.
+                let text = t!("Not a SHA-256, BLAKE3 or CRC32 checksum");
+                div()
+                    .id("xray-unknown")
+                    .role(Role::Status)
+                    .aria_label(text.clone())
+                    .test_support()
+                    .child(Self::pill(text, t.muted, t.muted_foreground))
                     .into_any_element()
             }
             None if complete => {
@@ -376,7 +403,7 @@ impl XRayDialog {
         let pasted = self.expected.read(cx).value().to_string();
         let matched = matched_algo(report, &pasted);
         let mono = theme::mono_font(cx);
-        let verdict = (!pasted.trim().is_empty()).then(|| Self::verdict(matched, report.hashes_complete, t));
+        let verdict = (!pasted.trim().is_empty()).then(|| Self::verdict(&pasted, matched, report.hashes_complete, t));
         let paste = div()
             .id("xray-expected")
             .flex_1()
@@ -586,12 +613,37 @@ mod tests {
         let view = open_fake(&mut visual, &fake, "C:\\f.txt");
         settle(&mut visual, "the report", |cx| has(cx, "Checksums"));
         let input = view.read_with(&visual, |v, _| v.expected.clone());
-        visual.update(|window, cx| input.update(cx, |input, cx| input.set_value("AB".repeat(32), window, cx)));
-        settle(&mut visual, "the match", |cx| has(cx, "SHA-256 matches"));
-        visual.update(|window, cx| input.update(cx, |input, cx| input.set_value("1234", window, cx)));
+        let paste = |visual: &mut VisualTestContext, text: &str| {
+            visual.update(|window, cx| input.update(cx, |input, cx| input.set_value(text.to_string(), window, cx)));
+        };
+        // Alone, after its kind's name, as a line of a SHA256SUMS file, beside a name as long as a checksum, and in a list,
+        // whose line ends the box drops.
+        let (sum, other) = ("ab".repeat(32), "12".repeat(32));
+        for pasted in [
+            sum.to_uppercase(),
+            format!("sha256:{sum}"),
+            format!("{sum} *setup.exe"),
+            format!("{sum} *{other}.bin"),
+            format!("{other}  other.exe{sum}  setup.exe{other}  last.exe"),
+        ] {
+            paste(&mut visual, &pasted);
+            settle(&mut visual, "the match", |cx| has(cx, "SHA-256 matches"));
+            paste(&mut visual, &"12".repeat(32));
+            settle(&mut visual, "the mismatch", |cx| has(cx, "Doesn't match"));
+        }
+        // The file's CRC32 in a name says nothing beside a wrong checksum.
+        paste(&mut visual, &format!("{other} *setup-deadbeef.exe"));
         settle(&mut visual, "the mismatch", |cx| has(cx, "Doesn't match"));
-        visual.update(|window, cx| input.update(cx, |input, cx| input.set_value("", window, cx)));
-        settle(&mut visual, "no verdict", |cx| !has(cx, "Doesn't match"));
+        // As long as a SHA-1, which isn't worked out here.
+        paste(&mut visual, &"12".repeat(20));
+        settle(&mut visual, "another kind", |cx| {
+            has(cx, "Not a SHA-256, BLAKE3 or CRC32 checksum")
+        });
+        assert!(!has(&mut visual, "Doesn't match"));
+        paste(&mut visual, "");
+        settle(&mut visual, "no verdict", |cx| {
+            !has(cx, "Not a SHA-256, BLAKE3 or CRC32 checksum")
+        });
     }
 
     #[gpui_kit::test]
@@ -604,7 +656,7 @@ mod tests {
         let view = open_fake(&mut visual, &fake, "C:\\big.iso");
         settle(&mut visual, "the report", |cx| has(cx, "Checksums"));
         let input = view.read_with(&visual, |v, _| v.expected.clone());
-        visual.update(|window, cx| input.update(cx, |input, cx| input.set_value("1234", window, cx)));
+        visual.update(|window, cx| input.update(cx, |input, cx| input.set_value("12".repeat(32), window, cx)));
         settle(&mut visual, "not checked", |cx| {
             has(cx, "Not checked: hash the whole file first")
         });
