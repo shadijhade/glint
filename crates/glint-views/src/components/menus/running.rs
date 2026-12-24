@@ -13,7 +13,7 @@ use crate::{aware, clipboard, t};
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
 use glint_model::paths::{into_text, is_network_path};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Whether `item` is what pane `pane` has selected, which the commands go to.
@@ -229,7 +229,7 @@ impl MenuHost {
                 }
                 None => unanswered(t!("Couldn't run it as administrator"), window, cx),
             },
-            Task::ShowProperties(path) => show_properties(&path, window, cx),
+            Task::ShowProperties(path) => show_properties(vec![path], window, cx),
             Task::OpenIn { opener, name, path } => {
                 let work = glint_core::openers::open_in(opener, path);
                 report(t!("Couldn't open it in {name}", name = name), work, window, cx);
@@ -289,12 +289,18 @@ impl MenuHost {
     }
 }
 
-/// "Properties" on an item: Windows' own dialog, which runs beside the window. A failure is shown in `window`.
-pub fn show_properties(path: &Path, window: &mut Window, cx: &mut App) {
+/// "Properties" on `paths`: Windows' own dialog, one for all of them, which runs beside the window. A failure is shown in
+/// `window`.
+pub fn show_properties(paths: Vec<PathBuf>, window: &mut Window, cx: &mut App) {
+    // Of several, one on the network is what can take long.
+    let slowest = paths.iter().find(|path| is_network_path(&into_text(path.as_path())));
+    let Some(followed) = slowest.or_else(|| paths.first()).cloned() else {
+        return;
+    };
     match main_window(cx) {
         Some(main) => {
-            let shown = core_bridge::call(glint_core::shell::show_properties(main, path.to_path_buf()));
-            follow_properties(path, shown, window, cx);
+            let shown = core_bridge::call(glint_core::shell::show_properties(main, paths));
+            follow_properties(&followed, shown, window, cx);
         }
         None => unanswered(t!("Couldn't show the properties"), window, cx),
     }

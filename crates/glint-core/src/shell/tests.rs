@@ -430,8 +430,11 @@ fn properties_that_windows_cant_show_are_said_not_to_be() {
     let app = AppHandle::new(|_| {}, |_| {}, |_| {});
     let window = Window::new(app, "test", 0, || 1.);
     let missing = std::env::temp_dir().join(format!("glint-no-properties-{}", std::process::id()));
-    let shown = block_on(show_properties(window, missing));
+    let shown = block_on(show_properties(window.clone(), vec![missing.clone()]));
     assert!(matches!(shown, Err(Error::NoProperties)), "{shown:?}");
+    // Several share one dialog, which has to have them all.
+    let shown = block_on(show_properties(window, vec![std::env::temp_dir(), missing]));
+    assert!(matches!(shown, Err(Error::ItemsNotFound)), "{shown:?}");
 }
 
 /// A folder for a test with a folder of each of `names` in it, made as they are written. Deleted at the end.

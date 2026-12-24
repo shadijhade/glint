@@ -60,19 +60,19 @@ where
     Ok(rx.await?)
 }
 
-/// Explorer's Properties dialog for `path`, from a thread that isn't the UI's: where a share doesn't answer, Windows takes
-/// most of a minute to find the item. The thread lasts, as the dialog may go on using it.
+/// Explorer's Properties dialog for `paths`, one for all of them, from a thread that isn't the UI's: where a share doesn't
+/// answer, Windows takes most of a minute to find the item. The thread lasts, as the dialog may go on using it.
 ///
 /// # Errors
 ///
-/// When Windows doesn't let Glint into the share that `path` is on, or can't show the dialog.
-pub async fn show_properties(window: Window, path: PathBuf) -> Result<(), Error> {
+/// When Windows doesn't let Glint into a share that they are on, or can't show the dialog.
+pub async fn show_properties(window: Window, paths: Vec<PathBuf>) -> Result<(), Error> {
     let owner = owner(&window);
     let (tell, told) = tokio::sync::oneshot::channel();
     ShellThread::give(Box::new(move |own| {
         let shown = own
             .map_err(Error::from)
-            .and_then(|_| imp::show_properties(owner, &path));
+            .and_then(|_| imp::show_properties(owner, paths));
         // Whoever asked may be gone.
         let _ = tell.send(shown);
     }));

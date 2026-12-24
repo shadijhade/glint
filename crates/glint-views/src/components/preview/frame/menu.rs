@@ -273,7 +273,7 @@ impl EntryView {
             Action::CopyName => self.copy_name(window, cx),
             // The X-ray reads the file by its path as text.
             Action::XRay => xray::open(window, cx, into_text(self.entry.path.clone())),
-            Action::Properties => show_properties(&self.entry.path, window, cx),
+            Action::Properties => show_properties(vec![self.entry.path.clone()], window, cx),
             Action::ToggleMaximize => cx.emit(EntryEvent::ToggleMaximize),
             Action::Close => cx.emit(EntryEvent::Close),
         }

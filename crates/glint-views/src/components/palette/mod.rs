@@ -798,7 +798,7 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
             cx.background_spawn(async move { crate::platform::launch::hand_to_explorer(&[folder.os_text()]) })
                 .detach();
         }
-        Run::Properties(path) => crate::components::menus::show_properties(&path, window, cx),
+        Run::Properties(path) => crate::components::menus::show_properties(vec![path], window, cx),
         Run::AddRemote => window.defer(cx, dialogs::remote::open_add),
         Run::Undo(step) => explorer(cx).update(cx, |e, cx| e.undo(Some(step), cx).detach()),
         Run::Workspace(what) => window.defer(cx, move |window, cx| {

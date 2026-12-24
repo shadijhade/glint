@@ -2274,6 +2274,18 @@ fn properties_open_windows_dialog_on_disk_and_point_at_the_preview_pane_inside_a
     visual.dispatch_action(actions::Properties);
     settle(&mut visual);
     assert_eq!(said(&mut visual), 1);
+    // It is of the folder shown, or of everything selected.
+    let paths = |visual: &mut VisualTestContext| visual.update(|_, cx| Workspace::with_properties(cx));
+    assert_eq!(paths(&mut visual), [PathBuf::from("C:\\Work")]);
+    let all = visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| {
+            let rows = e.active_tab().map(|tab| tab.rows.clone()).unwrap_or_default();
+            e.select_all(&rows, cx);
+            e.selected_paths()
+        })
+    });
+    assert!(all.len() > 1, "{all:?}");
+    assert_eq!(paths(&mut visual), all);
     // Inside an archive: File Explorer has none, the preview pane has the details.
     visual.update(|_, cx| {
         explorer::explorer(cx).update(cx, |e, cx| {

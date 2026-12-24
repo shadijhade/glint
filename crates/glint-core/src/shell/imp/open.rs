@@ -1,13 +1,13 @@
 //! Items opened as File Explorer opens them, with a picked app, or as administrator. Also an item's Properties and
 //! Share windows, and a terminal in a folder.
 
-use super::super::Error;
+use super::super::{Error, reached};
 use super::{context_verb, in_sta};
-use crate::remote::smb;
 use glint_model::custom::for_terminal;
 use glint_model::cut::after_prefix;
 use glint_model::paths::into_text;
-use glint_win::shell::{Shortcut, open};
+use glint_win::shell::drag::DataObject;
+use glint_win::shell::{ShellItems, Shortcut, open};
 use glint_win::window::Hwnd;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -16,20 +16,20 @@ use windows::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_NO_ASSOCIATION, ERROR_PATH_NOT_FOUND,
 };
 
-/// Shows the Properties dialog of `path`, which may go on using the calling thread: one with a single-threaded apartment
-/// that handles its messages and lasts.
+/// Shows the Properties dialog of `paths`, one for all of them, which may go on using the calling thread: one with a
+/// single-threaded apartment that handles its messages and lasts.
 ///
 /// # Errors
 ///
-/// Why the share that `path` is on can't be opened, or `Error::NoProperties` when Windows can't show the dialog.
-pub(crate) fn show_properties(owner: isize, path: &Path) -> Result<(), Error> {
-    // A share is told by its path's text.
-    let moved = smb::find(&into_text(path))?.map(PathBuf::from);
-    if open::properties(Some(Hwnd::from_raw(owner)), moved.as_deref().unwrap_or(path)) {
-        Ok(())
-    } else {
-        Err(Error::NoProperties)
-    }
+/// Why a share that they are on can't be opened, or that one of several is gone, or `Error::NoProperties` when Windows
+/// can't show the dialog.
+pub(crate) fn show_properties(owner: isize, paths: Vec<PathBuf>) -> Result<(), Error> {
+    let paths = reached(paths)?;
+    let shown = match paths.as_slice() {
+        [path] => open::properties(Some(Hwnd::from_raw(owner)), path),
+        several => open::shared_properties(&DataObject::of(&ShellItems::from_paths(several)?)?).is_ok(),
+    };
+    if shown { Ok(()) } else { Err(Error::NoProperties) }
 }
 
 /// Shows the app picker for `path`.

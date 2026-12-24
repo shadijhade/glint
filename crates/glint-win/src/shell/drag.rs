@@ -90,6 +90,11 @@ impl DataObject {
             .named("IShellItemArray::BindToHandler")
     }
 
+    /// The data as windows-rs takes it.
+    pub(super) fn get(&self) -> &IDataObject {
+        &self.0
+    }
+
     /// Has the shell's drag-and-drop helper show `picture` under the pointer while the data is dragged, with the
     /// target's description of the drop ("Move to Documents") beside it. Without the helper the drag shows no picture.
     pub fn show_picture(&self, picture: &DragPicture) {

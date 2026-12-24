@@ -12,6 +12,7 @@ use crate::i18n;
 use crate::workspace::commands::Deleting;
 use glint_model::mosaic::Side;
 use glint_model::paths::into_text;
+use std::path::PathBuf;
 
 /// The side that is meant by one as it is seen, where [`Side::Start`] is the left one: the end of a line that is read from
 /// the right is there.
@@ -252,7 +253,7 @@ impl Workspace {
         }))
     }
 
-    /// Properties of the first selected item, or of the folder shown.
+    /// Properties of what is selected, in one dialog, or of the folder shown.
     pub(super) fn properties_of_selection(window: &mut Window, cx: &mut App) {
         // Properties are File Explorer's, for files on disk: an archived item's details are in the preview
         // pane, and the Recycle Bin says what its items can do.
@@ -275,18 +276,22 @@ impl Workspace {
         } else if in_bin {
             Self::explorer(cx, |_, cx| Explorer::recycled_notice(cx));
         } else {
-            // With nothing selected, the folder shown: a place's name is no path, so only a folder on a disk
-            // (or in an archive, which the branch above takes) has properties to show. Windows has none for a server
-            // on its own.
-            let target = Self::selection(cx).into_iter().next().or_else(|| {
-                let explorer = explorer::explorer(cx);
-                let explorer = explorer.read(cx);
-                let tab = explorer.active_tab()?;
-                tab.shows_a_folder().then(|| explorer.current_location().to_path_buf())
-            });
-            if let Some(path) = target {
-                menus::show_properties(&path, window, cx);
-            }
+            menus::show_properties(Self::with_properties(cx), window, cx);
         }
+    }
+
+    /// What Properties are of: everything selected, or else the folder shown. A place's name is no path, so only a
+    /// folder has properties to show, and Windows has none for a server on its own.
+    pub(in crate::workspace) fn with_properties(cx: &App) -> Vec<PathBuf> {
+        let selected = Self::selection(cx);
+        if !selected.is_empty() {
+            return selected;
+        }
+        let explorer = explorer::explorer(cx).read(cx);
+        let folder = explorer.active_tab().is_some_and(Tab::shows_a_folder);
+        folder
+            .then(|| explorer.current_location().to_path_buf())
+            .into_iter()
+            .collect()
     }
 }

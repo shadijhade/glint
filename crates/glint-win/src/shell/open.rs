@@ -1,10 +1,11 @@
 //! Opening items as File Explorer does: by their default action, with their "open" verb, as administrator, or with an
 //! app the user picks.
-//! Also starting a program with parameters, an item's Properties window, and Windows' recent items.
+//! Also starting a program with parameters, the Properties window of an item or of several, and Windows' recent items.
 //!
 //! COM should be initialized on the calling thread first, as a single-threaded apartment for the verbs and windows
 //! that need one.
 
+use super::drag::DataObject;
 use crate::error::{CallError, Named};
 use crate::window::Hwnd;
 use glint_num::size_u32;
@@ -12,8 +13,8 @@ use std::ffi::OsStr;
 use std::path::Path;
 use windows::Win32::UI::Shell::{
     OAIF_ALLOW_REGISTRATION, OAIF_EXEC, OAIF_REGISTER_EXT, OPENASINFO, SEE_MASK_FLAG_NO_UI, SEE_MASK_INVOKEIDLIST,
-    SEE_MASK_NOASYNC, SHARD_PATHW, SHAddToRecentDocs, SHELLEXECUTEINFOW, SHOP_FILEPATH, SHObjectProperties,
-    SHOpenWithDialog, ShellExecuteExW, ShellExecuteW,
+    SEE_MASK_NOASYNC, SHARD_PATHW, SHAddToRecentDocs, SHELLEXECUTEINFOW, SHMultiFileProperties, SHOP_FILEPATH,
+    SHObjectProperties, SHOpenWithDialog, ShellExecuteExW, ShellExecuteW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{SW_SHOW, SW_SHOWNORMAL};
 use windows::core::{HSTRING, PCWSTR, w};
@@ -183,6 +184,18 @@ pub fn properties(owner: Option<Hwnd>, path: &Path) -> bool {
     let file = HSTRING::from(path.as_os_str());
     // SAFETY: `file` is a NUL-terminated `HSTRING` that outlives the call, and no page is named.
     unsafe { SHObjectProperties(owner.map(Hwnd::get), SHOP_FILEPATH, &file, PCWSTR::null()) }.as_bool()
+}
+
+/// Shows the one Properties window that several items share: their number, their size together and what they have in
+/// common. Windows ties it to no other window.
+///
+/// # Errors
+///
+/// When Windows can't show it.
+pub fn shared_properties(items: &DataObject) -> Result<(), CallError> {
+    // SAFETY: the data object is alive, Windows takes a reference of its own for as long as it shows the window, and
+    // there are no flags.
+    unsafe { SHMultiFileProperties(items.get(), 0) }.named("SHMultiFileProperties")
 }
 
 /// Puts `path` in Windows' recent items, as File Explorer does with what it opens. Windows leaves it out when it is

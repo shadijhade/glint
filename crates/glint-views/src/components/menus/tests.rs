@@ -308,7 +308,13 @@ fn several_items_get_plural_labels_and_only_what_works_on_many() {
         "[Cut|Copy|Paste into each selected folder|Rename 2 items…|Copy paths|Pin to sidebar|Delete]"
     );
     assert!(all.contains(&"Open 2 folders in new tabs".to_string()), "{all:?}");
-    assert!(find(&menu, "Quick Look").is_none() && find(&menu, "Properties").is_none());
+    assert!(find(&menu, "Quick Look").is_none());
+    // Windows has one sheet for all of them.
+    let properties = find(&menu, "Properties").map(|e| (e.run.clone(), e.hint.clone()));
+    assert_eq!(
+        properties,
+        Some((Run::Command(Command::Properties), Some("Alt+Enter".into())))
+    );
     assert!(find(&menu, "Rename items in this folder…").is_none());
     assert_eq!(
         find(&menu, "Rename 2 items…").map(|e| (e.run.clone(), e.hint.clone())),
@@ -2239,7 +2245,7 @@ fn properties_without_a_window_to_own_them_say_so_from_every_caller(cx: &mut Tes
     let mut ui = open(cx, &disk(), "C:\\x");
     assert_eq!(ui.visual.update(|window, cx| window.notifications(cx).len()), 0);
     ui.visual
-        .update(|window, cx| show_properties(std::path::Path::new(ALPHA), window, cx));
+        .update(|window, cx| show_properties(vec![PathBuf::from(ALPHA)], window, cx));
     assert_eq!(
         ui.visual.update(|window, cx| window.notifications(cx).len()),
         1,

@@ -201,7 +201,7 @@ impl Workspace {
             FileListEvent::OpenInFileExplorer { folder } => {
                 crate::platform::launch::hand_to_explorer(&[folder.os_text()]);
             }
-            FileListEvent::ShowProperties { path } => menus::show_properties(path, window, cx),
+            FileListEvent::ShowProperties { path } => menus::show_properties(vec![path.clone()], window, cx),
             FileListEvent::SignInToShare { path } => dialogs::remote::sign_in_to_share(window, cx, path),
             FileListEvent::WakeServer { path } => Self::wake_server(path, window, cx),
             FileListEvent::ContextMenu { target, at, shift } => self.menus.update(cx, |menus, cx| {

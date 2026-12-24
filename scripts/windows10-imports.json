@@ -605,6 +605,7 @@
             "SHGetKnownFolderPath",
             "SHGetNameFromIDList",
             "SHGetPropertyStoreFromParsingName",
+            "SHMultiFileProperties",
             "SHObjectProperties",
             "SHOpenFolderAndSelectItems",
             "SHOpenWithDialog",
