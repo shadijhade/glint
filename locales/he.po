@@ -2491,6 +2491,10 @@ msgid "Up"
 msgstr "למעלה"
 
 #: crates/glint-kit/src/actions.rs
+msgid "Back down, toward the folder you came out of"
+msgstr "חזרה למטה, לעבר התיקייה שממנה יצאת"
+
+#: crates/glint-kit/src/actions.rs
 msgid "Back (with nothing to go back to: up)"
 msgstr "אחורה (כשאין לאן לחזור: למעלה)"
 
@@ -5487,6 +5491,11 @@ msgstr "תיקיות שמעליה"
 #: crates/glint-views/src/components/address_bar/flyout.rs
 msgid "Subfolders of {name}"
 msgstr "תיקיות משנה של {name}"
+
+#. a folder further down the path that the person has just come out of. A click leads there again.
+#: crates/glint-views/src/components/address_bar/field.rs
+msgid "Back down to {name}"
+msgstr "חזרה למטה אל {name}"
 
 #: crates/glint-views/src/components/address_bar/field.rs
 msgid "Type a path (Ctrl+L)"

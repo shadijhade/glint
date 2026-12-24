@@ -4,9 +4,10 @@
 use super::fake::*;
 use super::*;
 use crate::testing;
-use glint_model::location::Location;
-use gpui_kit::{Entity, Task, TestAppContext};
+use glint_model::location::{Location, Moves};
+use gpui_kit::{Context, Entity, Task, TestAppContext};
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::rc::Rc;
 
 const DEEP: &str = "C:\\a\\b\\c\\d";
@@ -213,4 +214,157 @@ fn up_in_a_tab_that_is_still_opening_goes_up_from_the_folder_it_opens(cx: &mut T
     r.run(cx, |e, cx| e.new_tab(Some(Location::parse(DEEP)), cx));
     assert!(r.up(cx));
     assert_eq!((r.path(cx), r.selected(cx)), ("C:\\a\\b\\c".into(), vec!["d".into()]));
+}
+
+impl Rig {
+    /// The folders that the tab came out of, the nearest first.
+    fn way_down(&self, cx: &TestAppContext) -> Vec<String> {
+        self.read(cx, |e| {
+            let way = e.active_tab().expect("a tab").way_down();
+            way.into_iter()
+                .map(|below| below.location.text().into_owned())
+                .collect()
+        })
+    }
+
+    fn down(&self, cx: &mut TestAppContext) -> bool {
+        self.task(cx, Explorer::go_down)
+    }
+}
+
+type Key = fn(&mut Explorer, &mut Context<Explorer>) -> Task<bool>;
+
+#[gpui_kit::test]
+fn the_way_back_down_is_kept_while_the_tab_is_above_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.go(cx, DEEP);
+    assert_eq!(r.way_down(cx), [""; 0]);
+    assert!(!r.down(cx));
+    assert!(r.up(cx) && r.up(cx));
+    assert_eq!(r.way_down(cx), ["C:\\a\\b\\c", DEEP]);
+    // A higher folder of the path keeps it, and This PC too, in any case.
+    r.go(cx, "c:\\A");
+    assert_eq!(r.way_down(cx), ["C:\\a\\b", "C:\\a\\b\\c", DEEP]);
+    r.go(cx, "");
+    assert_eq!(r.way_down(cx).len(), 5);
+    // A key held goes on from the folder that is still opening.
+    let presses = [(); 3].map(|()| r.explorer.update(cx, Explorer::go_down));
+    cx.run_until_parked();
+    drop(presses);
+    assert_eq!((r.path(cx).as_str(), r.way_down(cx).len()), ("C:\\a\\b", 2));
+    assert!(r.down(cx) && r.down(cx));
+    assert_eq!((r.path(cx).as_str(), r.way_down(cx).len()), (DEEP, 0));
+    assert!(!r.down(cx));
+
+    // The two keys are the same step, also while the other one's folder is still opening.
+    let (up, down): (Key, Key) = (Explorer::go_up, Explorer::go_down);
+    let mut press = |keys: &[Key]| {
+        let presses: Vec<_> = keys.iter().map(|key| r.explorer.update(cx, *key)).collect();
+        cx.run_until_parked();
+        drop(presses);
+        (r.path(cx), r.way_down(cx).len())
+    };
+    assert_eq!(press(&[up, down]), (DEEP.into(), 0));
+    assert_eq!(press(&[up, up, down]), ("C:\\a\\b\\c".into(), 1));
+    assert_eq!(press(&[up, down]), ("C:\\a\\b\\c".into(), 1));
+    assert_eq!(press(&[down, up]), ("C:\\a\\b\\c".into(), 1));
+    assert_eq!(press(&[down]), (DEEP.into(), 0));
+
+    // Anywhere else ends it.
+    assert!(r.up(cx));
+    r.go(cx, "C:\\other");
+    r.go(cx, "C:\\a");
+    assert_eq!(r.way_down(cx), [""; 0]);
+}
+
+#[gpui_kit::test]
+fn the_way_back_down_ends_once_a_folder_on_it_is_gone(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.go(cx, DEEP);
+    assert!(r.up(cx) && r.up(cx));
+    // The folder shown is read again without it.
+    r.disk.folder("C:\\a\\b", vec![]);
+    r.task(cx, |e, cx| e.reload(None, cx));
+    assert_eq!(r.way_down(cx), [""; 0]);
+
+    // One further down is found gone when it is gone to.
+    r.disk.folder("C:\\a\\b", vec![folder("C:\\a\\b", "c")]);
+    r.go(cx, DEEP);
+    r.go(cx, "C:\\a\\b");
+    r.disk.remove(DEEP);
+    r.go(cx, "C:\\a\\b");
+    assert_eq!(r.way_down(cx).len(), 2, "it isn't known yet");
+    let opened = r.explorer.update(cx, |e, cx| {
+        e.navigate_task(Location::parse(DEEP), NavOptions::default(), cx)
+    });
+    assert!(!cx.foreground_executor().block_test(opened));
+    assert_eq!((r.path(cx).as_str(), r.way_down(cx).len()), ("C:\\a\\b", 0));
+}
+
+#[gpui_kit::test]
+fn the_way_back_down_ends_when_glint_deletes_a_folder_on_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.go(cx, DEEP);
+    r.go(cx, "C:\\a");
+    // From a tab beside it, where the folders are written in other letters.
+    r.run(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\other")), cx));
+    let ways = |cx: &TestAppContext| -> Vec<usize> {
+        r.read(cx, |e| {
+            let mut tabs: Vec<_> = e.tabs.values().collect();
+            tabs.sort_by_key(|tab| tab.id);
+            tabs.iter().map(|tab| tab.way_down().len()).collect()
+        })
+    };
+    let delete = |cx: &mut TestAppContext, path: &str| {
+        let paths = vec![PathBuf::from(path)];
+        r.task(cx, |e, cx| e.delete_paths(paths, Deleting::ToRecycleBin, None, cx));
+    };
+    delete(cx, "C:\\a\\notes.txt");
+    assert_eq!(ways(cx), [3, 0]);
+    delete(cx, "C:\\A\\b\\C");
+    assert_eq!(ways(cx), [0, 0]);
+}
+
+#[gpui_kit::test]
+fn the_way_back_down_ends_when_its_drive_or_folder_goes_elsewhere(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    let drive = |path: &str| Drive {
+        path: path.into(),
+        label: String::new(),
+        kind: DriveKind::Removable,
+        fs: "exFAT".into(),
+        total: 100,
+        free: 50,
+    };
+    let plug_in = |cx: &mut TestAppContext, drives: &[&str]| {
+        r.disk.set_drives(drives.iter().copied().map(drive).collect());
+        r.task(cx, Explorer::refresh_drives);
+    };
+    r.disk.folder("E:\\photos", vec![]);
+    // Pulled out while its folder is shown, and while This PC is.
+    for shown in ["E:\\photos", ""] {
+        plug_in(cx, &["C:\\", "E:\\"]);
+        r.go(cx, "E:\\photos");
+        r.go(cx, shown);
+        plug_in(cx, &["C:\\"]);
+        assert_eq!((r.path(cx), r.way_down(cx)), (String::new(), vec![]));
+    }
+
+    // A folder on the way that is moved is followed while it is below the folder shown.
+    r.go(cx, DEEP);
+    r.go(cx, "C:\\a\\b");
+    let moved = |cx: &mut TestAppContext, from: &str, to: &str| {
+        r.explorer
+            .update(cx, |e, cx| e.take_along(&Moves::from_iter([(from, to)]), cx));
+        r.way_down(cx)
+    };
+    assert_eq!(
+        moved(cx, "C:\\a\\b\\c", "C:\\a\\b\\new"),
+        ["C:\\a\\b\\new", "C:\\a\\b\\new\\d"]
+    );
+    assert_eq!(moved(cx, "C:\\a\\b\\new", "C:\\other\\new"), [""; 0]);
 }

@@ -188,23 +188,31 @@ impl Explorer {
     }
 
     /// Reads the folder of every tab on screen again that is one of `went`, or in one. Windows tells nothing when a folder
-    /// above the one that is watched goes.
+    /// above the one that is watched goes. The way back down of any tab ends that led into one of them.
     fn leave_gone<'a>(&mut self, went: impl Iterator<Item = &'a Path>, cx: &mut Context<Self>) {
         // As text, as a tab's folder can be spelled in other letters.
         let key = |path: &Path| path_key(&into_text(path));
-        let above = |id: TabId| {
-            let tab = self.tabs.get(&id).filter(|tab| tab.location.is_folder_path())?;
-            let folder = tab.location.to_path_buf();
+        let way = |id: TabId, to: &Location| -> Option<(TabId, HashSet<String>)> {
+            let folder = to.is_folder_path().then(|| to.to_path_buf())?;
             Some((id, folder.ancestors().map(key).collect()))
         };
-        let shown: Vec<(TabId, HashSet<String>)> = self.visible_tabs().into_iter().filter_map(above).collect();
-        if shown.is_empty() {
+        let shown = self.visible_tabs().into_iter();
+        let shown: Vec<_> = shown.filter_map(|id| way(id, &self.tabs.get(&id)?.location)).collect();
+        let down = self.tabs.values().filter_map(|tab| way(tab.id, tab.below.as_ref()?));
+        let down: Vec<_> = down.collect();
+        if shown.is_empty() && down.is_empty() {
             return;
         }
         let went: HashSet<String> = went.map(key).collect();
         for (id, above) in shown {
             if !above.is_disjoint(&went) {
                 self.confirm_soon(id, cx);
+            }
+        }
+        for (id, way) in down {
+            if !way.is_disjoint(&went) {
+                self.update_tab(id, |tab| tab.below = None);
+                self.tab_changed(id, cx);
             }
         }
     }

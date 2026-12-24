@@ -86,7 +86,7 @@ impl Workspace {
             }))
     }
 
-    /// The actions that move around: back, forward, up, the address and the search box.
+    /// The actions that move around: back, forward, up and down, the address and the search box.
     pub(super) fn moving_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         root
             // Moving around.
@@ -98,6 +98,9 @@ impl Workspace {
                 cx.listener(|_, _: &actions::Forward, _, cx| Self::explorer(cx, |e, cx| e.go_forward(cx).detach())),
             )
             .on_action(cx.listener(|_, _: &actions::Up, _, cx| Self::explorer(cx, |e, cx| e.go_up(cx).detach())))
+            .on_action(
+                cx.listener(|_, _: &actions::BackDown, _, cx| Self::explorer(cx, |e, cx| e.go_down(cx).detach())),
+            )
             .on_action(cx.listener(|this, _: &actions::Refresh, _, cx| this.address.update(cx, AddressBar::refresh)))
             .on_action(cx.listener(|this, _: &actions::FocusAddress, window, cx| {
                 this.address.update(cx, |bar, cx| bar.focus(window, cx));

@@ -51,6 +51,8 @@ mod commands {
             BackOrUp,
             Forward,
             Up,
+            // Alt+Down: back down to where Up came from, one folder at a time.
+            BackDown,
             Refresh,
             // View
             ToggleHidden,
@@ -253,6 +255,12 @@ pub static BINDINGS: &[Binding] = &[
     bind!("alt-left", "Workspace", Back, "Back"),
     bind!("alt-right", "Workspace", Forward, "Forward"),
     bind!("alt-up", "Workspace", Up, "Up"),
+    bind!(
+        "alt-down",
+        "Workspace",
+        BackDown,
+        "Back down, toward the folder you came out of"
+    ),
     bind!(
         "backspace",
         "FileList",

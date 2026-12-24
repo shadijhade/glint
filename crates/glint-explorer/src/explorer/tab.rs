@@ -13,7 +13,7 @@ use glint_model::columns::{ColumnId, FolderKind};
 use glint_model::entries::{FileEntry, Sort, SortKey};
 use glint_model::grid::TileSize;
 use glint_model::groups::GroupBy;
-use glint_model::location::Location;
+use glint_model::location::{Crumb, Location};
 use glint_model::since::ChangedSince;
 use glint_model::store::Settings;
 use gpui_kit::Task;
@@ -378,6 +378,23 @@ impl Selection {
     }
 }
 
+/// The folders from `above` down to `below`, which is the last of them. None when `below` isn't below it.
+pub(super) fn way_between(above: &Location, below: &Location) -> Vec<Crumb> {
+    let mut path = below.crumbs();
+    let here = path.iter().rposition(|crumb| crumb.location.same(above));
+    let first = match here {
+        Some(here) => here + 1,
+        None if above.is_this_pc() => 0,
+        None => path.len(),
+    };
+    path.split_off(first)
+}
+
+/// Whether `below` is in `above`, at any depth.
+pub(super) fn is_above(above: &Location, below: &Location) -> bool {
+    !way_between(above, below).is_empty()
+}
+
 /// What a tab that shows the folder `location` is scrolled by ([`Tab::folder_key`]).
 pub(super) fn folder_key(location: &Location) -> String {
     format!("dir:{}", location.map_key())
@@ -402,13 +419,15 @@ pub(super) enum Rereading {
     Changed(String),
 }
 
-/// A step Back, Forward or Up takes, until the folder it goes to opens. The same key pressed again before then (a
+/// A step Back, Forward, Up or Down takes, until the folder it goes to opens. The same key pressed again before then (a
 /// held Backspace or Ctrl+Backspace) takes the next step from that folder, not from the one still shown.
 pub(super) enum Step {
     /// Back (or Forward, if not `backwards`) to a place in the history, by its visit's number.
     History { backwards: bool, visit: u64 },
     /// Up, out of this folder into the one that holds it.
     Up { from: Location },
+    /// Down again, into this one of [`Tab::way_down`].
+    Down { to: Location },
 }
 
 /// What a tab keeps of its newest navigation.
@@ -426,6 +445,8 @@ pub(super) struct NavState {
     /// The newest navigation is the quiet read after an operation, which selects what that did, until it lands or
     /// fails. `loading` isn't set for it, and what it selects is lost if another read takes its place.
     pub selecting: bool,
+    /// The folder shown was found gone: no way leads back down to it from where the tab lands next.
+    pub gone: bool,
 }
 
 impl NavState {
@@ -459,6 +480,8 @@ pub struct Tab {
     pub back: Vec<Visit>,
     /// The places Back came from, the nearest first.
     pub forward: Vec<Visit>,
+    /// The folder below this one that the tab came out of, while it stays above it ([`Tab::way_down`]).
+    pub(super) below: Option<Location>,
     /// Text in the search box: filters what's shown; Enter searches subfolders by name (`find.rs`).
     pub filter: String,
     /// The name search being shown instead of the folder's listing, or `None` when there is none.
@@ -550,6 +573,7 @@ impl Tab {
             shown_in: 0.0,
             back: Vec::new(),
             forward: Vec::new(),
+            below: None,
             filter: String::new(),
             find: None,
             selection: Selection {
@@ -737,6 +761,52 @@ impl Tab {
     /// Whether the tab is on This PC.
     pub fn is_this_pc(&self) -> bool {
         self.location.is_this_pc()
+    }
+
+    /// The folder below that the tab came out of by going up, or to any folder above it. None once it has gone anywhere else.
+    #[must_use]
+    pub fn came_from(&self) -> Option<&Location> {
+        self.below.as_ref()
+    }
+
+    /// The folders from the one shown back down to [`Tab::came_from`], the nearest first.
+    #[must_use]
+    pub fn way_down(&self) -> Vec<Crumb> {
+        let below = self.below.as_ref();
+        below
+            .map(|below| way_between(&self.location, below))
+            .unwrap_or_default()
+    }
+
+    /// The folder that Up or Down is opening, or the one shown when neither is.
+    pub(super) fn heading_for(&self) -> Location {
+        match &self.nav.step {
+            Some(Step::Up { from }) => from.parent(),
+            Some(Step::Down { to }) => to.clone(),
+            _ => self.location.clone(),
+        }
+    }
+
+    /// The tab goes to `to`: the deepest folder it was in stays known while `to` is above that one.
+    pub(super) fn keep_way_down(&mut self, to: &Location) {
+        let deepest = self.below.take().unwrap_or_else(|| self.location.clone());
+        self.below = (deepest.is_folder_path() && is_above(to, &deepest)).then_some(deepest);
+    }
+
+    /// Forgets the way down when the folder shown was read and has no such folder in it any more.
+    pub(super) fn end_way_if_gone(&mut self) {
+        let Some(listing) = self.listing.as_ref().filter(|_| self.no_access().is_none()) else {
+            return;
+        };
+        if let Some(next) = self.way_down().first().map(|next| next.location.to_path_buf()) {
+            let entries = &listing.entries;
+            // Nearly always it is there, as it is spelled.
+            let is_there = entries.iter().any(|entry| entry.path == next)
+                || entries.iter().any(|entry| super::nav::same_item(&entry.path, &next));
+            if !is_there {
+                self.below = None;
+            }
+        }
     }
 
     /// Whether the tab shows the This PC page (its folders and drives): on This PC, with no search. A search of

@@ -2499,6 +2499,10 @@ msgid "Up"
 msgstr "Yukarı"
 
 #: crates/glint-kit/src/actions.rs
+msgid "Back down, toward the folder you came out of"
+msgstr "Tekrar aşağı, çıktığınız klasöre doğru"
+
+#: crates/glint-kit/src/actions.rs
 msgid "Back (with nothing to go back to: up)"
 msgstr "Geri git (geçmiş yoksa üst klasöre git)"
 
@@ -5517,6 +5521,11 @@ msgstr "Üst klasörler"
 #: crates/glint-views/src/components/address_bar/flyout.rs
 msgid "Subfolders of {name}"
 msgstr "{name}'nin alt klasörleri"
+
+#. a folder further down the path that the person has just come out of. A click leads there again.
+#: crates/glint-views/src/components/address_bar/field.rs
+msgid "Back down to {name}"
+msgstr "{name} öğesine geri in"
 
 #: crates/glint-views/src/components/address_bar/field.rs
 msgid "Type a path (Ctrl+L)"

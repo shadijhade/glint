@@ -8,7 +8,7 @@
 
 use super::model::Explorer;
 use super::rename::renames_what_is_gone;
-use super::tab::{PathSet, Step};
+use super::tab::{PathSet, Step, way_between};
 use super::types::{
     Engine, ExplorerEvent, FindRun, ListError, ListKind, Listed, LoadState, Loaded, NavOptions, NoAccess, Notice, TabId,
 };
@@ -439,6 +439,10 @@ impl Explorer {
             t.loading = false;
             t.nav.step = None;
             t.nav.selecting = false;
+            let is_gone = failure.kind == ListKind::Gone;
+            if is_gone && t.way_down().iter().any(|below| below.location.same(target)) {
+                t.below = None;
+            }
             if !t.ready {
                 // A stopped read is no failure, so a tab with no folder yet goes back to having none.
                 t.load = match failure.kind {
@@ -584,10 +588,16 @@ impl Explorer {
             .filter(|tab| tab.ready)
             .map(|tab| tab.location.clone());
         self.update_tab(id, |tab| {
+            if std::mem::take(&mut tab.nav.gone) {
+                tab.below = None;
+            } else if !same && tab.ready {
+                tab.keep_way_down(&location);
+            }
             tab.ready = true;
             tab.location = location.clone();
             tab.listing = listing;
             tab.load = load;
+            tab.end_way_if_gone();
             tab.loading = false;
             tab.nav.step = None;
             tab.nav.selecting = false;
@@ -733,7 +743,7 @@ impl Explorer {
     /// a search's results, up is the folder they were found in: the search is left for it, as Escape leaves it.
     ///
     /// Up again before the parent has opened (a held key, a slow share) goes on from the parent, so every press is one
-    /// folder up however long the folders on the way take to list.
+    /// folder up however long the folders on the way take to list. After Down it is the folder that Down is opening.
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub fn go_up(&mut self, cx: &mut Context<Self>) -> Task<bool> {
         let id = self.active_tab_id();
@@ -744,15 +754,29 @@ impl Explorer {
             self.clear_find(cx);
             return Task::ready(true);
         }
-        let from = match &tab.nav.step {
-            Some(Step::Up { from }) => from.parent(),
-            _ => tab.location.clone(),
-        };
+        let from = tab.heading_for();
         if from.is_this_pc() {
             return Task::ready(false);
         }
         let opened = self.navigate_task(from.parent(), NavOptions::in_tab(id), cx);
         self.update_tab(id, |t| t.nav.step = Some(Step::Up { from }));
+        opened
+    }
+
+    /// Down (Alt+Down): one folder back down toward the one the tab came out of ([`Tab::way_down`](super::Tab::way_down)).
+    /// `false` when it came out of none. Again before that has opened, or Up's folder has, goes on from there, as Up does.
+    #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
+    pub fn go_down(&mut self, cx: &mut Context<Self>) -> Task<bool> {
+        let id = self.active_tab_id();
+        let next = self.tabs.get(&id).and_then(|tab| {
+            let deepest = tab.below.as_ref().unwrap_or(&tab.location);
+            way_between(&tab.heading_for(), deepest).into_iter().next()
+        });
+        let Some(to) = next.map(|next| next.location) else {
+            return Task::ready(false);
+        };
+        let opened = self.navigate_task(to.clone(), NavOptions::in_tab(id), cx);
+        self.update_tab(id, |t| t.nav.step = Some(Step::Down { to }));
         opened
     }
 }

@@ -89,7 +89,10 @@ impl Explorer {
                 .ok();
                 return;
             }
-            this.update(cx, |_, cx| {
+            this.update(cx, |this, cx| {
+                if let Some(tab) = this.tabs.get_mut(&id) {
+                    tab.nav.gone = true;
+                }
                 cx.emit(ExplorerEvent::Notice(Notice::NoLongerAvailable {
                     // The notice names the folder as text.
                     path: location.text().into_owned(),
@@ -189,23 +192,30 @@ impl Explorer {
         self.leave(folder, self.tabs.keys().copied().collect(), cx);
     }
 
-    /// Sends those of `tabs` that show `folder` or a folder in it to This PC.
+    /// Sends those of `tabs` that show `folder` or a folder in it to This PC. No tab has a way back down to there.
     fn leave(&mut self, folder: &str, tabs: Vec<TabId>, cx: &mut Context<Self>) {
         let top = folder.trim_end_matches('\\').to_lowercase();
         if top.is_empty() {
             return;
         }
+        let is_inside = |location: &Location| {
+            // The folder comes as text, so the tab's location is compared as text.
+            let path = location.text().to_lowercase();
+            path == top || path.strip_prefix(&top).is_some_and(|rest| rest.starts_with('\\'))
+        };
+        for tab in self.tabs.values_mut() {
+            tab.below.take_if(|below| is_inside(below));
+        }
+        cx.notify();
         for tab in tabs {
-            let Some(t) = self.tabs.get(&tab) else {
+            let Some(inside) = self.tabs.get_mut(&tab).filter(|t| is_inside(&t.location)) else {
                 continue;
             };
-            // The folder comes as text, so the tab's location is compared as text.
-            let path = t.location.text().to_lowercase();
-            let inside = path == top || path.strip_prefix(&top).is_some_and(|rest| rest.starts_with('\\'));
-            if inside && t.loading {
+            inside.nav.gone = true;
+            if inside.loading {
                 // On its way to another folder. Only if that doesn't open is this one read again.
                 self.reload(Some(tab), cx).detach();
-            } else if inside {
+            } else {
                 self.navigate(Location::Place(Place::ThisPc), NavOptions::in_tab(tab), cx);
             }
         }

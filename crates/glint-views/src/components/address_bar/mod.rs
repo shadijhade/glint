@@ -105,7 +105,22 @@ pub(crate) fn crumbs_of(explorer: &Explorer, tab: Option<&explorer::Tab>) -> Vec
     let archive = tab.archive();
     let is_archive =
         |crumb: &Location| archive.is_some_and(|a| crumb.same(&a.path) || crumb.same(&Location::from_path(&a.outer)));
-    tab.location
+    path_views(explorer, &tab.location, is_archive)
+}
+
+/// The folders below the one `tab` shows that it came out of, the nearest first.
+fn below_of(explorer: &Explorer, tab: Option<&explorer::Tab>) -> Vec<CrumbView> {
+    let Some((tab, deepest)) = tab.and_then(|tab| Some((tab, tab.came_from()?))) else {
+        return Vec::new();
+    };
+    let path = path_views(explorer, deepest, |_| false);
+    let above = path.len().saturating_sub(tab.way_down().len());
+    path.into_iter().skip(above).collect()
+}
+
+/// The path to `location`, each part as the bar names it.
+fn path_views(explorer: &Explorer, location: &Location, is_archive: impl Fn(&Location) -> bool) -> Vec<CrumbView> {
+    location
         .crumbs()
         .into_iter()
         .enumerate()
@@ -217,6 +232,9 @@ struct Seen {
     /// What the pages of plugins are called.
     plugins: Arc<[Plugin]>,
     crumbs: Vec<CrumbView>,
+    /// The folder below that the tab came out of, and the folders down to it.
+    came_from: Option<Location>,
+    below: Vec<CrumbView>,
     /// What the search box says it searches ("Search {folder}").
     folder_name: String,
     rtl: bool,
@@ -240,6 +258,7 @@ impl Seen {
         let tab = explorer.active_tab();
         self.tab == explorer.active_tab_id()
             && tab.map_or_else(|| self.location.is_this_pc(), |t| t.location == self.location)
+            && self.came_from.as_ref() == tab.and_then(explorer::Tab::came_from)
             && Place::same(self.back.as_ref(), tab.and_then(|t| t.back.last()))
             && Place::same(self.forward.as_ref(), tab.and_then(|t| t.forward.first()))
             && self.tab_state == TabState::of(tab)
@@ -284,6 +303,8 @@ impl Seen {
             known: explorer.known_folders().clone(),
             plugins: explorer.plugins().clone(),
             crumbs: crumbs_of(explorer, tab),
+            came_from: tab.and_then(|t| t.came_from().cloned()),
+            below: below_of(explorer, tab),
             rtl: i18n::is_rtl(),
         }
     }
@@ -316,6 +337,8 @@ struct Needs {
     of: u64,
     /// Each crumb's cell: its button and the chevron after it.
     crumbs: Vec<Pixels>,
+    /// The cell of each folder below that the tab came out of.
+    below: Vec<Pixels>,
     /// The "…" with its chevron.
     dots: Pixels,
     /// "This PC" with its chevron, when the bar has them.

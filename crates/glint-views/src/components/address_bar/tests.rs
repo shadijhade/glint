@@ -12,7 +12,7 @@ use glint_model::mosaic::{Arrangement, Side, Spot};
 use glint_model::plugins::Plugin;
 use glint_model::store::AppState;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
-use gpui_kit::{TestAppContext, VisualTestContext};
+use gpui_kit::{FileDropEvent, PlatformInput, TestAppContext, VisualTestContext};
 
 /// The window's content: the bar in a box of a chosen width, so a narrow bar can be tried.
 struct Host {
@@ -1943,4 +1943,77 @@ fn a_flyout_in_a_short_window_stays_within_the_menu_cap_and_scrolls(cx: &mut Tes
     // More rows than fit are there to scroll to, and the filter is still on top.
     assert!(rig.has("Filter folders…"));
     assert!(rig.has("dir00"));
+}
+
+#[gpui_kit::test]
+fn the_folders_come_out_of_stay_after_the_one_shown_and_lead_back_down(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for rtl in [false, true] {
+        let mut rig = rig(cx, rtl, 900., "C:\\Users\\me\\Documents");
+        assert!(!rig.has("Back down to Documents"));
+        rig.click(("address-crumb", 1usize));
+        assert_eq!(rig.path(), "C:\\Users");
+        assert_eq!(rig.role("Back down to me"), Some(Role::Button));
+        let (shown, next, last) = (
+            rig.x("Users"),
+            rig.x("Back down to me"),
+            rig.x("Back down to Documents"),
+        );
+        assert!(if rtl {
+            shown > next && next > last
+        } else {
+            shown < next && next < last
+        });
+
+        // With less room they go one after the other, the furthest first, before any crumb does.
+        let mut seen = Vec::new();
+        let mut width = 900.;
+        while width > 200. {
+            rig.resize(width);
+            let below = ["me", "Documents"].map(|name| rig.has(&format!("Back down to {name}")));
+            let folded = rig.first_crumb(rtl) > 0;
+            if seen.last() != Some(&(below, folded)) {
+                seen.push((below, folded));
+            }
+            width -= 10.;
+        }
+        assert!(
+            seen.starts_with(&[([true, true], false), ([true, false], false), ([false, false], false)]),
+            "{seen:?}"
+        );
+        assert!(seen.iter().all(|(below, folded)| !(below[0] && *folded)), "{seen:?}");
+        rig.resize(900.);
+        rig.settle();
+
+        // A click goes to the one clicked. Somewhere else, there is no way down.
+        rig.click(("address-below", 1usize));
+        assert_eq!(rig.path(), "C:\\Users\\me\\Documents");
+        assert!(!rig.has("Back down to Documents"));
+        rig.click("address-this-pc");
+        assert!(rig.has("Back down to Local Disk (C:)") && rig.has("Back down to Documents"));
+        rig.go("C:\\Windows");
+        assert!(!rig.has("Back down to Documents"));
+    }
+}
+
+#[gpui_kit::test]
+fn files_dropped_on_a_folder_come_out_of_go_nowhere(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users\\me");
+    rig.go("C:\\Users");
+    let mut over = |id: (&'static str, usize)| {
+        let position = testing::by_id(&mut rig.visual, id).bounds().center();
+        let paths = ExternalPaths(vec![PathBuf::from("D:\\new.txt")].into());
+        for event in [
+            FileDropEvent::Entered { position, paths },
+            FileDropEvent::Pending { position },
+        ] {
+            rig.visual
+                .update(|window, cx| window.dispatch_event(PlatformInput::FileDrop(event), cx));
+            rig.settle();
+        }
+        rig.bar.read_with(&rig.visual, |bar, _| bar.drop_over)
+    };
+    assert_eq!(over(("address-crumb", 0usize)), Some(0));
+    assert_eq!(over(("address-below", 0usize)), None);
 }

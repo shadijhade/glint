@@ -4,7 +4,7 @@
 
 use super::history::Visit;
 use super::model::Explorer;
-use super::tab::{ScrollMemo, Selection, Tab, folder_key};
+use super::tab::{ScrollMemo, Selection, Tab, folder_key, is_above};
 use super::types::{ExplorerEvent, TabId};
 use crate::persistence;
 use glint_model::location::{Location, Moves};
@@ -75,6 +75,11 @@ impl Tab {
         if let Some(find) = &mut self.find {
             went |= go_along(&mut find.scope, moves);
         }
+        if let Some(below) = &mut self.below {
+            go_along(below, moves);
+        }
+        // It can have gone out of the folder shown.
+        self.below.take_if(|below| !is_above(&self.location, below));
         if went {
             self.selection.follow(moves);
             if let Some(lost) = &mut self.lost {
