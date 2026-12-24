@@ -8,14 +8,16 @@
 use super::history::checkable;
 use super::model::{Explorer, ROWS_IN_BACKGROUND, let_go};
 use super::nav::same_item;
-use super::ops_types::{FileOp, ItemResult, Performed};
+use super::ops_types::{FileOp, ItemResult, MoveItem, Performed};
 use super::tab::{PathSet, Selection, Tab};
 use super::types::{ExplorerEvent, TabId};
+use super::undo_types::UndoAction;
+use crate::persistence;
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
-use glint_model::paths::{into_text, path_key};
+use glint_model::paths::{into_text, name_there, path_key};
 use gpui_kit::{AppContext as _, Context};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -121,8 +123,48 @@ impl Explorer {
         if !performed.completed {
             self.drop_missing(std::mem::take(&mut change.went), cx);
         }
+        self.follow_merged(op, performed, cx);
         self.change_lists(change, cx);
         cx.emit(ExplorerEvent::ListAgain);
+    }
+
+    /// Of a folder that was moved into one of its name, Windows tells only what was in it. When nothing is left of it, what
+    /// Glint knows of the folder goes along as well, and the lists let go of it. Undo takes that back, unless something
+    /// was known of the other folder too, which would go with it.
+    fn follow_merged(&mut self, op: &FileOp, performed: &Performed, cx: &mut Context<Self>) {
+        let FileOp::Move { sources, dest } = op else {
+            return;
+        };
+        let told: HashSet<&Path> = performed.items.iter().map(|item| item.from.as_path()).collect();
+        let untold = sources.iter().filter(|from| !told.contains(from.as_path()));
+        let into = |from: &PathBuf| Some((from.clone(), dest.join(name_there(from)?)));
+        let merged: HashMap<PathBuf, PathBuf> = untold.filter_map(into).collect();
+        if merged.is_empty() {
+            return;
+        }
+        let gone = self.source.missing(merged.keys().cloned().collect());
+        cx.spawn(async move |this, cx| {
+            let gone = gone.await;
+            let along: Vec<_> = gone.iter().filter_map(|from| Some((from, merged.get(from)?))).collect();
+            this.update(cx, |this, cx| {
+                let was_in = |item: &MoveItem| along.iter().any(|(from, _)| item.folder.starts_with(from));
+                if let Some(step) = this.ops.undo.last()
+                    && let UndoAction::MoveBack(items) = &step.action
+                    && items.iter().any(was_in)
+                {
+                    // What was in the folder has taken along what is known of it already.
+                    let back = items.iter().map(|item| (&item.path, item.folder.join(&item.name)));
+                    let back = back.collect();
+                    let unshared = along.iter().filter(|(_, to)| !persistence::knows(cx, to, &back));
+                    let back = unshared.map(|(from, to)| (to, from)).collect();
+                    this.ops.merged.insert(step.id, back);
+                }
+                this.take_along(&along.iter().copied().collect(), cx);
+                this.drop_gone(&gone, cx);
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Takes those of `items`, and of what searches found in them, that aren't on disk out of the lists.

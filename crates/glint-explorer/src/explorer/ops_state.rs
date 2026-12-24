@@ -4,6 +4,7 @@
 use super::ops_types::{NewKind, Working};
 use super::undo_types::{UndoAction, UndoId, UndoWhat};
 use glint_core::fsx::Fingerprint;
+use glint_model::location::Moves;
 use gpui_kit::Task;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -49,6 +50,9 @@ pub(super) struct OpsState {
     pub undo_seq: u64,
     /// The steps taken back, the last one last. A new change of the person's clears them.
     pub redo: Vec<UndoStep>,
+    /// Where what is known of folders goes back to when a step is taken back that made each one with another
+    /// (`Explorer::follow_merged`): the step's action tells only what was in them.
+    pub merged: HashMap<UndoId, Moves>,
     /// Closes when the undo or redo pressed last is over. The next one waits for it.
     pub undo_turn: Option<async_channel::Receiver<()>>,
     pub busy: HashMap<u64, BusyWork>,
@@ -75,6 +79,7 @@ impl OpsState {
             undo: Vec::new(),
             undo_seq: 0,
             redo: Vec::new(),
+            merged: HashMap::new(),
             undo_turn: None,
             busy: HashMap::new(),
             busy_seq: 0,

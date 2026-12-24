@@ -589,6 +589,15 @@ pub(crate) fn follow(cx: &mut App, moves: &Moves) {
     }
 }
 
+/// Whether anything that is saved is of the folder at `path` or of what is in it, other than what `back` would take away.
+pub(crate) fn knows(cx: &App, path: &Path, back: &Moves) -> bool {
+    let away = Moves::from_iter([(path, "")]);
+    app(cx).cloned().is_some_and(|mut app| {
+        app.follow(back);
+        app.follow(&away)
+    })
+}
+
 /// Whether `after` changes, past `before`, what the main window keeps for every window: all but a secondary window's
 /// own parts, which are its last search and the search switches, the views and visits of its folders, its tabs, its last
 /// folder and the plugins it was allowed to run. A secondary window keeps those as long as it is open.

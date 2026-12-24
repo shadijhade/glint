@@ -190,6 +190,69 @@ fn what_left_with_the_copy_queue_is_followed_and_what_is_only_called_alike_is_no
     );
 }
 
+/// Of a folder that goes into one of its name, Windows tells what was in it and not the folder.
+#[gpui_kit::test]
+fn a_folder_that_became_one_with_another_is_followed_once_nothing_is_left_of_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    cx.update(|cx| persistence::init_with(cx, saved()));
+    h.disk.folder("C:\\b", vec![folder("C:\\b", "sub")]);
+    h.disk.folder("C:\\b\\sub", vec![file("C:\\b\\sub", "old.txt", 1, 1)]);
+    assert!(h.go(cx, "C:\\a\\sub"));
+    h.run(cx, Explorer::toggle_dual);
+    assert!(h.go(cx, A));
+    let mut goes = |in_use: &str| {
+        h.disk.set_in_use(in_use);
+        let op = FileOp::Move {
+            sources: vec!["C:\\a\\sub".into()],
+            dest: "C:\\b".into(),
+        };
+        h.task(cx, |_, cx| Explorer::file_op(op, cx))
+            .expect("the fake disk moves it");
+        cx.run_until_parked();
+        let pinned = cx.update(|cx| persistence::app(cx).unwrap().pinned[0].text().into_owned());
+        let tab = h.read(cx, |e| e.pane_tab(0).unwrap().location.text().into_owned());
+        (tab, pinned, h.names(cx).contains(&"sub".into()))
+    };
+    let (there, here) = ("C:\\b\\sub".to_owned(), "C:\\a\\sub".to_owned());
+    // A file that is in use stays, and the folder with it.
+    assert_eq!(goes("C:\\a\\sub\\deep.txt"), (here.clone(), here, true));
+    assert_eq!(goes(""), (there.clone(), there, false));
+    assert_eq!(h.notices(), [], "nobody is told that a folder is gone");
+}
+
+/// With Undo the folder is there again, and so are its pins and tabs. Where the other one was known as well, nobody can tell
+/// which of them is whose.
+#[gpui_kit::test]
+fn undo_takes_back_what_went_along_with_a_folder_that_became_one_with_another(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    cx.update(|cx| persistence::init_with(cx, saved()));
+    let (here, there) = ("C:\\a\\sub", "C:\\b\\sub");
+    h.disk.folder("C:\\b", vec![folder("C:\\b", "sub")]);
+    h.disk.folder(there, vec![file(there, "old.txt", 1, 1)]);
+    for was_known in [false, true] {
+        if was_known {
+            cx.update(|cx| persistence::update_app(cx, |app| app.pinned.push(at(there))));
+        }
+        assert!(h.go(cx, here));
+        let op = FileOp::Move {
+            sources: vec![here.into()],
+            dest: "C:\\b".into(),
+        };
+        h.task(cx, |_, cx| Explorer::file_op(op, cx))
+            .expect("the fake disk moves it");
+        let places = |cx: &mut TestAppContext| {
+            cx.run_until_parked();
+            let pinned = cx.update(|cx| persistence::app(cx).unwrap().pinned[0].text().into_owned());
+            [pinned, h.path(cx)]
+        };
+        assert_eq!(places(cx), [there, there]);
+        h.task(cx, |e, cx| e.undo(None, cx));
+        let then = if was_known { there } else { here };
+        assert_eq!(places(cx), [then, then], "known: {was_known}");
+    }
+}
 #[gpui_kit::test]
 fn an_open_archive_is_watched_where_its_folder_is_now(cx: &mut TestAppContext) {
     let _guard = testing::lock();

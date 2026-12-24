@@ -833,6 +833,11 @@ impl Explorer {
                 for moves in &ran.moved {
                     this.take_along(moves, cx);
                 }
+                if ran.did
+                    && let Some(back) = this.ops.merged.remove(&step.id)
+                {
+                    this.take_along(&back, cx);
+                }
                 for (op, done) in std::mem::take(&mut ran.ops) {
                     this.follow(&op, &done, cx);
                     Self::tell_marks_left(&done, cx);
