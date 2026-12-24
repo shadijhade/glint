@@ -111,12 +111,28 @@ fn bare_term(word: &str) -> &str {
 }
 
 /// Whether `text` starts with a drive letter, a colon and a separator ("D:\", "d:/").
-fn starts_with_drive(text: &str) -> bool {
+pub(super) fn starts_with_drive(text: &str) -> bool {
     let mut chars = text.chars();
     matches!(
         (chars.next(), chars.next(), chars.next()),
         (Some(letter), Some(':'), Some('\\' | '/')) if letter.is_ascii_alphabetic()
     )
+}
+
+/// Whether `term` is a path on a drive. Among an expression's terms (`regex`) `x:\s*\d+` is none, though it starts like
+/// one: `\s` and `\d` are classes there.
+pub(super) fn names_drive(term: &str, regex: bool) -> bool {
+    starts_with_drive(term) && !(regex && has_a_class(term))
+}
+
+/// Whether `text` has one of the classes of an expression, `\d` say. A folder's name goes on after its first letter:
+/// `D:\docs` has none.
+fn has_a_class(text: &str) -> bool {
+    text.split('\\').skip(1).any(|after| {
+        let mut chars = after.chars();
+        matches!(chars.next(), Some('d' | 'D' | 'w' | 'W' | 's' | 'S' | 'b' | 'B'))
+            && chars.next().is_none_or(|c| !c.is_alphanumeric())
+    })
 }
 
 /// Whether the path `typed` is `folder` or below it, by whole names: `d:\workshop` is not below `d:\work`. Both are
@@ -128,13 +144,15 @@ fn is_within(typed: &str, folder: &str) -> bool {
 }
 
 /// Where a search from `location` looks: there, unless an absolute drive path typed outside it names another. From a page
-/// (This PC, a plugin's) it looks on every drive.
-pub(super) fn find_scope(query: &str, location: &Location) -> Location {
+/// (This PC, a plugin's) it looks on every drive. With `regex` the words are an expression.
+pub(super) fn find_scope(query: &str, location: &Location, regex: bool) -> Location {
     if location.is_page() {
         return Location::default();
     }
     let all = terms(query);
-    let Some(term) = all.iter().map(|w| bare_term(w)).find(|w| starts_with_drive(w)) else {
+    // After `path:` it is a path in any case.
+    let drive = |word: &str| names_drive(bare_term(word), regex && after_prefix(word, "path:").is_none());
+    let Some(term) = all.iter().find(|w| drive(w)).map(|w| bare_term(w)) else {
         return location.clone();
     };
     let typed = term.replace('/', "\\").to_lowercase();
@@ -175,10 +193,10 @@ fn find_options(prefs: &Prefs, wider: &Wider, query: &str) -> FindOptions {
     }
 }
 
-/// What is inside the files: searched too when the search has words for it, unasked below a drive's top. Also
-/// whether that search starts with this one.
-fn inside_plan(query: &str, scope: &Location, wider: &Wider) -> (Inside, bool) {
-    let words = super::inside::inside_words(query);
+/// What is inside the files: searched too when the search has words for it (`regex`: an expression), unasked below a
+/// drive's top. Also whether that search starts with this one.
+fn inside_plan(query: &str, scope: &Location, wider: &Wider, regex: bool) -> (Inside, bool) {
+    let words = super::inside::text_asked(query, regex);
     let can_inside = !words.is_empty() && super::inside::can_search_inside(scope);
     let inside_now = can_inside
         && wider.inside != InsideFiles::NamesOnly
@@ -263,7 +281,7 @@ impl Explorer {
         if outdated && glint_model::entries::has_filter_or_path(query) {
             return false;
         }
-        let scope = find_scope(query, location);
+        let scope = find_scope(query, location, super::inside::switches(cx).matching.regex);
         if scope.is_this_pc() {
             self.searched_drives().all(|d| self.indexed(&d.path))
         } else {
@@ -366,7 +384,9 @@ impl Explorer {
             return Task::ready(());
         };
         let prefs = Prefs::read(cx);
-        let scope = wider.scope.clone().unwrap_or_else(|| find_scope(query, &t.location));
+        let regex = super::inside::switches(cx).matching.regex;
+        let typed_scope = || find_scope(query, &t.location, regex);
+        let scope = wider.scope.clone().unwrap_or_else(typed_scope);
         // Every file of every drive isn't a view anyone can use: a flat view is one folder's.
         if flat && scope.is_this_pc() {
             return Task::ready(());
@@ -402,7 +422,7 @@ impl Explorer {
         let kept = !entries.is_empty();
         // The folder, as it was before the search: Back from the results goes there.
         let folder = (history && t.ready && t.find.is_none()).then(|| t.folder_visit());
-        let (inside, inside_now) = inside_plan(query, &scope, wider);
+        let (inside, inside_now) = inside_plan(query, &scope, wider, regex);
         // The older search's content search (this tab's) ends with it.
         self.inside_left(tab);
         self.update_tab(tab, |t| {
@@ -942,7 +962,22 @@ mod tests {
 
     /// [`super::find_scope`] from the folder `path`, as text.
     fn find_scope(query: &str, path: &str) -> String {
-        super::find_scope(query, &Location::parse(path)).text().into_owned()
+        super::find_scope(query, &Location::parse(path), false)
+            .text()
+            .into_owned()
+    }
+
+    /// Bug: `x:\s*\d+` was searched for on a drive X:.
+    #[test]
+    fn an_expression_that_starts_like_a_drives_path_is_searched_for_here() {
+        let scope = |query, regex| super::find_scope(query, &Location::parse("C:\\Users"), regex);
+        for query in [r"x:\s*\d+", r"T:\d\d", r"x:\w", r"y:\b"] {
+            assert_eq!(scope(query, true), Location::parse("C:\\Users"), "{query}");
+        }
+        for query in [r"D:\work \d+", r"D:\docs\*.txt", r"D:\", r"path:D:\d"] {
+            assert_eq!(scope(query, true), Location::parse("D:\\"), "{query}");
+        }
+        assert_eq!(scope(r"D:\d", false), Location::parse("D:\\"));
     }
 
     #[test]

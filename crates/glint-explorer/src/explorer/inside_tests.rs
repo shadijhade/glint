@@ -646,6 +646,32 @@ fn a_search_with_nothing_to_look_for_inside_files_asks_no_content_search(cx: &mu
     }
 }
 
+/// With the box's switch on, the words are an expression, with the `*` and `\` that a name's words can't have.
+#[gpui_kit::test]
+fn a_regular_expression_is_looked_for_inside_files(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    let mut saved = glint_model::store::AppState::default();
+    saved.options.matching.regex = true;
+    cx.update(|cx| crate::persistence::init_with(cx, saved));
+    r.go(cx, "C:\\proj");
+    r.find(cx, r"ext:rs error.*\d+", &Wider::default());
+    let (_, asked) = r.disk.inside_searches().pop().expect("the files are searched");
+    assert_eq!(asked.query, r"error.*\d+");
+    assert!(asked.options.matching.regex);
+}
+
+/// The files found by their contents couldn't be narrowed by a tag, so none are looked for.
+#[gpui_kit::test]
+fn a_search_by_a_tag_asks_no_content_search(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.go(cx, "C:\\proj");
+    r.find(cx, "needle tag:work", &Wider::default());
+    assert_eq!(r.disk.inside_searches().len(), 0);
+    assert!(!r.run_of(cx).inside.looked());
+}
+
 #[gpui_kit::test]
 fn a_whole_drive_is_searched_inside_only_when_asked(cx: &mut TestAppContext) {
     let _guard = testing::lock();

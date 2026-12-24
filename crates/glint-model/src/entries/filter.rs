@@ -70,22 +70,23 @@ fn is_incomplete_filter(term: &str) -> bool {
     takes_value && value.chars().all(|c| matches!(c, '<' | '>' | '='))
 }
 
-/// The query to search as you type: the finished terms, each quoted again that the search would otherwise split.
-/// Empty when none is finished yet.
+/// `query` as it was typed, its quotes and spaces too, without the terms that are `left_out`.
+#[must_use]
+pub fn typed_without(query: &str, left_out: fn(&str) -> bool) -> String {
+    let mut quoted = false;
+    // Cut where `terms` cuts; the space stays with the term before it.
+    let typed = query.split_inclusive(|c: char| {
+        quoted ^= c == '"';
+        c.is_whitespace() && !quoted
+    });
+    let kept: String = typed.filter(|term| !terms(term).iter().any(|t| left_out(t))).collect();
+    kept.trim().to_string()
+}
+
+/// The query to search as you type: the finished terms as they were typed. Empty when none is finished yet.
 #[must_use]
 pub fn ready_query(trimmed: &str) -> String {
-    terms(trimmed)
-        .into_iter()
-        .filter(|t| !is_incomplete_filter(t))
-        .map(|t| {
-            if terms(&t) == [t.as_str()] {
-                t
-            } else {
-                format!("\"{t}\"")
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
+    typed_without(trimmed, is_incomplete_filter)
 }
 
 /// A test of what a file says.

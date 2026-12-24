@@ -212,6 +212,7 @@ fn a_page_keeps_no_view_and_is_searched_like_this_pc(cx: &mut TestAppContext) {
     rig.run(cx, |e, cx| e.set_view(ViewMode::Grid, None, cx));
     let page = Location::parse(PROJECTS);
     rig.read(cx, |e| assert!(e.memory().folder_view(&page).is_none()));
-    assert_eq!(find::find_scope("notes", &page), Location::default());
-    assert_eq!(find::find_scope("D:\\notes", &page), Location::default());
+    for query in ["notes", "D:\\notes"] {
+        assert_eq!(find::find_scope(query, &page, false), Location::default());
+    }
 }

@@ -64,6 +64,11 @@ fn a_filter_without_its_value_is_left_out_of_the_query_run_as_you_type() {
 #[test]
 fn the_query_run_as_you_type_keeps_quoted_terms_whole() {
     assert_eq!(ready_query("\"two words\" ext:"), "\"two words\"");
+    assert_eq!(
+        ready_query(r#"ext: "id":  \d+"#),
+        r#""id":  \d+"#,
+        "as typed, for a regular expression"
+    );
     // The search splits terms on U+0085 (next line), which isn't one of the spaces the box trims.
     let ready = ready_query("\"a\u{85}b\" c");
     assert_eq!(terms(&ready), ["a\u{85}b", "c"]);
