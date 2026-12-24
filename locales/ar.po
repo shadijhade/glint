@@ -23560,6 +23560,11 @@ msgstr "جارٍ استخراج {what} من الأرشيف"
 msgid "Getting the copied files"
 msgstr "جارٍ جلب الملفات المنسوخة"
 
+#. a picture that was dragged out of a web page, or a mail's attachments, before they are copied.
+#: crates/glint-views/src/notices.rs
+msgid "Getting the dropped files"
+msgstr "جارٍ جلب الملفات التي أُفلتت"
+
 #: crates/glint-views/src/notices.rs
 msgid "Mounting “{name}”"
 msgstr "جارٍ تحميل «{name}»"
@@ -23591,6 +23596,10 @@ msgstr "تعذر استخراج «{name}»"
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't extract {what}"
 msgstr "تعذر استخراج {what}"
+
+#: crates/glint-views/src/notices.rs
+msgid "Couldn't copy the dropped files"
+msgstr "تعذر نسخ الملفات التي أُفلتت"
 
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't mount “{name}”"
@@ -23647,6 +23656,10 @@ msgstr "تعذر استخراج {files}"
 #: crates/glint-views/src/notices.rs
 msgid "{files} couldn't be pasted"
 msgstr "تعذر لصق {files}"
+
+#: crates/glint-views/src/notices.rs
+msgid "{files} couldn't be copied"
+msgstr "تعذر نسخ {files}"
 
 #: crates/glint-views/src/notices.rs
 msgid "{names}: {reason}"

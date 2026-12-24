@@ -20704,6 +20704,11 @@ msgstr "Extraindo {what} do pacote"
 msgid "Getting the copied files"
 msgstr "Obtendo os arquivos copiados"
 
+#. a picture that was dragged out of a web page, or a mail's attachments, before they are copied.
+#: crates/glint-views/src/notices.rs
+msgid "Getting the dropped files"
+msgstr "Obtendo os arquivos soltos"
+
 #: crates/glint-views/src/notices.rs
 msgid "Mounting “{name}”"
 msgstr "Montando “{name}”"
@@ -20735,6 +20740,10 @@ msgstr "Não foi possível extrair “{name}”"
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't extract {what}"
 msgstr "Não foi possível extrair {what}"
+
+#: crates/glint-views/src/notices.rs
+msgid "Couldn't copy the dropped files"
+msgstr "Não foi possível copiar os arquivos soltos"
 
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't mount “{name}”"
@@ -20791,6 +20800,10 @@ msgstr "Falha ao extrair {files}"
 #: crates/glint-views/src/notices.rs
 msgid "{files} couldn't be pasted"
 msgstr "Falha ao colar {files}"
+
+#: crates/glint-views/src/notices.rs
+msgid "{files} couldn't be copied"
+msgstr "Falha ao copiar {files}"
 
 #: crates/glint-views/src/notices.rs
 msgid "{names}: {reason}"

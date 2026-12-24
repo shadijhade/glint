@@ -762,7 +762,7 @@ fn files_that_have_no_path_are_fetched_and_pasted_like_any_others(cx: &mut TestA
     let pasting = h.explorer.update(cx, |e, cx| e.paste(None, cx));
     cx.executor().advance_clock(Duration::from_millis(500));
     cx.run_until_parked();
-    let doing = Doing::Fetching;
+    let doing = Doing::Fetching(Promise::Copied);
     assert!(doing.stoppable());
     assert!(matches!(h.said().last(), Some(ArchiveNotice::Shown { doing: said, .. }) if *said == doing));
     drop(gate);
@@ -793,6 +793,45 @@ fn files_that_have_no_path_are_fetched_and_pasted_like_any_others(cx: &mut TestA
             .iter()
             .any(|n| matches!(n, ArchiveNotice::Failed { .. }))
     );
+}
+
+/// A picture out of a web page, or an attachment out of a mail.
+#[gpui_kit::test]
+fn files_that_have_no_path_are_dropped_like_any_others(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    cx.update(|cx| crate::state::update(cx, |s| s.file_ops.copy_queue = true));
+    assert!(h.go(cx, "C:\\b"));
+    h.disk.promise_files(&["صورة.png", "late.zip"]);
+    h.disk
+        .skip_in_archive("late.zip", "The network name is no longer available.");
+    let drop_here = |cx: &mut TestAppContext| {
+        let names = ["صورة.png", "late.zip"].map(PathBuf::from).to_vec();
+        h.task(cx, |_, cx| {
+            Explorer::drop_files(names, Path::new("C:\\b"), DropAction::Fetch, cx)
+        });
+    };
+    drop_here(cx);
+    assert_eq!(h.names(cx), ["b1.txt", "صورة.png"]);
+    assert_eq!(h.selected(cx), ["C:\\b\\صورة.png"]);
+    assert!(h.said().contains(&ArchiveNotice::Skipped {
+        count: 1,
+        names: vec!["late.zip".into()],
+        more: 0,
+        reason: "The network name is no longer available.".into(),
+        verb: SkippedVerb::Copied,
+    }));
+    assert_eq!(h.disk.unstaged().len(), 1, "nothing is left of the way it took");
+    assert_eq!(h.disk.queued(), []);
+    h.task(cx, |e, cx| e.undo(None, cx));
+    assert_eq!(h.names(cx), ["b1.txt"]);
+
+    h.disk.fail_archive_next("The program has quit");
+    drop_here(cx);
+    assert_eq!(h.names(cx), ["b1.txt"]);
+    assert!(h.said().iter().any(
+        |said| matches!(said, ArchiveNotice::Failed { what: ArchiveFailure::Drop, message, .. } if message == "The program has quit")
+    ));
 }
 
 #[gpui_kit::test]

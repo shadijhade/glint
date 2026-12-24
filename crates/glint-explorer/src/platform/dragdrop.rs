@@ -26,6 +26,7 @@ use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::shell::DragOutcome;
 use glint_model::paths::{into_text, volume_of};
 use glint_win::CallError;
+use glint_win::clipboard::Promised;
 use glint_win::shell::drag::DropEffect as Effects;
 use glint_win::window::drop::{Description, Drag, DropHandler, DropIcon, DropTarget as Registration, Keys, Reply};
 use glint_win::window::{Hwnd, Point};
@@ -115,6 +116,13 @@ pub fn drive_of_all(files: &[PathBuf]) -> Option<String> {
     (!drive.is_empty() && rest.iter().all(on_it)).then_some(drive)
 }
 
+/// Whether `files`, which are dragged over a window, have yet to be made by the program that they are dragged out of, as a
+/// picture in a web page or an attachment of a mail. Such files have a name and no folder.
+#[must_use]
+pub fn are_promised(files: &[PathBuf]) -> bool {
+    files.iter().any(|file| file.is_relative())
+}
+
 /// What the UI last said about the region under the pointer.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Answer {
@@ -155,7 +163,7 @@ impl DropAnswers {
 pub enum DropEvent {
     /// Files came over the window. Answer with [`DropAnswers::set`] as the pointer moves.
     Enter {
-        /// The dragged items' paths.
+        /// The dragged items' paths, or the names of files that have none yet ([`are_promised`]).
         paths: Vec<PathBuf>,
         /// The pointer's distance from the window's left edge, in logical pixels.
         x: f32,
@@ -338,11 +346,23 @@ fn handler(window: Hwnd) -> (Handler, async_channel::Receiver<DropEvent>, DropAn
         window,
         sender,
         answers: answers.clone(),
-        files: Cell::new(false),
+        carried: Cell::default(),
         from: RefCell::new(None),
         sent: Cell::new(None),
     };
     (handler, events, answers)
+}
+
+/// What is dragged over a window.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Carried {
+    /// No files, so nothing takes it.
+    #[default]
+    Nothing,
+    /// Files on a disk.
+    Files,
+    /// Files that have no path yet ([`are_promised`]): they can only be copied, and only into a folder.
+    Promised,
 }
 
 /// Glint's side of the drop target, which the target calls on the UI thread: the key rules, what the UI said is under
@@ -352,8 +372,7 @@ struct Handler {
     window: Hwnd,
     sender: async_channel::Sender<DropEvent>,
     answers: DropAnswers,
-    /// Whether what is dragged carries files (only files are taken).
-    files: Cell<bool>,
+    carried: Cell<Carried>,
     /// The drive or share that all of those files are on.
     from: RefCell<Option<String>>,
     /// Where the UI was last told the pointer is.
@@ -368,16 +387,28 @@ impl Handler {
 
     /// What a drop here does now, and into what, as far as the UI has said.
     fn effect(&self, drag: Drag) -> (DropEffect, Option<Under>) {
-        if !self.files.get() {
-            return (DropEffect::None, None);
-        }
+        let refused = (DropEffect::None, None);
         let into = match self.answers.get() {
-            Answer::Refuse => return (DropEffect::None, None),
+            Answer::Refuse => return refused,
             Answer::Accept(into) => Some(into),
             Answer::Unknown => None,
         };
-        let place = into.as_ref().map_or(&DropPlace::Aside, |into| &into.place);
-        (effect_for(&drag, self.from.borrow().as_deref(), place), into)
+        let place = into.as_ref().map(|into| &into.place);
+        let effect = match self.carried.get() {
+            Carried::Nothing => return refused,
+            Carried::Files => {
+                let from = self.from.borrow();
+                effect_for(&drag, from.as_deref(), place.unwrap_or(&DropPlace::Aside))
+            }
+            Carried::Promised => {
+                let taken = place.is_none_or(|place| matches!(place, DropPlace::Folder { .. }));
+                if !taken || !drag.allowed.contains(Effects::COPY) {
+                    return refused;
+                }
+                DropEffect::Copy
+            }
+        };
+        (effect, into)
     }
 
     /// The pointer in logical pixels from the window's corner, and in physical ones.
@@ -390,7 +421,7 @@ impl Handler {
 
     fn done(&self) {
         self.sent.set(None);
-        self.files.set(false);
+        self.carried.take();
         self.from.replace(None);
         self.answers.set(Answer::Unknown);
     }
@@ -400,7 +431,13 @@ impl DropHandler for Handler {
     fn enter(&self, files: Vec<PathBuf>, drag: Drag) -> Reply {
         // The UI says anew what is under the pointer.
         self.done();
-        self.files.set(!files.is_empty());
+        self.carried.set(if files.is_empty() {
+            Carried::Nothing
+        } else if are_promised(&files) {
+            Carried::Promised
+        } else {
+            Carried::Files
+        });
         self.from.replace(drive_of_all(&files));
         let (effect, into) = self.effect(drag);
         let reply = Reply {
@@ -421,7 +458,7 @@ impl DropHandler for Handler {
             effect: effect.to_win(),
             description: description(effect, into.as_ref()),
         };
-        if self.files.get() {
+        if self.carried.get() != Carried::Nothing {
             let (x, y, physical) = self.point(drag.at);
             if self.sent.get() != Some(physical) {
                 self.sent.set(Some(physical));
@@ -432,17 +469,20 @@ impl DropHandler for Handler {
     }
 
     fn leave(&self) {
-        if self.files.get() {
+        if self.carried.get() != Carried::Nothing {
             self.tell(DropEvent::Leave);
         }
         self.done();
     }
 
-    fn dropped(&self, files: Vec<PathBuf>, drag: Drag) -> Effects {
+    fn dropped(&self, files: Vec<PathBuf>, promised: Option<Promised>, drag: Drag) -> Effects {
         let (effect, _) = self.effect(drag);
         if effect == DropEffect::None {
             self.leave();
         } else {
+            if let Some(promised) = promised {
+                glint_core::archive::receive(&promised);
+            }
             let (x, y, _) = self.point(drag.at);
             self.tell(DropEvent::Drop {
                 paths: files,
@@ -786,7 +826,7 @@ mod tests {
         // Back to "not said": Shift moves.
         answers.set(Answer::Unknown);
         let last = drag(20, SHIFT);
-        assert_eq!(handler.dropped(vec![file.clone()], last), Effects::MOVE);
+        assert_eq!(handler.dropped(vec![file.clone()], None, last), Effects::MOVE);
 
         let heard: Vec<DropEvent> = std::iter::from_fn(|| events.try_recv().ok()).collect();
         let [
@@ -809,13 +849,36 @@ mod tests {
     }
 
     #[test]
+    fn files_without_a_path_are_copied_into_a_folder_and_go_nowhere_else() {
+        let window = test_window();
+        let (handler, _events, answers) = handler(window.handle());
+        let over = |answer: Answer, keys: Keys| {
+            answers.set(answer);
+            handler.over(drag(40, keys)).effect
+        };
+        handler.enter(vec![PathBuf::from("photo.jpg")], drag(20, PLAIN));
+        for keys in [PLAIN, SHIFT, ALT] {
+            assert_eq!(over(into(folder_on("C:")), keys), Effects::COPY);
+        }
+        // The Recycle Bin, and the places that keep where a file is, such as the basket.
+        assert_eq!(over(into(DropPlace::RecycleBin), PLAIN), Effects::NONE);
+        assert_eq!(over(into(DropPlace::Aside), PLAIN), Effects::NONE);
+        answers.set(into(folder_on("C:")));
+        let only_links = Drag {
+            allowed: Effects::LINK,
+            ..drag(40, PLAIN)
+        };
+        assert_eq!(handler.over(only_links).effect, Effects::NONE);
+    }
+
+    #[test]
     fn a_drop_where_nothing_takes_it_is_told_as_a_drag_that_left() {
         let window = test_window();
         let (handler, events, answers) = handler(window.handle());
         let files = vec![PathBuf::from(r"C:\Docs\report.txt")];
         let _ = handler.enter(files.clone(), drag(20, PLAIN));
         answers.set(Answer::Refuse);
-        assert_eq!(handler.dropped(files, drag(20, PLAIN)), Effects::NONE);
+        assert_eq!(handler.dropped(files, None, drag(20, PLAIN)), Effects::NONE);
         assert!(matches!(events.try_recv(), Ok(DropEvent::Enter { .. })));
         assert_eq!(events.try_recv(), Ok(DropEvent::Leave));
         assert!(events.try_recv().is_err());

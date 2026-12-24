@@ -19956,6 +19956,11 @@ msgstr "正在从压缩包解压 {what}"
 msgid "Getting the copied files"
 msgstr "正在获取复制的文件"
 
+#. a picture that was dragged out of a web page, or a mail's attachments, before they are copied.
+#: crates/glint-views/src/notices.rs
+msgid "Getting the dropped files"
+msgstr "正在获取拖放的文件"
+
 #: crates/glint-views/src/notices.rs
 msgid "Mounting “{name}”"
 msgstr "正在挂载“{name}”"
@@ -19987,6 +19992,10 @@ msgstr "无法解压“{name}”"
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't extract {what}"
 msgstr "无法解压 {what}"
+
+#: crates/glint-views/src/notices.rs
+msgid "Couldn't copy the dropped files"
+msgstr "无法复制拖放的文件"
 
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't mount “{name}”"
@@ -20043,6 +20052,10 @@ msgstr "无法解压 {files}"
 #: crates/glint-views/src/notices.rs
 msgid "{files} couldn't be pasted"
 msgstr "无法粘贴 {files}"
+
+#: crates/glint-views/src/notices.rs
+msgid "{files} couldn't be copied"
+msgstr "无法复制 {files}"
 
 #: crates/glint-views/src/notices.rs
 msgid "{names}: {reason}"

@@ -20894,6 +20894,11 @@ msgstr "{what} wird aus dem Archiv entpackt"
 msgid "Getting the copied files"
 msgstr "Die kopierten Dateien werden geholt"
 
+#. a picture that was dragged out of a web page, or a mail's attachments, before they are copied.
+#: crates/glint-views/src/notices.rs
+msgid "Getting the dropped files"
+msgstr "Die abgelegten Dateien werden geholt"
+
 #: crates/glint-views/src/notices.rs
 msgid "Mounting “{name}”"
 msgstr "„{name}“ wird eingebunden"
@@ -20925,6 +20930,10 @@ msgstr "„{name}“ konnte nicht entpackt werden"
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't extract {what}"
 msgstr "{what} konnte nicht entpackt werden"
+
+#: crates/glint-views/src/notices.rs
+msgid "Couldn't copy the dropped files"
+msgstr "Kopieren der abgelegten Dateien fehlgeschlagen"
 
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't mount “{name}”"
@@ -20981,6 +20990,10 @@ msgstr "{files} konnten nicht entpackt werden"
 #: crates/glint-views/src/notices.rs
 msgid "{files} couldn't be pasted"
 msgstr "{files} konnten nicht eingefügt werden"
+
+#: crates/glint-views/src/notices.rs
+msgid "{files} couldn't be copied"
+msgstr "{files} konnten nicht kopiert werden"
 
 #: crates/glint-views/src/notices.rs
 msgid "{names}: {reason}"

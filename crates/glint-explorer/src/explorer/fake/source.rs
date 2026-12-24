@@ -12,7 +12,7 @@ use super::{
     failure, held_and_stopped, key,
 };
 use crate::explorer::actions_types::{Measured, PinState, QuarterTurn};
-use crate::explorer::archive_types::{OpenHow, ProgressSink, Skipped, StagePurpose, Staged};
+use crate::explorer::archive_types::{OpenHow, ProgressSink, Promise, Skipped, StagePurpose, Staged};
 use crate::explorer::errors::{
     AccessError, ArchiveError, ClipboardError, CreateError, EjectError, FileOpError, FindError, InsideError,
     MountError, NewMenuError, OpenError, OpenWithError, QueueError, ResolveError, RevealError, ShellError, SizesError,
@@ -429,7 +429,7 @@ impl Source for FakeDisk {
         !self.state.borrow().promised.is_empty()
     }
 
-    fn stage_clipboard(&self, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, ArchiveError>> {
+    fn stage_promised(&self, _: Promise, lane: &str, progress: ProgressSink) -> Fut<Result<Staged, ArchiveError>> {
         let state = self.state.clone();
         let lane = lane.to_string();
         Box::pin(async move {

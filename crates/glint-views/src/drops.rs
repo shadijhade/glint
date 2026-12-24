@@ -7,7 +7,7 @@
 use crate::components::slim;
 use crate::explorer::DropAction;
 use crate::platform::dragdrop::{
-    Answer, DropAnswers, DropEffect, DropEvent, DropPlace, Under, drive_of_all, effect_for,
+    Answer, DropAnswers, DropEffect, DropEvent, DropPlace, Under, are_promised, drive_of_all, effect_for,
 };
 use crate::t;
 use glint_win::window::drop::Drag;
@@ -74,7 +74,7 @@ fn look_for_folders(files: &[PathBuf], cx: &mut App) {
         serial,
         ..FolderDrag::default()
     });
-    if files.is_empty() || files.len() > MOST_FOLDERS {
+    if files.is_empty() || files.len() > MOST_FOLDERS || are_promised(files) {
         return;
     }
     let files = files.to_vec();
@@ -109,6 +109,9 @@ fn forget_folders(cx: &mut App) {
 /// only outside a drop: a refused drop isn't handed over, so a view's `on_drop` always has one.
 pub fn action(files: &[PathBuf], dest: &Path, cx: &App) -> Option<DropAction> {
     let drag = cx.try_global::<Drops>()?.dropped?;
+    if are_promised(files) {
+        return Some(DropAction::Fetch);
+    }
     match effect_for(&drag, drive_of_all(files).as_deref(), &DropPlace::of(dest)) {
         DropEffect::None => None,
         DropEffect::Copy => Some(DropAction::Copy),
@@ -383,5 +386,7 @@ mod tests {
             actions,
             [DropAction::Copy, DropAction::Move, DropAction::Link].map(Some)
         );
+        let named = [PathBuf::from("photo.jpg")];
+        assert_eq!(cx.update(|cx| action(&named, into, cx)), Some(DropAction::Fetch));
     }
 }

@@ -20683,6 +20683,11 @@ msgstr "{what} arşivden çıkarılıyor"
 msgid "Getting the copied files"
 msgstr "Kopyalanan dosyalar alınıyor"
 
+#. a picture that was dragged out of a web page, or a mail's attachments, before they are copied.
+#: crates/glint-views/src/notices.rs
+msgid "Getting the dropped files"
+msgstr "Bırakılan dosyalar alınıyor"
+
 #: crates/glint-views/src/notices.rs
 msgid "Mounting “{name}”"
 msgstr "“{name}” bağlanıyor"
@@ -20714,6 +20719,10 @@ msgstr "“{name}” çıkarılamadı"
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't extract {what}"
 msgstr "{what} çıkarılamadı"
+
+#: crates/glint-views/src/notices.rs
+msgid "Couldn't copy the dropped files"
+msgstr "Bırakılan dosyalar kopyalanamadı"
 
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't mount “{name}”"
@@ -20770,6 +20779,10 @@ msgstr "{files} çıkarılamadı"
 #: crates/glint-views/src/notices.rs
 msgid "{files} couldn't be pasted"
 msgstr "{files} yapıştırılamadı"
+
+#: crates/glint-views/src/notices.rs
+msgid "{files} couldn't be copied"
+msgstr "{files} kopyalanamadı"
 
 #: crates/glint-views/src/notices.rs
 msgid "{names}: {reason}"

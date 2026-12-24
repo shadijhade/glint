@@ -19902,6 +19902,11 @@ msgstr ""
 msgid "Getting the copied files"
 msgstr ""
 
+#. a picture that was dragged out of a web page, or a mail's attachments, before they are copied.
+#: crates/glint-views/src/notices.rs
+msgid "Getting the dropped files"
+msgstr ""
+
 #: crates/glint-views/src/notices.rs
 msgid "Mounting “{name}”"
 msgstr ""
@@ -19932,6 +19937,10 @@ msgstr ""
 
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't extract {what}"
+msgstr ""
+
+#: crates/glint-views/src/notices.rs
+msgid "Couldn't copy the dropped files"
 msgstr ""
 
 #: crates/glint-views/src/notices.rs
@@ -19988,6 +19997,10 @@ msgstr ""
 
 #: crates/glint-views/src/notices.rs
 msgid "{files} couldn't be pasted"
+msgstr ""
+
+#: crates/glint-views/src/notices.rs
+msgid "{files} couldn't be copied"
 msgstr ""
 
 #: crates/glint-views/src/notices.rs

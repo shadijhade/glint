@@ -7,6 +7,8 @@
 //! done the model offers Undo, reads the folder again and selects what arrived. Every method returns a `Task` that
 //! resolves when all that is done; detach it to let it run (dropping it stops waiting, not Windows).
 
+use super::archive::{fetching, unstage};
+use super::archive_types::Promise;
 use super::clipboard::link_into;
 use super::errors::{FileOpError, ResolveError};
 use super::model::{Explorer, Prefs, Seen};
@@ -522,6 +524,7 @@ impl Explorer {
             DropAction::Copy => JobKind::Copy,
             DropAction::Move => JobKind::Move,
             DropAction::Link => return Self::link_dropped(sources, dest, cx),
+            DropAction::Fetch => return Self::fetch_dropped(dest, cx),
         };
         let count = sources.len();
         cx.spawn(async move |this, cx| {
@@ -612,6 +615,26 @@ impl Explorer {
                 .flatten();
             if let Some(navigation) = shown {
                 navigation.await;
+            }
+        })
+    }
+
+    /// [`Explorer::drop_files`] with files that have no path yet. They are written into a folder of Glint's own, and copied
+    /// into `dest` from there like any others.
+    fn fetch_dropped(dest: PathBuf, cx: &mut Context<Self>) -> Task<()> {
+        cx.spawn(async move |this, cx| {
+            let Ok(staged) = fetching(&this, cx, Promise::Dropped).await else {
+                return;
+            };
+            // The staged copies are named as text.
+            let paths = staged.paths.iter().map(PathBuf::from).collect();
+            let copying = this.update(cx, |this, cx| {
+                let copying = Self::drop_files(paths, &dest, DropAction::Copy, cx);
+                (this.source.clone(), copying)
+            });
+            if let Ok((source, copying)) = copying {
+                copying.await;
+                unstage(&*source, &staged.folder).await;
             }
         })
     }

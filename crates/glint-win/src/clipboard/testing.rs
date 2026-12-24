@@ -9,24 +9,26 @@
 )]
 
 use super::promised::{CONTENTS, ENTRY, NAME};
-use super::{Format, PROMISED, global_copy};
+use super::{Format, PROMISED, Promised, global_copy};
 use crate::window::drop::in_memory;
 use std::fs::OpenOptions;
 use std::mem::ManuallyDrop;
 use std::process::Command;
-use std::sync::mpsc;
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use windows::Win32::Foundation::{DV_E_FORMATETC, DV_E_LINDEX, E_NOTIMPL, GENERIC_ALL, HGLOBAL, S_OK};
 use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_DIRECTORY;
 use windows::Win32::System::Com::StructuredStorage::CreateStreamOnHGlobal;
 use windows::Win32::System::Com::{
-    FORMATETC, IAdviseSink, IDataObject, IDataObject_Impl, IEnumFORMATETC, IEnumSTATDATA, STGMEDIUM, STGMEDIUM_0,
-    TYMED_HGLOBAL, TYMED_ISTREAM,
+    FORMATETC, IAdviseSink, IBindCtx, IDataObject, IDataObject_Impl, IEnumFORMATETC, IEnumSTATDATA, STGMEDIUM,
+    STGMEDIUM_0, TYMED_HGLOBAL, TYMED_ISTREAM,
 };
 use windows::Win32::System::Ole::OleSetClipboard;
 use windows::Win32::System::StationsAndDesktops::{
     CreateDesktopW, CreateWindowStationW, DESKTOP_CONTROL_FLAGS, SetProcessWindowStation, SetThreadDesktop,
 };
-use windows::Win32::UI::Shell::{FD_ATTRIBUTES, FD_FILESIZE, SHCreateStdEnumFmtEtc};
+use windows::Win32::UI::Shell::{
+    FD_ATTRIBUTES, FD_FILESIZE, IDataObjectAsyncCapability, IDataObjectAsyncCapability_Impl, SHCreateStdEnumFmtEtc,
+};
 use windows::core::{BOOL, HRESULT, Owned, Ref, implement, w};
 
 /// Set for the process that a test runs in on its own.
@@ -105,12 +107,11 @@ fn leave_the_users_station() {
 ///
 /// When Windows won't take them.
 pub fn promise(files: &[(&str, Option<&[u8]>)]) {
-    let owned = |&(name, bytes): &(&str, Option<&[u8]>)| (name.to_owned(), bytes.map(<[u8]>::to_vec));
-    let files = files.iter().map(owned).collect();
+    let promising = Promising::new(files, false);
     let (there, is_there) = mpsc::channel();
     std::thread::spawn(move || {
         crate::com::ole().expect("OLE on the thread");
-        let data = IDataObject::from(Promising { files });
+        let data = IDataObject::from(promising);
         // SAFETY: a live data object, on a thread with OLE.
         unsafe { OleSetClipboard(&data) }.expect("the clipboard takes it");
         there.send(()).expect("the test waits");
@@ -120,13 +121,56 @@ pub fn promise(files: &[(&str, Option<&[u8]>)]) {
     is_there.recv().expect("the files are on the clipboard");
 }
 
+/// Such files as they are dragged out of a program, which `goes_on` while they are read or waits for that. With them comes
+/// what the program is told of the reading.
+#[must_use]
+pub fn promised(files: &[(&str, Option<&[u8]>)], goes_on: bool) -> (Promised, Told) {
+    let (data, told) = dragged(files, goes_on);
+    (Promised::of(data), told)
+}
+
+/// What is dragged when they are ([`promised`]).
+pub(crate) fn dragged(files: &[(&str, Option<&[u8]>)], goes_on: bool) -> (IDataObject, Told) {
+    let promising = Promising::new(files, goes_on);
+    let told = promising.told.clone();
+    (promising.into(), told)
+}
+
+/// What a program that promises files is told of their reading: "start" and "end".
+#[derive(Clone, Debug, Default)]
+pub struct Told(Arc<Mutex<Vec<&'static str>>>);
+
+impl Told {
+    fn add(&self, what: &'static str) {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).push(what);
+    }
+
+    /// What it was told since the last time this was asked.
+    #[must_use]
+    pub fn take(&self) -> Vec<&'static str> {
+        std::mem::take(&mut self.0.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+}
+
 /// The program that promises them.
-#[implement(IDataObject)]
+#[implement(IDataObject, IDataObjectAsyncCapability)]
 struct Promising {
     files: Vec<(String, Option<Vec<u8>>)>,
+    /// Whether it goes on while its files are read.
+    goes_on: bool,
+    told: Told,
 }
 
 impl Promising {
+    fn new(files: &[(&str, Option<&[u8]>)], goes_on: bool) -> Self {
+        let owned = |&(name, bytes): &(&str, Option<&[u8]>)| (name.to_owned(), bytes.map(<[u8]>::to_vec));
+        Self {
+            files: files.iter().map(owned).collect(),
+            goes_on,
+            told: Told::default(),
+        }
+    }
+
     /// The list of them.
     fn list(&self) -> Vec<u8> {
         let mut list = u32::try_from(self.files.len())
@@ -162,6 +206,30 @@ fn block(bytes: &[u8]) -> windows::core::Result<STGMEDIUM> {
         },
         pUnkForRelease: ManuallyDrop::new(None),
     })
+}
+
+impl IDataObjectAsyncCapability_Impl for Promising_Impl {
+    fn SetAsyncMode(&self, _: BOOL) -> windows::core::Result<()> {
+        Err(E_NOTIMPL.into())
+    }
+
+    fn GetAsyncMode(&self) -> windows::core::Result<BOOL> {
+        Ok(self.goes_on.into())
+    }
+
+    fn StartOperation(&self, _: Ref<IBindCtx>) -> windows::core::Result<()> {
+        self.told.add("start");
+        Ok(())
+    }
+
+    fn InOperation(&self) -> windows::core::Result<BOOL> {
+        Err(E_NOTIMPL.into())
+    }
+
+    fn EndOperation(&self, _: HRESULT, _: Ref<IBindCtx>, _: u32) -> windows::core::Result<()> {
+        self.told.add("end");
+        Ok(())
+    }
 }
 
 impl IDataObject_Impl for Promising_Impl {

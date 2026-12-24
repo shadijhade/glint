@@ -11,8 +11,8 @@
 //! says what to do with its result.
 
 use super::archive_types::{
-    ArchiveFailure, ArchiveNotice, CompressFormat, Doing, OpenHow, ProgressSink, Skipped, SkippedVerb, StageProgress,
-    StagePurpose, Staged, Subject,
+    ArchiveFailure, ArchiveNotice, CompressFormat, Doing, OpenHow, ProgressSink, Promise, Skipped, SkippedVerb,
+    StageProgress, StagePurpose, Staged, Subject,
 };
 use super::errors::ArchiveError;
 use super::model::Explorer;
@@ -289,16 +289,24 @@ pub(super) async fn extracting(
     .await
 }
 
-/// Has the files made that another program has on the clipboard without a path, for Windows' file engine to copy, with
-/// progress once it takes a moment and a Stop button. What can't be had is told.
+/// Has the files made that another program offers without a path, for Windows' file engine to copy, with progress once it
+/// takes a moment and a Stop button. What can't be had is told.
 ///
 /// # Errors
 ///
 /// [`ArchiveError::Cancelled`] when it was stopped; otherwise why there are none.
-pub(super) async fn fetching(this: &WeakEntity<Explorer>, cx: &mut AsyncApp) -> Result<Staged, ArchiveError> {
-    let (doing, verb, failure) = (Doing::Fetching, SkippedVerb::Pasted, ArchiveFailure::Paste);
-    staging(this, cx, doing, Lane::Own, verb, failure, |source, lane, sink| {
-        source.stage_clipboard(lane, sink)
+pub(super) async fn fetching(
+    this: &WeakEntity<Explorer>,
+    cx: &mut AsyncApp,
+    promise: Promise,
+) -> Result<Staged, ArchiveError> {
+    let (verb, failure) = match promise {
+        Promise::Copied => (SkippedVerb::Pasted, ArchiveFailure::Paste),
+        Promise::Dropped => (SkippedVerb::Copied, ArchiveFailure::Drop),
+    };
+    let doing = Doing::Fetching(promise);
+    staging(this, cx, doing, Lane::Own, verb, failure, move |source, lane, sink| {
+        source.stage_promised(promise, lane, sink)
     })
     .await
 }

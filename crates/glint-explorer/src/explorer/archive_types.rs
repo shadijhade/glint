@@ -73,8 +73,8 @@ pub enum Doing {
     /// `Extracting “{name}” from the archive`, or `Extracting {what} from the archive` for several (copying out of an
     /// archive: the other pane, the clipboard, a drag).
     ExtractingFromArchive(Subject),
-    /// `Getting the copied files` (files on the clipboard that another program makes once they are pasted).
-    Fetching,
+    /// `Getting the copied files`, or `Getting the dropped files` (files that another program makes only now).
+    Fetching(Promise),
     /// `Extracting “{name}”` (a file in an archive, to open it). No Stop, no progress.
     ExtractingFile(String),
     /// `Mounting “{name}”`. No Stop, no progress.
@@ -93,7 +93,7 @@ impl Doing {
                 | Doing::AddingTo { .. }
                 | Doing::Extracting(_)
                 | Doing::ExtractingFromArchive(_)
-                | Doing::Fetching
+                | Doing::Fetching(_)
         )
     }
 
@@ -102,6 +102,15 @@ impl Doing {
     pub fn shows_after(&self) -> std::time::Duration {
         std::time::Duration::from_millis(if self.stoppable() { 400 } else { 500 })
     }
+}
+
+/// Where another program offers files that have no path, as it makes them once they are asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Promise {
+    /// On the clipboard: attachments copied in Outlook, what was copied in a Remote Desktop window.
+    Copied,
+    /// In the drop just made on a window: a picture out of a web page, an attachment out of a mail.
+    Dropped,
 }
 
 /// What "couldn't be {verb}" says about the files core left out.
@@ -113,6 +122,8 @@ pub enum SkippedVerb {
     Extracted,
     /// `pasted`.
     Pasted,
+    /// `copied` (dropped files).
+    Copied,
 }
 
 /// What failed, for the title of the error notice that says why.
@@ -131,6 +142,8 @@ pub enum ArchiveFailure {
     Extract(Subject),
     /// `Couldn't paste`
     Paste,
+    /// `Couldn't copy the dropped files`
+    Drop,
     /// `Couldn't drag these items`
     Drag,
     /// `Couldn't mount “{name}”`

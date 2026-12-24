@@ -21649,6 +21649,11 @@ msgstr "Wypakowywanie z archiwum: {what}"
 msgid "Getting the copied files"
 msgstr "Pobieranie skopiowanych plików"
 
+#. a picture that was dragged out of a web page, or a mail's attachments, before they are copied.
+#: crates/glint-views/src/notices.rs
+msgid "Getting the dropped files"
+msgstr "Pobieranie upuszczonych plików"
+
 #: crates/glint-views/src/notices.rs
 msgid "Mounting “{name}”"
 msgstr "Montowanie „{name}”"
@@ -21680,6 +21685,10 @@ msgstr "Nie udało się wypakować „{name}”"
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't extract {what}"
 msgstr "Nie udało się wypakować: {what}"
+
+#: crates/glint-views/src/notices.rs
+msgid "Couldn't copy the dropped files"
+msgstr "Nie udało się skopiować upuszczonych plików"
 
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't mount “{name}”"
@@ -21736,6 +21745,10 @@ msgstr "Nie udało się wypakować: {files}"
 #: crates/glint-views/src/notices.rs
 msgid "{files} couldn't be pasted"
 msgstr "Nie udało się wkleić: {files}"
+
+#: crates/glint-views/src/notices.rs
+msgid "{files} couldn't be copied"
+msgstr "Nie udało się skopiować: {files}"
 
 #: crates/glint-views/src/notices.rs
 msgid "{names}: {reason}"

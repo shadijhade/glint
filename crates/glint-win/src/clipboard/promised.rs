@@ -1,5 +1,5 @@
-//! Files that a program put on the clipboard without a path: attachments copied in Outlook, and what was copied in a
-//! Remote Desktop window or on a phone. The program makes them once they are asked for.
+//! Files that a program has no path for: attachments copied in Outlook or dragged out of it, what was copied in a Remote
+//! Desktop window or on a phone, and a picture dragged out of a web page. The program makes them once they are asked for.
 
 use super::{Format, copy_of};
 use crate::error::{CallError, Named};
@@ -8,6 +8,7 @@ use std::ffi::OsString;
 use std::io::{self, Cursor, Read};
 use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
+use windows::Win32::Foundation::S_OK;
 use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_DIRECTORY;
 use windows::Win32::System::Com::StructuredStorage::{
     CreateILockBytesOnHGlobal, GetHGlobalFromILockBytes, IStorage, StgCreateDocfileOnILockBytes,
@@ -16,8 +17,9 @@ use windows::Win32::System::Com::{
     FORMATETC, IDataObject, IStream, STATFLAG_NONAME, STATSTG, STGC_DEFAULT, STGM_CREATE, STGM_READWRITE,
     STGM_SHARE_EXCLUSIVE, STGMEDIUM, STREAM_SEEK_SET, TYMED_HGLOBAL, TYMED_ISTORAGE, TYMED_ISTREAM,
 };
-use windows::Win32::System::Ole::{OleGetClipboard, ReleaseStgMedium};
-use windows::Win32::UI::Shell::{FD_ATTRIBUTES, FD_FILESIZE, FD_WRITESTIME};
+use windows::Win32::System::Ole::{DROPEFFECT_COPY, OleGetClipboard, ReleaseStgMedium};
+use windows::Win32::UI::Shell::{FD_ATTRIBUTES, FD_FILESIZE, FD_WRITESTIME, IDataObjectAsyncCapability};
+use windows::core::{AgileReference, Interface as _};
 
 /// The name of the format that lists the files (`CFSTR_FILEDESCRIPTORW`).
 pub const PROMISED: &str = "FileGroupDescriptorW";
@@ -75,11 +77,13 @@ pub fn has_promised_files() -> bool {
     Format::registered(PROMISED).is_ok_and(Format::is_available)
 }
 
-/// The files that the clipboard promises.
+/// The files that a program promises, on the clipboard or in a drag.
 #[derive(Debug)]
 pub struct Promised {
     data: IDataObject,
     files: Vec<PromisedFile>,
+    /// Has the program know when they are done with, where it went on meanwhile.
+    _reading: Option<Reading>,
 }
 
 impl Promised {
@@ -92,14 +96,49 @@ impl Promised {
     pub fn on_clipboard() -> Result<Self, CallError> {
         // SAFETY: no arguments. On a thread without OLE it only fails.
         let data = unsafe { OleGetClipboard() }.named("OleGetClipboard")?;
+        Ok(Self::of(data))
+    }
+
+    /// What `data` promises.
+    pub(crate) fn of(data: IDataObject) -> Self {
         let files = read(&data, PROMISED).map_or_else(Vec::new, |list| listed(&list));
-        Ok(Self { data, files })
+        Self {
+            data,
+            files,
+            _reading: None,
+        }
     }
 
     /// The files and folders, in the order of the program's list. None when it promises none.
     #[must_use]
     pub fn files(&self) -> &[PromisedFile] {
         &self.files
+    }
+
+    /// Their names, without what is in the folders among them.
+    pub(crate) fn names(&self) -> Vec<PathBuf> {
+        let on_top = |file: &&PromisedFile| file.path.components().count() == 1;
+        self.files.iter().filter(on_top).map(|file| file.path.clone()).collect()
+    }
+
+    /// The files of a drop for another thread to read once the drop has returned, when the program they are dragged out of
+    /// says that it can go on meanwhile. `None` when it can't: then they have to be read in the drop, which it waits for.
+    #[must_use]
+    pub fn later(&self) -> Option<Later> {
+        let program: IDataObjectAsyncCapability = self.data.cast().ok()?;
+        // SAFETY: a method of a live object.
+        if !unsafe { program.GetAsyncMode() }.ok()?.as_bool() {
+            return None;
+        }
+        let data = AgileReference::new(&self.data).ok()?;
+        let reading = AgileReference::new(&program).ok()?;
+        // SAFETY: a method of a live object, without the context that is reserved.
+        unsafe { program.StartOperation(None) }.ok()?;
+        Some(Later {
+            data,
+            files: self.files.clone(),
+            reading: Reading(reading),
+        })
     }
 
     /// What is in the file at `at` in the list, for this thread to read.
@@ -142,6 +181,43 @@ impl Promised {
             bytes.truncate(usize::try_from(size).unwrap_or(usize::MAX));
         }
         Ok(Box::new(Cursor::new(bytes)))
+    }
+}
+
+/// The files of a drop that is over ([`Promised::later`]).
+#[derive(Debug)]
+pub struct Later {
+    data: AgileReference<IDataObject>,
+    files: Vec<PromisedFile>,
+    reading: Reading,
+}
+
+impl Later {
+    /// The files, for the calling thread to read. It must have OLE ([`crate::com::ole`]).
+    ///
+    /// # Errors
+    ///
+    /// When the program has quit since.
+    pub fn here(self) -> Result<Promised, CallError> {
+        Ok(Promised {
+            data: self.data.resolve().named("IAgileReference::Resolve")?,
+            files: self.files,
+            _reading: Some(self.reading),
+        })
+    }
+}
+
+/// A program keeps its files until they have been read. Dropped, this says that they have.
+#[derive(Debug)]
+struct Reading(AgileReference<IDataObjectAsyncCapability>);
+
+impl Drop for Reading {
+    fn drop(&mut self) {
+        // A program that has quit needn't hear it.
+        if let Ok(program) = self.0.resolve() {
+            // SAFETY: a method of a live object, without the context that is reserved.
+            let _ = unsafe { program.EndOperation(S_OK, None, DROPEFFECT_COPY.0) };
+        }
     }
 }
 
@@ -217,7 +293,7 @@ fn saved(storage: &IStorage) -> Result<Vec<u8>, CallError> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::testing::{promise, with_own_clipboard};
+    use super::super::testing::{promise, promised, with_own_clipboard};
     use super::*;
     use windows::Win32::System::Com::STGM;
     use windows::core::w;
@@ -288,6 +364,31 @@ mod tests {
             assert!(read(2) == long, "the block's bytes, and no more");
             assert!(promised.open(9).is_err(), "nothing has that number");
         });
+    }
+
+    #[test]
+    fn a_program_that_can_go_on_has_its_files_read_after_the_drop() {
+        crate::com::ole().expect("OLE on this thread");
+        let files: &[(&str, Option<&[u8]>)] = &[("Trip", None), ("Trip\\a.txt", Some(b"one")), ("b.txt", Some(b"two"))];
+        let (waits, told) = promised(files, false);
+        assert_eq!(waits.names(), ["Trip", "b.txt"].map(PathBuf::from));
+        assert!(waits.later().is_none());
+        assert_eq!(told.take(), [""; 0]);
+
+        let (goes_on, told) = promised(files, true);
+        let later = goes_on.later().expect("it says so");
+        drop(goes_on);
+        assert_eq!(told.take(), ["start"]);
+        let read = std::thread::spawn(move || {
+            crate::com::ole().expect("OLE on the thread");
+            let files = later.here().expect("the files");
+            let mut text = String::new();
+            let mut file = files.open(2).expect("the last of them");
+            file.read_to_string(&mut text).expect("its text");
+            text
+        });
+        assert_eq!(read.join().expect("no panic"), "two");
+        assert_eq!(told.take(), ["end"], "the program may let go of them");
     }
 
     /// Outlook gives a message as a compound file, which is a file only once it is saved.

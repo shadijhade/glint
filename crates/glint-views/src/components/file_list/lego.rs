@@ -12,7 +12,7 @@
 use crate::drops;
 use crate::kit::prelude::*;
 use crate::kit::spoken;
-use crate::platform::dragdrop::{Answer, Under};
+use crate::platform::dragdrop::{Answer, Under, are_promised};
 use crate::platform::file_dialog;
 use crate::platform::haptics::{self, HapticCue};
 use crate::theme::Tokens;
@@ -144,6 +144,8 @@ pub(crate) fn under<V: Host>(
     dragged: &[PathBuf],
     cx: &mut Context<V>,
 ) -> Option<(PathBuf, String, LegoAction)> {
+    // A recipe is made with files that are there.
+    let hovered_file = hovered_file.filter(|_| !are_promised(dragged));
     let recipe = hovered_file.as_ref().and_then(|entry| recipe(dragged, entry, cx));
     let (Some(entry), Some(recipe)) = (hovered_file, recipe) else {
         *view.hover() = None;

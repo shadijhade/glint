@@ -16,8 +16,8 @@ use crate::components::settings::{Backend as _, CoreBackend, Fut as SettingsFut,
 use crate::components::status_bar::index::IndexError;
 use crate::explorer::{
     self, ActionFailure, ActionNotice, ArchiveFailure, ArchiveNotice, Ask, BusyEvent, ClipboardMode, Doing, Explorer,
-    Failing, FindNotice, JobKind, MoveItem, NewItem, OpNotice, OtherPane, PinState, SkippedVerb, Subject, Taken,
-    UndoId, UndoWhat, Working,
+    Failing, FindNotice, JobKind, MoveItem, NewItem, OpNotice, OtherPane, PinState, Promise, SkippedVerb, Subject,
+    Taken, UndoId, UndoWhat, Working,
 };
 use crate::kit::prelude::*;
 use crate::platform::window_state::{self, ProgressState};
@@ -607,7 +607,9 @@ fn doing(what: &Doing) -> SharedString {
             t!("Extracting {what} from the archive", what = items(*count))
         }
         // For translators: files that were copied in Outlook or in a Remote Desktop window, before they are pasted.
-        Doing::Fetching => t!("Getting the copied files"),
+        Doing::Fetching(Promise::Copied) => t!("Getting the copied files"),
+        // For translators: a picture that was dragged out of a web page, or a mail's attachments, before they are copied.
+        Doing::Fetching(Promise::Dropped) => t!("Getting the dropped files"),
         Doing::Mounting(name) => t!("Mounting “{name}”", name = name),
         Doing::CopyingOut(name) => t!("Copying out “{name}”", name = name),
     }
@@ -633,6 +635,7 @@ fn failed_title(what: &ArchiveFailure) -> SharedString {
         ArchiveFailure::Extract(Subject::One(name)) => t!("Couldn't extract “{name}”", name = name),
         ArchiveFailure::Extract(Subject::Many(count)) => t!("Couldn't extract {what}", what = items(*count)),
         ArchiveFailure::Paste => t!("Couldn't paste"),
+        ArchiveFailure::Drop => t!("Couldn't copy the dropped files"),
         ArchiveFailure::Drag => t!("Couldn't drag these items"),
         ArchiveFailure::Mount(name) => t!("Couldn't mount “{name}”", name = name),
     }
@@ -765,6 +768,7 @@ fn skipped(
         SkippedVerb::Added => t!("{files} couldn't be added", files = files),
         SkippedVerb::Extracted => t!("{files} couldn't be extracted", files = files),
         SkippedVerb::Pasted => t!("{files} couldn't be pasted", files = files),
+        SkippedVerb::Copied => t!("{files} couldn't be copied", files = files),
     };
     let note = Notification::warning(skipped_words(names, more, reason))
         .title(title)

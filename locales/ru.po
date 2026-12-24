@@ -22297,6 +22297,11 @@ msgstr "Распаковка из архива: {what}"
 msgid "Getting the copied files"
 msgstr "Получение скопированных файлов"
 
+#. a picture that was dragged out of a web page, or a mail's attachments, before they are copied.
+#: crates/glint-views/src/notices.rs
+msgid "Getting the dropped files"
+msgstr "Получение перетащенных файлов"
+
 #: crates/glint-views/src/notices.rs
 msgid "Mounting “{name}”"
 msgstr "Подключение «{name}»"
@@ -22328,6 +22333,10 @@ msgstr "Не удалось распаковать «{name}»"
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't extract {what}"
 msgstr "Не удалось распаковать {what}"
+
+#: crates/glint-views/src/notices.rs
+msgid "Couldn't copy the dropped files"
+msgstr "Не удалось скопировать перетащенные файлы"
 
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't mount “{name}”"
@@ -22384,6 +22393,10 @@ msgstr "Не удалось распаковать: {files}"
 #: crates/glint-views/src/notices.rs
 msgid "{files} couldn't be pasted"
 msgstr "Не удалось вставить: {files}"
+
+#: crates/glint-views/src/notices.rs
+msgid "{files} couldn't be copied"
+msgstr "Не удалось скопировать: {files}"
 
 #: crates/glint-views/src/notices.rs
 msgid "{names}: {reason}"

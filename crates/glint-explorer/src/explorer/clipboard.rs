@@ -6,6 +6,7 @@
 //! written to disk first, and with no files at all, a picture or text on the clipboard becomes a new file.
 
 use super::archive::{fetching, unstage};
+use super::archive_types::Promise;
 use super::model::Explorer;
 use super::nav::same_item;
 use super::ops::{listed_server, notify_failed, run_op_busy, sharing};
@@ -277,7 +278,7 @@ async fn paste_the_rest(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, dest: Pa
     if !source.clipboard_promises() {
         return paste_as_file(this, cx, &*source, dest, tab).await;
     }
-    let Ok(staged) = fetching(this, cx).await else {
+    let Ok(staged) = fetching(this, cx, Promise::Copied).await else {
         return;
     };
     let files = ClipboardFiles {

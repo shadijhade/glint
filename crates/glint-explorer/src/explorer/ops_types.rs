@@ -65,6 +65,8 @@ pub enum DropAction {
     Move,
     /// Links them in.
     Link,
+    /// Copies them in once the program that they are dragged out of has made them: they have no path yet.
+    Fetch,
 }
 
 /// How files are on the clipboard ([`Explorer::copy_to_clipboard`](super::Explorer::copy_to_clipboard)).

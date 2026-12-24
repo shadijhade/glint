@@ -9,7 +9,7 @@
 )]
 
 use super::{Hwnd, Point};
-use crate::clipboard::{Format, copy_of, dropped, global_copy};
+use crate::clipboard::{Format, Promised, copy_of, dropped, global_copy};
 use crate::com::OnThread;
 use crate::error::{CallError, Named};
 use crate::shell::drag::DropEffect;
@@ -123,7 +123,8 @@ pub struct Reply {
 /// What a window does with what is dragged over it. The target calls it on the thread that registered it, one call at
 /// a time.
 pub trait DropHandler {
-    /// Something came over the window, carrying `files` (empty when it carries none).
+    /// Something came over the window, carrying `files` (empty when it carries none). Files that the program has yet to
+    /// make, as a picture in a web page, have no path: they are given by their names alone.
     fn enter(&self, files: Vec<PathBuf>, drag: Drag) -> Reply;
 
     /// The pointer moved over the window, or the keys changed.
@@ -133,8 +134,9 @@ pub trait DropHandler {
     fn leave(&self);
 
     /// It was dropped, carrying `files`: what the drop does. A move is one the handler makes itself, so the source is
-    /// told not to delete what it moved, as File Explorer tells it.
-    fn dropped(&self, files: Vec<PathBuf>, drag: Drag) -> DropEffect;
+    /// told not to delete what it moved, as File Explorer tells it. Files without a path come from `promised`, in this call
+    /// or as [`Promised::later`] says.
+    fn dropped(&self, files: Vec<PathBuf>, promised: Option<Promised>, drag: Drag) -> DropEffect;
 }
 
 /// A drop target registered on a window, taken off the window when dropped.
@@ -260,7 +262,7 @@ impl IDropTarget_Impl for Target_Impl {
         // SAFETY: OLE passes a valid pointer to the effects the source allows.
         let allowed = unsafe { *effect };
         let data = data.as_ref();
-        let files = data.map(files).unwrap_or_default();
+        let (files, _) = data.map(carried).unwrap_or_default();
         *state.data.borrow_mut() = data.cloned();
         state.preferred.set(data.map_or(DropEffect::NONE, preferred));
         state.right_button.set(keys.0 & MK_RBUTTON != 0);
@@ -322,8 +324,8 @@ impl IDropTarget_Impl for Target_Impl {
         // SAFETY: OLE passes a valid pointer to the effects the source allows.
         let allowed = unsafe { *effect };
         let data = data.as_ref();
-        let files = data.map(files).unwrap_or_default();
-        let done = state.handler.dropped(files, state.drag(*pt, keys, allowed));
+        let (files, promised) = data.map(carried).unwrap_or_default();
+        let done = state.handler.dropped(files, promised, state.drag(*pt, keys, allowed));
         let chosen = done.to_ole();
         if let (Some(helper), Some(data)) = (&state.helper, data) {
             let at = POINT { x: pt.x, y: pt.y };
@@ -356,6 +358,18 @@ fn keys_of(state: MODIFIERKEYS_FLAGS) -> Keys {
         control: state.0 & MK_CONTROL != 0,
         alt: state.0 & MK_ALT != 0,
     }
+}
+
+/// The files that `data` carries: by their paths, or by their names and with what makes them when they have none yet.
+fn carried(data: &IDataObject) -> (Vec<PathBuf>, Option<Promised>) {
+    let paths = files(data);
+    if !paths.is_empty() {
+        return (paths, None);
+    }
+    let promised = Promised::of(data.clone());
+    let names = promised.names();
+    let any = !names.is_empty();
+    (names, any.then_some(promised))
 }
 
 /// The files `data` carries (`CF_HDROP`), as paths. Empty when it carries none, or hands them over in anything but
@@ -480,6 +494,7 @@ fn put_words(data: &IDataObject, words: &Description) {
 mod tests {
     use super::*;
     use crate::clipboard::files_block;
+    use crate::clipboard::testing::dragged;
     use crate::message::{AppMessage, Procedure, Window};
     use crate::shell::ShellItems;
     use std::ffi::OsString;
@@ -512,6 +527,8 @@ mod tests {
     struct Recorder {
         calls: Rc<RefCell<Vec<Call>>>,
         reply: Rc<RefCell<Reply>>,
+        /// What came with the drop, for files without a path.
+        promised: Rc<RefCell<Option<Promised>>>,
     }
 
     impl Recorder {
@@ -519,6 +536,7 @@ mod tests {
             Self {
                 calls: Rc::default(),
                 reply: Rc::new(RefCell::new(Reply { effect, description })),
+                promised: Rc::default(),
             }
         }
 
@@ -542,7 +560,8 @@ mod tests {
             self.calls.borrow_mut().push(Call::Leave);
         }
 
-        fn dropped(&self, files: Vec<PathBuf>, drag: Drag) -> DropEffect {
+        fn dropped(&self, files: Vec<PathBuf>, promised: Option<Promised>, drag: Drag) -> DropEffect {
+            self.promised.replace(promised);
             self.calls.borrow_mut().push(Call::Dropped(files, drag));
             self.reply.borrow().effect
         }
@@ -838,6 +857,38 @@ mod tests {
         .expect("DragEnter");
         assert_eq!(effect, DROPEFFECT_NONE);
         assert!(matches!(handler.take().as_slice(), [Call::Enter(files, _)] if files.is_empty()));
+    }
+
+    #[test]
+    fn files_without_a_path_reach_the_handler_by_their_names_with_what_makes_them() {
+        crate::com::ole().expect("OLE on this thread");
+        let (data, _) = dragged(
+            &[("Trip", None), ("Trip\\a.txt", Some(b"one")), ("b.txt", Some(b"two"))],
+            false,
+        );
+        let handler = Recorder::new(DropEffect::COPY, copy_to_docs());
+        let target = target(Hwnd::from_raw(0), Box::new(handler.clone()), None);
+        let mut effect = all().to_ole();
+        // SAFETY: called as OLE calls it, with a live data object and a valid pointer to the effects.
+        unsafe {
+            target
+                .DragEnter(&data, MODIFIERKEYS_FLAGS(0), POINTL::default(), &raw mut effect)
+                .expect("DragEnter");
+            target
+                .Drop(&data, MODIFIERKEYS_FLAGS(0), POINTL::default(), &raw mut effect)
+                .expect("Drop");
+        }
+        let names = ["Trip", "b.txt"].map(PathBuf::from);
+        assert!(
+            matches!(handler.take().as_slice(), [Call::Enter(over, _), Call::Dropped(dropped, _)]
+                if *over == names && *dropped == names)
+        );
+        let promised = handler.promised.take().expect("what makes them");
+        let mut text = String::new();
+        let mut file = promised.open(2).expect("the last of them");
+        std::io::Read::read_to_string(&mut file, &mut text).expect("its text");
+        assert_eq!(text, "two");
+        assert_eq!(effect, DROPEFFECT_COPY, "the program keeps what it has");
     }
 
     /// A data object that answers with a medium of kind `tymed` whose handle is a `CF_HDROP` block of `files`, or no
