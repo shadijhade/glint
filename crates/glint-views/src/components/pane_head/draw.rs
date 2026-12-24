@@ -101,6 +101,11 @@ impl Looks {
         }
     }
 
+    /// How large the name's letters are, and how high its line is.
+    pub(crate) fn name(self) -> (Rems, Rems) {
+        (rems(self.title), rems(self.line))
+    }
+
     /// How heavy the name is written: as it was chosen, but not thin where it is as small as on one line.
     pub(crate) fn heft(self, cx: &App) -> FontWeight {
         let chosen = heft(theme::head(cx).weight);
@@ -555,9 +560,9 @@ impl PaneHead {
             .child(corner)
     }
 
-    /// `name`, which takes note of where it is where a picture is to give way to it.
+    /// `name`, which takes note of where it is where something behind it is to give way to it.
     fn name_noted(&self, name: Div, cx: &App) -> Div {
-        if cover::is_over_picture(cx) {
+        if cover::gives_way(cx) {
             name.relative().child(self.written.over_name())
         } else {
             name

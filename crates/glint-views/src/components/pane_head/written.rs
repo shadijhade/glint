@@ -1,6 +1,6 @@
 //! How far the words of a head go: what is behind them gives way there, and nowhere else.
 
-use crate::art::Lettering;
+use crate::art::{Lettering, Lines};
 use crate::kit::prelude::*;
 use glint_model::style::HeadAlign;
 use gpui_kit::EntityId;
@@ -13,12 +13,18 @@ pub(super) struct Written {
     /// The box of the name and of what is under it.
     name: Cell<Bounds<Pixels>>,
     lettering: Cell<Option<Lettering>>,
+    lines: Cell<Option<Lines>>,
 }
 
 impl Written {
     /// Where they were on what is behind the head. `None` until it has been drawn.
     pub(super) fn lettering(&self) -> Option<Lettering> {
         self.lettering.get()
+    }
+
+    /// Where the lines of the name and of the facts were on the head. `None` until it has been drawn.
+    pub(super) fn lines(&self) -> Option<Lines> {
+        self.lines.get()
     }
 
     /// A layer over the name that takes note of where it is.
@@ -30,12 +36,21 @@ impl Written {
     }
 
     /// A layer over all of the head, which comes after its name and takes note of how far that goes there: `align` says from
-    /// where. When it goes further or less far than before the view `id` is drawn again.
-    pub(super) fn over_head(self: &Rc<Self>, align: HeadAlign, id: EntityId) -> impl IntoElement + use<> {
+    /// where, and `title` how large the name's letters are and how high its line is. When it goes further or less far than
+    /// before the view `id` is drawn again.
+    pub(super) fn over_head(
+        self: &Rc<Self>,
+        align: HeadAlign,
+        title: (Rems, Rems),
+        id: EntityId,
+    ) -> impl IntoElement + use<> {
         let written = self.clone();
         let note = move |head: Bounds<Pixels>, window: &mut Window, _: &mut App| {
-            let now = Some(lettering(align, written.name.get(), head));
-            if written.lettering.replace(now) != now {
+            let (name, rem) = (written.name.get(), window.rem_size());
+            let now = Some(lettering(align, name, head));
+            let lines = Some(Lines::of(name, head, (title.0.to_pixels(rem), title.1.to_pixels(rem))));
+            let (before, before_that) = (written.lettering.replace(now), written.lines.replace(lines));
+            if before != now || before_that != lines {
                 window.on_next_frame(move |_, cx| cx.notify(id));
             }
         };

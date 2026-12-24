@@ -3,9 +3,9 @@
 
 use super::Look;
 use super::brush::{Area, Brush, To, Words};
-use super::window::stuck;
+use super::window::stuck_on_head;
 use super::world::World;
-use crate::art::{HeadAt, Lettering};
+use crate::art::{HeadAt, Lettering, Lines};
 use crate::components::pane_head::CHIPS;
 use crate::components::pane_head::band::{shares, tone};
 use crate::components::pane_head::cover::{region, washed};
@@ -16,7 +16,7 @@ use crate::theme::{self, Tokens};
 use crate::{art, t};
 use glint_model::format::format_count;
 use glint_model::num::nearest_f32;
-use glint_model::style::{Head as Style, HeadAlign, HeadCover, HeadSize, StickOn};
+use glint_model::style::{Head as Style, HeadAlign, HeadCover, HeadSize};
 use gpui_kit::{linear_color_stop, linear_gradient};
 
 /// The room at either end of it.
@@ -137,7 +137,8 @@ impl Head {
         self.behind(brush, area, round, world.facts.clone());
         // One line has no room for what is stuck on it.
         if !self.one_line {
-            stuck(brush, area, StickOn::Head, round);
+            let lines = self.lines(brush, area, top, world.facts.clone());
+            stuck_on_head(brush, area, lines, round);
             if let Some(out) = art::out_of_head(theme::stickers(brush.cx), HeadAt::Here, brush.cx) {
                 brush.put(area, out);
             }
@@ -176,6 +177,23 @@ impl Head {
             HeadAlign::Center => words / 2.,
         };
         Lettering::over(self.style.align, far / area.wide().max(1.))
+    }
+
+    /// Where its name is on it and the `facts` under that. It is all of `area`, and what is written there begins at `top`.
+    fn lines(&self, brush: &Brush<'_>, area: Area, top: f32, facts: SharedString) -> Lines {
+        let (before, words) = self.taken(brush, facts);
+        let from = match self.style.align {
+            HeadAlign::Start => area.x + PAD + before,
+            HeadAlign::Center => f32::midpoint(area.x, area.right) - words / 2.,
+        };
+        let block = self.block();
+        let down = match (self.is_stacked(), self.style.picture) {
+            (true, true) => top + self.sizes.picture + 8.,
+            (true, false) => top,
+            (false, _) => top + (self.high() - block) / 2.,
+        };
+        let block = brush.place(Area::at((from, down), words, block));
+        Lines::of(block, brush.place(area), (px(self.sizes.title), px(self.sizes.line)))
     }
 
     /// What is behind it and the `facts` under its name, over all of its `area`.

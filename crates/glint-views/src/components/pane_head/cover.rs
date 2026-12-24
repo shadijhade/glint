@@ -3,7 +3,7 @@
 
 use super::PaneHead;
 use super::head::Head;
-use crate::art::Lettering;
+use crate::art::{Lettering, Lines};
 use crate::components::places::KnownPlace;
 use crate::kit::joined::{bar_fill, sheet_fill};
 use crate::kit::prelude::*;
@@ -145,6 +145,11 @@ pub(super) fn is_over_picture(cx: &App) -> bool {
     theme::head_cover(cx) == HeadCover::Scene && crate::art::has_banner(cx)
 }
 
+/// Whether there is something behind the head that gives way to its words: a picture, or what is stuck there.
+pub(super) fn gives_way(cx: &App) -> bool {
+    is_over_picture(cx) || theme::stickers(cx).iter().any(|sticker| sticker.is_on(StickOn::Head))
+}
+
 /// `chip`, or anything else at the end of a head, on the sheet's own color where a picture is behind the head: there it is as
 /// plain as it was drawn.
 pub(super) fn grounded(chip: impl IntoElement, cx: &App) -> AnyElement {
@@ -160,13 +165,14 @@ pub(super) fn grounded(chip: impl IntoElement, cx: &App) -> AnyElement {
 }
 
 impl PaneHead {
-    /// What is stuck on the head, under what is written there. One that is a `line` has no room for it.
-    pub(super) fn stuck(&self, line: bool, cx: &App) -> Option<AnyElement> {
+    /// What is stuck on the head, behind the `lines` that are written there: it comes once it is known where those are. A head
+    /// that is one `line` has no room for it.
+    pub(super) fn stuck(&self, line: bool, lines: Option<Lines>, cx: &App) -> Option<AnyElement> {
         if line {
             crate::art::no_stickers_on_head();
             return None;
         }
-        crate::art::stickers(theme::stickers(cx), StickOn::Head, self.told.round.get(), cx)
+        crate::art::stickers_on_head(theme::stickers(cx), lines?, self.told.round.get(), cx)
     }
 
     /// The color of the place the head is of: its own, or else the accent.

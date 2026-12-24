@@ -2,9 +2,11 @@
 //! name and out over the top of that, or over all of it, where the pointer goes through them. Some of them move, by the clock
 //! that the weather has too.
 
-use super::own::Pose;
+use super::own::{Asked, Pose};
+use super::page::{Line, Page, Script, Stretch};
 use super::{motif, own, small, weather};
 use crate::theme;
+use glint_model::num::saturating_u8;
 use glint_model::style::{self, Mirrors, Moves, StickOn, Sticker};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -19,6 +21,86 @@ thread_local! {
     static ROOMS: Cell<[Option<Bounds<Pixels>>; StickOn::ALL.len()]> = const { Cell::new([None; StickOn::ALL.len()]) };
     /// Whether all of them are at their places, since the pointer has hold of one.
     static HELD: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Where the two lines of a head are on it, in pixels of the window from its corner at the top and the left: the name of the
+/// folder, and the facts under it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lines {
+    name: Bounds<Pixels>,
+    facts: Bounds<Pixels>,
+}
+
+impl Lines {
+    /// Those in a `block` on the `head`, whose name has letters of the size `title` on a line that is `line` high.
+    #[must_use]
+    pub fn of(block: Bounds<Pixels>, head: Bounds<Pixels>, (title, line): (Pixels, Pixels)) -> Self {
+        /// How much of a line the letters take that is as high as their size.
+        const LETTERS: f32 = 0.9;
+        let corner = block.origin - head.origin;
+        let wide = block.size.width;
+        let over = (line - title * LETTERS).max(px(0.)) / 2.;
+        let row = |from: Pixels, high: Pixels| {
+            let from = corner + point(px(0.), from);
+            Bounds::new(from.map(|at| at.round()), size(wide.round(), high.max(px(0.)).round()))
+        };
+        Self {
+            name: row(over, line - over * 2.),
+            facts: row(line, block.size.height - line),
+        }
+    }
+}
+
+/// What is written on a head that something is stuck on.
+#[derive(Clone, Copy, Debug)]
+struct Written {
+    lines: Lines,
+    page: Page,
+}
+
+impl Written {
+    /// `lines` in the colors of the part of the window that is drawn now.
+    fn of(lines: Lines, cx: &App) -> Self {
+        let t = theme::settled(cx);
+        let page = Page {
+            ground: theme::as_color(t.background),
+            text: theme::as_color(t.foreground),
+            quiet: theme::as_color(t.muted_foreground),
+        };
+        Self { lines, page }
+    }
+
+    /// What of it is over a picture at `place` on the head, which is all of `room`. It is so many `device` pixels across and
+    /// down, and so many hundredths of it are `seen`.
+    fn over(self, place: Bounds<Pixels>, room: Bounds<Pixels>, device: (u16, u16), seen: u8) -> Option<Script> {
+        /// How far beside a line a picture goes on giving way to it, as a share of the head, and how far over and under it.
+        const ASIDE: f32 = 0.08;
+        const DOWN: Pixels = px(12.);
+        /// How much of the air may be that which there is between a line and the edge of the head.
+        const OF_AIR: f32 = 0.66;
+        let scale = f32::from(device.0) / f32::from(place.size.width).max(1.);
+        let corner = place.origin - room.origin;
+        // From the start of the picture, in its pixels.
+        let stretch = |(from, to): (Pixels, Pixels), all: Pixels, soft: Pixels, corner: Pixels, many: u16| {
+            let at = |place: Pixels| f32::from(place - corner) * scale;
+            let air = |air: Pixels| f32::from((air * OF_AIR).clamp(px(0.), soft)) * scale;
+            Stretch::on((at(from), at(to)), (air(from), air(all - to)), many)
+        };
+        let line = |line: Bounds<Pixels>| {
+            let (wide, high) = (room.size.width, room.size.height);
+            Some(Line {
+                across: stretch((line.left(), line.right()), wide, wide * ASIDE, corner.x, device.0)?,
+                down: stretch((line.top(), line.bottom()), high, DOWN, corner.y, device.1)?,
+            })
+        };
+        let (name, facts) = (line(self.lines.name), line(self.lines.facts));
+        (name.is_some() || facts.is_some()).then_some(Script {
+            page: self.page,
+            name,
+            facts,
+            seen,
+        })
+    }
 }
 
 /// Has all stickers stay at their places while something is done to one (`held`), and go on moving after that.
@@ -116,6 +198,23 @@ fn seen(sticker: &Sticker, cx: &App) -> Sticker {
 /// The stickers `all` that are on `layer`, over all of the box this is put in, whose corners are `round`. They let the pointer
 /// through. `None` where there is none.
 pub fn stickers(all: &[Sticker], layer: StickOn, round: Corners<Pixels>, cx: &App) -> Option<AnyElement> {
+    stuck(all, layer, None, round, cx)
+}
+
+/// Those of `all` that are on a head, as [`stickers`] has them, behind the two `lines` of that: where one of them is behind a
+/// line it gives way, as far as that needs to be read. One that goes by stays as it is.
+pub fn stickers_on_head(all: &[Sticker], lines: Lines, round: Corners<Pixels>, cx: &App) -> Option<AnyElement> {
+    stuck(all, StickOn::Head, Some(Written::of(lines, cx)), round, cx)
+}
+
+/// [`stickers`], behind what is `written` there.
+fn stuck(
+    all: &[Sticker],
+    layer: StickOn,
+    written: Option<Written>,
+    round: Corners<Pixels>,
+    cx: &App,
+) -> Option<AnyElement> {
     let mut on = all.iter().filter(|sticker| sticker.is_on(layer)).peekable();
     on.peek()?;
     let steps = on.clone().filter_map(|sticker| {
@@ -153,7 +252,7 @@ pub fn stickers(all: &[Sticker], layer: StickOn, round: Corners<Pixels>, cx: &Ap
         } else {
             round
         };
-        one(&seen(sticker, cx), round, Part::Within, cx)
+        one(&seen(sticker, cx), round, Part::Within, written, cx)
     });
     Some(whole.children(drawn).into_any_element())
 }
@@ -189,7 +288,7 @@ pub fn out_of_head(all: &[Sticker], at: HeadAt, cx: &App) -> Option<AnyElement> 
         };
         let drawn = out
             .iter()
-            .filter_map(|sticker| one(sticker, Corners::default(), Part::Over, cx));
+            .filter_map(|sticker| one(sticker, Corners::default(), Part::Over, None, cx));
         let mut drawn = div()
             .relative()
             .w(head.size.width)
@@ -235,35 +334,49 @@ fn round_at(place: Bounds<Pixels>, room: Bounds<Pixels>, round: Corners<Pixels>)
     }
 }
 
-/// A `part` of `sticker` in its place in the box this is put in, over all of it.
-fn one(sticker: &Sticker, round: Corners<Pixels>, part: Part, cx: &App) -> Option<AnyElement> {
+/// A `part` of `sticker` in its place in the box this is put in, over all of it, behind what is `written` there.
+fn one(
+    sticker: &Sticker,
+    round: Corners<Pixels>,
+    part: Part,
+    written: Option<Written>,
+    cx: &App,
+) -> Option<AnyElement> {
     let time = if HELD.get() { 0. } else { weather::time() };
     let sides = sides_of(sticker, cx);
     let (high, color) = (px(f32::from(sticker.size)), theme::ink(sticker.ink, cx));
     let pale = sticker.moved(time, 0., 0., 0.).seen;
     let layer = div().absolute().inset_0().opacity(sticker.strength.share() * pale);
-    // Where its middle is by now. None where there is no room for it.
-    let middle = {
+    // Where it is at rest, and where its middle is by now. None where there is no room for it.
+    let places = {
         let sticker = sticker.clone();
         move |room: Bounds<Pixels>| {
             let (wide, high) = (f32::from(room.size.width), f32::from(room.size.height));
             let place = place_of(&sticker, room, sides);
             let moved = sticker.moved(time, f32::from(place.left() - room.left()), wide, sides.width.into());
             let middle = place.center() + point(px(moved.across), px(moved.down));
-            sticker.has_room((wide, high), sides.height.into()).then_some(middle)
+            let there = sticker.has_room((wide, high), sides.height.into());
+            there.then_some((place, middle))
         }
     };
     if let Some(drawing) = motif::drawing(&sticker.draw, cx) {
-        let (picture, pose) = own::picture_soon(&drawing, (sides.width, sides.height), color, sticker.into(), cx)?;
-        // One that is still turned as it was goes about the same middle.
-        let shown = sides_turned(sticker, pose.turn, cx);
+        // Its colors are those of the part of the window that this is made for.
+        let asked = Asked::of(&drawing, (sides.width, sides.height), color, None, sticker.into(), cx);
+        let seen = saturating_u8((sticker.strength.share() * 100.).round());
+        let written = written.filter(|_| sticker.moves != Moves::Passes);
         let moves = sticker.moves != Moves::Still;
-        let paint = move |room: Bounds<Pixels>, (): (), window: &mut Window, _: &mut App| {
-            let Some(middle) = middle(room) else {
+        let sticker = sticker.clone();
+        let paint = move |room: Bounds<Pixels>, (): (), window: &mut Window, cx: &mut App| {
+            let Some((rests, middle)) = places(room) else {
                 return;
             };
-            // What is over the edge of the room ends there, at its round corners too.
-            let place = Bounds::centered_at(middle, shown);
+            let script = written.and_then(|written| written.over(rests, room, asked.device(), seen));
+            let Some((picture, pose)) = own::picture_soon(&drawing, asked.under(script), cx) else {
+                return;
+            };
+            // One that is still turned as it was goes about the same middle. What is over the edge of the room ends there, at
+            // its round corners too.
+            let place = Bounds::centered_at(middle, sides_turned(&sticker, pose.turn, cx));
             let (room, round) = match part {
                 Part::Within => (room, round),
                 Part::Over => (over(room), Corners::default()),
@@ -292,7 +405,7 @@ fn one(sticker: &Sticker, round: Corners<Pixels>, part: Part, cx: &App) -> Optio
         Some(false) => held,
     };
     let make = move |room: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
-        let place = Bounds::centered_at(middle(room)?, sides);
+        let place = Bounds::centered_at(places(room)?.1, sides);
         let mut held = held.into_any_element();
         held.prepaint_as_root(place.origin, sides.map(AvailableSpace::Definite), window, cx);
         Some(held)

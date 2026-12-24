@@ -1,6 +1,7 @@
 //! Pictures of drawings that name the window's colors ([`style::Drawing`](glint_model::style::Drawing)): those a theme brings
 //! along, and the ones that come with Glint to be stuck on a window.
 
+use super::page::Script;
 use super::{Held, MadeCache, Named, SCALE, glyph, keep, looks, rasterized};
 use crate::kit::IconName;
 use crate::theme::{Inks, as_color};
@@ -108,7 +109,7 @@ pub(super) fn begin_frame(evicted: &mut Vec<Arc<RenderImage>>) {
 
 /// A drawing as it is asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-struct Asked {
+pub(super) struct Asked {
     /// Which it is.
     id: u64,
     inks: Inks,
@@ -117,6 +118,8 @@ struct Asked {
     pose: Pose,
     /// How many device pixels it is across and down.
     device: (u16, u16),
+    /// What is written over it, which it gives way to.
+    under: Option<Script>,
 }
 
 impl Named for Asked {
@@ -127,7 +130,14 @@ impl Named for Asked {
 
 impl Asked {
     /// `drawing`, to be shown `sides` large, set as `pose` says within them.
-    fn of(drawing: &Drawing, sides: (Pixels, Pixels), own: Hsla, sign: Option<IconName>, pose: Pose, cx: &App) -> Self {
+    pub(super) fn of(
+        drawing: &Drawing,
+        sides: (Pixels, Pixels),
+        own: Hsla,
+        sign: Option<IconName>,
+        pose: Pose,
+        cx: &App,
+    ) -> Self {
         let scale = SCALE.with(Cell::get);
         let device = |side: Pixels| saturating_u16((f32::from(side) * scale).round().clamp(1., LARGEST));
         Self {
@@ -137,7 +147,18 @@ impl Asked {
             sign,
             pose,
             device: (device(sides.0), device(sides.1)),
+            under: None,
         }
+    }
+
+    /// How many device pixels it is across and down.
+    pub(super) const fn device(self) -> (u16, u16) {
+        self.device
+    }
+
+    /// It under the `script` that is written over it, where there is one.
+    pub(super) fn under(self, script: Option<Script>) -> Self {
+        Self { under: script, ..self }
     }
 
     /// Its picture, made of `drawing` with the glyph `sign`.
@@ -148,7 +169,11 @@ impl Asked {
         } else {
             posed(&svg, drawing.sides(), self.pose)
         };
-        safely(&svg, self.device, renderer)
+        let picture = safely(&svg, self.device, renderer)?;
+        match self.under {
+            Some(script) => script.over(&picture),
+            None => Some(picture),
+        }
     }
 
     /// Whether it shows what `other` does, at another size or set otherwise.
@@ -156,6 +181,7 @@ impl Asked {
         Self {
             pose: other.pose,
             device: other.device,
+            under: other.under,
             ..self
         } == other
     }
@@ -188,33 +214,30 @@ pub(super) fn picture(
     pose: Pose,
     cx: &App,
 ) -> Option<Arc<RenderImage>> {
-    let asked = Asked::of(drawing, sides, own, sign, pose, cx);
+    picture_now(drawing, Asked::of(drawing, sides, own, sign, pose, cx), cx)
+}
+
+/// The picture of `drawing` that is `asked` for. Made once.
+fn picture_now(drawing: &Drawing, asked: Asked, cx: &App) -> Option<Arc<RenderImage>> {
     match PICTURES.with(|pictures| pictures.borrow_mut().get(asked)) {
         Held::Picture(kept) => return Some(kept),
         Held::Undrawable => return None,
         Held::Nothing => {}
     }
-    let sign = sign.and_then(|sign| glyph(sign, cx));
+    let sign = asked.sign.and_then(|sign| glyph(sign, cx));
     let made = asked.made(drawing, sign.as_deref(), &cx.svg_renderer());
     keep(&PICTURES, asked, made.clone());
     made
 }
 
-/// [`picture`] where one can come a little later, and how it is set: a large one is made off the UI thread, and until it is
-/// there the last one of the drawing is shown, which can have another size and be set otherwise.
-pub(super) fn picture_soon(
-    drawing: &Drawing,
-    sides: (Pixels, Pixels),
-    own: Hsla,
-    pose: Pose,
-    cx: &App,
-) -> Option<(Arc<RenderImage>, Pose)> {
-    let asked = Asked::of(drawing, sides, own, None, pose, cx);
+/// The picture of `drawing` that is `asked` for, where one can come a little later, and how it is set: a large one is made off
+/// the UI thread, and until it is there the last one of the drawing is shown, which can have another size and be set otherwise.
+pub(super) fn picture_soon(drawing: &Drawing, asked: Asked, cx: &App) -> Option<(Arc<RenderImage>, Pose)> {
     if asked.bytes() <= AT_ONCE {
-        return Some((picture(drawing, sides, own, None, pose, cx)?, pose));
+        return Some((picture_now(drawing, asked, cx)?, asked.pose));
     }
     match PICTURES.with(|pictures| pictures.borrow_mut().get(asked)) {
-        Held::Picture(kept) => return Some((kept, pose)),
+        Held::Picture(kept) => return Some((kept, asked.pose)),
         Held::Undrawable => return None,
         Held::Nothing => {}
     }
@@ -344,7 +367,10 @@ mod tests {
             if waits {
                 cx.run_until_parked();
             }
-            cx.update(|cx| picture_soon(&drawing, sides(wide), gpui_kit::white(), pose, cx).map(|(_, pose)| pose))
+            cx.update(|cx| {
+                let asked = Asked::of(&drawing, sides(wide), gpui_kit::white(), None, pose, cx);
+                picture_soon(&drawing, asked, cx).map(|(_, pose)| pose)
+            })
         };
         let turned = Pose { flip: false, turn: 30 };
         assert_eq!(shown(40., turned, false), Some(turned), "a small one is made at once");

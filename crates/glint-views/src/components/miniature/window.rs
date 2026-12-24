@@ -212,6 +212,12 @@ pub(super) fn stuck(brush: &mut Brush<'_>, area: Area, on: StickOn, round: Corne
     put_in(brush, area, stuck);
 }
 
+/// What the theme has stuck on the head, which is `area`, behind the `lines` that are written there.
+pub(super) fn stuck_on_head(brush: &mut Brush<'_>, area: Area, lines: art::Lines, round: Corners<Pixels>) {
+    let stuck = art::stickers_on_head(theme::stickers(brush.cx), lines, brush.turned(round), brush.cx);
+    put_in(brush, area, stuck);
+}
+
 /// What of `all` is stuck `on` a part of the window, which is `area`.
 pub(super) fn stuck_of(brush: &mut Brush<'_>, all: &[Sticker], area: Area, on: StickOn, round: Corners<Pixels>) {
     let stuck = art::stickers(all, on, brush.turned(round), brush.cx);

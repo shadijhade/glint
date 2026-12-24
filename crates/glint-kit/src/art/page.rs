@@ -1,7 +1,7 @@
 //! Drawings that words are written on: a scene, and what a theme has behind the folder's name. Such a drawing has the colors
 //! that whoever made it gave it, but under the words: there one that would hide them is brought back toward the ground.
 
-use glint_model::num::{nearest_f32, saturating_u8};
+use glint_model::num::{nearest_f32, saturating_i16, saturating_u8};
 use glint_model::style::Color;
 use gpui_kit::RenderImage;
 use std::sync::{Arc, LazyLock};
@@ -9,6 +9,9 @@ use std::sync::{Arc, LazyLock};
 /// How well text has to read, and text that stands back (WCAG's contrast).
 const READS: f64 = 4.5;
 const READS_QUIETLY: f64 = 3.;
+/// And how well the two lines of a head have to where something is stuck behind them: the name is large, and the facts under
+/// it are a few words.
+const READS_OVER: f64 = 3.5;
 /// What that adds to the light of both colors it compares.
 const GLARE: f64 = 0.05;
 
@@ -81,6 +84,83 @@ fn smooth(at: f32) -> f32 {
     at * at * (3. - 2. * at)
 }
 
+/// The columns of a picture that words are over, or its rows, in pixels: from `from` up to `to`. It goes on giving way to them
+/// for so many `before` that and `after` it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(super) struct Stretch {
+    from: i16,
+    to: i16,
+    before: i16,
+    after: i16,
+}
+
+impl Stretch {
+    /// It on a picture with so `many` of them. `None` where it doesn't come near any.
+    pub(super) fn on((from, to): (f32, f32), (before, after): (f32, f32), many: u16) -> Option<Self> {
+        /// How finely it is told: each step is another picture.
+        const STEP: f32 = 4.;
+        let up = |far: f32| (far / STEP).ceil() * STEP;
+        let (before, after) = (up(before), up(after));
+        let many = f32::from(many);
+        let is_near = from - before < many && to + after > 0.;
+        // What of it is beyond them is all the same to them.
+        is_near.then(|| Self {
+            from: saturating_i16(((from / STEP).floor() * STEP).max(0.)),
+            to: saturating_i16(up(to).min(many)),
+            before: saturating_i16(before),
+            after: saturating_i16(after),
+        })
+    }
+
+    /// How much words count at the one that is the `nth`: all of it (1) or not at all.
+    fn count(self, nth: usize) -> f32 {
+        let at = nearest_f32(nth) + 0.5;
+        let part = |far: f32, all: i16| far / f32::from(all.max(1));
+        let (before, after) = (f32::from(self.from) - at, at - f32::from(self.to));
+        1. - smooth(part(before, self.before).max(part(after, self.after)))
+    }
+}
+
+/// Where a line of words is on a picture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(super) struct Line {
+    pub(super) across: Stretch,
+    pub(super) down: Stretch,
+}
+
+/// What is written over a picture that lies on a page: a name, and the facts under it, where they come near it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(super) struct Script {
+    pub(super) page: Page,
+    pub(super) name: Option<Line>,
+    pub(super) facts: Option<Line>,
+    /// How much is seen of the picture there, in hundredths.
+    pub(super) seen: u8,
+}
+
+impl Script {
+    /// `picture` as it is under that.
+    pub(super) fn over(self, picture: &RenderImage) -> Option<Arc<RenderImage>> {
+        let Page { ground, text, quiet } = self.page;
+        let seen = f32::from(self.seen.max(1)) / 100.;
+        changed(picture, |pixels, wide| {
+            for (line, color) in [(self.name, text), (self.facts, quiet)] {
+                let Some(Line { across, down }) = line else {
+                    continue;
+                };
+                let across: Vec<f32> = (0..wide).map(|column| across.count(column)).collect();
+                give_way(
+                    pixels,
+                    &across,
+                    |row| down.count(row),
+                    ground,
+                    (&Tone::under(ground, color), seen),
+                );
+            }
+        })
+    }
+}
+
 /// The light that each step of a channel gives.
 static LIGHT: LazyLock<[f32; 256]> = LazyLock::new(|| {
     std::array::from_fn(|step| {
@@ -120,21 +200,32 @@ struct Tone {
 }
 
 impl Tone {
+    /// Under all that is written on `page`.
     fn on(page: Page) -> Self {
+        let Page { ground, text, quiet } = page;
+        Self::for_all(ground, &[(text, READS), (quiet, READS_QUIETLY)])
+    }
+
+    /// Under one line, which is written in this `color` on the `ground` of a head.
+    fn under(ground: Color, color: Color) -> Self {
+        Self::for_all(ground, &[(color, READS_OVER)])
+    }
+
+    /// Under words of all these colors, each with how well it has to read.
+    fn for_all(ground: Color, words: &[(Color, f64)]) -> Self {
         /// Where there is no room for any color.
         const NONE: f64 = 0.001;
-        let Page { ground, text, quiet } = page;
         let seen = ground.luminance();
-        let lighter = text.luminance() > seen;
-        let room = |text: Color, reads: f64| {
-            let light = text.luminance() + GLARE;
+        let lighter = words.first().is_some_and(|(color, _)| color.luminance() > seen);
+        let room = |&(color, reads): &(Color, f64)| {
+            let light = color.luminance() + GLARE;
             if lighter {
                 light / reads - GLARE
             } else {
                 seen - (light * reads - GLARE)
             }
         };
-        let most = room(text, READS).min(room(quiet, READS_QUIETLY)).max(NONE);
+        let most = words.iter().map(room).fold(1., f64::min).max(NONE);
         let (free, most) = if lighter {
             // The ground itself is no plainer than the ground.
             let most = most.max(seen);
@@ -186,21 +277,33 @@ impl Tone {
 /// Does to `pixels`, `wide` in a row, what has to be done for `words` on `page` to be read, where the whole of what they are
 /// on is `whole` wide and this is the end of it.
 fn under(pixels: &mut [Pixel], wide: usize, page: Page, words: Words, whole: usize) {
-    let tone = Tone::on(page);
-    let ground = page.ground.0.map(f32::from);
     let before = nearest_f32(whole.saturating_sub(wide));
     let whole = nearest_f32(whole.max(1));
-    let counts: Vec<f32> = (0..wide)
+    let across: Vec<f32> = (0..wide)
         .map(|column| words.count((before + nearest_f32(column) + 0.5) / whole))
         .collect();
     let high = nearest_f32((pixels.len() / wide.max(1)).max(1));
+    let down = |row: usize| words.count_down((nearest_f32(row) + 0.5) / high);
+    give_way(pixels, &across, down, page.ground, (&Tone::on(page), 1.));
+}
+
+/// Has `pixels`, in rows as long as `across`, give way to words on the `ground`, in light as `tone` says. Those count so much
+/// in each column, and so much as `down` says in each row. Of the pixels so much is `seen` there (0 to 1).
+fn give_way(
+    pixels: &mut [Pixel],
+    across: &[f32],
+    down: impl Fn(usize) -> f32,
+    ground: Color,
+    (tone, seen): (&Tone, f32),
+) {
+    let ground = ground.0.map(f32::from);
     let mut last = None;
-    for (nth, row) in pixels.chunks_exact_mut(wide).enumerate() {
-        let down = words.count_down((nearest_f32(nth) + 0.5) / high);
+    for (nth, row) in pixels.chunks_exact_mut(across.len().max(1)).enumerate() {
+        let down = down(nth);
         if down <= 0. {
-            break;
+            continue;
         }
-        for (pixel, count) in row.iter_mut().zip(counts.iter().map(|across| across * down)) {
+        for (pixel, count) in row.iter_mut().zip(across.iter().map(|across| across * down)) {
             if pixel[3] == 0 || count <= 0. {
                 continue;
             }
@@ -208,18 +311,18 @@ fn under(pixels: &mut [Pixel], wide: usize, page: Page, words: Words, whole: usi
             let asked = (*pixel, count.to_bits());
             *pixel = match last {
                 Some((same, made)) if same == asked => made,
-                _ => read_on(*pixel, count, ground, &tone),
+                _ => read_on(*pixel, count, ground, (tone, seen)),
             };
             last = Some((asked, *pixel));
         }
     }
 }
 
-/// `pixel` where words `count` so much, on a `ground` in steps: what is seen there gives way, whatever of the ground is seen
-/// through it.
-fn read_on(pixel: Pixel, count: f32, ground: [f32; 3], tone: &Tone) -> Pixel {
+/// `pixel`, of which so much is `seen`, where words `count` so much, on a `ground` in steps: what is seen there gives way,
+/// whatever of the ground is seen through it.
+fn read_on(pixel: Pixel, count: f32, ground: [f32; 3], (tone, seen): (&Tone, f32)) -> Pixel {
     let [b, g, r, a] = pixel;
-    let share = f32::from(a) / 255.;
+    let share = f32::from(a) / 255. * seen;
     let color = [r, g, b].map(f32::from);
     let shown: [f32; 3] = std::array::from_fn(|at| (color[at] - ground[at]).mul_add(share, ground[at]));
     let step = |channel: f32| saturating_u8(channel.round());
@@ -259,6 +362,17 @@ fn bleed(pixels: &mut [Pixel], wide: usize) {
     }
 }
 
+/// `picture` with its pixels as `change` leaves them, which is given those and how many there are in a row.
+fn changed(picture: &RenderImage, change: impl FnOnce(&mut [Pixel], usize)) -> Option<Arc<RenderImage>> {
+    let mut bytes = picture.as_bytes(0)?.to_vec();
+    let sides = picture.size(0);
+    let (across, down) = (u32::try_from(sides.width.0).ok()?, u32::try_from(sides.height.0).ok()?);
+    let wide = usize::try_from(across).ok().filter(|wide| *wide > 0)?;
+    change(bytes.as_chunks_mut::<4>().0, wide);
+    let buffer = image::RgbaImage::from_raw(across, down, bytes)?;
+    Some(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
+}
+
 /// What is done to a drawing that covers a part of the window, once it is a picture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) struct Finish {
@@ -274,24 +388,19 @@ pub(super) struct Finish {
 impl Finish {
     /// `picture` as it is shown.
     pub(super) fn of(self, picture: &RenderImage) -> Option<Arc<RenderImage>> {
-        let mut bytes = picture.as_bytes(0)?.to_vec();
-        let sides = picture.size(0);
-        let (across, down) = (u32::try_from(sides.width.0).ok()?, u32::try_from(sides.height.0).ok()?);
-        let wide = usize::try_from(across).ok().filter(|wide| *wide > 0)?;
-        let pixels = bytes.as_chunks_mut::<4>().0;
-        let turn = |pixels: &mut [Pixel]| pixels.chunks_exact_mut(wide).for_each(<[Pixel]>::reverse);
-        if self.from_end {
-            turn(pixels);
-        }
-        if let Some((page, words, whole)) = self.under {
-            under(pixels, wide, page, words, usize::from(whole));
-        }
-        bleed(pixels, wide);
-        if self.over {
-            turn(pixels);
-        }
-        let buffer = image::RgbaImage::from_raw(across, down, bytes)?;
-        Some(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
+        changed(picture, |pixels, wide| {
+            let turn = |pixels: &mut [Pixel]| pixels.chunks_exact_mut(wide).for_each(<[Pixel]>::reverse);
+            if self.from_end {
+                turn(pixels);
+            }
+            if let Some((page, words, whole)) = self.under {
+                under(pixels, wide, page, words, usize::from(whole));
+            }
+            bleed(pixels, wide);
+            if self.over {
+                turn(pixels);
+            }
+        })
     }
 }
 
@@ -423,6 +532,50 @@ mod tests {
         // Words that go nearly all the way have all of it, rather than an edge down the last of it.
         let pixels = drawn(false, 700);
         assert!(pixels[WIDE - 1][0] < 140 && pixels[WIDE * WIDE - 1] == white);
+    }
+
+    #[test]
+    fn what_is_stuck_behind_a_line_gives_way_there_and_nowhere_else() {
+        const WIDE: usize = 12;
+        let white = vec![255; WIDE * WIDE * 4];
+        let buffer = image::RgbaImage::from_raw(12, 12, white).expect("as many bytes as that");
+        let picture = RenderImage::new(vec![image::Frame::new(buffer)]);
+        let line = |across: (f32, f32), down: (f32, f32)| {
+            let stretch = |of: (f32, f32)| Stretch::on(of, (0., 0.), 12);
+            Some(Line {
+                across: stretch(across)?,
+                down: stretch(down)?,
+            })
+        };
+        let script = |seen: u8| Script {
+            page: DARK,
+            name: line((-90., 8.), (4., 8.)),
+            facts: line((8., 12.), (8., 12.)),
+            seen,
+        };
+        let reads = |seen: u8, text: Color, (column, row): (usize, usize)| {
+            let made = script(seen).over(&picture).expect("a picture");
+            let [b, g, r, _] = made.as_bytes(0).expect("one frame").as_chunks::<4>().0[row * WIDE + column];
+            text.contrast(DARK.ground.toward(Color([r, g, b]), f64::from(seen) / 100.))
+        };
+        for seen in [100, 40] {
+            assert!(reads(seen, DARK.text, (3, 5)) >= READS_OVER - 0.1, "{seen}");
+            assert!(reads(seen, DARK.quiet, (9, 9)) >= READS_OVER - 0.1, "{seen}");
+        }
+        for beside in [(3, 2), (3, 10), (10, 5)] {
+            assert!(reads(100, DARK.text, beside) < 1.3, "{beside:?} is as it was");
+        }
+    }
+
+    #[test]
+    fn words_that_are_far_from_a_picture_are_nothing_to_it() {
+        let on = |from: f32, to: f32| Stretch::on((from, to), (8., 20.), 100);
+        assert_eq!(on(-300., -20.), None);
+        assert_eq!(on(110., 200.), None);
+        assert_eq!(on(-300., 41.), on(-20., 44.), "what is beyond it is all the same");
+        assert_eq!(on(-300., 900.), on(0., 100.));
+        let reaches = on(-300., -10.).expect("it goes on giving way");
+        assert!(reaches.count(0) > reaches.count(5) && reaches.count(20) <= 0.);
     }
 
     #[test]
