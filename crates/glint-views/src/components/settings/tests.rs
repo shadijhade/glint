@@ -698,13 +698,9 @@ fn settings_opens_as_a_named_dialog_with_every_section_listed(cx: &mut TestAppCo
             window.try_find(format!("settings-nav-{slot}"))
         });
         let found = found.unwrap_or_else(|| panic!("no name for {slot} on the left"));
-        assert_eq!(
-            (found.role(), found.label()),
-            (Some(Role::Button), Some(name)),
-            "{slot}"
-        );
+        assert_eq!((found.role(), found.label()), (Some(Role::Tab), Some(name)), "{slot}");
     }
-    assert_eq!(role_of(&mut visual, "Settings sections"), Some(Role::Navigation));
+    assert_eq!(role_of(&mut visual, "Settings sections"), Some(Role::TabList));
     assert!(!has(&mut visual, "Check"), "Check went with YARA-X");
     assert!(!has(&mut visual, "Text search skips") || view.read_with(&visual, |v, _| v.page()) == Page::Find);
     // It opens on the Overview, one page at a time. Find files goes on inside the files.
@@ -802,6 +798,51 @@ fn the_keyboards_ring_goes_round_each_card_of_the_theme(cx: &mut TestAppContext)
         shown.extend(ringed(&mut visual));
     }
     assert_eq!(shown, [0, 1, 2]);
+}
+
+/// Bug: Tab went through all nineteen pages before it came to what is on the one shown, and from a card of the Overview
+/// that was opened, the keyboard was nowhere.
+#[gpui_kit::test]
+fn tab_passes_the_pages_in_one_stop_and_the_arrows_go_through_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    let press = |visual: &mut VisualTestContext, key: &'static str| {
+        testing::press(visual, key);
+        testing::heard(visual)
+    };
+    let shown = |visual: &VisualTestContext| view.read_with(visual, |v, _| v.page());
+
+    testing::press(&mut visual, "ctrl-f");
+    assert_eq!(press(&mut visual, "tab"), "Overview, Tab, selected, 1 of 19");
+    assert_eq!(press(&mut visual, "up"), "Overview, Tab, selected, 1 of 19");
+    assert_eq!(press(&mut visual, "down"), "Themes, Tab, selected, 2 of 19");
+    assert_eq!(press(&mut visual, "end"), "About, Tab, selected, 19 of 19");
+    assert_eq!(press(&mut visual, "down"), "About, Tab, selected, 19 of 19");
+    assert_eq!(shown(&visual), Page::About);
+    assert_eq!(press(&mut visual, "home"), "Overview, Tab, selected, 1 of 19");
+
+    // Tab goes on into the page, here to its cards, and one that is opened leaves the keyboard on the new page.
+    let mut card = press(&mut visual, "tab");
+    for _ in 0..40 {
+        if card.starts_with("Tools, Link") {
+            break;
+        }
+        card = press(&mut visual, "tab");
+    }
+    assert_eq!(card, "Tools, Link");
+    assert_eq!(press(&mut visual, "enter"), "Settings page, Group");
+    assert_eq!(shown(&visual), Page::Tools);
+
+    // While a search is on, Enter in the list goes back to the page that it stands over.
+    testing::press(&mut visual, "ctrl-f");
+    visual.update(|window, cx| window.input("theme", cx));
+    visual.run_until_parked();
+    assert_eq!(view.read_with(&visual, |v, cx| v.search.read(cx).value()), "theme");
+    while !press(&mut visual, "tab").starts_with("Tools, Tab") {}
+    press(&mut visual, "enter");
+    assert_eq!(view.read_with(&visual, |v, cx| v.search.read(cx).value()), "");
+    assert_eq!(shown(&visual), Page::Tools);
 }
 
 #[test]

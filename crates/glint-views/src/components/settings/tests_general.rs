@@ -606,6 +606,25 @@ fn opening_at_about_shows_its_page_and_marks_it_on_the_left(cx: &mut TestAppCont
     assert_eq!(again.entity_id(), view.entity_id());
 }
 
+/// Bug: the list on the left stayed at its top, so that nothing there said which page was open. On the way up it ended just
+/// below the name.
+#[gpui_kit::test]
+fn the_name_of_the_open_page_is_in_view_on_the_left(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, view) = open_settings(cx, &Arc::new(Fake::new()), Some(ABOUT));
+    let is_in_view = |visual: &mut VisualTestContext, id: &'static str| {
+        testing::frame_after(visual, Duration::from_millis(20));
+        frame(visual);
+        let bounds = |id| testing::bounds_of(visual, id);
+        let [list, name] = ["settings-sections", id].map(bounds);
+        name.top() >= list.top() && name.bottom() <= list.bottom()
+    };
+    assert!(is_in_view(&mut visual, "settings-nav-about"));
+    assert!(!is_in_view(&mut visual, "settings-nav-overview"), "the list scrolls");
+    visual.update(|window, cx| view.update(cx, |view, cx| view.show_page(Page::Overview, window, cx)));
+    assert!(is_in_view(&mut visual, "settings-nav-overview"));
+}
+
 #[gpui_kit::test]
 fn the_overview_says_how_glint_is_set_up(cx: &mut TestAppContext) {
     let _guard = testing::lock();

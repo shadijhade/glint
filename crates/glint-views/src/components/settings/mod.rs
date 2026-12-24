@@ -120,6 +120,8 @@ pub struct SettingsView {
     pub(crate) backend: Arc<dyn Backend>,
     scroll: ScrollHandle,
     focus: FocusHandle,
+    /// The list of pages: Tab stops at it once, and the arrows go from page to page.
+    pages: FocusHandle,
     /// The page shown.
     page: Page,
     /// The list of pages.
@@ -353,6 +355,7 @@ impl SettingsView {
             backend,
             scroll: scroll.clone(),
             focus: cx.focus_handle(),
+            pages: cx.focus_handle().tab_stop(true),
             page,
             side_scroll: ScrollHandle::new(),
             reveal_page: true,
@@ -501,6 +504,24 @@ impl SettingsView {
             self.search.update(cx, |input, cx| input.set_value("", window, cx));
         }
         self.go(page, cx);
+    }
+
+    /// Keys in the list of pages: the arrows open the next page or the one before, Home and End the first and the last.
+    /// Enter opens the page that the ring is on, for when what a search found stands in its place.
+    fn page_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let at = Page::ALL.iter().position(|page| *page == self.page).unwrap_or_default();
+        let to = match event.keystroke.key.as_str() {
+            "down" => (at + 1).min(Page::ALL.len() - 1),
+            "up" => at.saturating_sub(1),
+            "home" => 0,
+            "end" => Page::ALL.len() - 1,
+            "enter" | "space" => at,
+            _ => return,
+        };
+        if let Some(page) = Page::ALL.get(to) {
+            self.show_page(*page, window, cx);
+        }
+        cx.stop_propagation();
     }
 
     fn go(&mut self, page: Page, cx: &mut Context<Self>) {
@@ -767,7 +788,7 @@ impl Render for SettingsView {
             // It is the window, on which the page is a sheet.
             .child(region::on(Region::Window, || {
                 let t = theme::tokens(cx).clone();
-                self.side(narrow, &t, cx)
+                self.side(narrow, &t, window, cx)
             }))
             .child(
                 col()

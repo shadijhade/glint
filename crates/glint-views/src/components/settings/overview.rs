@@ -219,7 +219,11 @@ impl SettingsView {
             .cursor_pointer()
             .hover(move |style| style.bg(over))
             .focus_visible(move |style| style.border_color(ring))
-            .on_click(cx.listener(move |this, _, window, cx| this.show_page(page, window, cx)))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.show_page(page, window, cx);
+                // The card goes, so the keyboard goes on into the page.
+                window.focus(&this.focus, cx);
+            }))
             .child(sign)
             .child(words)
             .children(action)
