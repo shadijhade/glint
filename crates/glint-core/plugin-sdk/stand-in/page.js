@@ -19,6 +19,8 @@ export class Page {
     done;
     #talk;
     #number;
+    /** Hands files to the plugin that are dropped on the page. */
+    #gives;
     /** What to do once the page is closed, and the end of that. */
     #closes;
     #closed;
@@ -41,9 +43,10 @@ export class Page {
     /** Its tables and tiles, by their ids. */
     #lists = new Map();
 
-    constructor(talk, number, closes) {
+    constructor(talk, number, gives, closes) {
         this.#talk = talk;
         this.#number = number;
+        this.#gives = gives;
         this.#closes = closes;
     }
 
@@ -194,6 +197,16 @@ export class Page {
 
     async draw(line, { begins = true, ends = true } = {}) {
         await this.#press(this.#moves("draw"), { by: { line, begins, ends } });
+    }
+
+    async drop(...paths) {
+        const each = this.#each().flatMap(({ dropped }) => dropped ?? []);
+        const isOf = (path, types) => types.some((type) => path.toLowerCase().endsWith(`.${type.toLowerCase()}`));
+        for (const { types, press } of each) {
+            const taken = types?.length ? paths.filter((path) => isOf(path, types)) : paths;
+            if (taken.length) return await this.#press(press, { items: this.#gives(taken) });
+        }
+        throw new Error(`Nothing on the page takes ${paths.join(", ")}`);
     }
 
     /** Another look is there that the plugin didn't put on. */

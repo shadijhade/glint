@@ -226,6 +226,14 @@ fn show_made(id: String, window: &mut Window, cx: &mut App) {
     }
 }
 
+/// Opens the marketplace at the page about the plugin that it offers as `id`, for whoever wants what that adds.
+pub fn show(id: &str, window: &mut Window, cx: &mut App) {
+    open(Place::Browse, window, cx);
+    if let Some(view) = cx.try_global::<Open>().and_then(|open| open.0.upgrade()) {
+        view.update(cx, |view, cx| view.show(id.to_owned(), window, cx));
+    }
+}
+
 /// Opens the marketplace at `place`, or goes there when it is open. What it changes is the main window's to keep, so
 /// another window has that one open it.
 pub fn open(place: Place, window: &mut Window, cx: &mut App) {
@@ -246,6 +254,6 @@ pub fn open(place: Place, window: &mut Window, cx: &mut App) {
     let width = (window.viewport_size().width * 0.92).min(theme::rem_size(cx) * 62.);
     dialogs::show_whole(window, cx, width, view.clone());
     window.defer(cx, move |window, cx| {
-        view.update(cx, |view, cx| view.take_keyboard(window, cx));
+        view.update(cx, |view, cx| view.begins(window, cx));
     });
 }

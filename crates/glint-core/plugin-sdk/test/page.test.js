@@ -104,6 +104,7 @@ test("a page with each block is as Glint reads it", async () => {
             looks.rows(["glow", "radius"]),
             looks.section("weather"),
             looks.changed(nothing),
+            ui.dropped("Read it", nothing, { types: ["json", "Yaml"] }),
             ui.button("Undo", nothing, { icon: "undo-2", small: true, keys: "Ctrl+Z" }),
             ui.button("Go", nothing, { main: true, closes: true, icon: "check" }),
             ui.button("Delete", nothing, { danger: true, off: true }),
@@ -178,7 +179,7 @@ test("code stands as it is, whatever is in it", () => {
 test("fields one after another are one form, and buttons one line", () => {
     const shown = blocks(
         ui.input("A", ""),
-        ui.input("B", ""),
+        ui.input("B", "", { wrong: false }),
         "Between",
         ui.input("C", ""),
         ui.button("1"),

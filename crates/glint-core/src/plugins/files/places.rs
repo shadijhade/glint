@@ -33,10 +33,16 @@ pub(super) struct Place {
 impl FromIterator<(PathBuf, bool)> for Places {
     fn from_iter<T: IntoIterator<Item = (PathBuf, bool)>>(items: T) -> Self {
         let mut places = Self::default();
-        for (path, is_folder) in items {
-            places.add(Place::new(path, is_folder));
-        }
+        places.extend(items);
         places
+    }
+}
+
+impl Extend<(PathBuf, bool)> for Places {
+    fn extend<T: IntoIterator<Item = (PathBuf, bool)>>(&mut self, items: T) {
+        for (path, is_folder) in items {
+            self.add(Place::new(path, is_folder));
+        }
     }
 }
 

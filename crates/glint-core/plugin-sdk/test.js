@@ -273,7 +273,8 @@ class Glint {
     /** Has the plugin show what it has for the items at `paths`. `about` says which of its functions does that. */
     #opens(kind, about, paths) {
         const number = this.#talk.number();
-        const page = new Page(this.#talk, number, () => {
+        const gives = (dropped) => this.#files.giveMore(number, dropped);
+        const page = new Page(this.#talk, number, gives, () => {
             this.#files.takeBack(number);
             this.#pages.delete(number);
         });

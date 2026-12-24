@@ -121,6 +121,7 @@ fn in_words(what: &What) -> String {
         What::Tabs(tabs) => format!("{tabs:?}"),
         What::Look(options) => format!("{options:?}"),
         What::Changed(function) => format!("then {function}"),
+        What::Dropped(drops) => format!("{:?} {} then {}", drops.types, drops.label, drops.press),
         What::Later => "later".to_owned(),
     }
 }
@@ -183,6 +184,7 @@ fn the_blocks_that_the_module_glint_makes_are_read_as_they_were_meant() {
         ("rows", r#"Rows(["glow", "radius"])"#),
         ("section", r#"Section("weather")"#),
         ("changed", "then changed"),
+        ("dropped", r#"["json", "yaml"] Read it then dropped"#),
         ("buttons", "4 buttons"),
     ];
     assert_eq!(shown, expected.map(|(id, what)| (id, what.to_owned())));
@@ -248,6 +250,19 @@ fn the_sides_of_a_page_are_there() {
     };
     assert_eq!(block(tabs(1)), What::Tabs(expected));
     assert_eq!(wrong(tabs(2)), "blocks[0].tabs: number 2 of 2 is open: there can be 12");
+}
+
+#[test]
+fn a_page_takes_the_files_that_are_of_its_kinds() {
+    let of = |types: &[&str]| match block(json!({"dropped": {"label": "Read it", "types": types, "press": "f"}})) {
+        What::Dropped(drops) => drops,
+        other => panic!("{other:?}"),
+    };
+    let paths = |names: &[&str]| names.iter().map(PathBuf::from).collect::<Vec<_>>();
+    let files = paths(&["C:\\a.PNG", "C:\\b.txt", "C:\\png", "C:\\c.jpg"]);
+    assert_eq!(of(&[".png", "JPG"]).of(&files), paths(&["C:\\a.PNG", "C:\\c.jpg"]));
+    assert_eq!(of(&[]).of(&files), files);
+    assert_eq!(of(&["svg"]).of(&files), paths(&[]));
 }
 
 #[test]

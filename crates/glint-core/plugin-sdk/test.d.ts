@@ -309,6 +309,8 @@ export interface Page {
         line: readonly (readonly [across: number, down: number])[],
         part?: { begins?: boolean; ends?: boolean },
     ): Promise<void>;
+    /** Drops the items at `paths` on the page. The first `ui.dropped` gets them that takes any. */
+    drop(...paths: string[]): Promise<void>;
     /** Waits while a function of the page runs, until this is so: `await page.until(() => page.rows.length > 3)`. */
     until(is: (page: Page) => unknown): Promise<void>;
     /**

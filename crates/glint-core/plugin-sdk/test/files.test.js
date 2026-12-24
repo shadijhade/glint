@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Refused, find, itemAt, itemsAt, plugin, temporaryFolder } from "../glint.js";
+import { Refused, find, itemAt, itemsAt, plugin, temporaryFolder, ui } from "../glint.js";
 import { startGlint } from "../test.js";
 
 const FILES = {
@@ -261,6 +261,34 @@ test("a test calls a function of the plugin itself, and what goes on after its c
     assert.deepEqual(await glint.columns("D:\\Work\\a.txt"), { Text: "a" });
     await assert.rejects(late, Refused);
     assert.equal(await reads(), "a");
+});
+
+test("files are dropped on a page, which has a function for each kind", async () => {
+    const own = plugin({
+        commands: {
+            read: ({ items: [item], show }) => {
+                let says = "";
+                const reads = async (dropped, { signal }) => {
+                    signal.throwIfAborted();
+                    says = (await Promise.all([item, ...dropped].map((item) => item.text()))).join();
+                };
+                show(() => [
+                    says,
+                    ui.dropped("Count them", (dropped) => void (says = String(dropped.length)), { types: ["PNG"] }),
+                    ui.dropped("Read them", reads),
+                ]);
+            },
+        },
+    });
+    const files = { "C:\\a.txt": "a", "D:\\b.txt": "b", "D:\\c.png": "c", "D:\\d.png": "d" };
+    const may = [{ read: "chosen", why: "To read them" }];
+    const manifest = { commands: [{ label: "Read", call: "read" }], may };
+    const glint = await startGlint({ plugin: own, manifest, files });
+    const page = await glint.run("Read", "C:\\a.txt");
+    await page.drop("D:\\b.txt");
+    assert.deepEqual(page.texts, ["a,b"]);
+    await page.drop("D:\\b.txt", "D:\\c.png", "D:\\d.png");
+    assert.deepEqual(page.texts, ["2"]);
 });
 
 test("a folder is walked to its last file", async () => {

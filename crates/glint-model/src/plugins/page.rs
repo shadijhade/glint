@@ -13,6 +13,8 @@ use crate::style::Color;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 use std::collections::BTreeSet;
+use std::ffi::OsStr;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 pub use grid::{Grid, Landing, Way};
@@ -90,8 +92,34 @@ pub enum What {
     Look(look::Options),
     /// The function to call once the look is another one that the plugin didn't put on. There is nothing to see of it.
     Changed(String),
+    /// Files can be dropped on the page. There is nothing to see of it but while some are held over it.
+    Dropped(Drops),
     /// A kind of block that this version of Glint doesn't know, and that has no text beside.
     Later,
+}
+
+/// What becomes of files that are dropped on a page.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Drops {
+    /// What is said beside the pointer while they are held over it: "Make a theme of its colors".
+    pub label: String,
+    /// What the names of the files that it takes end in, in lower case. It takes everything when there is none.
+    #[serde(default)]
+    pub types: Vec<String>,
+    /// The function to call with them.
+    pub press: String,
+}
+
+impl Drops {
+    /// Those of the items at `paths` that it takes.
+    #[must_use]
+    pub fn of(&self, paths: &[PathBuf]) -> Vec<PathBuf> {
+        let takes = |path: &&PathBuf| {
+            let kind = path.extension().and_then(OsStr::to_str).unwrap_or_default();
+            self.types.is_empty() || self.types.contains(&kind.to_lowercase())
+        };
+        paths.iter().filter(takes).cloned().collect()
+    }
 }
 
 /// A table.

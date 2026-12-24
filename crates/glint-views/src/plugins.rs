@@ -167,6 +167,9 @@ pub trait Session: Send {
     /// Has the page's function run that `press` names. It is stopped once nobody waits for the answer.
     fn press(&self, press: Press) -> Fut<Result<(), Stopped>>;
 
+    /// The same with the items at `paths`, which were dropped on the page.
+    fn drop_on(&self, press: Press, paths: Vec<PathBuf>) -> Fut<Result<(), Stopped>>;
+
     /// A `picture` of the page as it is seen in its `frame`. `None` when it can't be made.
     fn draw(&self, picture: picture::Picture, frame: Frame) -> Fut<Option<Drawn>>;
 }
@@ -297,6 +300,10 @@ impl Session for plugins::Session {
 
     fn press(&self, press: Press) -> Fut<Result<(), Stopped>> {
         Box::pin(self.press(press))
+    }
+
+    fn drop_on(&self, press: Press, paths: Vec<PathBuf>) -> Fut<Result<(), Stopped>> {
+        Box::pin(self.drop_on(press, paths))
     }
 
     fn draw(&self, picture: picture::Picture, frame: Frame) -> Fut<Option<Drawn>> {

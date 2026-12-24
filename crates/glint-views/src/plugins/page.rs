@@ -28,7 +28,7 @@ use moves::Moved;
 use picture::{Draws, Shown, Tallest};
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 use table::Rows;
@@ -38,6 +38,7 @@ use wishes::Wishes;
 
 mod compare;
 mod draw;
+mod dropped;
 mod form;
 mod keys;
 mod looks;
@@ -176,6 +177,8 @@ struct Pressed {
     order: Option<Vec<usize>>,
     /// How what is in a picture was moved.
     by: Option<By>,
+    /// The files that were dropped on the page.
+    dropped: Vec<PathBuf>,
     /// Whether the page closes once the function has ended well.
     closes: bool,
 }
@@ -618,7 +621,7 @@ impl PluginPage {
     }
 
     /// Runs the function of what was `pressed`.
-    fn press(&mut self, pressed: Pressed, window: &mut Window, cx: &mut Context<Self>) {
+    fn press(&mut self, mut pressed: Pressed, window: &mut Window, cx: &mut Context<Self>) {
         if !self.answers() || self.running.is_some() || self.settles.is_new(cx) {
             return;
         }
@@ -629,8 +632,13 @@ impl PluginPage {
             ..Meanwhile::default()
         };
         (self.change, self.meanwhile, self.trouble) = (None, meanwhile, None);
-        let closes = pressed.closes;
-        let answer = self.session().press(self.filled(pressed, cx));
+        let (closes, dropped) = (pressed.closes, std::mem::take(&mut pressed.dropped));
+        let press = self.filled(pressed, cx);
+        let answer = if dropped.is_empty() {
+            self.session().press(press)
+        } else {
+            self.session().drop_on(press, dropped)
+        };
         let waits = cx.spawn_in(window, async move |this, cx| {
             let ended = answer.await;
             this.update_in(cx, |page, window, cx| page.ended(ended, closes, window, cx))
@@ -1003,6 +1011,7 @@ impl PluginPage {
                 | What::Buttons(_)
                 | What::Tabs(_)
                 | What::Changed(_)
+                | What::Dropped(_)
                 | What::Later,
                 _,
             ) => return None,

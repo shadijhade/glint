@@ -13,9 +13,10 @@ use glint_model::plugins::Agreed;
 use glint_model::plugins::look::{LookAnswer, LookAsk, Now};
 use glint_model::store::AppState;
 use glint_model::style::{Corners, ThemeFile};
-use gpui_kit::{Task, TestAppContext, VisualTestContext};
+use gpui_kit::{FileDropEvent, PlatformInput, Task, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -211,6 +212,45 @@ fn a_tab_of_a_page_is_told_which_one_is_pressed(cx: &mut TestAppContext) {
     let code = w.opens();
     testing::click(&mut w.visual, "plugin-tab-tabs-1");
     assert_eq!((code.last().press.as_str(), code.last().row), ("turns", Some(1)));
+}
+
+#[gpui_kit::test]
+fn files_are_dropped_on_a_page_that_takes_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let code = w.opens();
+    let page = r#"["Drop something here",
+        {"id": "sign", "dropped": {"label": "Add a sticker", "types": ["svg"], "press": "sticks"}},
+        {"id": "read", "dropped": {"label": "Read it", "types": ["json", "png"], "press": "reads"}}]"#;
+    code.shows(page, &mut w.visual);
+    w.settles();
+    let drops = |names: &[&str], w: &mut World| {
+        let files: Vec<PathBuf> = names.iter().map(|name| format!("C:\\x\\{name}").into()).collect();
+        let position = testing::by_id(&mut w.visual, "plugin-page").bounds().center();
+        let paths = ExternalPaths(files.into());
+        for event in [
+            FileDropEvent::Entered { position, paths },
+            FileDropEvent::Pending { position },
+            FileDropEvent::Submit { position },
+        ] {
+            w.visual
+                .update(|window, cx| window.dispatch_event(PlatformInput::FileDrop(event), cx));
+            w.settles();
+        }
+    };
+    drops(&["notes.txt"], &mut w);
+    assert_eq!(code.pressed(), [""; 0], "it takes no such files");
+    drops(&["notes.txt", "sea.PNG", "dusk.json"], &mut w);
+    assert_eq!(code.pressed(), ["reads"]);
+    let dropped: Vec<PathBuf> = vec!["C:\\x\\sea.PNG".into(), "C:\\x\\dusk.json".into()];
+    assert_eq!(code.dropped(), dropped);
+    // One thing after another.
+    drops(&["fox.svg"], &mut w);
+    assert_eq!(code.pressed(), ["reads"]);
+    code.ends(Ok(()), &mut w.visual);
+    w.settles();
+    drops(&["fox.svg"], &mut w);
+    assert_eq!(code.pressed(), ["reads", "sticks"]);
 }
 
 #[gpui_kit::test]

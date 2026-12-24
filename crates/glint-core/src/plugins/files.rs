@@ -154,6 +154,24 @@ impl Files {
         Ok(items)
     }
 
+    /// Hands over the items at `paths` as well, until the call `call` is [over](Self::over). It isn't yet.
+    ///
+    /// # Errors
+    ///
+    /// When one of them has a name that isn't text, as in [`give`](Self::give).
+    pub(super) fn give_more(&self, call: u64, paths: Vec<PathBuf>) -> Result<Vec<Item>, Error> {
+        let target = |path: PathBuf| Target {
+            is_folder: path.is_dir(),
+            path,
+        };
+        let targets: Vec<Target> = paths.into_iter().map(target).collect();
+        let items = items(&targets)?;
+        if let Some((_, places)) = self.now().given.get_mut(&call) {
+            places.extend(targets.into_iter().map(|target| (target.path, target.is_folder)));
+        }
+        Ok(items)
+    }
+
     /// What the person picked for the plugin is at these paths from now on. Each says whether that is a folder.
     pub(super) fn pick(&self, picked: Vec<(PathBuf, bool)>) {
         self.now().picked = picked.into_iter().collect();

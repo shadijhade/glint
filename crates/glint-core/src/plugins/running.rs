@@ -541,7 +541,30 @@ impl Session {
     /// Why it came to nothing.
     pub fn press(&self, press: Press) -> impl Future<Output = Result<(), Stopped>> + Send + 'static + use<> {
         let (process, page) = (self.process.clone(), self.page);
-        async move { process.press(page, press).await }
+        async move { process.press(page, press, &[]).await }
+    }
+
+    /// Runs the function that `press` names with the items at `paths`, which were dropped on the page. They are the
+    /// code's as long as those are that were chosen for it.
+    ///
+    /// # Errors
+    ///
+    /// As those of [`press`](Self::press), or when an item has a name that isn't text.
+    pub fn drop_on(
+        &self,
+        press: Press,
+        paths: Vec<PathBuf>,
+    ) -> impl Future<Output = Result<(), Stopped>> + Send + 'static + use<> {
+        let (process, page) = (self.process.clone(), self.page);
+        async move {
+            let this = process.clone();
+            let given = spawn_blocking(move || this.files.give_more(page, paths)).await;
+            match given {
+                Ok(Ok(items)) => process.press(page, press, &items).await,
+                Ok(Err(error)) => Err(Stopped::Said(error.to_string())),
+                Err(_) => Ok(()),
+            }
+        }
     }
 
     /// A `picture` that is on its page, as it is seen in its `frame`. `None` when it can't be made, which the plugin's log
@@ -868,8 +891,11 @@ impl Process {
     /// # Errors
     ///
     /// Why it came to nothing. That the page is gone is no reason.
-    async fn press(&self, page: u64, press: Press) -> Result<(), Stopped> {
-        let params = and(json!(press), "page", page.into());
+    async fn press(&self, page: u64, press: Press, dropped: &[Item]) -> Result<(), Stopped> {
+        let mut params = and(json!(press), "page", page.into());
+        if !dropped.is_empty() {
+            params = and(params, "items", json!(dropped));
+        }
         let begun = self.with(page, |running| {
             running.pressed += 1;
             running.opened = 0;

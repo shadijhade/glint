@@ -227,6 +227,18 @@ fn what_was_chosen_is_there_until_its_command_is_over() {
 }
 
 #[test]
+fn what_is_dropped_on_a_page_is_there_as_what_was_chosen_for_it() {
+    let world = World::new("dropped", &[Grant::Read(Read::Chosen)]);
+    world.choose(1, &["d.txt"]);
+    is_refused(world.read("e.txt"));
+    let dropped = world.files.give_more(1, vec![world.at("e.txt").into()]).unwrap();
+    assert_eq!(dropped[0].name, "e.txt");
+    assert!(world.read("d.txt").is_ok() && world.read("e.txt").is_ok());
+    world.files.over(1);
+    is_refused(world.read("e.txt"));
+}
+
+#[test]
 fn a_plugin_that_may_not_read_reads_nothing() {
     let world = World::new("wall-none", &[BESIDE]);
     let items = world.choose(1, &["chosen", "d.txt"]);

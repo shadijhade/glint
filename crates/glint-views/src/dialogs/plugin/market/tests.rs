@@ -629,6 +629,40 @@ fn a_plugins_page_says_what_it_is_for_adds_and_may_do(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_marketplace_opens_at_a_plugin_and_from_there_the_page_that_it_adds(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let adds = r#"{"name": "Halves", "main": "main.js", "places": [{"label": "Bench", "call": "bench"}]}"#;
+    let here = Found {
+        origin: from_there("halves", "2.0.0").origin,
+        ..own("halves", adds)
+    };
+    let plugin = here.plugin.as_ref().expect("it is one").clone();
+    let (mut visual, _) = window(cx, vec![here]);
+    let explorer = visual.update(|_, cx| {
+        explorer::init_with(cx, FakeDisk::new().source());
+        let explorer = explorer::explorer(cx);
+        explorer.update(cx, |explorer, cx| explorer.set_plugins(&[plugin].into(), cx));
+        explorer
+    });
+    let mut opens_at = |id: &str| {
+        visual.update(|window, cx| show(id, window, cx));
+        visual.run_until_parked();
+        frames(&mut visual);
+        by_id(&mut visual, "market-about-head").label().map(str::to_owned)
+    };
+    assert_eq!(
+        opens_at("tidy-text").as_deref(),
+        Some("Tidy Text"),
+        "once the list has come"
+    );
+    assert_eq!(opens_at("halves").as_deref(), Some("Halves"), "and at once");
+    click(&mut visual, "market-about-open");
+    testing::settle(&mut visual, "the dialog closes", |cx| !is_open(cx));
+    let place = explorer.read_with(&visual, |explorer, _| explorer.current_location().text().into_owned());
+    assert_eq!(place, "plugin:halves/Bench");
+}
+
+#[gpui_kit::test]
 fn a_picture_of_a_plugin_opens_larger_over_its_page(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let picture = |wide| testing::pictures::png(wide, 20, |_, _| [200, 30, 30, 255]);

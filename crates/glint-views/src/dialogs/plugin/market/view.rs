@@ -88,7 +88,7 @@ pub(super) struct MarketView {
     pub(super) search: Entity<InputState>,
     /// The page about a plugin, which takes the place of the list.
     about: Option<Entity<About>>,
-    /// The plugin on this PC whose page opens once it is found.
+    /// The plugin whose page opens once it is there: on this PC, or among what is offered, as the place is.
     awaited: Option<String>,
     /// The plugins in the list, by their ids.
     pub(super) ids: Vec<String>,
@@ -119,8 +119,12 @@ impl MarketView {
                 if this.about.as_ref().is_some_and(|about| about.read(cx).is_gone(cx)) {
                     this.back(window, cx);
                 }
-                let market = this.market.read(cx);
-                if let Some(id) = this.awaited.take_if(|id| market.found(id).is_some()) {
+                let (market, place) = (this.market.read(cx), this.place);
+                let is_there = |id: &mut String| match place {
+                    Place::Installed => market.found(id).is_some(),
+                    _ => market.offer(id).is_some(),
+                };
+                if let Some(id) = this.awaited.take_if(is_there) {
                     this.open(&id, window, cx);
                 }
             }),
@@ -158,8 +162,15 @@ impl MarketView {
         view
     }
 
-    /// Has the keyboard at first: what is typed is looked for.
-    pub(super) fn take_keyboard(&self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Has the keyboard at first, unless a page is open already.
+    pub(super) fn begins(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.about.is_none() {
+            self.take_keyboard(window, cx);
+        }
+    }
+
+    /// What is typed is looked for.
+    fn take_keyboard(&self, window: &mut Window, cx: &mut Context<Self>) {
         self.search.update(cx, |search, cx| search.focus(window, cx));
     }
 
@@ -251,6 +262,15 @@ impl MarketView {
     pub(super) fn wait_for(&mut self, id: String, cx: &mut Context<Self>) {
         self.awaited = Some(id);
         self.market.update(cx, Market::read_installed);
+    }
+
+    /// Opens the page about the plugin that is offered as `id`, now or once it is known what there is.
+    pub(super) fn show(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+        if self.market.read(cx).offer(&id).is_some() {
+            self.open(&id, window, cx);
+        } else {
+            self.awaited = Some(id);
+        }
     }
 
     /// Whether the page about the plugin called `id` on this PC is open.

@@ -220,6 +220,7 @@ export default plugin({
                 ),
                 // @ts-expect-error: no tab has this value
                 ui.tabs("other", [{ value: "colors", label: "Colors" }], () => {}),
+                ui.dropped("Read it", async ([item]) => console.log(await item?.text()), { types: ["json"] }),
                 ui.color("Accent", "#1d4ed8", { change: wears }),
                 ui.picture(looks.picture(idea ?? theme, { isDark, shows: "tiles" }), "Idea", {
                     handles: [{ across: 0, down: 1, label: "Accent", color: "#1d4ed8" }],

@@ -35,7 +35,8 @@ impl PluginPage {
             let narrow = div().w_full().max_w(rems(WIDEST)).child(drawn);
             row_start().w_full().flex_none().child(narrow).into_any_element()
         };
-        let to_see = blocks.iter().filter(|block| !matches!(block.what, What::Changed(_)));
+        let is_unseen = |block: &&Block| matches!(block.what, What::Changed(_) | What::Dropped(_));
+        let to_see = blocks.iter().filter(|block| !is_unseen(block));
         to_see.map(draw).collect()
     }
 
@@ -99,7 +100,7 @@ impl PluginPage {
                 .into_any_element(),
             What::Tabs(tabs) => self.tabs(&block.id, tabs, t, window, cx).into_any_element(),
             What::Later => later(t).into_any_element(),
-            What::Changed(_) => Empty.into_any_element(),
+            What::Changed(_) | What::Dropped(_) => Empty.into_any_element(),
             What::Text(_)
             | What::Table(_)
             | What::Tiles(_)
@@ -468,7 +469,7 @@ impl Render for PluginPage {
         let tallest = (window.viewport_size().height * 0.88 - rem * OTHER_REMS).max(rem * 8.);
         // Room for the ring around a box at the edge.
         let ring = px(3.);
-        let page = col().id("plugin-page");
+        let page = self.takes_files(col().id("plugin-page"), &t, cx);
         Self::with_keys_of_buttons(page, cx)
             .role(Role::Group)
             .aria_label(self.title())

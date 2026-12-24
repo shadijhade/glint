@@ -115,6 +115,14 @@ export class Files {
         return items.map(itemOf);
     }
 
+    /** Gives a call that isn't over the items at `paths` as well. */
+    giveMore(call, paths) {
+        const before = this.#given.get(call);
+        const items = this.give(call, paths);
+        this.#given.get(call).items.push(...before.items);
+        return items;
+    }
+
     /** The call is over. After the last one, nothing is the plugin's own any more. */
     takeBack(call) {
         this.#given.delete(call);

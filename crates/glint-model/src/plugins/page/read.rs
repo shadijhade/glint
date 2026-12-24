@@ -5,8 +5,8 @@ use super::super::look::Options;
 use super::super::picture::{self, Picture};
 use super::super::value::{Kind, Value};
 use super::{
-    Bar, Block, Column, Does, MOST_ROWS, MOST_TILES, Moves, Page, Pick, Progress, Table, Tabs, Tile, TileSize, Tiles,
-    What,
+    Bar, Block, Column, Does, Drops, MOST_ROWS, MOST_TILES, Moves, Page, Pick, Progress, Table, Tabs, Tile, TileSize,
+    Tiles, What,
 };
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -401,6 +401,13 @@ fn alone(take: &mut impl FnMut(&str) -> Option<(Json, At)>) -> Result<Option<Wha
     }
     if let Some((function, at)) = take("changed") {
         return Ok(Some(What::Changed(at.read(function)?)));
+    }
+    if let Some((written, at)) = take("dropped") {
+        let mut drops: Drops = at.read(written)?;
+        for kind in &mut drops.types {
+            *kind = kind.trim_start_matches('.').to_lowercase();
+        }
+        return Ok(Some(What::Dropped(drops)));
     }
     Ok(None)
 }

@@ -793,6 +793,19 @@ export const ui: {
         change: (value: Of, filled: Filled) => unknown,
     ): Block;
     /**
+     * Takes files that are dropped on the page. There is nothing to see of it until some are held over the page: then
+     * the `label` says beside the pointer what becomes of them. With `types` it takes only those whose names end in one
+     * of these, and there can be one block for each kind. The plugin reads them as what was chosen for it, with `"read":
+     * "chosen"`, and for as long.
+     *
+     *     ui.dropped("Make a theme of its colors", ([picture]) => begins(picture), { types: ["jpg", "png"] })
+     */
+    dropped(
+        label: string,
+        press: (items: Item[], filled: Filled) => unknown,
+        options?: { types?: readonly string[] },
+    ): Block;
+    /**
      * A button. One without a function just closes the page. The buttons at the end of a page stay in sight below it.
      *
      * While its function runs, nothing else on the page can be pressed.

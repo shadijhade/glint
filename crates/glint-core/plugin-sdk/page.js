@@ -42,6 +42,7 @@ const KINDS = [
     "rows",
     "section",
     "changed",
+    "dropped",
 ];
 
 /** What a cell can have in it, by the key that says so. */
@@ -65,6 +66,7 @@ export const ui = {
     progress: (...far) => ({ progress: howFar(...far) }),
     columns: (...columns) => ({ columns }),
     tabs: (open, each, change) => ({ tabs: { open, each, change } }),
+    dropped: (label, press, { types } = {}) => ({ dropped: { label, press, types } }),
     button(label, press, { main, danger, ...more } = {}) {
         return { button: { label, press, kind: danger ? "danger" : main ? "main" : undefined, ...more } };
     },
@@ -273,6 +275,8 @@ export class Shown {
                 return { id, rows: what };
             case "changed":
                 return { id, changed: this.#function(id, what, what) };
+            case "dropped":
+                return { id, dropped: this.#dropped(what, id) };
             default:
                 return { ...block, id };
         }
@@ -285,6 +289,16 @@ export class Shown {
         const chosen = (filled, { row }) => change(each[row].value, filled);
         const written = each.map(({ label, icon }) => ({ label, icon }));
         return { open: at, each: written, change: this.#function(`tab ${id}`, change, chosen) };
+    }
+
+    /** What is called with the files that are dropped on the page. */
+    #dropped({ label, types, press }, id) {
+        const dropped = (filled, { items }) =>
+            press(
+                items.map((item) => new Item(item)),
+                filled,
+            );
+        return { label, types, press: this.#function(id, press, dropped) };
     }
 
     #table({ columns, rows, total, group, ...more }, id) {
@@ -337,7 +351,7 @@ export class Shown {
         };
     }
 
-    #field({ id, label = "", value, of, change, ...more }) {
+    #field({ id, label = "", value, of, change, wrong, ...more }) {
         id = freeName(label, id, this.fields);
         if (change && typeof change !== "function") throw notAFunction(change);
         // The choices can be numbers, and then what is chosen is one too.
@@ -353,6 +367,7 @@ export class Shown {
             label,
             value: says,
             of: choices?.map(({ value, label }) => ({ value: String(value), label: String(label ?? value) })),
+            wrong: wrong || undefined,
             change: change && CHANGE,
         };
     }

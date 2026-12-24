@@ -8,6 +8,7 @@ use super::model::{self, Changed, Coming, Known, Market, Work};
 use super::rows::{By, bar, name_of, ticked, trouble};
 use super::workshop::Workshop;
 use crate::components::menus::plugins::{icon_named, icon_of as sign_of};
+use crate::components::plugin_pages::{Way, ways};
 use crate::components::settings::widgets::{self, bad};
 use crate::dialogs::plugin::rights;
 use crate::explorer::try_explorer;
@@ -29,6 +30,7 @@ use glint_model::plugins::picture::{Picture as Recipe, Source};
 use glint_model::plugins::{Added, Plugin, PluginCommand};
 use gpui_kit::KeyDownEvent;
 use std::rc::Rc;
+use std::slice;
 
 /// How wide what the plugin adds and may do is, in rems.
 const BESIDE: f32 = 18.;
@@ -355,9 +357,28 @@ impl About {
             (Standing::Absent, Some(_)) => get(t!("Install")),
             (Standing::Outdated, Some(offer)) => get(t!("Update to {version}", version = offer.release.version)),
             (Standing::Own, Some(_)) => ticked(t!("Your own"), t).into_any_element(),
+            (Standing::Installed, _) if let Some(way) = self.way(cx) => Button::new("market-about-open")
+                .primary()
+                .icon(way.icon)
+                .label(t!("Open"))
+                .on_click(cx.listener(move |_, _, window, cx| {
+                    window.close_dialog(cx);
+                    if let Some(explorer) = try_explorer(cx) {
+                        explorer.update(cx, |explorer, cx| explorer.new_tab(Some(way.to()), cx));
+                    }
+                }))
+                .into_any_element(),
             (Standing::Installed, Some(_)) if !self.is_here => ticked(t!("Installed"), t).into_any_element(),
             _ => div().into_any_element(),
         }
+    }
+
+    /// The way to the first page that the plugin adds, if it is on this PC and adds any.
+    fn way(&self, cx: &App) -> Option<Way> {
+        let explorer = try_explorer(cx)?;
+        let mut plugins = explorer.read(cx).plugins().iter();
+        let plugin = plugins.find(|plugin| plugin.id == self.id)?;
+        ways(slice::from_ref(plugin)).into_iter().next()
     }
 
     /// How far the plugin called `name` has come, and the way to stop it.

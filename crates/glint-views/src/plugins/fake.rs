@@ -86,6 +86,8 @@ pub(crate) struct Code {
     /// How many pages it has shown.
     shown: AtomicU64,
     pressed: Mutex<Vec<Pressed>>,
+    /// The files that were dropped on a page last.
+    dropped: Mutex<Vec<PathBuf>>,
     /// Whether it has done something that would be done twice if it began again.
     pub(crate) has_acted: AtomicBool,
     is_over: AtomicBool,
@@ -247,6 +249,7 @@ fn begins(events: Channel<Event>, targets: Arc<[Target]>) -> Arc<Code> {
         looks: Mutex::default(),
         shown: AtomicU64::new(0),
         pressed: Mutex::default(),
+        dropped: Mutex::default(),
         has_acted: AtomicBool::new(false),
         is_over: AtomicBool::new(false),
         targets,
@@ -409,6 +412,11 @@ impl Session for Running {
         Box::pin(async move { ended.recv().await.unwrap_or(Err(Stopped::Ended)) })
     }
 
+    fn drop_on(&self, press: Press, paths: Vec<PathBuf>) -> Fut<Result<(), Stopped>> {
+        *lock(&self.0.dropped) = paths;
+        self.press(press)
+    }
+
     /// The pictures of these tests are in what the code says, and glint-core needs no file for one like that.
     fn draw(&self, picture: Picture, frame: Frame) -> Fut<Option<Drawn>> {
         let drawn = core_bridge::call(async move { Ok::<_, JoinError>(core::draw(picture, frame).await) });
@@ -470,6 +478,11 @@ impl Code {
     pub(crate) fn last(&self) -> Press {
         let pressed = lock(&self.pressed);
         pressed.last().expect("something was pressed").press.clone()
+    }
+
+    /// The files that were dropped on the page last.
+    pub(crate) fn dropped(&self) -> Vec<PathBuf> {
+        lock(&self.dropped).clone()
     }
 
     /// Whether anyone waits for what was pressed last.
