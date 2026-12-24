@@ -994,10 +994,12 @@ pub(super) fn shows_peek(frame: &Frame, entry: &FileEntry, focused: bool) -> boo
 }
 
 /// What a folder holds, said in its row ([`super::Peek`]): its words, then its make-up as a small band. Built only
-/// for a row that shows it ([`shows_peek`]); it gives way before the name does when the column is narrow.
+/// for a row that shows it ([`shows_peek`]); it gives way before the name does when the column is narrow, the band first.
 fn peek_cell(i: usize, peek: &super::Peek, t: &Tokens) -> impl IntoElement {
     let band = row_start()
-        .flex_none()
+        .id(("file-list-peek-band", i))
+        .min_w_0()
+        .flex_shrink(1000.)
         .w(rems(2.5))
         .h(px(3.))
         .gap(px(1.))
@@ -1008,7 +1010,8 @@ fn peek_cell(i: usize, peek: &super::Peek, t: &Tokens) -> impl IntoElement {
                 .w(relative(*share))
                 .rounded_full()
                 .bg(*color)
-        }));
+        }))
+        .test_support();
     row_start()
         .id(("file-list-peek", i))
         .role(Role::Note)

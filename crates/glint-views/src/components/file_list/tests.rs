@@ -2869,6 +2869,37 @@ fn a_folder_read_ahead_says_what_it_holds_in_its_row(cx: &mut TestAppContext) {
     assert_eq!(said(&mut ui, 0), None);
 }
 
+/// Of what a folder holds the words say more than the band of its kinds.
+#[gpui_kit::test]
+fn in_a_narrow_column_the_words_of_what_a_folder_holds_are_whole_as_long_as_its_band_is_there(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    ui.press("down");
+    ui.visual.executor().advance_clock(Duration::from_millis(300));
+    let mut widths = |wide: f32| {
+        ui.visual.simulate_resize(size(px(wide), px(600.)));
+        ui.visual.update(|window, cx| {
+            window.render_frame(cx);
+            let width = |id: &'static str| window.find((id, 0usize)).bounds().size.width;
+            (width("file-list-peek"), width("file-list-peek-band"))
+        })
+    };
+    let (whole, full_band) = widths(1200.);
+    let words = whole - full_band;
+    let mut given_way = 0;
+    for wide in (200..700).rev().step_by(5) {
+        let (all, band) = widths(nearest_f32(wide));
+        if band > px(1.) {
+            assert!(
+                (all - band - words).abs() < px(1.),
+                "{wide}: {all} with a band of {band}"
+            );
+        }
+        given_way += usize::from(band < full_band - px(1.));
+    }
+    assert!(given_way > 0, "no column was narrow");
+}
+
 #[gpui_kit::test]
 fn a_folder_being_renamed_gives_its_names_whole_cell_to_the_box(cx: &mut TestAppContext) {
     let _guard = testing::lock();
