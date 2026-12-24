@@ -451,7 +451,12 @@ impl Named {
 
     /// The names in it now, in order.
     fn names(&self) -> Vec<std::ffi::OsString> {
-        let mut names: Vec<std::ffi::OsString> = crate::fsx::read_dir(&self.0)
+        Self::names_of(&self.0)
+    }
+
+    /// The names in `folder` now, in order.
+    fn names_of(folder: &Path) -> Vec<std::ffi::OsString> {
+        let mut names: Vec<std::ffi::OsString> = crate::fsx::read_dir(folder)
             .unwrap()
             .into_iter()
             .map(|entry| entry.name)
@@ -491,6 +496,47 @@ fn a_folder_whose_name_ends_in_a_space_or_a_dot_is_renamed_itself() {
             "a name that is taken"
         );
         assert_eq!(top.names(), ["foo", old]);
+    }
+}
+
+/// Bug: one such name among the items kept all of them from going back.
+#[test]
+fn a_move_back_takes_names_that_end_in_a_space_or_a_dot() {
+    for mover in [Mover::Glint, Mover::Windows] {
+        let top = Named::new("back", &["to\\foo ", "to\\foo.\\in", "to\\bar", "to\\baz"]);
+        let back = |name: &str, to: &str| Back {
+            path: top.0.join("to").join(name),
+            folder: top.0.join(to),
+            name: Path::new(name).file_name().unwrap().to_owned(),
+        };
+        // What is in a folder goes before the folder does, and "from" isn't there any more.
+        let items = ["bar", "foo ", "foo.\\in", "foo.", "baz"].map(|name| back(name, "from"));
+        let done = transfer(0, FileOp::MoveBack { items: items.into() }, mover).unwrap();
+        assert_eq!((done.completed, done.items.len(), done.uncarried.len()), (true, 5, 0));
+        assert_eq!(top.names(), ["from", "to"]);
+        assert_eq!(
+            Named::names_of(&top.0.join("from")),
+            ["bar", "baz", "foo ", "foo.", "in"]
+        );
+
+        // One that can't go back is said, and the others go.
+        let top = Named::new("held", &["to\\foo.", "to\\bar", "from\\foo."]);
+        let back = |name: &str| Back {
+            path: top.0.join("to").join(name),
+            folder: top.0.join("from"),
+            name: name.into(),
+        };
+        let op = FileOp::MoveBack {
+            items: ["foo.", "bar"].map(back).into(),
+        };
+        let Err(Error::Incomplete { done, error }) = transfer(0, op, mover) else {
+            panic!("the name is taken");
+        };
+        assert!(matches!(*error, Error::NameTaken(name) if name == "foo."));
+        assert_eq!(
+            (done.len(), Named::names_of(&top.0.join("from"))),
+            (1, vec!["bar".into(), "foo.".into()])
+        );
     }
 }
 

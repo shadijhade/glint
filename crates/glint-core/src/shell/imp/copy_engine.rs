@@ -92,7 +92,7 @@ fn item(path: &Path) -> Result<ShellItem, Error> {
 
 /// The name for which Windows reads `path` as another's ([`is_misread`]): its own when that ends in a dot or a space, else
 /// that of a folder in it, which only a single dot at its end makes so.
-fn loose_name(path: &Path) -> String {
+pub(in crate::shell) fn loose_name(path: &Path) -> String {
     let mut names = path.iter().rev().map(into_text);
     let own = names.next().filter(|name| name.ends_with(['.', ' ']));
     own.or_else(|| names.find(|name| name.ends_with('.') && !name.ends_with("..")))

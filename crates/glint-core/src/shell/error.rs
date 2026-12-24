@@ -216,14 +216,18 @@ impl Error {
     }
 
     /// `error`, keeping the items an operation did before it failed: as it is when none were done.
-    pub(crate) fn incomplete(done: Vec<super::Done>, error: Error) -> Self {
-        if done.is_empty() {
-            error
-        } else {
-            Self::Incomplete {
+    pub(crate) fn incomplete(mut done: Vec<super::Done>, error: Error) -> Self {
+        match error {
+            error if done.is_empty() => error,
+            // A part of the operation had done some of its items too.
+            Self::Incomplete { done: more, error } => {
+                done.extend(more);
+                Self::Incomplete { done, error }
+            }
+            error => Self::Incomplete {
                 done,
                 error: Box::new(error),
-            }
+            },
         }
     }
 }

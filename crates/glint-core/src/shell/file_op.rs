@@ -7,11 +7,12 @@ use super::{Error, Window, imp, owner};
 use crate::host::async_runtime::spawn_blocking;
 use crate::marks::Transfer;
 use crate::marks::carry::{Uncarried, carry, given, taken};
+use crate::queue::rename_into;
 use crate::recycle::{Recycled, by_rename};
 use crate::{archive, fsx};
 use glint_model::paths::into_text;
-use glint_win::files::move_no_replace;
-use glint_win::text::is_misread;
+use glint_win::security::inheritance::FolderRights;
+use glint_win::text::{exact_path, is_misread};
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -283,16 +284,18 @@ pub async fn file_op(window: Window, op: FileOp, mover: Mover) -> Result<Perform
     .await?
 }
 
-/// Renames the item at `path` to `name` when Windows' copy engine can't: it drops the dots and spaces that end a name,
-/// and would rename another item, or find none. A name that is taken is an error, not a question.
+/// Renames the item at `path` to `to` when Windows' copy engine can't: it drops the dots and spaces that end a name, and
+/// would rename another item, or find none. A name that is taken is an error, not a question.
 ///
 /// # Errors
 ///
-/// When Windows can't rename the item.
-fn rename_exact(path: PathBuf, name: &OsStr) -> Result<Performed, Error> {
-    let to = path.with_file_name(name);
-    move_no_replace(&path, &to).map_err(|error| match error.kind() {
-        io::ErrorKind::AlreadyExists => Error::NameTaken(into_text(name)),
+/// When Windows can't rename the item, as to another drive.
+fn rename_exact(path: PathBuf, to: PathBuf) -> Result<Performed, Error> {
+    let rights = to.parent().and_then(|folder| FolderRights::of(folder).ok());
+    rename_into(&path, &to, rights.as_ref()).map_err(|error| match error.kind() {
+        io::ErrorKind::AlreadyExists => Error::NameTaken(to.file_name().map(into_text).unwrap_or_default()),
+        // Only the engine copies it there.
+        io::ErrorKind::CrossesDevices => Error::LooseEnding(imp::loose_name(if is_misread(&to) { &to } else { &path })),
         _ => Error::Item {
             path: text(&path),
             error: windows::core::Error::from(error).into(),
@@ -305,6 +308,73 @@ fn rename_exact(path: PathBuf, name: &OsStr) -> Result<Performed, Error> {
             from: path,
             to: Some(to),
         }],
+    })
+}
+
+/// Moves `items` back when some have a path that Windows' copy engine reads as another's. Each of those is renamed, in its
+/// turn, as what is in a folder has to leave before the folder does.
+///
+/// # Errors
+///
+/// The first error, with what is done. One item that can't go back doesn't keep the others from it.
+fn move_back_exact(owner: isize, items: Vec<Back>, mover: Mover) -> Result<Performed, Error> {
+    let (mut done, mut uncarried, mut failed) = (Vec::new(), Vec::new(), None);
+    let mut items = items.into_iter().peekable();
+    while let Some(item) = items.next() {
+        let performed = if is_loose(&item) {
+            make_folder(&item.folder).and_then(|()| rename_exact(item.path.clone(), item.place()))
+        } else {
+            let mut others = vec![item];
+            while let Some(other) = items.next_if(|item| !is_loose(item)) {
+                others.push(other);
+            }
+            transfer(owner, FileOp::MoveBack { items: others }, mover)
+        };
+        match performed {
+            Ok(performed) => {
+                done.extend(performed.items);
+                uncarried.extend(performed.uncarried);
+                if !performed.completed {
+                    return Ok(Performed {
+                        completed: false,
+                        items: done,
+                        uncarried,
+                    });
+                }
+            }
+            Err(Error::Incomplete { done: some, error }) => {
+                done.extend(some);
+                failed.get_or_insert(*error);
+            }
+            Err(error) => {
+                failed.get_or_insert(error);
+            }
+        }
+    }
+    match failed {
+        Some(error) => Err(Error::incomplete(done, error)),
+        None => Ok(Performed {
+            completed: true,
+            items: done,
+            uncarried,
+        }),
+    }
+}
+
+/// Whether Windows' copy engine reads the path of `item`, or the one it goes back to, as another's.
+fn is_loose(item: &Back) -> bool {
+    is_misread(&item.path) || is_misread(&item.place())
+}
+
+/// Makes `folder` again if it is gone.
+///
+/// # Errors
+///
+/// When Windows can't make it.
+fn make_folder(folder: &Path) -> Result<(), Error> {
+    std::fs::create_dir_all(exact_path(folder)).map_err(|error| Error::Folder {
+        path: text(folder),
+        error,
     })
 }
 
@@ -326,11 +396,13 @@ fn is_taken(path: &Path, name: &OsStr) -> bool {
 /// Any error from the engine, with what is done.
 pub(crate) fn transfer(owner: isize, op: FileOp, mover: Mover) -> Result<Performed, Error> {
     let Begun { done, uncarried, rest } = match (mover, op) {
+        (_, FileOp::MoveBack { items }) if items.iter().any(is_loose) => return move_back_exact(owner, items, mover),
         (Mover::Glint, FileOp::Copy { sources, dest }) => copy_into(sources, dest),
         (Mover::Glint, FileOp::Move { sources, dest }) => move_into(sources, dest),
         (Mover::Glint, FileOp::MoveBack { items }) => move_back(items),
         (_, FileOp::Rename { path, name }) if is_misread(&path) || is_misread(&path.with_file_name(&name)) => {
-            return rename_exact(path, &name);
+            let to = path.with_file_name(name);
+            return rename_exact(path, to);
         }
         (_, FileOp::Rename { path, name }) if is_taken(&path, &name) => return Err(Error::NameTaken(into_text(&name))),
         (_, op) => return imp::file_op(owner, op),

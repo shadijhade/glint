@@ -16,6 +16,7 @@ mod verify;
 pub use add::queue_add;
 pub(crate) use copy::{look_like, workers};
 pub(crate) use names::{clear_read_only, free_name, key};
+pub(crate) use plan::rename_into;
 
 use crate::host::async_runtime::{self, JoinError};
 use crate::host::{AppHandle, Event};
