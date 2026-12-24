@@ -194,7 +194,10 @@ impl Fake {
             document: self.document(),
             counts: {
                 let fake = fake.clone();
-                Rc::new(move |_| {
+                Rc::new(move |path| {
+                    fake.log
+                        .borrow_mut()
+                        .push(format!("count {}", glint_model::paths::into_text(path)));
                     let answer = fake.counts.borrow().clone().unwrap_or(Ok(Counts {
                         folders: 1,
                         files: 2,

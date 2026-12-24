@@ -199,6 +199,9 @@ pub struct FolderCard {
     fit: Fit,
     counts: Option<Result<Counts, Trouble>>,
     counting: Keep<Task<()>>,
+    is_counting: bool,
+    /// The measured size that was known when it was last counted.
+    counted_at: Option<u64>,
     /// The list of what is in it, from the same read ahead that opens the folder. None for a folder that can't be opened
     /// from here, and in the Columns view, which lists it beside the card.
     inside: Option<Entity<Inside>>,
@@ -219,6 +222,7 @@ impl FolderCard {
                         | ExplorerEvent::ListingChanged { .. }
                 ) {
                     this.look_inside(cx);
+                    this.count_if_other(cx);
                     cx.notify();
                 }
             })
@@ -239,6 +243,8 @@ impl FolderCard {
             entry,
             counts: None,
             counting: Keep::default(),
+            is_counting: false,
+            counted_at: None,
             inside,
             _sizes: sizes,
         };
@@ -273,19 +279,44 @@ impl FolderCard {
         self.inside.as_ref().is_none_or(|inside| inside.read(cx).is_read())
     }
 
-    /// Counts what is directly inside the folder.
+    /// What was counted, when there is no folder in the folder: what its files take is all of its size then.
+    fn files_alone(&self) -> Option<&Counts> {
+        let counts = self.counts.as_ref()?.as_ref().ok()?;
+        (counts.folders == 0).then_some(counts)
+    }
+
+    /// Counts what is directly inside the folder. What it counted before stays on the card until it is done.
     fn count(&mut self, cx: &mut Context<Self>) {
         let running = (sources(cx).counts)(&self.entry.path);
-        self.counts = None;
+        self.counts.take_if(|counts| counts.is_err());
+        (self.is_counting, self.counted_at) = (true, self.size(cx).0);
         self.counting.hold(cx.spawn(async move |this, cx| {
             let counts = running.await;
             this.update(cx, |this, cx| {
                 this.counts = Some(counts.map_err(|error| Trouble::from(&error)));
+                this.is_counting = false;
+                this.count_if_other(cx);
                 cx.notify();
             })
             .ok();
         }));
         cx.notify();
+    }
+
+    /// Counts again when the folder was measured to be another size than its files were counted to: it holds something
+    /// else by now. Once for each size, as the two may never agree.
+    fn count_if_other(&mut self, cx: &mut Context<Self>) {
+        let size = self.size(cx).0;
+        let counted = self.files_alone().map(|counts| counts.bytes);
+        if self.is_counting || counted.is_none() || size.is_none() {
+            return;
+        }
+        if size == counted {
+            // They agree: the size it had before is another one again.
+            self.counted_at = size;
+        } else if size != self.counted_at {
+            self.count(cx);
+        }
     }
 
     /// The folder's size when it has been measured here (the explorer's folder sizes), else a Recycle Bin item's own,
@@ -401,7 +432,13 @@ impl FolderCard {
     fn said(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let t = theme::tokens(cx).clone();
         // A folder in the Recycle Bin comes with its size, as Windows noted it.
-        let (size, can_calculate, sizing) = self.size(cx);
+        let (mut size, can_calculate, sizing) = self.size(cx);
+        let alone = self.files_alone();
+        if let Some(counts) = alone {
+            size = (counts.files > 0).then_some(counts.bytes);
+        }
+        // Not until that is known.
+        let can_calculate = can_calculate && alone.is_none() && self.counts.is_some();
         let mut said = Vec::new();
         match &self.counts {
             None => {}
@@ -430,7 +467,7 @@ impl FolderCard {
                             .font_weight(FontWeight::MEDIUM)
                             .child(line("preview-folder-counts", what)),
                     )
-                    .when(counts.files > 0, |c| {
+                    .when(counts.files > 0 && counts.folders > 0, |c| {
                         c.child(div().text_size(theme::size::XS).child(line(
                             "preview-folder-bytes",
                             t!("{size} in files directly inside", size = format_size(counts.bytes)),

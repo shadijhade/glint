@@ -13,6 +13,72 @@ fn a_folder_shows_what_is_directly_inside_it(cx: &mut TestAppContext) {
     assert!(env.has("2.9 KB in files directly inside"));
 }
 
+/// It said "2.9 KB in files directly inside" and "2.9 KB in total", or offered to measure what it had just counted.
+#[gpui_kit::test]
+fn a_folder_with_no_folder_in_it_says_its_size_once(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let holds = |env: &mut Env, folders, files, bytes| {
+        *env.fake.counts.borrow_mut() = Some(Ok(Counts { folders, files, bytes }));
+        env.select("a.txt");
+        env.select("sub");
+    };
+    holds(&mut env, 0, 3, 3000);
+    assert!(env.has("3 files"));
+    assert!(env.has("2.9 KB in total"));
+    assert!(!env.has_id("preview-folder-bytes"));
+    assert!(!env.has("Calculate folder sizes"), "it is known");
+    holds(&mut env, 0, 0, 0);
+    assert!(env.has("Empty"));
+    assert!(!env.has_id("preview-folder-total") && !env.has("Calculate folder sizes"));
+    holds(&mut env, 1, 0, 0);
+    assert!(env.has("1 folder") && env.has("Calculate folder sizes"));
+}
+
+/// Bug: a log in the folder grew, the list said so once the sizes were measured again, and the card beside it didn't.
+#[gpui_kit::test]
+fn a_folder_that_was_measured_to_be_another_size_is_counted_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let holds = |env: &Env, bytes| {
+        let counts = Counts {
+            folders: 0,
+            files: 1,
+            bytes,
+        };
+        *env.fake.counts.borrow_mut() = Some(Ok(counts));
+    };
+    holds(&env, 1024);
+    env.select("sub");
+    assert!(env.has("1.0 KB in total"));
+    holds(&env, 4096);
+    let measured = |sub| Measured {
+        total: 8192,
+        sizes: vec![("sub".to_string(), sub)],
+        elapsed: 3.0,
+        engine: "pdu".to_string(),
+    };
+    env.disk.set_measured(&env.folder.clone(), measured(4096));
+    let asked = env.fake.count("count ");
+    env.explorer.update(&mut env.visual, Explorer::calc_sizes);
+    env.until("it is counted again", |env| env.has("4.0 KB in total"));
+    assert_eq!(env.fake.count("count "), asked + 1);
+    // Bug: a size that its files never come to was counted for again with each folder that was measured.
+    env.disk.set_measured(&env.folder.clone(), measured(5000));
+    for _ in 0..3 {
+        env.explorer.update(&mut env.visual, Explorer::calc_sizes);
+        env.settle();
+    }
+    assert_eq!(env.fake.count("count "), asked + 2);
+    // Bug: one that they had agreed on since wasn't, when it was measured to be so once more.
+    for (size, times) in [(4096, 2), (5000, 3)] {
+        env.disk.set_measured(&env.folder.clone(), measured(size));
+        env.explorer.update(&mut env.visual, Explorer::calc_sizes);
+        env.settle();
+        assert_eq!(env.fake.count("count "), asked + times);
+    }
+}
+
 #[gpui_kit::test]
 fn a_folder_that_cannot_be_listed_says_why_and_is_counted_again_on_request(cx: &mut TestAppContext) {
     let _guard = testing::lock();
