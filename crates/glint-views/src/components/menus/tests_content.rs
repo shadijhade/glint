@@ -805,6 +805,48 @@ fn clean_up_is_a_top_level_row_of_a_folders_menu_and_says_why_it_cant_run() {
     }
 }
 
+/// Recent and the Gallery show items of many folders: what needs one folder isn't offered there.
+#[test]
+fn a_place_that_is_no_folder_offers_nothing_that_needs_one() {
+    let _guard = english();
+    let c = FolderCtx {
+        files_on_clipboard: true,
+        ..shown(FolderView::default())
+    };
+    let needs_a_folder = [
+        "New folder",
+        "Paste",
+        "Copy path",
+        "Open in Terminal",
+        "Folder sizes",
+        "Properties",
+        "Paste with the copy queue",
+        "Paste as link",
+        "Time Machine scrubber",
+        "Moved and deleted here",
+        "Recent changes",
+    ];
+    let offered = |place: &str, rows: &[&str]| -> Vec<String> {
+        let menu = folder_menu(&Location::parse(place), true, &c);
+        let there = |row: &&str| find(&menu, row).is_some();
+        rows.iter().filter(|row| there(row)).map(ToString::to_string).collect()
+    };
+    assert_eq!(offered("C:\\x", &needs_a_folder), needs_a_folder);
+    for place in [glint_model::paths::RECENT, glint_model::paths::GALLERY] {
+        assert_eq!(offered(place, &needs_a_folder), Vec::<String>::new(), "{place}");
+        let stays = [
+            "Refresh",
+            "Select all",
+            "Search here",
+            "Pin to sidebar",
+            "Open in File Explorer",
+        ];
+        assert_eq!(offered(place, &stays), stays, "{place}");
+        let menu = labels(&folder_menu(&Location::parse(place), true, &c));
+        assert!(!menu.contains(&"New".to_string()), "{menu:?}");
+    }
+}
+
 #[test]
 fn an_items_clean_up_is_in_more_for_a_folder_and_says_why_it_cant_run() {
     let _guard = english();

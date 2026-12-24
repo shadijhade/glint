@@ -23,7 +23,6 @@ use glint_model::format::plural_sentence;
 use glint_model::grid::{TILE_SIZES, TileSize};
 use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::location::Location;
-use glint_model::paths::is_folder_path;
 use glint_model::sidebar::{SidebarPart, SidebarSection};
 use glint_model::store::ViewMode;
 use std::path::{Path, PathBuf};
@@ -197,9 +196,18 @@ impl<'a> Facts<'a> {
         self.shut.is_some_and(|shut| shut.can_get)
     }
 
-    /// The folder can be read as one on a disk: it isn't in an archive or a server's list of shares, and Windows lets
-    /// the account in.
+    /// The folder can be read as one on a disk: it isn't a place such as Recent and the Gallery, in an archive or a
+    /// server's list of shares, and Windows lets the account in.
     fn reads(&self) -> bool {
+        self.is_folder() && self.can_search()
+    }
+
+    /// Whether there is a folder that something can be put in, and that has a path.
+    fn is_folder(&self) -> bool {
+        self.place.is_folder_path()
+    }
+
+    fn can_search(&self) -> bool {
         !self.in_archive && !self.is_shut() && self.server.is_none()
     }
 
@@ -440,7 +448,7 @@ impl Facts<'_> {
         let Facts { folder, current, c, .. } = *self;
         let (pinned, why_not) = (self.pinned(), self.why_not());
         let mut strip: Vec<Entry> = Vec::new();
-        strip.push(
+        let paste = || {
             if current {
                 Entry::command(t!("Paste"), IconName::ClipboardPaste, Command::Paste)
             } else {
@@ -452,13 +460,17 @@ impl Facts<'_> {
                     },
                 )
             }
-            .disabled_because(why_not.is_some(), why_not.as_ref()),
-        );
+        };
+        if self.is_folder() {
+            strip.push(paste().disabled_because(why_not.is_some(), why_not.as_ref()));
+        }
         if current {
             strip.push(undo_entry(c));
             strip.extend(redo_entry(c));
         }
-        strip.push(copy_path_entry(folder));
+        if self.is_folder() {
+            strip.push(copy_path_entry(folder));
+        }
         // A Windows share's connection is in the sidebar already: its top has no pin.
         if c.remote.is_none() {
             strip.push(pin_entry(pinned, self.place));
@@ -480,8 +492,8 @@ impl Facts<'_> {
             ..
         } = *self;
         let (pinned, unlisted, can_get) = (self.pinned(), self.unlisted(), self.can_get());
-        let why_not = self.why_not();
-        let new_menu = when(current, || Node::Menu {
+        let (takes, why_not) = (current && self.is_folder(), self.why_not());
+        let new_menu = when(takes, || Node::Menu {
             label: t!("New"),
             icon: Some(IconName::FilePlus),
             disabled: why_not.is_some(),
@@ -508,14 +520,14 @@ impl Facts<'_> {
             connection_row(c, t!("Remove the connection…"), IconName::Trash, |id| {
                 MenuEvent::RemoveConnection { id }
             }),
-            when(current, || {
+            when(takes, || {
                 Node::Item(
                     Entry::command(t!("New folder"), IconName::FolderPlus, Command::NewFolder)
                         .disabled_because(why_not.is_some(), why_not.as_ref()),
                 )
             }),
             new_menu,
-            when(current && c.files_on_clipboard, || {
+            when(takes && c.files_on_clipboard, || {
                 Node::Item(
                     Entry::command(t!("Paste"), IconName::ClipboardPaste, Command::Paste)
                         .disabled_because(why_not.is_some(), why_not.as_ref()),
@@ -547,8 +559,7 @@ impl Facts<'_> {
                 Task::OpenTerminal(place.clone()),
             ))
         }));
-        // Recent and the Gallery are places with no folder for a program to start in.
-        if reads && place.is_folder_path() {
+        if reads {
             let targets = || custom::folder(self.folder_path());
             let mut rows = custom::rows(&c.data.custom, Menu::Folder, targets);
             rows.extend(plugins::rows(
@@ -561,7 +572,7 @@ impl Facts<'_> {
                 m.push(Some(separator()));
             }
         }
-        m.push(when(reads, || {
+        m.push(when(self.can_search(), || {
             Node::Item(Entry::ask(
                 t!("Search here"),
                 IconName::Search,
@@ -570,7 +581,7 @@ impl Facts<'_> {
                 },
             ))
         }));
-        m.push(when(current && server.is_none(), || {
+        m.push(when(current && self.is_folder() && server.is_none(), || {
             let why = if unlisted { why_shut() } else { why_find() };
             Node::Item(
                 Entry::ask(t!("Folder sizes"), IconName::HardDrive, MenuEvent::FolderSizes)
@@ -637,7 +648,7 @@ impl Facts<'_> {
             open_in_menu(Path::new(&*place.os_text()), &c.data)
         }));
         more.push(Some(separator()));
-        more.push(when(current, || {
+        more.push(when(current && self.is_folder(), || {
             Node::Item(
                 Entry::ask(
                     t!("Paste with the copy queue"),
@@ -649,7 +660,7 @@ impl Facts<'_> {
                 .disabled_because(why_not.is_some(), why_not.as_ref()),
             )
         }));
-        more.push(when(c.files_on_clipboard, || {
+        more.push(when(self.is_folder() && c.files_on_clipboard, || {
             Node::Item(
                 Entry::ask(
                     t!("Paste as link"),
@@ -671,8 +682,7 @@ impl Facts<'_> {
     fn history_rows(&self, more: &mut Vec<Option<Node>>) {
         let folder = self.folder;
         let reads = self.reads();
-        let folder_path = is_folder_path(folder);
-        more.push(when(reads && folder_path, || {
+        more.push(when(reads, || {
             Node::Item(Entry::ask(
                 t!("Time Machine scrubber"),
                 IconName::RotateCcwClock,
@@ -725,7 +735,7 @@ impl Facts<'_> {
             server,
             ..
         } = *self;
-        m.push(when(server.is_none(), || {
+        m.push(when(self.is_folder() && server.is_none(), || {
             if let Some(archive) = archive {
                 Entry::task(
                     t!("Archive properties"),
