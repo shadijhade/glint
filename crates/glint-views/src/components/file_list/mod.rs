@@ -49,6 +49,7 @@ use crate::components::held_files::HeldFiles;
 use crate::components::read_ahead::ReadAhead;
 use crate::components::row_facts::{self, Media, RowFacts, Want};
 use crate::components::seen_listing::SeenListing;
+use crate::components::shortened::{Shortened, width_of};
 use crate::components::shown;
 use crate::components::type_ahead::TypeAhead;
 use crate::components::whereabouts::Thumb;
@@ -57,7 +58,9 @@ use crate::explorer::{
     self, Comparison, Explorer, ExplorerEvent, FindError, FindRun, LoadState, NoAccess, NotSearched, Rows, Selection,
     TabId,
 };
+use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
+use crate::kit::rtl_line;
 use crate::plugins::{self, Columns, PluginMarks, Signs};
 use crate::theme::{self, Tokens};
 use crate::{state, t};
@@ -397,6 +400,8 @@ pub(crate) struct Peek {
     pub path: Location,
     /// "6 folders · 15 files · 12.6 MB".
     pub words: SharedString,
+    /// The words with fewer and fewer of the facts: "6 folders · 15 files…", "6 folders…".
+    shorter: Vec<SharedString>,
     /// Its make-up: each kind's color and share, commonest first (the head's band, small).
     pub band: Vec<(Hsla, f32)>,
 }
@@ -404,9 +409,17 @@ pub(crate) struct Peek {
 impl Peek {
     /// What `listed` holds, in the head's words and colors.
     fn of(path: &Location, listed: &explorer::Listed) -> Peek {
-        use crate::components::pane_head::{holds, shares};
+        use crate::components::pane_head::{facts_of, shares};
         use crate::components::status_bar::summary::spectrum_sized;
         let kinds = spectrum_sized(&listed.entries, None);
+        let mut facts = facts_of(listed.entries.len(), &kinds);
+        let words = i18n::join(&facts, Separator::Dot).into();
+        let mut shorter = Vec::new();
+        while facts.len() > 1 {
+            facts.pop();
+            let some = i18n::join(&facts, Separator::Dot);
+            shorter.push(rtl_line(format!("{some}…")));
+        }
         let band = kinds
             .iter()
             .zip(shares(&kinds))
@@ -417,9 +430,21 @@ impl Peek {
             .collect();
         Peek {
             path: path.clone(),
-            words: holds(listed.entries.len(), &kinds),
+            words,
+            shorter,
             band,
         }
+    }
+
+    /// Its words on one line. Where there is no room for them, the last facts are left out whole: a number that is cut is
+    /// another number.
+    pub(crate) fn line(&self) -> AnyElement {
+        let shorter = self.shorter.clone();
+        let line = Shortened::new(rtl_line(self.words.clone()), move |room, window, _| {
+            let fits = shorter.iter().find(|words| width_of(words, window) + px(1.) <= room);
+            Some(fits.cloned().unwrap_or_default())
+        });
+        line.into_any_element()
     }
 
     /// Whether this is what the row of `path` says, the folder read ahead under that very path.
@@ -758,7 +783,7 @@ impl FileList {
         let row = ROW_HEIGHT.to_pixels(window.rem_size());
         let top = area.origin.y + row * nearest_f32(layout_rows::line_of_row(rows, at)) - px(self.scroll_top());
         let width = area.size.width.min(row * SPOT_ROWS_WIDE);
-        let left = if crate::i18n::is_rtl() {
+        let left = if i18n::is_rtl() {
             area.right() - width
         } else {
             area.origin.x
@@ -777,7 +802,7 @@ impl FileList {
         let row = ROW_HEIGHT.to_pixels(rem);
         let side = px(self.frame.box_px);
         let top = area.origin.y + row * nearest_f32(layout_rows::line_of_row(rows, at)) - px(self.scroll_top());
-        let left = if crate::i18n::is_rtl() {
+        let left = if i18n::is_rtl() {
             area.right() - cells::PICTURE_AT - side
         } else {
             area.origin.x + cells::PICTURE_AT

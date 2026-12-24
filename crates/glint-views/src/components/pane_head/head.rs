@@ -110,11 +110,17 @@ pub(super) fn facts(tab: &Tab, kinds: &[Category]) -> SharedString {
 /// when it is too large to count by kind (`kinds` is the breakdown of its first `SAMPLE` entries).
 #[must_use]
 pub fn holds(entries: usize, kinds: &[Category]) -> SharedString {
+    i18n::join(&facts_of(entries, kinds), Separator::Dot).into()
+}
+
+/// What [`holds`] says, one fact after another.
+#[must_use]
+pub fn facts_of(entries: usize, kinds: &[Category]) -> Vec<String> {
     if entries == 0 {
-        return t!("Empty");
+        return vec![t!("Empty").to_string()];
     }
     if entries > SAMPLE {
-        return items(entries);
+        return vec![items(entries).to_string()];
     }
     let folders = kinds
         .iter()
@@ -137,7 +143,7 @@ pub fn holds(entries: usize, kinds: &[Category]) -> SharedString {
     if bytes > 0 {
         parts.push(crate::kit::ltr_unit(format_size(bytes)).to_string());
     }
-    i18n::join(&parts, Separator::Dot).into()
+    parts
 }
 
 impl Head {

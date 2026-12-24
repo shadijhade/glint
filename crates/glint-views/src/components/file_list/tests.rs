@@ -2,6 +2,7 @@
 //! presses and keys change the explorer, an Arabic name, and the Arabic interface.
 
 use super::*;
+use crate::components::shortened::drawn_instead;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, inside_event, inside_match, path_with_unit};
 use crate::explorer::{Choosing, ClipboardMode, ExplorerEvent, LaunchTarget, NavOptions, OpenHow, Request, ViewMode};
 use crate::testing::allocations::allocations_of;
@@ -2940,6 +2941,33 @@ fn in_a_narrow_column_the_words_of_what_a_folder_holds_are_whole_as_long_as_its_
         given_way += usize::from(band < full_band - px(1.));
     }
     assert!(given_way > 0, "no column was narrow");
+}
+
+/// Bug: "2 folders · 13 files" was cut to "2 folders · 1…".
+#[gpui_kit::test]
+fn a_narrow_column_leaves_out_whole_facts_of_what_a_folder_holds(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (disk, docs) = (small_disk(), "C:\\x\\docs");
+    let mut items = vec![folder(docs, "a"), folder(docs, "b")];
+    items.extend((0..13).map(|n| file(docs, &format!("{n}.txt"), 1_024, 0)));
+    disk.folder(docs, items);
+    let mut ui = open(cx, &disk, "C:\\x");
+    ui.press("down");
+    ui.visual.executor().advance_clock(Duration::from_millis(300));
+    let mut said = Vec::new();
+    for wide in (200..900).rev().step_by(5) {
+        ui.visual.simulate_resize(size(px(nearest_f32(wide)), px(600.)));
+        let now = drawn_instead(&mut ui.visual, ("file-list-peek", 0_usize));
+        // The columns beside the names leave one after another, which gives the words more room again each time.
+        if !said.contains(&now) {
+            said.push(now);
+        }
+    }
+    let said = Vec::from_iter(said.iter().map(Option::as_deref));
+    assert_eq!(
+        said,
+        [None, Some("2 folders · 13 files…"), Some("2 folders…"), Some("")]
+    );
 }
 
 #[gpui_kit::test]

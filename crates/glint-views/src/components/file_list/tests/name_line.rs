@@ -1,7 +1,7 @@
 //! Long names that are alike, in a list with no room for all of them: what tells each apart stays in sight.
 
 use super::*;
-use crate::components::file_list::name_line::{cut, made_name, name_line};
+use crate::components::file_list::name_line::{cut, name_line};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -25,7 +25,7 @@ impl Ui {
     fn made(&mut self, i: usize, width: f32) -> Option<String> {
         self.visual.simulate_resize(size(px(width), px(700.)));
         self.frame();
-        made_name(&mut self.visual, ("file-list-name", i))
+        drawn_instead(&mut self.visual, ("file-list-name", i))
     }
 }
 

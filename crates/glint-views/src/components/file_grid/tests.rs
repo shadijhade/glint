@@ -7,6 +7,7 @@ use super::thumbnail::tests::{Fake, answer};
 use super::thumbnail::{self, Ask, Fut, ThumbSource, Thumbnail, Thumbnails};
 use super::*;
 use crate::actions::QuickLook;
+use crate::components::shortened::drawn_instead;
 use crate::core_bridge::CallError;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{FileOp, LaunchTarget, NavOptions, ViewMode};
@@ -2176,6 +2177,25 @@ fn a_folder_read_ahead_says_what_it_holds_under_its_tile(cx: &mut TestAppContext
     env.settle(|env| env.explorer.read_with(&env.visual, |e, _| !e.peeks().is_empty()));
     let words = said(&mut env).expect("the folder's tile says what it holds");
     assert!(words.starts_with("1 file"), "{words}");
+}
+
+#[gpui_kit::test]
+fn a_tile_leaves_out_whole_facts_of_what_a_folder_holds(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (disk, docs) = (disk(0), "C:\\x\\docs");
+    let mut items = vec![folder(docs, "a"), folder(docs, "b")];
+    items.extend((0..13).map(|n| file(docs, &format!("{n}.txt"), 1_024, 0)));
+    disk.folder(docs, items);
+    let mut env = env(cx, &disk, plain());
+    env.explorer
+        .update(&mut env.visual, |e, cx| e.prefetch_folder(docs, cx));
+    env.settle(|env| env.explorer.read_with(&env.visual, |e, _| !e.peeks().is_empty()));
+    let drawn = drawn_instead(&mut env.visual, ("file-grid-peek", 0_usize));
+    let drawn = drawn.expect("there is no room for all of it");
+    assert!(
+        ["2 folders · 13 files…", "2 folders…"].contains(&drawn.as_str()),
+        "{drawn}"
+    );
 }
 
 /// The wheel turned with Ctrl held over the middle of tile `tile`: three lines is a notch.

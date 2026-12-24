@@ -1022,12 +1022,7 @@ fn peek_cell(i: usize, peek: &super::Peek, t: &Tokens) -> impl IntoElement {
         .gap(space(2.))
         .text_size(theme::size::XS)
         .text_color(t.muted_foreground)
-        .child(
-            div()
-                .min_w_0()
-                .truncate()
-                .child(crate::kit::rtl_line(peek.words.clone())),
-        )
+        .child(div().min_w_0().truncate().child(peek.line()))
         .child(band)
         .test_support()
 }

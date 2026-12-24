@@ -41,6 +41,7 @@ pub mod row_facts;
 pub(crate) mod seen_listing;
 pub mod segments;
 pub mod settings;
+pub(crate) mod shortened;
 pub mod shown;
 pub mod sidebar;
 pub mod slim;

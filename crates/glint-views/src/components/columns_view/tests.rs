@@ -3,7 +3,7 @@
 //! and the Arabic layout. They run on a fake disk behind the explorer's `Source`, with Arabic folder and file names.
 
 use super::*;
-use crate::components::file_list::name_line::made_name;
+use crate::components::shortened::drawn_instead;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, path_with_unit};
 use crate::explorer::{ClipboardMode, Explorer, FileOp};
 use crate::platform::dragdrop::{DropAnswers, DropEffect, DropEvent, Offer};
@@ -281,7 +281,7 @@ fn long_names_that_are_alike_keep_what_tells_them_apart(cx: &mut TestAppContext)
     ];
     rig.disk.folder(SRC, names.map(|name| file(SRC, name, 1, 1)).into());
     rig.focus_item(SRC);
-    let made = made_name(&mut rig.visual, row_id(Which::Next, 1)).expect("it is alike");
+    let made = drawn_instead(&mut rig.visual, row_id(Which::Next, 1)).expect("it is alike");
     assert!(made.starts_with("Quar") && made.ends_with("…04 final.pdf"), "{made}");
 }
 

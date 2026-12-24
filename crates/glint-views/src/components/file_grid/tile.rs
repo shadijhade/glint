@@ -5,9 +5,9 @@ use super::covers::{FolderCovers, PrintSize};
 use super::labeled_folder;
 use super::thumbnail::{Corners, Look, Thumbnails, Want, corners, icon_across, lowered, thumbnail_square};
 use crate::art::Print;
-use crate::components::file_list::diff;
 use crate::components::file_list::gone::Painted;
 use crate::components::file_list::name_click::NameClick;
+use crate::components::file_list::{Peek, diff};
 use crate::components::held_files::spring_bar;
 use crate::components::menus::tooltip_under;
 use crate::components::row_facts::{Media, RowFacts, Want as FactsWant};
@@ -119,7 +119,7 @@ pub(super) struct Frame {
     /// The rename box, drawn in place of the name of the item it is for.
     pub rename: Option<super::rename::RenameView>,
     /// What the folders read ahead hold (the one under the pointer, the one the keyboard is on): their tiles say it.
-    pub peeks: Rc<Vec<crate::components::file_list::Peek>>,
+    pub peeks: Rc<Vec<Peek>>,
     /// The window's rem, pixels.
     pub rem: f32,
     /// The list has just given way to the grid: each tile is on its way from its row, this far along.
@@ -515,8 +515,7 @@ fn plain_tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyEl
     // tile, and on the tile the keyboard is on. One whose size was measured keeps saying that.
     let peek = (entry.dir && line.is_empty())
         .then(|| frame.peeks.iter().find(|peek| peek.is_for(&entry.path)))
-        .flatten()
-        .map(|peek| peek.words.clone());
+        .flatten();
 
     let faded = faded(entry, &frame.cut, frame.dragging.as_deref());
     // The same in both panes: dimmer (`opacity-60`, which wins over the other dimming), unless selected.
@@ -1030,7 +1029,7 @@ fn pointer_handlers<T: StatefulInteractiveElement + FluentBuilder>(
 }
 
 /// The line under the name: what a folder read ahead holds, or the size or place.
-fn peek_line(i: usize, shown_focus: bool, peek: Option<SharedString>, line: String, t: &theme::Tokens) -> AnyElement {
+fn peek_line(i: usize, shown_focus: bool, peek: Option<&Peek>, line: String, t: &theme::Tokens) -> AnyElement {
     let under = div()
         .h(space(4.))
         .w_full()
@@ -1041,13 +1040,13 @@ fn peek_line(i: usize, shown_focus: bool, peek: Option<SharedString>, line: Stri
         .text_size(theme::size::XXS)
         .text_color(t.muted_foreground);
     match peek {
-        Some(words) => {
+        Some(peek) => {
             let under = under
                 .id(("file-grid-peek", i))
                 .role(Role::Note)
-                .aria_label(words.clone())
+                .aria_label(peek.words.clone())
                 .test_support()
-                .child(crate::kit::rtl_line(words));
+                .child(peek.line());
             if shown_focus {
                 under
             } else {

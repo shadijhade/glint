@@ -47,7 +47,7 @@ mod tiled;
 pub use band::shares;
 pub(crate) use cover::SheetTop;
 pub use cover::Told;
-pub use head::{Head, LabelChip, holds, label_chips};
+pub use head::{Head, LabelChip, facts_of, holds, label_chips};
 pub use probes::Probes;
 
 /// How many kinds get a chip of their own: the commonest ones. One more counts the others and lists them (`rest.rs`).
