@@ -87,7 +87,9 @@ export default plugin({
                     ui.table([{ title: "Name", value: "name" }], new Set(items)),
                     ui.picture(bytes, "A picture", {
                         drag: (across, down, { signal }) => void (quality += signal.aborted ? 0 : across + down),
-                        zoom: (times) => void (quality *= times),
+                        pan: (across, down, { signal }) => void (quality += signal.aborted ? 0 : across + down),
+                        zoom: (times, { across, down, fields }) =>
+                            void (quality *= fields.Fast ? times : across + down),
                     }),
                     ui.picture({ data: new Uint8ClampedArray(4), width: 1, height: 1 }),
                     ui.picture(({ isMoving }) => (isMoving ? bytes : pictureOf(bytes).fit(8)), "Either"),
@@ -347,6 +349,8 @@ const looked = await more.preview("Show", "C:\\a.jpg");
 await looked.order(1, 0);
 await looked.tab("Colors");
 await looked.move(0, 0.5, 0.5);
+await looked.pan(0.5);
+await looked.zoom(2, { across: 0.25 });
 await looked.draw([[0, 0.5]], { ends: false });
 await (await more.place("Mine")).open(0);
 console.log(

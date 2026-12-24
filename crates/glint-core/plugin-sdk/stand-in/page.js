@@ -187,8 +187,12 @@ export class Page {
         await this.#press(this.#moves("drag"), { by: [across, down] });
     }
 
-    async zoom(times) {
-        await this.#press(this.#moves("zoom"), { by: times });
+    async pan(across, down = 0) {
+        await this.#press(this.#moves("pan"), { by: [across, down] });
+    }
+
+    async zoom(times, { across = 0.5, down = 0.5 } = {}) {
+        await this.#press(this.#moves("zoom"), { by: { times, across, down } });
     }
 
     async move(handle, across, down) {

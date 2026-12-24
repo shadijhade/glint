@@ -24166,6 +24166,10 @@ msgid "+ and − make it larger or smaller."
 msgstr "يكبّرها المفتاح + ويصغّرها المفتاح −."
 
 #: crates/glint-views/src/plugins/page/moves.rs
+msgid "With Ctrl the arrow keys move it aside."
+msgstr "ومع Ctrl تزيحها مفاتيح الأسهم جانبًا."
+
+#: crates/glint-views/src/plugins/page/moves.rs
 msgid "{x}% from the left, {y}% from the top"
 msgstr "{x}% من اليسار، {y}% من الأعلى"
 

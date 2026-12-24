@@ -21254,6 +21254,10 @@ msgid "+ and − make it larger or smaller."
 msgstr "+ y − amplían o reducen la imagen."
 
 #: crates/glint-views/src/plugins/page/moves.rs
+msgid "With Ctrl the arrow keys move it aside."
+msgstr "Con Ctrl, las teclas de flecha desplazan la imagen a un lado."
+
+#: crates/glint-views/src/plugins/page/moves.rs
 msgid "{x}% from the left, {y}% from the top"
 msgstr "{x}% desde la izquierda, {y}% desde arriba"
 

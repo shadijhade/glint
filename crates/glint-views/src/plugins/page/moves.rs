@@ -1,5 +1,6 @@
 //! A picture that the person moves about in, such as a map, or a model that turns: they drag it or press the arrow keys, and
 //! see it larger or smaller with Ctrl and the wheel, two fingers, or + and −. Its plugin draws what there is to see then.
+//! One that a drag turns can be moved aside too, with another button, or with Shift.
 //!
 //! There can be handles on it too, each of which is moved by itself, and it can be something to draw on.
 
@@ -12,7 +13,9 @@ use crate::{t, theme};
 use glint_model::format::format_decimal;
 use glint_model::num::nearest_f32;
 use glint_model::plugins::page::{By, Handle, Moves};
-use gpui_kit::{CursorStyle, HitboxBehavior, Keystroke, MouseDownEvent, MouseMoveEvent, PinchEvent, ScrollEvent};
+use gpui_kit::{
+    CursorStyle, HitboxBehavior, Keystroke, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PinchEvent, ScrollEvent,
+};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -33,6 +36,10 @@ const HELD_GRIP: Pixels = px(24.);
 /// How far from the middle of a handle a press still takes hold of it.
 const REACH: f32 = 22.;
 
+/// How far the pointer goes with the right button down before that moves the picture. A press that goes less far opens the
+/// menu, where there is one.
+const STAYS: f32 = 3.;
+
 /// How near two places are that are the same to a plugin, which rounds them or has a color for each.
 const SAME: f64 = 0.03;
 
@@ -51,11 +58,16 @@ impl EventEmitter<Moved> for Shown {}
 /// A place in a picture: how far it is from the left and from the top, from 0 to 1.
 type Place = (f64, f64);
 
+/// The place that is nearer or farther with a key.
+const MIDDLE: Place = (0.5, 0.5);
+
 /// What the pointer holds.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Held {
     /// The picture, with where the pointer was last.
     Picture(Point<Pixels>),
+    /// The picture, to move it aside, and whether it has been moved.
+    Pan(Point<Pixels>, bool),
     /// The handle of this number, so far from its middle.
     Handle(usize, Point<Pixels>),
     /// A pen, and whether that is on the picture now.
@@ -82,6 +94,8 @@ pub(super) struct Hand {
     /// Where the picture is.
     bounds: Rc<Cell<Bounds<Pixels>>>,
     held: Option<Held>,
+    /// The button that it is held with.
+    button: MouseButton,
     carried: Option<Carried>,
     /// Whether the plugin has yet to say how it is after what was moved last.
     waits: bool,
@@ -97,6 +111,7 @@ impl Hand {
             focus: cx.focus_handle().tab_stop(true),
             bounds: Rc::default(),
             held: None,
+            button: MouseButton::Left,
             carried: None,
             waits: false,
         }
@@ -109,6 +124,7 @@ impl Hand {
         self.grips.resize_with(count, || cx.focus_handle().tab_stop(true));
         let is_there = match self.held {
             Some(Held::Picture(_)) => moves.drag.is_some(),
+            Some(Held::Pan(..)) => moves.pan.is_some(),
             Some(Held::Handle(number, _)) => moves.carry.is_some() && number < count,
             Some(Held::Pen(_)) => moves.draw.is_some(),
             None => true,
@@ -145,14 +161,19 @@ impl Hand {
         self.moves.carry.is_some() && !self.moves.handles.is_empty()
     }
 
+    /// Whether all that is in the picture can be moved together.
+    fn moves_whole(&self) -> bool {
+        self.moves.drag.is_some() || self.moves.pan.is_some() || self.moves.zoom.is_some()
+    }
+
     /// Whether what is in the picture can be moved, or drawn.
     pub(super) fn can_move(&self) -> bool {
-        self.moves.drag.is_some() || self.moves.zoom.is_some() || self.moves.draw.is_some() || self.has_handles()
+        self.moves_whole() || self.moves.draw.is_some() || self.has_handles()
     }
 
     /// The keyboard on the picture, or on the first of its handles, where one of them does something with it.
     pub(super) fn keyboard(&self) -> Option<&FocusHandle> {
-        if self.moves.drag.is_some() || self.moves.zoom.is_some() {
+        if self.moves_whole() {
             Some(&self.focus)
         } else if self.has_handles() {
             self.grips.first()
@@ -163,11 +184,16 @@ impl Hand {
 
     /// What a key does, for who hears that there is a picture.
     pub(super) fn keys(&self) -> Option<SharedString> {
-        match (&self.moves.drag, &self.moves.zoom) {
+        let keys = match (&self.moves.drag, &self.moves.zoom) {
             (Some(_), Some(_)) => Some(t!("The arrow keys move it, and + and − make it larger or smaller.")),
             (Some(_), None) => Some(t!("The arrow keys move it.")),
             (None, Some(_)) => Some(t!("+ and − make it larger or smaller.")),
             (None, None) => None,
+        };
+        let aside = (self.moves.pan.is_some()).then(|| t!("With Ctrl the arrow keys move it aside."));
+        match (keys, aside) {
+            (Some(keys), Some(aside)) => Some(format!("{keys} {aside}").into()),
+            (keys, aside) => keys.or(aside),
         }
     }
 
@@ -181,6 +207,15 @@ impl Hand {
         let (across, down) = (from.x / bounds.size.width, from.y / bounds.size.height);
         let place = (f64::from(across.clamp(0., 1.)), f64::from(down.clamp(0., 1.)));
         Some((place, bounds.contains(&position)))
+    }
+
+    /// How far it is `from` one position `to` another: to the right as a part of the picture's width, and down as one of its
+    /// height. None when the two are the same.
+    fn gone(&self, from: Point<Pixels>, to: Point<Pixels>) -> Option<(f64, f64)> {
+        let room = self.bounds.get().size;
+        let by = to - from;
+        let has_room = room.width > Pixels::ZERO && room.height > Pixels::ZERO;
+        (has_room && by != Point::default()).then(|| (f64::from(by.x / room.width), f64::from(by.y / room.height)))
     }
 
     /// Where the handle of this `number` is seen.
@@ -216,24 +251,34 @@ impl Hand {
     }
 }
 
+/// To have it so many `times` as large, with this place of it in sight.
+fn zoom(times: f64, (across, down): Place) -> By {
+    By::Zoom { times, across, down }
+}
+
 /// How `keystroke` moves what is in a picture.
 fn moved_by(keystroke: &Keystroke) -> Option<By> {
     match ZoomCommand::of(keystroke) {
-        Some(ZoomCommand::In) => return Some(By::Zoom(LARGER)),
-        Some(ZoomCommand::Out) => return Some(By::Zoom(LARGER.recip())),
+        Some(ZoomCommand::In) => return Some(zoom(LARGER, MIDDLE)),
+        Some(ZoomCommand::Out) => return Some(zoom(LARGER.recip(), MIDDLE)),
         Some(ZoomCommand::Fit | ZoomCommand::Actual) | None => {}
     }
     let modifiers = keystroke.modifiers;
-    if modifiers.control || modifiers.alt || modifiers.platform {
+    if modifiers.alt || modifiers.platform {
         return None;
     }
     let step = if modifiers.shift { LARGE_STEP } else { STEP };
-    Some(match keystroke.key.as_str() {
-        "left" => By::Drag(-step, 0.),
-        "right" => By::Drag(step, 0.),
-        "up" => By::Drag(0., -step),
-        "down" => By::Drag(0., step),
+    let (across, down) = match keystroke.key.as_str() {
+        "left" => (-step, 0.),
+        "right" => (step, 0.),
+        "up" => (0., -step),
+        "down" => (0., step),
         _ => return None,
+    };
+    Some(if modifiers.control {
+        By::Pan(across, down)
+    } else {
+        By::Drag(across, down)
     })
 }
 
@@ -243,7 +288,8 @@ impl Shown {
         let moves = &self.hand.moves;
         let function = match &by {
             By::Drag(..) => &moves.drag,
-            By::Zoom(_) => &moves.zoom,
+            By::Pan(..) => &moves.pan,
+            By::Zoom { .. } => &moves.zoom,
             By::Handle { .. } => &moves.carry,
             By::Line { .. } => &moves.draw,
         };
@@ -286,11 +332,22 @@ impl Shown {
         cx.notify();
     }
 
+    /// The person presses a button on it. With the left one they move, draw or drag what is there, and with another one, or
+    /// with Shift, they move all of it aside.
     fn grab(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let is_left = event.button == MouseButton::Left;
+        let pans = self.hand.moves.pan.is_some() && (!is_left || event.modifiers.shift);
+        let is_held = self.hand.held.is_some() && self.hand.button != event.button;
+        if is_held || !(is_left || pans) {
+            return;
+        }
         let Some((place, _)) = self.hand.place(event.position) else {
             return;
         };
-        if let Some((number, off)) = self.hand.grabs(event.position) {
+        self.hand.button = event.button;
+        if pans {
+            self.hand.held = Some(Held::Pan(event.position, false));
+        } else if let Some((number, off)) = self.hand.grabs(event.position) {
             self.hand.held = Some(Held::Handle(number, off.unwrap_or_default()));
             if self.hand.room != Room::Pane
                 && let Some(grip) = self.hand.grips.get(number)
@@ -321,17 +378,25 @@ impl Shown {
             return;
         };
         // A button let go outside the window never said so.
-        if !event.dragging() {
+        if event.pressed_button != Some(self.hand.button) {
             return self.let_go(cx);
         }
         match held {
             Held::Picture(from) => {
-                let room = self.hand.bounds.get().size;
-                let by = event.position - from;
-                if room.width > Pixels::ZERO && room.height > Pixels::ZERO && by != Point::default() {
+                if let Some((across, down)) = self.hand.gone(from, event.position) {
                     self.hand.held = Some(Held::Picture(event.position));
-                    let part = |by: Pixels, of: Pixels| f64::from(by / of);
-                    self.moved(By::Drag(part(by.x, room.width), part(by.y, room.height)), cx);
+                    self.moved(By::Drag(across, down), cx);
+                }
+            }
+            Held::Pan(from, has_moved) => {
+                let off = event.position - from;
+                let stays = f32::from(off.x).hypot(f32::from(off.y)) < STAYS;
+                if !has_moved && stays {
+                    return;
+                }
+                if let Some((across, down)) = self.hand.gone(from, event.position) {
+                    self.hand.held = Some(Held::Pan(event.position, true));
+                    self.moved(By::Pan(across, down), cx);
                 }
             }
             Held::Handle(number, off) => {
@@ -350,6 +415,18 @@ impl Shown {
                 self.hand.held = Some(Held::Pen(is_on));
             }
         }
+    }
+
+    /// The person lets go of a button, on the picture or beside it.
+    fn released(&mut self, event: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if self.hand.held.is_none() || event.button != self.hand.button {
+            return;
+        }
+        // It was no press that opens a menu.
+        if matches!(self.hand.held, Some(Held::Pan(_, true))) {
+            cx.stop_propagation();
+        }
+        self.let_go(cx);
     }
 
     fn let_go(&mut self, cx: &mut Context<Self>) {
@@ -411,7 +488,7 @@ impl Shown {
             // With a press the keyboard stays where it is, as with Glint's own pictures: in the files, whose arrow keys go
             // on to the next one.
             .when(hand.room == Room::Pane, |around| {
-                around.on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+                around.on_any_mouse_down(|_, window, _| window.prevent_default())
             })
     }
 
@@ -424,17 +501,31 @@ impl Shown {
         let follows = track::follows(hand.bounds.clone(), hand.held.is_some(), Self::dragged, cx);
         let grip = |(number, handle)| self.grip(number, handle, window, cx);
         let grips: Vec<AnyElement> = hand.moves.handles.iter().enumerate().map(grip).collect();
-        drawn
-            .on_mouse_down(MouseButton::Left, cx.listener(Self::grab))
-            .on_mouse_up(MouseButton::Left, cx.listener(|shown, _, _, cx| shown.let_go(cx)))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(|shown, _, _, cx| shown.let_go(cx)))
-            .map(|drawn| match (&hand.moves.drag, hand.held) {
-                _ if hand.moves.draw.is_some() => drawn.cursor(CursorStyle::Crosshair),
-                (Some(_), Some(_)) => drawn.cursor_grabbing(),
-                (Some(_), None) => drawn.cursor_grab(),
-                (None, _) if hand.has_handles() => drawn.cursor_pointer(),
-                (None, _) => drawn,
-            })
+        let hears = |drawn: Stateful<Div>, button| {
+            drawn
+                .on_mouse_down(button, cx.listener(Self::grab))
+                .on_mouse_up(button, cx.listener(Self::released))
+                .on_mouse_up_out(button, cx.listener(Self::released))
+        };
+        let buttons = [MouseButton::Left, MouseButton::Right, MouseButton::Middle];
+        let held_by = if hand.moves.pan.is_some() {
+            &buttons[..]
+        } else {
+            &buttons[..1]
+        };
+        held_by
+            .iter()
+            .copied()
+            .fold(drawn, hears)
+            .map(
+                |drawn| match (hand.moves.drag.as_ref().or(hand.moves.pan.as_ref()), hand.held) {
+                    _ if hand.moves.draw.is_some() => drawn.cursor(CursorStyle::Crosshair),
+                    (Some(_), Some(_)) => drawn.cursor_grabbing(),
+                    (Some(_), None) => drawn.cursor_grab(),
+                    (None, _) if hand.has_handles() => drawn.cursor_pointer(),
+                    (None, _) => drawn,
+                },
+            )
             .relative()
             .child(follows)
             .children(hand.moves.zoom.is_some().then(|| zooms(cx)))
@@ -494,19 +585,24 @@ fn zooms(cx: &Context<Shown>) -> impl IntoElement + use<> {
     canvas(
         |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal).id,
         move |_, picture, window, _| {
-            let zoomed = move |times: f64, cx: &mut App| {
-                this.update(cx, |shown, cx| shown.moved(By::Zoom(times), cx)).ok();
+            let zoomed = move |times: f64, position: Point<Pixels>, cx: &mut App| {
+                this.update(cx, |shown, cx| {
+                    let place = shown.hand.place(position).map_or(MIDDLE, |(place, _)| place);
+                    shown.moved(zoom(times, place), cx)
+                })
+                .ok();
                 cx.stop_propagation();
             };
             let pinched = zoomed.clone();
             window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
                 if phase == DispatchPhase::Capture && event.modifiers.control && picture.should_handle_scroll(window) {
-                    zoomed(LARGER.powf(f64::from(Notches::of_wheel(&event.delta) / NOTCH)), cx);
+                    let times = LARGER.powf(f64::from(Notches::of_wheel(&event.delta) / NOTCH));
+                    zoomed(times, event.position, cx);
                 }
             });
             window.on_mouse_event(move |event: &PinchEvent, phase, window, cx| {
                 if phase == DispatchPhase::Capture && picture.should_handle_scroll(window) {
-                    pinched(f64::from((1. + event.delta).max(0.1)), cx);
+                    pinched(f64::from((1. + event.delta).max(0.1)), event.position, cx);
                 }
             });
         },
@@ -524,9 +620,10 @@ mod tests {
         let by = |key| moved_by(&Keystroke::parse(key).expect("a key"));
         assert_eq!(by("left"), Some(By::Drag(-STEP, 0.)));
         assert_eq!(by("shift-down"), Some(By::Drag(0., LARGE_STEP)));
-        assert_eq!(by("+"), Some(By::Zoom(LARGER)));
-        assert_eq!(by("-"), Some(By::Zoom(LARGER.recip())));
-        for other in ["ctrl-left", "alt-up", "0", "1", "a", "enter"] {
+        assert_eq!(by("ctrl-up"), Some(By::Pan(0., -STEP)));
+        assert_eq!(by("+"), Some(zoom(LARGER, MIDDLE)));
+        assert_eq!(by("-"), Some(zoom(LARGER.recip(), MIDDLE)));
+        for other in ["alt-up", "0", "1", "a", "enter"] {
             assert_eq!(by(other), None, "{other}");
         }
     }

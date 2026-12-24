@@ -144,6 +144,7 @@ fn map(cx: &mut TestAppContext, moves: &str) -> (VisualTestContext, Arc<Code>) {
 }
 
 const BOTH: &str = r#", "drag": "drag map", "zoom": "zoom map""#;
+const ALL: &str = r#", "drag": "drag map", "pan": "pan map", "zoom": "zoom map""#;
 
 /// What the plugin heard last of the picture: the function, and how that was moved.
 fn moved(code: &Code) -> (String, Option<By>) {
@@ -182,11 +183,63 @@ fn what_is_in_a_picture_is_dragged_and_what_is_done_meanwhile_counts_together(cx
     assert_eq!(code.pressed().len(), 2, "it was let go");
 }
 
+/// To have it so many `times` as large, with the pointer in the middle of its height.
+fn zoom(times: f64, across: f64) -> By {
+    By::Zoom {
+        times,
+        across,
+        down: 0.5,
+    }
+}
+
+#[gpui_kit::test]
+fn what_is_in_a_picture_is_moved_aside_with_another_button_or_shift(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, code) = map(cx, ALL);
+    let middle = testing::by_id(&mut visual, "plugin-picture-drawn").bounds().center();
+    let pan = |across, down| ("pan map".to_owned(), Some(By::Pan(across, down)));
+    for (button, held) in [
+        (MouseButton::Right, Modifiers::default()),
+        (MouseButton::Middle, Modifiers::default()),
+        (MouseButton::Left, Modifiers::shift()),
+    ] {
+        visual.simulate_mouse_down(middle, button, held);
+        frames(&mut visual);
+        let count = code.pressed().len();
+        visual.simulate_mouse_move(middle + point(px(2.), px(0.)), button, held);
+        frames(&mut visual);
+        assert_eq!(code.pressed().len(), count, "it is hardly moved");
+        visual.simulate_mouse_move(middle + point(px(100.), px(-50.)), button, held);
+        frames(&mut visual);
+        assert_eq!(moved(&code), pan(0.25, -0.25), "{button:?}");
+        code.ends(Ok(()), &mut visual);
+        visual.simulate_mouse_up(middle, button, held);
+        frames(&mut visual);
+        visual.simulate_mouse_move(middle, None, held);
+        frames(&mut visual);
+        assert_eq!(code.pressed().len(), count + 1, "it was let go");
+    }
+}
+
+#[gpui_kit::test]
+fn another_button_does_nothing_to_a_picture_that_can_only_be_dragged(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, code) = map(cx, BOTH);
+    let middle = testing::by_id(&mut visual, "plugin-picture-drawn").bounds().center();
+    let (right, none) = (MouseButton::Right, Modifiers::default());
+    visual.simulate_mouse_down(middle, right, none);
+    frames(&mut visual);
+    visual.simulate_mouse_move(middle + point(px(100.), px(0.)), right, none);
+    frames(&mut visual);
+    assert_eq!(code.pressed(), [""; 0]);
+}
+
 #[gpui_kit::test]
 fn what_is_in_a_picture_is_seen_larger_with_the_wheel_and_two_fingers(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, code) = map(cx, BOTH);
-    let position = testing::by_id(&mut visual, "plugin-picture-drawn").bounds().center();
+    let picture = testing::by_id(&mut visual, "plugin-picture-drawn").bounds();
+    let position = picture.origin + point(picture.size.width / 4., picture.size.height / 2.);
     let wheel = |modifiers, cx: &mut VisualTestContext| {
         cx.simulate_event(ScrollEvent {
             position,
@@ -199,8 +252,8 @@ fn what_is_in_a_picture_is_seen_larger_with_the_wheel_and_two_fingers(cx: &mut T
     wheel(Modifiers::default(), &mut visual);
     assert_eq!(code.pressed(), [""; 0], "that scrolls the page");
     wheel(Modifiers::control(), &mut visual);
-    let zoom = |times| ("zoom map".to_owned(), Some(By::Zoom(times)));
-    assert_eq!(moved(&code), zoom(1.2));
+    let zoom = |times| ("zoom map".to_owned(), Some(zoom(times, 0.25)));
+    assert_eq!(moved(&code), zoom(1.2), "where the pointer is");
     visual.simulate_event(PinchEvent {
         position,
         delta: 0.5,
@@ -213,14 +266,15 @@ fn what_is_in_a_picture_is_seen_larger_with_the_wheel_and_two_fingers(cx: &mut T
 #[gpui_kit::test]
 fn what_is_in_a_picture_is_moved_by_keys(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, code) = map(cx, BOTH);
+    let (mut visual, code) = map(cx, ALL);
     let picture = testing::by_id(&mut visual, "plugin-picture");
-    assert!(picture.description().is_some_and(|keys| keys.contains("arrow keys")));
+    assert!(picture.description().is_some_and(|keys| keys.contains("With Ctrl")));
     // There is nothing else on the page for the keyboard, so it is on the picture from the start.
     for (key, function, by) in [
         ("right", "drag map", By::Drag(0.05, 0.)),
         ("shift-up", "drag map", By::Drag(0., -0.25)),
-        ("+", "zoom map", By::Zoom(1.2)),
+        ("ctrl-left", "pan map", By::Pan(-0.05, 0.)),
+        ("+", "zoom map", zoom(1.2, 0.5)),
     ] {
         press(&mut visual, key);
         assert_eq!(moved(&code), (function.to_owned(), Some(by)), "{key}");

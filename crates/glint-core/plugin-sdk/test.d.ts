@@ -300,8 +300,13 @@ export interface Page {
      * height.
      */
     drag(across: number, down?: number): Promise<void>;
-    /** Asks for so many times as large a view of what is in the first picture that has a `zoom`. */
-    zoom(times: number): Promise<void>;
+    /** Moves the first picture aside that has a `pan`, by as much. */
+    pan(across: number, down?: number): Promise<void>;
+    /**
+     * Asks for so many times as large a view of what is in the first picture that has a `zoom`: with a key, or with the
+     * pointer at a place.
+     */
+    zoom(times: number, at?: { across?: number; down?: number }): Promise<void>;
     /** Moves the handle of this number on the first picture that has a `move`. */
     move(handle: number, across: number, down: number): Promise<void>;
     /** Draws through these places on the first picture that has a `draw`. It is a whole line, if a test says no more. */

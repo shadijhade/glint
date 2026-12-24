@@ -74,7 +74,12 @@ test("a page with each block is as Glint reads it", async () => {
             ui.choice("Kind", 2, [1, { value: 2, label: "Two" }], { id: "kind" }),
             ui.switch("Smaller only", true, { off: true }),
             ui.picture({ data: new Uint8Array(8), width: 2, height: 1 }, "Two pixels"),
-            ui.picture(new TextEncoder().encode("<svg/>"), "", { id: "map", drag: nothing, zoom: nothing }),
+            ui.picture(new TextEncoder().encode("<svg/>"), "", {
+                id: "map",
+                drag: nothing,
+                pan: nothing,
+                zoom: nothing,
+            }),
             ui.compare(
                 item,
                 item

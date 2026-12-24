@@ -21143,6 +21143,10 @@ msgid "+ and − make it larger or smaller."
 msgstr "+ ve − ile büyür veya küçülür."
 
 #: crates/glint-views/src/plugins/page/moves.rs
+msgid "With Ctrl the arrow keys move it aside."
+msgstr "Ctrl ile birlikte ok tuşları onu yana kaydırır."
+
+#: crates/glint-views/src/plugins/page/moves.rs
 msgid "{x}% from the left, {y}% from the top"
 msgstr "Soldan %{x}, üstten %{y}"
 

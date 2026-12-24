@@ -21357,6 +21357,10 @@ msgid "+ and − make it larger or smaller."
 msgstr "+ und − vergrößern oder verkleinern es."
 
 #: crates/glint-views/src/plugins/page/moves.rs
+msgid "With Ctrl the arrow keys move it aside."
+msgstr "Mit Ctrl verschieben die Pfeiltasten es zur Seite."
+
+#: crates/glint-views/src/plugins/page/moves.rs
 msgid "{x}% from the left, {y}% from the top"
 msgstr "{x} % von links, {y} % von oben"
 

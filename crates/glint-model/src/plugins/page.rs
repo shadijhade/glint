@@ -339,6 +339,9 @@ pub struct Moves {
     /// They dragged it.
     #[serde(default)]
     pub drag: Option<String>,
+    /// They moved it aside, where a drag does something else, such as turn it.
+    #[serde(default)]
+    pub pan: Option<String>,
     /// They want to see it larger or smaller.
     #[serde(default)]
     pub zoom: Option<String>,
@@ -381,8 +384,17 @@ const fn a_hundredth() -> f64 {
 pub enum By {
     /// They dragged it to the right by so much of its width, and down by so much of its height.
     Drag(f64, f64),
-    /// They want it so many times as large.
-    Zoom(f64),
+    /// They moved it aside by so much.
+    Pan(f64, f64),
+    /// They want it larger or smaller.
+    Zoom {
+        /// So many times as large.
+        times: f64,
+        /// The place that they point at: how far it is from the left, from 0 to 1.
+        across: f64,
+        /// And from the top.
+        down: f64,
+    },
     /// They moved a handle.
     Handle {
         /// Its number.
@@ -407,10 +419,18 @@ impl By {
     /// Has `more` be a part of this, which came after it. Whether that can be: else each is something of its own.
     pub fn takes(&mut self, more: &Self) -> bool {
         match (self, more) {
-            (Self::Drag(across, down), Self::Drag(more_across, more_down)) => {
+            (Self::Drag(across, down), Self::Drag(more_across, more_down))
+            | (Self::Pan(across, down), Self::Pan(more_across, more_down)) => {
                 (*across, *down) = (*across + more_across, *down + more_down);
             }
-            (Self::Zoom(times), Self::Zoom(more)) => *times *= more,
+            (
+                Self::Zoom { times, across, down },
+                Self::Zoom {
+                    times: more,
+                    across: to,
+                    down: below,
+                },
+            ) => (*times, *across, *down) = (*times * more, *to, *below),
             (
                 Self::Handle { handle, across, down },
                 Self::Handle {

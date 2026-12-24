@@ -20410,6 +20410,10 @@ msgid "+ and − make it larger or smaller."
 msgstr "+ 和 − 可放大或缩小图片。"
 
 #: crates/glint-views/src/plugins/page/moves.rs
+msgid "With Ctrl the arrow keys move it aside."
+msgstr "按住 Ctrl 时，方向键可平移图片。"
+
+#: crates/glint-views/src/plugins/page/moves.rs
 msgid "{x}% from the left, {y}% from the top"
 msgstr "距左侧 {x}%，距顶部 {y}%"
 

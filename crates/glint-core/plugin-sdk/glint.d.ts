@@ -933,10 +933,15 @@ export interface PictureOptions {
      */
     drag?(across: number, down: number, filled: Filled): unknown;
     /**
-     * What is called when the person wants to see it so many `times` as large, less than 1 for smaller: with Ctrl and
-     * the wheel, two fingers, or + and −.
+     * What is called when the person moves the picture aside, where a `drag` does something else, such as turn a model:
+     * with the right or the middle button of the mouse, with Shift, or with Ctrl and an arrow key.
      */
-    zoom?(times: number, filled: Filled): unknown;
+    pan?(across: number, down: number, filled: Filled): unknown;
+    /**
+     * What is called when the person wants to see it so many `times` as large, less than 1 for smaller: with Ctrl and
+     * the wheel, two fingers, or + and −. It also gets the place that they point at, so that this can stay where it is.
+     */
+    zoom?(times: number, filled: Filled & Pointed): unknown;
     /**
      * Handles on the picture that the person moves about, as the corners of what is cut out, or the colors on a wheel.
      * Each is `across` from the left and `down` from the top: 0 at the one side and 1 at the other. With the keyboard,
@@ -962,6 +967,14 @@ export interface Handle {
     color?: string;
     /** How far an arrow key moves it, from 0 to 1: 0.01, unless you say otherwise. */
     step?: number;
+}
+
+/** The place in a picture that the person points at, from 0 to 1. With a key, that is its middle. */
+export interface Pointed {
+    /** How far it is from the left. */
+    across: number;
+    /** How far it is from the top. */
+    down: number;
 }
 
 /** Where in a line one is that the person draws. */

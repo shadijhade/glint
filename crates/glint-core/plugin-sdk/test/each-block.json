@@ -299,6 +299,7 @@
         ],
         "alt": "",
         "drag": "drag map",
+        "pan": "pan map",
         "zoom": "zoom map"
       }
     },

@@ -377,14 +377,16 @@ export class Shown {
     }
 
     /** What is called when the person moves what is in a picture. */
-    #moves({ drag, zoom, handles, move, draw }, id) {
+    #moves({ drag, pan, zoom, handles, move, draw }, id) {
         checkCount(handles?.length, MOST_HANDLES, "handles on a picture");
         const dragged = (filled, { by: [across, down] }) => drag(across, down, filled);
-        const zoomed = (filled, { by }) => zoom(by, filled);
+        const panned = (filled, { by: [across, down] }) => pan(across, down, filled);
+        const zoomed = (filled, { by: { times, across, down } }) => zoom(times, { ...filled, across, down });
         const moved = (filled, { by: { handle, across, down } }) => move(handle, across, down, filled);
         const drawn = (filled, { by: { line, begins, ends } }) => draw(line, { ...filled, begins, ends });
         return {
             drag: drag && this.#function(`drag ${id}`, drag, dragged),
+            pan: pan && this.#function(`pan ${id}`, pan, panned),
             zoom: zoom && this.#function(`zoom ${id}`, zoom, zoomed),
             handles: handles?.map(({ across, down, label, color, step }) => ({ across, down, label, color, step })),
             move: move && this.#function(`move ${id}`, move, moved),

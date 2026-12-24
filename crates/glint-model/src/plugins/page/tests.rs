@@ -104,7 +104,7 @@ fn in_words(what: &What) -> String {
                 .iter()
                 .map(|handle| (&*handle.label, handle.across, handle.down));
             let handles: Vec<_> = handles.collect();
-            let calls = [&moves.drag, &moves.zoom, &moves.carry, &moves.draw];
+            let calls = [&moves.drag, &moves.pan, &moves.zoom, &moves.carry, &moves.draw];
             let calls: Vec<_> = calls.into_iter().flatten().collect();
             let from = match &picture.from {
                 Source::Look(look) => format!("{} {:?} {:?}", look.theme.name, look.is_dark, look.shows),
@@ -164,7 +164,7 @@ fn the_blocks_that_the_module_glint_makes_are_read_as_they_were_meant() {
             "picture",
             r#"Pixels { bytes: Bytes(0..8), size: Size { width: 2, height: 1 } } "Two pixels" [] []"#,
         ),
-        ("map", r#"File(Bytes(8..14)) "" ["drag map", "zoom map"] []"#),
+        ("map", r#"File(Bytes(8..14)) "" ["drag map", "pan map", "zoom map"] []"#),
         ("compare", r#"0 and 2 steps, "A cat""#),
         ("progress", r#"1 of Some(3.0): Some("a.txt")"#),
         ("columns", "2 columns"),
@@ -205,10 +205,19 @@ fn what_is_done_with_a_picture_meanwhile_counts_together() {
         begins,
         ends,
     };
+    let zoom = |times, across| By::Zoom {
+        times,
+        across,
+        down: 0.5,
+    };
     let dragged = both(By::Drag(0.5, 0.25), &By::Drag(-0.25, 0.5));
     assert_eq!(dragged, Some(By::Drag(0.25, 0.75)));
-    assert_eq!(both(By::Zoom(2.0), &By::Zoom(0.5)), Some(By::Zoom(1.0)));
-    assert_eq!(both(By::Drag(0.5, 0.25), &By::Zoom(2.0)), None);
+    let aside = both(By::Pan(0.5, 0.25), &By::Pan(-0.25, 0.5));
+    assert_eq!(aside, Some(By::Pan(0.25, 0.75)));
+    assert_eq!(both(By::Drag(0.5, 0.25), &By::Pan(0.5, 0.25)), None);
+    // It is nearer to where the pointer was last.
+    assert_eq!(both(zoom(2.0, 0.25), &zoom(0.5, 0.75)), Some(zoom(1.0, 0.75)));
+    assert_eq!(both(By::Drag(0.5, 0.25), &zoom(2.0, 0.5)), None);
     // A handle is where it was last, and another one is another.
     assert_eq!(both(handle(1, 0.25), &handle(1, 0.75)), Some(handle(1, 0.75)));
     assert_eq!(both(handle(1, 0.25), &handle(2, 0.75)), None);
@@ -218,7 +227,8 @@ fn what_is_done_with_a_picture_meanwhile_counts_together() {
     assert_eq!(both(line(&[0.25], true, true), &line(&[0.5], true, false)), None);
     let written = [
         By::Drag(0.5, -0.25),
-        By::Zoom(1.5),
+        By::Pan(-0.5, 0.25),
+        zoom(1.5, 0.25),
         handle(1, 0.25),
         line(&[0.25], true, false),
     ];
@@ -226,7 +236,8 @@ fn what_is_done_with_a_picture_meanwhile_counts_together() {
         written.map(|by| serde_json::to_value(by).unwrap()),
         [
             json!([0.5, -0.25]),
-            json!(1.5),
+            json!([-0.5, 0.25]),
+            json!({"times": 1.5, "across": 0.25, "down": 0.5}),
             json!({"handle": 1, "across": 0.25, "down": 0.5}),
             json!({"line": [[0.25, 0.5]], "begins": true, "ends": false})
         ]

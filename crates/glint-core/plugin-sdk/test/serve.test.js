@@ -203,9 +203,9 @@ test("the only one that is ticked is ticked again if the plugin says so", async 
     assert.deepEqual([again, page.ticked], [2, { table: [2] }]);
 });
 
-test("what is in a picture is moved as the person drags and zooms it", async () => {
+test("what is in a picture is moved as the person drags, pans and zooms it", async () => {
     const pixels = { data: new Uint8Array(4), width: 1, height: 1 };
-    const place = { x: 0, y: 0, times: 1 };
+    const place = { x: 0, y: 0, times: 1, aside: "" };
     const page = await pageOf(({ show }) => {
         show(() => [
             ui.facts(place),
@@ -217,17 +217,25 @@ test("what is in a picture is moved as the person drags and zooms it", async () 
                     place.y += down;
                     place.name = fields.Name;
                 },
-                zoom: (times) => void (place.times *= times),
+                pan: (across, down, { fields }) => void (place.aside = `${across} ${down} ${fields.Name}`),
+                zoom(times, { across, down, fields }) {
+                    place.times *= times;
+                    place.at = `${across} ${down} ${fields.Name}`;
+                },
             }),
         ]);
     });
     await page.fill("Name", "b");
     await page.drag(0.25, -0.5);
     await page.drag(0.5);
+    await page.pan(0.5);
     await page.zoom(1.5);
-    assert.deepEqual(page.facts, { x: 0.75, y: -0.5, times: 1.5, name: "b" });
-    const still = await pageOf(() => ui.picture(pixels));
-    await assert.rejects(still.drag(1), /There is no picture to drag on the page/);
+    const moved = { x: 0.75, y: -0.5, times: 1.5, aside: "0.5 0 b", name: "b", at: "0.5 0.5 b" };
+    assert.deepEqual(page.facts, moved);
+    await page.zoom(2, { across: 0.25 });
+    assert.deepEqual(page.facts, { ...moved, times: 3, at: "0.25 0.5 b" });
+    const still = await pageOf(() => ui.picture(pixels, "", { drag() {} }));
+    await assert.rejects(still.pan(1), /There is no picture to pan on the page/);
     await assert.rejects(
         pageOf(() => ui.picture(pixels, "", { zoom: 2 })),
         /A function was expected, and not 2/,
