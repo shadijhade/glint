@@ -12,17 +12,19 @@
 //! Quick Look's goes through a list. Its owner says where in it the item is ([`Look::set_position`]), and hears which
 //! item is asked for next and what is to be done to the one shown ([`LookEvent`]). Time Machine listens to neither: its
 //! item is a copy of a file as it was.
+//!
+//! A recording has little to show, and its list is what one goes on with while it plays: the box is a card over the
+//! list then, no higher than what is in it, and what is around it isn't dimmed.
 
+use super::choose::Body;
 use super::frame::{EntryEvent, EntryView, HEADER, Place, Position, header_action};
 use super::handover::Handover;
-use super::player::SEEK_SMALL;
+use super::player::{Kind, SEEK_SMALL};
 use super::toolbar::ZoomCommand;
 use crate::kit::prelude::*;
 use crate::{actions, i18n, t, theme};
 use glint_model::entries::FileEntry;
 use gpui_kit::Action;
-use std::cell::Cell;
-use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 /// The most the dialog measures in the usual state, and the margin it keeps to the window's edges, in rem.
@@ -31,6 +33,9 @@ const MAX_HEIGHT: f32 = 56.;
 const MARGIN: f32 = 2.;
 /// The margin when it is maximized, in rem; nothing else limits it then.
 const MAXIMIZED_MARGIN: f32 = 0.625;
+/// The most a recording's card takes across, in rem, and about how high it is with its details folded.
+const CARD_WIDTH: f32 = 44.;
+const CARD_HEIGHT: f32 = 16.5;
 
 /// The width under which the header has no room for everything in one line, in rem.
 const NARROW: f32 = 40.;
@@ -95,8 +100,7 @@ pub struct Look {
     /// The keyboard's place on the buttons to the items before and after.
     previous: FocusHandle,
     next: FocusHandle,
-    /// Read by the dialog's builder, which runs again whenever the window draws.
-    maximized: Rc<Cell<bool>>,
+    maximized: bool,
     /// From when on letting go of Space closes the box (the executor's clock). None for a Space that isn't the box's: one
     /// pressed in something inside it, or with Ctrl, Shift or Alt.
     closes_from: Option<Instant>,
@@ -130,7 +134,7 @@ impl Look {
             focus: cx.focus_handle(),
             previous: cx.focus_handle().tab_stop(true),
             next: cx.focus_handle().tab_stop(true),
-            maximized: Rc::default(),
+            maximized: false,
             closes_from: Some(cx.background_executor().now() + PEEK),
             _subscriptions: [focus_lost, header],
         }
@@ -157,7 +161,12 @@ impl Look {
     #[cfg(test)]
     #[must_use]
     pub fn is_maximized(&self) -> bool {
-        self.maximized.get()
+        self.maximized
+    }
+
+    /// Whether it is a card over the list, for what it shows now.
+    fn is_card(&self, cx: &App) -> bool {
+        !self.maximized && self.view(cx).read(cx).body() == Body::Player(Kind::Audio)
     }
 
     /// Shows `entry` in place of the item before it, once its preview is ready.
@@ -185,8 +194,8 @@ impl Look {
     }
 
     fn toggle_maximize(&mut self, cx: &mut Context<Self>) {
-        let maximized = !self.maximized.get();
-        self.maximized.set(maximized);
+        let maximized = !self.maximized;
+        self.maximized = maximized;
         self.preview
             .update(cx, |preview, cx| preview.set_maximized(maximized, cx));
         cx.notify();
@@ -206,19 +215,26 @@ impl Look {
         window: &mut Window,
         cx: &mut App,
     ) {
-        let (maximized, focus) = {
-            let look = look.read(cx);
-            (look.maximized.clone(), look.focus.clone())
-        };
+        let focus = look.read(cx).focus.clone();
+        let look = look.clone();
+        // It runs again whenever the window draws, so the box goes by what is shown in it then.
         window.open_dialog(cx, move |dialog, window, cx| {
-            let (width, height) = extent(window.viewport_size(), maximized.get(), f32::from(theme::rem_size(cx)));
-            match from(window, cx) {
+            let (card, maximized) = {
+                let look = look.read(cx);
+                (look.is_card(cx), look.maximized)
+            };
+            let (viewport, rem) = (window.viewport_size(), f32::from(theme::rem_size(cx)));
+            let dialog = match from(window, cx) {
                 Some(from) => dialog.opens_from(from),
                 None => dialog,
+            };
+            if card {
+                let (width, foot) = card_place(viewport, rem);
+                dialog.w(px(width)).stands_on(px(foot)).dims(false)
+            } else {
+                let (width, height) = extent(viewport, maximized, rem);
+                dialog.w(px(width)).h(px(height)).centered()
             }
-            .w(px(width))
-            .h(px(height))
-            .centered()
             .close_button(false)
             .p_0()
             // Escape and Enter are the box's, not the dialog layer's.
@@ -233,6 +249,7 @@ impl Look {
 /// Whether the box has too little room in `window` for a header of one line.
 pub(super) fn is_narrow(window: &Window, maximized: bool, cx: &App) -> bool {
     let rem = f32::from(theme::rem_size(cx));
+    // A card has the room for that wherever the large box has it.
     extent(window.viewport_size(), maximized, rem).0 < NARROW * rem
 }
 
@@ -244,6 +261,13 @@ fn extent(viewport: Size<Pixels>, maximized: bool, rem: f32) -> (f32, f32) {
         if maximized { room } else { room.min(most * rem) }
     };
     (side(viewport.width, MAX_WIDTH), side(viewport.height, MAX_HEIGHT))
+}
+
+/// A card's width in a window of `viewport`, and where its foot is from the top, in pixels. It is in the middle with its
+/// details folded. They open upwards over their line, which stays where it was pressed.
+fn card_place(viewport: Size<Pixels>, rem: f32) -> (f32, f32) {
+    let width = extent(viewport, false, rem).0.min(CARD_WIDTH * rem);
+    (width, f32::midpoint(f32::from(viewport.height), CARD_HEIGHT * rem))
 }
 
 /// What a key of the box's does.
@@ -476,5 +500,13 @@ mod tests {
         assert_eq!(extent(window(3000., 2000.), false, 20.), (1600., 1120.));
         assert_eq!(extent(window(3000., 2000.), true, 16.), (2980., 1980.));
         assert_eq!(extent(window(20., 10.), false, 16.), (0., 0.), "no room at all");
+    }
+
+    #[test]
+    fn a_card_is_in_the_middle_and_no_wider_than_the_large_box() {
+        let window = |width, height| size(px(width), px(height));
+        assert_eq!(card_place(window(3000., 2000.), 16.), (704., 1132.));
+        assert_eq!(card_place(window(3000., 2000.), 20.), (880., 1165.));
+        assert_eq!(card_place(window(500., 400.), 16.), (436., 332.));
     }
 }

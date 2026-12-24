@@ -5,6 +5,7 @@ use super::fake::{self, Answers, Opening};
 use super::scrub::{Scrub, ShowingChanged, frames_of};
 use super::sources::init_with;
 use super::*;
+use crate::components::preview::previewer::Previewer;
 use crate::explorer::fake::file;
 use crate::testing;
 use glint_model::entries::attr;
@@ -456,6 +457,63 @@ fn a_song_with_no_cover_shows_its_icon_and_a_huge_recording_has_no_waveform(cx: 
     });
     env.say([Event::Loaded(fake::song(5.))]);
     assert!(env.read(|v| v.waveform().is_none()), "no bars is no waveform");
+}
+
+/// Quick Look's card is wide and low: the cover is at its start, and what plays the recording is beside it. The pane has
+/// them one under the other.
+#[gpui_kit::test]
+fn on_quick_looks_card_a_recordings_controls_are_beside_its_cover(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut env = open_entry(cx, entry("song.mp3", 5_000_000), Kind::Audio, |answers| {
+        *answers.cover.borrow_mut() = Some(fake::picture(64, 64, [1, 2, 3, 255]));
+        *answers.peaks.borrow_mut() = Some(vec![0.5; 10]);
+    });
+    let bounds = |env: &mut Env, id: &'static str| testing::bounds_of(&mut env.visual, id);
+    let show = |env: &mut Env, change: fn(&mut PlayerView)| {
+        env.view.update(&mut env.visual, |view, cx| {
+            change(view);
+            cx.notify();
+        });
+        env.settle();
+    };
+    assert!(bounds(&mut env, "player-controls").top() > bounds(&mut env, "player-cover").bottom());
+
+    show(&mut env, |view| view.room.is_at(Place::QuickLook));
+    let (cover, controls) = (bounds(&mut env, "player-cover"), bounds(&mut env, "player-controls"));
+    assert!(controls.left() > cover.right() && controls.bottom() <= cover.bottom());
+    assert!(bounds(&mut env, "player-waveform").bottom() < controls.top());
+    // The waveform takes a while to read, and its place is kept until it is there.
+    show(&mut env, |view| view.peaks = Beside::Coming);
+    assert!(!env.has_id("player-waveform"));
+    assert_eq!(bounds(&mut env, "player-controls"), controls);
+    // One without a cover has its icon in the cover's place.
+    show(&mut env, |view| view.set_cover(Beside::None));
+    assert_eq!(bounds(&mut env, "player-icon"), cover);
+
+    let mut env = open_entry(cx, entry("أغنية.mp3", 5_000_000), Kind::Audio, |answers| {
+        *answers.cover.borrow_mut() = Some(fake::picture(64, 64, [1, 2, 3, 255]));
+    });
+    testing::set_rtl(true);
+    show(&mut env, |view| view.room.is_at(Place::QuickLook));
+    let (cover, controls) = (bounds(&mut env, "player-cover"), bounds(&mut env, "player-controls"));
+    assert!(controls.right() < cover.left(), "{controls:?} beside {cover:?}");
+    testing::set_rtl(false);
+}
+
+/// Until then the preview before it stays, or its icon would show for a moment where its cover comes.
+#[gpui_kit::test]
+fn a_recording_is_ready_to_be_shown_once_its_cover_is_read(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = open(cx, "one.mp3", Kind::Audio);
+    let next = env.visual.update(|window, cx| {
+        let view = cx.new(|cx| PlayerView::new(entry("two.mp3", 1000), Kind::Audio, window, cx));
+        assert!(!view.read(cx).is_ready(cx));
+        view
+    });
+    env.settle();
+    // It has none, which is known now.
+    assert!(next.read_with(&env.visual, PlayerView::is_ready));
 }
 
 #[gpui_kit::test]

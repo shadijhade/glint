@@ -2,8 +2,9 @@
 
 use super::engine::{Kind, clock, speed_label};
 use super::{
-    NARROW, Phase, Playback, PlayerView, SEEK_BIG, SEEK_SMALL, SeekBack10, SeekForward10, SeekLeft, SeekRight, ToEnd,
-    ToStart, ToggleMute, TogglePlay, VOLUME_STEP, VolumeDown, VolumeLeft, VolumeRight, VolumeUp, wave,
+    CARD, CARD_COVER, CARD_PADDING, NARROW, Phase, Playback, PlayerView, SEEK_BIG, SEEK_SMALL, SeekBack10,
+    SeekForward10, SeekLeft, SeekRight, ToEnd, ToStart, ToggleMute, TogglePlay, VOLUME_STEP, VolumeDown, VolumeLeft,
+    VolumeRight, VolumeUp, wave,
 };
 use crate::components::command_bar::keyed;
 use crate::components::preview::picture::{measuring, release_retired};
@@ -18,9 +19,17 @@ use gpui_kit::{ClickEvent, MouseButton, MouseMoveEvent, ObjectFit, Pixels, canva
 use std::cell::Cell;
 use std::rc::Rc;
 
+/// The height of the waveform, in `space` steps.
+const WAVE: f32 = 14.;
+
 impl Previewer for PlayerView {
     fn is_ready(&self, _: &App) -> bool {
-        !matches!(self.phase, Phase::Extracting)
+        match self.phase {
+            Phase::Extracting => false,
+            // Without its cover it would show an icon for a moment.
+            Phase::Playing => !self.cover.is_coming(),
+            Phase::Cant(_) | Phase::Failed(_) => true,
+        }
     }
 
     fn suspend(&mut self, cx: &mut Context<Self>) {
@@ -42,16 +51,16 @@ impl Render for PlayerView {
         let t = theme::tokens(cx).clone();
         let narrow = self.kind == Kind::Audio;
         match &self.phase {
-            Phase::Extracting => return self.waiting_card.clone().into_any_element(),
+            Phase::Extracting => return self.in_its_place(self.waiting_card.clone()),
             Phase::Cant(card) => {
-                return middle("player-cant-play", Role::Group, type_label(&self.entry), cx)
+                let cant = middle("player-cant-play", Role::Group, type_label(&self.entry), cx)
                     .p(space(3.))
-                    .child(card.clone())
-                    .into_any_element();
+                    .child(card.clone());
+                return self.in_its_place(cant);
             }
             Phase::Failed(trouble) => {
                 let told = Told::new(trouble).or_again(cx.listener(|this, _, window, cx| this.begin(window, cx)));
-                return cant_show(&self.entry, told, cx).into_any_element();
+                return self.in_its_place(cant_show(&self.entry, told, cx));
             }
             Phase::Playing => {}
         }
@@ -68,7 +77,8 @@ impl Render for PlayerView {
             self.video_view(window, cx)
         };
         let little = self.room.is_little(cx);
-        let controls = self.controls(&t, narrow, window, cx);
+        let on_card = self.is_on_card();
+        let controls = self.controls(&t, window, cx);
         // With little room a video has all of it, and a recording is its cover and its controls.
         let controls = if little && !narrow {
             let wide = div().w(space(60.)).max_w_full().child(controls);
@@ -79,8 +89,14 @@ impl Render for PlayerView {
         let wave = (narrow && !little).then(|| self.wave_view(&t, window, cx)).flatten();
         let padding = match (little, narrow) {
             (true, _) => 1.5,
+            _ if on_card => CARD_PADDING,
             (false, true) => 6.,
             (false, false) => 3.,
+        };
+        let parts = if on_card {
+            vec![self.card(top, controls, wave)]
+        } else {
+            [Some(top), Some(controls), wave].into_iter().flatten().collect()
         };
         Room::around(col())
             .id("player")
@@ -123,14 +139,56 @@ impl Render for PlayerView {
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| this.pointer_moved(event, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::release))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::release))
-            .child(top)
-            .child(controls)
-            .children(wave)
+            .children(parts)
             .into_any_element()
     }
 }
 
 impl PlayerView {
+    /// Whether it is a recording on Quick Look's card, which is wide and low: what plays it is beside its cover there.
+    fn is_on_card(&self) -> bool {
+        self.kind == Kind::Audio && self.room.is_quick_looks()
+    }
+
+    /// `told`, which is there in place of the player. A card is as high as what is in it: over this one it is no lower
+    /// than over the player.
+    fn in_its_place(&self, told: impl IntoElement) -> AnyElement {
+        if !self.is_on_card() {
+            return told.into_any_element();
+        }
+        col()
+            .size_full()
+            .min_h(space(CARD_COVER + CARD_PADDING * 2.))
+            .justify_center()
+            .child(told)
+            .into_any_element()
+    }
+
+    /// A recording on a card: its cover, and beside that its waveform over its controls.
+    fn card(&self, cover: AnyElement, controls: AnyElement, wave: Option<AnyElement>) -> AnyElement {
+        // The waveform's place is kept while it is read, so that nothing moves when it comes.
+        let coming = self.peaks.is_coming();
+        let coming = coming.then(|| div().h(space(WAVE)).into_any_element());
+        let beside = col()
+            .flex_1()
+            .min_w_0()
+            .gap(space(2.))
+            .children(wave.or(coming))
+            .child(controls);
+        row_start()
+            .w_full()
+            .max_w(space(CARD))
+            .gap(space(5.))
+            .child(cover)
+            .child(beside)
+            .into_any_element()
+    }
+
+    /// The most a recording's controls and waveform take across: all there is beside its cover on a card.
+    fn most_across(&self) -> Option<Rems> {
+        (self.kind == Kind::Audio && !self.is_on_card()).then(|| space(NARROW))
+    }
+
     /// The video: black behind the frame, the frame fitted in the space there is and never enlarged.
     fn video_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let scale = window.scale_factor();
@@ -187,13 +245,21 @@ impl PlayerView {
 
     /// A song's cover, or its kind's icon.
     fn cover_view(&self, cx: &App) -> AnyElement {
-        if let Some(cover) = self.cover.clone() {
+        let on_card = self.is_on_card();
+        if let Some(cover) = self.cover.here().cloned() {
+            let side = if on_card {
+                space(CARD_COVER)
+            } else if self.room.is_little(cx) {
+                rems(6.)
+            } else {
+                rems(11.)
+            };
             return div()
                 .id("player-cover")
                 .role(Role::Image)
                 .aria_label(t!("Cover"))
                 .test_support()
-                .size(rems(if self.room.is_little(cx) { 6. } else { 11. }))
+                .size(side)
                 .flex_none()
                 .overflow_hidden()
                 .rounded(theme::size::RADIUS)
@@ -209,13 +275,24 @@ impl PlayerView {
             .aria_label(SharedString::from(type_label(&self.entry)))
             .test_support()
             .flex_none()
-            .child(icon(kind_icon(kind.icon)).size(px(64.)).text_color(tone.color))
+            // On a card it stands where a cover would, so that what is beside it is in one place from song to song.
+            .when(on_card, |tile| {
+                tile.size(space(CARD_COVER))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(theme::size::RADIUS)
+                    .bg(tone.color.opacity(0.1))
+            })
+            .when(!on_card || !self.cover.is_coming(), |tile| {
+                tile.child(icon(kind_icon(kind.icon)).size(px(64.)).text_color(tone.color))
+            })
             .into_any_element()
     }
 
     /// The bars under a recording's player; nothing until they are decoded (or when the file is too big).
     fn wave_view(&mut self, t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let peaks = self.peaks.clone()?;
+        let peaks = self.peaks.here().cloned()?;
         let duration = self.facts.duration;
         let played = if duration > 0. {
             (self.position() / duration).clamp(0., 1.)
@@ -246,9 +323,9 @@ impl PlayerView {
                 .key_context("Player")
                 .track_focus(&self.wave_focus)
                 .relative()
-                .h(space(14.))
+                .h(space(WAVE))
                 .w_full()
-                .max_w(space(NARROW))
+                .when_some(self.most_across(), Styled::max_w)
                 .cursor_pointer()
                 .rounded(theme::size::RADIUS_SM)
                 .border_1()
@@ -285,7 +362,7 @@ impl PlayerView {
     }
 
     /// Play, the time, the seek bar, mute, volume and speed.
-    fn controls(&mut self, t: &theme::Tokens, narrow: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn controls(&mut self, t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let small = |id: &'static str, glyph: IconName, label: SharedString| {
             Button::new(id)
                 .ghost()
@@ -348,7 +425,7 @@ impl PlayerView {
             .test_support()
             .flex_none()
             .w_full()
-            .when(narrow, |controls| controls.max_w(space(NARROW)))
+            .when_some(self.most_across(), Styled::max_w)
             .gap(space(0.5))
             .child(self.seek_view(t, window, cx))
             .child(

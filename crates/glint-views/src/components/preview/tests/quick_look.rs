@@ -3,6 +3,7 @@
 
 use super::frame::at;
 use super::*;
+use crate::components::preview::player::fake::plays_all;
 use crate::components::preview::quick_look::{self, QuickLook};
 use crate::explorer::{Deleting, FileOp, Wider};
 use glint_model::paths::RECYCLE_BIN;
@@ -45,6 +46,16 @@ impl Env {
         self.press(key);
         self.settle();
         self.looked_at()
+    }
+
+    /// Where `id` is in Quick Look, if it is there. The pane under it may show the same.
+    fn in_look(&mut self, id: &'static str) -> Option<Bounds<Pixels>> {
+        self.visual.update(|window, cx| {
+            window.render_frame(cx);
+            let found = window.find_all(id).into_iter();
+            let mut looked = found.filter(|element| element.path().contains(&"quick-look-entry".into()));
+            looked.next().map(|element| element.bounds())
+        })
     }
 }
 
@@ -288,6 +299,73 @@ fn the_next_item_in_a_maximized_quick_look_offers_to_restore_it(cx: &mut TestApp
     env.press("down");
     env.until("the next item", |env| env.looked_at().as_deref() != Some("notes.txt"));
     assert!(env.has("Restore size") && !env.has("Maximize preview"));
+}
+
+/// A recording has nothing to look at, and its list is what one goes on with: it plays on a card, with the list in
+/// sight around it (issue #100). The box is large again on the next item that isn't one.
+#[gpui_kit::test]
+fn a_recording_plays_on_a_card_over_the_list(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let _stop = env.visual.update(|_, cx| plays_all(cx));
+    env.look_in(&["a.mp3", "b.txt"], "a.mp3");
+    let resize = |env: &mut Env, width: f32, height: f32| {
+        env.visual.simulate_resize(size(px(width), px(height)));
+        testing::frames(&mut env.visual);
+    };
+    for (width, height) in [(1200., 800.), (640., 500.)] {
+        resize(&mut env, width, height);
+        let card = env.bounds("quick-look");
+        assert!(card.size.height < px(340.) && card.right() <= px(width), "{card:?}");
+        let parts = ["player-cover", "player-waveform", "player-controls", "quick-look-below"];
+        let [cover, wave, controls, strip] = parts.map(|part| env.in_look(part).expect(part));
+        assert!(cover.right() < wave.left() && cover.right() < controls.left());
+        assert!(wave.bottom() < controls.top());
+        assert!(
+            strip.bottom() <= card.bottom(),
+            "all of it is in the card: {strip:?} in {card:?}"
+        );
+    }
+
+    // The rows of the details open upwards: the button that opened them is where it was.
+    resize(&mut env, 1200., 800.);
+    let folded = env.bounds("quick-look");
+    assert!(
+        (folded.center().y - px(400.)).abs() < px(2.),
+        "in the middle: {folded:?}"
+    );
+    env.open_details();
+    testing::frames(&mut env.visual);
+    let open = env.bounds("quick-look");
+    assert!(open.top() < folded.top(), "{open:?} after {folded:?}");
+    assert!(
+        (open.bottom() - folded.bottom()).abs() < px(1.),
+        "{open:?} after {folded:?}"
+    );
+
+    env.press("down");
+    env.stands_at();
+    let large = env.bounds("quick-look");
+    assert!(
+        large.size.width > open.size.width && large.size.height > px(700.),
+        "{large:?}"
+    );
+}
+
+/// A card is as high as what is in it, and what there is to say of a recording that can't be played is little.
+#[gpui_kit::test]
+fn a_card_is_no_lower_for_a_recording_that_cannot_be_played(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let stop = env.visual.update(|_, cx| plays_all(cx));
+    env.look_in(&["a.mp3"], "a.mp3");
+    assert!(env.in_look("player").is_some());
+    let plays = env.bounds("quick-look");
+    stop();
+    env.settle();
+    assert!(env.in_look("player").is_none());
+    let told = env.bounds("quick-look");
+    assert!(told.size.height >= plays.size.height, "{told:?} after {plays:?}");
 }
 
 /// Ctrl and an arrow seek in what plays (issue #78): neither goes to another item, whatever is shown.

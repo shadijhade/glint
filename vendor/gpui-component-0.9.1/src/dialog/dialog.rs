@@ -217,6 +217,10 @@ pub(crate) struct DialogProps {
     opens_from: Option<gpui::Bounds<Pixels>>,
     /// Glint: it is read from right to left (see [`Dialog::right_to_left`]).
     right_to_left: bool,
+    /// Glint: what is behind the dialog is dimmed (see [`Dialog::dims`]).
+    dims: bool,
+    /// Glint: where its foot is, from the top of the window (see [`Dialog::stands_on`]).
+    stands_on: Option<Pixels>,
 }
 
 impl Default for DialogProps {
@@ -234,6 +238,8 @@ impl Default for DialogProps {
             entrance: DialogEntrance::default(),
             opens_from: None,
             right_to_left: false,
+            dims: true,
+            stands_on: None,
         }
     }
 }
@@ -573,6 +579,20 @@ impl Dialog {
         self
     }
 
+    /// Glint: stands the dialog on `foot`, so far below the top of the window, in place of the [`Self::margin_top`]
+    /// offset: one that gets higher grows upwards, as far as there is room.
+    pub fn stands_on(mut self, foot: impl Into<Pixels>) -> Self {
+        self.props.stands_on = Some(foot.into());
+        self
+    }
+
+    /// Glint: whether what is behind the dialog is dimmed while it is open, `true` by default. A press beside the dialog
+    /// closes it either way.
+    pub fn dims(mut self, dims: bool) -> Self {
+        self.props.dims = dims;
+        self
+    }
+
     /// How long the exit transition runs; `Duration::ZERO` closes in one frame.
     ///
     /// Mirrors the entrance: [`DialogEntrance::None`], reduced motion, and a
@@ -688,7 +708,9 @@ impl RenderOnce for Dialog {
         // margin so that the preferred offset does not waste usable height.
         let margin = cx.theme().spacing_tokens().lg;
         let layer_offset = px(layer_ix as f32 * 16.);
-        let (anchor, y) = if self.props.centered {
+        let (anchor, y) = if let Some(foot) = self.props.stands_on {
+            (Anchor::BottomLeft, foot)
+        } else if self.props.centered {
             (Anchor::LeftCenter, view_size.height / 2.)
         } else {
             let y = self.props.margin_top.unwrap_or(view_size.height / 10.);
@@ -702,7 +724,8 @@ impl RenderOnce for Dialog {
         let visibility = self
             .motion
             .map_or(1.0, |motion| motion.visibility.clamp(0., 1.));
-        let fade_overlay = closing && self.props.overlay_visible;
+        let dims = self.props.overlay_visible && self.props.dims;
+        let fade_overlay = closing && dims;
         let travel = motion.distance_short.to_pixels(window.rem_size());
         let width = self
             .props
@@ -766,7 +789,7 @@ impl RenderOnce for Dialog {
                                         .absolute()
                                         .size_full()
                                         .window_control_area(WindowControlArea::Drag)
-                                        .when(self.props.overlay_visible, |overlay| {
+                                        .when(dims, |overlay| {
                                             overlay.bg(overlay_color(true, cx))
                                         }),
                                 )

@@ -4,6 +4,7 @@
 //! the data a recording usually has), and [`Peaks`] keeps the loudest sample of every 1,024 frames, which
 //! [`Peaks::finish`] folds into the 480 bars. Recordings over [`MAX_BYTES`] aren't decoded.
 
+use glint_model::num::{nearest_f32, nearest_f64, saturating_usize};
 use gpui_kit::{Bounds, Hsla, IntoElement, Pixels, Styled as _, canvas, fill, point, px, size};
 use std::path::Path;
 use std::sync::Arc;
@@ -88,12 +89,8 @@ fn level(bytes: &[u8], bits: usize) -> f32 {
     match (bits, bytes) {
         (8, [b, ..]) => (f32::from(*b) - 128.).abs() / 128.,
         (16, [lo, hi, ..]) => f32::from(i16::from_le_bytes([*lo, *hi])).abs() / 32768.,
-        (24, [a, b, c, ..]) => {
-            glint_model::num::nearest_f32((i32::from_le_bytes([0, *a, *b, *c]) >> 8).unsigned_abs()) / 8_388_608.
-        }
-        (32, [a, b, c, d, ..]) => {
-            glint_model::num::nearest_f32(f64::from(i32::from_le_bytes([*a, *b, *c, *d])).abs()) / 2f32.powi(31)
-        }
+        (24, [a, b, c, ..]) => nearest_f32((i32::from_le_bytes([0, *a, *b, *c]) >> 8).unsigned_abs()) / 8_388_608.,
+        (32, [a, b, c, d, ..]) => nearest_f32(f64::from(i32::from_le_bytes([*a, *b, *c, *d])).abs()) / 2f32.powi(31),
         _ => 0.,
     }
 }
@@ -206,6 +203,44 @@ fn fold(
     }
 }
 
+/// How bars stand side by side, in pixels of the screen. Each is on whole ones: a bar that is on parts of them is drawn
+/// a little over the next, and where two pale bars meet they are darker.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Spread {
+    bars: usize,
+    /// From the start of a bar to the next one's.
+    step: f32,
+    /// Of each bar.
+    width: f32,
+    /// Before the first one: what is left over is on both sides.
+    inset: f32,
+}
+
+impl Spread {
+    /// For `room` pixels, with `scale` of them to one of the interface's: as many bars as there is room for, up to `most`.
+    fn over(room: f32, scale: f32, most: usize) -> Self {
+        let gap = scale.round().max(1.);
+        let least = (scale * 3.).round().max(gap + 1.);
+        let bars = saturating_usize((room / least).floor()).clamp(1, most.max(1));
+        let step = (room / nearest_f32(bars)).floor().max(least);
+        let taken = step * nearest_f32(bars) - gap;
+        Spread {
+            bars,
+            step,
+            width: step - gap,
+            inset: ((room - taken) / 2.).floor().max(0.),
+        }
+    }
+}
+
+/// How loud bar `bar` of `bars` is: as the loudest of the `peaks` it stands for.
+fn loudness(peaks: &[f32], bar: usize, bars: usize) -> f32 {
+    let (from, to) = (bar * peaks.len() / bars, (bar + 1) * peaks.len() / bars);
+    peaks
+        .get(from..to.max(from + 1))
+        .map_or(0., |stretch| stretch.iter().copied().fold(0., f32::max))
+}
+
 /// The bars as a canvas to put in a box: each bar's height is its loudness, those before `played` (0 to 1) are in
 /// `played_color` and the rest in `rest_color`. Bars run from the end edge in right to left.
 #[must_use]
@@ -213,32 +248,27 @@ pub fn bars(peaks: Arc<Vec<f32>>, played: f64, rtl: bool, played_color: Hsla, re
     canvas(
         |_, _, _| (),
         move |bounds: Bounds<Pixels>, (), window, _| {
-            let count = peaks.len();
-            if count == 0 {
+            if peaks.is_empty() {
                 return;
             }
-            let (width, height) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
-            let step = width / glint_model::num::nearest_f32(count);
-            for (i, loudness) in peaks.iter().enumerate() {
-                let h = (loudness * height * 0.95).max(1.);
-                let w = (step - 0.5).max(1.);
-                let from = if rtl {
-                    width - (glint_model::num::nearest_f32(i) + 1.) * step
-                } else {
-                    glint_model::num::nearest_f32(i) * step
-                };
-                let colour = if (glint_model::num::nearest_f64(i) / glint_model::num::nearest_f64(count)) <= played {
+            let scale = window.scale_factor();
+            let on_screen = |at: Pixels| (f32::from(at) * scale).round();
+            let (left, top) = (on_screen(bounds.left()), on_screen(bounds.top()));
+            let (room, height) = (on_screen(bounds.right()) - left, on_screen(bounds.bottom()) - top);
+            let spread = Spread::over(room, scale, peaks.len());
+            for bar in 0..spread.bars {
+                let place = if rtl { spread.bars - 1 - bar } else { bar };
+                let from = left + spread.inset + nearest_f32(place) * spread.step;
+                let tall = (loudness(&peaks, bar, spread.bars) * height * 0.95).max(spread.width);
+                let under = ((height - tall) / 2.).round();
+                let color = if nearest_f64(bar) / nearest_f64(spread.bars) < played {
                     played_color
                 } else {
                     rest_color
                 };
-                window.paint_quad(fill(
-                    Bounds {
-                        origin: point(bounds.origin.x + px(from), bounds.origin.y + px((height - h) / 2.)),
-                        size: size(px(w), px(h)),
-                    },
-                    colour,
-                ));
+                let from = point(px(from / scale), px((top + under) / scale));
+                let measures = size(px(spread.width / scale), px((height - under * 2.) / scale));
+                window.paint_quad(fill(Bounds::new(from, measures), color).corner_radii(px(spread.width / scale / 2.)));
             }
         },
     )
@@ -251,6 +281,41 @@ mod tests {
     use std::path::PathBuf;
 
     #[test]
+    fn bars_stand_on_whole_pixels_with_the_same_gap_at_any_scale() {
+        for scale in [1., 1.25, 1.5, 1.75, 2.] {
+            for room in [1., 7., 100., 333., 480., 1000., 4000.] {
+                let spread = Spread::over(room, scale, 480);
+                let Spread {
+                    bars,
+                    step,
+                    width,
+                    inset,
+                } = spread;
+                assert!((1..=480).contains(&bars), "{spread:?}");
+                for whole in [step, width, inset] {
+                    assert!(whole.fract() == 0., "{spread:?} in {room} at {scale}");
+                }
+                assert!(width >= 1. && step > width, "{spread:?}");
+                let taken = inset + step * nearest_f32(bars) - (step - width);
+                assert!(room < 10. || taken <= room, "{spread:?} in {room} at {scale}");
+            }
+        }
+        // Three pixels to a bar and its gap, and wider ones once there are no more of them.
+        assert_eq!(Spread::over(300., 1., 480).bars, 100);
+        assert_eq!(Spread::over(4000., 1., 480).bars, 480);
+    }
+
+    #[test]
+    fn a_bar_is_as_loud_as_the_loudest_it_stands_for() {
+        let peaks = [0.1, 0.9, 0.2, 0.3, 0., 0.4];
+        let shown = |bars| (0..bars).map(|bar| loudness(&peaks, bar, bars)).collect::<Vec<_>>();
+        assert_eq!(shown(6), peaks);
+        assert_eq!(shown(3), [0.9, 0.3, 0.4]);
+        assert_eq!(shown(1), [0.9]);
+        assert_eq!(loudness(&[], 0, 1), 0.);
+    }
+
+    #[test]
     fn bars_are_the_loudest_sample_of_each_stretch_as_a_fraction_of_the_loudest() {
         let mut peaks = Peaks::new(1);
         // Four blocks: quiet, loud, quieter, silent.
@@ -261,7 +326,7 @@ mod tests {
                     if frame == 7 {
                         *loudness
                     } else {
-                        0.01 * glint_model::num::nearest_f32(block)
+                        0.01 * nearest_f32(block)
                     },
                 );
             }

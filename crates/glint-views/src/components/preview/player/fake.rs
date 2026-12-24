@@ -7,7 +7,7 @@ use super::sources::PlayerSources;
 use crate::components::preview::sources::{ArchiveError, Fut};
 use glint_core::archive::Failure;
 use glint_win::media::engine::{EngineError, MediaError};
-use gpui_kit::RenderImage;
+use gpui_kit::{App, RenderImage};
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -141,6 +141,16 @@ pub(super) struct Answers {
     pub extracted: RefCell<Option<Result<PathBuf, Failure>>>,
     /// The frames a tile's scrub reads.
     pub frames: RefCell<Option<Arc<Frames>>>,
+}
+
+/// Has every player from now on play with a fake engine, for the tests of what a player is in. A recording has a cover
+/// and a waveform. What it gives stops the player that was opened last, as a file does that can't be played.
+pub(in crate::components::preview) fn plays_all(cx: &mut App) -> impl Fn() + use<> {
+    let (opening, answers) = (Rc::new(Opening::default()), Answers::default());
+    *answers.cover.borrow_mut() = Some(picture(64, 64, [1, 2, 3, 255]));
+    *answers.peaks.borrow_mut() = Some(vec![0.5; 10]);
+    super::sources::init_with(cx, sources(&opening, &Rc::new(answers)));
+    move || opening.say(stopped(MediaError::Decode))
 }
 
 /// Fake sources that open [`Opening`]s and answer from [`Answers`].

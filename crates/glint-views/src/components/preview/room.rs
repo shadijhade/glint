@@ -29,6 +29,11 @@ impl Room {
         self.place = Some(place);
     }
 
+    /// Whether it is Quick Look's.
+    pub(super) fn is_quick_looks(&self) -> bool {
+        self.place == Some(Place::QuickLook)
+    }
+
     /// Whether there is little of it.
     pub(super) fn is_little(&self, cx: &App) -> bool {
         self.place.is_some_and(|place| place.has_little_room(cx))
