@@ -1817,6 +1817,14 @@ msgid "Previous versions are read-only: copy what you need out of them"
 msgstr "Предыдущие версии доступны только для чтения: скопируйте из них нужное"
 
 #: crates/glint-core/src/shell/error.rs
+msgid ""
+"The name “{name}” ends in a dot or a space. Windows can't copy, move or "
+"delete such an item: rename it first."
+msgstr ""
+"Имя «{name}» заканчивается точкой или пробелом. Windows не может "
+"скопировать, переместить или удалить такой элемент: сначала переименуйте его."
+
+#: crates/glint-core/src/shell/error.rs
 msgid "Another app is using the clipboard. Try again."
 msgstr "Другая программа использует буфер обмена. Повторите."
 

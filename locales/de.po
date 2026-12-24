@@ -1795,6 +1795,15 @@ msgstr ""
 "brauchen"
 
 #: crates/glint-core/src/shell/error.rs
+msgid ""
+"The name “{name}” ends in a dot or a space. Windows can't copy, move or "
+"delete such an item: rename it first."
+msgstr ""
+"Der Name „{name}“ endet mit einem Punkt oder Leerzeichen. Windows kann so "
+"ein Element nicht kopieren, verschieben oder löschen: Benennen Sie es zuerst "
+"um."
+
+#: crates/glint-core/src/shell/error.rs
 msgid "Another app is using the clipboard. Try again."
 msgstr "Eine andere App verwendet die Zwischenablage. Versuchen Sie es erneut."
 

@@ -1742,6 +1742,14 @@ msgstr ""
 "As versões anteriores são somente leitura. Copie delas o que você precisa"
 
 #: crates/glint-core/src/shell/error.rs
+msgid ""
+"The name “{name}” ends in a dot or a space. Windows can't copy, move or "
+"delete such an item: rename it first."
+msgstr ""
+"O nome “{name}” termina com um ponto ou um espaço. O Windows não consegue "
+"copiar, mover nem excluir um item assim: renomeie-o primeiro."
+
+#: crates/glint-core/src/shell/error.rs
 msgid "Another app is using the clipboard. Try again."
 msgstr "Outro aplicativo está usando a área de transferência. Tente novamente."
 

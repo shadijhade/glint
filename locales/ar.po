@@ -1843,6 +1843,14 @@ msgid "Previous versions are read-only: copy what you need out of them"
 msgstr "الإصدارات السابقة للقراءة فقط: انسخ منها ما تحتاجه"
 
 #: crates/glint-core/src/shell/error.rs
+msgid ""
+"The name “{name}” ends in a dot or a space. Windows can't copy, move or "
+"delete such an item: rename it first."
+msgstr ""
+"ينتهي الاسم «{name}» بنقطة أو بمسافة. لا يستطيع Windows نسخ عنصر كهذا أو "
+"نقله أو حذفه: أعد تسميته أولًا."
+
+#: crates/glint-core/src/shell/error.rs
 msgid "Another app is using the clipboard. Try again."
 msgstr "يستخدم تطبيق آخر الحافظة. حاول مجددًا."
 

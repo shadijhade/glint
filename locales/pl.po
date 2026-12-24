@@ -1813,6 +1813,14 @@ msgstr ""
 "Poprzednie wersje są tylko do odczytu: skopiuj z nich potrzebne elementy"
 
 #: crates/glint-core/src/shell/error.rs
+msgid ""
+"The name “{name}” ends in a dot or a space. Windows can't copy, move or "
+"delete such an item: rename it first."
+msgstr ""
+"Nazwa „{name}” kończy się kropką lub spacją. Windows nie potrafi skopiować, "
+"przenieść ani usunąć takiego elementu: najpierw zmień jego nazwę."
+
+#: crates/glint-core/src/shell/error.rs
 msgid "Another app is using the clipboard. Try again."
 msgstr "Inna aplikacja używa schowka. Spróbuj ponownie."
 

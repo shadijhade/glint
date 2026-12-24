@@ -56,6 +56,9 @@ pub enum Error {
         /// What Windows answered.
         error: WindowsError,
     },
+    /// Windows reads the path as another item's, as it drops the dots and spaces that end a name. Holds that name.
+    #[error("{}", said(english!("The name “{name}” ends in a dot or a space. Windows can't copy, move or delete such an item: rename it first."), &[("name", .0.as_str())]))]
+    LooseEnding(String),
     /// The folder an item goes back to was gone and couldn't be made again.
     #[error("{path}: {error}")]
     Folder {

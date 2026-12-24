@@ -517,6 +517,14 @@ fn the_copy_engine_is_not_given_a_path_it_reads_as_another() {
     let op = FileOp::Purge {
         paths: vec![top.0.join("foo ")],
     };
-    assert!(matches!(transfer(0, op, Mover::Windows), Err(Error::Item { .. })));
+    // Bug: it said "The filename, directory name, or volume label syntax is incorrect", which nobody could make sense of.
+    let Err(refused) = transfer(0, op, Mover::Windows) else {
+        panic!("it was given to Windows");
+    };
+    assert!(
+        matches!(&refused, Error::LooseEnding(name) if name == "foo "),
+        "{refused}"
+    );
+    assert!(refused.to_string().ends_with("rename it first."), "{refused}");
     assert_eq!(top.names(), ["foo", "foo "]);
 }

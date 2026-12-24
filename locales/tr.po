@@ -1742,6 +1742,14 @@ msgid "Previous versions are read-only: copy what you need out of them"
 msgstr "Önceki sürümler salt okunurdur: ihtiyacınız olanı kopyalayın"
 
 #: crates/glint-core/src/shell/error.rs
+msgid ""
+"The name “{name}” ends in a dot or a space. Windows can't copy, move or "
+"delete such an item: rename it first."
+msgstr ""
+"“{name}” adı bir nokta veya boşlukla bitiyor. Windows böyle bir öğeyi "
+"kopyalayamaz, taşıyamaz veya silemez: önce yeniden adlandırın."
+
+#: crates/glint-core/src/shell/error.rs
 msgid "Another app is using the clipboard. Try again."
 msgstr "Başka bir uygulama panoyu kullanıyor. Tekrar deneyin."
 

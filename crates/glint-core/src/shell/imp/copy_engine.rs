@@ -20,7 +20,6 @@ use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
-use windows::Win32::Foundation::ERROR_INVALID_NAME;
 
 /// Visible top-level windows of this process.
 fn visible_windows() -> HashSet<Hwnd> {
@@ -79,19 +78,25 @@ impl Drop for Raising {
 ///
 /// # Errors
 ///
-/// `Error::Item` when Windows can't make an item of `path` (it isn't there, say), or would make one of another item: it
-/// drops the dots and spaces that end a name.
+/// `Error::Item` when Windows can't make an item of `path` (it isn't there, say), and `Error::LooseEnding` when it would
+/// make one of another item: it drops the dots and spaces that end a name.
 fn item(path: &Path) -> Result<ShellItem, Error> {
     if is_misread(path) {
-        return Err(Error::Item {
-            path: into_text(path),
-            error: windows::core::Error::from_hresult(ERROR_INVALID_NAME.to_hresult()).into(),
-        });
+        return Err(Error::LooseEnding(loose_name(path)));
     }
     ShellItem::from_path(path).map_err(|e| Error::Item {
         path: into_text(path),
         error: e.into(),
     })
+}
+
+/// The name for which Windows reads `path` as another's ([`is_misread`]): its own when that ends in a dot or a space, else
+/// that of a folder in it, which only a single dot at its end makes so.
+fn loose_name(path: &Path) -> String {
+    let mut names = path.iter().rev().map(into_text);
+    let own = names.next().filter(|name| name.ends_with(['.', ' ']));
+    own.or_else(|| names.find(|name| name.ends_with('.') && !name.ends_with("..")))
+        .unwrap_or_default()
 }
 
 /// A path's bytes without its trailing backslashes, to compare paths in memory.
@@ -497,6 +502,19 @@ fn perform(owner: isize, op: FileOp) -> Result<(Performed, Option<Vec<Done>>), E
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_name_that_windows_would_misread_is_told() {
+        for (path, name) in [
+            (r"C:\a\foo ", "foo "),
+            (r"C:\a.\foo.", "foo."),
+            // Of a folder inside a path Windows takes off a single dot, but no space and no three dots.
+            (r"C:\etc.\more...\foo \b", "etc."),
+        ] {
+            assert!(is_misread(Path::new(path)), "{path}");
+            assert_eq!(loose_name(Path::new(path)), name);
+        }
+    }
 
     /// The engine's report that an item went to `D:\copies`.
     fn copied(from: &str) -> copy_engine::Done {
