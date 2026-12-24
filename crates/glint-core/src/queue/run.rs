@@ -31,6 +31,8 @@ struct ToCopy {
     to: PathBuf,
     /// Whether it goes over the file that is there: only over one that was asked about.
     replace: bool,
+    /// The bytes that it takes there. A file that is replaced gives its own back.
+    room: u64,
 }
 
 pub(super) fn run(job: &Job) {
@@ -76,7 +78,7 @@ pub(super) fn copy(job: &Job, sources: Vec<PathBuf>, renamed_left: Vec<Uncarried
         return work.end(JobState::Cancelled);
     };
     // Only now is it known what is copied. Nothing is made or changed there before.
-    if !enough_room(job, &work.sources, dest, settled.room) {
+    if !enough_room(job, &work.sources, dest, settled.room()) {
         return work.end(ended(job));
     }
     work.look_again();
@@ -92,7 +94,7 @@ pub(super) fn copy(job: &Job, sources: Vec<PathBuf>, renamed_left: Vec<Uncarried
     // small files is mostly waiting on each file's opening and closing); big ones one at a time after, at
     // the drive's full speed, with progress inside each.
     let (small, large): (Vec<ToCopy>, Vec<ToCopy>) = settled
-        .files
+        .0
         .into_iter()
         .partition(|file| work.steps[file.step].size < SMALL_FILE);
     if !work.copy_small(&small) || !work.copy_large(&large) {
@@ -118,11 +120,13 @@ fn ended(job: &Job) -> JobState {
 }
 
 /// What a job copies once the names that are taken are settled.
-#[derive(Default)]
-pub(super) struct Settled {
-    files: Vec<ToCopy>,
-    /// The bytes that the copies take there. A file that is replaced gives its own back.
-    pub(super) room: u64,
+pub(super) struct Settled(Vec<ToCopy>);
+
+impl Settled {
+    /// The bytes that the copies take there.
+    pub(super) fn room(&self) -> u64 {
+        self.0.iter().fold(0, |room, file| room.saturating_add(file.room))
+    }
 }
 
 /// A job being copied: what it copies and what has been made so far.
@@ -214,12 +218,10 @@ impl<'a> Work<'a> {
         };
         // Names that are taken are asked about first, in order (Replace, Skip, Keep both; for the rest too),
         // so the copying after can go several files at a time.
-        let mut settled = Settled {
-            files: Vec::with_capacity(steps.len()),
-            ..Settled::default()
-        };
+        let mut files: Vec<ToCopy> = Vec::with_capacity(steps.len());
         // The names this job has handed out so far: nothing is copied yet, so the disk doesn't hold them.
         let mut planned: HashSet<String> = HashSet::with_capacity(steps.len());
+        let mut replaces_its_own = false;
         for (index, step) in steps.iter().enumerate() {
             if !job.hold() {
                 return None;
@@ -247,18 +249,32 @@ impl<'a> Work<'a> {
                         let there = std::fs::metadata(exact_path(&to));
                         room = room.saturating_sub(there.map_or(0, |there| there.len()));
                         replace = true;
+                        replaces_its_own |= taken;
                     }
                 }
             }
             planned.insert(key(&to));
-            settled.room = settled.room.saturating_add(room);
-            settled.files.push(ToCopy {
+            files.push(ToCopy {
                 step: index,
                 to,
                 replace,
+                room,
             });
         }
-        Some(settled)
+        if replaces_its_own {
+            // Of the items of one name only the last to replace it is copied. The others stay where they are.
+            let mut names = HashSet::with_capacity(files.len());
+            files.reverse();
+            files.retain(|file| {
+                let is_last = names.insert(key(&file.to));
+                if !is_last {
+                    leave_out(steps[file.step].size, None);
+                }
+                is_last
+            });
+            files.reverse();
+        }
+        Some(Settled(files))
     }
 
     /// Copies the small files, several at a time. False when the job was stopped: what was copied by then is noted too.
@@ -332,7 +348,7 @@ impl<'a> Work<'a> {
         let mut mine: Vec<(usize, bool)> = Vec::new();
         loop {
             let at = next.fetch_add(1, Ordering::Relaxed);
-            let Some(ToCopy { step, to, replace }) = small.get(at) else {
+            let Some(ToCopy { step, to, replace, .. }) = small.get(at) else {
                 break;
             };
             #[cfg(test)]
@@ -392,7 +408,7 @@ impl<'a> Work<'a> {
             job.set(|v| v.bytes_done = bytes);
             false
         };
-        for ToCopy { step, to, replace } in large {
+        for ToCopy { step, to, replace, .. } in large {
             let step = &steps[*step];
             if !job.hold() {
                 return false;
@@ -465,6 +481,12 @@ impl<'a> Work<'a> {
 
     /// Undo's list: a new folder whole, else each file made (with where it came from).
     fn list_made(&self) {
+        // What was renamed there, and then replaced by an item of its name, is gone.
+        if !self.job.view().made.is_empty() {
+            let copies: HashSet<String> = self.created.iter().flatten().map(|(_, to)| key(to)).collect();
+            self.job
+                .set(|v| v.made.retain(|made| !copies.contains(&key(Path::new(&made.to)))));
+        }
         for (i, source) in self.sources.iter().enumerate() {
             let root = item_root(&self.dest, source);
             let is_new_folder = self.fresh[i] && exact_path(source).is_dir() && exact_path(&root).exists();

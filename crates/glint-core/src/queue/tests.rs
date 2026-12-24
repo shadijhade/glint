@@ -1063,6 +1063,41 @@ fn two_sources_of_one_name_kept_both_go_to_two_names() {
     assert_eq!(old, "old");
 }
 
+/// Bug: of two files of one name both were copied, the second over the first. A move to another drive then took the first
+/// one's original away too, with no copy of it left, and Undo gave both the text of the second.
+#[test]
+fn a_file_that_one_of_its_name_replaces_stays_where_it_is() {
+    let moves_between_drives: fn(&Job) = copy_and_remove;
+    // How it goes, and which of the two are still where they were.
+    let cases = [
+        (JobKind::Copy, run as fn(&Job), [true, true]),
+        (JobKind::Move, moves_between_drives, [true, false]),
+        // On one drive the first has been renamed before the second is asked about.
+        (JobKind::Move, run, [false, false]),
+    ];
+    for (kind, go, stay) in cases {
+        let (dir, from, to) = from_and_to("one-replaces");
+        let files = ["a\\x", "b\\x"].map(|name| from.join(name));
+        for file in &files {
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, into_text(file)).unwrap();
+        }
+        let job = job_on(kind, &[&files[0], &files[1]], &to);
+        *job.always.lock().unwrap() = Some(Answer::Replace);
+        go(&job);
+        let there = std::fs::read_to_string(to.join("x")).unwrap();
+        let stayed = [files[0].is_file(), files[1].is_file()];
+        let _ = std::fs::remove_dir_all(&dir);
+        let view = job.view().clone();
+        let last = Made {
+            from: into_text(&files[1]),
+            to: into_text(to.join("x")),
+        };
+        assert_eq!((there, stayed), (last.from.clone(), stay), "{kind:?}");
+        assert_eq!((view.made, view.state), (vec![last], JobState::Done), "{kind:?}");
+    }
+}
+
 /// Skip leaves the name that is taken as it is, counts the source as done, and lists nothing for Undo.
 #[test]
 fn skipping_a_taken_name_keeps_the_file_there_and_counts_it_done() {
@@ -1104,7 +1139,7 @@ fn what_is_skipped_or_replaced_needs_no_room() {
         *job.always.lock().unwrap() = Some(answer);
         let (steps, folders) = plan(&job, &job.sources, &to, &mut Vec::new());
         let work = Work::new(&job, job.sources.clone(), steps, folders);
-        work.ask_names().map(|settled| settled.room)
+        work.ask_names().map(|settled| settled.room())
     };
     let needed = [Answer::Skip, Answer::Replace, Answer::Both].map(needed);
     let _ = std::fs::remove_dir_all(&dir);
