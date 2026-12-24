@@ -477,6 +477,41 @@ impl LineLayout {
     }
 }
 
+/// Glint: the width of the spaces at the end of each row that ends at one of the `boundaries`. The rows of
+/// text with right-to-left letters have glyphs for theirs that take no room.
+fn hanging_spaces(
+    layout: &LineLayout,
+    text: &str,
+    boundaries: &[WrapBoundary],
+) -> SmallVec<[Pixels; 1]> {
+    let mut row_start = WrapBoundary {
+        run_ix: 0,
+        glyph_ix: 0,
+    };
+    let spaces = boundaries.iter().map(|&row_end| {
+        let row = row_start..row_end;
+        row_start = row_end;
+        layout.runs[..=row_end.run_ix]
+            .iter()
+            .enumerate()
+            .rev()
+            .flat_map(|(run_ix, run)| {
+                let glyphs = run.glyphs.iter().enumerate().rev();
+                glyphs.map(move |(glyph_ix, glyph)| (WrapBoundary { run_ix, glyph_ix }, glyph))
+            })
+            .skip_while(|(at, _)| *at >= row.end)
+            .take_while(|(at, glyph)| {
+                *at >= row.start && text.as_bytes().get(glyph.index) == Some(&b' ')
+            })
+            .last()
+            .map_or(Pixels::ZERO, |(_, first)| {
+                let next = &layout.runs[row_end.run_ix].glyphs[row_end.glyph_ix];
+                next.position.x - first.position.x
+            })
+    });
+    spaces.collect()
+}
+
 /// A line of text that has been wrapped to fit a given width
 #[derive(Default, Debug)]
 pub struct WrappedLineLayout {
@@ -485,6 +520,11 @@ pub struct WrappedLineLayout {
 
     /// The boundaries at which the line was wrapped
     pub wrap_boundaries: SmallVec<[WrapBoundary; 1]>,
+
+    /// Glint: how much room the spaces at the end of each row take that another one follows, one
+    /// for each boundary. Nobody sees them, so a row that is at the right or in the middle is
+    /// placed without them.
+    pub hanging: SmallVec<[Pixels; 1]>,
 
     /// The width of the line, if it was wrapped
     pub wrap_width: Option<Pixels>,
@@ -962,6 +1002,7 @@ impl LineLayoutCache {
             }
         };
         let layout = Arc::new(WrappedLineLayout {
+            hanging: hanging_spaces(&unwrapped_layout, &text, &wrap_boundaries),
             unwrapped_layout,
             wrap_boundaries,
             wrap_width,

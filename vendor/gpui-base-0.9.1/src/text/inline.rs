@@ -1609,19 +1609,20 @@ fn glyph_boxes(text_layout: &TextLayout, align: TextAlign, align_width: Pixels) 
             };
             let end_x = glyphs
                 .get(to)
-                .map_or(layout.width, |glyph| glyph.position.x);
+                .map_or(layout.width, |glyph| glyph.position.x)
+                - hanging_spaces(&line, row_in_line, align);
             let shift = aligned_row_left(align, align_width, end_x - start_x) - start_x;
             for ix in from..to {
                 let glyph = glyphs[ix];
                 let right = if ix + 1 < to {
-                    glyphs[ix + 1].position.x
+                    glyphs[ix + 1].position.x.min(end_x)
                 } else {
                     end_x
                 };
                 boxes.push(GlyphBox {
                     text: line_start + glyph.index..line_start + glyph.index,
                     row: row + row_in_line,
-                    left: shift + glyph.position.x,
+                    left: shift + glyph.position.x.min(end_x),
                     right: shift + right,
                 });
             }
@@ -1645,6 +1646,15 @@ fn glyph_boxes(text_layout: &TextLayout, align: TextAlign, align_width: Pixels) 
         line_start = line_end + 1;
     }
     boxes
+}
+
+/// Glint: the width of the spaces at the end of a `row` of `line` that is at the right or in the middle.
+/// GPUI places such a row without them, and a selection ends with the row's last word.
+fn hanging_spaces(line: &gpui::WrappedLineLayout, row: usize, align: TextAlign) -> Pixels {
+    match align {
+        TextAlign::Left => Pixels::ZERO,
+        TextAlign::Center | TextAlign::Right => line.hanging.get(row).copied().unwrap_or_default(),
+    }
 }
 
 fn aligned_row_left(align: TextAlign, align_width: Pixels, width: Pixels) -> Pixels {

@@ -131,8 +131,15 @@ impl Render for Tooltip {
                 .refine_style(&self.style)
                 .glass_style(cx)
                 .map(|this| {
+                    // Glint: a long text goes over several lines, and each of them begins at the side that
+                    // the window is read from. It was a single one, which ended beyond the window's edge.
+                    let rem = window.rem_size();
+                    let widest = (rem * 30.).min(window.viewport_size().width - rem * 3.);
                     this.child(div().map(|this| match self.content {
-                        TooltipContext::Text(ref text) => this.child(text.clone()),
+                        TooltipContext::Text(ref text) => this
+                            .max_w(widest)
+                            .when(cx.theme().notification.right_to_left, |this| this.text_right())
+                            .child(text.clone()),
                         TooltipContext::Element(ref builder) => this.child(builder(window, cx)),
                     }))
                 })

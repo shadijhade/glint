@@ -197,6 +197,30 @@ fn a_paragraph_with_code_in_it_is_set_from_the_right_too(cx: &mut TestAppContext
     assert!(ends_at_right(rows[2], area), "{:?} in {area:?}", rows[2]);
 }
 
+/// The space at which a row was broken was underlined with it.
+#[gpui_kit::test]
+fn the_line_under_a_link_ends_with_the_last_word_of_each_row(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let link = format!("[{}](https://example.com)", ["a link of many words"; 20].join(" "));
+    // Inline code makes a paragraph a flow of fragments, which are placed one by one.
+    let text = format!("{link}\n\n{link} `code`\n");
+    let (_view, mut visual) = show(cx, &text, false);
+    let rows = rows(&mut visual);
+    let underlined = underlined(&mut visual);
+    assert_eq!(underlined.len(), rows.len(), "{underlined:?} in {rows:?}");
+    let wrapped = rows.len() / 2 - 1;
+    assert!(wrapped >= 2, "{rows:?}");
+    for paragraph in [0, wrapped + 1] {
+        for nth in paragraph..paragraph + wrapped {
+            // As wide as a space, which is drawn behind the text of each row.
+            let left_out = rows[nth].right() - underlined[nth].right();
+            assert!(left_out > px(SLACK) && left_out < px(16.), "{left_out:?} in row {nth}");
+        }
+    }
+    let last = rows[wrapped].right() - underlined[wrapped].right();
+    assert!(last.abs() <= px(SLACK), "nothing is left out at the end: {last:?}");
+}
+
 #[gpui_kit::test]
 fn a_mixed_list_puts_each_marker_on_its_items_start_side(cx: &mut TestAppContext) {
     let _guard = testing::lock();

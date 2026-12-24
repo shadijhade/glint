@@ -1081,7 +1081,11 @@ fn layout_measured_flow(
     let mut max_width = Pixels::ZERO;
     let mut y = Pixels::ZERO;
 
-    for line_range in line_ranges {
+    for (line_ix, line_range) in line_ranges.iter().enumerate() {
+        // Glint: a row that the next one goes on from, not one that ends at a line break of the text.
+        let is_wrapped = line_ranges
+            .get(line_ix + 1)
+            .is_some_and(|next| next.start == line_range.end);
         let mut line_fragments = Vec::new();
         let mut line_width = Pixels::ZERO;
         // `LineLayout` is the metric source used by the text paint path. Its
@@ -1129,8 +1133,21 @@ fn layout_measured_flow(
                             continue;
                         }
                         let subtext = SharedString::from(text[start..end].to_string());
+                        // Glint: a line under the row or through it ends with its last word, not with the
+                        // spaces behind that. Code keeps them, as its box is drawn around them.
+                        let is_code = highlights.iter().any(|(range, highlight)| {
+                            highlight.font_size_scale.is_some()
+                                && range.start < end
+                                && start < range.end
+                        });
+                        let ends_row = is_wrapped && item_start + end == line_range.end;
+                        let styled_end = if ends_row && !is_code {
+                            start + subtext.trim_end_matches(' ').len()
+                        } else {
+                            end
+                        };
                         let mut highlights =
-                            slice_ranges(highlights, start, end, |range, style| {
+                            slice_ranges(highlights, start, styled_end, |range, style| {
                                 (range, style.clone())
                             });
                         let links =
@@ -1139,7 +1156,6 @@ fn layout_measured_flow(
                         let segment_font_size = font_size * scale;
                         let shaped_line =
                             shape_line(subtext.clone(), segment_font_size, &runs, window);
-                        let is_code = highlights.iter().any(|(_, h)| h.font_size_scale.is_some());
                         let insets = code_insets(&highlights, segment_font_size, window.rem_size());
                         let width = shaped_line.width() + insets.left + insets.right;
                         // Measure the run by its glyph box. The body strut already

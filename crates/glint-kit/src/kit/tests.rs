@@ -1124,3 +1124,146 @@ fn a_list_goes_along_with_the_keyboard(cx: &mut gpui_kit::TestAppContext) {
     gives(&mut visual, None);
     assert_eq!(at(&mut visual), px(400.));
 }
+
+/// Text in several rows, as the vendored GPUI draws it.
+mod rows_of_text {
+    use crate::kit::prelude::*;
+    use crate::testing;
+    use glint_model::num::nearest_f32;
+    use gpui_kit::test::TestWindowExt as _;
+    use gpui_kit::{HighlightStyle, StrikethroughStyle, TestAppContext, TextAlign, TextLayout, UnderlineStyle};
+    use std::time::Duration;
+
+    const WORDS: &str = "one two three four five six seven eight nine ten";
+
+    /// The words in a box that is too narrow for them, all in one style.
+    struct Words {
+        align: TextAlign,
+        style: HighlightStyle,
+        drawn: TextLayout,
+    }
+
+    impl Render for Words {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let text = StyledText::new(WORDS).with_highlights([(0..WORDS.len(), self.style)]);
+            self.drawn = text.layout().clone();
+            let words = div().w(px(100.)).text_size(px(10.)).child(text);
+            match self.align {
+                TextAlign::Left => words.text_left(),
+                TextAlign::Center => words.text_center(),
+                TextAlign::Right => words.text_right(),
+            }
+        }
+    }
+
+    /// The space at which a row was broken took room at its end, so rows at the right had a ragged edge. What was drawn
+    /// under them, through them or behind them went on in the next row from the box's left edge.
+    #[gpui_kit::test]
+    fn each_row_and_what_is_drawn_with_it_stands_where_its_words_do(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let (mut visual, view) = testing::open_window(cx, |_, cx| {
+            cx.new(|_| Words {
+                align: TextAlign::Left,
+                style: HighlightStyle::default(),
+                drawn: TextLayout::default(),
+            })
+        });
+        let under = HighlightStyle {
+            underline: Some(UnderlineStyle {
+                thickness: px(1.),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let through = HighlightStyle {
+            strikethrough: Some(StrikethroughStyle {
+                thickness: px(1.),
+                color: None,
+            }),
+            ..Default::default()
+        };
+        let behind = HighlightStyle {
+            background_color: Some(red()),
+            ..Default::default()
+        };
+        for align in [TextAlign::Left, TextAlign::Center, TextAlign::Right] {
+            for style in [under, through, behind] {
+                view.update(&mut visual, |view, cx| {
+                    (view.align, view.style) = (align, style);
+                    cx.notify();
+                });
+                testing::frames(&mut visual);
+                let drawn = view.read_with(&visual, |view, _| view.drawn.clone());
+                let wrapped = drawn.wrapped_text();
+                let rows = Vec::from_iter(wrapped.lines().map(str::trim_end));
+                assert_eq!(rows, ["one two three", "four five six", "seven eight", "nine ten"]);
+                let left = drawn.bounds().left();
+                let spans = visual.update(|window, _| {
+                    let scale = window.scale_factor();
+                    let lines = window.painted_underlines().into_iter().map(|line| line.bounds);
+                    let quads = window.painted_quads().into_iter();
+                    let filled = quads.filter(|quad| quad.background == red().into());
+                    let all = lines.chain(filled.map(|quad| quad.bounds));
+                    let spans = all.map(|bounds| {
+                        let side = |x: ScaledPixels| px(x.0 / scale) - left;
+                        (side(bounds.left()), side(bounds.right()))
+                    });
+                    Vec::from_iter(spans)
+                });
+                let expected = rows.iter().map(|row| {
+                    let width = px(nearest_f32(row.len()) * 6.);
+                    let free = px(100.) - width;
+                    let begin = match align {
+                        TextAlign::Left => px(0.),
+                        TextAlign::Center => free / 2.,
+                        TextAlign::Right => free,
+                    };
+                    (begin, begin + width)
+                });
+                assert_eq!(spans, Vec::from_iter(expected), "{align:?} {style:?}");
+            }
+        }
+    }
+
+    /// Something with a long tooltip.
+    struct Hinted;
+
+    impl Render for Hinted {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let hint = SharedString::from(WORDS.repeat(5));
+            div()
+                .id("hinted")
+                .size(px(40.))
+                .tooltip(move |window, cx| tooltip(hint.clone(), window, cx))
+                .test_support()
+        }
+    }
+
+    /// It was one line, which ended beyond the window's edge.
+    #[gpui_kit::test]
+    fn a_long_tooltip_has_several_rows_and_fits_into_the_window(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Hinted));
+        for (window_width, widest) in [(px(1200.), px(500.)), (px(300.), px(280.))] {
+            visual.simulate_resize(size(window_width, px(600.)));
+            visual.simulate_mouse_move(point(px(200.), px(300.)), None, Modifiers::default());
+            testing::frames(&mut visual);
+            let quads = visual.update(|window, _| window.painted_quads().len());
+            visual.update(|window, cx| window.hover("hinted", cx));
+            visual.executor().advance_clock(Duration::from_secs(1));
+            testing::frames(&mut visual);
+            let hint = visual.update(|window, _| {
+                let scale = window.scale_factor();
+                let hint = window.painted_quads().into_iter().skip(quads).map(|quad| quad.bounds);
+                hint.reduce(|all, one| all.union(&one))
+                    .map(|bounds| bounds.map(|value| px(value.0 / scale)))
+            });
+            let hint = hint.expect("the tooltip is there");
+            assert!((widest / 2.0..=widest).contains(&hint.size.width), "{hint:?}");
+            assert!(hint.right() <= window_width, "{hint:?} in {window_width:?}");
+            assert!(hint.size.height > px(60.), "several rows: {hint:?}");
+        }
+    }
+}

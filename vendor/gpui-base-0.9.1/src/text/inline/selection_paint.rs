@@ -1,5 +1,5 @@
 //! Paint a selection using the same glyph extents as text range highlights.
-use super::{GlyphBox, aligned_row_left, glyph_boxes, range_boxes};
+use super::{GlyphBox, aligned_row_left, glyph_boxes, hanging_spaces, range_boxes};
 use gpui::{Bounds, Pixels, TextAlign, TextLayout, WrappedLineLayout, point, size};
 use std::{ops::Range, sync::Arc};
 
@@ -113,7 +113,8 @@ pub(super) fn visit(
             let start = row
                 .checked_sub(1)
                 .map_or(Pixels::ZERO, |prev| x(&breaks[prev]));
-            let width = breaks.get(row).map_or(shaped.width, x) - start;
+            let end = breaks.get(row).map_or(shaped.width, x) - hanging_spaces(&line, row, align);
+            let width = end - start;
             let left = aligned_row_left(align, bounds.size.width, width);
             emit(base + row, left, left + width);
         }
