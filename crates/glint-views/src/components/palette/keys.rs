@@ -19,7 +19,7 @@ actions!(
         PaletteAccept,
         /// Ctrl+Enter: open the highlighted folder in a new tab, or copy to it what would be moved.
         PaletteAcceptAside,
-        /// Escape, or Ctrl+K again: close.
+        /// Escape, or Ctrl+K or Ctrl+P again: close.
         PaletteCancel,
         /// Tab: nothing. The box keeps the keyboard.
         PaletteKeep,
@@ -49,6 +49,7 @@ pub(super) fn ensure_bound(cx: &mut App) {
             KeyBinding::new("ctrl-enter", PaletteAcceptAside, Some(context)),
             KeyBinding::new("escape", PaletteCancel, Some(context)),
             KeyBinding::new("ctrl-k", PaletteCancel, Some(context)),
+            KeyBinding::new("ctrl-p", PaletteCancel, Some(context)),
             KeyBinding::new("tab", PaletteKeep, Some(context)),
         ]);
     }

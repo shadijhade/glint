@@ -2727,6 +2727,7 @@ msgstr "أحدث عنصر (مرة أخرى: العنصر الذي قبله)"
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
@@ -2738,6 +2739,7 @@ msgstr "نسخ"
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Cut"
 msgstr "قص"
 
@@ -2746,6 +2748,7 @@ msgstr "قص"
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/themes.rs
 msgid "Paste"
 msgstr "لصق"
@@ -6763,6 +6766,7 @@ msgstr "إعادة التسمية ({items})"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/sidebar/pins.rs
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
@@ -6774,6 +6778,7 @@ msgstr "إعادة تسمية"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/theme_gallery/menu.rs
 #: crates/glint-views/src/notices.rs
@@ -8798,6 +8803,7 @@ msgstr "إخفاء من الشريط الجانبي"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Copy path"
@@ -9179,6 +9185,7 @@ msgid "Paste into each selected folder"
 msgstr "لصق في كل مجلد محدد"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Copy paths"
@@ -9929,20 +9936,20 @@ msgid "Go to the newest item"
 msgstr "الانتقال إلى أحدث عنصر"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Unpin this folder"
-msgstr "إلغاء تثبيت هذا المجلد"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Pin this folder to the sidebar"
-msgstr "تثبيت هذا المجلد في الشريط الجانبي"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Rename the selected items"
 msgstr "إعادة تسمية العناصر المحددة"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Rename items in this folder"
 msgstr "إعادة تسمية العناصر في هذا المجلد"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Unpin this folder"
+msgstr "إلغاء تثبيت هذا المجلد"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Pin this folder to the sidebar"
+msgstr "تثبيت هذا المجلد في الشريط الجانبي"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "New text document"

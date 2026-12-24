@@ -26,8 +26,8 @@ use glint_model::rank::{Visit, frecency, fuzzy_indices, fuzzy_score, is_meant};
 use glint_model::store::{PreviewPlace, RemoteConnection, SavedSearch, Theme, ViewMode};
 use glint_model::text::trim;
 use groups::{
-    Place, Shape, app_commands, basket_and_properties, edit_commands, file_commands, find_and_view, pane_commands,
-    places_and_windows, tab_commands, tile_commands, toggles_and_navigation,
+    Place, Shape, app_commands, basket_and_properties, edit_commands, file_commands, find_and_view, lists_files,
+    pane_commands, places_and_windows, tab_commands, tile_commands, toggles_and_navigation,
 };
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
@@ -788,7 +788,7 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
     let place = Place::of(inputs);
     // The Recycle Bin is a place, not a folder: what's done to folders isn't done to it.
     let (bin, in_folder, writable) = (place.bin, place.in_folder, place.writable());
-    let can_grid = in_folder || bin || inputs.listing.finding;
+    let can_grid = lists_files(inputs);
     let grid = can_grid && inputs.view.mode == ViewMode::Grid;
     let mut out: Vec<Command> = Vec::new();
     let mut push = |condition: bool, command: Command| {
@@ -810,7 +810,7 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
     tab_commands(inputs, &mut push);
     pane_commands(inputs, in_folder, &place, &mut push);
     file_commands(inputs, in_folder, &place, labels, &mut push);
-    edit_commands(inputs, in_folder, writable, &mut push);
+    edit_commands(inputs, &place, &mut push);
     basket_and_properties(inputs, writable, &place, &mut push);
     app_commands(inputs, &mut push);
     out

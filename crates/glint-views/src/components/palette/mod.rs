@@ -35,7 +35,7 @@ use crate::keep::Keep;
 use crate::kit::DialogView;
 use crate::kit::prelude::*;
 use crate::notices::report;
-use crate::{persistence, state, t, theme};
+use crate::{dialogs, persistence, state, t, theme};
 use glint_model::format::plural_sentence;
 use glint_model::keyboard::readings;
 use glint_model::location::Location;
@@ -770,7 +770,7 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
         // Dispatched once the palette's layer is gone, so the action reaches the view that had the keyboard.
         Run::Action(make) => {
             let action = make();
-            window.defer(cx, move |window, cx| window.dispatch_action(action, cx));
+            window.defer(cx, move |window, cx| dialogs::dispatch(action, window, cx));
         }
         Run::Change(change) => apply(change, window, cx),
         // What a menu item does, told to the window once the palette's layer is gone (a dialog opens over the window).
@@ -799,7 +799,7 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
                 .detach();
         }
         Run::Properties(path) => crate::components::menus::show_properties(&path, window, cx),
-        Run::AddRemote => window.defer(cx, crate::dialogs::remote::open_add),
+        Run::AddRemote => window.defer(cx, dialogs::remote::open_add),
         Run::Undo(step) => explorer(cx).update(cx, |e, cx| e.undo(Some(step), cx).detach()),
         Run::Workspace(what) => window.defer(cx, move |window, cx| {
             use crate::components::sidebar::workspaces as ws;
@@ -818,10 +818,10 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
             title,
             function,
         } => window.defer(cx, move |window, cx| {
-            crate::dialogs::plugin::lead(*plugin, title, &*function, window, cx);
+            dialogs::plugin::lead(*plugin, title, &*function, window, cx);
         }),
         Run::Keyword { plugin, title, .. } => window.defer(cx, move |window, cx| {
-            crate::dialogs::plugin::allow(plugin, title, window, cx);
+            dialogs::plugin::allow(plugin, title, window, cx);
         }),
         // The files are rewritten in their place, and Undo is offered in a notification over the window.
         Run::ToUtf8(paths) => window.defer(cx, move |window, cx| {

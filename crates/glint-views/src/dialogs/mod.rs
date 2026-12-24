@@ -161,18 +161,23 @@ pub fn gives_back(window: &Window, cx: &mut App, give_back: impl Fn(&mut Window,
     under.insert(window.window_handle().window_id(), std::rc::Rc::new(give_back));
 }
 
-/// Closes all that is over the window and has the window itself do `action`: from inside a dialog it wouldn't hear of it.
-pub fn hand_over(action: Box<dyn Action>, window: &mut Window, cx: &mut App) {
-    window.close_all_dialogs(cx);
-    // The keyboard is where it was before them. Where that is gone, as the menu is that they were opened from, or the box
-    // that a path is typed in, the window would hear of nothing that is said there.
+/// Has the window do `action` once its dialogs have closed. The keyboard is where it was before them. Where that is gone, as
+/// the menu is that they were opened from, or the box that a path or a name is typed in, the window would hear of nothing
+/// that is said there: what is under the dialogs takes the keyboard then.
+pub fn dispatch(action: Box<dyn Action>, window: &mut Window, cx: &mut App) {
     let id = window.window_handle().window_id();
     let under = cx.try_global::<Under>().and_then(|under| under.0.get(&id).cloned());
     if let Some(give_back) = under.filter(|_| !window.is_action_available(&*action, cx)) {
         give_back(window, cx);
     }
-    cx.set_global(HandedOver);
     window.dispatch_action(action, cx);
+}
+
+/// Closes all that is over the window and has the window itself do `action`: from inside a dialog it wouldn't hear of it.
+pub fn hand_over(action: Box<dyn Action>, window: &mut Window, cx: &mut App) {
+    window.close_all_dialogs(cx);
+    cx.set_global(HandedOver);
+    dispatch(action, window, cx);
     // The window has done it by then.
     cx.defer(|cx| {
         if cx.has_global::<HandedOver>() {

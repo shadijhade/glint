@@ -356,10 +356,38 @@ fn the_columns_view_and_the_sorts_are_offered_where_a_list_is() {
     for id in ["sort-size", "sort-ascending", "sort-descending"] {
         assert!(find(&typed, id).is_some(), "{id} is found by \"sort\"");
     }
-    // This PC lists nothing to sort or to show another way.
+    // This PC lists nothing to sort, to group or to show another way, unless it is searched.
     inputs.path = Location::default();
-    for id in ["view-columns", "sort-name", "sort-ascending"] {
+    for id in [
+        "view-columns",
+        "sort-name",
+        "sort-ascending",
+        "group-kind",
+        "group-none",
+    ] {
+        inputs.listing.finding = false;
         assert!(!listed(&inputs, id), "{id} in This PC");
+        inputs.listing.finding = true;
+        assert!(listed(&inputs, id), "{id} in a search of This PC");
+    }
+}
+
+#[test]
+fn a_place_that_lists_files_has_what_every_list_has() {
+    for place in [Place::RecycleBin, Place::Recent, Place::Gallery] {
+        let mut inputs = Inputs {
+            path: Location::Place(place),
+            ..choosing(named("a.txt"))
+        };
+        for id in ["select-all", "invert-selection", "view-grid", "sort-name", "group-kind"] {
+            assert!(listed(&inputs, id), "{id} in {place:?}");
+        }
+        // What is done to a file is done to it in Recent too, but not in the Recycle Bin.
+        for id in ["rename", "cut", "copy", "delete", "copy-path", "properties"] {
+            assert_eq!(listed(&inputs, id), place != Place::RecycleBin, "{id} in {place:?}");
+        }
+        inputs.selection.chosen = false;
+        assert!(!listed(&inputs, "properties"), "{place:?} has none itself");
     }
 }
 

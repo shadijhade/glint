@@ -446,7 +446,7 @@ pub(super) fn pane_commands(inputs: &Inputs, in_folder: bool, place: &Place, pus
             )
         };
         push(
-            true,
+            lists_files(inputs),
             Command::change(
                 format!("group-{}", format!("{:?}", spec.by).to_lowercase()),
                 label,
@@ -578,10 +578,18 @@ pub(super) fn file_commands(
         push(true, command);
     }
     push(
-        in_folder,
-        Command::action("copy-path", t!("Copy this folder's path"), I::ClipboardCopy, || {
-            Box::new(actions::CopyPath)
-        }),
+        inputs.selection.chosen && !place.bin || in_folder && !inputs.listing.finding,
+        Command::action(
+            "copy-path",
+            // The action copies the selection's paths, and the folder's only while nothing is selected.
+            match inputs.selected.len() {
+                0 => t!("Copy this folder's path"),
+                1 => t!("Copy path"),
+                _ => t!("Copy paths"),
+            },
+            I::ClipboardCopy,
+            || Box::new(actions::CopyPath),
+        ),
     );
     for command in tools(inputs, place) {
         push(true, command);
@@ -674,10 +682,11 @@ fn item_commands(inputs: &Inputs, place: &Place, push: &mut impl FnMut(bool, Com
 }
 
 /// What selects items.
-fn select_commands(inputs: &Inputs, in_folder: bool, push: &mut impl FnMut(bool, Command)) {
+fn select_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
+    let lists = lists_files(inputs);
     push(
-        in_folder || inputs.listing.finding,
+        lists,
         Command::change(
             "invert-selection",
             t!("Invert selection"),
@@ -686,7 +695,7 @@ fn select_commands(inputs: &Inputs, in_folder: bool, push: &mut impl FnMut(bool,
         ),
     );
     push(
-        in_folder || inputs.listing.finding,
+        lists,
         Command::action("select-all", t!("Select all"), I::ListChecks, || {
             Box::new(actions::SelectAll)
         }),
@@ -701,7 +710,7 @@ fn select_commands(inputs: &Inputs, in_folder: bool, push: &mut impl FnMut(bool,
         ),
     );
     push(
-        in_folder || inputs.listing.finding,
+        lists,
         Command::action("select-newest", t!("Go to the newest item"), I::Clock, || {
             Box::new(actions::SelectNewest)
         }),
@@ -716,13 +725,54 @@ fn select_commands(inputs: &Inputs, in_folder: bool, push: &mut impl FnMut(bool,
     }
 }
 
-/// Pin, select, rename and what New makes.
-pub(super) fn edit_commands(inputs: &Inputs, in_folder: bool, writable: bool, push: &mut impl FnMut(bool, Command)) {
+/// The item menu's Rename, Cut, Copy and Delete, and the batch rename.
+fn selection_commands(inputs: &Inputs, place: &Place, makes: bool, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
+    let several = inputs.selected.len() > 1;
+    let files = inputs.selection.chosen && !place.bin;
+    let change = files && !inputs.listing.in_archive && !place.closed_items && !place.shares.chosen;
+    push(
+        change && !several,
+        Command::action("rename", t!("Rename"), I::PenLine, || Box::new(actions::Rename)),
+    );
+    push(
+        // Several items are renamed wherever they are listed, and a folder's own items in the folder.
+        makes || change && several,
+        Command::action(
+            "batch-rename",
+            // What `Explorer::batch_rename` opens with: the selection when it is several items, else the folder's.
+            if several {
+                t!("Rename the selected items")
+            } else {
+                t!("Rename items in this folder")
+            },
+            I::PenLine,
+            || Box::new(actions::BatchRename),
+        ),
+    );
+    push(
+        change,
+        Command::action("cut", t!("Cut"), I::Scissors, || Box::new(actions::Cut)),
+    );
+    push(
+        files,
+        Command::action("copy", t!("Copy"), I::Copy, || Box::new(actions::Copy)),
+    );
+    push(
+        change,
+        Command::action("delete", t!("Delete"), I::Trash, || Box::new(actions::Delete)),
+    );
+}
+
+/// Pin, select, rename, copy, delete, and what New makes.
+pub(super) fn edit_commands(inputs: &Inputs, place: &Place, push: &mut impl FnMut(bool, Command)) {
+    use IconName as I;
+    // Things can be made in the folder shown.
+    let makes = place.writable() && !inputs.listing.finding && !place.shut();
     let mut pins = inputs.pinned.iter().chain(&inputs.pinned_files);
     let pinned = pins.any(|pin| *pin == inputs.path);
     push(
-        in_folder,
+        place.in_folder,
         Command::change(
             "pin",
             if pinned {
@@ -734,29 +784,16 @@ pub(super) fn edit_commands(inputs: &Inputs, in_folder: bool, writable: bool, pu
             Change::TogglePin(inputs.path.clone()),
         ),
     );
-    select_commands(inputs, in_folder, push);
+    select_commands(inputs, push);
+    selection_commands(inputs, place, makes, push);
     push(
-        writable && !inputs.listing.finding && !inputs.closed.shut,
-        Command::action(
-            "batch-rename",
-            // What `Explorer::batch_rename` opens with: the selection when it is several items, else the folder's.
-            if inputs.selected.len() > 1 {
-                t!("Rename the selected items")
-            } else {
-                t!("Rename items in this folder")
-            },
-            I::PenLine,
-            || Box::new(actions::BatchRename),
-        ),
-    );
-    push(
-        writable && !inputs.listing.finding && !inputs.closed.shut,
+        makes,
         Command::action("new-folder", t!("New folder"), I::FolderPlus, || {
             Box::new(actions::NewFolder)
         }),
     );
     push(
-        writable && !inputs.listing.finding && !inputs.closed.shut,
+        makes,
         menu(
             "new-file",
             t!("New text document"),
@@ -766,7 +803,7 @@ pub(super) fn edit_commands(inputs: &Inputs, in_folder: bool, writable: bool, pu
     );
     for (ext, name) in &inputs.new_kinds {
         push(
-            writable && !inputs.listing.finding && !inputs.closed.shut,
+            makes,
             menu(
                 &format!("new-{ext}"),
                 t!("New {kind}", kind = name),
@@ -776,7 +813,11 @@ pub(super) fn edit_commands(inputs: &Inputs, in_folder: bool, writable: bool, pu
         );
     }
     push(
-        writable && !inputs.listing.finding && !inputs.closed.shut,
+        makes,
+        Command::action("paste", t!("Paste"), I::ClipboardPaste, || Box::new(actions::Paste)),
+    );
+    push(
+        makes,
         Command::new(
             "paste-queued",
             t!("Paste with the copy queue: pause, resume, and each copy checked"),
@@ -902,8 +943,8 @@ pub(super) fn basket_and_properties(
         );
     }
     push(
-        // A server has none, but what it shares does.
-        writable || (place.shares.listed && inputs.selection.chosen),
+        // A server has none, nor a place such as Recent, but what they list does.
+        writable || inputs.selection.chosen && !place.bin && !inputs.listing.in_archive,
         Command::action("properties", t!("Properties"), I::Info, || {
             Box::new(actions::Properties)
         }),
@@ -1126,6 +1167,11 @@ pub(super) struct Place {
     pub(super) closed: Closed,
     /// The other pane's folder, when things can go into it.
     pub(super) other: Option<Location>,
+}
+
+/// Whether files are listed: a folder's, a place's or a search's. This PC and the pages of plugins have none.
+pub(super) fn lists_files(inputs: &Inputs) -> bool {
+    !inputs.path.is_page() || inputs.listing.finding
 }
 
 impl Place {

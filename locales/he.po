@@ -2566,6 +2566,7 @@ msgstr "הפריט החדש ביותר (שוב: זה שלפניו)"
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
@@ -2577,6 +2578,7 @@ msgstr "העתקה"
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Cut"
 msgstr "גזירה"
 
@@ -2585,6 +2587,7 @@ msgstr "גזירה"
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/themes.rs
 msgid "Paste"
 msgstr "הדבקה"
@@ -6553,6 +6556,7 @@ msgstr "שנה שם עבור {items}"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/sidebar/pins.rs
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
@@ -6564,6 +6568,7 @@ msgstr "שנה שם"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/theme_gallery/menu.rs
 #: crates/glint-views/src/notices.rs
@@ -8489,6 +8494,7 @@ msgstr "הסתר מסרגל הצד"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Copy path"
@@ -8825,6 +8831,7 @@ msgid "Paste into each selected folder"
 msgstr "הדבק לכל תיקייה שנבחרה"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Copy paths"
@@ -9498,20 +9505,20 @@ msgid "Go to the newest item"
 msgstr "מעבר לפריט החדש ביותר"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Unpin this folder"
-msgstr "בטל הצמדת תיקייה זו"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Pin this folder to the sidebar"
-msgstr "הצמד תיקייה זו לסרגל הצד"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Rename the selected items"
 msgstr "שנה שם לפריטים שנבחרו"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Rename items in this folder"
 msgstr "שנה שם לפריטים בתיקייה זו"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Unpin this folder"
+msgstr "בטל הצמדת תיקייה זו"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Pin this folder to the sidebar"
+msgstr "הצמד תיקייה זו לסרגל הצד"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "New text document"

@@ -2682,6 +2682,7 @@ msgstr "Najnowszy element (ponownie: poprzedni)"
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
@@ -2693,6 +2694,7 @@ msgstr "Kopiuj"
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Cut"
 msgstr "Wytnij"
 
@@ -2701,6 +2703,7 @@ msgstr "Wytnij"
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/themes.rs
 msgid "Paste"
 msgstr "Wklej"
@@ -6742,6 +6745,7 @@ msgstr "Zmień nazwy: {items}"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/sidebar/pins.rs
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
@@ -6753,6 +6757,7 @@ msgstr "Zmień nazwę"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/theme_gallery/menu.rs
 #: crates/glint-views/src/notices.rs
@@ -8714,6 +8719,7 @@ msgstr "Ukryj na pasku bocznym"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Copy path"
@@ -9050,6 +9056,7 @@ msgid "Paste into each selected folder"
 msgstr "Wklej do każdego zaznaczonego folderu"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Copy paths"
@@ -9727,20 +9734,20 @@ msgid "Go to the newest item"
 msgstr "Przejdź do najnowszego elementu"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Unpin this folder"
-msgstr "Odepnij ten folder"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Pin this folder to the sidebar"
-msgstr "Przypnij ten folder do paska bocznego"
-
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Rename the selected items"
 msgstr "Zmień nazwy zaznaczonych elementów"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Rename items in this folder"
 msgstr "Zmień nazwy elementów w tym folderze"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Unpin this folder"
+msgstr "Odepnij ten folder"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Pin this folder to the sidebar"
+msgstr "Przypnij ten folder do paska bocznego"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "New text document"

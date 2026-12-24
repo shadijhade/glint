@@ -2426,6 +2426,72 @@ fn a_menu_command_chosen_in_the_palette_reaches_the_workspace_through_the_menus_
 }
 
 #[gpui_kit::test]
+fn a_files_path_is_copied_and_the_file_deleted_from_the_palette(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut kept = None;
+    let (mut visual, _) = open_workspace_on(cx, false, |disk| kept = Some(disk.clone()));
+    let disk = kept.expect("the disk is prepared");
+    let notes = PathBuf::from("C:\\Work\\notes.txt");
+    for command in ["copy path", "delete"] {
+        visual.update(|window, cx| {
+            explorer::explorer(cx).update(cx, |e, cx| e.select_only(Some(&notes), cx));
+            palette::open_with(window, cx, palette::Sources::none());
+        });
+        settle(&mut visual);
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.input(command, cx);
+        });
+        settle(&mut visual);
+        visual.update(|window, cx| window.press("enter", cx));
+        settle(&mut visual);
+    }
+    let copied = visual.read_from_clipboard().and_then(|item| item.text());
+    assert_eq!(copied.as_deref(), Some("C:\\Work\\notes.txt"));
+    let deleted: Vec<_> = disk
+        .ops()
+        .into_iter()
+        .filter_map(|op| match op {
+            explorer::FileOp::Delete { paths, how, .. } => Some((paths, how)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(deleted, [(vec![notes], explorer::Deleting::ToRecycleBin)]);
+}
+
+/// Bug: Ctrl+K from the box that a name or a path is typed in took the box away, and "Delete", "Copy" and "Cut" were then
+/// told to nothing.
+#[gpui_kit::test]
+fn a_command_of_the_palette_opened_from_a_text_box_reaches_the_files(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut kept = None;
+    let (mut visual, _) = open_workspace_on(cx, false, |disk| kept = Some(disk.clone()));
+    let disk = kept.expect("the disk is prepared");
+    let deleted = || {
+        disk.ops()
+            .iter()
+            .filter(|op| matches!(op, explorer::FileOp::Delete { .. }))
+            .count()
+    };
+    for (at, (name, opens_a_box)) in [("notes.txt", "f2"), ("todo.txt", "ctrl-l")].into_iter().enumerate() {
+        testing::click_label(&mut visual, name);
+        settle(&mut visual);
+        for key in [opens_a_box, "ctrl-k"] {
+            visual.update(|window, cx| window.press(key, cx));
+            settle(&mut visual);
+        }
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.input("delete", cx);
+        });
+        settle(&mut visual);
+        visual.update(|window, cx| window.press("enter", cx));
+        settle(&mut visual);
+        assert_eq!(deleted(), at + 1, "after {opens_a_box}");
+    }
+}
+
+#[gpui_kit::test]
 fn a_command_of_the_palette_opened_from_the_mark_reaches_the_window(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = open(cx, false);

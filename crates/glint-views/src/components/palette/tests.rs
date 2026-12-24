@@ -222,6 +222,7 @@ fn the_commands_of_a_normal_folder_keep_their_order() {
         "batch-rename",
         "new-folder",
         "new-file",
+        "paste",
         "paste-queued",
         "basket-drawer",
         "timeline",
@@ -1098,17 +1099,16 @@ fn the_highlight_stays_on_its_command_when_a_path_is_copied_meanwhile(cx: &mut T
 }
 
 #[gpui_kit::test]
-fn escape_closes_it_and_ctrl_k_again_does_too(cx: &mut TestAppContext) {
+fn escape_closes_it_and_the_keys_that_open_it_do_too(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx);
-    w.open();
-    assert!(w.is_open());
-    w.press("escape");
-    assert!(!w.is_open());
+    for key in ["escape", "ctrl-k", "ctrl-p"] {
+        w.open();
+        assert!(w.is_open());
+        w.press(key);
+        assert!(!w.is_open(), "{key}");
+    }
     assert!(w.got.borrow().is_empty());
-    w.open();
-    w.press("ctrl-k");
-    assert!(!w.is_open());
     // Toggling opens it, and closes it.
     w.cx.update(toggle);
     w.cx.run_until_parked();

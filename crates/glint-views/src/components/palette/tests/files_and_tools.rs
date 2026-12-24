@@ -113,6 +113,42 @@ fn nothing_selected_offers_none_of_the_selection_commands() {
     }
 }
 
+#[test]
+fn the_commands_of_the_item_menu_are_there_for_the_selection() {
+    let listed = |inputs: &Inputs| -> Vec<&str> {
+        let commands = actions(inputs);
+        let ids = ["rename", "cut", "copy", "delete", "paste"];
+        ids.into_iter().filter(|id| find(&commands, id).is_some()).collect()
+    };
+    assert_eq!(listed(&with_selected(&[])), ["paste"]);
+    let mut one = with_selected(&["a.txt"]);
+    assert_eq!(listed(&one), ["rename", "cut", "copy", "delete", "paste"]);
+    assert_eq!(
+        listed(&with_selected(&["a.txt", "b.txt"])),
+        ["cut", "copy", "delete", "paste"],
+        "several are renamed by the batch rename"
+    );
+    one.listing.in_archive = true;
+    assert_eq!(listed(&one), ["copy"], "nothing in an archive changes");
+}
+
+#[test]
+fn copy_path_says_whose_path_it_copies() {
+    let label = |inputs: &Inputs| find(&actions(inputs), "copy-path").map(|row| row.label.to_string());
+    let of = |names: &[&str]| label(&with_selected(names)).expect("the row");
+    assert_eq!(of(&[]), "Copy this folder's path");
+    assert_eq!(of(&["a.txt"]), "Copy path");
+    assert_eq!(of(&["a.txt", "b.txt"]), "Copy paths");
+    // A search is no folder, but what it finds has a path.
+    let search = |names: &[&str]| {
+        let mut inputs = with_selected(names);
+        inputs.listing.finding = true;
+        label(&inputs)
+    };
+    assert_eq!(search(&[]), None);
+    assert_eq!(search(&["a.txt"]).as_deref(), Some("Copy path"));
+}
+
 /// What a server shares is opened, copied and looked at. Only the server itself adds a share, renames one or takes one
 /// away, so what would isn't offered.
 #[test]
@@ -646,6 +682,13 @@ fn batch_rename_names_the_selection_only_when_it_is_several_items() {
     assert_eq!(label(&[]).as_ref(), "Rename items in this folder");
     assert_eq!(label(&["a.txt"]).as_ref(), "Rename items in this folder");
     assert_eq!(label(&["a.txt", "b.txt"]).as_ref(), "Rename the selected items");
+    // In a search and the flat view there is no folder to rename the items of, but what is selected can be.
+    let in_search = |names: &[&str]| {
+        let mut inputs = with_selected(names);
+        inputs.listing.finding = true;
+        find(&actions(&inputs), "batch-rename").is_some()
+    };
+    assert!(!in_search(&["a.txt"]) && in_search(&["a.txt", "b.txt"]));
 }
 
 #[test]
