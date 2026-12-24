@@ -12,6 +12,7 @@
 
 use super::errors::{FileOpError, UndoError};
 use super::model::{Explorer, Prefs, mover};
+use super::nav::same_item;
 use super::ops::{ask_taken, ask_too_big, confirmation, done_before, takes_back};
 use super::ops_state::{Left, UNDO_MOST, UndoStep};
 use super::ops_types::{Confirmation, Deleting, FileOp, MoveItem, OpNotice, Performed, Working};
@@ -307,6 +308,29 @@ impl Running {
             },
         }
         ran
+    }
+
+    /// Where the items are now that the step which came to `ran` moved, renamed, recycled or marked. Beside them, those
+    /// that it put in the folder on screen, to be selected there.
+    async fn placed(&self, ran: &Ran, cx: &mut AsyncApp) -> (Vec<PathBuf>, Vec<PathBuf>) {
+        let Some(back) = ran.back.clone() else {
+            return (Vec::new(), Vec::new());
+        };
+        let on_screen = |explorer: &Explorer, _: &App| explorer.active_tab().map(|tab| tab.location.to_path_buf());
+        let on_screen = self.explorer.read_with(cx, on_screen).ok().flatten();
+        let parts = async move {
+            let runs = back.runs();
+            let items = Needs::of(&runs).items;
+            // An item whose marks changed is where it was.
+            let went = !runs.iter().any(|run| matches!(run, UndoRun::Marks(_)));
+            let is_here = |item: &&PathBuf| {
+                let folder = on_screen.as_deref().zip(item.parent());
+                went && folder.is_some_and(|(shown, folder)| same_item(shown, folder))
+            };
+            let here = items.iter().filter(is_here).cloned().collect();
+            (items, here)
+        };
+        cx.background_spawn(parts).await
     }
 
     /// `paths`, each with what is there now.
@@ -668,6 +692,7 @@ impl Explorer {
         }
         // Renamed items may be in folders that are not on screen as the active tab: each is read again.
         let folders = step.action.renamed_folders();
+        let stood = self.focused_path();
         let newest = self.ops.undo_seq;
         let running = Running {
             way,
@@ -693,11 +718,7 @@ impl Explorer {
             let (needs, runs, step) = cx.background_spawn(parts).await;
             let mut ran = running.step(runs, &needs, &step.left, cx).await;
             let again = running.can_try_again(&ran, &needs).await;
-            // Where the items are now.
-            let placed = match ran.back.clone() {
-                Some(back) => cx.background_spawn(async move { Needs::of(&back.runs()).items }).await,
-                None => Vec::new(),
-            };
+            let (placed, here) = running.placed(&ran, cx).await;
             let left = match way {
                 Way::Back => running.look_at(placed).await,
                 Way::Again => {
@@ -722,7 +743,9 @@ impl Explorer {
                         Way::Again => this.redone(step, ran, cx),
                     }
                 }
-                this.reload(None, cx).detach();
+                // Whoever went on to another item meanwhile stays there.
+                let went_on = this.focused_path().is_some_and(|now| Some(now) != stood);
+                this.show_placed(if went_on { Vec::new() } else { here }, cx);
                 for folder in &folders {
                     this.reload_folder(folder, cx);
                 }
@@ -731,6 +754,23 @@ impl Explorer {
             })
             .ok();
         })
+    }
+
+    /// The item on screen that the keyboard is on.
+    fn focused_path(&self) -> Option<PathBuf> {
+        self.active_tab()?.selection.focus().map(Path::to_path_buf)
+    }
+
+    /// Reads the folder on screen again and selects `placed` in it, which an undo or a redo put there. With none, or on the
+    /// way to another folder, it is only read again.
+    fn show_placed(&mut self, placed: Vec<PathBuf>, cx: &mut Context<Self>) {
+        let folder = placed.first().and_then(|item| item.parent());
+        let tab = self.active_tab().filter(|tab| !tab.loading);
+        let tab = tab.filter(|tab| folder.is_some_and(|folder| self.shows(tab.id, folder)));
+        match tab.map(|tab| (tab.id, tab.location.clone())) {
+            Some((tab, shown)) => self.show_in(tab, shown, Some(placed), cx).detach(),
+            None => self.reload(None, cx).detach(),
+        }
     }
 
     /// Puts `step` back in its place, the one before `at`: nothing of it was done, and the next press is for it again. The
@@ -1674,6 +1714,49 @@ mod tests {
                 assert_eq!(there(&disk), undone, "{what:?}");
             }
         }
+    }
+
+    #[gpui_kit::test]
+    fn what_comes_back_to_the_folder_on_screen_is_selected(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (disk, explorer, _runner) = explorer_with_b(cx);
+        let selected = |cx: &TestAppContext| explorer.read_with(cx, |e, _| e.selected_paths());
+        change(cx, &explorer, recycle(&["1.txt", "2.txt"]));
+        undo_now(cx, &explorer, None);
+        assert_eq!(selected(cx), in_a(&["1.txt", "2.txt"]));
+
+        change(cx, &explorer, rename());
+        undo_now(cx, &explorer, None);
+        assert_eq!(selected(cx), in_a(&["1.txt"]));
+        redo_now(cx, &explorer);
+        assert_eq!(selected(cx), in_a(&["new.txt"]));
+        undo_now(cx, &explorer, None);
+
+        // Nothing comes to this folder, or it was here all the time.
+        let two = in_a(&["2.txt"]);
+        explorer.update(cx, |e, cx| e.select_only(two.first().map(PathBuf::as_path), cx));
+        change(cx, &explorer, copy(&["1.txt"]));
+        undo_now(cx, &explorer, None);
+        assert_eq!(selected(cx), two);
+        explorer.update(cx, |e, cx| {
+            let was = vec![("C:\\a\\1.txt".into(), Marks::default())];
+            e.remember_undo(UndoWhat::Label(1), UndoAction::Marks(was), cx)
+        });
+        undo_now(cx, &explorer, None);
+        assert_eq!(selected(cx), two);
+
+        // A tab on its way to another folder gets there.
+        change(cx, &explorer, recycle(&["1.txt"]));
+        let gate = disk.hold("C:\\b");
+        let going = explorer.update(cx, |e, cx| {
+            e.navigate_task(Location::from_path("C:\\b"), NavOptions::default(), cx)
+        });
+        undo_now(cx, &explorer, None);
+        drop(gate);
+        assert!(cx.foreground_executor().block_test(going));
+        assert!(disk.names("C:\\a").contains(&"1.txt".to_owned()), "it came back");
+        let shown = explorer.read_with(cx, |e, _| e.active_tab().map(|tab| tab.location.clone()));
+        assert_eq!(shown, Some(Location::from_path("C:\\b")));
     }
 
     #[gpui_kit::test]
