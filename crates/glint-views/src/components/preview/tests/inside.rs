@@ -46,6 +46,23 @@ fn a_folder_lists_what_is_in_it_and_a_click_goes_there(cx: &mut TestAppContext) 
     assert_eq!(stands(&env), (sub.clone(), vec![Path::new(&sub).join("plan.txt")]));
 }
 
+/// Bug: nothing showed the rest of a name that was cut.
+#[gpui_kit::test]
+fn a_name_that_is_cut_is_whole_in_its_tooltip(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let long = format!("{}.txt", "a long name".repeat(30));
+    look_into(&mut env, |sub| {
+        vec![file(sub, &long, 1, 1), file(sub, "plan.txt", 1, 1)]
+    });
+    assert!(env.has("plan.txt"));
+    for (row, is_cut) in [(0_usize, true), (1, false)] {
+        let id = ("preview-inside-row", row);
+        let at = env.visual.update(|window, _| window.find(id).bounds().center());
+        assert_eq!(testing::has_a_tip(&mut env.visual, at), is_cut, "{row}");
+    }
+}
+
 #[gpui_kit::test]
 fn quick_look_scrolls_the_list_and_enter_on_an_item_goes_there(cx: &mut TestAppContext) {
     let _guard = testing::lock();

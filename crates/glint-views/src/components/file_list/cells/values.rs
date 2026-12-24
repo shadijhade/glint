@@ -5,7 +5,7 @@ use super::{
     IntoElement as _, Logical, MediaCells, ParentElement as _, Pixels, Role, SharedString,
     StatefulInteractiveElement as _, Styled as _, StyledText, TestSupportExt as _, Tokens, Value, div,
     format_date_shared, format_full_date, format_size, i18n, icon, isolate, label_and_value, nearest_f32, plural,
-    relative, rems, row_start, space, t, theme, tooltip_under,
+    relative, rems, row_start, space, t, theme, tooltip_if_cut, tooltip_under,
 };
 use crate::i18n::Separator;
 use crate::plugins::draw::on_a_line;
@@ -151,7 +151,7 @@ pub(super) fn taken_cell(i: usize, width: Pixels, media: &MediaCells, t: &Tokens
     }
 }
 
-/// A plain text a file says (its artist, its album), with the text itself as its tooltip for when it is cut.
+/// A plain text a file says (its artist, its album), with the text itself as its tooltip where it is cut.
 pub(super) fn said_cell(id: (&'static str, usize), width: Pixels, text: String, t: &Tokens) -> AnyElement {
     let cell = div()
         .id(id)
@@ -164,9 +164,10 @@ pub(super) fn said_cell(id: (&'static str, usize), width: Pixels, text: String, 
     if text.is_empty() {
         return cell.test_support().into_any_element();
     }
-    let title: SharedString = text.clone().into();
-    cell.child(isolate(text))
-        .tooltip(move |window, cx| tooltip_under(title.clone(), window, cx))
+    let text = isolate(text);
+    let line = StyledText::new(text.clone());
+    cell.tooltip(tooltip_if_cut(text, &line))
+        .child(line)
         .test_support()
         .into_any_element()
 }

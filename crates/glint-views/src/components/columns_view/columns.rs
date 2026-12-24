@@ -85,7 +85,6 @@ impl ColumnsView {
             Which::Parent => t!("{name}, in the folder above", name = name),
             Which::Next => t!("{name}, in the focused folder", name = name),
         };
-        let tip = isolate(name.clone());
         let id = match which {
             Which::Parent => ("columns-parent-row", index),
             Which::Next => ("columns-next-row", index),
@@ -96,12 +95,16 @@ impl ColumnsView {
         let view = cx.entity();
         let (accent, ring, primary, muted) = (t.accent, t.ring, t.primary, t.muted_foreground);
         let opening = lit && self.held.waits_for() == Some(entry.path.as_path());
+        let (name, tip) = name_line(name.into(), move |cx, away| {
+            let side = view.read(cx).side(which);
+            Some(side.entry(index.checked_add_signed(away)?)?.name.as_str())
+        });
         Self::pressable(row_start().id(id), which, index, cx)
             .role(Role::ListBoxOption)
             .aria_selected(current)
             .aria_label(label)
             .aria_description(SharedString::from(into_text(entry.path.clone())))
-            .tooltip(move |window, cx| tooltip_under(tip.clone(), window, cx))
+            .tooltip(tip)
             .test_support()
             .h(space(7.))
             .w_full()
@@ -130,13 +133,7 @@ impl ColumnsView {
             .when_some(faint, Styled::opacity)
             .when(opening, |row| row.child(spring_bar("columns-spring", primary)))
             .child(glyph)
-            .child(
-                name_line(name.into(), move |cx, away| {
-                    let side = view.read(cx).side(which);
-                    Some(side.entry(index.checked_add_signed(away)?)?.name.as_str())
-                })
-                .flex_1(),
-            )
+            .child(name.flex_1())
             .when(entry.dir, |row| {
                 row.child(
                     icon(if rtl {

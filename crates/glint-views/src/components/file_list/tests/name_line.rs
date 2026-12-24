@@ -106,12 +106,28 @@ fn the_names_near_a_name_are_looked_at_only_where_it_has_no_room(cx: &mut TestAp
     let looked = Rc::new(Cell::new(false));
     for (width, is_cut) in [(1000., false), (200., true)] {
         let seen = looked.clone();
-        let line = name_line(REPORTS[0].into(), move |_, _| {
+        let (line, _) = name_line(REPORTS[0].into(), move |_, _| {
             seen.set(true);
             None
         });
         visual.draw(Point::default(), size(px(width), px(20.)), |_, _| line);
         assert_eq!(looked.get(), is_cut, "{width}");
+    }
+}
+
+/// Bug: over every name came a tooltip that said it once more.
+#[gpui_kit::test]
+fn only_a_name_that_is_cut_has_a_tooltip(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = listed(cx, &REPORTS);
+    for (width, is_cut) in [(1000., false), (400., true)] {
+        ui.visual.simulate_resize(size(px(width), px(700.)));
+        // The first is cut in the middle, the last at its end.
+        for i in [0, 3] {
+            let row = ui.row_at(i);
+            let name = point(row.left() + px(50.), row.center().y);
+            assert_eq!(testing::has_a_tip(&mut ui.visual, name), is_cut, "{i} at {width}");
+        }
     }
 }
 

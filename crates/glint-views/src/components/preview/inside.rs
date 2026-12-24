@@ -170,22 +170,20 @@ impl Inside {
         let date = dated.map(|now| format_date_shared(item.modified, now, i18n::language()));
         let size = (!item.dir).then(|| format_size(item.size));
         let view = cx.entity();
+        let (name, tip) = name_line(item.name.clone().into(), move |cx, away| {
+            let items = &view.read(cx).items;
+            Some(items.get(row.checked_add_signed(away)?)?.name.as_str())
+        });
         line.role(Role::ListBoxOption)
             .aria_label(item.name.clone())
+            .tooltip(tip)
             .rounded(theme::size::RADIUS_SM)
             .border_1()
             .border_color(if on { t.ring } else { transparent_black() })
             .hover(move |line| line.bg(over))
             .on_click(cx.listener(move |this, _, window, cx| this.open(row, window, cx)))
             .child(picture)
-            .child(
-                name_line(item.name.clone().into(), move |cx, away| {
-                    let items = &view.read(cx).items;
-                    Some(items.get(row.checked_add_signed(away)?)?.name.as_str())
-                })
-                .flex_1()
-                .when_some(theme::name_tone(kind, cx), Styled::text_color),
-            )
+            .child(name.flex_1().when_some(theme::name_tone(kind, cx), Styled::text_color))
             .children(date.map(|date| small(date.into(), 9.)))
             .child(small(size.unwrap_or_default().into(), 4.5))
             .test_support()

@@ -28,12 +28,16 @@ use crate::platform::secondary::{SecondaryGuard, as_secondary, window_on};
 use glint_core::data_lens::{ColumnKind, TableColumn, TablePreview};
 use glint_core::fsx::{Unreported, unreported};
 use glint_model::store::AppState;
-use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::test::TestWindowExt;
 use gpui_kit::{App, AppContext as _, ClipboardItem, TestAppContext, VisualTestContext};
+#[cfg(test)]
+use gpui_kit::{Modifiers, Pixels, Point, Window, point, px};
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
+#[cfg(test)]
+use std::time::Duration;
 
 /// The top crate's part of the start, which [`init`] runs once it is set (glint-ui's About card).
 static TOP_INIT: OnceLock<fn(&mut App)> = OnceLock::new();
@@ -43,6 +47,27 @@ static TOP_INIT: OnceLock<fn(&mut App)> = OnceLock::new();
 /// opens.
 pub fn set_top_init(top: fn(&mut App)) {
     TOP_INIT.get_or_init(|| top);
+}
+
+/// Whether a tooltip comes once the pointer has rested at `at` for a while.
+#[cfg(test)]
+pub fn has_a_tip(visual: &mut VisualTestContext, at: Point<Pixels>) -> bool {
+    // The caret of a text box comes and goes meanwhile.
+    let blocks = |window: &mut Window, cx: &mut App| {
+        window.render_frame(cx);
+        let quads = window.painted_quads();
+        let wide = quads.iter().filter(|quad| quad.bounds.size.width > px(6.).scale(1.));
+        wide.count()
+    };
+    for at in [point(px(1.), px(1.)), at] {
+        visual.simulate_mouse_move(at, None, Modifiers::none());
+        visual.run_until_parked();
+        visual.update(TestWindowExt::render_frame);
+    }
+    let before = visual.update(blocks);
+    visual.background_executor.advance_clock(Duration::from_secs(1));
+    visual.run_until_parked();
+    visual.update(blocks) > before
 }
 
 /// The views' part of the app's start, minus what needs the real PC: the explorer's part

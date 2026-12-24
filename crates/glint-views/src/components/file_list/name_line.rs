@@ -2,10 +2,11 @@
 //! the beginning that it shares with the names near it, so what tells it apart stays in sight: "Quarterly
 //! re…03 final.pdf".
 
+use crate::components::menus::tooltip_if_cut;
 use crate::kit::prelude::*;
 use glint_model::cut::Cut as _;
 use glint_model::text::own_part;
-use gpui_kit::{GlobalElementId, InspectorElementId, LayoutId, TextLayout};
+use gpui_kit::{GlobalElementId, InspectorElementId, LayoutId, StyledText};
 
 /// The rows whose names a name is told apart from, counted from its own. The next two alone would hide too much: a photo
 /// between its raw file and its settings differs from them in its ending only, and from the next photo in its number.
@@ -14,13 +15,22 @@ const NEAR: [isize; 6] = [-3, -2, -1, 1, 2, 3];
 /// The room that the beginning keeps, in rem, however little there is for the end.
 const LEAST_BEGINNING: f32 = 3.;
 
-/// A line with `name`. `beside` gives the name that many rows further down, or further up for a negative number.
+/// A line with `name`, and the tooltip of what holds the line: the name, where the line has no room for all of it.
+/// `beside` gives the name that many rows further down, or further up for a negative number.
 pub(crate) fn name_line(
     name: SharedString,
     beside: impl for<'a> Fn(&'a App, isize) -> Option<&'a str> + 'static,
-) -> Div {
+) -> (Div, impl Fn(&mut Window, &mut App) -> AnyView + 'static) {
     let text = isolate(name.clone());
-    div().min_w_0().truncate().child(NameLine { name, text, beside })
+    let line = StyledText::new(text.clone());
+    let tip = tooltip_if_cut(text.clone(), &line);
+    let line = NameLine {
+        name,
+        text,
+        line,
+        beside,
+    };
+    (div().min_w_0().truncate().child(line), tip)
 }
 
 /// The text of a name. The names near it are looked at only where the line had no room for it: most rows cost what they
@@ -28,6 +38,8 @@ pub(crate) fn name_line(
 struct NameLine<F> {
     name: SharedString,
     text: SharedString,
+    /// `text` as it is drawn, with "…" at its end where there is no room for it.
+    line: StyledText,
     beside: F,
 }
 
@@ -40,7 +52,7 @@ impl<F: for<'a> Fn(&'a App, isize) -> Option<&'a str> + 'static> IntoElement for
 }
 
 impl<F: for<'a> Fn(&'a App, isize) -> Option<&'a str> + 'static> Element for NameLine<F> {
-    type RequestLayoutState = TextLayout;
+    type RequestLayoutState = ();
     /// The name as it is made for its room.
     type PrepaintState = Option<AnyElement>;
 
@@ -58,8 +70,8 @@ impl<F: for<'a> Fn(&'a App, isize) -> Option<&'a str> + 'static> Element for Nam
         inspector: Option<&InspectorElementId>,
         window: &mut Window,
         cx: &mut App,
-    ) -> (LayoutId, TextLayout) {
-        self.text.request_layout(id, inspector, window, cx)
+    ) -> (LayoutId, ()) {
+        self.line.request_layout(id, inspector, window, cx)
     }
 
     fn prepaint(
@@ -67,12 +79,12 @@ impl<F: for<'a> Fn(&'a App, isize) -> Option<&'a str> + 'static> Element for Nam
         id: Option<&GlobalElementId>,
         inspector: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
-        line: &mut TextLayout,
+        laid_out: &mut (),
         window: &mut Window,
         cx: &mut App,
     ) -> Option<AnyElement> {
-        self.text.prepaint(id, inspector, bounds, line, window, cx);
-        if line.text() == self.text.as_ref() {
+        self.line.prepaint(id, inspector, bounds, laid_out, window, cx);
+        if self.line.layout().text() == self.text.as_ref() {
             return None;
         }
         let beside = NEAR.into_iter().filter_map(|away| (self.beside)(cx, away));
@@ -89,14 +101,14 @@ impl<F: for<'a> Fn(&'a App, isize) -> Option<&'a str> + 'static> Element for Nam
         id: Option<&GlobalElementId>,
         inspector: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
-        line: &mut TextLayout,
+        laid_out: &mut (),
         made: &mut Option<AnyElement>,
         window: &mut Window,
         cx: &mut App,
     ) {
         match made {
             Some(made) => made.paint(window, cx),
-            None => self.text.paint(id, inspector, bounds, line, &mut (), window, cx),
+            None => self.line.paint(id, inspector, bounds, laid_out, &mut (), window, cx),
         }
     }
 }

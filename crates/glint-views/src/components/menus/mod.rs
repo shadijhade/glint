@@ -77,7 +77,7 @@ use glint_model::aware::Probed;
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text};
-use gpui_kit::{Anchor, anchored, deferred};
+use gpui_kit::{Anchor, StyledText, anchored, deferred};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -201,6 +201,18 @@ pub fn tooltip_under(text: SharedString, window: &mut Window, cx: &mut App) -> A
         return cx.new(|_| NoTooltip).into();
     }
     tooltip(text, window, cx)
+}
+
+/// The tooltip of something a menu opens over that has `text` on one `line`: [`tooltip_under`], and nothing where all of
+/// it is there to read.
+pub fn tooltip_if_cut(text: SharedString, line: &StyledText) -> impl Fn(&mut Window, &mut App) -> AnyView + use<> {
+    let drawn = line.layout().clone();
+    move |window, cx| {
+        if drawn.text() == text.as_ref() {
+            return cx.new(|_| NoTooltip).into();
+        }
+        tooltip_under(text.clone(), window, cx)
+    }
 }
 
 /// A tooltip that draws nothing.

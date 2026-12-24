@@ -3,8 +3,8 @@
 use super::{
     AnyElement, FileEntry, Hsla, IconName, InteractiveElement as _, IntoElement, Label, Logical as _, Marks,
     MediaCells, ParentElement as _, Pixels, Role, SharedString, StatefulInteractiveElement as _, Styled as _,
-    TestSupportExt as _, Tokens, comment_brief, div, icon, isolate, label_color, nearest_f32, push_type_label, rems,
-    row_start, shown, space, t, tag_color, text_cell, theme, tooltip_under,
+    StyledText, TestSupportExt as _, Tokens, comment_brief, div, icon, isolate, label_color, nearest_f32,
+    push_type_label, rems, row_start, shown, space, t, tag_color, text_cell, theme, tooltip_if_cut, tooltip_under,
 };
 
 /// "Document, 12 KB, Today 9:31 PM": what a row says besides its name, for a screen reader: its kind, size and date,
@@ -240,17 +240,19 @@ pub(super) fn tags_cell(i: usize, width: Pixels, marked: Option<&RowMarks>, rem:
         .into_any_element()
 }
 
-/// The Comment column: the comment's first line, cut with an ellipsis; the whole comment is the tooltip.
+/// The Comment column: the comment's first line, cut with an ellipsis. The tooltip is the whole comment, where that is more
+/// than can be read here.
 pub(super) fn comment_cell(i: usize, width: Pixels, marked: Option<&RowMarks>, t: &Tokens) -> AnyElement {
     let Some(comment) = marked.and_then(|marked| marked.comment.clone()) else {
         return text_cell(width, String::new(), false, t);
     };
     let first = SharedString::from(first_line(&comment).to_string());
-    let tip = comment.clone();
+    let line = StyledText::new(isolate(first.clone()));
+    let tip = tooltip_if_cut(isolate(comment.clone()), &line);
     div()
         .id(("file-list-comment", i))
         .role(Role::Note)
-        .aria_label(first.clone())
+        .aria_label(first)
         .aria_description(comment)
         .w(width)
         .flex_none()
@@ -258,8 +260,8 @@ pub(super) fn comment_cell(i: usize, width: Pixels, marked: Option<&RowMarks>, t
         .text_start()
         .text_size(theme::size::XS)
         .text_color(t.muted_foreground)
-        .child(isolate(first))
-        .tooltip(move |window, cx| tooltip_under(tip.clone(), window, cx))
+        .child(line)
+        .tooltip(tip)
         .test_support()
         .into_any_element()
 }

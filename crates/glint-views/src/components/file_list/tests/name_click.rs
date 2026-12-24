@@ -42,26 +42,6 @@ impl Ui {
         self.wait_out();
     }
 
-    /// Whether a tooltip comes once the pointer has rested at `at` for a while.
-    fn has_a_tip(&mut self, at: Point<Pixels>) -> bool {
-        // The caret of a text box comes and goes meanwhile.
-        let blocks = |window: &mut Window, _: &mut App| {
-            let quads = window.painted_quads();
-            quads
-                .iter()
-                .filter(|quad| quad.bounds.size.width > px(6.).scale(1.))
-                .count()
-        };
-        for at in [point(px(1.), px(1.)), at] {
-            self.visual.simulate_mouse_move(at, None, Modifiers::none());
-            self.frame();
-        }
-        let before = self.visual.update(blocks);
-        self.visual.background_executor.advance_clock(Duration::from_secs(1));
-        self.frame();
-        self.visual.update(blocks) > before
-    }
-
     fn renaming(&mut self) -> Option<String> {
         self.explorer.read_with(&self.visual, |e, _| {
             e.active_tab().and_then(|t| t.renaming.as_deref().map(testing::name_of))
@@ -168,14 +148,17 @@ fn a_tap_on_the_name_of_one_of_several_selects_it_alone(cx: &mut TestAppContext)
 #[gpui_kit::test]
 fn a_names_tooltip_doesnt_come_over_its_box(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut ui = open_with_pen(cx, &small_disk(), "C:\\x");
-    let name = ui.name_at(1);
+    let disk = FakeDisk::new();
+    let long = format!("{}.txt", "a long name".repeat(30));
+    disk.folder("C:\\x", vec![file("C:\\x", &long, 1, 0)]);
+    let mut ui = open_with_pen(cx, &disk, "C:\\x");
+    let name = ui.name_at(0);
     ui.click_and_wait(name);
-    assert!(ui.has_a_tip(name));
+    assert!(testing::has_a_tip(&mut ui.visual, name));
     // The pen is still over the name when the box opens there.
     ui.click_and_wait(name);
-    assert_eq!(ui.renaming().as_deref(), Some("alpha.txt"));
-    assert!(!ui.has_a_tip(name));
+    assert_eq!(ui.renaming(), Some(long));
+    assert!(!testing::has_a_tip(&mut ui.visual, name));
 }
 
 /// Something a person does.

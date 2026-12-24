@@ -339,6 +339,22 @@ fn a_folder_with_only_hidden_items_isnt_called_empty(cx: &mut TestAppContext) {
     assert_eq!(rig.role("This folder only has hidden items."), Some(Role::Status));
 }
 
+#[gpui_kit::test]
+fn in_a_side_column_only_a_name_that_is_cut_has_a_tooltip(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    let long = "Quarterly report for the northern region 2026-03 final and checked.pdf";
+    rig.disk
+        .folder(SRC, vec![file(SRC, "a.txt", 1, 1), file(SRC, long, 1, 1)]);
+    rig.focus_item(SRC);
+    for (name, is_cut) in [("a.txt", false), (long, true)] {
+        let row = row_id(Which::Next, rig.index_of(Which::Next, name));
+        rig.frame();
+        let at = rig.visual.update(|window, _| window.find(row).bounds().center());
+        assert_eq!(testing::has_a_tip(&mut rig.visual, at), is_cut, "{name}");
+    }
+}
+
 /// Bug: the name was cut off, and nothing showed the rest.
 #[gpui_kit::test]
 fn a_long_name_goes_on_below_in_the_column_about_the_file(cx: &mut TestAppContext) {

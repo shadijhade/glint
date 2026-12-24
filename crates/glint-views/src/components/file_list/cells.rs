@@ -7,7 +7,7 @@ use super::{Added, FileList, Frame, InsideInfo, NameClick, Track};
 use crate::components::file_grid::labeled_folder;
 use crate::components::file_grid::thumbnail::thumbnail_square;
 use crate::components::held_files::spring_bar;
-use crate::components::menus::{on_disk, tooltip_under};
+use crate::components::menus::{on_disk, tooltip_if_cut, tooltip_under};
 use crate::components::row_facts::{Media, MediaCells, media_cells};
 use crate::dialogs::tags::{label_color, tag_color, tag_dots};
 use crate::explorer::{HitLine, Line};
@@ -614,28 +614,18 @@ impl FileList {
             None => mark,
         };
         let list = cx.entity();
-        // One string serves the name and its tooltip.
-        let name = SharedString::from(entry.name.clone());
-        let name_tip = isolate(name.clone());
-        let mut name_cell = row_start()
-            .id(("file-list-name", i))
-            .gap(space(2.))
-            .flex_1()
-            .min_w_0()
-            // Not over the box being typed in.
-            .when(!renaming, |cell| {
-                cell.tooltip(move |window, cx| tooltip_under(name_tip.clone(), window, cx))
-            });
+        let mut name_cell = row_start().id(("file-list-name", i)).gap(space(2.)).flex_1().min_w_0();
         name_cell = if let Some(rename) = self.rename.as_ref().filter(|_| renaming) {
             name_cell.child(mark).child(Self::rename_input(rename, cx))
         } else {
-            let name = name_line(name, move |cx, away| {
+            let (name, tip) = name_line(entry.name.clone().into(), move |cx, away| {
                 let rows = &list.read(cx).frame.rows;
                 Some(rows.get(i.checked_add_signed(away)?)?.name.as_str())
-            })
-            .when_some(theme::name_tone(kind, cx), Styled::text_color)
-            .when(row.alone(), |name| NameClick::on(&self.name_click, &entry.path, name));
-            name_cell.child(Self::held_by(mark, name, cx))
+            });
+            let name = name
+                .when_some(theme::name_tone(kind, cx), Styled::text_color)
+                .when(row.alone(), |name| NameClick::on(&self.name_click, &entry.path, name));
+            name_cell.tooltip(tip).child(Self::held_by(mark, name, cx))
         };
         // A comment: a small note mark after the name, which gives way before the name does.
         if let Some(comment) = read.marked.as_ref().and_then(|marked| marked.comment.clone()) {
