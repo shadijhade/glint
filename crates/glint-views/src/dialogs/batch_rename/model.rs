@@ -206,6 +206,94 @@ impl DiffCache {
     }
 }
 
+/// Up to this many items, the preview is worked out before the next frame.
+const AT_ONCE: usize = 1_000;
+
+/// What the preview is worked out from.
+struct Inputs {
+    items: Arc<[Item]>,
+    existing: Arc<HashSet<String>>,
+    mode: RenameMode,
+    rules: Rules,
+    examples: HashMap<usize, String>,
+    text: SharedString,
+    media: Option<Arc<HashMap<String, Option<Media>>>>,
+    marks: Option<Arc<MarkText>>,
+    now: i64,
+}
+
+/// A preview, and what else is known of it: the fields of [`BatchRename`] with these names.
+struct Worked {
+    simulation: Simulation,
+    lines: Option<Lines>,
+    synthesized: Option<glint_model::flashfill::SynthesizedRule>,
+    doubt: Arc<[bool]>,
+}
+
+impl Inputs {
+    fn work(&self) -> Worked {
+        let of = |simulation, lines| Worked {
+            simulation,
+            lines,
+            synthesized: None,
+            doubt: Arc::from([]),
+        };
+        match self.mode {
+            RenameMode::Rules => {
+                let (media, marks) = (self.media.as_deref(), self.marks.as_deref());
+                let simulation = simulate(&self.items, &self.existing, &self.rules, media, marks, self.now);
+                of(simulation, None)
+            }
+            RenameMode::ByExample => self.by_example(),
+            RenameMode::AsText => {
+                let (names, lines) = names_from(&self.text, &self.items);
+                of(simulation_of(&self.items, names, &self.existing), Some(lines))
+            }
+        }
+    }
+
+    fn by_example(&self) -> Worked {
+        let mut active: Vec<glint_model::flashfill::Example> = self
+            .examples
+            .iter()
+            .filter_map(|(&idx, to)| {
+                let item = self.items.get(idx)?;
+                Some(glint_model::flashfill::Example {
+                    index: idx,
+                    from: item.name.clone(),
+                    to: to.clone(),
+                })
+            })
+            .collect();
+        active.sort_by_key(|ex| ex.index);
+        let has_change = active.iter().any(|ex| ex.to != ex.from && !ex.to.is_empty());
+
+        let found = if has_change {
+            let all_inputs: Vec<String> = self.items.iter().map(|i| i.name.clone()).collect();
+            glint_model::flashfill::synthesize_with_doubt(&active, &all_inputs)
+        } else {
+            None
+        };
+        let (rule, doubt) = found.unzip();
+
+        let names = self.items.iter().enumerate().map(|(idx, item)| {
+            if let Some(rule) = &rule {
+                rule.apply(&item.name, idx)
+            } else if has_change {
+                self.examples.get(&idx).cloned().unwrap_or_else(|| item.name.clone())
+            } else {
+                item.name.clone()
+            }
+        });
+        Worked {
+            simulation: simulation_of(&self.items, names.collect(), &self.existing),
+            lines: None,
+            synthesized: rule,
+            doubt: doubt.unwrap_or_default().into(),
+        }
+    }
+}
+
 /// The dialog's data: the items, the rules, and the preview they make.
 pub struct BatchRename {
     items: Arc<[Item]>,
@@ -218,7 +306,7 @@ pub struct BatchRename {
     /// well would name them differently.
     doubt: Arc<[bool]>,
     /// As text: what the box holds, and how its lines go with the items (`None` in the other modes).
-    text: String,
+    text: SharedString,
     lines: Option<Lines>,
     details: Details,
     marks: MarksRead,
@@ -227,6 +315,11 @@ pub struct BatchRename {
     now: i64,
     pub(super) source: Source,
     running: bool,
+    /// The preview is being worked out in the background: `simulation` is still the one before.
+    working: bool,
+    /// `simulation` is still of another mode, or lacks the details that were just read: nothing is said of it.
+    late: bool,
+    work: Keep<Task<()>>,
     details_task: Keep<Task<()>>,
     marks_task: Keep<Task<()>>,
 }
@@ -248,7 +341,7 @@ impl BatchRename {
             examples: HashMap::new(),
             synthesized: None,
             doubt: Arc::from([]),
-            text: String::new(),
+            text: SharedString::default(),
             lines: None,
             details: Details::Idle,
             marks: MarksRead::Idle,
@@ -256,6 +349,9 @@ impl BatchRename {
             now,
             source,
             running: false,
+            working: false,
+            late: false,
+            work: Keep::default(),
             details_task: Keep::default(),
             marks_task: Keep::default(),
         }
@@ -266,7 +362,7 @@ impl BatchRename {
     #[must_use]
     pub fn at(mut self, now: i64) -> Self {
         self.now = now;
-        self.resimulate();
+        self.take(self.inputs().work());
         self
     }
 
@@ -336,6 +432,16 @@ impl BatchRename {
         self.running
     }
 
+    /// The preview doesn't show the last change yet: it is being worked out.
+    pub(super) fn working(&self) -> bool {
+        self.working
+    }
+
+    /// The preview is of another mode still, or lacks the details that were just read.
+    pub(super) fn late(&self) -> bool {
+        self.late
+    }
+
     /// Whether Rename may be pressed: something changes, nothing is wrong, nothing is under way.
     #[must_use]
     pub fn can_apply(&self) -> bool {
@@ -353,7 +459,8 @@ impl BatchRename {
             return;
         }
         self.mode = mode;
-        self.resimulate();
+        self.late = true;
+        self.resimulate(cx);
         cx.notify();
     }
 
@@ -369,16 +476,16 @@ impl BatchRename {
             self.examples.insert(index, to);
         }
         if self.mode == RenameMode::ByExample {
-            self.resimulate();
+            self.resimulate(cx);
         }
         cx.notify();
     }
 
     /// As text: the box holds `text`.
     pub fn set_text(&mut self, text: String, cx: &mut Context<Self>) {
-        self.text = text;
+        self.text = text.into();
         if self.mode == RenameMode::AsText {
-            self.resimulate();
+            self.resimulate(cx);
         }
         cx.notify();
     }
@@ -389,82 +496,60 @@ impl BatchRename {
         self.synthesized = None;
         self.doubt = Arc::from([]);
         if self.mode == RenameMode::ByExample {
-            self.resimulate();
+            self.resimulate(cx);
         }
         cx.notify();
     }
 
-    fn resimulate(&mut self) {
-        self.lines = None;
-        self.simulation = Arc::new(match self.mode {
-            RenameMode::Rules => self.simulate_by_rules(),
-            RenameMode::ByExample => self.simulate_by_example(),
-            RenameMode::AsText => {
-                let (names, lines) = names_from(&self.text, &self.items);
-                self.lines = Some(lines);
-                simulation_of(&self.items, names, &self.existing)
-            }
-        });
-    }
-
-    fn simulate_by_rules(&self) -> Simulation {
-        let media = match &self.details {
-            Details::Ready(found) => Some(found.clone()),
-            _ => None,
-        };
-        let marks = match &self.marks {
-            MarksRead::Ready(found) => Some(found.clone()),
-            _ => None,
-        };
-        simulate(
-            &self.items,
-            &self.existing,
-            &self.rules,
-            media.as_deref(),
-            marks.as_deref(),
-            self.now,
-        )
-    }
-
-    fn simulate_by_example(&mut self) -> Simulation {
-        let mut active: Vec<glint_model::flashfill::Example> = self
-            .examples
-            .iter()
-            .filter_map(|(&idx, to)| {
-                let item = self.items.get(idx)?;
-                Some(glint_model::flashfill::Example {
-                    index: idx,
-                    from: item.name.clone(),
-                    to: to.clone(),
-                })
+    /// Works out the preview again. Of many items that takes a while (thousands, a good part of a second for the biggest
+    /// folders), so it is done on a background thread then, and the preview before stays until it is there.
+    fn resimulate(&mut self, cx: &mut Context<Self>) {
+        let inputs = self.inputs();
+        if self.items.len() <= AT_ONCE {
+            self.take(inputs.work());
+            return;
+        }
+        self.working = true;
+        let work = cx.background_spawn(async move { inputs.work() });
+        // One more change before it is done drops it, and starts anew.
+        self.work.hold(cx.spawn(async move |this, cx| {
+            let worked = work.await;
+            this.update(cx, |this, cx| {
+                this.working = false;
+                this.take(worked);
+                cx.notify();
             })
-            .collect();
-        active.sort_by_key(|ex| ex.index);
-        let has_change = active.iter().any(|ex| ex.to != ex.from && !ex.to.is_empty());
+            .ok();
+        }));
+    }
 
-        let all_inputs: Vec<String> = self.items.iter().map(|i| i.name.clone()).collect();
-        let found = if has_change {
-            glint_model::flashfill::synthesize_with_doubt(&active, &all_inputs)
-        } else {
-            None
-        };
-        let (rule, doubt) = match found {
-            Some((rule, doubt)) => (Some(rule), doubt),
-            None => (None, Vec::new()),
-        };
-        self.doubt = doubt.into();
-        self.synthesized.clone_from(&rule);
+    /// What the preview is worked out from, as it is now.
+    fn inputs(&self) -> Inputs {
+        Inputs {
+            items: self.items.clone(),
+            existing: self.existing.clone(),
+            mode: self.mode,
+            rules: self.rules.clone(),
+            examples: self.examples.clone(),
+            text: self.text.clone(),
+            media: match &self.details {
+                Details::Ready(found) => Some(found.clone()),
+                _ => None,
+            },
+            marks: match &self.marks {
+                MarksRead::Ready(found) => Some(found.clone()),
+                _ => None,
+            },
+            now: self.now,
+        }
+    }
 
-        let names = self.items.iter().enumerate().map(|(idx, item)| {
-            if let Some(rule) = &rule {
-                rule.apply(&item.name, idx)
-            } else if has_change {
-                self.examples.get(&idx).cloned().unwrap_or_else(|| item.name.clone())
-            } else {
-                item.name.clone()
-            }
-        });
-        simulation_of(&self.items, names.collect(), &self.existing)
+    fn take(&mut self, worked: Worked) {
+        self.simulation = worked.simulation.into();
+        self.lines = worked.lines;
+        self.synthesized = worked.synthesized;
+        self.doubt = worked.doubt;
+        self.late = false;
     }
 
     /// Changes the rules and works out the preview again; reads the files' details the first time the
@@ -475,7 +560,7 @@ impl BatchRename {
         if self.rules == before {
             return;
         }
-        self.resimulate();
+        self.resimulate(cx);
         if wants_details(&self.rules.pattern) && matches!(self.details, Details::Idle) {
             self.read_details(cx);
         }
@@ -510,7 +595,8 @@ impl BatchRename {
             let map = media_map(reading, paths).await;
             this.update(cx, |this, cx| {
                 this.details = Details::Ready(Arc::new(map));
-                this.resimulate();
+                this.late = true;
+                this.resimulate(cx);
                 cx.notify();
             })
             .ok();
@@ -531,7 +617,8 @@ impl BatchRename {
                     Ok(found) => MarksRead::Ready(Arc::new(mark_map(paths, found, cx))),
                     Err(error) => MarksRead::Failed(Arc::new(error)),
                 };
-                this.resimulate();
+                this.late = true;
+                this.resimulate(cx);
                 cx.notify();
             })
             .ok();
@@ -540,7 +627,7 @@ impl BatchRename {
 
     /// Starts renaming: the pairs to ask core for, or `None` when Rename isn't allowed now.
     pub(super) fn begin(&mut self, cx: &mut Context<Self>) -> Option<Vec<RenamePair>> {
-        if !self.can_apply() {
+        if self.working || !self.can_apply() {
             return None;
         }
         self.running = true;

@@ -61,6 +61,8 @@ pub struct BatchRenameDialog {
     scroll: UniformListScrollHandle,
     /// The row with a conflict that was shown last.
     conflict: Option<usize>,
+    /// Rename was asked for while the preview was being worked out: it goes on once that is there.
+    apply_next: bool,
     /// What the last change left the model as, kept for the frames drawn until the next one: a frame
     /// draws from it without copying the rules and the examples again.
     frame: Frame,
@@ -174,9 +176,14 @@ impl BatchRenameDialog {
             frame.items.get(1).map(|i| i.name.clone()).unwrap_or_default(),
         );
         let boxes = Boxes::new(&rules, first_name, second_name, window, cx);
-        let mut subscriptions = vec![cx.observe(&model, |this, model, cx| {
+        let mut subscriptions = vec![cx.observe_in(&model, window, |this, model, window, cx| {
             this.frame = Frame::read(model.read(cx));
             cx.notify();
+            // One more change after Enter takes it back, and so does closing the dialog, which is there while it fades.
+            let goes_on = std::mem::take(&mut this.apply_next) && !model.read(cx).working();
+            if goes_on && crate::dialogs::is_newest(cx.entity_id(), window, cx) {
+                this.apply(window, cx);
+            }
         })];
         subscriptions.extend(Self::feed_rules(&boxes, window, cx));
         subscriptions.extend(Self::feed_examples(&boxes, window, cx));
@@ -212,6 +219,7 @@ impl BatchRenameDialog {
             diffs: Rc::default(),
             scroll: UniformListScrollHandle::new(),
             conflict: None,
+            apply_next: false,
             frame,
             _subscriptions: subscriptions,
         }
@@ -449,6 +457,10 @@ impl BatchRenameDialog {
     /// The work is spawned on the window, not on this view, so closing the dialog meanwhile (Escape) still
     /// reads the folders and offers Undo.
     pub fn apply(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.model.read(cx).working() {
+            self.apply_next = true;
+            return;
+        }
         let Some(asked) = self.model.update(cx, BatchRename::begin) else {
             return;
         };
@@ -486,6 +498,7 @@ impl Render for BatchRenameDialog {
         // aren't copied each time it is drawn.
         let frame = &self.frame;
         let (mode, reading, running) = (frame.mode, frame.reading, frame.running);
+        let late = self.model.read(cx).late();
         let header = Self::header(mode, Self::last_batch(cx), running, cx);
         let cards = match mode {
             RenameMode::Rules => vec![
@@ -503,11 +516,11 @@ impl Render for BatchRenameDialog {
         let preview = self.preview_list(&frame.sim, mode == RenameMode::ByExample, &frame.doubt, &t, &mono, cx);
 
         // Not while there are too few lines or too many, which is what the line says then.
-        let conflicts = frame.sim.conflict_count > 0 && frame.lines.is_none_or(|lines| lines.fit(frame.count));
+        let conflicts = !late && frame.sim.conflict_count > 0 && frame.lines.is_none_or(|lines| lines.fit(frame.count));
         let shown = self.shown_conflict().filter(|_| conflicts).map(|(_, row)| row);
         let status = Self::status_line(mode, &frame.sim, frame.count, frame.lines, reading, shown, &t);
         let status = align_row(2.)
-            .child(status)
+            .children((!late).then_some(status))
             .children(conflicts.then(|| Self::next_conflict_button(cx)))
             .into_any_element();
         let footer = Self::footer(status, frame.sim.changed_count, running, frame.can_apply, &t, cx);

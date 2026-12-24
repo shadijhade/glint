@@ -5,7 +5,9 @@ use super::engine::{
     CaseMode, Conflict, Item, MarkText, Media, Moment, Rules, Simulation, TOKENS, iso_date, mark_text, pad_start,
     simulate, split_stem_ext, transform_case, validate_target_name, wants_details, wants_marks,
 };
-use super::model::{Applied, BatchRename, DiffCache, LastBatch, Source, SourceError, gather, remember, renamed};
+use super::model::{
+    Applied, BatchRename, DiffCache, LastBatch, RenameMode, Source, SourceError, gather, remember, renamed,
+};
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::kit::prelude::*;
 use crate::testing::{has_id, role_of, settle, window};
@@ -1575,6 +1577,89 @@ fn arabic_names_and_the_mirrored_layout_render_and_keep_clean_labels(cx: &mut Te
     assert_eq!(model.read_with(&visual, |m, _| m.simulation().changed_count), 1);
     assert_eq!(role_of(&mut visual, "Rename 1 item"), Some(Role::Button));
     testing::set_rtl(false);
+}
+
+/// The new names of many items are worked out in the background, so that typing doesn't wait for them.
+#[gpui_kit::test]
+fn the_names_of_many_items_follow_what_is_typed_and_enter_waits_for_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::default();
+    let items = (0..1_001)
+        .map(|i| item("C:\\Photos", &format!("IMG_{i:04}.jpg")))
+        .collect();
+    let view = open_items(&mut visual, &fake, items, &[]);
+    let model = model_of(&mut visual, &view);
+    let input = |visual: &mut VisualTestContext, text: &str| visual.update(|window, cx| window.input(text, cx));
+    let first = |visual: &mut VisualTestContext| new_names(visual, &model)[0].clone();
+
+    // The letters come faster than the names: those of the last one are what is shown.
+    input(&mut visual, "IM");
+    input(&mut visual, "G");
+    assert_eq!(first(&mut visual), "IMG_0000.jpg", "not there yet");
+    visual.run_until_parked();
+    assert_eq!(first(&mut visual), "_0000.jpg");
+    assert!(!disabled(&mut visual, "batch-rename-apply"));
+
+    // One more letter after Enter: nothing is renamed to names that nobody saw.
+    let enter = |visual: &mut VisualTestContext| visual.update(|window, cx| window.press("enter", cx));
+    input(&mut visual, "_");
+    enter(&mut visual);
+    input(&mut visual, "0");
+    visual.run_until_parked();
+    assert_eq!(first(&mut visual), "000.jpg");
+    assert_eq!(fake.batches().len(), 0);
+
+    // Enter alone goes on with the names of what was typed, once they are there.
+    input(&mut visual, "0");
+    enter(&mut visual);
+    assert_eq!(fake.batches().len(), 0);
+    settle(&mut visual, "the batch", |_| fake.batches().len() == 1);
+    assert_eq!(fake.batches()[0][0].to, "C:\\Photos\\00.jpg");
+}
+
+/// Bug: the names came while the dialog faded, and all the files were renamed after Cancel.
+#[gpui_kit::test]
+fn cancel_takes_back_an_enter_that_still_waits(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::default();
+    let items = (0..1_001)
+        .map(|i| item("C:\\Photos", &format!("IMG_{i:04}.jpg")))
+        .collect();
+    visual.update(|_, cx| cx.set_reduce_motion(false));
+    open_items(&mut visual, &fake, items, &[]);
+    // It has come in: a dialog that closes before that has nothing to fade.
+    testing::frame_after(&mut visual, std::time::Duration::from_secs(1));
+    visual.update(|window, cx| {
+        window.input("IMG", cx);
+        window.press("enter", cx);
+        window.render_frame(cx);
+        window.press("escape", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("batch-rename-apply").is_some(), "it fades");
+    });
+    visual.run_until_parked();
+    assert_eq!(fake.batches().len(), 0);
+}
+
+/// The names of many items are those of the mode before for a moment: nothing is said of them in the new one.
+#[gpui_kit::test]
+fn the_conflicts_of_one_mode_arent_told_in_the_next(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let items = (0..1_001).map(|i| item("C:\\Photos", &format!("{i}.jpg"))).collect();
+    let view = open_items(&mut visual, &Fake::default(), items, &[]);
+    let model = model_of(&mut visual, &view);
+    model.update(&mut visual, |m, cx| {
+        m.update_rules(|rules| rules.pattern = "same".into(), cx);
+    });
+    visual.run_until_parked();
+    assert!(has_id(&mut visual, "batch-rename-status") && has_id(&mut visual, "batch-rename-next-conflict"));
+    model.update(&mut visual, |m, cx| m.set_mode(RenameMode::ByExample, cx));
+    assert!(!has_id(&mut visual, "batch-rename-status") && !has_id(&mut visual, "batch-rename-next-conflict"));
+    visual.run_until_parked();
+    assert!(has_id(&mut visual, "batch-rename-status") && !has_id(&mut visual, "batch-rename-next-conflict"));
 }
 
 #[gpui_kit::test]
