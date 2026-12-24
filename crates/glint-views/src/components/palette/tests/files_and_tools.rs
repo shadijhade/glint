@@ -752,6 +752,7 @@ fn add_to_basket_is_listed_for_a_selection_and_carries_its_paths() {
     let inputs = with_selected(&["a.txt", "b.txt"]);
     let commands = actions(&inputs);
     let command = find(&commands, "add-to-basket").expect("listed while something is selected");
+    assert_eq!(command.shortcut.as_deref(), Some("Ctrl+Shift+B"));
     assert_eq!(
         menu_event(command),
         MenuEvent::BasketAdd {

@@ -1216,6 +1216,30 @@ fn the_list_is_never_taller_than_a_menu_may_be(cx: &mut TestAppContext) {
     });
 }
 
+// Bug: a label too long for the row was as wide as the row without its picture, so its "…" and its keys were out of
+// sight.
+#[gpui_kit::test]
+fn a_long_label_ends_before_its_keys(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    w.open();
+    w.palette().update(&mut w.cx, |palette, cx| {
+        let mut command = palette.results[0].clone();
+        command.label = "A name with many words ".repeat(12).into();
+        command.shortcut = Some("Ctrl+K".into());
+        palette.results = vec![command];
+        cx.notify();
+    });
+    w.cx.run_until_parked();
+    w.cx.update(|window, cx| {
+        window.render_frame(cx);
+        let [row, label, keys] =
+            ["palette-item", "palette-label", "palette-keys"].map(|id| window.find((id, 0_usize)).bounds());
+        assert!(label.right() <= keys.left(), "{label:?} {keys:?}");
+        assert!(keys.right() <= row.right(), "{keys:?} {row:?}");
+    });
+}
+
 #[gpui_kit::test]
 fn nothing_is_empty_under_the_only_row(cx: &mut TestAppContext) {
     let _guard = testing::lock();

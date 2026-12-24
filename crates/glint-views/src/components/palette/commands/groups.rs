@@ -852,19 +852,18 @@ fn basket_rows(inputs: &Inputs, writable: bool, place: &Place, push: &mut impl F
             || Box::new(actions::ToggleBasket),
         ),
     );
-    push(
-        inputs.selection.chosen && !inputs.listing.in_archive,
-        Command::new(
-            "add-to-basket",
-            t!("Add to basket: gather the selection to move, copy, zip or rename together"),
-            I::Package,
-            Kind::Action,
-            // The basket holds its items as text.
-            Run::Menu(MenuEvent::BasketAdd {
-                paths: inputs.selected.iter().map(into_text).collect(),
-            }),
-        ),
+    let mut add = Command::new(
+        "add-to-basket",
+        t!("Add to basket: gather the selection to move, copy, zip or rename together"),
+        I::Package,
+        Kind::Action,
+        // The basket holds its items as text.
+        Run::Menu(MenuEvent::BasketAdd {
+            paths: inputs.selected.iter().map(into_text).collect(),
+        }),
     );
+    add.shortcut = shortcut_of(|| Box::new(actions::AddToBasket));
+    push(inputs.selection.chosen && !inputs.listing.in_archive, add);
     // Its drawer calls these "Zip" or "Move here". Here they stand among the selection's own commands, so each says that
     // it is the basket's.
     let holds = inputs.basket > 0;

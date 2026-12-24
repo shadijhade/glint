@@ -428,20 +428,6 @@ impl Palette {
             .or(self.read_as.as_ref())
             .unwrap_or(&self.query)
             .clone();
-        // A place has the picture it has in the sidebar, and a command its sign.
-        let e = explorer(cx).read(cx);
-        let glyph = match &command.run {
-            Run::Navigate(place) | Run::Reopen { place, .. } => Some(glyph_at(e, place)),
-            Run::Tab(id) => Some(glyph_of(e, e.tab(*id))),
-            _ => None,
-        };
-        let picture = match glyph {
-            Some(glyph) => glyph.picture(theme::rem_size(cx) * 1.125, true, cx).into_any_element(),
-            None => icon(command.icon)
-                .size_4()
-                .text_color(t.muted_foreground)
-                .into_any_element(),
-        };
         let highlight = |text: &SharedString, tight: bool| {
             // These say something about the text, and weren't found by it.
             let is_about_it = command.id == "go" || matches!(command.run, Run::Select { .. });
@@ -464,6 +450,20 @@ impl Palette {
             };
             StyledText::new(isolated(text)).with_highlights(shift(ranges, text, &isolated(text)))
         };
+        // The label and what is said after it share the room between the picture and the keys. A long label is cut short
+        // too (not scrolled sideways), once its detail is gone.
+        let mut words = row_start().flex_1().min_w_0().gap(space(2.)).child(
+            div()
+                .id(("palette-label", item))
+                .test_support()
+                .min_w_0()
+                .flex_none()
+                .max_w_full()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .child(highlight(&command.label, false)),
+        );
         let mut line = row_start()
             .id(("palette-item", item))
             .role(Role::ListBoxOption)
@@ -488,34 +488,31 @@ impl Palette {
             }))
             .on_click(cx.listener(move |this, _, window, cx| this.choose(item, false, window, cx)))
             // As wide for both, so that the names stand under each other.
-            .child(row().flex_none().justify_center().w(space(4.5)).child(picture))
-            // A long label is cut short too (not scrolled sideways), once its detail is gone.
             .child(
-                div()
-                    .min_w_0()
+                row()
                     .flex_none()
-                    .max_w_full()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_ellipsis()
-                    .child(highlight(&command.label, false)),
+                    .justify_center()
+                    .w(space(4.5))
+                    .child(picture(command, t, cx)),
             );
         // Found by its English name ("dual" for 双窗格): that name, dimmed after the label, says why.
         let english = commands::found_by_english(command, &typed);
         if let Some(english) = english {
             let english = dimmed(highlight(english, false), t);
-            line = line.child(english.id(("palette-english", item)).test_support());
+            words = words.child(english.id(("palette-english", item)).test_support());
         }
         if let Some(detail) = &command.detail {
-            line = line.child(dimmed(highlight(detail, true), t));
+            words = words.child(dimmed(highlight(detail, true), t));
         }
         let tab = tab_mark(&command.run);
         if let Some(description) = described(&[english, command.detail.as_ref(), tab.as_ref()]) {
             line = line.aria_description(description);
         }
-        line.child(div().flex_1())
+        line.child(words)
             .children(tab.or_else(|| command.shortcut.clone()).map(|at_the_end| {
                 div()
+                    .id(("palette-keys", item))
+                    .test_support()
                     .flex_none()
                     .ps(4.)
                     .text_size(theme::size::XS)
@@ -524,6 +521,22 @@ impl Palette {
             }))
             .into_any_element()
     }
+}
+
+/// A line's picture: a place has the one it has in the sidebar, and a command its sign.
+fn picture(command: &Command, t: &theme::Tokens, cx: &App) -> AnyElement {
+    let e = explorer(cx).read(cx);
+    let glyph = match &command.run {
+        Run::Navigate(place) | Run::Reopen { place, .. } => glyph_at(e, place),
+        Run::Tab(id) => glyph_of(e, e.tab(*id)),
+        _ => {
+            return icon(command.icon)
+                .size_4()
+                .text_color(t.muted_foreground)
+                .into_any_element();
+        }
+    };
+    glyph.picture(theme::rem_size(cx) * 1.125, true, cx).into_any_element()
 }
 
 /// A line's second text, dimmed after the name and the first to be cut short: the English name that found a
