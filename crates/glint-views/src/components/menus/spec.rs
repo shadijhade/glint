@@ -10,6 +10,7 @@
 
 use super::event::MenuEvent;
 use crate::actions::{self, BINDINGS};
+use crate::components::file_grid::label_read;
 use crate::i18n;
 use crate::kit::prelude::*;
 use glint_model::file_types::Kind;
@@ -17,7 +18,7 @@ use glint_model::location::Location;
 use glint_model::mosaic::Arrangement;
 use std::any::Any;
 use std::fmt::Debug;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// One thing in a menu.
@@ -97,6 +98,15 @@ impl Head {
     pub fn line(&self) -> SharedString {
         i18n::join(&self.facts, i18n::Separator::Dot).into()
     }
+
+    /// The head with its folder, the one at `path`, in the color that the rows draw it in.
+    #[must_use]
+    pub(super) fn labeled(mut self, path: &Path, cx: &App) -> Self {
+        if let HeadPicture::Folder(label) = &mut self.picture {
+            *label = label_read(path, cx);
+        }
+        self
+    }
 }
 
 /// The picture in a menu's head.
@@ -104,8 +114,8 @@ impl Head {
 pub enum HeadPicture {
     /// A file of this kind (`art::kind`).
     Kind(&'static Kind),
-    /// A folder.
-    Folder,
+    /// A folder, in the color of its label if it has one.
+    Folder(Option<Hsla>),
     /// Several items.
     Several,
 }
@@ -115,7 +125,8 @@ impl PartialEq for HeadPicture {
         match (self, other) {
             // A kind is one of the table's entries: the same entry is the same kind.
             (HeadPicture::Kind(a), HeadPicture::Kind(b)) => std::ptr::eq(*a, *b),
-            (HeadPicture::Folder, HeadPicture::Folder) | (HeadPicture::Several, HeadPicture::Several) => true,
+            (HeadPicture::Folder(a), HeadPicture::Folder(b)) => a == b,
+            (HeadPicture::Several, HeadPicture::Several) => true,
             _ => false,
         }
     }

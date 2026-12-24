@@ -3,6 +3,7 @@
 //! The window tests start the app's pieces as `tests.rs`'s `open` does, plus a saved state and an Aware entity whose
 //! probe is a fake the test holds both ends of.
 
+use super::spec::HeadPicture;
 use super::tests::*;
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
@@ -183,6 +184,42 @@ fn a_photos_menu_in_the_gallery_doesnt_say_it_changed_the_day_it_was_taken(cx: &
         assert_eq!(head.changed.is_some(), says, "{place}: {head:?}");
         rig.ui.press("escape");
     }
+}
+
+/// Bug: the head of a labeled folder's menu drew it in the color of any other folder, over its own row in the label's.
+#[gpui_kit::test]
+fn a_labeled_folders_menu_draws_it_in_the_color_of_its_label(cx: &mut TestAppContext) {
+    use crate::components::row_facts::{self, fake};
+    use glint_model::marks::Marks;
+    let _guard = english();
+    let red = Marks {
+        label: Some("Red".into()),
+        ..Marks::default()
+    };
+    let backend = fake::MarksBackend::with(&[(DOCS, red)]);
+    let mut rig = rig(cx, "C:\\x");
+    rig.ui.visual.update(|_, cx| {
+        crate::explorer::tags::init_with(cx, backend.clone());
+        row_facts::init_with(cx, fake::Media::with(vec![]));
+    });
+    // Nothing is read for a menu: the marks are those that the rows have.
+    rig.opened_on(DOCS);
+    assert_eq!(rig.head().picture, HeadPicture::Folder(None));
+    rig.ui.press("escape");
+    let facts = rig.ui.visual.update(|_, cx| row_facts::shared(cx));
+    facts.update(&mut rig.ui.visual, |facts, cx| {
+        facts.ask_tags_of("dir:C:\\x", [DOCS], cx);
+    });
+    fake::settle(&mut rig.ui.visual, |cx| {
+        facts.read_with(cx, |facts, _| facts.marks_anywhere(DOCS).is_some())
+    });
+    let label = Some(crate::theme::label_tone(0x00ef_4444));
+    rig.opened_on(DOCS);
+    assert_eq!(rig.head().picture, HeadPicture::Folder(label));
+    rig.ui.press("escape");
+    // Its own menu, as the sidebar opens it.
+    rig.ui.open_folder(DOCS, at(100., 10.));
+    assert_eq!(rig.head().picture, HeadPicture::Folder(label));
 }
 
 #[gpui_kit::test]

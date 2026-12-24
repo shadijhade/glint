@@ -358,7 +358,7 @@ impl MenuHost {
             .as_ref()
             .and_then(|head| head.entry.as_ref())
             .and_then(|entry| aware::try_shared(cx)?.read(cx).probed(entry).cloned());
-        let nodes = Self::folder_nodes(nodes, title, Some(rows), probed.as_ref(), cx);
+        let nodes = Self::folder_nodes(nodes, &folder, title, Some(rows), probed.as_ref(), cx);
         let label = t!("Folder menu");
         self.show(
             Shown {
@@ -412,7 +412,8 @@ impl MenuHost {
         ctx.seat = seat;
         let nodes = Self::fitted(folder_menu(folder, false, &ctx), false, cx);
         // The title names the folder by its text.
-        let nodes = Self::folder_nodes(nodes, Self::folder_title(&folder.text(), cx), None, None, cx);
+        let title = Self::folder_title(&folder.text(), cx);
+        let nodes = Self::folder_nodes(nodes, folder, title, None, None, cx);
         let label = t!("Folder menu");
         self.show(
             Shown {

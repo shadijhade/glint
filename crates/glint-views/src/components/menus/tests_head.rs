@@ -379,7 +379,7 @@ fn a_folder_says_folder_and_what_is_inside_only_once_it_is_counted() {
     let head = head_of(std::slice::from_ref(&dir), None, &none);
     assert_eq!(
         (line(&head), head.picture.clone()),
-        ("Folder".to_string(), HeadPicture::Folder)
+        ("Folder".to_string(), HeadPicture::Folder(None))
     );
     let inside = |done: bool| Probed {
         inside: Some(Inside {
@@ -664,7 +664,7 @@ fn a_folders_own_head_has_its_name_and_its_item_count() {
     let _guard = english();
     let head = folder_head("Projects".into(), Some(25));
     assert_eq!((head.title.as_ref(), line(&head).as_str()), ("Projects", "25 items"));
-    assert_eq!(head.picture, HeadPicture::Folder);
+    assert_eq!(head.picture, HeadPicture::Folder(None));
     assert_eq!(head.badges, Vec::<Badge>::new());
     assert_eq!(line(&folder_head("P".into(), Some(1))), "1 item");
     assert_eq!(line(&folder_head("P".into(), None)), "");

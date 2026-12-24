@@ -48,7 +48,7 @@ pub(super) fn badge(label: &str, tone: Tone, run: Run) -> Badge {
 pub(super) fn head(badges: Vec<Badge>) -> Head {
     Head {
         title: "setup.exe".into(),
-        picture: HeadPicture::Folder,
+        picture: HeadPicture::Folder(None),
         facts: vec!["Program".into(), "84.6 MB".into()],
         badges,
         changed: Some("Changed yesterday".into()),

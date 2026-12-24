@@ -5,6 +5,7 @@ use super::{
     Column, HEAD_WANTS, LEVEL_STEP, MenuRow, MenuView, MenuViewEvent, OVERLAP, Spot, Stop, Strip, TIP_AFTER, fit,
     forward_chevron,
 };
+use crate::components::file_grid::labeled_folder;
 use crate::components::menus::spec::{Badge, Entry, Glyph, Head, HeadPicture, Node, Run, Tone};
 use crate::components::mosaic::miniature;
 use crate::kit::prelude::*;
@@ -426,7 +427,7 @@ impl MenuView {
         let room = room - space(2. * fit::ROW_PAD).to_pixels(rem);
         let picture = match &head.picture {
             HeadPicture::Kind(kind) => art::kind(kind, fit::PICTURE, cx),
-            HeadPicture::Folder => art::folder(fit::PICTURE, theme::folder_tone(cx), None, cx),
+            HeadPicture::Folder(label) => labeled_folder(*label, &[], fit::PICTURE, cx),
             HeadPicture::Several => art::page(fit::PICTURE, t.muted_foreground, Some(IconName::Files), cx),
         };
         let beside = room - fit::PICTURE - space(fit::HEAD_GAP).to_pixels(rem);

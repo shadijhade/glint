@@ -46,16 +46,21 @@ pub(crate) fn open_folder(place: &Location, across: Pixels, cx: &mut App) -> Div
 /// The color of the label of the folder at `path`. Its marks are read for it, and until they are those of its row or tile
 /// count. Documents and the like have none: they keep their own color.
 fn label_of(path: &Path, cx: &mut App) -> Option<Hsla> {
+    let text = with_label(path, cx)?;
+    row_facts::shared(cx).update(cx, |facts, cx| facts.ask_by_itself(text, cx));
+    label_read(path, cx)
+}
+
+/// The color of the label of the folder at `path`, as far as its marks are read: nothing is read for it.
+pub(crate) fn label_read(path: &Path, cx: &App) -> Option<Hsla> {
     let path = with_label(path, cx)?;
-    let facts = row_facts::shared(cx);
-    facts.update(cx, |facts, cx| facts.ask_by_itself(path, cx));
-    let marks = facts.read(cx).marks_anywhere(path)?;
-    label_color(&state::settings(cx).labels, marks)
+    let facts = row_facts::try_shared(cx)?;
+    label_color(&state::try_settings(cx)?.labels, facts.read(cx).marks_anywhere(path)?)
 }
 
 /// `path` as text, if the folder there can be drawn in the color of a label.
 fn with_label<'a>(path: &'a Path, cx: &App) -> Option<&'a str> {
-    let known = explorer::explorer(cx).read(cx).known_id_of(path);
+    let known = explorer::try_explorer(cx).and_then(|explorer| explorer.read(cx).known_id_of(path));
     path.to_str().filter(|_| known.is_none())
 }
 
