@@ -5892,6 +5892,15 @@ msgid "Search {folder}"
 msgstr "Buscar en {folder}"
 
 #: crates/glint-views/src/components/address_bar/find.rs
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/miniature/window.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Search"
+msgstr "Búsqueda"
+
+#: crates/glint-views/src/components/address_bar/find.rs
 msgid "Filter this folder, or press Enter to search subfolders (Ctrl+F)"
 msgstr ""
 "Filtra esta carpeta o presiona Enter para buscar en subcarpetas (Ctrl+F)"
@@ -7974,14 +7983,6 @@ msgstr "esta carpeta"
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Search subfolders too"
 msgstr "Buscar también en subcarpetas"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-#: crates/glint-views/src/components/miniature/window.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Search"
-msgstr "Búsqueda"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs

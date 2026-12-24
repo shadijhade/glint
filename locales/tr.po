@@ -5823,6 +5823,15 @@ msgid "Search {folder}"
 msgstr "{folder} içinde ara"
 
 #: crates/glint-views/src/components/address_bar/find.rs
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/miniature/window.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Search"
+msgstr "Arama"
+
+#: crates/glint-views/src/components/address_bar/find.rs
 msgid "Filter this folder, or press Enter to search subfolders (Ctrl+F)"
 msgstr ""
 "Bu klasörü filtreleyin veya alt klasörlerde arama yapmak için Enter tuşuna "
@@ -7900,14 +7909,6 @@ msgstr "bu klasör"
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Search subfolders too"
 msgstr "Alt klasörlerde de ara"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-#: crates/glint-views/src/components/miniature/window.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Search"
-msgstr "Arama"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs

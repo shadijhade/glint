@@ -7,6 +7,7 @@ use super::keys::{self, ListCancel, ListComplete, ListDown, ListRemove, ListUp};
 use super::look::tip;
 use super::search::{FILTERS, Offer, PROP_FILTERS, starts_with_drive};
 use super::{AddressBar, AddressBarEvent};
+use crate::components::shortened::width_at;
 use crate::kit::prelude::*;
 use crate::notices::kept::{self, Change};
 use crate::theme::{self, Region};
@@ -23,6 +24,9 @@ const RECENT_SHOWN: usize = 5;
 
 /// A line of what a filter means, in spacing units.
 const OFFER_LINE: f32 = 5.;
+
+/// What stands between a text box's words and the signs before and after them.
+const BESIDE_WORDS: Pixels = px(6.);
 
 /// The room at the edge of the hints' panel, in spacing units.
 const HINTS_ROOM: f32 = 2.5;
@@ -82,6 +86,35 @@ fn field_width(viewport_width: Pixels, rem: Pixels, open: bool) -> Pixels {
     }
 }
 
+/// The room for words in the search field when it is `width` wide: its magnifier stands before them, and after them the
+/// switches while it is used, and the clear button while it `clears` something.
+pub(super) fn words_room(width: Pixels, rem: Pixels, open: bool, clears: bool) -> Pixels {
+    let switches = if open { rem * 3.75 + px(2.) } else { px(0.) };
+    let clear = if clears { rem * 1.25 + px(1.) } else { px(0.) };
+    width - (component::Size::Medium.input_px() + BESIDE_WORDS) * 2. - rem - switches - clear
+}
+
+/// What the empty search field says in this much `room`: "Search {folder}". Where that is too long the folder's name is
+/// cut, and not the words around it: in some languages they come after it.
+fn says(folder: &str, room: Pixels, window: &Window) -> SharedString {
+    let whole = t!("Search {folder}", folder = folder);
+    let width = |text: &str| width_at(theme::size::SM, text, window);
+    let over = width(&whole) - room;
+    if over <= px(0.) {
+        return whole;
+    }
+    let size = theme::size::SM.to_pixels(window.rem_size());
+    let left = width(folder) - over;
+    if left < size * 2. {
+        return t!("Search");
+    }
+    let runs = [window.text_style().to_run(folder.len())];
+    let (name, _) = window
+        .text_system()
+        .truncate_text(SharedString::new(folder), size, &runs, left, "…");
+    t!("Search {folder}", folder = name)
+}
+
 /// A panel under the search field, over everything: it grows in, and fades out where it was when it goes.
 fn hint_overlay(id: &'static str, content: AnyElement, rtl: bool) -> impl IntoElement {
     let content = leaves(id, arrives(id, div().child(content), Arrival::pop()));
@@ -106,8 +139,7 @@ fn scrolled_to(scroll: &ScrollHandle, cx: &Context<AddressBar>) -> impl IntoElem
 }
 
 impl AddressBar {
-    /// Puts the tab's filter in the box when something else changed it (clearing a search, another tab), and
-    /// says what the box searches.
+    /// Puts the tab's filter in the box when something else changed it (clearing a search, another tab).
     pub(super) fn sync_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let filter = self.seen.filter.clone();
         // What was typed stays in the box while it means the tab's filter (`label：red` for `label:red`).
@@ -115,12 +147,6 @@ impl AddressBar {
         if typed.as_ref() != filter.as_str() && as_meant(&typed, cx) != filter {
             self.plain = self.read_plain(&filter, cx);
             self.search.update(cx, |input, cx| input.set_value(filter, window, cx));
-        }
-        let placeholder = t!("Search {folder}", folder = self.seen.folder_name);
-        if self.placeholder != placeholder {
-            self.placeholder = placeholder.clone();
-            self.search
-                .update(cx, |input, cx| input.set_placeholder(placeholder, window, cx));
         }
     }
 
@@ -444,6 +470,12 @@ impl AddressBar {
             self.find_width_turn += 1;
         }
         self.find_was_open = Some((open, width));
+        let placeholder = says(&seen.folder_name, words_room(width, rem, open, has_text), window);
+        if self.placeholder != placeholder {
+            self.placeholder = placeholder.clone();
+            self.search
+                .update(cx, |input, cx| input.set_placeholder(placeholder, window, cx));
+        }
         let rtl = i18n::is_rtl();
         let options = Self::options(cx);
 

@@ -404,7 +404,7 @@ pub struct AddressBar {
     flyout_shut: Option<(flyout::At, Point<Pixels>)>,
     /// The card a parent folder's crumb or arrow shows when the pointer rests on it: what the folder holds.
     peek: Entity<PeekHost>,
-    /// What the box's placeholder says now ("Search {folder}").
+    /// What the box's placeholder says now ("Search {folder}"), in the room there is.
     placeholder: SharedString,
     /// How wide its field is at the most, unless it goes from one end of a row of its own to the other.
     widest: Option<Rems>,

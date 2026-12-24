@@ -1,7 +1,9 @@
 //! Headless tests of the address bar: a fake disk behind the explorer and behind the bar's own listings, the
 //! real window, real clicks and keys.
 
+use super::find::words_room;
 use super::*;
+use crate::components::shortened::width_at;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, path_with_unit};
 use crate::explorer::{Drive, DriveKind, ExplorerEvent, Notice};
 use crate::testing::{self, Board};
@@ -1314,6 +1316,56 @@ fn hints_that_escape_shut_open_again_only_when_the_box_is_asked_for(cx: &mut Tes
         .update(|window, cx| search.update(cx, |input, cx| input.focus(window, cx)));
     rig.settle();
     assert!(rig.hints());
+}
+
+/// Bug: with a long name the words ended in the middle of a letter, and where the word for "search" comes last the box
+/// said only the name.
+#[gpui_kit::test]
+fn the_search_box_says_what_it_searches_in_the_room_it_has(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users\\me");
+    let long = "Invoices and receipts";
+    rig.disk
+        .folder("C:\\", vec![folder("C:\\", long), folder("C:\\", "Users")]);
+    rig.disk.folder(&format!("C:\\{long}"), Vec::new());
+    let says = |rig: &mut Rig| {
+        rig.settle();
+        rig.visual.update(|window, cx| {
+            window.render_frame(cx);
+            let bar = rig.bar.read(cx);
+            let (_, width) = bar.find_was_open.expect("it is drawn");
+            // The room that is reckoned with is the one that the words have.
+            let own = bar.search.read(cx).input_bounds().size.width;
+            let clears = bar.seen.tab_state.has_find;
+            let room = words_room(width, window.rem_size(), bar.find_focused || clears, clears);
+            assert!((own - room).abs() < px(1.), "{own} {room}");
+            assert!(width_at(theme::size::SM, &bar.placeholder, window) <= own);
+            bar.placeholder.replace(['\u{2068}', '\u{2069}'], "")
+        })
+    };
+    assert_eq!(says(&mut rig), "Search me");
+    rig.go(&format!("C:\\{long}"));
+    let closed = says(&mut rig);
+    assert!(closed.starts_with("Search Inv") && closed.ends_with('…'), "{closed}");
+    // More of it shows while it is typed in.
+    rig.click("address-search");
+    let open = says(&mut rig);
+    assert!(open.len() > closed.len(), "{open}");
+    rig.press("escape");
+    // The flat view is left by the button at the box's end.
+    let flat = rig.explorer.update(&mut rig.visual, Explorer::toggle_flat_view);
+    rig.visual.foreground_executor().block_test(flat);
+    assert!(says(&mut rig).ends_with('…'));
+    let whole = rig.explorer.update(&mut rig.visual, Explorer::toggle_flat_view);
+    rig.visual.foreground_executor().block_test(whole);
+    let in_german = glint_model::i18n::speaking(glint_model::i18n::Language::De, || {
+        rig.resize(1000.);
+        says(&mut rig)
+    });
+    assert!(
+        in_german.starts_with("In") && in_german.ends_with("… durchsuchen"),
+        "{in_german}"
+    );
 }
 
 #[gpui_kit::test]

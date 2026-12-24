@@ -5611,6 +5611,15 @@ msgid "Search {folder}"
 msgstr "搜索 {folder}"
 
 #: crates/glint-views/src/components/address_bar/find.rs
+#: crates/glint-views/src/components/file_grid/empty.rs
+#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/miniature/window.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Search"
+msgstr "搜索"
+
+#: crates/glint-views/src/components/address_bar/find.rs
 msgid "Filter this folder, or press Enter to search subfolders (Ctrl+F)"
 msgstr "筛选此文件夹，或按 Enter 搜索子文件夹（Ctrl+F）"
 
@@ -7623,14 +7632,6 @@ msgstr "此文件夹"
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Search subfolders too"
 msgstr "也搜索子文件夹"
-
-#: crates/glint-views/src/components/file_grid/empty.rs
-#: crates/glint-views/src/components/file_list/states.rs
-#: crates/glint-views/src/components/miniature/window.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Search"
-msgstr "搜索"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
