@@ -6,6 +6,7 @@ use super::name_line::name_line;
 use super::{Added, FileList, Frame, InsideInfo, NameClick, Track};
 use crate::components::file_grid::labeled_folder;
 use crate::components::file_grid::thumbnail::thumbnail_square;
+use crate::components::held_files::spring_bar;
 use crate::components::menus::{on_disk, tooltip_under};
 use crate::components::row_facts::{Media, MediaCells, media_cells};
 use crate::dialogs::tags::{label_color, tag_color, tag_dots};
@@ -936,7 +937,11 @@ fn row_state(fill: Stateful<Div>, row: &RowCtx, cx: &App) -> Stateful<Div> {
     let current = focused && !frame.inactive;
     let mut fill = if row.fill == Fill::Dropping {
         // The folder the files will go into: tinted and outlined.
-        fill.bg(t.primary.opacity(0.20)).border_color(t.primary)
+        fill.bg(t.primary.opacity(0.20))
+            .border_color(t.primary)
+            .when(frame.opening.is_some(), |fill| {
+                fill.child(spring_bar("file-row-spring", t.primary))
+            })
     } else if selected {
         let mark = theme::selected_mark(frame.inactive, cx);
         // What marks a card lies on the card.

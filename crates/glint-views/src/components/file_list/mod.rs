@@ -346,6 +346,8 @@ pub(crate) struct Frame {
     pub dragging: Arc<HashSet<PathBuf>>,
     /// The folder row files are dragged over: lit.
     pub drop_row: Option<PathBuf>,
+    /// The folder they wait for to open: a bar fills under it.
+    pub opening: Option<PathBuf>,
     /// Active File Lego recipe badge `(target_path, summary)` drawn over `drop_row`.
     pub drop_pill: Option<(PathBuf, String)>,
     /// A File Lego recipe that is arming (the pointer is dwelling on a file): its target and the dwell's turn, for the
@@ -1238,6 +1240,7 @@ impl Frame {
             cut: Arc::new(HashSet::new()),
             dragging: Arc::new(HashSet::new()),
             drop_row: None,
+            opening: None,
             drop_pill: None,
             lego_arming: None,
             lines: 0,
@@ -1391,6 +1394,7 @@ impl FileList {
                 Some(DropAt::Row(path) | DropAt::Lego { path, .. }) => Some(path.clone()),
                 _ => None,
             },
+            opening: self.held.waits_for().map(Path::to_path_buf),
             drop_pill: match drop_at {
                 Some(DropAt::Lego { path, recipe }) => Some((path.clone(), lego::pill_text(recipe).to_string())),
                 _ => None,

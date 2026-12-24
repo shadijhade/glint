@@ -5,25 +5,43 @@
 //! drag picture; this module turns its events into GPUI's, and carries the view's answer back.
 
 use crate::components::slim;
-use crate::explorer::DropAction;
+use crate::explorer::{DropAction, Opening, explorer};
 use crate::platform::dragdrop::{
     Answer, DropAnswers, DropEffect, DropEvent, DropPlace, Under, are_promised, drive_of_all, effect_for,
 };
 use crate::t;
+use glint_model::location::Location;
 use glint_win::window::drop::Drag;
 use gpui_kit::{
     App, AppContext as _, Bounds, Context, DragMoveEvent, ExternalPaths, FileDropEvent, Global, Hsla, Pixels,
-    PlatformInput, StyleRefinement, Styled, Window, point, px,
+    PlatformInput, Point, StyleRefinement, Styled, Window, point, px,
 };
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 /// The drag in progress over a window: where the views' answers go, and how the files were dragged once they are dropped.
 struct Drops {
     answers: DropAnswers,
     dropped: Option<Drag>,
+    /// The folder that opens under the files.
+    opened: Option<Opened>,
 }
+
+/// A folder that opens under the files, or has, until the pointer moves on.
+struct Opened {
+    folder: Location,
+    opening: Opening,
+    /// Where the pointer was when it had opened, and when that was.
+    at: Option<(Point<Pixels>, Instant)>,
+}
+
+/// How far, in pixels, the pointer moves from where a folder opened under the files before they are over what came up
+/// there.
+const MOVED_ON: f32 = 6.;
+/// How long it takes a person to see that a folder has opened: a move made before that was meant for the folder.
+const SEEN: Duration = Duration::from_millis(400);
 
 impl Global for Drops {}
 
@@ -143,11 +161,16 @@ pub fn dragged(event: &DragMoveEvent<ExternalPaths>) -> &[PathBuf] {
 /// runs the views' listeners from here).
 pub fn dispatch(event: DropEvent, answers: &DropAnswers, window: &mut Window, cx: &mut App) {
     let at = |x: f32, y: f32| point(px(x), px(y));
+    // Not a drop: it goes where the last answer said.
+    if let DropEvent::Over { x, y } = event {
+        moved_to(at(x, y), cx);
+    }
     let input = match event {
         DropEvent::Enter { paths, x, y } => {
             cx.set_global(Drops {
                 answers: answers.clone(),
                 dropped: None,
+                opened: None,
             });
             answers.set(Answer::Refuse);
             look_for_folders(&paths, cx);
@@ -163,6 +186,7 @@ pub fn dispatch(event: DropEvent, answers: &DropAnswers, window: &mut Window, cx
             FileDropEvent::Pending { position: at(x, y) }
         }
         DropEvent::Leave => {
+            stay(cx);
             forget_folders(cx);
             FileDropEvent::Exited
         }
@@ -174,6 +198,7 @@ pub fn dispatch(event: DropEvent, answers: &DropAnswers, window: &mut Window, cx
                 PlatformInput::FileDrop(FileDropEvent::Submit { position: at(x, y) }),
                 cx,
             );
+            stay(cx);
             forget_folders(cx);
             FileDropEvent::Exited
         }
@@ -192,6 +217,77 @@ pub(crate) fn again(window: &mut Window, cx: &mut App) {
         let (x, y) = (f32::from(at.x), f32::from(at.y));
         dispatch(DropEvent::Over { x, y }, &answers, window, cx);
     }
+}
+
+/// `folder` is on its way under the files that are held, and [`opened`] says when it has opened. In between its files can
+/// be there already as the drop comes.
+pub(crate) fn opens(folder: Location, opening: Opening, cx: &mut App) {
+    if cx.has_global::<Drops>() {
+        cx.global_mut::<Drops>().opened = Some(Opened {
+            folder,
+            opening,
+            at: None,
+        });
+    }
+}
+
+/// The files are no longer over the folder that is on its way under them, or are gone: it doesn't open, as a drop meant for
+/// something else would go into it. One that has opened stays.
+pub(crate) fn stay(cx: &mut App) {
+    let opened = cx.try_global::<Drops>().and_then(|drops| drops.opened.as_ref());
+    if let Some(opening) = opened.map(|opened| opened.opening)
+        && explorer(cx).update(cx, |explorer, cx| explorer.stop_opening(opening, cx))
+    {
+        cx.global_mut::<Drops>().opened = None;
+    }
+}
+
+/// The folder that `pane` shows has opened under the files. Call it as [`dispatch`].
+pub(crate) fn opened(pane: usize, window: &mut Window, cx: &mut App) {
+    let folder = explorer(cx).read(cx).pane_tab(pane).map(|tab| tab.location.clone());
+    if cx.has_active_drag() && cx.has_global::<Drops>() {
+        let now = cx.background_executor().now();
+        if let Some((opened, folder)) = cx.global_mut::<Drops>().opened.as_mut().zip(folder) {
+            opened.folder = folder;
+            opened.at = Some((window.mouse_position(), now));
+        }
+        again(window, cx);
+        // The files may have moved on by the time that counts, and rest.
+        window
+            .spawn(cx, async move |cx| {
+                cx.background_executor().timer(SEEN).await;
+                cx.update(again).ok();
+            })
+            .detach();
+    }
+}
+
+/// Whether what is under the pointer in `pane` came up there as a folder opened under the files. It takes nothing then:
+/// the folder does.
+pub(crate) fn opened_here(pane: usize, cx: &App) -> bool {
+    let opened = cx.try_global::<Drops>().and_then(|drops| drops.opened.as_ref());
+    opened.is_some_and(|opened| {
+        let tab = explorer(cx).read(cx).pane_tab(pane);
+        tab.is_some_and(|tab| tab.location == opened.folder)
+    })
+}
+
+/// The files are at `at` now, which may be away from where a folder opened under them a while ago.
+fn moved_to(at: Point<Pixels>, cx: &mut App) {
+    let opened = cx.try_global::<Drops>().and_then(|drops| drops.opened.as_ref()?.at);
+    let now = cx.background_executor().now();
+    let moved_on = opened.is_some_and(|(there, since)| {
+        let way = f32::from(at.x - there.x).hypot(f32::from(at.y - there.y));
+        way >= MOVED_ON && now.saturating_duration_since(since) >= SEEN
+    });
+    if moved_on {
+        cx.global_mut::<Drops>().opened = None;
+    }
+}
+
+/// Which drag over a window this is: another once the files have left it or were dropped.
+pub(crate) fn serial(cx: &App) -> usize {
+    cx.try_global::<FolderDrag>().map_or(0, |drag| drag.serial)
 }
 
 /// What the dragged picture says for a drop into the folder `dest`, called `name`: "Copy to Documents", "Move to
@@ -391,6 +487,7 @@ mod tests {
                 cx.set_global(Drops {
                     answers: DropAnswers::default(),
                     dropped: Some(drag_for(effect)),
+                    opened: None,
                 });
                 action(&files, into, cx)
             })

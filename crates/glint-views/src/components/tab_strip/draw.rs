@@ -1,10 +1,11 @@
 //! Drawing the strip: a tab with its icon and close button, the list of tabs, and the buttons at its end.
 
 use super::{
-    DragChip, DraggedTab, Edge, HEADER_HEIGHT, ListData, MOST_SHOWN, SPRING_DELAY, Seat, Slot, TAB_HEIGHT, TAB_WIDTH,
+    DragChip, DraggedTab, Edge, HEADER_HEIGHT, ListData, MOST_SHOWN, Seat, Slot, TAB_HEIGHT, TAB_WIDTH,
     TAB_WIDTH_LEAST, TabData, TabDrag, TabStrip, gap_at, is_joined, menu, pane_at, picture_of,
 };
 use crate::components::command_bar::keyed;
+use crate::components::held_files::spring_bar;
 use crate::components::mosaic::Carried;
 use crate::components::pane_head::SheetTop;
 use crate::components::peek_card::{self, PeekHost};
@@ -102,29 +103,6 @@ impl TabStrip {
             )
     }
 
-    /// The bar that fills along the bottom of a tab while files held over it wait for it to open.
-    fn spring_bar(id: TabId, primary: Hsla) -> impl IntoElement {
-        div()
-            .id(SharedString::from(format!("tab-spring-{}", id.0)))
-            .absolute()
-            .bottom(space(0.5))
-            .map(|bar| {
-                if i18n::is_rtl() {
-                    bar.right(space(1.5))
-                } else {
-                    bar.left(space(1.5))
-                }
-            })
-            .h(space(0.5))
-            .rounded_full()
-            .bg(primary)
-            .with_animation(
-                SharedString::from(format!("tab-spring-bar-{}", id.0)),
-                Animation::new(SPRING_DELAY),
-                |bar, delta| bar.w(relative(delta * 0.9)),
-            )
-    }
-
     /// Where a dragged tab would land: a line above this one, or below the last. In a row it is before this one, or
     /// after the last.
     fn drop_line(edge: Edge, across: bool, primary: Hsla) -> Div {
@@ -197,7 +175,7 @@ impl TabStrip {
             .when(lit, move |d| {
                 d.bg(primary.opacity(0.15)).text_color(primary).border_color(primary)
             })
-            .when(loading_bar, move |d| d.child(Self::spring_bar(id, primary)))
+            .when(loading_bar, move |d| d.child(spring_bar(("tab-spring", id.0), primary)))
             // Where a dragged tab would land: a line above this one, or below the last.
             .when_some(mark, move |d, edge| d.child(Self::drop_line(edge, across, primary)));
         let along = Along {

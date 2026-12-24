@@ -578,6 +578,7 @@ impl FileGrid {
         self.dragging = None;
         self.drop_over = None;
         self.lego_hover = None;
+        self.held = HeldFiles::default();
     }
 
     /// Lets go of a press or a marquee in progress.

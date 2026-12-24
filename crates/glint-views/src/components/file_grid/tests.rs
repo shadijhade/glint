@@ -1614,6 +1614,29 @@ fn files_held_at_the_bottom_scroll_the_grid_until_they_are_let_go(cx: &mut TestA
 }
 
 #[gpui_kit::test]
+fn a_folder_tile_opens_under_held_files_and_takes_a_drop_right_after(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = disk(0);
+    let inner = r"C:\x\docs";
+    disk.folder(inner, vec![folder(inner, "deeper")]);
+    let mut env = env(cx, &disk, plain());
+    let files = Dragging::new(&[r"C:\other\ملف.txt"]);
+    let (docs, _) = spots(&mut env, 0);
+    files.over(&mut env, docs, true);
+    env.visual.executor().advance_clock(Duration::from_millis(500));
+    env.settle(|env| env.path() == inner);
+    // The folder in it is under the pointer now.
+    assert_eq!(files.over(&mut env, docs, false), under("docs"));
+    assert_eq!(drop_over(&env), Some(DropOver::Pane));
+    files.drop_at(&mut env, docs, DropEffect::Copy);
+    assert!(
+        matches!(disk.ops().as_slice(), [FileOp::Copy { dest, .. }] if dest == Path::new(inner)),
+        "{:?}",
+        disk.ops()
+    );
+}
+
+#[gpui_kit::test]
 fn a_drop_that_would_do_nothing_or_that_nothing_can_take_is_refused(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let disk = disk(0);

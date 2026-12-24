@@ -618,6 +618,40 @@ fn a_change_on_disk_does_not_take_the_tab_back_from_a_folder_being_opened(cx: &m
     assert_eq!(h.names(cx), ["new.txt"]);
 }
 
+/// A folder that is still being read can be given up. The tab then stays, and reads what changed there meanwhile.
+#[gpui_kit::test]
+fn a_folder_on_its_way_can_be_stopped_but_not_one_that_took_its_place(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    assert!(h.go(cx, "C:\\a"));
+    let start = |cx: &mut TestAppContext, path: &str| {
+        h.explorer.update(cx, |e, cx| {
+            let task = e.navigate_task(Location::parse(path), NavOptions::default(), cx);
+            (task, e.opening(e.active_tab_id()).expect("on its way"))
+        })
+    };
+    let gate = h.disk.hold("C:\\b");
+    let (task, opening) = start(cx, "C:\\b");
+    h.disk.folder("C:\\a", vec![file("C:\\a", "new.txt", 7, 7)]);
+    cx.update(|cx| crate::core_bridge::emit(cx, crate::core_bridge::CoreEvent::DirChanged("C:\\a".into())));
+    wait_for_a_read_to_wait(&h, cx);
+    assert!(h.run(cx, |e, cx| e.stop_opening(opening, cx)));
+    h.read(cx, |e| assert!(!e.active_tab().expect("a tab").loading));
+    gate.close();
+    assert!(!cx.foreground_executor().block_test(task));
+    cx.run_until_parked();
+    assert_eq!((h.path(cx), h.names(cx)), ("C:\\a".into(), vec!["new.txt".into()]));
+
+    // The tab is on its way elsewhere since, or there already.
+    let (_, before) = start(cx, "C:\\b");
+    let (task, now) = start(cx, "C:\\");
+    assert!(!h.run(cx, |e, cx| e.stop_opening(before, cx)));
+    assert!(cx.foreground_executor().block_test(task));
+    assert!(!h.run(cx, |e, cx| e.stop_opening(now, cx)));
+    assert_eq!(h.path(cx), "C:\\");
+}
+
 #[gpui_kit::test]
 fn a_folder_read_ahead_opens_without_reading_again_unless_it_changed(cx: &mut TestAppContext) {
     let _guard = testing::lock();

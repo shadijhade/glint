@@ -8,6 +8,7 @@ use crate::art::Print;
 use crate::components::file_list::diff;
 use crate::components::file_list::gone::Painted;
 use crate::components::file_list::name_click::NameClick;
+use crate::components::held_files::spring_bar;
 use crate::components::menus::tooltip_under;
 use crate::components::row_facts::{Media, RowFacts, Want as FactsWant};
 use crate::dialogs::tags::{label_color, tag_color, tag_dots};
@@ -55,6 +56,8 @@ pub(super) struct Frame {
     pub dragging: Option<Arc<HashSet<PathBuf>>>,
     /// The folder tile that files dragged over the grid would be dropped into.
     pub drop_tile: Option<PathBuf>,
+    /// The folder they wait for to open: a bar fills along its foot.
+    pub opening: Option<PathBuf>,
     /// Active File Lego recipe badge `(target_path, summary)` shown over `drop_tile`.
     pub drop_pill: Option<(PathBuf, String)>,
     /// A File Lego recipe that is arming on this tile's target `(target_path, turn)`: the ring filling around the
@@ -970,6 +973,10 @@ fn tile_box(
                 .filter(|_| selected && fill != Fill::Dropping)
                 .map(|line| edge_line(line, LineAt::Foot)),
         )
+        .when(fill == Fill::Dropping && frame.opening.is_some(), |tile| {
+            let color = theme::tokens(cx).primary;
+            tile.child(spring_bar("file-grid-spring", color))
+        })
         .text_center()
         .when(!(fill == Fill::Dropping || selected && frame.inactive), |tile| {
             tile.hover(move |hover| hover.bg(over))

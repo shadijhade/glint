@@ -13,6 +13,7 @@
 //! opens its folder in a window of its own and closes, unless it is the last tab. Whatever takes a tab says so with
 //! `drop_taken`.
 
+use crate::components::held_files::SPRING_DELAY;
 use crate::components::menus::{Entry, Node};
 use crate::components::mosaic::Carried;
 use crate::components::mosaic::miniature::as_icon;
@@ -37,10 +38,7 @@ use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::time::Duration;
 
-/// How long files held over a tab that isn't showing wait before it opens (450 ms).
-const SPRING_DELAY: Duration = Duration::from_millis(450);
 /// A tab's height: 30 px at the usual size, as a place's row under it.
 const TAB_HEIGHT: theme::size::Row = theme::size::Row::of(1.875);
 /// How many tabs a pane's list shows before it scrolls.

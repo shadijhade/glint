@@ -7,6 +7,7 @@ use crate::explorer::{Explorer, droppable, is_bin};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, Under};
 use crate::{drops, i18n};
+use glint_model::entries::FileEntry;
 use glint_model::location::Location;
 use glint_model::num::{nearest_f32, saturating_usize};
 use std::path::{Path, PathBuf};
@@ -54,15 +55,19 @@ impl FileGrid {
         (index < count).then_some(index)
     }
 
+    /// The item whose tile files dragged to `at` are over. None where a folder has just opened under them.
+    fn entry_at<'a>(&self, at: Point<Pixels>, cx: &'a App) -> Option<&'a FileEntry> {
+        let rows = &self.explorer.read(cx).pane_tab(self.pane)?.rows;
+        let tile = self.tile_at(at, rows.len())?;
+        rows.get(tile).filter(|_| !drops::opened_here(self.pane, cx))
+    }
+
     /// What a drop of `dragged` at `at` would go into: the folder tile under the pointer, else the folder shown. `None`
     /// where nothing can be dropped, or where it would do nothing.
     pub(super) fn drop_under(&self, at: Point<Pixels>, dragged: &[PathBuf], cx: &App) -> Option<(PathBuf, DropOver)> {
         let explorer = self.explorer.read(cx);
         let tab = explorer.pane_tab(self.pane)?;
-        let over = self
-            .tile_at(at, tab.rows.len())
-            .and_then(|i| tab.rows.get(i))
-            .and_then(drop_path);
+        let over = self.entry_at(at, cx).and_then(drop_path);
         let (dest, over) = match over {
             Some(path) => (path.to_path_buf(), DropOver::Tile(path.to_path_buf())),
             // Nothing can be dropped into an archive (it is read-only), into a folder Windows keeps closed, or
@@ -94,6 +99,7 @@ impl FileGrid {
     pub(super) fn files_over(&mut self, event: &DragMoveEvent<ExternalPaths>, window: &Window, cx: &mut Context<Self>) {
         if !drops::are_over(event, cx) {
             self.lego_hover = None;
+            held_files::gone(self, cx);
             if self.drop_over.take().is_some() {
                 cx.notify();
             }
@@ -101,19 +107,12 @@ impl FileGrid {
         }
         let (at, dragged) = (event.event.position, drops::dragged(event));
         let handle = self.scroll.0.borrow().base_handle.clone();
-        let scrolls = held_files::scroll(self, at, self.body.get(), handle, window, cx);
+        let scrolls =
+            !drops::opened_here(self.pane, cx) && held_files::scroll(self, at, self.body.get(), handle, window, cx);
 
         // File Lego first: a file's tile may take what is dragged, once the pointer has dwelt on it. Not one that goes
         // by under the pointer.
-        let hovered_file = {
-            let explorer = self.explorer.read(cx);
-            explorer.pane_tab(self.pane).and_then(|tab| {
-                self.tile_at(at, tab.rows.len())
-                    .and_then(|i| tab.rows.get(i))
-                    .filter(|e| !e.dir && !scrolls)
-                    .cloned()
-            })
-        };
+        let hovered_file = self.entry_at(at, cx).filter(|e| !e.dir && !scrolls).cloned();
         let active_lego = lego::under(self, hovered_file, dragged, cx);
 
         if let Some((path, name, recipe)) = active_lego {
@@ -131,6 +130,11 @@ impl FileGrid {
             drops::answer(cx, Answer::Accept(self.drop_words(dest, cx)));
         }
         let over = target.map(|(_, over)| over);
+        let folder = match &over {
+            Some(DropOver::Tile(folder)) if !scrolls => Some(folder.as_path()),
+            _ => None,
+        };
+        held_files::wait(self, dragged, folder, self.pane, window, cx);
         if self.drop_over != over {
             self.drop_over = over;
             cx.notify();
@@ -145,22 +149,16 @@ impl FileGrid {
             _ => None,
         };
         self.lego_hover = None;
+        held_files::gone(self, cx);
         cx.notify();
         let paths = drop.paths();
-        if let Some(lego_path) = lego {
-            let entry = {
-                let explorer = self.explorer.read(cx);
-                explorer
-                    .pane_tab(self.pane)
-                    .and_then(|tab| self.tile_at(at, tab.rows.len()).and_then(|i| tab.rows.get(i)).cloned())
-            };
-            if let Some(entry) = entry
-                && entry.path.as_os_str().eq_ignore_ascii_case(&lego_path)
-                && let Some(fresh) = lego::recipe(paths, &entry, cx)
-            {
-                cx.emit(FileGridEvent::FileLego(fresh));
-                return;
-            }
+        if let Some(lego_path) = lego
+            && let Some(entry) = self.entry_at(at, cx).cloned()
+            && entry.path.as_os_str().eq_ignore_ascii_case(&lego_path)
+            && let Some(fresh) = lego::recipe(paths, &entry, cx)
+        {
+            cx.emit(FileGridEvent::FileLego(fresh));
+            return;
         }
         let Some((dest, _)) = self.drop_under(at, paths, cx) else {
             return;

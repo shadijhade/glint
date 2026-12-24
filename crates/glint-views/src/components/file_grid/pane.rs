@@ -365,6 +365,7 @@ impl FileGrid {
                 Some(DropOver::Tile(path) | DropOver::Lego { path, .. }) => Some(path.clone()),
                 _ => None,
             },
+            opening: self.held.waits_for().map(Path::to_path_buf),
             drop_pill: match drop_over {
                 Some(DropOver::Lego { path, recipe }) => Some((path.clone(), lego::pill_text(recipe).to_string())),
                 _ => None,
