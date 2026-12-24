@@ -2551,6 +2551,7 @@ msgstr "Zakończ Glint"
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/settings/plugins.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
@@ -3713,6 +3714,7 @@ msgid "Quick access"
 msgstr "Szybki dostęp"
 
 #: crates/glint-model/src/sidebar.rs
+#: crates/glint-views/src/components/settings/transfer.rs
 msgid "Pinned"
 msgstr "Przypięte"
 
@@ -5452,6 +5454,7 @@ msgstr "Nie udało się wybudzić"
 #: crates/glint-ui/src/workspace/commands/events.rs
 #: crates/glint-views/src/components/menus/running.rs
 #: crates/glint-views/src/components/palette/mod.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 msgid "Couldn't open it in {name}"
 msgstr "Nie udało się otworzyć w {name}"
 
@@ -8603,6 +8606,7 @@ msgstr "Windows ogranicza dostęp do tego folderu"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 msgid "Unpin from sidebar"
 msgstr "Odepnij z paska bocznego"
 
@@ -8613,27 +8617,18 @@ msgid "Pin to sidebar"
 msgstr "Przypnij do paska bocznego"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
 msgid "Rename in sidebar…"
 msgstr "Zmień nazwę na pasku bocznym…"
 
 #: crates/glint-views/src/components/menus/folder.rs
-msgid "Move to Quick access"
-msgstr "Przenieś do Szybkiego dostępu"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Move to Pinned"
-msgstr "Przenieś do „Przypięte”"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Move to Network"
-msgstr "Przenieś do „Sieć”"
-
-#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 msgid "Move up in sidebar"
 msgstr "Przenieś w górę na pasku bocznym"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 msgid "Move down in sidebar"
 msgstr "Przenieś w dół na pasku bocznym"
 
@@ -9012,6 +9007,7 @@ msgstr "Otwórz {n} elementy"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/details/card.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/dialogs/timeline/rows.rs
 msgid "Open file location"
 msgstr "Otwórz lokalizację pliku"
@@ -14198,10 +14194,6 @@ msgid "Not installed"
 msgstr "Niezainstalowane"
 
 #: crates/glint-views/src/components/settings/transfer.rs
-msgid "Pinned folders"
-msgstr "Przypięte foldery"
-
-#: crates/glint-views/src/components/settings/transfer.rs
 msgid "Saved searches"
 msgstr "Zapisane wyszukiwania"
 
@@ -14257,19 +14249,19 @@ msgstr "{n} etykiety"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/settings/transfer.rs
-msgid "{n} pinned folder"
-msgstr "{n} przypięty folder"
+msgid "{n} pinned item"
+msgstr "{n} przypięty element"
 
 #. a count other than one: {n} is the number
 #. and in this language 0, 5 to 21, 25 to 31…, and the next form if left empty
 #: crates/glint-views/src/components/settings/transfer.rs
-msgid "{n} pinned folders"
-msgstr "{n} przypiętych folderów"
+msgid "{n} pinned items"
+msgstr "{n} przypiętych elementów"
 
 #. the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14
 msgctxt "few"
-msgid "{n} pinned folders"
-msgstr "{n} przypięte foldery"
+msgid "{n} pinned items"
+msgstr "{n} przypięte elementy"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/settings/transfer.rs
@@ -14319,12 +14311,12 @@ msgctxt "few"
 msgid "{n} folder views"
 msgstr "{n} widoki folderów"
 
-#. what an import took of a part, and how many more it left out: "3 pinned folders, 1 left out".
+#. what an import took of a part, and how many more it left out: "3 pinned items, 1 left out".
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "{entries}, {left_out} left out"
 msgstr "{entries}, pominięto: {left_out}"
 
-#. what an import took, first in a list such as "the settings, 3 pinned folders and 1 connection".
+#. what an import took, first in a list such as "the settings, 3 pinned items and 1 connection".
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "the settings"
 msgstr "ustawienia"
@@ -14738,6 +14730,18 @@ msgstr "Nic w przeszukiwanych przez Glint miejscach nie ma tagu „{tag}”"
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Couldn't find what has the tag “{tag}”"
 msgstr "Nie udało się znaleźć elementów z tagiem „{tag}”"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Move to Quick access"
+msgstr "Przenieś do Szybkiego dostępu"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Move to Pinned"
+msgstr "Przenieś do „Przypięte”"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Move to Network"
+msgstr "Przenieś do „Sieć”"
 
 #: crates/glint-views/src/components/sidebar/pins.rs
 msgid "Rename in sidebar"
@@ -22239,6 +22243,15 @@ msgstr "Zezwól…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "Wtyczka „{name}” potrzebuje programu {engine}, który uruchamia jej kod."
+
+#~ msgid "Pinned folders"
+#~ msgstr "Przypięte foldery"
+
+#~ msgid "{n} pinned folder"
+#~ msgstr "{n} przypięty folder"
+
+#~ msgid "{n} pinned folders"
+#~ msgstr "{n} przypiętych folderów"
 
 #~ msgid "Paste text as a new .txt file ({keys})"
 #~ msgstr "Wklej tekst jako nowy plik .txt ({keys})"

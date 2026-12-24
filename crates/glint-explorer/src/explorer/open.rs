@@ -14,7 +14,7 @@ use crate::aware;
 use glint_core::access::Access;
 use glint_core::fsx;
 use glint_model::aware::Clip;
-use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_recycled};
+use glint_model::entries::{FileEntry, RawEntry, is_archive_file, is_archived, is_closed, is_recycled, with_details};
 use glint_model::location::{Location, Place};
 use glint_model::paths::{into_text, is_gallery, is_recent, is_recycle_bin, is_shadow_path};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
@@ -96,6 +96,21 @@ impl Explorer {
                 false
             }
         })
+    }
+
+    /// Opens the file at `path` as a double click on its row does ([`Explorer::open_entry`]), where no list has it.
+    #[must_use = "dropping the task cancels opening; `.detach()` it to let it run"]
+    pub fn open_at(&mut self, path: &Path, cx: &mut Context<Self>) -> Task<bool> {
+        // What opens it is told by its name and its place alone.
+        let file = with_details(
+            RawEntry {
+                name: path.file_name().unwrap_or_default().to_os_string(),
+                path: Some(path.to_path_buf()),
+                ..RawEntry::default()
+            },
+            "",
+        );
+        self.open_entry(&file, cx)
     }
 
     /// Enter or double-click on a row. A folder or an archive opens as a folder; a file opens with its app. The Recycle

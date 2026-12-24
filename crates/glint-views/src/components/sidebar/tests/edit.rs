@@ -183,9 +183,9 @@ fn a_place_pinned_to_a_hidden_section_shows_the_section_again(cx: &mut TestAppCo
     assert_eq!(w.hidden(), ["recent", "pinned"]);
 }
 
-/// As File Explorer's Quick access takes a folder dropped on it. Files aren't pinned, and nothing is copied or moved.
+/// As File Explorer's Quick access takes a folder dropped on it. Files are pinned too, and nothing is copied or moved.
 #[gpui_kit::test]
-fn a_folder_dropped_on_the_title_of_pinned_or_quick_access_is_pinned(cx: &mut TestAppContext) {
+fn what_is_dropped_on_the_title_of_pinned_or_quick_access_is_pinned(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
     let mut w = world(cx);
@@ -200,14 +200,14 @@ fn a_folder_dropped_on_the_title_of_pinned_or_quick_access_is_pinned(cx: &mut Te
         // What is dragged is looked at once, and the next move knows.
         w.drag_over(&answers, files, ("heading", title));
         w.settle(|w| {
-            w.sidebar.read_with(&w.cx, |s, _| {
-                s.dragged_folders.as_ref().is_some_and(|(of, _)| of == files)
-            })
+            w.sidebar
+                .read_with(&w.cx, |s, _| s.dragged_pins.as_ref().is_some_and(|(of, _)| of == files))
         });
         w.drag_over(&answers, files, ("heading", title));
         answers.get()
     };
-    assert_eq!(hold(&mut w, std::slice::from_ref(&file)), Answer::Refuse);
+    let gone = scratch.join("gone.txt");
+    assert_eq!(hold(&mut w, &[gone]), Answer::Refuse, "nothing is there to pin");
     assert_eq!(w.lit(), None);
 
     let both = [folder.clone(), file];
@@ -218,9 +218,7 @@ fn a_folder_dropped_on_the_title_of_pinned_or_quick_access_is_pinned(cx: &mut Te
         |w| w.cx.run_until_parked(),
         |w| {
             w.sidebar.read_with(&w.cx, |s, _| {
-                s.dragged_folders
-                    .as_ref()
-                    .is_some_and(|(_, folders)| !folders.is_empty())
+                s.dragged_pins.as_ref().is_some_and(|(_, pins)| !pins.is_empty())
             })
         },
     );
@@ -232,10 +230,18 @@ fn a_folder_dropped_on_the_title_of_pinned_or_quick_access_is_pinned(cx: &mut Te
     let place = place.text().into_owned();
     assert_eq!(w.pinned(), std::slice::from_ref(&place));
     assert_eq!(
-        w.names()[..6],
-        ["# Quick access", "Recent", "Gallery", "Home", "Documents", "Plans"]
+        w.names()[..7],
+        [
+            "# Quick access",
+            "Recent",
+            "Gallery",
+            "Home",
+            "Documents",
+            "Plans",
+            "a.txt"
+        ]
     );
-    assert!(folder.is_dir(), "it stays where it is");
+    assert!(folder.is_dir() && both[1].is_file(), "they stay where they are");
     // On Pinned's title it goes there, as it is pinned already. Once more, and it isn't taken out.
     w.pin(DOCS);
     for _ in 0..2 {
@@ -247,15 +253,16 @@ fn a_folder_dropped_on_the_title_of_pinned_or_quick_access_is_pinned(cx: &mut Te
             |w| w.cx.run_until_parked(),
             |w| {
                 w.sidebar.read_with(&w.cx, |s, _| {
-                    s.dragged_folders
-                        .as_ref()
-                        .is_some_and(|(_, folders)| !folders.is_empty())
+                    s.dragged_pins.as_ref().is_some_and(|(_, pins)| !pins.is_empty())
                 })
             },
         );
         w.drop_at(&answers, &both, ("heading", title), DropEffect::Copy);
         w.frame();
-        assert_eq!(w.names()[4..8], ["Documents", "# Pinned", "Documents", "Plans"]);
+        assert_eq!(
+            w.names()[4..9],
+            ["Documents", "# Pinned", "Documents", "Plans", "a.txt"]
+        );
         assert_eq!(w.pinned(), [DOCS.to_string(), place.clone()]);
     }
 }

@@ -698,3 +698,19 @@ fn a_folder_that_takes_the_place_of_a_pinned_one_is_pinned_once() {
         (3, 2)
     );
 }
+
+#[test]
+fn a_pinned_file_follows_its_folder_and_its_own_new_name() {
+    let mut state = state(&json!({
+        "pinnedFiles": [r"E:\Tools\paint.exe", r"E:\plan.docx"],
+        "pinNames": { (r"E:\Tools\paint.exe"): "Paint" },
+        "quickPins": [r"E:\Tools\paint.exe"],
+    }));
+    assert!(state.follow(&Moves::from_iter([(r"E:\Tools", r"D:\Apps")])));
+    let paint = Location::parse(r"D:\Apps\paint.exe");
+    assert_eq!(state.pinned_files[0], paint);
+    assert_eq!(state.pin_name(&paint), Some("Paint"));
+    assert!(state.quick_pins.contains(r"D:\Apps\paint.exe"));
+    assert!(state.follow(&Moves::from_iter([(r"E:\plan.docx", r"E:\plan 2.docx")])));
+    assert_eq!(state.pinned_files, places(&[r"D:\Apps\paint.exe", r"E:\plan 2.docx"]));
+}

@@ -522,7 +522,7 @@ impl MenuHost {
         ctx.editor_name = editor_name(&ctx.editor_path);
         ctx.data.read_quick(cx);
         if let Some(app) = persistence::app(cx) {
-            ctx.pinned.clone_from(&app.pinned);
+            ctx.pinned = app.pins().cloned().collect();
         }
         let Some(explorer) = try_explorer(cx) else { return ctx };
         let ex = explorer.read(cx);
@@ -587,7 +587,7 @@ impl MenuHost {
         }
         ctx.data.read_quick(cx);
         if let Some(app) = persistence::app(cx) {
-            ctx.pinned.clone_from(&app.pinned);
+            ctx.pinned = app.pins().cloned().collect();
             // The top of a Windows share's connection (its own path) can be edited and removed.
             ctx.remote = app
                 .remotes

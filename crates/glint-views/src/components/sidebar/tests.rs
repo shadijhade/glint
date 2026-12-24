@@ -23,6 +23,7 @@ use std::rc::Rc;
 use std::sync::Mutex;
 
 mod edit;
+mod files;
 mod groups;
 mod order;
 mod slim;
@@ -57,6 +58,8 @@ struct Fakes {
     /// The cloud drives on this PC, and how many times they were looked for.
     clouds: Mutex<Vec<CloudDrive>>,
     clouds_asked: Mutex<usize>,
+    /// The programs that files were dropped on, with those files.
+    opened_in: Mutex<Vec<(PathBuf, Vec<PathBuf>)>>,
 }
 
 impl Default for Fakes {
@@ -75,6 +78,7 @@ impl Default for Fakes {
             sets: Mutex::default(),
             clouds: Mutex::default(),
             clouds_asked: Mutex::default(),
+            opened_in: Mutex::default(),
         }
     }
 }
@@ -102,6 +106,7 @@ impl Fakes {
     fn sources(self: &Arc<Self>) -> Sources {
         let (for_folders, for_counts, for_tags) = (self.clone(), self.clone(), self.clone());
         let (for_marks, for_tagged, for_clouds) = (self.clone(), self.clone(), self.clone());
+        let for_programs = self.clone();
         Sources {
             subfolders: Arc::new(move |path, hidden| {
                 let folders = for_folders.clone();
@@ -148,6 +153,10 @@ impl Fakes {
                     *clouds.clouds_asked.lock().unwrap() += 1;
                     Ok(clouds.clouds.lock().unwrap().clone())
                 })
+            }),
+            open_in: Arc::new(move |program, files| {
+                for_programs.opened_in.lock().unwrap().push((program, files));
+                Box::pin(async { Ok(()) })
             }),
         }
     }

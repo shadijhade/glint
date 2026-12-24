@@ -445,6 +445,8 @@ pub struct Inputs {
     pub look: Look,
     /// Pinned folders, in the sidebar's order.
     pub pinned: Vec<Location>,
+    /// Pinned files, which open as they do from a list.
+    pub pinned_files: Vec<Location>,
     /// Home, Documents… with their paths.
     pub known: Vec<(KnownId, PathBuf)>,
     /// The drives.
@@ -599,24 +601,33 @@ fn tab_rows(inputs: &Inputs, folders: &[Command]) -> (Vec<Command>, Vec<Command>
     (rows(false), rows(true))
 }
 
-/// The folders that can be opened, each once: pinned, known, used, drives, remotes, and those `open` elsewhere.
+/// The pinned files and the folders that can be opened, each once: pinned, known, used, drives, remotes, and those
+/// `open` elsewhere.
 fn places<'a>(inputs: &Inputs, open: impl Iterator<Item = &'a Location>) -> Vec<Command> {
     let scores = UsedScores::new(inputs);
     let mut seen: HashSet<String> = HashSet::new();
     let mut out: Vec<Command> = Vec::new();
-    let mut add = |place: &Location, label: SharedString, icon: IconName, weight: f64| {
+    let mut add_as = |place: &Location, label: SharedString, icon: IconName, weight: f64, run: Run| {
         let id = folder_id(place);
         if !seen.insert(id.clone()) {
             return;
         }
-        let mut command = Command::new(id, label, icon, Kind::Folder, Run::Navigate(place.clone()));
+        let mut command = Command::new(id, label, icon, Kind::Folder, run);
         command.detail = Some(place.text().into_owned().into());
         command.weight = weight + (1. + scores.of(place)).log2();
         out.push(command);
     };
-    for place in &inputs.pinned {
-        add(place, place.base_name().into_owned().into(), IconName::Pin, 1.5);
+    let folders = inputs.pinned.iter().map(|place| (place, Run::Navigate(place.clone())));
+    let files = inputs
+        .pinned_files
+        .iter()
+        .map(|file| (file, Run::Open(file.to_path_buf())));
+    for (pin, run) in folders.chain(files) {
+        add_as(pin, pin.base_name().into_owned().into(), IconName::Pin, 1.5, run);
     }
+    let mut add = |place: &Location, label: SharedString, icon: IconName, weight: f64| {
+        add_as(place, label, icon, weight, Run::Navigate(place.clone()));
+    };
     for (id, path) in &inputs.known {
         add(
             &Location::from_path(path),

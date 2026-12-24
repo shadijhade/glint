@@ -191,12 +191,14 @@ impl MenuHost {
                 window.push_notification(notice, cx);
             }
             Task::TogglePin(place) => crate::components::sidebar::pins::toggle(&place, window, cx),
+            Task::PinItems { items, pin } => crate::components::sidebar::pins::set(&items, pin, window, cx),
             Task::NamePin(place) => crate::components::sidebar::pins::ask_name(window, cx, place),
             Task::MovePin { place, target } => {
                 crate::components::sidebar::pins::move_to(&place, &target, window, cx);
             }
             Task::PutPin { place, section } => {
-                crate::components::sidebar::pins::put_in(&place, section, None, window, cx);
+                let kind = glint_model::store::PinKind::Folder;
+                crate::components::sidebar::pins::put_in(&place, kind, section, None, window, cx);
             }
             Task::HideInSidebar(part) => crate::components::sidebar::hidden::hide(part, window, cx),
             Task::RefreshDrives => {

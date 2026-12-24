@@ -20,16 +20,16 @@ pub(super) enum Target {
     Folder(PathBuf),
     /// The Recycle Bin: the files are recycled, whatever the keys.
     Bin,
-    /// This section of the sidebar: the folders among the files are pinned in it, and stay where they are.
+    /// This section of the sidebar: the files are pinned in it, and stay where they are.
     Pins(SidebarSection),
 }
 
 /// What a drop on `row` would do, or `None` for a row that takes no files: Recent and Gallery (views, not folders), a
-/// pinned folder in an archive (read-only), and a section's title but for two: Pinned, and Quick access, which File
-/// Explorer pins to and which is there before anything is pinned.
+/// pinned folder in an archive (read-only), a pinned file (a program opens them: `Sidebar::opens_in`), and a section's
+/// title but for two: Pinned, and Quick access, which File Explorer pins to and which is there before anything is pinned.
 pub(super) fn target_of(row: &Row) -> Option<Target> {
     let place = match row {
-        Row::Place(p) => &p.location,
+        Row::Place(p) if !p.is_file() => &p.location,
         Row::Folder(f) => &f.location,
         Row::Heading {
             section: section @ (SidebarSection::Pinned | SidebarSection::QuickAccess),
@@ -46,8 +46,9 @@ pub(super) fn target_of(row: &Row) -> Option<Target> {
 
 /// The drag picture's words for dropping `dragged` on `row` named `name`, or `None` where the drop is
 /// refused: the row takes nothing, or the files are already there (or are that folder or above it), so there
-/// is nothing to do. `name` is the row's name as the person reads it. `folders` is whether there is one among them.
-pub(super) fn under(row: &Row, name: &str, dragged: &[PathBuf], folders: bool) -> Option<Under> {
+/// is nothing to do. `name` is the row's name as the person reads it. `pins` is whether there is one among them that can
+/// be pinned.
+pub(super) fn under(row: &Row, name: &str, dragged: &[PathBuf], pins: bool) -> Option<Under> {
     match target_of(row)? {
         Target::Folder(dest) => dragged
             .iter()
@@ -55,7 +56,7 @@ pub(super) fn under(row: &Row, name: &str, dragged: &[PathBuf], folders: bool) -
             .then(|| into_folder(name, &dest)),
         Target::Bin => Some(into_folder(name, Path::new(RECYCLE_BIN))),
         // Nothing is copied or moved, whichever the keys say.
-        Target::Pins(section) => folders.then(|| {
+        Target::Pins(section) => pins.then(|| {
             let says = if section == SidebarSection::QuickAccess {
                 t!("Pin to Quick access")
             } else {
@@ -124,11 +125,16 @@ mod tests {
             None,
             "an archive is read-only"
         );
+        assert_eq!(
+            target_of(&place(Glyph::File, "D:\\a.txt")),
+            None,
+            "a pinned file is no folder"
+        );
         assert_eq!(target_of(&Row::AddConnection), None);
     }
 
     #[test]
-    fn the_titles_of_pinned_and_quick_access_pin_the_folders_dropped_on_them() {
+    fn the_titles_of_pinned_and_quick_access_pin_what_is_dropped_on_them() {
         let title = |section| Row::Heading {
             section,
             link: None,
@@ -143,12 +149,12 @@ mod tests {
             (SidebarSection::QuickAccess, "Pin to Quick access"),
         ] {
             let row = title(section);
-            let says = under(&row, "Pinned", &dragged, true).expect("a folder is pinned");
+            let says = under(&row, "Pinned", &dragged, true).expect("it is pinned");
             assert!(
                 says.copy == words && says.moves == words && says.place == DropPlace::Aside,
                 "nothing is moved: {says:?}"
             );
-            assert_eq!(under(&row, "Pinned", &dragged, false), None, "a file isn't");
+            assert_eq!(under(&row, "Pinned", &dragged, false), None, "it isn't there");
         }
         assert_eq!(target_of(&title(SidebarSection::ThisPc)), None);
     }

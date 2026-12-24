@@ -511,7 +511,7 @@ impl Sidebar {
         )
     }
 
-    /// A place's picture: a folder for a pinned folder, else its sculpted emblem in its place color.
+    /// A place's picture: a folder for a pinned folder, a file's own, else its sculpted emblem in its place color.
     pub(super) fn glyph_art(&self, place: &Place, across: Pixels, active: bool, t: &Tokens, cx: &App) -> Div {
         use crate::art::{Emblem, emblem};
         use crate::explorer::DriveKind;
@@ -519,6 +519,7 @@ impl Sidebar {
         let nearly = place.capacity.is_some_and(|(total, free)| is_nearly_full(total, free));
         let (mark, tone) = match &place.glyph {
             Glyph::Folder => return crate::art::folder(across, self.folder_color(t), None, cx),
+            Glyph::File => return self.file_art(&place.location, across, cx),
             Glyph::Plugin(sign) => return crate::art::place(*sign, across, t.primary, active, cx),
             Glyph::Recent => (Emblem::Recent, theme::place_tone(Tone::Recent, cx)),
             Glyph::Gallery => (Emblem::Gallery, theme::place_tone(Tone::Gallery, cx)),
@@ -656,7 +657,7 @@ impl Sidebar {
         };
         let text = self.place_text(p, &label, t, cx);
         let tip = tooltip_of(label.clone(), &p.detail);
-        let (active, accent) = (p.active, t.accent);
+        let (active, accent, is_file) = (p.active, t.accent, p.is_file());
         let (lit, lit_ring) = (t.primary.opacity(0.2), t.primary);
         let mut button = row_start()
             .id(("place", ix))
@@ -687,7 +688,12 @@ impl Sidebar {
             .when(dropping, move |d| {
                 d.drag_over::<ExternalPaths>(move |s, _, _, _| s.bg(lit).border_color(lit_ring))
             })
-            .on_click(cx.listener(move |this, _, window, cx| this.click(ix, window, cx)))
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                // Someone who presses a file twice, as in a list, opens it once.
+                if !is_file || window.clicks_on(("place", ix), event.click_count()) == 1 {
+                    this.click(ix, window, cx);
+                }
+            }))
             .on_mouse_down(
                 MouseButton::Middle,
                 cx.listener(move |this, _, _, cx| this.open_in_new_tab(ix, cx)),

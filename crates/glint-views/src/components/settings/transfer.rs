@@ -21,7 +21,7 @@ use std::sync::Arc;
 pub fn part_label(part: Part) -> SharedString {
     match part {
         Part::Settings => t!("Settings"),
-        Part::Pinned => t!("Pinned folders"),
+        Part::Pinned => t!("Pinned"),
         Part::SavedSearches => t!("Saved searches"),
         Part::Remotes => t!("Remote connections"),
         Part::History => t!("Search history"),
@@ -57,7 +57,7 @@ fn slot(part: Part) -> &'static str {
     }
 }
 
-/// What an import took of a part, in a few words in the interface's language, to be listed: "3 pinned folders, 1 left
+/// What an import took of a part, in a few words in the interface's language, to be listed: "3 pinned items, 1 left
 /// out".
 #[must_use]
 pub fn took_words(took: &Took) -> String {
@@ -65,7 +65,7 @@ pub fn took_words(took: &Took) -> String {
     let entries = match took.part {
         Part::Settings => return settings_took(took.left_out),
         Part::Labels => plural(n, "label"),
-        Part::Pinned => plural(n, "pinned folder"),
+        Part::Pinned => plural_sentence(n, "{n} pinned item", "{n} pinned items", &[]),
         Part::SavedSearches => plural_sentence(n, "{n} saved search", "{n} saved searches", &[]),
         Part::Remotes => plural(n, "connection"),
         Part::History => plural_sentence(n, "{n} search in the history", "{n} searches in the history", &[]),
@@ -74,7 +74,7 @@ pub fn took_words(took: &Took) -> String {
     };
     match took.left_out {
         0 => entries,
-        // For translators: what an import took of a part, and how many more it left out: "3 pinned folders, 1 left
+        // For translators: what an import took of a part, and how many more it left out: "3 pinned items, 1 left
         // out".
         left_out => t!(
             "{entries}, {left_out} left out",
@@ -88,7 +88,7 @@ pub fn took_words(took: &Took) -> String {
 /// What an import took of the Settings part: the options as one, and how many it left out.
 fn settings_took(left_out: usize) -> String {
     match left_out {
-        // For translators: what an import took, first in a list such as "the settings, 3 pinned folders and 1
+        // For translators: what an import took, first in a list such as "the settings, 3 pinned items and 1
         // connection".
         0 => t!("the settings").to_string(),
         left_out => t!("the settings, {options} left out", options = plural(left_out, "option")).to_string(),
@@ -542,7 +542,7 @@ mod tests {
             [
                 "the settings, 1 option left out",
                 "1 label",
-                "1 pinned folder, 1 left out",
+                "1 pinned item, 1 left out",
                 "1 saved search, 1 left out",
                 "1 connection",
                 "1 search in the history",

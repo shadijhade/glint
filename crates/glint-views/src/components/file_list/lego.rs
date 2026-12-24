@@ -118,9 +118,12 @@ pub(crate) fn accept(name: String, recipe: &LegoAction, cx: &App) {
 /// The File Lego recipe for dropping `dragged` on `entry`, if there is one. What a shortcut leads to is asked for, and
 /// until it is known there is none.
 pub(crate) fn recipe(dragged: &[PathBuf], entry: &FileEntry, cx: &mut App) -> Option<LegoAction> {
-    if let Some(recipe) = classify_drop(dragged, &entry.path, entry.dir) {
-        return Some(recipe);
-    }
+    classify_drop(dragged, &entry.path, entry.dir).or_else(|| opens_in(dragged, entry, cx))
+}
+
+/// The recipe that opens `dragged` in `entry`, if that is a program or a shortcut to one: what a shortcut leads to is
+/// asked for, as in [`recipe`].
+pub(crate) fn opens_in(dragged: &[PathBuf], entry: &FileEntry, cx: &mut App) -> Option<LegoAction> {
     // A window that answers a program's dialog is there to choose files in.
     if entry.dir || file_dialog::is_one(cx) {
         return None;

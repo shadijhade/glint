@@ -74,13 +74,12 @@ pub fn parse_persisted_at(text: &str, here: Anchors) -> Option<(AppState, Travel
         .pinned_sets
         .retain(|pin| !pin.id.is_empty() && pin.set.folders.paths.len() > 1);
     // A name is for a place that is pinned, and has something in it.
-    let pinned = &state.pinned;
+    let (folders, files) = (&state.pinned, &state.pinned_files);
+    let is_pinned = |key: &str| folders.iter().chain(files).any(|p| p.map_key() == key);
     state
         .pin_names
-        .retain(|key, name| !name.trim().is_empty() && pinned.iter().any(|p| p.map_key() == key.as_str()));
+        .retain(|key, name| !name.trim().is_empty() && is_pinned(key));
     // And only a pinned place is in Quick access.
-    state
-        .quick_pins
-        .retain(|key| pinned.iter().any(|p| p.map_key() == key.as_str()));
+    state.quick_pins.retain(|key| is_pinned(key));
     Some((state, travel))
 }

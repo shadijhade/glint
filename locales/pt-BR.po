@@ -2459,6 +2459,7 @@ msgstr "Sair do Glint"
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/settings/plugins.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
@@ -3621,6 +3622,7 @@ msgid "Quick access"
 msgstr "Acesso rápido"
 
 #: crates/glint-model/src/sidebar.rs
+#: crates/glint-views/src/components/settings/transfer.rs
 msgid "Pinned"
 msgstr "Fixados"
 
@@ -5341,6 +5343,7 @@ msgstr "Não foi possível ativar o dispositivo"
 #: crates/glint-ui/src/workspace/commands/events.rs
 #: crates/glint-views/src/components/menus/running.rs
 #: crates/glint-views/src/components/palette/mod.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 msgid "Couldn't open it in {name}"
 msgstr "Não foi possível abrir em {name}"
 
@@ -8442,6 +8445,7 @@ msgstr "O Windows restringe o acesso a esta pasta"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 msgid "Unpin from sidebar"
 msgstr "Desafixar da barra lateral"
 
@@ -8452,27 +8456,18 @@ msgid "Pin to sidebar"
 msgstr "Fixar na barra lateral"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
 msgid "Rename in sidebar…"
 msgstr "Renomear na barra lateral…"
 
 #: crates/glint-views/src/components/menus/folder.rs
-msgid "Move to Quick access"
-msgstr "Mover para Acesso rápido"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Move to Pinned"
-msgstr "Mover para Fixados"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Move to Network"
-msgstr "Mover para Rede"
-
-#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 msgid "Move up in sidebar"
 msgstr "Subir na barra lateral"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 msgid "Move down in sidebar"
 msgstr "Descer na barra lateral"
 
@@ -8827,6 +8822,7 @@ msgstr "Abrir {n} itens"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/details/card.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/dialogs/timeline/rows.rs
 msgid "Open file location"
 msgstr "Abrir local do arquivo"
@@ -13873,10 +13869,6 @@ msgid "Not installed"
 msgstr "Não instalado"
 
 #: crates/glint-views/src/components/settings/transfer.rs
-msgid "Pinned folders"
-msgstr "Pastas fixadas"
-
-#: crates/glint-views/src/components/settings/transfer.rs
 msgid "Saved searches"
 msgstr "Pesquisas salvas"
 
@@ -13927,13 +13919,13 @@ msgstr "{n} rótulos"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/settings/transfer.rs
-msgid "{n} pinned folder"
-msgstr "{n} pasta fixada"
+msgid "{n} pinned item"
+msgstr "{n} item fixado"
 
 #. a count other than one: {n} is the number
 #: crates/glint-views/src/components/settings/transfer.rs
-msgid "{n} pinned folders"
-msgstr "{n} pastas fixadas"
+msgid "{n} pinned items"
+msgstr "{n} itens fixados"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/settings/transfer.rs
@@ -13965,12 +13957,12 @@ msgstr "{n} exibição de pasta"
 msgid "{n} folder views"
 msgstr "{n} exibições de pasta"
 
-#. what an import took of a part, and how many more it left out: "3 pinned folders, 1 left out".
+#. what an import took of a part, and how many more it left out: "3 pinned items, 1 left out".
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "{entries}, {left_out} left out"
 msgstr "{entries} ({left_out} de fora)"
 
-#. what an import took, first in a list such as "the settings, 3 pinned folders and 1 connection".
+#. what an import took, first in a list such as "the settings, 3 pinned items and 1 connection".
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "the settings"
 msgstr "as configurações"
@@ -14375,6 +14367,18 @@ msgstr "Nenhum item com a tag “{tag}” nos locais pesquisáveis"
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Couldn't find what has the tag “{tag}”"
 msgstr "Não foi possível localizar os itens com a tag “{tag}”"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Move to Quick access"
+msgstr "Mover para Acesso rápido"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Move to Pinned"
+msgstr "Mover para Fixados"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Move to Network"
+msgstr "Mover para Rede"
 
 #: crates/glint-views/src/components/sidebar/pins.rs
 msgid "Rename in sidebar"
@@ -21241,6 +21245,15 @@ msgstr "Permitir…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "O plugin “{name}” precisa do {engine} para executar o código."
+
+#~ msgid "Pinned folders"
+#~ msgstr "Pastas fixadas"
+
+#~ msgid "{n} pinned folder"
+#~ msgstr "{n} pasta fixada"
+
+#~ msgid "{n} pinned folders"
+#~ msgstr "{n} pastas fixadas"
 
 #~ msgid "Paste text as a new .txt file ({keys})"
 #~ msgstr "Colar texto como novo arquivo .txt ({keys})"

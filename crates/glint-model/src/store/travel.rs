@@ -41,9 +41,9 @@ const BEFORE: [&str; 2] = ["dir:", r"\\?\"];
 /// program is on.
 const CONNECTIONS: &str = "remotes";
 
-/// The part of the state with the pinned places, and those that say something of a place in it.
+/// The part of the state with the pinned folders, and those with the pinned files and what is said of either.
 const PINS: &str = "pinned";
-const OF_PINS: [&str; 2] = ["pinNames", "quickPins"];
+const OF_PINS: [&str; 3] = ["pinNames", "quickPins", "pinnedFiles"];
 
 /// The part of the state with the folders' own views, by the folders' paths in lower case.
 const VIEWS: &str = "folderViews";
@@ -369,7 +369,9 @@ impl AppState {
     /// Two pinned places can have become one path, and a place is pinned once.
     pub(super) fn pin_once(&mut self) {
         let mut pinned = HashSet::new();
-        self.pinned.retain(|place| pinned.insert(place.map_key().into_owned()));
+        for pins in [&mut self.pinned, &mut self.pinned_files] {
+            pins.retain(|place| pinned.insert(place.map_key().into_owned()));
+        }
     }
 }
 

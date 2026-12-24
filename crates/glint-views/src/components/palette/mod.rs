@@ -811,7 +811,7 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
             }
         }),
         Run::Open(path) => {
-            explorer(cx).update(cx, |e, cx| e.open_file(&path, None, cx).detach());
+            explorer(cx).update(cx, |e, cx| e.open_at(&path, cx).detach());
         }
         Run::Function {
             plugin,
@@ -937,6 +937,11 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
         new_kinds: kinds.iter().map(|kind| (kind.ext.clone(), kind.name.clone())).collect(),
         custom: settings.custom_commands.clone(),
         pinned: kept.map(|app| app.pinned.clone()).unwrap_or_default(),
+        // A program's dialog may not ask for a file, or not for one of this kind.
+        pinned_files: kept
+            .filter(|_| e.choosing().is_none())
+            .map(|app| app.pinned_files.clone())
+            .unwrap_or_default(),
         remotes: kept.map(|app| app.remotes.clone()).unwrap_or_default(),
         visits: kept.map(visits).unwrap_or_default(),
         saved_searches: kept.map(|app| app.saved_searches.clone()).unwrap_or_default(),

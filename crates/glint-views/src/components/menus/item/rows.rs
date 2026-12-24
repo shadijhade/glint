@@ -5,6 +5,7 @@ use crate::components::menus::folder::why_find;
 use crate::components::menus::kinds::{can_rotate, can_wallpaper, is_picture_file, on_disk, windows_reads};
 use crate::components::menus::spec::{Command, Entry, Node, Task, separator, when};
 use crate::components::menus::{CloudPin, CompressFormat, MenuData, MenuEvent, custom, plugins, quick, send_to};
+use crate::components::sidebar::pins::MOST_AT_ONCE;
 use crate::explorer::{JobKind, QuarterTurn, is_disk_image};
 use crate::kit::prelude::*;
 use crate::{drops, t};
@@ -12,6 +13,7 @@ use glint_model::entries::{FileEntry, is_archive_file, is_recycled};
 use glint_model::format::plural_sentence;
 use glint_model::location::Location;
 use glint_model::paths::{is_gallery, is_recent, is_recycle_bin};
+use glint_model::store::PinKind;
 use glint_model::text::shortened;
 use std::borrow::Cow;
 use std::cell::LazyCell;
@@ -78,7 +80,9 @@ impl Facts<'_> {
                 MenuEvent::Share { paths: paths.clone() },
             ));
         }
-        if let Some(e) = one.filter(|e| e.dir) {
+        // A folder in an archive can be pinned as well; a file there is nothing that opens from the sidebar.
+        if n <= MOST_AT_ONCE && targets.iter().all(|e| e.dir || on_disk(e)) {
+            let kind = |e: &FileEntry| if e.dir { PinKind::Folder } else { PinKind::File };
             strip.push(
                 Entry::task(
                     if pinned {
@@ -87,7 +91,13 @@ impl Facts<'_> {
                         t!("Pin to sidebar")
                     },
                     if pinned { IconName::PinOff } else { IconName::Pin },
-                    Task::TogglePin(Location::from_path(&e.path)),
+                    Task::PinItems {
+                        items: targets
+                            .iter()
+                            .map(|e| (Location::from_path(&e.path), kind(e)))
+                            .collect(),
+                        pin: !pinned,
+                    },
                 )
                 .active(pinned),
             );

@@ -6,6 +6,9 @@
 //! place's, and Alt+Shift with Up or Down on the row the keyboard is on. The sections' order is kept in the settings
 //! (`Settings::sidebar_order`), and the pinned places stand as `AppState::pinned` has them.
 //!
+//! The pinned files stand after the pinned folders of their section and in an order of their own
+//! (`AppState::pinned_files`), so a file only takes the place of a file.
+//!
 //! A pinned place can also be dragged to Quick access, and back to the section it came from
 //! ([#49](https://github.com/shadijhade/glint/issues/49)): between the pinned places there, where the line shows, or on
 //! anything else of that section to come after them all.
@@ -19,6 +22,7 @@ use crate::kit::prelude::*;
 use crate::{state, theme};
 use glint_model::location::Location;
 use glint_model::sidebar::SidebarSection;
+use glint_model::store::PinKind;
 use std::ops::Range;
 use theme::Tokens;
 
@@ -26,8 +30,10 @@ use theme::Tokens;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Movable {
     Section(SidebarSection),
-    /// A pinned place: among the others of its section, or in another one ([`pins::put_in`]).
+    /// A pinned folder: among the others of its section, or in another one ([`pins::put_in`]).
     Pin(Location),
+    /// A pinned file: the same, among the files.
+    File(Location),
 }
 
 impl Movable {
@@ -35,9 +41,24 @@ impl Movable {
     pub(super) fn of(row: &Row) -> Option<Self> {
         match row.plain() {
             Row::Heading { section, .. } => Some(Self::Section(*section)),
+            Row::Place(place) if place.is_file() => Some(Self::File(place.location.clone())),
             Row::Place(place) if place.is_pin() => Some(Self::Pin(place.location.clone())),
             _ => None,
         }
+    }
+
+    /// The pinned place, and which kind of one, where it is one.
+    fn pin(&self) -> Option<(&Location, PinKind)> {
+        match self {
+            Self::Section(_) => None,
+            Self::Pin(place) => Some((place, PinKind::Folder)),
+            Self::File(place) => Some((place, PinKind::File)),
+        }
+    }
+
+    /// Whether they are of one kind, and so can take each other's place.
+    fn is_like(&self, other: &Self) -> bool {
+        std::mem::discriminant(self) == std::mem::discriminant(other)
     }
 
     /// Puts it where `target`, one of its kind, stands, which makes room. `window` says so when that wasn't done.
@@ -46,8 +67,10 @@ impl Movable {
             (Self::Section(section), Self::Section(target)) => {
                 state::update(cx, |s| section.take_place_of(*target, &mut s.sidebar_order));
             }
-            (Self::Pin(pin), Self::Pin(target)) => pins::move_to(pin, target, window, cx),
-            (Self::Section(_), Self::Pin(_)) | (Self::Pin(_), Self::Section(_)) => {}
+            (Self::Pin(pin), Self::Pin(target)) | (Self::File(pin), Self::File(target)) => {
+                pins::move_to(pin, target, window, cx);
+            }
+            (Self::Section(_) | Self::Pin(_) | Self::File(_), _) => {}
         }
     }
 }
@@ -120,8 +143,7 @@ impl Sidebar {
     pub(super) fn dragged_by<E: StatefulInteractiveElement>(el: E, row: &Row) -> E {
         let what = Movable::of(row);
         let folder = match row {
-            Row::Place(place) => Some(place.location.clone()),
-            Row::Folder(folder) => Some(folder.location.clone()),
+            Row::Place(_) | Row::Folder(_) => row.target().cloned(),
             _ => None,
         };
         if what.is_none() && folder.is_none() {
@@ -152,7 +174,7 @@ impl Sidebar {
     }
 
     /// What stands above and below what row `ix` stands for and could make room for it: the sections there, or the
-    /// pinned places in its section.
+    /// pinned places of its kind in its section.
     pub(super) fn beside(&self, ix: usize) -> (Option<Movable>, Option<Movable>) {
         let Some(what) = self.rows.get(ix).and_then(Movable::of) else {
             return (None, None);
@@ -160,8 +182,8 @@ impl Sidebar {
         let nearest = |rows: &mut dyn Iterator<Item = &Row>| {
             rows.filter_map(Movable::of)
                 // A pinned place stays in its section: none is looked for past a title.
-                .find(|other| matches!(other, Movable::Section(_)) || matches!(what, Movable::Pin(_)))
-                .filter(|other| std::mem::discriminant(other) == std::mem::discriminant(&what))
+                .find(|other| matches!(other, Movable::Section(_)) || what.pin().is_some())
+                .filter(|other| other.is_like(&what))
         };
         let (above, below) = (&self.rows[..ix], &self.rows[ix + 1..]);
         (nearest(&mut above.iter().rev()), nearest(&mut below.iter()))
@@ -176,11 +198,13 @@ impl Sidebar {
         })
     }
 
-    /// The pinned places of the section with the title `title`, by their rows.
-    fn pins_under(&self, title: usize) -> Vec<usize> {
-        self.rows_with(title)
-            .filter(|&ix| matches!(Movable::of(&self.rows[ix]), Some(Movable::Pin(_))))
-            .collect()
+    /// What is of one kind with `what`, a pinned place, in the section with the title `title`, by their rows.
+    fn pins_under(&self, title: usize, what: &Movable) -> Vec<usize> {
+        let alike = |ix: &usize| {
+            let there = self.rows.get(*ix).and_then(Movable::of);
+            there.is_some_and(|there| there.is_like(what))
+        };
+        self.rows_with(title).filter(alike).collect()
     }
 
     /// The row at `at`, a point of the window, and whether that is on its second half: the lower one, or a tile's
@@ -219,16 +243,15 @@ impl Sidebar {
         let (under, second_half) = self.row_at(at)?;
         let is_it = |row: &Row| Movable::of(row).as_ref() == Some(dragged);
         let from = self.rows.iter().position(is_it)?;
-        let alike: Vec<usize> = match dragged {
-            Movable::Section(_) => (0..self.rows.len()).filter(|&ix| self.rows[ix].is_title()).collect(),
-            Movable::Pin(pin) => {
-                let (title, section) = self.title_of(under)?;
-                let pins = self.pins_under(title);
-                if !pins.contains(&from) {
-                    return self.landing_in(section, pin, (under, second_half));
-                }
-                pins
+        let alike: Vec<usize> = if dragged.pin().is_some() {
+            let (title, section) = self.title_of(under)?;
+            let pins = self.pins_under(title, dragged);
+            if !pins.contains(&from) {
+                return self.landing_in(section, dragged, (under, second_half));
             }
+            pins
+        } else {
+            (0..self.rows.len()).filter(|&ix| self.rows[ix].is_title()).collect()
         };
         let row = alike.into_iter().find(|&ix| self.rows_with(ix).contains(&under))?;
         (row != from).then_some(Landing {
@@ -238,27 +261,33 @@ impl Sidebar {
         })
     }
 
-    /// Where the pinned place `pin` would land in `section`, which it isn't in, with the pointer on row `under` of it,
-    /// or on the second half of that: beside the pinned place there, and from anything else after them all. None in a
-    /// section that it can't be put in.
+    /// Where the pinned place `dragged` would land in `section`, which it isn't in, with the pointer on row `under` of
+    /// it, or on the second half of that: beside the pinned place of its kind there, and from anything else after them
+    /// all. None in a section that it can't be put in.
     fn landing_in(
         &self,
         section: SidebarSection,
-        pin: &Location,
+        dragged: &Movable,
         (under, second_half): (usize, bool),
     ) -> Option<Landing> {
+        let (pin, _) = dragged.pin()?;
         if section != SidebarSection::QuickAccess && section != SidebarSection::home_of_pin(pin) {
             return None;
         }
         let (title, _) = self.title_of(under)?;
-        let pins = self.pins_under(title);
-        let (row, after) = match pins.iter().find(|&&ix| self.rows_with(ix).contains(&under)) {
+        let pins = self.pins_under(title, dragged);
+        let mut there = self.rows_with(title);
+        let end = there.end - 1;
+        let (row, after) = if let Some(&ix) = pins.iter().find(|&&ix| self.rows_with(ix).contains(&under)) {
             // A folder that is open in its tree is after it.
-            Some(&ix) => (ix, second_half || ix != under),
-            None => (
-                pins.last().copied().unwrap_or_else(|| self.rows_with(title).end - 1),
-                true,
-            ),
+            (ix, second_half || ix != under)
+        } else if let Some(&last) = pins.last() {
+            (last, true)
+        } else {
+            // The first folder of a section comes before the files in it.
+            let is_file = |ix: &usize| self.rows.get(*ix).is_some_and(|row| row.file().is_some());
+            let file = there.find(is_file).filter(|_| matches!(dragged, Movable::Pin(_)));
+            file.map_or((end, true), |file| (file, false))
         };
         Some(Landing {
             row,
@@ -288,18 +317,16 @@ impl Sidebar {
         };
         // What the pointer is over moves from under it, and its tooltip was on the way.
         window.dismiss_tooltips();
-        match (what, landing.into) {
-            (Movable::Pin(pin), Some(section)) => {
+        match (what.pin(), landing.into) {
+            (Some((pin, kind)), Some(section)) => {
                 // The next one there makes room for it.
                 let from = landing.row + usize::from(landing.after);
                 let next = self.rows.iter().skip(from).take_while(|row| !row.is_title());
-                let next = next.filter_map(Movable::of).find_map(|next| match next {
-                    Movable::Pin(next) => Some(next),
-                    Movable::Section(_) => None,
-                });
-                pins::put_in(pin, section, next.as_ref(), window, cx);
+                let next = next.filter_map(Movable::of).find(|next| next.is_like(what));
+                let before = next.as_ref().and_then(Movable::pin).map(|(next, _)| next);
+                pins::put_in(pin, kind, section, before, window, cx);
             }
-            (what, _) => {
+            _ => {
                 if let Some(target) = self.rows.get(landing.row).and_then(Movable::of) {
                     what.take_place_of(&target, window, cx);
                 }

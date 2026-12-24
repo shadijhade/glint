@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::components::preview::is_covered;
+use crate::components::sidebar::pins::MOST_AT_ONCE;
 use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
 use crate::explorer::{self, NavOptions, NoAccess};
 use crate::t;
@@ -12,7 +13,7 @@ use glint_model::location::Place;
 use glint_model::marks::{Marks, default_labels};
 use glint_model::paths::{KnownId, RECYCLE_BIN};
 use glint_model::sidebar::{SidebarPart, SidebarSection};
-use glint_model::store::AppState;
+use glint_model::store::{AppState, PinKind};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -155,7 +156,7 @@ fn a_file_gets_its_items_in_order() {
     assert_eq!(
         labels(&menu),
         [
-            "[Cut|Copy|Rename|Copy path|Share…|Delete]",
+            "[Cut|Copy|Rename|Copy path|Share…|Pin to sidebar|Delete]",
             "Open",
             "Open with…",
             "Quick Look",
@@ -260,6 +261,40 @@ fn a_folder_can_be_pasted_into_pinned_opened_beside_and_in_a_terminal() {
     assert!(find(&menu, "Pin to sidebar").is_none());
 }
 
+/// [#80](https://github.com/shadijhade/glint/issues/80)
+#[test]
+fn files_are_pinned_with_folders_and_unpinned_once_all_of_them_are_pinned() {
+    let _guard = english();
+    let items = [folder("C:\\x", "docs"), text("paint.exe")];
+    let [docs, paint] = [&items[0], &items[1]].map(|item| Location::from_path(item.path.clone()));
+    let all = vec![(docs.clone(), PinKind::Folder), (paint.clone(), PinKind::File)];
+    let menu = |pinned: Vec<Location>| item_menu(&items, &ItemCtx { pinned, ..ctx() });
+    // With one of them pinned, the other still can be.
+    let row = |menu: &[Node], name: &str| find(menu, name).map(|row| (row.run.clone(), row.active));
+    let pins = |pin| {
+        Run::Do(Task::PinItems {
+            items: all.clone(),
+            pin,
+        })
+    };
+    assert_eq!(
+        row(&menu(vec![docs.clone()]), "Pin to sidebar"),
+        Some((pins(true), false))
+    );
+    assert_eq!(
+        row(&menu(vec![docs, paint]), "Unpin from sidebar"),
+        Some((pins(false), true))
+    );
+    // A whole folder of files isn't pinned in one go.
+    let many = vec![text("notes.txt"); MOST_AT_ONCE + 1];
+    assert!(find(&item_menu(&many, &ctx()), "Pin to sidebar").is_none());
+    assert!(find(&item_menu(&many[1..], &ctx()), "Pin to sidebar").is_some());
+    // What is in an archive is no file that the sidebar can open.
+    let mut inside = text("notes.txt");
+    inside.attrs |= attr::IN_ARCHIVE;
+    assert!(find(&item_menu(&[inside], &ctx()), "Pin to sidebar").is_none());
+}
+
 #[test]
 fn several_items_get_plural_labels_and_only_what_works_on_many() {
     let _guard = english();
@@ -269,7 +304,7 @@ fn several_items_get_plural_labels_and_only_what_works_on_many() {
     let all = labels(&menu);
     assert_eq!(
         all[0],
-        "[Cut|Copy|Paste into each selected folder|Rename 2 items…|Copy paths|Delete]"
+        "[Cut|Copy|Paste into each selected folder|Rename 2 items…|Copy paths|Pin to sidebar|Delete]"
     );
     assert!(all.contains(&"Open 2 folders in new tabs".to_string()), "{all:?}");
     assert!(find(&menu, "Quick Look").is_none() && find(&menu, "Properties").is_none());
@@ -1749,14 +1784,14 @@ fn the_menu_key_opens_the_selections_menu_and_the_arrows_enter_and_escape_work_i
     ui.press("left");
     assert_eq!(ui.selected().as_deref(), Some("Gray"), "the arrows move along the dots");
     ui.press("home");
-    for _ in 0..5 {
+    for _ in 0..6 {
         ui.press("right");
     }
     assert_eq!(ui.selected().as_deref(), Some("Delete"), "the strip is before the dots");
     ui.press("left");
     assert_eq!(
         ui.selected().as_deref(),
-        Some("Share…"),
+        Some("Pin to sidebar"),
         "the arrows move along the strip"
     );
     ui.press("right");
@@ -1765,8 +1800,8 @@ fn the_menu_key_opens_the_selections_menu_and_the_arrows_enter_and_escape_work_i
     assert_eq!(ui.selected().as_deref(), Some("Show more options"));
     ui.press("home");
     assert_eq!(ui.selected().as_deref(), Some("Cut"));
-    // The six buttons of the strip, then the eight dots, then Open.
-    for _ in 0..14 {
+    // The seven buttons of the strip, then the eight dots, then Open.
+    for _ in 0..15 {
         ui.press("down");
     }
     assert_eq!(ui.selected().as_deref(), Some("Open"));
@@ -1808,7 +1843,7 @@ fn a_menu_not_on_the_selected_item_is_for_that_item_alone(cx: &mut TestAppContex
     ui.open_menu(Some(ALPHA), Some(at(100., 10.)), false);
     assert_eq!(
         labels(&ui.nodes())[0],
-        "[Cut|Copy|Rename 2 items…|Copy paths|Share…|Delete]"
+        "[Cut|Copy|Rename 2 items…|Copy paths|Share…|Pin to sidebar|Delete]"
     );
 }
 

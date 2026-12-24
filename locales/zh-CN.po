@@ -2311,6 +2311,7 @@ msgstr "退出 Glint"
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/settings/plugins.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
@@ -3461,6 +3462,7 @@ msgid "Quick access"
 msgstr "快速访问"
 
 #: crates/glint-model/src/sidebar.rs
+#: crates/glint-views/src/components/settings/transfer.rs
 msgid "Pinned"
 msgstr "固定"
 
@@ -5120,6 +5122,7 @@ msgstr "无法唤醒它"
 #: crates/glint-ui/src/workspace/commands/events.rs
 #: crates/glint-views/src/components/menus/running.rs
 #: crates/glint-views/src/components/palette/mod.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 msgid "Couldn't open it in {name}"
 msgstr "无法在 {name} 中打开它"
 
@@ -8103,6 +8106,7 @@ msgstr "Windows 关闭了此文件夹"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 msgid "Unpin from sidebar"
 msgstr "从侧边栏取消固定"
 
@@ -8113,27 +8117,18 @@ msgid "Pin to sidebar"
 msgstr "固定到侧边栏"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
 msgid "Rename in sidebar…"
 msgstr "在侧边栏中重命名…"
 
 #: crates/glint-views/src/components/menus/folder.rs
-msgid "Move to Quick access"
-msgstr "移到快速访问"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Move to Pinned"
-msgstr "移到“固定”"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Move to Network"
-msgstr "移到“网络”"
-
-#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 msgid "Move up in sidebar"
 msgstr "在侧边栏中上移"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 msgid "Move down in sidebar"
 msgstr "在侧边栏中下移"
 
@@ -8486,6 +8481,7 @@ msgstr "打开 {n} 个项目"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/details/card.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/dialogs/timeline/rows.rs
 msgid "Open file location"
 msgstr "打开文件所在位置"
@@ -13328,10 +13324,6 @@ msgid "Not installed"
 msgstr "未安装"
 
 #: crates/glint-views/src/components/settings/transfer.rs
-msgid "Pinned folders"
-msgstr "固定的文件夹"
-
-#: crates/glint-views/src/components/settings/transfer.rs
 msgid "Saved searches"
 msgstr "保存的搜索"
 
@@ -13381,13 +13373,13 @@ msgstr "{n} 个颜色标签"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/settings/transfer.rs
-msgid "{n} pinned folder"
-msgstr "{n} 个固定的文件夹"
+msgid "{n} pinned item"
+msgstr "{n} 个固定的项目"
 
 #. a count other than one: {n} is the number
 #: crates/glint-views/src/components/settings/transfer.rs
-msgid "{n} pinned folders"
-msgstr "{n} 个固定的文件夹"
+msgid "{n} pinned items"
+msgstr "{n} 个固定的项目"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/settings/transfer.rs
@@ -13419,12 +13411,12 @@ msgstr "{n} 个文件夹视图"
 msgid "{n} folder views"
 msgstr "{n} 个文件夹视图"
 
-#. what an import took of a part, and how many more it left out: "3 pinned folders, 1 left out".
+#. what an import took of a part, and how many more it left out: "3 pinned items, 1 left out".
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "{entries}, {left_out} left out"
 msgstr "{entries}，{left_out} 个被排除"
 
-#. what an import took, first in a list such as "the settings, 3 pinned folders and 1 connection".
+#. what an import took, first in a list such as "the settings, 3 pinned items and 1 connection".
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "the settings"
 msgstr "设置"
@@ -13812,6 +13804,18 @@ msgstr "在 Glint 可搜索范围内没有带标签“{tag}”的内容"
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Couldn't find what has the tag “{tag}”"
 msgstr "无法查找带有标签“{tag}”的内容"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Move to Quick access"
+msgstr "移到快速访问"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Move to Pinned"
+msgstr "移到“固定”"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Move to Network"
+msgstr "移到“网络”"
 
 #: crates/glint-views/src/components/sidebar/pins.rs
 msgid "Rename in sidebar"
@@ -20481,6 +20485,15 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid "Pinned folders"
+#~ msgstr "固定的文件夹"
+
+#~ msgid "{n} pinned folder"
+#~ msgstr "{n} 个固定的文件夹"
+
+#~ msgid "{n} pinned folders"
+#~ msgstr "{n} 个固定的文件夹"
 
 #~ msgid "Paste text as a new .txt file ({keys})"
 #~ msgstr "将文本粘贴为新 .txt 文件（{keys}）"

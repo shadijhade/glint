@@ -251,6 +251,7 @@ fn expected() -> AppState {
             (r"\\192.168.1.6\share".to_string(), "nShare".to_string()),
         ]),
         quick_pins: BTreeSet::new(),
+        pinned_files: Vec::new(),
         saved_searches: vec![
             SavedSearch {
                 query: "*.pdf".to_string(),

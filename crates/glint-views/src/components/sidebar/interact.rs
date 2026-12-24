@@ -5,6 +5,7 @@ use super::rows::{Line, Row, label_search, tag_search};
 use super::tag_dialogs::{open_rename_tag, open_take_off_tag};
 use super::{Sidebar, SidebarEvent, SidebarRequest, drop, hidden, pins, row_name};
 use crate::actions;
+use crate::components::file_list::lego;
 use crate::components::menus::{Entry, Node, SidebarSeat};
 use crate::components::preview;
 use crate::components::slim::{self, Slim};
@@ -17,7 +18,7 @@ use crate::{core_bridge, drops, t};
 use glint_model::location::Location;
 use glint_model::paths::RECYCLE_BIN;
 use glint_model::sidebar::{SidebarPart, SidebarSection};
-use glint_model::store::SavedSearch;
+use glint_model::store::{PinKind, SavedSearch};
 use std::path::{Path, PathBuf};
 
 /// Names the notice that says why finding what has a tag failed: one per tag, so a second failure replaces it.
@@ -61,6 +62,7 @@ impl Sidebar {
             return;
         };
         match row {
+            Row::Place(file) if file.is_file() => self.open_file(&file.location, cx),
             Row::Place(_) | Row::Folder(_) | Row::Heading { link: Some(_), .. } => {
                 if let Some(target) = row.target().cloned() {
                     self.explorer
@@ -118,7 +120,7 @@ impl Sidebar {
         })
     }
 
-    /// Middle-click on a folder: a new tab for it, as in a browser.
+    /// Middle-click on a folder: a new tab for it, as in a browser. A file has none.
     pub(super) fn open_in_new_tab(&mut self, ix: usize, cx: &mut Context<Self>) {
         if let Some(target) = self
             .rows
@@ -182,6 +184,10 @@ impl Sidebar {
                 let group = group.clone();
                 self.open_group_menu(&group, position, window, cx);
             }
+            Row::Place(file) if file.is_file() => {
+                let (file, name) = (file.location.clone(), row_name(row));
+                self.open_file_menu(file, name, self.beside(ix), position, window, cx);
+            }
             Row::Label(_) => {
                 if let Some(title) = self.rows[..ix].iter().rposition(Row::is_title) {
                     self.open_title_menu(title, position, window, cx);
@@ -191,7 +197,7 @@ impl Sidebar {
                 if let Some(path) = place.target().cloned() {
                     let pin = |beside| match beside {
                         Some(Movable::Pin(place)) => Some(place),
-                        Some(Movable::Section(_)) | None => None,
+                        Some(Movable::Section(_) | Movable::File(_)) | None => None,
                     };
                     let (above, below) = self.beside(ix);
                     let part = place.part();
@@ -419,37 +425,57 @@ impl Sidebar {
         let files = drops::dragged(event);
         let pins = matches!(drop::target_of(row), Some(drop::Target::Pins(_)));
         let row = row.clone();
-        let folders = pins && self.has_folders(files, cx);
-        let accepted = drop::under(&row, &name, files, folders);
-        let hover = accepted.is_some().then_some(key);
-        if let Some(under) = accepted {
-            drops::answer(cx, Answer::Accept(under));
-        }
+        let accepted = if let Some(file) = row.file() {
+            let opens = self.opens_in(&file.location, files, cx);
+            if let Some(opens) = &opens {
+                lego::accept(name, opens, cx);
+            }
+            opens.is_some()
+        } else {
+            let pins = pins && self.has_pins(files, cx);
+            let accepted = drop::under(&row, &name, files, pins);
+            if let Some(under) = &accepted {
+                drops::answer(cx, Answer::Accept(under.clone()));
+            }
+            accepted.is_some()
+        };
+        let hover = accepted.then_some(key);
         if self.drop_hover != hover {
             self.drop_hover = hover;
             cx.notify();
         }
     }
 
-    /// Whether there is a folder among the `files` being dragged. It is found out once a drag, off the UI thread, and
-    /// until then there is none.
-    fn has_folders(&mut self, files: &[PathBuf], cx: &mut Context<Self>) -> bool {
-        if let Some((of, folders)) = &self.dragged_folders
+    /// Whether there is something among the `files` being dragged that can be pinned: what is on a disk, unless they are
+    /// too many. What each is is found out once a drag, off the UI thread, and until then there is none.
+    fn has_pins(&mut self, files: &[PathBuf], cx: &mut Context<Self>) -> bool {
+        if files.len() > pins::MOST_AT_ONCE {
+            return false;
+        }
+        if let Some((of, pins)) = &self.dragged_pins
             && of == files
         {
-            return !folders.is_empty();
+            return !pins.is_empty();
         }
         let files = files.to_vec();
-        self.dragged_folders = Some((files.clone(), Vec::new()));
+        self.dragged_pins = Some((files.clone(), Vec::new()));
         let looking = cx.background_spawn(async move {
-            let folders = files.iter().filter(|path| path.is_dir()).cloned().collect();
-            (files, folders)
+            let there = |path: &PathBuf| {
+                let kind = if path.metadata().ok()?.is_dir() {
+                    PinKind::Folder
+                } else {
+                    PinKind::File
+                };
+                Some((Location::from_path(path), kind))
+            };
+            let pins = files.iter().filter_map(there).collect();
+            (files, pins)
         });
         cx.spawn(async move |this, cx| {
-            let found: (Vec<PathBuf>, Vec<PathBuf>) = looking.await;
+            let found: (Vec<PathBuf>, Vec<(Location, PinKind)>) = looking.await;
             this.update(cx, |this, _| {
-                if this.dragged_folders.as_ref().is_some_and(|(of, _)| *of == found.0) {
-                    this.dragged_folders = Some(found);
+                if this.dragged_pins.as_ref().is_some_and(|(of, _)| *of == found.0) {
+                    this.dragged_pins = Some(found);
                 }
             })
             .ok();
@@ -458,30 +484,33 @@ impl Sidebar {
         false
     }
 
-    /// Pins the folders among the `files` that were dropped in `section`, or puts them there: the ones that aren't
-    /// there yet.
+    /// Pins the `files` that were dropped in `section`, or puts them there: the ones that aren't there yet.
     fn pin_dropped(&mut self, files: &[PathBuf], section: SidebarSection, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((_, folders)) = self.dragged_folders.take().filter(|(of, _)| of == files) else {
+        let Some((_, pins)) = self.dragged_pins.take().filter(|(of, _)| of == files) else {
             return;
         };
-        for folder in folders {
-            let place = Location::from_path(&folder);
+        for (place, kind) in pins {
             // A share dropped on Pinned is in Network.
             let there = match section {
                 SidebarSection::QuickAccess => section,
                 _ => SidebarSection::home_of_pin(&place),
             };
             if pins::section_of(&place, cx) != Some(there) {
-                pins::put_in(&place, there, None, window, cx);
+                pins::put_in(&place, kind, there, None, window, cx);
             }
         }
     }
 
     /// Files dropped on row `ix`: copied, moved or linked into the folder by the explorer (the Recycle Bin recycles
-    /// them, and a section's title pins the folders).
+    /// them, a section's title pins them, and a pinned program opens them).
     pub(super) fn drop_on(&mut self, ix: usize, files: &ExternalPaths, window: &mut Window, cx: &mut Context<Self>) {
         self.drop_hover = None;
         cx.notify();
+        if let Some(file) = self.rows.get(ix).and_then(Row::file) {
+            let program = file.location.clone();
+            self.open_dropped(&program, files.paths(), window, cx);
+            return;
+        }
         let Some(target) = self.rows.get(ix).and_then(drop::target_of) else {
             return;
         };

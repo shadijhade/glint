@@ -106,6 +106,15 @@ pub struct SavedSearch {
     pub folder: Location,
 }
 
+/// What a pinned place is: a folder is opened in Glint, a file as it opens from a list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PinKind {
+    /// A folder.
+    Folder,
+    /// A file: a program, a document, an archive.
+    File,
+}
+
 /// Everything the app keeps between runs. The fields are in the order they are saved in.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -125,13 +134,17 @@ pub struct AppState {
     /// The folders pinned in the sidebar, in display order.
     pub pinned: Vec<Location>,
     /// Sidebar names given to pinned places, such as "nShare" for `\\192.168.1.6\share`, keyed by the
-    /// [`Location::map_key`] of the place in `pinned`. Other places use their own name. Not written while empty.
+    /// [`Location::map_key`] of the place in `pinned` or `pinned_files`. Other places use their own name. Not written
+    /// while empty.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub pin_names: BTreeMap<String, String>,
     /// The pinned places that are in Quick access instead of their home ([`SidebarSection::home_of_pin`]), each by the
-    /// [`Location::map_key`] of the place in `pinned`. Not written while empty.
+    /// [`Location::map_key`] of the place in `pinned` or `pinned_files`. Not written while empty.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub quick_pins: BTreeSet<String>,
+    /// The files pinned in the sidebar, in display order. None of them is in `pinned` too. Not written while empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pinned_files: Vec<Location>,
     /// The name searches kept in the sidebar, in display order.
     pub saved_searches: Vec<SavedSearch>,
     /// The saved connections to Windows shares.
@@ -186,6 +199,7 @@ impl Default for AppState {
             pinned: Vec::new(),
             pin_names: BTreeMap::new(),
             quick_pins: BTreeSet::new(),
+            pinned_files: Vec::new(),
             saved_searches: Vec::new(),
             remotes: Vec::new(),
             last_folder: None,
@@ -221,6 +235,7 @@ lenient_deserialize!(AppState {
     "pinned" => pinned,
     "pinNames" => pin_names,
     "quickPins" => quick_pins,
+    "pinnedFiles" => pinned_files,
     "savedSearches" => saved_searches,
     "remotes" => remotes,
     "lastFolder" => last_folder,
@@ -299,25 +314,65 @@ impl AppState {
         }
     }
 
-    /// Pins a folder, or unpins it if pinned, and forgets the sidebar name it was given and that it was in Quick
-    /// access.
-    pub fn toggle_pin(&mut self, folder: &Location) {
-        if self.pinned.contains(folder) {
-            self.pinned.retain(|p| p != folder);
-            self.pin_names.remove(&*folder.map_key());
-            self.quick_pins.remove(&*folder.map_key());
+    /// Every pinned place: the folders, then the files.
+    pub fn pins(&self) -> impl Iterator<Item = &Location> {
+        self.pinned.iter().chain(&self.pinned_files)
+    }
+
+    /// What the place is pinned as, if it is pinned. An archive can be either: it opens like a folder.
+    #[must_use]
+    pub fn pin_kind(&self, place: &Location) -> Option<PinKind> {
+        if self.pinned.contains(place) {
+            Some(PinKind::Folder)
         } else {
-            self.pinned.push(folder.clone());
+            self.pinned_files.contains(place).then_some(PinKind::File)
         }
     }
 
-    /// Moves a pinned place to where `target` is among them, which makes room towards where it was. Does nothing when
-    /// either isn't pinned.
+    /// The pinned places of one kind.
+    fn pins_of(&mut self, kind: PinKind) -> &mut Vec<Location> {
+        match kind {
+            PinKind::Folder => &mut self.pinned,
+            PinKind::File => &mut self.pinned_files,
+        }
+    }
+
+    /// Pins a place after the others of its kind, unless it is pinned already.
+    pub fn pin(&mut self, place: &Location, kind: PinKind) {
+        if self.pin_kind(place).is_none() {
+            self.pins_of(kind).push(place.clone());
+        }
+    }
+
+    /// Unpins a place, and forgets the sidebar name it was given and that it was in Quick access.
+    pub fn unpin(&mut self, place: &Location) {
+        if let Some(kind) = self.pin_kind(place) {
+            self.pins_of(kind).retain(|p| p != place);
+            self.pin_names.remove(&*place.map_key());
+            self.quick_pins.remove(&*place.map_key());
+        }
+    }
+
+    /// Pins a folder, or unpins it if pinned.
+    pub fn toggle_pin(&mut self, folder: &Location) {
+        if self.pin_kind(folder).is_some() {
+            self.unpin(folder);
+        } else {
+            self.pin(folder, PinKind::Folder);
+        }
+    }
+
+    /// Moves a pinned place to where `target` is among those of its kind, which makes room towards where it was. Does
+    /// nothing when either isn't pinned, or one is a folder and the other a file.
     pub fn move_pin(&mut self, pin: &Location, target: &Location) {
-        let place = |of: &Location| self.pinned.iter().position(|p| p == of);
+        let Some(kind) = self.pin_kind(pin) else {
+            return;
+        };
+        let pins = self.pins_of(kind);
+        let place = |of: &Location| pins.iter().position(|p| p == of);
         if let (Some(from), Some(to)) = (place(pin), place(target)) {
-            let moved = self.pinned.remove(from);
-            self.pinned.insert(to, moved);
+            let moved = pins.remove(from);
+            pins.insert(to, moved);
         }
     }
 
@@ -328,21 +383,24 @@ impl AppState {
     }
 
     /// Puts the pinned place `pin` in `section`: Quick access, or any other for its home
-    /// ([`SidebarSection::home_of_pin`]). It goes where `before` stands, another pinned place, which makes room, and
-    /// without one after them all. Does nothing for a place that isn't pinned.
+    /// ([`SidebarSection::home_of_pin`]). It goes where `before` stands, another pinned place of its kind, which makes
+    /// room, and without one after them all. Does nothing for a place that isn't pinned.
     pub fn put_pin(&mut self, pin: &Location, section: SidebarSection, before: Option<&Location>) {
-        let Some(from) = self.pinned.iter().position(|p| p == pin) else {
+        let Some(kind) = self.pin_kind(pin) else {
             return;
         };
-        let moved = self.pinned.remove(from);
-        let key = moved.map_key().into_owned();
+        let key = pin.map_key().into_owned();
         if section == SidebarSection::QuickAccess {
             self.quick_pins.insert(key);
         } else {
             self.quick_pins.remove(&key);
         }
-        let before = before.and_then(|before| self.pinned.iter().position(|p| p == before));
-        self.pinned.insert(before.unwrap_or(self.pinned.len()), moved);
+        let pins = self.pins_of(kind);
+        if let Some(from) = pins.iter().position(|p| p == pin) {
+            let moved = pins.remove(from);
+            let before = before.and_then(|before| pins.iter().position(|p| p == before));
+            pins.insert(before.unwrap_or(pins.len()), moved);
+        }
     }
 
     /// The name a pinned place was given in the sidebar, if it was given one.
@@ -354,7 +412,7 @@ impl AppState {
     /// [`LONGEST_PIN_NAME`] characters. An empty name restores the place's own name. Returns `false` for a place
     /// that isn't pinned.
     pub fn name_pin(&mut self, folder: &Location, name: &str) -> bool {
-        if !self.pinned.contains(folder) {
+        if self.pin_kind(folder).is_none() {
             return false;
         }
         let name = clean_pin_name(name);

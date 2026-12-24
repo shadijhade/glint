@@ -106,6 +106,29 @@ fn a_known_folder_opens_at_its_own_path_when_the_path_is_not_valid_unicode() {
     assert!(matches!(&documents.run, Run::Navigate(place) if *place == Location::from_path(&odd)));
 }
 
+/// [#80](https://github.com/shadijhade/glint/issues/80)
+#[test]
+fn a_pinned_file_is_found_by_its_name_as_a_pinned_folder_is_and_opens() {
+    let _guard = testing::lock();
+    let paint = r"D:\Tools\paint.exe";
+    let inputs = Inputs {
+        pinned: vec![Location::parse(r"D:\Tools\painted")],
+        pinned_files: vec![Location::from_path(paint)],
+        ..inputs()
+    };
+    let found = commands::rank(&commands::all(&inputs), "paint");
+    let row = |name: &str| {
+        found
+            .iter()
+            .find(|row| row.label.as_ref() == name)
+            .expect("it is found")
+    };
+    let (file, folder) = (row("paint.exe"), row("painted"));
+    assert!(matches!(&file.run, Run::Open(path) if path.as_os_str() == paint));
+    assert_eq!((file.kind, file.icon), (folder.kind, folder.icon));
+    assert_eq!(file.detail.as_deref(), Some(paint));
+}
+
 #[test]
 fn typed_letters_find_a_folder_or_a_command_best_first() {
     let _guard = testing::lock();

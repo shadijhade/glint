@@ -48,6 +48,7 @@ fn works(run: &Run) -> bool {
                 | Task::OpenInOtherPane { .. }
                 | Task::OpenSideBySide { .. }
                 | Task::TogglePin(_)
+                | Task::PinItems { .. }
                 | Task::NamePin(_)
                 | Task::MovePin { .. }
                 | Task::PutPin { .. }

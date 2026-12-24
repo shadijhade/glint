@@ -2596,6 +2596,7 @@ msgstr "الخروج من Glint"
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/settings/plugins.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
@@ -3752,6 +3753,7 @@ msgid "Quick access"
 msgstr "الوصول السريع"
 
 #: crates/glint-model/src/sidebar.rs
+#: crates/glint-views/src/components/settings/transfer.rs
 msgid "Pinned"
 msgstr "المثبّتة"
 
@@ -5457,6 +5459,7 @@ msgstr "تعذّر إيقاظه"
 #: crates/glint-ui/src/workspace/commands/events.rs
 #: crates/glint-views/src/components/menus/running.rs
 #: crates/glint-views/src/components/palette/mod.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 msgid "Couldn't open it in {name}"
 msgstr "تعذّر فتحه في {name}"
 
@@ -8687,6 +8690,7 @@ msgstr "يُبقي Windows هذا المجلد مغلقًا"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 msgid "Unpin from sidebar"
 msgstr "إلغاء التثبيت من الشريط الجانبي"
 
@@ -8697,27 +8701,18 @@ msgid "Pin to sidebar"
 msgstr "تثبيت في الشريط الجانبي"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
 msgid "Rename in sidebar…"
 msgstr "إعادة تسمية في الشريط الجانبي…"
 
 #: crates/glint-views/src/components/menus/folder.rs
-msgid "Move to Quick access"
-msgstr "نقل إلى الوصول السريع"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Move to Pinned"
-msgstr "نقل إلى «المثبّتة»"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Move to Network"
-msgstr "نقل إلى «الشبكة»"
-
-#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 msgid "Move up in sidebar"
 msgstr "نقل لأعلى في الشريط الجانبي"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 msgid "Move down in sidebar"
 msgstr "نقل لأسفل في الشريط الجانبي"
 
@@ -9156,6 +9151,7 @@ msgstr "فتح {n} من العناصر"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/details/card.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/dialogs/timeline/rows.rs
 msgid "Open file location"
 msgstr "فتح موقع الملف"
@@ -14617,10 +14613,6 @@ msgid "Not installed"
 msgstr "غير مثبّت"
 
 #: crates/glint-views/src/components/settings/transfer.rs
-msgid "Pinned folders"
-msgstr "المجلدات المثبّتة"
-
-#: crates/glint-views/src/components/settings/transfer.rs
 msgid "Saved searches"
 msgstr "عمليات البحث المحفوظة"
 
@@ -14691,34 +14683,34 @@ msgstr "{n} تصنيفًا"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/settings/transfer.rs
-msgid "{n} pinned folder"
-msgstr "مجلد مثبّت واحد"
+msgid "{n} pinned item"
+msgstr "عنصر مثبّت واحد"
 
 #. a count other than one: {n} is the number
 #. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
 #: crates/glint-views/src/components/settings/transfer.rs
-msgid "{n} pinned folders"
-msgstr "{n} مجلد مثبّت"
+msgid "{n} pinned items"
+msgstr "{n} عنصر مثبّت"
 
 #. the count is 0: {n} may be left out
 msgctxt "zero"
-msgid "{n} pinned folders"
-msgstr "لا مجلدات مثبّتة"
+msgid "{n} pinned items"
+msgstr "لا عناصر مثبّتة"
 
 #. the count is 2: {n} may be left out
 msgctxt "two"
-msgid "{n} pinned folders"
-msgstr "مجلدان مثبّتان"
+msgid "{n} pinned items"
+msgstr "عنصران مثبّتان"
 
 #. the count is 3 to 10, or 103 to 110…
 msgctxt "few"
-msgid "{n} pinned folders"
-msgstr "{n} مجلدات مثبّتة"
+msgid "{n} pinned items"
+msgstr "{n} عناصر مثبّتة"
 
 #. the count is 11 to 99, or 111 to 199…
 msgctxt "many"
-msgid "{n} pinned folders"
-msgstr "{n} مجلدًا مثبّتًا"
+msgid "{n} pinned items"
+msgstr "{n} عنصرًا مثبّتًا"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/settings/transfer.rs
@@ -14813,12 +14805,12 @@ msgctxt "many"
 msgid "{n} folder views"
 msgstr "{n} طريقة عرض"
 
-#. what an import took of a part, and how many more it left out: "3 pinned folders, 1 left out".
+#. what an import took of a part, and how many more it left out: "3 pinned items, 1 left out".
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "{entries}, {left_out} left out"
 msgstr "{entries}، واستُبعد {left_out}"
 
-#. what an import took, first in a list such as "the settings, 3 pinned folders and 1 connection".
+#. what an import took, first in a list such as "the settings, 3 pinned items and 1 connection".
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "the settings"
 msgstr "الإعدادات"
@@ -15253,6 +15245,18 @@ msgstr "لا يوجد شيء يحمل الوسم «{tag}» في الأماكن �
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Couldn't find what has the tag “{tag}”"
 msgstr "تعذر البحث عما يحمل الوسم «{tag}»"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Move to Quick access"
+msgstr "نقل إلى الوصول السريع"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Move to Pinned"
+msgstr "نقل إلى «المثبّتة»"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Move to Network"
+msgstr "نقل إلى «الشبكة»"
 
 #: crates/glint-views/src/components/sidebar/pins.rs
 msgid "Rename in sidebar"
@@ -24269,6 +24273,15 @@ msgstr "السماح…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "يحتاج المكون الإضافي «{name}» إلى {engine}، الذي يشغّل شيفرته."
+
+#~ msgid "Pinned folders"
+#~ msgstr "المجلدات المثبّتة"
+
+#~ msgid "{n} pinned folder"
+#~ msgstr "مجلد مثبّت واحد"
+
+#~ msgid "{n} pinned folders"
+#~ msgstr "{n} مجلد مثبّت"
 
 #~ msgid "Paste text as a new .txt file ({keys})"
 #~ msgstr "لصق النص كملف .txt جديد ({keys})"

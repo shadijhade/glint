@@ -56,7 +56,7 @@ fn a_picture_leads_with_open_then_its_own_section_then_organize_then_more() {
     assert_eq!(
         labels(&menu),
         [
-            "[Cut|Copy|Rename|Copy path|Share…|Delete]",
+            "[Cut|Copy|Rename|Copy path|Share…|Pin to sidebar|Delete]",
             "Open",
             "Open with…",
             "Quick Look",
@@ -400,7 +400,7 @@ fn nothing_the_old_menus_had_for_these_kinds_is_lost() {
             vec![folder("C:\\x", "docs")],
             vec![
                 "do:paste-into",
-                "task:toggle-pin",
+                "task:pin-items",
                 "task:open-in-new-tabs",
                 "task:open-side-by-side",
                 "task:open-terminal",

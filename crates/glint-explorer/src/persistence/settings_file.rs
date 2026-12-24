@@ -7,7 +7,9 @@ use glint_model::location::Location;
 use glint_model::marks::{Label, MAX_LABELS, label_of};
 use glint_model::num::{saturating_i64, saturating_u64};
 use glint_model::rank::Visit;
-use glint_model::store::{AppState, FolderView, HistoryItem, OrderedMap, RemoteConnection, SavedSearch, Settings};
+use glint_model::store::{
+    AppState, FolderView, HistoryItem, OrderedMap, PinKind, RemoteConnection, SavedSearch, Settings,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::path::Path;
@@ -78,6 +80,9 @@ pub struct SettingsFileOut<'a> {
     /// The pinned places that are in Quick access, with the Pinned part (none while there are none).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quick_pins: Option<&'a std::collections::BTreeSet<String>>,
+    /// The files pinned in the sidebar, with the Pinned part (none while there are none).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pinned_files: Option<&'a Vec<Location>>,
     /// The name searches kept in the sidebar.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub saved_searches: Option<&'a Vec<SavedSearch>>,
@@ -149,6 +154,7 @@ pub fn export_settings(state: &AppState, parts: &[Part], now_ms: i64) -> Result<
         pinned: has(Part::Pinned).then_some(&state.pinned),
         pin_names: (has(Part::Pinned) && !state.pin_names.is_empty()).then_some(&state.pin_names),
         quick_pins: (has(Part::Pinned) && !state.quick_pins.is_empty()).then_some(&state.quick_pins),
+        pinned_files: (has(Part::Pinned) && !state.pinned_files.is_empty()).then_some(&state.pinned_files),
         saved_searches: has(Part::SavedSearches).then_some(&state.saved_searches),
         remotes: has(Part::Remotes).then_some(&state.remotes),
         history: has(Part::History).then_some(&state.history),
@@ -238,11 +244,13 @@ impl SettingsFile {
                 _ => 0,
             };
         }
-        match self.part_value(part) {
+        let count = |value: Option<&Value>| match value {
             Some(Value::Array(items)) => items.len(),
             Some(Value::Object(map)) => map.len(),
             _ => 0,
-        }
+        };
+        let files = (part == Part::Pinned).then(|| self.root.get("pinnedFiles")).flatten();
+        count(self.part_value(part)) + count(files)
     }
 }
 
@@ -568,38 +576,45 @@ fn import_labels(
     Some(from_file.took(Part::Labels))
 }
 
-/// The Pinned part, with the names the sidebar shows for the pins and which of them are in Quick access.
-fn import_pinned(state: &mut AppState, file: &SettingsFile, replace: bool) -> Took {
-    let (pins, left_out): (Vec<Location>, usize) = match file.part_value(Part::Pinned) {
+/// The places in a list of a settings file, and how many of its entries aren't one.
+fn places(given: Option<&Value>) -> (Vec<Location>, usize) {
+    match given {
         Some(Value::Array(items)) => {
-            let pins: Vec<Location> = items.iter().filter_map(|v| Location::deserialize(v).ok()).collect();
-            let left_out = items.len() - pins.len();
-            (pins, left_out)
+            let places: Vec<Location> = items.iter().filter_map(|v| Location::deserialize(v).ok()).collect();
+            let left_out = items.len() - places.len();
+            (places, left_out)
         }
         _ => (Vec::new(), 0),
-    };
-    let lower: std::collections::HashSet<String> = if replace {
-        std::collections::HashSet::new()
-    } else {
-        state.pinned.iter().map(Location::lower_key).collect()
-    };
-    let mut all = if replace { Vec::new() } else { state.pinned.clone() };
-    all.extend(pins.iter().filter(|p| !lower.contains(&p.lower_key())).cloned());
-    state.pinned = all;
-    // Their names in the sidebar come along: a pin this PC has already keeps the name it has here.
+    }
+}
+
+/// The Pinned part, folders and files, with the names the sidebar shows for the pins and which of them are in Quick
+/// access.
+fn import_pinned(state: &mut AppState, file: &SettingsFile, replace: bool) -> Took {
+    let (folders, no_folders) = places(file.part_value(Part::Pinned));
+    let (files, no_files) = places(file.root.get("pinnedFiles"));
     if replace {
+        state.pinned.clear();
+        state.pinned_files.clear();
         state.pin_names.clear();
         state.quick_pins.clear();
     }
+    let lower: std::collections::HashSet<String> = state.pins().map(Location::lower_key).collect();
+    for (pins, kind) in [(&folders, PinKind::Folder), (&files, PinKind::File)] {
+        for pin in pins.iter().filter(|p| !lower.contains(&p.lower_key())) {
+            state.pin(pin, kind);
+        }
+    }
+    // Their names in the sidebar come along: a pin this PC has already keeps the name it has here.
     if let Some(Value::Object(names)) = file.root.get("pinNames") {
         for (key, name) in names {
             let Some(name) = name.as_str().map(glint_model::store::clean_pin_name) else {
                 continue;
             };
             let named = Location::from_map_key(key).lower_key();
-            let here = state.pinned.iter().find(|p| p.lower_key() == named);
+            let here = state.pins().find(|p| p.lower_key() == named).cloned();
             if let (Some(here), false) = (here, name.is_empty())
-                && pins.iter().any(|p| p.lower_key() == named)
+                && folders.iter().chain(&files).any(|p| p.lower_key() == named)
             {
                 state.pin_names.entry(here.map_key().into_owned()).or_insert(name);
             }
@@ -609,21 +624,20 @@ fn import_pinned(state: &mut AppState, file: &SettingsFile, replace: bool) -> To
     if let Some(Value::Array(quick)) = file.root.get("quickPins") {
         for key in quick.iter().filter_map(Value::as_str) {
             let pin = Location::from_map_key(key).lower_key();
-            if !lower.contains(&pin)
-                && let Some(here) = state.pinned.iter().find(|p| p.lower_key() == pin)
-            {
+            let here = state.pins().find(|p| p.lower_key() == pin).cloned();
+            if let Some(here) = here.filter(|_| !lower.contains(&pin)) {
                 state.quick_pins.insert(here.map_key().into_owned());
             }
         }
     }
-    let pinned = &state.pinned;
-    let is_pinned = |key: &str| pinned.iter().any(|p| p.map_key() == key);
+    let (pinned, pinned_files) = (&state.pinned, &state.pinned_files);
+    let is_pinned = |key: &str| pinned.iter().chain(pinned_files).any(|p| p.map_key() == key);
     state.pin_names.retain(|key, _| is_pinned(key));
     state.quick_pins.retain(|key| is_pinned(key));
     Took {
         part: Part::Pinned,
-        count: pins.len(),
-        left_out,
+        count: folders.len() + files.len(),
+        left_out: no_folders + no_files,
     }
 }
 

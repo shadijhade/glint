@@ -10,8 +10,8 @@ use glint_model::marks::{Label, MAX_LABELS};
 use glint_model::rank::Visit;
 use glint_model::sidebar::SidebarSection;
 use glint_model::store::{
-    Backdrop, CleanupSettings, FolderViewPatch, HistoryItem, RemoteConnection, SavedSearch, Settings, Theme, ViewMode,
-    parse_persisted,
+    Backdrop, CleanupSettings, FolderViewPatch, HistoryItem, PinKind, RemoteConnection, SavedSearch, Settings, Theme,
+    ViewMode, parse_persisted,
 };
 use glint_model::style::{Corners, ThemeFile};
 use serde_json::{Map, Value};
@@ -1205,6 +1205,34 @@ fn pinned_places_names_go_with_them_to_another_pc() {
     import_settings(&mut fresh, &odd, &[Part::Pinned], false);
     assert_eq!(fresh.pinned, vec![Location::from_path("D:\\a")]);
     assert!(fresh.pin_names.is_empty());
+}
+
+#[test]
+fn pinned_files_go_to_another_pc_with_the_pinned_folders() {
+    let [work, paint, plan] = [r"D:\Work", r"D:\paint.exe", r"D:\plan.docx"].map(Location::parse);
+    let mut here = AppState::default();
+    here.pin(&paint, PinKind::File);
+    here.name_pin(&paint, "Paint");
+    let text = export_settings(&here, &[Part::Pinned], 0).expect("exports");
+    let file = SettingsFile::parse(&text).expect("parses");
+    assert_eq!(
+        file.count_of(Part::Pinned),
+        1,
+        "a file with no folder has something to take"
+    );
+
+    let mut there = AppState::default();
+    there.pin(&work, PinKind::Folder);
+    there.pin(&plan, PinKind::File);
+    let did = import_settings(&mut there, &file, &[Part::Pinned], false);
+    assert_eq!(did, [took(Part::Pinned, 1, 0)]);
+    assert_eq!(
+        (&there.pinned, &there.pinned_files),
+        (&vec![work], &vec![plan, paint.clone()])
+    );
+    assert_eq!(there.pin_name(&paint), Some("Paint"));
+    import_settings(&mut there, &file, &[Part::Pinned], true);
+    assert!(there.pinned.is_empty() && there.pinned_files == [paint]);
 }
 
 #[test]

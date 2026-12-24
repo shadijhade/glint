@@ -59,6 +59,7 @@ fn task_key(task: &Task) -> String {
         Task::OpenSideBySide { .. } => "task:open-side-by-side",
         Task::CopyText { .. } => "task:copy-text",
         Task::TogglePin(_) => "task:toggle-pin",
+        Task::PinItems { .. } => "task:pin-items",
         Task::NamePin(_) => "task:name-pin",
         Task::MovePin { .. } => "task:move-pin",
         Task::PutPin { .. } => "task:put-pin",

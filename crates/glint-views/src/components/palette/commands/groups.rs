@@ -718,7 +718,8 @@ fn select_commands(inputs: &Inputs, in_folder: bool, push: &mut impl FnMut(bool,
 /// Pin, select, rename and what New makes.
 pub(super) fn edit_commands(inputs: &Inputs, in_folder: bool, writable: bool, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
-    let pinned = inputs.pinned.contains(&inputs.path);
+    let mut pins = inputs.pinned.iter().chain(&inputs.pinned_files);
+    let pinned = pins.any(|pin| *pin == inputs.path);
     push(
         in_folder,
         Command::change(

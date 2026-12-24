@@ -2443,6 +2443,7 @@ msgstr "Glint'ten çık"
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/settings/plugins.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
@@ -3604,6 +3605,7 @@ msgid "Quick access"
 msgstr "Hızlı erişim"
 
 #: crates/glint-model/src/sidebar.rs
+#: crates/glint-views/src/components/settings/transfer.rs
 msgid "Pinned"
 msgstr "Sabitlenenler"
 
@@ -5318,6 +5320,7 @@ msgstr "Uyandırılamadı"
 #: crates/glint-ui/src/workspace/commands/events.rs
 #: crates/glint-views/src/components/menus/running.rs
 #: crates/glint-views/src/components/palette/mod.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 msgid "Couldn't open it in {name}"
 msgstr "{name}'te açılamadı"
 
@@ -8414,6 +8417,7 @@ msgstr "Windows bu klasörü kapalı tutuyor"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 msgid "Unpin from sidebar"
 msgstr "Kenar çubuğundaki sabitlemeyi kaldır"
 
@@ -8424,27 +8428,18 @@ msgid "Pin to sidebar"
 msgstr "Kenar çubuğuna sabitle"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
 msgid "Rename in sidebar…"
 msgstr "Kenar çubuğunda yeniden adlandır…"
 
 #: crates/glint-views/src/components/menus/folder.rs
-msgid "Move to Quick access"
-msgstr "Hızlı erişime taşı"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Move to Pinned"
-msgstr "“Sabitlenenler” bölümüne taşı"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Move to Network"
-msgstr "“Ağ” bölümüne taşı"
-
-#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 msgid "Move up in sidebar"
 msgstr "Kenar çubuğunda yukarı taşı"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 msgid "Move down in sidebar"
 msgstr "Kenar çubuğunda aşağı taşı"
 
@@ -8799,6 +8794,7 @@ msgstr "{n} öğeyi aç"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/details/card.rs
+#: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/dialogs/timeline/rows.rs
 msgid "Open file location"
 msgstr "Dosya konumunu aç"
@@ -13850,10 +13846,6 @@ msgid "Not installed"
 msgstr "Yüklü değil"
 
 #: crates/glint-views/src/components/settings/transfer.rs
-msgid "Pinned folders"
-msgstr "Sabitlenmiş klasörler"
-
-#: crates/glint-views/src/components/settings/transfer.rs
 msgid "Saved searches"
 msgstr "Kayıtlı aramalar"
 
@@ -13903,13 +13895,13 @@ msgstr "{n} renk etiketi"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/settings/transfer.rs
-msgid "{n} pinned folder"
-msgstr "{n} sabitlenmiş klasör"
+msgid "{n} pinned item"
+msgstr "{n} sabitlenmiş öğe"
 
 #. a count other than one: {n} is the number
 #: crates/glint-views/src/components/settings/transfer.rs
-msgid "{n} pinned folders"
-msgstr "{n} sabitlenmiş klasör"
+msgid "{n} pinned items"
+msgstr "{n} sabitlenmiş öğe"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/settings/transfer.rs
@@ -13941,12 +13933,12 @@ msgstr "{n} klasör görünümü"
 msgid "{n} folder views"
 msgstr "{n} klasör görünümü"
 
-#. what an import took of a part, and how many more it left out: "3 pinned folders, 1 left out".
+#. what an import took of a part, and how many more it left out: "3 pinned items, 1 left out".
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "{entries}, {left_out} left out"
 msgstr "{entries}, {left_out} dışarıda bırakıldı"
 
-#. what an import took, first in a list such as "the settings, 3 pinned folders and 1 connection".
+#. what an import took, first in a list such as "the settings, 3 pinned items and 1 connection".
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "the settings"
 msgstr "ayarlar"
@@ -14345,6 +14337,18 @@ msgstr "Glint'in arayabildiği yerlerde “{tag}” etiketli bir şey yok"
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Couldn't find what has the tag “{tag}”"
 msgstr "“{tag}” etiketli öğeler bulunamadı"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Move to Quick access"
+msgstr "Hızlı erişime taşı"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Move to Pinned"
+msgstr "“Sabitlenenler” bölümüne taşı"
+
+#: crates/glint-views/src/components/sidebar/pins.rs
+msgid "Move to Network"
+msgstr "“Ağ” bölümüne taşı"
 
 #: crates/glint-views/src/components/sidebar/pins.rs
 msgid "Rename in sidebar"
@@ -21221,6 +21225,15 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid "Pinned folders"
+#~ msgstr "Sabitlenmiş klasörler"
+
+#~ msgid "{n} pinned folder"
+#~ msgstr "{n} sabitlenmiş klasör"
+
+#~ msgid "{n} pinned folders"
+#~ msgstr "{n} sabitlenmiş klasör"
 
 #~ msgid "Paste text as a new .txt file ({keys})"
 #~ msgstr "Metni yeni bir .txt dosyası olarak yapıştırın ({keys})"

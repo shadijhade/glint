@@ -526,6 +526,11 @@ pub enum Task {
     CopyText { text: String, paths: usize },
     /// Pins a folder to the sidebar, or unpins it.
     TogglePin(Location),
+    /// Pins what is selected to the sidebar, folders and files, or unpins all of it.
+    PinItems {
+        items: Vec<(Location, glint_model::store::PinKind)>,
+        pin: bool,
+    },
     /// Asks what a pinned place is called in the sidebar ("Rename in sidebar…"), and keeps it.
     NamePin(Location),
     /// Puts a pinned place where another one is in the sidebar ("Move up in sidebar", "Move down in sidebar").

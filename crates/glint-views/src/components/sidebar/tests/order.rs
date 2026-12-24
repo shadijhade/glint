@@ -325,7 +325,7 @@ fn a_pinned_places_menu_puts_it_in_quick_access_or_back_and_shows_the_section(cx
 
     let put = |w: &mut World, place: &str, section| {
         let place = Location::parse(place);
-        w.cx.update(|window, cx| pins::put_in(&place, section, None, window, cx));
+        w.cx.update(|window, cx| pins::put_in(&place, PinKind::Folder, section, None, window, cx));
         w.cx.run_until_parked();
     };
     w.cx.update(|_, cx| {

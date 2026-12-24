@@ -27,6 +27,8 @@ pub(super) enum Glyph {
     Known(KnownId),
     /// A pinned folder (and every folder in the tree): the folder icon in the folder's tone.
     Folder,
+    /// A pinned file: the picture a list has for it.
+    File,
     Drive(DriveKind),
     Cloud,
     RecycleBin,
@@ -103,6 +105,11 @@ impl Place {
     /// Whether it is a pinned place.
     pub(super) fn is_pin(&self) -> bool {
         self.added == Some(Added::Pin)
+    }
+
+    /// Whether it is a file, which opens as one in a list does.
+    pub(super) fn is_file(&self) -> bool {
+        self.glyph == Glyph::File
     }
 }
 
@@ -388,14 +395,22 @@ impl Row {
             Glyph::Plugin(_) => place.location.plugin_place().map(SidebarPart::Plugin),
             // glint-core names a drive's root as text.
             Glyph::Drive(_) | Glyph::Cloud => Some(SidebarPart::Drive(place.location.text().into_owned())),
-            Glyph::Folder => None,
+            Glyph::Folder | Glyph::File => None,
         }
     }
 
-    /// The place a click on the row opens.
+    /// The pinned file the row stands for, if it is one.
+    pub(super) fn file(&self) -> Option<&Place> {
+        match self {
+            Row::Place(place) if place.is_file() => Some(place),
+            _ => None,
+        }
+    }
+
+    /// The folder or page a click on the row shows.
     pub(super) fn target(&self) -> Option<&Location> {
         match self {
-            Row::Place(p) => Some(&p.location),
+            Row::Place(p) => (!p.is_file()).then_some(&p.location),
             Row::Folder(f) => Some(&f.location),
             Row::Heading { link: Some(l), .. } => Some(l),
             _ => None,
@@ -412,6 +427,8 @@ pub(super) struct Inputs<'a> {
     /// The cloud drives, none unless they are wanted (`settings.clouds.in_sidebar`).
     pub clouds: &'a [CloudDrive],
     pub pinned: &'a [Location],
+    /// The pinned files (`AppState::pinned_files`).
+    pub files: &'a [Location],
     /// The names pinned places were given in the sidebar, by their map keys (`AppState::pin_names`).
     pub pin_names: &'a BTreeMap<String, String>,
     /// The pinned places that are in Quick access, by their map keys (`AppState::quick_pins`).
@@ -586,11 +603,24 @@ impl Inputs<'_> {
         !part.is_hidden(self.hidden)
     }
 
-    /// The pinned places in `section`: the ones that were put in Quick access, and for the rest Pinned has the folders on
-    /// this PC and Network those on other computers.
+    /// The pinned folders in `section`: the ones that were put in Quick access, and for the rest Pinned has the folders
+    /// on this PC and Network those on other computers.
     fn pins_of(&self, section: SidebarSection) -> Vec<&Location> {
+        self.in_section(self.pinned, section)
+    }
+
+    /// The pinned files in `section`, which each section has as it has the folders. Beside a program's dialog there are
+    /// none: it asks for a folder, or for files of some kinds only.
+    fn files_of(&self, section: SidebarSection) -> Vec<&Location> {
+        if self.offer.is_some() {
+            return Vec::new();
+        }
+        self.in_section(self.files, section)
+    }
+
+    fn in_section<'p>(&self, pins: &'p [Location], section: SidebarSection) -> Vec<&'p Location> {
         let there = |p: &&Location| SidebarSection::of_pin(p, self.quick_pins) == section;
-        self.pinned.iter().filter(there).collect()
+        pins.iter().filter(there).collect()
     }
 
     /// The drives of `section` that are wanted there.
@@ -647,8 +677,9 @@ fn push_quick_access(rows: &mut Vec<Row>, i: &Inputs) {
     // A pinned one that is a known folder there is there once.
     let mut pins = i.pins_of(SidebarSection::QuickAccess);
     pins.retain(|p| !known.iter().any(|(_, place)| place.same(p)));
+    let files = i.files_of(SidebarSection::QuickAccess);
     // With every place of it hidden, the section has nothing to title.
-    if !recent && !gallery && known.is_empty() && pins.is_empty() {
+    if !recent && !gallery && known.is_empty() && pins.is_empty() && files.is_empty() {
         return;
     }
     let folded = i.is_folded(SidebarSection::QuickAccess);
@@ -719,12 +750,13 @@ fn push_quick_access(rows: &mut Vec<Row>, i: &Inputs) {
     for p in pins {
         push_pin(rows, i, p, i.tiles);
     }
+    push_files(rows, i, &files, i.tiles);
 }
 
-/// The pinned folders on this PC, then the pinned groups.
+/// The pinned folders on this PC, then the pinned groups, then the pinned files.
 fn push_pinned(rows: &mut Vec<Row>, i: &Inputs) {
-    let pinned = i.pins_of(SidebarSection::Pinned);
-    if pinned.is_empty() && i.groups.is_empty() {
+    let (pinned, files) = (i.pins_of(SidebarSection::Pinned), i.files_of(SidebarSection::Pinned));
+    if pinned.is_empty() && i.groups.is_empty() && files.is_empty() {
         return;
     }
     let folded = i.is_folded(SidebarSection::Pinned);
@@ -739,6 +771,28 @@ fn push_pinned(rows: &mut Vec<Row>, i: &Inputs) {
         Row::Group(Group {
             gutter: i.folder_tree,
             ..group.clone()
+        })
+    }));
+    push_files(rows, i, &files, false);
+}
+
+/// The pinned `files`, as tiles or a line each, by the names they were given or their own.
+fn push_files(rows: &mut Vec<Row>, i: &Inputs, files: &[&Location], tile: bool) {
+    rows.extend(files.iter().map(|file| {
+        Row::Place(Place {
+            glyph: Glyph::File,
+            label: Label::Plain(pinned_name(file, i.pin_names).into()),
+            location: (*file).clone(),
+            // An archive is a file that is shown as a folder is.
+            active: i.here(file),
+            // The tooltip shows the path as text.
+            detail: file.text().into_owned().into(),
+            tree: None,
+            capacity: None,
+            eject: None,
+            added: Some(Added::Pin),
+            gutter: i.folder_tree && !tile,
+            tile,
         })
     }));
 }
@@ -884,7 +938,8 @@ fn push_network(rows: &mut Vec<Row>, i: &Inputs) {
     let drives = i.drives_of(SidebarSection::Network);
     let mut pins = i.pins_of(SidebarSection::Network);
     pins.retain(|p| !endpoints.iter().any(|e| e.same(p)));
-    if endpoints.is_empty() && drives.is_empty() && pins.is_empty() {
+    let files = i.files_of(SidebarSection::Network);
+    if endpoints.is_empty() && drives.is_empty() && pins.is_empty() && files.is_empty() {
         return;
     }
     let folded = i.is_folded(SidebarSection::Network);
@@ -918,6 +973,7 @@ fn push_network(rows: &mut Vec<Row>, i: &Inputs) {
     for p in pins {
         push_pin(rows, i, p, false);
     }
+    push_files(rows, i, &files, false);
 }
 
 /// The Linux systems (WSL).
@@ -1171,6 +1227,7 @@ mod tests {
         drives: Vec<Drive>,
         clouds: Vec<CloudDrive>,
         pinned: Vec<String>,
+        files: Vec<Location>,
         pin_names: BTreeMap<String, String>,
         quick_pins: BTreeSet<String>,
         groups: Vec<Group>,
@@ -1203,6 +1260,7 @@ mod tests {
                 ],
                 clouds: Vec::new(),
                 pinned: vec!["D:\\Work\\تقارير".to_string()],
+                files: Vec::new(),
                 pin_names: BTreeMap::new(),
                 quick_pins: BTreeSet::new(),
                 groups: Vec::new(),
@@ -1241,6 +1299,7 @@ mod tests {
                 drives: &self.drives,
                 clouds: &self.clouds,
                 pinned: &pinned,
+                files: &self.files,
                 pin_names: &self.pin_names,
                 quick_pins: &self.quick_pins,
                 groups: &self.groups,
@@ -1412,8 +1471,13 @@ mod tests {
             Location::parse("D:\\Work\\تقارير").map_key().into_owned(),
             "Reports".into(),
         );
+        world.files = vec![Location::from_path("D:\\Tools\\paint.exe")];
         let rows = world.rows("D:\\Scans", true);
         let text = describe(&rows);
+        assert!(
+            rows.iter().all(|row| row.file().is_none()),
+            "a pinned file may not be what the dialog asks for"
+        );
         assert_eq!(
             &text[..8],
             [
@@ -1591,6 +1655,51 @@ mod tests {
         world.folded = vec!["Network".to_string()];
         let text = describe(&world.rows("", true));
         assert!(!text.contains(&"nShare".to_string()) && text.contains(&"Recycle Bin".to_string()));
+    }
+
+    /// [#80](https://github.com/shadijhade/glint/issues/80)
+    #[test]
+    fn pinned_files_come_after_the_pinned_folders_of_their_section() {
+        let mut world = World::new();
+        let on_share = r"\\nas\tools\setup.exe";
+        world.files = [
+            r"D:\Tools\paint.exe",
+            on_share,
+            r"D:\Docs\plan.docx",
+            r"D:\Old\2024.zip",
+        ]
+        .map(Location::from_path)
+        .into();
+        world.pinned.push(r"\\nas\photos".to_string());
+        world.quick_pins.insert(r"D:\Docs\plan.docx".to_string());
+        world
+            .pin_names
+            .insert(r"D:\Tools\paint.exe".to_string(), "Paint".to_string());
+        let rows = world.rows(r"D:\Old\2024.zip", true);
+        let text = describe(&rows);
+        assert_eq!(text[5..10], ["plan.docx", "# Pinned", "تقارير", "Paint", "2024.zip"]);
+        let network = text.iter().position(|row| row == "# Network").expect("a section");
+        assert_eq!(text[network + 1..network + 3], [r"photos (\\nas)", "setup.exe"]);
+
+        // None of them is a folder: there is nothing to hang from it, and no page that a click on it shows.
+        let files: Vec<&Place> = rows.iter().filter_map(Row::file).collect();
+        assert!(files.len() == 4 && files.iter().all(|file| file.is_pin() && file.tree.is_none()));
+        assert!(
+            rows.iter()
+                .filter(|row| row.file().is_some())
+                .all(|row| row.target().is_none())
+        );
+        // The archive is what is shown now.
+        assert_eq!(
+            files.iter().map(|file| file.active).collect::<Vec<_>>(),
+            [false, false, true, false]
+        );
+
+        // They alone are enough for a section.
+        world.pinned.clear();
+        assert!(describe(&world.rows("", true)).contains(&"# Pinned".to_string()));
+        world.tiles = true;
+        assert!(world.rows("", true)[5].is_tile());
     }
 
     /// [#49](https://github.com/shadijhade/glint/issues/49)

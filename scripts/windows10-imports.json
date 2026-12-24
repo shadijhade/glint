@@ -311,6 +311,7 @@
             "GetCurrentThread",
             "GetCurrentThreadId",
             "GetDateFormatEx",
+            "GetDevicePowerState",
             "GetDiskFreeSpaceExW",
             "GetDiskFreeSpaceW",
             "GetDriveTypeW",

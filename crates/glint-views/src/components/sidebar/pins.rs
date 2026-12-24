@@ -4,11 +4,15 @@
 //! (`AppState::pin_names`) and only the sidebar shows it: the place keeps its path, which its tooltip and
 //! description show, and unpinning forgets the name.
 //!
+//! A file is pinned as a folder is ([#80](https://github.com/shadijhade/glint/issues/80)), from the menu of what is
+//! selected ([`Task::PinItems`]) or by a drop on a section's title.
+//!
 //! A pinned folder is in Pinned, or in Network when it is on another computer, until it is put in Quick access
 //! ([#49](https://github.com/shadijhade/glint/issues/49)): from its menu ([`Task::PutPin`]), by a drag
 //! (`sidebar::order`), or by a drop of the folder itself on that section's title.
 //!
 //! [`Task::NamePin`]: crate::components::menus::Task::NamePin
+//! [`Task::PinItems`]: crate::components::menus::Task::PinItems
 //! [`Task::PutPin`]: crate::components::menus::Task::PutPin
 
 use super::{groups, hidden, rows};
@@ -18,26 +22,53 @@ use crate::notices::kept::{self, Change};
 use crate::{persistence, t, theme};
 use glint_model::location::Location;
 use glint_model::sidebar::SidebarSection;
+use glint_model::store::PinKind;
 
-/// Pins `place` to the sidebar, or unpins it when it is pinned. `window` says so when that wasn't done.
+/// The most items that can be pinned in one go. A whole folder of files selected by mistake doesn't fill the sidebar.
+pub const MOST_AT_ONCE: usize = 100;
+
+/// Pins the folder `place` to the sidebar, or unpins it when it is pinned. `window` says so when that wasn't done.
 pub fn toggle(place: &Location, window: &mut Window, cx: &mut App) {
-    let pinned = persistence::app(cx).is_some_and(|app| app.pinned.contains(place));
-    let change = if pinned { Change::Unpin } else { Change::Pin };
-    if kept::make(change, window, cx, |app| app.toggle_pin(place)) && !pinned {
-        hidden::show_section(SidebarSection::home_of_pin(place), cx);
+    let pinned = persistence::app(cx).is_some_and(|app| app.pin_kind(place).is_some());
+    set(&[(place.clone(), PinKind::Folder)], !pinned, window, cx);
+}
+
+/// Pins `items` to the sidebar, those that aren't pinned yet, or unpins them. `window` says so when that wasn't done.
+pub fn set(items: &[(Location, PinKind)], pin: bool, window: &mut Window, cx: &mut App) {
+    let change = if pin { Change::Pin } else { Change::Unpin };
+    let done = kept::make(change, window, cx, |app| {
+        for (place, kind) in items {
+            if pin {
+                app.pin(place, *kind);
+            } else {
+                app.unpin(place);
+            }
+        }
+    });
+    if done && pin {
+        for (place, _) in items {
+            if let Some(section) = section_of(place, cx) {
+                hidden::show_section(section, cx);
+            }
+        }
     }
 }
 
-/// Puts `place` in `section` of the sidebar, which is Quick access or any other for its home, and pins it if it isn't
-/// pinned. It goes where the pinned place `before` stands, which makes room, and without one after them all. `window`
-/// says so when that wasn't done.
-pub fn put_in(place: &Location, section: SidebarSection, before: Option<&Location>, window: &mut Window, cx: &mut App) {
-    let pinned = persistence::app(cx).is_some_and(|app| app.pinned.contains(place));
+/// Puts `place` in `section` of the sidebar, which is Quick access or any other for its home, and pins it as a `kind` if
+/// it isn't pinned. It goes where the pinned place `before` of its kind stands, which makes room, and without one after
+/// them all. `window` says so when that wasn't done.
+pub fn put_in(
+    place: &Location,
+    kind: PinKind,
+    section: SidebarSection,
+    before: Option<&Location>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let pinned = section_of(place, cx).is_some();
     let change = if pinned { Change::MovePin } else { Change::Pin };
     let put = kept::make(change, window, cx, |app| {
-        if !pinned {
-            app.toggle_pin(place);
-        }
+        app.pin(place, kind);
         app.put_pin(place, section, before);
     });
     if let Some(section) = section_of(place, cx).filter(|_| put) {
@@ -48,7 +79,7 @@ pub fn put_in(place: &Location, section: SidebarSection, before: Option<&Locatio
 /// The section that `place` is in as a pinned place, if it is one.
 pub(super) fn section_of(place: &Location, cx: &App) -> Option<SidebarSection> {
     let app = persistence::app(cx)?;
-    app.pinned.contains(place).then(|| app.pin_section(place))
+    app.pin_kind(place).map(|_| app.pin_section(place))
 }
 
 /// The other section that `place` can be put in, if it is a pinned one: Quick access, or from there its home.
@@ -56,6 +87,16 @@ pub(super) fn elsewhere(place: &Location, cx: &App) -> Option<SidebarSection> {
     Some(match section_of(place, cx)? {
         SidebarSection::QuickAccess => SidebarSection::home_of_pin(place),
         _ => SidebarSection::QuickAccess,
+    })
+}
+
+/// The menu row that puts a pinned place in `section` ([`elsewhere`]).
+pub(in crate::components) fn moves_to(section: SidebarSection) -> Option<SharedString> {
+    Some(match section {
+        SidebarSection::QuickAccess => t!("Move to Quick access"),
+        SidebarSection::Pinned => t!("Move to Pinned"),
+        SidebarSection::Network => t!("Move to Network"),
+        _ => return None,
     })
 }
 

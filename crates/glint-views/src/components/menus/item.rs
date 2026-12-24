@@ -54,7 +54,7 @@ pub struct ItemCtx {
     pub other_selected: Vec<FileEntry>,
     /// The other pane's folder and the files in it, when it has no search or archive shown.
     pub other_listing: Option<(String, std::sync::Arc<[FileEntry]>)>,
-    /// The pinned folders (`pinned`).
+    /// What is pinned to the sidebar, folders and files.
     pub pinned: Vec<Location>,
     /// The editor Settings names (`editorPath`), empty when none is named.
     pub editor_path: PathBuf,
@@ -238,10 +238,10 @@ impl<'a> Facts<'a> {
             .and_then(|probed| probed.opens_with.as_deref())
     }
 
-    /// The one item is pinned to the sidebar.
+    /// Everything that is selected is pinned to the sidebar.
     fn pinned(&self) -> bool {
-        self.one
-            .is_some_and(|e| self.c.pinned.contains(&Location::from_path(&e.path)))
+        let is_pinned = |e: &FileEntry| self.c.pinned.contains(&Location::from_path(&e.path));
+        self.targets.iter().all(is_pinned)
     }
 }
 

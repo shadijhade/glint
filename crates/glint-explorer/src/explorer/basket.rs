@@ -22,10 +22,10 @@ impl Explorer {
         &self.ops.basket
     }
 
-    /// These paths as rows (size, date, kind), read in the background: what the basket's drawer shows of its items.
-    /// One that can't be read still gets its row.
-    pub fn basket_rows(&self, paths: Vec<String>) -> super::source::Fut<Vec<glint_model::entries::FileEntry>> {
-        self.source.entries_of(paths.into_iter().map(PathBuf::from).collect())
+    /// These paths as rows (size, date, kind), read in the background: what the basket's drawer and the sidebar show of
+    /// items that no folder shown lists. One that can't be read still gets its row.
+    pub fn rows_of(&self, paths: Vec<PathBuf>) -> super::source::Fut<Vec<glint_model::entries::FileEntry>> {
+        self.source.entries_of(paths)
     }
 
     /// Adds `paths` to the basket (Ctrl+Shift+B). What is in it already, and what can't be moved or copied from

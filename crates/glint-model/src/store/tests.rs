@@ -1163,3 +1163,41 @@ fn workspace_names_are_single_spaced_and_not_too_long() {
         LONGEST_WORKSPACE_NAME
     );
 }
+
+#[test]
+fn a_pinned_file_is_in_a_list_of_its_own_with_a_name_and_an_order_like_a_folders() {
+    use crate::sidebar::SidebarSection::QuickAccess;
+    let [work, paint, zip] =
+        [r"D:\Work", r"D:\paint.exe", r"D:\old.zip"].map(|p| Location::from_path(PathBuf::from(p)));
+    let mut state = AppState::default();
+    assert!(!persisted_json(&state).expect("json").contains("pinnedFiles"));
+    state.pin(&work, PinKind::Folder);
+    for file in [&paint, &zip, &zip] {
+        state.pin(file, PinKind::File);
+    }
+    // The archive is pinned once, whether as a file or as the folder it opens as.
+    state.pin(&zip, PinKind::Folder);
+    assert_eq!((state.pinned.len(), state.pinned_files.len()), (1, 2));
+    state.move_pin(&zip, &work);
+    assert_eq!(
+        state.pinned_files,
+        [paint.clone(), zip.clone()],
+        "a folder makes no room for it"
+    );
+    state.move_pin(&zip, &paint);
+    assert_eq!(state.pinned_files, [zip.clone(), paint.clone()]);
+    assert!(state.name_pin(&paint, "Paint"));
+    state.put_pin(&paint, QuickAccess, None);
+
+    // All of it is there in the next run.
+    let back = load_persisted(&persisted_json(&state).expect("json"));
+    assert_eq!((&back.pinned, &back.pinned_files), (&state.pinned, &state.pinned_files));
+    assert_eq!(
+        (back.pin_name(&paint), back.pin_section(&paint)),
+        (Some("Paint"), QuickAccess)
+    );
+
+    state.toggle_pin(&zip);
+    state.unpin(&paint);
+    assert!(state.pinned_files.is_empty() && state.pin_names.is_empty() && state.quick_pins.is_empty());
+}

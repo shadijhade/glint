@@ -13,6 +13,7 @@ use super::kinds::on_a_drive;
 use super::spec::{Command, Entry, Node, Task, separator, visible_items, when};
 use super::{NoCleanup, custom, plugins, quick, why_not_clean_up};
 use crate::components::disk_usage;
+use crate::components::sidebar::pins::moves_to;
 use crate::explorer::{NoAccess, Tab, TabId};
 use crate::kit::prelude::*;
 use crate::{i18n, notices, t};
@@ -87,7 +88,7 @@ pub struct Connection {
 /// What the folder menu reads besides the folder.
 #[derive(Clone, Debug, Default)]
 pub struct FolderCtx {
-    /// The pinned folders.
+    /// What is pinned to the sidebar, folders and files.
     pub pinned: Vec<Location>,
     /// The folder is open in a pane (`current`), with what is known of it.
     pub view: Option<FolderView>,
@@ -306,14 +307,8 @@ fn move_pin_rows(place: &Location, seat: &SidebarSeat) -> [Option<Node>; 3] {
         Some(Entry::task(label, icon, Task::MovePin { place, target }).node())
     };
     let elsewhere = seat.elsewhere.and_then(|section| {
-        let label = match section {
-            SidebarSection::QuickAccess => t!("Move to Quick access"),
-            SidebarSection::Pinned => t!("Move to Pinned"),
-            SidebarSection::Network => t!("Move to Network"),
-            _ => return None,
-        };
         let place = place.clone();
-        Some(Entry::task(label, IconName::PanelLeft, Task::PutPin { place, section }).node())
+        Some(Entry::task(moves_to(section)?, IconName::PanelLeft, Task::PutPin { place, section }).node())
     });
     [
         row(t!("Move up in sidebar"), IconName::ArrowUp, &seat.above),

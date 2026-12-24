@@ -248,7 +248,7 @@ impl BasketDrawer {
     }
 
     /// Takes in what the basket holds now: reads the new items' sizes and dates once, in the background
-    /// (`Explorer::basket_rows`), and forgets the gone ones.
+    /// (`Explorer::rows_of`), and forgets the gone ones.
     fn sync(&mut self, cx: &mut Context<Self>) {
         let held = self.explorer.read(cx).basket();
         if held == self.paths.as_slice() {
@@ -266,7 +266,10 @@ impl BasketDrawer {
             .collect();
         if !unknown.is_empty() {
             self.reading.extend(unknown.iter().cloned());
-            let looking = self.explorer.read(cx).basket_rows(unknown);
+            let looking = self
+                .explorer
+                .read(cx)
+                .rows_of(unknown.into_iter().map(PathBuf::from).collect());
             cx.spawn(async move |this, cx| {
                 let rows = looking.await;
                 this.update(cx, |this, cx| {
