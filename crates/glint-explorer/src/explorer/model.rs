@@ -298,6 +298,8 @@ pub struct Explorer {
     pub(super) tab_seq: u32,
     pub(super) memory: Memory,
     pub(super) watching: String,
+    /// While nobody sees the window: the folders that changed meanwhile ([`Explorer::set_seen`]).
+    unseen: Option<HashSet<String>>,
     pub(super) hinted: String,
     pub(super) hint_task: Option<Task<()>>,
     pub(super) reported_folder: String,
@@ -375,6 +377,7 @@ impl Explorer {
             tab_seq: 1,
             memory: Memory::new(),
             watching: String::new(),
+            unseen: None,
             hinted: String::new(),
             hint_task: None,
             reported_folder: String::new(),
@@ -1118,13 +1121,40 @@ impl Explorer {
         }
     }
 
+    /// The window shows, or it is minimized or in the tray. While nobody sees it, a folder that changes isn't read;
+    /// each that did is read once when the window shows again, here and wherever else it is listed.
+    pub fn set_seen(&mut self, seen: bool, cx: &mut Context<Self>) {
+        if !seen {
+            self.unseen.get_or_insert_default();
+        } else if let Some(changed) = self.unseen.take()
+            && let Some(events) = cx.try_global::<core_bridge::Core>().map(|core| core.events.clone())
+        {
+            events.update(cx, |_, cx| {
+                for folder in changed {
+                    cx.emit(CoreEvent::DirStale(folder));
+                }
+            });
+        }
+    }
+
+    /// Whether the window shows ([`Explorer::set_seen`]).
+    #[must_use]
+    pub fn is_seen(&self) -> bool {
+        self.unseen.is_none()
+    }
+
     /// A folder on screen changed on disk, the Gallery's dates were read, a search inside files found more, or the
     /// copy queue moved on.
     fn on_core_event(&mut self, event: &CoreEvent, cx: &mut Context<Self>) {
         match event {
             // What a search inside files found (`inside.rs`).
             CoreEvent::Search(search) => self.inside_heard(search, cx),
-            CoreEvent::DirChanged(folder) | CoreEvent::DirStale(folder) => self.reload_folder(folder, cx),
+            CoreEvent::DirChanged(folder) | CoreEvent::DirStale(folder) => match &mut self.unseen {
+                Some(changed) => {
+                    changed.insert(folder.clone());
+                }
+                None => self.reload_folder(folder, cx),
+            },
             CoreEvent::GalleryDated => {
                 let galleries: Vec<TabId> = self
                     .tabs

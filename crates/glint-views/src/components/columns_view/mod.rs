@@ -515,6 +515,10 @@ impl ColumnsView {
         let (CoreEvent::DirChanged(folder) | CoreEvent::DirStale(folder)) = event else {
             return;
         };
+        // Told again once somebody sees the window.
+        if !explorer(cx).read(cx).is_seen() {
+            return;
+        }
         let above = self.parent.location.as_ref();
         if above.is_some_and(|above| same_path(folder, &above.text())) {
             self.read_again(Which::Parent, cx);

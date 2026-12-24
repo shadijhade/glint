@@ -466,6 +466,27 @@ fn a_listing_that_arrives_late_for_another_folder_is_dropped(cx: &mut TestAppCon
     );
 }
 
+/// A folder beside the focused one waits as well while the window is minimized or in the tray.
+#[gpui_kit::test]
+fn the_folder_above_is_read_once_the_window_shows(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    let seen = |rig: &mut Rig, seen: bool| {
+        rig.visual
+            .update(|_, cx| explorer(cx).update(cx, |explorer, cx| explorer.set_seen(seen, cx)));
+        settle(&mut rig.visual);
+    };
+    let before = rig.disk.listed().len();
+    seen(&mut rig, false);
+    rig.disk.folder(ME, vec![folder(ME, "Projects")]);
+    changed(&mut rig, ME);
+    changed(&mut rig, ME);
+    assert_eq!(rig.disk.listed().len(), before);
+    seen(&mut rig, true);
+    assert_eq!(rig.names(Which::Parent), ["Projects"]);
+    assert_eq!(rig.disk.listed().len(), before + 1, "{:?}", rig.disk.listed());
+}
+
 /// Core says that `folder` changed on disk, and what follows of that is done.
 fn changed(rig: &mut Rig, folder: &str) {
     rig.visual

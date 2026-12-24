@@ -433,6 +433,12 @@ impl Workspace {
             // The light behind the window dims while another window is in front.
             cx.notify();
         }));
+        // Minimized or in the tray, where it starts too, no folder that changes is read until the window shows.
+        let seen = window.visibility().is_visible();
+        Self::explorer(cx, |explorer, cx| explorer.set_seen(seen, cx));
+        subscriptions.push(cx.observe_window_visibility(window, |_, visibility, _, cx| {
+            Self::explorer(cx, |explorer, cx| explorer.set_seen(visibility.is_visible(), cx));
+        }));
         // What had the keyboard is gone (the preview was hidden, or shows another view of the file): the files have it, or
         // the bar of a theme that is tried on, or no key would do anything. In a dialog, a button that went with its press
         // leaves it to what is around it, at the least the dialog, or Escape wouldn't reach it.

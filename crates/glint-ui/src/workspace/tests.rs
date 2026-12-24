@@ -21,7 +21,7 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::{DragEnd, DropEffect};
 use crate::platform::pickers::{self, PickerError};
 use crate::platform::secondary;
-use crate::{actions, aware, state, t, theme};
+use crate::{actions, aware, core_bridge, state, t, theme};
 use glint_model::aware::Clip;
 use glint_model::entries::{FileEntry, Sort, SortKey};
 use glint_model::location::{Location, Place};
@@ -32,7 +32,7 @@ use crate::explorer::fake::{FakeDisk, file, file_at, folder, path_with_unit};
 use crate::testing::{self, Board, Scratch, bounds_of, on_letter, role_of};
 use async_channel::RecvError;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
-use gpui_kit::{TestAppContext, VisualTestContext};
+use gpui_kit::{TestAppContext, VisualTestContext, WindowVisibility};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError};
 
@@ -3197,6 +3197,32 @@ fn the_files_have_the_keyboard_once_the_folder_the_window_starts_on_is_there(cx:
     let (mut visual, _workspace) = open_workspace_on(cx, false, |disk| gate = Some(disk.hold_drives()));
     testing::press(&mut visual, "down");
     assert_eq!(place_shown(&mut visual).2, Some(PathBuf::from("C:\\Work\\src")));
+}
+
+/// Bug: minimized or in the tray, Glint read a folder again and again for as long as a download went on in it.
+#[gpui_kit::test]
+fn a_folder_that_changes_while_nobody_sees_the_window_is_read_once_it_shows(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut kept = None;
+    let (mut visual, _workspace) = open_workspace_on(cx, false, |disk| kept = Some(disk.clone()));
+    let disk = kept.expect("the disk");
+    let before = disk.listed().len();
+    disk.folder("C:\\Work", vec![file("C:\\Work", "download.zip", 10, 0)]);
+    visual.simulate_visibility_change(WindowVisibility::Hidden);
+    for _ in 0..3 {
+        visual.update(|_, cx| core_bridge::emit(cx, core_bridge::CoreEvent::DirChanged("C:\\Work".into())));
+        visual.run_until_parked();
+        visual.executor().advance_clock(std::time::Duration::from_secs(3));
+    }
+    assert_eq!(disk.listed().len(), before);
+    visual.simulate_visibility_change(WindowVisibility::Visible);
+    visual.run_until_parked();
+    assert_eq!(disk.listed().len(), before + 1);
+    assert!(testing::has(&mut visual, "download.zip"));
+    // In sight again, it is read as it changes.
+    visual.update(|_, cx| core_bridge::emit(cx, core_bridge::CoreEvent::DirChanged("C:\\Work".into())));
+    visual.run_until_parked();
+    assert_eq!(disk.listed().len(), before + 2);
 }
 
 #[gpui_kit::test]

@@ -402,17 +402,23 @@ pub fn task_links(own_icon: &Path, system32: &Path) -> Vec<LinkSpec> {
     ]
 }
 
+/// Whether `folder` is there, for the Jump List. One on another computer counts as there: asking would wake that
+/// computer, or wait for one that is off, and opening the folder says if it is gone.
+fn is_there_unasked(folder: &str) -> bool {
+    glint_core::fsx::on_other_computer(folder) || Path::new(folder).is_dir()
+}
+
 /// The Folders category: the pinned folders, then the most used ones (those only when Windows shows recently
 /// opened items), without repeats, without the ones the user removed from the list (`removed` holds their
-/// arguments: one added again makes Windows refuse the whole category) and without folders that are gone
-/// (`is_dir`), up to what the list has room for (`slots`, which Windows reports; between 4 and 10 are used).
+/// arguments: one added again makes Windows refuse the whole category) and without folders that are known to be gone
+/// (`is_there`), up to what the list has room for (`slots`, which Windows reports; between 4 and 10 are used).
 pub fn folder_links(
     pinned: &[String],
     frequent: &[String],
     shows_recent: bool,
     slots: u32,
     removed: &[String],
-    is_dir: impl Fn(&str) -> bool,
+    is_there: impl Fn(&str) -> bool,
     shell32: &Path,
 ) -> Vec<LinkSpec> {
     let frequent: &[String] = if shows_recent { frequent } else { &[] };
@@ -420,7 +426,7 @@ pub fn folder_links(
     let mut added: Vec<LinkSpec> = Vec::new();
     for folder in pinned.iter().chain(frequent) {
         let args = quoted(folder);
-        if added.len() == most || added.iter().any(|l| l.args == args) || removed.contains(&args) || !is_dir(folder) {
+        if added.len() == most || added.iter().any(|l| l.args == args) || removed.contains(&args) || !is_there(folder) {
             continue;
         }
         let title = Path::new(folder)
@@ -595,7 +601,7 @@ pub fn set_thumb_buttons_hwnd(hwnd: Hwnd, back: bool, forward: bool, up: bool) {
 mod imp {
     use super::{
         BUTTONS, FIRST_ID, JumpListError, LinkSpec, ProgressState, UnderWay, clicked_button, folder_links,
-        progress_value, system32, task_links, thumb_channel,
+        is_there_unasked, progress_value, system32, task_links, thumb_channel,
     };
     use crate::platform::reg_dword;
     use crate::unheard::{Unheard, unheard};
@@ -701,7 +707,7 @@ mod imp {
                     recent,
                     list.slots(),
                     list.removed(),
-                    |f| Path::new(f).is_dir(),
+                    is_there_unasked,
                     &shell32,
                 );
                 for spec in &folders {
@@ -918,6 +924,12 @@ mod tests {
         // A nonsense size is still a window.
         let tiny = secondary_rect((0, -4), None, &[primary]);
         assert_eq!((tiny.right - tiny.left, tiny.bottom - tiny.top), (1, 1));
+    }
+
+    #[test]
+    fn a_folder_on_a_server_is_in_the_jump_list_without_asking_the_server() {
+        assert!(is_there_unasked(r"\\glint-no-such-server\films"));
+        assert!(!is_there_unasked(r"C:\glint-no-such-folder"));
     }
 
     #[test]
