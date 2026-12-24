@@ -1148,6 +1148,8 @@ fn show(inputs: Inputs, sources: Sources, window: &mut Window, cx: &mut App) -> 
             .margin_top(top)
             .close_button(false)
             .p_0()
+            // As tall as what is in it, which can be one row.
+            .min_h_0()
             .child(view.clone())
     });
     palette

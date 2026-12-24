@@ -1123,6 +1123,21 @@ fn the_list_is_never_taller_than_a_menu_may_be(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn nothing_is_empty_under_the_only_row(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    w.open();
+    w.type_text("keyboard shortcuts");
+    assert_eq!(w.results().len(), 1, "{:?}", w.results());
+    w.cx.update(|window, cx| {
+        window.render_frame(cx);
+        let [palette, list] = ["palette", "palette-list"].map(|id| window.find(id).bounds());
+        assert_eq!(palette.bottom(), list.bottom());
+        assert!(list.size.height < 2. * ROW.to_pixels(window.rem_size()), "{list:?}");
+    });
+}
+
+#[gpui_kit::test]
 fn a_change_without_an_action_is_made(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx);
