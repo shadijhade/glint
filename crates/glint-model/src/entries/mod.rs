@@ -271,10 +271,11 @@ pub fn is_recycled(e: &FileEntry) -> bool {
     e.attrs & attr::RECYCLED != 0
 }
 
-/// In an archive, but can't be extracted: password-protected, or compressed in a way Glint can't read.
+/// In an archive, but can't be extracted: password-protected, or compressed in a way Glint can't read. A file on a disk that
+/// Windows encrypts (EFS) has the same bit as the first, and its owner reads it as any other.
 #[must_use]
 pub fn is_locked(e: &FileEntry) -> bool {
-    e.attrs & (attr::ENCRYPTED | attr::UNREADABLE) != 0
+    is_archived(e) && e.attrs & (attr::ENCRYPTED | attr::UNREADABLE) != 0
 }
 
 /// Hidden (the Windows attribute).

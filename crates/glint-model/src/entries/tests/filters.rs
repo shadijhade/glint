@@ -319,7 +319,11 @@ fn attribute_predicates() {
     assert!(!is_recycled(&entry("plain.txt")) && is_recycled(&with("a", attr::RECYCLED)));
     assert!(!is_archived(&entry("plain.txt")) && is_archived(&with("a", attr::IN_ARCHIVE)));
     assert!(is_hidden(&with("a", attr::HIDDEN)) && !is_hidden(&entry("a")));
-    assert!(is_locked(&with("a", attr::IN_ARCHIVE | attr::ENCRYPTED)) && is_locked(&with("a", attr::UNREADABLE)));
+    assert!(is_locked(&with("a", attr::IN_ARCHIVE | attr::ENCRYPTED)));
+    assert!(is_locked(&with("a", attr::IN_ARCHIVE | attr::UNREADABLE)));
+    // Bug: a file that Windows encrypts, as on many a company's laptop, was called password-protected, and its preview asked
+    // for a password that doesn't exist.
+    assert!(!is_locked(&with("a", attr::ENCRYPTED)));
 }
 
 #[test]

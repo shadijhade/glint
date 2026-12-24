@@ -8,14 +8,13 @@
 
 use crate::components::preview::player::{Scrub, ShowingChanged};
 use crate::kit::prelude::*;
-use glint_model::entries::{FileEntry, is_archived, is_locked};
+use glint_model::entries::{FileEntry, is_archived};
 use glint_model::file_types::is_video_entry;
 use std::path::{Path, PathBuf};
 
-/// Whether a tile gets a scrub overlay: a video that is on the disk and readable, not one in an archive or an
-/// export.
+/// Whether a tile gets a scrub overlay: a video that is on the disk, not one in an archive or an export.
 pub(super) fn scrubbable(entry: &FileEntry) -> bool {
-    is_video_entry(entry) && !is_locked(entry) && !is_archived(entry)
+    is_video_entry(entry) && !is_archived(entry)
 }
 
 /// The one overlay, for the tile the pointer is on.

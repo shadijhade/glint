@@ -417,7 +417,13 @@ mod tests {
         assert_eq!(choose(&folder("C:\\x", "sub"), View::File), Body::Folder);
         assert_eq!(choose(&marked("a.png", attr::OFFLINE), View::File), Body::OnlineOnly);
         assert_eq!(choose(&marked("a.png", attr::CLOSED), View::File), Body::Closed);
-        assert_eq!(choose(&marked("a.png", attr::ENCRYPTED), View::File), Body::Locked);
+        let in_archive = attr::IN_ARCHIVE | attr::ENCRYPTED;
+        assert_eq!(choose(&marked("a.png", in_archive), View::File), Body::Locked);
+        // One that Windows encrypts on the disk is read as any other.
+        assert_eq!(
+            choose(&marked("a.png", attr::ENCRYPTED), View::File),
+            choose(&marked("a.png", 0), View::File)
+        );
     }
 
     #[test]
@@ -613,7 +619,6 @@ mod tests {
         for (attrs, expected) in [
             (attr::OFFLINE, "File: OnlineOnly"),
             (attr::CLOSED, "File: Closed"),
-            (attr::ENCRYPTED, "File: Locked"),
             (attr::IN_ARCHIVE | attr::ENCRYPTED, "File: Locked"),
             (attr::IN_ARCHIVE | attr::UNREADABLE, "File: Locked"),
         ] {

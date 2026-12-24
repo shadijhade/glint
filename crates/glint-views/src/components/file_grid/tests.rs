@@ -2001,7 +2001,7 @@ mod scrubbing {
     fn videos() -> FakeDisk {
         let disk = FakeDisk::new();
         let mut locked = file("C:\\x", "locked.mp4", 5, 3);
-        locked.attrs |= glint_model::entries::attr::ENCRYPTED;
+        locked.attrs |= glint_model::entries::attr::IN_ARCHIVE | glint_model::entries::attr::ENCRYPTED;
         disk.folder(
             "C:\\x",
             vec![
