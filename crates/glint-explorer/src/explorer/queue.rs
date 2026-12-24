@@ -66,6 +66,8 @@ impl Explorer {
         let moving = job.kind == JobKind::Move;
         if moving {
             self.basket_moved(job.made.iter().map(|m| m.from.as_str()), cx);
+            // Not what was made: a folder that a file couldn't leave is still there, and whoever is in it stays.
+            self.take_along(&job.went.iter().map(|m| (&m.from, &m.to)).collect(), cx);
         }
         let count = job.made.len();
         if count > 0 {
@@ -77,7 +79,7 @@ impl Explorer {
                     .iter()
                     .filter_map(|m| MoveItem::back(Path::new(&m.from), PathBuf::from(&m.to)))
                     .collect();
-                let undo = self.remember_undo(UndoWhat::Move(count), UndoAction::MoveBack(items), cx);
+                let undo = self.push_undo(UndoWhat::Move(count), UndoAction::MoveBack(items), cx);
                 cx.emit(ExplorerEvent::Operation(OpNotice::Moved { count, dest, undo }));
             } else {
                 let made = job.made.iter().map(|m| PathBuf::from(&m.to)).collect();

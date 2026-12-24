@@ -23,11 +23,11 @@
 //! [`Location::lower_key`]: crate::location::Location::lower_key
 
 use super::{AppState, PERSIST_VERSION};
-use crate::location::StandIns;
+use crate::location::{Moves, StandIns};
 use crate::path_json;
 use serde::Serialize;
 use serde_json::{Map, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 
 /// What stands in front of a text that starts like a mark, or with this.
@@ -44,6 +44,12 @@ const CONNECTIONS: &str = "remotes";
 /// The part of the state with the pinned places, and those that say something of a place in it.
 const PINS: &str = "pinned";
 const OF_PINS: [&str; 2] = ["pinNames", "quickPins"];
+
+/// The part of the state with the folders' own views, by the folders' paths in lower case.
+const VIEWS: &str = "folderViews";
+
+/// The parts that stay as they are when a folder has another path: the settings, and the plugins that may run, by name.
+const STAYING: [&str; 2] = ["settings", "allowedPlugins"];
 
 /// What a path can be written from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -323,6 +329,47 @@ impl Travel {
         let paths = self.from.entry(part.to_owned()).or_default();
         let noted = paths.entry(alike(path)).or_default();
         *noted = noted.or(from);
+    }
+}
+
+impl AppState {
+    /// Takes the places kept in the state along to where the items in `moves` are now: the pins with their names, the tabs,
+    /// saved searches, workspaces, visits, folders' own views and the rest. The settings stay as they are. Of two places
+    /// that become one, what is said of the one that moved counts. Whether anything went.
+    pub fn follow(&mut self, moves: &Moves) -> bool {
+        if !serde_json::to_string(&*self).is_ok_and(|json| moves.can_be_in(&json)) {
+            return false;
+        }
+        let Ok(mut state) = serde_json::to_value(&*self) else {
+            return false;
+        };
+        if let Value::Object(parts) = &mut state {
+            parts.retain(|name, _| !STAYING.contains(&name.as_str()));
+        }
+        let mut went = HashSet::new();
+        change_state(&mut state, &mut |part, path| {
+            let there = moves.text(path)?;
+            if !went.contains(part) {
+                went.insert(part.to_owned());
+            }
+            Some(if part == VIEWS { there.to_lowercase() } else { there })
+        });
+        let Value::Object(mut parts) = state else {
+            return false;
+        };
+        parts.retain(|name, _| went.contains(if OF_PINS.contains(&name.as_str()) { PINS } else { name }));
+        if parts.is_empty() {
+            return false;
+        }
+        self.read_fields(parts);
+        self.pin_once();
+        true
+    }
+
+    /// Two pinned places can have become one path, and a place is pinned once.
+    pub(super) fn pin_once(&mut self) {
+        let mut pinned = HashSet::new();
+        self.pinned.retain(|place| pinned.insert(place.map_key().into_owned()));
     }
 }
 

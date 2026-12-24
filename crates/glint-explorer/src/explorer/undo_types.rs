@@ -5,6 +5,7 @@ use super::errors::UndoError;
 use super::ops_types::{Confirmation, Deleting, FileOp, MoveItem, Taken};
 use glint_core::marks::apply::TakenBack;
 use glint_model::entries::child_path;
+use glint_model::location::Moves;
 use glint_model::marks::{Label, Marks, Outcome};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -346,6 +347,20 @@ impl UndoAction {
         };
         walk(self, &mut add);
         folders
+    }
+
+    /// What was renamed and moved, for this to take it back: in the order it was done.
+    pub(super) fn moved(&self) -> Vec<Moves> {
+        match self {
+            UndoAction::MoveBack(items) => {
+                let moved = items.iter().map(|item| (item.folder.join(&item.name), &item.path));
+                vec![moved.collect()]
+            }
+            UndoAction::Rename { path, name } => vec![Moves::from_iter([(path.with_file_name(name), path)])],
+            UndoAction::RenameBatch(pairs) => vec![pairs.iter().map(|pair| (&pair.to, &pair.from)).collect()],
+            UndoAction::Sequence(actions) => actions.iter().flat_map(UndoAction::moved).collect(),
+            _ => Vec::new(),
+        }
     }
 
     /// The one item that is as it was once this has run: brought back from the Recycle Bin, or with the marks it had.

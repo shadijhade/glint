@@ -1,5 +1,5 @@
 use super::*;
-use crate::location::Location;
+use crate::location::{Location, Moves};
 use crate::store::{FolderView, OrderedMap, parse_persisted, parse_persisted_at, persisted_json};
 use proptest::prelude::*;
 use serde_json::json;
@@ -610,4 +610,91 @@ proptest! {
             prop_assert!(came.eq_ignore_ascii_case(went), "{went} came back as {came}");
         }
     }
+}
+
+#[test]
+fn a_folder_that_moved_takes_all_that_is_saved_of_it_there_and_back() {
+    let before = state_everywhere(r"E:\Apps\Glint", "E:", r"C:\Users\Alice");
+    let mut state = before.clone();
+    // One whose name only starts alike stays.
+    for near in [r"E:\Projects2", r"E:\Projects (old)\in"] {
+        state.pinned.push(Location::parse(near));
+        state.record_visit(&Location::parse(near), 10);
+    }
+    // One whose name isn't valid Unicode goes along with the folder it is in.
+    let odd = |folder: &str| {
+        let units: Vec<u16> = folder.encode_utf16().chain([0xDC00]).collect();
+        Location::from_path(OsString::from_wide(&units))
+    };
+    state.pinned.push(odd(r"E:\Projects\"));
+    state.record_visit(&odd(r"E:\Projects\"), 11);
+    let with_more = state.clone();
+
+    // As another program may spell it.
+    assert!(state.follow(&Moves::from_iter([(r"e:\PROJECTS", r"D:\Archive\Work")])));
+    let mut saved = serde_json::to_value(&state).unwrap();
+    assert_eq!(state.settings, before.settings);
+    saved.as_object_mut().unwrap().remove("settings");
+    let text = saved.to_string().to_lowercase();
+    assert!(
+        !text.contains(r#"e:\\projects""#) && !text.contains(r"e:\\projects\\"),
+        "{text}"
+    );
+    let there = Location::parse(r"D:\Archive\Work");
+    assert_eq!((&state.pinned[0], &state.path), (&there, &there));
+    assert_eq!(state.pin_names[r"D:\Archive\Work"], "Work");
+    assert!(state.quick_pins.contains(r"D:\Archive\Work"));
+    assert_eq!(state.saved_searches[0].folder, there);
+    assert_eq!(state.visits.get(r"D:\Archive\Work").unwrap().count, 3);
+    assert!(state.folder_view(&there).is_some_and(|own| own.view.is_some()));
+    assert!(
+        text.contains(r#""dir:d:\\archive\\work""#),
+        "how far a workspace's tab was scrolled"
+    );
+    assert!(state.pinned.contains(&odd(r"D:\Archive\Work\")));
+    assert!(state.pinned.contains(&Location::parse(r"E:\Projects2")));
+
+    assert!(state.follow(&Moves::from_iter([(r"D:\Archive\Work", r"E:\Projects")])));
+    assert_eq!(persisted_json(&state).unwrap(), persisted_json(&with_more).unwrap());
+}
+
+#[test]
+fn a_pin_whose_name_isnt_valid_unicode_goes_along_when_nothing_else_does() {
+    let odd = |folder: &str| {
+        let units: Vec<u16> = folder.encode_utf16().chain([0xDC00]).collect();
+        Location::from_path(OsString::from_wide(&units))
+    };
+    let moves = Moves::from_iter([(r"E:\Projects", r"D:\Work")]);
+    let mut pinned = state(&json!({}));
+    pinned.pinned.push(odd(r"E:\Projects\"));
+    let mut visited = state(&json!({}));
+    visited.record_visit(&odd(r"E:\Projects\"), 1);
+    assert!(pinned.follow(&moves) && visited.follow(&moves));
+    assert_eq!(pinned.pinned, [odd(r"D:\Work\")]);
+    assert!(visited.visits.get(&odd(r"D:\Work\").map_key()).is_some());
+}
+
+#[test]
+fn nothing_of_the_state_changes_for_a_folder_that_isnt_in_it() {
+    let before = state_everywhere(r"E:\Apps\Glint", "E:", r"C:\Users\Alice");
+    let mut state = before.clone();
+    let moves = [
+        (r"E:\Project", r"E:\x"),
+        (r"E:\Projects\one.txt", r"E:\Projects\two.txt"),
+    ];
+    assert!(!state.follow(&Moves::from_iter(moves)));
+    assert_eq!(state, before);
+}
+
+#[test]
+fn a_folder_that_takes_the_place_of_a_pinned_one_is_pinned_once() {
+    let mut state = state_everywhere(r"E:\Apps\Glint", "E:", r"C:\Users\Alice");
+    let pinned = state.pinned.len();
+    assert!(state.follow(&Moves::from_iter([(r"E:\Projects", r"D:\Music")])));
+    assert_eq!(state.pinned.len(), pinned - 1);
+    assert_eq!(state.pin_names[r"D:\Music"], "Work");
+    assert_eq!(
+        (state.visits.get(r"D:\Music").unwrap().count, state.visits.len()),
+        (3, 2)
+    );
 }

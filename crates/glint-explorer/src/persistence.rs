@@ -15,6 +15,7 @@
 //! in [`Persistence`].
 
 use crate::unheard::{Unheard, unheard};
+use glint_model::location::Moves;
 use glint_model::plugins::Agreed;
 use glint_model::store::{AppState, PinnedSet, Session, Settings, ThemeMemory};
 use glint_model::style::ThemeFile;
@@ -578,6 +579,14 @@ fn try_update_app_if(cx: &mut App, change: impl FnOnce(&mut AppState) -> bool) -
         saver.changed();
     }
     Ok(true)
+}
+
+/// The places kept in the saved state go along to where the items in `moves` are now. In a secondary window they stay, as
+/// the main window keeps them.
+pub(crate) fn follow(cx: &mut App, moves: &Moves) {
+    if let Err(why) = try_update_app_if(cx, |app| app.follow(moves)) {
+        note_refused(why);
+    }
 }
 
 /// Whether `after` changes, past `before`, what the main window keeps for every window: all but a secondary window's

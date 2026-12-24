@@ -239,6 +239,9 @@ pub struct JobView {
     pub conflict: Option<String>,
     /// The items made, for Undo.
     pub made: Vec<Made>,
+    /// What a move took away from where it was, with where it is now. A folder that something stayed in isn't among them,
+    /// but the files that left it are.
+    pub went: Vec<Made>,
 }
 
 impl JobView {
@@ -445,16 +448,16 @@ fn hold_report() {
     held.release.recv().expect("the test lets the report go");
 }
 
-/// A job as an event tells it. What it made (an entry for every item copied or moved so far) is what the app
-/// offers Undo for once the job has finished: it goes in the first event that says so and in no other, where it
-/// made every event of a big copy longer than the one before.
+/// A job as an event tells it. What it made and what went (an entry for every item copied or moved so far) are what
+/// the app offers Undo for and follows once the job has finished: they go in the first event that says so and in no
+/// other, where they made every event of a big copy longer than the one before.
 fn told(job: &Job) -> JobView {
     let view = job.view();
     let finished = view.state.finished();
-    let made = if finished && !job.made_told.swap(true, Ordering::SeqCst) {
-        view.made.clone()
+    let (made, went) = if finished && !job.made_told.swap(true, Ordering::SeqCst) {
+        (view.made.clone(), view.went.clone())
     } else {
-        Vec::new()
+        Default::default()
     };
     JobView {
         id: view.id,
@@ -476,6 +479,7 @@ fn told(job: &Job) -> JobView {
         errors: view.errors.clone(),
         conflict: view.conflict.clone(),
         made,
+        went,
     }
 }
 

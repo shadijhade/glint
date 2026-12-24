@@ -107,6 +107,11 @@ pub fn to_key(path: &OsStr) -> Cow<'_, str> {
     }
 }
 
+/// Whether a path that isn't valid Unicode can be in `json`, as a value or as a key: its text isn't there then.
+pub(crate) fn can_be_in(json: &str) -> bool {
+    json.contains(&format!(r#""{WIDE}":["#)) || json.contains(&format!(r#""{KEY_PREFIX}"#))
+}
+
 /// The path a map key from [`to_key`] names. A key that starts with `wide:` but has no hex units after it is text.
 #[must_use]
 pub fn from_key(key: &str) -> OsString {

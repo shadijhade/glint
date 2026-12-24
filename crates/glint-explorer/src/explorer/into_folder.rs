@@ -182,6 +182,8 @@ async fn move_all(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, paths: Vec<Pat
     });
     this.update(cx, |this, cx| {
         this.end_busy(busy, cx);
+        // Before the lists: a tab in a folder that went would leave it for the nearest one still there.
+        this.take_along(&done.went().into_iter().collect(), cx);
         this.follow(&op, &done, cx);
         Explorer::tell_marks_left(&done, cx);
     })

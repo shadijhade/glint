@@ -77,6 +77,7 @@
 //! | `ops_types.rs` | file operations' types: [`FileOp`], [`OpNotice`], [`Ask`], [`Failing`]… |
 //! | `ops.rs` | copy, move, delete, drops, the busy toast |
 //! | `gone.rs` | what a move or a delete took, out of the lists at once, and back in with Undo |
+//! | `moved.rs` | what Glint renamed or moved: tabs, pins and the rest go along |
 //! | `ops_state.rs` | the file operations' state in the [`Explorer`] |
 //! | `undo.rs` | Ctrl+Z and Ctrl+Y |
 //! | `undo_types.rs` | Undo's types: [`UndoId`], [`UndoWhat`], [`UndoAction`], [`UndoRunner`]… |
@@ -119,6 +120,7 @@ mod into_folder;
 mod memory;
 mod model;
 mod mosaic;
+mod moved;
 mod nav;
 mod open;
 mod ops;
@@ -180,6 +182,8 @@ mod inside_tests;
 mod into_folder_tests;
 #[cfg(test)]
 mod mosaic_tests;
+#[cfg(test)]
+mod moved_tests;
 #[cfg(test)]
 mod ops_tests;
 #[cfg(test)]

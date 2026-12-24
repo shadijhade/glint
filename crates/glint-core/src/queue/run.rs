@@ -12,7 +12,7 @@ use crate::said;
 use glint_model::english;
 use glint_model::format::now_ms;
 use glint_model::num::nearest_f64;
-use glint_model::paths::into_text;
+use glint_model::paths::{base_name, into_text};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -437,7 +437,14 @@ impl Work<'_> {
                 copies.keep_left(crate::marks::carry::carry_files(&gone, Transfer::Move));
                 if source.is_dir() {
                     remove_empty(source);
+                    if !source.exists() {
+                        // It stands for all that was in it, but for what has another name there.
+                        gone.retain(|(from, to)| base_name(from) != base_name(to));
+                        gone.push((into_text(source), into_text(&root)));
+                    }
                 }
+                let went = gone.into_iter().map(|(from, to)| Made { from, to });
+                job.set(|v| v.went.extend(went));
             }
         }
     }

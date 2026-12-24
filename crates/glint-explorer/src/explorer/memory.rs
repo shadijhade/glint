@@ -9,7 +9,7 @@
 //! visits or folder views change elsewhere. It saves those four parts whenever
 //! [`ExplorerEvent::MemoryChanged`](super::ExplorerEvent::MemoryChanged) is raised.
 
-use glint_model::location::Location;
+use glint_model::location::{Location, Moves};
 use glint_model::rank::Visit;
 use glint_model::store::{AppState, FolderView, FolderViewPatch, Session};
 
@@ -80,6 +80,15 @@ impl Memory {
     #[must_use]
     pub fn folder_view(&self, folder: &Location) -> Option<&FolderView> {
         self.app.folder_view(folder)
+    }
+
+    /// Takes the places kept here along to where the items in `moves` are now. Whether any went.
+    pub(super) fn follow(&mut self, moves: &Moves) -> bool {
+        let went = self.app.follow(moves);
+        if went {
+            self.visits_version = next_visits_version();
+        }
+        went
     }
 
     pub(super) fn set_last_folder(&mut self, folder: &Location) -> bool {

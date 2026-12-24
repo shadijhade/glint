@@ -795,3 +795,29 @@ fn links_and_the_folders_the_pc_needs_are_not_taken_apart(cx: &mut TestAppContex
     r.task(cx, |e, cx| e.take_out(&with(0), cx));
     assert_eq!((r.disk.ops(), r.notices()), (vec![], vec![]));
 }
+
+/// The other pane shows a folder that comes out of the one it is in, and then goes into a new one.
+#[gpui_kit::test]
+fn a_tab_in_a_folder_that_comes_out_or_goes_in_goes_along(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.go(cx, "C:\\pics\\photos\\2024");
+    r.run(cx, Explorer::toggle_dual);
+    r.go(cx, PICS);
+    let other = |cx: &TestAppContext| r.read(cx, |e| e.tabs[&e.pane_tab_id(0)].location.text().into_owned());
+    r.take_out(cx, PICS, "photos");
+    assert_eq!(other(cx), "C:\\pics\\2024");
+    r.undo(cx);
+    assert_eq!(other(cx), "C:\\pics\\photos\\2024");
+    r.gather(cx, &["photos", "Holiday Rome 01.jpg", "Holiday Rome 02.jpg"]);
+    let gathered = other(cx);
+    let (folder, rest) = gathered.split_at(gathered.len() - "\\photos\\2024".len());
+    assert_eq!(
+        (rest, folder.starts_with("C:\\pics\\")),
+        ("\\photos\\2024", true),
+        "{gathered}"
+    );
+    r.undo(cx);
+    assert_eq!(other(cx), "C:\\pics\\photos\\2024");
+    assert_eq!(r.notices(), [], "nobody is told that a folder is gone");
+}

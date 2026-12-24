@@ -140,6 +140,20 @@ fn loading_a_heavy_state_costs_one_parse() {
     );
 }
 
+/// Run with `cargo test -p glint-explorer --release --lib a_rename_of_what -- --ignored --nocapture`.
+#[test]
+#[ignore = "a speed measurement, not a check"]
+fn a_rename_of_what_is_not_in_a_heavy_state_costs_this_much() {
+    let moves = Moves::from_iter([(r"C:\Work\Report.txt", r"C:\Work\Report 2.txt")]);
+    let mut state = heavy();
+    let costs = (0..30).map(|_| {
+        let start = Instant::now();
+        assert!(!state.follow(&moves));
+        start.elapsed()
+    });
+    println!("{:?}", costs.min().expect("runs"));
+}
+
 #[test]
 fn a_missing_file_gives_the_defaults_and_touches_nothing() {
     let dir = temp_dir("missing");

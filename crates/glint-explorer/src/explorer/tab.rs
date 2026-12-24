@@ -378,6 +378,11 @@ impl Selection {
     }
 }
 
+/// What a tab that shows the folder `location` is scrolled by ([`Tab::folder_key`]).
+pub(super) fn folder_key(location: &Location) -> String {
+    format!("dir:{}", location.map_key())
+}
+
 /// Where a tab's list was scrolled, for the folder or search shown then.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct ScrollMemo {
@@ -752,7 +757,7 @@ impl Tab {
     /// [`Tab::view_key`] of the folder, whether a search is shown or not. It holds the location as a map key, which
     /// keeps every unit of its path.
     pub(super) fn folder_key(&self) -> String {
-        format!("dir:{}", self.location.map_key())
+        folder_key(&self.location)
     }
 
     /// The folder on disk to watch for this tab: its own, or the one its archive is in. `None` for a place, and for a

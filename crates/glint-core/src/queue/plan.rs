@@ -124,12 +124,14 @@ pub(super) fn move_within_drive(job: &Job, sources: Vec<PathBuf>, dest: &Path) -
                     &into_text(&to),
                     Transfer::Move,
                 ));
+                let made = Made {
+                    from: into_text(&source),
+                    to: into_text(to),
+                };
                 job.set(|v| {
                     v.renamed += 1;
-                    v.made.push(Made {
-                        from: into_text(&source),
-                        to: into_text(to),
-                    });
+                    v.went.push(made.clone());
+                    v.made.push(made);
                 });
             }
             Err(_) => left.push(source),

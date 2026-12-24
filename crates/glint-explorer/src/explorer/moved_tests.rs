@@ -1,0 +1,229 @@
+//! Headless tests of `moved.rs`: what Glint renames or moves takes the tabs, pins and the rest along, there and back.
+
+use super::actions_tests::{Harness, harness};
+use super::errors::UndoError;
+use super::fake::*;
+use super::tab::ScrollMemo;
+use super::*;
+use crate::{persistence, testing};
+use glint_core::queue::{JobKind, JobState, JobView, Made};
+use glint_model::location::{Location, Moves};
+use glint_model::store::{AppState, SavedSearch, ViewMode};
+use gpui_kit::TestAppContext;
+use std::path::Path;
+
+const A: &str = "C:\\a";
+
+fn at(text: &str) -> Location {
+    Location::parse(text)
+}
+
+/// Pins of `C:\a\sub`, the folder in it and one that is only called alike, with what else is saved of them.
+fn saved() -> AppState {
+    let sub = "C:\\a\\sub";
+    let mut app = AppState {
+        pinned: [sub, "C:\\a\\sub\\inner", "C:\\a\\sub2"].map(at).to_vec(),
+        saved_searches: vec![SavedSearch {
+            query: "x".into(),
+            folder: at(sub),
+        }],
+        ..AppState::default()
+    };
+    app.pin_names.insert(sub.into(), "Mine".into());
+    app.quick_pins.insert(sub.into());
+    app
+}
+
+/// Where each tab is, with the folders in its Back; then the closed tabs.
+fn places(h: &Harness, cx: &TestAppContext) -> Vec<Vec<String>> {
+    h.read(cx, |e| {
+        let text = |location: &Location| location.text().into_owned();
+        let mut tabs: Vec<_> = e.tabs.values().collect();
+        tabs.sort_by_key(|tab| tab.id);
+        let shown = tabs.iter().map(|tab| {
+            let back = tab.back.iter().map(|visit| text(&visit.location));
+            std::iter::once(text(&tab.location)).chain(back).collect()
+        });
+        let closed = e.closed_tabs.iter().flat_map(|closed| &closed.folders);
+        shown
+            .chain([closed.map(|folder| text(&folder.location)).collect()])
+            .collect()
+    })
+}
+
+#[gpui_kit::test]
+fn a_renamed_folder_takes_its_tabs_pins_and_view_along_and_back_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    cx.update(|cx| persistence::init_with(cx, saved()));
+    let kept = persistence_of(cx);
+    // One pane deep in it, with a tab there that is closed and one that isn't in front.
+    assert!(h.go(cx, "C:\\a\\sub") && h.go(cx, "C:\\a\\sub\\inner"));
+    h.run(cx, |e, cx| {
+        let id = e.active_tab_id();
+        e.update_tab(id, |tab| {
+            tab.scroll = Some(ScrollMemo {
+                key: "dir:C:\\a\\sub\\inner:grid".into(),
+                top: 40.0,
+            });
+        });
+        e.set_view(ViewMode::Grid, Some(id), cx);
+        e.new_tab(Some(at("C:\\a\\sub")), cx);
+    });
+    h.run(cx, |e, cx| {
+        e.close_tab(None, cx);
+        e.open_in_new_tab(at("c:\\A\\SUB\\inner"), cx);
+        e.toggle_dual(cx);
+    });
+    assert!(h.go(cx, A));
+    let before = places(&h, cx);
+    let visits = |h: &Harness, cx: &TestAppContext| -> Vec<Location> {
+        h.read(cx, |e| e.memory().visits().map(|(folder, _)| folder).collect())
+    };
+    let visited = visits(&h, cx);
+
+    h.run(cx, |e, cx| e.begin_rename(Some("C:\\a\\sub".as_ref()), cx));
+    assert!(h.task(cx, |e, cx| e.commit_rename("new", cx)));
+    let there: Vec<Vec<String>> = before
+        .iter()
+        .map(|tab| {
+            let there = tab.iter().map(|path| path.replace("C:\\a\\sub", "C:\\a\\new"));
+            there.map(|path| path.replace("c:\\A\\SUB", "C:\\a\\new")).collect()
+        })
+        .collect();
+    assert_ne!(there, before);
+    assert_eq!(places(&h, cx), there);
+    assert_eq!(h.notices(), [], "nobody is told that a folder is gone");
+    h.run(cx, |e, cx| e.focus_pane(0, cx));
+    assert_eq!(
+        (h.path(cx), h.names(cx)),
+        ("C:\\a\\new\\inner".into(), vec!["x.bin".into()])
+    );
+    let item = h.read(cx, |e| e.active_tab().unwrap().rows.iter().next().unwrap().path.clone());
+    assert_eq!(item, Path::new("C:\\a\\new\\inner\\x.bin"), "it is read where it is");
+    let scrolled = h.read(cx, |e| e.active_tab().unwrap().scroll.clone().unwrap().key);
+    assert_eq!(scrolled, "dir:C:\\a\\new\\inner:grid");
+    cx.update(|cx| {
+        let app = persistence::app(cx).unwrap();
+        assert_eq!(app.pinned, ["C:\\a\\new", "C:\\a\\new\\inner", "C:\\a\\sub2"].map(at));
+        assert_eq!(app.pin_names["C:\\a\\new"], "Mine");
+        assert!(app.quick_pins.contains("C:\\a\\new"));
+        assert_eq!(app.saved_searches[0].folder, at("C:\\a\\new"));
+    });
+    assert!(visits(&h, cx).contains(&at("C:\\a\\new\\inner")));
+    assert!(!visits(&h, cx).contains(&at("C:\\a\\sub\\inner")));
+
+    h.task(cx, |e, cx| e.undo(None, cx));
+    h.run(cx, |e, cx| e.focus_pane(0, cx));
+    assert_eq!(
+        (h.path(cx), h.names(cx)),
+        ("C:\\a\\sub\\inner".into(), vec!["x.bin".into()])
+    );
+    assert_eq!(h.notices(), []);
+    assert_eq!(persistence_of(cx), kept);
+    assert_eq!(visits(&h, cx), visited);
+}
+
+/// The pins and saved searches as they are saved.
+fn persistence_of(cx: &mut TestAppContext) -> AppState {
+    cx.update(|cx| {
+        let app = persistence::app(cx).unwrap();
+        AppState {
+            pinned: app.pinned.clone(),
+            pin_names: app.pin_names.clone(),
+            quick_pins: app.quick_pins.clone(),
+            saved_searches: app.saved_searches.clone(),
+            ..AppState::default()
+        }
+    })
+}
+
+#[gpui_kit::test]
+fn what_left_with_the_copy_queue_is_followed_and_what_is_only_called_alike_is_not(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a\\sub\\inner"));
+    h.run(cx, Explorer::toggle_dual);
+    h.disk
+        .folder("C:\\a\\sub2", vec![file("C:\\a\\sub2", "other.txt", 1, 1)]);
+    assert!(h.go(cx, "C:\\a\\sub2"));
+    let says = |cx: &mut TestAppContext, state, made, went| {
+        let job = JobView {
+            id: 8,
+            kind: JobKind::Move,
+            sources: vec!["C:\\a\\sub".into()],
+            dest: "C:\\b".into(),
+            state,
+            made,
+            went,
+            ..JobView::default()
+        };
+        cx.update(|cx| crate::core_bridge::emit(cx, crate::core_bridge::CoreEvent::CopyQueue(vec![job])));
+        cx.run_until_parked();
+    };
+    says(cx, JobState::Copying, Vec::new(), Vec::new());
+    h.disk.folder("C:\\b\\sub", vec![folder("C:\\b\\sub", "inner")]);
+    h.disk
+        .folder("C:\\b\\sub\\inner", vec![file("C:\\b\\sub\\inner", "x.bin", 50, 1)]);
+    let made = Made {
+        from: "C:\\a\\sub".into(),
+        to: "C:\\b\\sub".into(),
+    };
+    // A file in it couldn't go.
+    says(cx, JobState::Done, vec![made.clone()], Vec::new());
+    h.run(cx, |e, cx| e.focus_pane(0, cx));
+    assert_eq!(h.path(cx), "C:\\a\\sub\\inner");
+    h.run(cx, |e, cx| e.focus_pane(1, cx));
+    says(cx, JobState::Copying, Vec::new(), Vec::new());
+    says(cx, JobState::Done, vec![made.clone()], vec![made]);
+    assert_eq!(h.path(cx), "C:\\a\\sub2");
+    h.run(cx, |e, cx| e.focus_pane(0, cx));
+    assert_eq!(
+        (h.path(cx), h.names(cx)),
+        ("C:\\b\\sub\\inner".into(), vec!["x.bin".into()])
+    );
+}
+
+#[gpui_kit::test]
+fn an_open_archive_is_watched_where_its_folder_is_now(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let zip = |place: &str| {
+        let zip = format!("{place}\\pack.zip");
+        h.disk.archive_folder(&zip, &zip, vec![folder(&zip, "docs")]);
+        zip
+    };
+    assert!(h.go(cx, &zip("C:\\a\\sub")));
+    assert_eq!(h.disk.watched(), [Path::new("C:\\a\\sub")]);
+    let there = zip("C:\\a\\new");
+    h.run(cx, |e, cx| {
+        e.take_along(&Moves::from_iter([("C:\\a\\sub", "C:\\a\\new")]), cx);
+    });
+    assert_eq!((h.path(cx), h.notices()), (there, vec![]));
+    assert_eq!(h.disk.watched(), [Path::new("C:\\a\\new")]);
+}
+
+#[gpui_kit::test]
+fn a_batch_rename_and_its_undo_are_followed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let runner = cx.update(FakeUndoRunner::install);
+    assert!(h.go(cx, "C:\\a\\sub"));
+    // The two change names.
+    let pair = |from: &str, to: &str| BatchPair {
+        from: from.into(),
+        to: to.into(),
+    };
+    let back = UndoAction::RenameBatch(vec![pair("C:\\a\\big", "C:\\a\\sub"), pair("C:\\a\\sub", "C:\\a\\big")]);
+    h.run(cx, |e, cx| e.remember_undo(UndoWhat::BatchRename(2), back, cx));
+    assert_eq!(h.path(cx), "C:\\a\\big");
+    h.task(cx, |e, cx| e.undo(None, cx));
+    assert_eq!((h.path(cx).as_str(), runner.renamed().len()), ("C:\\a\\sub", 1));
+
+    // One that fails renamed nothing.
+    let back = UndoAction::RenameBatch(vec![pair("C:\\a\\sub", "C:\\a\\big")]);
+    *runner.fail.lock().unwrap() = Some(UndoError::WindowClosed);
+    h.run(cx, |e, cx| e.remember_undo(UndoWhat::BatchRename(1), back, cx));
+    h.task(cx, |e, cx| e.undo(None, cx));
+    assert_eq!(h.path(cx), "C:\\a\\sub");
+}

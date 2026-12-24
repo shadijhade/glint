@@ -4,12 +4,14 @@
 //! what the matching `paths` function gives for that text. A path that isn't valid Unicode keeps every unit, because
 //! its unpaired surrogates are swapped for stand-ins while a rule runs (`stand_in.rs`).
 
+mod moves;
 #[cfg(test)]
 mod proptests;
 mod stand_in;
 #[cfg(test)]
 mod tests;
 
+pub use moves::Moves;
 pub(crate) use stand_in::StandIns;
 
 use crate::plugins::OfPlugin;

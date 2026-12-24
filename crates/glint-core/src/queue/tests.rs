@@ -1083,6 +1083,35 @@ fn a_folder_with_one_in_it_on_screen_is_moved_by_its_name() {
     assert!(moved);
 }
 
+/// Whoever follows a move goes where the item went, and stays with what couldn't go.
+#[test]
+fn a_move_names_a_folder_as_gone_only_when_nothing_stayed_in_it() {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    let (dir, from, to) = from_and_to("went");
+    for name in ["album\\a", "album\\open", "notes\\n"] {
+        let file = from.join(name);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, "kept").unwrap();
+    }
+    // Both names are taken there, so their files are copied one by one.
+    std::fs::create_dir(to.join("album")).unwrap();
+    std::fs::create_dir(to.join("notes")).unwrap();
+    // FILE_SHARE_READ: it can be copied, and not deleted.
+    let mut options = std::fs::OpenOptions::new();
+    let open = options.read(true).share_mode(1).open(from.join("album\\open")).unwrap();
+    let job = job_on(JobKind::Move, &[&from.join("album"), &from.join("notes")], &to);
+    run(&job);
+    drop(open);
+    let _ = std::fs::remove_dir_all(&dir);
+    let view = told(&job);
+    let pair = |name: &str| Made {
+        from: into_text(from.join(name)),
+        to: into_text(to.join(name)),
+    };
+    assert_eq!(view.went, [pair("album\\a"), pair("notes")]);
+    assert_eq!((view.made.len(), view.failures(FailureKind::NotDone)), (3, 1));
+}
+
 #[test]
 fn an_item_moved_within_its_drive_has_the_rights_of_its_new_folder() {
     use glint_win::security::inheritance::FolderRights;

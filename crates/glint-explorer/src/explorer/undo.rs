@@ -29,6 +29,7 @@ use glint_core::marks::apply::TakenBack;
 use glint_core::shell::{self, Mover};
 use glint_model::entries::child_path;
 use glint_model::format::now_ms;
+use glint_model::location::Moves;
 use glint_model::marks::{Label, Marks, NotMarked, Outcome};
 use glint_model::paths::{base_name, into_text, path_key};
 use gpui_kit::{App, AppContext as _, AsyncApp, Context, Global, Task, WeakEntity};
@@ -142,6 +143,8 @@ struct Ran {
     error: Option<UndoError>,
     /// The file operations, and what each did: the lists follow them once the step has ended ([`Explorer::follow`]).
     ops: Vec<(FileOp, Performed)>,
+    /// What was renamed and moved, in the order it was done: tabs, pins and the rest go along ([`Explorer::take_along`]).
+    moved: Vec<Moves>,
 }
 
 impl From<UndoError> for Ran {
@@ -178,6 +181,7 @@ impl Running {
         };
         for run in runs {
             let one = self.run(run, cx).await;
+            ran.moved.extend(one.back.iter().flat_map(UndoAction::moved));
             backs.extend(one.back);
             ran.did |= one.did;
             ran.whole &= one.whole;
@@ -598,6 +602,14 @@ impl Explorer {
     /// Keeps how to take back what the person just did, and what it was, for Ctrl+Z (the newest 50 steps). What Ctrl+Z
     /// took back before it can't be done again any more: it would come after this.
     pub fn remember_undo(&mut self, what: UndoWhat, action: UndoAction, cx: &mut Context<Self>) -> UndoId {
+        for moves in action.moved() {
+            self.take_along(&moves, cx);
+        }
+        self.push_undo(what, action, cx)
+    }
+
+    /// [`Explorer::remember_undo`] for what was moved in a way that `action` doesn't tell.
+    pub(super) fn push_undo(&mut self, what: UndoWhat, action: UndoAction, cx: &mut Context<Self>) -> UndoId {
         self.ops.undo_seq += 1;
         let id = UndoId(self.ops.undo_seq);
         self.ops.redo.clear();
@@ -818,6 +830,9 @@ impl Explorer {
                 this.end_busy(busy, cx);
                 // Whoever went on to another item meanwhile stays there.
                 let went_on = this.focused_path().is_some_and(|now| Some(now) != stood);
+                for moves in &ran.moved {
+                    this.take_along(moves, cx);
+                }
                 for (op, done) in std::mem::take(&mut ran.ops) {
                     this.follow(&op, &done, cx);
                     Self::tell_marks_left(&done, cx);
