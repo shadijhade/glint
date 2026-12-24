@@ -15838,6 +15838,14 @@ msgid "The place it stays at when the window gets another size"
 msgstr "O lugar em que ele fica quando a janela muda de tamanho"
 
 #: crates/glint-views/src/components/style/stick.rs
+msgid "Nothing lies over it"
+msgstr "Nada fica por cima"
+
+#: crates/glint-views/src/components/style/stick.rs
+msgid "The rows of the sidebar end over it, or begin under it"
+msgstr "As linhas da barra lateral terminam acima dele ou começam abaixo dele"
+
+#: crates/glint-views/src/components/style/stick.rs
 msgid "This sticker"
 msgstr "Este adesivo"
 

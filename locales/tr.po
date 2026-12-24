@@ -15801,6 +15801,14 @@ msgid "The place it stays at when the window gets another size"
 msgstr "Pencere boyutu değiştiğinde kaldığı yer"
 
 #: crates/glint-views/src/components/style/stick.rs
+msgid "Nothing lies over it"
+msgstr "Üzerine hiçbir şey gelmez"
+
+#: crates/glint-views/src/components/style/stick.rs
+msgid "The rows of the sidebar end over it, or begin under it"
+msgstr "Kenar çubuğunun satırları onun üstünde biter ya da altında başlar"
+
+#: crates/glint-views/src/components/style/stick.rs
 msgid "This sticker"
 msgstr "Bu çıkartma"
 

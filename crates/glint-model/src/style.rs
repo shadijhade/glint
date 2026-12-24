@@ -41,7 +41,7 @@ pub use ink::{Ink, Role};
 pub use parts::{Part, Parts};
 pub use shade::Shade;
 pub use shelf::{Facts, Found, Offers, Order, Shelf, Sought};
-pub use sticker::{Motif, Moved, Moves, Spot, StickOn, Sticker, Stickers};
+pub use sticker::{Motif, Moved, Moves, Spot, StickOn, Sticker, Stickers, kept_clear};
 
 /// A color, as `#rrggbb` in a file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

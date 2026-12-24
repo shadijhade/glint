@@ -16512,6 +16512,14 @@ msgid "The place it stays at when the window gets another size"
 msgstr "Место, где она остаётся при изменении размера окна"
 
 #: crates/glint-views/src/components/style/stick.rs
+msgid "Nothing lies over it"
+msgstr "Ничто её не перекрывает"
+
+#: crates/glint-views/src/components/style/stick.rs
+msgid "The rows of the sidebar end over it, or begin under it"
+msgstr "Строки боковой панели заканчиваются над ней или начинаются под ней"
+
+#: crates/glint-views/src/components/style/stick.rs
 msgid "This sticker"
 msgstr "Эта наклейка"
 

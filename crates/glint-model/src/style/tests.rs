@@ -53,6 +53,26 @@ fn palette() -> Palette {
     }
 }
 
+/// A sticker that says something of everything.
+fn stuck() -> Sticker {
+    Sticker {
+        on: StickOn::Top,
+        at: Spot::TopEnd,
+        x: -12,
+        y: 80,
+        size: 220,
+        turn: -15,
+        flip: true,
+        ink: Ink::Is(color("#ff4d8d")),
+        strength: Percent::new(60),
+        moves: Moves::Drifts,
+        mirrors: false,
+        room: 640,
+        keeps_clear: true,
+        draw: Motif::parse("cat").unwrap(),
+    }
+}
+
 /// A style that says something of everything.
 fn dressed() -> Style {
     Style {
@@ -133,21 +153,7 @@ fn dressed() -> Style {
         folder_sign: Motif::parse("anchor"),
         mirrors: Mirrors::All,
         stickers: [
-            Sticker {
-                on: StickOn::Top,
-                at: Spot::TopEnd,
-                x: -12,
-                y: 80,
-                size: 220,
-                turn: -15,
-                flip: true,
-                ink: Ink::Is(color("#ff4d8d")),
-                strength: Percent::new(60),
-                moves: Moves::Drifts,
-                mirrors: false,
-                room: 640,
-                draw: Motif::parse("cat").unwrap(),
-            },
+            stuck(),
             Sticker::new(Motif::parse("🦀").unwrap()),
             Sticker::new(Motif::parse("words:Ahoy, there").unwrap()),
         ]
@@ -957,9 +963,41 @@ fn what_passes_by_goes_where_it_looks_to_and_comes_in_again() {
 #[test]
 fn a_sticker_that_asks_for_room_is_there_where_it_has_that() {
     let mut sticker = Sticker::new(Motif::parse("cat").unwrap());
-    assert!(sticker.has_room(0.));
+    assert!(sticker.has_room((0., 0.), 120.));
     sticker.room = 600;
-    assert!(sticker.has_room(600.) && !sticker.has_room(599.5));
+    assert!(sticker.has_room((600., 0.), 120.) && !sticker.has_room((599.5, 900.), 120.));
+}
+
+#[test]
+fn a_sticker_that_nothing_is_to_lie_over_keeps_its_end_of_the_sidebar() {
+    let one = |at, y, size| Sticker {
+        on: StickOn::Sidebar,
+        at,
+        y,
+        size,
+        keeps_clear: true,
+        ..Sticker::new(Motif::parse("cat").unwrap())
+    };
+    let kept = |all: &[Sticker], high| kept_clear(all, (240., high), |sticker| f32::from(sticker.size));
+    let (high, low) = (one(Spot::Top, 10, 60), one(Spot::BottomEnd, 16, 100));
+    let lower = one(Spot::BottomStart, -20, 60);
+    assert_eq!(kept(&[high.clone(), low.clone(), lower.clone()], 800.), (70., 116.));
+    // One that would take more than a third isn't there, and what it kept is free again.
+    assert_eq!(kept(&[high.clone(), low.clone(), lower.clone()], 300.), (70., 40.));
+    assert!(low.has_room((240., 800.), 100.) && !low.has_room((240., 300.), 100.));
+    // The rest is in nobody's way.
+    let there = |on, at, keeps_clear| Sticker {
+        on,
+        keeps_clear,
+        ..one(at, 0, 100)
+    };
+    let others = [
+        there(StickOn::Files, Spot::Bottom, true),
+        there(StickOn::Sidebar, Spot::Middle, true),
+        there(StickOn::Sidebar, Spot::Bottom, false),
+    ];
+    assert_eq!(kept(&others, 800.), (0., 0.));
+    assert!(others.iter().all(|sticker| sticker.has_room((240., 100.), 100.)));
 }
 
 #[test]

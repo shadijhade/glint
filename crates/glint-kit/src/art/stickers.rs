@@ -5,7 +5,7 @@
 use super::own::Pose;
 use super::{motif, own, small, weather};
 use crate::theme;
-use glint_model::style::{Mirrors, Moves, StickOn, Sticker};
+use glint_model::style::{self, Mirrors, Moves, StickOn, Sticker};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, AvailableSpace, Bounds, ContentMask, Corners, Pixels, Point, Size, Window, canvas, div, point, px,
@@ -94,6 +94,16 @@ pub fn put_sticker(sticker: &mut Sticker, at: Point<Pixels>, cx: &App) {
     );
 }
 
+/// How much of a sidebar's top and of its foot is kept clear for those of `all` that nothing is to lie over. The sidebar is
+/// so `large`.
+#[must_use]
+pub fn kept_clear(all: &[Sticker], large: Size<Pixels>, cx: &App) -> (Pixels, Pixels) {
+    let tall = |sticker: &Sticker| sides_of(sticker, cx).height.into();
+    let room = (large.width.into(), large.height.into());
+    let (top, foot) = style::kept_clear(all, room, tall);
+    (px(top), px(foot))
+}
+
 /// `sticker` as it is seen: where the window is mirrored it can look the other way, and lean that way too.
 fn seen(sticker: &Sticker, cx: &App) -> Sticker {
     let mut sticker = sticker.clone();
@@ -108,16 +118,16 @@ fn seen(sticker: &Sticker, cx: &App) -> Sticker {
 pub fn stickers(all: &[Sticker], layer: StickOn, round: Corners<Pixels>, cx: &App) -> Option<AnyElement> {
     let mut on = all.iter().filter(|sticker| sticker.is_on(layer)).peekable();
     on.peek()?;
-    let steps = on
-        .clone()
-        .filter_map(|sticker| Some((sticker.room, sticker.moves.step()?)));
-    let steps: Vec<(u16, u64)> = steps.collect();
+    let steps = on.clone().filter_map(|sticker| {
+        let step = sticker.moves.step()?;
+        Some((sticker.clone(), sides_of(sticker, cx).height.into(), step))
+    });
+    let steps: Vec<(Sticker, f32, u64)> = steps.collect();
     let note = move |room: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
         // Those there is no room for don't have the window drawn again.
-        let there = steps
-            .iter()
-            .filter(|(needs, _)| room.size.width >= px(f32::from(*needs)));
-        let step = there.map(|(_, step)| Duration::from_millis(*step)).min();
+        let large = (room.size.width.into(), room.size.height.into());
+        let there = steps.iter().filter(|(sticker, tall, _)| sticker.has_room(large, *tall));
+        let step = there.map(|(.., step)| Duration::from_millis(*step)).min();
         if let Some(step) = step.filter(|_| !HELD.get()) {
             weather::goes_on(step, window, cx);
         }
@@ -236,11 +246,11 @@ fn one(sticker: &Sticker, round: Corners<Pixels>, part: Part, cx: &App) -> Optio
     let middle = {
         let sticker = sticker.clone();
         move |room: Bounds<Pixels>| {
-            let wide = f32::from(room.size.width);
+            let (wide, high) = (f32::from(room.size.width), f32::from(room.size.height));
             let place = place_of(&sticker, room, sides);
             let moved = sticker.moved(time, f32::from(place.left() - room.left()), wide, sides.width.into());
             let middle = place.center() + point(px(moved.across), px(moved.down));
-            sticker.has_room(wide).then_some(middle)
+            sticker.has_room((wide, high), sides.height.into()).then_some(middle)
         }
     };
     if let Some(drawing) = motif::drawing(&sticker.draw, cx) {

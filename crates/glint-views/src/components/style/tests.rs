@@ -106,6 +106,27 @@ fn a_sticker_is_added_and_moved_and_taken_off(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_sidebar_keeps_a_sticker_clear_at_its_ends_only(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx);
+    click(&mut visual, "look-motif-art:cat-sitting");
+    let clear = "settings-switch-sticker-clear";
+    assert!(!has_id(&mut visual, clear), "it is under the files");
+    let sidebar = StickOn::ALL.iter().position(|on| *on == StickOn::Sidebar);
+    click(
+        &mut visual,
+        format!("settings-choice-sticker-on-{}", sidebar.expect("a layer")),
+    );
+    click(&mut visual, clear);
+    assert!(sticker(&mut visual).keeps_clear);
+    click(&mut visual, "sticker-at-middle");
+    assert!(!has_id(&mut visual, clear), "in the middle rows are on both sides");
+    click(&mut visual, "sticker-at-top");
+    click(&mut visual, clear);
+    assert!(!sticker(&mut visual).keeps_clear);
+}
+
+#[gpui_kit::test]
 fn a_drag_moves_a_sticker_to_where_it_is_let_go(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = open(cx);

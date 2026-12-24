@@ -304,14 +304,17 @@ impl Picture<'_> {
                 .child(art::folder(self.px(6.), t.folder, None, cx))
                 .child(self.line(14., 2.5, t.foreground.opacity(0.55)))
         });
-        let under = self.stickers(StickOn::Sidebar, size(self.px(RAIL), self.px(SIZE.1 - TITLE)), cx);
+        let large = size(self.px(RAIL), self.px(SIZE.1 - TITLE));
+        let under = self.stickers(StickOn::Sidebar, large, cx);
+        let small = self.px(SIZE.0) / px(WINDOW);
+        let (above, _) = art::kept_clear(&self.style.stickers, large.map(|side| side / small), cx);
         let rail = col()
             .relative()
             .flex_none()
             .w(self.px(RAIL))
             .h_full()
             .px(self.px(3.))
-            .pt(self.px(2.))
+            .pt(self.px(2.) + above * small)
             .gap(self.px(1.5))
             .overflow_hidden()
             .children(under)

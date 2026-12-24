@@ -446,6 +446,18 @@ impl Stick {
             vec![Self::spots(nth, sticker.at, t)],
             t,
         ));
+        if sticker.can_keep_clear() {
+            let clear = widgets::switch_row(
+                "sticker-clear",
+                t!("Nothing lies over it"),
+                Some(t!("The rows of the sidebar end over it, or begin under it")),
+                sticker.keeps_clear,
+                false,
+                move |on, _, cx| state::update(cx, |s| change(s, nth, |sticker| sticker.keeps_clear = on)),
+                t,
+            );
+            rows.push(clear.into_any_element());
+        }
         rows.push(level(size, cx));
         if art::turns(&sticker.draw) {
             rows.push(level(turn, cx));

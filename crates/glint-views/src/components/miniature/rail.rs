@@ -100,6 +100,10 @@ pub(super) fn rail(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
             at_the_corners(seen, brush.all(), plan.outer)
         };
         stuck(brush, seen, StickOn::Sidebar, round);
+        let large = size(px(seen.wide()), px(seen.high()));
+        let (above, under) = art::kept_clear(theme::stickers(brush.cx), large, brush.cx);
+        rail.y += f32::from(above);
+        let seen = Area::new(x, TITLE, right, seen.bottom - f32::from(under));
         brush.inside(seen, |brush| {
             if has_tabs {
                 rail.tabs(brush, look);

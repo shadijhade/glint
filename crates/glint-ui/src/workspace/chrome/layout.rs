@@ -643,7 +643,7 @@ impl Workspace {
             };
             let slim = self.slim_now();
             let rail = region::on(Region::Rail, || {
-                let rail = self.rail_itself(None, window, cx).pt(space(1.5));
+                let rail = self.rail_itself(None, sheet, window, cx).pt(space(1.5));
                 let rail = rail.text_color(theme::tokens(cx).foreground);
                 let rail = match slim {
                     Some(drawn) => slim::uncovered(drawn.slim, rail).into_any_element(),
@@ -669,7 +669,7 @@ impl Workspace {
         region::on(Region::Rail, || {
             let t = theme::tokens(cx);
             let rail = self
-                .rail_itself(stuck(StickOn::Sidebar, Corners::default(), cx), window, cx)
+                .rail_itself(stuck(StickOn::Sidebar, Corners::default(), cx), sheet, window, cx)
                 .when(aside, |rail| rail.bg(t.ground))
                 .text_color(t.foreground);
             match self.slim_now() {
@@ -680,9 +680,26 @@ impl Workspace {
         .into_any_element()
     }
 
+    /// How much of the rail's top and of its foot nothing is to be on but a sticker.
+    fn kept_clear(&self, sheet: Sheet, window: &Window, cx: &App) -> (Pixels, Pixels) {
+        let high = window.viewport_size().height - TITLE_BAR_HEIGHT;
+        // As large as the card is, where it has one of its own.
+        let large = match sheet.shape {
+            SheetShape::Islands => size(self.sidebar_width - CARD_GAP * 1.5, high - CARD_GAP),
+            _ => size(self.sidebar_width, high),
+        };
+        crate::art::kept_clear(theme::stickers(cx), large, cx)
+    }
+
     /// What is in the rail, over what is `stuck` there: the open tabs, then the places under them, and the preview at its foot
     /// when Settings puts it there.
-    fn rail_itself(&self, stuck: Option<AnyElement>, window: &Window, cx: &App) -> impl IntoElement + Styled + use<> {
+    fn rail_itself(
+        &self,
+        stuck: Option<AnyElement>,
+        sheet: Sheet,
+        window: &Window,
+        cx: &App,
+    ) -> impl IntoElement + Styled + use<> {
         let places = div().size_full().min_h_0().child(self.sidebar.clone());
         let preview = self.preview.as_ref().filter(|_| preview::is_in_sidebar(cx));
         let places = match preview {
@@ -690,6 +707,9 @@ impl Workspace {
             None => places.into_any_element(),
         };
         let tabbed = self.dialog.is_none() && state::settings(cx).style.tabs == TabsAt::Sidebar;
+        let (above, under) = self.kept_clear(sheet, window, cx);
+        // The preview lies over what is stuck at the foot.
+        let under = if preview.is_some() { px(0.) } else { under };
         let rail = col().id("sidebar");
         let rail = if tabbed {
             TabStrip::takes_panes(&self.tabs, rail)
@@ -702,7 +722,8 @@ impl Workspace {
             .h_full()
             .children(stuck)
             .child(probe(Part::Sidebar))
-            .pb(RAIL_FOOT)
+            .pb(under.max(RAIL_FOOT))
+            .when(above > px(0.), |rail| rail.child(div().flex_none().h(above)))
             // A window that answers a dialog has one tab, which its address names.
             .when(tabbed, |rail| {
                 let tabs = div().relative().flex_none().px(space(2.));

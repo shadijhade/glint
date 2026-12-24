@@ -15219,6 +15219,14 @@ msgid "The place it stays at when the window gets another size"
 msgstr "窗口大小改变时它保持的位置"
 
 #: crates/glint-views/src/components/style/stick.rs
+msgid "Nothing lies over it"
+msgstr "不被任何内容遮挡"
+
+#: crates/glint-views/src/components/style/stick.rs
+msgid "The rows of the sidebar end over it, or begin under it"
+msgstr "侧边栏的各行到它上方为止，或从它下方开始"
+
+#: crates/glint-views/src/components/style/stick.rs
 msgid "This sticker"
 msgstr "此贴纸"
 

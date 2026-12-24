@@ -242,6 +242,9 @@ pub struct Sticker {
     pub mirrors: bool,
     /// How wide what it is on has to be for it to be there, in pixels. It is there everywhere at nothing.
     pub room: u16,
+    /// Whether nothing lies over it in the sidebar: what is written there begins under one that keeps to the top, and ends
+    /// over one at the foot.
+    pub keeps_clear: bool,
 }
 
 impl Sticker {
@@ -253,6 +256,8 @@ impl Sticker {
     const FAR: i16 = 4000;
     /// The most room one can ask for.
     const ROOMIEST: u16 = 4000;
+    /// How much of the sidebar's height is kept clear for one at the most: it isn't there where it would need more.
+    const MOST_CLEAR: f32 = 0.34;
 
     /// `draw` on the files' sheet, in its lower corner.
     #[must_use]
@@ -271,6 +276,7 @@ impl Sticker {
             moves: Moves::default(),
             mirrors: true,
             room: 0,
+            keeps_clear: false,
         }
     }
 
@@ -320,10 +326,24 @@ impl Sticker {
         self.y = off(down, at.1, room.1, own.1);
     }
 
-    /// Whether it is there where what it is on is so `wide`.
+    /// Whether it is there in a room of `room`, wide and high, when its box is so `tall`.
     #[must_use]
-    pub fn has_room(&self, wide: f32) -> bool {
-        wide >= f32::from(self.room)
+    pub fn has_room(&self, room: (f32, f32), tall: f32) -> bool {
+        let is_low = || self.kept(tall).is_some_and(|(_, far)| far > room.1 * Self::MOST_CLEAR);
+        room.0 >= f32::from(self.room) && !is_low()
+    }
+
+    /// Whether it can have something of the sidebar for itself: there, at its top or at its foot.
+    #[must_use]
+    pub fn can_keep_clear(&self) -> bool {
+        self.on == StickOn::Sidebar && self.at.at().1 != 1
+    }
+
+    /// How far into the sidebar nothing else is, for a box so `tall`: from its foot, or else from its top. `None` where it
+    /// keeps nothing for itself.
+    fn kept(&self, tall: f32) -> Option<(bool, f32)> {
+        let far = (f32::from(self.y) + tall).max(0.);
+        (self.keeps_clear && self.can_keep_clear()).then(|| (self.at.at().1 == 2, far))
     }
 
     /// Where it is once it has moved for `time` seconds, beside its place. That begins `from_left` in a room so `wide`, and
@@ -406,9 +426,27 @@ impl Sticker {
             moves: field(value, "moves").unwrap_or_default(),
             mirrors: field(value, "mirrors").unwrap_or(usual.mirrors),
             room: field(value, "room").map_or(usual.room, |room: u16| room.min(Self::ROOMIEST)),
+            keeps_clear: field(value, "keepsClear").unwrap_or_default(),
             ..usual
         })
     }
+}
+
+/// How much of a sidebar's top and of its foot is kept clear for those of `all` that nothing is to lie over. It is a room of
+/// `room`, wide and high, where each has a box as `tall` as that says.
+#[must_use]
+pub fn kept_clear(all: &[Sticker], room: (f32, f32), tall: impl Fn(&Sticker) -> f32) -> (f32, f32) {
+    let kept = all.iter().filter_map(|sticker| {
+        let tall = tall(sticker);
+        sticker.kept(tall).filter(|_| sticker.has_room(room, tall))
+    });
+    kept.fold((0., 0.), |(top, foot), (is_at_foot, far)| {
+        if is_at_foot {
+            (top, far.max(foot))
+        } else {
+            (far.max(top), foot)
+        }
+    })
 }
 
 impl Serialize for Sticker {
@@ -445,6 +483,9 @@ impl Serialize for Sticker {
         }
         if self.room != usual.room {
             out.serialize_entry("room", &self.room)?;
+        }
+        if self.keeps_clear {
+            out.serialize_entry("keepsClear", &self.keeps_clear)?;
         }
         out.end()
     }
