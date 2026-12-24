@@ -1,17 +1,18 @@
-//! Dragging the shell's items out of a window, with a picture under the pointer.
+//! Dragging the shell's items out of a window, with a picture under the pointer, and dropping them on another item.
 
 use super::ShellItems;
 use crate::error::{CallError, Named};
 use crate::gdi::Surface;
 use crate::window::Hwnd;
 use std::ops::BitOr;
-use windows::Win32::Foundation::{COLORREF, POINT, SIZE};
+use windows::Win32::Foundation::{COLORREF, E_NOTIMPL, POINT, POINTL, SIZE};
 use windows::Win32::System::Com::{IBindCtx, IDataObject};
 use windows::Win32::System::Ole::{
-    DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, DROPEFFECT_NONE, IDropSource,
+    DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, DROPEFFECT_NONE, IDropSource, IDropTarget,
 };
+use windows::Win32::System::SystemServices::MK_LBUTTON;
 use windows::Win32::UI::Shell::{
-    BHID_DataObject, DSH_ALLOWDROPDESCRIPTIONTEXT, IDragSourceHelper2, SHDRAGIMAGE, SHDoDragDrop,
+    BHID_DataObject, BHID_SFUIObject, DSH_ALLOWDROPDESCRIPTIONTEXT, IDragSourceHelper2, SHDRAGIMAGE, SHDoDragDrop,
 };
 use windows::core::{GUID, create_instance};
 
@@ -133,12 +134,76 @@ impl DataObject {
             .map(DropEffect)
             .named("SHDoDragDrop")
     }
+
+    /// Drops the data on `target`, as File Explorer does: a program, or a shortcut to one, opens the files. The thread
+    /// needs OLE ([`com::ole`](crate::com::ole)), and has to go on handling its messages after it, as what takes the
+    /// files may still use it.
+    ///
+    /// # Errors
+    ///
+    /// When `target` takes no files, or fails to.
+    pub fn drop_on(&self, target: &ShellItems) -> Result<(), CallError> {
+        // SAFETY: a method of a live array, with no bind context and the id of a handler.
+        let target: IDropTarget = unsafe { target.get().BindToHandler(None::<&IBindCtx>, &BHID_SFUIObject) }
+            .named("IShellItemArray::BindToHandler")?;
+        let (keys, at) = (MK_LBUTTON, POINTL::default());
+        let mut effect = DROPEFFECT(EFFECTS);
+        // SAFETY: a method of a live target, given the live data object and an effect that lives until it returns.
+        unsafe { target.DragEnter(&self.0, keys, at, &raw mut effect) }.named("IDropTarget::DragEnter")?;
+        if effect == DROPEFFECT_NONE {
+            // SAFETY: a method of the live target, which the drag is over.
+            let _ = unsafe { target.DragLeave() };
+            return Err(E_NOTIMPL.into()).named("IDropTarget::DragEnter");
+        }
+        effect = DROPEFFECT(EFFECTS);
+        // SAFETY: as for `DragEnter`.
+        unsafe { target.Drop(&self.0, keys, at, &raw mut effect) }.named("IDropTarget::Drop")
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{com, desktop, message};
+    use std::path::PathBuf;
+    use std::time::{Duration, Instant};
     use windows::Win32::System::Ole::DROPEFFECT_SCROLL;
+
+    /// A script takes files as a program does, and can say which it got.
+    #[test]
+    fn a_script_starts_with_the_files_dropped_on_it() {
+        let folder = std::env::temp_dir().join(format!("glint-win-drop-on-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("a scratch folder");
+        let (script, got) = (folder.join("take it.cmd"), folder.join("got.txt"));
+        let lines = "@>\"%~dp0new.txt\" echo \"%~nx1\" \"%~nx2\"\r\n@ren \"%~dp0new.txt\" got.txt\r\n";
+        std::fs::write(&script, lines).expect("the script");
+        let files = [folder.join("a & b.txt"), folder.join("c.txt")];
+        for file in &files {
+            std::fs::write(file, "x").expect("a file");
+        }
+        let (dropped, plain) = (files.to_vec(), vec![files[0].clone()]);
+        let answers = std::thread::spawn(move || {
+            // The script's console opens where nobody sees it.
+            let _unseen = desktop::leave_the_screen();
+            com::ole().expect("OLE starts");
+            let items = |paths: &[PathBuf]| ShellItems::from_paths(paths).expect("the shell finds them");
+            let data = DataObject::of(&items(&dropped)).expect("their data");
+            let refused = data.drop_on(&items(&plain));
+            let taken = data.drop_on(&items(&[script]));
+            let since = Instant::now();
+            while !got.exists() && since.elapsed() < Duration::from_secs(20) {
+                message::pump();
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            (refused.is_err(), taken, std::fs::read_to_string(&got))
+        });
+        let (refused, taken, got) = answers.join().expect("the thread ends");
+        let _ = std::fs::remove_dir_all(&folder);
+        assert!(refused, "a text file takes nothing");
+        taken.expect("the script takes them");
+        let got = got.expect("the script ran");
+        assert!(got.contains("\"a & b.txt\"") && got.contains("\"c.txt\""), "{got}");
+    }
 
     #[test]
     fn effects_combine_and_are_found_in_a_combination() {

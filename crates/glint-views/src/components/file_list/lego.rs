@@ -13,11 +13,13 @@ use crate::drops;
 use crate::kit::prelude::*;
 use crate::kit::spoken;
 use crate::platform::dragdrop::{Answer, Under};
+use crate::platform::file_dialog;
 use crate::platform::haptics::{self, HapticCue};
 use crate::theme::Tokens;
-use crate::{state, t, theme};
+use crate::{aware, state, t, theme};
+use glint_model::aware::Kind;
 use glint_model::entries::FileEntry;
-use glint_model::file_lego::{LegoAction, classify_drop};
+use glint_model::file_lego::{LegoAction, classify_drop, open_in, program_name};
 use glint_model::num::{nearest_f32, saturating_usize, usize_from_u64};
 use glint_model::paths::{base_name, into_text};
 use gpui_kit::AnimationExt as _;
@@ -74,6 +76,7 @@ pub(crate) fn pill_text(recipe: &LegoAction) -> SharedString {
                 sums = name(sums_file)
             )
         }
+        LegoAction::OpenIn { program, .. } => t!("Open in {app}", app = isolate(program_name(program))),
     }
 }
 
@@ -112,9 +115,25 @@ pub(crate) fn accept(name: String, recipe: &LegoAction, cx: &App) {
     );
 }
 
-/// The File Lego recipe for dropping `dragged` on `entry`, if there is one.
-pub(crate) fn recipe(dragged: &[PathBuf], entry: &FileEntry) -> Option<LegoAction> {
-    classify_drop(dragged, &entry.path, entry.dir)
+/// The File Lego recipe for dropping `dragged` on `entry`, if there is one. What a shortcut leads to is asked for, and
+/// until it is known there is none.
+pub(crate) fn recipe(dragged: &[PathBuf], entry: &FileEntry, cx: &mut App) -> Option<LegoAction> {
+    if let Some(recipe) = classify_drop(dragged, &entry.path, entry.dir) {
+        return Some(recipe);
+    }
+    // A window that answers a program's dialog is there to choose files in.
+    if entry.dir || file_dialog::is_one(cx) {
+        return None;
+    }
+    if entry.ext() != "lnk" {
+        return open_in(dragged, &entry.path, &entry.path);
+    }
+    let aware = aware::try_shared(cx)?;
+    aware.update(cx, |aware, cx| {
+        aware.look_now_for(std::slice::from_ref(entry), Kind::Target, cx);
+        let leads_to = aware.probed(entry)?.target.as_deref()?;
+        open_in(dragged, &entry.path, FilePath::new(leads_to))
+    })
 }
 
 /// The file under the pointer (`hovered_file`) that a File Lego recipe for `dragged` may be armed on: once the
@@ -125,7 +144,7 @@ pub(crate) fn under<V: Host>(
     dragged: &[PathBuf],
     cx: &mut Context<V>,
 ) -> Option<(PathBuf, String, LegoAction)> {
-    let recipe = hovered_file.as_ref().and_then(|entry| recipe(dragged, entry));
+    let recipe = hovered_file.as_ref().and_then(|entry| recipe(dragged, entry, cx));
     let (Some(entry), Some(recipe)) = (hovered_file, recipe) else {
         *view.hover() = None;
         return None;
@@ -334,6 +353,11 @@ mod tests {
         let check = "Check “setup.exe” against “setup.sha256”";
         assert_eq!(says(r"C:\a\setup.exe", r"C:\a\setup.sha256"), check);
         assert_eq!(says(r"C:\a\setup.sha256", r"C:\a\setup.exe"), check);
+        let opens = LegoAction::OpenIn {
+            files: Vec::new(),
+            program: r"C:\Desktop\Paint 3.5.lnk".into(),
+        };
+        assert_eq!(pill_text(&opens), "Open in Paint 3.5");
         let arabic = speaking(Language::Ar, || says(r"C:\v\ملاحظات.txt", r"C:\v\أرشيف.zip"));
         assert!(arabic.contains("أرشيف.zip") && !arabic.contains("Add"), "{arabic}");
     }

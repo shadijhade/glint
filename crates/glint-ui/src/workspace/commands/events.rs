@@ -17,9 +17,9 @@ use crate::platform::dragdrop::{self, DragEnd, DragError, Offer};
 use crate::platform::haptics::HapticCue;
 use crate::platform::{haptics, secondary};
 use crate::workspace::{MAIN, Workspace};
-use crate::{actions, components, core_bridge, dialogs, explorer, state, t};
+use crate::{actions, components, core_bridge, dialogs, explorer, notices, state, t};
 use glint_core::file_lego::SingleCheckResult;
-use glint_model::file_lego::LegoAction;
+use glint_model::file_lego::{LegoAction, program_name};
 use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text};
 use std::path::PathBuf;
@@ -299,6 +299,10 @@ impl Workspace {
             }
             LegoAction::PackArchive { files, target_archive } => {
                 Self::explorer(cx, |e, cx| e.add_to_archive(files, target_archive, cx).detach());
+            }
+            LegoAction::OpenIn { files, program } => {
+                let failed = t!("Couldn't open it in {name}", name = isolate(program_name(&program)));
+                notices::report(failed, glint_core::shell::drop_on(program, files), window, cx);
             }
             LegoAction::VerifyChecksum { file, sums_file } => {
                 let name = base_name(&into_text(&file)).to_string();

@@ -171,7 +171,7 @@ impl FileList {
         if let Some((lego_path, _)) = lego
             && let Some(entry) = self.entry_at(at, window, cx)
             && entry.path.as_os_str().eq_ignore_ascii_case(&lego_path)
-            && let Some(fresh) = lego::recipe(paths, &entry)
+            && let Some(fresh) = lego::recipe(paths, &entry, cx)
         {
             cx.emit(FileListEvent::FileLego(fresh));
             return;

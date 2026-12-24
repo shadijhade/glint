@@ -17,7 +17,7 @@ pub(super) use cloud::set_cloud_pin;
 pub(crate) use command::find_program;
 pub(super) use command::run_custom_command;
 pub(super) use copy_engine::file_op;
-pub(super) use drag::start_drag;
+pub(super) use drag::{drop_on, start_drag};
 pub(super) use drives::{eject_drive, mount_disk_image, mounts_by_default};
 use glint_win::com::Sta;
 use glint_win::shell::{ContextMenu, ShellItems};

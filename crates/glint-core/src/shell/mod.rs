@@ -171,6 +171,22 @@ pub async fn start_drag(window: Window, paths: Vec<PathBuf>, allowed: DropEffect
     on_main(&window, move || imp::start_drag(owner, &paths, allowed)).await?
 }
 
+/// Drops `files` on `target` as File Explorer does: a program, or a shortcut to one, opens them. From a thread that
+/// lasts, as what takes them may go on using it.
+///
+/// # Errors
+///
+/// When an item isn't there any more, or `target` can't open the files.
+pub async fn drop_on(target: PathBuf, files: Vec<PathBuf>) -> Result<(), Error> {
+    let (tell, told) = tokio::sync::oneshot::channel();
+    ShellThread::give(Box::new(move |own| {
+        let dropped = own.map_err(Error::from).and_then(|_| imp::drop_on(&target, &files));
+        // Whoever asked may be gone.
+        let _ = tell.send(dropped);
+    }));
+    told.await?
+}
+
 /// Opens Windows Terminal in `path`, or a Command Prompt where Terminal isn't installed.
 ///
 /// # Errors

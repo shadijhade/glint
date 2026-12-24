@@ -146,7 +146,7 @@ impl FileGrid {
             };
             if let Some(entry) = entry
                 && entry.path.as_os_str().eq_ignore_ascii_case(&lego_path)
-                && let Some(fresh) = lego::recipe(paths, &entry)
+                && let Some(fresh) = lego::recipe(paths, &entry, cx)
             {
                 cx.emit(FileGridEvent::FileLego(fresh));
                 return;

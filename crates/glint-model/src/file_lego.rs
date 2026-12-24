@@ -1,11 +1,14 @@
 //! Contextual file-on-file drop recipes ("File Lego").
 //!
 //! Determines what deterministic action makes sense when dragging one or more files onto a target
-//! file row or tile (verify a checksum file, pack into an archive, or open a side-by-side / pixel
-//! comparison).
+//! file row or tile (verify a checksum file, pack into an archive, open a side-by-side / pixel
+//! comparison, or open the files in a program).
 
 use crate::archives::archive_in_path;
-use crate::paths::{into_text, is_gallery, is_recent, is_recycle_bin, is_shadow_path, parent_path, same_path};
+use crate::paths::{
+    base_name, into_text, is_gallery, is_network_path, is_recent, is_recycle_bin, is_shadow_path, parent_path,
+    same_path, split_extension,
+};
 use std::path::{Path, PathBuf};
 
 /// Deterministic action proposed when dropping file(s) onto another file.
@@ -31,6 +34,13 @@ pub enum LegoAction {
         files: Vec<PathBuf>,
         /// The archive dropped onto.
         target_archive: PathBuf,
+    },
+    /// Open the files in a program, as File Explorer does.
+    OpenIn {
+        /// The files and folders dropped.
+        files: Vec<PathBuf>,
+        /// The program dropped onto, or a shortcut to one.
+        program: PathBuf,
     },
 }
 
@@ -110,21 +120,43 @@ fn is_virtual_or_readonly_location(path: &Path) -> bool {
         || archive_in_path(&parent_path(&text))
 }
 
+/// Whether files can be dropped on `target` at all: it isn't one of `sources`, and is a file on disk.
+fn takes(sources: &[PathBuf], target: &Path) -> bool {
+    if sources.is_empty() || target.as_os_str().is_empty() || is_virtual_or_readonly_location(target) {
+        return false;
+    }
+    // Comparing paths is a text rule (case and a trailing separator); the action keeps the paths themselves.
+    let target = into_text(target);
+    !sources.iter().any(|source| same_path(&into_text(source), &target))
+}
+
+/// What dropping `sources` on the file at `target` does when it starts `program`: that is the file itself, or what it is
+/// a shortcut to.
+///
+/// Returns `None` for a script, whose files say nothing of what it does with them, and for a program on the network.
+#[must_use]
+pub fn open_in(sources: &[PathBuf], target: &Path, program: &Path) -> Option<LegoAction> {
+    let starts = ext_lower(program) == "exe" && !is_network_path(&into_text(program));
+    (starts && takes(sources, target) && takes(sources, program)).then(|| LegoAction::OpenIn {
+        files: sources.to_vec(),
+        program: target.to_path_buf(),
+    })
+}
+
+/// What the program at `path`, or the shortcut to one, is called: the file's name without its extension.
+#[must_use]
+pub fn program_name(path: &Path) -> String {
+    let path = into_text(path);
+    split_extension(base_name(&path), false).0.to_owned()
+}
+
 /// Classifies dropping `sources` onto a non-directory item at `target_path`.
 ///
 /// Returns `None` if `target_is_dir`, `sources` is empty, `target_path` is among `sources`, or
 /// the target resides in an archive or a virtual shell location.
 #[must_use]
 pub fn classify_drop(sources: &[PathBuf], target_path: &Path, target_is_dir: bool) -> Option<LegoAction> {
-    if target_is_dir || sources.is_empty() || target_path.as_os_str().is_empty() {
-        return None;
-    }
-    if is_virtual_or_readonly_location(target_path) {
-        return None;
-    }
-    // Comparing paths is a text rule (case and a trailing separator); the action keeps the paths themselves.
-    let target_text = into_text(target_path);
-    if sources.iter().any(|s| same_path(&into_text(s), &target_text)) {
+    if target_is_dir || !takes(sources, target_path) {
         return None;
     }
 
@@ -209,6 +241,34 @@ mod tests {
         assert!(classify_drop(&sources(&[r"C:\a\a.png"]), Path::new(r"C:\A\a.png"), false).is_none());
         assert!(classify_drop(&sources(&[r"C:\a\a.png"]), Path::new(r"C:\a\folder"), true).is_none());
         assert!(classify_drop(&sources(&[r"C:\a\a.png"]), Path::new(r"C:\a\pack.zip\b.png"), false).is_none());
+    }
+
+    #[test]
+    fn a_program_or_a_shortcut_to_one_opens_what_is_dropped_on_it() {
+        let photo = sources(&[r"C:\a\photo.png", r"C:\a\folder"]);
+        let on = |target: &str, program: &str| open_in(&photo, Path::new(target), Path::new(program));
+        let opens = |program: &str| {
+            Some(LegoAction::OpenIn {
+                files: photo.clone(),
+                program: program.into(),
+            })
+        };
+        let (paint, link) = (r"C:\tools\Paint.EXE", r"C:\Users\me\Desktop\Paint.lnk");
+        assert_eq!(on(paint, paint), opens(paint));
+        assert_eq!(on(link, paint), opens(link), "Windows follows the shortcut");
+        for other in [
+            r"C:\tools\build.cmd",
+            r"C:\tools\setup.msi",
+            r"C:\a",
+            r"\\nas\tools\paint.exe",
+            "",
+        ] {
+            assert_eq!(on(link, other), None, "{other}");
+        }
+        assert_eq!(on(r"C:\a\pack.zip\paint.exe", r"C:\a\pack.zip\paint.exe"), None);
+        let itself = sources(&[paint]);
+        assert_eq!(open_in(&itself, Path::new(paint), Path::new(paint)), None);
+        assert_eq!(open_in(&itself, Path::new(link), Path::new(paint)), None);
     }
 
     #[cfg(windows)]
