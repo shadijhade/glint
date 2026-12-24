@@ -365,7 +365,7 @@ impl SettingsView {
             Self::flag(
                 "find-respect-ignore",
                 t!("Skip what .gitignore lists"),
-                Some(t!("Leaves out build output and dependencies in code folders. Searches with fd: only fd reads .gitignore files.")),
+                Some(t!("Leaves out build output and dependencies in code folders. Names are searched with fd then, not with instant search. Searches inside files always leave them out.")),
                 s.find_respect_ignore,
                 |s, v| s.find_respect_ignore = v,
                 t,

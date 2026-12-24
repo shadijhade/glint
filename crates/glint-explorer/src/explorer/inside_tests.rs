@@ -686,6 +686,34 @@ fn a_regular_expression_is_looked_for_inside_files(cx: &mut TestAppContext) {
     assert!(asked.options.matching.regex);
 }
 
+/// A search says what the files' contents weren't searched in. What the search by name left out too isn't said twice, and
+/// the documents' reader takes no notice of .gitignore files and of the kinds of files that are excluded.
+#[gpui_kit::test]
+fn a_search_says_what_it_didnt_look_inside(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    let mut saved = glint_model::store::AppState::default();
+    saved.settings.find_exclusions = vec!["node_modules".into()];
+    saved.settings.exclusions = ["node_modules", "packages", "*.dll"].map(String::from).into();
+    cx.update(|cx| crate::persistence::init_with(cx, saved.clone()));
+    r.go(cx, "C:\\proj");
+    let packages = NotSearched::Named("packages".into());
+    r.find(cx, "needle", &Wider::default());
+    let inside = r.run_of(cx).inside;
+    let libraries = NotSearched::Named("*.dll".into());
+    assert_eq!(
+        *inside.left_out(),
+        [NotSearched::GitIgnored, packages.clone(), libraries]
+    );
+    r.find(cx, "needle", &Wider::default().skipping_nothing());
+    assert_eq!(*r.run_of(cx).inside.left_out(), []);
+
+    saved.options.documents = true;
+    cx.update(|cx| crate::persistence::init_with(cx, saved));
+    r.find(cx, "needle", &Wider::default());
+    assert_eq!(*r.run_of(cx).inside.left_out(), [packages]);
+}
+
 /// The files found by their contents couldn't be narrowed by a tag, so none are looked for.
 #[gpui_kit::test]
 fn a_search_by_a_tag_asks_no_content_search(cx: &mut TestAppContext) {

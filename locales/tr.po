@@ -8513,6 +8513,11 @@ msgstr ""
 msgid "Skipped: {names}."
 msgstr "Atlandı: {names}."
 
+#. the folders and files whose names were searched, and not what is written in them, in a list such as "what .gitignore files list, dist, build, bin and 40 more".
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "Not looked inside: {names}."
+msgstr "İçeriği aranmadı: {names}."
+
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Hidden files weren't searched."
 msgstr "Gizli dosyalar aranmadı."
@@ -12589,11 +12594,13 @@ msgstr ".gitignore'un listelediklerini atla"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"Leaves out build output and dependencies in code folders. Searches with fd: "
-"only fd reads .gitignore files."
+"Leaves out build output and dependencies in code folders. Names are searched "
+"with fd then, not with instant search. Searches inside files always leave "
+"them out."
 msgstr ""
 "Kod klasörlerindeki derleme çıktılarını ve bağımlılıkları dışarıda bırakır. "
-"fd ile arar: .gitignore dosyalarını yalnızca fd okur."
+"Adlar o zaman anında aramayla değil, fd ile aranır. Dosyaların içindeki "
+"aramalar bunları her zaman dışarıda bırakır."
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
@@ -21590,6 +21597,13 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid ""
+#~ "Leaves out build output and dependencies in code folders. Searches with "
+#~ "fd: only fd reads .gitignore files."
+#~ msgstr ""
+#~ "Kod klasörlerindeki derleme çıktılarını ve bağımlılıkları dışarıda "
+#~ "bırakır. fd ile arar: .gitignore dosyalarını yalnızca fd okur."
 
 #~ msgid "Include hidden files"
 #~ msgstr "Gizli dosyaları dahil et"

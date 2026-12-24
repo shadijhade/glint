@@ -41,8 +41,9 @@ pub(super) struct Search {
     pub running: bool,
     pub error: Option<Arc<FindError>>,
     pub skipped: Vec<NotSearched>,
-    /// Whether the lines of files were looked through too.
+    /// Whether the lines of files were looked through too, and what they were not of.
     pub lines: bool,
+    pub not_inside: Arc<[NotSearched]>,
 }
 
 /// Why there is nothing to show.
@@ -62,6 +63,7 @@ pub(super) enum Empty {
         scope: Location,
         skipped: Vec<NotSearched>,
         lines: bool,
+        not_inside: Arc<[NotSearched]>,
         show_hidden: bool,
     },
     /// Only what a program's dialog doesn't ask for.
@@ -102,6 +104,7 @@ impl Empty {
                 scope: search.scope.clone(),
                 skipped: search.skipped.clone(),
                 lines: search.lines,
+                not_inside: search.not_inside.clone(),
                 show_hidden,
             })
         }
@@ -171,6 +174,7 @@ pub(super) fn view(empty: &Empty, tab: TabId, cx: &App) -> impl IntoElement {
             scope,
             skipped,
             lines,
+            not_inside,
             show_hidden,
         } => nothing_found(
             centered,
@@ -181,6 +185,7 @@ pub(super) fn view(empty: &Empty, tab: TabId, cx: &App) -> impl IntoElement {
                 scope,
                 skipped,
                 lines: *lines,
+                not_inside,
                 show_hidden: *show_hidden,
             },
         ),
@@ -228,6 +233,7 @@ struct Found<'a> {
     scope: &'a Location,
     skipped: &'a [NotSearched],
     lines: bool,
+    not_inside: &'a [NotSearched],
     show_hidden: bool,
 }
 
@@ -280,6 +286,7 @@ fn nothing_found(centered: Centered, t: &theme::Tokens, tab: TabId, found: &Foun
         scope,
         skipped,
         lines,
+        not_inside,
         show_hidden,
     } = *found;
     // No words: the flat view of a folder with no files in it.
@@ -291,7 +298,7 @@ fn nothing_found(centered: Centered, t: &theme::Tokens, tab: TabId, found: &Foun
     } else {
         t!("Nothing named like “{query}”", query = query.to_owned())
     };
-    let hint = nothing_found_hint(skipped, show_hidden, flat);
+    let hint = nothing_found_hint(skipped, not_inside, show_hidden, flat);
     let hidden = (!show_hidden).then(|| {
         let (scope, query) = (scope.to_owned(), query.to_owned());
         Button::new("file-grid-search-hidden")
@@ -305,7 +312,7 @@ fn nothing_found(centered: Centered, t: &theme::Tokens, tab: TabId, found: &Foun
                 search_again(tab, &query, Wider::in_scope(scope.clone()), cx);
             })
     });
-    let skipping = (!skipped.is_empty()).then(|| {
+    let skipping = (!skipped.is_empty() || !not_inside.is_empty()).then(|| {
         let (scope, query) = (scope.to_owned(), query.to_owned());
         Button::new("file-grid-search-skipped")
             .outline()
@@ -539,6 +546,7 @@ mod tests {
             error: fd_said.map(|said| Arc::new(FindError::Find(glint_core::find::Error::Fd(said.into())))),
             skipped: vec![NotSearched::Named("node_modules".into())],
             lines: true,
+            not_inside: [NotSearched::GitIgnored].into(),
         }
     }
 
@@ -562,6 +570,7 @@ mod tests {
                 scope: Location::from_path("C:\\Work"),
                 skipped: vec![NotSearched::Named("node_modules".into())],
                 lines: true,
+                not_inside: [NotSearched::GitIgnored].into(),
                 show_hidden: true
             })
         );

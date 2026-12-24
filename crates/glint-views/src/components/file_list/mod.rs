@@ -212,6 +212,8 @@ pub(crate) struct FindInfo {
 pub(crate) struct InsideInfo {
     /// Whether the lines of files were looked through too ([`Inside::looked`](crate::explorer::Inside::looked)).
     pub lines: bool,
+    /// What they were not of ([`Inside::left_out`](crate::explorer::Inside::left_out)).
+    pub skipped: Arc<[NotSearched]>,
     pub matches: usize,
     pub files: usize,
     pub running: bool,
@@ -847,6 +849,7 @@ impl FileList {
             skipped: run.skipped.clone(),
             inside: InsideInfo {
                 lines: run.inside.looked(),
+                skipped: run.inside.left_out(),
                 matches: run.inside.matches,
                 files: run.inside.files(),
                 running: run.inside.running,

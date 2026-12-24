@@ -313,7 +313,7 @@ impl FindRun {
     }
 }
 
-/// What a search by name didn't look in ([`FindRun::skipped`]).
+/// What a search didn't look in ([`FindRun::skipped`], [`Inside::skipped`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotSearched {
     /// What a name or a wildcard of Settings → Search matches (`node_modules`, `*.tmp`), as it is typed there.
@@ -371,6 +371,8 @@ pub struct Inside {
     /// executor's clock). `None` while it runs, when it was stopped before that, or another one took its place, and when
     /// none was started.
     pub took: Option<Duration>,
+    /// What the files' contents weren't searched in, beside what the search by name left out too ([`FindRun::skipped`]).
+    pub skipped: Arc<[NotSearched]>,
     /// The contents weren't searched because the place is big (a whole drive): the results' bar offers to.
     pub offered: bool,
 }
@@ -382,6 +384,16 @@ impl Inside {
     pub fn looked(&self) -> bool {
         let started = self.running || !self.hits.is_empty() || self.took.is_some();
         started && !self.words.is_empty() && self.error.is_none()
+    }
+
+    /// What the lines looked through were not of ([`Inside::skipped`]). Nothing where no lines were looked through.
+    #[must_use]
+    pub fn left_out(&self) -> Arc<[NotSearched]> {
+        if self.looked() {
+            self.skipped.clone()
+        } else {
+            Arc::default()
+        }
     }
 
     /// How many files have matching lines.

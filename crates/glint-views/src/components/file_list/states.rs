@@ -103,7 +103,7 @@ impl FileList {
     /// A search that found nothing: what it left out, and a button for each way to look wider.
     fn nothing_found(view: &TabView, find: &FindInfo, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let (tab, query, scope, flat) = (view.id, find.query.clone(), find.scope.clone(), find.flat);
-        let hint = nothing_found_hint(&find.skipped, view.show_hidden, flat);
+        let hint = nothing_found_hint(&find.skipped, &find.inside.skipped, view.show_hidden, flat);
         // Where the files' contents were searched too, neither a name nor a line matched. A search inside the files
         // that failed looked for no line, and the bar over the pane says why.
         let nothing = if flat {
@@ -147,7 +147,7 @@ impl FileList {
                                 );
                             }))
                     }))
-                    .children((!find.skipped.is_empty()).then(|| {
+                    .children((!find.skipped.is_empty() || !find.inside.skipped.is_empty()).then(|| {
                         let scope = scope.clone();
                         let query = query.clone();
                         Button::new("file-list-search-skipped")
@@ -841,13 +841,29 @@ pub(crate) fn not_compared_note(alike: Alike) -> String {
     )
 }
 
-/// What a search that found nothing says under its title, in whole sentences: what it left out, that hidden files
-/// weren't searched (unless they were) and, for a search by name, that filters work too. The grid says the same.
-pub(crate) fn nothing_found_hint(skipped: &[NotSearched], show_hidden: bool, flat: bool) -> String {
+/// How much of what a search didn't look inside is told by name: Settings has dozens of kinds of files to begin with.
+const NAMES: usize = 4;
+
+/// What a search that found nothing says under its title, in whole sentences: what it left out, what of the rest it
+/// didn't look `inside`, that hidden files weren't searched (unless they were) and, for a search by name, that filters
+/// work too. The grid says the same.
+pub(crate) fn nothing_found_hint(
+    skipped: &[NotSearched],
+    inside: &[NotSearched],
+    show_hidden: bool,
+    flat: bool,
+) -> String {
     let mut hint = Vec::new();
     if !skipped.is_empty() {
         let names: Vec<SharedString> = skipped.iter().map(not_searched).collect();
         hint.push(t!("Skipped: {names}.", names = i18n::list(&names)));
+    }
+    if !inside.is_empty() {
+        let names: Vec<SharedString> = inside.iter().take(NAMES).map(not_searched).collect();
+        let names = i18n::list_with_more(&names, inside.len());
+        // For translators: the folders and files whose names were searched, and not what is written in them, in a list
+        // such as "what .gitignore files list, dist, build, bin and 40 more".
+        hint.push(t!("Not looked inside: {names}.", names = names));
     }
     if !show_hidden {
         hint.push(t!("Hidden files weren't searched."));
@@ -950,15 +966,15 @@ mod tests {
     fn a_fruitless_search_lists_what_it_skipped_as_one_list_in_the_interfaces_language() {
         let _guard = testing::lock();
         let skipped = ["node_modules", ".git", "target"].map(|name| NotSearched::Named(name.into()));
-        let english = speaking(Language::En, || nothing_found_hint(&skipped, false, false));
+        let english = speaking(Language::En, || nothing_found_hint(&skipped, &[], false, false));
         assert_eq!(
             english,
             "Skipped: node_modules, .git and target. Hidden files weren't searched. Filters work too: ext:pdf, \
              size:>10mb, dm:7d."
         );
-        assert_eq!(speaking(Language::En, || nothing_found_hint(&[], true, true)), "");
+        assert_eq!(speaking(Language::En, || nothing_found_hint(&[], &[], true, true)), "");
         // Chinese joins a list with its own comma and its own "and".
-        let chinese = speaking(Language::ZhHans, || nothing_found_hint(&skipped, true, true));
+        let chinese = speaking(Language::ZhHans, || nothing_found_hint(&skipped, &[], true, true));
         assert!(chinese.contains("node_modules、.git 和 target"), "{chinese}");
     }
 
@@ -968,9 +984,21 @@ mod tests {
     fn what_gitignore_files_list_is_said_in_the_interfaces_language() {
         let _guard = testing::lock();
         let skipped = [NotSearched::Named("node_modules".into()), NotSearched::GitIgnored];
-        let english = speaking(Language::En, || nothing_found_hint(&skipped, true, true));
+        let english = speaking(Language::En, || nothing_found_hint(&skipped, &[], true, true));
         assert_eq!(english, "Skipped: node_modules and what .gitignore files list.");
-        let pseudo = speaking(Language::Pseudo, || nothing_found_hint(&skipped, true, true));
+        // What only the search inside files left out has a sentence of its own, as its name was searched.
+        let mut inside = vec![NotSearched::GitIgnored, NotSearched::Named("packages".into())];
+        assert_eq!(
+            speaking(Language::En, || nothing_found_hint(&skipped[..1], &inside, true, true)),
+            "Skipped: node_modules. Not looked inside: what .gitignore files list and packages."
+        );
+        // There can be dozens, of which the first few are named.
+        inside.extend(["bin", "obj", "*.svg", "*.log"].map(|name| NotSearched::Named(name.into())));
+        assert_eq!(
+            speaking(Language::En, || nothing_found_hint(&[], &inside, true, true)),
+            "Not looked inside: what .gitignore files list, packages, bin, obj and 2 more."
+        );
+        let pseudo = speaking(Language::Pseudo, || nothing_found_hint(&skipped, &[], true, true));
         assert!(pseudo.contains("node_modules"), "{pseudo}");
         assert!(!pseudo.contains("what .gitignore files list"), "{pseudo}");
     }

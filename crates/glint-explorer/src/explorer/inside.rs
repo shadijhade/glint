@@ -29,7 +29,7 @@
 use super::errors::InsideError;
 use super::find_types::Wider;
 use super::model::{Explorer, Prefs};
-use super::types::{ExplorerEvent, FindRun, Hit, Hits, Inside, InsideFailure, TabId};
+use super::types::{ExplorerEvent, FindRun, Hit, Hits, Inside, InsideFailure, NotSearched, TabId};
 use glint_model::cut::after_prefix;
 use glint_model::entries::{
     FileEntry, is_filter_term, is_marks_term, is_path_term, is_prop_term, matcher, terms, typed_without,
@@ -316,6 +316,7 @@ impl Explorer {
                 find.inside = Inside {
                     words,
                     running: true,
+                    skipped: left_out(&request, &find.skipped),
                     ..Default::default()
                 };
             }
@@ -650,6 +651,21 @@ impl Explorer {
 /// How long it has been since `started`, by the executor's clock (a test's own time in tests).
 fn since(started: Instant, cx: &Context<Explorer>) -> Duration {
     cx.background_executor().now().saturating_duration_since(started)
+}
+
+/// What a search inside files leaves out beside what the search by name did, `by_name`. What .gitignore files list is
+/// first, as only the first few are told by name. The documents' reader takes no notice of those files, nor of the
+/// kinds of files that are excluded (`*.pdf`).
+fn left_out(request: &InsideRequest, by_name: &[NotSearched]) -> Arc<[NotSearched]> {
+    let documents = request.options.documents;
+    let gitignored = (!documents && !request.everything).then_some(NotSearched::GitIgnored);
+    let excluded = request.exclusions.iter();
+    let named = excluded.filter(|name| !documents || !name.starts_with("*."));
+    gitignored
+        .into_iter()
+        .chain(named.cloned().map(NotSearched::Named))
+        .filter(|left_out| !by_name.contains(left_out))
+        .collect()
 }
 
 /// Takes the files an earlier content search added out of a run's results (a newer one starts from the names).

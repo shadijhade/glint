@@ -8186,6 +8186,11 @@ msgstr "{n} 个文件夹未比较，因为此处或彼处的大小未知。“�
 msgid "Skipped: {names}."
 msgstr "已跳过：{names}。"
 
+#. the folders and files whose names were searched, and not what is written in them, in a list such as "what .gitignore files list, dist, build, bin and 40 more".
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "Not looked inside: {names}."
+msgstr "未搜索以下内容：{names}。"
+
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Hidden files weren't searched."
 msgstr "未搜索隐藏文件。"
@@ -12125,9 +12130,10 @@ msgstr "跳过 .gitignore 所列内容"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"Leaves out build output and dependencies in code folders. Searches with fd: "
-"only fd reads .gitignore files."
-msgstr "排除代码文件夹中的构建输出和依赖。用 fd 搜索：只有 fd 读取 .gitignore 文件。"
+"Leaves out build output and dependencies in code folders. Names are searched "
+"with fd then, not with instant search. Searches inside files always leave "
+"them out."
+msgstr "排除代码文件夹中的构建输出和依赖。此时用 fd 而不是即时搜索来查找名称。在文件内容中搜索时始终排除它们。"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
@@ -20829,6 +20835,11 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid ""
+#~ "Leaves out build output and dependencies in code folders. Searches with "
+#~ "fd: only fd reads .gitignore files."
+#~ msgstr "排除代码文件夹中的构建输出和依赖。用 fd 搜索：只有 fd 读取 .gitignore 文件。"
 
 #~ msgid "Include hidden files"
 #~ msgstr "包含隐藏文件"

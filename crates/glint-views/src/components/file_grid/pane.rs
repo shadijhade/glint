@@ -63,6 +63,7 @@ impl FileGrid {
                     error: find.error.clone(),
                     skipped: find.skipped.clone(),
                     lines: find.inside.looked(),
+                    not_inside: find.inside.left_out(),
                 };
                 let none = tab.rows.is_empty();
                 if none && !run.running && run.error.is_none() && tab.narrows_results() {

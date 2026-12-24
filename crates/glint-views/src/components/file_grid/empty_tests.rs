@@ -244,6 +244,34 @@ fn nothing_found_offers_hidden_files_and_the_other_drives(cx: &mut TestAppContex
     assert!(ui.has("file-grid-search-hidden"));
 }
 
+/// What only the search inside files left out can be searched too, where the search by name leaves nothing out.
+#[gpui_kit::test]
+fn nothing_found_offers_to_search_what_the_files_contents_werent_searched_in(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = disk();
+    disk.live_inside();
+    let mut ui = open(cx, &disk, "C:\\x");
+    ui.visual
+        .update(|_, cx| state::update(cx, |settings| settings.find_exclusions = Vec::new()));
+    // What was asked of the search inside files, which finds nothing.
+    let finds_nothing = |ui: &mut Ui| {
+        let (_, request) = disk.inside_searches().pop().expect("the files are searched");
+        let ended = inside_event(&request.id, TextSaid::Finished);
+        let explorer = ui.explorer.clone();
+        ui.visual
+            .update(|_, cx| explorer.update(cx, |e, cx| e.inside_heard(&ended, cx)));
+        ui.settle();
+        request
+    };
+    ui.search("zzz");
+    let asked = finds_nothing(&mut ui);
+    assert!(!asked.everything && asked.exclusions.contains(&"packages".to_string()));
+    ui.click_id("file-grid-search-skipped");
+    let asked = finds_nothing(&mut ui);
+    assert!(asked.everything && asked.exclusions.is_empty());
+    assert!(!ui.has("file-grid-search-skipped"), "nothing is left out now");
+}
+
 #[gpui_kit::test]
 fn search_skipped_folders_too_searches_without_exclusions_or_gitignore(cx: &mut TestAppContext) {
     let _guard = testing::lock();

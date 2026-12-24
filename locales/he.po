@@ -8505,6 +8505,11 @@ msgstr ""
 msgid "Skipped: {names}."
 msgstr "דולגו: {names}."
 
+#. the folders and files whose names were searched, and not what is written in them, in a list such as "what .gitignore files list, dist, build, bin and 40 more".
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "Not looked inside: {names}."
+msgstr "לא חופש בתוכן של: {names}."
+
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Hidden files weren't searched."
 msgstr "קבצים מוסתרים לא נכללו בחיפוש."
@@ -12672,11 +12677,12 @@ msgstr "דלג על מה שרשום ב-.gitignore"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"Leaves out build output and dependencies in code folders. Searches with fd: "
-"only fd reads .gitignore files."
+"Leaves out build output and dependencies in code folders. Names are searched "
+"with fd then, not with instant search. Searches inside files always leave "
+"them out."
 msgstr ""
-"משמיט פלטי בנייה ותלויות בתיקיות קוד. חיפושים עם fd: רק fd קורא קבצי "
-".gitignore."
+"משמיט פלטי בנייה ותלויות בתיקיות קוד. שמות מחופשים אז עם fd ולא בחיפוש "
+"המיידי. חיפושים בתוך קבצים משמיטים אותם תמיד."
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
@@ -22224,6 +22230,13 @@ msgstr "אפשר…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד שלו."
+
+#~ msgid ""
+#~ "Leaves out build output and dependencies in code folders. Searches with "
+#~ "fd: only fd reads .gitignore files."
+#~ msgstr ""
+#~ "משמיט פלטי בנייה ותלויות בתיקיות קוד. חיפושים עם fd: רק fd קורא קבצי "
+#~ ".gitignore."
 
 #~ msgid "Include hidden files"
 #~ msgstr "כלול קבצים מוסתרים"

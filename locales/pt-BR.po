@@ -8543,6 +8543,11 @@ msgstr ""
 msgid "Skipped: {names}."
 msgstr "Itens ignorados: {names}."
 
+#. the folders and files whose names were searched, and not what is written in them, in a list such as "what .gitignore files list, dist, build, bin and 40 more".
+#: crates/glint-views/src/components/file_list/states.rs
+msgid "Not looked inside: {names}."
+msgstr "Conteúdo não pesquisado: {names}."
+
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Hidden files weren't searched."
 msgstr "A pesquisa não incluiu arquivos ocultos."
@@ -12612,11 +12617,13 @@ msgstr "Ignorar o que consta no .gitignore"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"Leaves out build output and dependencies in code folders. Searches with fd: "
-"only fd reads .gitignore files."
+"Leaves out build output and dependencies in code folders. Names are searched "
+"with fd then, not with instant search. Searches inside files always leave "
+"them out."
 msgstr ""
-"Ignora dependências e resultados de compilação nas pastas de código. A "
-"pesquisa usa o fd, a única ferramenta que lê arquivos .gitignore."
+"Ignora dependências e resultados de compilação nas pastas de código. Nesse "
+"caso, os nomes são pesquisados com o fd, e não com a pesquisa instantânea. "
+"As pesquisas dentro de arquivos sempre os ignoram."
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
@@ -21614,6 +21621,13 @@ msgstr "Permitir…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "O plugin “{name}” precisa do {engine} para executar o código."
+
+#~ msgid ""
+#~ "Leaves out build output and dependencies in code folders. Searches with "
+#~ "fd: only fd reads .gitignore files."
+#~ msgstr ""
+#~ "Ignora dependências e resultados de compilação nas pastas de código. A "
+#~ "pesquisa usa o fd, a única ferramenta que lê arquivos .gitignore."
 
 #~ msgid "Include hidden files"
 #~ msgstr "Incluir arquivos ocultos"
