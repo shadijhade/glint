@@ -493,13 +493,22 @@ impl Plugin {
     /// nothing else.
     #[must_use]
     pub fn say<'a>(&'a self, text: &'a str) -> &'a str {
+        let said = self.words_here().find_map(|words| words.get(text));
+        said.map_or(text, String::as_str)
+    }
+
+    /// Whether it speaks the interface's language. What a manifest has itself is in English.
+    #[must_use]
+    pub fn is_translated(&self) -> bool {
+        i18n::current() == Language::En || self.words_here().next().is_some()
+    }
+
+    /// Its words in the interface's language.
+    fn words_here(&self) -> impl Iterator<Item = &HashMap<String, String>> {
         let language = i18n::current().code();
         // "pt" is for "pt-BR" too.
         let general = language.split('-').next().unwrap_or(language);
-        let said = [language, general]
-            .into_iter()
-            .find_map(|code| self.words.get(code)?.get(text));
-        said.map_or(text, String::as_str)
+        [language, general].into_iter().filter_map(|code| self.words.get(code))
     }
 }
 

@@ -307,7 +307,8 @@ impl About {
             .child(self.control(&name, known, t, cx))
     }
 
-    /// Who made the plugin, which version it is and since when, how often it was installed, and its license.
+    /// Who made the plugin, which version it is and since when, how often it was installed, its license, and that it is
+    /// in English for who has Glint in another language.
     fn facts(&self, known: &Known, cx: &App) -> SharedString {
         let Some(plugin) = known.plugin() else {
             return SharedString::default();
@@ -332,6 +333,9 @@ impl About {
             }
         }
         facts.extend(about.license.clone());
+        if known.offer.is_some() && !plugin.is_translated() {
+            facts.push(t!("In English").to_string());
+        }
         i18n::join(&facts, i18n::Separator::Dot).into()
     }
 

@@ -18749,6 +18749,10 @@ msgid "Version {version}"
 msgstr "גרסה {version}"
 
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
+msgid "In English"
+msgstr "באנגלית"
+
+#: crates/glint-views/src/dialogs/plugin/market/about.rs
 #: crates/glint-views/src/dialogs/plugin/market/rows.rs
 #: crates/glint-views/src/dialogs/plugin/market/view.rs
 msgid "Installed"

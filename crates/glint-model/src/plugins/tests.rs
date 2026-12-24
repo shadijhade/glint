@@ -545,6 +545,9 @@ fn a_plugin_speaks_the_languages_it_has_words_for() {
     for not_said in ["Turn", "Cut", "Another"] {
         assert_eq!(say(Language::De, not_said), not_said);
     }
+    let speaks = [Language::En, Language::De, Language::PtBr, Language::Pl]
+        .map(|language| speaking(language, || read.is_translated()));
+    assert_eq!(speaks, [true, true, true, false]);
     assert_eq!(
         say(Language::Ar, "Shrink"),
         "\u{200F}PDF أصغر من \u{202A}10 MB\u{202C}",

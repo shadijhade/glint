@@ -10,6 +10,7 @@ use crate::plugins::look_again;
 use crate::plugins::settles::SETTLES;
 use crate::testing::{self, Host, by_id, click, frames, has_id, press};
 use glint_core::plugins::NotRead;
+use glint_model::i18n::{Language, speaking};
 use glint_model::location::Location;
 use glint_model::plugins::market::{Counts, Index, Origin};
 use glint_model::plugins::{Plugin, Version};
@@ -33,7 +34,8 @@ const INDEX: &str = r##"{"format": 1, "plugins": [
             "manifest": {"name": "Data Peek", "version": "1.2.0", "description": "Looks into large tables",
                 "author": "Glint", "license": "MIT", "categories": ["documents"], "main": "main.js",
                 "commands": [{"label": "Look into it", "call": "look", "types": ["csv", "json"]}],
-                "may": [{"read": "chosen", "why": "To show what is in the tables"}]},
+                "may": [{"read": "chosen", "why": "To show what is in the tables"}],
+                "words": {"ar": {"Look into it": "انظر فيه"}}},
             "date": "2026-12-20T10:00:00Z", "news": "Reads larger files",
             "file": {"at": "files/data-peek.zip", "size": 1000, "sha256": "#4"}}]},
     {"id": "tidy-text", "since": "2026-12-10T00:00:00Z",
@@ -622,6 +624,27 @@ fn a_plugins_page_says_what_it_is_for_adds_and_may_do(cx: &mut TestAppContext) {
     click(&mut visual, "market-report");
     let asked = by_id(&mut visual, "confirm").label().map(str::to_owned);
     assert_eq!(asked.as_deref(), Some("Open this link?"));
+}
+
+#[gpui_kit::test]
+fn a_plugin_that_doesnt_speak_glints_language_says_that_it_is_in_english(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = window(cx, Vec::new());
+    let mut facts_of = |id: &str| {
+        visual.update(|window, cx| show(id, window, cx));
+        visual.run_until_parked();
+        frames(&mut visual);
+        let head = by_id(&mut visual, "market-about-head");
+        let facts = head.description().unwrap_or_default().to_owned();
+        press(&mut visual, "escape");
+        testing::settle(&mut visual, "the dialog closes", |cx| !is_open(cx));
+        facts
+    };
+    let facts = facts_of("tidy-text");
+    assert!(!facts.contains("In English"), "that goes without saying: {facts}");
+    let [tidy, data] = speaking(Language::Ar, || ["tidy-text", "data-peek"].map(&mut facts_of));
+    assert!(tidy.ends_with(" · بالإنجليزية"), "{tidy}");
+    assert!(data.ends_with(" · MIT"), "it has words in Arabic: {data}");
 }
 
 #[gpui_kit::test]
