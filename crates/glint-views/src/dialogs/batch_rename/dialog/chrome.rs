@@ -3,7 +3,7 @@
 
 use super::BatchRenameDialog;
 use crate::components::segments::{Segment, segmented};
-use crate::dialogs::batch_rename::engine::Simulation;
+use crate::dialogs::batch_rename::engine::{Lines, Simulation};
 use crate::dialogs::batch_rename::model::{Applied, RenameMode, undo_batch};
 use crate::dialogs::cancel_button;
 use crate::explorer::UndoId;
@@ -27,6 +27,9 @@ impl BatchRenameDialog {
             vec![
                 Segment::new(RenameMode::Rules, t!("Rules")),
                 Segment::new(RenameMode::ByExample, t!("By example")),
+                // For translators: a way to rename many files at once: their names are the lines of a text, which is edited or
+                // pasted over.
+                Segment::new(RenameMode::AsText, t!("As text")),
             ],
             move |mode, window, cx| {
                 this.update(cx, |this, cx| this.switch_mode(mode, window, cx)).ok();
@@ -111,12 +114,13 @@ impl BatchRenameDialog {
             )
     }
 
-    /// The line at the bottom left: what is wrong, what Rename waits for, or what will happen. `reading` is whether
-    /// Rename waits for the files' details.
+    /// The line at the bottom left: what is wrong, what Rename waits for, or what will happen. `lines` is how the lines of
+    /// the text go with the `total` items, as text. `reading` is whether Rename waits for the files' details.
     pub(super) fn status_line(
         mode: RenameMode,
         sim: &Simulation,
         total: usize,
+        lines: Option<Lines>,
         reading: bool,
         t: &theme::Tokens,
     ) -> impl IntoElement + use<> {
@@ -124,7 +128,10 @@ impl BatchRenameDialog {
             .id("batch-rename-status")
             .role(Role::Status)
             .test_support();
-        let wrong = if sim.conflict_count > 0 {
+        let wrong = if let Some(lines) = lines.filter(|lines| !lines.fit(total)) {
+            // First, as most names are beside the wrong item then.
+            Some(misfit_line(lines, total))
+        } else if sim.conflict_count > 0 {
             Some(t!(
                 "{what} detected — resolve before renaming",
                 what = plural(sim.conflict_count, "conflict")
@@ -156,11 +163,33 @@ impl BatchRenameDialog {
             let text = match mode {
                 RenameMode::Rules => t!("Modify Find/Replace, Pattern, or Case above to preview changes"),
                 RenameMode::ByExample => t!("Edit an example name above to infer the rename pattern automatically"),
+                RenameMode::AsText => t!("Edit the names above, or paste a list over them"),
             };
             line.aria_label(text.clone())
                 .text_color(t.muted_foreground)
                 .child(div().min_w_0().child(text))
         }
+    }
+}
+
+/// The status line while the `lines` of the text don't go with the `total` items.
+fn misfit_line(lines: Lines, total: usize) -> SharedString {
+    match lines {
+        Lines::Table(_) => t!("None of the old names is among these items"),
+        Lines::InOrder(names) if names < total => plural_sentence(
+            total - names,
+            "{n} name is missing: each item needs a line of its own",
+            "{n} names are missing: each item needs a line of its own",
+            &[],
+        )
+        .into(),
+        Lines::InOrder(names) => plural_sentence(
+            names - total,
+            "{n} name too many: there is one line for each item",
+            "{n} names too many: there is one line for each item",
+            &[],
+        )
+        .into(),
     }
 }
 

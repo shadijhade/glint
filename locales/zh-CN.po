@@ -15814,6 +15814,16 @@ msgid "Case"
 msgstr "大小写"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+msgid "New names, one on each line"
+msgstr "新名称，每行一个"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+msgid ""
+"Each file keeps its extension. Two columns of a table work too: the old "
+"name, then the new one"
+msgstr "每个文件保留其扩展名。也可以粘贴表格的两列：先旧名称，后新名称"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Rename by example (FlashFill)"
 msgstr "按示例重命名（FlashFill）"
 
@@ -15856,6 +15866,11 @@ msgstr "规则"
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "By example"
 msgstr "按示例"
+
+#. a way to rename many files at once: their names are the lines of a text, which is edited or pasted over.
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "As text"
+msgstr "按文本"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "Undo last batch"
@@ -15901,6 +15916,34 @@ msgstr "修改上方的查找/替换、模式或大小写以预览更改"
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "Edit an example name above to infer the rename pattern automatically"
 msgstr "编辑上方的示例名称以自动推断重命名模式"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "Edit the names above, or paste a list over them"
+msgstr "编辑上方的名称，或粘贴一个列表来替换它们"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "None of the old names is among these items"
+msgstr "这些项目中没有任何一个旧名称"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "{n} name is missing: each item needs a line of its own"
+msgstr "缺少 {n} 个名称：每个项目需要单独一行"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "{n} names are missing: each item needs a line of its own"
+msgstr "缺少 {n} 个名称：每个项目需要单独一行"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "{n} name too many: there is one line for each item"
+msgstr "多出 {n} 个名称：每个项目对应一行"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "{n} names too many: there is one line for each item"
+msgstr "多出 {n} 个名称：每个项目对应一行"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs

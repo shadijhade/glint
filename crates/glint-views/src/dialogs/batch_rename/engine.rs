@@ -613,17 +613,21 @@ fn put_marks(mut built: String, label: &str, tags: &str) -> String {
     built
 }
 
-/// The rows for the items' new names and paths, each with what is wrong with its target (a name Windows refuses,
-/// two items landing on one path, or a name already in the folder).
-fn rows_of(drafts: Vec<(&Item, String, String)>, existing: &HashSet<String>) -> Vec<Row> {
+/// The preview of `items` with `names` as their new ones, in the same order, each with what is wrong with it (a name
+/// Windows refuses, two items landing on one path, or a name already in the folder).
+pub(super) fn simulation_of(items: &[Item], names: Vec<String>, existing: &HashSet<String>) -> Simulation {
+    let place = |(item, name): (&Item, &String)| join_path(&parent_path(&item.path), name);
+    let places: Vec<String> = items.iter().zip(&names).map(place).collect();
     // How many items land on each path (case-insensitively), to spot two becoming one.
     let mut counts: HashMap<String, usize> = HashMap::new();
-    for (_, _, to) in &drafts {
+    for to in &places {
         *counts.entry(to.to_lowercase()).or_insert(0) += 1;
     }
-    drafts
-        .into_iter()
-        .map(|(item, new_name, to)| {
+    let rows: Vec<Row> = items
+        .iter()
+        .zip(names)
+        .zip(places)
+        .map(|((item, new_name), to)| {
             let changed = new_name != item.name;
             let conflict = validate_target_name(&new_name).or_else(|| {
                 if counts.get(&to.to_lowercase()).copied().unwrap_or(0) > 1 {
@@ -643,7 +647,91 @@ fn rows_of(drafts: Vec<(&Item, String, String)>, existing: &HashSet<String>) -> 
                 conflict,
             }
         })
-        .collect()
+        .collect();
+    Simulation {
+        changed_count: rows.iter().filter(|r| r.changed).count(),
+        conflict_count: rows.iter().filter(|r| r.conflict.is_some()).count(),
+        rows,
+        regex_error: None,
+    }
+}
+
+/// What the box of As text starts with: the names as they are, one on each line, without the files' extensions.
+pub(super) fn names_as_text(items: &[Item]) -> String {
+    let stems = items.iter().map(|item| split_stem_ext(&item.name, item.dir).0);
+    stems.collect::<Vec<&str>>().join("\n")
+}
+
+/// How the lines of a text go with the items.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Lines {
+    /// Each has the name of one item, in the items' order: how many there are.
+    InOrder(usize),
+    /// Two columns of a table, the old name and the new one, in any order: how many of the items are in it.
+    Table(usize),
+}
+
+impl Lines {
+    /// Whether it is clear which name is for which of `total` items.
+    pub(super) fn fit(self, total: usize) -> bool {
+        match self {
+            Lines::InOrder(names) => names == total,
+            Lines::Table(found) => found > 0,
+        }
+    }
+}
+
+/// The names that `text` gives `items`, and how its lines go with them. A tab in every line makes it a table, as no name can
+/// have one. The empty lines at the end don't count, as a copied column ends with one. An item that has no line, or nothing
+/// in the second column, keeps its name.
+pub(super) fn names_from(text: &str, items: &[Item]) -> (Vec<String>, Lines) {
+    let mut lines: Vec<&str> = text.lines().collect();
+    while lines.last().is_some_and(|line| trim(line).is_empty()) {
+        lines.pop();
+    }
+    let columns = lines.iter().map(|line| {
+        let mut cells = line.split('\t');
+        Some((trim(cells.next()?).to_lowercase(), cells.next()?))
+    });
+    let table: Option<HashMap<String, &str>> = columns.collect();
+    let Some(table) = table.filter(|table| !table.is_empty()) else {
+        let named = |(at, item): (usize, &Item)| {
+            lines
+                .get(at)
+                .map_or_else(|| item.name.clone(), |line| name_on(line, item))
+        };
+        return (
+            items.iter().enumerate().map(named).collect(),
+            Lines::InOrder(lines.len()),
+        );
+    };
+    let mut found = 0;
+    let mut names = Vec::with_capacity(items.len());
+    for item in items {
+        let (stem, _) = split_stem_ext(&item.name, item.dir);
+        let new = table
+            .get(&item.name.to_lowercase())
+            .or_else(|| table.get(&stem.to_lowercase()));
+        found += usize::from(new.is_some());
+        let new = new.map(|new| name_on(new, item)).filter(|name| !name.is_empty());
+        names.push(new.unwrap_or_else(|| item.name.clone()));
+    }
+    (names, Lines::Table(found))
+}
+
+/// The name that `line` gives `item`. A file keeps its extension, whether the line has it or not.
+fn name_on(line: &str, item: &Item) -> String {
+    let (stem, ext) = split_stem_ext(&item.name, item.dir);
+    if line == stem {
+        return item.name.clone();
+    }
+    let line = trim(line);
+    let has_it = ext.is_empty() || split_stem_ext(line, item.dir).1.eq_ignore_ascii_case(ext);
+    if line.is_empty() || has_it {
+        line.to_string()
+    } else {
+        format!("{line}.{ext}")
+    }
 }
 
 /// Works out every item's new name, and what is wrong with it (`simulation`).
@@ -668,13 +756,12 @@ pub(super) fn simulate(
 
     let pattern_has_ext = rules.pattern.contains("{ext}");
     let now = Moment::local(now);
-    let mut drafts = Vec::with_capacity(items.len());
+    let mut names = Vec::with_capacity(items.len());
     for (idx, item) in items.iter().enumerate() {
         let ext = parts.get(idx).map_or("", |(_, ext)| *ext);
         let stem = replaced.get(idx).map_or("", String::as_str);
         let seq = i128::from(rules.start) + i128::try_from(idx).unwrap_or(0) * i128::from(rules.step);
-        let folder = parent_path(&item.path);
-        let parent = base_name(&folder).to_string();
+        let parent = base_name(&parent_path(&item.path)).to_string();
         let details = media.and_then(|m| m.get(&item.path)).and_then(Option::as_ref);
         let (label, tags) = marks
             .and_then(|m| m.get(&item.path))
@@ -707,24 +794,16 @@ pub(super) fn simulate(
             .replace("{title}", &safe(details.and_then(|d| d.title.as_deref())))
             .replace("{track}", &track);
         built = put_marks(built, label, tags);
-        let new_name = if pattern_has_ext {
+        names.push(if pattern_has_ext {
             case_with_extension(&built, rules.case_mode, item.dir)
         } else if ext.is_empty() {
             transform_case(&built, rules.case_mode)
         } else {
             format!("{}.{ext}", transform_case(&built, rules.case_mode))
-        };
-        let to = join_path(&folder, &new_name);
-        drafts.push((item, new_name, to));
+        });
     }
-
-    let rows = rows_of(drafts, existing);
-    let changed_count = rows.iter().filter(|r| r.changed).count();
-    let conflict_count = rows.iter().filter(|r| r.conflict.is_some()).count();
     Simulation {
-        rows,
         regex_error,
-        changed_count,
-        conflict_count,
+        ..simulation_of(items, names, existing)
     }
 }

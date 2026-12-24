@@ -1,7 +1,7 @@
 //! The sources of the work, the model entity that previews and applies a batch, and the notice after it.
 
 use super::engine::{
-    Conflict, Item, MarkText, Media, Row, Rules, Simulation, mark_text, simulate, validate_target_name, wants_details,
+    Item, Lines, MarkText, Media, Rules, Simulation, mark_text, names_from, simulate, simulation_of, wants_details,
     wants_marks,
 };
 use crate::explorer::{BatchPair, UndoAction, UndoId, UndoWhat, try_explorer};
@@ -14,7 +14,7 @@ use glint_model::chardiff::{self, CharDiff};
 use glint_model::entries::FileEntry;
 use glint_model::format::{format_decimal, now_ms, plural};
 use glint_model::marks::Marks;
-use glint_model::paths::{base_name, join_path, parent_path};
+use glint_model::paths::{base_name, parent_path};
 use gpui_kit::Task;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
@@ -154,13 +154,14 @@ enum MarksRead {
     Failed(Arc<SourceError>),
 }
 
-/// Whether the batch renamer builds names from explicit Find/Replace + Pattern rules or
-/// infers a rule automatically from user-edited examples (`flashfill`).
+/// Whether the batch renamer builds names from explicit Find/Replace + Pattern rules, infers a rule automatically from
+/// user-edited examples (`flashfill`), or takes the names as they are typed or pasted, one on each line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum RenameMode {
     #[default]
     Rules,
     ByExample,
+    AsText,
 }
 
 /// The character diffs of the rows shown in By example, each kept for as long as the row's two names stay as they are:
@@ -215,6 +216,9 @@ pub struct BatchRename {
     /// By example: the rows (by position) that the examples leave open, because another reading that fits them as
     /// well would name them differently.
     doubt: Arc<[bool]>,
+    /// As text: what the box holds, and how its lines go with the items (`None` in the other modes).
+    text: String,
+    lines: Option<Lines>,
     details: Details,
     marks: MarksRead,
     simulation: Arc<Simulation>,
@@ -243,6 +247,8 @@ impl BatchRename {
             examples: HashMap::new(),
             synthesized: None,
             doubt: Arc::from([]),
+            text: String::new(),
+            lines: None,
             details: Details::Idle,
             marks: MarksRead::Idle,
             simulation,
@@ -269,7 +275,7 @@ impl BatchRename {
         &self.items
     }
 
-    /// Current rename mode (`Rules` or `ByExample`).
+    /// Current rename mode (`Rules`, `ByExample` or `AsText`).
     #[must_use]
     pub fn mode(&self) -> RenameMode {
         self.mode
@@ -291,6 +297,11 @@ impl BatchRename {
     #[must_use]
     pub fn doubt(&self) -> &Arc<[bool]> {
         &self.doubt
+    }
+
+    /// As text: how the lines go with the items.
+    pub(super) fn lines(&self) -> Option<Lines> {
+        self.lines
     }
 
     /// The preview.
@@ -329,12 +340,13 @@ impl BatchRename {
     pub fn can_apply(&self) -> bool {
         !self.running
             && !self.reading()
+            && self.lines.is_none_or(|lines| lines.fit(self.items.len()))
             && self.simulation.regex_error.is_none()
             && self.simulation.conflict_count == 0
             && self.simulation.changed_count > 0
     }
 
-    /// Switches between explicit pattern rules and FlashFill example mode.
+    /// Switches between explicit pattern rules, FlashFill example mode and the names as text.
     pub fn set_mode(&mut self, mode: RenameMode, cx: &mut Context<Self>) {
         if self.mode == mode {
             return;
@@ -361,6 +373,15 @@ impl BatchRename {
         cx.notify();
     }
 
+    /// As text: the box holds `text`.
+    pub fn set_text(&mut self, text: String, cx: &mut Context<Self>) {
+        self.text = text;
+        if self.mode == RenameMode::AsText {
+            self.resimulate();
+        }
+        cx.notify();
+    }
+
     /// Clears all typed examples and restores the preview to original names.
     pub fn reset_examples(&mut self, cx: &mut Context<Self>) {
         self.examples.clear();
@@ -373,10 +394,19 @@ impl BatchRename {
     }
 
     fn resimulate(&mut self) {
-        if self.mode == RenameMode::ByExample {
-            self.simulation = Arc::new(self.simulate_by_example());
-            return;
-        }
+        self.lines = None;
+        self.simulation = Arc::new(match self.mode {
+            RenameMode::Rules => self.simulate_by_rules(),
+            RenameMode::ByExample => self.simulate_by_example(),
+            RenameMode::AsText => {
+                let (names, lines) = names_from(&self.text, &self.items);
+                self.lines = Some(lines);
+                simulation_of(&self.items, names, &self.existing)
+            }
+        });
+    }
+
+    fn simulate_by_rules(&self) -> Simulation {
         let media = match &self.details {
             Details::Ready(found) => Some(found.clone()),
             _ => None,
@@ -385,14 +415,14 @@ impl BatchRename {
             MarksRead::Ready(found) => Some(found.clone()),
             _ => None,
         };
-        self.simulation = Arc::new(simulate(
+        simulate(
             &self.items,
             &self.existing,
             &self.rules,
             media.as_deref(),
             marks.as_deref(),
             self.now,
-        ));
+        )
     }
 
     fn simulate_by_example(&mut self) -> Simulation {
@@ -424,54 +454,16 @@ impl BatchRename {
         self.doubt = doubt.into();
         self.synthesized.clone_from(&rule);
 
-        let mut drafts = Vec::with_capacity(self.items.len());
-        for (idx, item) in self.items.iter().enumerate() {
-            let new_name = if let Some(rule) = &rule {
+        let names = self.items.iter().enumerate().map(|(idx, item)| {
+            if let Some(rule) = &rule {
                 rule.apply(&item.name, idx)
             } else if has_change {
                 self.examples.get(&idx).cloned().unwrap_or_else(|| item.name.clone())
             } else {
                 item.name.clone()
-            };
-            let folder = parent_path(&item.path);
-            let to = join_path(&folder, &new_name);
-            drafts.push((item, new_name, to));
-        }
-
-        let mut counts: HashMap<String, usize> = HashMap::new();
-        for (_, _, to) in &drafts {
-            *counts.entry(to.to_lowercase()).or_insert(0) += 1;
-        }
-
-        let mut rows = Vec::with_capacity(drafts.len());
-        for (item, new_name, to) in drafts {
-            let changed = new_name != item.name;
-            let conflict = validate_target_name(&new_name).or_else(|| {
-                if counts.get(&to.to_lowercase()).copied().unwrap_or(0) > 1 {
-                    Some(Conflict::Duplicate)
-                } else if changed && self.existing.contains(&new_name.to_lowercase()) {
-                    Some(Conflict::Exists)
-                } else {
-                    None
-                }
-            });
-            rows.push(Row {
-                from: item.path.clone(),
-                to,
-                name: item.name.clone(),
-                new_name,
-                changed,
-                conflict,
-            });
-        }
-        let changed_count = rows.iter().filter(|r| r.changed).count();
-        let conflict_count = rows.iter().filter(|r| r.conflict.is_some()).count();
-        Simulation {
-            rows,
-            regex_error: None,
-            changed_count,
-            conflict_count,
-        }
+            }
+        });
+        simulation_of(&self.items, names.collect(), &self.existing)
     }
 
     /// Changes the rules and works out the preview again; reads the files' details the first time the

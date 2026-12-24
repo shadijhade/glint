@@ -17576,6 +17576,17 @@ msgid "Case"
 msgstr "حالة الأحرف"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+msgid "New names, one on each line"
+msgstr "الأسماء الجديدة، اسم واحد في كل سطر"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+msgid ""
+"Each file keeps its extension. Two columns of a table work too: the old "
+"name, then the new one"
+msgstr ""
+"يحتفظ كل ملف بامتداده. ويمكن أيضًا لصق عمودين من جدول: الاسم القديم ثم الجديد"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Rename by example (FlashFill)"
 msgstr "إعادة التسمية بالمثال (FlashFill)"
 
@@ -17618,6 +17629,11 @@ msgstr "القواعد"
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "By example"
 msgstr "بالمثال"
+
+#. a way to rename many files at once: their names are the lines of a text, which is edited or pasted over.
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "As text"
+msgstr "كنص"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "Undo last batch"
@@ -17684,6 +17700,76 @@ msgstr "عدّل البحث/الاستبدال أو النمط أو حالة ا�
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "Edit an example name above to infer the rename pattern automatically"
 msgstr "عدّل اسم مثال أعلاه لاستنتاج نمط إعادة التسمية تلقائيًا"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "Edit the names above, or paste a list over them"
+msgstr "عدّل الأسماء أعلاه، أو الصق قائمة فوقها"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "None of the old names is among these items"
+msgstr "لا يوجد أي من الأسماء القديمة بين هذه العناصر"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "{n} name is missing: each item needs a line of its own"
+msgstr "ينقص اسم واحد: يحتاج كل عنصر إلى سطر خاص به"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "{n} names are missing: each item needs a line of its own"
+msgstr "ينقص {n} اسم: يحتاج كل عنصر إلى سطر خاص به"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "{n} names are missing: each item needs a line of its own"
+msgstr "لا ينقص أي اسم: يحتاج كل عنصر إلى سطر خاص به"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} names are missing: each item needs a line of its own"
+msgstr "ينقص اسمان: يحتاج كل عنصر إلى سطر خاص به"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "{n} names are missing: each item needs a line of its own"
+msgstr "تنقص {n} أسماء: يحتاج كل عنصر إلى سطر خاص به"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "{n} names are missing: each item needs a line of its own"
+msgstr "ينقص {n} اسمًا: يحتاج كل عنصر إلى سطر خاص به"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "{n} name too many: there is one line for each item"
+msgstr "يوجد اسم واحد زائد: لكل عنصر سطر واحد"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "{n} names too many: there is one line for each item"
+msgstr "يوجد {n} اسم زائد: لكل عنصر سطر واحد"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "{n} names too many: there is one line for each item"
+msgstr "لا توجد أسماء زائدة: لكل عنصر سطر واحد"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} names too many: there is one line for each item"
+msgstr "يوجد اسمان زائدان: لكل عنصر سطر واحد"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "{n} names too many: there is one line for each item"
+msgstr "توجد {n} أسماء زائدة: لكل عنصر سطر واحد"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "{n} names too many: there is one line for each item"
+msgstr "يوجد {n} اسمًا زائدًا: لكل عنصر سطر واحد"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs

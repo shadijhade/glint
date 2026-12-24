@@ -367,7 +367,7 @@ pub use gpui_kit::component::input::Redo as RedoTyping;
 /// A read-only (or editable) code view with syntax highlighting (syntect's grammars), virtualized: the text
 /// and code previews. And a multi-line text box.
 pub use gpui_kit::component::input::{Editor, EditorState, Textarea, TextareaState};
-pub use gpui_kit::component::input::{Input, InputEvent, InputState, Paste};
+pub use gpui_kit::component::input::{Enter, Input, InputEvent, InputState, Paste};
 /// What marks ranges of an [`Editor`]'s text, such as the matches of a search, and what tells where a text's lines begin.
 pub use gpui_kit::component::input::{RangeDecoration, RangeDecorationCollection, RangeDecorationStyle, RopeExt};
 pub use gpui_kit::component::kbd::Kbd;

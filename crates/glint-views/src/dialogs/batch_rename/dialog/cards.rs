@@ -4,8 +4,8 @@ use super::BatchRenameDialog;
 use super::shared::{field, part};
 use crate::components::segments::{Segment, segmented};
 use crate::dialogs::batch_rename::engine::{CaseMode, Item, PatternError, Rules, TOKENS, token_help};
-use crate::kit::label_and_value;
 use crate::kit::prelude::*;
+use crate::kit::{Textarea, label_and_value};
 use crate::{t, theme};
 use std::collections::HashMap;
 
@@ -204,6 +204,21 @@ impl BatchRenameDialog {
                     .text_size(theme::size::XS)
                     .child(Input::new(input).small().aria_label(input_label)),
             )
+    }
+
+    /// "As text": all the names in one box, one on each line.
+    pub(super) fn names_card(&self, t: &theme::Tokens, mono: &SharedString) -> impl IntoElement + use<> {
+        let title = t!("New names, one on each line");
+        let hint = t!("Each file keeps its extension. Two columns of a table work too: the old name, then the new one");
+        part()
+            .gap(space(1.5))
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(title.clone()))
+            .child(
+                div()
+                    .font_family(mono.clone())
+                    .child(Textarea::new(&self.names).aria_label(title)),
+            )
+            .child(div().text_color(t.muted_foreground).child(hint))
     }
 
     /// "By example" (FlashFill): edit one or two sample filenames and watch the rule infer.

@@ -16572,6 +16572,18 @@ msgid "Case"
 msgstr "Schreibweise"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+msgid "New names, one on each line"
+msgstr "Neue Namen, einer pro Zeile"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+msgid ""
+"Each file keeps its extension. Two columns of a table work too: the old "
+"name, then the new one"
+msgstr ""
+"Jede Datei behält ihre Erweiterung. Auch zwei Spalten einer Tabelle "
+"funktionieren: der alte Name, dann der neue"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Rename by example (FlashFill)"
 msgstr "Nach Beispiel umbenennen (FlashFill)"
 
@@ -16615,6 +16627,11 @@ msgstr "Regeln"
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "By example"
 msgstr "Nach Beispiel"
+
+#. a way to rename many files at once: their names are the lines of a text, which is edited or pasted over.
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "As text"
+msgstr "Als Text"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "Undo last batch"
@@ -16666,6 +16683,34 @@ msgid "Edit an example name above to infer the rename pattern automatically"
 msgstr ""
 "Bearbeiten Sie oben einen Beispielnamen, um das Umbenennungsmuster "
 "automatisch abzuleiten"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "Edit the names above, or paste a list over them"
+msgstr "Bearbeiten Sie die Namen oben, oder fügen Sie eine Liste darüber ein"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "None of the old names is among these items"
+msgstr "Keiner der alten Namen ist unter diesen Elementen"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "{n} name is missing: each item needs a line of its own"
+msgstr "{n} Name fehlt: Jedes Element braucht eine eigene Zeile"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "{n} names are missing: each item needs a line of its own"
+msgstr "{n} Namen fehlen: Jedes Element braucht eine eigene Zeile"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "{n} name too many: there is one line for each item"
+msgstr "{n} Name zu viel: Für jedes Element gibt es eine Zeile"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "{n} names too many: there is one line for each item"
+msgstr "{n} Namen zu viel: Für jedes Element gibt es eine Zeile"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs

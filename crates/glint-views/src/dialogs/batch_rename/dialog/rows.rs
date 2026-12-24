@@ -54,7 +54,7 @@ impl BatchRenameDialog {
         t: &theme::Tokens,
         mono: &SharedString,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    ) -> impl IntoElement + Styled {
         let fill = if row.conflict.is_some() {
             t.destructive.opacity(0.1)
         } else if row.changed {
@@ -219,7 +219,8 @@ impl BatchRenameDialog {
             .on_click(cx.listener(move |this, _, window, cx| this.edit_row(ix, window, cx)))
     }
 
-    /// The list of previewed rows. The rows are shared with the list, which draws only those on screen.
+    /// The list of previewed rows. The rows are shared with the list, which draws only those on screen. As text, the row of
+    /// the line that the caret is on stands out.
     pub(super) fn preview_list(
         &self,
         sim: &Arc<Simulation>,
@@ -234,6 +235,7 @@ impl BatchRenameDialog {
         let colors = t.clone();
         let doubt = doubt.clone();
         let diffs = self.diffs.clone();
+        let on_line = self.row_of_line();
         uniform_list(
             "batch-rename-list",
             sim.rows.len(),
@@ -246,7 +248,12 @@ impl BatchRenameDialog {
                         let diff = (by_example && row.changed && row.name != row.new_name)
                             .then(|| diffs.borrow_mut().get(&row.name, &row.new_name));
                         let open = by_example && doubt.get(ix).copied().unwrap_or(false);
-                        Some(Self::preview_row(ix, row, diff.as_deref(), open, &colors, &mono, cx).into_any_element())
+                        let row = Self::preview_row(ix, row, diff.as_deref(), open, &colors, &mono, cx);
+                        let here = on_line == Some(ix);
+                        Some(
+                            row.when(here, |row| row.bg(colors.primary.opacity(0.14)))
+                                .into_any_element(),
+                        )
                     })
                     .collect::<Vec<_>>()
             }),

@@ -1680,4 +1680,5 @@ fn by_example_diffs_arabic_and_hebrew_names_through_text_runs(cx: &mut TestAppCo
     assert_eq!(shown.cut(runs[0].0.clone()), "new_");
 }
 
+mod as_text;
 mod quick;
