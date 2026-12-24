@@ -24,6 +24,20 @@ const GROUPED = [
     ["c.txt", null],
 ];
 
+test("a field says what Glint has in it where the plugin's value can't be", () => {
+    const [{ form }] = blocks(
+        ui.slider("Light", 100, { min: 5, max: 97 }),
+        ui.number("Width", 0, { min: 1 }),
+        ui.choice("Kind", "none", ["a", "b"]),
+        ui.choice("Size", 2, [1, 2]),
+        ui.number("Height", undefined, { min: 1 }),
+    );
+    assert.deepEqual(
+        form.map(({ value }) => value),
+        [97, 1, "a", "2", null],
+    );
+});
+
 test("a page with each block is as Glint reads it", async () => {
     const shown = new Shown(
         ui.page(

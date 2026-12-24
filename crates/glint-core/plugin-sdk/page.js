@@ -365,7 +365,7 @@ export class Shown {
         if (choices?.length === 0) throw new RangeError(`There is nothing to choose from in "${label}"`);
         checkCount(choices?.length, MOST_CHOICES, "choices");
         const held = (held) => (choices ? choices.find((choice) => String(choice.value) === held)?.value : held);
-        const says = saysOf(more.kind, value);
+        const says = saysOf(more.kind, value, more, choices);
         this.fields.set(id, { says, change, held });
         return {
             ...more,
@@ -455,13 +455,19 @@ function valueOf(row, { title, value }, at) {
     throw new TypeError(`The column "${title}" needs a \`value\`, as the rows are no lists`);
 }
 
-/** What is in a field of this `kind` when the plugin says `value`, in the way that Glint tells it. */
-function saysOf(kind, value) {
+/**
+ * What is in a field of this `kind` when the plugin says `value`, in the way that Glint tells it. Where that can't be,
+ * it is what Glint has in its place. Otherwise it would come back from there as something that the person changed.
+ */
+function saysOf(kind, value, { min = -Infinity, max = Infinity }, choices) {
+    const within = (number) => Math.min(Math.max(number, min), max);
     switch (kind) {
         case "number":
-            return Number.isFinite(value) ? value : null;
+            return Number.isFinite(value) ? within(value) : null;
         case "slider":
-            return value;
+            return within(value);
+        case "choice":
+            return String((choices.find((choice) => String(choice.value) === String(value)) ?? choices[0]).value);
         case "switch":
             return Boolean(value);
         case "color":
