@@ -2463,6 +2463,7 @@ msgstr ""
 #: crates/glint-kit/src/actions.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 #: crates/glint-views/src/notices.rs
 msgid "Delete for good"
 msgstr ""
@@ -6471,6 +6472,7 @@ msgstr ""
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/theme_gallery/menu.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 #: crates/glint-views/src/notices.rs
 msgid "Delete"
 msgstr ""
@@ -16507,6 +16509,11 @@ msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid ""
+"There is no Recycle Bin on this drive: they can't be restored afterwards"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid ""
 "Move them to the Recycle Bin: Ctrl+Z takes it back. Windows asks first about "
 "one too big for the Recycle Bin."
 msgstr ""
@@ -16599,11 +16606,19 @@ msgid "No file or folder has “{query}” in its path."
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-msgid "Recycled {what} · {size}"
+msgid "Deleted {what} for good"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Recycled {what}"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Deleted {what} for good · {size}"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Recycled {what} · {size}"
 msgstr ""
 
 #. a count of one: {n} is 1

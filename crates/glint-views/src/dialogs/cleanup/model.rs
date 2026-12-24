@@ -7,6 +7,7 @@ use crate::explorer::{self, Confirmation, Deleting, Explorer, FileOp};
 use crate::kit::prelude::*;
 use crate::state;
 use glint_core::cleanup::{Progress, ScanOptions};
+use glint_core::recycle;
 use glint_model::location::Location;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -33,13 +34,15 @@ pub enum CleanupEvent {
     RecycleFailed { folders: bool, reason: SharedString },
     /// Couldn't check which recycled items are gone, with the reason: the list may still show them.
     MissingFailed { reason: SharedString },
-    /// What went to the Recycle Bin, for the notice: `kind.count(count)` and what it took up, and how many of
-    /// what was asked stayed (Windows' own question cancelled partway: they are still listed and still chosen).
+    /// What went to the Recycle Bin, or `for_good` where there is none, for the notice: `kind.count(count)` and what
+    /// it took up, and how many of what was asked stayed (Windows' own question cancelled partway: they are still
+    /// listed and still chosen).
     Recycled {
         kind: Kind,
         count: usize,
         size: u64,
         stayed: usize,
+        for_good: bool,
     },
 }
 
@@ -587,6 +590,7 @@ impl Cleanup {
         // is empty now.
         let listed_before = self.found_count(at);
         let asked = going.len();
+        let for_good = recycle::has_no_bin(&self.root);
         self.empties_hint = false;
         self.busy = true;
         cx.notify();
@@ -637,6 +641,7 @@ impl Cleanup {
                         count,
                         size,
                         stayed,
+                        for_good,
                     });
                 }
                 if !gone.is_empty() {

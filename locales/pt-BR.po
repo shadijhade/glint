@@ -2626,6 +2626,7 @@ msgstr "Mover para a Lixeira (com Shift, excluir permanentemente)"
 #: crates/glint-kit/src/actions.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 #: crates/glint-views/src/notices.rs
 msgid "Delete for good"
 msgstr "Excluir permanentemente"
@@ -6741,6 +6742,7 @@ msgstr "Renomear"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/theme_gallery/menu.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 #: crates/glint-views/src/notices.rs
 msgid "Delete"
 msgstr "Excluir"
@@ -17203,6 +17205,11 @@ msgstr "Enviar {what} à Lixeira"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid ""
+"There is no Recycle Bin on this drive: they can't be restored afterwards"
+msgstr "Não há Lixeira nesta unidade: não será possível restaurar os itens"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid ""
 "Move them to the Recycle Bin: Ctrl+Z takes it back. Windows asks first about "
 "one too big for the Recycle Bin."
 msgstr ""
@@ -17298,12 +17305,20 @@ msgid "No file or folder has “{query}” in its path."
 msgstr "Nenhum arquivo ou pasta tem “{query}” no caminho."
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-msgid "Recycled {what} · {size}"
-msgstr "Envio à Lixeira: {what} · {size}"
+msgid "Deleted {what} for good"
+msgstr "Exclusão permanente: {what}"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Recycled {what}"
 msgstr "Envio à Lixeira: {what}"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Deleted {what} for good · {size}"
+msgstr "Exclusão permanente: {what} · {size}"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Recycled {what} · {size}"
+msgstr "Envio à Lixeira: {what} · {size}"
 
 #. a count of one: {n} is 1
 #. a count other than one: {n} is the number

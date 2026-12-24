@@ -2761,6 +2761,7 @@ msgstr "نقل إلى سلة المحذوفات (Shift: حذف نهائي)"
 #: crates/glint-kit/src/actions.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 #: crates/glint-views/src/notices.rs
 msgid "Delete for good"
 msgstr "حذف نهائي"
@@ -6882,6 +6883,7 @@ msgstr "إعادة تسمية"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/theme_gallery/menu.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 #: crates/glint-views/src/notices.rs
 msgid "Delete"
 msgstr "حذف"
@@ -18676,6 +18678,11 @@ msgstr "نقل إلى سلة المحذوفات ({what})"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid ""
+"There is no Recycle Bin on this drive: they can't be restored afterwards"
+msgstr "لا توجد سلة محذوفات على محرك الأقراص هذا: لا يمكن استعادتها بعد ذلك"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid ""
 "Move them to the Recycle Bin: Ctrl+Z takes it back. Windows asks first about "
 "one too big for the Recycle Bin."
 msgstr ""
@@ -18771,12 +18778,20 @@ msgid "No file or folder has “{query}” in its path."
 msgstr "لا ملف ولا مجلد يحتوي مساره على «{query}»."
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-msgid "Recycled {what} · {size}"
-msgstr "تم نقل {what} إلى سلة المحذوفات · {size}"
+msgid "Deleted {what} for good"
+msgstr "تم حذف {what} نهائيًا"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Recycled {what}"
 msgstr "تم نقل {what} إلى سلة المحذوفات"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Deleted {what} for good · {size}"
+msgstr "تم حذف {what} نهائيًا · {size}"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Recycled {what} · {size}"
+msgstr "تم نقل {what} إلى سلة المحذوفات · {size}"
 
 #. a count of one: {n} is 1
 #. a count other than one: {n} is the number

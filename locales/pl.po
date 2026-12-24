@@ -2717,6 +2717,7 @@ msgstr "Do Kosza (Shift: trwale)"
 #: crates/glint-kit/src/actions.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 #: crates/glint-views/src/notices.rs
 msgid "Delete for good"
 msgstr "Usuń trwale"
@@ -6862,6 +6863,7 @@ msgstr "Zmień nazwę"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/theme_gallery/menu.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 #: crates/glint-views/src/notices.rs
 msgid "Delete"
 msgstr "Usuń"
@@ -17737,6 +17739,11 @@ msgstr "Usuń do Kosza: {what}"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid ""
+"There is no Recycle Bin on this drive: they can't be restored afterwards"
+msgstr "Na tym dysku nie ma Kosza: nie będzie można ich później przywrócić"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid ""
 "Move them to the Recycle Bin: Ctrl+Z takes it back. Windows asks first about "
 "one too big for the Recycle Bin."
 msgstr ""
@@ -17833,12 +17840,20 @@ msgid "No file or folder has “{query}” in its path."
 msgstr "Żaden plik ani folder nie ma w ścieżce „{query}”."
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-msgid "Recycled {what} · {size}"
-msgstr "Przeniesiono do Kosza: {what} · {size}"
+msgid "Deleted {what} for good"
+msgstr "Usunięto trwale: {what}"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Recycled {what}"
 msgstr "Przeniesiono do Kosza: {what}"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Deleted {what} for good · {size}"
+msgstr "Usunięto trwale: {what} · {size}"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Recycled {what} · {size}"
+msgstr "Przeniesiono do Kosza: {what} · {size}"
 
 #. a count of one: {n} is 1
 #. a count other than one: {n} is the number

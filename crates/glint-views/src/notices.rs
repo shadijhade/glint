@@ -341,13 +341,11 @@ pub fn ask(question: &Ask, window: &mut Window, cx: &mut App) {
         Ask::TooBig(purge) => (t!("Too big for the Recycle Bin"), purge),
         Ask::Taken(items) => return ask_taken(items, window, cx),
     };
-    let message = match purge.names.as_slice() {
-        [one] => t!("Delete “{name}” for good? It can't be restored afterwards.", name = one),
-        _ => t!(
-            "Delete {what} for good? They can't be restored afterwards.",
-            what = items(purge.paths.len())
-        ),
+    let one = match purge.names.as_slice() {
+        [one] => Some(one.as_str()),
+        _ => None,
     };
+    let message = for_good_question(one, &items(purge.paths.len()));
     let purge = purge.clone();
     dialogs::confirm(
         window,
@@ -361,6 +359,21 @@ pub fn ask(question: &Ask, window: &mut Window, cx: &mut App) {
             explorer::explorer(cx).update(cx, |explorer, cx| explorer.confirm_purge(purge, cx).detach());
         },
     );
+}
+
+/// Asks whether to delete for good: what has the name `one` when there is a single item, and else `what`, which says how
+/// many.
+pub(crate) fn for_good_question(one: Option<&str>, what: &str) -> SharedString {
+    match one {
+        Some(name) => t!(
+            "Delete “{name}” for good? It can't be restored afterwards.",
+            name = name
+        ),
+        None => t!(
+            "Delete {what} for good? They can't be restored afterwards.",
+            what = what
+        ),
+    }
 }
 
 /// Asks what to do with `items`, whose names are taken where they go back to from the Recycle Bin.

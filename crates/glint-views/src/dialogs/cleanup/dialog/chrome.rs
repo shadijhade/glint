@@ -9,7 +9,9 @@ use crate::dialogs::cleanup::rules::{
 };
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
+use glint_core::recycle::has_no_bin;
 use glint_model::format::{format_count, format_size};
+use glint_model::paths::base_name;
 use std::rc::Rc;
 
 impl CleanupDialog {
@@ -473,7 +475,10 @@ impl CleanupDialog {
                     this.apply_shown_helper(helper, cx);
                 }))
         });
-        let label = if chosen_count == 0 {
+        let for_good = has_no_bin(&snap.root);
+        let label = if for_good {
+            t!("Delete for good")
+        } else if chosen_count == 0 {
             t!("Recycle")
         } else if chosen_bytes > 0 {
             t!(
@@ -489,9 +494,11 @@ impl CleanupDialog {
             .small()
             .icon(IconName::Trash)
             .label(label)
-            .tooltip(t!(
-                "Move them to the Recycle Bin: Ctrl+Z takes it back. Windows asks first about one too big for the Recycle Bin."
-            ))
+            .tooltip(if for_good {
+                t!("There is no Recycle Bin on this drive: they can't be restored afterwards")
+            } else {
+                t!("Move them to the Recycle Bin: Ctrl+Z takes it back. Windows asks first about one too big for the Recycle Bin.")
+            })
             .loading(snap.busy)
             .disabled(snap.busy || chosen_count == 0)
             .on_click(cx.listener(|this, _, window, cx| { this.park_focus(window, cx); this.recycle(window, cx); }));
@@ -662,25 +669,38 @@ impl CleanupDialog {
             self.model.update(cx, Cleanup::recycle);
             return;
         }
-        let kind = self.model.read(cx).kind();
-        let count = chosen.len();
+        let model = self.model.read(cx);
+        let what = model.kind().count(chosen.len());
         let size: u64 = chosen.iter().map(|item| item.size).sum();
-        let message = if size > 0 {
-            t!(
-                "Move {what} ({size}) to the Recycle Bin?",
-                what = kind.count(count),
-                size = format_size(size)
+        let (title, message, yes) = if has_no_bin(model.root()) {
+            let one = match chosen.as_slice() {
+                [one] => Some(base_name(&one.path)),
+                _ => None,
+            };
+            (
+                t!("Delete for good"),
+                crate::notices::for_good_question(one, &what),
+                t!("Delete"),
             )
         } else {
-            t!("Move {what} to the Recycle Bin?", what = kind.count(count))
+            let message = if size > 0 {
+                t!(
+                    "Move {what} ({size}) to the Recycle Bin?",
+                    what = what,
+                    size = format_size(size)
+                )
+            } else {
+                t!("Move {what} to the Recycle Bin?", what = what)
+            };
+            (t!("Move to the Recycle Bin"), message, t!("Move"))
         };
         let model = self.model.clone();
         crate::dialogs::confirm(
             window,
             cx,
-            t!("Move to the Recycle Bin"),
+            title,
             message,
-            t!("Move"),
+            yes,
             crate::dialogs::Question::Danger,
             move |_, cx| {
                 model.update(cx, Cleanup::recycle);

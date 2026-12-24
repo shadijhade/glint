@@ -667,6 +667,51 @@ fn finds_empty_folders_and_files_left_behind_with_fd() {
     .unwrap();
     assert_eq!(dir.listed(&report), ["f/bigger.iso", "big.bin"]);
     assert!(report.items.iter().all(|f| f.date > 0));
+
+    // One that is only in the cloud takes no space here: recycling it would free nothing, and take it from there.
+    let offline = glint_model::entries::attr::OFFLINE;
+    glint_win::files::set_attributes(&dir.0.join("f/bigger.iso"), offline).unwrap();
+    let report = find_big(
+        &dir.root(),
+        2 << 20,
+        &ScanOptions::default(),
+        &Run::default(),
+        false,
+        &Reporter::none(),
+    )
+    .unwrap();
+    assert_eq!(dir.listed(&report), ["big.bin"]);
+}
+
+/// Bug: a share that had dropped, a stick that was out and a folder without permission had nothing to clean up.
+#[test]
+fn a_folder_that_cant_be_read_isnt_called_clean() {
+    use crate::testing::icacls;
+    if !have_fd() {
+        return;
+    }
+    let dir = Scratch::new("closed");
+    let look = |mode| {
+        let options = ScanOptions::default();
+        scan(&dir.root(), mode, &options, &Run::default(), false, &Reporter::none())
+    };
+    let modes = [Mode::Junk, Mode::Empty, Mode::Temporary, Mode::Big { at_least: 1 }];
+    for open in modes.map(look) {
+        assert_eq!(open.unwrap().items.len(), 0);
+    }
+    icacls(&dir.0, &["/deny", "*S-1-1-0:(RD)"]);
+    let closed = modes.map(look);
+    icacls(&dir.0, &["/remove:d", "*S-1-1-0"]);
+    for closed in closed {
+        assert!(
+            matches!(&closed, Err(Error::Root(error)) if error.kind() == io::ErrorKind::PermissionDenied),
+            "{closed:?}"
+        );
+    }
+    fs::remove_dir(&dir.0).unwrap();
+    for missing in modes.map(look) {
+        assert!(matches!(missing, Err(Error::Root(_))), "{missing:?}");
+    }
 }
 
 #[test]

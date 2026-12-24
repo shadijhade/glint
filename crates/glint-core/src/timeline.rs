@@ -16,6 +16,7 @@ use glint_model::format::now_ms;
 use glint_model::paths::into_text;
 use std::collections::{HashMap, VecDeque};
 use std::ffi::{OsStr, OsString};
+use std::io;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -177,6 +178,9 @@ pub enum Error {
     /// The folder doesn't exist.
     #[error("{}", said(english!("This folder doesn't exist."), &[]))]
     NotFound,
+    /// The folder can't be read.
+    #[error("{}", fsx::describe(.0))]
+    Folder(io::Error),
     /// A newer request or Stop came first.
     #[error("{}", crate::cancel::CANCELLED)]
     Cancelled,
@@ -214,8 +218,8 @@ fn begin_scan() -> Arc<AtomicBool> {
 ///
 /// # Errors
 ///
-/// [`Error::NotFound`] when `root` doesn't exist, [`Error::Cancelled`] when the scan is cancelled, and
-/// [`Error::Task`] when the task that runs it fails.
+/// [`Error::NotFound`] when `root` doesn't exist, [`Error::Folder`] when it can't be read, [`Error::Cancelled`] when
+/// the scan is cancelled, and [`Error::Task`] when the task that runs it fails.
 pub async fn scan_timeline(root: PathBuf, window_ms: i64) -> Result<TimelineReport, Error> {
     let cancel = begin_scan();
     let index = Arc::new(Cancel::default());
@@ -270,7 +274,8 @@ fn first_path(root: &Path) -> PathBuf {
 ///
 /// # Errors
 ///
-/// When `root` doesn't exist ([`Error::NotFound`]) or `cancel` is set ([`Error::Cancelled`]).
+/// When `root` doesn't exist ([`Error::NotFound`]) or can't be read ([`Error::Folder`]), or `cancel` is set
+/// ([`Error::Cancelled`]).
 fn walk(root: &Path, window_ms: i64, cancel: &AtomicBool, cap: usize, start: Instant) -> Result<TimelineReport, Error> {
     if !root.exists() {
         return Err(Error::NotFound);
@@ -280,6 +285,7 @@ fn walk(root: &Path, window_ms: i64, cancel: &AtomicBool, cap: usize, start: Ins
     let first = first_folder(root);
     // Folders are entered by the names read; the report knows them as text.
     let mut queue = VecDeque::from([first_path(root)]);
+    let mut is_root = true;
     let mut files_scanned = 0usize;
     let mut stopped_early = false;
     let mut tally = Tally::default();
@@ -294,9 +300,13 @@ fn walk(root: &Path, window_ms: i64, cancel: &AtomicBool, cap: usize, start: Ins
             stopped_early = true;
             break;
         }
-        let Ok(list) = fsx::read_dir(&dir) else {
-            continue;
+        let list = match fsx::read_dir(&dir) {
+            Ok(list) => list,
+            // Without a folder further down the rest is still told. Without the one asked for there is nothing.
+            Err(error) if is_root => return Err(Error::Folder(error)),
+            Err(_) => continue,
         };
+        is_root = false;
         // The folder as text and in lowercase, once a file in it counts.
         let mut folder: Option<(String, String)> = None;
         for item in list {
@@ -775,6 +785,28 @@ mod tests {
         ] {
             assert_eq!(first_folder(Path::new(root)), first);
         }
+    }
+
+    /// Bug: a folder that one may see but not open had "no files modified in this time window".
+    #[test]
+    fn a_closed_folder_is_said_and_one_further_down_is_left_out() {
+        use crate::testing::icacls;
+        let dir = std::env::temp_dir().join(format!("glint-timeline-closed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let closed = dir.join("closed");
+        std::fs::create_dir_all(&closed).unwrap();
+        std::fs::write(dir.join("a.txt"), "a").unwrap();
+        std::fs::write(closed.join("b.txt"), "b").unwrap();
+        icacls(&closed, &["/deny", "*S-1-1-0:(RD)"]);
+        let look = |dir: &Path| walk(dir, HOUR, &AtomicBool::new(false), MAX_SCAN_FILES, Instant::now());
+        let (above, itself) = (look(&dir), look(&closed));
+        icacls(&closed, &["/remove:d", "*S-1-1-0"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(above.unwrap().total_files_changed, 1);
+        assert!(
+            matches!(&itself, Err(Error::Folder(error)) if error.kind() == io::ErrorKind::PermissionDenied),
+            "{itself:?}"
+        );
     }
 
     #[test]

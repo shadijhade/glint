@@ -2596,6 +2596,7 @@ msgstr "לסל המיחזור (Shift: לצמיתות)"
 #: crates/glint-kit/src/actions.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 #: crates/glint-views/src/notices.rs
 msgid "Delete for good"
 msgstr "מחיקה לצמיתות"
@@ -6668,6 +6669,7 @@ msgstr "שנה שם"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/theme_gallery/menu.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 #: crates/glint-views/src/notices.rs
 msgid "Delete"
 msgstr "מחק"
@@ -17382,6 +17384,11 @@ msgstr "מחזר {what}"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid ""
+"There is no Recycle Bin on this drive: they can't be restored afterwards"
+msgstr "בכונן הזה אין סל מיחזור: לא ניתן יהיה לשחזר אותם אחר כך"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid ""
 "Move them to the Recycle Bin: Ctrl+Z takes it back. Windows asks first about "
 "one too big for the Recycle Bin."
 msgstr ""
@@ -17476,12 +17483,20 @@ msgid "No file or folder has “{query}” in its path."
 msgstr "לאף קובץ או תיקייה אין \"{query}\" בנתיב."
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-msgid "Recycled {what} · {size}"
-msgstr "מוחזרו: {what} · {size}"
+msgid "Deleted {what} for good"
+msgstr "נמחקו לצמיתות: {what}"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Recycled {what}"
 msgstr "מוחזרו: {what}"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Deleted {what} for good · {size}"
+msgstr "נמחקו לצמיתות: {what} · {size}"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Recycled {what} · {size}"
+msgstr "מוחזרו: {what} · {size}"
 
 #. a count of one: {n} is 1
 #. a count other than one: {n} is the number

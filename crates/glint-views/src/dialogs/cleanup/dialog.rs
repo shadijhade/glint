@@ -300,8 +300,9 @@ impl CleanupDialog {
                 count,
                 size,
                 stayed,
+                for_good,
             } => {
-                let message = recycled_message(*kind, *count, *size, *stayed);
+                let message = recycled_message(*kind, *count, *size, *stayed, *for_good);
                 window.push_notification(Notification::success(message).id::<RecycledToast>(), cx);
             }
         }

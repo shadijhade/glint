@@ -784,6 +784,60 @@ fn recycling_asks_first_with_what_goes_and_cancel_keeps_it(cx: &mut TestAppConte
     assert_eq!(disk.ops().len(), 1);
 }
 
+/// Bug: on a share the button and the question spoke of the Recycle Bin and of Ctrl+Z, and the notice said "Recycled".
+#[gpui_kit::test]
+fn on_a_drive_with_no_recycle_bin_they_are_said_to_go_for_good(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let disk = FakeDisk::new();
+    disk.folder(
+        r"\\server\team",
+        vec![
+            file(r"\\server\team", "a.mkv", 3 * GB, 1),
+            file(r"\\server\team", "b.mkv", 2 * GB, 1),
+        ],
+    );
+    with_explorer(&mut visual, &disk);
+    let films = [r"\\server\team\a.mkv", r"\\server\team\b.mkv"];
+    let fake = Fake::new();
+    let found = films.iter().map(|film| item(film, 2 * GB, 1, "video")).collect();
+    fake.answer(Kind::Big, Answer::Found(scan_of(found)));
+    let view = open_dialog(&mut visual, r"\\server\team", Kind::Big, &fake);
+    settle(&mut visual, |cx| has_check(cx, "a.mkv"));
+    assert_eq!(
+        label_of(&mut visual, "cleanup-recycle").as_deref(),
+        Some("Delete for good")
+    );
+
+    let said = Rc::new(std::cell::Cell::new(None));
+    let heard = said.clone();
+    let model = view.read_with(&visual, |view, _| view.model().clone());
+    let _subscription = visual.update(|_, cx| {
+        cx.subscribe(&model, move |_, event: &CleanupEvent, _| {
+            if let CleanupEvent::Recycled { for_good, .. } = event {
+                heard.set(Some(*for_good));
+            }
+        })
+    });
+    let question = |visual: &mut VisualTestContext| {
+        click(visual, "cleanup-recycle");
+        let asked = by_id(visual, "confirm");
+        assert_eq!(asked.label(), Some("Delete for good"));
+        asked.description().unwrap_or_default().to_string()
+    };
+    click(&mut visual, ("cleanup-line", 1usize));
+    let one = question(&mut visual);
+    assert!(one.contains(".mkv") && one.contains("for good?"), "{one}");
+    click(&mut visual, "confirm-cancel");
+    click(&mut visual, ("cleanup-line", 2usize));
+    let both = question(&mut visual);
+    assert!(both.contains("2 files for good?"), "{both}");
+    *lock(&fake.gone) = films.map(String::from).to_vec();
+    click(&mut visual, "confirm-ok");
+    settle(&mut visual, |cx| !has_check(cx, "a.mkv"));
+    assert_eq!(said.get(), Some(true));
+}
+
 #[gpui_kit::test]
 fn recycling_skips_the_question_when_settings_say_so(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -828,7 +882,7 @@ fn recycling_says_what_went(cx: &mut TestAppContext) {
     click(&mut visual, "confirm-ok");
     settle(&mut visual, |cx| !has_check(cx, "app\\target"));
     assert!(
-        matches!(said.borrow().as_slice(), [CleanupEvent::Recycled { kind: Kind::Junk, count: 1, size, stayed: 0 }] if *size == 2 * GB),
+        matches!(said.borrow().as_slice(), [CleanupEvent::Recycled { kind: Kind::Junk, count: 1, size, stayed: 0, for_good: false }] if *size == 2 * GB),
         "{:?}",
         said.borrow()
     );

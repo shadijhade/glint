@@ -224,17 +224,19 @@ impl CleanupDialog {
     }
 }
 
-/// What the notice says a recycle did: what went and what it freed, and, when Windows' own question was
-/// cancelled partway, how many stayed (still listed, still chosen).
-pub(super) fn recycled_message(kind: Kind, count: usize, size: u64, stayed: usize) -> SharedString {
-    let recycled = if size > 0 {
-        t!(
-            "Recycled {what} · {size}",
-            what = kind.count(count),
+/// What the notice says a recycle did: what went, `for_good` where there is no Recycle Bin, and what it freed, and, when
+/// Windows' own question was cancelled partway, how many stayed (still listed, still chosen).
+pub(super) fn recycled_message(kind: Kind, count: usize, size: u64, stayed: usize, for_good: bool) -> SharedString {
+    let what = kind.count(count);
+    let recycled = match (size, for_good) {
+        (0, true) => t!("Deleted {what} for good", what = what),
+        (0, false) => t!("Recycled {what}", what = what),
+        (_, true) => t!(
+            "Deleted {what} for good · {size}",
+            what = what,
             size = format_size(size)
-        )
-    } else {
-        t!("Recycled {what}", what = kind.count(count))
+        ),
+        (_, false) => t!("Recycled {what} · {size}", what = what, size = format_size(size)),
     };
     if stayed == 0 {
         return recycled;
@@ -389,9 +391,9 @@ mod tests {
     fn a_recycle_notice_says_what_stayed_only_when_something_did() {
         let _guard = testing::lock();
         let size = 2 * 1024 * 1024 * 1024;
-        let all = recycled_message(Kind::Junk, 3, size, 0);
+        let all = recycled_message(Kind::Junk, 3, size, 0, false);
         assert_eq!(all, format!("Recycled 3 folders · {}", format_size(size)));
-        let some = recycled_message(Kind::Junk, 2, size, 1);
+        let some = recycled_message(Kind::Junk, 2, size, 1, false);
         assert_eq!(
             some,
             format!(
@@ -401,6 +403,13 @@ mod tests {
             )
         );
         // Nothing took up no space: no size is said.
-        assert_eq!(recycled_message(Kind::Empty, 2, 0, 0), "Recycled 2 empty folders");
+        assert_eq!(
+            recycled_message(Kind::Empty, 2, 0, 0, false),
+            "Recycled 2 empty folders"
+        );
+        assert_eq!(
+            recycled_message(Kind::Empty, 2, 0, 0, true),
+            "Deleted 2 empty folders for good"
+        );
     }
 }

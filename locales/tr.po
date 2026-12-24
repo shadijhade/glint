@@ -2608,6 +2608,7 @@ msgstr "Geri Dönüşüm Kutusu’na taşı (Shift ile kalıcı olarak sil)"
 #: crates/glint-kit/src/actions.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 #: crates/glint-views/src/notices.rs
 msgid "Delete for good"
 msgstr "Kalıcı olarak sil"
@@ -6716,6 +6717,7 @@ msgstr "Yeniden adlandır"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/theme_gallery/menu.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 #: crates/glint-views/src/notices.rs
 msgid "Delete"
 msgstr "Sil"
@@ -17167,6 +17169,11 @@ msgstr "Geri Dönüşüm Kutusu’na taşı: {what}"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid ""
+"There is no Recycle Bin on this drive: they can't be restored afterwards"
+msgstr "Bu sürücüde Geri Dönüşüm Kutusu yok: bu işlem geri alınamaz"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid ""
 "Move them to the Recycle Bin: Ctrl+Z takes it back. Windows asks first about "
 "one too big for the Recycle Bin."
 msgstr ""
@@ -17265,12 +17272,20 @@ msgid "No file or folder has “{query}” in its path."
 msgstr "Yolunda “{query}” geçen dosya veya klasör yok."
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-msgid "Recycled {what} · {size}"
-msgstr "Geri Dönüşüm Kutusu’na taşındı: {what} · {size}"
+msgid "Deleted {what} for good"
+msgstr "Kalıcı olarak silindi: {what}"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Recycled {what}"
 msgstr "Geri Dönüşüm Kutusu’na taşındı: {what}"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Deleted {what} for good · {size}"
+msgstr "Kalıcı olarak silindi: {what} · {size}"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Recycled {what} · {size}"
+msgstr "Geri Dönüşüm Kutusu’na taşındı: {what} · {size}"
 
 #. a count of one: {n} is 1
 #. a count other than one: {n} is the number

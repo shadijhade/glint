@@ -2,6 +2,7 @@
 
 use super::search::{fd_paths, index_search};
 use super::{Engines, Error, Extras, Found, Phase, Report, Reporter, Run, ScanOptions, off_limits, report, stat_file};
+use glint_model::entries::attr::ONLINE_ONLY;
 use std::time::Instant;
 
 /// `FILE_ATTRIBUTE_SYSTEM`: the page file, the hibernation file…
@@ -12,8 +13,8 @@ const SYSTEM: u32 = 0x4;
 const NOT_FOR_BIG: &[&str] = &["AppData"];
 
 /// Files of `at_least` bytes or more below `root`, biggest first, less Windows' own (the page file,
-/// the hibernation file: system files). Hidden folders and [`NOT_FOR_BIG`] aren't looked into:
-/// what's big there is a program's, not a file to recycle.
+/// the hibernation file: system files) and cloud files that are only online, which take no space here. Hidden
+/// folders and [`NOT_FOR_BIG`] aren't looked into: what's big there is a program's, not a file to recycle.
 ///
 /// # Errors
 ///
@@ -39,7 +40,7 @@ pub(super) fn find_big(
             .unwrap_or_default()
             .split('\\')
             .any(|part| NOT_FOR_BIG.iter().any(|n| part.eq_ignore_ascii_case(n)));
-        if size >= at_least && attrs & SYSTEM == 0 && !programs && !off_limits(&path) {
+        if size >= at_least && attrs & (SYSTEM | ONLINE_ONLY) == 0 && !programs && !off_limits(&path) {
             bytes = bytes.saturating_add(size);
             items.push(Found::new(path, size, date, ""));
             progress.update(Phase::Searching, items.len(), 0, bytes);
