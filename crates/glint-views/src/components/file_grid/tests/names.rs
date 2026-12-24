@@ -44,6 +44,7 @@ fn a_name_longer_than_two_lines_ends_in_an_ellipsis_inside_its_tile(cx: &mut Tes
     const WORDS: &str = "about the correct view of reality and a few more words that go on.png";
     const ARABIC: &str = "تقرير الربع الأول من السنة المالية الجديدة مع كل الملاحق والجداول.pdf";
     const SHORT: &str = "a.jpg";
+    let _guard = testing::lock();
     cx.update(testing::init);
     let (visual, names) = testing::open_window(cx, |_, cx| {
         cx.new(|_| {

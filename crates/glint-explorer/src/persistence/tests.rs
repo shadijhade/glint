@@ -1567,6 +1567,7 @@ fn a_secondary_window_refuses_changes_to_what_the_main_window_keeps(cx: &mut gpu
 
 #[gpui_kit::test]
 fn without_a_saved_state_a_change_is_refused_and_a_notice_still_shows(cx: &mut gpui_kit::TestAppContext) {
+    let _guard = crate::testing::lock();
     cx.update(|cx| {
         crate::testing::init(cx);
         assert!(app(cx).is_none());

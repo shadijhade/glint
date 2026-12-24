@@ -17,15 +17,15 @@ use gpui_kit::{
 };
 use std::cell::Cell;
 use std::rc::Rc;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::{Duration, Instant};
 
 /// Process-wide, as the language and the direction it guards are. The crates above take their tests' lock from
 /// here, so a test process has one.
 static LOCK: Mutex<()> = Mutex::new(());
 
-/// Serialises tests that read or change the language. Survives a failed test (poisoning is ignored), so one
-/// failure doesn't turn every later test red.
+/// Serialises tests that read or change the language or the direction, as [`init`] does. Survives a failed test (poisoning
+/// is ignored), so one failure doesn't turn every later test red.
 pub fn lock() -> MutexGuard<'static, ()> {
     LOCK.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -37,7 +37,13 @@ pub fn set_rtl(rtl: bool) {
 
 /// The kit's part of the app's start, minus what needs the real PC: the default looks without Mica, left to right
 /// whatever Windows speaks, no accent watcher. After this a test can open windows.
+///
+/// # Panics
+///
+/// When the test doesn't hold [`lock`]: it would turn the direction around in the middle of another one.
 pub fn init(cx: &mut App) {
+    let is_held = matches!(LOCK.try_lock(), Err(TryLockError::WouldBlock));
+    assert!(is_held, "a test holds `testing::lock()` for as long as it runs");
     gpui_kit::init(cx);
     crate::kit::init(cx);
     theme::set_looks(
