@@ -6401,7 +6401,7 @@ msgid "Paste picture as a new PNG file ({keys})"
 msgstr ""
 
 #: crates/glint-views/src/components/command_bar/paste.rs
-msgid "Paste text as a new .txt file ({keys})"
+msgid "Paste text as a new file ({keys})"
 msgstr ""
 
 #: crates/glint-views/src/components/command_bar/paste.rs

@@ -21,6 +21,7 @@ mod error;
 mod file_op;
 mod imp;
 mod move_by_rename;
+mod pasted;
 mod restore;
 #[cfg(test)]
 mod tests;

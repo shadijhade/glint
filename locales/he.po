@@ -6606,8 +6606,8 @@ msgid "Paste picture as a new PNG file ({keys})"
 msgstr "הדבק תמונה כקובץ PNG חדש ({keys})"
 
 #: crates/glint-views/src/components/command_bar/paste.rs
-msgid "Paste text as a new .txt file ({keys})"
-msgstr "הדבק טקסט כקובץ .txt חדש ({keys})"
+msgid "Paste text as a new file ({keys})"
+msgstr "הדבק טקסט כקובץ חדש ({keys})"
 
 #: crates/glint-views/src/components/command_bar/paste.rs
 msgid "Paste ({keys})"
@@ -21758,6 +21758,9 @@ msgstr "אפשר…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד שלו."
+
+#~ msgid "Paste text as a new .txt file ({keys})"
+#~ msgstr "הדבק טקסט כקובץ .txt חדש ({keys})"
 
 #~ msgid "Deleting permanently (Shift+Del) always asks"
 #~ msgstr "מחיקה לצמיתות (Shift+Del) תמיד שואלת"

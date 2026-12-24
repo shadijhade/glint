@@ -6795,8 +6795,8 @@ msgid "Paste picture as a new PNG file ({keys})"
 msgstr "Вставить изображение как новый файл PNG ({keys})"
 
 #: crates/glint-views/src/components/command_bar/paste.rs
-msgid "Paste text as a new .txt file ({keys})"
-msgstr "Вставить текст как новый файл .txt ({keys})"
+msgid "Paste text as a new file ({keys})"
+msgstr "Вставить текст как новый файл ({keys})"
 
 #: crates/glint-views/src/components/command_bar/paste.rs
 msgid "Paste ({keys})"
@@ -22861,6 +22861,9 @@ msgstr "Разрешить…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "Плагину «{name}» нужен {engine}: он выполняет его код."
+
+#~ msgid "Paste text as a new .txt file ({keys})"
+#~ msgstr "Вставить текст как новый файл .txt ({keys})"
 
 #~ msgid "Deleting permanently (Shift+Del) always asks"
 #~ msgstr "Удаление навсегда (Shift+Del) всегда спрашивает"

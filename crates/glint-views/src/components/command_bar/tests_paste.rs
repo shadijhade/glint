@@ -81,11 +81,8 @@ fn the_paste_tooltip_names_the_files_and_where_they_are_from() {
         "Paste (Ctrl+V): a.txt, from C:\\"
     );
     assert_eq!(tip(&Clip::Empty), "Paste (Ctrl+V)");
-    assert_eq!(tip(&Clip::Text(None)), "Paste text as a new .txt file (Ctrl+V)");
-    assert_eq!(
-        tip(&Clip::Path("C:\\a".into())),
-        "Paste text as a new .txt file (Ctrl+V)"
-    );
+    assert_eq!(tip(&Clip::Text(None)), "Paste text as a new file (Ctrl+V)");
+    assert_eq!(tip(&Clip::Path("C:\\a".into())), "Paste text as a new file (Ctrl+V)");
     assert_eq!(tip(&Clip::Picture), "Paste picture as a new PNG file (Ctrl+V)");
 }
 

@@ -1,6 +1,6 @@
 //! The file clipboard shared with Explorer: copy, cut and paste, with a wait while another app holds it.
 
-use super::{Error, Window, imp, on_main};
+use super::{Error, Window, imp, on_main, pasted};
 use crate::fsx;
 use crate::host::async_runtime::spawn_blocking;
 use std::path::PathBuf;
@@ -164,8 +164,8 @@ impl std::fmt::Debug for Clip {
 
 /// Paste when the clipboard holds no files: its picture or its text as a new file in `folder`,
 /// `"Pasted image <date and time>.png"` (a bitmap Glint can't make a PNG of, .bmp) or `"Pasted text
-/// <date and time>.txt"` (UTF-8), with " (2)" and so on when that's taken. The file made, or None when
-/// there's nothing to paste.
+/// <date and time>.txt"` (UTF-8, and another ending or a link where the text is one), with " (2)" and so
+/// on when that's taken. The file made, or None when there's nothing to paste.
 ///
 /// # Errors
 ///
@@ -182,7 +182,7 @@ pub async fn clipboard_paste_file(window: Window, folder: String) -> Result<Opti
                 Some(png) => (format!("Pasted image {stamp}.png"), png),
                 None => (format!("Pasted image {stamp}.bmp"), dib_to_bmp(&dib)),
             },
-            Clip::Text(text) => (format!("Pasted text {stamp}.txt"), text.into_bytes()),
+            Clip::Text(text) => pasted::file_of(text, stamp),
         };
         let path = fsx::create_numbered(&folder, &name, fsx::NewItem::File)?;
         if let Err(e) = std::fs::write(&path, &bytes) {
