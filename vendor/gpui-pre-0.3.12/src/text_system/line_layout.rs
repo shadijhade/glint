@@ -962,8 +962,9 @@ impl LineLayoutCache {
         // without a few Arabic words, that fits or never gets here, wraps the way it always did.
         // Text that never wraps has its direction too: it is one row, however wide, and needs no second
         // embedding when it is in one. In an isolate it does: DirectWrite knows none.
-        let rtl_base = paragraph_reads_right_to_left(&text)
-            && (wrap_width.is_some() || !text.starts_with('\u{202B}'));
+        let is_embedded = || text.starts_with('\u{202B}') && is_one_part(&text);
+        let rtl_base =
+            paragraph_reads_right_to_left(&text) && (wrap_width.is_some() || !is_embedded());
         let mut rows = None;
         let mut unwrapped_layout = None;
         if rtl_base {
@@ -1073,25 +1074,35 @@ impl LineLayoutCache {
         layout
     }
 
-    /// `text` laid out as a line in a right-to-left embedding, its glyphs indexed as if the embedding's
-    /// control characters (which have no glyphs of their own) were not there.
-    fn layout_embedded(&self, text: &str, font_size: Pixels, runs: &[FontRun]) -> Arc<LineLayout> {
-        const RLE: char = '\u{202B}';
-        const PDF: char = '\u{202C}';
-        let mut embedded = String::with_capacity(text.len() + 6);
-        embedded.push(RLE);
-        embedded.push_str(text);
-        embedded.push(PDF);
+    /// `text` laid out as a row of its own, in a right-to-left embedding if `embed`, and in those of a longer
+    /// text that are still `open` where it begins there. Its glyphs are indexed as if the control characters
+    /// of these (which have no glyphs of their own) were not there.
+    fn layout_row(
+        &self,
+        text: &str,
+        open: &str,
+        embed: bool,
+        font_size: Pixels,
+        runs: &[FontRun],
+    ) -> Arc<LineLayout> {
+        const RLE: &str = "\u{202B}";
+        const PDF: &str = "\u{202C}";
+        if !embed && open.is_empty() {
+            return self.layout_line::<&str>(text, font_size, runs, None);
+        }
+        // The end of the text ends those that are open there too.
+        let (begins, ends) = if embed { (RLE, PDF) } else { ("", "") };
+        let embedded = [begins, open, text, ends].concat();
+        let offset = begins.len() + open.len();
         let mut embedded_runs: SmallVec<[FontRun; 4]> = SmallVec::from(runs);
         if let Some(first) = embedded_runs.first_mut() {
-            first.len += RLE.len_utf8();
+            first.len += offset;
         }
         if let Some(last) = embedded_runs.last_mut() {
-            last.len += PDF.len_utf8();
+            last.len += ends.len();
         }
         let layout = self.layout_line::<&str>(&embedded, font_size, &embedded_runs, None);
 
-        let offset = RLE.len_utf8();
         let mut stripped = LineLayout {
             font_size: layout.font_size,
             width: layout.width,
@@ -1123,21 +1134,6 @@ impl LineLayoutCache {
             .runs
             .sort_by_key(|run| run.glyphs.first().map(|glyph| glyph.position.x));
         Arc::new(stripped)
-    }
-
-    /// `text` laid out as a row of its own, in a right-to-left embedding if `embed`.
-    fn layout_row(
-        &self,
-        text: &str,
-        embed: bool,
-        font_size: Pixels,
-        runs: &[FontRun],
-    ) -> Arc<LineLayout> {
-        if embed {
-            self.layout_embedded(text, font_size, runs)
-        } else {
-            self.layout_line::<&str>(text, font_size, runs, None)
-        }
     }
 
     /// Where `text`, which has right-to-left letters, has to end for what is left of it and `affix` to fit
@@ -1184,7 +1180,7 @@ impl LineLayoutCache {
         (font_size, wrap_width, max_lines): (Pixels, Pixels, usize),
         affix: &str,
     ) -> Option<usize> {
-        let whole = self.layout_row(text, embed, font_size, runs);
+        let whole = self.layout_row(text, "", embed, font_size, runs);
         if whole.width <= wrap_width {
             return None;
         }
@@ -1222,6 +1218,8 @@ impl LineLayoutCache {
 
         // The letter that is the last one now has another form, which can be wider. So the row is laid out
         // as it will be drawn, and gives up one more letter until it fits.
+        let mut open = String::new();
+        follow_embeddings(&mut open, &text[..row_start]);
         loop {
             let kept = text[..end]
                 .trim_end_matches(|c: char| c.is_whitespace() || c.is_ascii_punctuation());
@@ -1234,7 +1232,8 @@ impl LineLayoutCache {
                 last.len += affix.len();
             }
             let drawn = format!("{row}{affix}");
-            if self.layout_row(&drawn, embed, font_size, &row_runs).width <= wrap_width {
+            let row = self.layout_row(&drawn, &open, embed, font_size, &row_runs);
+            if row.width <= wrap_width {
                 return Some(kept.len());
             }
             end = units
@@ -1269,7 +1268,7 @@ impl LineLayoutCache {
         let whole = match whole {
             Some(whole) => whole,
             None => {
-                embedded_whole = self.layout_embedded(text, font_size, runs);
+                embedded_whole = self.layout_row(text, "", true, font_size, runs);
                 &*embedded_whole
             }
         };
@@ -1297,6 +1296,9 @@ impl LineLayoutCache {
         let mut x = px(0.);
         let mut ascent = px(0.);
         let mut descent = px(0.);
+        // A part with a direction of its own (a size, a file's name) keeps it in each of its rows. The end of
+        // its embedding would else end that of the row, and what comes after it be laid out from the left.
+        let mut open = String::new();
         for (row_ix, row_range) in rows.iter().enumerate() {
             let (start, end) = (row_range.start, row_range.end);
             let is_last = row_ix + 1 == rows.len();
@@ -1306,7 +1308,8 @@ impl LineLayoutCache {
                 start + text[start..end].trim_end_matches(' ').len()
             };
             let row_runs = slice_font_runs(runs, start..end);
-            let row = self.layout_row(&text[start..end], embed, font_size, &row_runs);
+            let row = self.layout_row(&text[start..end], &open, embed, font_size, &row_runs);
+            follow_embeddings(&mut open, &text[start..end]);
             if row.runs.first().is_none_or(|run| run.glyphs.is_empty()) {
                 return None;
             }
@@ -1316,32 +1319,20 @@ impl LineLayoutCache {
             visual_runs.sort_by_key(|run| run.glyphs.first().map(|glyph| glyph.position.x));
 
             // The trailing spaces hang: they keep their glyphs but take no room, and sit at the end
-            // of the row, where the next one begins. The platform put them next to the text's end,
-            // on the right in a left-to-right row and on the left in a right-to-left one.
+            // of the row, where the next one begins. The platform put them next to the text's end: on the
+            // right in a left-to-right row, on the left in a right-to-left one, and in the middle of a row
+            // that ends with a part read the other way. What is at their right closes up.
             let hung_from = visible_end - start;
-            let mut width = row.width;
-            let mut shift = px(0.);
+            let (mut hung_x, mut hung) = (Pixels::MAX, px(0.));
             if visible_end < end {
-                let hung = row
-                    .clusters()
-                    .iter()
-                    .filter(|cluster| cluster.start >= hung_from)
-                    .fold(px(0.), |sum, cluster| sum + (cluster.right - cluster.left));
-                width = (row.width - hung).max(px(0.));
-                let lowest_x = |hanging: bool| {
-                    row.runs
-                        .iter()
-                        .flat_map(|run| &run.glyphs)
-                        .filter(|glyph| (glyph.index >= hung_from) == hanging)
-                        .map(|glyph| glyph.position.x)
-                        .fold(None, |lowest: Option<Pixels>, x| Some(lowest.map_or(x, |l| l.min(x))))
-                };
-                if let (Some(hanging), Some(content)) = (lowest_x(true), lowest_x(false))
-                    && hanging < content
-                {
-                    shift = hung;
+                for cluster in row.clusters() {
+                    if cluster.start >= hung_from {
+                        hung_x = hung_x.min(cluster.left);
+                        hung += cluster.right - cluster.left;
+                    }
                 }
             }
+            let width = (row.width - hung).max(px(0.));
 
             if row_ix > 0 {
                 boundaries.push(WrapBoundary {
@@ -1355,16 +1346,16 @@ impl LineLayoutCache {
                 let mut glyphs = Vec::with_capacity(run.glyphs.len());
                 for glyph in &run.glyphs {
                     let hangs = glyph.index >= hung_from;
+                    let x_in_row = if hangs {
+                        width
+                    } else if glyph.position.x > hung_x {
+                        glyph.position.x - hung
+                    } else {
+                        glyph.position.x
+                    };
                     let placed = ShapedGlyph {
                         id: glyph.id,
-                        position: point(
-                            if hangs {
-                                x + width
-                            } else {
-                                x + glyph.position.x - shift
-                            },
-                            glyph.position.y,
-                        ),
+                        position: point(x + x_in_row, glyph.position.y),
                         index: start + glyph.index,
                         is_emoji: glyph.is_emoji,
                     };
@@ -1429,6 +1420,17 @@ impl LineLayoutCache {
     }
 }
 
+/// Has `open`, the embeddings and overrides that are open before `text`, be those that are open after it.
+fn follow_embeddings(open: &mut String, text: &str) {
+    for c in text.chars() {
+        match c {
+            '\u{202A}' | '\u{202B}' | '\u{202D}' | '\u{202E}' => open.push(c),
+            '\u{202C}' => _ = open.pop(),
+            _ => {}
+        }
+    }
+}
+
 /// Whether `text` has characters that read right to left (Hebrew, Arabic, Syriac, Thaana, NKo and
 /// the other right-to-left scripts, and the explicit right-to-left marks).
 pub(crate) fn has_rtl_text(text: &str) -> bool {
@@ -1452,28 +1454,24 @@ pub(crate) fn has_rtl_text(text: &str) -> bool {
 }
 
 /// Whether a paragraph's first strong character reads right to left (Unicode's rule for a paragraph
-/// without a direction of its own), so it is set in a right-to-left embedding. So is text that is in one
-/// already, for each of its rows to be, and text that is all in a right-to-left isolate, which DirectWrite
-/// takes no notice of. Text that begins with another direction control was given its direction, and is left
-/// alone. What a part with a direction of its own holds inside the text (a size in a sentence, a file's
-/// name) says nothing about the rest, as Unicode's rule P2 has it for isolates.
+/// without a direction of its own), so it is set in a right-to-left embedding. What a part with a direction
+/// of its own holds inside the text (a size in a sentence, a file's name) says nothing about the rest, as
+/// Unicode's rule P2 has it for isolates, also where the text begins with it. Text without a letter outside
+/// of such parts has the direction of the first. So text that is all in an embedding is set in another, for
+/// each of its rows to be in one, and so is text that is all in a right-to-left isolate, which DirectWrite
+/// takes no notice of.
 fn paragraph_reads_right_to_left(text: &str) -> bool {
     if !has_rtl_text(text) {
         return false;
     }
-    if text.starts_with('\u{202B}') {
-        return text.ends_with('\u{202C}') || is_one_part(text);
-    }
-    if text.starts_with('\u{2067}') {
-        return is_one_part(text);
-    }
-    if text.starts_with(['\u{202D}', '\u{202E}', '\u{2066}', '\u{2068}']) {
-        return false;
-    }
     let mut depth = 0usize;
+    let mut first_part = None;
     for c in text.chars() {
         match c as u32 {
-            0x202A | 0x202B | 0x202D | 0x202E | 0x2066..=0x2068 => depth += 1,
+            0x202A | 0x202B | 0x202D | 0x202E | 0x2066..=0x2068 => {
+                first_part.get_or_insert(c);
+                depth += 1;
+            }
             0x202C | 0x2069 => depth = depth.saturating_sub(1),
             _ if depth > 0 => {}
             0x200F => return true,
@@ -1491,7 +1489,7 @@ fn paragraph_reads_right_to_left(text: &str) -> bool {
             _ => {}
         }
     }
-    false
+    matches!(first_part, Some('\u{202B}' | '\u{2067}'))
 }
 
 /// Whether the embedding or the isolate that `text` begins with holds all of it: it ends where the text

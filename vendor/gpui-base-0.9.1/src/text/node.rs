@@ -3038,9 +3038,7 @@ impl Paragraph {
 
     /// The direction of the first strong letter in the paragraph's text.
     fn first_strong_rtl(&self) -> Option<bool> {
-        self.children
-            .iter()
-            .find_map(|child| first_strong_rtl(&child.text))
+        first_strong_rtl(self.children.iter().flat_map(|child| child.text.chars()))
     }
 
     /// The paragraph as an element, aligned to its own start edge.

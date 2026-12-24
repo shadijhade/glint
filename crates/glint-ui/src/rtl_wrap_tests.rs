@@ -58,6 +58,21 @@ const SHORTCUT: &str = "رجوع إلى Downloads\u{200F} (Alt+Left)";
 /// Latin words of a text itself with a sign at an edge, as the catalog has them.
 const SIGNS: &str = "اكتب label:\u{200E} لتخطي \u{200E}.gitignore هنا";
 
+/// An Arabic sentence that begins with an Arabic name, as `i18n::put` sets one apart.
+const NAMED: &str = "\u{202B}تقرير الربع الأول\u{202C} موجود بالفعل في هذا المجلد.";
+
+/// An English sentence that begins with one, and ends with a size.
+const NAMED_IN_ENGLISH: &str = "\u{202B}تقرير\u{202C} has \u{202A}2 MB\u{202C}";
+
+/// An Arabic sentence with another in quotation marks, which has its direction for itself as each value of a sentence.
+const QUOTED: &str = "كتبت «\u{202B}اجعل الألوان أهدأ والخلفية أغمق قليلا مع لمسة من الذهب\u{202C}» قبل أن تغلق النافذة.";
+
+/// An Arabic sentence with a long name in Latin letters that ends in a sign.
+const LATIN_NAME: &str = "الملف \u{202A}The northern lights over the harbor, a field guide!\u{202C} موجود بالفعل.";
+
+/// An English sentence with a long Arabic name that ends in a sign.
+const ARABIC_NAME: &str = "The file \u{202B}الأضواء الشمالية فوق الميناء دليل ميداني كامل!\u{202C} is there already.";
+
 /// A long name of a file in an isolate, as it is written in an English window (`kit::isolate`).
 const NAME: &str = "\u{2067}عمرو دياب - أغنية الليلة من ألبوم 2019 الجديد كاملا بجودة عالية.mp3\u{2069}";
 
@@ -373,6 +388,11 @@ struct Paragraphs {
     facts: Shaped,
     shortcut: Shaped,
     signs: Shaped,
+    named: Shaped,
+    named_in_english: Shaped,
+    quoted: Shaped,
+    latin_name: Shaped,
+    arabic_name: Shaped,
     name: Shaped,
     name_after_latin: Shaped,
     cut_names: Vec<Shaped>,
@@ -406,6 +426,11 @@ fn paragraphs() -> &'static Paragraphs {
                 facts: shape(&system, FACTS, 2000., None, false),
                 shortcut: shape(&system, SHORTCUT, 2000., None, false),
                 signs: shape(&system, SIGNS, 2000., None, false),
+                named: shape(&system, NAMED, 180., None, false),
+                named_in_english: shape(&system, NAMED_IN_ENGLISH, 2000., None, false),
+                quoted: shape(&system, QUOTED, 300., None, false),
+                latin_name: shape(&system, LATIN_NAME, 300., None, false),
+                arabic_name: shape(&system, ARABIC_NAME, 300., None, false),
                 name: shape(&system, NAME, 150., None, false),
                 name_after_latin: shape(&system, NAME_AFTER_LATIN, 150., None, false),
                 cut_names: cut_names(&system),
@@ -618,6 +643,65 @@ fn a_latin_part_of_an_arabic_line_keeps_its_own_order() {
     assert_from_the_left(&all.signs, &["label", ":"]);
     assert_from_the_left(&all.signs, &[".", "gitignore"]);
     assert_from_the_right(&all.signs, &["اكتب", "label", "لتخطي", "gitignore", "هنا"]);
+}
+
+#[test]
+fn a_name_that_a_sentence_begins_with_says_nothing_of_its_side() {
+    let named = &paragraphs().named;
+    assert_from_the_right(named, &["تقرير", "الربع"]);
+    let leftmost = |glyphs: &[Glyph]| glyphs.iter().min_by(|a, b| a.x.total_cmp(&b.x)).unwrap().index;
+    let stop = named.text.len() - 1;
+    assert_eq!(
+        leftmost(&named.unwrapped),
+        stop,
+        "the full stop ends the line on its left"
+    );
+    assert!(named.rows.len() >= 2);
+    assert_eq!(leftmost(&named.rows.last().unwrap().glyphs), stop);
+    assert_from_the_left(&paragraphs().named_in_english, &["تقرير", "has", "2", "MB"]);
+}
+
+/// Checks that a part of `shaped`, which begins and ends with a direction of its own, wraps, and that of the row that it
+/// ends in each of `words` is drawn beside the one before it: at its left if `is_from_the_right`.
+fn assert_part_ends_in_turn(shaped: &Shaped, words: &[&str], is_from_the_right: bool) {
+    let ends = shaped.text.find('\u{202C}').unwrap();
+    let row = shaped
+        .rows
+        .iter()
+        .find(|row| (row.start..row.end).contains(&ends))
+        .unwrap();
+    let begins = shaped.text.find(['\u{202A}', '\u{202B}']).unwrap();
+    assert!(begins < row.start, "all of the part is in one row");
+    let xs: Vec<f32> = words.iter().map(|word| x_of(shaped, &row.glyphs, word)).collect();
+    let is_in_turn = xs.windows(2).all(|pair| (pair[0] > pair[1]) == is_from_the_right);
+    assert!(is_in_turn, "{words:?} are at {xs:?} in {:?}", shaped.row_text(row));
+}
+
+#[test]
+fn a_part_that_wraps_keeps_its_direction_and_that_of_what_comes_after_it() {
+    let all = paragraphs();
+    for shaped in [&all.quoted, &all.latin_name, &all.arabic_name] {
+        assert_breaks_between_words(shaped);
+        assert_rows_cover_text(shaped);
+        assert_rows_fit(shaped);
+        assert_rows_are_left_to_right(shaped);
+    }
+    assert_part_ends_in_turn(&all.quoted, &["الذهب", "»", "قبل"], true);
+    assert_part_ends_in_turn(&all.latin_name, &["guide", "موجود", "بالفعل"], true);
+    assert_part_ends_in_turn(&all.latin_name, &["guide", "!"], false);
+    assert_part_ends_in_turn(&all.arabic_name, &["كامل", "!"], true);
+    assert_part_ends_in_turn(&all.arabic_name, &["كامل", "is there"], false);
+}
+
+/// The space that a row was broken at is behind its last word: in the middle of a row that ends with a part read the other
+/// way. It takes no room there, or the first word would reach over the end of the row.
+#[test]
+fn a_row_that_ends_with_a_part_read_the_other_way_closes_up() {
+    let shaped = &paragraphs().latin_name;
+    let row = &shaped.rows[0];
+    assert!(shaped.row_text(row).ends_with(' '));
+    let alef = row.right - x_of(shaped, &row.glyphs, "الملف");
+    assert!((3. ..6.).contains(&alef), "its first letter has {alef} px");
 }
 
 #[test]

@@ -16,19 +16,30 @@ fn is_rtl_letter(ch: char) -> bool {
 /// The direction the first strong character of `text` reads in (HTML's `dir="auto"`): `Some(true)` for a
 /// right-to-left letter, `Some(false)` for any other letter, `None` when there is no letter.
 ///
-/// An explicit right-to-left or left-to-right mark counts as a strong character, as it does where the
+/// An explicit right-to-left or left-to-right mark counts as a strong character. What a part with a
+/// direction of its own holds (a file's name in a sentence, in an embedding) says nothing about the rest,
+/// and text without a letter outside of such parts has the direction of the first. All that is as where the
 /// text is laid out (`paragraph_reads_right_to_left` in the platform's line layout), so a block is aligned
 /// the way its rows are set.
-pub(crate) fn first_strong_rtl(text: &str) -> Option<bool> {
-    for ch in text.chars() {
+pub(crate) fn first_strong_rtl(text: impl IntoIterator<Item = char>) -> Option<bool> {
+    let mut depth = 0usize;
+    let mut first_part = None;
+    let mut has_letters = false;
+    for ch in text {
         match ch {
+            '\u{202A}' | '\u{202B}' | '\u{202D}' | '\u{202E}' | '\u{2066}'..='\u{2068}' => {
+                first_part.get_or_insert(matches!(ch, '\u{202B}' | '\u{2067}'));
+                depth += 1;
+            }
+            '\u{202C}' | '\u{2069}' => depth = depth.saturating_sub(1),
+            _ if depth > 0 => has_letters |= ch.is_alphabetic(),
             '\u{200F}' => return Some(true),
             '\u{200E}' => return Some(false),
             _ if ch.is_alphabetic() => return Some(is_rtl_letter(ch)),
             _ => {}
         }
     }
-    None
+    first_part.filter(|_| has_letters)
 }
 
 /// Whether `text` has a character of a right-to-left script, or a mark that says to read right to left. Text
@@ -94,18 +105,24 @@ mod tests {
 
     #[test]
     fn the_first_strong_letter_gives_a_block_its_direction() {
-        assert_eq!(first_strong_rtl("Hello"), Some(false));
-        assert_eq!(first_strong_rtl("مرحبا بالعالم"), Some(true));
-        assert_eq!(first_strong_rtl("שלום"), Some(true));
+        let side = |text: &str| first_strong_rtl(text.chars());
+        assert_eq!(side("Hello"), Some(false));
+        assert_eq!(side("مرحبا بالعالم"), Some(true));
+        assert_eq!(side("שלום"), Some(true));
         // Digits, symbols and spaces are not strong: the first letter decides.
-        assert_eq!(first_strong_rtl("123 - مرحبا"), Some(true));
-        assert_eq!(first_strong_rtl("(1) Hello مرحبا"), Some(false));
+        assert_eq!(side("123 - مرحبا"), Some(true));
+        assert_eq!(side("(1) Hello مرحبا"), Some(false));
         // No letters, no direction.
-        assert_eq!(first_strong_rtl("1234 ..."), None);
-        assert_eq!(first_strong_rtl(""), None);
+        assert_eq!(side("1234 ..."), None);
+        assert_eq!(side(""), None);
         // The explicit marks are strong, as the platform's line layout reads them.
-        assert_eq!(first_strong_rtl("1 \u{200F}2 abc"), Some(true));
-        assert_eq!(first_strong_rtl("1 \u{200E}2 \u{0645}"), Some(false));
+        assert_eq!(side("1 \u{200F}2 abc"), Some(true));
+        assert_eq!(side("1 \u{200E}2 \u{0645}"), Some(false));
+        // A part with a direction of its own says nothing about the rest, but there is nothing else.
+        assert_eq!(side("\u{202A}a.txt\u{202C} مرحبا"), Some(true));
+        assert_eq!(side("\u{202B}مرحبا\u{202C} is there"), Some(false));
+        assert_eq!(side("\u{202B}a.txt مرحبا\u{202C}"), Some(true));
+        assert_eq!(side("\u{202A}1\u{202C}, \u{202A}2\u{202C}"), None);
     }
 
     #[test]

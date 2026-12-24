@@ -168,6 +168,23 @@ fn english_in_an_english_window_is_laid_out_as_it_was(cx: &mut TestAppContext) {
     assert_eq!(quote_bars(&mut visual), [(true, false)]);
 }
 
+/// Whatever is put into a sentence of an Arabic window keeps its own direction (`i18n::put`), as does what a plugin puts
+/// into one of its own.
+#[gpui_kit::test]
+fn a_name_that_a_paragraph_begins_with_says_nothing_of_its_side(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let text = "\u{202A}a.pdf\u{202C} موجود\n\n**\u{202A}a.pdf\u{202C}** موجود\n\n\u{202A}a.pdf\u{202C} موجود `code`\n\n\
+                \u{202B}تقرير\u{202C} is there\n";
+    let (_view, mut visual) = show(cx, text, false);
+    let area = area(&mut visual);
+    let rows = rows(&mut visual);
+    assert_eq!(rows.len(), 4, "{rows:?}");
+    for row in &rows[..3] {
+        assert!(ends_at_right(*row, area), "{row:?} in {area:?}");
+    }
+    assert!(starts_at_left(rows[3], area), "{:?} in {area:?}", rows[3]);
+}
+
 #[gpui_kit::test]
 fn a_heading_takes_its_own_direction_too(cx: &mut TestAppContext) {
     let _guard = testing::lock();
