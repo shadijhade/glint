@@ -663,6 +663,63 @@ fn the_palette_leads_from_each_view_to_the_other_two(cx: &mut TestAppContext) {
     }
 }
 
+#[gpui_kit::test]
+fn a_setting_is_found_by_its_name_or_its_words_and_opens_marked_on_its_page(cx: &mut TestAppContext) {
+    use crate::components::settings;
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    w.cx.update(|_, cx| settings::tests::stand_in(cx, &Arc::new(settings::tests::Fake::new())));
+    // By a word that isn't in its name. It stands before what only has the letters of the word somewhere.
+    w.open();
+    w.type_text("autoplay");
+    let (label, detail) = w.palette().read_with(&w.cx, |palette, _| {
+        let first = palette.results.first().expect("a setting");
+        assert!(matches!(first.run, Run::Setting(_)), "{first:?}");
+        (first.label.to_string(), first.detail.clone())
+    });
+    assert_eq!(detail.as_deref(), Some("Settings · Preview"));
+    w.press("enter");
+    w.settle(|w| w.role_of("Settings page").is_some());
+    w.cx.update(|window, cx| {
+        window.render_frame(cx);
+        assert!(!window.find_all_by_label(&label).is_empty(), "{label} is on the page");
+        assert!(settings::widgets::marked_at().is_some(), "and its row is marked");
+    });
+}
+
+#[test]
+fn settings_stand_below_the_commands_that_have_what_is_typed() {
+    let _guard = testing::lock();
+    let all = commands::all(&inputs());
+    let found = |query: &str| commands::with_settings(commands::results(&all, query), query);
+    let labels = |query: &str| -> Vec<String> { found(query).iter().map(|c| c.label.to_string()).collect() };
+    let theme = found("theme");
+    let is_setting = |command: &Command| matches!(command.run, Run::Setting(_));
+    let at = theme.iter().position(is_setting).expect("a setting");
+    assert!(at > 0 && theme[at..].iter().all(is_setting), "{:?}", ids(&theme));
+    // By some of its words, or by the letters they start with, a command is meant as well.
+    for (query, first) in [
+        ("open terminal", "Open in Terminal"),
+        ("empty bin", "Empty the Recycle Bin"),
+        ("dp", "Dual pane: two folders side by side"),
+    ] {
+        assert_eq!(labels(query).first().map(String::as_str), Some(first), "{query}");
+        assert!(found(query).iter().any(is_setting), "{query}");
+    }
+    assert!(found("a").iter().filter(|command| is_setting(command)).count() <= 4);
+    // One that has a command's name isn't listed twice.
+    assert_eq!(labels("themes").iter().filter(|label| *label == "Themes").count(), 1);
+    // A folder with the name of one doesn't stand for it.
+    let mut folder = commands::go_row("C:\\Pictures");
+    (folder.label, folder.kind) = ("Pictures".into(), Kind::Folder);
+    let pictures = commands::with_settings(vec![folder], "pictures");
+    assert!(
+        pictures.iter().any(|c| is_setting(c) && c.label == "Pictures"),
+        "{pictures:?}"
+    );
+    assert!(found("").iter().all(|command| !is_setting(command)));
+}
+
 /// The window's content: records the actions that reach it.
 struct Host {
     got: Rc<RefCell<Vec<&'static str>>>,

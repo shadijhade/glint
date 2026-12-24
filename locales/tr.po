@@ -2932,6 +2932,7 @@ msgstr "Normal ifade, dosyaların içinde"
 #: crates/glint-kit/src/actions.rs crates/glint-ui/src/workspace/chrome.rs
 #: crates/glint-views/src/components/miniature/rail.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/palette/commands.rs
 #: crates/glint-views/src/components/settings/frame.rs
 #: crates/glint-views/src/components/settings/mod.rs
 #: crates/glint-views/src/components/settings/transfer.rs

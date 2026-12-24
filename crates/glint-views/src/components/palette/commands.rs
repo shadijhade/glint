@@ -9,6 +9,7 @@ mod groups;
 use super::select::Shown;
 use crate::actions::{self, Binding};
 use crate::components::menus::{MenuEvent, key_text};
+use crate::components::settings::pages;
 use crate::explorer::{Drive, EarlierStep, JobKind, KnownId, TabId, UndoId, UndoWhat, droppable};
 use crate::kit::prelude::*;
 use crate::plugins::Opens;
@@ -39,6 +40,8 @@ use std::sync::Arc;
 pub const FOLDERS_WHEN_EMPTY: usize = 6;
 /// How many matches a query lists at most.
 pub const MOST_MATCHES: usize = 40;
+/// How many settings a query lists at most.
+const MOST_SETTINGS: usize = 4;
 
 /// How many of the folders used most are offered.
 const USED_FOLDERS: usize = 60;
@@ -187,6 +190,8 @@ pub enum Run {
         /// The keyword.
         keyword: String,
     },
+    /// A setting: its page opens, with its row marked.
+    Setting(&'static pages::Entry),
 }
 
 /// One line of the list.
@@ -1036,6 +1041,35 @@ pub fn results(commands: &[Command], query: &str) -> Vec<Command> {
         return found;
     }
     std::iter::once(go_row(unquoted(q))).chain(found).collect()
+}
+
+/// `results` with the settings that Settings' own search finds for `query`, less those that a command is named as. They
+/// come after the last command that could be meant, and before those that only have the letters of the text somewhere.
+#[must_use]
+pub fn with_settings(mut results: Vec<Command>, query: &str) -> Vec<Command> {
+    let q = trim(query);
+    let mut settings: Vec<Command> = pages::find(q).into_iter().map(setting_row).collect();
+    let is_command = |name: &SharedString| results.iter().any(|c| c.kind == Kind::Action && c.label == *name);
+    settings.retain(|setting| !is_command(&setting.label));
+    settings.truncate(MOST_SETTINGS);
+    let words: Vec<String> = pages::words(q).collect();
+    let could_be_meant = |command: &Command| {
+        let has_words = |text: &str| words.iter().all(|word| pages::has_word(text, word));
+        matches!(command.run, Run::Select { .. }) || texts(command).any(|text| is_meant(q, text) || has_words(text))
+    };
+    let at = results.iter().rposition(could_be_meant).map_or(0, |last| last + 1);
+    results.splice(at..at, settings);
+    results
+}
+
+/// The row of a setting, with the page it is on.
+fn setting_row(entry: &'static pages::Entry) -> Command {
+    let label = i18n::translate(entry.label);
+    let id = format!("setting:{}:{}", entry.page.slot(), entry.label);
+    let mut row = Command::new(id, label, IconName::Settings, Kind::Action, Run::Setting(entry));
+    row.english = (row.label != entry.label).then(|| entry.label.into());
+    row.detail = Some(i18n::join(&[t!("Settings"), entry.page.name()], i18n::Separator::Dot).into());
+    row
 }
 
 /// The byte ranges of `text` that `query` matched, merged where letters touch: what to highlight. Empty when

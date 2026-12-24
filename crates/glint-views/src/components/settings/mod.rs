@@ -533,10 +533,15 @@ impl SettingsView {
 
     /// Shows `page` from its top; a search under way is put away.
     pub fn show_page(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+        self.end_search(window, cx);
+        self.go(page, cx);
+    }
+
+    /// Empties the search box: what it found stands in the page's place.
+    fn end_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.search.read(cx).value().is_empty() {
             self.search.update(cx, |input, cx| input.set_value("", window, cx));
         }
-        self.go(page, cx);
     }
 
     /// Keys in the list of pages: the arrows open the next page or the one before, Home and End the first and the last.
@@ -603,7 +608,7 @@ impl SettingsView {
     }
 
     /// Opens what search found: its page, the search put away, its row marked and scrolled into view.
-    fn open_found(&mut self, found: &pages::Entry, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_found(&mut self, found: &pages::Entry, window: &mut Window, cx: &mut Context<Self>) {
         self.show_page(found.page, window, cx);
         // A row is drawn with its name in the interface's language.
         widgets::mark(Some(crate::i18n::translate(found.label)));
@@ -873,7 +878,10 @@ pub fn open_with(
         && window.has_active_dialog(cx)
     {
         if let Some(section) = section {
-            open.update(cx, |view, cx| view.scroll_to(section, cx));
+            open.update(cx, |view, cx| {
+                view.end_search(window, cx);
+                view.scroll_to(section, cx);
+            });
         }
         return open;
     }

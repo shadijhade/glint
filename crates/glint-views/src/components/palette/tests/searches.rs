@@ -114,7 +114,12 @@ fn what_a_plugin_finds_stands_below_the_commands(cx: &mut TestAppContext) {
     assert_eq!(text, "Projects: downl");
     assert!(sends.try_send(Err(Error::NotRead)).is_ok(), "it is waited for");
     w.cx.run_until_parked();
-    assert_eq!(lines(&mut w), ["Downloads*"]);
+    let left = lines(&mut w);
+    assert_eq!(left[0], "Downloads*");
+    assert!(
+        !left.iter().any(|line| line == "Projects:" || line == "downloader"),
+        "{left:?}"
+    );
 }
 
 #[gpui_kit::test]

@@ -1,9 +1,9 @@
 //! Ctrl+K: commands, and folders by frecency.
 //!
-//! Type a few letters of a folder you have been to or of a command and Enter takes you there or does it. Text that
-//! looks like a path gets a "Go to" line first. A folder that is open in another tab has a line for that tab too. When
-//! nothing matches, the text is read as the person's other keyboards type its keys (`read_as`). Its second list has
-//! folders alone: the one that is chosen gets what is selected ([`send_selection`]). [`Palette`] is opened with
+//! Type a few letters of a folder you have been to or of a command and Enter takes you there or does it. A setting is
+//! found as in Settings' own search, and opens there. Text that looks like a path gets a "Go to" line first. A folder
+//! that is open in another tab has a line for that tab too. When nothing matches, the text is read as the person's other
+//! keyboards type its keys (`read_as`). Its second list has folders alone: the one that is chosen gets what is selected ([`send_selection`]). [`Palette`] is opened with
 //! [`open`] / [`toggle`]; `commands` holds the commands, their ranking and highlights; [`Sources`] finds the editors. It
 //! is a dialog of the kit's dialog layer; its keys are bound here, not in `actions::BINDINGS`. A command that does things
 //! to files tells the window a [`MenuEvent`](crate::components::menus::MenuEvent) through the menus' host
@@ -326,6 +326,10 @@ impl Palette {
             Some(sending) => sending.results(&self.all, &self.query),
             None => self.with_selects(commands::results(&self.all, &self.query)),
         };
+        // A program's dialog has no Settings, and what is sent goes to a folder.
+        if self.sending.is_none() && !self.inputs.in_dialog && !commands::looks_like_path(&self.query) {
+            results = commands::with_settings(results, &self.query);
+        }
         self.read_as = None;
         if results.is_empty() && !self.searches.have_keyword() {
             let readings = readings(self.query.trim(), &(self.sources.keyboards)());
@@ -827,6 +831,13 @@ fn carry_out(run: Run, window: &mut Window, cx: &mut App) {
         // The files are rewritten in their place, and Undo is offered in a notification over the window.
         Run::ToUtf8(paths) => window.defer(cx, move |window, cx| {
             preview::text::convert_to_utf8(paths, None, window, cx).detach();
+        }),
+        Run::Setting(entry) => window.defer(cx, move |window, cx| {
+            use crate::components::settings;
+            // A secondary window has no Settings of its own: the main one opens the page.
+            if !settings::handed_to_main(window, cx, Some(entry.page.slot())) {
+                settings::open_at(window, cx, None).update(cx, |view, cx| view.open_found(entry, window, cx));
+            }
         }),
     }
 }

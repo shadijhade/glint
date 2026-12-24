@@ -845,6 +845,22 @@ fn tab_passes_the_pages_in_one_stop_and_the_arrows_go_through_them(cx: &mut Test
     assert_eq!(shown(&visual), Page::Tools);
 }
 
+/// Bug: a page that a second window asked for stayed behind what the search had found.
+#[gpui_kit::test]
+fn a_page_asked_for_from_elsewhere_ends_the_search(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    let at = |visual: &VisualTestContext| view.read_with(visual, |v, cx| (v.search.read(cx).value(), v.page));
+    testing::press(&mut visual, "ctrl-f");
+    visual.update(|window, cx| window.input("dark", cx));
+    visual.run_until_parked();
+    assert_eq!(at(&visual), ("dark".into(), Page::Overview));
+    visual.update(|window, cx| open_with(window, cx, fake, false, Some("preview")));
+    visual.run_until_parked();
+    assert_eq!(at(&visual), ("".into(), Page::Preview));
+}
+
 #[test]
 fn no_key_of_the_window_is_one_quick_search_takes_from_every_app() {
     // Quick search's shortcut is Windows-wide, so the same chord bound in the window never arrives there

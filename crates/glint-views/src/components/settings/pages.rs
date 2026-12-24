@@ -245,6 +245,7 @@ impl Page {
 }
 
 /// A setting search can find: the page it's on, the label its row is drawn with, and other words for it.
+#[derive(Debug)]
 pub struct Entry {
     pub page: Page,
     pub label: &'static str,
@@ -1141,14 +1142,12 @@ pub const SEARCH: &[Entry] = &[
 /// What search found: each entry whose name or words have every word typed at the start of one of theirs, the
 /// ones named by the words first. In another language than English an entry is found by the name it has on screen as
 /// well. Nothing for nothing typed.
+#[must_use]
 pub fn find(query: &str) -> Vec<&'static Entry> {
-    let between = |c: char| !c.is_alphanumeric() && c != '.' && c != '+' && c != '-';
-    let words = query.split(between).filter(|word| !word.is_empty());
-    let wanted: Vec<String> = words.map(str::to_lowercase).collect();
+    let wanted: Vec<String> = words(query).collect();
     if wanted.is_empty() {
         return Vec::new();
     }
-    let starts = |haystack: &str, word: &str| haystack.split(between).any(|w| w.to_lowercase().starts_with(word));
     let mut found: Vec<(bool, &'static Entry)> = SEARCH
         .iter()
         // The Microsoft Store's copy can't show its folder, so it has no such row.
@@ -1158,16 +1157,30 @@ pub fn find(query: &str) -> Vec<&'static Entry> {
             // spaces between words, German joins them, and Arabic puts the article on them.
             let shown = Some(crate::i18n::translate(entry.label)).filter(|shown| *shown != entry.label);
             let shown = shown.as_deref().map(str::to_lowercase).unwrap_or_default();
-            let names = |word: &String| starts(entry.label, word) || shown.contains(word.as_str());
+            let names = |word: &String| has_word(entry.label, word) || shown.contains(word.as_str());
             wanted
                 .iter()
-                .all(|word| names(word) || starts(entry.words, word))
+                .all(|word| names(word) || has_word(entry.words, word))
                 .then(|| (wanted.iter().all(names), entry))
         })
         .collect();
     // Named by it first; otherwise as the pages come.
     found.sort_by_key(|(named, entry)| (!*named, Page::ALL.iter().position(|p| *p == entry.page).unwrap_or(0)));
     found.into_iter().map(|(_, entry)| entry).collect()
+}
+
+/// The words of `text`, in small letters.
+pub fn words(text: &str) -> impl Iterator<Item = String> {
+    let between = |c: char| !c.is_alphanumeric() && c != '.' && c != '+' && c != '-';
+    text.split(between)
+        .filter(|word| !word.is_empty())
+        .map(str::to_lowercase)
+}
+
+/// Whether a word of `text` starts with `typed`, which is in small letters.
+#[must_use]
+pub fn has_word(text: &str, typed: &str) -> bool {
+    words(text).any(|word| word.starts_with(typed))
 }
 
 #[cfg(test)]
