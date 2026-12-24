@@ -312,6 +312,34 @@ fn a_photos_details_and_place_show_under_it(cx: &mut TestAppContext) {
     assert!(env.has("Place: London"));
 }
 
+/// The date of a photo in the Gallery is when it was taken, which isn't called when it was modified there.
+#[gpui_kit::test]
+fn a_photo_in_the_gallery_has_a_date_and_is_not_said_to_be_modified_then(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.open_details();
+    let home = env.folder.clone();
+    let path = env.path("photo.bmp");
+    let photo = file(&home, "photo.bmp", 200, 1_590_000_000_000);
+    env.disk.folder(&home, vec![photo.clone()]);
+    env.disk.folder(glint_model::paths::GALLERY, vec![photo]);
+    for (place, label) in [(glint_model::paths::GALLERY, "Date"), (home.as_str(), "Modified")] {
+        env.explorer.update(&mut env.visual, |e, cx| {
+            e.navigate(Location::parse(place), NavOptions::default(), cx);
+        });
+        env.settle();
+        env.explorer
+            .update(&mut env.visual, |e, cx| e.select_only(Some(Path::new(&path)), cx));
+        env.settle();
+        let date = glint_model::format::format_full_date(1_590_000_000_000);
+        let shown: Vec<_> = ["Date", "Modified"]
+            .into_iter()
+            .filter(|label| env.has(&crate::kit::label_and_value(label, &date)))
+            .collect();
+        assert_eq!(shown, [label], "{place}");
+    }
+}
+
 #[gpui_kit::test]
 fn a_photos_details_are_translated_and_its_place_still_opens_the_map(cx: &mut TestAppContext) {
     use glint_model::i18n::{Language, speaking, translate};

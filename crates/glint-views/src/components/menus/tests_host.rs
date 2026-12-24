@@ -161,6 +161,30 @@ fn a_files_menu_starts_with_a_head_named_for_it_and_then_the_strip(cx: &mut Test
     assert!(matches!(&nodes[1], Node::Strip(_)), "{:?}", labels(&nodes));
 }
 
+/// The date of a photo in the Gallery is when it was taken, so its menu there says nothing of when it changed.
+#[gpui_kit::test]
+fn a_photos_menu_in_the_gallery_doesnt_say_it_changed_the_day_it_was_taken(cx: &mut TestAppContext) {
+    let _guard = english();
+    let disk = host_disk();
+    let photo = file("C:\\x", "beach.jpg", 100, 1_590_000_000_000);
+    disk.folder("C:\\x", vec![photo.clone()]);
+    disk.folder(glint_model::paths::GALLERY, vec![photo]);
+    let mut rig = rig_on(cx, &disk, "C:\\x");
+    for (place, says) in [("C:\\x", true), (glint_model::paths::GALLERY, false)] {
+        rig.ui.visual.update(|_, cx| {
+            crate::explorer::explorer(cx).update(cx, |e, cx| {
+                e.navigate(Location::parse(place), NavOptions::default(), cx);
+            });
+        });
+        rig.ui.frame();
+        rig.opened_on("C:\\x\\beach.jpg");
+        let head = rig.head();
+        assert_eq!(head.title, "beach.jpg");
+        assert_eq!(head.changed.is_some(), says, "{place}: {head:?}");
+        rig.ui.press("escape");
+    }
+}
+
 #[gpui_kit::test]
 fn beside_a_programs_dialog_a_file_is_chosen_and_nothing_opens_elsewhere(cx: &mut TestAppContext) {
     let _guard = english();

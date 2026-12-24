@@ -67,8 +67,9 @@ pub(super) fn size_and_bytes(size: u64) -> SharedString {
 
 /// The rows under the preview: what the file says of itself, then Type, Size (not for a folder, except in the
 /// Recycle Bin), Modified (Deleted there) and Location (Deleted from there). What isn't known has no row, but for the
-/// date, which says so.
-pub fn rows(entry: &FileEntry, media: Option<&Media>) -> Vec<Row> {
+/// date, which says so. `in_gallery` is for an item the Gallery lists: its date may be the day it was taken, so it is
+/// not called the day it was modified.
+pub fn rows(entry: &FileEntry, media: Option<&Media>, in_gallery: bool) -> Vec<Row> {
     let recycled = is_recycled(entry);
     let mut rows = Vec::new();
     if let Some(media) = media {
@@ -93,7 +94,12 @@ pub fn rows(entry: &FileEntry, media: Option<&Media>) -> Vec<Row> {
         rows.push(Row::new(english!("Deleted from"), origin, None));
     } else {
         let folder = parent_path(&into_text(entry.path.clone()));
-        rows.push(Row::new(english!("Modified"), date, None));
+        let label = if in_gallery {
+            english!("Date")
+        } else {
+            english!("Modified")
+        };
+        rows.push(Row::new(label, date, None));
         rows.push(Row::new(english!("Location"), folder, Some(Link::Folder)));
     }
     rows.retain(|row| !row.value.is_empty());
@@ -178,7 +184,7 @@ mod tests {
     #[test]
     fn a_file_has_type_size_date_and_location() {
         let entry = file("C:\\Users\\a", "notes.txt", 1536, 0);
-        let rows = rows(&entry, None);
+        let rows = rows(&entry, None, false);
         let labels: Vec<_> = rows.iter().map(|r| r.label.to_string()).collect();
         assert_eq!(labels, ["Type", "Size", "Modified", "Location"]);
         assert_eq!(rows[1].value, "1.5 KB (1,536 bytes)");
@@ -190,7 +196,7 @@ mod tests {
     #[test]
     fn what_isnt_known_is_said_or_left_out_and_never_an_empty_row() {
         let value = |entry: &FileEntry, key| {
-            rows(entry, None)
+            rows(entry, None, false)
                 .into_iter()
                 .find(|row| row.key == key)
                 .map(|row| row.value)
@@ -199,6 +205,10 @@ mod tests {
         assert_eq!(value(&undated, "Modified").as_deref(), Some("Unknown"));
         let dated = file("C:\\x", "a.txt", 1, 1_700_000_000_000);
         assert!(value(&dated, "Modified").is_some_and(|date| date.contains("2023")));
+        // In the Gallery it may be the day it was taken.
+        let listed = rows(&dated, None, true);
+        assert!(listed.iter().any(|row| row.key == "Date" && row.value.contains("2023")));
+        assert!(listed.iter().all(|row| row.key != "Modified"));
         // An item in the Recycle Bin whose own record couldn't be read.
         let mut binned = undated;
         binned.attrs |= attr::RECYCLED;
@@ -210,13 +220,13 @@ mod tests {
             ..folder("", "C:")
         };
         assert_eq!(value(&drive, "Location"), None);
-        assert!(rows(&drive, None).iter().all(|row| !row.value.is_empty()));
+        assert!(rows(&drive, None, false).iter().all(|row| !row.value.is_empty()));
     }
 
     #[test]
     fn a_folder_has_no_size_unless_it_is_in_the_recycle_bin() {
         let labels = |entry: &FileEntry| {
-            rows(entry, None)
+            rows(entry, None, false)
                 .iter()
                 .map(|r| r.label.to_string())
                 .collect::<Vec<_>>()
@@ -226,8 +236,8 @@ mod tests {
         binned.attrs |= attr::RECYCLED;
         binned.origin = Some("C:\\Users\\a".into());
         assert_eq!(labels(&binned), ["Type", "Size", "Deleted", "Deleted from"]);
-        assert_eq!(rows(&binned, None)[3].value, "C:\\Users\\a");
-        assert_eq!(rows(&binned, None)[3].link, None, "that folder may be gone");
+        assert_eq!(rows(&binned, None, false)[3].value, "C:\\Users\\a");
+        assert_eq!(rows(&binned, None, false)[3].link, None, "that folder may be gone");
     }
 
     #[test]
@@ -326,7 +336,7 @@ mod tests {
             rows: vec![("Camera", "Canon EOS".into()), ("Taken", "Today".into())],
             place: Some([51.5, -0.12]),
         };
-        let rows = rows(&file("C:\\x", "a.jpg", 10, 0), Some(&media));
+        let rows = rows(&file("C:\\x", "a.jpg", 10, 0), Some(&media), false);
         assert_eq!(rows[0].label, "Camera");
         assert_eq!(rows[1].value, "Today");
         assert_eq!(rows[2].label, "Type");
@@ -371,7 +381,7 @@ mod tests {
             place: Some([51.5, -0.12]),
         };
         let photo = file("C:\\x", "a.jpg", 10, 0);
-        let english = rows(&photo, Some(&media));
+        let english = rows(&photo, Some(&media), false);
         assert!(english.iter().all(|row| row.label == row.key));
         for language in [
             Language::ZhHans,
@@ -383,7 +393,7 @@ mod tests {
             Language::PtBr,
             Language::He,
         ] {
-            let rows = speaking(language, || rows(&photo, Some(&media)));
+            let rows = speaking(language, || rows(&photo, Some(&media), false));
             let keys: Vec<_> = rows.iter().map(|row| row.key).collect();
             assert_eq!(
                 keys,

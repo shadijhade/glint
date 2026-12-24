@@ -784,6 +784,12 @@ impl Tab {
         self.location.is_recycle_bin()
     }
 
+    /// Whether the tab lists the Gallery, where an item's date is when it was taken and not when it was modified. A
+    /// search's results have their files' own dates.
+    pub fn is_gallery(&self) -> bool {
+        self.location.is_gallery() && self.find.is_none()
+    }
+
     /// Whether the tab is on This PC.
     pub fn is_this_pc(&self) -> bool {
         self.location.is_this_pc()

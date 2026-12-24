@@ -82,7 +82,7 @@ fn a_file_with_no_answers_says_its_type_and_size_and_when_it_changed() {
         None,
         &Extras {
             now: 1_700_100_000_000,
-            checksum: None,
+            ..Extras::default()
         },
     );
     assert_eq!(head.title, "notes.txt");
@@ -95,6 +95,13 @@ fn a_file_with_no_answers_says_its_type_and_size_and_when_it_changed() {
     assert!(matches!(head.picture, HeadPicture::Kind(_)));
     let undated = head_of(&[text("a.txt")], None, &Extras::default());
     assert_eq!(undated.changed, None);
+    // The Gallery has the day it was taken, which is not when it changed.
+    let extras = Extras {
+        now: 1_700_100_000_000,
+        in_gallery: true,
+        ..Extras::default()
+    };
+    assert_eq!(head_of(&[entry], None, &extras).changed, None);
 }
 
 /// The day a file changed is a word of one sentence of the language ("Geändert heute 9:52"), not a list's day put
@@ -104,7 +111,10 @@ fn the_day_a_file_changed_is_a_word_of_one_sentence() {
     let _guard = english();
     let entry = file("C:\\x", "notes.txt", 2048, 1_700_000_000_000);
     let changed = |now| {
-        let extras = Extras { now, checksum: None };
+        let extras = Extras {
+            now,
+            ..Extras::default()
+        };
         head_of(std::slice::from_ref(&entry), None, &extras)
             .changed
             .expect("a date")
@@ -178,7 +188,7 @@ fn each_badge_alone_has_its_label_tone_and_run() {
     let entry = file("C:\\x", "setup.exe", 10, 0);
     let path = into_text(entry.path.clone());
     let badge_of = |entry: &FileEntry, probed: Probed| -> Vec<Badge> {
-        let extras = Extras { now: 0, checksum: None };
+        let extras = Extras::default();
         head_of(std::slice::from_ref(entry), Some(&probed), &extras).badges
     };
 
@@ -343,7 +353,7 @@ fn all_the_badges_come_in_the_tables_order() {
         target: Some("C:\\t\\real.txt".into()),
         ..Probed::default()
     };
-    let extras = Extras { now: 0, checksum: None };
+    let extras = Extras::default();
     let head = head_of(&[entry], Some(&probed), &extras);
     let got: Vec<&str> = head.badges.iter().map(|b| b.label.as_ref()).collect();
     assert_eq!(
@@ -446,8 +456,8 @@ fn a_file_that_matches_the_copied_checksum_says_so_and_one_that_does_not_warns()
     let entry = file("C:\\x", "setup.exe", 5000, 0);
     let badges = |verdict: Option<Verdict>| {
         let extras = Extras {
-            now: 0,
             checksum: verdict,
+            ..Extras::default()
         };
         head_of(std::slice::from_ref(&entry), Some(&Probed::default()), &extras).badges
     };
@@ -491,7 +501,7 @@ fn a_checksum_files_menu_has_check_files_in_this_folder_only_for_the_kinds_that_
 fn an_archive_that_was_extracted_says_so_in_its_head_and_the_badge_opens_the_folder() {
     let _guard = english();
     let zip = file("C:\\x", "pack.zip", 5000, 0);
-    let extras = Extras { now: 0, checksum: None };
+    let extras = Extras::default();
     let known = |extracted| Probed {
         extracted: Some(extracted),
         ..Probed::default()

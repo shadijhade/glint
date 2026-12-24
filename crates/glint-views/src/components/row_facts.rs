@@ -145,10 +145,16 @@ struct TagsRead {
     epoch: u64,
 }
 
+/// Which version of a file it is: its modified time, which in the Gallery is when a photo was taken, and its size.
+type Version = (i64, u64);
+
+fn version_of(entry: &FileEntry) -> Version {
+    (entry.modified, entry.size)
+}
+
 /// A file's media facts as read, for one version of the file.
 struct MediaRead {
-    /// The file's modified time when asked: another one means another version.
-    modified: i64,
+    version: Version,
     facts: Option<MediaFacts>,
 }
 
@@ -166,11 +172,11 @@ struct Store {
     /// case.
     spellings: Spellings,
     media: HashMap<String, MediaRead>,
-    /// Paths being read, and the modified time they were asked for.
-    media_inflight: HashMap<String, i64>,
+    /// Paths being read, and the version they were asked for.
+    media_inflight: HashMap<String, Version>,
     /// Paths whose media read failed, with the version asked and how many times: asked again up to
     /// [`READ_RETRIES`], then only after the folder is listed again.
-    media_failed: HashMap<String, (i64, u8)>,
+    media_failed: HashMap<String, (Version, u8)>,
     /// A whole read of the folder's marks has landed (`ask_all`): a sort needs every row, so `trim` leaves it be.
     whole: bool,
     /// The ticket of the whole read on its way.
@@ -245,11 +251,11 @@ impl Store {
     }
 
     /// `path`'s media read brought nothing: as [`Store::tags_lost`], for one version of the file.
-    fn media_lost(&mut self, path: &str, modified: i64) {
+    fn media_lost(&mut self, path: &str, version: Version) {
         self.media_inflight.remove(path);
-        let tries = self.media_failed.entry(path.to_owned()).or_insert((modified, 0));
-        if tries.0 != modified {
-            *tries = (modified, 0);
+        let tries = self.media_failed.entry(path.to_owned()).or_insert((version, 0));
+        if tries.0 != version {
+            *tries = (version, 0);
         }
         tries.1 = tries.1.saturating_add(1);
     }
@@ -261,10 +267,10 @@ fn gave_up(failed: &HashMap<String, u8>, path: &str) -> bool {
 }
 
 /// As [`gave_up`], for the media facts of one version of a file.
-fn gave_up_media(failed: &HashMap<String, (i64, u8)>, path: &str, modified: i64) -> bool {
+fn gave_up_media(failed: &HashMap<String, (Version, u8)>, path: &str, version: Version) -> bool {
     failed
         .get(path)
-        .is_some_and(|&(version, tries)| version == modified && tries > READ_RETRIES)
+        .is_some_and(|&(asked, tries)| asked == version && tries > READ_RETRIES)
 }
 
 /// Paths by their lowercase: each with the spellings it was met in (one, unless a folder holds names that differ
@@ -346,7 +352,7 @@ struct WholeAsk {
 struct MediaAsk {
     folder: String,
     path: String,
-    modified: i64,
+    version: Version,
 }
 
 /// The reads of one frame, taken to be made.
@@ -718,10 +724,10 @@ impl RowFacts {
                     let Some(store) = self.stores.get_mut(&ask.folder) else {
                         continue;
                     };
-                    if store.media_inflight.get(&ask.path) != Some(&ask.modified) {
+                    if store.media_inflight.get(&ask.path) != Some(&ask.version) {
                         continue;
                     }
-                    store.media_lost(&ask.path, ask.modified);
+                    store.media_lost(&ask.path, ask.version);
                     if store.media_whole_inflight && store.media_inflight.is_empty() {
                         // A whole read that failed is not whole: asked again for what is left.
                         store.media_whole_inflight = false;
@@ -738,7 +744,7 @@ impl RowFacts {
             let Some(store) = self.stores.get_mut(&ask.folder) else {
                 continue;
             };
-            if store.media_inflight.get(&ask.path) != Some(&ask.modified) {
+            if store.media_inflight.get(&ask.path) != Some(&ask.version) {
                 continue;
             }
             store.media_inflight.remove(&ask.path);
@@ -747,7 +753,7 @@ impl RowFacts {
             store.media.insert(
                 ask.path.clone(),
                 MediaRead {
-                    modified: ask.modified,
+                    version: ask.version,
                     facts,
                 },
             );
@@ -904,7 +910,7 @@ impl RowFacts {
         else {
             return MediaState::Unread;
         };
-        if read.modified != entry.modified {
+        if read.version != version_of(entry) {
             return MediaState::Unread;
         }
         read.facts.as_ref().map_or(MediaState::Silent, MediaState::Said)
@@ -959,7 +965,7 @@ impl RowFacts {
                 let read = store
                     .media
                     .get(entry.path.to_str()?)
-                    .filter(|read| read.modified == entry.modified)?;
+                    .filter(|read| read.version == version_of(entry))?;
                 Some((entry.path.clone(), read.facts.clone()?))
             })
             .collect()
@@ -1087,21 +1093,16 @@ fn ask_media(store: &mut Store, folder: &str, entry: &FileEntry, queue: &mut Vec
     let Some(path) = entry.path.to_str() else {
         return;
     };
-    let read = store
-        .media
-        .get(path)
-        .is_some_and(|read| read.modified == entry.modified);
-    if read
-        || store.media_inflight.get(path) == Some(&entry.modified)
-        || gave_up_media(&store.media_failed, path, entry.modified)
-    {
+    let version = version_of(entry);
+    let read = store.media.get(path).is_some_and(|read| read.version == version);
+    if read || store.media_inflight.get(path) == Some(&version) || gave_up_media(&store.media_failed, path, version) {
         return;
     }
-    store.media_inflight.insert(path.to_string(), entry.modified);
+    store.media_inflight.insert(path.to_string(), version);
     queue.push(MediaAsk {
         folder: folder.to_string(),
         path: path.to_string(),
-        modified: entry.modified,
+        version,
     });
 }
 

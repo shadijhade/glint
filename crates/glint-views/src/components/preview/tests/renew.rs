@@ -6,14 +6,18 @@ use crate::components::preview::text::TextPreview;
 impl Env {
     /// Another program writes `text` to the file `name`, the only one in its folder.
     pub(in crate::components::preview) fn save(&mut self, name: &str, text: &str) {
-        self.fake.texts.borrow_mut().insert(self.path(name), Ok(read_of(text)));
         let written = self.explorer.read_with(&self.visual, |e, _| {
             let rows = e
                 .active_tab()
                 .map(|tab| tab.rows.iter().map(|row| row.modified).collect());
             rows.unwrap_or_else(Vec::new)
         });
-        let at = written.first().map_or(1, |at| at + 60_000);
+        self.save_dated(name, text, written.first().map_or(1, |at| at + 60_000));
+    }
+
+    /// [`Env::save`], where the file has that date afterwards.
+    fn save_dated(&mut self, name: &str, text: &str, at: i64) {
+        self.fake.texts.borrow_mut().insert(self.path(name), Ok(read_of(text)));
         let entry = file(&self.folder, name, text.len() as u64, at);
         self.disk.folder(&self.folder, vec![entry]);
         self.explorer
@@ -102,6 +106,20 @@ fn a_text_in_quick_look_stays_where_it_is_too(cx: &mut TestAppContext) {
     let pane = env.text_in(&pane);
     let now = pane.read_with(&env.visual, TextPreview::shown_text);
     assert_eq!(now, lines(1000));
+}
+
+// Bug: a photo in the Gallery has the date it was taken also after it was written anew, and its old preview stayed.
+#[gpui_kit::test]
+fn a_file_written_under_its_old_date_is_read_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.open_folder("saved", |_| Vec::new());
+    env.save_dated("a.txt", "one", 1);
+    env.select("a.txt");
+    env.save_dated("a.txt", "one and two", 1);
+    let view = env.entry_view().expect("the file is previewed");
+    let text = env.text_in(&view);
+    assert_eq!(text.read_with(&env.visual, TextPreview::shown_text), "one and two");
 }
 
 /// Each time it is written, what is in a file says what it is shown as.

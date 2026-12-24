@@ -70,7 +70,7 @@ pub use windows::{ReadMenu, WindowsMenu};
 
 use crate::components::preview::Cover;
 use crate::core_bridge;
-use crate::explorer::try_explorer;
+use crate::explorer::{Tab, try_explorer};
 use crate::kit::prelude::*;
 use crate::{aware, i18n, t};
 use glint_model::aware::Probed;
@@ -444,8 +444,9 @@ impl MenuHost {
         }
     }
 
-    /// What the head needs besides the items and the answers: the time, and what the one file's checksums say.
-    fn extras(one: Option<&FileEntry>, cx: &App) -> head::Extras {
+    /// What the head needs besides the items and the answers: the time, what the one file's checksums say, and whether
+    /// `pane` lists the Gallery.
+    fn extras(one: Option<&FileEntry>, pane: usize, cx: &App) -> head::Extras {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_millis());
@@ -458,6 +459,9 @@ impl MenuHost {
         head::Extras {
             now: i64::try_from(now).unwrap_or(i64::MAX),
             checksum,
+            in_gallery: try_explorer(cx)
+                .and_then(|explorer| explorer.read(cx).pane_tab(pane))
+                .is_some_and(Tab::is_gallery),
         }
     }
 
@@ -493,7 +497,7 @@ impl MenuHost {
             [only] => Some(only),
             _ => None,
         };
-        let head = || head::head_of(chosen, probed.as_ref(), &Self::extras(one, cx));
+        let head = || head::head_of(chosen, probed.as_ref(), &Self::extras(one, ctx.pane, cx));
         Self::dressed(nodes, head, extra, cx)
     }
 
@@ -541,7 +545,11 @@ impl MenuHost {
         }
         let [entry] = open.targets.as_slice() else { return };
         let probed = Self::probed_of(&open.targets, cx);
-        let head = head::head_of(&open.targets, probed.as_ref(), &Self::extras(Some(entry), cx));
+        let head = head::head_of(
+            &open.targets,
+            probed.as_ref(),
+            &Self::extras(Some(entry), open.pane, cx),
+        );
         open.view.update(cx, |view, cx| view.set_head(head, cx));
     }
 

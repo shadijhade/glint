@@ -25,6 +25,8 @@ pub struct Extras {
     pub now: i64,
     /// Whether the one file agrees with the checksum on the clipboard, when it has been checked.
     pub checksum: Option<Verdict>,
+    /// The Gallery lists the item: its date is when it was taken, not when it changed.
+    pub in_gallery: bool,
 }
 
 /// How many identical copies' paths a badge's tooltip lists.
@@ -72,8 +74,11 @@ pub fn folder_head_with(name: SharedString, items: Option<usize>, probed: Option
     }
 }
 
-/// "Changed yesterday 9:52 PM": none when the date isn't known.
+/// "Changed yesterday 9:52 PM": none when the date isn't known, or is the day a photo was taken.
 fn changed(entry: &FileEntry, extras: &Extras) -> Option<SharedString> {
+    if extras.in_gallery {
+        return None;
+    }
     // The day is a word of the sentence, which each language says its own way ("Geändert heute").
     Some(match dated(entry.modified, extras.now)? {
         // For translators: when a file last changed, in the head of its menu, as "Changed today 9:52 PM".

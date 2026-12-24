@@ -830,9 +830,12 @@ impl EntryView {
         } else {
             Reading::Pending
         };
+        let in_gallery = explorer::try_explorer(cx)
+            .and_then(|explorer| explorer.read(cx).active_tab())
+            .is_some_and(explorer::Tab::is_gallery);
         DetailsCard::new(
             prefix,
-            rows(&self.entry, self.media.as_ref()),
+            rows(&self.entry, self.media.as_ref(), in_gallery),
             reading,
             cx.listener(|this, _, _, cx| this.open_location(cx)),
         )

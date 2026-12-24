@@ -53,9 +53,11 @@ impl Preview {
         shown.path == entry.path && reach(shown) == reach(entry)
     }
 
-    /// Whether it is of `entry`, as the file is now: written since, it isn't.
+    /// Whether it is of `entry`, as the file is now: written since, it isn't. A photo in the Gallery has the date it was
+    /// taken then too, but hardly ever its size.
     fn is_of(&self, entry: &FileEntry, cx: &App) -> bool {
-        self.is_of_file(entry, cx) && self.view.read(cx).entry().modified == entry.modified
+        let shown = self.view.read(cx).entry();
+        self.is_of_file(entry, cx) && (shown.modified, shown.size) == (entry.modified, entry.size)
     }
 
     /// Shows `entry`, which is its file written since, in the place it is scrolled to. Returns whether it can.

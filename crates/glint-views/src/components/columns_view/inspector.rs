@@ -2,8 +2,8 @@
 
 use super::{
     AnyElement, ColumnsView, Context, Extras, FileEntry, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    Role, StatefulInteractiveElement, Styled, THUMB, TestSupportExt, Tone, Window, aware, col, div, head_of, icon,
-    isolate, kind_of, px, row_start, space, t, theme, thumbnail,
+    Role, StatefulInteractiveElement, Styled, THUMB, Tab, TestSupportExt, Tone, Window, aware, col, div, explorer,
+    head_of, icon, isolate, kind_of, px, row_start, space, t, theme, thumbnail,
 };
 use crate::components::menus::tooltip_under;
 
@@ -21,7 +21,11 @@ impl ColumnsView {
         let head = head_of(
             std::slice::from_ref(entry),
             probed.as_ref(),
-            &Extras { now, checksum: None },
+            &Extras {
+                now,
+                in_gallery: self.tab(explorer(cx).read(cx)).is_some_and(Tab::is_gallery),
+                ..Extras::default()
+            },
         );
         let badges = head.badges.iter().take(3).enumerate().map(|(ix, badge)| {
             let (fg, bg) = match badge.tone {
