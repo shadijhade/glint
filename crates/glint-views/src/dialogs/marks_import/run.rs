@@ -8,6 +8,7 @@ use crate::dialogs::action_run::CoreError;
 use crate::explorer::tags;
 use crate::explorer::{UndoAction, UndoId, UndoWhat};
 use crate::kit::prelude::*;
+use crate::notices::UndoToast;
 use crate::platform::window_state;
 use crate::platform::window_state::ProgressState;
 use crate::{core_bridge, explorer, state, t};
@@ -22,8 +23,8 @@ use std::sync::Arc;
 /// The notice that says how far the import is.
 pub(super) struct ImportToast;
 
-/// The notice that says what the import did.
-pub(super) struct DoneToast;
+/// The notice of an import that left nothing to undo, so it stays when Ctrl+Z takes back something else.
+struct NoStepToast;
 
 /// Whether an import is running in this Glint. Imports run one at a time: two at once would share the progress notice
 /// and the taskbar, and the first to end would take both down.
@@ -211,39 +212,43 @@ fn say_ended(window: &mut Window, cx: &mut App, ended: Ended, follow: bool) {
     let key = step.map_or(0, |step| glint_model::num::usize_from_u64(step.0));
     let items = Arc::new(report.items.clone());
     let nothing_listed = items.is_empty();
-    let mut note = done_notice(&report, follow)
-        .id1::<DoneToast>(key)
-        .content(move |_, _, _| {
-            let items = items.clone();
-            // With no item there is nothing that happened to list.
-            if nothing_listed {
-                return div().into_any_element();
-            }
-            // A row, so the button is as wide as its words and starts where the notice's words do.
-            row_start()
-                .pt(space(2.))
-                .child(
-                    Button::new("marks-import-what")
-                        .small()
-                        .label(t!("What happened"))
-                        .on_click(move |_, window, cx| {
-                            window.remove_notification1::<DoneToast>(key, cx);
-                            open_what_happened(window, cx, items.clone());
-                        }),
-                )
-                .into_any_element()
-        });
+    let mut note = done_notice(&report, follow).content(move |_, _, _| {
+        let items = items.clone();
+        // With no item there is nothing that happened to list.
+        if nothing_listed {
+            return div().into_any_element();
+        }
+        // A row, so the button is as wide as its words and starts where the notice's words do.
+        row_start()
+            .pt(space(2.))
+            .child(
+                Button::new("marks-import-what")
+                    .small()
+                    .label(t!("What happened"))
+                    .on_click(move |_, window, cx| {
+                        if step.is_some() {
+                            window.remove_notification1::<UndoToast>(key, cx);
+                        } else {
+                            window.remove_notification::<NoStepToast>(cx);
+                        }
+                        open_what_happened(window, cx, items.clone());
+                    }),
+            )
+            .into_any_element()
+    });
     if let Some(step) = step {
-        note = note.action(move |_, _, _| {
+        note = note.id1::<UndoToast>(key).action(move |_, _, _| {
             Button::new("marks-import-undo")
                 .label(t!("Undo"))
                 .on_click(move |_, window, cx| {
-                    window.remove_notification1::<DoneToast>(key, cx);
+                    window.remove_notification1::<UndoToast>(key, cx);
                     if let Some(explorer) = explorer::try_explorer(cx) {
                         explorer.update(cx, |explorer, cx| explorer.undo(Some(step), cx).detach());
                     }
                 })
         });
+    } else {
+        note = note.id::<NoStepToast>();
     }
     window.push_notification(note.hide_after(NOTICE_FOR), cx);
 }

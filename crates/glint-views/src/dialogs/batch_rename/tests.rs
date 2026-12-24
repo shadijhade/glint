@@ -883,6 +883,31 @@ fn conflicts_are_flagged_on_their_rows_and_stop_the_rename(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
+fn a_press_goes_from_one_conflict_to_the_next(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let items = (0..60).map(|n| item("C:\\a", &format!("x{n:02}.txt"))).collect();
+    let view = open_items(&mut visual, &Fake::default(), items, &["y40.txt", "y50.txt"]);
+    let (find, replace) = view.read_with(&visual, |v, _| (v.find.clone(), v.replace.clone()));
+    assert!(!has_id(&mut visual, "batch-rename-next-conflict"));
+    type_into(&mut visual, &find, "x");
+    type_into(&mut visual, &replace, "y");
+    for conflict in [40usize, 50, 40] {
+        testing::click(&mut visual, "batch-rename-next-conflict");
+        let row = testing::by_id(&mut visual, ("batch-rename-row", conflict));
+        assert!(row.visible(), "row {conflict}");
+        // The status line says which row it is, also when the list had nothing to scroll.
+        let status = testing::by_id(&mut visual, "batch-rename-status");
+        let shown = format!("x{conflict}.txt → y{conflict}.txt");
+        assert!(status.label().is_some_and(|label| label.contains(&shown)), "{shown}");
+    }
+    // Mended, it isn't said any more.
+    type_into(&mut visual, &replace, "z");
+    let status = testing::by_id(&mut visual, "batch-rename-status");
+    assert!(status.label().is_some_and(|label| !label.contains("x40.txt")));
+}
+
+#[gpui_kit::test]
 fn a_name_on_disk_and_a_broken_pattern_each_say_so(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = window(cx);
@@ -1031,6 +1056,14 @@ fn ctrl_z_takes_the_batch_back_and_withdraws_the_dialogs_undo_last_batch(cx: &mu
     let mut visual = window(cx);
     visual.update(|_, cx| cx.set_global(LastBatch(None)));
     let (explorer, runner) = with_explorer(&mut visual);
+    // The window says what the explorer tells, as the workspace does.
+    let _said = visual.update(|window, cx| {
+        window.subscribe(&explorer, cx, |_, event: &explorer::ExplorerEvent, window, cx| {
+            if let explorer::ExplorerEvent::Operation(notice) = event {
+                crate::notices::show(notice, window, cx);
+            }
+        })
+    });
     // Something else was done first: the batch is the newer step.
     explorer.update(&mut visual, |e, cx| {
         e.remember_undo(
@@ -1052,6 +1085,7 @@ fn ctrl_z_takes_the_batch_back_and_withdraws_the_dialogs_undo_last_batch(cx: &mu
         next_undo(&mut visual, &explorer),
         Some(explorer::UndoWhat::BatchRename(2))
     );
+    settle(&mut visual, "the notification", |cx| has(cx, "Undo"));
 
     // Ctrl+Z: the batch goes back first, the copy is still there to undo after it.
     let task = explorer.update(&mut visual, |e, cx| e.undo(None, cx));
@@ -1060,6 +1094,8 @@ fn ctrl_z_takes_the_batch_back_and_withdraws_the_dialogs_undo_last_batch(cx: &mu
     assert_eq!(runner.renamed().len(), 1);
     assert_eq!(runner.renamed()[0][0].to, "C:\\Photos\\IMG_0001.jpg");
     assert_eq!(next_undo(&mut visual, &explorer), Some(explorer::UndoWhat::Copy(1)));
+    testing::settle_notifications(&mut visual);
+    assert!(!has(&mut visual, "Undo"), "its notice went with it");
 
     // The dialog no longer offers to undo what Ctrl+Z already took back.
     let _again = open_items(&mut visual, &fake, photos(), &[]);

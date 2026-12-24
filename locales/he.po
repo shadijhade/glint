@@ -4610,6 +4610,7 @@ msgstr "כל הקיצורים בגיליון אחד: F1 או Ctrl+/ מכל מק�
 
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 #: crates/glint-views/src/dialogs/history/chrome.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
 msgid "Show"
@@ -16616,6 +16617,10 @@ msgstr ""
 #: crates/glint-views/src/dialogs/batch_rename/dialog.rs
 msgid "Rename {what}"
 msgstr "שנה שם של {what}"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "Show the next conflict"
+msgstr "הצגת ההתנגשות הבאה"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "{what} detected — resolve before renaming"

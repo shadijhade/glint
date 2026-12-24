@@ -14,6 +14,7 @@
 use crate::explorer::tags::{Backend, Tags, TagsChanged, has_tag, hub};
 use crate::explorer::{self, UndoAction, UndoId, UndoWhat};
 use crate::kit::prelude::*;
+use crate::notices::UndoToast;
 use crate::{core_bridge, notices, t, theme};
 use glint_core::host::async_runtime::JoinError;
 use glint_model::format::plural;
@@ -184,12 +185,6 @@ pub enum Told {
     InPlace(Say),
 }
 
-/// The notification that offers Undo for a change of marks. There is one: file after file is marked in a row, so a
-/// newer one takes the older one's place instead of piling up ([#49]). Ctrl+Z takes the older ones back.
-///
-/// [#49]: https://github.com/shadijhade/glint/issues/49
-struct MarksToast;
-
 /// Where it stands: over the head of the folder, away from the last files, the preview and its marks. Those are what
 /// someone who goes on marking looks at.
 const MARKS_OFFER_AT: Anchor = Anchor::TopCenter;
@@ -209,15 +204,19 @@ fn change_words(change: &Change, n: usize) -> (UndoWhat, SharedString) {
     (what, said)
 }
 
-/// Says what changed, with an Undo button that takes the step back as Ctrl+Z would.
+/// Says what changed, with an Undo button that takes the step back as Ctrl+Z would. There is one such notice: file after
+/// file is marked in a row, so a newer one takes the older one's place instead of piling up ([#49]). Ctrl+Z takes the older
+/// ones back.
+///
+/// [#49]: https://github.com/shadijhade/glint/issues/49
 fn offer_undo(said: SharedString, step: UndoId, window: &mut Window, cx: &mut App) {
     let note = Notification::success(said)
-        .id::<MarksToast>()
+        .id::<UndoToast>()
         .action(move |_, _, _| {
             Button::new("marks-undo-toast")
                 .label(t!("Undo"))
                 .on_click(move |_, window, cx| {
-                    window.remove_notification::<MarksToast>(cx);
+                    window.remove_notification::<UndoToast>(cx);
                     if let Some(explorer) = explorer::try_explorer(cx) {
                         explorer.update(cx, |explorer, cx| explorer.undo(Some(step), cx).detach());
                     }

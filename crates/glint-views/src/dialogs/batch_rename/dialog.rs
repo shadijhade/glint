@@ -1,6 +1,6 @@
 //! The dialog view and the functions that open it.
 
-use super::engine::{Item, Lines, Rules, Simulation, names_as_text};
+use super::engine::{Item, Lines, Row, Rules, Simulation, names_as_text};
 use super::model::{Applied, BatchRename, DiffCache, LastBatch, RenameMode, Source, core_source, gather, renamed, run};
 use crate::explorer::{UndoId, try_explorer};
 use crate::kit::prelude::*;
@@ -59,6 +59,8 @@ pub struct BatchRenameDialog {
     /// The diffs of the rows By example shows.
     diffs: Rc<RefCell<DiffCache>>,
     scroll: UniformListScrollHandle,
+    /// The row with a conflict that was shown last.
+    conflict: Option<usize>,
     /// What the last change left the model as, kept for the frames drawn until the next one: a frame
     /// draws from it without copying the rules and the examples again.
     frame: Frame,
@@ -209,6 +211,7 @@ impl BatchRenameDialog {
             line: 0,
             diffs: Rc::default(),
             scroll: UniformListScrollHandle::new(),
+            conflict: None,
             frame,
             _subscriptions: subscriptions,
         }
@@ -282,6 +285,7 @@ impl BatchRenameDialog {
             let line = usize::try_from(names.read(cx).cursor_position().line).unwrap_or_default();
             if this.line != line {
                 this.line = line;
+                this.conflict = None;
                 if let Some(row) = this.row_of_line() {
                     this.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
                 }
@@ -295,6 +299,26 @@ impl BatchRenameDialog {
     pub(super) fn row_of_line(&self) -> Option<usize> {
         let in_order = matches!(self.frame.lines, Some(Lines::InOrder(_)));
         (in_order && self.line < self.frame.count).then_some(self.line)
+    }
+
+    /// Brings the next row with a conflict into view, the first one again after the last.
+    fn next_conflict(&mut self, cx: &mut Context<Self>) {
+        let rows = &self.frame.sim.rows;
+        let from = self.conflict.map_or(0, |at| at + 1).min(rows.len());
+        self.conflict = (from..rows.len())
+            .chain(0..from)
+            .find(|&ix| rows.get(ix).is_some_and(|row| row.conflict.is_some()));
+        if let Some(ix) = self.conflict {
+            self.scroll.scroll_to_item(ix, ScrollStrategy::Center);
+        }
+        cx.notify();
+    }
+
+    /// The row that "Show" brought into view, for as long as it has its conflict.
+    pub(super) fn shown_conflict(&self) -> Option<(usize, &Row)> {
+        let ix = self.conflict?;
+        let row = self.frame.sim.rows.get(ix)?;
+        row.conflict.is_some().then_some((ix, row))
     }
 
     /// Puts the names as they are in the box of As text, all of them selected: a list that is pasted takes their place.
@@ -478,8 +502,14 @@ impl Render for BatchRenameDialog {
         };
         let preview = self.preview_list(&frame.sim, mode == RenameMode::ByExample, &frame.doubt, &t, &mono, cx);
 
-        let status = Self::status_line(mode, &frame.sim, frame.count, frame.lines, reading, &t);
-        let status = status.into_any_element();
+        // Not while there are too few lines or too many, which is what the line says then.
+        let conflicts = frame.sim.conflict_count > 0 && frame.lines.is_none_or(|lines| lines.fit(frame.count));
+        let shown = self.shown_conflict().filter(|_| conflicts).map(|(_, row)| row);
+        let status = Self::status_line(mode, &frame.sim, frame.count, frame.lines, reading, shown, &t);
+        let status = align_row(2.)
+            .child(status)
+            .children(conflicts.then(|| Self::next_conflict_button(cx)))
+            .into_any_element();
         let footer = Self::footer(status, frame.sim.changed_count, running, frame.can_apply, &t, cx);
         let marks_failed = frame
             .marks_failed

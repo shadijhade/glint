@@ -72,18 +72,12 @@ impl BatchRenameDialog {
         } else {
             t.muted_foreground
         };
-        // For translators: a name or a folder before a change and after it, as "a.txt → b.txt".
-        let renamed = t!("{old} → {new}", old = row.name, new = row.new_name);
-        let label = match row.conflict {
-            Some(conflict) => label_and_value(&renamed, &conflict.message()),
-            None => renamed,
-        };
         let old_text = Self::old_name_text(row, diff, t);
         let new_text = Self::new_name_text(row, diff, t);
         row_start()
             .id(("batch-rename-row", ix))
             .role(Role::ListItem)
-            .aria_label(label)
+            .aria_label(Self::row_words(row))
             .test_support()
             .h(ROW)
             .w_full()
@@ -107,7 +101,9 @@ impl BatchRenameDialog {
                     .w(relative(0.44))
                     .flex_none()
                     .px(space(3.))
+                    // A long name is cut in its middle: its number and its type stay.
                     .truncate()
+                    .text_ellipsis_middle()
                     .font_family(mono.clone())
                     .text_color(t.muted_foreground)
                     .child(old_text),
@@ -132,6 +128,7 @@ impl BatchRenameDialog {
                         div()
                             .min_w_0()
                             .truncate()
+                            .text_ellipsis_middle()
                             .font_family(mono.clone())
                             .when(row.changed || row.conflict.is_some(), |this| {
                                 this.font_weight(FontWeight::SEMIBOLD)
@@ -142,6 +139,16 @@ impl BatchRenameDialog {
                     .children(row.conflict.map(|conflict| Self::conflict_badge(conflict, t)))
                     .children(open.then(|| Self::doubt_badge(ix, t, cx))),
             )
+    }
+
+    /// What a preview row says to a screen reader: the rename, and why it can't be made.
+    pub(super) fn row_words(row: &Row) -> SharedString {
+        // For translators: a name or a folder before a change and after it, as "a.txt → b.txt".
+        let renamed = t!("{old} → {new}", old = row.name, new = row.new_name);
+        match row.conflict {
+            Some(conflict) => label_and_value(&renamed, &conflict.message()),
+            None => renamed,
+        }
     }
 
     /// The old name of a preview row, with the characters the rename deletes struck through when `diff` is given.
@@ -219,8 +226,8 @@ impl BatchRenameDialog {
             .on_click(cx.listener(move |this, _, window, cx| this.edit_row(ix, window, cx)))
     }
 
-    /// The list of previewed rows. The rows are shared with the list, which draws only those on screen. As text, the row of
-    /// the line that the caret is on stands out.
+    /// The list of previewed rows. The rows are shared with the list, which draws only those on screen. The row of the
+    /// conflict shown last stands out, or, as text, the row of the line that the caret is on.
     pub(super) fn preview_list(
         &self,
         sim: &Arc<Simulation>,
@@ -235,7 +242,7 @@ impl BatchRenameDialog {
         let colors = t.clone();
         let doubt = doubt.clone();
         let diffs = self.diffs.clone();
-        let on_line = self.row_of_line();
+        let marked = self.shown_conflict().map(|(ix, _)| ix).or_else(|| self.row_of_line());
         uniform_list(
             "batch-rename-list",
             sim.rows.len(),
@@ -249,7 +256,7 @@ impl BatchRenameDialog {
                             .then(|| diffs.borrow_mut().get(&row.name, &row.new_name));
                         let open = by_example && doubt.get(ix).copied().unwrap_or(false);
                         let row = Self::preview_row(ix, row, diff.as_deref(), open, &colors, &mono, cx);
-                        let here = on_line == Some(ix);
+                        let here = marked == Some(ix);
                         Some(
                             row.when(here, |row| row.bg(colors.primary.opacity(0.14)))
                                 .into_any_element(),

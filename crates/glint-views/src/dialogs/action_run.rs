@@ -9,7 +9,7 @@ use crate::components::settings::tools::{self, Tools};
 use crate::components::settings::{Backend as SettingsBackend, CoreBackend as SettingsCoreBackend};
 use crate::kit::label_and_value;
 use crate::kit::prelude::*;
-use crate::notices::OFFER_FOR;
+use crate::notices::{OFFER_FOR, UndoToast};
 use crate::platform::pickers::{self, PickerError};
 use crate::{core_bridge, explorer, t, theme};
 use glint_core::actions::Report;
@@ -274,9 +274,6 @@ pub(super) fn undo_action(made: Vec<PathBuf>, replaced: Vec<explorer::MoveItem>)
     }
 }
 
-/// The Undo offer of an action's notification.
-struct ActionUndoToast;
-
 /// Keeps how to take back what `report` made, for Ctrl+Z (`record_undo`), and shows the notification that says
 /// `done`, with an Undo button for 8 s.
 pub fn offer_undo(report: &Report, what: explorer::UndoWhat, done: SharedString, window: &mut Window, cx: &mut App) {
@@ -292,14 +289,14 @@ pub fn offer(step: explorer::UndoId, done: SharedString, window: &mut Window, cx
     };
     let key = glint_model::num::usize_from_u64(step.0);
     let note = Notification::success(done)
-        .id1::<ActionUndoToast>(key)
+        .id1::<UndoToast>(key)
         .action(move |_, _, _| {
             let explorer = explorer.clone();
             Button::new("action-undo")
                 .label(t!("Undo"))
                 .on_click(move |_, window, cx| {
                     explorer.update(cx, |e, cx| e.undo(Some(step), cx)).detach();
-                    window.remove_notification1::<ActionUndoToast>(key, cx);
+                    window.remove_notification1::<UndoToast>(key, cx);
                 })
         })
         .hide_after(OFFER_FOR);

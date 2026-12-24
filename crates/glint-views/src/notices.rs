@@ -30,8 +30,9 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// The notification that offers Undo, keyed by its step.
-struct UndoToast;
+/// The notification that offers Undo, keyed by its step. Each such offer is one, also a dialog's, so that all go once
+/// Ctrl+Z has taken a step back.
+pub(crate) struct UndoToast;
 /// What undoing said (id "undone"): a newer one replaces it.
 struct UndoneToast;
 /// "Emptied the Recycle Bin" (id "emptied").

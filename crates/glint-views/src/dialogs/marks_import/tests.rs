@@ -11,7 +11,7 @@ use crate::explorer::{Explorer, FakeUndoRunner, NavOptions};
 use crate::explorer::{UndoAction, UndoWhat};
 use crate::kit::prelude::*;
 use crate::testing::{self, Host};
-use crate::{explorer, i18n, state};
+use crate::{explorer, i18n, notices, state};
 use glint_core::host::ipc::Channel;
 use glint_core::marks::Planned;
 use glint_core::marks::apply::Forgot;
@@ -673,6 +673,30 @@ fn the_notice_warns_when_some_items_failed_and_is_an_error_when_all_did() {
     assert_eq!(outcome(&report(5, 0, &[A])), Outcome::Partly);
     assert_eq!(outcome(&report(0, 2, &[A])), Outcome::Partly);
     assert_eq!(outcome(&report(0, 0, &[A, B])), Outcome::Failed);
+}
+
+/// It has no Undo, and its What happened is the way to see what failed.
+#[gpui_kit::test]
+fn the_notice_of_an_import_that_failed_stays_when_ctrl_z_takes_back_something_else(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Fake::of(plan("C:\\x\\tag.dat", 5, two_items()));
+    if let Ok(mut r) = fake.report.lock() {
+        *r = Ok(ImportReport {
+            items: vec![refused(A), refused(B)],
+            ..ImportReport::default()
+        });
+    }
+    let mut rig = rig(cx, &fake, "C:\\x\\tag.dat", true);
+    rig.click("marks-import-apply");
+    settle(&mut rig.visual, |cx| testing::has_id(cx, "marks-import-what"));
+    assert!(!rig.has("Undo"));
+    rig.visual
+        .update(|window, cx| notices::show(&explorer::OpNotice::DismissUndo, window, cx));
+    testing::settle_notifications(&mut rig.visual);
+    assert!(rig.has("What happened"));
+    rig.click("marks-import-what");
+    testing::settle_notifications(&mut rig.visual);
+    assert!(!testing::has_id(&mut rig.visual, "marks-import-what"));
 }
 
 #[test]

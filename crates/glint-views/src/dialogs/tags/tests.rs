@@ -885,6 +885,18 @@ impl Rig {
 }
 
 #[gpui_kit::test]
+fn the_notice_of_a_label_goes_once_the_step_is_taken_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, MarksFake::with(&[]), true);
+    rig.set(&[A], Change::Label(Some("Red".into())), 1);
+    assert!(testing::has_id(&mut rig.visual, "marks-undo-toast"));
+    rig.visual
+        .update(|window, cx| notices::show(&explorer::OpNotice::DismissUndo, window, cx));
+    testing::settle_notifications(&mut rig.visual);
+    assert_eq!(rig.notices(), 0);
+}
+
+#[gpui_kit::test]
 fn a_label_on_three_items_is_one_call_one_event_and_one_undo_step_that_puts_each_back(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let fake = MarksFake::with(&[(A, marked(None, &["x"], None)), (B, marked(Some("Blue"), &[], None))]);

@@ -3,13 +3,15 @@
 
 use super::BatchRenameDialog;
 use crate::components::segments::{Segment, segmented};
-use crate::dialogs::batch_rename::engine::{Lines, Simulation};
+use crate::dialogs::batch_rename::engine::{Lines, Row, Simulation};
 use crate::dialogs::batch_rename::model::{Applied, RenameMode, undo_batch};
 use crate::dialogs::cancel_button;
 use crate::explorer::UndoId;
+use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::{notices, t, theme};
 use glint_model::format::{format_count, plural, plural_sentence};
+use gpui_kit::accesskit::Live;
 
 impl BatchRenameDialog {
     /// The mode switch, the last batch's Undo and Reset.
@@ -114,20 +116,35 @@ impl BatchRenameDialog {
             )
     }
 
+    /// Beside the line that counts the conflicts: goes from one to the next.
+    pub(super) fn next_conflict_button(cx: &mut Context<Self>) -> Button {
+        let what = t!("Show the next conflict");
+        Button::new("batch-rename-next-conflict")
+            .ghost()
+            .xsmall()
+            .label(t!("Show"))
+            .tooltip(what.clone())
+            .accessibility_label(what)
+            .on_click(cx.listener(|this, _, _, cx| this.next_conflict(cx)))
+    }
+
     /// The line at the bottom left: what is wrong, what Rename waits for, or what will happen. `lines` is how the lines of
-    /// the text go with the `total` items, as text. `reading` is whether Rename waits for the files' details.
+    /// the text go with the `total` items, as text. `reading` is whether Rename waits for the files' details. `shown` is the
+    /// row whose conflict was shown last, which a screen reader is told.
     pub(super) fn status_line(
         mode: RenameMode,
         sim: &Simulation,
         total: usize,
         lines: Option<Lines>,
         reading: bool,
+        shown: Option<&Row>,
         t: &theme::Tokens,
     ) -> impl IntoElement + use<> {
         let line = align_row(1.5)
             .id("batch-rename-status")
             .role(Role::Status)
-            .test_support();
+            .test_support()
+            .min_w_0();
         let wrong = if let Some(lines) = lines.filter(|lines| !lines.fit(total)) {
             // First, as most names are beside the wrong item then.
             Some(misfit_line(lines, total))
@@ -142,7 +159,9 @@ impl BatchRenameDialog {
             None
         };
         if let Some(text) = wrong {
-            line.aria_label(text.clone())
+            let said = shown.map_or_else(|| text.clone(), |row| label_and_value(&text, &Self::row_words(row)));
+            line.aria_label(said)
+                .when(shown.is_some(), |line| line.aria_live(Live::Polite))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(t.destructive)
                 .child(icon(IconName::TriangleAlert).size_3p5().flex_none())

@@ -7,13 +7,14 @@ use super::engine::{
 use crate::explorer::{BatchPair, UndoAction, UndoId, UndoWhat, try_explorer};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
-use crate::notices::OFFER_FOR;
+use crate::notices::{OFFER_FOR, UndoToast};
 use crate::{core_bridge, t};
 use glint_core::batch_rename::{BatchRenameResult, RenamePair};
 use glint_model::chardiff::{self, CharDiff};
 use glint_model::entries::FileEntry;
 use glint_model::format::{format_decimal, now_ms, plural};
 use glint_model::marks::Marks;
+use glint_model::num::usize_from_u64;
 use glint_model::paths::{base_name, parent_path};
 use gpui_kit::Task;
 use std::collections::{HashMap, HashSet};
@@ -661,9 +662,6 @@ pub fn gather(paths: &[String], cx: &App) -> (Vec<Item>, HashSet<String>) {
     (items, existing)
 }
 
-/// The notification that offers Undo.
-struct RenamedToast;
-
 /// Reads the folders of a batch again, so the list shows the new names.
 fn reload_folders(folders: &[String], cx: &mut App) {
     if let Some(explorer) = try_explorer(cx) {
@@ -704,14 +702,16 @@ pub(super) fn renamed(mut applied: Applied, window: &mut Window, cx: &mut App) {
     reload_folders(&applied.folders, cx);
     applied.step = remember(&applied, cx);
     cx.set_global(LastBatch(applied.step.map(|_| applied.clone())));
-    let mut note = Notification::success(applied.message()).id::<RenamedToast>();
+    let mut note = Notification::success(applied.message());
     if let Some(step) = applied.step {
+        let key = usize_from_u64(step.0);
         note = note
+            .id1::<UndoToast>(key)
             .action(move |_, _, _| {
                 Button::new("batch-rename-undo")
                     .label(t!("Undo"))
                     .on_click(move |_, window, cx| {
-                        window.remove_notification::<RenamedToast>(cx);
+                        window.remove_notification1::<UndoToast>(key, cx);
                         undo_batch(step, cx);
                     })
             })

@@ -4474,6 +4474,7 @@ msgstr "全部速查表：任意位置按 F1 或 Ctrl+/"
 
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 #: crates/glint-views/src/dialogs/history/chrome.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
 msgid "Show"
@@ -15895,6 +15896,10 @@ msgstr "无法读取项目的颜色标签和标签，因此名称中不包含它
 #: crates/glint-views/src/dialogs/batch_rename/dialog.rs
 msgid "Rename {what}"
 msgstr "重命名 {what}"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "Show the next conflict"
+msgstr "显示下一个冲突"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "{what} detected — resolve before renaming"
