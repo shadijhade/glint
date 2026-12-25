@@ -11,6 +11,7 @@ pub mod around;
 pub mod pictures;
 pub mod written;
 
+pub use crate::plugins::none::{AtWork, idle as idle_plugin};
 pub use glint_explorer::testing::{
     Board, drag_for, entry_of, marks, name_of, page_of, plain_drag, read_of, send_answer, share, under,
 };

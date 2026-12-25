@@ -1,5 +1,6 @@
 //! The page of a plugin that belongs beside the files, as `"beside": true` in its `plugin.json` says: the person sees what it
-//! does to the rest of the window, and can go on in their folders meanwhile. There is one at a time.
+//! does to the rest of the window, and can go on in their folders meanwhile. There is one at a time, and those that go on
+//! out of sight because an agent is at work for them (`aside`).
 
 use crate::components::menus::plugins::icon_of as icon_of_command;
 use crate::components::panel_header::close_tip;
@@ -12,8 +13,10 @@ use crate::plugins;
 use crate::plugins::page::{PluginPage, Room};
 use crate::plugins::showing::{Closed, Showing, State};
 use crate::{t, theme};
+use aside::Aside;
 use glint_core::plugins::Shows;
 
+mod aside;
 #[cfg(test)]
 mod tests;
 
@@ -39,6 +42,8 @@ pub struct PluginBeside {
     page: Option<(EntityId, Subscription)>,
     /// Whether the person has been asked what they have to agree to.
     has_asked: bool,
+    /// What there is to it while it goes on out of sight.
+    aside: Option<Aside>,
     /// The keyboard, where nothing on the page has it.
     focus: FocusHandle,
     _heard: [Subscription; 3],
@@ -81,6 +86,7 @@ impl PluginBeside {
             showing,
             page: None,
             has_asked: false,
+            aside: None,
             focus,
             _heard: heard,
         }
@@ -138,17 +144,27 @@ impl PluginBeside {
         let page = self.shown(cx).cloned();
         let is_new = page.as_ref().map(Entity::entity_id) != self.page.as_ref().map(|(page, _)| *page);
         if is_new {
-            let heard = |page: Entity<PluginPage>, cx: &mut Context<Self>| {
-                // What it lays over the window is the window's to draw.
-                (page.entity_id(), cx.observe(&page, |_, _, cx| cx.notify()))
-            };
-            self.page = page.map(|page| heard(page, cx));
+            self.page = page.map(|page| {
+                let heard = cx.observe_in(&page, window, |this, _, window, cx| {
+                    this.looks_who_works(window, cx);
+                    // What it lays over the window is the window's to draw.
+                    cx.notify();
+                });
+                (page.entity_id(), heard)
+            });
         }
+        self.looks_who_works(window, cx);
         // It is there now, and has the keyboard that waited for it.
         if self.focus.is_focused(window) {
             self.focus_page(window, cx);
         }
         cx.notify();
+    }
+
+    /// What the page is called: as it says itself, or as what has it is `named`.
+    fn title(&self, named: &Named, cx: &App) -> SharedString {
+        let title = self.shown(cx).map(|page| page.read(cx).title());
+        title.unwrap_or_else(|| named.name.clone())
     }
 
     /// What the place or the command is called that has the page, and its picture.
@@ -189,8 +205,7 @@ impl Render for PluginBeside {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
         let named = self.named(cx);
-        let title = self.shown(cx).map(|page| page.read(cx).title());
-        let title = title.unwrap_or_else(|| named.name.clone());
+        let title = self.title(&named, cx);
         let close = widgets::icon_button("plugin-beside-close", IconName::X, t!("Close {title}", title = title))
             .tooltip(close_tip(&title))
             .on_click(cx.listener(|_, _, _, cx| cx.emit(BesideEvent::Closed)));

@@ -181,6 +181,12 @@ pub trait Session: Send {
     /// Whether the plugin's code has done something that would be done twice if it all began again.
     fn has_acted(&self) -> bool;
 
+    /// What the person's agent is called that is at work for the page, if one is.
+    fn at_work(&self) -> Option<&'static str>;
+
+    /// Tells the code whether the page `is_in_sight`, which it is as long as nothing else is said.
+    fn comes_into_sight(&self, is_in_sight: bool);
+
     /// Has the page's function run that `press` names. It is stopped once nobody waits for the answer.
     fn press(&self, press: Press) -> Fut<Result<(), Stopped>>;
 
@@ -339,6 +345,14 @@ impl Session for plugins::Session {
 
     fn has_acted(&self) -> bool {
         self.has_acted()
+    }
+
+    fn at_work(&self) -> Option<&'static str> {
+        self.at_work()
+    }
+
+    fn comes_into_sight(&self, is_in_sight: bool) {
+        self.comes_into_sight(is_in_sight);
     }
 
     fn press(&self, press: Press) -> Fut<Result<(), Stopped>> {

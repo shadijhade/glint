@@ -359,6 +359,11 @@ export interface Page {
     readonly notices: string[];
     /** Whether there is something to look at: not when the function has ended and shown nothing. */
     readonly isOpen: boolean;
+    /**
+     * Whether the person sees it. It goes on out of sight with `page.isInSight = false`, as a page beside the files does that
+     * they close while an agent works for it.
+     */
+    isInSight: boolean;
     /** Is there once the function has ended that shows it. */
     readonly done: Promise<void>;
 

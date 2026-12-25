@@ -1,14 +1,14 @@
 //! Tests of the window while the gallery of themes is open, and while one of them is tried on.
 
 use super::Workspace;
-use super::look_tests::{installs_studio, parts_of, studio};
+use super::look_tests::{installs_studio, parts_of, runs_studio, studio, toggles};
 use super::pane_tests::open_workspace;
 use crate::components::settings::tests::{self as settings, Fake, lock};
 use crate::components::shown::shown_in;
 use crate::kit::parts::Part;
 use crate::kit::prelude::*;
 use crate::platform::secondary;
-use crate::testing::{self, bounds_of, by_id, frames, has_id, press};
+use crate::testing::{self, bounds_of, by_id, frames, has, has_id, press};
 use crate::{actions, core_bridge, persistence, state, theme};
 use glint_core::queue::{JobState, JobView};
 use glint_model::store::Theme;
@@ -193,6 +193,30 @@ fn a_theme_that_is_tried_on_is_on_the_window_over_a_bar(cx: &mut TestAppContext)
     shown.press("escape");
     assert_eq!((shown.window(), shown.has_id(GALLERY)), (own, true));
     assert_eq!(shown.style(), Style::default());
+}
+
+/// Otherwise the agent would go on with the look of the window, over the theme that is tried on.
+#[gpui_kit::test]
+fn an_agent_in_the_studio_is_stopped_when_a_theme_is_tried_on(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut shown = open(cx, community());
+    let agent = runs_studio(&mut shown.visual);
+    *lock(&agent) = Some("Claude Code");
+    for is_in_sight in [true, false] {
+        toggles(&mut shown.visual);
+        assert!(studio(&mut shown.visual).is_some());
+        if !is_in_sight {
+            toggles(&mut shown.visual);
+        }
+        shown.tries_one();
+        testing::settle_notifications(&mut shown.visual);
+        let aside = shown.workspace.read_with(&shown.visual, |window, _| window.aside.len());
+        assert_eq!((studio(&mut shown.visual), aside), (None, 0));
+        assert_eq!(testing::notices(&mut shown.visual), 1, "one that says so");
+        assert!(has(&mut shown.visual, "Show") && !has(&mut shown.visual, "Stop"));
+        shown.press("escape");
+        shown.press("escape");
+    }
 }
 
 #[gpui_kit::test]

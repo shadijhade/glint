@@ -4911,10 +4911,12 @@ msgid "Every one on a sheet: F1 or Ctrl+/ anywhere"
 msgstr "Все на одном листе: F1 или Ctrl+/ в любом месте"
 
 #: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/plugin_beside/aside.rs
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 #: crates/glint-views/src/dialogs/history/chrome.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
+#: crates/glint-views/src/plugins/page/sight.rs
 msgid "Show"
 msgstr "Показать"
 
@@ -5183,6 +5185,7 @@ msgstr "Чтение {name}… {percent}%"
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/file_list/cells.rs
 #: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/plugin_beside/aside.rs
 #: crates/glint-views/src/components/preview/data/draw.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/settings/themes.rs
@@ -10553,6 +10556,16 @@ msgstr "Закрыть «{title}»"
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "{size} free"
 msgstr "{size} свободно"
+
+#. {agent} is a program such as Claude Code, which was making a theme.
+#: crates/glint-views/src/components/plugin_beside/aside.rs
+msgid "{agent} was stopped, as you are trying on another theme."
+msgstr "{agent} прекратил работу, так как вы примеряете другую тему."
+
+#. {agent} is a program such as Claude Code. It goes on with something in a page that was closed.
+#: crates/glint-views/src/components/plugin_beside/aside.rs
+msgid "{agent} is still at work."
+msgstr "{agent} ещё работает."
 
 #: crates/glint-views/src/components/plugin_pages.rs
 msgid "“{name}” opens here once you allow it."

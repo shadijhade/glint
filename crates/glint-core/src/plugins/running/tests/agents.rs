@@ -166,6 +166,21 @@ fn an_agent_that_the_person_has_connected_comes_and_goes() {
     until(|| agent.uses("set", &json!({})) == closed);
 }
 
+#[test]
+fn the_code_hears_whether_its_page_is_seen() {
+    let played = played("run-sight");
+    let begun = Begun::offers(&played);
+    for is_in_sight in [false, true] {
+        begun.session.comes_into_sight(is_in_sight);
+        let heard = format!("\"isInSight\":{is_in_sight}");
+        until(|| {
+            let log = log(&played.id);
+            log.last()
+                .is_some_and(|last| last.contains("told: sight") && last.contains(&heard))
+        });
+    }
+}
+
 /// Whatever the code says, as it isn't the one who pays.
 #[test]
 fn no_agent_works_that_the_person_did_not_ask() {
@@ -207,8 +222,12 @@ fn an_agent_ends_with_all_that_it_started() {
         pressed
     };
     let begun = Begun::offers(&played);
-    drop(begins(&begun));
+    assert_eq!(begun.session.at_work(), None);
+    let pressed = begins(&begun);
+    assert_eq!(begun.session.at_work(), Some("Stand-in"));
+    drop(pressed);
     until(|| std::fs::remove_file(&file).is_ok());
+    until(|| begun.session.at_work().is_none());
     let fails = Press {
         press: "asks an agent and fails".into(),
         ..asks(&wish)

@@ -7,7 +7,7 @@ use crate::dialogs::plugin::market;
 use crate::explorer::fake::FakeDisk;
 use crate::kit::parts::{self, Part};
 use crate::kit::prelude::*;
-use crate::testing::{self, bounds_of, by_id, has_id, press};
+use crate::testing::{self, AtWork, bounds_of, by_id, has_id, press};
 use crate::{actions, explorer, state, theme};
 use glint_model::location::Location;
 use glint_model::plugins::Plugin;
@@ -16,6 +16,7 @@ use glint_model::style::{BarEdge, BarShape, Lines, SheetShape, SidebarAt, Style,
 use gpui_kit::component::Theme;
 use gpui_kit::test::TestWindowExt as _;
 use std::collections::HashMap;
+use std::time::Duration;
 
 /// The parts of the window and where each is, as somebody finds them who goes over all of it.
 pub(super) fn parts_of(visual: &mut VisualTestContext) -> HashMap<Part, Bounds<Pixels>> {
@@ -326,17 +327,27 @@ pub(super) fn studio(visual: &mut VisualTestContext) -> Option<Bounds<Pixels>> {
     })
 }
 
-/// Puts the plugin on this PC that has the Theme Studio.
-pub(super) fn installs_studio(visual: &mut VisualTestContext) {
+/// The plugin that has the Theme Studio.
+fn plugin() -> Plugin {
     const PLUGIN: &str = r#"{"name": "Theme Studio", "main": "main.js", "may": [{"looks": true, "why": "It makes themes"}],
         "places": [{"label": "Theme Studio", "call": "studio", "beside": true}]}"#;
+    Plugin::read(STUDIO.0, PLUGIN).expect("a plugin")
+}
+
+/// Puts it on this PC.
+pub(super) fn installs_studio(visual: &mut VisualTestContext) {
     let explorer = visual.update(|_, cx| explorer::explorer(cx));
-    let plugin = Plugin::read(STUDIO.0, PLUGIN).expect("a plugin");
-    explorer.update(visual, |explorer, cx| explorer.set_plugins(&[plugin].into(), cx));
+    explorer.update(visual, |explorer, cx| explorer.set_plugins(&[plugin()].into(), cx));
+}
+
+/// Its code runs too, and does nothing. What this gives says which agent is at work for the Studio.
+pub(super) fn runs_studio(visual: &mut VisualTestContext) -> AtWork {
+    installs_studio(visual);
+    visual.update(|_, cx| testing::idle_plugin(cx, plugin()))
 }
 
 /// Asks for the Studio, as Glint's menu does.
-fn toggles(visual: &mut VisualTestContext) {
+pub(super) fn toggles(visual: &mut VisualTestContext) {
     visual.dispatch_action(actions::OpenStudio);
     visual.run_until_parked();
 }
@@ -398,6 +409,47 @@ fn the_studio_is_as_wide_as_it_was_dragged_wherever_it_is_opened_from(cx: &mut T
     assert!(has_id(&mut visual, "plugin-beside"));
     assert_eq!(studio(&mut visual), Some(wider));
     assert_eq!(place(&visual), before);
+}
+
+#[gpui_kit::test]
+fn the_studio_goes_on_out_of_sight_while_an_agent_is_at_work(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx);
+    let agent = runs_studio(&mut visual);
+    let works = |name| *agent.lock().expect("no test has failed") = name;
+    let aside = |visual: &mut VisualTestContext| {
+        testing::settle_notifications(visual);
+        (
+            workspace.read_with(visual, |workspace, _| workspace.aside.len()),
+            testing::notices(visual),
+        )
+    };
+    toggles(&mut visual);
+    press(&mut visual, "escape");
+    assert_eq!((studio(&mut visual), aside(&mut visual)), (None, (0, 0)), "it is gone");
+    toggles(&mut visual);
+    works(Some("Claude Code"));
+    press(&mut visual, "escape");
+    assert_eq!((studio(&mut visual), aside(&mut visual)), (None, (1, 1)));
+    // Each way there leads to the same page.
+    toggles(&mut visual);
+    assert!(studio(&mut visual).is_some());
+    assert_eq!(aside(&mut visual), (0, 0));
+    toggles(&mut visual);
+    testing::click_label(&mut visual, "Show");
+    assert_eq!(aside(&mut visual), (0, 0));
+    assert!(studio(&mut visual).is_some());
+    // The person can stop the agent, and it can end.
+    toggles(&mut visual);
+    testing::click_label(&mut visual, "Stop");
+    assert_eq!((studio(&mut visual), aside(&mut visual)), (None, (0, 0)));
+    toggles(&mut visual);
+    toggles(&mut visual);
+    works(None);
+    for (time, there) in [(Duration::from_secs(3), 1), (Duration::from_mins(5), 0)] {
+        visual.executor().advance_clock(time);
+        assert_eq!(aside(&mut visual), (there, 0), "{time:?}");
+    }
 }
 
 #[gpui_kit::test]

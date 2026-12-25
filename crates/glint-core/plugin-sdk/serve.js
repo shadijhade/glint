@@ -47,6 +47,8 @@ export class Served {
     #found = new Map();
     /** What the pages offer to agents, by the pages' numbers: the tools, and the function for who is here. */
     #offers = new Map();
+    /** The numbers of the pages that go on out of sight. */
+    #unseen = new Set();
 
     /**
      * @param {(pieces: Uint8Array[]) => void} write Sends bytes to Glint.
@@ -89,8 +91,13 @@ export class Served {
         });
     }
 
-    /** Glint tells nothing that this version of the module knows of. */
-    told() {}
+    /** Glint tells that a page has come into sight, or that the person doesn't see it any more. */
+    told(method, { page, isInSight }) {
+        if (method !== "sight") return;
+        // The page can have yet to come: the plugin takes a while to load.
+        if (isInSight) this.#unseen.delete(page);
+        else this.#unseen.add(page);
+    }
 
     /** Logs an `error`, unless that is the last one still, on its way through another function. */
     #notes(error) {
@@ -158,13 +165,13 @@ export class Served {
     async #shows(show, method, { items = [] }, id, stop) {
         // The page can be closed by now: the plugin takes a while to load.
         stop.signal.throwIfAborted();
-        const page = new Page(this.#talk, id, stop, this.#times);
+        const page = new Page(this.#talk, id, stop, this.#times, () => !this.#unseen.has(id));
         this.#pages.set(id, page);
         const chosen = items.map((item) => new Item(item));
         const close = () => page.closes();
         const own = { command: { items: chosen, close }, preview: { item: chosen[0] } }[method] ?? { close };
         const does = async () => {
-            const shown = await show({ ...page.context(), ...own });
+            const shown = await show(Object.assign(page.context(), own));
             if (shown) page.show(shown);
         };
         try {
@@ -181,6 +188,7 @@ export class Served {
         const page = this.#pages.get(number);
         this.#pages.delete(number);
         this.#offers.delete(number);
+        this.#unseen.delete(number);
         await page?.ends();
     }
 
@@ -285,6 +293,8 @@ export class Served {
 class Page {
     #talk;
     #id;
+    /** Says whether the person sees it. */
+    #isInSight;
     /** What stops each function that was called for this page. */
     #stops;
     /** What makes the page, once it shows something. */
@@ -315,9 +325,10 @@ class Page {
     #rests;
     #timer;
 
-    constructor(talk, id, stop, { stays, calculates, rests }) {
+    constructor(talk, id, stop, { stays, calculates, rests }, isInSight) {
         this.#talk = talk;
         this.#id = id;
+        this.#isInSight = isInSight;
         this.#stops = [stop];
         this.#calculates = calculates;
         this.#rests = rests;
@@ -328,8 +339,12 @@ class Page {
     /** What every function gets that shows something. */
     context() {
         const [{ signal }] = this.#stops;
+        const isInSight = this.#isInSight;
         return {
             signal,
+            get isInSight() {
+                return isInSight();
+            },
             show: (view) => this.show(view),
             progress: (...far) => this.#progress(howFar(...far)),
             notify: (text) => this.#tell("notify", { text: String(text) }),

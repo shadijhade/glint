@@ -154,7 +154,11 @@ fn an_agent_works_with_the_tools_of_a_page() {
         }
         export default plugin({
             commands: {
-                async studio({ show }: Call) {
+                async studio(given: Call) {
+                    const show = () => {
+                        said.push(given.isInSight ? "It is seen" : "Nobody sees it");
+                        given.show();
+                    };
                     const takes = { type: "object", properties: { color: { type: "string" } }, required: ["color"] };
                     const door = await agents.offer({
                         about: "It has a color.",
@@ -173,7 +177,7 @@ fn an_agent_works_with_the_tools_of_a_page() {
                     said.push(`${door.args[0]} ${door.here.length} ${first.name}`);
                     // The agent goes on once the function of the button is over.
                     const paint = () => void follows(agents.ask("stand-in", wish), show);
-                    show(() => [said.join("\n"), ui.button("Paint", paint)]);
+                    given.show(() => [said.join("\n"), ui.button("Paint", paint)]);
                 },
             },
         });"#,
@@ -194,6 +198,7 @@ fn an_agent_works_with_the_tools_of_a_page() {
         version: page.version,
         ..Press::default()
     };
+    begun.session.comes_into_sight(false);
     assert_eq!(block_on(begun.session.press(press)), Ok(()));
     let mut lines = Vec::new();
     // That it is gone comes by itself, before its last word or after that.
@@ -203,7 +208,7 @@ fn an_agent_works_with_the_tools_of_a_page() {
         {
             lines = text.lines().map(str::to_owned).collect();
         }
-        ["Here: ", "first: Done"]
+        ["Here: ", "Nobody sees it"]
             .iter()
             .all(|last| lines.iter().any(|line| line == last))
     });
@@ -219,6 +224,7 @@ fn an_agent_works_with_the_tools_of_a_page() {
         "It uses see",
         "blue, 2 pictures, false",
         "first: Done",
+        "Nobody sees it",
     ];
     assert_eq!(lines, said);
 }

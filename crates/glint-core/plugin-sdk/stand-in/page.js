@@ -71,6 +71,7 @@ export class Page {
     #lists = new Map();
     /** The name of a sign that it has shown and that no sign has. */
     #unknown;
+    #isInSight = true;
 
     constructor(talk, number, { gives, closes, fails }) {
         this.#talk = talk;
@@ -141,6 +142,15 @@ export class Page {
             this.#beside -= 1;
             this.#changes();
         }
+    }
+
+    get isInSight() {
+        return this.#isInSight;
+    }
+
+    set isInSight(isInSight) {
+        this.#isInSight = isInSight;
+        this.#talk.tell("sight", { page: this.#number, isInSight });
     }
 
     get texts() {

@@ -253,6 +253,8 @@ pub(crate) struct Workspace {
     sizing: bool,
     /// The Theme Studio at the window's end, while it is open.
     docked: Option<chrome::Docked>,
+    /// Such pages that were closed while an agent was at work for them, and go on out of sight.
+    aside: Vec<chrome::Docked>,
     /// How wide that is.
     docked_wide: chrome::Wide,
     /// The gallery of themes over all of the window, while it is open.
@@ -372,6 +374,7 @@ impl Workspace {
             known_place: KnownPlace::default(),
             sizing: false,
             docked: None,
+            aside: Vec::new(),
             docked_wide: chrome::Wide::default(),
             gallery: None,
             presses: None,

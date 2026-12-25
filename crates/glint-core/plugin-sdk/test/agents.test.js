@@ -338,6 +338,42 @@ test("an agent goes on after the function that asked it, until the page is close
     assert.equal((await over.promise).name, "AbortError");
 });
 
+test("a page goes on out of sight while an agent works for it, and knows that nobody sees it", async () => {
+    const more = Promise.withResolvers();
+    const does = async function* () {
+        yield { says: "I begin." };
+        await more.promise;
+        return "It is there.";
+    };
+    const { page } = await shown(
+        async (given) => {
+            await offer({});
+            let said = "";
+            const tells = (text) => {
+                said = text;
+                if (!given.isInSight) given.notify(text);
+                given.show();
+            };
+            const follows = async (asked) => {
+                for await (const { says } of asked) tells(says);
+                tells((await asked).text);
+            };
+            return () => [said, ui.button("Ask", () => void follows(agents.ask("claude", "Go")))];
+        },
+        { agents: claude(does) },
+    );
+    await page.press("Ask");
+    await page.until(({ texts }) => texts[0] === "I begin.");
+    page.isInSight = false;
+    more.resolve();
+    await page.until(({ texts }) => texts[0] === "It is there.");
+    assert.deepEqual([page.isOpen, page.isInSight, page.notices], [true, false, ["It is there."]]);
+    page.isInSight = true;
+    await page.press("Ask");
+    await page.until(({ texts }) => texts[0] === "It is there.");
+    assert.equal(page.notices.length, 1, "it is seen again");
+});
+
 test("the page hears who is here", async () => {
     const heard = [];
     const show = async () => {

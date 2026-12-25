@@ -7,6 +7,7 @@ use super::making::{self, Changed, Fault, making};
 use super::page::{PageEvent, PluginPage, Room};
 use super::{Came, Known};
 use crate::dialogs::plugin::ask;
+use crate::explorer::PageBeside;
 use crate::kit::prelude::*;
 use crate::{core_bridge, plugins, t};
 use glint_core::plugins::{Error, Event, Question, Shows};
@@ -141,20 +142,36 @@ impl Showing {
         cx.notify();
     }
 
-    /// Has it begin once more, unless something runs that the person has pressed.
+    /// Has it begin once more, unless something runs that the person has asked for.
     pub(crate) fn refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let is_busy = matches!(&self.state, State::Runs { page, .. } if page.read(cx).runs_a_press());
-        if !is_busy {
+        if self.busy(cx).is_none() {
             self.begin(window, cx);
         }
     }
 
-    /// The files of the plugin are others now, and it begins anew. Where something runs that the person has pressed, that
+    /// The files of the plugin are others now, and it begins anew. Where something runs that the person has asked for, that
     /// is for them to end first.
     fn is_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.busy(cx).cloned() {
+            Some(page) => page.update(cx, PluginPage::grows_old),
+            None => self.begin(window, cx),
+        }
+    }
+
+    /// The page, while the function of something runs that the person has pressed, or an agent of theirs is at work for it.
+    fn busy(&self, cx: &App) -> Option<&Entity<PluginPage>> {
+        let State::Runs { page, .. } = &self.state else {
+            return None;
+        };
+        let runs = page.read(cx);
+        (runs.runs_a_press() || runs.at_work().is_some()).then_some(page)
+    }
+
+    /// What the person's agent is called that is at work for what is here, if one is.
+    pub(crate) fn at_work(&self, cx: &App) -> Option<&'static str> {
         match &self.state {
-            State::Runs { page, .. } if page.read(cx).runs_a_press() => page.update(cx, PluginPage::grows_old),
-            _ => self.begin(window, cx),
+            State::Runs { page, .. } => page.read(cx).at_work(),
+            State::Opens { .. } | State::Asks(_) | State::Failed(_) => None,
         }
     }
 
@@ -162,7 +179,7 @@ impl Showing {
     pub(crate) fn is_under_way(&self, cx: &App) -> bool {
         match &self.state {
             State::Opens { .. } => true,
-            State::Runs { page, .. } => page.read(cx).is_under_way(),
+            State::Runs { page, .. } => page.read(cx).is_under_way() || page.read(cx).at_work().is_some(),
             State::Asks(_) | State::Failed(_) => false,
         }
     }
@@ -178,9 +195,26 @@ impl Showing {
             return;
         }
         self.is_in_sight = is_in_sight;
-        if is_in_sight && let State::Runs { page, .. } = &self.state {
-            page.update(cx, |page, cx| page.ask(window, cx));
-        }
+        let State::Runs { page, .. } = &self.state else {
+            return;
+        };
+        let way_back = self.way_back();
+        page.update(cx, |page, cx| {
+            if is_in_sight {
+                page.comes_into_sight(window, cx);
+            } else {
+                page.goes_out_of_sight(way_back, window, cx);
+            }
+        });
+    }
+
+    /// What opens it where it belongs beside the files.
+    fn way_back(&self) -> Option<PageBeside> {
+        (self.room == Room::Beside).then(|| PageBeside {
+            plugin: self.plugin.clone(),
+            shows: self.shows.clone(),
+            targets: self.targets.clone(),
+        })
     }
 
     fn opened(
@@ -207,6 +241,10 @@ impl Showing {
                 }
                 let room = self.room;
                 let page = cx.new(|cx| PluginPage::new(*plugin, name, room, session, heard, window, cx));
+                if !self.is_in_sight {
+                    let way_back = self.way_back();
+                    page.update(cx, |page, cx| page.goes_out_of_sight(way_back, window, cx));
+                }
                 State::Runs {
                     _heard: cx.subscribe_in(&page, window, Self::hear),
                     begins: None,

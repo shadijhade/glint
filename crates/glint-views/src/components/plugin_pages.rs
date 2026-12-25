@@ -27,8 +27,8 @@ use std::time::Duration;
 #[cfg(test)]
 mod tests;
 
-/// How long a page in which nothing runs stays once its tab has gone elsewhere.
-const STAYS: Duration = Duration::from_mins(5);
+/// How long a page in which nothing runs stays once its tab has gone elsewhere, or it was closed beside the files.
+pub(crate) const STAYS: Duration = Duration::from_mins(5);
 
 /// The pages of the tabs that are at one, and of those that were until a short while ago.
 pub struct PluginPages {

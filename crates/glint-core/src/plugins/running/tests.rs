@@ -36,6 +36,9 @@ fn code_process() {
     // The test runner has said something already.
     code.write(format!("\n{GREETING}\n").as_bytes());
     while let Some(message) = code.next() {
+        if let Said::Tell { method, params } = &message.said {
+            writeln!(io::stderr(), "told: {method} {params}").expect("Glint reads");
+        }
         if let Said::Call { id, method, params } = message.said {
             let answer = match &*method {
                 "start" if kind == "broken" => Err(Failure::Broken("x is not defined".into())),

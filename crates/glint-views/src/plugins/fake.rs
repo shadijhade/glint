@@ -103,6 +103,10 @@ pub(crate) struct Code {
     acts: Mutex<Vec<(Act, String)>>,
     /// Whether it has done something that would be done twice if it began again.
     pub(crate) has_acted: AtomicBool,
+    /// The agent that is at work for it.
+    pub(crate) at_work: Mutex<Option<&'static str>>,
+    /// Whether its page is in sight, as often as it heard of that.
+    pub(crate) sights: Mutex<Vec<bool>>,
     is_over: AtomicBool,
     /// The items it runs for.
     pub(crate) targets: Arc<[Target]>,
@@ -266,6 +270,8 @@ fn begins(events: Channel<Event>, targets: Arc<[Target]>) -> Arc<Code> {
         dropped: Mutex::default(),
         acts: Mutex::default(),
         has_acted: AtomicBool::new(false),
+        at_work: Mutex::default(),
+        sights: Mutex::default(),
         is_over: AtomicBool::new(false),
         targets,
     })
@@ -433,6 +439,14 @@ impl Session for Running {
 
     fn has_acted(&self) -> bool {
         self.0.has_acted.load(Ordering::Relaxed)
+    }
+
+    fn at_work(&self) -> Option<&'static str> {
+        *lock(&self.0.at_work)
+    }
+
+    fn comes_into_sight(&self, is_in_sight: bool) {
+        lock(&self.0.sights).push(is_in_sight);
     }
 
     fn press(&self, press: Press) -> Fut<Result<(), Stopped>> {

@@ -71,7 +71,7 @@ impl Workspace {
     fn try_on(&mut self, bar: &Entity<Trial>, window: &mut Window, cx: &mut Context<Self>) {
         // What is changed in a Studio that is open would go with the theme. One that is opened from now on keeps the
         // look first.
-        self.docked = None;
+        self.clears_for_trial(window, cx);
         self.presses = Some(Presses::default());
         let ended = cx.subscribe_in(bar, window, |this, bar, event: &TrialEvent, window, cx| match event {
             TrialEvent::Kept => {

@@ -22,6 +22,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 const STUDIO: &str = r#"{"name": "Studio", "main": "main.js", "may": [{"looks": true, "why": "It makes themes"}],
     "places": [{"label": "Workshop", "call": "studio", "icon": "palette", "beside": true}],
@@ -57,6 +58,7 @@ impl Render for Beside {
 
 struct World {
     visual: VisualTestContext,
+    window: Entity<Beside>,
     plugins: Arc<Fake>,
     closed: Rc<RefCell<usize>>,
 }
@@ -83,7 +85,7 @@ fn world(cx: &mut TestAppContext) -> World {
     });
     let closed = Rc::new(RefCell::new(0));
     let counts = closed.clone();
-    let (mut visual, _) = testing::open_window(cx, |window, cx| {
+    let (mut visual, window) = testing::open_window(cx, |window, cx| {
         cx.new(|cx| Beside {
             page: None,
             closed: counts,
@@ -103,6 +105,7 @@ fn world(cx: &mut TestAppContext) -> World {
     visual.update(|window, _| window.activate_window());
     let mut w = World {
         visual,
+        window,
         plugins,
         closed,
     };
@@ -139,6 +142,33 @@ impl World {
         code.shows_first(PAGE, &mut self.visual);
         assert!(has_id(&mut self.visual, "plugin-page"));
         code
+    }
+
+    /// The page has no place in the window any more, and goes on.
+    fn goes_aside(&mut self) -> Entity<PluginBeside> {
+        let page = self.window.update(&mut self.visual, |window, _| window.page.take());
+        let page = page.expect("there is one");
+        self.visual
+            .update(|window, cx| page.update(cx, |page, cx| page.goes_out_of_sight(window, cx)));
+        self.settles();
+        page
+    }
+
+    fn passes(&mut self, time: Duration) {
+        self.visual.executor().advance_clock(time);
+        testing::settle_notifications(&mut self.visual);
+        self.settles();
+    }
+
+    /// Presses the button of this name in a notice.
+    fn presses(&mut self, button: &str) {
+        testing::click_label(&mut self.visual, button);
+        testing::settle_notifications(&mut self.visual);
+        self.settles();
+    }
+
+    fn has(&mut self, label: &str) -> bool {
+        testing::has(&mut self.visual, label)
     }
 
     /// What the window answers when `code` asks this of the look.
@@ -399,4 +429,115 @@ fn a_part_of_the_window_is_pointed_at(cx: &mut TestAppContext) {
     assert_eq!(told, Some(Ok(LookAnswer::Nothing)));
     assert!(!has_id(&mut w.visual, "look-pointing"));
     assert_eq!(*w.closed.borrow(), 0, "the page stays");
+}
+
+#[gpui_kit::test]
+fn a_page_goes_on_out_of_sight_for_as_long_as_an_agent_is_at_work(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let code = w.opens();
+    let works = |agent| *lock(&code.at_work) = agent;
+    works(Some("Claude Code"));
+    let page = w.goes_aside();
+    assert_eq!(*lock(&code.sights), [false]);
+    assert!(!has_id(&mut w.visual, "plugin-beside"));
+    assert!(
+        w.has("Show") && w.has("Stop"),
+        "it says who is at work, and what can be done"
+    );
+    // However long that takes.
+    for _ in 0..90 {
+        w.passes(Duration::from_mins(1));
+    }
+    assert!(w.has("Stop") && !code.is_over() && *w.closed.borrow() == 0);
+    works(None);
+    w.passes(Duration::from_secs(2));
+    assert_eq!(testing::notices(&mut w.visual), 0, "nobody is at work any more");
+    w.passes(Duration::from_mins(4));
+    assert_eq!(*w.closed.borrow(), 0, "they may want to see what came of it");
+    w.passes(Duration::from_mins(1));
+    assert_eq!(*w.closed.borrow(), 1);
+    drop(page);
+    w.settles();
+    assert!(code.is_over());
+}
+
+#[gpui_kit::test]
+fn the_notice_of_a_page_out_of_sight_leads_back_to_it_or_stops_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let code = w.opens();
+    *lock(&code.at_work) = Some("Claude Code");
+    let page = w.goes_aside();
+    w.presses("Stop");
+    assert_eq!(*w.closed.borrow(), 1);
+    w.presses("Show");
+    assert!(
+        w.window.read_with(&w.visual, |window, _| window.page.is_some()),
+        "the window is asked for it"
+    );
+    // It is this one that the window shows again.
+    w.window
+        .update(&mut w.visual, |window, _| window.page = Some(page.clone()));
+    w.visual
+        .update(|window, cx| page.update(cx, |page, cx| page.comes_back(window, cx)));
+    w.passes(Duration::ZERO);
+    assert_eq!(*lock(&code.sights), [false, true]);
+    assert_eq!(testing::notices(&mut w.visual), 0);
+    assert!(has_id(&mut w.visual, "plugin-beside"));
+    // The keyboard is on it.
+    press(&mut w.visual, "ctrl-z");
+    assert_eq!(code.pressed(), ["back"]);
+}
+
+#[gpui_kit::test]
+fn what_the_code_says_out_of_sight_stays_and_leads_back_to_the_page(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let code = w.opens();
+    let says = |w: &mut World| {
+        lock(&code.news).notice = Some("The theme is there".into());
+        code.says(Event::News, &mut w.visual);
+        w.settles();
+    };
+    says(&mut w);
+    assert!(
+        testing::notices(&mut w.visual) == 1 && !w.has("Show"),
+        "they see the page"
+    );
+    w.passes(Duration::from_secs(20));
+    assert_eq!(testing::notices(&mut w.visual), 0);
+    let page = w.goes_aside();
+    says(&mut w);
+    says(&mut w);
+    w.passes(Duration::from_secs(20));
+    assert!(testing::notices(&mut w.visual) == 1 && w.has("Show"));
+    w.presses("Show");
+    assert_eq!(testing::notices(&mut w.visual), 0);
+    assert!(w.window.read_with(&w.visual, |window, _| window.page.is_some()));
+    // They can come back to it another way too.
+    says(&mut w);
+    w.visual
+        .update(|window, cx| page.update(cx, |page, cx| page.comes_back(window, cx)));
+    w.passes(Duration::ZERO);
+    assert_eq!(testing::notices(&mut w.visual), 0);
+}
+
+#[gpui_kit::test]
+fn a_page_with_nobody_at_work_gives_way_without_a_word(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let code = w.opens();
+    let page = w.window.read_with(&w.visual, |window, _| window.page.clone());
+    let page = page.expect("there is one");
+    let gives_way = |w: &mut World| {
+        w.visual
+            .update(|window, cx| page.update(cx, |page, cx| page.gives_way(window, cx)));
+        w.settles();
+        testing::notices(&mut w.visual)
+    };
+    assert_eq!(gives_way(&mut w), 0);
+    *lock(&code.at_work) = Some("Claude Code");
+    assert_eq!(gives_way(&mut w), 1);
+    assert!(w.has("Show"));
 }

@@ -350,6 +350,14 @@ impl Agents {
         self.begun.end_if(|work| work.is_for(press));
     }
 
+    /// What the agent is called that Glint has started for the page `page` and that is at work there still: the last one, if
+    /// there are more.
+    pub(super) fn at_work(&self, page: u64) -> Option<&'static str> {
+        let now = self.now();
+        let last = now.places.iter().rev().find(|(_, place)| place.page == page);
+        last.map(|(_, place)| place.name)
+    }
+
     /// The page `page` has nothing for them any more, and those end that it has asked.
     pub(super) fn closes(&self, page: u64) {
         self.begun.over(page, false);

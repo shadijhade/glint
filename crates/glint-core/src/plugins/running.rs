@@ -556,6 +556,19 @@ impl Session {
         self.process.has_acted.load(Ordering::Relaxed)
     }
 
+    /// What the person's agent is called that is at work for the page, if its code has asked one. The work is lost with the
+    /// page.
+    #[must_use]
+    pub fn at_work(&self) -> Option<&'static str> {
+        self.process.agents.at_work(self.page)
+    }
+
+    /// Tells its code whether the page `is_in_sight`: as long as it hears nothing of that, it is.
+    pub fn comes_into_sight(&self, is_in_sight: bool) {
+        let params = json!({ "page": self.page, "isInSight": is_in_sight });
+        self.process.talk.tell("sight", params);
+    }
+
     /// Has the code do what `press` says. The answer comes when that is done, or there is no page any more.
     ///
     /// # Errors

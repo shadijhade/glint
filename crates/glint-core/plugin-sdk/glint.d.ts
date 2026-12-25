@@ -93,6 +93,14 @@ export interface Showing {
      */
     signal: AbortSignal;
     /**
+     * Whether the person sees the page now. One in a tab goes on while another tab is in front of it. One beside the files
+     * goes on when they close it while an agent of theirs works for it ({@link agents.ask}). What is new then is something to
+     * {@link notify} them of, and beside the files that leads back to the page.
+     *
+     *     given.isInSight ? show() : given.notify("The theme is there")
+     */
+    readonly isInSight: boolean;
+    /**
      * Shows a page. Give it a function that says how the page looks now: Glint calls it again after each function of
      * the page has run, and so the buttons only have to change the plugin's own variables.
      *
@@ -774,7 +782,8 @@ export const agents: {
      * Has one of them do something with the tools that the page offers. An agent costs the person money, or a part of
      * what they have paid for, so this works only in a function of a button or another block that they pressed, and in
      * none that hears of what they write, tick or move. A tool can't ask one either. The agent ends when they stop that
-     * function or that fails, and when the page is closed.
+     * function or that fails, and with the page. When they close one beside the files meanwhile, it goes on out of sight
+     * until the agent has ended, and is there again as soon as they open it ({@link Showing.isInSight}).
      *
      *     const asked = agents.ask("claude", wish, { goesOn: last });
      *     for await (const { says, does } of asked) show([says ?? `It uses ${does}`]);

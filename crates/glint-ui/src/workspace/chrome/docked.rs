@@ -1,5 +1,6 @@
 //! What stands at the window's end, beside all that is under the title bar: the page of a plugin that belongs there, as the
-//! Theme Studio's does. What it lays over the rest of the window is here too.
+//! Theme Studio's does. What it lays over the rest of the window is here too. A page for which an agent is at work isn't gone
+//! when it is closed: it goes on out of sight, and is there again when it is opened.
 
 use crate::components::menus::tooltip_under;
 use crate::components::plugin_beside::{BesideEvent, PluginBeside};
@@ -33,10 +34,37 @@ const PILL: Size<Pixels> = size(px(4.), px(36.));
 /// What Settings' own section for making themes is called, which a secondary window has the main one open.
 const SECTION: &str = "themes";
 
-/// What is there now.
+/// A page that is there now, or goes on out of sight.
 pub(in crate::workspace) struct Docked {
     page: Entity<PluginBeside>,
     _heard: [Subscription; 2],
+}
+
+impl Docked {
+    /// The page `of` a plugin, which begins.
+    fn new(of: PageBeside, window: &mut Window, cx: &mut Context<Workspace>) -> Self {
+        let page = cx.new(|cx| PluginBeside::new(of, window, cx));
+        let heard = cx.subscribe_in(
+            &page,
+            window,
+            |this, page, event: &BesideEvent, window, cx| match event {
+                BesideEvent::Closed if this.is_docked(page) => {
+                    this.close_docked(window, cx);
+                }
+                BesideEvent::Closed => this.aside.retain(|aside| aside.page != *page),
+            },
+        );
+        // What it lays over the window is the window's to draw.
+        let drawn = cx.observe(&page, |this, page, cx| {
+            if this.is_docked(&page) {
+                cx.notify();
+            }
+        });
+        Self {
+            page,
+            _heard: [heard, drawn],
+        }
+    }
 }
 
 /// How wide the panel is.
@@ -78,10 +106,7 @@ impl Workspace {
 
     /// Shows `page` beside the files. One that changes how Glint looks is the main window's, as Settings are.
     pub(in crate::workspace) fn open_page(&mut self, page: PageBeside, window: &mut Window, cx: &mut Context<Self>) {
-        let explorer = explorer::explorer(cx);
-        let mut plugins = explorer.read(cx).plugins().iter();
-        let plugin = plugins.find(|plugin| plugin.id == page.plugin);
-        let is_of_look = plugin.is_some_and(|plugin| plugin.may.iter().any(|may| may.grants.contains(&Grant::Looks)));
+        let is_of_look = is_of_look(&page.plugin, cx);
         if self.dialog.is_some() || is_of_look && settings::handed_to_main(window, cx, Some(SECTION)) {
             return;
         }
@@ -93,32 +118,63 @@ impl Workspace {
             let there = there.clone();
             return there.update(cx, |there, cx| there.focus(window, cx));
         }
-        if is_of_look {
-            goes_on(cx);
-        }
-        let page = cx.new(|cx| PluginBeside::new(page, window, cx));
-        let heard = cx.subscribe_in(&page, window, |this, _, event: &BesideEvent, window, cx| match event {
-            BesideEvent::Closed => {
-                this.close_docked(window, cx);
+        let mut aside = self.aside.iter();
+        let docked = if let Some(at) = aside.position(|aside| aside.page.read(cx).is_of(&page)) {
+            let docked = self.aside.remove(at);
+            docked.page.update(cx, |page, cx| page.comes_back(window, cx));
+            docked
+        } else {
+            if is_of_look {
+                goes_on(cx);
             }
-        });
-        // What it lays over the window is the window's to draw.
-        let drawn = cx.observe(&page, |_, _, cx| cx.notify());
-        self.docked = Some(Docked {
-            page,
-            _heard: [heard, drawn],
-        });
+            Docked::new(page, window, cx)
+        };
+        if let Some(before) = self.docked.replace(docked) {
+            self.sets_aside(before, window, cx);
+        }
     }
 
     /// Closes what is there and gives the keyboard back to the files; whether there was anything.
     pub(super) fn close_docked(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         self.docked_wide.drag = None;
-        let was_open = self.docked.take().is_some();
-        if was_open {
-            self.focus_files(window, cx);
-            cx.notify();
+        let Some(docked) = self.docked.take() else {
+            return false;
+        };
+        self.sets_aside(docked, window, cx);
+        self.focus_files(window, cx);
+        cx.notify();
+        true
+    }
+
+    /// There is no place in the window any more for `docked`, which is gone with this unless an agent is at work for it.
+    fn sets_aside(&mut self, docked: Docked, window: &mut Window, cx: &mut Context<Self>) {
+        if docked.page.read(cx).at_work(cx).is_some() {
+            docked.page.update(cx, |page, cx| page.goes_out_of_sight(window, cx));
+            self.aside.push(docked);
         }
-        was_open
+    }
+
+    /// A theme is tried on, for which all of the window is to be seen. A page that changes the look would go on with that
+    /// theme, and ends, in sight or out of it.
+    pub(super) fn clears_for_trial(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.docked_wide.drag = None;
+        let mut ends = |docked: &Docked| {
+            let is_of_look = is_of_look(docked.page.read(cx).plugin(), cx);
+            if is_of_look {
+                docked.page.update(cx, |page, cx| page.gives_way(window, cx));
+            }
+            is_of_look
+        };
+        self.aside.retain(|aside| !ends(aside));
+        let docked = self.docked.take().filter(|docked| !ends(docked));
+        if let Some(docked) = docked {
+            self.sets_aside(docked, window, cx);
+        }
+    }
+
+    /// Whether `page` has the place in the window.
+    fn is_docked(&self, page: &Entity<PluginBeside>) -> bool {
+        self.docked.as_ref().is_some_and(|docked| docked.page == *page)
     }
 
     /// How much of the window the panel has at its end.
@@ -282,4 +338,11 @@ impl Workspace {
         // The title bar over the panel keeps the window's own buttons.
         Some(self.beside_docked(overlay, window))
     }
+}
+
+/// Whether the `plugin` of this id changes how Glint looks.
+fn is_of_look(plugin: &str, cx: &App) -> bool {
+    let explorer = explorer::explorer(cx).read(cx);
+    let plugin = explorer.plugins().iter().find(|one| one.id == plugin);
+    plugin.is_some_and(|plugin| plugin.may.iter().any(|may| may.grants.contains(&Grant::Looks)))
 }

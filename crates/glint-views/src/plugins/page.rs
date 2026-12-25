@@ -33,6 +33,7 @@ use looks::{Looks, Options};
 use menu::Opened;
 use moves::Moved;
 use picture::{Draws, Shown, Tallest};
+use sight::Sight;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -53,6 +54,7 @@ mod looks;
 mod menu;
 mod moves;
 pub(crate) mod picture;
+mod sight;
 mod slider;
 mod table;
 pub(crate) mod text;
@@ -104,6 +106,7 @@ pub(crate) struct PluginPage {
     /// What the person knows it as while it has no title of its own.
     name: SharedString,
     room: Room,
+    sight: Sight,
     /// What goes on between its code and it. The pictures on it are made through whatever is in here.
     session: Rc<RefCell<Rc<dyn Session>>>,
     code: Code,
@@ -288,6 +291,7 @@ impl PluginPage {
             plugin,
             name,
             room,
+            sight: Sight::Seen,
             session: Rc::new(RefCell::new(Rc::from(session))),
             code: Code::There { is_old: false },
             can_begin: true,
@@ -352,6 +356,7 @@ impl PluginPage {
         self.looks.begins_again();
         (self.plugin, self.name) = (plugin, name);
         self.session.replace(Rc::from(session));
+        self.tells_sight();
         self.listens = Self::listens(heard, window, cx);
         (self.running, self.change, self.progress) = (None, None, None);
         self.meanwhile = Meanwhile::default();
@@ -497,8 +502,7 @@ impl PluginPage {
     fn take_news(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let news = self.session().news();
         if let Some(notice) = news.notice {
-            let title = isolate(self.plugin.title().to_owned());
-            window.push_notification(Notification::info(notice).title(title), cx);
+            self.says(notice, window, cx);
         }
         // A function that was stopped can have said this on its way out.
         if let Some(progress) = news.progress
