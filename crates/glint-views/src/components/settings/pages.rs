@@ -303,7 +303,7 @@ pub const SEARCH: &[Entry] = &[
     entry(
         Page::Appearance,
         glint_model::english!("Backdrop"),
-        "mica transparency glass solid window",
+        "mica transparency glass solid window desktop wallpaper",
     ),
     entry(
         Page::Appearance,

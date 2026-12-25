@@ -1113,11 +1113,15 @@ pub struct Glow {
     /// How much of the window, with its light and its pattern, is seen through the sheet the files are on.
     /// [`Glow::USUAL`] is what Glint lets through, and 0 is nothing.
     pub through: Percent,
+    /// How much of the desktop is seen through the window's own color, where Windows draws its material behind the window.
+    pub desktop: Percent,
 }
 
 impl Glow {
     /// How strong Glint's own light is.
     pub const USUAL: Percent = Percent::new(50);
+    /// How much of the desktop is seen until something else is chosen: a breath of its color.
+    pub const DESKTOP: Percent = Percent::new(18);
     /// The least the sheet covers of what is under it, where as much is let through as can be.
     const LEAST_COVER: f32 = 0.35;
 
@@ -1146,6 +1150,7 @@ impl Default for Glow {
             strength: Self::USUAL,
             shape: GlowShape::default(),
             through: Self::USUAL,
+            desktop: Self::DESKTOP,
         }
     }
 }
@@ -1491,6 +1496,7 @@ impl Serialize for Style {
             "glowShape" => glow.shape,
             "glowStrength" => glow.strength,
             "seeThrough" => glow.through,
+            "desktop" => glow.desktop,
             "pattern" => texture.pattern,
             "patternStrength" => texture.strength,
             "scene" => scene.scene,
@@ -1557,6 +1563,7 @@ lenient_deserialize!(Style {
     "glowShape" => glow.shape,
     "glowStrength" => glow.strength,
     "seeThrough" => glow.through,
+    "desktop" => glow.desktop,
     "pattern" => texture.pattern,
     "patternStrength" => texture.strength,
     "scene" => scene.scene,

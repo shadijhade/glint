@@ -11,7 +11,7 @@ use crate::components::settings::widgets::{self, setting_row, stacked_row};
 use crate::kit::prelude::*;
 use crate::theme::{self, Ground};
 use crate::{art, i18n, state, t};
-use glint_model::store::Settings;
+use glint_model::store::{Backdrop, Settings};
 use glint_model::style::{
     self, Bar, BarPart, Color, Drawings, Fill, HeadCover, Ink, Motif, Pattern, Role as Tint, Scene,
 };
@@ -149,6 +149,8 @@ impl Knobs {
                 drawn.any(|name| style.drawings.in_mode(name, dark).is_some()) || !style.stickers.is_empty()
             }
             "color-glow" => style.glow.from == style::GlowFrom::Own,
+            // All of it is seen where the window has no color of its own.
+            "desktop" => s.backdrop == Backdrop::Mica && style.palette(dark).window.is_some(),
             "color-accent" => style.accent == style::AccentFrom::Own,
             slot if slot.starts_with("head-") && slot != "head-size" => style.head.size != style::HeadSize::Hidden,
             _ => true,

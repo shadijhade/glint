@@ -13653,6 +13653,11 @@ msgstr "Durch die Dateien sehen"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+msgid "See the desktop"
+msgstr "Den Desktop sehen"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
 msgid "Scene"
 msgstr "Szene"
 
@@ -15628,6 +15633,10 @@ msgstr "Bei „Keine“ ist das Fenster einfarbig"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of what is behind shows under the files"
 msgstr "Wie viel von dem, was dahinter liegt, unter den Dateien zu sehen ist"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "How much of its color shows through the window's own"
+msgstr "Wie viel von seiner Farbe durch die des Fensters zu sehen ist"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Strength of the pattern"

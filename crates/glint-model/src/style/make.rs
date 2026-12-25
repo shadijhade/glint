@@ -33,7 +33,7 @@ mod tests;
 mod wish;
 mod words;
 
-use super::{BarFill, BarShape, Color, GlowFrom, HeadCover, Marks, Palette, Pattern, Role, ThemeFile, choice};
+use super::{BarFill, BarShape, Color, Glow, GlowFrom, HeadCover, Marks, Palette, Pattern, Role, ThemeFile, choice};
 use crate::english;
 use crate::store::{Backdrop, Theme};
 use crate::wallpaper::Percent;
@@ -246,8 +246,11 @@ fn made(family: &'static Family, wish: &Wish, dice: &Dice) -> ThemeFile {
     }
     keep_used_fills(&mut theme);
     fit::evened(&mut theme);
-    if is_clear(family.kin, &theme) && dice.about("backdrop").chance(35) {
+    let mut air = dice.about("backdrop");
+    if is_clear(family.kin, &theme) && air.chance(35) {
         theme.backdrop = Some(Backdrop::Mica);
+        let through = air.pick(&[30, 45, 60, 80]).copied();
+        theme.style.glow.desktop = through.map_or(Glow::DESKTOP, Percent::new);
     }
     theme.style.stickers = wish.stickers(family, &mut dice.about("stickers"));
     if let Some(emoji) = &wish.emoji {

@@ -14384,6 +14384,11 @@ msgstr "شفافية الملفات"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+msgid "See the desktop"
+msgstr "إظهار سطح المكتب"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
 msgid "Scene"
 msgstr "المشهد"
 
@@ -16629,6 +16634,10 @@ msgstr "عند الصفر تكون النافذة بلون واحد موحد"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of what is behind shows under the files"
 msgstr "مقدار ما يظهر من الخلفية تحت الملفات"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "How much of its color shows through the window's own"
+msgstr "مقدار ما يظهر من لونه عبر لون النافذة"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Strength of the pattern"

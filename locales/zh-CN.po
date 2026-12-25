@@ -12977,6 +12977,11 @@ msgstr "透出背景"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+msgid "See the desktop"
+msgstr "透出桌面"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
 msgid "Scene"
 msgstr "场景"
 
@@ -14874,6 +14879,10 @@ msgstr "设为“无”时，窗口是均匀的单一颜色"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of what is behind shows under the files"
 msgstr "后面的内容有多少会透过文件显示出来"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "How much of its color shows through the window's own"
+msgstr "桌面的颜色有多少会透过窗口的颜色显示出来"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Strength of the pattern"

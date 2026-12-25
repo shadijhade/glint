@@ -489,6 +489,7 @@ const OF_WINDOW: &[&str] = &[
     "glow-shape",
     "glow",
     "see-through",
+    "desktop",
 ];
 
 /// Those about the sidebar.
@@ -621,6 +622,12 @@ pub(crate) static LIGHT: Section = Section {
             t!("See through the files"),
             Some(t!("How much of what is behind shows under the files")),
             glow.through
+        ),
+        level!(
+            "desktop",
+            t!("See the desktop"),
+            Some(t!("How much of its color shows through the window's own")),
+            glow.desktop
         ),
     ],
 };
@@ -1071,7 +1078,7 @@ mod tests {
     #[test]
     fn a_part_has_every_knob_that_is_named_for_it() {
         let counts = [
-            (Part::Window, 16),
+            (Part::Window, 17),
             (Part::Title, 4),
             (Part::Address, 2),
             (Part::Mark, 1),

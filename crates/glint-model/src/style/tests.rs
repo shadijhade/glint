@@ -94,6 +94,7 @@ fn dressed() -> Style {
             strength: Percent::new(80),
             shape: GlowShape::Horizon,
             through: Percent::new(90),
+            desktop: Percent::new(60),
         },
         texture: Texture {
             pattern: Pattern::Stars,

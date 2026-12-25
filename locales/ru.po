@@ -14036,6 +14036,11 @@ msgstr "Видно сквозь файлы"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+msgid "See the desktop"
+msgstr "Виден рабочий стол"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
 msgid "Scene"
 msgstr "Сцена"
 
@@ -16161,6 +16166,10 @@ msgstr "При нуле окно одного ровного цвета"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of what is behind shows under the files"
 msgstr "Насколько то, что позади, видно под файлами"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "How much of its color shows through the window's own"
+msgstr "Насколько его цвет виден сквозь цвет окна"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Strength of the pattern"

@@ -13496,6 +13496,11 @@ msgstr "Dosyalardan görünsün"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+msgid "See the desktop"
+msgstr "Masaüstü görünsün"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
 msgid "Scene"
 msgstr "Sahne"
 
@@ -15448,6 +15453,10 @@ msgstr "Sıfırda pencere tek düz renktir"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of what is behind shows under the files"
 msgstr "Arkadakilerin ne kadarı dosyaların altında görünsün"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "How much of its color shows through the window's own"
+msgstr "Renginin ne kadarı pencerenin renginden görünsün"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Strength of the pattern"

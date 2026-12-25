@@ -42,13 +42,12 @@ impl Outfit {
             picture: None,
             ..Looks::from(settings)
         };
-        let palette_has_window = looks.style.palette(dark).window.is_some();
         // It is kept too: an outfit can be made while this one is worn.
         let windows_accent = cx
             .try_global::<GlintTheme>()
             .and_then(|theme| theme.windows_accent.clone());
         let dress = dress_of(&looks, dark, windows_accent.as_ref());
-        let colors = Colors::new(dress, false, false, palette_has_window);
+        let colors = Colors::new(dress, false, false, None);
         let Families { text, code } = families(&looks, cx);
         let rem = pixels_of(looks.font_size);
         let sizes = size::Sizes::of(&looks.style);

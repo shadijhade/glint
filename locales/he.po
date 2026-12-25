@@ -13566,6 +13566,11 @@ msgstr "שקיפות אזור הקבצים"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+msgid "See the desktop"
+msgstr "הצגת שולחן העבודה"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
 msgid "Scene"
 msgstr "נוף"
 
@@ -15583,6 +15588,10 @@ msgstr "באפס, החלון בצבע אחיד"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of what is behind shows under the files"
 msgstr "כמה ממה שמאחור נראה מתחת לקבצים"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "How much of its color shows through the window's own"
+msgstr "כמה מהצבע שלו נראה מבעד לצבע החלון"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Strength of the pattern"

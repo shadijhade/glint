@@ -12940,6 +12940,11 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+msgid "See the desktop"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
 msgid "Scene"
 msgstr ""
 
@@ -14826,6 +14831,10 @@ msgstr ""
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of what is behind shows under the files"
+msgstr ""
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "How much of its color shows through the window's own"
 msgstr ""
 
 #: crates/glint-views/src/components/style/knobs.rs

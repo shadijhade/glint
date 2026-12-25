@@ -13875,6 +13875,11 @@ msgstr "Prześwit przez pliki"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+msgid "See the desktop"
+msgstr "Prześwit pulpitu"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
 msgid "Scene"
 msgstr "Scena"
 
@@ -15923,6 +15928,10 @@ msgstr "Bez niczego okno ma jeden, jednolity kolor"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of what is behind shows under the files"
 msgstr "Ile z tego, co jest za oknem, prześwituje pod plikami"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "How much of its color shows through the window's own"
+msgstr "Ile z jego koloru prześwituje przez kolor okna"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Strength of the pattern"

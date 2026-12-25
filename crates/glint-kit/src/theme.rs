@@ -542,7 +542,7 @@ pub fn set_looks(cx: &mut App, looks: Looks) -> bool {
     let Some(theme) = cx.try_global::<GlintTheme>() else {
         cx.set_global(GlintTheme::unapplied(looks));
         turn::show(
-            Colors::new(Dress::plain(Tokens::light()), false, false, false),
+            Colors::new(Dress::plain(Tokens::light()), false, false, None),
             false,
             cx,
         );
@@ -654,7 +654,8 @@ pub fn chrome_clear(cx: &App) -> bool {
 
 /// What the window itself is filled with, under everything: the chrome color, or over Mica a veil that takes the
 /// material a step back in the dark (Mica's dark gray is as light as the sheet; veiled, the sheet stands off it)
-/// and nothing in the light (Mica's light gray already sits under the white sheet).
+/// and nothing in the light (Mica's light gray already sits under the white sheet). A color that a theme has chosen
+/// covers Mica but for what its `desktop` says.
 pub fn window_ground(cx: &App) -> Ground {
     turn::shown(cx).fill
 }
@@ -1158,12 +1159,9 @@ fn apply_to(cx: &mut App, gently: bool) {
     cx.text_system().set_heavier(looks.text_weight.raise());
     size::Sizes::of(&looks.style).put();
     motion::set(looks.style.motion);
-    let colors = Colors::new(
-        dressed,
-        backdrop.is_some(),
-        looks.picture.is_some(),
-        looks.style.palette(dark).window.is_some(),
-    );
+    let style = &looks.style;
+    let own = style.palette(dark).window.map(|_| style.glow.desktop);
+    let colors = Colors::new(dressed, backdrop.is_some(), looks.picture.is_some(), own);
     cx.set_global(GlintTheme {
         rem: pixels_of(looks.font_size),
         head_font: None,

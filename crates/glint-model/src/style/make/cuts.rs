@@ -599,6 +599,7 @@ impl Cut for Scenery {
             strength: Percent::new(self.light.1),
             shape: self.light.0,
             through: Percent::new(self.through),
+            desktop: Glow::DESKTOP,
         };
         style.scene = Backcloth {
             scene: self.scene.0,

@@ -7,6 +7,7 @@ use super::ground::Ground;
 use super::palette::Dress;
 use super::region::Region;
 use super::{Tokens, motion};
+use glint_model::wallpaper::Percent;
 use gpui_kit::{App, Global, Hsla, Rgba, Task, Window, ease_in_out, hsla};
 use std::time::Instant;
 
@@ -145,17 +146,17 @@ fn step(cx: &mut App) -> bool {
 }
 
 impl Colors {
-    /// `dress` and what goes with it, over a `material` of Windows' or a `picture` behind the window. A window whose color
-    /// was `chosen` has nearly all of it over the material, which else would gray it.
-    pub(super) fn new(dress: Dress, material: bool, picture: bool, chosen: bool) -> Self {
+    /// `dress` and what goes with it, over a `material` of Windows' or a `picture` behind the window. Of the material, a
+    /// window with a color of its own lets as much through as `own` says.
+    pub(super) fn new(dress: Dress, material: bool, picture: bool, own: Option<Percent>) -> Self {
         let clear = hsla(0., 0., 0., 0.);
         let (dark, window) = (dress.sheet.dark, dress.window);
         Self {
-            fill: match (material, dark) {
-                (false, _) => window,
-                (true, _) if chosen => window.opacity(0.82),
-                (true, true) => Ground::plain(hsla(240. / 360., 0.2, 0.03, 0.42)),
-                (true, false) => Ground::plain(clear),
+            fill: match (own, dark) {
+                _ if !material => window,
+                (Some(desktop), _) => window.opacity(1. - desktop.share()),
+                (None, true) => Ground::plain(hsla(240. / 360., 0.2, 0.03, 0.42)),
+                (None, false) => Ground::plain(clear),
             },
             bars: if material || picture { clear } else { dress.sheet.chrome },
             dim: hsla(240. / 360., 0.2, 0.03, if dark { 0.55 } else { 0.28 }),
@@ -257,7 +258,7 @@ mod tests {
     use super::*;
     use crate::testing;
     use glint_model::store::{Backdrop, Settings};
-    use glint_model::wallpaper::Percent;
+    use glint_model::style::Glow;
     use gpui_kit::component::Theme;
     use gpui_kit::{Context, IntoElement, Render, TestAppContext, VisualTestContext, div};
     use std::time::Duration;
@@ -268,6 +269,28 @@ mod tests {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             div()
         }
+    }
+
+    #[test]
+    fn a_window_lets_through_as_much_of_windows_material_as_its_theme_says() {
+        let covers = |tokens: Tokens, own: Option<Percent>| {
+            let colors = Colors::new(Dress::plain(tokens), true, false, own);
+            (colors.fill.middle().a * 100.).round()
+        };
+        // Without a color of its own it is the material, a step back in the dark.
+        assert_eq!([Tokens::light(), Tokens::dark()].map(|t| covers(t, None)), [0., 42.]);
+        for (desktop, left) in [(Glow::DESKTOP, 82.), (Percent::new(0), 100.), (Percent::new(100), 0.)] {
+            assert_eq!(
+                [Tokens::light(), Tokens::dark()].map(|t| covers(t, Some(desktop))),
+                [left; 2]
+            );
+        }
+        let solid = Colors::new(Dress::plain(Tokens::light()), false, false, Some(Percent::new(100)));
+        assert_eq!(
+            solid.fill.middle(),
+            Tokens::light().chrome,
+            "there is no material to see"
+        );
     }
 
     /// The light looks with `change` made to them.

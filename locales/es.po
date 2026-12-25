@@ -13596,6 +13596,11 @@ msgstr "Transparencia de los archivos"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+msgid "See the desktop"
+msgstr "Ver el escritorio"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
 msgid "Scene"
 msgstr "Escena"
 
@@ -15560,6 +15565,10 @@ msgstr "Sin intensidad, la ventana es de un solo color uniforme"
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "How much of what is behind shows under the files"
 msgstr "Cuánto de lo que hay detrás se ve bajo los archivos"
+
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "How much of its color shows through the window's own"
+msgstr "Cuánto de su color se ve a través del de la ventana"
 
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Strength of the pattern"
