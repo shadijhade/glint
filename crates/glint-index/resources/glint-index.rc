@@ -1,0 +1,34 @@
+// glint-index.exe's version info: what its Properties and Task Manager show, and what code signing asks of a program.
+// build.rs writes glint-version.h from the workspace version, so the numbers here never go stale.
+
+#include <winver.h>
+#include "glint-version.h"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION GLINT_FILE_VERSION
+PRODUCTVERSION GLINT_FILE_VERSION
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEFLAGS 0x0L
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Shadi Saadi"
+            VALUE "FileDescription", "Glint instant search"
+            VALUE "FileVersion", GLINT_VERSION_TEXT
+            VALUE "InternalName", "glint-index"
+            VALUE "LegalCopyright", "Copyright (c) 2025-2026 Shadi Sadi"
+            VALUE "OriginalFilename", "glint-index.exe"
+            VALUE "ProductName", "Glint"
+            VALUE "ProductVersion", GLINT_VERSION_TEXT
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

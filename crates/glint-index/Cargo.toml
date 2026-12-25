@@ -28,6 +28,10 @@ base64 = "0.22"
 minisign-verify = "0.3"
 semver.workspace = true
 
+[build-dependencies]
+# glint-index.exe's version info (the same crate compiles Glint.exe's).
+embed-resource = "3"
+
 [target.'cfg(windows)'.dependencies]
 # Where the profiles are, and which Windows this is.
 windows-registry.workspace = true
