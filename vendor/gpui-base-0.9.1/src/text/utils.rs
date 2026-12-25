@@ -44,7 +44,7 @@ pub(crate) fn first_strong_rtl(text: impl IntoIterator<Item = char>) -> Option<b
 
 /// Whether `text` has a character of a right-to-left script, or a mark that says to read right to left. Text
 /// that has none is laid out left to right, however its block is aligned.
-pub(super) fn has_rtl_text(text: &str) -> bool {
+pub(crate) fn has_rtl_text(text: &str) -> bool {
     text.chars().any(|ch| is_rtl_letter(ch) || ch == '\u{200F}')
 }
 

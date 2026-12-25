@@ -100,6 +100,9 @@ const MARKED: &str = "\u{0644}\u{0651}\u{0650}";
 /// The end of an Arabic sentence with the name of a file in it.
 const FILE_NAME: &str = "سطرا، وحفظته باسم report.docx في";
 
+/// Words that end with marks, in Arabic and in Hebrew.
+const MARKED_WORDS: &str = "كِتَابٌ جَدِيدٌ word שָׁלוֹם כָּל كَلِمَةٌ";
+
 /// One glyph of a row: the text index it shows, and where it is on the (concatenated) line.
 #[derive(Clone, Debug)]
 struct Glyph {
@@ -585,15 +588,18 @@ impl Page {
 
     /// What a drag selects.
     fn drag(&self, from: Point<Pixels>, to: Point<Pixels>) -> &'static str {
-        let dragged = DraggedText {
+        self.dragged().range(from, to).map_or("", |range| self.text.cut(range))
+    }
+
+    fn dragged(&self) -> DraggedText<'_> {
+        DraggedText {
             text: self.text,
             lines: std::slice::from_ref(&self.line),
             row_height: px(LINE_HEIGHT),
             align: self.align,
             width: px(self.width),
             reads_from_right: None,
-        };
-        dragged.range(from, to).map_or("", |range| self.text.cut(range))
+        }
     }
 }
 
@@ -638,6 +644,8 @@ struct Paragraphs {
     arabic_first: Part,
     /// An Arabic sentence with the name of a file in it, on one row.
     file_name: Page,
+    /// Words with marks on their letters, the last one too.
+    marked_words: Page,
     /// Paragraphs of several rows, each at the left, in the middle and at the right.
     pages: Vec<Page>,
 }
@@ -688,6 +696,7 @@ fn paragraphs() -> &'static Paragraphs {
                 comma: part(&system, "، ", true),
                 arabic_first: part(&system, "طويلة in the ", false),
                 file_name: Page::new(&system, FILE_NAME, 2000., TextAlign::Left),
+                marked_words: Page::new(&system, MARKED_WORDS, 2000., TextAlign::Left),
                 pages: [ARABIC, MIXED, ENGLISH_WITH_ARABIC, ENGLISH]
                     .into_iter()
                     .flat_map(|text| {
@@ -1118,29 +1127,30 @@ fn a_drag_over_rows_takes_each_to_the_side_where_it_is_read_on() {
     }
 }
 
-/// The carets around a word are what a drag that began with a double click on it goes on from. Only Latin words are
-/// selected that way (`text_boundary.rs` in gpui-base).
+/// A drag that began with a double click on a word goes on from one end of it to one end of another word, or of the same
+/// one, wherever the words stand in their rows.
 #[test]
-fn from_caret_to_caret_a_word_is_selected() {
+fn from_the_ends_of_a_word_that_word_is_selected() {
     let shaped = paragraphs();
-    for page in shaped.pages.iter().chain([&shaped.file_name]) {
+    for page in shaped.pages.iter().chain([&shaped.file_name, &shaped.marked_words]) {
         let mut start = 0;
-        for word in page.text.split(' ') {
-            let end = start + word.len();
-            let caret = |ix: usize| {
-                let mut at = page.line.position_for_index(ix, px(LINE_HEIGHT)).unwrap();
-                let row = page.rows.iter().rposition(|row| row.start <= ix).unwrap();
-                at.x += page.line.row_left(row, page.align, px(page.width));
-                at
-            };
-            // At the edge of its row a word of the other direction has both carets at one side.
-            let (from, to) = (caret(start), caret(end));
-            if word.is_ascii() && (from.x - to.x).abs() > px(1.) {
-                // After a Latin word in Arabic, a space alone has its caret behind it, so it is selected too.
-                assert_eq!(page.drag(from, to).trim_end(), word, "{from:?} to {to:?}");
-                assert_eq!(page.drag(to, from).trim_end(), word, "{to:?} to {from:?}");
+        let words: Vec<Range<usize>> = page
+            .text
+            .split(' ')
+            .map(|word| {
+                let range = start..start + word.len();
+                start = range.end + 1;
+                range
+            })
+            .collect();
+        let ends = |word: &Range<usize>| page.dragged().ends(word).unwrap();
+        for (ix, first) in words.iter().enumerate() {
+            for last in &words[ix..] {
+                let (from, to) = (ends(first).0, ends(last).1);
+                let expected = page.text.cut(first.start..last.end);
+                assert_eq!(page.drag(from, to), expected, "{from:?} to {to:?}");
+                assert_eq!(page.drag(to, from), expected, "{to:?} to {from:?}");
             }
-            start = end + 1;
         }
     }
 }

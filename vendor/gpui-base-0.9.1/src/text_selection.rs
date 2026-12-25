@@ -11,9 +11,10 @@ use gpui::{
     Global, GlobalElementId, Half, Hitbox, HitboxBehavior, Hsla, InputEvent as _,
     InspectorElementId, IntoElement, LayoutId, LongPressEvent, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollDelta, ScrollEvent, SharedString, Style,
-    Subscription, TextLayout, TouchDragEvent, TouchPhase, WeakEntity, Window, point, px,
+    Subscription, TextAlign, TextLayout, TouchDragEvent, TouchPhase, WeakEntity, Window, point, px,
 };
 
+use crate::text::{ends_in_window, has_letters_from_right, is_from_right};
 use crate::text_boundary::{line_range_at, word_range_at};
 use crate::touch_selection::{
     EdgeDrag, SelectionEdge, TouchHandle, TouchSelectionSnapshot, caret_in_view, caret_line_box,
@@ -376,6 +377,9 @@ pub struct TextSelectionRun {
     bounds: Bounds<Pixels>,
     /// The boundary a triple-click drag snaps to in this run.
     triple_click: TripleClickSelection,
+    /// Glint: where the rows are set, and the direction of the paragraph that the run is a part of, where that is known.
+    align: TextAlign,
+    reads_from_right: Option<bool>,
 }
 
 #[derive(Clone, Copy)]
@@ -394,7 +398,20 @@ impl TextSelectionRun {
             layout,
             bounds,
             triple_click: TripleClickSelection::LogicalLine,
+            align: TextAlign::Left,
+            reads_from_right: None,
         }
+    }
+
+    /// Glint: sets where the rows are set, and the direction of the paragraph that the run is a part of.
+    pub(crate) const fn with_direction(
+        mut self,
+        align: TextAlign,
+        reads_from_right: Option<bool>,
+    ) -> Self {
+        self.align = align;
+        self.reads_from_right = reads_from_right;
+        self
     }
 
     /// Sets the run's logical order within the participant.
@@ -602,6 +619,19 @@ fn unit_carets(
         return None;
     }
     let line_height = run.layout.line_height();
+    // Glint: around letters from the right a caret can be that of another place too.
+    if let Some((start, end)) = ends_in_window(
+        &run.text,
+        &run.layout,
+        run.align,
+        run.reads_from_right,
+        &range,
+    ) {
+        return Some((
+            caret_line_box(start, line_height),
+            caret_line_box(end, line_height),
+        ));
+    }
     Some((
         caret_line_box(run.layout.position_for_index(range.start)?, line_height),
         caret_line_box(run.layout.position_for_index(range.end)?, line_height),
@@ -2321,6 +2351,8 @@ impl WindowSelectionState {
         let before =
             position.y < start.y || (position.y < start.y + start_height && position.x < start.x);
         let after = position.y >= end.y + end_height || (position.y >= end.y && position.x > end.x);
+        let (before, after) = Self::side_of_unit_from_right(unit, start, end, position, cx)
+            .unwrap_or((before, after));
         if !before && !after {
             // A participant's own multi-click selection stands until the
             // pointer leaves it.
@@ -2340,6 +2372,46 @@ impl WindowSelectionState {
         self.anchor = Some(anchor.clone());
         self.cursor = Some(cursor.unwrap_or(endpoint));
         self.did_hit_text = true;
+    }
+
+    /// Glint: whether `position` is before or after `unit`, in the order the text is read in, if the unit is a word in
+    /// a text with letters from the right. `start` and `end` are the unit's in the window.
+    fn side_of_unit_from_right(
+        unit: &SelectionUnit,
+        start: Point<Pixels>,
+        end: Point<Pixels>,
+        position: Point<Pixels>,
+        cx: &App,
+    ) -> Option<(bool, bool)> {
+        if unit.click_count != 2 {
+            return None;
+        }
+        let (start_height, end_height) = unit.row_heights;
+        let participant = unit.start.participant.as_ref()?.upgrade()?;
+        let runs = participant.read(cx).runs.borrow();
+        let on_word = point(start.x, start.y + start_height / 2.);
+        let run = runs.iter().find(|run| run.bounds.contains(&on_word))?;
+        if run.text.len() != run.layout.len()
+            || !has_letters_from_right(&run.text, run.reads_from_right)
+        {
+            return None;
+        }
+        if run.bounds.contains(&position) {
+            let word = word_range_at(&run.text, run.layout.index_for_position(on_word).ok()?)?;
+            let at = run
+                .layout
+                .index_for_position(position)
+                .unwrap_or_else(|closest| closest);
+            return Some((at < word.start, at >= word.end));
+        }
+        // Beside the text, or on another part of its paragraph.
+        is_from_right(&run.text, run.reads_from_right).then(|| {
+            let before = position.y < start.y
+                || (position.y < start.y + start_height && position.x > start.x);
+            let after =
+                position.y >= end.y + end_height || (position.y >= end.y && position.x < end.x);
+            (before, after)
+        })
     }
 
     /// `endpoint`, hit at `position`, moved to the `edge` of the word or line

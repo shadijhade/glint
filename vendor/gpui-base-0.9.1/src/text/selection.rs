@@ -1,3 +1,4 @@
+use crate::text_boundary::is_letter_of_other_script;
 use std::ops::Range;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,6 +27,8 @@ fn is_word_char(c: char) -> bool {
         // Vietnamese
         || matches!(c, '\u{1E00}'..='\u{1EFF}')
         || matches!(c, '\u{0300}'..='\u{036F}')
+        // Glint: Arabic, Hebrew, Greek, Korean, those of India, etc.
+        || is_letter_of_other_script(c)
 }
 
 impl From<char> for CharType {
@@ -162,6 +165,25 @@ mod tests {
             (62, Some("Rope")),
             (67, Some("rök")),
             (79, Some("île")),
+        ];
+
+        for (offset, expected) in tests {
+            let actual = word_range_at(text, offset).map(|range| text[range].to_string());
+            assert_eq!(actual.as_deref(), expected, "offset {offset}");
+        }
+
+        // Glint: scripts with spaces between their words, and some without.
+        let text = "كَلِمَة ١٢٣ שָׁלוֹם می\u{200C}خواهم λόγος हिन्दी 한국어 中文 ไทย";
+        let tests = [
+            (4, Some("كَلِمَة")),
+            (15, Some("١٢٣")),
+            (22, Some("שָׁלוֹם")),
+            (43, Some("می\u{200C}خواهم")),
+            (55, Some("λόγος")),
+            (69, Some("हिन्दी")),
+            (88, Some("한국어")),
+            (95, Some("中")),
+            (102, Some("ไ")),
         ];
 
         for (offset, expected) in tests {

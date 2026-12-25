@@ -77,7 +77,7 @@ pub(super) fn joined(mut found: Vec<Bounds<Pixels>>) -> Vec<Bounds<Pixels>> {
 }
 
 /// The rows of text, as the glyphs fill them.
-fn rows(cx: &mut VisualTestContext) -> Vec<Bounds<Pixels>> {
+pub(super) fn rows(cx: &mut VisualTestContext) -> Vec<Bounds<Pixels>> {
     joined(painted_in(cx, red()))
 }
 

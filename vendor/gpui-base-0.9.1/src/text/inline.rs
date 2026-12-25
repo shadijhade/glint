@@ -36,11 +36,11 @@ use crate::{
     text::selection::word_range_at,
     text::state::LineSpan,
     text::text_view::{LinkClickHandlerFn, handle_link_click},
-    text::utils::has_rtl_text,
     text_selection::text_rows_extent,
 };
 
 pub use drag::DraggedText;
+pub(crate) use drag::{ends_in_window, has_letters_from_right, is_from_right};
 
 /// The style applied to one range of inline text.
 ///
@@ -1412,7 +1412,8 @@ impl Element for Inline {
                         text_layout.clone(),
                         hitbox.bounds,
                     )
-                    .with_paragraph(self.selection_bounds),
+                    .with_paragraph(self.selection_bounds)
+                    .with_direction(align, self.reads_from_right),
                 );
                 let (source, range) = self
                     .selection_source
@@ -1439,6 +1440,8 @@ impl Element for Inline {
                 let text = self.text.clone();
                 let text_view_state = GlobalState::global(cx).text_view_state();
                 let line_bounds = self.selection_bounds;
+                let align = window.text_style().text_align;
+                let reads_from_right = self.reads_from_right;
                 move |event: &MouseDownEvent, phase, window, cx| {
                     if !phase.bubble()
                         || !hitbox.is_hovered(window)
@@ -1484,7 +1487,10 @@ impl Element for Inline {
                     ) else {
                         return;
                     };
-                    let Some(carets) = range_carets(&text_layout, &range, line_bounds) else {
+                    // Glint: around letters from the right a caret can be that of another place too.
+                    let ends =
+                        ends_in_window(&text, &text_layout, align, reads_from_right, &range);
+                    let Some(carets) = range_carets(&text_layout, &range, ends, line_bounds) else {
                         return;
                     };
 
@@ -1760,14 +1766,15 @@ fn selection_for_multi_click(
 }
 
 /// The carets at the two ends of `range` in `text_layout`, spanning the
-/// laid-out `row` when the text is one piece of a row.
+/// laid-out `row` when the text is one piece of a row. Glint: at `ends`, if there are any.
 fn range_carets(
     text_layout: &TextLayout,
     range: &Range<usize>,
+    ends: Option<(Point<Pixels>, Point<Pixels>)>,
     row: Option<Bounds<Pixels>>,
 ) -> Option<(Bounds<Pixels>, Bounds<Pixels>)> {
-    let caret = |index| {
-        let position = text_layout.position_for_index(index)?;
+    let caret = |index, end: Option<Point<Pixels>>| {
+        let position = end.or_else(|| text_layout.position_for_index(index))?;
         Some(match row {
             Some(row) => crate::touch_selection::caret_line_box(
                 point(position.x, row.top()),
@@ -1776,7 +1783,10 @@ fn range_carets(
             None => crate::touch_selection::caret_line_box(position, text_layout.line_height()),
         })
     };
-    Some((caret(range.start)?, caret(range.end)?))
+    Some((
+        caret(range.start, ends.map(|(start, _)| start))?,
+        caret(range.end, ends.map(|(_, end)| end))?,
+    ))
 }
 
 trait SelectionGeometry {
@@ -1859,7 +1869,7 @@ fn project_selection(
     }
 
     // Glint: letters that are read from the right, and rows that are.
-    if reads_from_right == Some(true) || has_rtl_text(text) {
+    if has_letters_from_right(text, reads_from_right) {
         let bounds = text_layout.bounds();
         let origin = point(bounds.left(), rows_top);
         let dragged = DraggedText {
