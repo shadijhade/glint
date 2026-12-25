@@ -1642,7 +1642,17 @@ fn marks_that_stay_keep_only_the_folder_they_are_in() {
     let found = (labels_beside(&closed), trip.exists(), day.as_deref() == Some("Red"));
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(found, (vec!["a Red".into()], false, true));
-    assert_eq!(told(&job).failures(FailureKind::MarksLeft), 1);
+    let view = told(&job);
+    let failed: Vec<_> = view
+        .errors
+        .iter()
+        .map(|failure| (failure.kind, failure.path.as_str()))
+        .collect();
+    let (file, folder) = (into_text(closed.join("a")), into_text(&closed));
+    assert_eq!(
+        failed,
+        [(FailureKind::NotDone, &*folder), (FailureKind::MarksLeft, &*file)]
+    );
 }
 
 /// A move within a drive copies no file, so the items it renamed are a count of their own. With one of them a job is
@@ -2080,6 +2090,43 @@ fn a_folder_whose_files_all_stay_keeps_its_empty_folders() {
         (vec!["empty".into(), "open".into()], vec!["empty".into(), "open".into()])
     );
     assert_eq!((view.outcome(), view.made.len()), ((JobKind::Copy, 1), 1));
+}
+
+/// Bug: with nothing left in it, a moved folder that a program had open stayed where it was without a word.
+#[test]
+fn a_folder_that_a_program_holds_is_said_to_have_stayed() {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    // FILE_FLAG_BACKUP_SEMANTICS, which a folder needs to be opened, and FILE_SHARE_READ: it can't be removed.
+    let hold = |folder: &Path| {
+        let mut options = std::fs::OpenOptions::new();
+        let options = options.read(true).share_mode(1).custom_flags(0x0200_0000);
+        options.open(folder).unwrap()
+    };
+    let (dir, from, to) = from_and_to("held-folder");
+    let [album, inbox, marked] = ["album", "inbox", "marked"].map(|name| from.join(name));
+    for folder in [&album.join("sides"), &inbox, &marked] {
+        std::fs::create_dir_all(folder).unwrap();
+    }
+    std::fs::write(album.join("sides\\b"), "text").unwrap();
+    // Marks that Glint can't read don't go along.
+    std::fs::write(marked.join(".glint-marks"), "another program's\n").unwrap();
+    let open = [hold(&album.join("sides")), hold(&inbox)];
+    let job = job_on(JobKind::Move, &[&album, &inbox, &marked], &to);
+    copy_and_remove(&job);
+    drop(open);
+    let _ = std::fs::remove_dir_all(&dir);
+    let view = told(&job);
+    let failed: Vec<&str> = view.errors.iter().map(|failure| failure.path.as_str()).collect();
+    assert_eq!(failed, [album.join("sides"), inbox, marked].map(into_text));
+    assert!(
+        view.errors[0]
+            .error
+            .starts_with("Copied, but the original couldn't go: "),
+        "{:?}",
+        view.errors
+    );
+    // The empty ones are there twice now. Of the album all that was in it went.
+    assert_eq!((view.left_out, view.stayed, view.outcome()), (0, 2, (JobKind::Move, 1)));
 }
 
 /// Bug: a folder without files that stayed for the link in it lost its empty folders, and was called copied: Undo recycled

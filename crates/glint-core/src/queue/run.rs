@@ -24,7 +24,7 @@ use glint_win::security::inheritance::FolderRights;
 use glint_win::text::exact_path;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -193,6 +193,8 @@ pub(super) struct Work<'a> {
     pub(super) begun: bool,
     copies: Copies,
     done: Arc<AtomicU64>,
+    /// What the plan couldn't read or left out: the paths among the job's failures when the work began.
+    unread: HashSet<String>,
 }
 
 impl<'a> Work<'a> {
@@ -204,9 +206,10 @@ impl<'a> Work<'a> {
         folders: Vec<(PathBuf, PathBuf)>,
     ) -> Work<'a> {
         let dest = job.dest.clone();
-        let (kind, verify) = {
+        let (kind, verify, unread) = {
             let view = job.view();
-            (view.kind, view.verify)
+            let unread = view.errors.iter().map(|failure| failure.path.clone());
+            (view.kind, view.verify, unread.collect())
         };
         // The roots are compared as text without case, as Windows compares names. Two names that differ only in an unpaired
         // surrogate read alike, which only costs the looks.
@@ -232,6 +235,7 @@ impl<'a> Work<'a> {
             begun: false,
             copies: Copies::default(),
             done: Arc::new(AtomicU64::new(0)),
+            unread,
             dest,
             sources,
             steps,
@@ -261,11 +265,6 @@ impl<'a> Work<'a> {
     /// Counts the items that no whole copy was made of, and those that a move copied and took nothing of away.
     pub(super) fn count_items(&self) {
         let has_files = self.has_files();
-        let failed: HashSet<String> = {
-            let view = self.job.view();
-            let not_done = view.errors.iter().filter(|e| e.kind == FailureKind::NotDone);
-            not_done.map(|e| e.path.clone()).collect()
-        };
         let (mut left_out, mut stayed) = (0, 0);
         for (i, source) in self.sources.iter().enumerate().filter(|(i, _)| !self.went[*i]) {
             let is_made = if has_files[i] {
@@ -273,9 +272,9 @@ impl<'a> Work<'a> {
                 let is_there = |copy: &Whole| self.kind == JobKind::Copy || exact_path(&copy.file.1).is_file();
                 self.copied_from[i].iter().any(is_there)
             } else {
-                // An empty folder. One that can't be read is made there too, and is among the failures.
+                // An empty folder. One that can't be read is made there too.
                 self.begun
-                    && !failed.contains(&into_text(source))
+                    && !self.unread.contains(&into_text(source))
                     && exact_path(&item_root(&self.dest, source)).is_dir()
             };
             match (is_made, self.kind) {
@@ -746,8 +745,13 @@ impl<'a> Work<'a> {
             // One of whose files none went stays as it was, with the empty folders in it: it was copied, not moved.
             let is_going = !gone.is_empty() || !has_files[i];
             if is_folder && is_going {
-                let (came, mut emptied) = (copies.came(source), Vec::new());
-                remove_empty(source, &root, came, &mut emptied);
+                let came = copies.came(source);
+                let (mut emptied, mut held) = (Vec::new(), Vec::new());
+                remove_empty(source, &root, came, &mut emptied, &mut held);
+                let held = held
+                    .iter()
+                    .map(|(folder, error)| Failure::not_done(into_text(folder), stays(error)));
+                job.set(|v| v.errors.extend(held));
                 left_empty.extend(emptied.iter().map(|(from, _)| key(from)));
                 if came {
                     folders.extend(emptied.iter().map(|(from, _)| into_text(from)));
@@ -801,12 +805,15 @@ fn take_original(copy: &Whole, there: &mut There) -> Result<(), String> {
             &[],
         ));
     }
-    std::fs::remove_file(exact_path(from)).map_err(|error| {
-        said(
-            english!("Copied, but the original couldn't go: {error}"),
-            &[("error", &crate::fsx::words(&error))],
-        )
-    })
+    std::fs::remove_file(exact_path(from)).map_err(|error| stays(&error))
+}
+
+/// Why an original that was copied is still there: Windows' `error`.
+fn stays(error: &io::Error) -> String {
+    said(
+        english!("Copied, but the original couldn't go: {error}"),
+        &[("error", &crate::fsx::words(error))],
+    )
 }
 
 /// What is there where the copies went. Asked one by one, thousands of them on another computer take as long as their
@@ -1010,9 +1017,16 @@ fn unchecked(to: &Path, error: &FileError) -> Failure {
 }
 
 /// Removes the empty folders in the folder `from`, from the bottom up, and the folder itself if it ends up empty. Those that
-/// went are added to `gone`, each with where it is in `to`. One that isn't there stays, and so does a link to a folder, with
-/// what it points at. When the marks `came` along, one that has only those of what was in it is empty.
-fn remove_empty(from: &Path, to: &Path, came: bool, gone: &mut Vec<(PathBuf, PathBuf)>) {
+/// went are added to `gone`, each with where it is in `to`, and an empty one that Windows doesn't remove to `held`, as when a
+/// program has it open. One that isn't there stays, and so does a link to a folder, with what it points at. When the marks
+/// `came` along, one that has only those of what was in it is empty.
+fn remove_empty(
+    from: &Path,
+    to: &Path,
+    came: bool,
+    gone: &mut Vec<(PathBuf, PathBuf)>,
+    held: &mut Vec<(PathBuf, io::Error)>,
+) {
     if !exact_path(to).is_dir() {
         return;
     }
@@ -1021,7 +1035,7 @@ fn remove_empty(from: &Path, to: &Path, came: bool, gone: &mut Vec<(PathBuf, Pat
         for entry in entries.flatten() {
             if entry.file_type().is_ok_and(|t| t.is_dir()) {
                 let name = entry.file_name();
-                remove_empty(&from.join(&name), &to.join(&name), came, gone);
+                remove_empty(&from.join(&name), &to.join(&name), came, gone, held);
             }
         }
     }
@@ -1030,6 +1044,9 @@ fn remove_empty(from: &Path, to: &Path, came: bool, gone: &mut Vec<(PathBuf, Pat
         // Windows doesn't remove a read-only folder.
         clear_read_only(from);
         removed = std::fs::remove_dir(&dir);
+        if let Err(error) = removed {
+            return held.push((from.to_path_buf(), error));
+        }
     }
     if removed.is_ok() {
         gone.push((from.to_path_buf(), to.to_path_buf()));
@@ -1045,9 +1062,9 @@ fn is_left_empty(dir: &Path, came: bool) -> bool {
     let mut left = left.flatten();
     match (left.next(), left.next()) {
         (None, _) => true,
-        (Some(only), None) if came && only.file_name().eq_ignore_ascii_case(BESIDE_NAME) => {
+        (Some(only), None) if only.file_name().eq_ignore_ascii_case(BESIDE_NAME) => {
             // A line that Glint can't read, another program's say, went nowhere.
-            if crate::marks::beside::read(dir).is_some_and(|marks| marks.refused == 0) {
+            if came && crate::marks::beside::read(dir).is_some_and(|marks| marks.refused == 0) {
                 crate::fsx::tidy(std::fs::remove_file(only.path()));
             }
             true
