@@ -754,6 +754,10 @@ impl TableDelegate for Grid {
             });
             return row_start().size_full().children(all).into_any_element();
         };
+        // Nobody could tell what a press there would do.
+        if column.title.trim().is_empty() {
+            return row_start().size_full().into_any_element();
+        }
         let sorted = self.sort.filter(|&(sorted, _)| sorted == ix);
         let way = sorted.map(|(_, greatest_first)| {
             if greatest_first {

@@ -1,7 +1,7 @@
 //! The tables of a page: how they are sorted, ticked and opened, and what the plugin is told of its rows.
 
 use super::*;
-use crate::testing::{by_id, click, element, frames, press, press_at};
+use crate::testing::{by_id, click, element, frames, has_id, press, press_at};
 use gpui_kit::Role;
 use gpui_kit::test::TestQueryExt as _;
 
@@ -51,6 +51,17 @@ fn is_there(cx: &mut VisualTestContext, name: &str) -> bool {
 /// The rows of the table that were ticked at the last press.
 fn picked(code: &Code) -> Vec<usize> {
     code.last().picked.remove("files").expect("rows can be ticked")
+}
+
+/// Such a head would be called "Sort by" and nothing else.
+#[gpui_kit::test]
+fn a_column_without_a_title_has_nothing_to_press(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rows = r#"[{"table": {"columns": ["Name", " "], "rows": [["a.txt", "here"]]}}]"#;
+    let (mut visual, _) = page(cx, rows);
+    let has = [0_usize, 1].map(|ix| has_id(&mut visual, ("plugin-sort", ix)));
+    assert_eq!(has, [true, false]);
+    assert!(is_there(&mut visual, "here"));
 }
 
 #[gpui_kit::test]
