@@ -4,7 +4,7 @@
 use super::ground::Ground;
 use super::region::Region;
 use super::{Tokens, style, tokens, turn};
-use glint_model::style::Marks;
+use glint_model::style::{Marks, Style};
 use gpui_kit::{App, Hsla};
 
 /// How something is marked.
@@ -77,6 +77,16 @@ impl Mark {
 /// Whether what is selected and shown is marked with the whole color, so that what is on it is made in [`Region::Mark`].
 pub fn marks_are_solid(cx: &App) -> bool {
     style(cx).marks == Marks::Solid
+}
+
+/// Whether a text field that has the keyboard is marked by a line at its foot, as in Windows 11, and not by its outline.
+pub(super) fn foot_marks_fields(style: &Style) -> bool {
+    style.marks == Marks::Line
+}
+
+/// The same in the window that is drawn.
+pub fn fields_have_a_foot(cx: &App) -> bool {
+    foot_marks_fields(style(cx))
 }
 
 /// How an item that is selected is marked: in the pane the keyboard is in, or `away`, in one that it isn't in.

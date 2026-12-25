@@ -154,7 +154,7 @@ impl Workspace {
             .test_support()
             .size_full()
             .border_color(t.stroke)
-            .border_t_1()
+            .when(!self.has_line_over_body(cx), Styled::border_t_1)
             .map(|panel| if rtl { panel.border_r_1() } else { panel.border_l_1() })
             .when(over, |panel| panel.shadow(theme::elevation::floating(cx)))
             .child(docked.page.clone());

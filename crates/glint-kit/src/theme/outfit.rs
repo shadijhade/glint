@@ -58,6 +58,7 @@ impl Outfit {
         let (theme, parts) = kit_themes(Theme::global(cx), &colors, |theme| {
             furnish(theme, &text, &code, rem);
             theme.glass = glass;
+            theme.field_foot = super::marks::foot_marks_fields(&looks.style);
         });
         worn.put();
         theme.lend(parts, &mut globals);

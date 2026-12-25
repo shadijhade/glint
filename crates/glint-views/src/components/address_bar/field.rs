@@ -28,6 +28,17 @@ const ROW_LEAST: Rems = rems(3.);
 /// The room at each end of the crumbs' bar.
 const BAR_PAD: Rems = rems(0.25);
 
+/// Where the edge of the field is, whose corners are `round`, for a line of `color` that is to lie there.
+fn on_edge(round: Pixels, color: Hsla) -> Div {
+    div()
+        .absolute()
+        .inset(px(-1.))
+        .rounded(round)
+        // Its corners fade into what it is filled with.
+        .bg(color.opacity(0.))
+        .border_color(color)
+}
+
 impl AddressBar {
     /// One field for where you are and what you look for: the crumbs at its start, the search at its end.
     pub(super) fn omni(
@@ -52,6 +63,9 @@ impl AddressBar {
         // Only a box and a pill have an edge and a ground of their own while nobody writes there.
         let boxed = matches!(shape, Address::Box | Address::Pill);
         let (edge, over) = (t.input, t.glass);
+        // Where lines mark things it keeps its edge while somebody writes there, and gets a line at its foot. An element's
+        // own border is painted over all that is in it, so the edge is a child then, under that line.
+        let has_foot = lit && shape != Address::Line && theme::fields_have_a_foot(cx);
         row_start()
             .id("address-omni")
             .test_support()
@@ -68,7 +82,11 @@ impl AddressBar {
             .items_center()
             .rounded(round)
             .border_1()
-            .border_color(if boxed { t.stroke } else { t.stroke.opacity(0.) })
+            .border_color(if boxed && !has_foot {
+                t.stroke
+            } else {
+                t.stroke.opacity(0.)
+            })
             .when(boxed && !lit, |omni| omni.hover(move |s| s.border_color(edge)))
             .when(boxed, |omni| omni.pane(Pane::Field, Ground::plain(t.glass), cx))
             .when(shape == Address::Plain && !lit, |omni| omni.hover(move |s| s.bg(over)))
@@ -76,20 +94,23 @@ impl AddressBar {
                 let line = if lit { t.primary } else { t.input };
                 omni.child(div().absolute().bottom_0().left_0().right_0().h(px(1.)).bg(line))
             })
+            .when(has_foot, |omni| omni.child(on_edge(round, t.stroke).border_1()))
             // Lit while either half is typed in: its look is a layer over the plain one that fades in, so the
             // change is eased and moves nothing.
             .when(lit && shape != Address::Line, |omni| {
                 let layer = div()
                     .id("address-omni-lit")
                     .absolute()
-                    .top_0()
-                    .bottom_0()
-                    .left_0()
-                    .right_0()
+                    .inset_0()
                     .rounded(round)
-                    .border_1()
-                    .border_color(t.primary.opacity(0.7))
-                    .bg(t.field_focus);
+                    .bg(t.field_focus)
+                    .map(|layer| {
+                        if has_foot {
+                            layer.child(on_edge(round, t.primary).border_b_2())
+                        } else {
+                            layer.border_1().border_color(t.primary.opacity(0.7))
+                        }
+                    });
                 omni.child(arrives("address-omni-lit-in", layer, Arrival::fade()))
             })
             .when(seen.tab_state.loading, |omni| {

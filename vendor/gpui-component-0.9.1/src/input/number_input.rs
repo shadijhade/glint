@@ -11,7 +11,7 @@ use gpui::{
 use crate::{Disableable, Icon, IconName, Sizable, Size, StyleSized as _, StyledExt as _};
 
 use super::{Input, InputState, input::input_style};
-use crate::ThemeStyled as _;
+use crate::styled::{field_edge, field_focus_style};
 use gpui_base::NumberInput as BaseNumberInput;
 pub use gpui_base::{NumberInputEvent, NumberStep, StepAction};
 use rust_i18n::t;
@@ -212,7 +212,7 @@ impl RenderOnce for NumberInput {
                     .border_1()
                     .border_color(border_color)
                     .when(focused, |this| {
-                        this.border_1().border_color(cx.theme().ring)
+                        this.border_1().border_color(field_edge(cx))
                     })
             })
             .refine_style(&self.style)
@@ -220,7 +220,7 @@ impl RenderOnce for NumberInput {
             .child(content)
             .when(
                 focused && self.appearance && self.focus_ring_enabled,
-                |this| this.focus_ring_style(window, cx),
+                |this| field_focus_style(this, window, cx),
             )
     }
 }

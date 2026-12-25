@@ -42,7 +42,9 @@ mod turn;
 
 pub use ground::Ground;
 pub use inks::{Inks, ink, inks};
-pub use marks::{Mark, here_mark, marks_are_solid, selected_mark, tab_mark, tabs_are_plain, tabs_are_solid};
+pub use marks::{
+    Mark, fields_have_a_foot, here_mark, marks_are_solid, selected_mark, tab_mark, tabs_are_plain, tabs_are_solid,
+};
 pub use outfit::{Outfit, Wearing, wearing};
 pub use palette::{Dress, as_color, of_color};
 pub use region::Region;
@@ -1222,10 +1224,11 @@ fn mode_of(tokens: &Tokens) -> ThemeMode {
 /// made to the theme before. It draws every window again.
 fn wear(cx: &mut App, colors: &Colors, edit: impl FnOnce(&mut Theme)) {
     let (sheet, bars, dim) = (&colors.dress.sheet, colors.bars, colors.dim);
-    let glass = floating_glass(style(cx), sheet);
+    let (glass, foot) = (floating_glass(style(cx), sheet), fields_have_a_foot(cx));
     Theme::update(cx, |theme| {
         edit(theme);
         theme.glass = glass;
+        theme.field_foot = foot;
         map_colors(theme, sheet, bars, dim);
     });
     let parts = kit_parts(Theme::global(cx), colors);

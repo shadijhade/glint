@@ -360,6 +360,31 @@ fn what_is_selected_is_marked_as_was_chosen(cx: &mut gpui_kit::TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_field_with_the_keyboard_has_a_line_at_its_foot_where_lines_mark(cx: &mut gpui_kit::TestAppContext) {
+    let _guard = crate::testing::lock();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        for marks in Marks::ALL {
+            let style = Style {
+                marks: *marks,
+                ..Style::default()
+            };
+            wear(cx, style.clone());
+            let of_line = *marks == Marks::Line;
+            assert_eq!(fields_have_a_foot(cx), of_line, "{marks:?}");
+            assert_eq!(Theme::global(cx).field_foot, of_line, "the kit's own fields");
+            let settings = Settings {
+                style,
+                ..Settings::default()
+            };
+            let outfit = Outfit::new(&settings, true, cx);
+            let shown = outfit.wear(cx, |cx| Theme::global(cx).field_foot);
+            assert_eq!(shown, of_line, "in a picture of the theme");
+        }
+    });
+}
+
+#[gpui_kit::test]
 fn what_a_theme_has_under_the_files_is_seen_through_a_card(cx: &mut gpui_kit::TestAppContext) {
     let _guard = crate::testing::lock();
     cx.update(|cx| {

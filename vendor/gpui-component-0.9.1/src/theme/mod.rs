@@ -220,6 +220,10 @@ pub struct Theme {
     /// space or can be clipped.
     #[serde(default = "default_true")]
     pub focus_ring: bool,
+    /// Glint: whether a text field that has the keyboard has a line at its foot, as in Windows 11, in place of the
+    /// ring round it.
+    #[serde(skip)]
+    pub field_foot: bool,
     pub transparent: Hsla,
     /// Show the scrollbar mode, default: Scrolling
     #[serde(alias = "scrollbar_show")]
@@ -831,6 +835,7 @@ impl From<&ThemeColor> for Theme {
             shadow: true,
             glass: None,
             focus_ring: true,
+            field_foot: false,
             scrollbar_mode: ScrollbarMode::default(),
             notification: NotificationSettings::default(),
             list: ListSettings::default(),

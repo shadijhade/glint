@@ -60,6 +60,11 @@ impl Workspace {
         }
     }
 
+    /// Whether the rows have a line at their foot right over what is under them.
+    pub(super) fn has_line_over_body(&self, cx: &App) -> bool {
+        self.has_rows(cx) && self.under_rows(cx) == px(0.)
+    }
+
     /// How much of the window is over the sidebar and the files.
     pub(super) fn over_body(&self, cx: &App) -> Pixels {
         let rows = if self.has_tabs_in_title(cx) {
