@@ -345,6 +345,27 @@ fn two_pictures_are_compared_with_a_line_between_them(cx: &mut TestAppContext) {
     );
 }
 
+/// What was made smaller lies over what it was, and a part that was cut out keeps its size to the whole.
+#[gpui_kit::test]
+fn a_smaller_picture_is_compared_in_the_same_place(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, code) = chosen(cx);
+    let of = |width: usize, height: usize| {
+        let bytes = width * height * 4;
+        format!(r#"{{"bytes": [0, {bytes}], "width": {width}, "height": {height}}}"#)
+    };
+    let mut sizes_of = |after: String| {
+        let both = format!(r#"[{{"compare": [{}, {after}]}}]"#, of(90, 60));
+        code.shows_with(&both, &vec![255; 90 * 60 * 4], &mut visual);
+        testing::settle(&mut visual, "both are made", |cx| has_id(cx, "plugin-compared-after"));
+        frames(&mut visual);
+        ["plugin-compared-before", "plugin-compared-after"].map(|id| testing::bounds_of(&mut visual, id).size)
+    };
+    let whole = size(px(90.), px(60.));
+    assert_eq!(sizes_of(of(31, 21)), [whole; 2]);
+    assert_eq!(sizes_of(of(30, 30)), [whole, size(px(30.), px(30.))]);
+}
+
 #[gpui_kit::test]
 fn a_picture_that_comes_as_a_file_needs_no_name_for_its_kind(cx: &mut TestAppContext) {
     let _guard = testing::lock();

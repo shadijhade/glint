@@ -279,8 +279,10 @@ pub(super) fn seen(sight: &Entity<Sight>, cx: &App) -> Option<(AnyElement, Size<
         let view = AnyView::from(sight.clone()).cached(StyleRefinement::default().size_full());
         return Some((view.into_any_element(), own));
     }
-    let image = img(this.image()?.clone()).object_fit(ObjectFit::Fill).size_full();
-    Some((image.into_any_element(), own))
+    // In the flow of a page it would be as high as the shape of its own pixels has it, which can be a pixel more than there
+    // is room for.
+    let image = img(this.image()?.clone()).absolute().top_0().left_0().size_full();
+    Some((image.object_fit(ObjectFit::Fill).into_any_element(), own))
 }
 
 /// How many pixels of the screen a picture of the size `own` has across for each of its own, in its `frame`.

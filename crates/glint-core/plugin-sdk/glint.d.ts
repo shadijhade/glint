@@ -947,7 +947,11 @@ export const ui: {
      *     ui.picture(({ isMoving }) => (isMoving ? drawn(300).resize(1200) : drawn(1200)), "The model", { drag })
      */
     picture(picture: Seen | ((now: { isMoving: boolean }) => Seen), alt?: string, options?: PictureOptions): Block;
-    /** Two pictures in one place, with a line between them that the person drags: how it was, and how it will be. */
+    /**
+     * Two pictures in one place, with a line between them that the person drags: how it was, and how it will be. Where one
+     * is the other made smaller, it is drawn as large as that, so the same spot of both is in one place. A part that was cut
+     * out keeps its size to the whole.
+     */
     compare(before: Seen, after: Seen, alt?: string): Block;
     /** How far something is: `ui.progress(3, 10, "a.png")`. Without `of`, `done` is a part of 1. */
     progress(done: number, of?: number, text?: string): Block;

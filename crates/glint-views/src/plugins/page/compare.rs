@@ -83,14 +83,24 @@ impl Compare {
         cx.stop_propagation();
     }
 
-    /// The two pictures, once both are there.
-    fn both(&self, cx: &App) -> Option<[Seen; 2]> {
+    /// The two pictures and how large the place for them is by itself, once both are there.
+    fn both(&self, cx: &App) -> Option<([Seen; 2], Size<f32>)> {
         let seen = |sight: &Entity<Sight>| {
             let (picture, own) = seen(sight, cx)?;
             Some(Seen { picture, own })
         };
         let [first, second] = &self.sights;
-        Some([seen(first)?, seen(second)?])
+        let (mut first, mut second) = (seen(first)?, seen(second)?);
+        let place = size(
+            first.own.width.max(second.own.width),
+            first.own.height.max(second.own.height),
+        );
+        if have_same_shape(first.own, second.own) {
+            // The same spot of both is in one place then, however much smaller one of them is. Others keep their sizes to
+            // each other, as a picture and a part that was cut out of it.
+            (first.own, second.own) = (place, place);
+        }
+        Some(([first, second], place))
     }
 }
 
@@ -102,16 +112,30 @@ struct Seen {
 }
 
 impl Seen {
-    /// The picture in the middle of a place that is `scale` times as large as the larger of the two is by itself.
-    fn draw(self, scale: f32) -> impl IntoElement {
-        row_start().size_full().justify_center().child(
-            div()
-                .flex_none()
-                .w(px(self.own.width * scale))
-                .h(px(self.own.height * scale))
-                .child(self.picture),
-        )
+    /// The picture `scale` times as large as it is by itself.
+    fn draw(self, id: &'static str, scale: f32) -> AnyElement {
+        div()
+            .id(id)
+            .flex_none()
+            .w(px(self.own.width * scale))
+            .h(px(self.own.height * scale))
+            .child(self.picture)
+            .test_support()
+            .into_any_element()
     }
+}
+
+/// Whether these are the sizes of one picture that was made larger or smaller. Its sides are whole pixels, and a video's
+/// even ones, so the shape isn't quite the same after that.
+fn have_same_shape(first: Size<f32>, second: Size<f32>) -> bool {
+    let (large, small) = if first.width * first.height < second.width * second.height {
+        (second, first)
+    } else {
+        (first, second)
+    };
+    let is_near = |side: f32, expected: f32| (side - expected).abs() < (side * 0.01).max(1.);
+    is_near(small.height, large.height * small.width / large.width)
+        || is_near(small.width, large.width * small.height / large.height)
 }
 
 impl Render for Compare {
@@ -129,7 +153,7 @@ impl Render for Compare {
             .w_full()
             .justify_center()
             .child(gives_room(self.sights.clone(), tallest));
-        let Some([first, second]) = self.both(cx) else {
+        let Some(([first, second], own)) = self.both(cx) else {
             let can_be_seen = self.sights.iter().all(|sight| sight.read(cx).can_be_seen());
             let (place, words) = no_picture_yet(can_be_seen, &t);
             return around.child(
@@ -141,33 +165,30 @@ impl Render for Compare {
                     .test_support(),
             );
         };
-        let own = size(
-            first.own.width.max(second.own.width),
-            first.own.height.max(second.own.height),
-        );
         let has_keyboard = self.focus.is_focused(window) && window.last_input_was_keyboard();
         let (at, line) = (nearest_f32(self.at), line(has_keyboard, &t));
         let pictures = move |bounds: Bounds<Pixels>, _: &mut Window, _: &mut App| {
             let room = bounds.size;
             let scale = f32::from(room.width) / own.width;
-            // Only the part of the second one that is past the line shows. It stays where it would be whole.
-            let past = div().absolute().top_0().h_full().w(room.width * (1. - at));
-            let whole = div()
-                .absolute()
-                .top_0()
-                .w(room.width)
-                .h(room.height)
-                .child(second.draw(scale));
-            let (past, whole) = if i18n::is_rtl() {
-                (past.left_0(), whole.left_0())
-            } else {
-                (past.right_0(), whole.right_0())
+            // Each shows only on its side of the line, as the other can be seen through or be larger. It stays where it
+            // would be whole.
+            let part = |picture: AnyElement, share: f32, is_left: bool| {
+                let part = div().absolute().top_0().h_full().w(room.width * share);
+                let whole = div().absolute().top_0().w(room.width).h(room.height);
+                let whole = whole.child(row_start().size_full().justify_center().child(picture));
+                let (part, whole) = if is_left {
+                    (part.left_0(), whole.left_0())
+                } else {
+                    (part.right_0(), whole.right_0())
+                };
+                part.overflow_hidden().child(whole)
             };
+            let is_rtl = i18n::is_rtl();
             div()
                 .relative()
                 .size_full()
-                .child(div().absolute().size_full().child(first.draw(scale)))
-                .child(past.overflow_hidden().child(whole))
+                .child(part(first.draw("plugin-compared-before", scale), at, !is_rtl))
+                .child(part(second.draw("plugin-compared-after", scale), 1. - at, is_rtl))
                 .child(line_at(line, room.width * at))
                 .into_any_element()
         };
