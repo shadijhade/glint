@@ -582,8 +582,9 @@ fn two_folders_of_one_name_go_into_one_and_each_back_to_where_it_was() {
         let moved = went(transfer(0, op, mover).unwrap());
         assert_eq!(top.names(), ["a", "c", "to"]);
         assert_eq!(Named::names_of(&top.0.join("to\\sub\\deep")), ["in a", "in c"]);
-        // The first went whole.
-        assert_eq!(moved[0], (top.0.join("a\\sub"), top.0.join("to\\sub")));
+        // The first went whole. Windows says where to by the folders' long names, and the temp folder can have a short one.
+        let (from, to) = &moved[0];
+        assert!(*from == top.0.join("a\\sub") && to.ends_with("to\\sub"), "{moved:?}");
         assert_eq!(moved.len(), 3, "{moved:?}");
 
         let back = |(from, to): &(PathBuf, PathBuf)| Back {
