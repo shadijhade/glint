@@ -107,7 +107,7 @@ impl Workspace {
             };
             let whole = || at_edge(div()).w(self.sidebar_width).bg(ground);
             let over = self.over_body(cx);
-            let from = if self.has_rows(cx) { over } else { px(0.) };
+            let from = if self.has_tabs_in_title(cx) { over } else { px(0.) };
             let Some(slim) = self.slim_now() else {
                 return whole().top(from).bottom_0();
             };

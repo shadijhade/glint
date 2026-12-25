@@ -6,7 +6,7 @@ use super::brush::{Area, Brush, Words};
 use super::rail::ROOMY;
 use super::world::World;
 use crate::components::pane_head::{SheetTop, has_strip, rows_region};
-use crate::kit::joined::{JoinedTabs, TabLook, part_fill, round_card, rows_fill, sheet_fill, tab_line};
+use crate::kit::joined::{JoinedTabs, TabLook, least_aside, part_fill, round_card, rows_fill, sheet_fill, tab_line};
 use crate::kit::prelude::*;
 use crate::theme::glass::{Pane, is_glass};
 use crate::theme::{self, Region, Tokens};
@@ -233,8 +233,8 @@ pub(super) fn behind(brush: &mut Brush<'_>, plan: &Plan) {
         art::scene_swatch(chosen, t, second, room, round, brush.cx)
     });
     if theme::stands_apart(Region::Rail, brush.cx) && theme::sheet(brush.cx) != SheetShape::Islands {
-        // The rows over all of the window have a color of their own.
-        let top = if plan.has_rows() { plan.over } else { 0. };
+        // It has nothing under the rows that are over all of the window, nor under the tabs over them.
+        let top = if plan.rows.is_some() { plan.over } else { 0. };
         let rail = Area::at((plan.rail, top), plan.rail_wide, all.high() - top);
         Region::Rail.within(|| {
             let ground = brush.tokens().ground;
@@ -344,7 +344,7 @@ pub(super) fn title_bar(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
     let apart = theme::stands_apart(Region::Title, brush.cx);
     let rail_apart = theme::stands_apart(Region::Rail, brush.cx)
         && theme::sheet(brush.cx) != SheetShape::Islands
-        && !plan.has_rows();
+        && plan.rows.is_none();
     // What is over the sidebar's own color goes with that, while the title bar has none.
     let on = |over_rail: bool| {
         if over_rail && rail_apart && !apart {
@@ -390,7 +390,7 @@ pub(super) fn rows(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
         if plan.has_rows() {
             let round = round_rows(brush);
             if is_on_cards(brush) {
-                let tabs = open_tab(brush, plan).map(|tab| JoinedTabs::of(brush.place(tab), None));
+                let tabs = open_tab(plan).map(|tab| JoinedTabs::of(brush.place(tab), None));
                 let shadow = round_card(round, tabs, brush.cx);
                 brush.put(rows, shadow);
             }
@@ -589,7 +589,7 @@ pub(super) fn top_corners(brush: &Brush<'_>, plan: &Plan) -> Corners<Pixels> {
 pub(super) fn sheet(brush: &mut Brush<'_>, plan: &Plan) {
     let (sheet, round) = (plan.sheet, corners(brush, plan));
     match theme::sheet(brush.cx) {
-        SheetShape::Card | SheetShape::Islands => card(brush, sheet, tab_of_sheet(brush, plan)),
+        SheetShape::Card | SheetShape::Islands => card(brush, sheet, tab_of_sheet(plan)),
         SheetShape::Joined => {
             let fill = sheet_fill(brush.cx);
             if !brush.glass(sheet, round, Pane::Sheet, fill) {
@@ -606,7 +606,7 @@ pub(super) fn sheet(brush: &mut Brush<'_>, plan: &Plan) {
 /// The tabs, and the line round what is under them, which is open where the open tab is a part of it.
 pub(super) fn sheet_line(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
     let round = corners(brush, plan);
-    let tab = tab_of_sheet(brush, plan);
+    let tab = tab_of_sheet(plan);
     let widths = match theme::sheet(brush.cx) {
         SheetShape::Card | SheetShape::Islands => Some(Edges::all(px(1.))),
         // It goes on past the window's edges, where it has no line.
@@ -627,7 +627,7 @@ pub(super) fn sheet_line(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
         let tab = tab.map(|tab| standing(brush, tab, look));
         outlined(brush, plan.sheet, widths, round, tab);
     }
-    let tab = open_tab(brush, plan);
+    let tab = open_tab(plan);
     if let Some(rows) = plan.rows.filter(|_| plan.has_rows()) {
         let widths = if is_on_cards(brush) {
             Edges::all(px(1.))
@@ -655,20 +655,17 @@ pub(super) fn sheet_line(brush: &mut Brush<'_>, plan: &Plan, look: &Look) {
 }
 
 /// Where the open tab is, where that is a part of the files' sheet.
-fn tab_of_sheet(brush: &Brush<'_>, plan: &Plan) -> Option<Area> {
-    open_tab(brush, plan).filter(|_| plan.rows.is_none())
+fn tab_of_sheet(plan: &Plan) -> Option<Area> {
+    open_tab(plan).filter(|_| plan.rows.is_none())
 }
 
 /// Where the open tab is, where that is a part of what is under it. No tab is over a round corner of the sheet.
-fn open_tab(brush: &Brush<'_>, plan: &Plan) -> Option<Area> {
+fn open_tab(plan: &Plan) -> Option<Area> {
     let row = plan.tabs.filter(|_| plan.has_joined_tabs)?;
     if plan.rows.is_some() {
         return Some(Area::at((row.x, row.y), tab_of(row.wide()), row.high()));
     }
-    let round = f32::from(theme::size::RADIUS_SHEET.now());
-    let aside = if round > 0. { round + 4. } else { 0. };
-    let after = f32::from(corners(brush, plan).top_left);
-    let start = (row.x + aside).max(plan.sheet.x + after);
+    let start = row.x.max(plan.sheet.x) + f32::from(least_aside());
     Some(Area::at((start, row.y), tab_of(row.right - start), row.high()))
 }
 
@@ -803,7 +800,7 @@ fn joined_tab(brush: &mut Brush<'_>, tab: Area, look: &Look) {
     if let Some(wash) = head.wash {
         brush.fill(tab, top, wash);
     }
-    let line = tab_line(round, brush.thin(head.line)).inset_0();
+    let line = tab_line(round, brush.thin(head.line), None).inset_0();
     brush.put(tab, line);
     let feet = standing(brush, tab, look).feet();
     brush.put(Area::new(tab.x, tab.bottom, tab.right, tab.bottom + 1.), feet);

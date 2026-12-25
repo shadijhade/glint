@@ -5,11 +5,12 @@ use crate::components::style::STUDIO;
 use crate::dialogs::plugin::market;
 use crate::kit::parts::{self, Part};
 use crate::kit::prelude::*;
-use crate::testing::{self, has_id, press};
+use crate::testing::{self, bounds_of, by_id, has_id, press};
 use crate::{actions, explorer, state};
 use glint_model::location::Location;
 use glint_model::plugins::Plugin;
 use glint_model::style::{BarEdge, BarShape, Lines, SheetShape, SidebarAt, Style, TabsAt};
+use gpui_kit::component::Theme;
 use gpui_kit::test::TestWindowExt as _;
 use std::collections::HashMap;
 
@@ -132,6 +133,124 @@ fn every_shape_of_the_window_has_all_its_parts_where_they_were_put(cx: &mut Test
             look_at(&mut visual, &style, true);
             testing::set_rtl(false);
         }
+    }
+}
+
+/// What Windows moves the window by where the pointer is, or what else of the window's frame is there.
+fn frame_at(visual: &mut VisualTestContext, at: Point<Pixels>) -> Option<WindowControlArea> {
+    visual.simulate_mouse_move(at, None, Modifiers::default());
+    visual.update(|window, _| window.window_control_at_mouse())
+}
+
+/// Where the tab is that is shown.
+fn open_tab(visual: &mut VisualTestContext) -> Bounds<Pixels> {
+    let id = visual.update(|_, cx| explorer::explorer(cx).read(cx).active_tab().map(|tab| tab.id.0));
+    by_id(visual, SharedString::from(format!("tab-{}", id.expect("a tab")))).bounds()
+}
+
+#[gpui_kit::test]
+fn a_tab_is_dragged_and_the_room_beside_the_tabs_moves_the_window(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_workspace(cx);
+    visual.simulate_resize(size(px(1280.), px(800.)));
+    for &tabs in TabsAt::ALL.iter().filter(|&&tabs| tabs != TabsAt::Sidebar) {
+        wear(
+            &mut visual,
+            Style {
+                tabs,
+                ..Style::default()
+            },
+        );
+        let (tab, row) = (open_tab(&mut visual), parts_of(&mut visual)[&Part::Tabs]);
+        assert_eq!(
+            frame_at(&mut visual, tab.center()),
+            None,
+            "{tabs:?}: the tab at {tab:?}"
+        );
+        let beside = point(row.right() - px(6.), tab.center().y);
+        assert_eq!(
+            frame_at(&mut visual, beside),
+            Some(WindowControlArea::Drag),
+            "{tabs:?}: beside it, in {row:?}"
+        );
+    }
+}
+
+#[gpui_kit::test]
+fn a_tab_that_is_a_part_of_a_card_is_clear_of_its_round_corner(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_workspace(cx);
+    visual.simulate_resize(size(px(1280.), px(800.)));
+    for sidebar in [SidebarAt::Start, SidebarAt::End] {
+        for sheet in [SheetShape::Joined, SheetShape::Card, SheetShape::Islands] {
+            wear(
+                &mut visual,
+                Style {
+                    tabs: TabsAt::Folder,
+                    sidebar,
+                    sheet,
+                    ..Style::default()
+                },
+            );
+            let (tab, files) = (open_tab(&mut visual), parts_of(&mut visual)[&Part::Files]);
+            let aside = tab.left() - files.left();
+            // The corner is ten round and the foot goes out by five, less the line that the card has round it.
+            assert!(
+                aside >= px(14.) && aside <= px(16.),
+                "{sidebar:?}, {sheet:?}: {aside:?}"
+            );
+        }
+    }
+}
+
+#[gpui_kit::test]
+fn under_a_toolbar_over_all_of_the_window_the_words_at_the_foot_have_the_files_room(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx);
+    visual.simulate_resize(size(px(1280.), px(800.)));
+    let mut style = Style {
+        tabs: TabsAt::Title,
+        ..Style::default()
+    };
+    (style.bar.edge, style.bar.shape) = (BarEdge::Top, BarShape::Flat);
+    wear(&mut visual, style);
+    let files = parts_of(&mut visual)[&Part::Files];
+    let dock = bounds_of(&mut visual, "dock");
+    let beside = workspace.read_with(&visual, |workspace, cx| workspace.status.read(cx).beside().get());
+    assert!(
+        beside > 0. && px(beside * 2.) < dock.size.width,
+        "{beside} at each end of {dock:?}"
+    );
+    // And a notice at the top of the window is under the rows of the address and the toolbar.
+    let notices = |cx: &App| Theme::global(cx).notification.margins.top;
+    let under = visual.update(|_, cx| notices(cx));
+    assert!(under > files.top(), "{under:?} from the top, over {files:?}");
+}
+
+#[gpui_kit::test]
+fn what_hangs_under_the_address_ends_in_the_window_where_that_has_a_row_of_its_own(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx);
+    visual.simulate_resize(size(px(900.), px(360.)));
+    visual.update(|window, _| window.activate_window());
+    for tabs in [TabsAt::Sidebar, TabsAt::Title] {
+        wear(
+            &mut visual,
+            Style {
+                tabs,
+                ..Style::default()
+            },
+        );
+        visual.update(|window, cx| workspace.update(cx, |workspace, cx| workspace.focus_files(window, cx)));
+        visual.dispatch_action(actions::SearchHere);
+        // The box hears that it has the keyboard with the first frame that shows it so.
+        testing::settle(&mut visual, "the hints", |visual| has_id(visual, "address-hints"));
+        let hints = bounds_of(&mut visual, "address-hints");
+        assert!(
+            hints.bottom() <= px(360.) && hints.size.height > px(200.),
+            "{tabs:?}: {hints:?}"
+        );
+        press(&mut visual, "escape");
     }
 }
 

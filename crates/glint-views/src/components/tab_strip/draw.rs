@@ -12,7 +12,7 @@ use crate::components::pane_head::SheetTop;
 use crate::components::peek_card;
 use crate::components::slim::{self, Along};
 use crate::explorer::TabId;
-use crate::kit::joined::tab_line;
+use crate::kit::joined::{TabRing, tab_line};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, Under};
 use crate::theme::glass::{OnPane as _, Pane, is_glass};
@@ -27,19 +27,21 @@ const OFF_THE_SHEET: Pixels = px(4.);
 /// How thick the line round a tab is.
 const EDGE: Pixels = px(1.);
 
-/// A tab's `fill` as a part of the sheet: it goes on with what is `under` it there, and has the line that is round that.
-fn on_the_sheet(fill: Stateful<Div>, current: bool, under: SheetTop, cx: &App) -> Stateful<Div> {
+/// A tab's `fill` as a part of the sheet: it goes on with what is `under` it there, and has the line that is round that. Its
+/// `ring` is that line.
+fn on_the_sheet(fill: Stateful<Div>, current: bool, under: SheetTop, ring: TabRing, cx: &App) -> Stateful<Div> {
     let mark = theme::tab_mark(cx).line.filter(|_| current);
     let round = theme::size::RADIUS_TAB_JOINED.now();
-    // Its line is drawn on its edge, where the room for it is.
-    let edge = tab_line(round, under.line)
+    // Its line is drawn on its edge, where the room for it is, and a wash is under that too.
+    let edge = tab_line(round, under.line, Some(ring))
         .top(-EDGE)
         .left(-EDGE)
         .right(-EDGE)
         .bottom_0();
-    let wash = under
-        .wash
-        .map(|wash| div().absolute().inset_0().rounded_t(round).bg(wash));
+    let wash = under.wash.map(|wash| {
+        let whole = div().absolute().top(-EDGE).left(-EDGE).right(-EDGE).bottom_0();
+        whole.rounded_t(round).bg(wash)
+    });
     fill.rounded_none()
         .rounded_t(round)
         .border_b_0()
@@ -173,7 +175,9 @@ impl TabStrip {
             .text_color(if selected { t.foreground } else { t.muted_foreground })
             // The tab shown where the keyboard is: marked, its name in full strength. The other pane's tab sits a
             // step quieter.
-            .when_some(joined, |d, under| on_the_sheet(d, current, under, cx))
+            .when_some(joined, |d, under| {
+                on_the_sheet(d, current, under, self.ring_of(id, cx), cx)
+            })
             .when(current && joined.is_none(), |d| {
                 let d = d.border_color(here.edge).font_weight(FontWeight::MEDIUM);
                 let d = if is_pane {
@@ -232,6 +236,14 @@ impl TabStrip {
         })
     }
 
+    /// What shows that the keyboard is on the tab `id` where that is a part of the sheet.
+    fn ring_of(&self, id: TabId, cx: &App) -> TabRing {
+        TabRing {
+            focus: self.focus[&id].clone(),
+            color: theme::tokens(cx).ring,
+        }
+    }
+
     fn tab(&self, seat: &Seat, d: &TabData, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement + ParentElement {
         let Seat {
             list, index, selected, ..
@@ -279,7 +291,7 @@ impl TabStrip {
                     // In a row they give up room together, down to where a name still says something.
                     let tab = tab.w(TAB_WIDTH).flex_shrink(1.).min_w(TAB_WIDTH_LEAST);
                     match under {
-                        Some(under) => tab.child(self.joined.noted(under.as_tab())),
+                        Some(under) => tab.child(self.joined.noted(under.as_tab(), self.ring_of(id, cx))),
                         None if folders => tab.px(px(1.)).pb(OFF_THE_SHEET),
                         None => tab.px(px(1.)),
                     }
@@ -295,7 +307,9 @@ impl TabStrip {
             .map(|tab| crate::components::hop::mark(tab, || self.hop_mark(list, d)))
             .track_focus(&self.focus[&id].clone().tab_index(order))
             .tab_stop(true)
-            .focus_visible(move |s| s.rounded(theme::size::RADIUS_TAB).border_1().border_color(ring))
+            .when(under.is_none(), |tab| {
+                tab.focus_visible(move |s| s.rounded(theme::size::RADIUS_TAB).border_1().border_color(ring))
+            })
             .when(peek_target.is_none(), |tab| tab.tooltip(menu::tip(tip.clone())))
             .when_some(peek_target, |tab, target| peek_card::hover(tab, &self.peek, target, cx));
         Self::drag_and_drop(Self::presses(tab, seat, id, cx), seat, d, cx)

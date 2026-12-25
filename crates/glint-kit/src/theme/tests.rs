@@ -203,6 +203,14 @@ fn notices_can_stand_at_the_head_of_the_windows(cx: &mut gpui_kit::TestAppContex
         assert!(!at_foot(cx));
         set_notices_at(cx, NoticesAt::Foot);
         assert!(at_foot(cx));
+        // The rows of a window with its tabs in the title bar are over them too.
+        let top = |cx: &App| Theme::global(cx).notification.margins.top;
+        set_rows_over_notices(cx, px(46.));
+        assert_eq!(top(cx), px(110.));
+        apply(cx);
+        assert_eq!(top(cx), px(110.));
+        set_rows_over_notices(cx, px(0.));
+        assert_eq!(Theme::global(cx).notification.margins, margins);
     });
 }
 

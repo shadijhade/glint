@@ -6,11 +6,14 @@ use crate::theme::{self, Ground, Region};
 use glint_model::style::SheetShape;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, BorderStyle, Bounds, ContentMask, Corners, Edges, Hsla, Pixels, Window, canvas, point, px, quad, size,
+    App, BorderStyle, Bounds, ContentMask, Corners, Edges, FocusHandle, Hsla, Pixels, Window, canvas, point, px, quad,
+    size,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
 
+/// The room between a card and the window's edges, and between two cards.
+pub const CARD_GAP: Pixels = px(8.);
 /// How thick the line round a card is.
 const LINE: Pixels = px(1.);
 /// How deep the line is left out: more than it is thick, as it is drawn on whole pixels of the screen.
@@ -30,6 +33,27 @@ pub struct TabLook {
     pub line: Hsla,
 }
 
+/// What shows that the keyboard is on a tab that is a part of a card: the whole line of the tab, its feet among it, is in
+/// this color then. A ring round the tab would end where the card begins.
+#[derive(Clone, Debug)]
+pub struct TabRing {
+    /// The tab's.
+    pub focus: FocusHandle,
+    /// The ring's color.
+    pub color: Hsla,
+}
+
+impl TabRing {
+    /// The color of a tab's line now that is `line` else.
+    fn over(&self, line: Hsla, window: &Window) -> Hsla {
+        if self.focus.is_focused(window) && window.last_input_was_keyboard() {
+            self.color
+        } else {
+            line
+        }
+    }
+}
+
 /// A tab that is a part of the card under it, as it was drawn last.
 #[derive(Clone, Copy, Debug)]
 struct JoinedTab {
@@ -44,11 +68,16 @@ struct JoinedTab {
 }
 
 impl JoinedTab {
-    /// From where to where the card's own line is open for it: a tab's sides stand on the line, and its feet go on in it.
-    fn opening(&self) -> (Pixels, Pixels) {
-        let out = |is_seen: bool| if is_seen { self.foot.max(LINE) - LINE } else { px(0.) };
+    /// From where to where the card's own line is open for it: a tab's sides stand on the line, and its feet end in it.
+    fn opening(&self, grid: Grid) -> (Pixels, Pixels) {
+        let (line, foot) = (grid.line(), grid.whole(self.foot));
+        let out = |is_seen: bool| if is_seen && foot > line { foot } else { px(0.) };
         let [left, right] = self.sides.map(out);
-        (self.seen.left() + LINE - left, self.seen.right() - LINE + right)
+        let own = |edge: Pixels| grid.whole(edge);
+        (
+            own(self.seen.left()) + line - left,
+            own(self.seen.right()) - line + right,
+        )
     }
 }
 
@@ -60,6 +89,15 @@ pub struct JoinedTabs(Rc<RefCell<Vec<JoinedTab>>>);
 /// How far a tab's line goes out at its foot, by how round tabs are now.
 fn foot() -> Pixels {
     theme::size::RADIUS_TAB_JOINED.now() * FOOT
+}
+
+/// How far from the side of the card a tab that is a part of it stands at least: its foot ends where the card's corner does,
+/// as no tab stands over a corner that is round.
+#[must_use]
+pub fn least_aside() -> Pixels {
+    let (corner, foot) = (theme::size::RADIUS_SHEET.now(), foot().max(LINE) - LINE);
+    let clear = if corner > px(0.) { px(4.) } else { px(0.) };
+    corner + foot.max(clear)
 }
 
 impl JoinedTabs {
@@ -80,19 +118,21 @@ impl JoinedTabs {
         self.0.borrow_mut().clear();
     }
 
-    /// A layer over the tab it is put in, which notes where the tab is, as far as it is seen, and how it looks.
+    /// A layer over the tab it is put in, which notes where the tab is, as far as it is seen, and how it looks. While the
+    /// keyboard is on it, `ring` says so.
     #[must_use]
-    pub fn noted(&self, look: TabLook) -> impl IntoElement + use<> {
+    pub fn noted(&self, look: TabLook, ring: TabRing) -> impl IntoElement + use<> {
         let (tabs, foot) = (self.0.clone(), foot());
         canvas(
             move |tab, window, _| {
                 let seen = tab.intersect(&window.content_mask().bounds);
                 if seen.size.width > LINE * 2. {
+                    let line = ring.over(look.line, window);
                     tabs.borrow_mut().push(JoinedTab {
                         seen,
                         sides: seen_sides(tab, window),
                         foot,
-                        look: Some(look),
+                        look: Some(TabLook { line, ..look }),
                     });
                 }
             },
@@ -103,7 +143,12 @@ impl JoinedTabs {
     }
 
     /// The stretches from `left` to `right` that are free of the tabs, each of which takes what `taken` says.
-    fn beside(&self, left: Pixels, right: Pixels, taken: fn(&JoinedTab) -> (Pixels, Pixels)) -> Vec<(Pixels, Pixels)> {
+    fn beside(
+        &self,
+        left: Pixels,
+        right: Pixels,
+        taken: impl Fn(&JoinedTab) -> (Pixels, Pixels),
+    ) -> Vec<(Pixels, Pixels)> {
         let mut tabs: Vec<(Pixels, Pixels)> = self.0.borrow().iter().map(taken).collect();
         tabs.sort_by_key(|tab| tab.0);
         let mut free = Vec::new();
@@ -121,12 +166,12 @@ impl JoinedTabs {
     }
 
     /// All of `card` but what of its top edge is under a tab, `deep` from its top.
-    fn around(&self, card: Bounds<Pixels>, deep: Pixels) -> Vec<Bounds<Pixels>> {
+    fn around(&self, card: Bounds<Pixels>, deep: Pixels, grid: Grid) -> Vec<Bounds<Pixels>> {
         let below = card.top() + deep;
         let edge = self
-            .beside(card.left(), card.right(), JoinedTab::opening)
+            .beside(card.left(), card.right(), |tab| tab.opening(grid))
             .into_iter()
-            .map(|(left, right)| Bounds::from_corners(point(left, card.top()), point(right, below)));
+            .map(|(left, right)| Bounds::from_corners(point(left + WITHIN, card.top()), point(right - WITHIN, below)));
         let rest = Bounds::from_corners(point(card.left(), below), card.bottom_right());
         edge.chain([rest]).collect()
     }
@@ -143,7 +188,7 @@ impl JoinedTabs {
                 let line = quad(card, round, color.opacity(0.), widths, color, BorderStyle::default());
                 // In a picture of a window the line is thicker than it is there: it is a pixel of the screen at least.
                 let deep = LEFT_OUT.max(px(1.5 / window.scale_factor()));
-                masked(tabs.around(card, deep), window, |window| {
+                masked(tabs.around(card, deep, Grid::of(window)), window, |window| {
                     window.paint_quad(line.clone());
                 });
             },
@@ -153,17 +198,18 @@ impl JoinedTabs {
     }
 
     /// The feet of the tabs that stand on the card this is put over, where their line bends into the card's. They are over the
-    /// line of the card and outside of it, so this is not for what is cut off at the card's edge.
+    /// line of the card and outside of it, so this is not for what is cut off at the card's edge. A tab over the gap between
+    /// two cards stands on the one that is nearer to its middle.
     #[must_use]
     pub fn feet(&self) -> impl IntoElement + use<> {
         let tabs = self.clone();
         canvas(
             |_, _, _| (),
             move |card, (), window, _| {
+                let reach = card.left() - CARD_GAP / 2.0..card.right() + CARD_GAP / 2.0;
                 for tab in tabs.0.borrow().iter() {
-                    let middle = tab.seen.center().x;
-                    let is_on_it = (tab.seen.bottom() - card.top()).abs() < LEFT_OUT
-                        && (card.left()..card.right()).contains(&middle);
+                    let is_on_it =
+                        (tab.seen.bottom() - card.top()).abs() < LEFT_OUT && reach.contains(&tab.seen.center().x);
                     if is_on_it {
                         for (side, _) in Side::BOTH.iter().zip(tab.sides).filter(|(_, is_seen)| *is_seen) {
                             tab.stand(*side, window);
@@ -190,8 +236,13 @@ impl Side {
 
 /// Which sides of `tab` are seen where it is drawn, the left one first.
 fn seen_sides(tab: Bounds<Pixels>, window: &Window) -> [bool; 2] {
-    let seen = window.content_mask().bounds;
-    [tab.left() >= seen.left(), tab.right() <= seen.right()]
+    seen_in(tab, window.content_mask().bounds)
+}
+
+/// Which sides of `tab` are seen of what is in `room`. The last tab ends where its row does, and the two are sums of other
+/// numbers: they differ by a little that is no part of a pixel.
+fn seen_in(tab: Bounds<Pixels>, room: Bounds<Pixels>) -> [bool; 2] {
+    [tab.left() >= room.left() - WITHIN, tab.right() <= room.right() + WITHIN]
 }
 
 /// A part of the window that ends between two pixels of the screen is taken to be as much smaller: a number that is only
@@ -274,13 +325,14 @@ impl JoinedTab {
 }
 
 /// The line round the tab this is put in, which is a part of the card under it and `round` at its top. It ends where the
-/// tab's feet begin ([`JoinedTabs::feet`]).
+/// tab's feet begin ([`JoinedTabs::feet`]). While the keyboard is on the tab, its `ring` says so.
 #[must_use]
-pub fn tab_line(round: Pixels, line: Hsla) -> impl IntoElement + Styled {
+pub fn tab_line(round: Pixels, line: Hsla, ring: Option<TabRing>) -> impl IntoElement + Styled {
     let foot = foot();
     canvas(
         |_, _, _| (),
         move |tab, (), window, _| {
+            let line = ring.map_or(line, |ring| ring.over(line, window));
             let corners = Corners {
                 top_left: round,
                 top_right: round,
@@ -442,8 +494,11 @@ mod tests {
         JoinedTabs(Rc::new(RefCell::new(tabs.collect())))
     }
 
+    /// A screen on which a pixel is one.
+    const PLAIN: Grid = Grid { scale: 1. };
+
     fn free(tabs: &JoinedTabs) -> Vec<(Pixels, Pixels)> {
-        tabs.beside(px(0.), px(100.), JoinedTab::opening)
+        tabs.beside(px(0.), px(100.), |tab| tab.opening(PLAIN))
     }
 
     #[test]
@@ -460,13 +515,26 @@ mod tests {
 
     #[test]
     fn a_tabs_feet_are_the_line_on_both_sides_of_it() {
+        // They begin on the line that the tab's side is, and end six pixels from there.
         let round = tabs(&[(20., 30.)], 6.);
-        assert_eq!(free(&round), [(px(0.), px(16.)), (px(54.), px(100.))]);
+        assert_eq!(free(&round), [(px(0.), px(15.)), (px(55.), px(100.))]);
         // One that is scrolled out of its row at the left has no foot there.
         if let Some(tab) = round.0.borrow_mut().first_mut() {
             tab.sides = [false, true];
         }
-        assert_eq!(free(&round), [(px(0.), px(21.)), (px(54.), px(100.))]);
+        assert_eq!(free(&round), [(px(0.), px(21.)), (px(55.), px(100.))]);
+    }
+
+    #[test]
+    fn the_last_tab_of_a_row_is_seen_to_its_end() {
+        let of = |left: f32, right: f32| Bounds::from_corners(point(px(left), px(10.)), point(px(right), px(40.)));
+        // At 150 % they are sums of thirds, which differ in their last digit.
+        assert_eq!(
+            seen_in(of(658.666_7, 858.666_7), of(258.666_7, 858.666_6)),
+            [true, true]
+        );
+        assert_eq!(seen_in(of(658.7, 859.4), of(258.7, 858.7)), [true, false]);
+        assert_eq!(seen_in(of(258., 400.), of(258.7, 858.7)), [false, true]);
     }
 
     #[test]
@@ -486,7 +554,7 @@ mod tests {
     #[test]
     fn only_the_edge_under_a_tab_is_left_out() {
         let card = Bounds::new(point(px(0.), px(40.)), size(px(100.), px(50.)));
-        let parts = tabs(&[(20., 30.)], 0.).around(card, LEFT_OUT);
+        let parts = tabs(&[(20., 30.)], 0.).around(card, LEFT_OUT, PLAIN);
         let has = |x: f32, y: f32| parts.iter().any(|part| part.contains(&point(px(x), px(y))));
         assert!(
             !has(30., 40.5) && has(30., 42.5),

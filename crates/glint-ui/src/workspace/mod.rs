@@ -390,6 +390,7 @@ impl Workspace {
         // A session restored with several panes shows them from the first frame.
         this.keep_panes(window, cx);
         this.follow_frame(window, cx);
+        this.keep_notices_clear(cx);
         this
     }
 
@@ -460,6 +461,7 @@ impl Workspace {
         subscriptions.push(cx.observe_global_in::<state::UiState>(window, |this, window, cx| {
             this.sync_preview(window, cx);
             this.sync_dual_split(cx);
+            this.keep_notices_clear(cx);
         }));
         subscriptions.push(cx.subscribe_in(&explorer, window, Self::on_explorer_event));
         subscriptions

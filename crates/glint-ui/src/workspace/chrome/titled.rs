@@ -75,6 +75,12 @@ impl Workspace {
         self.title_high(cx) + rows
     }
 
+    /// Keeps the notices that are at the top of the window clear of all that it has over its files.
+    pub(in crate::workspace) fn keep_notices_clear(&self, cx: &mut App) {
+        let rows = self.over_body(cx) - TITLE_BAR_HEIGHT;
+        theme::set_rows_over_notices(cx, rows.max(px(0.)));
+    }
+
     /// The tabs in the title bar, at the foot of it where the one that is shown goes on into the row under it.
     pub(super) fn tabs_in_title(&self, cx: &App) -> impl IntoElement + use<> {
         let joined = self.has_rows(cx);

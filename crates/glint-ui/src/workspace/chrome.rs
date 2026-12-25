@@ -215,7 +215,7 @@ impl Workspace {
     /// the rail's color where that has one and the bar has none; at the window's right so are the window's own buttons.
     fn bar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let own = theme::stands_apart(Region::Title, cx);
-        let over_rail = Self::rail_stands_apart(cx) && !own && !self.has_rows(cx);
+        let over_rail = Self::rail_stands_apart(cx) && !own && !self.has_tabs_in_title(cx);
         let part = |on_rail: bool| if on_rail { Region::Rail } else { Region::Title };
         let at_start = state::settings(cx).style.sidebar == SidebarAt::Start;
         let start = region::on(part(over_rail && at_start), || self.bar_start(window, cx));

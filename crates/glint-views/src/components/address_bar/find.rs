@@ -450,12 +450,13 @@ impl AddressBar {
         let input = self.search_input(t, &seen.folder_name, has_text, open, options, cx);
 
         let current_hint = self.current_hint();
+        let room = self.room_under(window);
         let (plain, hints) = Region::Sheet.within(|| {
             let t = theme::tokens(cx).clone();
             let plain = self.plain_hint(&t, cx);
             let hints = self
                 .hints_open()
-                .then(|| Self::hints_panel(&t, current_hint, options, window, cx));
+                .then(|| Self::hints_panel(&t, current_hint, options, room, window, cx));
             (plain, hints)
         });
 
@@ -624,11 +625,13 @@ impl AddressBar {
         })
     }
 
-    /// The hints under the empty box: where else to look, the last searches and the filters.
+    /// The hints under the empty box: where else to look, the last searches and the filters. They are as high as there is
+    /// `room` for them.
     fn hints_panel(
         t: &theme::Tokens,
         current_hint: Option<usize>,
         options: SearchOptions,
+        room: Pixels,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
@@ -700,7 +703,6 @@ impl AddressBar {
                     }))
             };
         let base = FILTERS.len();
-        let height = (window.viewport_size().height - window.rem_size() * 3.5).max(px(0.));
         let reaches = Self::also_look_inside(t, options, cx);
         let (recents, recent_count) = Self::recent_group(t, current_hint, follow, cx);
         col()
@@ -709,7 +711,7 @@ impl AddressBar {
             .aria_label(t!("Search filters"))
             .test_support()
             .occlude()
-            .max_h(height)
+            .max_h(room)
             .overflow_y_scroll()
             .track_scroll(&scroll)
             .p(space(HINTS_ROOM))

@@ -357,8 +357,8 @@ pub struct AddressBar {
     source: Rc<dyn Source>,
     seen: Rc<Seen>,
 
-    /// The tallest a menu may be in this window (`kit::menu_max_height`), as of the last frame: the flyouts are
-    /// drawn from places that have no window at hand.
+    /// The tallest a menu may be in this window (`kit::menu_max_height`) and under the bar, as of the last frame: the
+    /// flyouts are drawn from places that have no window at hand.
     menu_cap: Pixels,
 
     // Typing a path
@@ -510,6 +510,13 @@ impl AddressBar {
         }
     }
 
+    /// How much of the window is under the bar, for what hangs there and has no other place to go.
+    fn room_under(&self, window: &Window) -> Pixels {
+        // Where it ends with some air under it: in the title bar, or in a row of its own under that.
+        let over = if self.widest.is_some() { 3.5 } else { 6. };
+        (window.viewport_size().height - window.rem_size() * over).max(px(0.))
+    }
+
     /// Ctrl+L, Ctrl+D and F4 (the `FocusAddress` action): types a path, the whole of it selected.
     pub fn focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.editing {
@@ -634,7 +641,8 @@ impl Render for AddressBar {
         let t = theme::tokens(cx).clone();
         let seen = self.seen.clone();
         let rem = window.rem_size();
-        self.menu_cap = menu_max_height(window);
+        // The list of paths has a line over it.
+        self.menu_cap = menu_max_height(window).min((self.room_under(window) - rem * 2.25).max(px(0.)));
         let viewport = window.viewport_size().width;
         let sm = viewport >= rem * 40.;
         let md = viewport >= rem * 48.;

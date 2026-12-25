@@ -2,6 +2,7 @@
 //! the sidebar and the preview, or nothing of its own. And the strip the toolbar can be, which ends where the sheet does.
 
 use crate::components::wallpaper;
+pub(super) use crate::kit::joined::CARD_GAP;
 use crate::kit::joined::{JoinedTabs, bar_fill, part_fill, round_card, sheet_fill, strip_fill};
 use crate::kit::prelude::*;
 use crate::state;
@@ -10,8 +11,6 @@ use crate::theme::{self, Ground, Region};
 use crate::workspace::Workspace;
 use glint_model::style::{SheetShape, StickOn};
 
-/// The room between a card and the window's edges, and between two cards.
-pub(super) const CARD_GAP: Pixels = px(8.);
 /// How much of its strength the window's pattern has under the files, where it is drawn again.
 const PATTERN_UNDER_FILES: f32 = 0.55;
 /// And the weather, which is to be read through.

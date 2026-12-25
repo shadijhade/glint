@@ -516,14 +516,45 @@ pub enum NoticesAt {
 
 impl Global for NoticesAt {}
 
+/// How much the windows of this process have over their files besides a title bar: the rows of the address and the toolbar,
+/// where the tabs are in the title bar.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct RowsOver(Pixels);
+
+impl Global for RowsOver {}
+
 /// Puts the notices of every window of this process at `at`, now and whenever the theme is applied again.
 pub fn set_notices_at(cx: &mut App, at: NoticesAt) {
     cx.set_global(at);
-    Theme::update(cx, |theme| place_notices(theme, at));
+    place_notices(cx);
 }
 
-/// Where notices go in `theme`, how far from the window's edges, and which way they read.
-fn place_notices(theme: &mut Theme, at: NoticesAt) {
+/// Keeps the notices at the top of the windows clear of `rows` under the title bar as well, now and whenever the theme is
+/// applied again.
+pub fn set_rows_over_notices(cx: &mut App, rows: Pixels) {
+    let rows = RowsOver(rows);
+    if cx.try_global::<RowsOver>().copied().unwrap_or_default() != rows {
+        cx.set_global(rows);
+        place_notices(cx);
+    }
+}
+
+/// Where notices go and which rows they are clear of, in the windows of this process.
+fn notices(cx: &App) -> (NoticesAt, RowsOver) {
+    (
+        cx.try_global::<NoticesAt>().copied().unwrap_or_default(),
+        cx.try_global::<RowsOver>().copied().unwrap_or_default(),
+    )
+}
+
+/// Puts the notices where they go now.
+fn place_notices(cx: &mut App) {
+    let (at, rows) = notices(cx);
+    Theme::update(cx, |theme| place_notices_in(theme, at, rows));
+}
+
+/// Where notices go in `theme`, how far from the window's edges, and which way they read. There are `rows` under the title bar.
+fn place_notices_in(theme: &mut Theme, at: NoticesAt, RowsOver(rows): RowsOver) {
     let rtl = crate::i18n::is_rtl();
     let settings = &mut theme.notification;
     settings.right_to_left = rtl;
@@ -535,7 +566,7 @@ fn place_notices(theme: &mut Theme, at: NoticesAt) {
     };
     // Both, as one notice can ask for a place of its own. Clear of Glint's title bar, which is taller than the kit's,
     // and of the status bar, which says how a copy or a search went.
-    settings.margins.top = px(64.);
+    settings.margins.top = px(64.) + rows;
     settings.margins.bottom = px(72.);
 }
 
@@ -1188,9 +1219,9 @@ fn dress(cx: &mut App) {
     // gpui-component loads its registered theme for the mode, and only then are colors edited (its docs:
     // "edit colors in a second update after switching mode").
     Theme::change(mode_of(&colors.dress.sheet), None, cx);
-    let notices_at = cx.try_global::<NoticesAt>().copied().unwrap_or_default();
+    let (notices_at, rows) = notices(cx);
     wear(cx, &colors, |theme| {
-        place_notices(theme, notices_at);
+        place_notices_in(theme, notices_at, rows);
         furnish(theme, &text, &code, font_size);
     });
 }

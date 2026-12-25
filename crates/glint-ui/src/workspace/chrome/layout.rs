@@ -10,7 +10,7 @@ use crate::components::shown::{Shown, shown_in};
 use crate::components::slim;
 use crate::components::tab_strip::TabStrip;
 use crate::components::{frequent_folders, pane_head, preview, wallpaper};
-use crate::kit::joined::{JoinedTabs, part_fill};
+use crate::kit::joined::{JoinedTabs, least_aside, part_fill};
 use crate::kit::parts::{Part, probe};
 use crate::kit::prelude::*;
 use crate::workspace::{
@@ -154,7 +154,8 @@ impl Workspace {
         const WHOLE: f32 = 1000.;
         let sheet = self.sheet(cx);
         let islands = sheet.shape == SheetShape::Islands;
-        let barred = state::settings(cx).style.bar.edge == BarEdge::Top && self.dialog.is_none();
+        let style = &state::settings(cx).style;
+        let barred = style.bar.edge == BarEdge::Top && !style.bar_is_under_address() && self.dialog.is_none();
         if barred && !islands {
             return Corners::default();
         }
@@ -321,10 +322,10 @@ impl Workspace {
         // A window that answers a dialog has the strip in the dock's place.
         let (files, foot) = match &self.dialog {
             Some(dialog) => (self.with_queue(files), dialog.strip.clone().into_any_element()),
-            None => (files, self.dock(sheet, cx)),
+            None => (files, self.dock(sheet, window, cx)),
         };
         let bar = self.bar_over_files(sheet, cx);
-        let tabs = self.tabs_over_files(joined.is_some(), cx);
+        let tabs = self.tabs_over_files(sheet, joined.is_some(), cx);
         let files = div().flex_1().min_h_0().child(files);
         let beside = col().flex_1().min_w_0().h_full();
         let beside = if sheet.shape == SheetShape::Islands {
@@ -387,16 +388,20 @@ impl Workspace {
     /// The tabs in a row over the files, when Settings puts them there. A pane that is carried by its head to the row
     /// has a tab of its own there. The row's empty room is the window's caption, as the bar's is. The one shown can be
     /// `joined` to the sheet.
-    fn tabs_over_files(&self, joined: bool, cx: &App) -> Option<impl IntoElement + use<>> {
+    fn tabs_over_files(&self, sheet: Sheet, joined: bool, cx: &App) -> Option<impl IntoElement + use<>> {
         let over = state::settings(cx).style.tabs.are_over_files() && self.dialog.is_none();
-        // No tab stands over a corner of the sheet that is round.
-        let (aside, foot) = if joined {
-            (theme::size::RADIUS_SHEET + px(4.), px(0.))
+        let (left, right, foot) = if joined {
+            // A card ends before the row does, at the side where the window does.
+            let gap = if sheet.shape == SheetShape::Card {
+                CARD_GAP
+            } else {
+                px(0.)
+            };
+            let (left, right) = if sheet.rail_right { (gap, px(0.)) } else { (px(0.), gap) };
+            (least_aside() + left, least_aside() + right, px(0.))
         } else {
-            (
-                space(1.5).to_pixels(theme::rem_size(cx)),
-                space(1.).to_pixels(theme::rem_size(cx)),
-            )
+            let [aside, foot] = [1.5, 1.].map(|of| space(of).to_pixels(theme::rem_size(cx)));
+            (aside, aside, foot)
         };
         over.then(|| {
             region::on(Region::Window, || {
@@ -405,7 +410,8 @@ impl Workspace {
                     .window_control_area(WindowControlArea::Drag)
                     .flex_none()
                     .w_full()
-                    .px(aside)
+                    .pl(left)
+                    .pr(right)
                     .pb(foot)
                     .text_color(theme::tokens(cx).foreground)
                     .relative()
@@ -822,10 +828,16 @@ impl Workspace {
     ///
     /// With the island at one end of the dock the words are beside it, and with it over the files they have the dock
     /// to themselves, which is then as low as they are. Where the toolbar is a strip, the dock is that strip.
-    fn dock(&self, sheet: Sheet, cx: &mut Context<Self>) -> AnyElement {
+    fn dock(&self, sheet: Sheet, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let rem = f32::from(theme::rem_size(cx));
-        let (dock_width, island) = self.command_bar.read(cx).widths(rem);
+        let (bar_width, island) = self.command_bar.read(cx).widths(rem);
         let style = &state::settings(cx).style;
+        // The toolbar under the address is as wide as the window, and the dock as the files are.
+        let dock_width = if style.bar_is_under_address() {
+            self.room_of_files(window)
+        } else {
+            bar_width
+        };
         let bar = style.bar;
         let docked = bar.edge == BarEdge::Bottom;
         // What of the dock the words don't have.
