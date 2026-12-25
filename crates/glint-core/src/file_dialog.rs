@@ -1,4 +1,5 @@
-//! Glint's dialog in place of Windows' Open, Save As and folder dialogs, for every program on the PC.
+//! Glint's dialog in place of Windows' Open, Save As and folder dialogs, for every program on the PC, and of the Browse For
+//! Folder dialog that Windows had before those, which older programs and installers still ask for.
 //!
 //! Nothing is loaded into the other program and nothing is changed in Windows. The dialog the program asked for stays the
 //! real one: the main Glint hears it come to the front (`noticed`), makes it invisible where it is and starts another
@@ -34,6 +35,7 @@ mod follow;
 mod said;
 #[cfg(test)]
 mod tests;
+mod tree;
 
 pub use answer::{Dialog, Outcome, Stands, Use, beside, read};
 pub use asked::Asked;
@@ -133,18 +135,23 @@ impl Drop for InHand {
 /// box to show what it is, which takes one a moment after it came to the front.
 fn wanted(window: Hwnd) -> Option<(String, CommandLine)> {
     let since = Instant::now();
-    loop {
+    let has_tree = loop {
         match look(window) {
-            Look::FileDialog => break,
+            Look::FileDialog => break false,
+            Look::TreeDialog => break true,
             Look::Untold if since.elapsed() < TOLD_WITHIN => std::thread::sleep(LOOK_EVERY),
             Look::Other | Look::Untold => return None,
         }
-    }
+    };
     let program = program_name(&asking_program(window)?);
-    let watch = watching();
-    let (_, command_line) = watch.started.as_ref()?;
-    let ours = watch.stand_ins.contains(&window.process_id());
-    (watch.settings.opens_for(&program) && !ours).then_some((program, *command_line))
+    let command_line = {
+        let watch = watching();
+        let (_, command_line) = watch.started.as_ref()?;
+        let ours = watch.stand_ins.contains(&window.process_id());
+        (watch.settings.opens_for(&program) && !ours).then_some(*command_line)?
+    };
+    // Asked last, and of none that is left to Windows anyway: it takes the longest.
+    (!has_tree || tree::takes_paths(window)).then_some((program, command_line))
 }
 
 /// The program that asks with `dialog`: the one whose window the dialog belongs to. A browser and a Store app have a

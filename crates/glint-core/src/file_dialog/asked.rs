@@ -4,7 +4,7 @@ use super::{Dialog, LOOK_EVERY, asking_program};
 use glint_model::file_dialog::{FileKind, Label, Named, Wants, address};
 use glint_model::paths::into_text;
 use glint_win::CallError;
-use glint_win::file_dialog::{Asks, FileDialog, Group};
+use glint_win::file_dialog::{Asks, FileDialog, Group, TreeDialog};
 use glint_win::shell::associations::program_title;
 use glint_win::shell::{KnownFolder, ShellItem};
 use glint_win::window::Hwnd;
@@ -57,12 +57,18 @@ impl Asked {
         // Windows names its known folders, and tells what is in a dialog, through COM.
         glint_win::com::mta();
         let dialog = wait(LAID_OUT_WITHIN, || {
-            if window.is_window() {
-                FileDialog::at(window).map(Some)
-            } else {
-                Some(None)
+            if !window.is_window() {
+                return Some(None);
             }
+            let with_tree = || TreeDialog::at(window).map(Self::with_tree);
+            FileDialog::at(window).map(Self::of).or_else(with_tree).map(Some)
         })??;
+        Some(dialog)
+    }
+
+    /// What `dialog` asks for.
+    fn of(dialog: FileDialog) -> Self {
+        let window = dialog.window();
         let since = Instant::now();
         let name = answer(&dialog, since, FileDialog::name).unwrap_or_default();
         let kinds = answer(&dialog, since, FileDialog::kinds).unwrap_or_default();
@@ -75,7 +81,7 @@ impl Asked {
             Asks::Save => Wants::Save,
         };
         let program = asking_program(window);
-        Some(Self {
+        Self {
             dialog: Arc::new(dialog),
             window,
             wants,
@@ -88,7 +94,28 @@ impl Asked {
             program_title: program.as_deref().map(title_of).unwrap_or_default(),
             program,
             controls: dialog.controls().unwrap_or_default(),
-        })
+        }
+    }
+
+    /// What a Browse For Folder `dialog` asks for: a folder, with what its program wrote over the tree.
+    fn with_tree(dialog: TreeDialog) -> Self {
+        let window = dialog.window();
+        let program = asking_program(window);
+        Self {
+            window,
+            wants: Wants::Folder,
+            title: into_text(dialog.title()),
+            button: Label::read(&into_text(dialog.button())),
+            name: String::new(),
+            kinds: Vec::new(),
+            kind: None,
+            // What is selected in its tree has a name and no path.
+            folder: None,
+            program_title: program.as_deref().map(title_of).unwrap_or_default(),
+            program,
+            controls: Dialog::controls(&dialog),
+            dialog: Arc::new(dialog),
+        }
     }
 }
 

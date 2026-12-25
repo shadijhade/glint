@@ -3,7 +3,8 @@
 use super::*;
 use glint_model::file_dialog::{Answer, Asks, FileKind, Label, Refused, SaveAs, Typed, Wants};
 use glint_win::dialogs::{FileType, Pick};
-use glint_win::file_dialog::testing::{Folder, answered, shown_by, wait};
+use glint_win::file_dialog::ControlKind;
+use glint_win::file_dialog::testing::{Browse, Folder, From, answered, shown_by, wait};
 use std::ffi::OsStr;
 use std::os::windows::process::CommandExt as _;
 use std::sync::Arc;
@@ -336,4 +337,63 @@ fn a_box_is_in_one_threads_hands_at_a_time() {
     assert!(InHand::take(window).is_none());
     drop(first);
     assert!(InHand::take(window).is_some());
+}
+
+#[test]
+fn a_tree_of_folders_is_read_and_given_a_folder() {
+    let at = Folder::new("tree");
+    let wanted = at.0.join("in it");
+    // One whose tree begins at This PC takes a folder as one does that has all there is.
+    for (newer, from) in [(false, From::Desktop), (true, From::Desktop), (true, From::ThisPc)] {
+        // One of the newer make has a box to type into that nobody sees.
+        let browse = Browse {
+            newer,
+            with_box: !newer,
+            from,
+        };
+        let chosen = browse.answered(|dialog| {
+            let window = dialog.window();
+            assert!(tree::takes_paths(window));
+            let asked = Asked::read(window).expect("the dialog is laid out");
+            assert_eq!((asked.window, asked.wants), (window, Wants::Folder));
+            assert_eq!(
+                (asked.name.as_str(), asked.folder.as_deref(), asked.kind),
+                ("", None, None)
+            );
+            assert_ne!(asked.button, Label::default());
+            assert!(!asked.title.is_empty() && asked.kinds.is_empty());
+            assert_eq!(asked.program, std::env::current_exe().ok());
+            let said: Vec<_> = asked.controls.iter().flat_map(|group| &group.controls).collect();
+            let [said] = &said[..] else {
+                panic!("{:?}", asked.controls);
+            };
+            assert_eq!(said.kind, ControlKind::Words("A test of Glint".into()));
+            assert_eq!(asked.dialog.stands(), Some(Stands::default()));
+            // Neither is typed into it: a folder that it couldn't find, and what is no folder.
+            let gone = Answer::Folder(at.0.join("gone"));
+            assert_eq!(asked.dialog.give(&gone).unwrap(), Outcome::Stays);
+            let file = Answer::Files(vec![at.0.join("one.txt")]);
+            assert_eq!(asked.dialog.give(&file).unwrap(), Outcome::Stays);
+            let folder = Answer::Folder(wanted.clone());
+            assert_eq!(asked.dialog.give(&folder).unwrap(), Outcome::Closed);
+        });
+        assert_eq!(chosen.as_deref(), Some(wanted.as_path()), "newer: {newer}");
+    }
+}
+
+#[test]
+fn a_tree_that_begins_at_a_folder_is_left_to_windows() {
+    let at = Folder::new("tree-below");
+    let browse = Browse {
+        newer: true,
+        with_box: false,
+        from: From::Folder(&at.0),
+    };
+    let chosen = browse.answered(|dialog| {
+        assert!(!tree::takes_paths(dialog.window()));
+        Dialog::cancel(&dialog);
+        assert!(!dialog.window().is_visible());
+    });
+    assert_eq!(chosen, None);
+    assert!(!tree::takes_paths(Hwnd::from_raw(0)));
 }

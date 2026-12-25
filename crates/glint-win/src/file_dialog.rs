@@ -2,8 +2,9 @@
 //! its own controls, as by hand. Nothing is loaded into the program, so this does for every one that doesn't run with
 //! more rights.
 //!
-//! Only the look that Windows has given these dialogs since Vista is told. A dialog with a program's own template has the
-//! look before it, and what is in that one can be anything.
+//! Only the look that Windows has given these dialogs since Vista is told here. A dialog with a program's own template
+//! has the look before it, and what is in that one can be anything. The folder dialog from before Vista, which is a tree
+//! of folders, is told and answered in its own way ([`TreeDialog`]).
 
 use crate::dialogs::is_dialog_box;
 use crate::error::{CallError, Named};
@@ -55,6 +56,8 @@ pub enum Look {
     Untold,
     /// An Open, Save As or folder dialog.
     FileDialog,
+    /// A Browse For Folder dialog, which has a tree of folders, and a box to name one in ([`TreeDialog`]).
+    TreeDialog,
 }
 
 /// Looks whether `window` is an Open, Save As or folder dialog. That can be told before the dialog is laid out, and so
@@ -72,6 +75,9 @@ pub fn look(window: Hwnd) -> Look {
         found = Look::FileDialog;
         ControlFlow::Break(())
     });
+    if found == Look::Untold && tree::is_one(window) {
+        found = Look::TreeDialog;
+    }
     found
 }
 
@@ -345,16 +351,21 @@ impl FileDialog {
     /// moment before it is seen ([`Question::is_shown`]).
     #[must_use]
     pub fn question(&self) -> Option<Question> {
-        let mut found = None;
-        each_top_level(|window| {
-            if window.owner() != Some(self.window) || !is_dialog_box(window) {
-                return ControlFlow::Continue(());
-            }
-            found = Some(Question(window));
-            ControlFlow::Break(())
-        });
-        found
+        question_of(self.window)
     }
+}
+
+/// The box in front of the dialog at `dialog`, in which it or its program asks or says something now.
+fn question_of(dialog: Hwnd) -> Option<Question> {
+    let mut found = None;
+    each_top_level(|window| {
+        if window.owner() != Some(dialog) || !is_dialog_box(window) {
+            return ControlFlow::Continue(());
+        }
+        found = Some(Question(window));
+        ControlFlow::Break(())
+    });
+    found
 }
 
 /// What the edit field `part` of the dialog `dialog` names, when it is the name box.
@@ -737,6 +748,10 @@ fn window_of(part: &IUIAutomationElement) -> Option<Hwnd> {
     let window = unsafe { part.CurrentNativeWindowHandle() }.ok()?;
     (!window.0.is_null()).then(|| window.into())
 }
+
+mod tree;
+
+pub use tree::{Root, TreeDialog};
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod testing;
