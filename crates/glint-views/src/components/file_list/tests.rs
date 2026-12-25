@@ -3405,6 +3405,45 @@ fn a_matching_line_shows_in_the_preview_when_pressed_and_opens_the_editor_at_it_
     );
 }
 
+/// Bug: the editor for code was given the PDF, at a line that it hasn't.
+#[gpui_kit::test]
+fn a_document_opens_in_its_own_app_when_a_passage_of_it_is_double_pressed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = FakeDisk::new();
+    disk.folder("C:\\x", vec![file("C:\\x", "report.pdf", 100, 0)]);
+    // What opens it in its own app is told by the folder that comes up, as with a shortcut to one.
+    disk.folder("C:\\opened", Vec::new());
+    disk.on_open("C:\\x\\report.pdf", Some("C:\\opened"));
+    disk.live_inside();
+    let mut ui = open(cx, &disk, "C:\\x");
+    let explorer = ui.explorer.clone();
+    ui.visual
+        .update(|_, cx| state::update(cx, |s| s.editor_path = "C:\\Code\\code.exe".into()));
+    let task = explorer.update(&mut ui.visual, |e, cx| {
+        e.run_find("needle", &explorer::Wider::default(), cx)
+    });
+    cx.foreground_executor().block_test(task);
+    ui.frame();
+    let searches = disk.inside_searches();
+    let id = &searches.last().expect("it is looked into").1.id;
+    let passage = glint_core::TextMatch {
+        first: None,
+        label: Some("p. 3".into()),
+        ..inside_match("C:\\x\\report.pdf", "a needle here\n", 40, 2, 8)
+    };
+    let event = inside_event(id, glint_core::TextSaid::Matches(vec![passage]));
+    explorer.update(&mut ui.visual, |e, cx| e.inside_heard(&event, cx));
+    ui.settle();
+    ui.visual.update(|window, cx| {
+        window.render_frame(cx);
+        assert_eq!(window.find(("file-hit", 2usize)).label(), Some("p. 3: a needle here"));
+        window.double_click(("file-hit", 2usize), cx);
+    });
+    ui.frame();
+    assert_eq!(ui.path(), "C:\\opened");
+    assert_eq!(disk.opened(), Vec::<(PathBuf, OpenHow)>::new(), "not by the editor");
+}
+
 #[gpui_kit::test]
 fn a_matching_line_opens_the_editor_only_when_both_clicks_were_on_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();

@@ -201,8 +201,9 @@ impl FileList {
         let mono = theme::mono_font(cx);
         // Pressed, the line is what the preview of its file shows; double-pressed, it is where the editor opens.
         // A "more" line is for opening the rest of the lines instead. The search inside files names files by
-        // their paths as text, and so do these.
-        let spot = hit.line.filter(|_| at.more == 0).map(|line| FoundLine {
+        // their paths as text, and so do these. The number of a document's line is one that only the search knows.
+        let is_line = at.more == 0 && hit.label.is_none();
+        let spot = hit.line.filter(|_| is_line).map(|line| FoundLine {
             path: into_text(entry.path.clone()),
             line,
             first: hit.first.clone(),
