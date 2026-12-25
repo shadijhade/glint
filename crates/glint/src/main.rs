@@ -13,11 +13,8 @@
 // No console window in release builds on Windows (the debug build keeps one for its logs).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-/// Microsoft's mimalloc for every allocation: faster for the many small strings that listing and sorting make and free
-/// (measured with `Glint.exe bench`).
-#[global_allocator]
-static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
-
+// Glint.exe takes its memory from Windows' own heap. mimalloc listed a folder of 100,000 files 9 ms faster (48 against
+// 57 ms in `Glint.exe bench`), and held on to what was freed: 170 MB more after a look at the gallery of themes.
 fn main() {
     glint_core::startup::mark("main");
     // A worker answers and exits before anything of the app starts: no window, no GPUI.

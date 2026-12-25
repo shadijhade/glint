@@ -63,7 +63,6 @@ C_PREFIXES = (
     ("sqlite3", "libsqlite3_sys"),
     ("ZSTD", "zstd_sys"), ("HUF_", "zstd_sys"), ("FSE_", "zstd_sys"), ("ZDICT", "zstd_sys"), ("POOL_", "zstd_sys"),
     ("HIST_", "zstd_sys"), ("ERR_getErrorString", "zstd_sys"),
-    ("mi_", "libmimalloc_sys"), ("_mi_", "libmimalloc_sys"),
     ("ring_core_", "ring"), ("GFp_", "ring"), ("ecp_nistz256", "ring"), ("bn_", "ring"), ("aes_hw_", "ring"),
     ("aes_nohw_", "ring"), ("vpaes_", "ring"), ("ChaCha20", "ring"), ("chacha20_", "ring"), ("x25519_", "ring"),
     ("gcm_", "ring"), ("sha256_block", "ring"), ("sha512_block", "ring"), ("LIMBS_", "ring"), ("p256_", "ring"),
