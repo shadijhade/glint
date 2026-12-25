@@ -175,9 +175,9 @@ fn lines_are_as_plain_as_was_chosen_and_a_field_is_always_seen() {
     assert_eq!(soft, Tokens::dark());
     assert!(none.stroke.a.abs() < f32::EPSILON && none.border.a.abs() < f32::EPSILON);
     assert_eq!(none.input, soft.input, "where to write is seen without lines too");
-    assert_eq!(super::ruling(&soft), soft.stroke);
+    assert_eq!(ruling(&soft), soft.stroke);
     assert!(
-        super::ruling(&none).a > 0.05,
+        ruling(&none).a > 0.05,
         "rows that are ruled have their lines in a window without any"
     );
     assert!(soft.stroke.a < clear.stroke.a && clear.stroke.a < bold.stroke.a);
