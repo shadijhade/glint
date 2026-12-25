@@ -53,7 +53,7 @@ A plugin can also bring scripts or programs along, and only name the lines that 
 }
 ```
 
-To try it, open the plugins folder with **Plugins folder**, at the foot of the marketplace's sidebar, copy the folder `picture-tools` into it, and right-click a picture. The Microsoft Store's copy of Glint has its data elsewhere, and **Plugins folder** is meant to take you there too (*not yet tried with the Store's copy*).
+To try it, open the plugins folder with **Plugins folder**, at the foot of the marketplace's sidebar, copy the folder `picture-tools` into it, and right-click a picture. The Microsoft Store's copy of Glint has its data elsewhere, and **Plugins folder** takes you there too.
 
 ### Its `plugin.json`
 

@@ -114,7 +114,9 @@ fn program() -> Option<PathBuf> {
     }
     let (program, _) = ENGINE.located()?;
     let is_old = recorded_version(&program).is_some_and(|version| older(&version, OLDEST));
-    (!is_old).then_some(program)
+    // To check a plugin, Deno starts itself once more. By the path that a copy from the Microsoft Store goes by, it
+    // doesn't find itself.
+    (!is_old).then(|| real(&program).unwrap_or(program))
 }
 
 /// The folder with all that is written for Deno.
