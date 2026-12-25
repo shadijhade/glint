@@ -14,7 +14,6 @@ use crate::theme::{self, Region};
 use crate::{i18n, state, t};
 use glint_model::entries::{FileEntry, is_archive_file, is_hidden};
 use glint_model::location::{Location, Place};
-use glint_model::num::saturating_usize;
 use glint_model::paths::into_text;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -24,7 +23,7 @@ use std::path::PathBuf;
 const FILTER_FROM: usize = 8;
 
 /// Most rows a menu shows before it scrolls.
-const MOST_ROWS: usize = 10;
+const MOST_ROWS: f32 = 10.5;
 
 /// Where a menu hangs: under which chevron or button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -602,7 +601,7 @@ impl AddressBar {
     }
 
     /// What fills the menu: a spinner while it loads, a note when nothing is there, else the rows.
-    fn flyout_body(flyout: &Flyout, t: &theme::Tokens, rows: usize, fit: usize, cx: &mut Context<Self>) -> AnyElement {
+    fn flyout_body(flyout: &Flyout, t: &theme::Tokens, rows: usize, fit: f32, cx: &mut Context<Self>) -> AnyElement {
         if flyout.loading {
             align_row(2.)
                 .id("address-flyout-loading")
@@ -641,7 +640,7 @@ impl AddressBar {
                 cx.processor(|this, range: Range<usize>, _, cx| this.flyout_rows(range, cx)),
             )
             .track_scroll(&flyout.scroll)
-            .h(space(7.) * glint_model::num::nearest_f32(fit))
+            .h(space(7.) * fit)
             .into_any_element()
         }
     }
@@ -667,7 +666,7 @@ impl AddressBar {
         let row = (space(7.) * 1.).to_pixels(rem);
         let frame = (space(2.) + if filtering { space(11.) } else { space(0.) }).to_pixels(rem) + px(2.);
         let room = (self.menu_cap - frame).max(row * 2.);
-        let fit = rows.min(MOST_ROWS).min(saturating_usize((room / row).floor().max(2.)));
+        let fit = rows_in_sight(rows, (room / row).min(MOST_ROWS));
 
         let body = Self::flyout_body(flyout, &t, rows, fit, cx);
 

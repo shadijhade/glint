@@ -1288,6 +1288,10 @@ fn the_list_is_never_taller_than_a_menu_may_be(cx: &mut TestAppContext) {
         let list = window.find("palette-list").bounds().size.height;
         let cap = menu_max_height(window);
         assert!(list <= cap, "the palette's list is {list:?}, a menu may be {cap:?}");
+        // The last row is cut, so it is seen that the list goes on. The list has a margin above and below its rows.
+        let rem = window.rem_size();
+        let rows = (list - space(3.).to_pixels(rem)) / ROW.to_pixels(rem);
+        assert!((rows.fract() - 0.5).abs() < 0.05, "{rows} rows");
     });
 }
 

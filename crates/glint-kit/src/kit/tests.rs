@@ -17,6 +17,14 @@ fn no_menu_is_as_tall_as_the_window() {
     }
 }
 
+#[test]
+fn a_list_that_goes_on_ends_in_the_middle_of_a_row() {
+    assert_eq!([3, 10].map(|rows| rows_in_sight(rows, 10.5)), [3., 10.]);
+    assert_eq!([11, 40].map(|rows| rows_in_sight(rows, 10.5)), [10.5, 10.5]);
+    // Where there is less room.
+    assert_eq!([6.2, 6.7, 0.3].map(|most| rows_in_sight(40, most)), [5.5, 6.5, 1.]);
+}
+
 /// Arabic letters reached below the low lines under names, and lost their foot there.
 #[test]
 fn text_that_is_cut_short_is_cut_at_its_sides() {

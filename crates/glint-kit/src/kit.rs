@@ -70,7 +70,7 @@ pub mod prelude {
         CapacityTone, LineAt, Logical, Page, Picture, ReadOut, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon,
         bring_into_view, capacity_bar, clears_on_escape, col, drive_icon, edge_line, escape_clears, focus_ring,
         forward_icon, free_of, icon, is_nearly_full, isolate, keeps_wheel, kind_icon, known_icon, loading_sweep,
-        menu_max_height, release_images, release_returned, row, row_start, space, tooltip,
+        menu_max_height, release_images, release_returned, row, row_start, rows_in_sight, space, tooltip,
     };
     pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{h_resizable, resizable_panel, v_resizable};
@@ -203,6 +203,18 @@ pub fn menu_height_cap(height: Pixels) -> Pixels {
         .max((height * 0.8).min(px(480.)))
         .min(px(600.))
         .max(px(160.).min(height))
+}
+
+/// How many rows tall a list of `rows` is where there is room for `most`. One that goes on ends in the middle of a row, which
+/// says so.
+#[must_use]
+pub fn rows_in_sight(rows: usize, most: f32) -> f32 {
+    let rows = glint_model::num::nearest_f32(rows);
+    if rows <= most {
+        rows
+    } else {
+        ((most - 0.5).floor() + 0.5).max(1.)
+    }
 }
 
 /// A known folder's icon, as the sidebar, This PC and the address bar draw it.

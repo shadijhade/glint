@@ -52,7 +52,7 @@ const WIDTH: f32 = 640.;
 /// How far from the top it sits, of the window's height.
 const TOP: f32 = 0.12;
 /// Rows seen at once before the list scrolls.
-const MOST_ROWS: usize = 11;
+const MOST_ROWS: f32 = 11.5;
 
 /// What the tools of the folder are, read in the background: the editors.
 #[derive(Clone, Debug, Default)]
@@ -636,7 +636,7 @@ impl Palette {
             let lines = usize::from(self.read_as.is_some()) + usize::from(self.may_move());
             let lines = row * glint_model::num::nearest_f32(lines);
             let cap = (menu_max_height(window) - INPUT_BAND - lines).max(row);
-            (row * glint_model::num::nearest_f32(rows.min(MOST_ROWS))).min(cap)
+            row * rows_in_sight(rows, (cap / row).min(MOST_ROWS))
         };
         if self.results.is_empty() {
             let said = if self.searches.are_asked() || self.looks_for_rows.is_some() {
