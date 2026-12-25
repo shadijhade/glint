@@ -1,5 +1,5 @@
 //! The question about a plan: what a plugin wants done, and with which files. The person takes the tick from what should
-//! stay as it is.
+//! stay as it is. Enter agrees too, as in Glint's own dialogs, but not where something goes to the recycle bin.
 
 use super::super::PluginPage;
 use super::super::table::Rows;
@@ -89,7 +89,7 @@ impl PlanQuestion {
     }
 
     /// Has the steps done that are ticked.
-    fn agree(&mut self, _: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn agree(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.settles.is_new(cx) {
             return;
         }
@@ -121,14 +121,13 @@ impl Render for PlanQuestion {
         let has_ticked = rows.picked(cx).is_some_and(|ticked| !ticked.is_empty());
         let (least, all) = rows.heights(window.rem_size(), cx);
         let tall = all.min(least.max(window.viewport_size().height * 0.5));
+        let recycles = self.all.recycles();
+        dialogs::main_action(cx, has_ticked && !recycles, Self::agree);
         let agree = Button::new("plugin-asks-yes")
             .label(self.all.button())
-            .map(|button| match self.all {
-                AllOf::Recycle | AllOf::Mixed(true) => button.danger(),
-                AllOf::Rename | AllOf::Move | AllOf::Copy | AllOf::Mixed(false) => button.primary(),
-            })
+            .map(|button| if recycles { button.danger() } else { button.primary() })
             .disabled(!has_ticked)
-            .on_click(cx.listener(Self::agree));
+            .on_click(cx.listener(|question, _, window, cx| question.agree(window, cx)));
         col()
             .id("plugin-asks")
             .role(Role::Group)
@@ -177,6 +176,11 @@ impl AllOf {
         } else {
             Self::Mixed(steps.iter().any(|step| kind(step) == Self::Recycle))
         }
+    }
+
+    /// Whether something goes to the recycle bin.
+    fn recycles(self) -> bool {
+        matches!(self, Self::Recycle | Self::Mixed(true))
     }
 
     /// What the button says that has it done.

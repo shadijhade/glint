@@ -71,6 +71,15 @@ fn recycles() -> Vec<Step> {
     paths.to_vec()
 }
 
+/// All three files get another name.
+fn renames() -> Vec<Step> {
+    let mut steps = recycles();
+    for (step, name) in steps.iter_mut().zip(["1.txt", "2.txt", "3.txt"]) {
+        step.what = Deed::Rename(name.into());
+    }
+    steps
+}
+
 #[gpui_kit::test]
 fn what_is_ticked_of_a_plan_is_done_and_can_be_taken_back(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -137,6 +146,22 @@ fn a_plan_with_nothing_ticked_cant_be_agreed_to(cx: &mut TestAppContext) {
     assert!(!is_off(&mut visual));
 }
 
+#[gpui_kit::test]
+fn enter_agrees_to_other_names_and_not_to_the_recycle_bin(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, code) = page(cx, r#"["Some words"]"#);
+    let disk = disk(&mut visual);
+    let _answer = code.plans(recycles(), &mut visual);
+    press(&mut visual, "enter");
+    assert!(is_asked(&mut visual));
+    press(&mut visual, "escape");
+    gone(&mut visual);
+    let answer = code.plans(renames(), &mut visual);
+    press(&mut visual, "enter");
+    assert_eq!(heard(answer, &mut visual), Some(vec![0, 1, 2]));
+    assert!(disk.exists(r"C:\in\3.txt"));
+}
+
 /// The press that was meant for the page isn't an answer.
 #[gpui_kit::test]
 fn a_question_that_is_new_isnt_answered(cx: &mut TestAppContext) {
@@ -144,11 +169,12 @@ fn a_question_that_is_new_isnt_answered(cx: &mut TestAppContext) {
     let (mut visual, code) = page(cx, r#"["Some words"]"#);
     disk(&mut visual);
     let (answer, _heard) = Reply::new();
-    let (title, steps) = ("Tidy up".to_owned(), recycles());
+    let (title, steps) = ("Tidy up".to_owned(), renames());
     lock(&code.wishes).push_back(Wish::Plan { title, steps, answer });
     code.says(Event::Wish, &mut visual);
     testing::frames(&mut visual);
     click(&mut visual, YES);
+    press(&mut visual, "enter");
     press(&mut visual, "escape");
     assert!(is_asked(&mut visual));
 }
