@@ -80,7 +80,7 @@ fn an_open_dialog_takes_one_file_or_several() {
     let one = answered(files(false), &folder.0, |dialog| {
         assert_eq!(dialog.asks(), Asks::Open);
         assert_eq!(dialog.kinds().unwrap().len(), 2);
-        assert!(!dialog.takes_several().unwrap());
+        assert!(!wait("its answer", || dialog.takes_several().ok()));
         // A file that isn't there: the dialog says so in a box with one button, and stays.
         dialog.set_name(OsStr::new("gone.txt")).unwrap();
         dialog.accept().unwrap();
@@ -94,7 +94,7 @@ fn an_open_dialog_takes_one_file_or_several() {
     assert_eq!(one, [folder.0.join("one.txt")]);
     let both = [folder.0.join("one.txt"), folder.0.join("two, too.txt")];
     let several = answered(files(true), &folder.0, |dialog| {
-        assert!(dialog.takes_several().unwrap());
+        assert!(wait("its answer", || dialog.takes_several().ok()));
         let names = format!("\"{}\" \"{}\"", both[0].display(), both[1].display());
         dialog.set_name(OsStr::new(&names)).unwrap();
         dialog.accept().unwrap();

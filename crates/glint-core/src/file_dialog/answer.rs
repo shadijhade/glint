@@ -334,8 +334,10 @@ fn go_to(dialog: &FileDialog, folder: &Path) -> Result<Option<Outcome>, CallErro
     let since = Instant::now();
     loop {
         if shows(dialog, folder) {
-            // Its address says the folder a moment before it takes a press in it.
+            // Its address says the folder a moment before it takes a press in it, and it can answer nothing while it reads
+            // the folder.
             std::thread::sleep(MOVED_SETTLES);
+            while dialog.name().is_err() && dialog.window().is_window() && since.elapsed() < GOES_WITHIN {}
             return Ok(None);
         }
         if let Some(instead) = now(dialog, false) {

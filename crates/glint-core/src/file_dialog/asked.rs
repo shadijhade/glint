@@ -14,8 +14,8 @@ use std::time::{Duration, Instant};
 
 /// How long a dialog has to be laid out.
 const LAID_OUT_WITHIN: Duration = Duration::from_secs(3);
-/// How long its program has to answer what is asked of the name and the kinds, all told. A dialog answers nothing while
-/// it goes to its first folder, which on a busy PC can take longer than one question waits.
+/// How long its program has to answer what is asked of the name, the kinds and the list, all told. A dialog answers nothing
+/// while it goes to its first folder, which on a busy PC can take longer than one question waits.
 const ANSWERS_WITHIN: Duration = Duration::from_secs(2);
 /// How long it has to show its folder, once it is laid out.
 const IN_FOLDER_WITHIN: Duration = Duration::from_millis(250);
@@ -63,17 +63,17 @@ impl Asked {
                 Some(None)
             }
         })??;
-        let wants = match dialog.asks() {
-            Asks::Open => Wants::Open {
-                several: dialog.takes_several().unwrap_or(false),
-            },
-            Asks::Folder => Wants::Folder,
-            Asks::Save => Wants::Save,
-        };
         let since = Instant::now();
         let name = answer(&dialog, since, FileDialog::name).unwrap_or_default();
         let kinds = answer(&dialog, since, FileDialog::kinds).unwrap_or_default();
         let kind = answer(&dialog, since, FileDialog::kind).flatten();
+        let wants = match dialog.asks() {
+            Asks::Open => Wants::Open {
+                several: answer(&dialog, since, FileDialog::takes_several).unwrap_or(false),
+            },
+            Asks::Folder => Wants::Folder,
+            Asks::Save => Wants::Save,
+        };
         let program = asking_program(window);
         Some(Self {
             dialog: Arc::new(dialog),

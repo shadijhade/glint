@@ -91,6 +91,9 @@ pub fn used<T: Send>(program: impl FnOnce() -> T + Send, user: impl FnOnce(FileD
                     });
                     found
                 });
+                // It answers nothing while it goes to its first folder.
+                wait("its folder", || dialog.address().filter(|address| !address.is_empty()));
+                wait("its first answer", || dialog.name().ok());
                 // A test that fails closes its dialog, whose program waits for that.
                 if let Err(failed) = catch_unwind(AssertUnwindSafe(|| user(dialog))) {
                     close(&dialog);
