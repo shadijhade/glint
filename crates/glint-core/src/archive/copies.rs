@@ -10,10 +10,11 @@ use super::{
     THUMB_BUDGET, extract, guarded, state,
 };
 use crate::host::async_runtime::spawn_blocking;
+use crate::xray::DownloadMark;
 use glint_model::paths::into_text;
 use std::collections::HashMap;
 use std::io::Read;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError};
 
 /// Why a single entry is extracted, which sets how big it may be.
@@ -77,7 +78,20 @@ fn read_together(archive: &Opened, node: u32, purpose: Purpose, is_copied: &dyn 
     wanted
 }
 
-/// A temp copy of the file `node` of `archive`, read-only, made once and reused while the app runs.
+/// What the copy of the file `node` of `archive` is found by. Whether the archive is `marked` as downloaded belongs to
+/// it: unblocking one changes neither its size nor its date, and a copy made before stays blocked.
+pub(super) fn key_of(archive: &Opened, node: u32, marked: bool) -> String {
+    format!(
+        "{}|{}|{}|{}|{marked}",
+        archive.path.to_lowercase(),
+        archive.tree.path_of(node).to_lowercase(),
+        archive.stamp.0,
+        archive.stamp.1
+    )
+}
+
+/// A temp copy of the file `node` of `archive`, read-only, made once and reused while the app runs. One out of a
+/// downloaded archive is marked as that is.
 ///
 /// # Errors
 ///
@@ -97,15 +111,8 @@ pub(super) fn copy_of(archive: &Arc<Opened>, node: u32, purpose: Purpose) -> Res
         return Err(Failure::TooBig { size: cost, refused });
     }
     check_ratio(&archive.source, item, n.size)?;
-    let key = |node: u32| {
-        format!(
-            "{}|{}|{}|{}",
-            archive.path.to_lowercase(),
-            archive.tree.path_of(node).to_lowercase(),
-            archive.stamp.0,
-            archive.stamp.1
-        )
-    };
+    let mark = DownloadMark::on(Path::new(&archive.outer));
+    let key = |node: u32| key_of(archive, node, mark.is_some());
     let cached = |key: &str| state().copies.get(key).filter(|p| p.exists()).cloned();
     if let Some(path) = cached(&key(node)) {
         return Ok(path);
@@ -156,7 +163,13 @@ pub(super) fn copy_of(archive: &Arc<Opened>, node: u32, purpose: Purpose) -> Res
                 return true;
             };
             let n = archive.tree.node(*w);
-            match extract::write_entry(reader, dest, Some(n.size), n.modified, true, &mut |_| true) {
+            let entry = extract::Entry {
+                size: Some(n.size),
+                modified: n.modified,
+                mark: mark.as_ref(),
+                read_only: true,
+            };
+            match extract::write_entry(reader, dest, entry, &mut |_| true) {
                 Ok(()) => done.push((*w, dest.clone())),
                 Err(e) if *w == node => failure = Some(e),
                 Err(_) => {}
@@ -326,7 +339,6 @@ pub async fn archive_extract(path: String, purpose: ExtractPurpose) -> Result<St
 mod tests {
     use super::*;
     use std::hint::black_box;
-    use std::path::Path;
     use std::time::{Duration, Instant};
 
     /// A read together as it was before the index: every node of the tree, in order.

@@ -194,8 +194,7 @@ pub(crate) fn list_streams(path: &Path) -> Vec<NtfsStream> {
 ///
 /// When the mark can't be read, so that the file may be from anywhere.
 pub fn zone_of(path: &Path) -> io::Result<Option<u32>> {
-    let mark = read_mark(path)?;
-    Ok(mark.map(|mark| parse_zone_identifier(&mark).map_or(INTERNET, |zone| zone.zone_id)))
+    Ok(read_mark(path)?.map(|mark| zone_in(&mark).unwrap_or(INTERNET)))
 }
 
 /// What Windows marked a downloaded file with: its zone and where it came from. None for a file with no mark
@@ -203,7 +202,12 @@ pub fn zone_of(path: &Path) -> io::Result<Option<u32>> {
 #[must_use]
 pub fn zone_info(path: &Path) -> Option<ZoneIdentifier> {
     let mark = read_mark(path).ok()??;
-    parse_zone_identifier(&mark)
+    parse_zone_identifier(&String::from_utf8_lossy(&mark))
+}
+
+/// The zone that `mark` names, if it does.
+fn zone_in(mark: &[u8]) -> Option<u32> {
+    parse_zone_identifier(&String::from_utf8_lossy(mark)).map(|zone| zone.zone_id)
 }
 
 /// The start of the mark on the file at `path`, or `None` when it has none.
@@ -211,11 +215,11 @@ pub fn zone_info(path: &Path) -> Option<ZoneIdentifier> {
 /// # Errors
 ///
 /// When there may be a mark, and it can't be read.
-fn read_mark(path: &Path) -> io::Result<Option<String>> {
+fn read_mark(path: &Path) -> io::Result<Option<Vec<u8>>> {
     let mut mark = Vec::new();
     let read = File::open(stream_path(path, MARK)).and_then(|stream| stream.take(LONGEST_MARK).read_to_end(&mut mark));
     match read {
-        Ok(_) => Ok(Some(String::from_utf8_lossy(&mark).into_owned())),
+        Ok(_) => Ok(Some(mark)),
         // No such stream, or a volume such as a FAT one, where the stream's path is no name at all.
         Err(error) if matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::InvalidFilename) => Ok(None),
         // Some shares and drives of other programs say it in another way, but know that they keep no streams.
@@ -224,20 +228,57 @@ fn read_mark(path: &Path) -> io::Result<Option<String>> {
     }
 }
 
-/// Marks the file at `path` as one from the internet, so that Windows asks before it runs. Where files have no streams,
-/// they have no marks either.
+/// Marks the file at `path` as one from the internet, so that Windows asks before it runs.
 ///
 /// # Errors
 ///
-/// When Windows can't write the mark.
+/// As [`DownloadMark::put_on`].
 pub(crate) fn mark_downloaded(path: &Path) -> io::Result<()> {
-    let marked = fs::write(
-        stream_path(path, MARK),
-        format!("[ZoneTransfer]\r\nZoneId={INTERNET}\r\n"),
-    );
-    match marked {
-        Err(_) if keeps_streams(path).is_ok_and(|keeps| !keeps) => Ok(()),
-        marked => marked,
+    DownloadMark::of_zone(INTERNET).put_on(path)
+}
+
+/// The mark that Windows puts on a file from elsewhere, for the files that come out of one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct DownloadMark(Vec<u8>);
+
+impl DownloadMark {
+    /// The mark on the file at `path`, as it is, with where the file came from. `None` when it has none.
+    ///
+    /// One that is too long to be Windows' is only its zone. One that names no zone, or can't be read, is the
+    /// internet's: the file may be from anywhere.
+    pub(crate) fn on(path: &Path) -> Option<Self> {
+        let mark = match read_mark(path) {
+            Ok(mark) => mark?,
+            Err(error) => {
+                crate::crash::note(format_args!(
+                    "couldn't read the download mark of {}: {error}",
+                    path.display()
+                ));
+                return Some(Self::of_zone(INTERNET));
+            }
+        };
+        match zone_in(&mark) {
+            Some(_) if (mark.len() as u64) < LONGEST_MARK => Some(Self(mark)),
+            zone => Some(Self::of_zone(zone.unwrap_or(INTERNET))),
+        }
+    }
+
+    /// A mark that says only `zone`.
+    fn of_zone(zone: u32) -> Self {
+        Self(format!("[ZoneTransfer]\r\nZoneId={zone}\r\n").into_bytes())
+    }
+
+    /// Marks the file at `path` with it, which changes the file's date. Where files have no streams, they have no marks
+    /// either.
+    ///
+    /// # Errors
+    ///
+    /// When Windows can't write the mark.
+    pub(crate) fn put_on(&self, path: &Path) -> io::Result<()> {
+        match fs::write(stream_path(path, MARK), &self.0) {
+            Err(_) if keeps_streams(path).is_ok_and(|keeps| !keeps) => Ok(()),
+            marked => marked,
+        }
     }
 }
 
@@ -479,16 +520,40 @@ mod tests {
     }
 
     #[test]
+    fn what_comes_out_of_a_file_gets_its_mark_as_it_is_or_the_zone_that_an_odd_one_stands_for() {
+        let sample = Sample::new("handed_on");
+        let (path, out) = (sample.file(), sample.0.join("out.txt"));
+        assert_eq!(DownloadMark::on(&path), None, "made here");
+        if !sample.mark(b"x") {
+            return;
+        }
+        fs::write(&out, b"x").unwrap();
+        let handed_on = |mark: &[u8]| {
+            assert!(sample.mark(mark));
+            DownloadMark::on(&path).unwrap().put_on(&out).unwrap();
+            fs::read(stream_path(&out, MARK)).unwrap()
+        };
+        let browsers =
+            b"[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl=https://example.com/\r\nHostUrl=https://example.com/\xE9\r\n";
+        assert_eq!(handed_on(browsers), browsers, "where it came from too");
+        assert_eq!(handed_on(b"[ZoneTransfer]\r\n"), b"[ZoneTransfer]\r\nZoneId=3\r\n");
+        let mut endless = b"[ZoneTransfer]\r\nZoneId=4\r\n".to_vec();
+        endless.resize(10 * 1024 * 1024, b' ');
+        assert_eq!(handed_on(&endless), b"[ZoneTransfer]\r\nZoneId=4\r\n");
+    }
+
+    #[test]
     fn a_mark_that_cannot_be_read_is_an_error_and_not_a_file_without_one() {
         let sample = Sample::new("denied_mark");
         let path = sample.file();
-        if !sample.mark(b"[ZoneTransfer]\r\nZoneId=3\r\n") {
+        if !sample.mark(b"[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://example.com/\r\n") {
             return;
         }
         crate::testing::icacls(&path, &["/deny", "*S-1-1-0:(RD)"]);
-        let refused = zone_of(&path);
+        let (refused, handed_on) = (zone_of(&path), DownloadMark::on(&path));
         crate::testing::icacls(&path, &["/remove:d", "*S-1-1-0"]);
         assert_eq!(refused.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+        assert_eq!(handed_on, Some(DownloadMark::of_zone(INTERNET)));
         assert_eq!(zone_of(&path).unwrap(), Some(INTERNET));
         assert_eq!(zone_of(&path.with_file_name("no such file")).unwrap(), None);
     }

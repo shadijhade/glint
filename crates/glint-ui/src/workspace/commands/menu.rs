@@ -238,8 +238,8 @@ impl Workspace {
         );
     }
 
-    /// "Unblock": takes Windows' "downloaded" mark off the files, forgets what was known about them, and has the
-    /// previews Windows refused for the mark asked for again.
+    /// "Unblock": takes Windows' "downloaded" mark off the files, forgets what was known about them and the copies
+    /// that were extracted with the mark, and has the previews Windows refused for the mark asked for again.
     fn unblock(paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
         cx.spawn_in(window, async move |_, cx| {
             // The files are paths; the notice and the facts kept about them are named as text.
@@ -258,6 +258,7 @@ impl Workspace {
                     aware.update(cx, |aware, _| texts.iter().for_each(|text| aware.forget(text)));
                 }
                 preview::unblocked(&paths, cx);
+                Self::explorer(cx, |explorer, _| explorer.forget_ready_drag());
             });
             let notice = match unblock_failure(&failed) {
                 Some((title, reason)) => Notification::error(reason).title(title),

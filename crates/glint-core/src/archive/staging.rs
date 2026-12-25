@@ -12,6 +12,8 @@ use super::{
 use crate::fsx;
 use crate::host::async_runtime::spawn_blocking;
 use crate::host::ipc::Channel;
+use crate::marks::caps::keeps_streams;
+use crate::xray::DownloadMark;
 use glint_model::archives::CompressFormat;
 use glint_model::better_names::without_number;
 use glint_model::paths::into_text;
@@ -459,13 +461,15 @@ pub(super) fn counted<'a>(
     }
 }
 
-/// Extracts `jobs` archive by archive (a selection can come from search results in nested
-/// archives), reports what failed in `missed`, and sends progress against `total` bytes.
+/// Extracts `jobs` into `folder`, archive by archive (a selection can come from search results in nested
+/// archives), reports what failed in `missed`, and sends progress against `total` bytes. What comes out of an archive
+/// from the internet is marked as from there too.
 ///
 /// # Errors
 ///
 /// `Failure::Cancelled` when `cancel` is set.
 fn extract_jobs(
+    folder: &Path,
     jobs: &[Job],
     total: u64,
     cancel: &AtomicBool,
@@ -480,7 +484,12 @@ fn extract_jobs(
             None => by_archive.push((job.archive.clone(), vec![job])),
         }
     }
+    // Asked once, not for each file. A drive that can't be asked may keep them.
+    let keeps_marks = keeps_streams(folder).unwrap_or(true);
     for (archive, its_jobs) in by_archive {
+        let mark = keeps_marks
+            .then(|| DownloadMark::on(Path::new(&archive.outer)))
+            .flatten();
         let by_item: HashMap<ItemIndex, &Job> = its_jobs
             .iter()
             .map(|j| (archive.tree.node(j.node).item as ItemIndex, *j))
@@ -496,7 +505,13 @@ fn extract_jobs(
                     return true;
                 };
                 let n = archive.tree.node(job.node);
-                match extract::write_entry(reader, &job.dest, Some(n.size), n.modified, false, &mut |n| tick(n)) {
+                let entry = extract::Entry {
+                    size: Some(n.size),
+                    modified: n.modified,
+                    mark: mark.as_ref(),
+                    read_only: false,
+                };
+                match extract::write_entry(reader, &job.dest, entry, &mut |n| tick(n)) {
                     Ok(()) => true,
                     Err(Failure::Cancelled) => false,
                     Err(e) => {
@@ -543,7 +558,7 @@ fn stage_into(
         .iter()
         .fold(0u64, |total, j| total.saturating_add(j.archive.tree.node(j.node).size));
     extract::check_space(folder, bytes, margin)?;
-    extract_jobs(&jobs, work_of(&jobs), cancel, progress, &mut missed)?;
+    extract_jobs(folder, &jobs, work_of(&jobs), cancel, progress, &mut missed)?;
     // An item asked for whose files all failed isn't there to copy.
     staged.retain(|p| Path::new(p).exists());
     // Nothing to copy when every file failed (empty folders alone are worth copying).

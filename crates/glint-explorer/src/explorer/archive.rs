@@ -656,6 +656,12 @@ impl Explorer {
         cx.emit(ExplorerEvent::Archive(ArchiveNotice::ReadyToDrag));
     }
 
+    /// Forgets the copies kept by [`Explorer::drag_released`], once something was unblocked: they have the
+    /// "downloaded" mark that their archive had when they were extracted. The next drag extracts them again.
+    pub fn forget_ready_drag(&mut self) {
+        self.archives.ready_drag = None;
+    }
+
     /// The drag of the extracted copies failed: says `Couldn't drag these items` with the message.
     pub fn drag_failed(message: String, cx: &mut Context<Self>) {
         cx.emit(ExplorerEvent::Archive(ArchiveNotice::Failed {

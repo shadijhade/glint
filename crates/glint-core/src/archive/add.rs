@@ -632,6 +632,7 @@ mod tests {
     use crate::archive::pack::zip_time;
     use crate::archive::{Error as ArchiveError, Staged, archive_add};
     use crate::host::ipc::Channel;
+    use crate::xray::DownloadMark;
     use glint_model::archives::CompressFormat;
     use glint_model::marks::Marks;
     use glint_model::marks::lines::write_beside;
@@ -746,6 +747,20 @@ mod tests {
         };
         assert_eq!(staged, expected);
         assert_eq!(names(&stored(&zip)), ["a.txt", "new.txt"]);
+    }
+
+    #[test]
+    fn a_downloaded_zip_keeps_its_mark_when_files_are_added_to_it() {
+        let dir = Scratch::new("add-zip-marked");
+        let zip = dir.join("bundle.zip");
+        write_zip(&zip, &[("a.txt", b"a")]);
+        crate::xray::mark_downloaded(&zip).unwrap();
+        let mark = DownloadMark::on(&zip);
+        let new = dir.join("new.txt");
+        fs::write(&new, "new").unwrap();
+        add(&[&new], &zip).unwrap();
+        assert_eq!(names(&stored(&zip)), ["a.txt", "new.txt"]);
+        assert_eq!(DownloadMark::on(&zip), mark);
     }
 
     #[test]

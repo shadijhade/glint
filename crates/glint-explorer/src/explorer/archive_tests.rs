@@ -976,6 +976,22 @@ fn a_drag_that_never_started_leaves_the_copies_ready_for_the_next_drag_of_the_sa
 }
 
 #[gpui_kit::test]
+fn copies_kept_for_a_drag_are_made_again_once_something_was_unblocked(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, ARCHIVE_DIR));
+    let paths = vec![format!("{ARCHIVE_DIR}\\inner.txt")];
+    let copies = h
+        .task(cx, |e, cx| e.drag_from_archive(paths.clone(), cx))
+        .expect("extracted");
+    h.run(cx, |e, cx| e.drag_released(&paths, copies, cx));
+    h.run(cx, |e, _| e.forget_ready_drag());
+    h.task(cx, |e, cx| e.drag_from_archive(paths.clone(), cx))
+        .expect("extracted");
+    assert_eq!(h.disk.stages().len(), 2, "the copies with the old mark aren't used");
+}
+
+#[gpui_kit::test]
 fn ready_copies_are_not_used_for_other_items_or_when_they_are_gone(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);

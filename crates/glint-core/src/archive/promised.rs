@@ -224,8 +224,11 @@ fn write(
     fs::create_dir_all(&above)?;
     let mut bytes = promised.open(at).map_err(|error| refused(&error))?;
     let dest = create_numbered_in(&above, OsStr::new(name), NewItem::File).map_err(io::Error::other)?;
-    let modified = time::unix_ms_saturating(file.modified);
-    extract::write_entry(&mut bytes, &dest, None, modified, false, &mut |written| on(written))
+    let entry = extract::Entry {
+        modified: time::unix_ms_saturating(file.modified),
+        ..extract::Entry::default()
+    };
+    extract::write_entry(&mut bytes, &dest, entry, &mut |written| on(written))
 }
 
 #[cfg(test)]

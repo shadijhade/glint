@@ -1,4 +1,4 @@
-use super::copies::{Purpose, copy_of};
+use super::copies::{Purpose, copy_of, key_of};
 use super::listing::prefix;
 use super::locate::named_inside;
 use super::open::spot;
@@ -6,11 +6,12 @@ use super::unlock::unlock;
 use super::*;
 use crate::fsx::ms_since;
 use crate::host::ipc::Channel;
+use crate::xray::DownloadMark;
 use codec::Codec;
 use glint_index::proto::NO_PARENT;
 use glint_model::cut::Cut;
 use read::ItemIndex;
-use staging::stage;
+use staging::{extract_beside, stage};
 use std::fmt::Write as _;
 use std::fs;
 use std::io::Write;
@@ -883,6 +884,84 @@ fn an_archive_of_one_folder_with_its_name_comes_out_as_that_folder() {
         b"n",
         "a file of that name is no folder"
     );
+}
+
+/// Marks the file at `path` as a browser marks a download. `None` where its drive keeps no streams.
+fn download(path: &Path) -> Option<DownloadMark> {
+    let mark = "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://example.com/a.zip\r\n";
+    fs::write(format!("{}:Zone.Identifier", path.display()), mark).ok()?;
+    DownloadMark::on(path)
+}
+
+#[test]
+fn files_extracted_from_a_downloaded_archive_are_marked_as_it_is_and_keep_their_dates() {
+    let dir = scratch("marked");
+    let zip = dir.join("a.zip");
+    let long = format!("{}/{}/c.txt", "a".repeat(120), "b".repeat(120));
+    let files = ["docs/a.txt", "empty.txt", &long];
+    let mut entries: Vec<(&str, &[u8])> = files.iter().map(|&file| (file, &b"text"[..])).collect();
+    entries[1].1 = b"";
+    entries.push(("nothing/", b""));
+    write_zip(&zip, &entries, zip::CompressionMethod::Deflated);
+    let here = || {
+        let extracted = extract_beside(&text(&zip), &AtomicBool::new(false), &Channel::new(|_| Ok(()))).unwrap();
+        assert_eq!(extracted.skipped, []);
+        PathBuf::from(extracted.folder)
+    };
+    let made = here();
+    assert!(files.iter().all(|file| DownloadMark::on(&made.join(file)).is_none()));
+
+    let mark = download(&zip);
+    if mark.is_none() {
+        return;
+    }
+    let made = here();
+    // 1 June 2024, wherever this runs.
+    let day = Duration::from_hours(24);
+    let date = SystemTime::UNIX_EPOCH + day * 19_875;
+    for file in files {
+        let file = made.join(file);
+        assert_eq!(DownloadMark::on(&file), mark, "{}", file.display());
+        let modified = fs::metadata(&file).unwrap().modified().unwrap();
+        assert!((date - day..date + day * 2).contains(&modified), "{modified:?}");
+    }
+    assert_eq!(DownloadMark::on(&made), None, "a folder has none");
+    assert_eq!(DownloadMark::on(&made.join("nothing")), None);
+}
+
+#[test]
+fn copies_out_of_a_downloaded_archive_are_marked_until_that_is_unblocked() {
+    let dir = scratch("marked-copies");
+    let inner = dir.join("inner.zip");
+    write_zip(&inner, &[("x.docm", b"deep inside")], zip::CompressionMethod::Stored);
+    let zip = dir.join("outer.zip");
+    write_zip(
+        &zip,
+        &[("a.docm", b"A"), ("inner.zip", &fs::read(&inner).unwrap())],
+        zip::CompressionMethod::Stored,
+    );
+    let mark = download(&zip);
+    if mark.is_none() {
+        return;
+    }
+    // One in it, and one in the archive in it.
+    let inside = ["a.docm", "inner.zip\\x.docm"].map(|file| format!("{}\\{file}", text(&zip)));
+    let opened = || inside.each_ref().map(|file| copy(file, Purpose::Open).unwrap());
+    let staged = || stage_all(&inside).unwrap().paths.into_iter().map(PathBuf::from);
+    let blocked = opened();
+    for copy in blocked.iter().cloned().chain(staged()) {
+        assert_eq!(DownloadMark::on(&copy), mark, "{}", copy.display());
+    }
+    assert!(fs::metadata(&blocked[0]).unwrap().permissions().readonly());
+    assert_eq!(opened(), blocked, "made once");
+
+    let date = || fs::metadata(&zip).unwrap().modified().unwrap();
+    let before = date();
+    fs::remove_file(format!("{}:Zone.Identifier", zip.display())).unwrap();
+    assert_eq!(date(), before, "it says nothing of the mark");
+    for copy in opened().into_iter().chain(staged()) {
+        assert_eq!(DownloadMark::on(&copy), None, "{}", copy.display());
+    }
 }
 
 /// A tar.zst of a 128 MB file of zeros, in about 4 KB: a frame of the tar header as a raw block, then
@@ -2158,13 +2237,7 @@ fn reads_solid_7z_blocks_once_for_thumbnails() {
     // The pictures read through on the way are kept: no second read for them.
     let key = |name: &str| {
         let spot = spot(&format!("{p}\\pics\\{name}")).unwrap().unwrap();
-        format!(
-            "{}|{}|{}|{}",
-            spot.archive.path.to_lowercase(),
-            spot.archive.tree.path_of(spot.node).to_lowercase(),
-            spot.archive.stamp.0,
-            spot.archive.stamp.1
-        )
+        key_of(&spot.archive, spot.node, false)
     };
     let (a, b, notes) = (key("a.jpg"), key("b.jpg"), key("notes.txt"));
     {

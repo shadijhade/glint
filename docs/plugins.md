@@ -106,7 +106,7 @@ A console program has a window of its own, which closes when the program ends, a
 
 A program that a plugin starts can do whatever you can: change and delete your files, and use the internet. **Asking is not a sandbox.** Nothing holds a plugin back once it is allowed, so allow one only when you trust where it comes from.
 
-The first time you choose a command of a plugin, Glint shows every line the plugin can run and where its files are, and says when some of them came from the internet. It goes by the mark Windows puts on downloads, which files that Glint itself took out of an archive don't have. **Look at its files** opens the folder. **Allow and run** allows the whole plugin, as it is then: before each run Glint reads every file in the folder, and when one was changed, added, renamed or removed, it asks again.
+The first time you choose a command of a plugin, Glint shows every line the plugin can run and where its files are, and says when some of them came from the internet. It goes by the mark Windows puts on downloads, which what comes out of a downloaded archive has too when Glint or File Explorer extracts it. What you drag or paste into Glint out of a zip that is open in File Explorer has none. **Look at its files** opens the folder. **Allow and run** allows the whole plugin, as it is then: before each run Glint reads every file in the folder, and when one was changed, added, renamed or removed, it asks again.
 
 For whoever writes one, that means:
 
