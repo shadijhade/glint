@@ -65,40 +65,34 @@ Glint needs Windows 10 or 11, 64-bit, and nothing else: it draws its own window,
 
 ## What's new
 
-**0.27.0** (December 22, 2026) puts several folders in one tab, comes as a portable zip too, and rebuilds Settings.
+**1.0.0** (December 25, 2026) is the biggest update so far: themes that change the whole window, plugins with a marketplace of their own, and shorter ways through everyday work.
 
--   **Several folders in one tab:** drag a tab or a folder of the sidebar onto the files, or choose **Open side by side** on a folder's menu. They share the tab, beside or above one another, and **Pin group** keeps them in the sidebar as you left them ([#68](https://github.com/shadijhade/glint/issues/68)).
--   **A portable version:** [Glint-portable.zip](https://github.com/shadijhade/glint/releases/latest/download/Glint-portable.zip) keeps its settings and tools in its own folder and registers nothing with Windows ([how it works](docs/portable.md), [#82](https://github.com/shadijhade/glint/issues/82)).
--   **A new Settings:** sixteen pages, and a search that finds a setting by the name you see. One switch in **Settings → Windows** makes Glint the main file explorer ([#81](https://github.com/shadijhade/glint/issues/81)).
--   **Dropped files move** to a folder on the same drive and are copied to another drive, as in File Explorer. `Ctrl` always copies and `Shift` always moves ([#69](https://github.com/shadijhade/glint/issues/69)).
--   **A server's shares, all at once:** add `\\server` alone as a connection, and Glint lists what it shares ([#72](https://github.com/shadijhade/glint/issues/72)).
--   **Smoother motion:** tabs, rows, tiles and panes glide to their places, menus fade as they close, and a new theme fades in at your screen's own rate.
--   **Quicker previews:** after the first one, an Excel workbook shows in about 0.1 s instead of 0.7 s ([#75](https://github.com/shadijhade/glint/issues/75)). In Quick Look, `Ctrl+←` and `Ctrl+→` skip five seconds of a video or a song ([#78](https://github.com/shadijhade/glint/issues/78)).
--   **Your own folders in Quick access**, and your tags offered as soon as you add one ([#49](https://github.com/shadijhade/glint/issues/49)).
--   **Fixes** for a top row cut by the wheel, names and dates in narrow panes, Excel previews that stayed blank, Open and Save dialogs hidden behind windows that stay on top, a Recycle Bin that asked twice, and Arabic text and dialogs ([#67](https://github.com/shadijhade/glint/issues/67), [#68](https://github.com/shadijhade/glint/issues/68), [#75](https://github.com/shadijhade/glint/issues/75), [#85](https://github.com/shadijhade/glint/issues/85), [#84](https://github.com/shadijhade/glint/issues/84)).
+-   **Themes that change the whole window:** colors, icons, shapes and fonts, where the tabs, the sidebar and the toolbar are, and what is behind it all, with snow, rain and fireflies that move. **Settings → Themes → Open the gallery** shows [92 to begin with](https://shadijhade.github.io/glint-themes/). Try one on your own window, and keep all of it or only the parts you like. **Settings → Layout** moves the tabs, the sidebar and the toolbar without a theme, and can hide the folder header, the column headers and the toolbar ([#114](https://github.com/shadijhade/glint/issues/114), [#115](https://github.com/shadijhade/glint/issues/115)).
+-   **Plugins, with a marketplace in Glint:** [13 to begin with](https://shadijhade.github.io/glint-plugins/), for Git, photos, videos, PDFs, mail, 3D models, SFTP and S3 servers, and for making themes. `Ctrl+K`, then **Plugin marketplace**, shows what each one adds and what it may do before you install it. **Make a plugin** begins one of your own ([how](https://github.com/shadijhade/glint-plugins/blob/master/GUIDE.md)).
+-   **Sort photos in Quick Look:** it takes the shape of the picture and can be dragged aside ([#83](https://github.com/shadijhade/glint/issues/83)). `Delete` and the labels on `Alt+1`…`Alt+9` work in it, and the next photo of the same size opens at the spot you zoomed into. HEIC, AVIF and RAW photos stay sharp when you zoom in, and GIFs play (made by [PortgasDev](https://github.com/PortgasDev), [#92](https://github.com/shadijhade/glint/issues/92)).
+-   **Files where they belong, from the keyboard:** `F7` puts the selection in a new folder, `Ctrl+Shift+S` moves it to a folder you use (type a few letters of that folder's name), `Ctrl+J` goes to the newest item ([#68](https://github.com/shadijhade/glint/issues/68)), and `Ctrl+Y` does again what `Ctrl+Z` took back.
+-   **Better names:** `F2` suggests some, such as a document's title, a song's artist and title, or the day a photo was taken. **Batch rename** takes all the names as text, such as a column pasted from Excel.
+-   **Drag and drop goes further:** hold dragged files over a folder and it opens. Hold them over a program for a moment, then drop them, and they open in it. You can also drag a picture from a web page, or an attachment from an email, into a folder.
+-   **`Ctrl+K` knows more:** type `select *.tmp`, `undo` for one of the last ten steps, or the name of a setting or a tab, also of one you closed.
+-   **The sidebar:** pin programs and files ([#80](https://github.com/shadijhade/glint/issues/80)), and bring over the folders you pinned in File Explorer ([#97](https://github.com/shadijhade/glint/issues/97)). Two switches in **Settings → Files** show your cloud drives there (made by [RafaelHGOliveira](https://github.com/RafaelHGOliveira)) and make the sidebar a slim strip that opens under the pointer ([#103](https://github.com/shadijhade/glint/issues/103)).
+-   **Tabs and pins follow your folders:** they go along when you rename or move a folder in Glint. With instant search, a folder that another program moved is found again, and a search that finds nothing says where a file of that name went.
+-   **Fixes:** after you copied or moved a folder into one of the same name, Undo also took away the files that had been there before, and the copy queue (off by default, but the basket uses it) could lose a file in rare cases: [the release notes](https://github.com/shadijhade/glint/releases/tag/v1.0.0) say when. Also deleted files that stayed in the list ([#107](https://github.com/shadijhade/glint/issues/107)), drives that stayed *Not ready* ([#116](https://github.com/shadijhade/glint/issues/116)), Microsoft Defender's scan missing from Windows' right-click menu ([#96](https://github.com/shadijhade/glint/issues/96)), and long Arabic names that were cut short ([#110](https://github.com/shadijhade/glint/issues/110)).
+
+On Windows 11, the title bar and the sidebar now really show **Mica**, a soft tint of your desktop picture. **Settings → Appearance → Backdrop → Solid** brings the plain window back. A click on a folder in the sidebar's tree now shows the folders in it and leaves the tab where it is. `Enter` goes there.
+
+<p align="center"><a href="https://shadijhade.github.io/glint-themes/"><img src="screenshots/themes.webp" alt="Nine of the themes, each on Glint's window" width="100%"></a></p>
+
+<p align="center"><a href="https://shadijhade.github.io/glint-plugins/"><img src="screenshots/plugins.webp" alt="Nine of the plugins at work in Glint, in its light and its dark look" width="100%"></a></p>
+
+**0.27** put several folders in one tab, came as a portable zip too, and rebuilt Settings ([release notes](https://github.com/shadijhade/glint/releases/tag/v0.27.0)).
 
 <p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="screenshots/several-folders-still.webp"><source type="image/avif" srcset="screenshots/several-folders.avif"><img src="screenshots/several-folders-still.webp" alt="Two folders of the sidebar are dropped onto a folder of photos, one after the other, and share its tab: the button at the start of the address bar makes the photos large with the others beside them, and Pin group puts the three in the sidebar as one" width="100%"></picture></p>
 
-**0.26** showed Glint in other programs' Open and Save dialogs, put wallpapers behind the window, and gave programs their own icons ([release notes](https://github.com/shadijhade/glint/releases/tag/v0.26.0)).
+**1.0** adds **Brazilian Portuguese** (translated by PortgasDev) and **Hebrew** (translated by Amlaach). 0.18 brought **Chinese** (translated by Helius), **German** and **Arabic**, 0.24 **Russian** and **Spanish**, and 0.25 **Turkish** and **Polish**. Glint uses your Windows display language, and English for anything that isn't translated yet. Want to add a language or fix a translation? [Here's how](docs/translating.md).
 
-<table>
-<tr>
-<td width="50%"><img src="screenshots/settings.webp" alt="Settings at its Wallpapers page, with a search and its pages in a list, over a window that has the northern lights behind it"></td>
-<td width="50%"><img src="screenshots/dialogs.webp" alt="A picture editor saving a poster: Glint stands in for its Save As dialog, with a folder of photos as tiles, the name and the kind of file at its foot"></td>
-</tr>
-<tr>
-<td align="center">A new <b>Settings</b>, and a wallpaper behind the window</td>
-<td align="center">Glint in other programs' <b>Open</b> and <b>Save</b> dialogs</td>
-</tr>
-</table>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="screenshots/languages-still.webp"><source type="image/avif" srcset="screenshots/languages.avif"><img src="screenshots/languages-still.webp" alt="The same folder in eight windows that turn past, each in another language: English, Turkish, German, Arabic, Russian, Spanish, Polish and Chinese, the Arabic one mirrored from right to left" width="100%"></picture></p>
 
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="screenshots/preview-still.webp"><source type="image/avif" srcset="screenshots/preview.avif"><img src="screenshots/preview-still.webp" alt="Quick Look on Space, then a file further with each press of the arrow: a PDF, a table, a spreadsheet, code, a picture, a film and a Markdown plan with a picture in it, and a search inside that one with Ctrl+F" width="100%"></picture></p>
-
-**0.18** added **Chinese** (translated by Helius), **German** and **Arabic**, 0.24 **Russian** and **Spanish**, and 0.25 **Turkish** and **Polish**. Glint uses your Windows display language, and English for anything that isn't translated yet. Want to add a language or fix a translation? [Here's how](docs/translating.md).
-
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="screenshots/languages-still.webp"><source type="image/avif" srcset="screenshots/languages.avif"><img src="screenshots/languages-still.webp" alt="The same folder in eight windows that turn past, one for each language: English, Turkish, German, Arabic, Russian, Spanish, Polish and Chinese, the Arabic one mirrored from right to left" width="100%"></picture></p>
-
-Release notes: [0.27.0](https://github.com/shadijhade/glint/releases/tag/v0.27.0) · [Every release](https://github.com/shadijhade/glint/releases) · 0.26 showed [Glint in other programs' dialogs](https://github.com/shadijhade/glint/releases/tag/v0.26.0), 0.25 made [deleting and undoing much faster](https://github.com/shadijhade/glint/releases/tag/v0.25.0), 0.24 added [larger text and a sidebar you arrange](https://github.com/shadijhade/glint/releases/tag/v0.24.0), 0.23 made [the preview a place to work](https://github.com/shadijhade/glint/releases/tag/v0.23.0), 0.22 [added to archives and opened odd names](https://github.com/shadijhade/glint/releases/tag/v0.22.0), 0.21 made [the right-click menu tell you more](https://github.com/shadijhade/glint/releases/tag/v0.21.0), 0.20 made [everyday moves easier](https://github.com/shadijhade/glint/releases/tag/v0.20.0), 0.19 made Glint [smaller and simpler](https://github.com/shadijhade/glint/releases/tag/v0.19.0), 0.18 [speaks Chinese, German and Arabic](https://github.com/shadijhade/glint/releases/tag/v0.18.0), 0.17 gave files [a label, tags and a comment that stay with them](https://github.com/shadijhade/glint/releases/tag/v0.17.0), 0.16 made Glint [calmer and quicker to get around](https://github.com/shadijhade/glint/releases/tag/v0.16.0), 0.15 gave files [a past, a place on the map and links that follow them](https://github.com/shadijhade/glint/releases/tag/v0.15.0), 0.14 made Glint [quicker, sharper and lighter](https://github.com/shadijhade/glint/releases/tag/v0.14.0), 0.13 made it [pay attention](https://github.com/shadijhade/glint/releases/tag/v0.13.0), 0.12 made it [smaller and quieter](https://github.com/shadijhade/glint/releases/tag/v0.12.0), 0.11 gave it [a window of its own](https://github.com/shadijhade/glint/releases/tag/v0.11.0), and 0.10 made it [a native app](https://github.com/shadijhade/glint/releases/tag/v0.10.0).
+Release notes: [1.0.0](https://github.com/shadijhade/glint/releases/tag/v1.0.0) · [Every release](https://github.com/shadijhade/glint/releases) · 0.27 put [several folders in one tab](https://github.com/shadijhade/glint/releases/tag/v0.27.0), 0.26 showed [Glint in other programs' dialogs](https://github.com/shadijhade/glint/releases/tag/v0.26.0), 0.25 made [deleting and undoing much faster](https://github.com/shadijhade/glint/releases/tag/v0.25.0), 0.24 added [larger text and a sidebar you arrange](https://github.com/shadijhade/glint/releases/tag/v0.24.0), 0.23 made [the preview a place to work](https://github.com/shadijhade/glint/releases/tag/v0.23.0), 0.22 [added to archives and opened odd names](https://github.com/shadijhade/glint/releases/tag/v0.22.0), 0.21 made [the right-click menu tell you more](https://github.com/shadijhade/glint/releases/tag/v0.21.0), 0.20 made [everyday moves easier](https://github.com/shadijhade/glint/releases/tag/v0.20.0), 0.19 made Glint [smaller and simpler](https://github.com/shadijhade/glint/releases/tag/v0.19.0), 0.18 [speaks Chinese, German and Arabic](https://github.com/shadijhade/glint/releases/tag/v0.18.0), 0.17 gave files [a label, tags and a comment that stay with them](https://github.com/shadijhade/glint/releases/tag/v0.17.0), 0.16 made Glint [calmer and quicker to get around](https://github.com/shadijhade/glint/releases/tag/v0.16.0), 0.15 gave files [a past, a place on the map and links that follow them](https://github.com/shadijhade/glint/releases/tag/v0.15.0), 0.14 made Glint [quicker, sharper and lighter](https://github.com/shadijhade/glint/releases/tag/v0.14.0), 0.13 made it [pay attention](https://github.com/shadijhade/glint/releases/tag/v0.13.0), 0.12 made it [smaller and quieter](https://github.com/shadijhade/glint/releases/tag/v0.12.0), 0.11 gave it [a window of its own](https://github.com/shadijhade/glint/releases/tag/v0.11.0), and 0.10 made it [a native app](https://github.com/shadijhade/glint/releases/tag/v0.10.0).
 
 ## Benchmarks
 
@@ -263,6 +257,12 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 
 <table>
 <tr>
+<td colspan="2"><picture><source media="(prefers-reduced-motion: reduce)" srcset="screenshots/preview-still.webp"><source type="image/avif" srcset="screenshots/preview.avif"><img src="screenshots/preview-still.webp" alt="Quick Look on Space, then a file further with each press of the arrow: a PDF, a table, a spreadsheet, code, a picture, a film and a Markdown plan with a picture in it, and a search inside that one with Ctrl+F" width="100%"></picture></td>
+</tr>
+<tr>
+<td colspan="2" align="center"><b>Space</b>, then the arrows: a PDF, a spreadsheet, code, a film, a page of Markdown</td>
+</tr>
+<tr>
 <td width="50%"><img src="screenshots/quick-look.webp" alt="Quick Look showing a photo of the northern lights full size, its tools under it, and one slim strip with its label, tags and comment to set, its size and when it was taken"></td>
 <td width="50%"><img src="screenshots/command-palette.webp" alt="The command palette with fo typed: the folder and the commands that match"></td>
 </tr>
@@ -368,7 +368,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | `Ctrl+Shift+D` · `F6` | Two panes · switch between them |
 | `F2` | Rename (several selected: batch rename) |
 | `Alt+1`…`Alt+9` · `Alt+T` · `Alt+N` | A label (`Alt+0`: none) · the tags · the comment |
-| `Ctrl+Z` | Undo the last copy, move, rename, delete or new item |
+| `Ctrl+Z` · `Ctrl+Y` | Undo the last copy, move, rename, delete or new item · Redo it |
 | `Ctrl+Shift+H` | Time Machine for the folder |
 | `Alt+J` | Hop mode: letters on everything in sight, type them to go there |
 
@@ -397,6 +397,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | `Ctrl+M` | Compare two selected files (or one selected in each pane) |
 | `F6` | Switch to the other pane |
 | `Alt+Left` / `Backspace` / mouse button 4 · `Alt+Right` / mouse button 5 · `Alt+Up` / `Ctrl+Backspace` | Back · Forward · Up, a folder a press as far as This PC |
+| `Alt+Down` | Back down, toward the folder you came out of |
 | `Ctrl+L` / `Alt+D` / `F4` | Type a path in the address bar |
 | `Ctrl+Shift+L` | Go to the path you copied, in File Explorer's address bar or with its **Copy as path** |
 | `Ctrl+F` / `Ctrl+E` / `F3` | Search: typing filters (and searches subfolders, where instant search covers them), `Enter` searches subfolders, `Esc` clears |
@@ -409,6 +410,8 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | `Ctrl+Space` | Add the focused item to the selection, or take it out |
 | Letters | Jump to the next name starting with them |
 | `Ctrl+A` | Select all |
+| `Ctrl+Shift+A` | Bring back a selection that a stray click undid |
+| `Ctrl+J` | Go to the newest item, and with each further press to the one before it |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste (works with File Explorer too; a copied picture or text pastes as a new file) |
 | `Ctrl+Shift+C` | Copy path |
 | `F2` | Rename (several selected: batch rename) |
@@ -416,7 +419,10 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | `Ctrl+Shift+K` | Clean up the folder shown: build output, empty folders, leftovers and big files |
 | `Delete` / `Shift+Delete` | Move to the Recycle Bin / delete permanently (in the Recycle Bin, `Delete` deletes for good, once asked) |
 | `Ctrl+Z` | Undo the last copy, move, rename, delete, new item or batch rename |
+| `Ctrl+Y` / `Ctrl+Shift+Z` | Redo what Undo took back |
 | `Ctrl+Shift+N` | New folder |
+| `F7` | Put the selection in a new folder |
+| `Ctrl+Shift+S` | Move the selection to a folder you use, by a few letters of that folder's name (`Ctrl+Enter` copies it there) |
 | `Alt+Enter` | Properties |
 | `F5` / `Ctrl+R` | Refresh |
 | `Ctrl+H` | Show or hide hidden items |
