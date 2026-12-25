@@ -24,6 +24,10 @@ pub struct Summary {
     pub total: Option<u64>,
     /// Windows keeps this account out of it: there is nothing listed to count.
     pub no_access: bool,
+    /// The words of the search that found the items.
+    pub found_by: Option<String>,
+    /// It is an archive that is open, and not a folder in one.
+    pub is_archive: bool,
 }
 
 /// What a listing is scanned for: the Recycle Bin's total. It takes a pass over every entry, so
@@ -59,6 +63,11 @@ impl Summary {
             counted: tab.is_counted(),
             total: scan.total.or(sized),
             no_access: tab.is_closed() && !find,
+            // The flat view, which lists every file of the folder, is a search without words.
+            found_by: (tab.find.as_ref())
+                .filter(|find| !find.query.is_empty())
+                .map(|find| find.query.clone()),
+            is_archive: !find && (tab.archive()).is_some_and(|archive| tab.location.same(&archive.path)),
         }
     }
 }

@@ -7945,6 +7945,7 @@ msgstr "Sıralama ölçütü: {name}"
 #: crates/glint-views/src/components/file_grid/mod.rs
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/pane.rs
 msgid "Search results"
 msgstr "Arama sonuçları"
 

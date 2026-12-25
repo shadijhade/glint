@@ -4,8 +4,10 @@ use super::{ArchiveFake, FakeDisk, StageCall, State, core_error, key};
 use crate::explorer::archive_types::{OpenHow, ProgressSink, StageProgress};
 use crate::explorer::errors::ArchiveError;
 use crate::explorer::source::CompressRequest;
+use glint_model::archives::archive_in_path;
 use glint_model::entries::{FileEntry, InArchive, attr};
 use glint_model::location::Location;
+use glint_model::paths::base_name;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -23,9 +25,11 @@ impl FakeDisk {
             })
             .collect();
         self.folder(path, entries);
+        // An archive in it is an archive of its own, and any other folder is one of the archive's.
+        let is_its_top = path == outer || archive_in_path(base_name(path));
         if let Some(folder) = self.state.borrow_mut().folders.get_mut(&key(path)) {
             folder.archive = Some(InArchive {
-                path: Location::parse(path),
+                path: Location::parse(if is_its_top { path } else { outer }),
                 outer: PathBuf::from(outer),
                 format: "zip",
                 entries: 3,

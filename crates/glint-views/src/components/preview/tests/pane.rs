@@ -7,6 +7,7 @@ use crate::components::row_facts::fake;
 use crate::explorer::{FileOp, tags};
 use crate::{t, theme};
 use glint_model::marks::Marks;
+use glint_model::paths::base_name;
 use gpui_kit::{ScrollDelta, size};
 
 #[gpui_kit::test]
@@ -83,6 +84,45 @@ fn the_folders_card_counts_no_items_while_a_search_has_found_none(cx: &mut TestA
     };
     live.try_send(ended).expect("the search listens");
     env.until("the search has ended", |env| env.has("0 items"));
+}
+
+/// Bug: the card said of the folder that it has as many items as the search had found below it.
+#[gpui_kit::test]
+fn the_card_of_a_search_is_named_by_its_words_and_that_of_the_flat_view_by_its_folder(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let name = base_name(&env.folder).to_owned();
+    assert!(env.has(&name) && env.has("25 items"));
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.run_find("notes", &explorer::Wider::default(), cx).detach();
+    });
+    env.until("the search has ended", |env| env.has("“notes”"));
+    assert!(env.has("Search results") && env.has("1 item"));
+    assert!(!env.has(&name));
+    env.explorer
+        .update(&mut env.visual, |e, cx| e.toggle_flat_view(cx).detach());
+    env.until("all files are listed", |env| env.has(&name));
+    assert!(!env.has("Search results"));
+}
+
+#[gpui_kit::test]
+fn an_archive_that_is_open_has_its_own_picture_on_the_card_and_the_folders_in_it_have_a_folders(
+    cx: &mut TestAppContext,
+) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let pack = r"C:\x\pack.zip";
+    let inside = format!(r"{pack}\docs");
+    env.disk.archive_folder(pack, pack, vec![folder(pack, "docs")]);
+    env.disk.archive_folder(&inside, pack, Vec::new());
+    for (path, is_archive) in [(pack, true), (inside.as_str(), false)] {
+        env.explorer.update(&mut env.visual, |e, cx| {
+            e.navigate(Location::parse(path), NavOptions::default(), cx);
+        });
+        env.until("the card is about it", |env| env.has(base_name(path)));
+        let summary = env.pane.read_with(&env.visual, |pane, _| pane.summary().clone());
+        assert_eq!((summary.is_archive, summary.path.as_str()), (is_archive, path));
+    }
 }
 
 #[gpui_kit::test]

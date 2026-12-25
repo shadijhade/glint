@@ -32,6 +32,7 @@ use crate::components::plugin_pages;
 use crate::components::row_facts;
 use crate::components::seen_listing::SeenListing;
 use crate::components::slim;
+use crate::components::tab_strip::Glyph;
 use crate::explorer::{self, Explorer, ExplorerEvent, Rows, Selection};
 use crate::i18n::{self, Separator};
 use crate::keep::Keep;
@@ -134,6 +135,12 @@ impl PreviewPane {
     #[must_use]
     pub fn shown(&self) -> &Shown {
         &self.shown
+    }
+
+    /// What the card is about while nothing is selected.
+    #[cfg(test)]
+    pub(super) fn summary(&self) -> &Summary {
+        &self.summary
     }
 
     /// The item's preview, when one item is shown.
@@ -366,8 +373,12 @@ impl PreviewPane {
             let mark = crate::art::emblem(crate::art::Emblem::ThisPc, px(56.), t.primary, true, cx);
             (t!("This PC"), mark)
         } else {
-            let folder = open_folder(&Location::parse(&summary.path), px(56.), cx);
-            (base_name(&summary.path).to_string().into(), folder)
+            let picture = if summary.is_archive {
+                Glyph::Archive.picture(px(56.), true, cx)
+            } else {
+                open_folder(&Location::parse(&summary.path), px(56.), cx)
+            };
+            (base_name(&summary.path).to_string().into(), picture)
         };
         folder_card("preview-nothing", t!("Select a file to preview it"), cx)
             .child(div().mb(space(1.)).child(picture))
@@ -379,8 +390,8 @@ impl PreviewPane {
     }
 }
 
-/// The card of a folder that has a card of its own: one that can't be opened, the Recycle Bin, the gallery, the
-/// recent files.
+/// The card of a search, and of a folder that has a card of its own: one that can't be opened, the Recycle Bin, the
+/// gallery, the recent files.
 fn special_folder(summary: &Summary, t: &theme::Tokens, cx: &App) -> Option<AnyElement> {
     let total = summary.total.filter(|total| *total > 0);
     let muted_icon = |glyph: IconName| {
@@ -390,6 +401,16 @@ fn special_folder(summary: &Summary, t: &theme::Tokens, cx: &App) -> Option<AnyE
             .flex_none()
             .text_color(t.muted_foreground.opacity(0.7))
     };
+    if let Some(query) = &summary.found_by {
+        return Some(
+            folder_card("preview-search", t!("Search results"), cx)
+                .child(muted_icon(IconName::Search))
+                .child(folder_name(t, i18n::quoted(query).into()))
+                .child(counted_line(summary, || items(summary.items)))
+                .child(folder_hint(t, t!("Select a file to preview it")))
+                .into_any_element(),
+        );
+    }
     if summary.no_access {
         let name = base_name(&summary.path);
         let name = if name.is_empty() { summary.path.as_str() } else { name };
