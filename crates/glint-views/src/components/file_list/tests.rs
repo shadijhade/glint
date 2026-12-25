@@ -3376,9 +3376,14 @@ fn a_matching_line_shows_in_the_preview_when_pressed_and_opens_the_editor_at_it_
     ui.frame();
     let spot = ui.visual.update(|_, cx| {
         cx.try_global::<crate::components::preview::Spot>()
-            .map(|spot| (spot.path.clone(), spot.line))
+            .map(|spot| spot.found.clone())
     });
-    assert_eq!(spot, Some(("C:\\x\\big.rs".to_string(), 9)));
+    let found = crate::components::preview::FoundLine {
+        path: "C:\\x\\big.rs".into(),
+        line: 9,
+        first: Some(0..6),
+    };
+    assert_eq!(spot, Some(found));
     assert_eq!(disk.opened(), Vec::<(PathBuf, OpenHow)>::new());
     // Two presses, with an editor named in Settings: the editor opens the file at the line.
     ui.visual

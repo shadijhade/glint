@@ -186,6 +186,7 @@ pub(super) fn hit_of(found: &Match) -> Hit {
     Hit {
         line: found.line_number,
         label: found.label.clone(),
+        first: found.first.clone(),
         parts: text::segments(&rg),
     }
 }
@@ -801,10 +802,12 @@ mod tests {
             text: Some("    the needle is here\n".into()),
             line_number: Some(3),
             hits: vec![(8, 14)],
+            first: Some(8..14),
             label: None,
         };
         let hit = hit_of(&found);
         assert_eq!((hit.line, hit.label), (Some(3), None));
+        assert_eq!(hit.first, Some(8..14), "in the line as it is in the file");
         let parts: Vec<(&str, bool)> = hit.parts.iter().map(|p| (p.text.as_str(), p.hit)).collect();
         assert_eq!(parts, [("the ", false), ("needle", true), (" is here", false)]);
         let labelled = hit_of(&Match {

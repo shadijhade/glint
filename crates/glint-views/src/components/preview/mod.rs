@@ -43,6 +43,7 @@ pub mod trouble;
 
 use crate::explorer::{self, ExplorerEvent};
 use glint_model::paths::same_path;
+use std::ops::Range;
 use std::path::Path;
 
 pub use cover::Cover;
@@ -53,12 +54,32 @@ pub use pane::{PreviewPane, can_move, is_in_sidebar, move_pane, should_show, tog
 pub use shell::unblocked;
 pub(crate) use toolbar::ZoomCommand;
 
-/// A line of a file to show in its preview: a search's matching line that was pressed in the list. The preview of that
-/// file turns to its text ([`frame`]), and the text previewer scrolls to the line and selects it, once.
-pub struct Spot {
+/// A line of a file that a search found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FoundLine {
     pub path: String,
     /// The line, from 1.
     pub line: u64,
+    /// What was found first in it, in bytes.
+    pub first: Option<Range<usize>>,
+}
+
+#[cfg(test)]
+impl FoundLine {
+    /// All of line `line` of the file at `path`.
+    pub(crate) fn whole(path: &str, line: u64) -> Self {
+        Self {
+            path: path.to_owned(),
+            line,
+            first: None,
+        }
+    }
+}
+
+/// A line of a file to show in its preview: a search's matching line that was pressed in the list. The preview of that
+/// file turns to its text ([`frame`]), and the text previewer scrolls to what was found in the line and selects it, once.
+pub struct Spot {
+    pub found: FoundLine,
     /// Where a previewer has shown it: the pane and Quick Look each do so once.
     shown: Vec<Place>,
     /// Drops it once its file isn't selected any more: a preview of that much later is the usual one.
@@ -69,15 +90,15 @@ impl gpui_kit::Global for Spot {}
 
 impl Spot {
     /// The line of the file at `path` that is to be shown in `place`, and that no previewer has shown there yet.
-    fn waiting(path: &str, place: Place, cx: &gpui_kit::App) -> Option<u64> {
+    fn waiting<'a>(path: &str, place: Place, cx: &'a gpui_kit::App) -> Option<&'a FoundLine> {
         let spot = cx.try_global::<Spot>()?;
-        (!spot.shown.contains(&place) && same_path(&spot.path, path)).then_some(spot.line)
+        (!spot.shown.contains(&place) && same_path(&spot.found.path, path)).then_some(&spot.found)
     }
 }
 
-/// Asks the preview of `path` to show its line `line` (from 1): the pane's, if it is open now or when it opens
-/// on that file while it is still selected.
-pub fn spot(cx: &mut gpui_kit::App, path: &str, line: u64) {
+/// Asks the preview of the file to show the line found in it: the pane's, if it is open now or when it opens on that file
+/// while it is still selected.
+pub fn spot(cx: &mut gpui_kit::App, found: FoundLine) {
     let left = explorer::try_explorer(cx).map(|explorer| {
         cx.subscribe(&explorer, |explorer, event, cx| {
             let ExplorerEvent::SelectionChanged(changed) = event else {
@@ -86,14 +107,13 @@ pub fn spot(cx: &mut gpui_kit::App, path: &str, line: u64) {
             let (Some(spot), Some(tab)) = (cx.try_global::<Spot>(), explorer.read(cx).active_tab()) else {
                 return;
             };
-            if tab.id == *changed && !tab.selection.contains(Path::new(&spot.path)) {
+            if tab.id == *changed && !tab.selection.contains(Path::new(&spot.found.path)) {
                 cx.remove_global::<Spot>();
             }
         })
     });
     cx.set_global(Spot {
-        path: path.to_string(),
-        line,
+        found,
         shown: Vec::new(),
         _left: left,
     });

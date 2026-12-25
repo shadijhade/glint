@@ -1,6 +1,7 @@
 //! A press on a row or on the empty part and what it opens or selects, and resting the pointer on a row.
 
 use super::{FileList, FileListEvent};
+use crate::components::preview::{self, FoundLine};
 use crate::explorer::{Explorer, OpenHow, Selection};
 use crate::kit::prelude::*;
 use crate::{actions, state};
@@ -61,14 +62,14 @@ impl FileList {
     }
 
     /// A press on a line under a file's row (a line of it that matched the search): the file's row is pressed, and
-    /// the file's preview shows the line (`spot`: the file and its line). Pressed twice, the line opens in the
-    /// editor Settings names, at that line. The "more matching lines" line (`expands`: the file) lists the rest of
+    /// the file's preview shows what was found in it (`spot`). Pressed twice, the line opens in the editor Settings
+    /// names, at that line. The "more matching lines" line (`expands`: the file) lists the rest of
     /// them under the row instead.
     pub(super) fn hit_down(
         &mut self,
         row: usize,
         event: &MouseDownEvent,
-        spot: Option<&(String, u64)>,
+        spot: Option<&FoundLine>,
         expands: Option<&str>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -76,13 +77,13 @@ impl FileList {
         let after_expanding = self
             .expanded_at
             .is_some_and(|at| at.elapsed() < Duration::from_millis(600));
-        if let (MouseButton::Left, false, Some((path, line))) = (event.button, after_expanding, spot)
-            && !in_archive_path(path)
-            && window.clicks_on(path.clone(), event.click_count) == 2
+        if let (MouseButton::Left, false, Some(found)) = (event.button, after_expanding, spot)
+            && !in_archive_path(&found.path)
+            && window.clicks_on(found.path.clone(), event.click_count) == 2
         {
             cx.stop_propagation();
             self.take_focus(window, cx);
-            self.open_at_line(path, *line, cx);
+            self.open_at_line(&found.path, found.line, cx);
             return;
         }
         self.row_down(row, event, window, cx);
@@ -94,8 +95,8 @@ impl FileList {
             let pressed = tab.rows.get(row);
             pressed.is_some_and(|entry| tab.selection.contains(&entry.path))
         });
-        if let (Some((path, line)), true) = (spot, is_selected) {
-            crate::components::preview::spot(cx, path, *line);
+        if let (Some(found), true) = (spot, is_selected) {
+            preview::spot(cx, found.clone());
         }
         if let Some(path) = expands {
             self.expanded_at = Some(Instant::now());

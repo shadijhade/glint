@@ -178,6 +178,10 @@ pub(super) fn text_match(
         text: Some(format!("{text}\n")),
         line_number: Some(line as u64),
         hits: spans.to_vec(),
+        first: spans
+            .first()
+            .filter(|_| label.is_empty())
+            .map(|&(start, end)| start..end),
         label: (!label.is_empty()).then(|| label.to_string()),
     }
 }

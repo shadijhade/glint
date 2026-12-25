@@ -2,6 +2,7 @@
 //! The text on screen stays until then, and what is still in the new one stays where it is.
 
 use super::TextPreview;
+use super::go_to::Goal;
 use super::start::{Extent, Start};
 use crate::components::preview::probe::{NoText, has_text};
 use crate::components::preview::sources::{Unread, read_text};
@@ -17,15 +18,15 @@ use std::time::Duration;
 const SLOW: Duration = Duration::from_millis(300);
 
 /// What is read of the file, and what for.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 struct Ask {
     extent: Extent,
     /// The encoding to read it in. None: as detected.
     encoding: Option<&'static str>,
     /// How many lines are wanted. The file is read on until they are there.
     lines: usize,
-    /// The line to go to then (1 is the first).
-    line: Option<usize>,
+    /// What to go to then.
+    goal: Option<Goal>,
     /// The file was written since. Nobody asked for this, so nobody is told that it failed.
     renews: bool,
     /// It goes on to the line that is wrong, which nobody asked for either.
@@ -66,17 +67,22 @@ impl TextPreview {
 
     /// Shows the file on to `line` (1 is the first), and goes there. Past the last line that can be shown, to that.
     pub(super) fn go_to(&mut self, line: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.go_on_to(Goal { line, part: None }, window, cx);
+    }
+
+    /// Shows the file on to the line of `goal`, and goes to that.
+    pub(super) fn go_on_to(&mut self, goal: Goal, window: &mut Window, cx: &mut Context<Self>) {
         self.wrong.leads = false;
-        match self.on_to(line) {
+        match self.on_to(goal.line) {
             Some(ask) => self.read(
                 Ask {
-                    line: Some(line),
+                    goal: Some(goal),
                     ..ask
                 },
                 window,
                 cx,
             ),
-            None => self.reveal(line, window, cx),
+            None => self.reveal(goal, window, cx),
         }
     }
 
@@ -133,7 +139,7 @@ impl TextPreview {
             extent: self.start.extent,
             encoding: self.encoding,
             lines: 0,
-            line: None,
+            goal: None,
             renews: false,
             leads: false,
         }
@@ -143,7 +149,7 @@ impl TextPreview {
     fn read(&mut self, ask: Ask, window: &mut Window, cx: &mut Context<Self>) {
         let path = self.entry.path.clone();
         let read = cx.spawn_in(window, async move |this, cx| {
-            let read = read_on(&path, ask, cx).await;
+            let read = read_on(&path, &ask, cx).await;
             this.update_in(cx, |this, window, cx| this.has_read(ask, read, window, cx))
                 .ok();
         });
@@ -187,7 +193,7 @@ impl TextPreview {
     fn show(&mut self, start: Start, ask: Ask, window: &mut Window, cx: &mut Context<Self>) {
         let follows = ask.renews && self.is_at_end(cx);
         // Somebody who looks at the wrong line is shown where it is now.
-        self.wrong.leads |= ask.line.is_none() && self.has_wrong_in_view(cx);
+        self.wrong.leads |= ask.goal.is_none() && self.has_wrong_in_view(cx);
         self.editor
             .update(cx, |editor, cx| editor.change_value(&start.lines, window, cx));
         self.start = start;
@@ -198,8 +204,8 @@ impl TextPreview {
         if let Some(search) = self.search.take() {
             self.look_for(search.typed, cx);
         }
-        if let Some(line) = ask.line {
-            self.reveal(line, window, cx);
+        if let Some(goal) = ask.goal {
+            self.reveal(goal, window, cx);
         }
         self.mark_wrong(window, cx);
         // The button that showed more goes when there is no more. The keyboard goes on to the text then.
@@ -220,7 +226,7 @@ fn cannot_read(reason: SharedString, window: &mut Window, cx: &mut App) {
 /// # Errors
 ///
 /// When the file can't be read.
-async fn read_on(path: &Path, ask: Ask, cx: &mut AsyncWindowContext) -> Result<Option<Start>, Unread> {
+async fn read_on(path: &Path, ask: &Ask, cx: &mut AsyncWindowContext) -> Result<Option<Start>, Unread> {
     let mut extent = ask.extent;
     loop {
         let ready = move |read: TextRead| has_text(&read).then(|| Start::of(read, extent));

@@ -87,6 +87,7 @@ pub fn inside_match(path: &str, text: &str, line: u64, start: usize, end: usize)
         text: Some(text.to_string()),
         line_number: Some(line),
         hits: vec![(start, end)],
+        first: Some(start..end),
         label: None,
     }
 }

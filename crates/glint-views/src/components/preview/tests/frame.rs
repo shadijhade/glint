@@ -2,7 +2,7 @@
 //! "…" menu, and the details under it.
 
 use super::*;
-use crate::components::preview::{quick_look, spot};
+use crate::components::preview::{FoundLine, quick_look, spot};
 use crate::explorer::{FileOp, MoveItem, Taken};
 use glint_model::file_types::DataFormat;
 
@@ -103,7 +103,7 @@ fn a_line_that_a_search_found_is_shown_in_the_files_text(cx: &mut TestAppContext
     }
     let press_line = |env: &mut Env, name: &str, line| {
         let path = env.path(name);
-        env.visual.update(|_, cx| spot(cx, &path, line));
+        env.visual.update(|_, cx| spot(cx, FoundLine::whole(&path, line)));
         env.settle();
     };
     let tree = Some(Body::Tree(DataFormat::Json));

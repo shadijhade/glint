@@ -189,6 +189,7 @@ fn matches_as_ripgrep_would() {
             text: Some("find é here\n".into()),
             line_number: Some(7),
             hits: vec![(5, 7)],
+            first: None,
             label: Some("p. 2".into())
         }
     );
@@ -196,6 +197,7 @@ fn matches_as_ripgrep_would() {
     // A text file's line has no label: the window shows its number.
     let plain = text_match(Path::new(r"C:\d\a.txt"), 3, "", "the needle", &[(4, 10)]);
     assert_eq!((plain.label, plain.line_number), (None, Some(3)));
+    assert_eq!(plain.first, Some(4..10));
 }
 
 #[test]

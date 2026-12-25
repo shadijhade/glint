@@ -8,6 +8,7 @@ use glint_model::entries::{FileEntry, InArchive};
 use glint_model::location::{Location, Place};
 use glint_model::paths::{is_root, is_shadow_path, shadow_name};
 use std::fmt;
+use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -330,6 +331,8 @@ pub struct Hit {
     pub line: Option<u64>,
     /// A document's match: where it is ("p. 3", "slide 2").
     pub label: Option<String>,
+    /// What matched first in it, as a place in the file's own line, in bytes.
+    pub first: Option<Range<usize>>,
     /// The line, trimmed for one row, in plain and matching parts.
     pub parts: Vec<glint_model::text::Segment>,
 }

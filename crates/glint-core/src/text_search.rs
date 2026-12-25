@@ -11,6 +11,7 @@ use glint_model::num::nearest_f64;
 use glint_model::paths::{into_text, server_alone};
 use glint_model::store::MatchOptions;
 use std::io::{self, BufRead, BufReader, Read};
+use std::ops::Range;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -26,6 +27,8 @@ pub struct TextMatch {
     pub line_number: Option<u64>,
     /// The hits in the line: UTF-8 byte ranges of `text`.
     pub hits: Vec<(usize, usize)>,
+    /// The first hit's place in the line itself, of which `text` may be a part. None in a document.
+    pub first: Option<Range<usize>>,
     /// A Documents search's match: where it is in the document ("p. 3", "slide 2", "Sales, row 7"). None shows
     /// the line by its number.
     pub label: Option<String>,
@@ -326,6 +329,7 @@ fn rg_said(line: &str) -> Option<TextSaid> {
                 path: data.path.and_then(|p| p.text).unwrap_or_default(),
                 text,
                 line_number: data.line_number,
+                first: hits.first().map(|&(start, end)| start..end),
                 hits,
                 label: None,
             };
@@ -736,6 +740,7 @@ mod tests {
                 text: Some("    the needle is here\n".into()),
                 line_number: Some(1),
                 hits: vec![(8, 14)],
+                first: Some(8..14),
                 label: None
             }
         );
@@ -773,6 +778,11 @@ mod tests {
         assert!(!text.contains(char::REPLACEMENT_CHARACTER), "{text}");
         let hits = found.hits.iter().map(|&(start, end)| text.cut(start..end));
         assert_eq!(hits.collect::<Vec<_>>(), ["TODO", "TODO"]);
+        assert_eq!(
+            text.cut(found.first.expect("a hit")),
+            "TODO",
+            "it is in the text, not in the bytes"
+        );
         assert_eq!(found.line_number, Some(7));
     }
 
@@ -788,6 +798,11 @@ mod tests {
         assert_eq!(found.hits.len(), 1, "a hit outside what's kept is dropped");
         let (start, end) = found.hits[0];
         assert_eq!(shown.cut(start..end), "needle");
+        assert_eq!(
+            found.first,
+            Some(at..at + 6),
+            "where it is in the line, all of which isn't sent"
+        );
         assert_eq!(found.line_number, Some(1));
     }
 

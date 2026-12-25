@@ -8,6 +8,7 @@ use crate::components::file_grid::labeled_folder;
 use crate::components::file_grid::thumbnail::thumbnail_square;
 use crate::components::held_files::spring_bar;
 use crate::components::menus::{on_disk, tooltip_if_cut, tooltip_under};
+use crate::components::preview::FoundLine;
 use crate::components::row_facts::{Media, MediaCells, media_cells};
 use crate::dialogs::tags::{label_color, tag_color, tag_dots};
 use crate::explorer::{HitLine, Line};
@@ -201,10 +202,11 @@ impl FileList {
         // Pressed, the line is what the preview of its file shows; double-pressed, it is where the editor opens.
         // A "more" line is for opening the rest of the lines instead. The search inside files names files by
         // their paths as text, and so do these.
-        let spot = hit
-            .line
-            .filter(|_| at.more == 0)
-            .map(|line| (into_text(entry.path.clone()), line));
+        let spot = hit.line.filter(|_| at.more == 0).map(|line| FoundLine {
+            path: into_text(entry.path.clone()),
+            line,
+            first: hit.first.clone(),
+        });
         let expands = (at.more > 0).then(|| into_text(entry.path.clone()));
         // Under the name: past the row's inset, its padding, the icon and the gap after it.
         let indent = INSET + px(6.) + rems(1.).to_pixels(px(frame.box_px)) + px(8.);

@@ -67,6 +67,8 @@ pub struct TextPreview {
     marks: RangeDecorationCollection,
     mark: RangeDecorationCollection,
     wrong: Wrong,
+    /// What was just selected for a person to see it, until the text is laid out ([`TextPreview::show_selected`]).
+    unseen: Option<Range<usize>>,
     /// The menu that is open.
     menu: Option<(Menu, OpenMenu)>,
     line_box: Option<LineBox>,
@@ -118,6 +120,7 @@ impl TextPreview {
             marks,
             mark,
             wrong: Wrong::marked_with(wrong),
+            unseen: None,
             menu: None,
             line_box: None,
             more_button: cx.focus_handle().tab_stop(true),
@@ -214,8 +217,8 @@ impl TextPreview {
         self.show_match(cx);
     }
 
-    /// Marks the match gone to and selects it. The editor scrolls to what is selected, and shows that only while it has
-    /// the keyboard.
+    /// Marks the match gone to, selects it and scrolls to it. The editor shows what is selected only while it has the
+    /// keyboard.
     fn show_match(&mut self, cx: &mut Context<Self>) {
         let current = self.search.as_ref().and_then(|search| search.matches.current());
         let tone = theme::found_tone(theme::tokens(cx));
@@ -224,6 +227,7 @@ impl TextPreview {
         if let Some(place) = current {
             self.editor
                 .update(cx, |editor, cx| editor.set_selected_range(place, cx));
+            self.show_selected(cx);
         }
         cx.notify();
     }
@@ -339,6 +343,9 @@ fn marked(place: &Range<usize>, tone: Hsla) -> RangeDecoration {
 
 impl Render for TextPreview {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.unseen.is_some() {
+            cx.on_next_frame(window, Self::scroll_to_unseen);
+        }
         let little = self.room.is_little(cx);
         // The lines start at the left whatever the window's language is.
         let tools = in_corner(self.tools(cx), false);

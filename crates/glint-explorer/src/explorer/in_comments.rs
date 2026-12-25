@@ -107,6 +107,7 @@ fn hit_of(line: &str, words: &[String]) -> Hit {
     Hit {
         line: None,
         label: None,
+        first: None,
         parts: text::segments(&found),
     }
 }
