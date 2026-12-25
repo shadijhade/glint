@@ -83,6 +83,27 @@ fn ignored_paths_are_listed_and_removed_one_by_one_or_all_at_once(cx: &mut TestA
     click(&mut visual, "settings-button-cleanup-keep-remove-all");
     assert_eq!(settings(&mut visual).cleanup.keep, ["node_modules"]);
     assert_eq!(role_of(&mut visual, "Undo"), None);
+
+    // Bug: the button was over the whole page, as if it were for its switches too.
+    let button = testing::element(&mut visual, "Remove all").expect("a button").bounds();
+    let list = testing::element(&mut visual, "Ignored (1)").expect("a row").bounds();
+    assert!(
+        (list.top()..list.bottom()).contains(&button.center().y),
+        "{list:?} {button:?}"
+    );
+
+    // The keyboard stays on it.
+    let has_keyboard =
+        |visual: &mut VisualTestContext, name| testing::element(visual, name).and_then(|button| button.focused());
+    assert!((0..100).any(|_| {
+        testing::press(&mut visual, "tab");
+        has_keyboard(&mut visual, "Remove all") == Some(true)
+    }));
+    testing::press(&mut visual, "enter");
+    assert_eq!(settings(&mut visual).cleanup.keep, Vec::<String>::new());
+    assert_eq!(has_keyboard(&mut visual, "Undo"), Some(true));
+    testing::press(&mut visual, "enter");
+    assert_eq!(settings(&mut visual).cleanup.keep, ["node_modules"]);
 }
 
 #[gpui_kit::test]

@@ -73,39 +73,43 @@ impl SettingsView {
                 cx,
             ),
         ];
-        rows.extend(keep_rows(keep, t));
-        widgets::section("cleanup", t!("Clean up"), remove_all, rows, t)
+        rows.extend(keep_rows(keep, remove_all, t));
+        widgets::section("cleanup", t!("Clean up"), None, rows, t)
     }
 }
 
-/// The folders and names Clean up leaves out: how many there are and one row each with a cross, or a line saying
-/// nothing is when there are none.
-fn keep_rows(keep: &[String], t: &theme::Tokens) -> Vec<AnyElement> {
-    if keep.is_empty() {
+/// The folders and names Clean up leaves out: how many there are, or a line saying nothing is when there are none, with the
+/// button that takes all of them out or puts them back at its end, and one row each with a cross.
+fn keep_rows(keep: &[String], remove_all: Option<AnyElement>, t: &theme::Tokens) -> Vec<AnyElement> {
+    let words = if keep.is_empty() {
         let empty = t!("Nothing is ignored: Clean up looks at everything below the folder.");
-        return vec![
-            div()
-                .id("settings-cleanup-nothing-ignored")
-                .role(Role::Status)
-                .aria_label(empty.clone())
-                .test_support()
-                .px(space(4.))
-                .py(space(3.))
-                .text_size(theme::size::XS)
-                .text_start()
-                .text_color(t.muted_foreground)
-                .child(empty)
-                .into_any_element(),
-        ];
-    }
-    let mut rows = vec![setting_row(
-        t!("Ignored ({n})", n = format_count(keep.len())),
-        Some(t!("Clean up never looks in these, nor in what is below them")),
-        Vec::new(),
-        t,
-    )];
-    rows.extend(keep.iter().enumerate().map(|(i, kept)| kept_row(i, kept, t)));
-    rows
+        div()
+            .id("settings-cleanup-nothing-ignored")
+            .role(Role::Status)
+            .aria_label(empty.clone())
+            .test_support()
+            .px(space(4.))
+            .py(space(3.))
+            .text_size(theme::size::XS)
+            .text_start()
+            .text_color(t.muted_foreground)
+            .child(empty)
+            .into_any_element()
+    } else {
+        setting_row(
+            t!("Ignored ({n})", n = format_count(keep.len())),
+            Some(t!("Clean up never looks in these, nor in what is below them")),
+            Vec::new(),
+            t,
+        )
+    };
+    // The button isn't in what changes with it, so the keyboard stays on it.
+    let head = row_start()
+        .id("settings-cleanup-ignored")
+        .child(div().flex_1().min_w_0().child(words))
+        .children(remove_all.map(|button| div().flex_none().pe(4.).child(button)));
+    let rows = keep.iter().enumerate().map(|(i, kept)| kept_row(i, kept, t));
+    std::iter::once(head.into_any_element()).chain(rows).collect()
 }
 
 /// One ignored folder or name, with the cross that stops ignoring it.
