@@ -121,14 +121,16 @@ fn faces(written: Written, families: Option<&[Family]>, chosen: &str, cx: &mut A
     let known = |family: &Family| family.name == chosen;
     if !chosen.is_empty() && !families.is_some_and(|families| families.iter().any(known)) {
         let chosen = SharedString::from(chosen.to_owned());
-        faces.push(match families {
-            Some(_) => Face {
+        // One cut of a family ("Arial Black") is in no list of families, and is there where its family is.
+        let family = theme::family_of(&chosen, cx).filter(|family| *family != chosen);
+        faces.push(match (families, family) {
+            (Some(_), None) => Face {
                 written_in: own,
                 title: t!("{font} (not installed)", font = chosen.clone()),
                 family: chosen,
             },
-            None => Face {
-                written_in: chosen.clone(),
+            (_, family) => Face {
+                written_in: family.unwrap_or_else(|| chosen.clone()),
                 title: chosen.clone(),
                 family: chosen,
             },
@@ -430,11 +432,14 @@ mod tests {
             );
             assert_eq!(titles(Written::Code, Some(&installed), ""), ["Consolas"]);
             // The one chosen is there before the fonts are read, and after it was uninstalled.
-            assert_eq!(titles(Written::Code, None, "Fira Code"), ["Fira Code"]);
+            assert_eq!(titles(Written::Code, None, "No Such Mono"), ["No Such Mono"]);
             assert_eq!(
-                titles(Written::Code, Some(&installed), "Fira Code"),
-                ["Fira Code (not installed)", "Consolas"]
+                titles(Written::Code, Some(&installed), "No Such Mono"),
+                ["No Such Mono (not installed)", "Consolas"]
             );
+            // One cut of a family, which Windows lists with the family, is written in that.
+            let black = &faces(Written::Head, Some(&installed), "Arial Black", cx)[1];
+            assert_eq!((&*black.title, &*black.written_in), ("Arial Black", "Arial"));
             let yahei = &faces(Written::Text, Some(&installed), "", cx)[4];
             assert_eq!(yahei.family, "Microsoft YaHei", "kept by the name it is asked for by");
             let gone = &faces(Written::Text, Some(&installed), "Gone", cx)[1];

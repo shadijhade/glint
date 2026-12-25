@@ -865,7 +865,11 @@ pub fn own_families(cx: &mut App) -> Families {
         return known.clone();
     }
     let first = |wanted: &'static str, fallback: &'static str, cx: &App| {
-        if is_installed(wanted, cx) { wanted } else { fallback }
+        if family_of(wanted, cx).is_some() {
+            wanted
+        } else {
+            fallback
+        }
     };
     let own = Families {
         text: first(SANS, SANS_FALLBACK, cx).into(),
@@ -875,31 +879,33 @@ pub fn own_families(cx: &mut App) -> Families {
     own
 }
 
-/// Whether the family is installed. Asks DirectWrite for this one, not for every family there is.
-pub fn is_installed(family: impl Into<SharedString>, cx: &App) -> bool {
-    cx.text_system().has_font(&gpui_kit::font(family))
+/// The family to ask for so that text is written in the font called `name`: the name itself where a family is called that,
+/// and the family it is one cut of where it is called as older programs list a lighter or a heavier one ("Arial Black" is
+/// Arial; how heavy it is written is chosen apart). None where no such font is installed.
+///
+/// Windows is asked first. The text system reads all of Windows' fonts again for a family it can't find, which takes about
+/// 9 ms each time.
+pub fn family_of(name: &str, cx: &App) -> Option<SharedString> {
+    // Where Windows can't be asked, the text system is.
+    let family = glint_win::fonts::family_of(name).unwrap_or_else(|_| Some(name.to_owned()))?;
+    let family = SharedString::from(family);
+    cx.text_system()
+        .has_font(&gpui_kit::font(family.clone()))
+        .then_some(family)
 }
 
 /// The families text is written in: the ones chosen, each while it is installed, else Glint's own.
 fn families(looks: &Looks, cx: &mut App) -> Families {
     let own = own_families(cx);
-    let chosen = |family: &SharedString, own| {
-        if !family.is_empty() && is_installed(family.clone(), cx) {
-            family.clone()
-        } else {
-            own
-        }
-    };
     Families {
-        text: chosen(&looks.font, own.text),
-        code: chosen(&looks.code_font, own.code),
+        text: family_of(&looks.font, cx).unwrap_or(own.text),
+        code: family_of(&looks.code_font, cx).unwrap_or(own.code),
     }
 }
 
 /// The family of the folder's name over its files, where one was chosen that is installed.
 fn head_family(looks: &Looks, cx: &App) -> Option<SharedString> {
-    let chosen = &looks.head_font;
-    (!chosen.is_empty() && is_installed(chosen.clone(), cx)).then(|| chosen.clone())
+    family_of(&looks.head_font, cx)
 }
 
 /// How many times [`apply`] has run in this app (tests check that a change the theme doesn't read leaves it).

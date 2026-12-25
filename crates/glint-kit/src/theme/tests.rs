@@ -407,6 +407,9 @@ fn text_is_written_in_the_families_and_the_weight_chosen() {
         assert_eq!((ui_font(cx), mono_font(cx)), ("Arial".into(), "Courier New".into()));
         show("No font of this name", "", TextWeight::Regular, cx);
         assert_eq!(ui_font(cx), own.text, "one that isn't installed");
+        // One cut of a family, as older lists of fonts call it, is asked for in the family.
+        show("Arial Black", "", TextWeight::Regular, cx);
+        assert_eq!(ui_font(cx), SharedString::from("Arial"));
 
         // Every font is as much heavier as was chosen, whatever it is asked for as, and at most bold.
         let of = |weight, cx: &App| {
