@@ -274,4 +274,13 @@ fn the_keys_of_the_pane_reach_a_plugins_page(cx: &mut TestAppContext) {
     assert!(!passes_on(&mut env.visual, "escape"));
     assert_eq!(has_keyboard(&mut env), Some(false));
     assert!(passes_on(&mut env.visual, "escape"), "nothing on the page needs it");
+    // From where the keyboard is, once a button has the key.
+    let button = r#"{"buttons": [{"label": "Back", "press": "back", "keys": "Escape"}]}"#;
+    code.shows(&format!("[{fields}, {table}, {button}]"), &mut env.visual);
+    env.settle();
+    env.visual.executor().advance_clock(SETTLES);
+    testing::click_label(&mut env.visual, "Called");
+    assert_eq!(has_keyboard(&mut env), Some(true));
+    assert!(!passes_on(&mut env.visual, "escape"));
+    assert_eq!(code.pressed(), ["back"]);
 }

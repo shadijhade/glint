@@ -10,6 +10,7 @@ use super::PluginPage;
 use crate::kit::prelude::*;
 use glint_model::plugins::page::Keys;
 use gpui_kit::KeyBindingContextPredicate;
+use gpui_kit::base::actions::Cancel;
 use gpui_kit::component::input::{AnyInputState, InputContextMenuCapabilities};
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -99,6 +100,11 @@ impl Typed {
     }
 }
 
+/// Whether `keys` are Escape alone.
+fn is_escape(keys: &Keys) -> bool {
+    stroke_of(keys) == "escape"
+}
+
 /// `keys` as a binding is written.
 fn stroke_of(keys: &Keys) -> String {
     let mut stroke = String::new();
@@ -115,27 +121,40 @@ impl PluginPage {
     /// Has the keys of the page's buttons press them in `page`.
     pub(super) fn with_keys_of_buttons(page: Stateful<Div>, cx: &Context<Self>) -> Stateful<Div> {
         page.key_context(CONTEXT)
-            .on_action(cx.listener(|page, PressKeys(keys): &PressKeys, window, cx| {
-                if page.has_menu() {
-                    return cx.propagate();
-                }
-                // What the page itself has open goes first.
-                if keys.key == "escape" && page.escape(window, cx) {
-                    return;
-                }
-                let button = page.each_button().find(|button| button.keys.as_ref() == Some(keys));
-                let button = button.cloned();
-                let can_press = button.as_ref().is_some_and(|button| !page.is_off(button));
-                if page.is_for_a_box(keys, can_press, window, cx) {
-                    return cx.propagate();
-                }
-                match button {
-                    // One that can't be pressed now has them still: they are not to do something else then.
-                    Some(button) if page.is_off(&button) => {}
-                    Some(button) => page.press_button(&button, window, cx),
+            .on_action(cx.listener(|page, PressKeys(keys): &PressKeys, window, cx| page.takes(keys, window, cx)))
+            // A table and a list of choices have Escape before the page has it, and let it go on where nothing is open in
+            // them. Next comes the dialog that the page is in.
+            .on_action(
+                cx.listener(|page, _: &Cancel, window, cx| match page.escape_of_a_button() {
+                    Some(escape) => page.takes(&escape, window, cx),
                     None => cx.propagate(),
-                }
-            }))
+                }),
+            )
+    }
+
+    /// Escape, if a button of the page has it.
+    fn escape_of_a_button(&self) -> Option<Keys> {
+        self.each_button()
+            .filter_map(|button| button.keys.clone())
+            .find(is_escape)
+    }
+
+    /// Presses the button that has these `keys`. They go on to what is around the page where none has them.
+    fn takes(&mut self, keys: &Keys, window: &mut Window, cx: &mut Context<Self>) {
+        let button = self.each_button().find(|button| button.keys.as_ref() == Some(keys));
+        let button = button.cloned();
+        let can_press = button.as_ref().is_some_and(|button| !self.is_off(button));
+        if self.has_menu() || self.is_for_a_box(keys, can_press, window, cx) {
+            return cx.propagate();
+        }
+        match button {
+            // What runs or is open goes first.
+            Some(_) if is_escape(keys) && self.ends_something(window, cx) => {}
+            Some(button) if can_press => self.press_button(&button, window, cx),
+            // One that can't be pressed now has them still: they are not to do something else then.
+            Some(_) => {}
+            None => cx.propagate(),
+        }
     }
 
     /// Whether the text box with the keyboard has `keys` for its typing: that is what the person did last, or there is no

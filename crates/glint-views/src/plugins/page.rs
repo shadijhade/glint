@@ -940,14 +940,10 @@ impl PluginPage {
         }
     }
 
-    /// Escape where the page is a part of the window: it stops pointing at a part of that, stops what runs, or else has
-    /// the field or the rows with the keyboard give it to the page. Whether there was any of it.
-    pub(crate) fn escape(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.stop_plan() || self.lets_go_of_look(cx) {
-            return true;
-        }
-        if self.running.is_some() {
-            self.stop(window, cx);
+    /// Escape where the page is a part of the window, and has no button for it: it ends something, or else has the field or
+    /// the rows with the keyboard give it to the page. Whether there was any of it.
+    fn escape(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.ends_something(window, cx) {
             return true;
         }
         let is_inside = !self.body.is_focused(window) && self.body.contains_focused(window, cx);
@@ -955,6 +951,19 @@ impl PluginPage {
             self.body.focus(window, cx);
         }
         is_inside
+    }
+
+    /// What Escape does before anything else: it stops a plan, or pointing at a part of the window, or what runs. Whether
+    /// there was any of it.
+    fn ends_something(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.stop_plan() || self.lets_go_of_look(cx) {
+            return true;
+        }
+        let runs = self.running.is_some();
+        if runs {
+            self.stop(window, cx);
+        }
+        runs
     }
 
     /// Scrolls the page by what is in sight of it, or the first rows on it that go on. Whether there was more.
