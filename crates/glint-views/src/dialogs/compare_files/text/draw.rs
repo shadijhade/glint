@@ -6,7 +6,7 @@ use crate::dialogs::compare_files::LINE;
 use crate::dialogs::compare_files::analysis::{Item, Mark, Shaped, marks};
 use crate::kit::label_and_value;
 use crate::kit::prelude::*;
-use crate::{t, theme};
+use crate::{i18n, t, theme};
 use gpui_kit::{HighlightStyle, StyledText};
 use std::ops::Range;
 
@@ -160,6 +160,8 @@ impl TextPane {
             .whitespace_nowrap()
             .pr(space(2.))
             .child(StyledText::new(shown).with_highlights(highlights));
+        // The scroll bar is at the left in Arabic, before the first file's line numbers.
+        let before = if side == 0 && i18n::is_rtl() { 3. } else { 0. };
         row()
             .id(("compare-half", vix * 2 + side))
             .test_support()
@@ -170,6 +172,7 @@ impl TextPane {
             .when(changes.is_some(), |this| this.bg(tone.opacity(0.10)))
             .child(
                 div()
+                    .ml(space(before))
                     .w(space(12.))
                     .flex_none()
                     .pr(space(2.))

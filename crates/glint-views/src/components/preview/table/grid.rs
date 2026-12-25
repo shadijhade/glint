@@ -28,7 +28,7 @@ const MOST_LETTERS: usize = 160;
 /// The widest a column begins, in rems. Only what the others leave of the view makes it wider ([`filled`]).
 const WIDEST: f32 = 16.;
 
-/// The strip behind the last column, which is always empty.
+/// The strip that the scrollbar lies over: behind the last column, or in Arabic before the numbers of the rows.
 const STRIP: Pixels = px(12.);
 
 /// How tall the rows shown are.

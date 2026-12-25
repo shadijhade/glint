@@ -5,6 +5,8 @@ use super::*;
 use crate::testing::{self, by_id, clipboard_text, frames, press, table_of};
 use glint_core::data_lens::ColumnKind;
 use glint_model::store::FontSize;
+use gpui_kit::base::ScrollbarMode;
+use gpui_kit::component::Theme;
 use gpui_kit::test::{ElementSnapshot, TestQueryExt, TestWindowExt};
 use gpui_kit::{Modifiers, MouseButton, TestAppContext, VisualTestContext, point};
 use std::ops::{Range, RangeInclusive};
@@ -877,6 +879,46 @@ fn a_column_is_fitted_to_its_widest_cell(cx: &mut TestAppContext) {
     });
     let shaped = px(12. * 0.6 * 68.);
     assert!(whole > shaped && whole < shaped + px(40.), "{whole} for {shaped}");
+}
+
+/// The strip for the scrollbar is before the numbers of the rows in Arabic, for the names of the columns as well.
+#[gpui_kit::test]
+fn a_table_makes_room_for_a_scrollbar_at_the_left(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut table = open(cx, numbered(400));
+    table
+        .visual
+        .update(|_, cx| Theme::set_scrollbar_mode(ScrollbarMode::Always, cx));
+    table.visual.simulate_resize(size(px(320.), px(400.)));
+    frames(&mut table.visual);
+    let places = |table: &mut Opened| {
+        let area = by_id(&mut table.visual, "table-inner").bounds();
+        let mut left = |id: ElementId| by_id(&mut table.visual, id).bounds().left() - area.left();
+        let number = left(("row-header", 0_usize).into());
+        let name = left(("col-header", 1_usize).into());
+        (area, number, name, left("table-cell-0:1".into()))
+    };
+    let (_, number, name, cell) = places(&mut table);
+    assert_eq!((number, name), (px(0.), cell));
+    testing::mirror(&mut table.visual, true);
+    frames(&mut table.visual);
+    let (area, number, name_beside, cell_beside) = places(&mut table);
+    assert_eq!(
+        (number, name_beside, cell_beside),
+        (px(12.), name + px(12.), cell + px(12.))
+    );
+    testing::press_at(&mut table.visual, testing::on_scrollbar(area, area.size.height / 2.), 1);
+    let offset = |table: &Opened| {
+        table.grid().read_with(&table.visual, |grid, _| {
+            (
+                grid.horizontal_scroll_handle.offset().x,
+                grid.vertical_scroll_handle.offset().y,
+            )
+        })
+    };
+    let down = offset(&table);
+    assert!(down.1 < px(-1000.), "{down:?}");
+    testing::set_rtl(false);
 }
 
 #[gpui_kit::test]

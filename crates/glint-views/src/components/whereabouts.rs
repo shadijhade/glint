@@ -3,7 +3,7 @@
 
 use crate::explorer::Rows;
 use crate::kit::prelude::*;
-use crate::theme;
+use crate::{i18n, theme};
 use glint_model::entries::SortKey;
 use glint_model::format::now_ms;
 use glint_model::whereabouts::whereabouts;
@@ -87,8 +87,14 @@ impl Thumb {
         let said = SharedString::from(whereabouts(here, there, by, now_ms())?);
         let label = remark("whereabouts", said.clone(), cx)
             .absolute()
-            // The bar is on the right in either direction.
-            .right(space(6.))
+            // Beside the bar.
+            .map(|label| {
+                if i18n::is_rtl() {
+                    label.left(space(6.))
+                } else {
+                    label.right(space(6.))
+                }
+            })
             .font_weight(FontWeight::SEMIBOLD)
             .child(isolate(said))
             .test_support();

@@ -146,13 +146,9 @@ impl FileGrid {
         let cols = metrics.cols.max(1);
         let (row, col) = (at / cols, at % cols);
         let body = self.body.get();
-        // The tile's start edge, from the body's start edge (its left, or its right in Arabic).
+        // The tile's start edge.
         let along = metrics.pad + nearest_f32(col) * metrics.col_w + metrics.inset;
-        let x = if i18n::is_rtl() {
-            f32::from(body.origin.x) + metrics.content_w - along
-        } else {
-            f32::from(body.origin.x) + along
-        };
+        let x = f32::from(body.origin.x) + metrics.left_of(along, 0.);
         let (top, bottom) = (f32::from(body.origin.y), f32::from(body.origin.y + body.size.height));
         let y =
             (top + nearest_f32(row + 1) * metrics.row_height - metrics.inset - self.scroll_top()).clamp(top, bottom);

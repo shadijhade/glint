@@ -628,7 +628,14 @@ impl RenderOnce for Input {
                     top: self.size.input_py(),
                     right: self.size.input_px(),
                     bottom: self.size.input_py(),
-                    left: if state.presentation(cx).is_code_editor() {
+                    // Glint: lines begin at the left in every language, and in an interface that is read from right
+                    // to left the vertical scrollbar is before them. The smallest box is a tile's, for a name. That
+                    // would wrap earlier for a scrollbar which isn't there, so it has the room only once it scrolls.
+                    left: if cx.theme().notification.right_to_left
+                        && !(self.size == Size::XSmall && state.presentation(cx).holds_its_text())
+                    {
+                        crate::scroll::Scrollbar::width()
+                    } else if state.presentation(cx).is_code_editor() {
                         self.size.input_px().min(px(6.))
                     } else {
                         self.size.input_px()

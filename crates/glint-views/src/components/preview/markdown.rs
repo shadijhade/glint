@@ -27,7 +27,7 @@ use super::states::only_the_start;
 use super::toolbar::{corner_tools, in_corner};
 use crate::components::menus::{OpenMenu, Opens};
 use crate::kit::prelude::*;
-use crate::t;
+use crate::{i18n, t};
 use document::Opened;
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::entries::FileEntry;
@@ -213,6 +213,8 @@ impl Render for MarkdownPreview {
                 tools.into_any_element()
             }
         });
+        // The scrollbar is at the edge of the text. In Arabic that is where lines of English begin, so it has the margin.
+        let (outside, inside) = if i18n::is_rtl() { (0., 5.) } else { (5., 0.) };
         Room::around(col())
             .id("markdown-preview")
             .size_full()
@@ -231,9 +233,10 @@ impl Render for MarkdownPreview {
                             .aria_label(self.shown.name.clone())
                             .test_support()
                             .size_full()
-                            .px(space(5.))
+                            .pl(space(outside))
+                            .pr(space(5.))
                             .py(space(4.))
-                            .child(self.shown.view().size_full()),
+                            .child(self.shown.view().size_full().pl(space(inside))),
                     )
                     .children(tools),
             )

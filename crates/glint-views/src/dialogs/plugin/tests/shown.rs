@@ -4,6 +4,8 @@ use super::*;
 use crate::plugins::page::text;
 use crate::testing::{click, frames, press, role_of};
 use glint_model::plugins::page::By;
+use gpui_kit::base::ScrollbarMode;
+use gpui_kit::component::Theme;
 use gpui_kit::{Modifiers, MouseButton, PinchEvent, Role, ScrollDelta, ScrollEvent, point, size};
 use image::{DynamicImage, ImageFormat};
 use std::io::Cursor;
@@ -74,6 +76,27 @@ fn columns_stand_beside_each_other_from_where_a_line_begins(cx: &mut TestAppCont
         assert_eq!(second.right() <= first.left(), is_rtl);
         press(&mut visual, "escape");
     }
+    testing::set_rtl(false);
+}
+
+/// A long text scrolls by itself. In Arabic its scrollbar is at the left, where lines of English begin.
+#[gpui_kit::test]
+fn the_scrollbar_of_a_long_text_is_beside_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let text = format!("First\\n\\n{}", "Another line\\n\\n".repeat(2000));
+    let (mut visual, _) = page(cx, &format!(r#"[{{"id": "long", "text": "{text}"}}]"#));
+    visual.update(|_, cx| Theme::set_scrollbar_mode(ScrollbarMode::Always, cx));
+    testing::mirror(&mut visual, true);
+    let first = |cx: &mut _| testing::element(cx, "First").map(|line| line.bounds());
+    testing::settle(&mut visual, "the text", |cx| first(cx).is_some());
+    let block = testing::by_id(&mut visual, "plugin-block-long").bounds();
+    let bar = testing::on_scrollbar(block, block.size.height / 2.);
+    let before = first(&mut visual).expect("it is there");
+    assert!(bar.x + px(8.) < before.left(), "{bar:?} over {before:?}");
+    testing::press_at(&mut visual, bar, 1);
+    frames(&mut visual);
+    let after = first(&mut visual);
+    assert!(after.is_none_or(|after| after.top() < before.top()), "{after:?}");
     testing::set_rtl(false);
 }
 

@@ -1,10 +1,11 @@
 //! The body of the grid: the tiles in their rows, the pointer listeners over them and the marquee.
 
 use super::{
-    Context, DispatchPhase, FileGrid, FileGridEvent, HitboxBehavior, InteractiveElement, IntoElement, Measured,
-    MouseButton, MouseMoveEvent, MouseUpEvent, NameClick, ParentElement, PathBuf, PinchEvent, Pixels, Point, Rc, Role,
-    ScrollEvent, ScrollableElement, SortKey, StatefulInteractiveElement, Styled, TestSupportExt, Thumb, Window,
-    autoscroll, canvas, div, empty, px, saturating_usize, settle, theme, tile, uniform_list,
+    Context, DispatchPhase, FileGrid, FileGridEvent, FluentBuilder as _, HitboxBehavior, InteractiveElement,
+    IntoElement, Measured, MouseButton, MouseMoveEvent, MouseUpEvent, NameClick, ParentElement, PathBuf, PinchEvent,
+    Pixels, Point, Rc, Role, ScrollEvent, ScrollableElement, SortKey, StatefulInteractiveElement, Styled,
+    TestSupportExt, Thumb, Window, autoscroll, canvas, div, empty, px, saturating_usize, settle, theme, tile,
+    uniform_list,
 };
 use crate::components::file_list::gone;
 use crate::i18n;
@@ -31,7 +32,13 @@ impl FileGrid {
         })
         .track_scroll(&self.scroll)
         .size_full()
-        .pr(px(m.gutter));
+        .map(|list| {
+            if i18n::is_rtl() {
+                list.pl(px(m.gutter))
+            } else {
+                list.pr(px(m.gutter))
+            }
+        });
         // How a folder's tiles arrive is the pane's stage's to say (`crate::stage`): into a folder, out of one. A
         // change of their size is the grid's own: only the tiles zoom, under a header that stays.
         let list = div().size_full().relative().child(self.gone(frame)).child(list);

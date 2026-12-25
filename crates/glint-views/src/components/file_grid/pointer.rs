@@ -4,7 +4,7 @@
 use super::{
     Arc, ContentPoint, Context, DRAG_AFTER, FileEntry, FileGrid, FileGridEvent, Instant, MARQUEE_AFTER, MARQUEE_EDGE,
     Marquee, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Path, PathBuf, PinchEvent, Pixels, Point,
-    Press, ScrollEvent, Window, i18n, is_archive_file, is_archived, is_recycled, marquee_hits, nearest_f32, scrub,
+    Press, ScrollEvent, Window, is_archive_file, is_archived, is_recycled, marquee_hits, nearest_f32, scrub,
 };
 use crate::components::file_list::pointer::EDGE_ROWS;
 use crate::components::file_list::{goes_up, open_pressed};
@@ -214,15 +214,13 @@ impl FileGrid {
             return;
         };
         let (a, b) = (marquee.start, self.content_point(marquee.pointer));
-        // Tiles run from the right in Arabic: the columns are counted from there.
-        let rtl = i18n::is_rtl();
-        let mirrored = |p: ContentPoint| ContentPoint {
-            x: if rtl { metrics.content_w - p.x } else { p.x },
+        let along = |p: ContentPoint| ContentPoint {
+            x: metrics.left_of(p.x, 0.),
             y: p.y,
         };
         let hits = marquee_hits(
-            mirrored(a),
-            mirrored(b),
+            along(a),
+            along(b),
             rows.len(),
             metrics.row_height,
             metrics.cols,

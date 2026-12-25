@@ -488,9 +488,10 @@ impl Render for PluginPage {
         let is_dialog = self.room.is_dialog();
         let rem = window.rem_size();
         let tallest = (window.viewport_size().height * 0.88 - rem * OTHER_REMS).max(rem * 8.);
-        // Room for the ring around a box at the edge, and for the scrollbar beside the page: it is at the right in Arabic
-        // too, and would lie over where the lines begin there. All rooms have as much of a margin.
+        // Room for the ring around a box at the edge, and for the scrollbar beside the page. All rooms have as much of a
+        // margin.
         let (ring, bar) = (px(3.), space(3.).to_pixels(rem));
+        let (left, right) = if i18n::is_rtl() { (bar, ring) } else { (ring, bar) };
         let page = self.takes_files(col().id("plugin-page"), &t, cx);
         Self::with_keys_of_buttons(page, cx)
             .role(Role::Group)
@@ -515,8 +516,8 @@ impl Render for PluginPage {
                             page.flex_1().min_h_0()
                         }
                     })
-                    .ml(-ring)
-                    .mr(-bar)
+                    .ml(-left)
+                    .mr(-right)
                     .child(keeps_wheel(&self.scrolled))
                     .child(
                         col()
@@ -525,8 +526,9 @@ impl Render for PluginPage {
                             .when(!is_dialog, Styled::h_full)
                             .when(!is_dialog && is_picture, Styled::justify_center)
                             .gap(space(3.))
-                            .p(ring)
-                            .pr(bar)
+                            .py(ring)
+                            .pl(left)
+                            .pr(right)
                             .overflow_y_scroll()
                             .track_scroll(&self.scrolled)
                             .children(self.heading(cx))

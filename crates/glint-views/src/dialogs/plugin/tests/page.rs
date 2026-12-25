@@ -7,6 +7,8 @@ use crate::explorer::fake::file;
 use crate::plugins::fake::Asked;
 use crate::testing::{by_id, click, frames, notices, press, role_of};
 use glint_model::location::Location;
+use gpui_kit::base::ScrollbarMode;
+use gpui_kit::component::Theme;
 use gpui_kit::{EntityId, Role};
 use std::rc::Rc;
 
@@ -415,6 +417,31 @@ fn the_keys_for_a_page_scroll_what_does_not_fit(cx: &mut TestAppContext) {
     assert_eq!(by_id(&mut visual, "plugin-button-80-0").bounds(), button);
     press(&mut visual, "pageup");
     assert_eq!(top(&mut visual), before);
+}
+
+/// The scrollbar is beside what is on the page, at the end of the lines in either direction.
+#[gpui_kit::test]
+fn the_scrollbar_of_a_page_lies_over_nothing(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let notes: Vec<_> = (0..80).map(|n| format!(r#"{{"note": "Note {n}"}}"#)).collect();
+    let notes = format!("[{}]", notes.join(","));
+    for is_rtl in [false, true] {
+        let (mut visual, _) = page(cx, &notes);
+        visual.update(|_, cx| Theme::set_scrollbar_mode(ScrollbarMode::Always, cx));
+        testing::mirror(&mut visual, is_rtl);
+        frames(&mut visual);
+        let mut bounds = |id: &'static str| by_id(&mut visual, id).bounds();
+        let (page, note) = (bounds("plugin-page"), bounds("plugin-note-0"));
+        // It is in the margin of the page.
+        let bar = testing::on_scrollbar(page.dilate(px(12.)), page.size.height / 2.);
+        assert!(!(note.left()..note.right()).contains(&bar.x), "{bar:?} over {note:?}");
+        testing::press_at(&mut visual, bar, 1);
+        frames(&mut visual);
+        let scrolled = by_id(&mut visual, "plugin-note-0").bounds();
+        assert!(scrolled.top() < note.top(), "right to left: {is_rtl}");
+        press(&mut visual, "escape");
+    }
+    testing::set_rtl(false);
 }
 
 /// Over each other, a screen reader's press on the button of one would go to the other's.

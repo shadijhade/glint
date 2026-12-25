@@ -6,9 +6,10 @@
 use crate::dialogs::{self, Question};
 use crate::kit::prelude::*;
 use crate::kit::{MarkdownExtensions, MissingImage, TextView, TextViewState, spoken};
-use crate::{t, theme};
+use crate::{i18n, t, theme};
 use glint_model::markdown::safe_href;
 use glint_model::text::is_direction_control;
+use gpui_kit::base::Scrollbar;
 
 /// The most bytes of Markdown that are laid out whole, as part of the page. Longer text scrolls by itself, and only what
 /// is in sight of it is laid out.
@@ -52,7 +53,9 @@ impl Render for Text {
             .scrollable(self.is_long)
             .image_source(|_| no_picture())
             .image_fallback(|missing| in_place_of(missing).into_any_element())
-            .on_link_click(|address, _, window, cx| follow(address, window, cx));
+            .on_link_click(|address, _, window, cx| follow(address, window, cx))
+            // In Arabic the scrollbar is where lines of English begin.
+            .when(self.is_long && i18n::is_rtl(), |text| text.pl(Scrollbar::width()));
         div()
             .w_full()
             .text_size(theme::size::SM)

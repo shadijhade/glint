@@ -677,9 +677,10 @@ mod wheel {
 
 mod scrollbars {
     use crate::kit::prelude::*;
+    use crate::kit::{Textarea, TextareaState};
     use crate::testing;
-    use gpui_kit::base::ScrollbarMode;
-    use gpui_kit::component::Theme;
+    use gpui_kit::base::{ScrollbarAxis, ScrollbarMode};
+    use gpui_kit::component::{Size, Theme};
     use gpui_kit::test::{TestEventExt as _, TestWindowExt};
     use gpui_kit::{MouseButton, TestAppContext, VisualTestContext};
     use std::cell::RefCell;
@@ -687,8 +688,11 @@ mod scrollbars {
 
     /// A page far taller than its window with its scrollbar, as the lists have theirs, and maybe an element over a
     /// part of it (as a menu or a dialog would be).
+    #[derive(Default)]
     struct Long {
         scroll: ScrollHandle,
+        /// It is far wider than its window too, and has a bar for that.
+        is_wide: bool,
         cover: Option<Bounds<Pixels>>,
         /// The presses that reached the page.
         heard: Rc<RefCell<Vec<MouseButton>>>,
@@ -714,14 +718,21 @@ mod scrollbars {
                         .id("long-page")
                         .size_full()
                         .overflow_y_scroll()
+                        .when(self.is_wide, StatefulInteractiveElement::overflow_x_scroll)
                         .track_scroll(&self.scroll)
                         .on_any_mouse_down({
                             let heard = self.heard.clone();
                             move |event, _, _| heard.borrow_mut().push(event.button)
                         })
-                        .child(div().h(px(5000.))),
+                        .child(div().h(px(5000.)).when(self.is_wide, |page| page.w(px(5000.)))),
                 )
-                .vertical_scrollbar(&self.scroll)
+                .map(|long| {
+                    if self.is_wide {
+                        long.scrollbar(&self.scroll, ScrollbarAxis::Both)
+                    } else {
+                        long.vertical_scrollbar(&self.scroll)
+                    }
+                })
                 .children(cover)
                 .test_support()
         }
@@ -734,14 +745,16 @@ mod scrollbars {
     }
 
     fn open(cx: &mut TestAppContext, mode: ScrollbarMode, cover: Option<Bounds<Pixels>>) -> Page {
-        cx.update(testing::init);
-        let scroll = ScrollHandle::new();
-        let heard = Rc::new(RefCell::new(Vec::new()));
         let long = Long {
-            scroll: scroll.clone(),
             cover,
-            heard: heard.clone(),
+            ..Long::default()
         };
+        open_long(cx, mode, long)
+    }
+
+    fn open_long(cx: &mut TestAppContext, mode: ScrollbarMode, long: Long) -> Page {
+        cx.update(testing::init);
+        let (scroll, heard) = (long.scroll.clone(), long.heard.clone());
         let (mut visual, _) = testing::open_window(cx, move |_, cx| cx.new(|_| long));
         visual.update(|_, cx| Theme::set_scrollbar_mode(mode, cx));
         let mut page = Page { visual, scroll, heard };
@@ -755,6 +768,12 @@ mod scrollbars {
             self.visual.update(TestWindowExt::render_frame);
         }
 
+        /// Has it read from right to left, as in Arabic.
+        fn mirror(&mut self) {
+            testing::mirror(&mut self.visual, true);
+            self.frame();
+        }
+
         fn area(&mut self) -> Bounds<Pixels> {
             self.visual.update(|window, _| window.find("long").bounds())
         }
@@ -762,7 +781,7 @@ mod scrollbars {
         /// A point on the bar's track, far below the thumb of a page at its top.
         fn track(&mut self) -> Point<Pixels> {
             let area = self.area();
-            point(area.right() - px(5.), area.bottom() - px(30.))
+            testing::on_scrollbar(area, area.size.height - px(30.))
         }
 
         fn move_to(&mut self, at: Point<Pixels>) {
@@ -851,6 +870,168 @@ mod scrollbars {
         page.move_to(track);
         page.press(track);
         assert!(page.top() > px(1000.), "{:?}", page.top());
+    }
+
+    #[gpui_kit::test]
+    fn in_arabic_a_scrollbar_is_at_the_left_edge_of_its_area(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut page = open(cx, ScrollbarMode::Always, None);
+        let where_it_was = page.track();
+        page.mirror();
+        page.press(where_it_was);
+        assert_eq!((page.top(), page.heard()), (px(0.), vec![MouseButton::Left]));
+        let track = page.track();
+        page.press(track);
+        assert!(page.top() > px(1000.), "{:?}", page.top());
+        assert_eq!(page.heard(), vec![]);
+        testing::set_rtl(false);
+    }
+
+    #[gpui_kit::test]
+    fn a_scrollbar_that_hides_shows_at_the_left_in_arabic(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut page = open(cx, ScrollbarMode::Scrolling, None);
+        page.mirror();
+        let (track, middle) = (page.track(), page.area().center());
+        page.press(track);
+        assert_eq!(page.top(), px(0.));
+        page.move_to(middle);
+        page.press(track);
+        assert!(page.top() > px(1000.), "{:?}", page.top());
+        testing::set_rtl(false);
+    }
+
+    #[gpui_kit::test]
+    fn the_thumb_is_dragged_at_the_side_where_the_bar_is(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut page = open(cx, ScrollbarMode::Always, None);
+        for is_rtl in [false, true] {
+            if is_rtl {
+                page.mirror();
+            }
+            let (area, across) = (page.area(), page.track().x);
+            let thumb = point(across, area.top() + px(20.));
+            // Half of the way that the thumb has, which is as long as what is in sight is of the page.
+            let way = area.size.height - area.size.height * (area.size.height / px(5000.));
+            let middle = thumb + point(area.size.width / 2. - across, way / 2.);
+            page.visual.update(|window, cx| window.drag(thumb, middle, cx));
+            page.frame();
+            let half = page.scroll.max_offset().y / 2.;
+            assert!(
+                (page.top() - half).abs() < px(1.),
+                "{is_rtl}: {:?} {half:?}",
+                page.top()
+            );
+            // And back.
+            page.visual
+                .update(|window, cx| window.drag(point(across, middle.y), thumb, cx));
+            page.frame();
+            assert_eq!(page.top(), px(0.), "{is_rtl}");
+            assert_eq!(page.heard(), vec![], "{is_rtl}");
+        }
+        testing::set_rtl(false);
+    }
+
+    /// The corner under both bars is the vertical one's, and the other ends or begins before it.
+    #[gpui_kit::test]
+    fn the_bar_below_leaves_the_corner_to_the_one_beside(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let long = Long {
+            is_wide: true,
+            ..Long::default()
+        };
+        let mut page = open_long(cx, ScrollbarMode::Always, long);
+        for is_rtl in [false, true] {
+            if is_rtl {
+                page.mirror();
+            }
+            let (area, across) = (page.area(), page.track().x);
+            let below = area.bottom() - px(5.);
+            let (most, corner) = (page.scroll.max_offset(), point(across, below));
+            page.press(corner);
+            assert_eq!(page.scroll.offset(), point(px(0.), -most.y), "{is_rtl}");
+            // Its thumb begins at the left edge in English, and beside the corner in Arabic. A press there is on it, and
+            // scrolls nothing.
+            let corner = px(16.);
+            let begins = area.left() + if is_rtl { corner } else { px(0.) };
+            page.press(point(begins + px(6.), below));
+            assert_eq!(page.scroll.offset(), point(px(0.), -most.y), "{is_rtl}");
+            // The end of its track, and the start.
+            let ends = area.right() - if is_rtl { px(0.) } else { corner };
+            page.press(point(ends - px(2.), below));
+            assert_eq!(page.scroll.offset(), point(-most.x, -most.y), "{is_rtl}");
+            page.press(point(begins + px(2.), below));
+            assert_eq!(page.scroll.offset(), point(px(0.), -most.y), "{is_rtl}");
+            assert_eq!(page.heard(), vec![], "{is_rtl}");
+            page.scroll.set_offset(Point::default());
+            page.frame();
+        }
+        testing::set_rtl(false);
+    }
+
+    /// A box for a text of several lines, of a size.
+    struct TextBox(Entity<TextareaState>, Size);
+
+    impl Render for TextBox {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().child(Textarea::new(&self.0).with_size(self.1))
+        }
+    }
+
+    /// Where its lines are, and how far they are scrolled.
+    fn lines_of(text: &Entity<TextBox>, visual: &mut VisualTestContext) -> (Bounds<Pixels>, Pixels) {
+        testing::frames(visual);
+        text.read_with(visual, |text, cx| {
+            let text = text.0.read(cx);
+            (text.input_bounds(), text.scroll_offset().y)
+        })
+    }
+
+    /// The lines begin at the left in every language, so in Arabic they begin beside the scrollbar.
+    #[gpui_kit::test]
+    fn a_text_box_has_its_lines_beside_a_scrollbar_at_the_left(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let (mut visual, text) = testing::open_window(cx, |window, cx| {
+            let lines = "a line\n".repeat(100);
+            let state = cx.new(|cx| TextareaState::new(window, cx).auto_grow(1, 6).default_value(lines));
+            cx.new(|_| TextBox(state, Size::Medium))
+        });
+        visual.update(|_, cx| Theme::set_scrollbar_mode(ScrollbarMode::Always, cx));
+        let (in_english, _) = lines_of(&text, &mut visual);
+        testing::mirror(&mut visual, true);
+        let (lines, top) = lines_of(&text, &mut visual);
+        assert_eq!((lines.left(), top), (in_english.left() + px(6.), px(0.)));
+        assert_eq!(lines.right(), in_english.right());
+        let area = Bounds::from_corners(point(px(1.), lines.top()), lines.bottom_right());
+        testing::press_at(&mut visual, testing::on_scrollbar(area, area.size.height - px(5.)), 1);
+        let (_, down) = lines_of(&text, &mut visual);
+        assert!(down < px(-1000.), "{down:?}");
+        testing::set_rtl(false);
+    }
+
+    /// Bug: with that room, an ordinary name was too long for one line of the box on its tile.
+    #[gpui_kit::test]
+    fn the_box_on_a_tile_has_room_for_a_scrollbar_only_once_it_scrolls(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let (mut visual, text) = testing::open_window(cx, |window, cx| {
+            let state = cx.new(|cx| {
+                TextareaState::new(window, cx)
+                    .auto_grow(1, 2)
+                    .default_value("two\nlines")
+            });
+            cx.new(|_| TextBox(state, Size::XSmall))
+        });
+        let (in_english, _) = lines_of(&text, &mut visual);
+        testing::mirror(&mut visual, true);
+        assert_eq!(lines_of(&text, &mut visual).0, in_english);
+        visual.update(|window, cx| {
+            let state = text.read(cx).0.clone();
+            state.update(cx, |state, cx| state.set_value("one\nmore\nline", window, cx));
+        });
+        assert_eq!(lines_of(&text, &mut visual).0.left(), in_english.left() + px(12.));
+        testing::set_rtl(false);
     }
 }
 

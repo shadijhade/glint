@@ -150,13 +150,9 @@ impl Tiles {
         let at = self.rows.position_of(path)?;
         let cols = metrics.cols.max(1);
         let (row, col) = (at / cols, at % cols);
-        // The picture is in the middle of its cell, across (from the body's start edge: its right in Arabic).
+        // The picture is in the middle of its cell.
         let along = metrics.pad + (nearest_f32(col) + 0.5) * metrics.col_w - side / 2.;
-        let left = if i18n::is_rtl() {
-            f32::from(body.origin.x) + metrics.content_w - along - side
-        } else {
-            f32::from(body.origin.x) + along
-        };
+        let left = f32::from(body.origin.x) + metrics.left_of(along, side);
         let top = f32::from(body.origin.y) + nearest_f32(row) * metrics.row_height + tile::picture_top(metrics.rem)
             - self.scroll_top;
         Some(Bounds::new(point(px(left), px(top)), size(px(side), px(side))))
@@ -182,10 +178,24 @@ struct Metrics {
     col_w: f32,
     /// The width the rows are laid out in: the body less the scroll bar's gutter.
     content_w: f32,
+    /// How wide that gutter is, behind the end of the rows.
+    gutter: f32,
     /// The gap around a tile in its cell (`m-0.5`).
     inset: f32,
     /// The window's rem, for the distances that follow the text size.
     rem: f32,
+}
+
+impl Metrics {
+    /// Where something `wide` that begins `along` from the edge where the rows begin is, from the body's left edge. The
+    /// rows begin at the right one in Arabic. With no width it turns the one into the other either way.
+    fn left_of(&self, along: f32, wide: f32) -> f32 {
+        if i18n::is_rtl() {
+            self.content_w + self.gutter - along - wide
+        } else {
+            along
+        }
+    }
 }
 
 /// What the folder shown is, as far as the "Sort by" header's keys go.
@@ -515,14 +525,9 @@ impl FileGrid {
         let cols = metrics.cols.max(1);
         let (row, col) = (at / cols, at % cols);
         let body = self.body.get();
-        // The tile's start edge, from the body's start edge (its left, or its right in Arabic).
         let along = metrics.pad + nearest_f32(col) * metrics.col_w + metrics.inset;
         let width = (metrics.col_w - 2. * metrics.inset).max(1.);
-        let left = if i18n::is_rtl() {
-            f32::from(body.origin.x) + metrics.content_w - along - width
-        } else {
-            f32::from(body.origin.x) + along
-        };
+        let left = f32::from(body.origin.x) + metrics.left_of(along, width);
         let top = f32::from(body.origin.y) + nearest_f32(row) * metrics.row_height + metrics.inset - self.scroll_top();
         let height = (metrics.row_height - 2. * metrics.inset).max(1.);
         let spot = Bounds::new(point(px(left), px(top)), size(px(width), px(height))).intersect(&body);

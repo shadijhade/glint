@@ -827,6 +827,8 @@ pub struct Scrollbar {
     viewport_bounds: Option<Bounds<Pixels>>,
     // Scroll range may use a smaller viewport than the padded track bounds.
     scroll_viewport_size: Option<Size<Pixels>>,
+    /// Glint: see [`Scrollbar::fixed_start`].
+    fixed_start: Pixels,
     use_layout_bounds: bool,
     /// Maximum frames per second for scrolling by drag. Default is 120 FPS.
     ///
@@ -852,6 +854,7 @@ impl Scrollbar {
             scroll_size: None,
             viewport_bounds: None,
             scroll_viewport_size: None,
+            fixed_start: px(0.),
             use_layout_bounds: false,
             styles: ScrollbarStyles::default(),
         }
@@ -906,6 +909,13 @@ impl Scrollbar {
 
     pub(crate) fn scroll_viewport_size(mut self, size: Size<Pixels>) -> Self {
         self.scroll_viewport_size = Some(size);
+        self
+    }
+
+    /// Glint: how much at the left of the viewport stays where it is when the content scrolls sideways, such as the line
+    /// numbers of code. A horizontal scrollbar begins after it.
+    pub(crate) fn fixed_start(mut self, width: Pixels) -> Self {
+        self.fixed_start = width;
         self
     }
 
@@ -1321,6 +1331,7 @@ impl Element for Scrollbar {
         let base_theme = cx.theme();
         let mode = self.mode.unwrap_or(base_theme.scrollbar.mode());
         let motion = base_theme.scrollbar.motion();
+        let right_to_left = base_theme.scrollbar.right_to_left();
         // Always-visible scrollbars skip visibility motion but still animate
         // their activity width. Reduced motion snaps every channel.
         let reduce_motion = cx.reduce_motion();
@@ -1411,7 +1422,7 @@ impl Element for Scrollbar {
                 } else {
                     (
                         scroll_size.width,
-                        hitbox.size.width,
+                        hitbox.size.width - self.fixed_start,
                         scroll_viewport_size.width,
                         self.scroll_handle.offset().x,
                     )
@@ -1423,6 +1434,13 @@ impl Element for Scrollbar {
             } else {
                 px(0.)
             };
+            // Glint: the vertical scrollbar is at the left of an interface that is read from right to left, so that is
+            // where the horizontal one leaves it the corner, unless it begins after that anyway.
+            let (margin_start, margin_end) = if right_to_left {
+                ((margin_end - self.fixed_start).max(px(0.)), px(0.))
+            } else {
+                (px(0.), margin_end)
+            };
 
             // Hide scrollbar, if the scroll area is smaller than the container.
             if scroll_area_size <= scroll_viewport_size {
@@ -1431,14 +1449,16 @@ impl Element for Scrollbar {
             }
 
             let bounds = Bounds {
-                origin: if is_vertical {
+                origin: if is_vertical && right_to_left {
+                    hitbox.origin
+                } else if is_vertical {
                     point(
                         hitbox.origin.x + hitbox.size.width - track_width,
                         hitbox.origin.y,
                     )
                 } else {
                     point(
-                        hitbox.origin.x,
+                        hitbox.origin.x + self.fixed_start,
                         hitbox.origin.y + hitbox.size.height - track_width,
                     )
                 },
@@ -1446,7 +1466,7 @@ impl Element for Scrollbar {
                     width: if is_vertical {
                         track_width
                     } else {
-                        hitbox.size.width
+                        container_size
                     },
                     height: if is_vertical {
                         hitbox.size.height
@@ -1506,8 +1526,8 @@ impl Element for Scrollbar {
                 bounds.origin.x
             };
             let geometry = ThumbGeometry::new(
-                origin,
-                container_size,
+                origin + margin_start,
+                container_size - margin_start,
                 scroll_viewport_size,
                 scroll_area_size,
                 margin_end,
@@ -1516,8 +1536,8 @@ impl Element for Scrollbar {
             );
             let (_, _, _, _, active_inset, _, active_min_length) = self.style_for_active(cx);
             let active_geometry = ThumbGeometry::new(
-                origin,
-                container_size,
+                origin + margin_start,
+                container_size - margin_start,
                 scroll_viewport_size,
                 scroll_area_size,
                 margin_end,
@@ -1526,14 +1546,17 @@ impl Element for Scrollbar {
             );
             let thumb_start = geometry.start(scroll_position) - origin;
 
+            // Glint: the edge that the thumb of a vertical scrollbar is `inset` away from.
+            let (edge, corner) = if right_to_left {
+                (Anchor::TopLeft, bounds.origin + point(inset, thumb_start))
+            } else {
+                (Anchor::TopRight, bounds.top_right() + point(-inset, thumb_start))
+            };
+
             // The clickable area of the thumb
             let thumb_length = geometry.length;
             let thumb_bounds = if is_vertical {
-                Bounds::from_anchor_and_size(
-                    Anchor::TopRight,
-                    bounds.top_right() + point(-inset, thumb_start),
-                    size(track_width, thumb_length),
-                )
+                Bounds::from_anchor_and_size(edge, corner, size(track_width, thumb_length))
             } else {
                 Bounds::from_anchor_and_size(
                     Anchor::BottomLeft,
@@ -1544,11 +1567,7 @@ impl Element for Scrollbar {
 
             // The actual render area of the thumb
             let thumb_fill_bounds = if is_vertical {
-                Bounds::from_anchor_and_size(
-                    Anchor::TopRight,
-                    bounds.top_right() + point(-inset, thumb_start),
-                    size(thumb_width, thumb_length),
-                )
+                Bounds::from_anchor_and_size(edge, corner, size(thumb_width, thumb_length))
             } else {
                 Bounds::from_anchor_and_size(
                     Anchor::BottomLeft,
@@ -1623,8 +1642,12 @@ impl Element for Scrollbar {
                     let is_vertical = axis.is_vertical();
                     let visibility_opacity = state.visibility_opacity;
                     let is_visible = state.visibility_requested || visibility_opacity > 0.0;
-                    let translation =
+                    let mut translation =
                         visibility_translation(axis, state.track_width, state.visibility_position);
+                    // Glint: a vertical scrollbar at the left comes in from the left.
+                    if theme.scrollbar.right_to_left() {
+                        translation.x = -translation.x;
+                    }
                     let painted_bounds = state.bounds + translation;
                     let painted_thumb_bounds = state.thumb_fill_bounds + translation;
                     let painted_track_bg = state.bg.opacity(visibility_opacity);

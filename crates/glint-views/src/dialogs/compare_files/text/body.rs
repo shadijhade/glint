@@ -44,7 +44,7 @@ impl TextPane {
             .child(self.toolbar(analysis, t, cx))
             .when(self.find.open, |this| this.child(self.find_bar(t, cx)))
             .child(
-                row()
+                row_start()
                     .flex_1()
                     .min_h_0()
                     .w_full()

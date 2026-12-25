@@ -3,7 +3,9 @@
 //! are underlined by the document's style.
 
 use super::*;
+use gpui_kit::base::ScrollbarMode;
 use gpui_kit::base::text::{RangeHighlight, TextViewDefaults, TextViewStyle};
+use gpui_kit::component::Theme;
 use gpui_kit::{Background, Bounds, Hsla, Pixels, StyleRefinement, Styled as _, point, px, red};
 
 /// The slack of comparing positions the layout rounded.
@@ -38,12 +40,17 @@ pub(super) fn show(cx: &mut TestAppContext, text: &str, rtl: bool) -> (Entity<Ma
     (view, visual)
 }
 
-/// The text area: the document's box without its padding (`space(5.)` = 20 px a side).
-pub(super) fn area(cx: &mut VisualTestContext) -> Bounds<Pixels> {
-    let document = cx.update(|window, cx| {
+/// The document's box.
+fn document(cx: &mut VisualTestContext) -> Bounds<Pixels> {
+    cx.update(|window, cx| {
         window.render_frame(cx);
         window.find_by_label("README.md").bounds()
-    });
+    })
+}
+
+/// The text area: the document's box without its padding (`space(5.)` = 20 px a side).
+pub(super) fn area(cx: &mut VisualTestContext) -> Bounds<Pixels> {
+    let document = document(cx);
     Bounds::from_corners(
         point(document.left() + px(20.), document.top()),
         point(document.right() - px(20.), document.bottom()),
@@ -171,6 +178,23 @@ fn the_outlines_button_is_at_the_end_of_the_title(cx: &mut TestAppContext) {
             assert_eq!(is_at_the_left, from_the_right, "{text}, mirrored: {rtl}");
         }
     }
+    testing::set_rtl(false);
+}
+
+/// It is at the left there, where lines of English begin.
+#[gpui_kit::test]
+fn the_scrollbar_of_an_arabic_window_is_beside_the_text(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (view, mut visual) = show(cx, &"Hello world\n\n".repeat(200), true);
+    visual.update(|_, cx| Theme::set_scrollbar_mode(ScrollbarMode::Always, cx));
+    testing::mirror(&mut visual, true);
+    let (document, area) = (document(&mut visual), area(&mut visual));
+    let first = rows(&mut visual)[0];
+    let bar = testing::on_scrollbar(document, document.size.height / 2.);
+    assert!(starts_at_left(first, area), "{first:?} in {area:?}");
+    assert!(bar.x + px(8.) < first.left(), "{bar:?} over {first:?}");
+    testing::press_at(&mut visual, bar, 1);
+    assert!(top_block(&view, &mut visual) > 0);
     testing::set_rtl(false);
 }
 

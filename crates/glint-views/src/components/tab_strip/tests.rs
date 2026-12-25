@@ -438,6 +438,11 @@ fn a_list_that_scrolls_keeps_its_tabs_beside_the_scrollbar(cx: &mut TestAppConte
     let lane = base::Scrollbar::width();
     let (list, tab) = (bounds(&mut cx, "tablist-0"), bounds(&mut cx, "tab-10"));
     assert_eq!((tab.left(), tab.right()), (list.left(), list.right() - lane));
+    // It is at the left in Arabic.
+    testing::mirror(&mut cx, true);
+    let (list, tab) = (bounds(&mut cx, "tablist-0"), bounds(&mut cx, "tab-10"));
+    assert_eq!((tab.left(), tab.right()), (list.left() + lane, list.right()));
+    testing::mirror(&mut cx, false);
     // With two fewer there is no scrollbar, and the tabs have the whole width again.
     act(&mut cx, |e, cx| e.close_tab(Some(TabId(9)), cx));
     act(&mut cx, |e, cx| e.close_tab(Some(TabId(8)), cx));

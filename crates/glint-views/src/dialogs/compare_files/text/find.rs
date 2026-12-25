@@ -4,7 +4,7 @@ use super::TextPane;
 use super::helpers::side_tone;
 use crate::dialogs::compare_files::analysis::Analysis;
 use crate::kit::prelude::*;
-use crate::{t, theme};
+use crate::{i18n, t, theme};
 use glint_model::format::{format_count, plural};
 use gpui_kit::{Bounds, MouseButton, MouseDownEvent, canvas, fill, point};
 use std::sync::Arc;
@@ -104,7 +104,13 @@ impl TextPane {
             .w(space(3.))
             .flex_none()
             .h_full()
-            .border_l_1()
+            .map(|strip| {
+                if i18n::is_rtl() {
+                    strip.border_r_1()
+                } else {
+                    strip.border_l_1()
+                }
+            })
             .border_color(t.border)
             .bg(t.chrome.opacity(0.5))
             .cursor_pointer()

@@ -67,6 +67,7 @@ Glint's window is drawn in-process by Rust on [GPUI](https://www.gpui.rs/). Ther
 - `align_start`, `text_start/end` and `ps/pe/ms/me` instead of left and right.
 - `pack_end()` for a row's children at its end edge. `justify_end()` is the right edge in Arabic too, even in a mirrored row.
 - `back_icon()` and `forward_icon()` mirror.
+- A vertical scroll bar is at the left (the vendored GPUI knows from the theme). It lies over the end of the rows, as in English, so a view with start/end paddings needs nothing more. One that keeps room for the bar, or lays its lines out from the left in every language (code, bytes), asks `i18n::is_rtl()` for the side.
 - `isolate(text)` (RLI…PDI) is for display only, never in paths, inputs or aria labels.
 - `rtl_line(text)` (RLE…PDF) is for a line of counts, words and units ("6 folders · 15 files · 13 MB"): in Arabic it reads from the right as one line. `isolate` is not enough there: a line that begins with a number keeps that number at the left. Display only, like `isolate`.
 - A column child that should fill needs `.min_w_0()`, or long text won't wrap.

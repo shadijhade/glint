@@ -702,6 +702,8 @@ pub struct InputPresentation {
     masked: bool,
     multi_line: bool,
     code_editor: bool,
+    /// Glint: see [`InputPresentation::holds_its_text`].
+    holds_its_text: bool,
     text_align: TextAlign,
     placeholder: SharedString,
     mask_placeholder: Option<String>,
@@ -741,6 +743,11 @@ impl InputPresentation {
 
     pub fn is_code_editor(&self) -> bool {
         self.code_editor
+    }
+
+    /// Glint: whether this is a box that grows with its text and is as tall as all of it, so that nothing scrolls in it.
+    pub fn holds_its_text(&self) -> bool {
+        self.holds_its_text
     }
 
     pub fn text_align(&self) -> TextAlign {
@@ -847,6 +854,8 @@ impl<M: InputModeKind> InputBaseState<M> {
             masked: self.masked,
             multi_line: self.is_multi_line(),
             code_editor: self.is_code_editor(),
+            holds_its_text: self.mode.is_auto_grow()
+                && self.display_map.wrap_row_count() <= self.mode.max_rows(),
             text_align: self.text_align,
             placeholder: self.placeholder.clone(),
             mask_placeholder: self.mask_pattern.placeholder(),

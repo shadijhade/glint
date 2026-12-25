@@ -255,6 +255,7 @@ impl FileGrid {
             pad: m.room.pad(),
             col_w: m.tile.width,
             content_w: m.room.width,
+            gutter: m.gutter,
             inset: m.room.rem * 0.125,
             rem: m.room.rem,
         });

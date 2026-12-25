@@ -3,6 +3,8 @@ use crate::components::preview::sources::{TEXT_BYTES, Unread, fake};
 use crate::testing::{self, entry_of, has, read_of};
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::cut::Cut as _;
+use gpui_kit::base::ScrollbarMode;
+use gpui_kit::component::Theme;
 use gpui_kit::test::{ElementSnapshot, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 
@@ -191,6 +193,40 @@ fn a_text_scrolls_no_further_than_its_last_line(cx: &mut TestAppContext) {
     });
     let lines = end / line;
     assert!((500. ..502.).contains(&lines), "{lines} lines are above the view's end");
+}
+
+/// The lines and their numbers run from the left in every language, so in Arabic they begin beside the scrollbar. The
+/// numbers don't scroll sideways, and the bar under the text begins after them.
+#[gpui_kit::test]
+fn a_text_makes_room_for_a_scrollbar_at_the_left(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let wide = format!("{}\n", "wide ".repeat(200));
+    let (view, mut visual) = preview(cx, "C:\\t\\a.rs", read_of(&wide.repeat(500)));
+    visual.update(|_, cx| Theme::set_scrollbar_mode(ScrollbarMode::Always, cx));
+    let text_begins = |visual: &mut VisualTestContext| {
+        frames(visual);
+        view.read_with(visual, |v, cx| v.editor.read(cx).input_bounds().left())
+    };
+    let in_english = text_begins(&mut visual);
+    testing::mirror(&mut visual, true);
+    let begins = text_begins(&mut visual);
+    assert!(
+        begins >= in_english + px(8.) && begins <= in_english + px(16.),
+        "{begins:?}, {in_english:?}"
+    );
+    let area = view.read_with(&visual, |v, cx| {
+        let text = v.editor.read(cx).input_bounds();
+        Bounds::from_corners(point(px(0.), text.top()), text.bottom_right())
+    });
+    testing::press_at(&mut visual, testing::on_scrollbar(area, area.size.height / 2.), 1);
+    let down = scrolled(&mut visual, &view);
+    assert!(down.y < px(-1000.) && down.x == px(0.), "{down:?}");
+    let below = area.bottom() - px(5.);
+    // Its thumb is at the start of its way, right after the numbers.
+    testing::press_at(&mut visual, point(area.right() / 2., below), 1);
+    let across = scrolled(&mut visual, &view);
+    assert!(across.x < px(-1000.) && across.y == down.y, "{across:?}");
+    testing::set_rtl(false);
 }
 
 #[gpui_kit::test]

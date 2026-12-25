@@ -682,6 +682,36 @@ fn arrows_move_by_tile_and_by_row_and_home_end_go_to_the_ends(cx: &mut TestAppCo
     assert_eq!(env.selected().len(), 24);
 }
 
+/// The scroll bar has a side of the grid to itself: the right one, or the left one in Arabic.
+#[gpui_kit::test]
+fn the_tiles_are_mirrored_with_the_room_of_the_scroll_bar(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(200), plain());
+    env.visual
+        .update(|_, cx| Theme::set_scrollbar_mode(ScrollbarMode::Always, cx));
+    env.frame();
+    let last = env.grid.read_with(&env.visual, |grid, _| grid.layout_now().cols - 1);
+    // How far a row is from the edge where it begins, and from the one where it ends.
+    let around = [false, true].map(|is_rtl| {
+        testing::mirror(&mut env.visual, is_rtl);
+        env.frame();
+        let body = testing::bounds_of(&mut env.visual, "file-grid-body");
+        let [first, last] = [0, last].map(|tile| testing::by_id(&mut env.visual, ("file-grid-tile", tile)).bounds());
+        if is_rtl {
+            (body.right() - first.right(), last.left() - body.left())
+        } else {
+            (first.left() - body.left(), body.right() - last.right())
+        }
+    });
+    assert_eq!(around[0], around[1]);
+    assert!(around[0].1 >= px(16.), "{around:?}");
+    let body = testing::bounds_of(&mut env.visual, "file-grid-body");
+    testing::press_at(&mut env.visual, testing::on_scrollbar(body, body.size.height / 2.), 1);
+    testing::set_rtl(false);
+    let scrolled = env.grid.read_with(&env.visual, |grid, _| grid.scroll_top());
+    assert!(scrolled > 100. && env.selected().is_empty(), "{scrolled}");
+}
+
 #[gpui_kit::test]
 fn while_the_thumb_is_held_a_label_says_what_the_tiles_have_come_to(cx: &mut TestAppContext) {
     let _guard = testing::lock();

@@ -7,6 +7,8 @@ use super::view::{GRACE, MenuView, MenuViewEvent, OPEN_AFTER, inside_triangle};
 use crate::kit::prelude::*;
 use crate::testing;
 use gpui_kit::accesskit::Live;
+use gpui_kit::base::ScrollbarMode;
+use gpui_kit::component::Theme;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -147,6 +149,29 @@ fn the_head_and_the_strip_stay_put_while_the_rows_scroll(cx: &mut TestAppContext
     assert_eq!(rig.bounds("setup.exe").origin, head_at);
     assert_eq!(rig.bounds("Cut").origin, strip_at);
     assert!(rig.bounds("Item menu").size.height <= px(526.));
+}
+
+/// Bug: mirrored, the scrollbar lay over the first letters of the keys.
+#[gpui_kit::test]
+fn mirrored_the_scrollbar_is_beside_the_keys_and_is_dragged_there(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, (0..40).map(|i| item(&format!("Row {i}"))).collect());
+    rig.visual
+        .update(|_, cx| Theme::set_scrollbar_mode(ScrollbarMode::Always, cx));
+    testing::mirror(&mut rig.visual, true);
+    rig.frame();
+    let (menu, first) = (rig.bounds("Item menu"), rig.bounds("Row 0"));
+    // The thumb is 6 px wide, and 4 px from the frame's hairline.
+    let thumb = Bounds::new(point(menu.left() + px(5.), first.top()), size(px(6.), px(40.)));
+    let keys = first.left() + px(8.);
+    assert!(thumb.right() < keys, "{:?} {keys:?}", thumb.right());
+    let (from, to) = (thumb.center(), thumb.center() + point(px(0.), px(50.)));
+    rig.visual.update(|window, cx| window.drag(from, to, cx));
+    rig.frame();
+    let moved = first.top() - rig.bounds("Row 0").top();
+    assert!(moved > px(100.), "{moved:?}");
+    assert_eq!(rig.events(), vec![]);
+    testing::set_rtl(false);
 }
 
 #[gpui_kit::test]

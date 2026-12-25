@@ -32,6 +32,26 @@ fn while_the_thumb_is_held_a_label_says_what_the_list_has_come_to(cx: &mut TestA
 }
 
 #[gpui_kit::test]
+fn in_arabic_the_label_and_the_bar_are_at_the_left(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &big_disk(2000), "C:\\big");
+    ui.visual
+        .update(|_, cx| Theme::set_scrollbar_mode(ScrollbarMode::Always, cx));
+    testing::mirror(&mut ui.visual, true);
+    let area = ui.area();
+    let [begins, ends] = [20., 200.].map(|down| testing::on_scrollbar(area, px(down)));
+    ui.down(begins);
+    ui.drag_to(ends);
+    let label = testing::bounds_of(&mut ui.visual, "whereabouts");
+    ui.up(ends);
+    testing::set_rtl(false);
+    assert!(ui.list.read_with(&ui.visual, |list, _| list.scroll_top()) > 3200.);
+    assert!((label.center().y - ends.y).abs() <= px(1.), "{label:?}");
+    let from_edge = label.left() - area.left();
+    assert!(from_edge > px(16.) && from_edge < px(40.), "{label:?}");
+}
+
+#[gpui_kit::test]
 fn the_label_stays_in_the_list_when_the_pointer_leaves_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut ui = open(cx, &big_disk(2000), "C:\\big");

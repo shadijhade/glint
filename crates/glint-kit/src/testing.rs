@@ -36,6 +36,24 @@ pub fn set_rtl(rtl: bool) {
     i18n::set_mirror(rtl);
 }
 
+/// [`set_rtl`] with the theme, which tells the kit's own parts of it: at which side their scrollbars are.
+pub fn mirror(visual: &mut VisualTestContext, rtl: bool) {
+    set_rtl(rtl);
+    visual.update(|_, cx| theme::apply(cx));
+}
+
+/// Where the vertical scrollbar over `area` is, so far down in it.
+#[must_use]
+pub fn on_scrollbar(area: Bounds<Pixels>, down: Pixels) -> Point<Pixels> {
+    let from_edge = px(5.);
+    let across = if i18n::is_rtl() {
+        area.left() + from_edge
+    } else {
+        area.right() - from_edge
+    };
+    point(across, area.top() + down)
+}
+
 /// The kit's part of the app's start, minus what needs the real PC: the default looks without Mica, left to right
 /// whatever Windows speaks, no accent watcher. After this a test can open windows.
 ///

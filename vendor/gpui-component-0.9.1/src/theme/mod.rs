@@ -506,7 +506,9 @@ impl Theme {
                                     .inset(SCROLLBAR_THUMB_INSET)
                             })
                     }),
-            );
+            )
+            // Glint: at the left in an interface that is read from right to left.
+            .with_right_to_left(self.notification.right_to_left);
         theme.resizable.handle = Some(self.border);
         theme.resizable.active_handle = Some(self.drag_border);
         theme.plot = gpui_base::PlotTheme::new().with_motion(plot_motion(&self.motion));

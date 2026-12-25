@@ -851,13 +851,20 @@ impl MenuView {
             .absolute()
             .inset_0()
         };
+        // In an interface that is read from right to left, the rows' keys begin at the bar's side: it is beside them, in
+        // the frame's padding.
+        let bar = div()
+            .absolute()
+            .inset_0()
+            .when(i18n::is_rtl(), |bar| bar.left(-space(fit::FRAME_PAD)))
+            .vertical_scrollbar(&handle);
         col()
             .relative()
             .w_full()
             .min_h_0()
             .child(list)
             .child(fade)
-            .vertical_scrollbar(&handle)
+            .child(bar)
             .into_any_element()
     }
 

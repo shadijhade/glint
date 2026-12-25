@@ -85,6 +85,8 @@ pub struct ScrollbarTheme {
     mode: ScrollbarMode,
     motion: ScrollbarMotion,
     styles: ScrollbarStyles,
+    /// Glint: see [`ScrollbarTheme::with_right_to_left`].
+    right_to_left: bool,
 }
 
 impl ScrollbarTheme {
@@ -107,6 +109,13 @@ impl ScrollbarTheme {
         self
     }
 
+    /// Glint: whether the interface is read from right to left. Vertical scrollbars are at the left then, as in Windows,
+    /// and horizontal ones leave the corner there to them.
+    pub fn with_right_to_left(mut self, right_to_left: bool) -> Self {
+        self.right_to_left = right_to_left;
+        self
+    }
+
     pub fn mode(&self) -> ScrollbarMode {
         self.mode
     }
@@ -117,6 +126,11 @@ impl ScrollbarTheme {
 
     pub fn styles(&self) -> &ScrollbarStyles {
         &self.styles
+    }
+
+    /// Glint: see [`ScrollbarTheme::with_right_to_left`].
+    pub fn right_to_left(&self) -> bool {
+        self.right_to_left
     }
 }
 

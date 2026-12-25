@@ -2261,6 +2261,47 @@ where
         }
     }
 
+    /// Glint: whether the vertical scrollbar is at the left, as it is in an
+    /// interface that is read from right to left.
+    fn is_scrollbar_left(&self, cx: &App) -> bool {
+        cx.theme().notification.right_to_left
+    }
+
+    /// Glint: the empty strip that the vertical scrollbar lies over, before the
+    /// row `row_ix` or with `None` before the header row, if it is at the left.
+    /// It is behind the last column otherwise. Beside the rows' headers it is
+    /// drawn as a part of them.
+    fn render_first_empty_col(
+        &mut self,
+        row_ix: Option<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement> {
+        if !self.is_scrollbar_left(cx) {
+            return None;
+        }
+        let strip = div()
+            .h_full()
+            .flex_shrink_0()
+            .child(self.delegate.render_last_empty_col(window, cx));
+        Some(if self.cell_selectable && self.row_header {
+            strip.bg(cx.theme().tokens.table_head)
+        } else if row_ix.is_none() {
+            strip.border_b_1().border_color(cx.theme().border)
+        } else {
+            strip
+        })
+    }
+
+    /// Glint: the same strip where it is behind the last column.
+    fn render_last_empty_col(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement> {
+        (!self.is_scrollbar_left(cx)).then(|| self.delegate.render_last_empty_col(window, cx))
+    }
+
     /// Render the header of a row, or with `None` what is over the rows'
     /// headers in the header row (when cell_selectable is enabled)
     fn render_row_header_cell(
@@ -2602,6 +2643,7 @@ where
                 let to_ix = if drag.col_ix < gap { gap - 1 } else { gap };
                 table.move_column(drag.col_ix, to_ix, window, cx);
             }))
+            .children(self.render_first_empty_col(None, window, cx))
             .when(self.cell_selectable && self.row_header, |this| {
                 this.child(self.render_row_header_cell(None, window, cx))
             })
@@ -2661,7 +2703,7 @@ where
                                                 .sum();
                                             r.child(div().w(right_spacer).h_full().flex_shrink_0())
                                         })
-                                        .child(self.delegate.render_last_empty_col(window, cx))
+                                        .children(self.render_last_empty_col(window, cx))
                                     } else {
                                         // Group header rows have far fewer cells (one per group),
                                         // so the cost of rendering all of them is negligible.
@@ -2690,7 +2732,7 @@ where
                                             }
                                             None
                                         }))
-                                        .child(self.delegate.render_last_empty_col(window, cx))
+                                        .children(self.render_last_empty_col(window, cx))
                                     }
                                 })
                         }),
@@ -2823,6 +2865,7 @@ where
                         this.bg(cx.theme().tokens.table_hover)
                     }
                 })
+                .children(self.render_first_empty_col(Some(row_ix), window, cx))
                 .when(self.cell_selectable && self.row_header, |this| {
                     this.child(self.render_row_header_cell(Some(row_ix), window, cx))
                 })
@@ -2932,7 +2975,7 @@ where
                             )
                             .with_scroll_handle(&self.horizontal_scroll_handle),
                         )
-                        .child(self.delegate.render_last_empty_col(window, cx)),
+                        .children(self.render_last_empty_col(window, cx)),
                 )
                 .when(scrollable_cols.end < self.col_groups.len(), |this| {
                     this.child(self.render_fixed_cells(
@@ -3130,13 +3173,14 @@ where
     fn render_vertical_scrollbar(
         &mut self,
         _: &mut Window,
-        _: &mut Context<Self>,
+        cx: &mut Context<Self>,
     ) -> Option<impl IntoElement> {
+        let is_left = self.is_scrollbar_left(cx);
         Some(
             div()
                 .absolute()
                 .top(self.header_band_height())
-                .right_0()
+                .map(|this| if is_left { this.left_0() } else { this.right_0() })
                 .bottom_0()
                 .w(Scrollbar::width())
                 .child(
@@ -3150,11 +3194,18 @@ where
     fn render_horizontal_scrollbar(
         &mut self,
         _: &mut Window,
-        _: &mut Context<Self>,
+        cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        // Glint: with the vertical scrollbar at the left, its strip and the rows' headers come before the columns. The
+        // corner is its own then, and what they take would count here as room for the columns.
+        let left = if self.is_scrollbar_left(cx) {
+            self.horizontal_scroll_handle.bounds().left() - self.bounds.left()
+        } else {
+            self.fixed_head_cols_bounds.size.width
+        };
         div()
             .absolute()
-            .left(self.fixed_head_cols_bounds.size.width)
+            .left(left)
             .right(self.fixed_right_head_cols_bounds.size.width)
             .bottom_0()
             .h(Scrollbar::width())

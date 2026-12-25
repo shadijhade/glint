@@ -19,6 +19,7 @@ use std::{collections::BTreeSet, ops::Range, rc::Rc};
 use crate::{
     Scrollbar,
     input::{RopeExt as _, blink_cursor::CURSOR_WIDTH, display_map::LineLayout},
+    theme::ActiveTheme as _,
 };
 
 use super::{
@@ -192,6 +193,9 @@ pub(super) struct LongestLineKey {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct EditorScrollbarSnapshot {
     layout: EditorScrollbarLayout,
+    /// Glint: where the vertical scrollbar is when the interface is read from right to left: at the left edge of the
+    /// whole editor, before its line numbers. They don't scroll sideways, so `layout` begins after them.
+    vertical_left: Option<Pixels>,
     cursor_scroll_offset: Point<Pixels>,
     soft_wrap: bool,
     line_height: Pixels,
@@ -206,6 +210,7 @@ impl EditorScrollbarSnapshot {
         scroll_size: Size<Pixels>,
         cursor_scroll_offset: Point<Pixels>,
         state: &InputBaseState<M>,
+        right_to_left: bool,
     ) -> Self {
         Self {
             layout: EditorScrollbarLayout::new(
@@ -214,6 +219,8 @@ impl EditorScrollbarSnapshot {
                 scroll_size,
                 state.editor_paddings,
             ),
+            vertical_left: right_to_left
+                .then(|| input_bounds.origin.x - state.editor_paddings.left),
             cursor_scroll_offset,
             soft_wrap: state.soft_wrap,
             line_height: last_layout.line_height,
@@ -339,12 +346,20 @@ impl<M: InputModeKind> Element for EditorScrollbar<M> {
             };
             renderer(presentation, window, cx)
         } else {
+            // Glint: see `EditorScrollbarSnapshot::vertical_left`.
+            let mut bounds = snapshot.layout.bounds;
+            let fixed_start = snapshot
+                .vertical_left
+                .map_or(px(0.), |left| bounds.origin.x - left);
+            bounds.origin.x -= fixed_start;
+            bounds.size.width += fixed_start;
             if !snapshot.soft_wrap {
                 Scrollbar::new(&scroll_handle)
             } else {
                 Scrollbar::vertical(&scroll_handle)
             }
-            .viewport_bounds(snapshot.layout.bounds)
+            .viewport_bounds(bounds)
+            .fixed_start(fixed_start)
             .scroll_viewport_size(snapshot.layout.scroll_viewport_size)
             .scroll_size(snapshot.layout.scroll_size)
             .into_any_element()
@@ -531,7 +546,7 @@ fn lane_index(lane: OverviewRulerLane) -> u8 {
 }
 
 /// Overview ruler marks on the vertical track, `track_width` wide, at the right of
-/// the scrollbar's bounds.
+/// the scrollbar's bounds. Glint: or where the vertical scrollbar is instead.
 fn layout_overview_ruler<M: InputModeKind>(
     state: &InputBaseState<M>,
     snapshot: &EditorScrollbarSnapshot,
@@ -580,8 +595,11 @@ fn layout_overview_ruler<M: InputModeKind>(
         return Vec::new();
     }
 
+    let left = snapshot
+        .vertical_left
+        .unwrap_or(layout.bounds.right() - track_width);
     let track = Bounds::new(
-        point(layout.bounds.right() - track_width, layout.bounds.top()),
+        point(left, layout.bounds.top()),
         size(track_width, layout.bounds.size.height),
     );
     let scale = track.size.height / content_height;
@@ -3673,6 +3691,7 @@ impl<M: InputModeKind> Element for TextElement<M> {
                 scroll_size,
                 cursor_scroll_offset,
                 state,
+                cx.theme().scrollbar.right_to_left(),
             )));
         let fold_icon_layout =
             self.layout_fold_icons(original_x, &bounds, &last_layout, window, cx);

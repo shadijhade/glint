@@ -79,7 +79,7 @@ pub(super) struct Frame {
     pub beyond: Option<usize>,
     /// The space at either end of a row, pixels.
     pub pad: f32,
-    /// How wide the room of the scroll bar is, at the end of the rows.
+    /// How wide the room of the scroll bar is, behind the end of the rows.
     pub gutter: f32,
     /// Where the folder is: items from many folders (search results, the Recycle Bin's) say where each is, under
     /// its name, and the Gallery's tiles are its photos alone.
@@ -276,10 +276,16 @@ fn shelf(frame: &Frame, cx: &App) -> impl IntoElement + use<> {
     let board = own.unwrap_or_else(line);
     let edge = own.map(|own| own.toward(style::Color::WHITE, 0.28));
     let shade = hsla(0., 0., 0., if t.dark { 0.34 } else { 0.1 });
+    // It goes on under the scroll bar.
+    let (left, right) = if i18n::is_rtl() {
+        (-frame.gutter, 0.)
+    } else {
+        (0., -frame.gutter)
+    };
     col()
         .absolute()
-        .left_0()
-        .right(px(-frame.gutter))
+        .left(px(left))
+        .right(px(right))
         .top(px(picture_top(frame.rem) + frame.tile.thumb - BEHIND))
         .child(
             div()

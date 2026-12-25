@@ -18,6 +18,8 @@ use crate::testing::{self, Scratch, has, role_of, settle, window};
 use glint_core::filediff::{self, CompareOptions, IgnoreWhitespace, TextCompare, TextEngine};
 use glint_model::cut::Cut;
 use glint_model::find::Words;
+use gpui_kit::base::ScrollbarMode;
+use gpui_kit::component::Theme;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{MouseButton, RenderImage, SvgRenderer, TestAppContext, VisualTestContext, point};
 use std::collections::{HashMap, HashSet};
@@ -599,6 +601,33 @@ fn a_click_on_the_minimap_goes_to_the_nearest_change(cx: &mut TestAppContext) {
         );
     });
     assert_eq!(pane.read_with(&visual, |p, _| p.current_change()), Some(0));
+}
+
+/// In Arabic they are at the left, and the lines, which read from the left there too, begin beside them.
+#[gpui_kit::test]
+fn the_minimap_is_beside_the_scrollbar(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let a = "a line\n".repeat(400);
+    let b = format!("one more\n{a}");
+    let fake = Fake::with(&[("C:\\w\\a.txt", &a), ("C:\\w\\b.txt", &b)]);
+    let _dialog = open_texts(&mut visual, &fake);
+    visual.update(|_, cx| Theme::set_scrollbar_mode(ScrollbarMode::Always, cx));
+    let mut both = |is_rtl| {
+        testing::mirror(&mut visual, is_rtl);
+        testing::frames(&mut visual);
+        ["compare-table", "compare-minimap"].map(|id| testing::bounds_of(&mut visual, id))
+    };
+    let [table, minimap] = both(false);
+    assert_eq!(table.right(), minimap.left());
+    let [table, minimap] = both(true);
+    assert_eq!(minimap.right(), table.left());
+    let first = ("compare-half", 0_usize);
+    assert!(testing::has_id(&mut visual, first));
+    let bar = testing::on_scrollbar(table, table.size.height / 2.);
+    testing::press_at(&mut visual, bar, 1);
+    assert!(!testing::has_id(&mut visual, first), "it scrolled");
+    testing::set_rtl(false);
 }
 
 #[gpui_kit::test]

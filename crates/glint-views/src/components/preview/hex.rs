@@ -19,7 +19,7 @@ use super::states::{Waiting, empty};
 use super::trouble::{Told, Trouble, cant_show};
 use crate::kit::prelude::*;
 use crate::kit::rtl_line;
-use crate::{t, theme};
+use crate::{i18n, t, theme};
 use glint_core::archive::ExtractPurpose;
 use glint_core::filediff;
 use glint_model::entries::{FileEntry, is_archived};
@@ -47,6 +47,11 @@ const KEPT_WINDOWS: usize = 256;
 const LINE: Rems = rems(1.25);
 /// The width from which a row shows 16 bytes; narrower shows 8.
 const WIDE: f32 = 540.;
+
+/// The room before the offsets. The scroll bar is there in Arabic.
+fn before() -> Rems {
+    space(if i18n::is_rtl() { 4. } else { 3. })
+}
 
 /// A read of `len` bytes of a file from `offset`: the file's size, and the bytes.
 pub type BytesSource = Arc<
@@ -603,7 +608,8 @@ impl HexPreview {
                 .aria_label(hex(offset, 8))
                 .test_support()
                 .h(LINE)
-                .px(space(3.))
+                .pl(before())
+                .pr(space(3.))
                 .text_color(t.muted_foreground.opacity(0.5))
                 .child(hex(offset, 8))
                 .into_any_element();
@@ -628,7 +634,8 @@ impl HexPreview {
             .aria_label(text.label.clone())
             .test_support()
             .h(LINE)
-            .px(space(3.))
+            .pl(before())
+            .pr(space(3.))
             .gap(space(3.))
             .whitespace_nowrap()
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {

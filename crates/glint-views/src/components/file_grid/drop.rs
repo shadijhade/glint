@@ -3,10 +3,10 @@
 use super::{DropOver, FileGrid, FileGridEvent};
 use crate::components::file_list::{drop_path, lego};
 use crate::components::held_files::{self, HeldFiles, HoldsFiles};
+use crate::drops;
 use crate::explorer::{Explorer, droppable, is_bin};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{Answer, Under};
-use crate::{drops, i18n};
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
 use glint_model::num::{nearest_f32, saturating_usize};
@@ -37,12 +37,8 @@ impl FileGrid {
             return None;
         }
         let point = self.content_point(at);
-        let x = if i18n::is_rtl() {
-            metrics.content_w - point.x
-        } else {
-            point.x
-        };
-        let col = ((x - metrics.pad) / metrics.col_w).floor();
+        let along = metrics.left_of(point.x, 0.);
+        let col = ((along - metrics.pad) / metrics.col_w).floor();
         let row = (point.y / metrics.row_height).floor();
         if !(col >= 0.0 && row >= 0.0 && col < nearest_f32(metrics.cols)) {
             return None;

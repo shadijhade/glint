@@ -482,9 +482,14 @@ impl TabStrip {
                 .w_full()
                 // As tall as its tabs, up to a few; then it scrolls.
                 .max_h(TAB_HEIGHT * MOST_SHOWN)
-                // Beside the scrollbar, not under it: it hid a tab's × and took its presses (#47). The bar is on the
-                // right in Arabic too, over the tabs' icons there.
-                .when(has_bar, |list| list.pr(Scrollbar::width()))
+                // Beside the scrollbar, not under it: it hid a tab's × and took its presses (#47).
+                .when(has_bar, |list| {
+                    if i18n::is_rtl() {
+                        list.pl(Scrollbar::width())
+                    } else {
+                        list.pr(Scrollbar::width())
+                    }
+                })
                 // A tab closed: the room it had is given up as the tabs under it come up, and they are drawn
                 // in it meanwhile.
                 .when(more > 0., |list| list.h(tall))
