@@ -3194,15 +3194,12 @@ where
     fn render_horizontal_scrollbar(
         &mut self,
         _: &mut Window,
-        cx: &mut Context<Self>,
+        _: &mut Context<Self>,
     ) -> impl IntoElement {
-        // Glint: with the vertical scrollbar at the left, its strip and the rows' headers come before the columns. The
-        // corner is its own then, and what they take would count here as room for the columns.
-        let left = if self.is_scrollbar_left(cx) {
-            self.horizontal_scroll_handle.bounds().left() - self.bounds.left()
-        } else {
-            self.fixed_head_cols_bounds.size.width
-        };
+        // Glint: it begins where the columns that scroll do. The rows' headers, and with the vertical scrollbar at the
+        // left the strip under that, come before them, and would count here as room for the columns: the last ones
+        // stayed out of reach by as much.
+        let left = self.horizontal_scroll_handle.bounds().left() - self.bounds.left();
         div()
             .absolute()
             .left(left)

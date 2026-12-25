@@ -181,20 +181,31 @@ fn the_outlines_button_is_at_the_end_of_the_title(cx: &mut TestAppContext) {
     testing::set_rtl(false);
 }
 
-/// It is at the left there, where lines of English begin.
+/// Bug: in English the button of the outline lay over it. In Arabic it is at the left, where lines of English begin.
 #[gpui_kit::test]
-fn the_scrollbar_of_an_arabic_window_is_beside_the_text(cx: &mut TestAppContext) {
+fn the_scrollbar_is_beside_the_text_and_the_tools(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (view, mut visual) = show(cx, &"Hello world\n\n".repeat(200), true);
-    visual.update(|_, cx| Theme::set_scrollbar_mode(ScrollbarMode::Always, cx));
-    testing::mirror(&mut visual, true);
-    let (document, area) = (document(&mut visual), area(&mut visual));
-    let first = rows(&mut visual)[0];
-    let bar = testing::on_scrollbar(document, document.size.height / 2.);
-    assert!(starts_at_left(first, area), "{first:?} in {area:?}");
-    assert!(bar.x + px(8.) < first.left(), "{bar:?} over {first:?}");
-    testing::press_at(&mut visual, bar, 1);
-    assert!(top_block(&view, &mut visual) > 0);
+    for rtl in [false, true] {
+        for title in ["Title", "العنوان"] {
+            let text = format!("# {title}\n\n## {title}\n\n{}", "Hello world\n\n".repeat(200));
+            let (view, mut visual) = show(cx, &text, rtl);
+            visual.update(|_, cx| Theme::set_scrollbar_mode(ScrollbarMode::Always, cx));
+            testing::mirror(&mut visual, rtl);
+            let (document, area) = (document(&mut visual), area(&mut visual));
+            // Up to where its thumb reaches under the pointer.
+            let (width, height) = (px(12.), document.size.height);
+            let across = if rtl { document.left() } else { document.right() - width };
+            let bar = Bounds::new(point(across, document.top()), size(width, height));
+            let button = testing::bounds_of(&mut visual, "markdown-toolbar");
+            assert!(!bar.intersects(&button), "{title}, mirrored: {rtl}, {bar:?} {button:?}");
+            for row in rows(&mut visual) {
+                assert!(!bar.intersects(&row), "{title}, mirrored: {rtl}, {bar:?} {row:?}");
+                assert!(row.left() >= area.left() - px(SLACK) && row.right() <= area.right() + px(SLACK));
+            }
+            testing::press_at(&mut visual, testing::on_scrollbar(document, height / 2.), 1);
+            assert!(top_block(&view, &mut visual) > 0, "{title}, mirrored: {rtl}");
+        }
+    }
     testing::set_rtl(false);
 }
 

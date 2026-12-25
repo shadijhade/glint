@@ -921,6 +921,47 @@ fn a_table_makes_room_for_a_scrollbar_at_the_left(cx: &mut TestAppContext) {
     testing::set_rtl(false);
 }
 
+/// Bug: the numbers of the rows counted as room for the columns, so that the last of them stayed out of reach.
+#[gpui_kit::test]
+fn the_bar_below_a_table_goes_to_the_end_of_its_columns(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let columns = ["a", "b", "c", "d", "e", "f", "g", "h"].map(|name| (name, ColumnKind::Text));
+    let row: &[&str] = &["one", "two", "three", "four", "five", "six", "seven", "eight"];
+    let mut table = open(cx, table_of("CSV", &columns, &[row; 400]));
+    table
+        .visual
+        .update(|_, cx| Theme::set_scrollbar_mode(ScrollbarMode::Always, cx));
+    table.visual.simulate_resize(size(px(320.), px(400.)));
+    for rtl in [false, true] {
+        testing::mirror(&mut table.visual, rtl);
+        table.grid().update(&mut table.visual, |grid, cx| {
+            grid.horizontal_scroll_handle.set_offset(Point::default());
+            cx.notify();
+        });
+        frames(&mut table.visual);
+        let area = by_id(&mut table.visual, "table-inner").bounds();
+        // On its track, before the corner that is the other bar's in English.
+        let end = area.bottom_right() - point(px(18.), px(5.));
+        testing::press_at(&mut table.visual, end, 1);
+        frames(&mut table.visual);
+        let (at, most) = table.grid().read_with(&table.visual, |grid, _| {
+            let handle = &grid.horizontal_scroll_handle;
+            (-handle.offset().x, handle.max_offset().x)
+        });
+        // The names of the columns are set on whole pixels, and the cells under them are not.
+        assert!(
+            most > px(100.) && most - at < px(2.),
+            "mirrored: {rtl}, {at:?} of {most:?}"
+        );
+        let last = by_id(&mut table.visual, "table-cell-0:7").bounds();
+        assert!(
+            last.right() <= area.right() + px(1.),
+            "mirrored: {rtl}, {last:?} in {area:?}"
+        );
+    }
+    testing::set_rtl(false);
+}
+
 #[gpui_kit::test]
 fn a_column_is_fitted_when_both_clicks_were_on_its_end(cx: &mut TestAppContext) {
     let _guard = testing::lock();

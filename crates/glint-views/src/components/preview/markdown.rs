@@ -213,8 +213,22 @@ impl Render for MarkdownPreview {
                 tools.into_any_element()
             }
         });
-        // The scrollbar is at the edge of the text. In Arabic that is where lines of English begin, so it has the margin.
-        let (outside, inside) = if i18n::is_rtl() { (0., 5.) } else { (5., 0.) };
+        let margin = space(5.);
+        let document = div()
+            .id("markdown-document")
+            .role(Role::Document)
+            .aria_label(self.shown.name.clone())
+            .test_support()
+            .size_full()
+            .py(space(4.));
+        let view = self.shown.view().size_full();
+        // The margin at the scrollbar's side is the view's own, so that the bar is beside the lines, and beside the tools
+        // in the corner over them.
+        let (document, view) = if i18n::is_rtl() {
+            (document.pr(margin), view.pl(margin))
+        } else {
+            (document.pl(margin), view.pr(margin))
+        };
         Room::around(col())
             .id("markdown-preview")
             .size_full()
@@ -226,18 +240,7 @@ impl Render for MarkdownPreview {
                     .relative()
                     .flex_1()
                     .min_h_0()
-                    .child(
-                        div()
-                            .id("markdown-document")
-                            .role(Role::Document)
-                            .aria_label(self.shown.name.clone())
-                            .test_support()
-                            .size_full()
-                            .pl(space(outside))
-                            .pr(space(5.))
-                            .py(space(4.))
-                            .child(self.shown.view().size_full().pl(space(inside))),
-                    )
+                    .child(document.child(view))
                     .children(tools),
             )
             .children(self.shown.more.then(|| only_the_start(cx)))

@@ -57,7 +57,23 @@ fn rig_at(cx: &mut TestAppContext, nodes: Vec<Node>, left: f32, top: f32) -> Rig
     rig
 }
 
+/// What a row has at either end beside its words and its keys.
+const ROW_PAD: Pixels = px(8.);
+
 impl Rig {
+    /// The thumb of the menu's scrollbar, as it is painted: a little wider while it is dragged.
+    fn thumb(&mut self) -> Bounds<Pixels> {
+        let thumb = self.visual.update(|window, cx| {
+            window.render_frame(cx);
+            let scale = window.scale_factor();
+            let painted = window.painted_quads().into_iter();
+            painted
+                .map(|quad| quad.bounds.map(|value| px(value.0 / scale)))
+                .find(|quad| (px(6.)..=px(8.)).contains(&quad.size.width) && quad.size.height > px(40.))
+        });
+        thumb.expect("the menu is long")
+    }
+
     fn bounds(&mut self, label: &str) -> Bounds<Pixels> {
         self.visual.update(|window, _| window.find_by_label(label).bounds())
     }
@@ -151,26 +167,37 @@ fn the_head_and_the_strip_stay_put_while_the_rows_scroll(cx: &mut TestAppContext
     assert!(rig.bounds("Item menu").size.height <= px(526.));
 }
 
-/// Bug: mirrored, the scrollbar lay over the first letters of the keys.
+/// Bug: the scrollbar lay over the last letters of the keys, and mirrored over their first ones.
 #[gpui_kit::test]
-fn mirrored_the_scrollbar_is_beside_the_keys_and_is_dragged_there(cx: &mut TestAppContext) {
+fn the_scrollbar_is_beside_the_keys_and_is_dragged_there(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, (0..40).map(|i| item(&format!("Row {i}"))).collect());
     rig.visual
         .update(|_, cx| Theme::set_scrollbar_mode(ScrollbarMode::Always, cx));
-    testing::mirror(&mut rig.visual, true);
-    rig.frame();
-    let (menu, first) = (rig.bounds("Item menu"), rig.bounds("Row 0"));
-    // The thumb is 6 px wide, and 4 px from the frame's hairline.
-    let thumb = Bounds::new(point(menu.left() + px(5.), first.top()), size(px(6.), px(40.)));
-    let keys = first.left() + px(8.);
-    assert!(thumb.right() < keys, "{:?} {keys:?}", thumb.right());
-    let (from, to) = (thumb.center(), thumb.center() + point(px(0.), px(50.)));
-    rig.visual.update(|window, cx| window.drag(from, to, cx));
-    rig.frame();
-    let moved = first.top() - rig.bounds("Row 0").top();
-    assert!(moved > px(100.), "{moved:?}");
-    assert_eq!(rig.events(), vec![]);
+    for rtl in [false, true] {
+        testing::mirror(&mut rig.visual, rtl);
+        rig.frame();
+        let first = rig.bounds("Row 0");
+        let thumb = rig.thumb();
+        let is_beside = if rtl {
+            thumb.right() <= first.left() + ROW_PAD
+        } else {
+            thumb.left() >= first.right() - ROW_PAD
+        };
+        assert!(is_beside, "mirrored: {rtl}, {thumb:?} and {first:?}");
+        // Down, and back.
+        let mut drag = |way: Pixels| {
+            let from = rig.thumb().center();
+            let to = from + point(px(0.), way);
+            rig.visual.update(|window, cx| window.drag(from, to, cx));
+            rig.frame();
+            first.top() - rig.bounds("Row 0").top()
+        };
+        let moved = drag(px(50.));
+        assert!(moved > px(100.), "mirrored: {rtl}, {moved:?}");
+        assert_eq!(drag(px(-50.)), px(0.), "mirrored: {rtl}");
+        assert_eq!(rig.events(), vec![]);
+    }
     testing::set_rtl(false);
 }
 

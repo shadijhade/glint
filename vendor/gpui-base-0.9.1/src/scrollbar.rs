@@ -1548,26 +1548,32 @@ impl Element for Scrollbar {
 
             // Glint: the edge that the thumb of a vertical scrollbar is `inset` away from.
             let (edge, corner) = if right_to_left {
-                (Anchor::TopLeft, bounds.origin + point(inset, thumb_start))
+                (Anchor::TopLeft, bounds.origin + point(px(0.), thumb_start))
             } else {
-                (Anchor::TopRight, bounds.top_right() + point(-inset, thumb_start))
+                (Anchor::TopRight, bounds.top_right() + point(px(0.), thumb_start))
             };
 
             // The clickable area of the thumb
+            // Glint: it reaches that edge, which is the screen's own in a maximized window.
             let thumb_length = geometry.length;
             let thumb_bounds = if is_vertical {
-                Bounds::from_anchor_and_size(edge, corner, size(track_width, thumb_length))
+                Bounds::from_anchor_and_size(edge, corner, size(track_width + inset, thumb_length))
             } else {
                 Bounds::from_anchor_and_size(
                     Anchor::BottomLeft,
-                    bounds.bottom_left() + point(thumb_start, -inset),
-                    size(thumb_length, track_width),
+                    bounds.bottom_left() + point(thumb_start, px(0.)),
+                    size(thumb_length, track_width + inset),
                 )
             };
 
             // The actual render area of the thumb
             let thumb_fill_bounds = if is_vertical {
-                Bounds::from_anchor_and_size(edge, corner, size(thumb_width, thumb_length))
+                let inset = if right_to_left { inset } else { -inset };
+                Bounds::from_anchor_and_size(
+                    edge,
+                    corner + point(inset, px(0.)),
+                    size(thumb_width, thumb_length),
+                )
             } else {
                 Bounds::from_anchor_and_size(
                     Anchor::BottomLeft,

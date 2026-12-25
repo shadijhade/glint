@@ -932,6 +932,37 @@ mod scrollbars {
         testing::set_rtl(false);
     }
 
+    /// Bug: the thumb is a little in from the edge, and what was beside it there was the track's: a press at the edge of
+    /// a maximized window, where the pointer can go no further, dragged nothing.
+    #[gpui_kit::test]
+    fn the_thumb_is_dragged_from_the_very_edge_too(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let long = Long {
+            is_wide: true,
+            ..Long::default()
+        };
+        let mut page = open_long(cx, ScrollbarMode::Always, long);
+        for is_rtl in [false, true] {
+            if is_rtl {
+                page.mirror();
+            }
+            let area = page.area();
+            let edge = if is_rtl { area.left() } else { area.right() - px(1.) };
+            let beside = point(edge, area.top() + px(20.));
+            let below = point(area.left() + px(40.), area.bottom() - px(1.));
+            for (from, way) in [(beside, point(px(0.), px(100.))), (below, point(px(100.), px(0.)))] {
+                page.visual.update(|window, cx| window.drag(from, from + way, cx));
+                page.frame();
+            }
+            let at = page.scroll.offset();
+            assert!(at.x < px(-100.) && at.y < px(-100.), "{is_rtl}: {at:?}");
+            assert_eq!(page.heard(), vec![], "{is_rtl}");
+            page.scroll.set_offset(Point::default());
+            page.frame();
+        }
+        testing::set_rtl(false);
+    }
+
     /// The corner under both bars is the vertical one's, and the other ends or begins before it.
     #[gpui_kit::test]
     fn the_bar_below_leaves_the_corner_to_the_one_beside(cx: &mut TestAppContext) {
