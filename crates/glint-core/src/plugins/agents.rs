@@ -15,6 +15,7 @@ mod kept;
 mod lines;
 mod mcp;
 mod opencode;
+mod opencode2;
 mod pipe;
 mod table;
 mod work;

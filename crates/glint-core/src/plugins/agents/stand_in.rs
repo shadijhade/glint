@@ -4,7 +4,7 @@
 use super::kept::Kept;
 use super::mcp::Server;
 use super::pipe;
-use super::table::{Agent, Aside, News, Order, Start};
+use super::table::{Agent, Aside, News, Order, Start, Way};
 use super::worker::serve;
 use crate::named_thread;
 use glint_model::paths::into_text;
@@ -14,6 +14,7 @@ use std::fs::{self, File};
 use std::io::{self, BufRead as _, BufReader, PipeReader, PipeWriter, Read as _, Write as _};
 use std::os::windows::fs::OpenOptionsExt as _;
 use std::process::{Command, exit};
+use std::time::Duration;
 
 /// What Glint gives the tests' program that it starts as an agent.
 const AGENT: &str = "GLINT_TEST_AGENT";
@@ -32,12 +33,7 @@ pub(in super::super) static AGENTS: [Agent; 2] = [
             name: "Stand-in",
         },
         finds: || std::env::current_exe().ok(),
-        version: None,
-        settings: Vec::new,
-        signed_out: &["no key"],
-        starts,
-        hears,
-        asides,
+        ways: &[WAY],
     },
     Agent {
         known: Known {
@@ -45,14 +41,18 @@ pub(in super::super) static AGENTS: [Agent; 2] = [
             name: "Nobody",
         },
         finds: || None,
-        version: None,
-        settings: Vec::new,
-        signed_out: &[],
-        starts,
-        hears,
-        asides,
+        ways: &[WAY],
     },
 ];
+
+pub(super) const WAY: Way = Way {
+    is_for: None,
+    settings: Vec::new,
+    signed_out: &["no key"],
+    starts,
+    hears,
+    asides,
+};
 
 fn starts(order: &Order) -> Start {
     let about = into_text(order.folder.join("about.md"));
@@ -84,6 +84,10 @@ fn hears(line: &Json) -> Vec<News> {
         "works" => News::Works(text),
         "fails" => News::Fails(text),
         "signs" => News::SignIn,
+        "again" => {
+            let after = Duration::from_secs(what[1].as_u64().unwrap_or_default());
+            News::TriesAgain(what[0].as_str().unwrap_or_default().into(), after)
+        }
         "ends" => News::Ends(text),
         _ => return Vec::new(),
     }]

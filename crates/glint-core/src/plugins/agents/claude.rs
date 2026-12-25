@@ -1,7 +1,7 @@
 //! Claude Code: what it is started with (code.claude.com/docs/en/cli-reference), and what it writes then
 //! (code.claude.com/docs/en/headless).
 
-use super::table::{Agent, Aside, News, Order, SERVER, Start, find, place, text_at};
+use super::table::{Agent, Aside, News, Order, SERVER, Start, Way, find, place, text_at};
 use glint_model::cut::after_prefix;
 use glint_model::paths::into_text;
 use glint_model::plugins::agents::Known;
@@ -15,14 +15,16 @@ pub(super) const AGENT: Agent = Agent {
         name: "Claude Code",
     },
     finds: || find("claude"),
-    version: None,
-    settings: || settings(place),
-    // "Not logged in · Please run /login", and what it says of a sign-in that has run out: "… Run `claude auth login` to
-    // sign in again" and "Failed to authenticate: …". A key or a sign-in that isn't its own has another word.
-    signed_out: &["/login", "claude auth login", "Failed to authenticate: "],
-    starts,
-    hears,
-    asides: |_| Aside::Words,
+    ways: &[Way {
+        is_for: None,
+        settings: || settings(place),
+        // "Not logged in · Please run /login", and what it says of a sign-in that has run out: "… Run `claude auth login`
+        // to sign in again" and "Failed to authenticate: …". A key or a sign-in that isn't its own has another word.
+        signed_out: &["/login", "claude auth login", "Failed to authenticate: "],
+        starts,
+        hears,
+        asides: |_| Aside::Words,
+    }],
 };
 
 /// What the names of the page's tools begin with there.
@@ -543,14 +545,14 @@ mod tests {
         // A sign-in of its own is no help with these, and it says what is.
         let wrong_key = "Invalid API key · Fix external API key";
         assert_eq!(refused(wrong_key), [News::Fails(wrong_key.into())]);
-        assert!(!AGENT.signed_out.iter().any(|part| wrong_key.contains(part)));
+        assert!(!AGENT.ways[0].signed_out.iter().any(|part| wrong_key.contains(part)));
         let answered = "AWS authentication failed · API Error: 403 arn:aws:iam::123:user/me may not";
         assert_eq!(refused(answered), [News::Fails("AWS authentication failed".into())]);
         assert_eq!(refused("API Error: 401 No"), [News::SignIn]);
         let run_out =
             "Failed to authenticate: this login reached its time limit. Run `claude auth login` to sign in again";
         for why in [signed_out, run_out] {
-            assert!(AGENT.signed_out.iter().any(|part| why.contains(part)), "{why}");
+            assert!(AGENT.ways[0].signed_out.iter().any(|part| why.contains(part)), "{why}");
         }
         let limit = "You've hit your limit · resets 3pm";
         assert_eq!(fails(of(limit)), [News::Fails(limit.into())]);

@@ -1,6 +1,6 @@
 use super::*;
 use crate::host::async_runtime::{block_on, channel, spawn_while_wanted};
-use crate::plugins::agents::stand_in::{AGENTS, HERE};
+use crate::plugins::agents::stand_in::{AGENTS, HERE, WAY};
 use crate::plugins::agents::ticket;
 use crate::testing::Scratch;
 use glint_model::plugins::agents::Tool;
@@ -19,6 +19,11 @@ fn offer() -> Arc<Offer> {
         about: "It has colors.".into(),
         tools: vec![see],
     })
+}
+
+/// What is known of the stand-in when it begins.
+fn follow() -> Follow {
+    Follow::new("Stand-in", &WAY, &offer())
 }
 
 /// What the stand-in is asked for with this `wish`. Its files are in `scratch`.
@@ -84,7 +89,7 @@ fn heard(steps: Vec<Step>) -> Vec<Said> {
 
 #[test]
 fn what_an_agent_writes_is_heard_in_its_order() {
-    let mut follow = Follow::new(&AGENTS[0], &offer());
+    let mut follow = follow();
     let news = concat!(
         "running 1 test\n",
         "{\"is\": \"7-a\"}\n",
@@ -111,7 +116,7 @@ fn what_an_agent_writes_is_heard_in_its_order() {
 #[test]
 fn how_an_agent_ended_is_told_so_that_a_person_understands_it() {
     let ended = |lines: &str, code: Option<i32>, errors: &str| {
-        let mut follow = Follow::new(&AGENTS[0], &offer());
+        let mut follow = follow();
         follow.hear(lines.as_bytes());
         follow.hear_errors(errors.as_bytes());
         follow.ended(code).map(|end| end.text)
@@ -137,7 +142,18 @@ fn how_an_agent_ended_is_told_so_that_a_person_understands_it() {
         ("{\"signs\": \"\"}\n", Some(1), "", signed_out.clone()),
         ("{\"fails\": \"There is no key\"}\n", Some(1), "", signed_out.clone()),
         ("", Some(1), "\u{1b}[31mError:\u{1b}[0m no key\n", signed_out),
-        ("", Some(1), "error: unknown option '--shut-in'\n", other_version),
+        (
+            "",
+            Some(1),
+            "error: unknown option '--shut-in'\n",
+            other_version.clone(),
+        ),
+        (
+            "",
+            Some(1),
+            "Unrecognized flag: --shut-in in command run\n",
+            other_version,
+        ),
         (
             "{\"fails\": \"Too much\\nto do\"}\n",
             Some(1),
@@ -171,6 +187,19 @@ fn how_an_agent_ended_is_told_so_that_a_person_understands_it() {
         ),
         ("", None, "log waits A limit", said("Stand-in can't go on: A limit")),
         ("{\"ends\": \"Done\"}\n", None, "log waits A limit\n", Ok("Done".into())),
+        // One can say it with all else, and when it goes on.
+        (
+            "{\"again\": [\"Busy\", 2]}\n{\"again\": [\"Too busy\", 9]}\n",
+            None,
+            "",
+            said("Stand-in can't go on: Too busy"),
+        ),
+        (
+            "{\"again\": [\"A limit\", 900]}\n{\"says\": \"Well\"}\n",
+            Some(0),
+            "",
+            said("Stand-in can't go on: A limit"),
+        ),
         ("{\"strays\": \"Bash\"}\n", Some(0), "", strays.clone()),
         // Its own program tells it that it has no such tool. One that works all the same is more than it should have.
         (
@@ -192,10 +221,10 @@ fn how_an_agent_ended_is_told_so_that_a_person_understands_it() {
     }
 }
 
-/// It tries that again by itself, and only its log says so.
+/// It tries that again by itself, and says so in its log or with all else.
 #[test]
 fn an_agent_whose_model_does_not_answer_has_less_time() {
-    let mut follow = Follow::new(&AGENTS[0], &offer());
+    let mut follow = follow();
     let has_all = |follow: &Follow| follow.until() > Instant::now() + TO_GO_ON;
     assert!(has_all(&follow));
     follow.hear_errors(b"a warning\nlog of nothing\n");
@@ -205,11 +234,44 @@ fn an_agent_whose_model_does_not_answer_has_less_time() {
     assert!(!has_all(&follow));
     // It counts from the first time.
     follow.hear_errors(b"log again Too busy\nlog of nothing\n");
+    follow.hear(b"{\"again\": [\"Busy\", 2]}\n");
     assert_eq!(follow.until(), until);
     follow.hear(b"{\"new\": \"thing\"}\n");
     assert!(has_all(&follow), "it has answered");
     let failed = Failure::Said("Stand-in can't go on: a warning".into());
     assert_eq!(follow.ended(None), Err(failed));
+}
+
+/// The tests' own program says nothing where others say which version they are.
+#[test]
+fn an_agent_is_started_as_its_version_takes_it() {
+    static WAYS: [Way; 2] = [
+        Way {
+            is_for: Some(|version| version == "1.0.0"),
+            ..WAY
+        },
+        Way {
+            is_for: Some(str::is_empty),
+            ..WAY
+        },
+    ];
+    let folder = Scratch::new("agent-version");
+    let way = |ways: &'static [Way]| {
+        let agent = Agent { ways, ..AGENTS[0] };
+        let program = (agent.finds)().expect("it runs");
+        block_on(way_of(&agent, &program, folder.path())).map(std::ptr::from_ref)
+    };
+    assert_eq!(way(&WAYS), Ok(&raw const WAYS[1]));
+    let why = "Glint can't work with this version of Stand-in. Update both and try again.";
+    assert_eq!(way(&WAYS[..1]), Err(Failure::Said(why.into())));
+    for (says, version) in [
+        ("1.19.6\n", "1.19.6"),
+        ("opencode v2.6.7\r\n", "2.6.7"),
+        ("2.7.0-beta.1", "2.7.0-beta.1"),
+        ("", ""),
+    ] {
+        assert_eq!(version_in(says), version);
+    }
 }
 
 /// Where it works, what it knows, and what it goes on with.

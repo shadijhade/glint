@@ -3,7 +3,7 @@
 
 use super::claude::NOTED;
 use super::lines::{Line, Lines};
-use super::table::{Agent, Aside, News, Order, Start};
+use super::table::{Agent, Aside, News, Order, Start, Way};
 use crate::fsx::{file_error, patiently, tidy};
 use crate::host::async_runtime::{Receiver, Sender, Wanted, spawn_blocking};
 use crate::plugins::programs::{About, Program};
@@ -147,18 +147,46 @@ impl Work {
 ///
 /// Why it couldn't do it, for the person.
 pub(super) async fn works(asked: Asked, tells: &Sender<Step>) -> Result<End, Failure> {
-    let agent = asked.agent;
-    let follow = Follow::new(agent, &asked.offer);
-    let (_files, about, input) = worked(move || ready(&asked)).await?;
-    if let Some(fits) = agent.version
-        && !fits(&version(about.program.clone(), about.folder.clone()).await)
-    {
-        return Err(other_version(agent));
-    }
+    let (agent, folder) = (asked.agent, asked.folder.clone());
+    let (program, folder) = worked(move || found(agent, &folder)).await?;
+    let way = way_of(agent, &program, &folder).await?;
+    let follow = Follow::new(agent.known.name, way, &asked.offer);
+    let (_files, about, input) = worked(move || ready(&asked, way, program, &folder)).await?;
     let program = worked(move || Program::start(about, None)).await?;
     program.write(input).await?;
     program.end();
     follows(follow, &program, tells).await
+}
+
+/// Where the program of the `agent` is, and the folder of the files of all of them, which is made at `folder`.
+///
+/// # Errors
+///
+/// When the agent isn't on this PC, or Windows can't.
+fn found(agent: &Agent, folder: &Path) -> Result<(PathBuf, PathBuf), Failure> {
+    let name = agent.known.name;
+    let is_missing = || Failure::Said(said(english!("{name} isn't on this PC."), &[("name", name)]));
+    let program = (agent.finds)().ok_or_else(is_missing)?;
+    // An agent gets this folder as it finds it by itself, as one of them takes another way there for another folder.
+    let folder = fs::create_dir_all(folder).and_then(|()| real(folder));
+    Ok((program, folder.map_err(|error| Failure::Said(file_error(&error)))?))
+}
+
+/// How the `agent` is started whose program is at `program`. That is asked for its version in the `folder`, if there is
+/// more than one way.
+///
+/// # Errors
+///
+/// When Glint knows none for its version.
+async fn way_of(agent: &Agent, program: &Path, folder: &Path) -> Result<&'static Way, Failure> {
+    if let [way] = agent.ways
+        && way.is_for.is_none()
+    {
+        return Ok(way);
+    }
+    let says = version(program.to_owned(), folder.to_owned()).await;
+    let way = agent.way_for(version_in(&says));
+    way.ok_or_else(|| other_version(agent.known.name))
 }
 
 /// The folders of the agents of a plugin.
@@ -269,24 +297,20 @@ impl Drop for Files {
     }
 }
 
-/// Has everything ready for the agent to do what it is `asked` for: its files, how its program is started, and what that
-/// reads then.
+/// Has everything ready for the agent to do what it is `asked` for in this `way`: its files in the `folder`, how its
+/// `program` is started, and what that reads then.
 ///
 /// # Errors
 ///
-/// When it isn't on this PC, or what the person has set for it can't be read, or Windows can't.
-fn ready(asked: &Asked) -> Result<(Files, About, Arc<[u8]>), Failure> {
+/// When what the person has set for it can't be read, or Windows can't.
+fn ready(asked: &Asked, way: &Way, program: PathBuf, folder: &Path) -> Result<(Files, About, Arc<[u8]>), Failure> {
     let failed = |error: io::Error| Failure::Said(file_error(&error));
-    let (agent, name) = (asked.agent, asked.agent.known.name);
-    let is_missing = || Failure::Said(said(english!("{name} isn't on this PC."), &[("name", name)]));
-    let program = (agent.finds)().ok_or_else(is_missing)?;
-    let settings = settings_of(name, (agent.settings)())?;
+    let known = asked.agent.known;
+    let settings = settings_of(known.name, (way.settings)())?;
     let glint = launch_exe().map(into_text);
     let glint = glint.ok_or_else(|| Failure::Broken("nobody knows where Glint is".into()))?;
     let server = ["agent", &asked.id, &asked.ticket].map(String::from);
-    // It gets this folder as it finds it by itself, as one of them takes another way there for another folder.
-    let folder = fs::create_dir_all(&asked.folder).and_then(|()| real(&asked.folder));
-    let places = Places::of(&folder.map_err(failed)?, agent.known.id);
+    let places = Places::of(folder, known.id);
     let folder = places.files.join(&asked.ticket);
     let Start {
         args,
@@ -295,8 +319,9 @@ fn ready(asked: &Asked) -> Result<(Files, About, Arc<[u8]>), Failure> {
         files,
         here,
         input,
-    } = (agent.starts)(&Order {
+    } = (way.starts)(&Order {
         server: (&glint, &server),
+        tools: &asked.offer.tools,
         about: &about(&asked.plugin, &asked.offer.about),
         wish: &asked.wish,
         goes_on: asked.goes_on.as_deref(),
@@ -414,7 +439,13 @@ async fn version(program: PathBuf, folder: PathBuf) -> String {
         };
         let _ = timeout(FOR_VERSION, all).await;
     }
-    String::from_utf8_lossy(&says).trim().to_owned()
+    String::from_utf8_lossy(&says).into_owned()
+}
+
+/// The version in what a program `says` when it is asked for that: "1.19.6", or "opencode v2.6.7".
+fn version_in(says: &str) -> &str {
+    let last = says.split_whitespace().last().unwrap_or_default();
+    last.strip_prefix('v').unwrap_or(last)
 }
 
 /// Has `follow` hear what the `program` of its agent writes, and `tells` what is new by that, until it has ended.
@@ -452,7 +483,9 @@ async fn follows(mut follow: Follow, program: &Program, tells: &Sender<Step>) ->
 /// What is known of an agent from what it has written.
 #[derive(Debug)]
 struct Follow {
-    agent: &'static Agent,
+    /// What the agent is called.
+    name: &'static str,
+    way: &'static Way,
     /// What the page has for it.
     offer: Arc<Offer>,
     lines: Lines,
@@ -490,9 +523,10 @@ enum Ending {
 }
 
 impl Follow {
-    fn new(agent: &'static Agent, offer: &Arc<Offer>) -> Self {
+    fn new(name: &'static str, way: &'static Way, offer: &Arc<Offer>) -> Self {
         Self {
-            agent,
+            name,
+            way,
             offer: offer.clone(),
             lines: Lines::default(),
             errors: Lines::default(),
@@ -554,8 +588,12 @@ impl Follow {
         let Ok(read) = serde_json::from_slice::<Json>(line) else {
             return;
         };
-        self.waits = None;
-        for news in (self.agent.hears)(&read) {
+        let news = (self.way.hears)(&read);
+        // Whatever it writes, its model has answered, unless that is what it says there.
+        if !news.iter().any(|news| matches!(news, News::TriesAgain(..))) {
+            self.waits = None;
+        }
+        for news in news {
             // What comes after the end is none of it any more.
             if self.end.is_none() {
                 self.take(news, line.len(), steps);
@@ -567,7 +605,7 @@ impl Follow {
         let Line::Whole(line) = line else {
             return;
         };
-        match (self.agent.asides)(&String::from_utf8_lossy(line)) {
+        match (self.way.asides)(&String::from_utf8_lossy(line)) {
             Aside::Words => {
                 self.words.extend_from_slice(line);
                 self.words.push(b'\n');
@@ -577,12 +615,15 @@ impl Follow {
             Aside::Log => {}
             // One that has ended waits for nothing.
             _ if self.end.is_some() => {}
-            Aside::TriesAgain(why) => {
-                let since = self.waits.take().map_or_else(Instant::now, |(since, _)| since);
-                self.waits = Some((since, why));
-            }
+            Aside::TriesAgain(why) => self.tries_again(why),
             Aside::Waits(why) => self.end = Some(Ending::Waits(why)),
         }
+    }
+
+    /// Its model didn't answer, once more or for the first time, and this is `why`.
+    fn tries_again(&mut self, why: String) {
+        let since = self.waits.take().map_or_else(Instant::now, |(since, _)| since);
+        self.waits = Some((since, why));
     }
 
     /// Takes in what a line of so many bytes says.
@@ -627,6 +668,12 @@ impl Follow {
             News::Strays(tool) => Some(Ending::Strays(tool)),
             News::Fails(why) => Some(Ending::Fails(why)),
             News::SignIn => Some(Ending::SignedOut),
+            // It would do nothing for longer than it may.
+            News::TriesAgain(why, after) if after > TO_GO_ON => Some(Ending::Waits(why)),
+            News::TriesAgain(why, _) => {
+                self.tries_again(why);
+                None
+            }
             News::Is(_) | News::More(_) => None,
         };
     }
@@ -651,7 +698,7 @@ impl Follow {
         if let Some(line) = std::mem::take(&mut self.errors).last() {
             self.hear_error(&line);
         }
-        let name = self.agent.known.name;
+        let name = self.name;
         let has_done = !self.last.is_empty() || self.has_acted;
         let done = Ok(End {
             id: self.id,
@@ -677,12 +724,15 @@ impl Follow {
             ),
         };
         let has = |part: &&str| why.contains(*part) || errors.contains(*part);
-        if self.agent.signed_out.iter().any(has) {
+        if self.way.signed_out.iter().any(has) {
             return Err(signed_out(name));
         }
         // It is older than what it was started with, or that is gone from it.
-        if ["unknown option", "Unknown argument"].iter().any(has) {
-            return Err(other_version(self.agent));
+        if ["unknown option", "Unknown argument", "Unrecognized flag"]
+            .iter()
+            .any(has)
+        {
+            return Err(other_version(name));
         }
         let text = match line_of(&why, LONGEST_WHY) {
             Some(error) => said(
@@ -701,10 +751,10 @@ fn signed_out(name: &str) -> Failure {
     Failure::Said(said(text, &[("name", name)]))
 }
 
-/// That the `agent` is one that Glint can't start as it should.
-fn other_version(agent: &Agent) -> Failure {
+/// That Glint can't start this version of the agent called `name` as it should.
+fn other_version(name: &str) -> Failure {
     let text = english!("Glint can't work with this version of {name}. Update both and try again.");
-    Failure::Said(said(text, &[("name", agent.known.name)]))
+    Failure::Said(said(text, &[("name", name)]))
 }
 
 /// `text` without what makes parts of it red or bold in a terminal.

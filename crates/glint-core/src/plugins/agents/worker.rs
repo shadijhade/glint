@@ -6,6 +6,7 @@ use super::kept::Kept;
 use super::lines::{Line, Lines};
 use super::mcp::{Deed, Server};
 use super::pipe::{Messages, ToAgent, ToGlint, line_of, name, write_out};
+use super::table::TICKET;
 use crate::host::async_runtime::{Receiver, Sender, block_on, channel, spawn_while_wanted};
 use crate::named_thread;
 use crate::plugins::begun::unless_closed;
@@ -75,7 +76,8 @@ pub(crate) fn worker() -> Option<i32> {
         eprintln!("Glint.exe agent <plugin>: that is the id of no plugin");
         return Some(2);
     };
-    let ticket = args.next();
+    // One that the person has connected has none.
+    let ticket = args.next().or_else(|| std::env::var_os(TICKET));
     let ticket = ticket.as_deref().and_then(|ticket| ticket.to_str());
     let Some(pipe) = name(id, ticket) else {
         eprintln!("Windows doesn't say whose program this is");

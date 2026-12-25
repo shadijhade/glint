@@ -1,7 +1,7 @@
 //! Gemini CLI: what it is started with (its docs/reference/configuration.md and docs/reference/policy-engine.md), and what
 //! it writes then.
 
-use super::table::{Agent, Aside, News, Order, Start, find, text_at};
+use super::table::{Agent, Aside, News, Order, Start, TICKET, Way, find, text_at};
 use glint_model::paths::into_text;
 use glint_model::plugins::agents::Known;
 use serde_json::{Value as Json, json};
@@ -12,16 +12,18 @@ pub(super) const AGENT: Agent = Agent {
         name: "Gemini CLI",
     },
     finds: || find("gemini"),
-    version: None,
-    // It reads the person's own by itself, for the sign-in and the model.
-    settings: Vec::new,
-    // "Please set an Auth method in your …\settings.json or specify one of the following environment variables before
-    // running: …", and "Authentication consent could not be obtained. Please run Gemini CLI in an interactive terminal to
-    // authenticate …".
-    signed_out: &["set an Auth method", "interactive terminal to authenticate"],
-    starts,
-    hears,
-    asides: |_| Aside::Words,
+    ways: &[Way {
+        is_for: None,
+        // It reads the person's own by itself, for the sign-in and the model.
+        settings: Vec::new,
+        // "Please set an Auth method in your …\settings.json or specify one of the following environment variables before
+        // running: …", and "Authentication consent could not be obtained. Please run Gemini CLI in an interactive terminal
+        // to authenticate …".
+        signed_out: &["set an Auth method", "interactive terminal to authenticate"],
+        starts,
+        hears,
+        asides: |_| Aside::Words,
+    }],
 };
 
 /// What its MCP server is called there. Who has connected an agent to Glint by hand may have called that `glint`, and
@@ -36,9 +38,6 @@ const PATIENCE: u32 = 660_000;
 
 /// Where the settings are that a folder has for it.
 const SETTINGS: &str = r".gemini\settings.json";
-
-/// The variable with the ticket of its MCP server.
-const TICKET: &str = "GLINT_TICKET";
 
 /// Refuses every tool but those of the page, which it lets be used without a question. A higher number counts more. Without
 /// a `toolName` in each rule it takes none of them, and says that only on its error output.

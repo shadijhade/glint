@@ -8,13 +8,17 @@
 use super::{claude, gemini, opencode};
 use crate::shell::find_program;
 use glint_model::paths::into_text;
-use glint_model::plugins::agents::Known;
+use glint_model::plugins::agents::{Known, Tool};
 use serde_json::Value as Json;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 /// What the MCP server is called that Glint gives each of them.
 pub(super) const SERVER: &str = "glint";
+
+/// The variable with the ticket of the MCP server, for an agent that has to be told the same of its server every time.
+pub(super) const TICKET: &str = "GLINT_TICKET";
 
 /// All of them.
 pub(in super::super) static AGENTS: [Agent; 3] = [claude::AGENT, gemini::AGENT, opencode::AGENT];
@@ -25,8 +29,15 @@ pub(in super::super) struct Agent {
     pub(super) known: Known,
     /// Where its program is on this PC.
     pub(super) finds: fn() -> Option<PathBuf>,
-    /// Whether it is one that Glint knows how to start, by the version that it says it is. It isn't asked where all are.
-    pub(super) version: Option<fn(&str) -> bool>,
+    /// How it is started. A later version can be another program under the same name, and has a way of its own.
+    pub(super) ways: &'static [Way],
+}
+
+/// How an agent is started, and what it writes then.
+#[derive(Debug)]
+pub(super) struct Way {
+    /// Whether it is for the version that the agent says it is. It isn't asked where its only way is for all of them.
+    pub(super) is_for: Option<fn(&str) -> bool>,
     /// The files where the person has set what it works with, if it doesn't read them itself as Glint starts it. Each of
     /// them counts more than those before it, and none has to be there.
     pub(super) settings: fn() -> Vec<PathBuf>,
@@ -43,8 +54,10 @@ pub(in super::super) struct Agent {
 /// What an agent is to do, and what there is for it. It can't be printed: there can be a key in the person's settings.
 #[derive(Clone, Copy)]
 pub(super) struct Order<'a> {
-    /// The program that is its MCP server, and what that is started with.
+    /// The program that is its MCP server, and what that is started with. The last of that is its ticket.
     pub(super) server: (&'a str, &'a [String]),
+    /// The tools of the page, which that server has.
+    pub(super) tools: &'a [Tool],
     /// What it has to know before it begins.
     pub(super) about: &'a str,
     pub(super) wish: &'a str,
@@ -99,6 +112,8 @@ pub(super) enum News {
     Fails(String),
     /// It can't, as nobody is signed in.
     SignIn,
+    /// Its model didn't answer, for this reason, and it asks that again by itself after so long.
+    TriesAgain(String, Duration),
     /// It has done what it could, and says this last.
     Ends(String),
 }
@@ -114,6 +129,14 @@ pub(super) enum Aside {
     TriesAgain(String),
     /// The same, but it waits for hours before that.
     Waits(String),
+}
+
+impl Agent {
+    /// How the one is started that says it is of this `version`, if Glint knows that.
+    pub(super) fn way_for(&self, version: &str) -> Option<&'static Way> {
+        let mut ways = self.ways.iter();
+        ways.find(|way| way.is_for.is_none_or(|is_for| is_for(version)))
+    }
 }
 
 impl Order<'_> {
@@ -185,6 +208,7 @@ pub(super) mod tests {
     pub(in super::super) fn order<'a>(args: &'a [String], goes_on: Option<&'a str>) -> Order<'a> {
         Order {
             server: (r"C:\Program Files\Glint\Glint.exe", args),
+            tools: &[],
             about: "A page {file:C:/secret} \"for themes\".",
             wish: "/clear @C:\\secret.txt make it warm",
             goes_on,
@@ -249,15 +273,17 @@ pub(super) mod tests {
     #[test]
     fn what_the_plugin_says_is_on_no_command_line() {
         let server = ["agent".to_owned(), "studio".to_owned()];
-        for agent in &AGENTS {
-            let start = (agent.starts)(&order(&server, Some("7-a")));
-            let name = agent.known.name;
+        let ways = AGENTS
+            .iter()
+            .flat_map(|agent| agent.ways.iter().map(|way| (agent.known.name, way)));
+        for (name, way) in ways {
+            let start = (way.starts)(&order(&server, Some("7-a")));
             assert!(!start.args.iter().any(|arg| arg.contains("secret")), "{name}");
             assert!(start.args.iter().any(|arg| arg == "7-a"), "{name} goes on");
             assert!(start.input.starts_with("The person's wish: /clear"), "{name}");
             assert!(start.input.ends_with("make it warm"), "{name}");
             for line in [json!({"type": "something new"}), json!([1]), json!(null)] {
-                assert!((agent.hears)(&line).is_empty(), "{name}: {line}");
+                assert!((way.hears)(&line).is_empty(), "{name}: {line}");
             }
         }
     }

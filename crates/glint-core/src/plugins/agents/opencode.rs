@@ -1,7 +1,8 @@
 //! opencode, version 1: what it is started with (opencode.ai/docs/config and /docs/permissions), and what it writes then.
-//! Version 2 is another program, with another command line and other settings.
+//! Version 2 is another program under the same name (`opencode2`), with another command line and other settings.
 
-use super::table::{Agent, Aside, News, Order, SERVER, Start, find, place, text_at};
+use super::opencode2;
+use super::table::{Agent, Aside, News, Order, SERVER, Start, Way, find, place, text_at};
 use glint_model::paths::into_text;
 use glint_model::plugins::Version;
 use glint_model::plugins::agents::Known;
@@ -14,12 +15,17 @@ pub(super) const AGENT: Agent = Agent {
         name: "opencode",
     },
     finds: || find("opencode"),
-    version: Some(is_known),
-    settings: || settings(place),
-    signed_out: &["opencode auth login", "API key is missing"],
-    starts,
-    hears,
-    asides,
+    ways: &[
+        Way {
+            is_for: Some(is_known),
+            settings: || settings(place),
+            signed_out: &["opencode auth login", "API key is missing"],
+            starts,
+            hears,
+            asides,
+        },
+        opencode2::WAY,
+    ],
 };
 
 /// What the names of the page's tools begin with there.
@@ -29,7 +35,7 @@ const OURS: &str = "glint_";
 const NONE: &str = "invalid";
 
 /// How long a tool of the page may take, in milliseconds: Glint gives one up before that.
-const PATIENCE: u32 = 660_000;
+pub(super) const PATIENCE: u32 = 660_000;
 
 /// What the person has set of which model works, and where. Nothing else of their settings goes on.
 const TAKEN: [&str; 5] = [
@@ -43,8 +49,15 @@ const TAKEN: [&str; 5] = [
 /// Whether Glint knows how to start this `version`. One before the first of these refuses settings that it doesn't know,
 /// such as the one for long answers.
 fn is_known(version: &str) -> bool {
-    let first = Version::read("1.14.23");
-    version.starts_with("1.") && Version::read(version).is_none_or(|one| Some(one) >= first)
+    is_since("1.14.23", version)
+}
+
+/// Whether `version` is the `first` that Glint knows how to start, or a later one of the same program: a new first number
+/// stands for another.
+pub(super) fn is_since(first: &str, version: &str) -> bool {
+    let program = |version: &str| version.split('.').next().and_then(|number| number.parse::<u32>().ok());
+    // One from before a release has more in it than three numbers.
+    program(version) == program(first) && Version::read(version).is_none_or(|one| Some(one) >= Version::read(first))
 }
 
 /// The person's own settings, for which `at` knows the folders in the environment. It reads them in this order, and what a
@@ -176,7 +189,7 @@ fn model_of_an_agent(settings: &[(PathBuf, Json)]) -> Option<String> {
 }
 
 /// Puts `more` on top of what is `there`: two objects become one, and anything else takes the place of what was there.
-fn put(there: &mut Json, more: Json) {
+pub(super) fn put(there: &mut Json, more: Json) {
     match (there, more) {
         (Json::Object(there), Json::Object(more)) => {
             for (name, more) in more {
@@ -189,7 +202,7 @@ fn put(there: &mut Json, more: Json) {
 
 /// `value` from a file in the `folder`, as it says the same anywhere else. For `{file:key.txt}` it puts in what that file
 /// holds, and it would look for that where it works.
-fn from_anywhere(value: &Json, folder: &Path) -> Json {
+pub(super) fn from_anywhere(value: &Json, folder: &Path) -> Json {
     let again = |value: &Json| from_anywhere(value, folder);
     match value {
         Json::String(text) => with_whole_paths(text, folder).into(),
@@ -222,7 +235,7 @@ fn with_whole_paths(text: &str, folder: &Path) -> String {
     whole
 }
 
-fn hears(line: &Json) -> Vec<News> {
+pub(super) fn hears(line: &Json) -> Vec<News> {
     let part = &line["part"];
     let said = match line["type"].as_str() {
         Some("step_start") => text_at(line, "sessionID").map(News::Is),
@@ -448,12 +461,27 @@ mod tests {
     }
 
     #[test]
-    fn a_version_that_takes_other_settings_is_not_started() {
+    fn each_version_is_started_as_it_takes_it() {
+        let server = ["agent".to_owned(), "studio".to_owned(), "a1".to_owned()];
+        let is_first = |version: &str| {
+            let way = AGENT.way_for(version)?;
+            Some(
+                (way.starts)(&order(&server, None))
+                    .args
+                    .iter()
+                    .any(|arg| arg == "--pure"),
+            )
+        };
         for version in ["1.14.23", "1.19.6", "1.100.0", "1.20.0-beta.1"] {
-            assert!(is_known(version), "{version}");
+            assert_eq!(is_first(version), Some(true), "{version}");
         }
-        for version in ["1.3.4", "1.14.22", "0.15.31", "2.0.0", "10.0.0", ""] {
-            assert!(!is_known(version), "{version}");
+        for version in ["2.6.7", "2.10.0", "2.7.0-beta.1"] {
+            assert_eq!(is_first(version), Some(false), "{version}");
+        }
+        for version in [
+            "1.3.4", "1.14.22", "0.15.31", "2.0.0", "2.6.6", "3.0.0", "10.0.0", "21.0.0", "",
+        ] {
+            assert_eq!(is_first(version), None, "{version}");
         }
     }
 
