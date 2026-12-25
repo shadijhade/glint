@@ -2394,14 +2394,7 @@ impl Window {
             let mut cx = cx.to_async();
             Box::new(move || {
                 handle
-                    .update(&mut cx, |_, window, _cx| {
-                        for (area, hitbox) in &window.rendered_frame.window_control_hitboxes {
-                            if window.mouse_hit_test.ids.contains(&hitbox.id) {
-                                return Some(*area);
-                            }
-                        }
-                        None
-                    })
+                    .update(&mut cx, |_, window, _cx| window.window_control_at_mouse())
                     .with_context(|| {
                         format!(
                             "hit-testing window controls for window {:?}",
@@ -6003,6 +5996,16 @@ impl Window {
     pub fn insert_window_control_hitbox(&mut self, area: WindowControlArea, hitbox: Hitbox) {
         self.invalidator.debug_assert_paint();
         self.next_frame.window_control_hitboxes.push((area, hitbox));
+    }
+
+    /// Glint: The control area of the platform window that the mouse is over. What lies over one and keeps
+    /// the mouse from what is behind it is no part of it, also where it leaves the wheel to that
+    /// ([`HitboxBehavior::BlockMouseExceptScroll`]): a tab in the title bar is a tab, and not the caption
+    /// that Windows moves the window by.
+    pub fn window_control_at_mouse(&self) -> Option<WindowControlArea> {
+        let over = &self.mouse_hit_test.ids[..self.mouse_hit_test.hover_hitbox_count];
+        let mut areas = self.rendered_frame.window_control_hitboxes.iter();
+        areas.find_map(|(area, hitbox)| over.contains(&hitbox.id).then_some(*area))
     }
 
     /// Sets the key context for the current element. This context will be used to translate
