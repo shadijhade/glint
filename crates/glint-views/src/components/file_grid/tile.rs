@@ -897,7 +897,11 @@ fn name_label(
 ) -> AnyElement {
     let lines = || with_clicks(two_lines(isolate(name.to_string())), clicks);
     match renaming {
-        Some(rename) => super::rename::box_element(rename, t),
+        Some(rename) => div()
+            .mt(space(1.5))
+            .w_full()
+            .child(super::rename::box_element(rename, t))
+            .into_any_element(),
         // A label is the name's ground: a pill hugging its lines, under the tile's own fill.
         None => match wash {
             Some(wash) => div()

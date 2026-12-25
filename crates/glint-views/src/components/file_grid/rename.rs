@@ -252,7 +252,8 @@ fn drop_line_breaks(input: &Entity<TextareaState>, window: &mut Window, cx: &mut
 }
 
 /// The rename box as it sits in the tile, in place of the name: the input, named, with Escape and the invalid
-/// characters handled.
+/// characters handled. Its lines are where the name's were, and its border is around them: nothing in the tile moves for
+/// it.
 pub(super) fn box_element(view: &RenameView, t: &theme::Tokens) -> AnyElement {
     let (cancel, part, paste) = (view.on_finish.clone(), view.on_part.clone(), view.on_paste.clone());
     let (next, previous) = (view.on_step.clone(), view.on_step.clone());
@@ -262,7 +263,7 @@ pub(super) fn box_element(view: &RenameView, t: &theme::Tokens) -> AnyElement {
         .relative()
         .id("file-grid-rename")
         .test_support()
-        .mt(space(1.5))
+        .my(px(-1.))
         .w_full()
         .min_w_0()
         .flex_none()
@@ -306,6 +307,8 @@ pub(super) fn box_element(view: &RenameView, t: &theme::Tokens) -> AnyElement {
                 .appearance(false)
                 .bordered(false)
                 .xsmall()
+                // The name's, which is less than a text box has of its own.
+                .line_height(rems(1.))
                 .aria_label(t!("New name")),
         )
         .child(view.ideas.clone())

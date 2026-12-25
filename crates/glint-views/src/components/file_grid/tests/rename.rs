@@ -408,6 +408,9 @@ fn a_long_name_wraps_in_the_box_over_the_tiles_two_lines(cx: &mut TestAppContext
         .visual
         .update(|window, _| window.find(("file-grid-tile", 0usize)).bounds());
     assert!(wrapped.is_contained_within(&tile), "{tile:?} {wrapped:?}");
+    // Bug: its lines were taller than the label's, and the size under them stood on the tile's edge.
+    let size_line = px(16.);
+    assert!(tile.bottom() - wrapped.bottom() >= size_line, "{tile:?} {wrapped:?}");
 }
 
 #[gpui_kit::test]
