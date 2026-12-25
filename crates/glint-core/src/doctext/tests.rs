@@ -194,11 +194,6 @@ fn matches_as_ripgrep_would() {
         }
     );
     assert_eq!(found.text.as_deref().unwrap().cut(5..7), "é");
-    assert_eq!(found.label.as_deref().and_then(page_in), Some(2));
-    assert_eq!(["slide 2", "p. 2, row 7", ""].map(page_in), [None; 3]);
-    assert_eq!(row_in("Sales, row 7"), Some(("Sales", 7)));
-    assert_eq!(row_in("Q1, row 2, row 40"), Some(("Q1, row 2", 40)));
-    assert_eq!(["p. 2", "slide 2", "Sales, row x"].map(row_in), [None; 3]);
     let lines = pairs(&[("p. 1", "a"), ("p. 1", "b"), ("p. 2", "c"), ("p. 2", "")]);
     let counted = [(1, "p. 1", "a"), (2, "p. 1", "b"), (1, "p. 2", "c"), (2, "p. 2", "")];
     assert_eq!(counted_by_place(&lines).collect::<Vec<_>>(), counted);
@@ -206,6 +201,26 @@ fn matches_as_ripgrep_would() {
     let plain = text_match(Path::new(r"C:\d\a.txt"), 3, "", "the needle", &[(4, 10)]);
     assert_eq!((plain.label, plain.line_number), (None, Some(3)));
     assert_eq!(plain.first, Some(4..10));
+}
+
+#[test]
+fn a_label_says_where_in_its_document_a_line_stands() {
+    let row = |sheet| Place::Row { sheet, row: 40 };
+    for (label, place) in [
+        ("p. 12", Place::Page(12)),
+        ("slide 2", Place::Slide(2)),
+        ("¶ 7", Place::Paragraph(7)),
+        ("chapter 3", Place::Chapter(3)),
+        ("line 5", Place::Line(5)),
+        ("Sales, row 40", row("Sales")),
+        // Sheets with such names.
+        ("Q1, row 2, row 40", row("Q1, row 2")),
+        ("p. 3, row 40", row("p. 3")),
+    ] {
+        assert_eq!(Place::of(label), Some(place));
+        assert_eq!(place.to_string(), label);
+    }
+    assert_eq!(["", "3", "p. x", "page 3", "Sales, row x"].map(Place::of), [None; 5]);
 }
 
 /// A sheet's row is searched as one line, without its empty cells.

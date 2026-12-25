@@ -754,6 +754,7 @@ msgid "None of its lines is a JSON object."
 msgstr "它没有一行是 JSON 对象。"
 
 #: crates/glint-core/src/doctext/reading/slides.rs
+#: crates/glint-views/src/components/file_list/cells/values.rs
 msgid "Slide {number}"
 msgstr "第 {number} 张幻灯片"
 
@@ -7772,6 +7773,24 @@ msgid "+{n}"
 msgstr "+{n}"
 
 #: crates/glint-views/src/components/file_list/cells/values.rs
+#: crates/glint-views/src/components/preview/pdf/draw.rs
+msgid "Page {n}"
+msgstr "第 {n} 页"
+
+#: crates/glint-views/src/components/file_list/cells/values.rs
+msgid "Chapter {n}"
+msgstr "第 {n} 章"
+
+#: crates/glint-views/src/components/file_list/cells/values.rs
+msgid "Line {n}"
+msgstr "第 {n} 行"
+
+#. A row of a workbook, by the name of its sheet and its number there: "Sales, row 40".
+#: crates/glint-views/src/components/file_list/cells/values.rs
+msgid "{sheet}, row {n}"
+msgstr "{sheet}，第 {n} 行"
+
+#: crates/glint-views/src/components/file_list/cells/values.rs
 msgid "Line {n}: {text}"
 msgstr "第 {n} 行：{text}"
 
@@ -10646,10 +10665,6 @@ msgstr "已复制第 {n} 页的文本"
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 msgid "Pages of {name}"
 msgstr "{name} 的页面"
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "Page {n}"
-msgstr "第 {n} 页"
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/preview/pdf.rs

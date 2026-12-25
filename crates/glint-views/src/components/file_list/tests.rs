@@ -2,8 +2,8 @@
 //! presses and keys change the explorer, an Arabic name, and the Arabic interface.
 
 use super::*;
-use crate::components::preview::{Found, FoundAt, Passage, Spot};
-use crate::components::shortened::drawn_instead;
+use crate::components::preview::{Found, FoundAt, Passage, SheetRow, Spot};
+use crate::components::shortened::{drawn_instead, width_at};
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, inside_event, inside_match, path_with_unit};
 use crate::explorer::{Choosing, ClipboardMode, ExplorerEvent, LaunchTarget, NavOptions, OpenHow, Request, ViewMode};
 use crate::testing::allocations::allocations_of;
@@ -3408,21 +3408,13 @@ fn a_matching_line_shows_in_the_preview_when_pressed_and_opens_the_editor_at_it_
 }
 
 /// Bug: the editor for code was given the PDF, at a line that it hasn't.
-#[gpui_kit::test]
-fn a_passage_of_a_pdf_shows_in_the_preview_when_pressed_and_opens_the_pdf_in_its_own_app_when_double_pressed(
-    cx: &mut TestAppContext,
-) {
-    let _guard = testing::lock();
+/// A search for "needle" that found it in the document `name`, in lines with these labels and numbers.
+fn found_in_a_document(cx: &mut TestAppContext, name: &str, lines: &[(&str, u64)]) -> (Ui, FakeDisk) {
     let disk = FakeDisk::new();
-    disk.folder("C:\\x", vec![file("C:\\x", "report.pdf", 100, 0)]);
-    // What opens it in its own app is told by the folder that comes up, as with a shortcut to one.
-    disk.folder("C:\\opened", Vec::new());
-    disk.on_open("C:\\x\\report.pdf", Some("C:\\opened"));
+    disk.folder("C:\\x", vec![file("C:\\x", name, 100, 0)]);
     disk.live_inside();
     let mut ui = open(cx, &disk, "C:\\x");
     let explorer = ui.explorer.clone();
-    ui.visual
-        .update(|_, cx| state::update(cx, |s| s.editor_path = "C:\\Code\\code.exe".into()));
     let task = explorer.update(&mut ui.visual, |e, cx| {
         e.run_find("needle", &explorer::Wider::default(), cx)
     });
@@ -3430,27 +3422,44 @@ fn a_passage_of_a_pdf_shows_in_the_preview_when_pressed_and_opens_the_pdf_in_its
     ui.frame();
     let searches = disk.inside_searches();
     let id = &searches.last().expect("it is looked into").1.id;
-    let found = |label: &str| glint_core::TextMatch {
+    let found = lines.iter().map(|&(label, line)| glint_core::TextMatch {
         label: Some(label.into()),
-        ..inside_match("C:\\x\\report.pdf", "  a needle here\n", 4, 4, 10)
-    };
-    let found = vec![found("p. 3"), found("slide 3")];
-    let event = inside_event(id, glint_core::TextSaid::Matches(found));
+        ..inside_match(&format!("C:\\x\\{name}"), "  a needle here\n", line, 4, 10)
+    });
+    let event = inside_event(id, glint_core::TextSaid::Matches(found.collect()));
     explorer.update(&mut ui.visual, |e, cx| e.inside_heard(&event, cx));
     ui.settle();
-    ui.visual.update(|window, cx| {
-        window.render_frame(cx);
-        assert_eq!(window.find(("file-hit", 2usize)).label(), Some("p. 3: a needle here"));
-    });
-    let mut asked = |line: usize| {
-        ui.visual.update(|window, cx| {
+    (ui, disk)
+}
+
+impl Ui {
+    /// What the preview is asked to show by a press on a matching line.
+    fn asked_by(&mut self, line: usize) -> Option<Found> {
+        self.visual.update(|window, cx| {
             window.render_frame(cx);
             window.click(("file-hit", line), cx);
         });
-        ui.frame();
-        ui.visual
+        self.frame();
+        self.visual
             .update(|_, cx| cx.has_global::<Spot>().then(|| cx.remove_global::<Spot>().found))
-    };
+    }
+}
+
+#[gpui_kit::test]
+fn a_passage_of_a_pdf_shows_in_the_preview_when_pressed_and_opens_the_pdf_in_its_own_app_when_double_pressed(
+    cx: &mut TestAppContext,
+) {
+    let _guard = testing::lock();
+    let (mut ui, disk) = found_in_a_document(cx, "report.pdf", &[("p. 3", 4), ("slide 3", 4)]);
+    // What opens it in its own app is told by the folder that comes up, as with a shortcut to one.
+    disk.folder("C:\\opened", Vec::new());
+    disk.on_open("C:\\x\\report.pdf", Some("C:\\opened"));
+    ui.visual
+        .update(|_, cx| state::update(cx, |s| s.editor_path = "C:\\Code\\code.exe".into()));
+    ui.visual.update(|window, cx| {
+        window.render_frame(cx);
+        assert_eq!(window.find(("file-hit", 2usize)).label(), Some("Page 3: a needle here"));
+    });
     let passage = Passage {
         page: 3,
         line: 4,
@@ -3461,8 +3470,8 @@ fn a_passage_of_a_pdf_shows_in_the_preview_when_pressed_and_opens_the_pdf_in_its
         path: "C:\\x\\report.pdf".into(),
         at: FoundAt::Page(passage),
     };
-    assert_eq!(asked(2), Some(found));
-    assert_eq!(asked(3), None, "a slide has no page to go to");
+    assert_eq!(ui.asked_by(2), Some(found));
+    assert_eq!(ui.asked_by(3), None, "a slide has no page to go to");
     assert_eq!(ui.path(), "C:\\x");
     ui.visual.update(|window, cx| {
         window.render_frame(cx);
@@ -4313,4 +4322,30 @@ fn nothing_eases_in_under_reduced_motion(cx: &mut TestAppContext) {
     ui.click(0);
     ui.frame();
     assert!(ui.frame_of().fresh.is_empty());
+}
+
+/// Bug: only "Costs…" was read of it, in each of a sheet's rows.
+#[gpui_kit::test]
+fn a_row_of_a_workbook_is_named_whole_and_shown_in_the_preview_when_pressed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let lines = [("Costs 2026, row 9", 1), ("Costs 2026, row 43", 2)];
+    let (mut ui, _disk) = found_in_a_document(cx, "budget.xlsx", &lines);
+    let (places, whole) = ui.visual.update(|window, cx| {
+        window.render_frame(cx);
+        let places = [2_usize, 3].map(|line| window.find(("file-hit-place", line)).bounds().size.width);
+        (places, width_at(theme::size::XS, "Costs 2026, row 43", window))
+    });
+    assert!(places == [places[0]; 2] && places[0] >= whole, "{places:?}, {whole:?}");
+    let row = |row, first| Found {
+        path: "C:\\x\\budget.xlsx".into(),
+        at: FoundAt::Row(SheetRow {
+            sheet: "Costs 2026".into(),
+            row,
+            first,
+            words: "needle".into(),
+        }),
+    };
+    assert_eq!(ui.asked_by(2), Some(row(9, Some(4..10))));
+    // A later part of a row that is too long for one line, where the places aren't those in the row.
+    assert_eq!(ui.asked_by(3), Some(row(43, None)));
 }

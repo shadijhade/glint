@@ -6,6 +6,7 @@ use super::{Error, Lines};
 use glint_model::num::usize_from_u64;
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::fmt;
 use std::io::Read;
 use std::ops::Range;
 use std::path::Path;
@@ -17,17 +18,62 @@ const MAX_SHEET_ROWS: usize = 100_000;
 /// What stands between the cells of a sheet's row in its line.
 const BETWEEN_CELLS: &str = "  ";
 
-/// The page, from 1, that the label of a PDF's line names.
-#[must_use]
-pub fn page_in(label: &str) -> Option<usize> {
-    label.strip_prefix("p. ")?.parse().ok()
+/// Where in its document a line stands, all of it counted from 1. The line's label is this, written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place<'a> {
+    /// A PDF's page: "p. 3".
+    Page(usize),
+    /// A slide: "slide 2".
+    Slide(usize),
+    /// A paragraph of a text: "¶ 12".
+    Paragraph(usize),
+    /// A book's chapter: "chapter 4".
+    Chapter(usize),
+    /// A line of the text in a picture: "line 5".
+    Line(usize),
+    /// A row of a workbook, by its number there: "Sales, row 7".
+    Row {
+        /// The name of its sheet.
+        sheet: &'a str,
+        /// Its number in the sheet.
+        row: u32,
+    },
 }
 
-/// The sheet and the number of the row there that the label of a workbook's line names.
-#[must_use]
-pub fn row_in(label: &str) -> Option<(&str, u32)> {
-    let (sheet, row) = label.rsplit_once(", row ")?;
-    Some((sheet, row.parse().ok()?))
+impl<'a> Place<'a> {
+    /// The place that a line with this `label` stands at.
+    #[must_use]
+    pub fn of(label: &'a str) -> Option<Self> {
+        if let Some((sheet, row)) = label.rsplit_once(", row ") {
+            return Some(Self::Row {
+                sheet,
+                row: row.parse().ok()?,
+            });
+        }
+        let (kind, number) = label.split_once(' ')?;
+        let number = number.parse().ok()?;
+        Some(match kind {
+            "p." => Self::Page(number),
+            "slide" => Self::Slide(number),
+            "¶" => Self::Paragraph(number),
+            "chapter" => Self::Chapter(number),
+            "line" => Self::Line(number),
+            _ => return None,
+        })
+    }
+}
+
+impl fmt::Display for Place<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Page(number) => write!(f, "p. {number}"),
+            Self::Slide(number) => write!(f, "slide {number}"),
+            Self::Paragraph(number) => write!(f, "¶ {number}"),
+            Self::Chapter(number) => write!(f, "chapter {number}"),
+            Self::Line(number) => write!(f, "line {number}"),
+            Self::Row { sheet, row } => write!(f, "{sheet}, row {row}"),
+        }
+    }
 }
 
 /// The one of a sheet's row of `cells` that has what is at `place` in the row's line, and the place in that cell.
@@ -51,7 +97,7 @@ pub fn cell_in<'a>(cells: impl IntoIterator<Item = &'a str>, place: &Range<usize
 pub(super) fn pdf(path: &Path) -> Result<Lines, Error> {
     let mut lines = Lines::new();
     for (i, page) in Pdf::open(path, "")?.pages().enumerate() {
-        let label = format!("p. {}", i + 1);
+        let label = Place::Page(i + 1).to_string();
         lines.extend(page.text.as_str().lines().map(|line| (label.clone(), line.to_owned())));
     }
     Ok(lines)
@@ -191,7 +237,7 @@ pub(super) fn numbered(paragraphs: Vec<String>) -> Lines {
     paragraphs
         .into_iter()
         .enumerate()
-        .map(|(i, p)| (format!("¶ {}", i + 1), p))
+        .map(|(i, p)| (Place::Paragraph(i + 1).to_string(), p))
         .collect()
 }
 
@@ -202,7 +248,7 @@ pub(super) fn numbered(paragraphs: Vec<String>) -> Lines {
 /// When the file isn't a readable zip or a slide can't be read.
 pub(super) fn slides(path: &Path) -> Result<Lines, Error> {
     let mut archive = open_zip(path)?;
-    let mut numbers: Vec<u32> = archive
+    let mut numbers: Vec<usize> = archive
         .file_names()
         .filter_map(|name| {
             let name = name.ok()?;
@@ -219,7 +265,7 @@ pub(super) fn slides(path: &Path) -> Result<Lines, Error> {
         lines.extend(
             paragraphs(&xml, &["p"], Some(&["t"]))
                 .into_iter()
-                .map(|p| (format!("slide {n}"), p)),
+                .map(|p| (Place::Slide(n).to_string(), p)),
         );
     }
     Ok(lines)
@@ -246,7 +292,7 @@ pub(super) fn odf_slides(xml: &str) -> Lines {
                     lines.extend(
                         paragraphs(slice, &["p", "h"], None)
                             .into_iter()
-                            .map(|p| (format!("slide {page}"), p)),
+                            .map(|p| (Place::Slide(page).to_string(), p)),
                     );
                 }
             }
@@ -265,7 +311,10 @@ pub(super) fn odf_slides(xml: &str) -> Lines {
 pub(super) fn sheets(path: &Path) -> Result<Lines, Error> {
     let mut lines = Vec::new();
     for table in crate::sheet::load_workbook(path, MAX_SHEET_ROWS)? {
-        let label = |row: u32| format!("{}, row {row}", table.name);
+        let label = |row| {
+            let sheet = &table.name;
+            Place::Row { sheet, row }.to_string()
+        };
         if table.header {
             lines.push((label(table.first - 1), table.columns.join(BETWEEN_CELLS)));
         }
@@ -368,7 +417,7 @@ pub(super) fn epub(path: &Path) -> Result<Lines, Error> {
         lines.extend(
             paragraphs(&xhtml, BLOCKS, None)
                 .into_iter()
-                .map(|p| (format!("chapter {}", n + 1), p)),
+                .map(|p| (Place::Chapter(n + 1).to_string(), p)),
         );
     }
     Ok(lines)

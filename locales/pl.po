@@ -818,6 +818,7 @@ msgid "None of its lines is a JSON object."
 msgstr "Żaden z jego wierszy nie jest obiektem JSON."
 
 #: crates/glint-core/src/doctext/reading/slides.rs
+#: crates/glint-views/src/components/file_list/cells/values.rs
 msgid "Slide {number}"
 msgstr "Slajd {number}"
 
@@ -8220,6 +8221,24 @@ msgid "+{n}"
 msgstr "+{n}"
 
 #: crates/glint-views/src/components/file_list/cells/values.rs
+#: crates/glint-views/src/components/preview/pdf/draw.rs
+msgid "Page {n}"
+msgstr "Strona {n}"
+
+#: crates/glint-views/src/components/file_list/cells/values.rs
+msgid "Chapter {n}"
+msgstr "Rozdział {n}"
+
+#: crates/glint-views/src/components/file_list/cells/values.rs
+msgid "Line {n}"
+msgstr "Wiersz {n}"
+
+#. A row of a workbook, by the name of its sheet and its number there: "Sales, row 40".
+#: crates/glint-views/src/components/file_list/cells/values.rs
+msgid "{sheet}, row {n}"
+msgstr "{sheet}, wiersz {n}"
+
+#: crates/glint-views/src/components/file_list/cells/values.rs
 msgid "Line {n}: {text}"
 msgstr "Wiersz {n}: {text}"
 
@@ -11335,10 +11354,6 @@ msgstr "Skopiowano tekst ze strony {n}"
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 msgid "Pages of {name}"
 msgstr "Strony pliku {name}"
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "Page {n}"
-msgstr "Strona {n}"
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/preview/pdf.rs

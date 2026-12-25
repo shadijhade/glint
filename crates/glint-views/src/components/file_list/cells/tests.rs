@@ -1,6 +1,24 @@
 use super::values::full_date_title;
 use super::*;
+use crate::explorer::Hit;
 use crate::explorer::fake::{file, folder};
+use glint_model::i18n::{Language, speaking};
+
+#[test]
+fn a_place_in_a_document_is_said_in_the_interfaces_language() {
+    let said = |label: &str| {
+        let hit = Hit {
+            line: Some(1),
+            label: Some(label.into()),
+            first: None,
+            parts: Vec::new(),
+        };
+        place_of(&hit).replace(['\u{2068}', '\u{2069}'], "")
+    };
+    let labels = ["p. 3", "slide 2", "¶ 12", "chapter 4", "line 5", "Kosten, row 43"];
+    let german = ["Seite 3", "Folie 2", "¶ 12", "Kapitel 4", "Zeile 5", "Kosten, Zeile 43"];
+    speaking(Language::De, || assert_eq!(labels.map(said), german));
+}
 
 #[test]
 fn the_flash_holds_then_fades_to_nothing() {
@@ -126,7 +144,7 @@ fn a_row_is_described_by_what_it_has() {
     );
     assert_eq!(describe_row(&folder("C:\\x", "docs"), "", "", &none), "File folder");
     // The facts are set apart by the catalog's comma, which the pseudo-language brackets with them.
-    let pseudo = glint_model::i18n::speaking(glint_model::i18n::Language::Pseudo, || {
+    let pseudo = speaking(Language::Pseudo, || {
         describe_row(&folder("C:\\x", "docs"), "", "Today", &none)
     });
     assert!(pseudo.ends_with(", Today ·]"), "{pseudo}");

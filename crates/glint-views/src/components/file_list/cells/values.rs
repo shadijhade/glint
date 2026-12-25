@@ -11,7 +11,7 @@ use crate::components::preview::{FoundAt, Passage, SheetRow};
 use crate::explorer::Hit;
 use crate::i18n::Separator;
 use crate::plugins::draw::{is_at_its_end, on_a_line};
-use glint_core::doctext::{page_in, row_in};
+use glint_core::doctext::Place;
 use glint_model::num::usize_from_u64;
 
 /// The date's title: the full date and time ("Deleted …" in the Recycle Bin).
@@ -23,8 +23,25 @@ pub(super) fn full_date_title(modified: i64, recycled: bool) -> SharedString {
     }
 }
 
-/// A hit line's number or label, its text, and what a screen reader says of it. A "more" line (`more` above zero)
-/// has the count of the matching lines that aren't shown instead.
+/// Where in its file `hit` is: its line's number, or its place in a document in the interface's language.
+pub(super) fn place_of(hit: &Hit) -> SharedString {
+    let Some(label) = &hit.label else {
+        return hit.line.map(|line| line.to_string()).unwrap_or_default().into();
+    };
+    match Place::of(label) {
+        Some(Place::Page(number)) => t!("Page {n}", n = number),
+        Some(Place::Slide(number)) => t!("Slide {number}", number = number),
+        Some(Place::Chapter(number)) => t!("Chapter {n}", n = number),
+        Some(Place::Line(number)) => t!("Line {n}", n = number),
+        // For translators: A row of a workbook, by the name of its sheet and its number there: "Sales, row 40".
+        Some(Place::Row { sheet, row }) => t!("{sheet}, row {n}", sheet = sheet, n = row),
+        // "¶ 12" in every language.
+        Some(Place::Paragraph(_)) | None => label.clone().into(),
+    }
+}
+
+/// A hit line's place, its text, and what a screen reader says of it. A "more" line (`more` above zero) has the count of
+/// the matching lines that aren't shown instead.
 pub(super) fn hit_parts(
     hit: &Hit,
     more: u32,
@@ -42,15 +59,10 @@ pub(super) fn hit_parts(
             words,
         );
     }
-    let place: SharedString = hit
-        .label
-        .clone()
-        .or_else(|| hit.line.map(|n| n.to_string()))
-        .unwrap_or_default()
-        .into();
+    let place = place_of(hit);
     let plain: String = hit.parts.iter().map(|part| part.text.as_str()).collect();
     let said = match (&hit.label, hit.line) {
-        (Some(label), _) => label_and_value(label, &plain),
+        (Some(_), _) => label_and_value(&place, &plain),
         (None, Some(n)) => t!("Line {n}: {text}", n = n, text = plain),
         (None, None) => plain.into(),
     };
@@ -77,21 +89,22 @@ pub(super) fn found_at(hit: &Hit) -> Option<FoundAt> {
         return Some(FoundAt::Line { line, first });
     };
     let words = hit.parts.iter().find(|part| part.hit)?.text.clone();
-    if let Some((sheet, row)) = row_in(label) {
-        return Some(FoundAt::Row(SheetRow {
+    Some(match Place::of(label)? {
+        Place::Page(page) => FoundAt::Page(Passage {
+            page,
+            line,
+            first: first?,
+            words,
+        }),
+        Place::Row { sheet, row } => FoundAt::Row(SheetRow {
             sheet: sheet.to_owned(),
             row,
             // A very long row has several lines, and only the first of them begins where the row does.
             first: first.filter(|_| line == 1),
             words,
-        }));
-    }
-    Some(FoundAt::Page(Passage {
-        page: page_in(label)?,
-        line,
-        first: first?,
-        words,
-    }))
+        }),
+        _ => return None,
+    })
 }
 
 /// A line that matched a search, with the matches marked. The matches' places are byte offsets into the text

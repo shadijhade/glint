@@ -23,7 +23,7 @@ mod worker;
 use crate::host::async_runtime::JoinError;
 use crate::said;
 use crate::sheet::extension;
-pub use formats::{cell_in, page_in, row_in};
+pub use formats::{Place, cell_in};
 use formats::{epub, numbered, odf_slides, paragraphs, part, pdf, sheets, slides};
 use glint_model::english;
 use glint_model::file_types::NOTES;
@@ -124,7 +124,7 @@ pub fn read(path: &Path) -> Result<Lines, Error> {
         ext if crate::ocr::PICTURES.contains(&ext) => crate::ocr::lines(path)?
             .into_iter()
             .enumerate()
-            .map(|(i, line)| (format!("line {}", i + 1), line))
+            .map(|(i, line)| (Place::Line(i + 1).to_string(), line))
             .collect(),
         // Notes, when a worker is handed one (ripgrep searches their words): their lines as they are, each with its
         // number in the file.
@@ -137,7 +137,7 @@ pub fn read(path: &Path) -> Result<Lines, Error> {
                 .lines()
                 .enumerate()
                 .filter(|(_, l)| !l.trim().is_empty())
-                .map(|(i, l)| (format!("line {}", i + 1), l.trim().to_string()))
+                .map(|(i, l)| (Place::Line(i + 1).to_string(), l.trim().to_string()))
                 .collect()
         }
         other => return Err(Error::NotADocument(other.to_string())),

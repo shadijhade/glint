@@ -41,7 +41,7 @@ use marks::{RowMarks, comment_cell, label_cell, note_mark, tags_cell};
 pub(super) use marks::{chips_fit, first_line};
 pub(super) use marks::{describe_marked, row_marks};
 pub(super) use values::header_count;
-use values::{added_cell, date_cell, found_at, hit_parts, said_cell, size_cell, taken_cell, text_cell};
+use values::{added_cell, date_cell, found_at, hit_parts, place_of, said_cell, size_cell, taken_cell, text_cell};
 
 /// The height of a line, 2 rem (32 px at the usual size): a 30 px highlight with a pixel of air above and below, so rows
 /// selected together read as rows, not as one slab. A line that is a card is higher, by the gap to the next.
@@ -211,6 +211,9 @@ impl FileList {
         // Under the name: past the row's inset, its padding, the icon and the gap after it.
         let indent = INSET + px(6.) + rems(1.).to_pixels(px(frame.box_px)) + px(8.);
         let (place, body, said) = hit_parts(hit, at.more, &mono, t);
+        // The place that takes the most room is most often the last one's. With it in each of them, the lines of a file
+        // all begin under each other.
+        let last = frame.rows.hits(row).last().map(place_of).unwrap_or_default();
         let fill = row_start()
             .id(("file-hit-fill", line))
             .size_full()
@@ -228,14 +231,17 @@ impl FileList {
                 }
             })
             .child(
-                div()
-                    .w(rems(2.75))
+                col()
+                    .id(("file-hit-place", line))
                     .flex_none()
-                    .truncate()
+                    .min_w(rems(2.75))
+                    .max_w(relative(0.5))
                     .text_end()
                     .when(hit.label.is_none(), |d| d.font_family(mono))
                     .text_color(t.muted_foreground.opacity(0.6))
-                    .child(place),
+                    .test_support()
+                    .child(div().truncate().child(place))
+                    .child(div().h_0().truncate().child(last)),
             )
             .child(body);
         // The line that ties a file's lines to its row, under the middle of its icon.

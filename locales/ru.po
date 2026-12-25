@@ -813,6 +813,7 @@ msgid "None of its lines is a JSON object."
 msgstr "Ни одна из его строк не является объектом JSON."
 
 #: crates/glint-core/src/doctext/reading/slides.rs
+#: crates/glint-views/src/components/file_list/cells/values.rs
 msgid "Slide {number}"
 msgstr "Слайд {number}"
 
@@ -8226,6 +8227,24 @@ msgid "+{n}"
 msgstr "+{n}"
 
 #: crates/glint-views/src/components/file_list/cells/values.rs
+#: crates/glint-views/src/components/preview/pdf/draw.rs
+msgid "Page {n}"
+msgstr "Страница {n}"
+
+#: crates/glint-views/src/components/file_list/cells/values.rs
+msgid "Chapter {n}"
+msgstr "Глава {n}"
+
+#: crates/glint-views/src/components/file_list/cells/values.rs
+msgid "Line {n}"
+msgstr "Строка {n}"
+
+#. A row of a workbook, by the name of its sheet and its number there: "Sales, row 40".
+#: crates/glint-views/src/components/file_list/cells/values.rs
+msgid "{sheet}, row {n}"
+msgstr "{sheet}, строка {n}"
+
+#: crates/glint-views/src/components/file_list/cells/values.rs
 msgid "Line {n}: {text}"
 msgstr "Строка {n}: {text}"
 
@@ -11449,10 +11468,6 @@ msgstr "Скопирован текст страницы {n}"
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 msgid "Pages of {name}"
 msgstr "Страницы: {name}"
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "Page {n}"
-msgstr "Страница {n}"
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/preview/pdf.rs

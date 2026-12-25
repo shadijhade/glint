@@ -785,6 +785,7 @@ msgid "None of its lines is a JSON object."
 msgstr "אף אחת מהשורות שלו אינה אובייקט JSON."
 
 #: crates/glint-core/src/doctext/reading/slides.rs
+#: crates/glint-views/src/components/file_list/cells/values.rs
 msgid "Slide {number}"
 msgstr "שקופית {number}"
 
@@ -8008,6 +8009,24 @@ msgid "+{n}"
 msgstr "+{n}"
 
 #: crates/glint-views/src/components/file_list/cells/values.rs
+#: crates/glint-views/src/components/preview/pdf/draw.rs
+msgid "Page {n}"
+msgstr "עמוד {n}"
+
+#: crates/glint-views/src/components/file_list/cells/values.rs
+msgid "Chapter {n}"
+msgstr "פרק {n}"
+
+#: crates/glint-views/src/components/file_list/cells/values.rs
+msgid "Line {n}"
+msgstr "שורה {n}"
+
+#. A row of a workbook, by the name of its sheet and its number there: "Sales, row 40".
+#: crates/glint-views/src/components/file_list/cells/values.rs
+msgid "{sheet}, row {n}"
+msgstr "{sheet}, שורה {n}"
+
+#: crates/glint-views/src/components/file_list/cells/values.rs
 msgid "Line {n}: {text}"
 msgstr "שורה {n}: {text}"
 
@@ -11084,10 +11103,6 @@ msgstr "הועתק הטקסט מעמוד {n}"
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 msgid "Pages of {name}"
 msgstr "העמודים של {name}"
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "Page {n}"
-msgstr "עמוד {n}"
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/preview/pdf.rs

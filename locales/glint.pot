@@ -753,6 +753,7 @@ msgid "None of its lines is a JSON object."
 msgstr ""
 
 #: crates/glint-core/src/doctext/reading/slides.rs
+#: crates/glint-views/src/components/file_list/cells/values.rs
 msgid "Slide {number}"
 msgstr ""
 
@@ -7762,6 +7763,24 @@ msgid "+{n}"
 msgstr ""
 
 #: crates/glint-views/src/components/file_list/cells/values.rs
+#: crates/glint-views/src/components/preview/pdf/draw.rs
+msgid "Page {n}"
+msgstr ""
+
+#: crates/glint-views/src/components/file_list/cells/values.rs
+msgid "Chapter {n}"
+msgstr ""
+
+#: crates/glint-views/src/components/file_list/cells/values.rs
+msgid "Line {n}"
+msgstr ""
+
+#. A row of a workbook, by the name of its sheet and its number there: "Sales, row 40".
+#: crates/glint-views/src/components/file_list/cells/values.rs
+msgid "{sheet}, row {n}"
+msgstr ""
+
+#: crates/glint-views/src/components/file_list/cells/values.rs
 msgid "Line {n}: {text}"
 msgstr ""
 
@@ -10630,10 +10649,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 msgid "Pages of {name}"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "Page {n}"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
