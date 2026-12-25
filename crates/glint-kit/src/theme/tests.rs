@@ -215,6 +215,33 @@ fn notices_can_stand_at_the_head_of_the_windows(cx: &mut gpui_kit::TestAppContex
 }
 
 #[gpui_kit::test]
+fn over_windows_material_the_chrome_has_half_of_it_and_the_files_are_calm(cx: &mut gpui_kit::TestAppContext) {
+    let _guard = crate::testing::lock();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        let mut looks = Looks {
+            backdrop: Backdrop::Mica,
+            ..Looks::from(&Settings::default())
+        };
+        for mode in [ThemeSetting::Light, ThemeSetting::Dark] {
+            looks.theme = mode;
+            set_looks(cx, looks.clone());
+            apply(cx);
+            let is_there = supported_material().is_some();
+            assert_eq!(backdrop_on(cx), is_there);
+            // Windows 10 has no material: the window is as it is with a solid one.
+            let usual = Tokens::new(mode == ThemeSetting::Dark, None);
+            let (fill, sheet) = if is_there {
+                (usual.chrome.opacity(0.5), usual.background.opacity(0.8))
+            } else {
+                (usual.chrome, usual.sheet)
+            };
+            assert_eq!((window_fill(cx), tokens(cx).sheet), (fill, sheet), "{mode:?}");
+        }
+    });
+}
+
+#[gpui_kit::test]
 fn the_stored_looks_decide_what_applying_shows(cx: &mut gpui_kit::TestAppContext) {
     let _guard = crate::testing::lock();
     cx.update(|cx| {

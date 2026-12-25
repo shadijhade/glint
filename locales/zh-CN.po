@@ -11345,8 +11345,8 @@ msgid "Backdrop"
 msgstr "背景"
 
 #: crates/glint-views/src/components/settings/appearance.rs
-msgid "Mica needs Windows 11: the window stays solid here"
-msgstr "Mica 需要 Windows 11：此处窗口保持纯色"
+msgid "Mica needs Windows 11 22H2: the window stays solid here"
+msgstr "Mica 需要 Windows 11 22H2：此处窗口保持纯色"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid ""

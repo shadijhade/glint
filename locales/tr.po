@@ -11731,8 +11731,8 @@ msgid "Backdrop"
 msgstr "Arka plan"
 
 #: crates/glint-views/src/components/settings/appearance.rs
-msgid "Mica needs Windows 11: the window stays solid here"
-msgstr "Mica için Windows 11 gerekir. Bu sistemde düz renk kullanılır."
+msgid "Mica needs Windows 11 22H2: the window stays solid here"
+msgstr "Mica için Windows 11 22H2 gerekir. Bu sistemde düz renk kullanılır."
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid ""

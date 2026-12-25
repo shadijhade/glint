@@ -46,8 +46,8 @@ impl Outfit {
         let windows_accent = cx
             .try_global::<GlintTheme>()
             .and_then(|theme| theme.windows_accent.clone());
-        let dress = dress_of(&looks, dark, windows_accent.as_ref());
-        let colors = Colors::new(dress, false, false, None);
+        let dress = dress_of(&looks, dark, windows_accent.as_ref(), false);
+        let colors = Colors::new(dress, None, false);
         let Families { text, code } = families(&looks, cx);
         let rem = pixels_of(looks.font_size);
         let sizes = size::Sizes::of(&looks.style);

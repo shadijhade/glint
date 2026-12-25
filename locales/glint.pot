@@ -11329,7 +11329,7 @@ msgid "Backdrop"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/appearance.rs
-msgid "Mica needs Windows 11: the window stays solid here"
+msgid "Mica needs Windows 11 22H2: the window stays solid here"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/appearance.rs

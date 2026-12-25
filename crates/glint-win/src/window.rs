@@ -18,7 +18,8 @@ use std::time::Duration;
 use windows::Win32::Foundation::{COLORREF, HANDLE, HMODULE, HWND, LPARAM, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{
     DWM_WINDOW_CORNER_PREFERENCE, DWMWA_BORDER_COLOR, DWMWA_COLOR_DEFAULT, DWMWA_COLOR_NONE,
-    DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND, DWMWCP_ROUNDSMALL, DwmSetWindowAttribute,
+    DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND, DWMWCP_ROUNDSMALL,
+    DwmSetWindowAttribute,
 };
 use windows::Win32::Graphics::Gdi::{
     ClientToScreen, EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
@@ -402,6 +403,25 @@ impl Hwnd {
                 DWMWA_BORDER_COLOR,
                 (&raw const color).cast(),
                 size_u32::<u32>(),
+            )
+        }
+        .named("DwmSetWindowAttribute")
+    }
+
+    /// Has Windows draw for a `dark` window what it draws for this one, the material behind it above all.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window, or Windows knows of no dark ones, as the first versions of Windows 10 don't.
+    pub fn set_dark(self, dark: bool) -> Result<(), CallError> {
+        let dark = BOOL::from(dark);
+        // SAFETY: Windows checks the handle, and the value is a BOOL, passed with its size, that lives until the call returns.
+        unsafe {
+            DwmSetWindowAttribute(
+                self.get(),
+                DWMWA_USE_IMMERSIVE_DARK_MODE,
+                (&raw const dark).cast(),
+                size_u32::<BOOL>(),
             )
         }
         .named("DwmSetWindowAttribute")
@@ -1398,6 +1418,9 @@ mod tests {
         for edge in [Edge::None, Edge::Color([255, 128, 0]), Edge::Usual] {
             assert_eq!(window.0.set_edge(edge).is_ok(), windows_11, "{edge:?}");
         }
+        for dark in [true, false] {
+            assert!(!windows_11 || window.0.set_dark(dark).is_ok());
+        }
     }
 
     #[test]
@@ -1450,6 +1473,7 @@ mod tests {
         assert!(nothing.move_corner_to(Point::default()).is_err());
         assert!(nothing.set_corners(Corners::Round).is_err());
         assert!(nothing.set_edge(Edge::Usual).is_err());
+        assert!(nothing.set_dark(true).is_err());
         nothing.show(Show::Hidden);
         nothing.focus();
         nothing.bring_to_front();

@@ -12251,8 +12251,8 @@ msgid "Backdrop"
 msgstr "Фон окна"
 
 #: crates/glint-views/src/components/settings/appearance.rs
-msgid "Mica needs Windows 11: the window stays solid here"
-msgstr "Для Mica нужна Windows 11: здесь окно остаётся сплошным"
+msgid "Mica needs Windows 11 22H2: the window stays solid here"
+msgstr "Для Mica нужна Windows 11 22H2: здесь окно остаётся сплошным"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid ""

@@ -22,9 +22,11 @@ use glint_model::style::{
     Motif, Names, Rows, SheetShape, Sky, StickOn, Stickers, Strokes, Style, Texture, Tiles, Tones,
 };
 use glint_model::wallpaper::Percent;
+use gpui_kit::base::Root;
 use gpui_kit::component::{Theme, ThemeMode, WindowDots};
 use gpui_kit::{
-    Anchor, App, Global, Hsla, Pixels, SharedString, WindowAppearance, WindowBackgroundAppearance, hsla, px, rgb,
+    Anchor, App, Global, Hsla, Pixels, SharedString, Styled, Window, WindowAppearance, WindowBackgroundAppearance,
+    hsla, px, rgb, transparent_black,
 };
 use std::sync::LazyLock;
 
@@ -317,6 +319,13 @@ impl Tokens {
         self.sheet = self.background.opacity(cover.share());
         self
     }
+
+    /// These over Windows' material, which has the colors of the desktop: they stay in the chrome, and what is read lies on a
+    /// sheet that covers most of them.
+    fn over_material(mut self) -> Self {
+        self.sheet = self.background.opacity(0.8);
+        self
+    }
 }
 
 /// White or near-black text on a fill, whichever reads better: glint-model's WCAG choice.
@@ -574,11 +583,7 @@ fn place_notices_in(theme: &mut Theme, at: NoticesAt, RowsOver(rows): RowsOver) 
 pub fn set_looks(cx: &mut App, looks: Looks) -> bool {
     let Some(theme) = cx.try_global::<GlintTheme>() else {
         cx.set_global(GlintTheme::unapplied(looks));
-        turn::show(
-            Colors::new(Dress::plain(Tokens::light()), false, false, None),
-            false,
-            cx,
-        );
+        turn::show(Colors::new(Dress::plain(Tokens::light()), None, false), false, cx);
         return true;
     };
     if theme.looks == looks {
@@ -665,6 +670,15 @@ pub fn window_background(cx: &App) -> WindowBackgroundAppearance {
         .unwrap_or(WindowBackgroundAppearance::Opaque)
 }
 
+/// Has the kit fill nothing of `window` by itself: it would put the color of the content under all of it, and the window's
+/// material would never be seen. What is in the window fills it, with [`window_ground`].
+pub fn uncover(window: &mut Window, cx: &mut App) {
+    Root::update(window, cx, |root, _, cx| {
+        root.style().background = Some(transparent_black().into());
+        cx.notify();
+    });
+}
+
 /// Whether the window's material shows through its chrome.
 pub fn backdrop_on(cx: &App) -> bool {
     window_background(cx) != WindowBackgroundAppearance::Opaque
@@ -685,10 +699,9 @@ pub fn chrome_clear(cx: &App) -> bool {
     lit || turns || backdrop_on(cx) || picture_behind(cx) || !texture(cx).is_none() || !scene(cx).is_none()
 }
 
-/// What the window itself is filled with, under everything: the chrome color, or over Mica a veil that takes the
-/// material a step back in the dark (Mica's dark gray is as light as the sheet; veiled, the sheet stands off it)
-/// and nothing in the light (Mica's light gray already sits under the white sheet). A color that a theme has chosen
-/// covers Mica but for what its `desktop` says.
+/// What the window itself is filled with, under everything: the chrome color. Over Mica it is a veil of it, which leaves half
+/// of the material to be seen, so that what is written on it can be read over any desktop. A color that a theme has chosen
+/// leaves what its `desktop` says.
 pub fn window_ground(cx: &App) -> Ground {
     turn::shown(cx).fill
 }
@@ -793,14 +806,11 @@ impl Tone {
     }
 }
 
-/// The material Windows can draw: Mica Alt (as File Explorer has) from Windows 11 22H2, Mica on the first
-/// Windows 11, nothing before.
+/// The material Windows can draw: Mica Alt (as File Explorer has) from Windows 11 22H2, nothing before, where a program can't
+/// ask for one.
 fn supported_material() -> Option<WindowBackgroundAppearance> {
-    match glint_win::process::windows_build().ok()? {
-        build if build >= 22523 => Some(WindowBackgroundAppearance::MicaAltBackdrop),
-        build if build >= 22000 => Some(WindowBackgroundAppearance::MicaBackdrop),
-        _ => None,
-    }
+    let build = glint_win::process::windows_build().ok()?;
+    (build >= 22621).then_some(WindowBackgroundAppearance::MicaAltBackdrop)
 }
 
 fn pixels_of(size: FontSize) -> Pixels {
@@ -913,15 +923,25 @@ pub fn init(cx: &mut App) {
 /// Glint's colors in the `dark` or in the light, with the accent that is chosen: for a picture of the mode it isn't in.
 pub fn dress_in(dark: bool, cx: &App) -> Dress {
     let theme = cx.global::<GlintTheme>();
-    dress_of(&theme.looks, dark, theme.windows_accent.as_ref())
+    dress_of(
+        &theme.looks,
+        dark,
+        theme.windows_accent.as_ref(),
+        theme.backdrop.is_some(),
+    )
 }
 
-/// The colors of `looks` in the `dark` or in the light. Windows' accent color is `known`, or isn't yet.
-fn dress_of(looks: &Looks, dark: bool, known: Option<&WindowsAccent>) -> Dress {
+/// The colors of `looks` in the `dark` or in the light, `over_material` of Windows' or not. Windows' accent color is `known`,
+/// or isn't yet.
+fn dress_of(looks: &Looks, dark: bool, known: Option<&WindowsAccent>, over_material: bool) -> Dress {
+    let tokens = |accent| {
+        let tokens = Tokens::new(dark, accent);
+        if over_material { tokens.over_material() } else { tokens }
+    };
     let of_theme = looks.style.accent == AccentFrom::Windows;
     match known.filter(|_| of_theme || looks.accent == Accent::Windows) {
-        Some(accent) => Dress::new(Tokens::new(dark, Some(accent)), &looks.style.in_windows()),
-        None => Dress::new(Tokens::new(dark, None), &looks.style),
+        Some(accent) => Dress::new(tokens(Some(accent)), &looks.style.in_windows()),
+        None => Dress::new(tokens(None), &looks.style),
     }
 }
 
@@ -1169,6 +1189,9 @@ pub fn apply(cx: &mut App) {
     apply_to(cx, true);
 }
 
+/// How much of Windows' material is seen through a window that has no color of its own.
+const MATERIAL: Percent = Percent::new(50);
+
 /// [`apply`], the colors on screen going to the new ones over a moment (`gently`) or there at once.
 fn apply_to(cx: &mut App, gently: bool) {
     #[cfg(any(test, feature = "test-support"))]
@@ -1180,21 +1203,22 @@ fn apply_to(cx: &mut App, gently: bool) {
     let dark = is_dark_in(looks.theme, cx);
     // The menus that Windows draws for Glint go with it: the tray icon's, and Windows' own for files and folders.
     glint_win::menu::set_dark(dark);
-    let mut dressed = dress_of(&looks, dark, windows_accent.as_ref());
-    if let Some(cover) = looks.picture {
-        dressed.sheet = dressed.sheet.over_picture(cover);
-    }
     let backdrop = if looks.backdrop == Backdrop::Mica {
         supported_material()
     } else {
         None
     };
+    let mut dressed = dress_of(&looks, dark, windows_accent.as_ref(), backdrop.is_some());
+    if let Some(cover) = looks.picture {
+        dressed.sheet = dressed.sheet.over_picture(cover);
+    }
     cx.text_system().set_heavier(looks.text_weight.raise());
     size::Sizes::of(&looks.style).put();
     motion::set(looks.style.motion);
     let style = &looks.style;
-    let own = style.palette(dark).window.map(|_| style.glow.desktop);
-    let colors = Colors::new(dressed, backdrop.is_some(), looks.picture.is_some(), own);
+    let has_own = style.palette(dark).window.is_some();
+    let desktop = if has_own { style.glow.desktop } else { MATERIAL };
+    let colors = Colors::new(dressed, backdrop.map(|_| desktop), looks.picture.is_some());
     cx.set_global(GlintTheme {
         rem: pixels_of(looks.font_size),
         head_font: None,

@@ -146,31 +146,27 @@ fn step(cx: &mut App) -> bool {
 }
 
 impl Colors {
-    /// `dress` and what goes with it, over a `material` of Windows' or a `picture` behind the window. Of the material, a
-    /// window with a color of its own lets as much through as `own` says.
-    pub(super) fn new(dress: Dress, material: bool, picture: bool, own: Option<Percent>) -> Self {
-        let clear = hsla(0., 0., 0., 0.);
-        let (dark, window) = (dress.sheet.dark, dress.window);
+    /// `dress` and what goes with it. Behind the window can be a `picture`, or a material of Windows', of which `desktop` is
+    /// seen through the window's color.
+    pub(super) fn new(dress: Dress, desktop: Option<Percent>, picture: bool) -> Self {
+        let window = dress.window;
+        let is_covered = desktop.is_none() && !picture;
         Self {
-            fill: match (own, dark) {
-                _ if !material => window,
-                (Some(desktop), _) => window.opacity(1. - desktop.share()),
-                (None, true) => Ground::plain(hsla(240. / 360., 0.2, 0.03, 0.42)),
-                (None, false) => Ground::plain(clear),
-            },
-            bars: if material || picture { clear } else { dress.sheet.chrome },
-            dim: hsla(240. / 360., 0.2, 0.03, if dark { 0.55 } else { 0.28 }),
+            fill: desktop.map_or(window, |desktop| window.opacity(1. - desktop.share())),
+            bars: dress.sheet.chrome.opacity(if is_covered { 1. } else { 0. }),
+            dim: hsla(240. / 360., 0.2, 0.03, if dress.sheet.dark { 0.55 } else { 0.28 }),
             dress,
         }
     }
 
-    /// Whether `to` are other colors, and not the same ones covering more or less of a picture, which follows the hand
-    /// that sets it.
+    /// Whether `to` are other colors, and not the same ones covering more or less of a picture or of Windows' material, which
+    /// follows the hand that sets it.
     fn differs(&self, to: &Self) -> bool {
         let of = |colors: &Self| {
             let t = &colors.dress.sheet;
             let grounds = (t.background, t.popover, t.foreground, t.folder);
-            (t.dark, t.primary, colors.fill, colors.bars, grounds)
+            let fill = colors.fill.map(|color| Hsla { a: 1., ..color });
+            (t.dark, t.primary, fill, colors.bars, grounds)
         };
         of(self) != of(to) || self.dress.parts != to.dress.parts
     }
@@ -273,24 +269,25 @@ mod tests {
 
     #[test]
     fn a_window_lets_through_as_much_of_windows_material_as_its_theme_says() {
-        let covers = |tokens: Tokens, own: Option<Percent>| {
-            let colors = Colors::new(Dress::plain(tokens), true, false, own);
-            (colors.fill.middle().a * 100.).round()
+        let filled = |tokens: Tokens, desktop: Option<Percent>| {
+            let colors = Colors::new(Dress::plain(tokens), desktop, false);
+            colors.fill.middle()
         };
-        // Without a color of its own it is the material, a step back in the dark.
-        assert_eq!([Tokens::light(), Tokens::dark()].map(|t| covers(t, None)), [0., 42.]);
-        for (desktop, left) in [(Glow::DESKTOP, 82.), (Percent::new(0), 100.), (Percent::new(100), 0.)] {
-            assert_eq!(
-                [Tokens::light(), Tokens::dark()].map(|t| covers(t, Some(desktop))),
-                [left; 2]
-            );
+        for tokens in [Tokens::light(), Tokens::dark()] {
+            for (desktop, left) in [(Glow::DESKTOP, 82.), (Percent::new(0), 100.), (Percent::new(100), 0.)] {
+                assert_eq!((filled(tokens.clone(), Some(desktop)).a * 100.).round(), left);
+            }
+            let chrome = tokens.chrome;
+            assert_eq!(filled(tokens, None), chrome, "there is no material to see");
         }
-        let solid = Colors::new(Dress::plain(Tokens::light()), false, false, Some(Percent::new(100)));
-        assert_eq!(
-            solid.fill.middle(),
-            Tokens::light().chrome,
-            "there is no material to see"
-        );
+    }
+
+    #[test]
+    fn how_much_of_windows_material_is_seen_is_no_other_color() {
+        let seen = |desktop: Option<u8>| Colors::new(Dress::plain(Tokens::dark()), desktop.map(Percent::new), false);
+        assert!(!seen(Some(18)).differs(&seen(Some(80))), "it follows the slider");
+        assert!(!seen(Some(80)).differs(&seen(Some(100))));
+        assert!(seen(None).differs(&seen(Some(80))), "the material comes in a moment");
     }
 
     /// The light looks with `change` made to them.

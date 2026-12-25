@@ -1,14 +1,17 @@
 //! Tests of the window in the shapes a theme can give it, and of the Studio beside it.
 
+use super::open_main_window;
 use super::pane_tests::open_workspace;
 use crate::components::style::STUDIO;
 use crate::dialogs::plugin::market;
+use crate::explorer::fake::FakeDisk;
 use crate::kit::parts::{self, Part};
 use crate::kit::prelude::*;
 use crate::testing::{self, bounds_of, by_id, has_id, press};
-use crate::{actions, explorer, state};
+use crate::{actions, explorer, state, theme};
 use glint_model::location::Location;
 use glint_model::plugins::Plugin;
+use glint_model::store::Backdrop;
 use glint_model::style::{BarEdge, BarShape, Lines, SheetShape, SidebarAt, Style, TabsAt};
 use gpui_kit::component::Theme;
 use gpui_kit::test::TestWindowExt as _;
@@ -225,6 +228,27 @@ fn under_a_toolbar_over_all_of_the_window_the_words_at_the_foot_have_the_files_r
     let notices = |cx: &App| Theme::global(cx).notification.margins.top;
     let under = visual.update(|_, cx| notices(cx));
     assert!(under > files.top(), "{under:?} from the top, over {files:?}");
+}
+
+/// Windows' material is seen through what a theme leaves of the window's fill, and through nothing that is under it.
+#[gpui_kit::test]
+fn nothing_is_painted_under_the_windows_own_fill(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    cx.executor().allow_parking();
+    let window = cx.update(|cx| {
+        testing::init(cx);
+        explorer::init_with(cx, FakeDisk::new().source());
+        state::update(cx, |s| s.backdrop = Backdrop::Solid);
+        open_main_window(cx).expect("the window opens").0
+    });
+    let mut visual = VisualTestContext::from_window(window, cx);
+    visual.run_until_parked();
+    let (first, fill) = visual.update(|window, cx| {
+        window.render_frame(cx);
+        let first = window.painted_quads().into_iter().next().map(|quad| quad.background);
+        (first, theme::window_fill(cx))
+    });
+    assert_eq!(first, Some(fill.into()));
 }
 
 #[gpui_kit::test]

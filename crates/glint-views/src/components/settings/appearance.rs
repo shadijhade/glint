@@ -36,7 +36,7 @@ impl SettingsView {
                     "backdrop",
                     t!("Backdrop"),
                     Some(if mica_missing {
-                        t!("Mica needs Windows 11: the window stays solid here")
+                        t!("Mica needs Windows 11 22H2: the window stays solid here")
                     } else {
                         t!("Windows 11's Mica behind the title bar and the sidebar, as in File Explorer")
                     }),

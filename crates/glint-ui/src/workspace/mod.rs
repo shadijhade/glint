@@ -273,7 +273,7 @@ pub(crate) struct Workspace {
     beside: Beside,
     active_line: ActiveLine,
     /// The frame Windows draws round the window.
-    frame: Frame,
+    frame: Option<Frame>,
     /// The strip and the rest of what the window has of its own while it answers another program's file dialog.
     dialog: Option<dialog::ForDialog>,
     /// Files dragged over the window from File Explorer and other apps arrive here, as long as it lives
@@ -293,8 +293,13 @@ impl Workspace {
     /// Builds the window's views, their wiring, and the window's place in core's window list.
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut subscriptions = Vec::new();
-        // Windows switched between light and dark: the "System" theme follows it.
-        subscriptions.push(window.observe_window_appearance(|_, cx| theme::on_appearance_changed(cx)));
+        // Windows switched between light and dark: the "System" theme follows it, and so would the material behind the window,
+        // whatever the theme is.
+        subscriptions.push(cx.observe_window_appearance(window, |this, window, cx| {
+            theme::on_appearance_changed(cx);
+            this.frame = None;
+            this.follow_frame(window, cx);
+        }));
         // The theme changed (the setting, Windows' accent, Mica): the window's material and frame follow, and it redraws.
         subscriptions.push(cx.observe_global_in::<theme::GlintTheme>(window, |this, window, cx| {
             window.set_background_appearance(theme::window_background(cx));
@@ -363,7 +368,7 @@ impl Workspace {
             sidebar_drag: None,
             slim: chrome::SlimRail::default(),
             light: chrome::Light::default(),
-            frame: Frame::USUAL,
+            frame: None,
             known_place: KnownPlace::default(),
             sizing: false,
             docked: None,
@@ -397,8 +402,8 @@ impl Workspace {
     /// Gives the window the frame that goes with the theme, when it has another.
     fn follow_frame(&mut self, window: &Window, cx: &App) {
         let frame = Frame::of(cx);
-        if frame != self.frame {
-            self.frame = frame;
+        if self.frame != Some(frame) {
+            self.frame = Some(frame);
             if let Some(hwnd) = core_bridge::hwnd_of(window) {
                 frame.give(hwnd);
             }
@@ -957,10 +962,12 @@ pub(crate) fn open_main_window(cx: &mut App) -> Result<(AnyWindowHandle, Entity<
     } else {
         options
     };
-    open_window(options, cx, |window, cx| {
+    let (window, workspace) = open_window(options, cx, |window, cx| {
         interface_size::apply(window, cx);
         cx.new(|cx| Workspace::new(window, cx))
-    })
+    })?;
+    window.update(cx, |_, window, cx| theme::uncover(window, cx))?;
+    Ok((window, workspace))
 }
 
 /// Whether two splits of the panes, as Settings keep them, are the same one.
