@@ -169,8 +169,8 @@ pub(super) fn cover(brush: &mut Brush<'_>, round: Pixels, look: &Look, format: F
     on.within(|| {
         let lines = art::Lines::only(brush.place(title.place(all, format)), brush.place(all));
         stuck_on_head(brush, &hung, all, lines, round);
-        // There is no room for more beside them on a low one.
-        let is_full = !on_head.is_empty() && under.high() < under.wide() * 0.9;
+        // A figure has all the room there is, and beside the others there is none for more on a low one.
+        let is_full = on_head.has_figure() || (!on_head.is_empty() && under.high() < under.wide() * 0.9);
         if !format.is_stage {
             if art != Art::Head {
                 let lying = lying(theme::stickers(brush.cx), under, brush.cx);
@@ -217,12 +217,13 @@ fn fitted(sticker: &Sticker, room: Area, cx: &App) -> Sticker {
     let fits = if goes_along(sticker, room.wide(), cx) {
         1.
     } else {
-        let (_, high) = measured(sticker, cx);
+        let high = measured(sticker, cx).1 + f32::from(sticker.y.max(0));
         (room.wide() / across(sticker, cx).max(1.))
-            .min(room.high() / high)
+            .min(room.high() / high.max(1.))
             .min(1.)
     };
-    scaled(sticker, fits, (sticker.x, sticker.y))
+    let near = |from: i16| saturating_i16(f32::from(from) * fits);
+    scaled(sticker, fits, (near(sticker.x), near(sticker.y)))
 }
 
 /// Whether `sticker` goes along all of a head, which a cover so `wide` shows a part of.
@@ -594,6 +595,7 @@ mod tests {
         let sticker = Sticker {
             size: 200,
             x: 0,
+            y: 0,
             on: StickOn::Head,
             ..Sticker::new(Motif::Sign("cat".into()))
         };
@@ -604,6 +606,13 @@ mod tests {
             let smaller = [size(across * 0.6, 400.), size(across + 1., 120.)];
             assert!(smaller.iter().all(|size| (118..=120).contains(size)), "{smaller:?}");
             assert_eq!(size(across / 4., 400.), 200, "it goes along all of a head");
+            // One that stands off its corner is as much nearer to that as it is smaller, so that all of it is there.
+            let off = Sticker {
+                y: 40,
+                ..sticker.clone()
+            };
+            let fits = fitted(&off, room(across + 1., 120.), cx);
+            assert_eq!((fits.size, fits.y), (100, 20));
             // A line under a head is as low as a note is.
             let low = Sticker { size: 12, ..sticker };
             let across = f32::from(art::sides_of(&low, cx).width);

@@ -447,7 +447,7 @@ impl Make {
                 this.sign = Some(sign);
                 cx.notify();
             }))
-            .child(icon(sign).size_4())
+            .child(as_written(sign).size_4().text_color(t.foreground))
     }
 }
 
@@ -475,6 +475,11 @@ fn color_of(ground: &Ground) -> Background {
     linear_gradient(180., linear_color_stop(top, 0.), linear_color_stop(bottom, 1.))
 }
 
+/// `sign` with the lines that it is written with into the plugin's icon, whichever were chosen for Glint's own signs.
+fn as_written(sign: IconName) -> Svg {
+    svg().flex_none().path(sign.path())
+}
+
 /// An icon with this `sign`, `side` large, as [`make::icon`] writes it.
 fn tile(sign: IconName, ground: &Ground, side: Rems) -> Div {
     div()
@@ -485,7 +490,7 @@ fn tile(sign: IconName, ground: &Ground, side: Rems) -> Div {
         .size(side)
         .rounded(side * 0.22)
         .bg(color_of(ground))
-        .child(icon(sign).size(side * 0.52).text_color(white()))
+        .child(as_written(sign).size(side * 0.52).text_color(white()))
 }
 
 /// Something in small print.

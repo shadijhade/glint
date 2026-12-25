@@ -28,7 +28,7 @@ pub use emblem::{Emblem, drive_letter, is_system_drive};
 pub use film::film;
 pub use light::Light;
 pub use looks::dressed;
-pub use motif::{motif, name_of_sign, sign_named, signs, signs_like, sticker_names, turns, wide};
+pub use motif::{motif, motif_on_folders, name_of_sign, sign_named, signs, signs_like, sticker_names, turns, wide};
 pub use own::{Pose, fitted};
 pub use pattern::pattern;
 pub use scene::{Lettering, Part, banner, has_banner, has_head_drawing, poster, scene, scene_is_in_head, scene_swatch};

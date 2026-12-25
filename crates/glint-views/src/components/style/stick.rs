@@ -179,7 +179,7 @@ impl Stick {
     }
 
     fn chooser(anew: bool, window: &mut Window, cx: &mut Context<Self>) -> (bool, Entity<Chooser>, Subscription) {
-        let chooser = cx.new(|cx| Chooser::new(window, cx));
+        let chooser = cx.new(|cx| Chooser::new(false, window, cx));
         let heard = cx.subscribe(&chooser, move |this, _, Chosen(motif): &Chosen, cx| {
             this.take(anew, motif.clone(), cx);
         });

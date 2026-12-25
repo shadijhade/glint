@@ -11,23 +11,11 @@ use crate::components::settings::widgets::{self, setting_row, stacked_row};
 use crate::kit::prelude::*;
 use crate::theme::{self, Ground};
 use crate::{art, i18n, state, t};
-use glint_model::store::{Backdrop, Settings};
+use glint_model::store::Settings;
 use glint_model::style::{
     self, Bar, BarPart, Color, Drawings, Fill, HeadCover, Ink, Motif, Pattern, Role as Tint, Scene,
 };
 use std::collections::HashMap;
-
-/// How a color goes over to another: the eight ways, by the way an arrow points, clockwise from up.
-const WAYS: [IconName; 8] = [
-    IconName::ArrowUp,
-    IconName::ArrowUpRight,
-    IconName::ArrowRight,
-    IconName::ArrowDownRight,
-    IconName::ArrowDown,
-    IconName::ArrowDownLeft,
-    IconName::ArrowLeft,
-    IconName::ArrowUpLeft,
-];
 
 /// The color that is being mixed, under its row.
 struct Open {
@@ -136,7 +124,7 @@ impl Knobs {
     }
 
     /// Whether there is anything to choose with `knob` now: a pattern has no strength where there is no pattern.
-    fn applies(knob: &Knob, s: &Settings, dark: bool) -> bool {
+    fn applies(knob: &Knob, s: &Settings, dark: bool, cx: &App) -> bool {
         let style = &s.style;
         match knob.slot {
             "pattern-strength" | "color-pattern" => style.texture_in(dark).pattern != Pattern::None,
@@ -150,7 +138,7 @@ impl Knobs {
             }
             "color-glow" => style.glow.from == style::GlowFrom::Own,
             // All of it is seen where the window has no color of its own.
-            "desktop" => s.backdrop == Backdrop::Mica && style.palette(dark).window.is_some(),
+            "desktop" => theme::backdrop_on(cx) && style.palette(dark).window.is_some(),
             "color-accent" => style.accent == style::AccentFrom::Own,
             slot if slot.starts_with("head-") && slot != "head-size" => style.head.size != style::HeadSize::Hidden,
             _ => true,
@@ -502,14 +490,14 @@ impl Knobs {
         row.into_any_element()
     }
 
-    /// The eight ways a color goes over to another.
+    /// The eight ways a color goes over to another, by the way an arrow points, clockwise from up.
     fn ways(paint: Paint, fill: Fill, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let (on_ground, on_text) = (t.selected, t.primary);
         let ring = t.ring;
         row_start()
             .flex_wrap()
             .gap(px(2.))
-            .children(WAYS.into_iter().enumerate().map(|(nth, way)| {
+            .children((0..8).map(|nth| {
                 let angle = eighth(nth);
                 let on = fill.angle == angle;
                 div()
@@ -531,7 +519,12 @@ impl Knobs {
                     .hover(move |style| style.bg(on_ground))
                     .focus_visible(move |style| style.border_color(ring))
                     .on_click(cx.listener(move |_, _, _, cx| paint.put(Some(Fill { angle, ..fill }), cx)))
-                    .child(icon(way).size_4())
+                    // The same arrow for all of them: those that are drawn for a corner have other lines.
+                    .child(
+                        icon(IconName::ArrowUp)
+                            .rotate(radians(f32::from(angle).to_radians()))
+                            .size_4(),
+                    )
             }))
             .into_any_element()
     }
@@ -609,7 +602,12 @@ impl Knobs {
         let choosing = self.choosing.as_ref().filter(|(of, ..)| *of == own);
         let mut controls = Vec::new();
         if let Some(motif) = now {
-            let drawn = art::motif(motif, px(22.), art::Pose::UPRIGHT, t.primary, cx).map(|(drawn, _)| drawn);
+            let drawn = if own == Own::FolderSign {
+                art::motif_on_folders(motif, px(22.), t.primary, cx)
+            } else {
+                art::motif(motif, px(22.), art::Pose::UPRIGHT, t.primary, cx)
+            };
+            let drawn = drawn.map(|(drawn, _)| drawn);
             controls.push(row_start().h(space(6.)).children(drawn).into_any_element());
             let name = t!("Reset {name}", name = knob.name());
             controls.push(
@@ -632,7 +630,7 @@ impl Knobs {
     /// Opens what a motif is chosen in, or closes it.
     fn choose_motif(&mut self, own: Own, window: &mut Window, cx: &mut Context<Self>) {
         if self.choosing.take().is_none_or(|(open, ..)| open != own) {
-            let chooser = cx.new(|cx| Chooser::new(window, cx));
+            let chooser = cx.new(|cx| Chooser::new(own == Own::FolderSign, window, cx));
             let heard = cx.subscribe(&chooser, move |_, _, Chosen(motif): &Chosen, cx| {
                 let motif = motif.clone();
                 state::update(cx, |s| set_motif(own, Some(motif), s));
@@ -726,12 +724,9 @@ impl Render for Knobs {
         let t = theme::tokens(cx).clone();
         let s = state::settings(cx).clone();
         let (group, dark) = (self.group.clone(), self.dark);
-        let rows = group
-            .knobs
-            .iter()
-            .filter(|knob| Self::applies(knob, &s, dark))
-            .map(|knob| self.row(knob, &s, &t, cx))
-            .collect();
+        let applies = |knob: &&Knob| Self::applies(knob, &s, dark, cx);
+        let knobs: Vec<&Knob> = group.knobs.iter().copied().filter(applies).collect();
+        let rows = knobs.into_iter().map(|knob| self.row(knob, &s, &t, cx)).collect();
         if !group.has_title() {
             return widgets::card(rows, &t).into_any_element();
         }

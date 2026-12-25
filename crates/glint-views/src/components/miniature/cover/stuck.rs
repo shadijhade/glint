@@ -130,9 +130,10 @@ impl Figure {
 }
 
 /// How much of the end of a stage so `wide` the figure of a theme takes, of all that is on its head (`all`). `None` where it
-/// has none there.
+/// has none there: of what is on a head only that is on a stage which hangs from the top.
 pub(super) fn taken_on_stage(all: &[Sticker], wide: f32, cx: &App) -> Option<f32> {
-    let figure = Figure::of(Spot::TopEnd, all, NAMED, cx)?;
+    let hangs = all.iter().any(|sticker| sticker.at == Spot::TopEnd && sticker.y <= 0);
+    let figure = Figure::of(Spot::TopEnd, all, NAMED, cx).filter(|_| hangs)?;
     (figure.asks <= wide).then_some(figure.aside + figure.reach)
 }
 

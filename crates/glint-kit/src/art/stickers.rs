@@ -7,7 +7,7 @@ use super::page::{Line, Page, Script, Stretch};
 use super::{motif, own, small, weather};
 use crate::theme;
 use glint_model::num::saturating_u8;
-use glint_model::style::{self, Mirrors, Moves, StickOn, Sticker};
+use glint_model::style::{self, Mirrors, Motif, Moves, StickOn, Sticker};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, AvailableSpace, Bounds, ContentMask, Corners, Pixels, Point, Size, Window, canvas, div, point, px,
@@ -91,19 +91,22 @@ impl Written {
         const DOWN: Pixels = px(12.);
         /// How much of the air may be that which there is between a line and the edge of the head.
         const OF_AIR: f32 = 0.66;
-        let scale = f32::from(device.0) / f32::from(place.size.width).max(1.);
         let corner = place.origin - room.origin;
-        // From the start of the picture, in its pixels.
-        let stretch = |(from, to): (Pixels, Pixels), all: Pixels, soft: Pixels, corner: Pixels, many: u16| {
-            let at = |place: Pixels| f32::from(place - corner) * scale;
+        // From where the picture begins, in its pixels. A long one has as many as a picture can have at most, and fewer for a
+        // length than one of its other side: each side goes by its own.
+        let stretch = |(from, to): (Pixels, Pixels), all: Pixels, soft: Pixels, own: (Pixels, Pixels), many: u16| {
+            let (begins, long) = own;
+            let scale = f32::from(many) / f32::from(long).max(1.);
+            let at = |place: Pixels| f32::from(place - begins) * scale;
             let air = |air: Pixels| f32::from((air * OF_AIR).clamp(px(0.), soft)) * scale;
             Stretch::on((at(from), at(to)), (air(from), air(all - to)), many)
         };
+        let (own_across, own_down) = ((corner.x, place.size.width), (corner.y, place.size.height));
         let line = |line: Bounds<Pixels>| {
             let (wide, high) = (room.size.width, room.size.height);
             Some(Line {
-                across: stretch((line.left(), line.right()), wide, wide * ASIDE, corner.x, device.0)?,
-                down: stretch((line.top(), line.bottom()), high, DOWN, corner.y, device.1)?,
+                across: stretch((line.left(), line.right()), wide, wide * ASIDE, own_across, device.0)?,
+                down: stretch((line.top(), line.bottom()), high, DOWN, own_down, device.1)?,
             })
         };
         let (name, facts) = (line(self.lines.name), self.lines.facts.and_then(line));
@@ -113,6 +116,28 @@ impl Written {
             facts,
             seen,
         })
+    }
+
+    /// How much is left of something at `place` on the head, which is all of `room`, that gives way as a whole: all of it
+    /// where no line comes near its side, and nothing where one is over it.
+    fn leaves(self, place: Bounds<Pixels>, room: Bounds<Pixels>) -> f32 {
+        /// How near a line comes before it begins to go.
+        const NEAR: Pixels = px(14.);
+        /// How much of the height of a line is air, at its head and at its foot.
+        const AIR: f32 = 0.12;
+        let place = Bounds::new(place.origin - room.origin, place.size);
+        let left = |line: Bounds<Pixels>| {
+            let air = line.size.height * AIR;
+            let is_in_its_row = line.top() + air < place.bottom() && line.bottom() - air > place.top();
+            let beside = (place.left() - line.right()).max(line.left() - place.right());
+            if is_in_its_row {
+                (beside / NEAR).clamp(0., 1.)
+            } else {
+                1.
+            }
+        };
+        let lines = [Some(self.lines.name), self.lines.facts];
+        lines.into_iter().flatten().map(left).fold(1., f32::min)
     }
 }
 
@@ -215,7 +240,8 @@ pub fn stickers(all: &[Sticker], layer: StickOn, round: Corners<Pixels>, cx: &Ap
 }
 
 /// Those of `all` that are on a head, as [`stickers`] has them, behind the `lines` of that: where one of them is behind a
-/// line it gives way, as far as that needs to be read. One that goes by stays as it is.
+/// line it gives way, as far as that needs to be read. A sign or an emoji goes back as a whole there, and words, which nobody
+/// could read under others, are gone. One that goes by stays as it is.
 pub fn stickers_on_head(all: &[Sticker], lines: Lines, round: Corners<Pixels>, cx: &App) -> Option<AnyElement> {
     stuck(all, StickOn::Head, Some(Written::of(lines, cx)), round, cx)
 }
@@ -372,11 +398,11 @@ fn one(
             there.then_some((place, middle))
         }
     };
+    let written = written.filter(|_| sticker.moves != Moves::Passes);
     if let Some(drawing) = motif::drawing(&sticker.draw, cx) {
         // Its colors are those of the part of the window that this is made for.
         let asked = Asked::of(&drawing, (sides.width, sides.height), color, None, sticker.into(), cx);
         let seen = saturating_u8((sticker.strength.share() * 100.).round());
-        let written = written.filter(|_| sticker.moves != Moves::Passes);
         let moves = sticker.moves != Moves::Still;
         let sticker = sticker.clone();
         let paint = move |room: Bounds<Pixels>, (): (), window: &mut Window, cx: &mut App| {
@@ -417,9 +443,17 @@ fn one(
         Some(true) => held.justify_end(),
         Some(false) => held,
     };
+    // How much is left of it behind a line.
+    let least = if matches!(sticker.draw, Motif::Words(_)) {
+        0.
+    } else {
+        0.25
+    };
     let make = move |room: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
-        let place = Bounds::centered_at(places(room)?.1, sides);
-        let mut held = held.into_any_element();
+        let (rests, middle) = places(room)?;
+        let left = written.map_or(1., |written| written.leaves(rests, room));
+        let place = Bounds::centered_at(middle, sides);
+        let mut held = held.opacity(least + (1. - least) * left).into_any_element();
         held.prepaint_as_root(place.origin, sides.map(AvailableSpace::Definite), window, cx);
         Some(held)
     };
@@ -434,12 +468,61 @@ fn one(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing;
     use glint_model::store::Settings;
-    use glint_model::style::{Motif, Spot};
+    use glint_model::style::Spot;
+    use gpui_kit::TestAppContext;
+
+    /// What is written on a head 600 wide and 130 high: a name in the middle of it, and facts under that.
+    fn written(cx: &App) -> Written {
+        let row =
+            |left: f32, top: f32, wide: f32, high: f32| Bounds::new(point(px(left), px(top)), size(px(wide), px(high)));
+        let lines = Lines {
+            name: row(200., 40., 200., 50.),
+            facts: Some(row(220., 96., 160., 18.)),
+        };
+        Written::of(lines, cx)
+    }
+
+    #[gpui_kit::test]
+    fn a_picture_as_long_as_a_head_gives_way_in_the_rows_that_a_line_is_in(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        cx.update(|cx| {
+            let room = Bounds::new(point(px(10.), px(20.)), size(px(600.), px(130.)));
+            // An awning along the head's top, three thousand pixels long, of which a picture has two thousand and forty-eight.
+            let awning = |high: f32| Bounds::new(room.origin, size(px(3000.), px(high)));
+            let written = written(cx);
+            let under = |high: f32, device: (u16, u16)| written.over(awning(high), room, device, 100);
+            assert!(under(24., (2048, 24)).is_none(), "it ends far over the name");
+            let script = under(100., (2048, 100)).expect("the name is on it");
+            let (name, alone) = (script.name.expect("the name"), under(100., (3000, 100)));
+            let alone = alone.and_then(|script| script.name).expect("the name");
+            assert_eq!(name.down, alone.down, "down it has a pixel for each of the window's");
+            assert_ne!(name.across, alone.across);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn what_is_no_drawing_goes_back_as_a_line_comes_to_it(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        cx.update(|cx| {
+            let room = Bounds::new(point(px(10.), px(20.)), size(px(600.), px(130.)));
+            let left = |x: f32, y: f32| {
+                let place = Bounds::new(room.origin + point(px(x), px(y)), size(px(60.), px(20.)));
+                (written(cx).leaves(place, room) * 100.).round()
+            };
+            assert_eq!(left(20., 96.), 100., "far beside the facts");
+            assert_eq!(left(153., 96.), 50., "seven pixels before they begin");
+            assert_eq!(left(170., 96.), 0., "behind them");
+            assert_eq!(left(270., 10.), 100., "over the name");
+        });
+    }
 
     #[test]
     fn a_sticker_is_where_its_spot_says_in_the_room_there_is() {
-        let _guard = crate::testing::lock();
+        let _guard = testing::lock();
         let sticker = Sticker {
             at: Spot::BottomEnd,
             x: 20,
@@ -456,9 +539,9 @@ mod tests {
     /// A sign stood in the mirror where it says something: a sticker with letters keeps its way, and its place alone is at the
     /// other side.
     #[gpui_kit::test]
-    fn what_has_letters_in_it_never_looks_the_other_way(cx: &mut gpui_kit::TestAppContext) {
-        let _guard = crate::testing::lock();
-        cx.update(crate::testing::init);
+    fn what_has_letters_in_it_never_looks_the_other_way(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
         let mut settings = Settings::default();
         settings.style.mirrors = Mirrors::All;
         cx.update(|cx| {
@@ -474,15 +557,15 @@ mod tests {
                 (seen.flip, seen.turn)
             };
             assert_eq!([stands(true, cx), stands(false, cx)], [(false, 20); 2]);
-            crate::testing::set_rtl(true);
+            testing::set_rtl(true);
             assert_eq!([stands(true, cx), stands(false, cx)], [(true, -20), (false, 20)]);
-            crate::testing::set_rtl(false);
+            testing::set_rtl(false);
         });
     }
 
     /// Those of a window are drawn by its own clock, and only as long as there is something that moves.
     #[gpui_kit::test]
-    fn a_window_is_drawn_again_for_what_moves_and_has_room(cx: &mut gpui_kit::TestAppContext) {
+    fn a_window_is_drawn_again_for_what_moves_and_has_room(cx: &mut TestAppContext) {
         struct Shows(Vec<Sticker>, usize);
         impl Render for Shows {
             fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -492,9 +575,9 @@ mod tests {
                     .children(stickers(&self.0, StickOn::Top, Corners::default(), cx))
             }
         }
-        let _guard = crate::testing::lock();
-        cx.update(crate::testing::init);
-        let drawn = |moves, room, cx: &mut gpui_kit::TestAppContext| {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let drawn = |moves, room, cx: &mut TestAppContext| {
             let sticker = Sticker {
                 on: StickOn::Top,
                 moves,
@@ -528,9 +611,9 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn nothing_goes_out_of_a_head_that_has_no_stickers(cx: &mut gpui_kit::TestAppContext) {
-        let _guard = crate::testing::lock();
-        cx.update(crate::testing::init);
+    fn nothing_goes_out_of_a_head_that_has_no_stickers(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
         let sticker = |on| Sticker {
             on,
             ..Sticker::new(Motif::parse("cat").expect("a sign"))

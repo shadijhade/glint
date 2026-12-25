@@ -103,6 +103,19 @@ pub const fn turns(motif: &Motif) -> bool {
     !matches!(motif, Motif::Emoji(_) | Motif::Words(_))
 }
 
+/// [`motif`] as folders have it on their front: a sign is a part of the folder's picture there, and has the lines it is drawn
+/// with, whichever were chosen for buttons.
+pub fn motif_on_folders(motif: &Motif, high: Pixels, color: Hsla, cx: &App) -> Option<(AnyElement, Size<Pixels>)> {
+    let Motif::Sign(name) = motif else {
+        return self::motif(motif, high, Pose::UPRIGHT, color, cx);
+    };
+    let sign = gpui_kit::svg()
+        .path(sign_named(name)?.path())
+        .size(high)
+        .text_color(color);
+    Some((sign.flex_none().into_any_element(), size(high, high)))
+}
+
 /// `motif`, `high` pixels high, set as `pose` says, in `color`, and the room it takes up. `None` where the theme or Glint has no
 /// such drawing.
 pub fn motif(motif: &Motif, high: Pixels, pose: Pose, color: Hsla, cx: &App) -> Option<(AnyElement, Size<Pixels>)> {

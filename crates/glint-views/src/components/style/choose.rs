@@ -127,6 +127,8 @@ const EMOJI: &[&str] = &[
 /// The chooser.
 pub(crate) struct Chooser {
     shelf: Shelf,
+    /// Whether it is for what folders have on their front, where a sign has lines of its own.
+    is_for_folders: bool,
     /// What is looked for among the pictures and the signs.
     looked_for: Entity<InputState>,
     /// The words, or an emoji.
@@ -137,7 +139,7 @@ pub(crate) struct Chooser {
 impl EventEmitter<Chosen> for Chooser {}
 
 impl Chooser {
-    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(is_for_folders: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let looked_for = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Cat, moon, rocket…")));
         let typed = cx.new(|cx| InputState::new(window, cx));
         let heard = [
@@ -154,6 +156,7 @@ impl Chooser {
         ];
         Self {
             shelf: Shelf::default(),
+            is_for_folders,
             looked_for,
             typed,
             _heard: heard,
@@ -177,6 +180,7 @@ impl Chooser {
 
     /// One that can be chosen, in a square `side` large.
     fn option(
+        &self,
         motif: Motif,
         name: SharedString,
         side: f32,
@@ -193,7 +197,11 @@ impl Chooser {
         } else {
             t.foreground
         };
-        let (drawn, _) = art::motif(&motif, high, art::Pose::UPRIGHT, color, cx)?;
+        let (drawn, _) = if self.is_for_folders {
+            art::motif_on_folders(&motif, high, color, cx)?
+        } else {
+            art::motif(&motif, high, art::Pose::UPRIGHT, color, cx)?
+        };
         let (over, ring) = (t.accent, t.ring);
         let tip = name.clone();
         Some(
@@ -226,7 +234,7 @@ impl Chooser {
         let looked_for = self.looked_for.read(cx).value().trim().to_lowercase();
         art::sticker_names()
             .filter(|name| name.contains(&looked_for))
-            .filter_map(|name| Self::option(Motif::Art(name.into()), spoken(name), PICTURE, t, cx))
+            .filter_map(|name| self.option(Motif::Art(name.into()), spoken(name), PICTURE, t, cx))
             .collect()
     }
 
@@ -241,20 +249,20 @@ impl Chooser {
         };
         names
             .into_iter()
-            .filter_map(|name| Self::option(Motif::parse(&name)?, spoken(&name), 9., t, cx))
+            .filter_map(|name| self.option(Motif::parse(&name)?, spoken(&name), 9., t, cx))
             .collect()
     }
 
-    fn emoji(t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn emoji(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
         EMOJI
             .iter()
-            .filter_map(|emoji| Self::option(Motif::parse(emoji)?, SharedString::new_static(emoji), 9., t, cx))
+            .filter_map(|emoji| self.option(Motif::parse(emoji)?, SharedString::new_static(emoji), 9., t, cx))
             .collect()
     }
 
     /// The theme's own drawings that aren't there for a use of their own. One that has a version for the light and another for
     /// the dark is one of them.
-    fn drawings(t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn drawings(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let uses = Drawings::uses();
         let drawings = &state::settings(cx).style.drawings;
         let names: BTreeSet<SharedString> = drawings
@@ -265,7 +273,7 @@ impl Chooser {
             .collect();
         names
             .into_iter()
-            .filter_map(|name| Self::option(Motif::parse(&format!("own:{name}"))?, spoken(&name), PICTURE, t, cx))
+            .filter_map(|name| self.option(Motif::parse(&format!("own:{name}"))?, spoken(&name), PICTURE, t, cx))
             .collect()
     }
 
@@ -332,9 +340,9 @@ impl Render for Chooser {
         let options = match self.shelf {
             Shelf::Art => self.pictures(&t, cx),
             Shelf::Signs => self.signs(&t, cx),
-            Shelf::Emoji => Self::emoji(&t, cx),
+            Shelf::Emoji => self.emoji(&t, cx),
             Shelf::Words => Vec::new(),
-            Shelf::Own => Self::drawings(&t, cx),
+            Shelf::Own => self.drawings(&t, cx),
         };
         let over = match self.shelf {
             Shelf::Art | Shelf::Signs => Some(
