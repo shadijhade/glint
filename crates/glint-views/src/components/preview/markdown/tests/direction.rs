@@ -4,14 +4,14 @@
 
 use super::*;
 use gpui_kit::base::text::{RangeHighlight, TextViewDefaults, TextViewStyle};
-use gpui_kit::{Background, Bounds, Pixels, StyleRefinement, Styled as _, point, px, red};
+use gpui_kit::{Background, Bounds, Hsla, Pixels, StyleRefinement, Styled as _, point, px, red};
 
 /// The slack of comparing positions the layout rounded.
-const SLACK: f32 = 1.5;
+pub(super) const SLACK: f32 = 1.5;
 
 /// Opens the document `text` at `C:\docs\README.md` and waits until it is parsed and drawn, with its
 /// text highlighted and its list markers and code underlined.
-fn show(cx: &mut TestAppContext, text: &str, rtl: bool) -> (Entity<MarkdownPreview>, VisualTestContext) {
+pub(super) fn show(cx: &mut TestAppContext, text: &str, rtl: bool) -> (Entity<MarkdownPreview>, VisualTestContext) {
     let (view, mut visual) = open(cx, "C:\\docs\\README.md", text);
     // After `open`: starting the app's services puts the language back to English.
     testing::set_rtl(rtl);
@@ -39,7 +39,7 @@ fn show(cx: &mut TestAppContext, text: &str, rtl: bool) -> (Entity<MarkdownPrevi
 }
 
 /// The text area: the document's box without its padding (`space(5.)` = 20 px a side).
-fn area(cx: &mut VisualTestContext) -> Bounds<Pixels> {
+pub(super) fn area(cx: &mut VisualTestContext) -> Bounds<Pixels> {
     let document = cx.update(|window, cx| {
         window.render_frame(cx);
         window.find_by_label("README.md").bounds()
@@ -51,7 +51,7 @@ fn area(cx: &mut VisualTestContext) -> Bounds<Pixels> {
 }
 
 /// `found` joined by row, top to bottom.
-fn joined(mut found: Vec<Bounds<Pixels>>) -> Vec<Bounds<Pixels>> {
+pub(super) fn joined(mut found: Vec<Bounds<Pixels>>) -> Vec<Bounds<Pixels>> {
     found.sort_by(|a, b| a.top().partial_cmp(&b.top()).unwrap_or(std::cmp::Ordering::Equal));
     let mut rows: Vec<Bounds<Pixels>> = Vec::new();
     for next in found {
@@ -70,20 +70,25 @@ fn joined(mut found: Vec<Bounds<Pixels>>) -> Vec<Bounds<Pixels>> {
 
 /// The rows of text, as the glyphs fill them.
 fn rows(cx: &mut VisualTestContext) -> Vec<Bounds<Pixels>> {
-    joined(cx.update(|window, cx| {
+    joined(painted_in(cx, red()))
+}
+
+/// The boxes that are painted in `color`, in the order they are painted in.
+pub(super) fn painted_in(cx: &mut VisualTestContext, color: Hsla) -> Vec<Bounds<Pixels>> {
+    cx.update(|window, cx| {
         window.render_frame(cx);
         let scale = window.scale_factor();
         window
             .painted_quads()
             .into_iter()
-            .filter(|quad| quad.background == Background::from(red()))
+            .filter(|quad| quad.background == Background::from(color))
             .map(|quad| quad.bounds.map(|value| px(value.0 / scale)))
             .collect()
-    }))
+    })
 }
 
 /// The underlined stretches: list markers and code.
-fn underlined(cx: &mut VisualTestContext) -> Vec<Bounds<Pixels>> {
+pub(super) fn underlined(cx: &mut VisualTestContext) -> Vec<Bounds<Pixels>> {
     joined(cx.update(|window, cx| {
         window.render_frame(cx);
         let scale = window.scale_factor();
@@ -95,15 +100,15 @@ fn underlined(cx: &mut VisualTestContext) -> Vec<Bounds<Pixels>> {
     }))
 }
 
-fn ends_at_right(row: Bounds<Pixels>, area: Bounds<Pixels>) -> bool {
+pub(super) fn ends_at_right(row: Bounds<Pixels>, area: Bounds<Pixels>) -> bool {
     (area.right() - row.right()).abs() <= px(SLACK)
 }
 
-fn starts_at_left(row: Bounds<Pixels>, area: Bounds<Pixels>) -> bool {
+pub(super) fn starts_at_left(row: Bounds<Pixels>, area: Bounds<Pixels>) -> bool {
     (row.left() - area.left()).abs() <= px(SLACK)
 }
 
-const ARABIC_WORDS: &str = "كلمة عربية طويلة تملأ الأسطر";
+pub(super) const ARABIC_WORDS: &str = "كلمة عربية طويلة تملأ الأسطر";
 
 #[gpui_kit::test]
 fn an_arabic_paragraph_ends_at_the_right_edge_in_an_english_window(cx: &mut TestAppContext) {

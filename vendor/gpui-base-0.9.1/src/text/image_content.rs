@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use gpui::{ImageSource, Img, SharedString, SharedUri, StyledImage as _, img};
+use gpui::{App, ImageSource, Img, SharedString, SharedUri, StyledImage as _, Window, img};
 
 use super::text_view::ImageFallbackFn;
 
@@ -39,6 +39,17 @@ impl ImageContent {
         match self.fallback.clone() {
             Some((fallback, missing)) => image.with_fallback(move || fallback(&missing)),
             None => image,
+        }
+    }
+
+    /// Glint: whether the fallback is drawn, as far as the application's own source says. The size that
+    /// the document gives the image isn't for that.
+    pub(super) fn is_missing(&self, window: &mut Window, cx: &mut App) -> bool {
+        match &self.source {
+            ImageSource::Custom(load) if self.fallback.is_some() => {
+                matches!(load(window, cx), Some(Err(_)))
+            }
+            _ => false,
         }
     }
 }

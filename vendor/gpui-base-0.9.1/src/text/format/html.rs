@@ -15,7 +15,9 @@ use crate::text::node::{
     TextMark,
 };
 
-const BLOCK_ELEMENTS: [&str; 35] = [
+use super::align::{align_of_all, own_align};
+
+pub(super) const BLOCK_ELEMENTS: [&str; 36] = [
     "html",
     "body",
     "head",
@@ -23,6 +25,7 @@ const BLOCK_ELEMENTS: [&str; 35] = [
     "article",
     "aside",
     "blockquote",
+    "center", // Glint: it is a `<div>` that centers what is in it.
     "details",
     "summary",
     "dialog",
@@ -132,7 +135,10 @@ fn cleanup_html(source: &str) -> Vec<u8> {
     }
 }
 
-fn attr_value(attrs: &RefCell<Vec<html5ever::Attribute>>, name: LocalName) -> Option<String> {
+pub(super) fn attr_value(
+    attrs: &RefCell<Vec<html5ever::Attribute>>,
+    name: LocalName,
+) -> Option<String> {
     attrs.borrow().iter().find_map(|attr| {
         if attr.name.local == name {
             Some(attr.value.to_string())
@@ -288,10 +294,9 @@ fn parse_table_cell(
         parse_paragraph(&mut paragraph, child);
     }
     let width = attr_width_height(attrs).0;
-    let table_cell = node::TableCell {
-        children: paragraph.take(),
-        width,
-    };
+    let mut children = paragraph.take();
+    children.align = align_of_all(node);
+    let table_cell = node::TableCell { children, width };
     row.children.push(table_cell);
 }
 
@@ -325,6 +330,8 @@ fn parse_paragraph(paragraph: &mut HtmlParagraph, node: &Rc<Node>) {
         if text.is_empty() {
             return;
         }
+        // Glint: the space beside a picture in a link is no link, which would have a line under it.
+        let new_mark = new_mark.filter(|mark| mark.link.is_none() || !text.trim().is_empty());
         let mut node = InlineNode::new(text).marks(marks);
         if let Some(new_mark) = new_mark {
             let len = node.text.len();
@@ -516,55 +523,23 @@ fn parse_node(
                     parse_paragraph(&mut paragraph, child);
                 }
 
-                let heading = BlockNode::Heading {
-                    level,
-                    children: paragraph.take(),
-                    span: None,
-                };
-                if children.len() > 0 {
-                    children.push(heading);
-
-                    Some(BlockNode::Root {
-                        children,
+                // Glint: one with nothing in it is around the Markdown before or after this piece.
+                let mut text = paragraph.take();
+                if !text.is_empty() {
+                    text.align = align_of_all(node);
+                    children.push(BlockNode::Heading {
+                        level,
+                        children: text,
                         span: None,
-                    })
-                } else {
-                    Some(heading)
+                    });
                 }
-            }
-            local_name!("img") => {
-                let mut children = vec![];
-                consume_paragraph(&mut children, paragraph);
-
-                let Some(src) = attr_value(attrs, local_name!("src")) else {
-                    if cfg!(debug_assertions) {
-                        tracing::warn!("image node missing src attribute");
-                    }
-                    return None;
-                };
-
-                let alt = attr_value(&attrs, local_name!("alt"));
-                let title = attr_value(&attrs, local_name!("title"));
-                let (width, height) = attr_width_height(&attrs);
-
-                let mut paragraph = HtmlParagraph::default();
-                paragraph.push_image(ImageNode {
-                    url: src.into(),
-                    title: title.map(Into::into),
-                    alt: alt.map(Into::into),
-                    width,
-                    height,
-                    ..Default::default()
-                });
-
-                if children.len() > 0 {
-                    children.push(BlockNode::Paragraph(paragraph.take()));
+                if children.len() > 1 {
                     Some(BlockNode::Root {
                         children,
                         span: None,
                     })
                 } else {
-                    Some(BlockNode::Paragraph(paragraph.take()))
+                    children.pop()
                 }
             }
             local_name!("ul") | local_name!("ol") => {
@@ -588,7 +563,7 @@ fn parse_node(
                         children.push(child_node);
                         ends_with_break = false;
                     }
-                    if child_paragraph.content.text_len() > 0 {
+                    if !child_paragraph.content.is_empty() {
                         ends_with_break = child_paragraph.ends_with_break;
                         // If last child is paragraph, merge child
                         if let Some(last_child) = children.last_mut() {
@@ -666,6 +641,7 @@ fn parse_node(
 
                     // Insert before text as a node -- The "Hello"
                     consume_paragraph(&mut children, paragraph);
+                    let before = children.len();
 
                     // Inner of the block element -- The "Inner text of block element"
                     for child in node.children.borrow().iter() {
@@ -674,6 +650,13 @@ fn parse_node(
                         }
                     }
                     consume_paragraph(&mut children, paragraph);
+
+                    // Glint: only what is in the element is set where it says.
+                    if let Some(align) = own_align(&name.local, attrs) {
+                        for child in &mut children[before..] {
+                            child.set_in(align);
+                        }
+                    }
 
                     if children.is_empty() {
                         None

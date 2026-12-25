@@ -1,4 +1,6 @@
-use crate::{FontId, GlyphId, Pixels, PlatformTextSystem, Point, SharedString, Size, point, px};
+use crate::{
+    FontId, GlyphId, Pixels, PlatformTextSystem, Point, SharedString, Size, TextAlign, point, px,
+};
 use collections::{FxHashMap, FxHashSet};
 use itertools::Itertools;
 use smallvec::SmallVec;
@@ -585,6 +587,24 @@ impl WrappedLineLayout {
     /// The runs in this layout, sans wrapping
     pub fn runs(&self) -> &[ShapedRun] {
         &self.unwrapped_layout.runs
+    }
+
+    /// Glint: how far from the left edge of `align_width` a row is painted that `align` sets there. The
+    /// positions of the functions below are from that place on.
+    pub fn row_left(&self, row: usize, align: TextAlign, align_width: Pixels) -> Pixels {
+        let left_of = |boundary: &WrapBoundary| {
+            self.runs()[boundary.run_ix].glyphs[boundary.glyph_ix].position.x
+        };
+        let before = row.checked_sub(1).and_then(|row| self.wrap_boundaries.get(row));
+        let start = before.map_or(Pixels::ZERO, left_of);
+        let end = self.wrap_boundaries.get(row).map_or(self.unwrapped_layout.width, left_of);
+        let hanging = self.hanging.get(row).copied().unwrap_or_default();
+        let room = align_width - (end - start - hanging);
+        match align {
+            TextAlign::Left => Pixels::ZERO,
+            TextAlign::Center => room / 2.,
+            TextAlign::Right => room,
+        }
     }
 
     /// The index corresponding to a given position in this layout for the given line height.

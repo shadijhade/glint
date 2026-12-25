@@ -1,3 +1,4 @@
+mod alignment;
 mod blocks;
 mod direction;
 mod nesting;

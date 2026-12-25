@@ -7,6 +7,7 @@ use markdown::{
     unist::Point,
 };
 
+use super::align::{OpenElements, align_around};
 use super::nesting;
 use crate::text::{
     document::ParsedDocument,
@@ -298,6 +299,7 @@ fn parse_table_cell(
 ) {
     let mut paragraph = Paragraph::default();
     parse_inline_children(source, &mut paragraph, &node.children, cx);
+    paragraph.align = align_around(&node.children);
     let table_cell = node::TableCell {
         children: paragraph,
         ..Default::default()
@@ -995,18 +997,42 @@ fn ast_to_document(source: &str, root: mdast::Node, cx: &mut NodeContext) -> Par
     };
 
     let has_surfaces = cx.markdown_extensions.has_block_surfaces();
+    let mut open = cx.open_elements.clone();
+    let last = root.children.len().saturating_sub(1);
     let blocks = root
         .children
         .into_iter()
-        .map(|node| match node {
-            Node::Blockquote(quote) if has_surfaces => blockquote_to_node(source, quote, cx),
-            node => ast_to_node(source, node, cx),
+        .enumerate()
+        .map(|(ix, mut node)| {
+            // Glint: with text that is appended, the last block is read again.
+            if ix == last {
+                cx.open_elements = open.clone();
+            }
+            let align = open.pass(&mut node);
+            let block = match node {
+                Node::Blockquote(quote) if has_surfaces => blockquote_to_node(source, quote, cx),
+                node => ast_to_node(source, node, cx),
+            };
+            block.aligned(align)
         })
         .collect();
     ParsedDocument {
         source: source.to_string().into(),
         blocks: Arc::new(blocks),
     }
+}
+
+/// Glint: the blocks in a quote or in an item of a list, set where the elements of HTML say that are open
+/// around them there.
+fn blocks_to_nodes(source: &str, blocks: Vec<Node>, cx: &mut NodeContext) -> Vec<BlockNode> {
+    let mut open = OpenElements::default();
+    blocks
+        .into_iter()
+        .map(|mut node| {
+            let align = open.pass(&mut node);
+            ast_to_node(source, node, cx).aligned(align)
+        })
+        .collect()
 }
 
 /// A top-level blockquote, which is a block surface when it opens with the
@@ -1019,14 +1045,9 @@ fn blockquote_to_node(
     let Some(name) = take_surface_marker(source, &mut quote, cx) else {
         return ast_to_node(source, Node::Blockquote(quote), cx);
     };
-    let children = quote
-        .children
-        .into_iter()
-        .map(|child| ast_to_node(source, child, cx))
-        .collect();
     BlockNode::Surface {
         name,
-        children,
+        children: blocks_to_nodes(source, quote.children, cx),
         span: new_span(quote.position, cx),
     }
 }
@@ -1158,17 +1179,10 @@ fn ast_to_node(source: &str, value: mdast::Node, cx: &mut NodeContext) -> BlockN
             paragraph.span = new_span(val.position, cx);
             BlockNode::Paragraph(paragraph)
         }
-        Node::Blockquote(val) => {
-            let children = val
-                .children
-                .into_iter()
-                .map(|c| ast_to_node(source, c, cx))
-                .collect();
-            BlockNode::Blockquote {
-                children,
-                span: new_span(val.position, cx),
-            }
-        }
+        Node::Blockquote(val) => BlockNode::Blockquote {
+            children: blocks_to_nodes(source, val.children, cx),
+            span: new_span(val.position, cx),
+        },
         Node::List(list) => {
             let children = list
                 .children
@@ -1184,13 +1198,8 @@ fn ast_to_node(source: &str, value: mdast::Node, cx: &mut NodeContext) -> BlockN
         }
         Node::ListItem(val) => {
             let task_marker = task_marker_span(source, &val, cx);
-            let children = val
-                .children
-                .into_iter()
-                .map(|c| ast_to_node(source, c, cx))
-                .collect();
             BlockNode::ListItem {
-                children,
+                children: blocks_to_nodes(source, val.children, cx),
                 spread: val.spread,
                 checked: val.checked,
                 task_marker,
@@ -1213,6 +1222,7 @@ fn ast_to_node(source: &str, value: mdast::Node, cx: &mut NodeContext) -> BlockN
         Node::Heading(val) => {
             let mut paragraph = Paragraph::default();
             parse_inline_children(source, &mut paragraph, &val.children, cx);
+            paragraph.align = align_around(&val.children);
 
             BlockNode::Heading {
                 level: val.depth,

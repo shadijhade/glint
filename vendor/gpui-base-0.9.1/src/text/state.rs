@@ -1255,6 +1255,7 @@ impl Render for TextViewState {
             reveal,
             body_font_size,
             base_rtl,
+            open_elements: Default::default(),
         };
 
         let content = v_flex()
@@ -1469,6 +1470,9 @@ fn parse_content(
         markdown_extensions: options.markdown_extensions.clone(),
         ..NodeContext::default()
     };
+    if options.append {
+        node_cx.open_elements = content.node_cx.open_elements.clone();
+    }
 
     // Re-parse the last block together with the appended text, so a block the
     // new text continues (an unclosed list, a fenced code block) is not split
@@ -1504,6 +1508,7 @@ fn parse_content(
         TextViewFormat::Html => format::html::parse(&source, &mut node_cx),
     }?;
 
+    content.node_cx.open_elements = node_cx.open_elements;
     if options.append {
         content.document.source =
             format!("{}{}", content.document.source, options.pending_text).into();

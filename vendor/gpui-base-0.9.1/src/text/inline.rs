@@ -583,15 +583,18 @@ impl InlineState {
 struct PaintedSelectionLayout {
     lines: smallvec::SmallVec<[Arc<gpui::WrappedLineLayout>; 1]>,
     bounds: Bounds<Pixels>,
+    /// Glint: what sets the rows in the bounds.
+    align: TextAlign,
     line_height: Pixels,
     len: usize,
 }
 
 impl PaintedSelectionLayout {
-    fn new(layout: &TextLayout) -> Self {
+    fn new(layout: &TextLayout, align: TextAlign) -> Self {
         Self {
             lines: layout.line_layouts(),
             bounds: layout.bounds(),
+            align,
             line_height: layout.line_height(),
             len: layout.len(),
         }
@@ -606,7 +609,11 @@ impl PaintedSelectionLayout {
                 break;
             }
             if index <= end {
-                return Some(origin + line.position_for_index(index - start, self.line_height)?);
+                // Glint: from where the row is painted.
+                let mut position = line.position_for_index(index - start, self.line_height)?;
+                let row = (position.y / self.line_height).round() as usize;
+                position.x += line.row_left(row, self.align, self.bounds.size.width);
+                return Some(origin + position);
             }
             origin.y += line.size(self.line_height).height;
             start = end + 1;
@@ -1075,23 +1082,24 @@ impl Inline {
         let mut y = origin.y;
         for line in lines {
             let layout = &line.unwrapped_layout;
-            let mut row_start = 0;
+            let mut row_start = Pixels::ZERO;
+            // Glint: a row is as wide as its glyphs, whichever way they are read, and begins where the
+            // alignment sets it.
             let row_ends = line
                 .wrap_boundaries
                 .iter()
-                .map(|boundary| layout.runs[boundary.run_ix].glyphs[boundary.glyph_ix].index)
-                .chain([line.len()]);
-            for row_end in row_ends {
+                .map(|boundary| layout.runs[boundary.run_ix].glyphs[boundary.glyph_ix].position.x)
+                .chain([layout.width]);
+            for (row, row_end) in row_ends.enumerate() {
                 row_ix += 1;
-                // Where a row ends is found by going through its whole line,
-                // so this is only done for the rows that show. A paragraph of
-                // thousands of rows would take too long for a frame otherwise.
                 if y < mask_bounds.bottom() && y + line_height > mask_bounds.top() {
-                    let mut width = layout.x_for_index(row_end) - layout.x_for_index(row_start);
+                    let mut width = row_end - row_start;
                     if row_ix < row_count {
                         width += line_height.half();
                     }
-                    let bounds = Bounds::new(point(origin.x, y), size(width, line_height))
+                    let align_width = text_layout.bounds.size.width;
+                    let left = origin.x + line.row_left(row, text_layout.align, align_width);
+                    let bounds = Bounds::new(point(left, y), size(width, line_height))
                         .intersect(&mask_bounds);
                     if bounds.size.width > px(0.) && bounds.size.height > px(0.) {
                         line_bounds.push(bounds);
@@ -1364,7 +1372,8 @@ impl Element for Inline {
 
         if is_selectable {
             if let Some(text_view_state) = GlobalState::global(cx).text_view_state() {
-                let copy_layout = PaintedSelectionLayout::new(&text_layout);
+                let align = window.text_style().text_align;
+                let copy_layout = PaintedSelectionLayout::new(&text_layout, align);
                 let text_bounds = Self::text_line_bounds(
                     &copy_layout,
                     text_layout.line_height(),
@@ -1657,7 +1666,7 @@ fn hanging_spaces(line: &gpui::WrappedLineLayout, row: usize, align: TextAlign) 
     }
 }
 
-fn aligned_row_left(align: TextAlign, align_width: Pixels, width: Pixels) -> Pixels {
+pub(super) fn aligned_row_left(align: TextAlign, align_width: Pixels, width: Pixels) -> Pixels {
     match align {
         TextAlign::Left => Pixels::ZERO,
         TextAlign::Center => (align_width - width) / 2.,
@@ -2060,7 +2069,7 @@ mod line_bounds_tests {
                     );
                     element.prepaint_at(origin, window, cx);
                     let line_height = layout.line_height();
-                    let painted_layout = PaintedSelectionLayout::new(&layout);
+                    let painted_layout = PaintedSelectionLayout::new(&layout, TextAlign::Left);
                     for mask in [mask, clipped] {
                         let expected = by_character(text, &layout, line_height, mask);
                         let actual = Inline::text_line_bounds(&painted_layout, line_height, mask);

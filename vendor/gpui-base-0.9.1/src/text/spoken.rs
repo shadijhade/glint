@@ -86,7 +86,7 @@ impl Paragraph {
     }
 
     /// Whether there is nothing in the paragraph but pictures.
-    fn is_only_pictures(&self) -> bool {
+    pub(super) fn is_only_pictures(&self) -> bool {
         self.children()
             .iter()
             .all(|inline| inline.as_image().is_some() || inline.text().trim().is_empty())

@@ -56,12 +56,9 @@ pub(crate) fn flow_position<B: std::borrow::Borrow<BlockNode>>(
     blocks: &[B],
     ix: usize,
 ) -> (bool, PrevBlock) {
-    let prev = blocks[..ix].iter().rev().map(B::borrow).find(|block| {
-        !matches!(
-            block,
-            BlockNode::Definition { .. } | BlockNode::Break { .. } | BlockNode::Unknown
-        )
-    });
+    // Glint: also a comment or an element's start tag, which is a block with nothing in it.
+    let mut before = blocks[..ix].iter().rev().map(B::borrow);
+    let prev = before.find(|block| !block.draws_nothing());
     match prev {
         None => (true, PrevBlock::Other),
         Some(BlockNode::Heading { level, .. }) => (false, PrevBlock::Heading(*level)),

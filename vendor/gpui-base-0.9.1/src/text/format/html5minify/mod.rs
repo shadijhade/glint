@@ -293,6 +293,10 @@ where
                 let tag = name.local.as_ref();
 
                 if is_self_closing(tag) {
+                    // Glint: a picture is seen as a word is, so a space after it is one between the two.
+                    if tag == "img" {
+                        self.preceding_whitespace = false;
+                    }
                     return self.write_start_tag(name, &attrs);
                 }
 
@@ -439,7 +443,18 @@ where
                 (omit_start && omit_end, omit_end)
             }
             "p" => {
-                let omit_end = ctx.next_element().map_or(true, |node| {
+                // Glint: text right after it would be in it without the end tag.
+                let before_text = ctx.right.is_some_and(|right| {
+                    let is_text = |node: &&Rc<Node>| match &node.data {
+                        NodeData::Text { contents } => !is_whitespace(contents),
+                        _ => false,
+                    };
+                    right
+                        .iter()
+                        .take_while(|node| !matches!(node.data, NodeData::Element { .. }))
+                        .any(|node| is_text(&node))
+                });
+                let omit_end = !before_text && ctx.next_element().map_or(true, |node| {
                     if let NodeData::Element { name, .. } = &node.data {
                         matches!(
                             name.local.as_ref().to_ascii_lowercase().as_str(),
@@ -683,6 +698,7 @@ fn is_block_element_name(name: &str) -> bool {
             | "blockquote"
             | "body"
             | "br"
+            | "center" // Glint
             | "details"
             | "dialog"
             | "dd"
