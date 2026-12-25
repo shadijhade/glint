@@ -669,12 +669,16 @@ impl Workspace {
         self.queue.read(cx).running()
     }
 
-    /// What plays in the preview pane and in Quick Look pauses: the window is put away.
-    pub(crate) fn pause_previews(&self, cx: &mut App) {
+    /// The window is put away: what plays in the preview pane and in Quick Look pauses, and what is being measured
+    /// stops (folder sizes, disk-usage maps and Clean up's look).
+    pub(crate) fn put_away(&self, cx: &mut App) {
         if let Some(preview) = &self.preview {
             preview.update(cx, |preview, cx| preview.pause(cx));
         }
         preview::look::pause(cx);
+        explorer::explorer(cx).read(cx).stop_all_sizes();
+        disk_usage::shared(cx).update(cx, disk_usage::model::Usage::stop_all);
+        glint_core::cleanup::cancel_cleanup(dialogs::cleanup::LANE);
     }
 
     /// The copy queue, which tells of each job as it changes.

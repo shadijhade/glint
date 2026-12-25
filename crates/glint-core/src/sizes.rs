@@ -100,7 +100,8 @@ const WORKER_ARG: &str = "--sizes-worker";
 /// prints the tree as pdu's `--json-output --quantity apparent-size --silent-errors` did, before anything of
 /// the app starts (main.rs). A process rather than a thread because the crate's walk can't be stopped part
 /// way, and a process can: a run no longer wanted (another folder, Stop, a closed tab) ends with it
-/// (`proc::Slot`), however big the drive. Its author's suggestion (KSXGitHub/parallel-disk-usage#461).
+/// (`proc::Slot`), however big the drive, and all of them end with Glint (`proc::spawn_tool`). Its author's suggestion
+/// (KSXGitHub/parallel-disk-usage#461).
 #[must_use]
 pub fn worker() -> Option<i32> {
     let mut args = std::env::args_os().skip(1);
@@ -220,7 +221,7 @@ fn worker_command<P: AsRef<OsStr>>(max_depth: u32, min_ratio: f32, paths: &[P]) 
     Ok(command)
 }
 
-/// Starts the sizing worker ([`worker_command`]). Its tree comes on the pipe.
+/// Starts the sizing worker ([`worker_command`]), which ends with Glint. Its tree comes on the pipe.
 ///
 /// # Errors
 ///
@@ -230,9 +231,16 @@ pub(crate) fn start_worker<P: AsRef<OsStr>>(
     min_ratio: f32,
     paths: &[P],
 ) -> Result<(Child, ChildStdout), Error> {
-    let mut child = worker_command(max_depth, min_ratio, paths)?
-        .spawn()
-        .map_err(Error::Start)?;
+    start(&mut worker_command(max_depth, min_ratio, paths)?)
+}
+
+/// Starts `command` so that it ends with Glint ([`crate::proc::spawn_tool`]), and takes its output.
+///
+/// # Errors
+///
+/// When it can't be started or its output can't be taken.
+fn start(command: &mut Command) -> Result<(Child, ChildStdout), Error> {
+    let mut child = crate::proc::spawn_tool(command).map_err(Error::Start)?;
     let stdout = child.stdout.take().ok_or(Error::NoOutput)?;
     Ok((child, stdout))
 }
@@ -335,7 +343,7 @@ pub async fn folder_sizes(
     .await?
 }
 
-/// Stops the tab's sizing (Stop, or the tab closed).
+/// Stops the tab's sizing (Stop, or nobody sees the folder any more).
 pub fn cancel_folder_sizes(state: &State<'_, AppState>, lane: &str) {
     state.sizes.close(lane);
 }
@@ -352,6 +360,24 @@ mod tests {
         assert_eq!(total, 12_076_482);
         assert_eq!(sizes, [(".git".to_string(), 5_778_575), ("src".to_string(), 92_090)]);
         assert!(matches!(parse(""), Err(Error::Unexpected(_))));
+    }
+
+    #[test]
+    fn a_sizing_worker_ends_with_glint() {
+        // Stands in for the worker, which this test program can't run as: cmd waits for a line that never comes.
+        let mut command = Command::new("cmd.exe");
+        command
+            .args(["/d", "/c", "set /p line="])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped());
+        let (mut child, _) = start(&mut command).unwrap();
+        let inside = crate::proc::helpers().expect("the helpers' job").holds(&child);
+        let _ = child.kill();
+        let _ = child.wait();
+        assert!(
+            inside.unwrap(),
+            "the worker isn't in the job that ends it with Glint: it would read the disk on without it"
+        );
     }
 
     /// A folder of known sizes: big\ (a 3000-byte file and deep\, 500 more), small\ (10), and a 100-byte file.

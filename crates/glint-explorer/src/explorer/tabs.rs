@@ -286,7 +286,7 @@ impl Explorer {
         let find_running = tab.as_ref().is_some_and(|t| t.find.as_ref().is_some_and(|f| f.running));
         super::model::let_go(tab.as_ref().and_then(Tab::shared_entries), cx);
         self.stop_find_job(id, find_running);
-        self.stop_sizes_of(id);
+        self.stop_unwanted_sizes(Some(id));
         cx.emit(ExplorerEvent::TabClosed { tab: id, find_running });
         if let Some(tab) = tab {
             super::model::let_go_any(tab, cx);

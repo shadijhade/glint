@@ -256,6 +256,8 @@ pub struct Run {
     pub shown_in: Option<Duration>,
     /// The map shown is this folder's part of an earlier map, while pdu measures it.
     pub preview: bool,
+    /// The person pressed Stop: a change in the folder doesn't measure it again.
+    pub stopped: bool,
 }
 
 impl Run {
@@ -375,6 +377,7 @@ impl Usage {
                 started: Instant::now(),
                 shown_in: None,
                 preview: false,
+                stopped: false,
             },
         );
         cx.emit(UsageEvent::Toggled { tab, on: true });
@@ -431,6 +434,7 @@ impl Usage {
         };
         // Nor a server's list of shares, which is no folder to measure.
         if !folder.is_folder_path() || folder.server().is_some() {
+            self.leave_for(tab, folder);
             return;
         }
         self.seq += 1;
@@ -447,10 +451,13 @@ impl Usage {
             started: Instant::now(),
             shown_in: None,
             preview: false,
+            stopped: false,
         };
         if engine == UsageEngine::Pdu {
             let known = (!again).then(|| self.known_map(folder)).flatten();
             if let Some(known) = known {
+                // Nothing is measured in place of the folder left, so that one is stopped here.
+                self.leave_for(tab, folder);
                 run.shown = Some(known);
                 run.running = false;
                 self.runs.insert(tab, run);
@@ -612,10 +619,30 @@ impl Usage {
         .detach();
     }
 
-    /// Stops a tab's map that pdu is still measuring.
+    /// Stops a tab's map that pdu is still measuring, until the person asks for it again or goes to another folder.
     pub fn stop(&mut self, tab: TabId, _cx: &mut Context<Self>) {
         self.timers.remove(&tab);
-        if self.runs.get(&tab).is_some_and(|run| run.running) {
+        if let Some(run) = self.runs.get_mut(&tab).filter(|run| run.running) {
+            run.stopped = true;
+            self.source.cancel(&tab.to_string());
+        }
+    }
+
+    /// [`Usage::stop`] for every tab: the window is put away, where nobody sees the maps.
+    pub fn stop_all(&mut self, cx: &mut Context<Self>) {
+        let measuring = self.runs.iter().filter(|(_, run)| run.running);
+        let tabs: Vec<TabId> = measuring.map(|(tab, _)| *tab).collect();
+        for tab in tabs {
+            self.stop(tab, cx);
+        }
+    }
+
+    /// Stops what is still measured for the folder a tab left for `place`. Going back there measures it again.
+    fn leave_for(&mut self, tab: TabId, place: &Location) {
+        self.timers.remove(&tab);
+        if let Some(run) = self.runs.get_mut(&tab).filter(|run| run.running) {
+            run.running = false;
+            run.folder = place.clone();
             self.source.cancel(&tab.to_string());
         }
     }
@@ -643,10 +670,10 @@ impl Usage {
             return;
         };
         if !has_listing {
-            self.stop(tab, cx);
+            self.leave_for(tab, &folder);
             return;
         }
-        if !folder.same(&run.folder) || (run.shown.is_none() && !run.running) {
+        if !folder.same(&run.folder) || (run.shown.is_none() && !run.running && !run.stopped) {
             self.map_folder(tab, &folder, false, cx);
         } else {
             self.drop_gone(tab, cx);

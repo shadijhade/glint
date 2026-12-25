@@ -1,5 +1,5 @@
-//! The bundled command-line tools (`rg`, `fd`) and the processes they run as. It finds them, starts them in a job that
-//! ends them with Glint, and stops them.
+//! The bundled command-line tools (`rg`, `fd`) and the processes that they and the sizing worker (sizes.rs) run as. It
+//! finds the tools, starts them all in a job that ends them with Glint, and stops them.
 
 use crate::said;
 use glint_model::english;
@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 #[derive(Debug, Default)]
 struct Held {
     child: Option<Child>,
-    /// Set by [`Lanes::close`]: a run that starts after it is stopped at once.
+    /// Set by [`Slot::close`]: a run that starts after it is stopped at once.
     closed: bool,
 }
 
@@ -90,8 +90,8 @@ impl Slot {
         child.wait().ok()
     }
 
-    /// Marks the slot closed and stops what runs in it.
-    fn close(&self) {
+    /// Marks the slot closed and stops what runs in it. A process that its run starts after this is stopped at once.
+    pub(crate) fn close(&self) {
         let child = {
             let mut held = self.lock();
             held.closed = true;
@@ -164,14 +164,15 @@ pub fn wait_stopped() {
     }
 }
 
-/// Starts a bundled tool's `command` in a Windows job that ends it when Glint ends, however Glint ends: an rg
-/// or fd still running after Glint was closed or killed (a search going on) held its exe, and an update's setup
-/// couldn't write it ("Error opening file for writing"). Only rg and fd go in it: a winget install mustn't be cut off
-/// because Glint closed.
+/// Starts `command`, a bundled tool or the sizing worker (sizes.rs), in a Windows job that ends it when Glint ends,
+/// however Glint ends. One still running after Glint was closed or killed (a search going on) held its exe, and an
+/// update's setup couldn't write it ("Error opening file for writing"); a sizing worker kept the disk busy until it had
+/// read the whole folder. Only what works for Glint alone goes in it: a winget install mustn't be cut off because Glint
+/// closed.
 ///
 /// # Errors
 ///
-/// When the tool can't be started.
+/// When the program can't be started.
 pub fn spawn_tool(command: &mut Command) -> std::io::Result<Child> {
     let child = command.spawn()?;
     if let Some(job) = helpers() {
@@ -181,9 +182,9 @@ pub fn spawn_tool(command: &mut Command) -> std::io::Result<Child> {
     Ok(child)
 }
 
-/// The job [`spawn_tool`] puts rg and fd in: held until Glint ends, when Windows ends what's in it.
-fn helpers() -> Option<&'static Job> {
-    // Process-wide because one job holds every tool, and it ends them when the process ends.
+/// The job [`spawn_tool`] puts what it starts in: held until Glint ends, when Windows ends what's in it.
+pub(crate) fn helpers() -> Option<&'static Job> {
+    // Process-wide because one job holds them all, and it ends them when the process ends.
     static HELPERS: std::sync::LazyLock<Option<Job>> = std::sync::LazyLock::new(|| Job::ending().ok());
     HELPERS.as_ref()
 }

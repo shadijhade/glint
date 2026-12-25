@@ -480,7 +480,7 @@ pub(crate) fn reveal_main() {
 
 /// Closing the main window keeps its place, then hides it in the tray when the tray keeps Glint running, and
 /// otherwise lets it close (the last window closing quits; see `run`). Quitting asks first when it would cut a
-/// copy or move short; hidden in the tray, that goes on, and only what plays pauses.
+/// copy or move short; hidden in the tray, that goes on, but what plays pauses and what is measured stops.
 fn close_to_tray(window: &mut Window, cx: &mut App) {
     window.on_window_should_close(cx, |window, cx| {
         let Some(hwnd) = core_bridge::hwnd_of(window) else {
@@ -497,9 +497,9 @@ fn close_to_tray(window: &mut Window, cx: &mut App) {
             quick_search::close(cx);
             return true;
         }
-        // Nothing plays on where nobody could stop it.
+        // Nothing plays on, or keeps the disk busy, where nobody could stop it.
         if let Some(main) = main_workspace(cx) {
-            main.update(cx, |main, cx| main.pause_previews(cx));
+            main.update(cx, |main, cx| main.put_away(cx));
         }
         core_bridge::post_to_ui(move || hwnd.show(Show::Hidden));
         false

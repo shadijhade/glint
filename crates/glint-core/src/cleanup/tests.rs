@@ -274,6 +274,22 @@ fn a_stopped_scan_is_cancelled() {
     }
 }
 
+#[test]
+fn a_process_that_a_stopped_scan_starts_late_is_stopped_at_once() {
+    use std::process::{Command, Stdio};
+    let run = start("late");
+    cancel_cleanup("late");
+    // cmd waits for a line that never comes, as a sizing worker would measure on.
+    let child = Command::new("cmd.exe")
+        .args(["/d", "/c", "set /p line="])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let pid = run.child.replace(child);
+    assert!(run.child.finish(pid).is_none(), "it ran to its end");
+}
+
 /// The index can hand a hit over and then fail, and fd then finds the same file again: the report
 /// lists and totals it once.
 #[test]

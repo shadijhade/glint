@@ -1592,6 +1592,23 @@ fn disk_usage_shows_the_map_in_the_pane_and_the_list_again(cx: &mut TestAppConte
     assert!(!visual.update(|_, cx| disk_usage::shows(cx, tab)));
 }
 
+#[gpui_kit::test]
+fn a_window_put_away_measures_no_folder_on(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut kept = None;
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| kept = Some(disk.clone()));
+    let disk = kept.expect("the fake disk");
+    let _gate = disk.hold_sizes();
+    let tab = visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| {
+            e.calc_sizes(cx);
+            e.active_tab_id()
+        })
+    });
+    workspace.update(&mut visual, |workspace, cx| workspace.put_away(cx));
+    assert_eq!(disk.sizes_stopped(), [tab.to_string()]);
+}
+
 /// A server's list of shares is no folder to measure: up from a share's map is the list, which no key turns into a map.
 #[gpui_kit::test]
 fn a_servers_list_of_shares_is_never_drawn_as_a_map(cx: &mut TestAppContext) {

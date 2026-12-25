@@ -299,6 +299,23 @@ fn closing_a_tab_stops_what_it_was_measuring(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn leaving_a_folder_stops_its_measuring_once_no_tab_shows_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    let first = h.read(cx, Explorer::active_tab_id);
+    h.run(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
+    let second = h.read(cx, Explorer::active_tab_id);
+    let _gate = h.disk.hold_sizes();
+    h.run(cx, Explorer::calc_sizes);
+    assert!(h.go(cx, "C:\\b"));
+    assert!(h.disk.sizes_stopped().is_empty(), "the first tab shows them too");
+    h.run(cx, |e, cx| e.activate_tab(first, cx));
+    assert!(h.go(cx, "C:\\b"));
+    assert_eq!(h.disk.sizes_stopped(), [second.to_string()]);
+}
+
+#[gpui_kit::test]
 fn an_older_size_run_does_not_overwrite_the_sizes_a_newer_listing_made(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);

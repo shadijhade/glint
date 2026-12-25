@@ -315,6 +315,12 @@ struct Run {
 }
 
 impl Run {
+    /// Ends the run: its process stops, and so does one that it starts only now.
+    fn end(&self) {
+        self.stop.store(true, Ordering::SeqCst);
+        self.child.close();
+    }
+
     /// Whether this run is still wanted.
     ///
     /// # Errors
@@ -339,8 +345,7 @@ fn start(lane: &str) -> Run {
         .unwrap_or_else(PoisonError::into_inner)
         .insert(lane.to_string(), run.clone());
     if let Some(old) = old {
-        old.stop.store(true, Ordering::SeqCst);
-        old.child.kill();
+        old.end();
     }
     run
 }
@@ -349,8 +354,7 @@ fn start(lane: &str) -> Run {
 pub fn cancel_cleanup(lane: &str) {
     let run = RUNS.lock().unwrap_or_else(PoisonError::into_inner).remove(lane);
     if let Some(run) = run {
-        run.stop.store(true, Ordering::SeqCst);
-        run.child.kill();
+        run.end();
     }
 }
 

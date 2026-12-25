@@ -327,6 +327,15 @@ impl Env {
         });
     }
 
+    /// The tab goes to `path`.
+    fn go(&mut self, path: &str) {
+        let task = self.explorer.update(&mut self.visual, |e, cx| {
+            e.navigate_task(Location::parse(path), NavOptions::default(), cx)
+        });
+        self.visual.foreground_executor().block_test(task);
+        self.settle();
+    }
+
     fn run(&mut self) -> Option<model::Run> {
         let tab = self.tab;
         self.usage.read_with(&self.visual, |u, _| u.run(tab).cloned())
@@ -985,6 +994,59 @@ fn stop_ends_a_slow_measurement_and_measure_again_runs_it_again(cx: &mut TestApp
 }
 
 #[gpui_kit::test]
+fn a_stopped_map_is_not_measured_again_because_its_folder_changed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Fake::with(vec![data_map(UsageEngine::Pdu), photos_map(UsageEngine::Pdu)]);
+    fake.hold("C:\\data");
+    let mut env = setup(cx, false, fake.clone());
+    let tab = env.tab;
+    env.visual.update(|_, cx| set(cx, tab, true));
+    env.settle();
+    env.click("disk-usage-stop");
+    // The folder is read again, as it is when something in it changes.
+    let reading = env.explorer.update(&mut env.visual, |e, cx| e.reload(Some(tab), cx));
+    env.visual.foreground_executor().block_test(reading);
+    env.settle();
+    assert_eq!(fake.asked_paths(), ["C:\\data"]);
+    assert_eq!(env.role_of("Measuring stopped."), Some(Role::Status));
+    // Another folder is measured as ever, and so is this one on the way back.
+    env.go("C:\\data\\photos");
+    env.go("C:\\data");
+    assert_eq!(fake.asked_paths(), ["C:\\data", "C:\\data\\photos", "C:\\data"]);
+    // The window put away in the tray stops it as well.
+    env.usage.update(&mut env.visual, Usage::stop_all);
+    env.settle();
+    assert_eq!(env.role_of("Measuring stopped."), Some(Role::Status));
+}
+
+#[gpui_kit::test]
+fn leaving_a_folder_stops_pdu_where_nothing_else_is_measured_instead(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Fake::with(vec![data_map(UsageEngine::Pdu), photos_map(UsageEngine::Pdu)]);
+    let mut env = setup(cx, false, fake.clone());
+    env.disk.folder(glint_model::paths::RECYCLE_BIN, Vec::new());
+    let lane = env.tab.to_string();
+    env.show_map();
+    fake.hold("C:\\data\\photos");
+    env.go("C:\\data\\photos");
+    env.go("C:\\data");
+    assert_eq!(
+        fake.cancelled(),
+        [lane.as_str()],
+        "its map is known, so it is only shown again"
+    );
+    env.go("C:\\data\\photos");
+    env.go(glint_model::paths::RECYCLE_BIN);
+    assert_eq!(fake.cancelled(), [lane.as_str(); 2], "the Recycle Bin has no map");
+    fake.release("C:\\data\\photos");
+    env.go("C:\\data\\photos");
+    assert!(
+        env.run().is_some_and(|run| run.current().is_some()),
+        "measured on the way back"
+    );
+}
+
+#[gpui_kit::test]
 fn the_status_line_is_read_from_the_right_in_arabic_after_the_engines_name(cx: &mut TestAppContext) {
     use glint_model::i18n::{Language, speaking};
     let _guard = testing::lock();
@@ -1296,6 +1358,7 @@ fn run_of(map: UsageMap, folder: &str) -> model::Run {
         started: std::time::Instant::now(),
         shown_in: None,
         preview: false,
+        stopped: false,
     }
 }
 

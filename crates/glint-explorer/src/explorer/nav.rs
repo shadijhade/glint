@@ -698,6 +698,7 @@ impl Explorer {
         if !same {
             let last = self.remember_arrival(id, &location, before.as_ref(), cx);
             self.tell_changed(id, last, cx);
+            self.stop_unwanted_sizes(None);
         }
         // The kind of folder decides its default columns. Whether it is a list or a grid is asked only as the place
         // opens: a re-read leaves the view on screen alone.

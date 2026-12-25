@@ -7,7 +7,7 @@
 //! - With the index ready for a folder's drive, every folder shows its subfolders' sizes as it opens and after
 //!   each refresh, quietly: from the index alone, and nothing happens when it can't answer.
 //! - A folder in an archive has every size in its listing, so its run is made from the listing itself.
-//! - A closed tab stops what it was measuring.
+//! - A closed tab stops what it was measuring, and a folder is measured only as long as a tab shows it.
 //!
 //! [`Explorer::size_run`] (by the folder's path) gives the [`SizeRun`]; the file list's Size
 //! column and the grid's tiles ask [`Explorer::folder_size`] for a folder's size (and show "…" while the run is
@@ -80,10 +80,23 @@ impl Explorer {
         }
     }
 
-    /// A closed tab stops what it was measuring.
-    pub(super) fn stop_sizes_of(&mut self, tab: TabId) {
-        if self.actions.sizes.values().any(|run| run.running && run.lane == tab) {
-            self.source.cancel_folder_sizes(&tab.to_string());
+    /// Stops measuring for nobody: folders that no tab shows any more, and what the tab `closed` was measuring.
+    pub(super) fn stop_unwanted_sizes(&self, closed: Option<TabId>) {
+        let running = || self.actions.sizes.iter().filter(|(_, run)| run.running);
+        for (folder, run) in running() {
+            let shown = || self.tabs.values().any(|tab| tab.location.fold_key() == *folder);
+            // A newer run in the lane has ended this one already, and must not be stopped in its place.
+            let replaced = || running().any(|(_, other)| other.lane == run.lane && other.run > run.run);
+            if (closed == Some(run.lane) || !shown()) && !replaced() {
+                self.source.cancel_folder_sizes(&run.lane.to_string());
+            }
+        }
+    }
+
+    /// Stops all measuring: the window is put away, where nobody sees the sizes.
+    pub fn stop_all_sizes(&self) {
+        for run in self.actions.sizes.values().filter(|run| run.running) {
+            self.source.cancel_folder_sizes(&run.lane.to_string());
         }
     }
 
